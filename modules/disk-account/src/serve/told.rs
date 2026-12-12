@@ -189,6 +189,7 @@ pub(super) const ACCOUNT: Told = Fields(&[
     ("store", STORE),
     ("budgets", Each(&BUDGET)),
     ("budgets_unread", Whether),
+    ("quests_unread_long", Whether),
     ("holders_measured_at", Figure),
     ("holders_owed_since", Figure),
 ]);

@@ -26,6 +26,16 @@
 //! link over the old one, which a reader sees as the old version or the new,
 //! never half of either (version.rs).
 //!
+//! A package may be one folder of a repository that holds more. Its
+//! version is then named by the last commit on its branch's own line to
+//! move that folder, so the rest of the repository moving swaps nothing,
+//! and is laid from that folder's files alone, with no repository among
+//! them: one there would be the larger repository's, whose top is not
+//! the package's. What reads a version's history asks the mirror beside
+//! the versions. Its settings may name the place it is kept under, so a
+//! package whose repository moved into such a folder keeps its mirror,
+//! its versions and the `current` every pi follows (config.rs).
+//!
 //! A dependency that names another package installed here is pointed at
 //! that package's `current` once pnpm has installed, so a package that
 //! pins the harness loads the harness every session already has, not a

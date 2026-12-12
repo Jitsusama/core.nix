@@ -1,0 +1,82 @@
+//! Keys that would change the text, over a cell's screen, which
+//! nothing here can change: each says what his editor says of one
+//! in a buffer it can't change, a terminal's among them, and does
+//! nothing (Joel, 2026-12-12: "various edge cases of invalid inputs
+//! and shit look way different … from what my neovim config looks
+//! like"). It was said not to be here, with two keys to press in
+//! its place, which his editor says of no key.
+//!
+//! A key that changes by itself says it at once: `x`, `D`, `J`,
+//! `u` and their like. `r` waits for its letter first, and an
+//! operator, `d`, `c`, `<`, `>` or `=`, for what it would work on,
+//! by the keys `y` waits for (yanking.rs), so `dw` moves no cursor
+//! and `cc` types nothing. Over a selection an operator has what
+//! to work on already: it says it at once and the selection ends,
+//! as his editor's does. Escape lets a key that waits go and says
+//! nothing.
+//!
+//! The words and the keys are held to Neovim's own
+//! (changes.neovim.txt, read by chords.rs): a terminal buffer of
+//! Neovim 0.12.6 with no configuration, the keys fed as typed.
+
+use std::time::Instant;
+
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+
+use super::{Does, Modes};
+
+/// What his editor says of a change to a buffer that takes none.
+const UNCHANGED: &str = "E21: Cannot make changes, 'modifiable' is off";
+
+/// Vim's keys that change the text with no key after them.
+const ALONE: &str = "xXDCsSoOJu~RU&";
+
+/// Vim's operators that change what they work on.
+const OPERATORS: &str = "dc<>=";
+
+impl Modes {
+    /// Says that the change asked for can't be made, in his
+    /// editor's words, and ends a selection, as asking one of his
+    /// editor ends it.
+    pub(super) fn changes_nothing(&mut self) {
+        self.selects = None;
+        self.note = Some(vec![UNCHANGED.to_owned()]);
+    }
+
+    /// Whether a key begins an operator that waits for what to
+    /// work on: `y`, and one that would change it where nothing is
+    /// selected for it to work on at once.
+    pub(super) fn operates(&self, key: char) -> bool {
+        key == 'y' || (self.selects.is_none() && OPERATORS.contains(key))
+    }
+
+    /// What a key that would change the text does, which is
+    /// nothing: it's said, once the key has all it waits for. None
+    /// where the key is none of them.
+    pub(super) fn changing(
+        &mut self,
+        first: Option<char>,
+        key: &KeyEvent,
+        now: Instant,
+    ) -> Option<Vec<Does>> {
+        let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
+        let control = key.modifiers == KeyModifiers::CONTROL;
+        match (first, key.code) {
+            // Escape lets an `r` that waits go, and says nothing.
+            (Some('r'), KeyCode::Esc) => {}
+            (Some('r'), _) => self.changes_nothing(),
+            (None, KeyCode::Char('r')) if plain => self.waits_on('r', None, now),
+            (None, KeyCode::Char(alone)) if plain && ALONE.contains(alone) => {
+                self.changes_nothing();
+            }
+            (None, KeyCode::Char('r' | 'a' | 'x')) if control => self.changes_nothing(),
+            // Only over a selection: with none an operator waits,
+            // and is `y`'s to hear before it comes here.
+            (None, KeyCode::Char(works)) if plain && OPERATORS.contains(works) => {
+                self.changes_nothing();
+            }
+            _ => return None,
+        }
+        Some(vec![])
+    }
+}

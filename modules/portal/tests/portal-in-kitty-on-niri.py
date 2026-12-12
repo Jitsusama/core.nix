@@ -246,8 +246,9 @@ one whose session's log is written here as pi writes its own, and the walk
 fails unless the window is titled by that cell; unless, after Escape,
 `:Record` and Return, kitty's screen holds what he typed to that session and
 the two lines its model wrote back, and nothing the cell printed, a tool
-printed or the model thought, the row under the line saying a record is read
-and that `:q` goes back, and the line naming the cell still, which takes the
+printed or the model thought, the row under the line saying whose record is
+read, by that session's name whole, and that `:q` goes back, and nothing
+else, since nothing else on the screen names the session, which takes the
 portal running the program beside it on a terminal of its own in the cell's
 place and that program reading the log; unless g twice, j, V and y put what
 he typed on the clipboard, and a search for a word of the model's last line,
@@ -302,8 +303,6 @@ NAMED = "\u03c0 - The Mirror Builds Every Hour - core.nix"
 # That cell's name as the portal says it over the cell a window opens on,
 # which is gone a second and a half on and so is waited out, not waited for.
 OPENED = "T h e   M i r r o r   B u i l d s   E v e r y   H o u r"
-# That cell's name as the portal's line opens with it, whoever has the keys.
-OPENED_NAMED = "The Mirror Builds Every Hour"
 # What a portal asked to wait says while the node holds no session's cell,
 # and what the stand-in node is told of a boot, by two asks no node has:
 # that its machine has just booted, and that its sessions are begun again.
@@ -317,7 +316,7 @@ SOUGHT = "waits on"
 # That line from its second word, with the end of line a yank by letters
 # takes where it ends on the square past the line's last letter.
 TO_ITS_END = "on  rooms link to rooms\n"
-# What the portal's line names a mode by after the cell's name, three
+# What the portal's line opens with to name a mode, three
 # capitals each: Normal, whatever is typed on the row under the line, a
 # selection of whole lines and one of letters. Which thing is typed that row
 # says by what it opens with, a command by its colon.
@@ -506,17 +505,17 @@ LINES_ABOVE = "lines above"
 PICKED_IT = 'Keys for Rooms, Cut by the Node is told you picked "The second room"'
 # The address of the cell the fourth window is asked for, whose session's
 # log is written here, and the title the stand-in node gives that cell; its
-# name as the portal says it over a cell it has just opened and as the
-# portal's line opens with it; what reads a session's record; the two
-# things the row under the line says while one is read; a word only the
-# last line of that record holds; and how the row of the cell's prompt
+# name as the portal says it over a cell it has just opened;
+# what reads a session's record; the whole of what the row under the line
+# says while one is read, whose it is by its session's name, which is
+# shorter than the sixty squares a name is cut at, and what goes back; a
+# word only the last line of that record holds; and how the row of the cell's prompt
 # reads while nothing typed has reached the cell.
 RECORDED = "DRAWER"
 ITS_OWN = "\u03c0 - A Drawer Draws in Time While Joel Types - core.nix"
 ASKED_FOR = "A   D r a w e r   D r a w s   i n   T i m e   W h i l e   J o e l   T y p e s"
-RECORD_NAMED = "A Drawer Draws in Time While Joel Types"
 RECORDS = ":Record"
-RECORD_SAYS = ("record", ":q goes back")
+RECORD_SAYS = "record of A Drawer Draws in Time While Joel Types \u00b7 :q goes back"
 LAST_HOLDS = "shadow"
 UNTYPED = ">"
 NO_LOOK = "no look has come from the node"
@@ -769,10 +768,6 @@ class Desk:
         """Say whether kitty's screen holds some words."""
         return words in screen(self.listening)
 
-    def names(self, cell: str) -> bool:
-        """Say whether the portal's line opens with a cell's name, two squares or its end after."""
-        return f"{line(self.listening)}  ".startswith(f"{cell}  ")
-
     def closed(self) -> None:
         """Take the keys from the cell, type `:q` and Return, and hold the window to going."""
         press("-k", "Escape")
@@ -821,14 +816,19 @@ def copied() -> list[str]:
     return [yanked.strip() for yanked in clipboard().splitlines()]
 
 
-def height(listening: str) -> int:
-    """Give how many rows kitty says its window has, or none where it says nothing."""
+def sized(listening: str, across: str) -> int:
+    """Give how many `lines` or `columns` kitty says its window has, or none where it says none."""
     said = asked("kitty", "@", "--to", listening, "ls")
     if said.returncode != 0:
         return 0
     desktop = json.loads(said.stdout)
     windows = (window for outer in desktop for tab in outer["tabs"] for window in tab["windows"])
-    return next((window["lines"] for window in windows), 0)
+    return next((window[across] for window in windows), 0)
+
+
+def height(listening: str) -> int:
+    """Give how many rows kitty says its window has, or none where it says nothing."""
+    return sized(listening, "lines")
 
 
 def placed(listening: str) -> list[str]:
@@ -858,20 +858,13 @@ def line(listening: str) -> str:
 
 
 def mode(line: str) -> str:
-    """Give the mode a line names after the cell, the longest of the names it could be, or none.
+    """Give the mode a line opens with, the longest of the names it could be, or none.
 
-    The line opens with the cell's name, which two squares of nothing end, and names a mode
-    after them. In a window too narrow for the name it opens with the mode, so its opening
-    words are read too: no cell of the stand-in node's is named by a mode's word, nor
-    holds two squares together in its name.
+    The mode opens the line, on the row's first square, and the line names no cell.
     """
-
-    def opening(said: str) -> str:
-        words = said.split()
-        named = (name for name in NAMES if words[: len(name.split())] == name.split())
-        return max(named, key=len, default="")
-
-    return opening(line) or opening(line.partition("  ")[2])
+    words = line.split()
+    named = (name for name in NAMES if words[: len(name.split())] == name.split())
+    return max(named, key=len, default="")
 
 
 def counted(desk: Desk) -> None:
@@ -980,12 +973,18 @@ def widened(desk: Desk, pictures: Path) -> None:
 
     niri is told to open a window at half the screen, so the portal's line is
     pictured under the cell's own at that width as the window opens, in
-    Normal, and at the whole width from here on, where it has the room to
-    open with the cell's whole name and is held to it.
+    Normal, and at the whole width from here on. The line says nothing
+    that reaches its right end here, so the window is held to the width
+    kitty says it has grown to.
     """
     shot(pictures, "0-opened-at-half-the-screen")
+    half = sized(desk.listening, "columns")
     niri("action", "maximize-column")
-    desk.held(lambda: desk.names(OPENED_NAMED), "the line hadn't opened with the cell's name")
+    # A width kitty didn't say is none, and no width is wider than that.
+    desk.held(
+        lambda: 0 < half < sized(desk.listening, "columns") and desk.opens(NORMAL),
+        "the window hadn't grown to the screen's whole width with its line in Normal",
+    )
     shot(pictures, "1-opened")
 
 
@@ -1059,7 +1058,6 @@ def typed_into(desk: Desk, pictures: Path, socket: Path, cells: tuple[str, str])
     by_the_next_key(desk, pictures, socket, title)
     press("i")
     held(lambda: opens(CELL), "i hadn't given the chosen cell the keys")
-    held(lambda: desk.names(CHOSEN_NAMED), "the line hadn't opened with the chosen cell's name")
     away_and_back(desk, pictures)
     heard_by_the_cell(desk, pictures)
     press("-k", "Escape")
@@ -2399,10 +2397,9 @@ def through_a_record(desk: Desk, pictures: Path, title: str) -> None:
         "a record was shown with what its cell printed, a tool printed or the model thought",
     )
     held(
-        lambda: all(said in under(desk.listening) for said in RECORD_SAYS),
-        "the row under the line hadn't said a record is read and how to go back",
+        lambda: under(desk.listening) == RECORD_SAYS,
+        "the row under the line hadn't said whose record is read and how to go back, alone",
     )
-    held(lambda: desk.names(RECORD_NAMED), "the line hadn't named the cell whose record is read")
     held(lambda: opens(NORMAL), "a record shown hadn't left the keys the window's, in Normal")
     held(lambda: not shows(ASKED_FOR), "the name of the cell asked for was still over its record")
     shot(pictures, "32-record")

@@ -133,7 +133,8 @@ onLinux {
   # switch, and the integration's record of switches, so a landing says
   # since when the machine has had it. It's told of the realm's map only
   # where the account serves one, so no session offers a place on a map
-  # that isn't there.
+  # that isn't there. It reads the harness where pi-packages installs it,
+  # so an account told another source for it is followed there.
   agents-runs-in-each-account =
     let
       home = account (bareNixos [
@@ -147,6 +148,19 @@ onLinux {
       started = lib.concatStringsSep " " (lib.toList service.Service.ExecStart);
       alone = lib.concatStringsSep " " (
         lib.toList (account graphical).systemd.user.services.agents.Service.ExecStart
+      );
+      elsewhere = lib.concatStringsSep " " (
+        lib.toList
+          (account (
+            graphical.extendModules {
+              modules = [
+                {
+                  home-manager.users.someone.jitsusama.pi-packages.harness.source =
+                    "git:example.org/someone/elsewhere";
+                }
+              ];
+            }
+          )).systemd.user.services.agents.Service.ExecStart
       );
       # The same account serving the local sites, the realm's map among
       # them.
@@ -165,7 +179,7 @@ onLinux {
       );
     in
     holds "agents-runs-in-each-account"
-      "The agents daemon lacks a source, its socket, a realm's node or map, or outlives a switch."
+      "The agents daemon lacks a source, its socket, a realm's node or map, reads the harness where it isn't installed, or outlives a switch."
       (
         lib.hasInfix "--node %t/mycelium/harbour.sock" started
         && lib.hasInfix "--map http://sites.localhost:8484/mycelium/ --to-do" mapped
@@ -179,6 +193,7 @@ onLinux {
         && lib.hasInfix "--switched /run/update-to-main/last.json --clone " started
         && lib.hasInfix "/cadence/core.git --harness " started
         && lib.hasInfix "/pi-packages/github.com/Jitsusama/agentic-harness.pi --switches " started
+        && lib.hasInfix "/pi-packages/example.org/someone/elsewhere --switches " elsewhere
         && lib.hasInfix "/integration/switches.jsonl --shells" started
         && lib.elem "PATH=${
           lib.makeBinPath [

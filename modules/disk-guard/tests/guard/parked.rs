@@ -12,7 +12,7 @@ use disk_guard::clock::{Awake, Tick};
 #[cfg(target_os = "linux")]
 use disk_guard::config::Config;
 use disk_guard::parks::{Parks, read};
-use disk_guard::workspaces::{held_trees, idle_trees, unheld_trees};
+use disk_guard::workspaces::{Quests, held_trees, idle_trees, unheld_trees};
 use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::fs;
@@ -438,7 +438,7 @@ fn a_parked_sessions_trees_and_its_quests_are_held() {
     };
     let ended = |_: u32, _: f64| false;
     assert_eq!(
-        unheld_trees(&records, &quests, (None, &resting), ended),
+        unheld_trees(&records, &Quests::read(&quests), (None, &resting), ended),
         [PathBuf::from("/t/ended")],
         "a parked session's tree read as nobody's"
     );
@@ -448,7 +448,13 @@ fn a_parked_sessions_trees_and_its_quests_are_held() {
         "a parked session's tree wasn't held"
     );
     assert_eq!(
-        idle_trees(&quests, &sessions, (None, &resting), "this", |_, _| false),
+        idle_trees(
+            &Quests::read(&quests),
+            &sessions,
+            (None, &resting),
+            "this",
+            |_, _| false
+        ),
         [PathBuf::from("/t/idle")],
         "the trees of a quest a session parked on read as idle"
     );

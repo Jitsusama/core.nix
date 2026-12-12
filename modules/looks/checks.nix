@@ -39,7 +39,9 @@ onLinux {
   # it is a plain file of at most 5 MiB and its bytes are the ones the look
   # named, through each of those (look-whole-doors.sh), with no tool on its
   # path but what it brings, and a copy an earlier Open made is left as it
-  # was where it isn't. The program run through them is the one the shell's
+  # was where it isn't. Each ending that copies nothing says why and, under
+  # it, what works from where its asker stands: the call that does, or that
+  # no call here does and who is told. The program run through them is the one the shell's
   # Options name as lookWhole and the one on the path of each account a
   # portal runs under, a Mac's by its name, so the launcher and a program in
   # a terminal take a file by the one rule. The whole is cut at a minute.

@@ -17,7 +17,7 @@
 let
   # Where pi-packages keeps the harness's current version, and the scripts
   # in it these run.
-  scripts = "${config.jitsusama.pi-packages.root}/github.com/Jitsusama/agentic-harness.pi/current/scripts";
+  scripts = "${config.jitsusama.pi-packages.harness.install}/current/scripts";
   measure = "${scripts}/measure.ts";
   restoreFile = "${scripts}/restore-file.ts";
   windowsElsewhere = "${scripts}/windows-elsewhere.ts";

@@ -1,7 +1,9 @@
 use disk_guard::clock::Awake;
 use disk_guard::parks::Parks;
 use disk_guard::plan::Class;
-use disk_guard::workspaces::{Workspace, candidate, find};
+use disk_guard::workspaces::{
+    Quests, Workspace, candidate, find, finished_trees, idle_trees, unheld_trees,
+};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -32,6 +34,19 @@ fn quest(quests: &Path, id: &str, frontmatter: &str) {
     fs::create_dir_all(quests.join(id)).unwrap();
     let readme = format!("---\nid: {id}\n{frontmatter}---\n\n# A Quest\n\nstatus: active\n");
     fs::write(quests.join(id).join("README.md"), readme).unwrap();
+}
+
+// The trees nobody holds, in order, with nothing parked.
+fn unheld(
+    records: &Path,
+    quests: &Path,
+    rosters: Option<&Path>,
+    running: impl Fn(u32, f64) -> bool,
+) -> Vec<PathBuf> {
+    let rests = (rosters, &Parks::default());
+    let mut over = unheld_trees(records, &Quests::read(quests), rests, running);
+    over.sort();
+    over
 }
 
 fn workspace(status: &str, finished: f64, born: f64) -> Workspace {
@@ -209,7 +224,14 @@ fn the_trees_a_finished_quest_lists_are_over_with_it() {
             trees(&["/t/four"])
         ),
     );
-    let mut over = disk_guard::workspaces::finished_trees(&quests);
+    // An entry left empty, or the root, names no tree: every build
+    // lies under those, and would be the finished quest's.
+    quest(
+        &quests,
+        "JKL012",
+        "status: concluded\ntrees:\n  - path:\n  - path: /\n  - path: /.\n  - path: t/five\n",
+    );
+    let mut over = finished_trees(&Quests::read(&quests));
     over.sort();
     assert_eq!(
         over,
@@ -256,9 +278,7 @@ fn a_tree_whose_holders_have_all_ended_is_over_unless_a_live_quest_lists_it() {
         300 => (started - 1_060.0).abs() <= 2.0,
         _ => false,
     };
-    let mut over =
-        disk_guard::workspaces::unheld_trees(&records, &quests, (None, &Parks::default()), running);
-    over.sort();
+    let over = unheld(&records, &quests, None, running);
     assert_eq!(
         over,
         ["/t/ended", "/t/nobody", "/t/worn"].map(PathBuf::from),
@@ -266,89 +286,136 @@ fn a_tree_whose_holders_have_all_ended_is_over_unless_a_live_quest_lists_it() {
     );
 }
 
-// The account takes a README cut short as it was written for unread,
-// so it ends no tree by it. What the guard clears by goes on reading
-// one as far as it goes: left out, a going quest would keep none of
-// the trees it lists, and their builds would go.
+// A quest whose README says nothing may be going and may list any
+// tree, so while one won't read nothing is cleared as nobody's or as
+// an idle quest's. Read as far as it went, a going quest cut short as
+// it was written would keep fewer trees than it lists; left out, it
+// would keep none.
 #[test]
-fn a_going_quest_whose_readme_is_cut_short_still_keeps_the_trees_it_lists() {
+fn while_a_quest_wont_read_no_tree_is_cleared_as_nobodys_or_an_idle_quests() {
     let root = tempfile::tempdir().unwrap();
     let (records, quests) = (root.path().join("cut"), root.path().join("quests"));
-    fs::create_dir_all(&records).unwrap();
-    let body = r#"{"identity":{"key":"kept"},"path":"/t/kept","owners":[]}"#;
-    fs::write(records.join("kept.json"), body).unwrap();
-    fs::create_dir_all(quests.join("DEF456")).unwrap();
-    let cut_short = "---\nstatus: active\ntrees:\n  - path: /t/kept\n";
-    fs::write(quests.join("DEF456/README.md"), cut_short).unwrap();
-    // A file named as a quest beside it doesn't stop the folder being
-    // read.
-    fs::write(quests.join("ABC123"), "kept by a hand\n").unwrap();
-    let unheld = |quests: &Path| {
-        let nobody = |_: u32, _: f64| false;
-        disk_guard::workspaces::unheld_trees(&records, quests, (None, &Parks::default()), nobody)
-    };
-    assert_eq!(unheld(&quests), Vec::<PathBuf>::new(), "its tree is kept");
-    // Every reader the guard clears by takes it as far as it goes:
-    // the trees of a quest nobody works on, and of one that is over.
     let sessions = root.path().join("sessions");
+    fs::create_dir_all(&records).unwrap();
     fs::create_dir_all(&sessions).unwrap();
-    let nobody = |_: u32, _: u64| false;
-    let rests = (None, &Parks::default());
-    let idle = disk_guard::workspaces::idle_trees(&quests, &sessions, rests, "boot", nobody);
-    assert_eq!(idle, [PathBuf::from("/t/kept")], "an idle quest's tree");
-    fs::create_dir_all(quests.join("GHI789")).unwrap();
-    let over = "---\nstatus: concluded\ntrees:\n  - path: /t/spent\n";
-    fs::write(quests.join("GHI789/README.md"), over).unwrap();
-    let spent = disk_guard::workspaces::finished_trees(&quests);
-    assert_eq!(spent, [PathBuf::from("/t/spent")], "a quest over's tree");
-    fs::remove_file(quests.join("DEF456/README.md")).unwrap();
-    assert_eq!(unheld(&quests), [PathBuf::from("/t/kept")], "with no quest");
+    let body = r#"{"identity":{"key":"other"},"path":"/t/other","owners":[]}"#;
+    fs::write(records.join("other.json"), body).unwrap();
+    // A quest nobody works on, whose tree is idle while every quest
+    // reads.
+    quest(
+        &quests,
+        "JKL012",
+        "status: active\ntrees:\n  - path: /t/idle\n",
+    );
+    // A file named as a quest doesn't stop the folder being read.
+    fs::write(quests.join("ABC123"), "kept by a hand\n").unwrap();
+    let cleared = || {
+        let read = Quests::read(&quests);
+        let rests = (None, &Parks::default());
+        let unheld = unheld_trees(&records, &read, rests, |_, _| false);
+        let idle = idle_trees(&read, &sessions, rests, "boot", |_, _| false);
+        let unread: Vec<String> = read
+            .unread()
+            .iter()
+            .map(|quest| quest.why.clone())
+            .collect();
+        (unheld, idle, unread)
+    };
+    let all = (
+        vec![PathBuf::from("/t/other")],
+        vec![PathBuf::from("/t/idle")],
+        Vec::new(),
+    );
+    assert_eq!(cleared(), all, "with every quest read");
+    let unread = quests.join("DEF456");
+    fs::create_dir_all(&unread).unwrap();
+    let readme = unread.join("README.md");
+    for (text, why) in [
+        (
+            Some("---\nstatus: active\ntrees:\n  - path: /t/other\n"),
+            " has a frontmatter that never closes",
+        ),
+        (
+            Some("---\n---\nstatus: active\n"),
+            " has a frontmatter of no lines",
+        ),
+        (Some("# A Quest\n"), " opens with no frontmatter"),
+        (None, ": No such file or directory (os error 2)"),
+    ] {
+        match text {
+            Some(text) => fs::write(&readme, text).unwrap(),
+            None => fs::remove_file(&readme).unwrap(),
+        }
+        let named = vec![format!("{}{why}", disk_guard::quoted(&readme))];
+        let none = (Vec::new(), Vec::new(), named);
+        assert_eq!(cleared(), none, "while its README{why}");
+    }
+    fs::write(&readme, "---\nstatus: concluded\n---\n").unwrap();
+    assert_eq!(cleared(), all, "once it reads again");
 }
 
-// A frontmatter of no lines is whole to an account, which reads no
-// body as one. What the guard clears by goes on past that fence as far
-// as the body goes, as it reads a workspace's quest: stopped at the
-// fence, a going quest would keep none of the trees its body lists.
+// A folder of quests that is a link to one gone is there and holds
+// quests nobody can read, where one that isn't there holds none.
 #[test]
-fn a_going_quest_whose_frontmatter_is_empty_still_keeps_the_trees_its_body_lists() {
+fn a_folder_of_quests_that_wont_list_clears_no_tree_and_one_not_there_holds_no_quest() {
     let root = tempfile::tempdir().unwrap();
     let (records, quests) = (root.path().join("cut"), root.path().join("quests"));
     fs::create_dir_all(&records).unwrap();
-    let body = r#"{"identity":{"key":"kept"},"path":"/t/kept","owners":[]}"#;
-    fs::write(records.join("kept.json"), body).unwrap();
-    let readme = |id: &str, status: &str, tree: &str| {
+    let body = r#"{"identity":{"key":"other"},"path":"/t/other","owners":[]}"#;
+    fs::write(records.join("other.json"), body).unwrap();
+    let unheld = || {
+        let read = Quests::read(&quests);
+        let rests = (None, &Parks::default());
+        let unheld = unheld_trees(&records, &read, rests, |_, _| false);
+        let unread: Vec<String> = read
+            .unread()
+            .iter()
+            .map(|quest| quest.why.clone())
+            .collect();
+        (unheld, unread)
+    };
+    let all = (vec![PathBuf::from("/t/other")], Vec::new());
+    assert_eq!(unheld(), all, "with no folder of quests");
+    std::os::unix::fs::symlink(root.path().join("gone"), &quests).unwrap();
+    let why = format!(
+        "{}: No such file or directory (os error 2)",
+        disk_guard::quoted(&quests)
+    );
+    assert_eq!(unheld(), (Vec::new(), vec![why]), "with a link to one gone");
+}
+
+// A quest over whose README is cut short isn't over yet: the lines
+// still to come may list the trees it keeps, or say it was reopened.
+// One that reads whole ends its trees beside it, as it always has.
+#[test]
+fn a_quest_whose_readme_is_cut_short_is_not_over() {
+    let root = tempfile::tempdir().unwrap();
+    let (quests, workspaces) = (root.path().join("quests"), root.path().join("workspaces"));
+    let readme = |id: &str, closes: &str| {
         fs::create_dir_all(quests.join(id)).unwrap();
-        let text =
-            format!("---\n---\nstatus: {status}\nupdated: 2026-10-03\ntrees:\n  - path: {tree}\n");
+        fs::create_dir_all(workspaces.join(id)).unwrap();
+        let text = format!(
+            "---\nstatus: concluded\nupdated: 2026-10-03\ntrees:\n  - path: /t/{id}\n{closes}"
+        );
         fs::write(quests.join(id).join("README.md"), text).unwrap();
     };
-    readme("DEF456", "active", "/t/kept");
-    readme("GHI789", "concluded", "/t/spent");
-    let nobody = |_: u32, _: f64| false;
-    let rests = (None, &Parks::default());
-    let unheld = disk_guard::workspaces::unheld_trees(&records, &quests, rests, nobody);
+    readme("GHI789", "---\n");
+    readme("MNO345", "");
+    let read = Quests::read(&quests);
     assert_eq!(
-        unheld,
-        Vec::<PathBuf>::new(),
-        "a going quest's tree is kept"
+        finished_trees(&read),
+        [PathBuf::from("/t/GHI789")],
+        "only the quest that read whole ends its tree"
     );
-    let spent = disk_guard::workspaces::finished_trees(&quests);
-    assert_eq!(spent, [PathBuf::from("/t/spent")], "a quest over's tree");
-    // A workspace's quest is read the same way, so the two agree on
-    // which quest is over.
-    let workspaces = root.path().join("workspaces");
-    fs::create_dir_all(workspaces.join("DEF456")).unwrap();
-    fs::create_dir_all(workspaces.join("GHI789")).unwrap();
-    let mut over: Vec<(PathBuf, bool)> = find(&workspaces, &quests)
-        .iter()
-        .map(|found| (found.path.clone(), disk_guard::workspaces::over(found)))
+    let over: Vec<PathBuf> = find(&workspaces, &quests)
+        .into_iter()
+        .map(|found| found.path)
         .collect();
-    over.sort();
-    let both = [
-        (workspaces.join("DEF456"), false),
-        (workspaces.join("GHI789"), true),
-    ];
-    assert_eq!(over, both, "as a workspace's quest reads");
+    assert_eq!(
+        over,
+        [workspaces.join("GHI789")],
+        "and only its workspace is read as a quest's"
+    );
 }
 
 #[test]
@@ -381,13 +448,7 @@ fn a_tree_is_held_while_a_hosts_roster_holds_its_session() {
     )
     .unwrap();
     let running = |_: u32, _: f64| false;
-    let mut over = disk_guard::workspaces::unheld_trees(
-        &records,
-        &quests,
-        (Some(&rosters), &Parks::default()),
-        running,
-    );
-    over.sort();
+    let over = unheld(&records, &quests, Some(&rosters), running);
     assert_eq!(
         over,
         ["/t/ended", "/t/unsaid"].map(PathBuf::from),
@@ -470,9 +531,7 @@ fn a_parked_quests_tree_is_over_once_its_holders_have_ended() {
     listing("QEST-20261002-CCC333", "bench", "held");
     listing("QEST-20261002-DDD444", "queued", "queued");
     let running = |pid: u32, started: f64| pid == 100 && (started - 1_000.0).abs() <= 2.0;
-    let mut over =
-        disk_guard::workspaces::unheld_trees(&records, &quests, (None, &Parks::default()), running);
-    over.sort();
+    let over = unheld(&records, &quests, None, running);
     assert_eq!(
         over,
         ["/t/bench", "/t/someday"].map(PathBuf::from),
@@ -518,8 +577,8 @@ fn a_quests_trees_are_over_once_none_of_its_sessions_lives() {
     listing("QEST-20261002-FFF666", "active", &["unworked"]);
     // 100 runs as the process that started at tick 500; 200 is gone.
     let alive = |pid: u32, ticks: u64| pid == 100 && ticks == 500;
-    let over = disk_guard::workspaces::idle_trees(
-        &quests,
+    let over = idle_trees(
+        &Quests::read(&quests),
         &sessions,
         (None, &Parks::default()),
         "this",
@@ -573,8 +632,8 @@ fn a_quest_a_hosts_roster_holds_is_worked_on_while_its_host_is_down() {
         "QEST-20261002-BBB222",
         "status: active\ntrees:\n  - path: /t/ended\n",
     );
-    let over = disk_guard::workspaces::idle_trees(
-        &quests,
+    let over = idle_trees(
+        &Quests::read(&quests),
         &sessions,
         (Some(&rosters), &Parks::default()),
         "this",
@@ -596,8 +655,8 @@ fn with_no_session_records_no_quest_is_idle() {
         "QEST-20261002-AAA111",
         "status: active\ntrees:\n  - path: /t/a\n",
     );
-    let over = disk_guard::workspaces::idle_trees(
-        &quests,
+    let over = idle_trees(
+        &Quests::read(&quests),
         &root.path().join("absent"),
         (None, &Parks::default()),
         "this",

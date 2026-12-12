@@ -10,6 +10,11 @@
 //! read at the round's base, the last main the net called good, so a
 //! change can't thin the list that judges it.
 //!
+//! Each such folder is a row of `FOLDERS`, with a list of its own, and
+//! each is judged alone: a round owes a folder's gate only where that
+//! folder moved, by that folder's list, and says each by its folder's
+//! name. A round that moved two owes both, and is good only past both.
+//!
 //! A listed check the head doesn't have, or that no longer evaluates
 //! there, is a refusal said with its name. None goes on behind the
 //! round, and no quarantine entry excuses one, whole or by subtest.
@@ -28,38 +33,65 @@ use serde_json::json;
 use super::{Changed, Outcome, World, pr_of};
 use crate::state::{State, now, short};
 
-/// The folder that lands by its own gate.
-pub const FOLDER: &str = "mycelium/";
+/// A folder that lands by its own gate.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Folder {
+    /// Its path from the repository's top, ending in a slash.
+    pub folder: &'static str,
+    /// The list of the checks the net owes its gate, in the repository.
+    pub list: &'static str,
+}
 
-/// The list of the checks the net owes that gate, in the repository.
-pub const LIST: &str = "tools/merge-net/mycelium-gate.txt";
+/// The folders that land by their own gates, a row each.
+pub const FOLDERS: &[Folder] = &[
+    Folder {
+        folder: "mycelium/",
+        list: "tools/merge-net/mycelium-gate.txt",
+    },
+    Folder {
+        folder: "harness/",
+        list: "tools/merge-net/harness-gate.txt",
+    },
+];
 
-/// What a round owes the folder's gate.
-#[derive(Debug, Default)]
-pub(super) struct Due {
-    /// The base whose list names it, none where nothing is owed.
-    since: Option<String>,
+/// What a round owes one folder's gate.
+#[derive(Debug)]
+struct Due {
+    /// The folder that moved, and its list.
+    of: Folder,
+    /// The base whose list names it.
+    since: String,
     /// The listed checks the head has, which the round runs itself.
     checks: Vec<String>,
     /// The listed names the head has no check of, or can't evaluate.
     absent: Vec<String>,
 }
 
-impl Due {
+/// What a round owes the gates of the folders that moved, one for each
+/// that owes anything.
+#[derive(Debug, Default)]
+pub(super) struct Owed(Vec<Due>);
+
+impl Owed {
     /// Whether `check` is one the round owes, so it runs in the round
     /// and no quarantine entry excuses it.
     pub(super) fn names(&self, check: &str) -> bool {
-        self.checks.iter().any(|owed| owed == check)
+        self.checks().any(|owed| owed == check)
     }
 
     /// `tests` with the owed checks the head has, each once.
     pub(super) fn beside(&self, mut tests: Vec<String>) -> Vec<String> {
-        for check in &self.checks {
+        for check in self.checks() {
             if !tests.contains(check) {
                 tests.push(check.clone());
             }
         }
         tests
+    }
+
+    /// Each check owed to any folder's gate, as often as it is listed.
+    fn checks(&self) -> impl Iterator<Item = &String> {
+        self.0.iter().flat_map(|due| &due.checks)
     }
 }
 
@@ -85,6 +117,17 @@ impl Gate {
     pub(super) fn base_after<'a>(self, base: &'a str, head: &'a str) -> &'a str {
         if self == Self::Passed { head } else { base }
     }
+
+    /// How a round stands with two folders' gates, by how it stands
+    /// with each: refused where either refuses, and waiting where one
+    /// waits and neither refuses.
+    fn with(self, other: Self) -> Self {
+        match (self, other) {
+            (Self::Refused, _) | (_, Self::Refused) => Self::Refused,
+            (Self::Waiting, _) | (_, Self::Waiting) => Self::Waiting,
+            (Self::Passed, Self::Passed) => Self::Passed,
+        }
+    }
 }
 
 /// The names a list holds: one a line, a `#` beginning a comment.
@@ -103,27 +146,44 @@ fn spelt_as_a_check(name: &str) -> bool {
     name.chars().all(fits)
 }
 
-/// What the round comparing `base` with `head` owes the folder's gate:
-/// nothing where no file under the folder differs between them. A base
-/// that holds no list, or one naming nothing, owes nothing, and says so.
+/// What the round comparing `base` with `head` owes the gates of the
+/// folders that moved between them, each by its own list.
 pub(super) fn owed(
     world: &dyn World,
     state: &State,
     changed: &Changed,
-    (base, head): (&str, &str),
-) -> Result<Due, String> {
-    if !world.moved_under(base, head, FOLDER)? {
-        return Ok(Due::default());
+    between: (&str, &str),
+) -> Result<Owed, String> {
+    let mut dues = Vec::new();
+    for folder in FOLDERS {
+        dues.extend(owed_to(*folder, world, state, changed, between)?);
     }
-    let names = world.text_at(base, LIST)?.map(|list| named(&list));
+    Ok(Owed(dues))
+}
+
+/// What the round comparing `base` with `head` owes one folder's gate:
+/// nothing where no file under the folder differs between them. A base
+/// that holds no list, or one naming nothing, owes nothing, and says so.
+fn owed_to(
+    of: Folder,
+    world: &dyn World,
+    state: &State,
+    changed: &Changed,
+    (base, head): (&str, &str),
+) -> Result<Option<Due>, String> {
+    let Folder { folder, list } = of;
+    if !world.moved_under(base, head, folder)? {
+        return Ok(None);
+    }
+    let names = world.text_at(base, list)?.map(|list| named(&list));
     let Some(names) = names.filter(|names| !names.is_empty()) else {
         state.say(&format!(
-            "{FOLDER} moved since {}, whose {LIST} is absent or names no check, so the net \
+            "{folder} moved since {}, whose {list} is absent or names no check, so the net \
              owes its gate nothing at {}",
             short(base),
             short(head)
         ));
-        return Ok(Due::default());
+        return Ok(None);
     };
     // One that moved is there; one that no longer evaluates isn't; the
     // rest are asked of a builder at once, since each ask alone is an
@@ -141,11 +201,12 @@ pub(super) fn owed(
     };
     let there = |name: &String| moved(name) || (asked.contains(name) && !lacks.contains(name));
     let (checks, absent) = names.into_iter().partition(there);
-    Ok(Due {
-        since: Some(base.to_owned()),
+    Ok(Some(Due {
+        of,
+        since: base.to_owned(),
         checks,
         absent,
-    })
+    }))
 }
 
 /// Why an owed check that ended as `outcome` at `head` is no pass of
@@ -170,20 +231,39 @@ fn unpassed(
 }
 
 /// Settle what the round at `head` owed, by how each test it `ran` ended:
-/// how it stands with the folder's gate, and so whether the head may be
-/// the next round's base. Each owed check that is no pass is said with
-/// its name and why, and is a finding of its own, but one no builder
-/// took yet, which the round tries again.
+/// how it stands with every folder's gate, and so whether the head may
+/// be the next round's base. Each folder is settled alone and said by
+/// its own name.
 pub(super) fn settle(
+    world: &dyn World,
+    state: &State,
+    owed: &Owed,
+    head: &str,
+    ended: (&[String], &[Outcome]),
+) -> Result<Gate, String> {
+    let mut gate = Gate::Passed;
+    for due in &owed.0 {
+        gate = gate.with(settle_one(world, state, due, head, ended)?);
+    }
+    Ok(gate)
+}
+
+/// Settle what the round at `head` owed one folder's gate. Each owed
+/// check that is no pass is said with its name and why, and is a
+/// finding of its own, but one no builder took yet, which the round
+/// tries again.
+fn settle_one(
     world: &dyn World,
     state: &State,
     owed: &Due,
     head: &str,
     (ran, outcomes): (&[String], &[Outcome]),
 ) -> Result<Gate, String> {
-    let Some(since) = &owed.since else {
-        return Ok(Gate::Passed);
-    };
+    let Due {
+        of: Folder { folder, list },
+        since,
+        ..
+    } = owed;
     let ended_as = |check: &String| {
         let at = ran.iter().position(|test| test == check)?;
         outcomes.get(at).copied()
@@ -200,7 +280,7 @@ pub(super) fn settle(
     let wanting: Vec<(&String, &str, bool)> = absent.chain(ran).collect();
     if wanting.is_empty() {
         state.say(&format!(
-            "{} passed each of the {} checks {FOLDER}'s gate is owed by {}'s {LIST}",
+            "{} passed each of the {} checks {folder}'s gate is owed by {}'s {list}",
             short(head),
             owed.checks.len(),
             short(since)
@@ -212,7 +292,7 @@ pub(super) fn settle(
         .map(|(check, why, _)| format!("{check} {why}"))
         .collect();
     state.say(&format!(
-        "not calling {} good: {FOLDER} moved since {}, whose {LIST} names checks with no \
+        "not calling {} good: {folder} moved since {}, whose {list} names checks with no \
          pass there: {}",
         short(head),
         short(since),
@@ -235,4 +315,69 @@ pub(super) fn settle(
         }
     }
     Ok(gate)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Gate::{self, Passed, Refused, Waiting};
+    use super::{Due, FOLDERS, Owed};
+
+    /// What a round owes the gate of the folder in row `row`, by a list
+    /// naming each of `checks`, all of which the head has.
+    fn due(row: usize, checks: &str) -> Due {
+        Due {
+            of: FOLDERS[row],
+            since: "s".to_owned(),
+            checks: checks.split(' ').map(str::to_owned).collect(),
+            absent: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_check_two_lists_name_is_handed_to_the_round_once() {
+        // The round gives each name it is handed a place among its
+        // attempts, so one handed twice would take two and be met twice
+        // as the round settles, for one check that runs once.
+        let owed = Owed(vec![due(0, "gate-a gate-b"), due(1, "gate-b gate-c")]);
+        assert_eq!(
+            owed.beside(vec!["vm-a".to_owned(), "gate-a".to_owned()]),
+            ["vm-a", "gate-a", "gate-b", "gate-c"],
+            "the round wasn't handed its own tests and then each owed check once"
+        );
+    }
+
+    #[test]
+    fn two_gates_fold_to_the_worse_of_the_two_whichever_comes_first() {
+        // Every pair, both ways round: a row that waits never hides one
+        // that refuses, and a row that passed never hides either.
+        let folds: [(Gate, Gate, Gate); 9] = [
+            (Passed, Passed, Passed),
+            (Passed, Waiting, Waiting),
+            (Passed, Refused, Refused),
+            (Waiting, Passed, Waiting),
+            (Waiting, Waiting, Waiting),
+            (Waiting, Refused, Refused),
+            (Refused, Passed, Refused),
+            (Refused, Waiting, Refused),
+            (Refused, Refused, Refused),
+        ];
+        for (first, second, both) in folds {
+            assert_eq!(
+                first.with(second),
+                both,
+                "{first:?} with {second:?} didn't fold to {both:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn only_a_passed_gate_makes_the_head_the_next_base() {
+        for (gate, next) in [(Passed, "head"), (Waiting, "base"), (Refused, "base")] {
+            assert_eq!(
+                gate.base_after("base", "head"),
+                next,
+                "a round whose gate {gate:?} didn't compare the next main with {next}"
+            );
+        }
+    }
 }

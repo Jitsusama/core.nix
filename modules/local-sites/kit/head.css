@@ -8,8 +8,8 @@
    Before the kit's head each page drew its own, five eyebrows and five
    ledes in five faces. A page to read stacks them on one
    centre axis; an interface starts them on its gutter's edge. A site may
-   still turn a part to its own world (forage's cap for a glyph, murmurs'
-   bird) after this sheet, but never reorders them or draws one apart.
+   still turn a part to its own world (forage's cap for a glyph) after
+   this sheet, but never reorders them or draws one apart.
 
    Every part is read only inside .page-head: the pages already use
    .standing, .glyph and .lede for their own heads, so linking this
@@ -30,8 +30,8 @@
   text-align: start;
 }
 
-/* An interface composed on one centre axis, as the home and murmurs are,
-   keeps its head on it: the page marks its head data-axis="centre". The
+/* An interface composed on one centre axis, as the home and the disk's
+   page are, keeps its head on it: the page marks its head data-axis="centre". The
    home opening so is what Joel loved of it (rulings.md, What He's Loved). */
 :root[data-kind="interface"] .page-head[data-axis="centre"] {
   align-items: center;
@@ -78,7 +78,7 @@
    state is said by its shape and its words, never by colour alone. It takes
    no tap, so it's as tall as its words. Only the kit's dot, a span, is drawn
    here: a site that turns the glyph to its own world draws it as an svg
-   (murmurs' bird) and styles it itself. */
+   (forage's cap) and styles it itself. */
 .page-head .standing {
   display: inline-flex;
   flex-wrap: wrap;

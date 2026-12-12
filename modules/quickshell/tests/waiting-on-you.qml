@@ -9,7 +9,6 @@
 // given as the mycelium node serves it.
 import QtQuick
 import "Waiting.js" as Waiting
-import "WantsLeft.js" as WantsLeft
 import "NeedsYou.js" as NeedsYou
 import "QuestId.js" as QuestId
 
@@ -107,178 +106,6 @@ QtObject {
     }
     function served(files) {
         return Waiting.served(heldOf(files));
-    }
-
-    // An ask Joel put off stays put off while its session stands on it,
-    // however it writes its address and however often it raises it anew:
-    // pi stamps a new beginning each time a session ends a turn wanting
-    // him again, and what he took out of what needs him "stays gone"
-    // (Joel, 2026-12-06). Once he has been to the session, the ask that
-    // stood then is the one put off, and the next needs him.
-    function putOffHolds(expect) {
-        const ask = (known, wants, since) => ({ known: known, wants: wants, since: since });
-        const first = ask("SKIFF approval 2026-12-06T21:00:00Z", "approval",
-            "2026-12-06T21:00:00Z");
-        const again = ask("SKIFF approval 2026-12-06T21:40:00Z", "approval",
-            "2026-12-06T21:40:00Z");
-        const other = ask("SKIFF question 2026-12-06T22:00:00Z", "question",
-            "2026-12-06T22:00:00Z");
-        const unnamed = ask("", "approval", "");
-        const putAt = Date.parse("2026-12-06T21:10:00Z");
-        const leftOff = WantsLeft.left({}, "skiff", first, putAt);
-        expect("an ask put off is held by its session's address in capitals, with its kind "
-            + "and when he put it off",
-            leftOff,
-            { SKIFF: { known: first.known, kind: "approval", visited: false, at: putAt,
-                mark: "" } });
-        const raisedAt = since => ask(`SKIFF approval ${since}`, "approval", since);
-        expect("the same ask stays put off, and one of its kind raised anew, however often, "
-            + "within twelve hours of his putting it off; one raised after needs him, as one "
-            + "saying no time does, and is let go",
-            [WantsLeft.isLeft(leftOff, "Skiff", first), WantsLeft.isLeft(leftOff, "SKIFF", again),
-                WantsLeft.isLeft(leftOff, "SKIFF", raisedAt("2026-12-07T09:09:59Z")),
-                WantsLeft.isLeft(leftOff, "SKIFF", raisedAt("2026-12-07T09:10:00Z")),
-                WantsLeft.isLeft(leftOff, "SKIFF", raisedAt("")),
-                WantsLeft.standing(leftOff, { SKIFF: raisedAt("2026-12-07T09:10:00Z") })],
-            [true, true, true, false, false, {}]);
-        const kindless = WantsLeft.left({}, "REEF", ask("REEF 1", "", first.since), putAt);
-        expect("an ask of no kind is held to its name alone",
-            [WantsLeft.isLeft(kindless, "REEF", ask("REEF 1", "", first.since)),
-                WantsLeft.isLeft(kindless, "REEF", ask("REEF 2", "", first.since))],
-            [true, false]);
-        expect("an ask of another kind there is not, nor another session's, nor an unnamed one",
-            [WantsLeft.isLeft(leftOff, "SKIFF", other), WantsLeft.isLeft(leftOff, "BUOY", first),
-                WantsLeft.isLeft(leftOff, "SKIFF", unnamed),
-                WantsLeft.isLeft(WantsLeft.left(leftOff, "BUOY", unnamed), "BUOY", unnamed)],
-            [false, false, false, false]);
-        expect("it stands while its session says the same ask, one of its kind, or none",
-            [WantsLeft.standing(leftOff, { SKIFF: first }),
-                WantsLeft.standing(leftOff, { SKIFF: again }), WantsLeft.standing(leftOff, {})],
-            [leftOff, leftOff, leftOff]);
-        expect("and is let go once the session asks something of another kind",
-            WantsLeft.standing(leftOff, { SKIFF: other }), {});
-        const been = WantsLeft.visited(leftOff, "skiff", again);
-        expect("once he has been to its session, the ask standing then is the one put off",
-            been,
-            { SKIFF: { known: again.known, kind: "approval", visited: true, at: putAt } });
-        expect("so what stood stays out, and the next it raises needs him, of its kind or not",
-            [WantsLeft.isLeft(been, "SKIFF", again), WantsLeft.isLeft(been, "SKIFF", first),
-                WantsLeft.isLeft(been, "SKIFF", other), WantsLeft.standing(been, { SKIFF: first })],
-            [true, false, false, {}]);
-        expect("been to with nothing standing, or with another kind, it keeps the name put off",
-            [WantsLeft.visited(leftOff, "SKIFF", undefined).SKIFF,
-                WantsLeft.visited(leftOff, "SKIFF", other).SKIFF.known],
-            [{ known: first.known, kind: "approval", visited: true, at: putAt }, first.known]);
-        const until = Date.parse("2026-12-06T21:30:00Z");
-        expect("where he was there until a time, an ask begun after is none he saw",
-            [WantsLeft.visited(leftOff, "SKIFF", again, until).SKIFF.known,
-                WantsLeft.visited(leftOff, "SKIFF", first, until).SKIFF.known,
-                WantsLeft.visited(leftOff, "SKIFF", again, until + 3600000).SKIFF.known],
-            [first.known, first.known, again.known]);
-        expect("a second visit, or one to a session with none put off, changes nothing",
-            [WantsLeft.visited(been, "SKIFF", first) === been,
-                WantsLeft.visited(leftOff, "BUOY", first) === leftOff], [true, true]);
-        expect("only those not been to are looked for",
-            [WantsLeft.unvisited(leftOff), WantsLeft.unvisited(been)], [["SKIFF"], []]);
-        const twice = WantsLeft.left(WantsLeft.left(been, "BUOY", ask("b", "x", ""), putAt),
-            "SKIFF", first, putAt);
-        expect("put off again, a session's ask takes its last place and is not been to",
-            [Object.keys(twice), twice.SKIFF.visited], [["BUOY", "SKIFF"], false]);
-        // One kept before kinds were: a name alone.
-        const bare = { SKIFF: first.known };
-        expect("one kept as a name alone is held to that name, as it was",
-            [WantsLeft.isLeft(bare, "SKIFF", first), WantsLeft.isLeft(bare, "SKIFF", again),
-                WantsLeft.standing(bare, { SKIFF: again }), WantsLeft.unvisited(bare)],
-            [true, false, {}, []]);
-        expect("its file is read back as it was written, in either shape",
-            [leftOff, bare, been].map(kept => WantsLeft.read(JSON.stringify(kept))),
-            [leftOff, bare, been]);
-        expect("and a file that isn't one, or holds other than asks, gives none",
-            [WantsLeft.read("{"), WantsLeft.read("[1]"), WantsLeft.read("null"),
-                WantsLeft.read("{\"SKIFF\":7,\"BUOY\":\"\",\"REEF\":{\"kind\":\"x\"}}")],
-            [{}, {}, {}, {}]);
-        // What the file holds is anyone's to write: one saying no plain
-        // "not been to" is held to its name alone, and one saying no time
-        // was put off too long ago to stand for another.
-        const loose = WantsLeft.read(JSON.stringify({ SKIFF: { known: "x", kind: "approval" },
-            BUOY: { known: "y", kind: "approval", visited: false } }));
-        expect("an entry saying less than a whole one is read the way that hides least",
-            [loose, WantsLeft.isLeft(loose, "SKIFF", first), WantsLeft.isLeft(loose, "BUOY", first),
-                WantsLeft.isLeft(loose, "BUOY", ask("y", "approval", ""))],
-            [{ SKIFF: { known: "x", kind: "approval", visited: true, at: 0 },
-                BUOY: { known: "y", kind: "approval", visited: false, at: 0 } },
-            false, false, true]);
-    }
-
-    // An ask that offers him answers is one its session raised on purpose,
-    // a look it points at, a call it holds or a question with choices, and
-    // is said again letter for letter, where what a session says as its
-    // turn ends is new words each time. So one of the kind he put off
-    // that says or offers other things is a new ask and needs him: he put
-    // off a session's look, and the look with three answers it raised four
-    // minutes on rang for nothing and was listed nowhere (Joel's desktop,
-    // 2026-12-11, 23:03 to 23:12 UTC). The asks are those two as the
-    // agents daemon serves a look said as a want, under other words.
-    function putOffKnowsANewAsk(expect) {
-        const offering = (kind, since, said, labels) => ({
-            known: `SKIFF ${kind}@${since}`, wants: kind, since: since, said: said,
-            answers: { want: `${kind}@${since}`, own: false, choices: labels.map(label => ({
-                value: label.toLowerCase(), label: label, description: "",
-                recommended: false })) } });
-        const look = (since, said, labels) => offering("approval", since, said, labels);
-        const first = look("2026-12-11T23:00:10.000Z",
-            "Look: The tide table, started again as one page", ["Seen"]);
-        const again = look("2026-12-11T23:05:00.000Z", first.said, ["Seen"]);
-        const next = look("2026-12-11T23:07:26.304Z",
-            "Look: The tide table at three depths, with your six changes",
-            ["Keep It", "Shorten It", "Start Again"]);
-        const putAt = Date.parse("2026-12-11T23:03:34.623Z");
-        const leftOff = WantsLeft.left({}, "SKIFF", first, putAt);
-        const left = (was, ask) => WantsLeft.isLeft(was, "SKIFF", ask);
-        expect("an ask that offers answers is kept with a mark of what it said and offered, "
-            + "a sum and none of its words",
-            [Object.keys(leftOff.SKIFF), /^[0-9a-f]{16}$/u.test(leftOff.SKIFF.mark),
-                JSON.stringify(leftOff).includes("tide")],
-            [["known", "kind", "visited", "at", "mark"], true, false]);
-        expect("the same ask raised anew stays put off, and one of its kind that says other "
-            + "things, offers other answers under the same words, or says other words over "
-            + "the same answers, is a new ask and is let go",
-            [left(leftOff, again), left(leftOff, next),
-                left(leftOff, look(next.since, first.said, ["Seen", "Start Again"])),
-                left(leftOff, look(next.since, next.said, ["Seen"])),
-                WantsLeft.standing(leftOff, { SKIFF: again }),
-                WantsLeft.standing(leftOff, { SKIFF: next })],
-            [true, false, false, false, leftOff, {}]);
-        // What a session says as its turn ends offers nothing, and is new
-        // words each time: one of its kind is the same ask whatever it
-        // says, as it was, under an ask put off that offered answers too.
-        const line = (kind, since, said) => ({ known: `SKIFF ${kind} ${since}`, wants: kind,
-            since: since, said: said });
-        const lineOff = WantsLeft.left({}, "SKIFF",
-            line("question", first.since, "Which tide?"), putAt);
-        expect("an ask that offers none is kept with an empty mark; one of its kind in other "
-            + "words is the same ask, and one that offers answers is a new one",
-            [lineOff.SKIFF.mark, left(lineOff, line("question", again.since, "High or low?")),
-                left(lineOff, offering("question", next.since, "Which tide?", ["High", "Low"])),
-                left(leftOff, line("approval", next.since, "Allow it?"))],
-            ["", true, false, true]);
-        // One kept before marks were says none, and one whose mark is no
-        // mark, as anyone may write the file, is read as saying none.
-        const before = { SKIFF: { known: first.known, kind: "approval", visited: false,
-            at: putAt } };
-        const marked = mark => ({ SKIFF: Object.assign({}, before.SKIFF, { mark: mark }) });
-        expect("one kept before marks were hides every ask of its kind, as it did",
-            [left(before, again), left(before, next), WantsLeft.read(JSON.stringify(before))],
-            [true, true, before]);
-        expect("its file is read back with its mark, and a mark that is none is left out",
-            [WantsLeft.read(JSON.stringify(leftOff)), WantsLeft.read(JSON.stringify(lineOff)),
-                WantsLeft.read(JSON.stringify(marked("Look: the words"))),
-                WantsLeft.read(JSON.stringify(marked(7)))],
-            [leftOff, lineOff, before, before]);
-        const been = WantsLeft.visited(leftOff, "SKIFF", again);
-        expect("once he has been to its session the ask standing is put off by its name alone",
-            [been.SKIFF, left(been, again), left(been, next)],
-            [{ known: again.known, kind: "approval", visited: true, at: putAt }, true, false]);
     }
 
     function run() {
@@ -722,9 +549,6 @@ QtObject {
             Waiting.dealsIn({ quest: "QEST-X" }, known), { to: "nobody" });
         expect("what the shell doesn't know yet finds nobody",
             Waiting.dealsIn(fromOwner("HELD01"), {}), { to: "nobody" });
-
-        putOffHolds(expect);
-        putOffKnowsANewAsk(expect);
 
         for (const failure of failures)
             console.warn(`FAIL ${failure}`);

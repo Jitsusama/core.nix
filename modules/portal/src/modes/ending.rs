@@ -103,14 +103,14 @@ mod tests {
     #[test]
     fn d_d_asks_to_end_the_chosen_row_or_a_count_of_rows_and_closes_nothing() {
         let mut modes = over_the_list();
-        // The first d waits for the second, and the line says so.
+        // The first d waits for the second, and nothing is said of it.
         assert_eq!(pressed(&mut modes, &[letter('d')]), []);
-        assert_eq!(noted(&modes), ["d"]);
+        assert_eq!(noted(&modes), [""; 0], "a d that waits was said");
         assert_eq!(pressed(&mut modes, &[letter('d')]), [Does::End(1)]);
         assert!(!modes.asks_an_end(), "the keys asked before the window");
         // A count before it is that many rows, from the chosen one.
         assert_eq!(pressed(&mut modes, &[letter('3'), letter('d')]), []);
-        assert_eq!(noted(&modes), ["3d"]);
+        assert_eq!(noted(&modes), [""; 0], "3 d that waits was said");
         assert_eq!(pressed(&mut modes, &[letter('d')]), [Does::End(3)]);
         // A d whose pair never comes ends nothing: another key after
         // it is said not to be here, and Escape lets it go.
@@ -118,7 +118,12 @@ mod tests {
         assert_eq!(noted(&modes), ["d j not here", "i types", ":q closes"]);
         let let_go = [letter('d'), key(KeyCode::Esc, NONE), letter('d')];
         assert_eq!(pressed(&mut modes, &let_go), []);
-        assert_eq!(noted(&modes), ["d"], "Escape kept the first d waiting");
+        assert_eq!(noted(&modes), [""; 0], "the d after Escape was said");
+        assert_eq!(
+            pressed(&mut modes, &[letter('d')]),
+            [Does::End(1)],
+            "Escape kept the first d waiting"
+        );
     }
 
     #[test]

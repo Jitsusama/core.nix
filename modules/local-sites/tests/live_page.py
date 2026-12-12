@@ -177,7 +177,6 @@ PHONE, DESK = SIZES[0][0], SIZES[-1][0]
 # Code left the list when it was redrawn as one outline, the first page to wear that look.
 _DISK = frozenset({EXPLAINS, HEAD_TALL, EDGES})
 _FORAGE = frozenset({EXPLAINS, TWICE, HEAD_TALL, EDGES, BAND})
-_MURMURS = frozenset({EXPLAINS, HEAD_TALL, EDGES, BAND})
 _SYSTEM = frozenset({EXPLAINS, TWICE, HEAD_TALL, EDGES, BOX})
 AT_REST_STILL: dict[str, dict[int, frozenset[str]]] = {
     # The home: its title is centred, and at a desk's width starts where its rows do.
@@ -187,8 +186,6 @@ AT_REST_STILL: dict[str, dict[int, frozenset[str]]] = {
     "mycelium": {PHONE: frozenset({TWICE, HEAD_TALL}), DESK: frozenset({TWICE})},
     "network": {PHONE: frozenset({BOX}), DESK: frozenset({BOX})},
     "system": {PHONE: _SYSTEM, DESK: _SYSTEM},
-    # Murmurs, as its test mounts it.
-    "web": {PHONE: _MURMURS, DESK: _MURMURS},
 }
 # A rule a page breaks only at times, which it may show and doesn't owe, so its test is
 # neither red by the clock nor excused for good. The network's drawing sets how long ago

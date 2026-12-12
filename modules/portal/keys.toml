@@ -60,6 +60,29 @@ chord = "Shift+Escape"
 does = "Send the cell Escape, which cancels what pi is doing"
 group = "cells"
 
+# pi's own key to paste, which reads the clipboard of the machine pi
+# runs on. Over a cell on another machine that is one he never copied
+# to, so there the portal reads the clipboard where he is and hands the
+# cell what it holds; over a cell on this machine, and through ssh, the
+# key is the cell's as it always was. The keys stay the cell's.
+[[key]]
+chord = "Ctrl+V"
+does = "Paste what is copied here into the cell, wherever it runs"
+when = "while the cell has the keys"
+group = "cells"
+
+# The key a program stops itself at, to be woken by the shell it runs
+# under; pi binds it so. A session in a cell runs under no shell, so
+# one stopped there shows a blank screen that echoes what is typed,
+# and no key wakes it (a cell was found so on 12 December 2026). The
+# key is sent to no cell, and the row under the bar says why. The
+# keys stay the cell's.
+[[key]]
+chord = "Ctrl+Z"
+does = "Nothing: it would stop the session, and nothing here wakes one"
+when = "while the cell has the keys"
+group = "cells"
+
 [[key]]
 chord = "i"
 does = "Give the keys to the cell"
@@ -790,6 +813,14 @@ group = "selecting"
 [[key]]
 chord = "g x"
 does = "Open what the look he came to this cell for points at"
+group = "cells"
+
+# Vim's own key for which file he is in: the cell's name, its address,
+# how many lines it holds and how far down them his cursor is. The
+# key language names no act for it, so the row names none.
+[[key]]
+chord = "Ctrl+G"
+does = "Say which cell this is, and how far down its lines"
 group = "cells"
 
 [[key]]

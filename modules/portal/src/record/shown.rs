@@ -9,8 +9,13 @@
 //! the screen parts as a cell's does (`outline`): what Joel typed
 //! stands on the sunken ground, each thing he sent a box of its own
 //! with a row of the ground above and below its words, as pi pads
-//! one. What was said in his place is a row each on that ground,
-//! muted, and what the model wrote stands on the plain ground.
+//! one. What was said in his place is a row each, muted, on a
+//! faint tint of that ink and not on his ground as pi draws it: a
+//! session hears a hundred peers for each thing he says, and on
+//! his ground their rows buried the words he looks for. The sunken
+//! rows of a page are his alone. It is a ground all the same, so
+//! those rows fold as boxes do and name no answer in the outline;
+//! what the model wrote stands on the plain ground.
 //!
 //! A tool it called is one row on the ground pi tints a call's box
 //! with, its name strong and bold as pi titles one, and one that
@@ -50,6 +55,16 @@
 //! taken off with nothing to write there, it would leave rows of
 //! nothing under a page that may never gain another.
 //!
+//! A page written whole over what stood is one update of the
+//! screen's, from its clearing to its last row: the window looks at
+//! a screen as it is drawn, and found a talk half drawn again, with
+//! his rows not there yet and the talk before them where its end
+//! will be. A screen that knows no such update draws it as it comes.
+//! The window's own holds one no longer than 150 ms from where it
+//! begins and no more than 2 MiB of it, and draws the rest as it
+//! comes: a page longer than that, or slower to cross, is seen half
+//! drawn from there on.
+//!
 //! Long because how each kind of line is drawn is tested here
 //! beside it, a row's bytes being all a case can hold it to.
 //!
@@ -64,7 +79,7 @@ use crossterm::queue;
 use crossterm::style::{
     Attribute, Color, Print, ResetColor, SetAttribute, SetBackgroundColor, SetForegroundColor,
 };
-use crossterm::terminal::{Clear, ClearType};
+use crossterm::terminal::{BeginSynchronizedUpdate, Clear, ClearType, EndSynchronizedUpdate};
 use terminal_kit::layout::{cut, one_line};
 
 use super::broken::{Piece, broken, fitted};
@@ -77,6 +92,10 @@ use crate::theme::Theme;
 pub struct Inks {
     /// The ground under what was typed to the session.
     pub sunken: Color,
+    /// The ground under what was said to it in his place: a tint of
+    /// the muted ink over the window's own ground, and his ground
+    /// where the theme gives no two colours to mix.
+    pub heard: Color,
     pub muted: Color,
     pub alert: Color,
     /// A heading's ink.
@@ -123,9 +142,16 @@ fn tinted(ink: Color, under: Color, hundredths: u16) -> Color {
 
 impl Inks {
     pub fn of(theme: &Theme) -> Self {
+        let sunken = theme.ink("sunken");
+        let muted = theme.ink("muted");
+        let heard = match tinted(muted, theme.ink("background"), 6) {
+            Color::Reset => sunken,
+            tint => tint,
+        };
         Self {
-            sunken: theme.ink("sunken"),
-            muted: theme.ink("muted"),
+            sunken,
+            heard,
+            muted,
             alert: theme.ink("alert"),
             strong: theme.ink("strong"),
             rule: theme.ink("rule"),
@@ -134,6 +160,21 @@ impl Inks {
             refused: tinted(theme.ink("alert"), theme.ink("background"), 12),
         }
     }
+
+    /// Inks a case tells apart by their numbers in what was
+    /// written, the one set for every case of a record's pages.
+    #[cfg(test)]
+    pub(super) const NUMBERED: Self = Self {
+        sunken: Color::AnsiValue(8),
+        heard: Color::AnsiValue(236),
+        muted: Color::AnsiValue(7),
+        alert: Color::AnsiValue(1),
+        strong: Color::AnsiValue(15),
+        rule: Color::AnsiValue(2),
+        code: Color::AnsiValue(10),
+        called: Color::AnsiValue(22),
+        refused: Color::AnsiValue(52),
+    };
 }
 
 /// The lines that stand together with no row between them.
@@ -251,7 +292,7 @@ impl Shown {
         }
         if clears {
             let (all, scrolled) = (Clear(ClearType::All), Clear(ClearType::Purge));
-            queue!(out, MoveTo(0, 0), all, scrolled)?;
+            queue!(out, BeginSynchronizedUpdate, MoveTo(0, 0), all, scrolled)?;
         }
         self.rows += rows(&drawn);
         let foot = page.foot();
@@ -259,6 +300,9 @@ impl Shown {
             drawn = self.footed(foot, drawn, inks)?;
         }
         out.write_all(&drawn)?;
+        if clears {
+            queue!(out, EndSynchronizedUpdate)?;
+        }
         out.flush()
     }
 
@@ -491,7 +535,8 @@ pub(super) fn row(
     out: &mut impl Write,
 ) -> io::Result<()> {
     let ground = match kind {
-        Kind::Person | Kind::Heard => Some(inks.sunken),
+        Kind::Person => Some(inks.sunken),
+        Kind::Heard => Some(inks.heard),
         Kind::Tool => Some(inks.called),
         Kind::Failed => Some(inks.refused),
         Kind::Model | Kind::Compacted | Kind::Missing => None,
@@ -587,16 +632,7 @@ mod tests {
     use super::*;
     use crate::wrote::{replied, typed};
 
-    const INKS: Inks = Inks {
-        sunken: Color::AnsiValue(8),
-        muted: Color::AnsiValue(7),
-        alert: Color::AnsiValue(1),
-        strong: Color::AnsiValue(15),
-        rule: Color::AnsiValue(2),
-        code: Color::AnsiValue(10),
-        called: Color::AnsiValue(22),
-        refused: Color::AnsiValue(52),
-    };
+    const INKS: Inks = Inks::NUMBERED;
 
     /// What a terminal is written of `page` after what `shown` has
     /// been written already.
@@ -630,8 +666,17 @@ mod tests {
     /// The row of his ground above his words and below them.
     const PAD: &str = "\u{1b}[48;5;8m  \u{1b}[K\u{1b}[0m\u{1b}[0m\r\n";
 
-    /// What clears the terminal and all that scrolled off it.
-    const CLEARED: &str = "\u{1b}[1;1H\u{1b}[2J\u{1b}[3J";
+    /// What clears the terminal and all that scrolled off it, for
+    /// the few rows a page waits under.
+    const WIPED: &str = "\u{1b}[1;1H\u{1b}[2J\u{1b}[3J";
+
+    /// What begins the one update a page written whole over what
+    /// stood is, and clears the terminal as `WIPED` does.
+    const CLEARED: &str = "\u{1b}[?2026h\u{1b}[1;1H\u{1b}[2J\u{1b}[3J";
+
+    /// What ends the one update a page written whole over what
+    /// stood is, after its last row.
+    const AT_ONCE: &str = "\u{1b}[?2026l";
 
     #[test]
     fn each_kind_of_line_is_a_row_drawn_as_pi_draws_its_kind() {
@@ -660,7 +705,7 @@ mod tests {
         let rows = [
             format!("{PAD}\u{1b}[48;5;8m Run the gate \u{1b}[K{END}{PAD}"),
             "\r\n".to_owned(),
-            "\u{1b}[48;5;8m\u{1b}[38;5;7m [Automated message, no human input: carry on] "
+            "\u{1b}[48;5;236m\u{1b}[38;5;7m [Automated message, no human input: carry on] "
                 .to_owned(),
             format!("\u{1b}[K{END}"),
             "\r\n".to_owned(),
@@ -716,7 +761,8 @@ mod tests {
             "\r\n".to_owned(),
             format!("{PAD}{}{PAD}", his("And say how it went")),
             "\r\n".to_owned(),
-            format!("\u{1b}[48;5;8m\u{1b}[38;5;7m [Automated message, no… \u{1b}[K{END}"),
+            // What was said in his place has a ground, and not his.
+            format!("\u{1b}[48;5;236m\u{1b}[38;5;7m [Automated message, no… \u{1b}[K{END}"),
             "\r\n".to_owned(),
             "\u{1b}[48;5;22m\u{1b}[38;5;7m \u{1b}[1m\u{1b}[38;5;15mbash".to_owned(),
             format!("\u{1b}[38;5;7m\u{1b}[22m make the whole gate… \u{1b}[K{END}"),
@@ -739,6 +785,53 @@ mod tests {
         let tint = tinted(mixed(green), mixed(ground), 10);
         assert_eq!(tint, mixed((0x18, 0x29, 0x20)), "a tenth of the green");
         assert_eq!(tinted(Color::DarkGreen, mixed(ground), 10), Color::Reset);
+        // What was said in his place stands on a fainter tint of the
+        // muted ink, and on his ground where there is none to mix.
+        let muted = mixed((0xb7, 0xb6, 0x9d));
+        let roles = [("muted", muted), ("background", mixed(ground))];
+        let heard = Inks::of(&Theme::of(&roles, &[])).heard;
+        assert_eq!(heard, mixed((0x1b, 0x25, 0x20)), "six hundredths of it");
+        let sixteen = Inks::of(&Theme::of(&[("sunken", Color::DarkGrey)], &[]));
+        assert_eq!(sixteen.heard, Color::DarkGrey, "his ground");
+    }
+
+    #[test]
+    fn what_was_said_in_his_place_folds_with_what_it_follows_and_names_no_answer() {
+        let made = json!({"type": "toolCall", "name": "bash", "arguments": {"command": "make"}});
+        let call = json!({"type": "message", "id": "e5",
+            "message": {"role": "assistant", "content": [made]}});
+        let entries = [
+            typed("e1", "Run the gate"),
+            typed("e2", "[Automated message, no human input: one]"),
+            typed("e3", "[Automated message, no human input: two]"),
+            replied("e4", "I ran it."),
+            call,
+            typed("e6", "[Automated message, no human input: three]"),
+            replied("e7", "It passed."),
+            typed("e8", "Thanks"),
+            replied("e9", "Welcome."),
+        ];
+        let mut shown = Shown::default();
+        shown.to(Some(20));
+        let read = written(&mut shown, &page(&entries), &INKS);
+        // The window parts a screen by its rows' grounds: a heard
+        // line on the plain ground would read as an answer, and
+        // name the part of the page that is the answer after it.
+        let screen = crate::written::screen(&read);
+        let parts = crate::outline::of(&screen);
+        let said: Vec<(&str, usize)> = parts
+            .iter()
+            .map(|part| (part.says.as_str(), part.boxes.len()))
+            .collect();
+        let folded = [
+            ("+-- 6 lines: Run the gate", 2),
+            ("I ran it.", 0),
+            ("+-- 3 lines: bash make", 2),
+            ("It passed.", 0),
+            ("+-- 3 lines: Thanks", 1),
+            ("Welcome.", 0),
+        ];
+        assert_eq!(said, folded, "each part and the boxes it folds");
     }
 
     #[test]
@@ -829,7 +922,7 @@ mod tests {
         // He went back to his first words and the model answered
         // them anew: the answer written before is no line now.
         talk.take(&follows("e3", "e1", "assistant", "It failed.").to_string());
-        let whole = format!("{CLEARED}{first}\r\n It failed.{END}");
+        let whole = format!("{CLEARED}{first}\r\n It failed.{END}{AT_ONCE}");
         assert_eq!(written(&mut shown, &talk, &INKS), whole, "the page whole");
         assert_eq!(written(&mut shown, &talk, &INKS), "", "nothing new again");
     }
@@ -868,7 +961,7 @@ mod tests {
         // nothing stands there to be taken off.
         shown.to(Some(61));
         let again = written(&mut shown, &talk, &INKS);
-        let whole = format!("{CLEARED}{}{foot}", rows(1, 2));
+        let whole = format!("{CLEARED}{}{foot}{AT_ONCE}", rows(1, 2));
         assert_eq!(again, whole, "written anew");
         talk.comes_whole(false);
         let read = format!("{off}{}", rows(3, 5));
@@ -972,19 +1065,20 @@ mod tests {
         assert_eq!(waited(&mut shown, &asking), "", "into a pipe, nothing");
         shown.to(Some(40));
         let row = waited(&mut shown, &asking);
-        let alone = !row.starts_with(CLEARED) && row.contains(" asking the node");
+        let alone = !row.starts_with(WIPED) && row.contains(" asking the node");
         assert!(
             alone && row.matches("\r\n").count() == 1,
             "the row: {row:?}"
         );
         let why = "kestrel refused the entries: its node was given no reader of entries";
         let rows = waited(&mut shown, &["no record", "", why]);
-        assert!(rows.starts_with(CLEARED), "over the first: {rows:?}");
+        assert!(rows.starts_with(WIPED), "over the first: {rows:?}");
         assert_eq!(rows.matches("\r\n").count(), 4, "its rows: {rows:?}");
         assert!(rows.contains("reader of entries"), "cut short: {rows:?}");
         let first = written(&mut shown, &talk, &INKS);
         let took = first.starts_with(CLEARED) && first.contains(" reply 1");
         assert!(took, "the page in its place: {first:?}");
+        assert!(first.ends_with(AT_ONCE), "its update left open: {first:?}");
         assert_eq!(written(&mut shown, &talk, &INKS), "", "cleared once");
     }
 
@@ -1016,7 +1110,7 @@ mod tests {
         );
         // One more would scroll the count off: the page is cut again.
         talk.take(&said(14).to_string());
-        let again = format!("{CLEARED}{}{}", before("7"), rows(8, 14));
+        let again = format!("{CLEARED}{}{}{AT_ONCE}", before("7"), rows(8, 14));
         assert_eq!(written(&mut shown, &talk, &INKS), again, "cut again");
         // Told nothing of what's kept, every row is written.
         let whole = written(&mut Shown::default(), &talk, &INKS);

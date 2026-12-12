@@ -25,7 +25,6 @@ let
     Home = import ./home-source.nix + "/index.html";
     Machines = ../system/site/index.html;
     Map = ../mycelium/site/index.html;
-    Murmurs = ../mycelium/murmurs/index.html;
     Network = ../net/site/index.html;
   };
 
