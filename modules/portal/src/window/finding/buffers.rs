@@ -81,7 +81,7 @@ impl<Out: Write> Window<Out> {
     /// cells a buffer is made from.
     pub(in crate::window) fn buffer(&mut self, does: Does) {
         match does {
-            Does::Along { back } => self.along(back),
+            Does::Along { back, times } => self.along(back, times),
             Does::Edge { last } => self.edge(last),
             Does::Named(said) => self.named(&said),
             Does::Numbered(number, by) if self.buffers.numbered(number).is_none() => {
@@ -453,23 +453,26 @@ impl<Out: Write> Window<Out> {
     /// passed over. Run again with nothing else of his done between,
     /// it goes on from a buffer that couldn't be opened, so that one
     /// keeps him from none past it. The keys stay the window's, as
-    /// his editor's mode is kept from one buffer to the next.
-    fn along(&mut self, back: bool) {
+    /// his editor's mode is kept from one buffer to the next. With
+    /// a count it goes that many, and stays, saying nothing, where
+    /// they come round to the buffer shown, as his editor does.
+    fn along(&mut self, back: bool, times: u32) {
         // What the leader's n couldn't open is no place of this
         // command's to go on from: he is still on the cell shown.
         if self.by != By::Along {
             self.passed.clear();
         }
-        let round = self.buffers.round(&self.cell.address, back);
+        let Some(round) = self.buffers.stepped(&self.cell.address, back, times) else {
+            return;
+        };
+        let waits = round.first().map(|address| (*address).to_owned());
         let next = round
             .into_iter()
             .filter(|address| !self.passed.iter().any(|passed| passed == address))
             .find_map(|address| cells::at(&self.held, address));
         // With none of the others up, the next of them is waited
         // for where it may only be yet to come up.
-        let round = self.buffers.round(&self.cell.address, back);
-        let waited = round.first().filter(|_| next.is_none() && self.coming_up());
-        let waited = waited.map(|address| (*address).to_owned());
+        let waited = waits.filter(|_| next.is_none() && self.coming_up());
         if let Some(said) = waited.and_then(|address| self.no_cell(&address)) {
             self.opens_none(&parts(&said));
             return;
