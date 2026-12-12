@@ -18,6 +18,7 @@ use super::*;
 
 mod asked;
 mod looks;
+mod real;
 mod tells;
 
 /// A day's swap peaks, as the account's guard keeps them.
@@ -291,93 +292,6 @@ fn it_says_it_is_ready_once_its_socket_answers_and_nothing_where_it_cant_listen(
         "a socket that can't be listened on fails the start"
     );
     assert_eq!(String::from_utf8_lossy(&said), "", "it said ready unserved");
-}
-
-#[test]
-fn a_record_is_what_the_command_answers_less_its_path_with_its_key_and_when_it_was_read() {
-    let served = Served::disks(&[]);
-    served.set(|set| set.used = None);
-    let disk = served.root.path();
-    let before = cli::account_answer(&served.env, disk).expect("the command answers");
-    let records = served.listed();
-    let after = cli::account_answer(&served.env, disk).expect("the command answers again");
-    let [record] = records.as_slice() else {
-        panic!("one disk served is one record, not {records:?}");
-    };
-    let fields = |said: &Value| -> BTreeSet<String> {
-        said.as_object()
-            .expect("an account is an object")
-            .keys()
-            .cloned()
-            .collect()
-    };
-    // Of a disk nothing was counted on, the command names one place,
-    // the disk's own path, which the record's key says, and its schema,
-    // which a record of another shape doesn't claim. A field the
-    // command comes to answer fails here until `told` names how it's
-    // told, or this case names it as left out. The schema is the one
-    // the table was written against: under another, a field may mean
-    // something else by the same name, which no list of names shows.
-    assert_eq!(
-        before["schema"], "disk-guard.account/2",
-        "the command's schema moved: read src/serve/told.rs against what each field \
-         means now, then name the new schema here"
-    );
-    let mut wanted = fields(&before);
-    for untold in ["path", "schema"] {
-        assert!(
-            wanted.remove(untold),
-            "the command no longer says its {untold}"
-        );
-    }
-    wanted.extend(["key", "kind", "read_at", "budgets_unread"].map(str::to_owned));
-    assert_eq!(
-        fields(record),
-        wanted,
-        "the record's fields aren't the command's less its path and schema, whether its \
-         budgets were read and the daemon's three"
-    );
-    // Every case of this binary makes and drops its folder on the one
-    // filesystem, so what the disk holds moves between any two reads,
-    // and a page written and a page dropped cancel out between the
-    // command's two while the record's, read between them, differs:
-    // on 11 December `divided_bytes` did. The sizes that follow the
-    // disk's use are held by the cases over a fixed answer; here each
-    // other field is held to the command's where the command said it
-    // the same before and after. A count's notes are told as how many
-    // they are.
-    let (before, after) = (
-        told::told(&before, &told::ACCOUNT),
-        told::told(&after, &told::ACCOUNT),
-    );
-    let moves = [
-        "free_bytes",
-        "used_bytes",
-        "divided_bytes",
-        "uncounted_bytes",
-        "lines",
-    ];
-    for (name, said) in before.as_object().expect("an account is an object") {
-        if after[name] == *said && !moves.contains(&name.as_str()) {
-            assert_eq!(&record[name], said, "{name} isn't as the command says it");
-        }
-    }
-    assert_eq!(
-        (&record["size_bytes"], &record["count_notes"]),
-        (&before["size_bytes"], &json!(0)),
-        "the disk's size isn't the command's, or the notes of no count aren't none"
-    );
-    assert_eq!(
-        (&record["key"], &record["kind"], &record["read_at"]),
-        (&json!(served.key()), &json!("disk-account"), &json!(100.0)),
-        "the record's own fields aren't its key, its kind and when it was read"
-    );
-    assert!(
-        DOMAIN
-            .kinds
-            .contains(&record["kind"].as_str().unwrap_or("")),
-        "the record's kind is none the domain declares"
-    );
 }
 
 #[test]
