@@ -31,6 +31,9 @@ let
       "two"
     ];
   };
+  # Whether a commit dates this tree. One it doesn't names its own
+  # build at no date, so its kit says none and a key refuses it.
+  coreDated = builtins.isInt (self.lastModified or null) && self.lastModified >= 1700000000;
   # Each word a unit can say of itself by which systemd has another
   # unit's stop or start stop it, or stops it once nothing wants it
   # (systemd.unit(5)); `RequiresMountsFor` is among them, requiring
@@ -3229,7 +3232,8 @@ onLinux {
         && !alsoBeside
         && keyAlone
         && keyUnnamed
-        && !keyNamed
+        # Core's named build says a commit only where one dates the tree.
+        && keyNamed == !coreDated
         && !noKey
         && keyUndated
         && !keyDated
@@ -3984,7 +3988,6 @@ onLinux {
           }
         )
       );
-      coreDated = builtins.isInt (self.lastModified or null) && self.lastModified >= 1700000000;
       refused = !(builtins.tryEval (kitOf 1900000000 null 1800000000000)).success;
       reads = lib.all (line: lib.elem line (lockedLines "facts/kit.rs")) [
         "    fn made_at(root: &Path) -> Option<i64> {"
