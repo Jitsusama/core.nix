@@ -30,6 +30,10 @@
 //! session merges core for every other, and most of its notes say
 //! nothing: on 12 December, read as landings that gave him nothing,
 //! they laid 52 in a row to it, of some 75 it merged in the day.
+//! Passed over, a session that never says is held to no rule, so the
+//! hour counts the day's unsaid landings beside the rule, never judged,
+//! and names the sessions with the most, and `cadence landed` lists
+//! each session's.
 //!
 //! Whose a change was that one session merged for another is known only
 //! where the merger says. Nothing read here names who opened a pull
@@ -68,6 +72,13 @@ use crate::mesh::{Mesh, stamped_at};
 
 /// The measure's key.
 pub const KEY: &str = "landings-nothing-to-see";
+
+/// The key of the count of landings that didn't say what they gave him.
+pub const UNSAID: &str = "landings-unsaid";
+
+/// What sets a run's length and session apart from its changes, on its
+/// line. No session's address holds it.
+const ITS_CHANGES: &str = ": ";
 
 /// The most landings in a row that may give him nothing, by his rule.
 pub const IN_A_ROW: usize = 2;
@@ -407,8 +418,9 @@ pub fn read(mesh: &Mesh, now: i64) -> Result<Vec<Landing>, String> {
     Ok(landings(notes, (now - SINCE) * 1000))
 }
 
-/// What one session landed since the last that gave him something to
-/// see, newest first.
+/// Some of what one session landed, newest first: its run since the last
+/// that gave him something to see, or those that didn't say what they
+/// gave him.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Run {
     pub by: String,
@@ -431,15 +443,15 @@ impl Run {
         }
     }
 
+    /// The run's length and whose it is, without its changes.
+    fn whose(&self) -> String {
+        format!("{} in a row by {}", self.changes.len(), self.by)
+    }
+
     /// The run as the card names it: its length, whose it is, and its
     /// changes.
     fn line(&self) -> String {
-        format!(
-            "{} in a row by {}: {}",
-            self.changes.len(),
-            self.by,
-            self.named()
-        )
+        format!("{}{ITS_CHANGES}{}", self.whose(), self.named())
     }
 }
 
@@ -476,9 +488,34 @@ pub fn runs(landings: &[Landing]) -> Vec<Run> {
     runs
 }
 
+/// Each session's landings that didn't say what they gave him, newest
+/// first, the session with the most first. His rule passes each over, so
+/// these are what it can't see.
+#[must_use]
+pub fn unsaid_by(landings: &[Landing]) -> Vec<Run> {
+    let mut by: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for landing in landings.iter().rev().filter(|one| !one.gave.said()) {
+        by.entry(landing.by.as_str())
+            .or_default()
+            .push(landing.change.clone());
+    }
+    let mut unsaid: Vec<Run> = by
+        .into_iter()
+        .map(|(by, changes)| Run {
+            by: by.to_owned(),
+            changes,
+        })
+        .collect();
+    // Sorting is stable, so sessions with as many stay by session.
+    unsaid.sort_by_key(|run| std::cmp::Reverse(run.changes.len()));
+    unsaid
+}
+
 /// Whom the measure `m` lays its figure to, where it is this one: each
 /// run past his rule as its length and its session, `3 in a row by WHO`,
 /// without its changes, for the lines of the card that name the drag.
+/// A measure holds what is behind it only as the lines the card shows,
+/// so each is read back from its run's line, as [`Run::line`] wrote it.
 #[must_use]
 pub fn laid_to(m: &Measure) -> Vec<String> {
     if m.key != KEY {
@@ -487,7 +524,7 @@ pub fn laid_to(m: &Measure) -> Vec<String> {
     m.behind
         .iter()
         .map(|run| {
-            run.split_once(": ")
+            run.split_once(ITS_CHANGES)
                 .map_or(run.as_str(), |(whose, _)| whose)
         })
         .map(str::to_owned)
@@ -517,14 +554,42 @@ pub fn in_a_row(landings: &[Landing], owner: &str) -> Measure {
     }
 }
 
-/// The measure as the hour reads it from the mesh at `now`, unjudged and
-/// saying why where the mesh couldn't be read, so an hour that read
-/// nothing closes no ask as back in.
+/// How many of the day's landings didn't say what they gave him, never
+/// judged, with each session's count behind it, the most first. His rule
+/// passes these over, so a session none of whose landings say is in no
+/// run: this is where the hour shows it.
 #[must_use]
-pub fn measure(mesh: &Mesh, now: i64, owner: &str) -> Measure {
+pub fn didnt_say(landings: &[Landing], owner: &str) -> Measure {
+    let unsaid = unsaid_by(landings);
+    Measure {
+        now: count(unsaid.iter().map(|run| run.changes.len()).sum()),
+        behind: unsaid
+            .iter()
+            .map(|run| format!("{} by {}", run.changes.len(), run.by))
+            .collect(),
+        ..Measure::unjudged(
+            UNSAID,
+            Class::Ship,
+            "landings in the last day that didn't say what they gave Joel, which his rule \
+             passes over"
+                .to_owned(),
+            owner,
+        )
+    }
+}
+
+/// The two measures as the hour reads them from the mesh at `now`: his
+/// rule, and the landings it passed over. Each is unjudged and says why
+/// where the mesh couldn't be read, so an hour that read nothing closes
+/// no ask as back in.
+#[must_use]
+pub fn measures(mesh: &Mesh, now: i64, owner: &str) -> [Measure; 2] {
     match read(mesh, now) {
-        Ok(landed) => in_a_row(&landed, owner),
-        Err(why) => unread(in_a_row(&[], owner), &why),
+        Ok(landed) => [in_a_row(&landed, owner), didnt_say(&landed, owner)],
+        Err(why) => [
+            unread(in_a_row(&[], owner), &why),
+            unread(didnt_say(&[], owner), &why),
+        ],
     }
 }
 

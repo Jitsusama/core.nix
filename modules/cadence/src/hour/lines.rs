@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 
 use super::measures::{
     BY_CLASS, Class, HELD_BY_A_HOLD, Measure, PAINS_OPEN, SAID_FIXED, SAID_NONE, heavy, queues,
-    rounds, ruled, spent, uncarried, wear, wifi,
+    rounds, ruled, spent, to_see, uncarried, wear, wifi,
 };
 use super::owing::RULED_HOURLY;
 
@@ -71,7 +71,10 @@ fn line(m: &Measure) -> String {
 /// is shown for; and the heavy runs started here, since a run left out
 /// as sent elsewhere, or one an hour couldn't judge, is shown for that
 /// to be read. So is each class of the sessions' count, never judged,
-/// since the classes are what that count is shown for. So is what is
+/// since the classes are what that count is shown for. So are the
+/// sessions whose landings didn't say what they gave him, the most
+/// first, never judged: his rule on landings passes those over, so here
+/// is where a session that never says is seen. So is what is
 /// behind his open pains once their count
 /// is judged, each on a line of its own and none counted away, since
 /// each is a thing of its own kind: the cells that left a pain
@@ -87,8 +90,8 @@ fn behind(m: &Measure) -> Vec<String> {
         return m.behind.iter().map(|line| format!("  {line}")).collect();
     }
     let pains = m.key == PAINS_OPEN && m.target.is_some();
-    let named_within =
-        pains || [rounds::KEY, wifi::KEY, heavy::KEY, BY_CLASS].contains(&m.key.as_str());
+    let named_within = pains
+        || [rounds::KEY, wifi::KEY, heavy::KEY, BY_CLASS, to_see::UNSAID].contains(&m.key.as_str());
     if matches!(m.class, Class::Miss | Class::Clean)
         || (m.past().is_none() && !named_within)
         || m.behind.is_empty()
@@ -393,6 +396,22 @@ mod tests {
                 .map(String::as_str),
             Some("  on a, 2 of 3 minutes held; on b"),
             "the access points the video class was held on went off the card"
+        );
+    }
+
+    #[test]
+    fn the_sessions_whose_landings_didnt_say_are_named_unjudged() {
+        let by = ["54 by GATE01", "5 by A", "4 by B", "2 by C", "1 by D"];
+        let mut unsaid = measure(Class::Ship, 66.0, &by);
+        unsaid.key = to_see::UNSAID.to_owned();
+        unsaid.target = None;
+        assert_eq!(
+            shown_lines(Class::Ship, &[&unsaid]),
+            [
+                "· merges the net reverted: 66, unjudged",
+                "  54 by GATE01; 5 by A; 4 by B; and 2 more",
+            ],
+            "the sessions whose landings his rule passed over went off the card"
         );
     }
 

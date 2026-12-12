@@ -203,6 +203,7 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
         measures::BY_CLASS,
         measures::uncarried::OPEN_WORK,
         measures::uncarried::ASKS,
+        measures::to_see::UNSAID,
     ];
     // One shown and never judged is left out of the fall's counts unless
     // it was in them from the first hour kept: a new one in neither list

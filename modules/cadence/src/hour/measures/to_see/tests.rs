@@ -364,18 +364,16 @@ fn a_merge_whose_note_doesnt_say_what_it_gave_him_is_unsaid_until_who_landed_it_
     let later = mesh("GATE01", "core.nix#9", None, false);
     let says = "GATE01, landing note: WRITER1 landed core.nix#9. For the person: \"A key \
                 opens the list\".";
-    // A session that wrote to the merger of a change before it landed,
-    // as a steward asks its writer of it, says nothing of it after.
-    let asked = "STEWARD1 to GATE01: his words on core.nix#7, will you answer?";
+    // A session that didn't land a change says nothing of it after.
     let claims = "STEWARD1 landed core.nix#7. For the person: \"A word\".";
-    let landed = all([
-        note(-5, "STEWARD1", asked),
+    let notes = [
         note(0, "GATE01", &quiet),
         note(1, "GATE01", &plumbing),
         note(2, "GATE01", &later),
         note(3, "GATE01", says),
         note(4, "STEWARD1", claims),
-    ]);
+    ];
+    let landed = all(notes);
     assert_eq!(
         landed,
         [
@@ -385,13 +383,87 @@ fn a_merge_whose_note_doesnt_say_what_it_gave_him_is_unsaid_until_who_landed_it_
         ],
         "a merge the mesh's note says nothing of wasn't kept as unsaid, apart from one \
          it says gave him nothing; what its merger said of one later wasn't taken; or \
-         a session that only wrote to the merger about one was read as its writer"
+         a session that didn't land one was taken at its word of it"
     );
-    let m = in_a_row(&landed, "OWNER");
+    let run = |changes: &[&str]| Run {
+        by: "GATE01".to_owned(),
+        changes: changes.iter().map(|&change| change.to_owned()).collect(),
+    };
     assert_eq!(
-        (m.now, m.behind),
-        (1.0, Vec::new()),
+        runs(&landed),
+        [run(&["core.nix#8"])],
         "a merge that didn't say what it gave him was counted in its merger's run"
+    );
+    // Its merger saying later that it gave him nothing puts it in the run.
+    let owns = "GATE01 landed core.nix#7. For the person: none.";
+    let owned = all(notes.into_iter().chain([note(5, "GATE01", owns)]));
+    assert_eq!(
+        (owned.first(), runs(&owned)),
+        (
+            Some(&landing(0, "GATE01", "core.nix#7", None)),
+            vec![run(&["core.nix#8", "core.nix#7"])]
+        ),
+        "a merge its merger later said gave him nothing stayed unsaid, or out of the run"
+    );
+}
+
+// Passed over by his rule, a session none of whose landings say what
+// they gave him is in no run, so the hour counts them where it is seen.
+#[test]
+fn the_landings_that_didnt_say_are_counted_by_session_and_never_judged() {
+    let landed = [
+        unsaid(1, "QUIET01", "core.nix#1"),
+        landing(2, "GATE01", "core.nix#2", None),
+        unsaid(3, "WRITER1", "harness#3"),
+        unsaid(4, "QUIET01", "core.nix#4"),
+        landing(5, "WRITER1", "core.nix#5", Some("A page")),
+        unsaid(6, "GATE01", "mycelium#6"),
+        unsaid(7, "QUIET01", "harness#7"),
+    ];
+    let run = |by: &str, changes: &[&str]| Run {
+        by: by.to_owned(),
+        changes: changes.iter().map(|&change| change.to_owned()).collect(),
+    };
+    assert_eq!(
+        unsaid_by(&landed),
+        [
+            run("QUIET01", &["harness#7", "core.nix#4", "core.nix#1"]),
+            run("GATE01", &["mycelium#6"]),
+            run("WRITER1", &["harness#3"]),
+        ],
+        "the landings that didn't say weren't each session's, newest first, the session \
+         with the most first; or one that said was among them"
+    );
+    let m = didnt_say(&landed, "OWNER");
+    assert_eq!(
+        (
+            m.key.as_str(),
+            m.class,
+            m.now,
+            m.target,
+            m.owner.as_str(),
+            m.behind
+        ),
+        (
+            UNSAID,
+            Class::Ship,
+            5.0,
+            None,
+            "OWNER",
+            vec![
+                "3 by QUIET01".to_owned(),
+                "1 by GATE01".to_owned(),
+                "1 by WRITER1".to_owned()
+            ],
+        ),
+        "the hour didn't count the landings his rule passed over, unjudged, each \
+         session's behind the count"
+    );
+    let none = didnt_say(&landed[1..2], "OWNER");
+    assert_eq!(
+        (none.now, none.target, none.behind),
+        (0.0, None, Vec::new()),
+        "a day whose landings each said was counted as holding some that didn't"
     );
 }
 
@@ -523,11 +595,18 @@ fn the_days_landings_are_read_from_the_mesh_on_disk_and_a_mesh_unread_is_said() 
          one landed before the day was read as landed within it, or one that didn't \
          say what it gave him wasn't kept as unsaid"
     );
-    let m = measure(&there, now, "OWNER");
+    let [m, passed] = measures(&there, now, "OWNER");
     assert_eq!(
-        (m.now, m.target),
-        (1.0, Some(2.0)),
-        "the hour's measure wasn't the run read from the mesh"
+        (
+            m.now,
+            m.target,
+            passed.key.as_str(),
+            passed.now,
+            passed.behind
+        ),
+        (1.0, Some(2.0), UNSAID, 1.0, vec!["1 by WRITER1".to_owned()]),
+        "the hour's measures weren't the run read from the mesh and the landing his rule \
+         passed over"
     );
     let gone = Mesh {
         root: root.join("nowhere"),
@@ -536,10 +615,11 @@ fn the_days_landings_are_read_from_the_mesh_on_disk_and_a_mesh_unread_is_said() 
         read(&gone, now).is_err(),
         "a mesh whose messages can't be listed read as a day with no landings"
     );
-    let unread = measure(&gone, now, "OWNER");
-    assert!(
-        unread.target.is_none() && unread.says.contains("(unread: "),
-        "a mesh unread was judged as no landings: {}",
-        unread.says
-    );
+    for unread in measures(&gone, now, "OWNER") {
+        assert!(
+            unread.target.is_none() && unread.says.contains("(unread: "),
+            "a mesh unread was judged as no landings, or as none that didn't say: {}",
+            unread.says
+        );
+    }
 }

@@ -10,6 +10,7 @@ const NOON: i64 = (TEN + 120 * MINUTE) / 1000;
 fn answer(landed: &[Landing]) -> Answer<'_> {
     Answer {
         runs: to_see::runs(landed),
+        unsaid: to_see::unsaid_by(landed),
         landed,
         now: NOON,
     }
@@ -48,19 +49,27 @@ fn the_look_lists_what_gave_him_something_then_each_run_that_gave_him_nothing() 
          first with what each gave and how long ago, or name each run that gave him \
          nothing and no session without one"
     );
-    // One more, merged with no word of what it gave him: counted apart,
-    // and no part of a run.
+    // Three more, merged with no word of what they gave him: counted
+    // apart, no part of a run, and named under whose they were.
     let mut quiet = landed.to_vec();
     quiet.push(unsaid(106, "GATE01", "core.nix#4"));
-    let mut with_quiet = lines;
-    "5 changes, 2 with something for you to see, 1 that didn't say; at most 2 in a row may \
+    quiet.push(unsaid(107, "OTHER1", "core.nix#5"));
+    quiet.push(unsaid(108, "GATE01", "core.nix#6"));
+    let mut with_quiet = lines.to_vec();
+    "7 changes, 2 with something for you to see, 3 that didn't say; at most 2 in a row may \
      give you none"
         .clone_into(&mut with_quiet[1]);
+    with_quiet.extend([
+        "SESSION  DIDN'T SAY  CHANGES".to_owned(),
+        format!("GATE01{}2  core.nix#6, core.nix#4", " ".repeat(12)),
+        format!("OTHER1{}1  core.nix#5", " ".repeat(12)),
+        String::new(),
+    ]);
     assert_eq!(
         said(&quiet),
         with_quiet.join("\n"),
-        "a landing that didn't say what it gave him wasn't counted apart, or was listed \
-         or put in a run"
+        "a landing that didn't say what it gave him wasn't counted apart, or was put in \
+         a run, or wasn't named under the session it was landed by"
     );
 }
 
@@ -87,6 +96,26 @@ fn the_look_says_so_where_nothing_landed_or_nothing_gave_him_anything() {
         said(&one),
         lines.join("\n"),
         "a day whose landings gave him nothing wasn't said as one, or its run not named"
+    );
+    // A day none of whose landings say isn't one that gave him nothing.
+    let quiet = [unsaid(119, "GATE01", "core.nix#2")];
+    let named = format!("GATE01{}1  core.nix#2", " ".repeat(12));
+    let lines = [
+        "Landed in the last day",
+        "1 change, 0 with something for you to see, 1 that didn't say; at most 2 in a row \
+         may give you none",
+        "",
+        "none of them said what it gave you",
+        "",
+        "SESSION  DIDN'T SAY  CHANGES",
+        named.as_str(),
+        "",
+    ];
+    assert_eq!(
+        said(&quiet),
+        lines.join("\n"),
+        "a day none of whose landings said what it gave him was said to have given him \
+         nothing, or its landings weren't named"
     );
 }
 

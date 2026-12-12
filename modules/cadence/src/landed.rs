@@ -55,6 +55,7 @@ pub fn run(context: &Context, mut args: impl Iterator<Item = String>) -> Result<
     };
     let answer = Answer {
         runs: to_see::runs(&landed),
+        unsaid: to_see::unsaid_by(&landed),
         landed: &landed,
         now,
     };
@@ -69,11 +70,13 @@ pub fn run(context: &Context, mut args: impl Iterator<Item = String>) -> Result<
 }
 
 /// What the look answers with: the landings, oldest first, each
-/// session's run of one or more, longest first, and when it was read, in
-/// seconds.
+/// session's run of one or more, longest first, each session's that
+/// didn't say what they gave him, the most first, and when it was read,
+/// in seconds.
 struct Answer<'a> {
     landed: &'a [Landing],
     runs: Vec<Run>,
+    unsaid: Vec<Run>,
     now: i64,
 }
 
@@ -131,7 +134,8 @@ impl Answer<'_> {
 
     /// The answer for a person: how many landed and how many gave him
     /// something; those that did, newest first, each with what it gave;
-    /// then each run of one or more that gave him nothing.
+    /// then each run of one or more that gave him nothing; then each
+    /// session's that didn't say, which are in no run.
     fn said(&self, pen: &Pen, room: Room) -> String {
         let title = pen.title("Landed in the last day");
         if self.landed.is_empty() {
@@ -152,10 +156,11 @@ impl Answer<'_> {
                 ])
             })
             .collect();
-        // One merged with no word of what it gave him is in no run and
-        // no row below, so it is counted here, where he reads how the
-        // day's changes split.
-        let unsaid = match self.landed.iter().filter(|one| !one.gave.said()).count() {
+        // One merged with no word of what it gave him is in no run, so
+        // it is counted here, where he reads how the day's changes
+        // split, and named last, under whose it was.
+        let quiet: usize = self.unsaid.iter().map(|run| run.changes.len()).sum();
+        let unsaid = match quiet {
             0 => String::new(),
             unsaid => format!(", {unsaid} that didn't say"),
         };
@@ -168,7 +173,9 @@ impl Answer<'_> {
                 gave.len()
             ),
         ];
-        let seen = if gave.is_empty() {
+        let seen = if quiet == self.landed.len() {
+            vec![pen.voice("none of them said what it gave you")]
+        } else if gave.is_empty() {
             vec![pen.voice("none of them gave you something to see")]
         } else {
             let columns = [
@@ -179,22 +186,27 @@ impl Answer<'_> {
             ];
             layout::table_in(&columns, &gave, pen, room, &[2, 1])
         };
-        let unseen: Vec<Vec<String>> = self
-            .runs
-            .iter()
-            .map(|run| vec![run.by.clone(), run.changes.len().to_string(), run.named()])
-            .collect();
-        let rows = if unseen.is_empty() {
-            Vec::new()
-        } else {
+        let by_session = |some: &[Run], counted: &'static str| {
+            let rows: Vec<Vec<String>> = some
+                .iter()
+                .map(|run| vec![run.by.clone(), run.changes.len().to_string(), run.named()])
+                .collect();
+            if rows.is_empty() {
+                return Vec::new();
+            }
             let columns = [
                 ("Session", Align::Left),
-                ("In a row", Align::Right),
+                (counted, Align::Right),
                 ("Changes", Align::Left),
             ];
-            layout::table_in(&columns, &unseen, pen, room, &[])
+            layout::table_in(&columns, &rows, pen, room, &[])
         };
-        layout::joined(vec![head, seen, rows])
+        layout::joined(vec![
+            head,
+            seen,
+            by_session(&self.runs, "In a row"),
+            by_session(&self.unsaid, "Didn't say"),
+        ])
     }
 }
 
