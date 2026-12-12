@@ -1967,7 +1967,7 @@ const HALF_BACK: Move = Move::Half { back: true };
 /// Ctrl (his journal of 2026-12-11 holds it ten times), which told
 /// nobody what he had pressed; it says so now only of a key no key
 /// map spells.
-fn named(key: &KeyEvent) -> String {
+pub(crate) fn named(key: &KeyEvent) -> String {
     let name = match key.code {
         KeyCode::Char(' ') => "Space".to_owned(),
         KeyCode::Char(letter) => letter.to_string(),
