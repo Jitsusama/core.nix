@@ -1051,7 +1051,7 @@ fn opened(path: &Path) -> Result<History, String> {
 }
 
 pub fn run(config: &Config) -> Result<(), String> {
-    // What only a start does, in steps said with the first pass to work.
+    // What only a start does, in steps said once its walk is done.
     let mut start = Steps::begun();
     let (_lock, history) = turned(config, &mut start)?;
     let (wake, inbox): (Sender<Wake>, Receiver<Wake>) = mpsc::channel();
@@ -1068,6 +1068,7 @@ pub fn run(config: &Config) -> Result<(), String> {
     let at = time::now();
     read_logs(&history, config, &mut walks, watches.as_deref(), at);
     start.ended("walk");
+    eprintln!("{}", start_line(&start));
     let mut start = Some(start);
     let mut writer = Writer::new();
     let mut desk = Buses::default();
@@ -1238,8 +1239,9 @@ fn repace(history: &History, feeds: &mut [Feed], pace: Pace, now: f64) -> Pace {
 
 /// The history, had in this start's turn: its lock waited for and, while
 /// a newer daemon keeps the history, that held through, as the step
-/// `turn`; then the history opened, brought to this shape where it was
-/// older, as the step `history`. Both are the `start`'s own steps.
+/// `turn`; then the history opened, waited for while another connection
+/// keeps it busy and brought to this shape where it was older, as the
+/// step `history`. Both are the `start`'s own steps.
 fn turned(config: &Config, start: &mut Steps) -> Result<(std::fs::File, History), String> {
     let by = Instant::now() + TURN;
     let lock = waited(&config.state, by)?;
@@ -1284,16 +1286,38 @@ fn journalled(steps: &Steps, start: Option<&Steps>) -> Duration {
     took
 }
 
+/// What the journal is told of a start once its walk of every log is
+/// done, before any pass: how long it took, and what each of its steps
+/// cost. It is said then, not with the first pass to work, so a start
+/// that is stopped in that pass, or whose passes all fail, has still said
+/// what its walk cost: those are the starts a memory limit bites.
+fn start_line(start: &Steps) -> String {
+    let took = start.last.at.saturating_duration_since(start.began.at);
+    format!(
+        "the start took {:.1} s before any pass: {}",
+        took.as_secs_f64(),
+        start.said(start.last.at)
+    )
+}
+
 /// How long the pass `steps` followed had taken at `now`, and what the
 /// journal is told of it, as `pass_line` says. `start` is what the daemon
 /// did before its first pass, where this is the first to work: how long
-/// ago that began, and its own steps, to their last and no further, since
-/// what came after them is the passes'.
+/// ago that began, and what lay between its last step and this pass's
+/// beginning, which is in no step of either: the feeds' set-up, and every
+/// pass that failed with the wait after it.
 fn timed(steps: &Steps, start: Option<&Steps>, now: Instant) -> (Duration, Option<String>) {
-    let took = now.saturating_duration_since(steps.began);
+    let took = now.saturating_duration_since(steps.began.at);
     let first = start.map(|start| {
-        let since = now.saturating_duration_since(start.began);
-        (since, start.said(start.last.at))
+        let between = Spent {
+            name: "between the start's walk and it",
+            took: steps.began.at.saturating_duration_since(start.last.at),
+            used: steps.began.used.since(start.last.used),
+        };
+        (
+            now.saturating_duration_since(start.began.at),
+            between.said(),
+        )
     });
     (took, pass_line(took, first, || steps.said(now)))
 }
@@ -1302,11 +1326,10 @@ fn timed(steps: &Steps, start: Option<&Steps>, now: Instant) -> (Duration, Optio
 /// of its `steps` cost: nothing of most. A pass that ran past the busiest
 /// wait is said, that being the most the pacing promises a warning is
 /// late by. So is the first pass to work after a start, however quick,
-/// `first` being how long after the start began it ended and what the
-/// start's own steps cost: a start walks every log and may wait its turn
-/// or bring the history to a new shape, none of it in a pass, and until
-/// that pass has written the status a daemon that keeps the history says
-/// nothing of itself. On 12 December three reads of a start at home could
+/// `first` being how long after the start began it ended and what lay
+/// between the start's last step and it: until that pass has written the
+/// status a daemon that keeps the history says nothing of itself but
+/// `start_line`. On 12 December three reads of a start at home could
 /// say only that its first pass took under two minutes, the journal
 /// holding nothing of it. The time is the daemon's own clock's, which
 /// stands still while the machine sleeps, so a start slept through reads
@@ -1318,13 +1341,13 @@ fn pass_line(
 ) -> Option<String> {
     let late = took > BUSIEST;
     let (mut said, before) = match first {
-        Some((since, start)) => (
+        Some((since, between)) => (
             format!(
-                "the first pass to work after the start ended {:.1} s after it and took {:.1} s",
+                "the first pass to work ended {:.1} s after the start began and took {:.1} s",
                 since.as_secs_f64(),
                 took.as_secs_f64()
             ),
-            format!("before it {start}; in it "),
+            format!("{between}; in it "),
         ),
         None if late => (
             format!("a pass took {:.1} s", took.as_secs_f64()),
@@ -1343,7 +1366,8 @@ fn pass_line(
     Some(said)
 }
 
-/// The steps of one pass as it goes, each with what it cost: its time, the
+/// The steps of one pass, or of a start, as it goes, each with what it
+/// cost: its time, the
 /// bytes its thread read, the faults its thread waited on, and the pages
 /// the daemon's service brought back from swap on the disk and from
 /// compressed memory. On 26 November passes took 136 to 1,284 s at a load
@@ -1358,7 +1382,7 @@ fn pass_line(
 /// are said apart; those come from the service's memory counts, the only
 /// place the kernel splits them, and so cover all its threads.
 pub struct Steps {
-    began: Instant,
+    began: Mark,
     last: Mark,
     spent: Vec<Spent>,
 }
@@ -1391,16 +1415,16 @@ struct Spent {
 }
 
 impl Steps {
-    /// A pass beginning now.
+    /// A pass, or a start, beginning now.
     #[must_use]
     pub fn begun() -> Self {
         Self::begun_at(Mark::now())
     }
 
-    /// A pass beginning at `mark`.
+    /// A pass, or a start, beginning at `mark`.
     fn begun_at(mark: Mark) -> Self {
         Self {
-            began: mark.at,
+            began: mark,
             last: mark,
             spent: Vec::new(),
         }
