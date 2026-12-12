@@ -129,6 +129,7 @@ mod hyphae;
 mod idle;
 mod joins;
 mod laying;
+mod looks;
 pub use hub::{
     Holder as HubHolder, KIND as HUB_KIND, holders as hub_holders, records as hub_records,
 };
@@ -499,13 +500,6 @@ const _: () = assert!(
 /// How often the node looks whether its machine leaves soon enough for its
 /// sessions to be told to hand over (`handover`).
 const LEAVING_EVERY: Duration = Duration::from_secs(60);
-
-/// How often at most the machine's processes are looked through for the
-/// fences its sessions show, as their presences change: each look reads
-/// below each pi where the kernel tells a process's children, and every
-/// process's status where it doesn't, and presences change many times a
-/// second.
-const FENCES_SEEN_EVERY: Duration = Duration::from_secs(2);
 
 /// The longest a session is held as being reopened by a start running
 /// here, relayed or asked of this node, that hasn't answered. One
@@ -7269,6 +7263,8 @@ struct Shared<S> {
     timings: Arc<crate::timings::Log>,
     /// The strictest fence each session here was seen to run in.
     fences: Arc<fences::Seen>,
+    /// The looks it takes at its sessions' processes, each held to a bound.
+    looks: Arc<looks::Looks>,
     /// The holds it remembers starting, each with its holder's process
     /// and the fence it was started in, where it tells of processes by
     /// its tools.
@@ -10790,6 +10786,7 @@ impl<S: Store> Shared<S> {
             processes: processes.into(),
             // Beside the carries it judges, so it needs no place of its own.
             fences: Arc::new(fences::Seen::at(carries.with_file_name("fences.json"))),
+            looks: Arc::new(looks::Looks::on(&hello.machine)),
             // Beside the carries too, its realm's own, in the node's state
             // and never among the holds.
             holders: Arc::new(fences::Holds::beside(&carries, &hello.realm)),
@@ -18357,12 +18354,11 @@ impl<S: Store> Shared<S> {
             self.hosts.clone(),
             self.logs.clone(),
         );
-        tokio::task::spawn_blocking(move || {
+        let look = move || {
             let owners = asker::proved(&claims, &processes, &hosts, &logs)?;
             asker::session_of(client, &processes, &owners)
-        })
-        .await
-        .map_err(|error| format!("who asks couldn't be told: {error}"))?
+        };
+        self.looks.answered("who asks", look).await
     }
 
     /// The quest `asked` runs for, kept in its record `started`: that of
@@ -18530,12 +18526,11 @@ impl<S: Store> Shared<S> {
             self.logs.clone(),
             Arc::clone(&self.spawners),
         );
-        tokio::task::spawn_blocking(move || {
+        let look = move || {
             let owners = asker::proved(&claims, &processes, &hosts, &logs)?;
             asker::session_alone(client, &processes, &owners, &claims, &hosts, &spawners)
-        })
-        .await
-        .map_err(|error| format!("who asks couldn't be told: {error}"))?
+        };
+        self.looks.answered("who asks", look).await
     }
 
     /// Refuses a reopening of `session` relayed here unless it ended on
@@ -18760,7 +18755,7 @@ impl<S: Store> Shared<S> {
             session.to_owned(),
         );
         let (holders, folder) = (Arc::clone(&self.holders), self.held.clone());
-        tokio::task::spawn_blocking(move || {
+        let look = move || {
             let shown = if matches!(processes.kernel(), Processes::Listed(_)) {
                 let holds = holders.all()?;
                 asker::held_fence(&claims, &processes, &hosts, &logs, &holds, &session)?
@@ -18770,9 +18765,8 @@ impl<S: Store> Shared<S> {
             let proved = (shown.pid, shown.beside.as_slice());
             let hold = hold_run_in(&hold::held(&folder), proved, &processes);
             Ok((shown.fence, hold))
-        })
-        .await
-        .map_err(|error| format!("the fence it runs in couldn't be told: {error}"))?
+        };
+        self.looks.answered("the fence it runs in", look).await
     }
 
     /// What the presences of the sessions standing here claim of who owns
@@ -18782,41 +18776,6 @@ impl<S: Store> Shared<S> {
             .iter()
             .filter_map(|presence| asker::Claim::of(&presence.session, &presence.body))
             .collect()
-    }
-
-    /// Keeps the strictest fence each session here shows, looking again
-    /// as their presences change, at most every [`FENCES_SEEN_EVERY`], so
-    /// a fence shown only while a command runs, or switched on after a
-    /// session began, still counts when it is carried. Tells the sessions'
-    /// watches when one rose.
-    async fn see_fences(self) {
-        let mut told = self.said.sessions.subscribe();
-        // The gathering's own, so a session either look raises is said
-        // once between them.
-        let began = Arc::clone(&self.sensing.began);
-        loop {
-            let looked = tokio::time::Instant::now();
-            let (claims, processes, hosts, logs, began) = (
-                self.claims(),
-                self.processes.clone(),
-                self.hosts.clone(),
-                self.logs.clone(),
-                Arc::clone(&began),
-            );
-            let shown = tokio::task::spawn_blocking(move || {
-                asker::shown_fences(&claims, &processes, &hosts, &logs, &began)
-            })
-            .await
-            .unwrap_or_default();
-            if self.fences.raise(&shown) {
-                self.said.sessions_said();
-                told.mark_unchanged();
-            }
-            if told.changed().await.is_err() {
-                return;
-            }
-            tokio::time::sleep_until(looked + FENCES_SEEN_EVERY).await;
-        }
     }
 
     /// Looks each `eases.every` at what this machine would do to ease
