@@ -1934,7 +1934,8 @@ QtObject {
             + "three hundred names of it say the line for eight; with nothing asked "
             + "nothing is let go, and the count of one no longer put off goes as a name does",
             [renamed.said, renamed.kept,
-                WantRaisings.wantLinesKept(renamed.kept, [], [], 0) === renamed.kept,
+                WantRaisings.wantLinesKept(renamed.kept, [], ["LIVE01 q-0"], 0)
+                    === renamed.kept,
                 WantRaisings.wantLinesKept(renamed.kept, ["LIVE01 q-300"], [], 0)],
             [8, { "LIVE01 q-298": true, "LIVE01 q-299": true, "\nLIVE01 q-0": 8,
                 "LIVE01 q-300": true }, true, { "LIVE01 q-300": true }]);
