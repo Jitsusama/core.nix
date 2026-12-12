@@ -119,8 +119,12 @@ if grep -qE 'src/(main\.rs|bin/).*: replace main' "$said"; then
 fi
 grep -qE '^missed  pick/src/lib.rs:[0-9]+:[0-9]+: replace main -> u32 with' "$said" ||
   fail "red-here left out a library function named main"
-left=$(compgen -G "$HOME/.cache/red-here/run.*" || true)
-[[ -z $left ]] || fail "red-here left its clone behind: $left"
+# Listed by a glob, since a check's bash has no compgen: asked that,
+# this found nothing whatever red-here left.
+shopt -s nullglob
+left=("$HOME"/.cache/red-here/run.*)
+shopt -u nullglob
+((${#left[@]} == 0)) || fail "red-here left its clone behind: ${left[*]}"
 grep -qE '^missed  pick/src/bin/other\.rs:[0-9]+:[0-9]+: replace > with .* in main$' "$said" ||
   fail "red-here left out a mutant inside a binary's main"
 far=$(grep -c '^missed  ws/inner/src/near.rs:[0-9]*:[0-9]*: replace far_unread -> bool with true' \
