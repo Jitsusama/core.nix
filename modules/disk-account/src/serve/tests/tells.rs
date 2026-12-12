@@ -8,31 +8,38 @@ use disk_guard::accounting::{NO_CLASS, SWAP};
 use disk_guard::budgets::{Held, What};
 
 /// What the guard holds `account()` to, each as the guard's own type
-/// says one: a budget for each thing it can hold to one, the count's
-/// own two rows among the classes, and of the disk's use, which alone
-/// has days, one line last within on a day kept and one past on each.
-/// What a budget is on is matched with no arm for the rest, so one
-/// the guard comes to hold doesn't compile here until it has a budget
-/// above, and the file one with it.
+/// says one and in the order the guard says them: the disk's use
+/// against its two lines, each class as the account lists them, then
+/// what the classes share and what none has counted. There is one
+/// for each thing the guard can hold to one, the count's own two rows
+/// among the classes. The disk's use alone has days, of nine kept
+/// with one day between that no guard ran: one line last within on a
+/// day kept and one past on each, so neither count is the calendar's.
+/// No row within its line holds half of it, and no two figures here
+/// are alike but where one is the other, so what a page draws of a
+/// row can't be taken for another figure of it. What a budget is on
+/// is matched with no arm for the rest, so one the guard comes to
+/// hold doesn't compile here until its days are said, which is where
+/// to give it a row; the case that names each row holds that it has.
 fn budgets() -> Vec<Value> {
     let item = What::Item {
         class: "work trees".to_owned(),
         name: "hidden-quest".to_owned(),
     };
     let held = [
-        (What::Healthy, 58, 50),
-        (What::Used, 58, 40),
-        (What::Class(SWAP.to_owned()), 8, 16),
+        (What::Healthy, 58, 47),
+        (What::Used, 58, 36),
         (What::Class(NO_CLASS.to_owned()), 3, 2),
         (What::Largest("caches".to_owned()), 5, 6),
         (item, 12, 10),
-        (What::Between, 2, 4),
+        (What::Class(SWAP.to_owned()), 8, 24),
+        (What::Between, 2, 19),
         (What::Uncounted, 3, 1),
     ];
     let said = |(what, holds, may): (What, u64, u64)| {
         let (within, after, days, each, oldest) = match &what {
-            What::Healthy => (Some("2026-12-08"), Some(2), None, None, Some("2026-12-01")),
-            What::Used => (None, None, Some(10), Some("2026-12-01"), Some("2026-12-01")),
+            What::Healthy => (Some("2026-12-07"), Some(2), None, None, Some("2026-12-01")),
+            What::Used => (None, None, Some(9), Some("2026-12-01"), Some("2026-12-01")),
             What::Class(_)
             | What::Largest(_)
             | What::Item { .. }
@@ -53,15 +60,21 @@ fn budgets() -> Vec<Value> {
 
 /// An account with every field the command answers, each said
 /// somewhere but a second kind's `made_by` and `for`, which the guard
-/// leaves out where a kind declares none. Every path in it, every
-/// folder's name and every sentence that holds one has the word
-/// `hidden`; a field the guard hasn't yet, `later`, is at each depth.
-/// No figure in it can be worked out from the rest as the guard works
-/// one out: what is in use isn't the size less what is free, what is
-/// divided isn't the data stored, and each kind of chunk has its own
-/// three, so a reader that reckons a figure rather than reads it
-/// reads another account. What the rows hold still sums to what is in
-/// use, as the page's tests hold of any record.
+/// leaves out where a kind declares none, and why the budgets weren't
+/// read, which no account that says its budgets says. Every path in
+/// it, every folder's name and every sentence that holds one has the
+/// word `hidden`; a field the guard hasn't yet, `later`, is at each
+/// depth. Its classes are in the count's order: what is in no class,
+/// those declared by name, then swap files, the count's own two with
+/// the empty words the guard says for a class nobody declared. Three
+/// of its figures are other than the guard would work out from the
+/// rest, so a reader that reckons one rather than reads it reads
+/// another account: what is in use isn't the size less what is free,
+/// what is divided isn't the data stored, and what no chunk holds
+/// isn't the devices less the chunks. Each kind of chunk has three
+/// figures of its own. The rest follow as the guard has them, and
+/// what the rows hold sums to what is in use, as the page's tests
+/// hold of any record.
 fn account() -> Value {
     json!({
         "schema": "disk-guard.account/2",
@@ -69,7 +82,7 @@ fn account() -> Value {
         "size_bytes": 100, "free_bytes": 40, "used_bytes": 58,
         "lines": [{"name": "data stored", "bytes": 44, "later": "/hidden/line"}],
         "btrfs": {
-            "devices_bytes": 100, "unallocated_bytes": 38,
+            "devices_bytes": 100, "unallocated_bytes": 37,
             "data": {"chunks_bytes": 50, "stored_bytes": 44, "empty_bytes": 6, "later": "x"},
             "metadata": {"chunks_bytes": 9, "stored_bytes": 7, "empty_bytes": 2, "later": "x"},
             "system": {"chunks_bytes": 3, "stored_bytes": 2, "empty_bytes": 1, "later": "x"},
@@ -77,14 +90,8 @@ fn account() -> Value {
         },
         "divided_bytes": 45,
         "classes": [{
-            "name": "work trees", "own_bytes": 20, "shared_bytes": 1,
-            "roots": ["/hidden/trees"],
-            "made_by": "the work broker", "for": "checkouts",
-            "items": [
-                {"name": "hidden-quest", "own_bytes": 12, "shared_bytes": 1, "later": "hidden"},
-                {"name": "hidden-tree", "own_bytes": 8, "shared_bytes": 0},
-            ],
-            "later": "/hidden/class",
+            "name": NO_CLASS, "own_bytes": 3, "shared_bytes": 0,
+            "roots": [], "made_by": "", "for": "", "items": [],
         }, {
             "name": "caches", "own_bytes": 9, "shared_bytes": 0,
             "roots": ["/hidden/caches"],
@@ -94,11 +101,17 @@ fn account() -> Value {
                 {"name": "hidden-other", "own_bytes": 4, "shared_bytes": 0},
             ],
         }, {
-            "name": SWAP, "own_bytes": 8, "shared_bytes": 0,
-            "roots": [], "made_by": null, "for": null, "items": [],
+            "name": "work trees", "own_bytes": 20, "shared_bytes": 1,
+            "roots": ["/hidden/trees"],
+            "made_by": "the work broker", "for": "checkouts",
+            "items": [
+                {"name": "hidden-quest", "own_bytes": 12, "shared_bytes": 1, "later": "hidden"},
+                {"name": "hidden-tree", "own_bytes": 8, "shared_bytes": 0},
+            ],
+            "later": "/hidden/class",
         }, {
-            "name": NO_CLASS, "own_bytes": 3, "shared_bytes": 0,
-            "roots": [], "made_by": null, "for": null, "items": [],
+            "name": SWAP, "own_bytes": 8, "shared_bytes": 0,
+            "roots": ["/hidden/swapfile"], "made_by": "", "for": "", "items": [],
         }],
         "counted_at": 50.0,
         "count_notes": ["/hidden/trees/one wasn't counted", "/hidden/two neither"],
@@ -160,36 +173,45 @@ fn account() -> Value {
     })
 }
 
+/// The fields of a budget that a record tells, each by the name the
+/// guard gives it: all but the folder one is on.
+const TOLD_OF_A_BUDGET: [&str; 10] = [
+    "on",
+    "class",
+    "bytes",
+    "budget_bytes",
+    "over_bytes",
+    "last_within",
+    "days_past_since",
+    "days_past",
+    "past_each_day_since",
+    "oldest_day_kept",
+];
+
 /// What a record tells of `account()`, before the daemon adds what it
-/// serves a record with: its key, its kind and when it was read. Its
-/// budgets are the guard's own less the folder each is on and the
-/// field the guard hasn't yet; the file says each by hand.
+/// serves a record with: its key, its kind and when it was read. Of
+/// each budget it is the fields named above as the guard says them
+/// and no other, so one the guard's type comes to say is told here
+/// only once it is named; the file says each by hand.
 fn tells() -> Value {
-    let told = |mut held: Value| {
-        if let Some(fields) = held.as_object_mut() {
-            fields.remove("item");
-            fields.remove("later");
-        }
-        held
+    let told = |held: Value| {
+        let named = TOLD_OF_A_BUDGET.map(|name| (name.to_owned(), held[name].clone()));
+        Value::Object(named.into_iter().collect())
     };
     let budgets: Vec<Value> = budgets().into_iter().map(told).collect();
     json!({
         "size_bytes": 100, "free_bytes": 40, "used_bytes": 58,
         "lines": [{"name": "data stored", "bytes": 44}],
         "btrfs": {
-            "devices_bytes": 100, "unallocated_bytes": 38,
+            "devices_bytes": 100, "unallocated_bytes": 37,
             "data": {"chunks_bytes": 50, "stored_bytes": 44, "empty_bytes": 6},
             "metadata": {"chunks_bytes": 9, "stored_bytes": 7, "empty_bytes": 2},
             "system": {"chunks_bytes": 3, "stored_bytes": 2, "empty_bytes": 1},
         },
         "divided_bytes": 45,
         "classes": [{
-            "name": "work trees", "own_bytes": 20, "shared_bytes": 1,
-            "made_by": "the work broker", "for": "checkouts",
-            "items": [
-                {"own_bytes": 12, "shared_bytes": 1},
-                {"own_bytes": 8, "shared_bytes": 0},
-            ],
+            "name": NO_CLASS, "own_bytes": 3, "shared_bytes": 0,
+            "made_by": "", "for": "", "items": [],
         }, {
             "name": "caches", "own_bytes": 9, "shared_bytes": 0,
             "made_by": "a build", "for": "what it fetched",
@@ -198,11 +220,15 @@ fn tells() -> Value {
                 {"own_bytes": 4, "shared_bytes": 0},
             ],
         }, {
-            "name": SWAP, "own_bytes": 8, "shared_bytes": 0,
-            "made_by": null, "for": null, "items": [],
+            "name": "work trees", "own_bytes": 20, "shared_bytes": 1,
+            "made_by": "the work broker", "for": "checkouts",
+            "items": [
+                {"own_bytes": 12, "shared_bytes": 1},
+                {"own_bytes": 8, "shared_bytes": 0},
+            ],
         }, {
-            "name": NO_CLASS, "own_bytes": 3, "shared_bytes": 0,
-            "made_by": null, "for": null, "items": [],
+            "name": SWAP, "own_bytes": 8, "shared_bytes": 0,
+            "made_by": "", "for": "", "items": [],
         }],
         "counted_at": 50.0,
         "count_notes": 2,
@@ -337,6 +363,39 @@ fn the_record_the_pages_tests_draw_is_the_one_served_here() {
         "what the daemon serves isn't what the page's tests draw, in \
          modules/disk-guard/site/tests/daemons-record.json: {}",
         differing.join("; ")
+    );
+}
+
+// The match in `budgets()` asks only for the days of a thing the guard
+// comes to hold, and a row taken from there and from the file at once
+// would fail no other case: the page's tests would then draw no budget
+// of that kind with every case green. So the file's rows are held by
+// name, in the guard's order.
+#[test]
+fn the_record_has_a_budget_on_each_thing_the_guard_holds_to_one_in_its_order() {
+    let drawn = drawn();
+    let budgets = drawn["budgets"].as_array().expect("the file lists budgets");
+    let on: Vec<String> = budgets
+        .iter()
+        .map(|held| match (held["on"].as_str(), held["class"].as_str()) {
+            (Some(on), Some(class)) => format!("{on}: {class}"),
+            (on, _) => on.unwrap_or("nothing").to_owned(),
+        })
+        .collect();
+    assert_eq!(
+        on,
+        [
+            "healthy".to_owned(),
+            "used".to_owned(),
+            format!("class: {NO_CLASS}"),
+            "largest: caches".to_owned(),
+            "item: work trees".to_owned(),
+            format!("class: {SWAP}"),
+            "shared_between_classes".to_owned(),
+            "uncounted".to_owned(),
+        ],
+        "the record the page's tests draw no longer has a budget on each thing the guard \
+         holds to one, as the guard orders them"
     );
 }
 

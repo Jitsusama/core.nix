@@ -142,10 +142,12 @@ every disk each time. A look reads the one figure from it.
   under the names given there. A case fails, saying which field,
   until the two agree, so change them together. That account has a
   budget for each thing the guard holds to one, said by the guard's
-  own type, and no figure that follows from another as the guard
-  works one out. A field the file says only as nothing counts as
-  one it doesn't say, since a page's test draws no value of it. The
-  page's feed
+  own type and in the guard's order, which a case holds by name.
+  Three of its figures are other than the guard would work out from
+  the rest: what is in use, what is divided and what no chunk holds.
+  The others follow as the guard has them. A field the file says
+  only as nothing counts as one it doesn't say, since a page's test
+  draws no value of it. The page's feed
   decides each field at that record's top by hand, as passed or as
   held back (`modules/local-sites/disk-fields.nix`), and a check
   fails until a field told at the top is in one of the two lists:

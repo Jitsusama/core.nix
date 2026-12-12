@@ -22,8 +22,8 @@ import { holding, read, type Told, theDaemons, theDay } from "./day.ts";
 import { NOW, words } from "./drawn.ts";
 
 /**
- * A row as the daemon's record has one, a class's where `kind` names none: held to no
- * line, sharing nothing and with no folder counted apart, but for what `more` says.
+ * A row as the daemon's record has one, a class's unless `more` says another kind: held
+ * to no line, sharing nothing and with no folder counted apart, but for what `more` says.
  */
 function row(name: string, holds: number, more: Partial<Cargo> = {}): Cargo {
   return {
@@ -64,14 +64,18 @@ const MOMENTS = new RegExp(`disk read ${THEN} classes counted ${THEN}, [\\d,]+ n
 const MISSED = /^Classes counted [\d,]+ nights ago\.$/u;
 
 /**
- * The daemon's record as the page should read it, each figure the one the record says.
- * None can be reckoned from the rest as the page reckons where a record doesn't say:
- * what is in use isn't the size less what is free, what is divided isn't the data
- * stored, and each kind of chunk has its own three figures. Its budgets are one for each
- * thing the guard holds to one: the disk's use past both its lines, each with its days;
- * the count's own two classes, one within its line and one past; a class whose largest
+ * The daemon's record as the page should read it, each figure the one the record says
+ * but how far past a line a thing is, which the page works out from what the thing holds
+ * and may: the record's own `over_bytes` is read by nothing here, nor is a budget's
+ * `oldest_day_kept`, nor what a budget holds but a folder's. Three figures can't be
+ * reckoned from the rest as the page reckons where a record doesn't say: what is in use
+ * isn't the size less what is free, what is divided isn't the data stored, and what no
+ * chunk holds isn't the devices less the chunks. Each kind of chunk has its own three
+ * figures. Its budgets are one for each thing the guard holds to one: the disk's use past
+ * both its lines, each with its days, of nine kept with a day between that none was; the
+ * count's own two classes, one within its line and one past; a class whose largest
  * folder is within what each may hold, and one with a folder past it; and what the
- * classes share and what none has counted.
+ * classes share and what none has counted. No row within its line holds half of it.
  */
 const READ: Account = {
   key: "disk-account:/",
@@ -83,7 +87,7 @@ const READ: Account = {
   btrfs: true,
   pool: {
     devices: 100,
-    unallocated: 38,
+    unallocated: 37,
     data: { cut: 50, stored: 44, empty: 6 },
     metadata: { cut: 9, stored: 7, empty: 2 },
     system: { cut: 3, stored: 2, empty: 1 },
@@ -104,18 +108,18 @@ const READ: Account = {
       folders: [5, 4],
       each: { may: 6, past: [] },
     }),
-    row("swap files", 8, { may: 16 }),
+    row("swap files", 8, { may: 24 }),
     row("in no class", 3, { may: 2, over: 1 }),
     beside("uncounted", "not yet counted", 3, { may: 1, over: 2 }),
-    beside("between", "shared between classes", 2, { may: 4 }),
+    beside("between", "shared between classes", 2, { may: 19 }),
   ],
   countedAt: 50,
   readAt: 100,
   cleared: 0,
   notes: 2,
   unnamed: { classes: 0, budgets: 0 },
-  line: { may: 50, over: 8, since: { within: "2026-12-08", after: 2 } },
-  budget: { may: 40, over: 18, since: { days: 10, oldest: "2026-12-01" } },
+  line: { may: 47, over: 11, since: { within: "2026-12-07", after: 2 } },
+  budget: { may: 36, over: 22, since: { days: 9, oldest: "2026-12-01" } },
   unjudged: false,
   peaks: [{ day: "2026-12-10", used: 4, onDisk: 3, programs: 6 }],
   days: [
@@ -185,11 +189,15 @@ it("the record as the daemon tells it is read whole: nothing unread, and every c
     [READ],
     "the daemon's record didn't read as its one disk, each figure where the record says it",
   );
+  // The record lists its classes as the count does and the page its rows by size.
   const classes = (record["classes"] as { name: string }[]).map((each) => each.name);
   const rows = accounts.flatMap((account) => account.cargo);
   assert.deepEqual(
-    rows.filter((each) => each.kind === "class").map((each) => each.name),
-    classes,
+    rows
+      .filter((each) => each.kind === "class")
+      .map((each) => each.name)
+      .sort(),
+    classes.sort(),
     "each class the daemon tells should be a row, and no other",
   );
   assert.equal(
@@ -219,8 +227,8 @@ function passedByTheFeed(): readonly string[] {
  * of them that the page can't work out from the rest: as it is served, where what is in
  * use and what is divided are each other than the page reckons where a record doesn't say;
  * with what none has counted other than it reckons; and with the budgets unread. As
- * served, those two say what the page would fall back to, so the record alone reads the
- * same without them.
+ * served, `uncounted_bytes` and `budgets_unread` say what the page would fall back to,
+ * so the record alone reads the same without either.
  */
 function threeWays(): readonly Told[] {
   const record = theDaemons();
@@ -286,7 +294,9 @@ it("each field the feed passes changes what the page reads once it alone is drop
 // The most swap in use is drawn in the row of the class the guard counts swap files in,
 // which the daemon's record has, as it has the one for files under no class's root. Its
 // store is no class's, so it is a row of its own. Since when the disk's use has been past
-// the guard's budget is read, above, and drawn nowhere yet: only the line's days are.
+// the guard's budget is read, above, and drawn nowhere yet: only the line's days are. How
+// far past a line a row is drawn is the page's own reckoning from what the row holds and
+// may, and no figure the record says.
 it("every part of the page the daemon's record feeds is drawn from it", () => {
   const account = read(theDaemons());
   const room = { wide: 960, rem: 16 };
@@ -294,7 +304,7 @@ it("every part of the page the daemon's record feeds is drawn from it", () => {
   const opened = (id: string): string =>
     words(outline(account, { path: [id], unfolded }, { now: NOW, room }));
   const parts: readonly (readonly [string, string, readonly string[]])[] = [
-    ["the hold's row", opened(""), ["The hold 58.0% full · 8 B past your line 58 B"]],
+    ["the hold's row", opened(""), ["The hold 58.0% full · 11 B past your line 58 B"]],
     [
       "the row of a class with a folder past what each may hold",
       opened("class:work trees"),
@@ -316,12 +326,12 @@ it("every part of the page the daemon's record feeds is drawn from it", () => {
       "the swap files' row",
       opened("class:swap files"),
       [
-        "swap files 8 B to spare 8 B",
-        "Under its line by 8 B",
+        "swap files 16 B to spare 8 B",
+        "Under its line by 16 B",
         "Fullest on 10 Dec 4 B",
         "the most written to the disk 3 B, on 10 Dec",
         "programs' memory at its most 6 B, on 10 Dec",
-        "may hold 16 B",
+        "may hold 24 B",
       ],
     ],
     [
@@ -337,7 +347,7 @@ it("every part of the page the daemon's record feeds is drawn from it", () => {
     [
       "the row of what the classes share",
       opened("between"),
-      ["shared between classes 2 B to spare 2 B", "Under its line by 2 B"],
+      ["shared between classes 17 B to spare 2 B", "Under its line by 17 B"],
     ],
     [
       "the filesystem's own row",
@@ -349,11 +359,11 @@ it("every part of the page the daemon's record feeds is drawn from it", () => {
       opened(HOLD),
       [
         "Open 40 B",
-        "Past your line at 50% by 8 B",
-        "As Btrfs counts it data, metadata, and cut but empty 62 B",
-        "the guard's budget 40 B, over by 18 B",
+        "Past your line at 47% by 11 B",
+        "As Btrfs counts it data, metadata, and cut but empty 63 B",
+        "the guard's budget 36 B, over by 22 B",
         "data stored 44 B",
-        "Last within it on 8 Dec, and past it on each of the 2 days kept since.",
+        "Last within it on 7 Dec, and past it on each of the 2 days kept since.",
         "The count had two notes",
         "open in your machines m",
       ],
