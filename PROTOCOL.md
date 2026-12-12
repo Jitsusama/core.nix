@@ -6563,8 +6563,10 @@ Three seams shape a link:
   can't read is, and so is one of a session the node holds a presence
   of, or holds as gone. A session held is weighed by every name it
   goes by, its id and each address, in either case, against the
-  word's id and each address it says, since a session that says no
-  address is listed by its id. What is kept is those fields built
+  word's id and each address kept of it, since a session that says
+  no address is listed by its id: a name let go of a longer row is
+  weighed against none, as it is where its worker tells eight. What
+  is kept is those fields built
   again, with `toldBy` naming the worker and `at` the time the node
   heard it, in the node's memory and
   in no store, so nothing that judges a session reads it: no carry
