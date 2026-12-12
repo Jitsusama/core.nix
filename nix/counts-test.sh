@@ -307,6 +307,93 @@ for wrongly in "" "${work}/no-such-folder"; do
     failed=1
   fi
 done
+
+# A file at `path` of the tree as it was, holding each line after it.
+was_put() {
+  local path=$1
+  shift
+  mkdir -p "$(dirname "${was}/${path}")"
+  printf '%s\n' "$@" > "${was}/${path}"
+}
+# The same of the tree itself.
+now_put() {
+  local path=$1
+  shift
+  printf '%s\n' "$@" > "${dir}/${path}"
+}
+# Whether --name-raised says exactly `meant` of the tree's lists against
+# those of the one as it was.
+raised() {
+  local meant=$1 why=$2 said code=0
+  said=$(cd "${dir}" && GIT_DIR="${git_dir}" "${shell}" "${counts}" --name-raised "${was}" 2>&1) ||
+    code=$?
+  if ((code != 0)) || [[ ${said} != "${meant}" ]]; then
+    echo "FAIL ${why}: it exits ${code}, saying: ${said}" >&2
+    failed=1
+  fi
+}
+long=nix/long-files-waiting.txt
+suppressed=nix/suppressions-waiting.txt
+trees
+raised "" "with no list in either tree, none is raised"
+trees
+now_put "${long}" "# Waiting." "" a.sh
+was_put "${long}" "# Waiting, as it was." a.sh b.sh
+now_put "${suppressed}" "a.rs 2" "b.rs 1"
+was_put "${suppressed}" "a.rs 2" "b.rs 3" "c.rs 1"
+lines c.sh 900
+raised "" "lists with no line theirs as they were lack, and no count above theirs, raise none"
+trees
+now_put "${long}" a.sh b.sh src/deep
+was_put "${long}" a.sh
+raised "$(printf '%s\n' "${long}: b.sh 1, main has 0" "${long}: src/deep 1, main has 0")" \
+  "each line the long list gained is named, a file or a folder"
+trees
+now_put "${suppressed}" "a.rs 3" "b.rs 1"
+was_put "${suppressed}" "a.rs 2" "b.rs 1"
+raised "rise a.rs 2 3" "a suppression count above what it was is said as a rise, with both counts"
+trees
+now_put "${suppressed}" "new.rs 1"
+raised "rise new.rs 0 1" "a list that wasn't there was empty, so its every line is a rise from 0"
+trees
+now_put "${long}" a.sh
+mkdir -p "${was}/${long}"
+raised "${long}: a.sh 1, main has 0" "as is a list that was a folder"
+trees
+now_put "${long}" a.sh
+now_put "${suppressed}" "a.rs 2"
+was_put "${suppressed}" "a.rs 1"
+raised "$(printf '%s\n' "${long}: a.sh 1, main has 0" "rise a.rs 1 2")" \
+  "both lists are read, the long one first"
+trees
+now_put "${suppressed}" "a.rs" "b.rs 0" "c.rs 1 2" "d.rs two"
+was_put "${suppressed}" "a.rs 1" "b.rs 1" "c.rs 1" "d.rs 1"
+unread="is not a path and a count above 0"
+raised "$(printf "${suppressed}: \"%s\" ${unread}\n" "a.rs" "b.rs 0" "c.rs 1 2" "d.rs two")" \
+  "a suppression line that isn't a path and a count above 0 is said as it stands, though listed"
+trees
+now_put "${long}" "a.sh " " b.sh"
+was_put "${long}" a.sh b.sh
+now_put "${suppressed}" " a.rs 1"
+was_put "${suppressed}" "a.rs 1"
+spaced="begins or ends with a space"
+raised "$(printf '%s\n' "${long}: \"a.sh \" ${spaced}" "${long}: \" b.sh\" ${spaced}" \
+  "${suppressed}: \" a.rs 1\" ${spaced}")" \
+  "a line with a space at either end is said as it stands, in either list"
+trees
+now_put "${long}" "a.sh"
+was_put "${long}" " a.sh " "# b.sh"
+raised "" "a line that was listed with spaces about it was listed"
+for wrongly in "" "${work}/no-such-folder"; do
+  code=0
+  said=$(cd "${dir}" && GIT_DIR="${git_dir}" "${shell}" "${counts}" --name-raised ${wrongly:+"${wrongly}"} 2>&1) ||
+    code=$?
+  if [[ ${code} != 64 || ${said} != *"--name-raised FOLDER"* ]]; then
+    echo "FAIL --name-raised with no folder to compare with is refused as asked wrongly:" \
+      "it exits ${code}, saying: ${said}" >&2
+    failed=1
+  fi
+done
 code=0
 
 tree
