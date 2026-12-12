@@ -19,6 +19,8 @@ interface Told {
 interface Kept {
   readonly now: number;
   readonly kinds: { readonly [kind: string]: readonly Told[] };
+  /** What the round before eero's daemon has written its record tells otherwise. */
+  readonly before_eero: { readonly gone: readonly string[]; readonly told: readonly Told[] };
 }
 
 const kept: Kept = JSON.parse(readFileSync(new URL("net.json", import.meta.url), "utf8"));
@@ -62,10 +64,13 @@ function networkFrom(these: readonly Told[] = records): Network {
   return network;
 }
 
-/** The house as the page reads it: its network, its storeys, and no mycelium beside it. */
+/**
+ * The house as the page reads it while net's feeds are live: its network, its storeys, and no
+ * mycelium beside it.
+ */
 function reading(these: readonly Told[] = records, mycelium: Mycelium = { machines: [] }) {
   const network = networkFrom(these);
-  return { network, house: houseOf(network), mycelium, now: NOW };
+  return { network, house: houseOf(network), mycelium, now: NOW, live: true };
 }
 
 /** `these` with the record of `key` changed by `change`, or dropped where it gives none. */
@@ -110,6 +115,41 @@ function silent(
   );
 }
 
+/**
+ * The house in the round before eero's daemon has written its record, as the first after a
+ * login can be: net tells what else answered alone, the modem and the switch, with no link
+ * and no internet, and why eero's record wasn't read. It is what net.json says that round
+ * tells otherwise, which net's own tests hold to the daemon (serve.rs).
+ */
+function beforeEero(): readonly Told[] {
+  const { gone } = kept.before_eero;
+  const otherwise = new Map(kept.before_eero.told.map((record) => [record.key, record]));
+  return records
+    .filter((record) => !gone.includes(record.key))
+    .map((record) => otherwise.get(record.key) ?? record);
+}
+
+/**
+ * The same round away from home, where the modem's pages and the switch's reader don't answer
+ * either: net tells no device at all, and each source as unread since that round, with its
+ * own reason (modules/net/src/sources/modem.rs and daemon.rs).
+ */
+function beforeEeroAway(): readonly Told[] {
+  const unread =
+    (reason: string) =>
+    (record: Told): Told => ({
+      ...record,
+      state: "unreachable",
+      read_at: null,
+      since: NOW,
+      reason,
+    });
+  const modem = changed("source:modem", unread("its system page didn't answer"), beforeEero());
+  return changed("source:switch", unread("its reader's report isn't there"), modem).filter(
+    (record) => record.kind === "source",
+  );
+}
+
 /** The first of `these`, which the case's house holds. */
 function first<T>(these: readonly T[]): T {
   const [one] = these;
@@ -138,4 +178,17 @@ const IDS = {
 } as const;
 
 export type { Told };
-export { changed, first, IDS, NOW, networkFrom, reading, records, silent, told, uncounted };
+export {
+  beforeEero,
+  beforeEeroAway,
+  changed,
+  first,
+  IDS,
+  NOW,
+  networkFrom,
+  reading,
+  records,
+  silent,
+  told,
+  uncounted,
+};
