@@ -12283,7 +12283,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree` is how the ender says its tree stands, `handed_back`, `pushed`, `clean` or `drop` (A Held Session) |
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there (A Held Session) |
 | `{"EndOrphan": {"held", "from", "orphaned"}}` | as `EndStart`, for the orchestrator `orphaned` names of a starter that has ended, barred by what this node sees of the hold (A Held Session) |
-| `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven", "made", "made_alike", "act"?}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
+| `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven", "made", "made_alike", "act"?, "fed"?}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
 | `{"Act": {"name", "on"}}` | as `Run`, `{"Running": {"machine"}}`, then a `Ran` a line: the act machine `on` declares by `name`, run there by the name alone; any other word is refused as no request |
 | `{"Lend": {"budget", "method", "path", "headers", "body"}}` | a `Lent` a line, no reply first (Borrowing a Lend) |
 | `{"LendBeside": {"from", "lend"}}` | a `Lent` a line, no reply first, lent of what this machine was handed to `from`, a room beside it a link proved, asked by that link's end alone (A Room Lends a Room Beside It) |
@@ -20753,6 +20753,46 @@ The command run is the whole one, never the kept one.
 `mycelium run` prints what it writes as it comes and exits with its
 code, or 255 when it couldn't run.
 
+`mycelium run --input` feeds the command its asker's standard input,
+on the machine whose node it asks: no link carries a run's input yet.
+`mycelium run` reads that input whole before it asks anything, to
+16777216 bytes at most (16 MiB), and refuses a longer one with
+nothing asked. Its `Run` then says `"fed": {"command", "bytes"}`,
+the command and how many bytes follow, beside a `"command"` that is
+empty: a node from before the word reads past it, is left a run that
+names no command and refuses it as every node does, `nothing to run:
+name a command`, before anything starts, which `mycelium run` says as
+a node older than the option, none of the input sent. Once the node
+answers `Running` the asker writes the input a line a piece,
+`{"Piece": base64}` of 1 to 65536 bytes (64 KiB), then `"End"`. The
+node reads each such line to 87448 bytes, a whole piece in base64
+and 64 more, the one most any line of its socket is read to: a plain
+run's ask is read to none there, and a link's frame after its hello
+to none, so the most a command may be at either is what the system
+starts, said as `it didn't start` where it refuses one. The node
+reads the pieces as they come, while it hands on what the command
+writes, and keeps what the command has yet to take, which the count
+its ask said bounds; the command is given each only once the one
+before went into its pipe. Only `"End"`, come once every byte the
+ask said has, closes the command's standard input. A piece that runs
+past the count, an end said short of it, a piece that is empty, past
+64 KiB or no base64, a line past that most or that is neither a
+piece nor the end, and an asker that hangs up before the end each
+stop the run as a hang-up does, and all but the hang-up answer
+`{"Failed": why}`: a command never reads an early end. The shell
+that reads the account's profile reads
+none of the input: where a run goes through a login shell, a plain
+shell ahead of it keeps the input on descriptor 3 with nothing on
+the standard input, and the login shell's script takes it back
+before the command. The node refuses, with nothing started, a fed
+run that is an act, that says a `"command"` of its own too, that
+came over a link, that says more bytes than a run is fed, and that
+it would place on another machine. The record's first line then
+says `"input"`, the bytes its ask said, and its last `"input"`, the
+bytes that reached the command's step: never the bytes themselves.
+A fed run is asked once: its asker's input is read once, so one a
+machine turned away ends 75 and is asked of no other.
+
 A run that exits with 75 (sysexits' `EX_TEMPFAIL`) is read by its
 asker as turned away by the machine it was sent to, as a machine's
 queue turns away a run past its cores. Where its work needs `cores`
@@ -20768,7 +20808,8 @@ it starts once on each machine that says them free, and whatever
 it wrote before then is already printed: a command run so must be safe
 to start more than once, and its asker names a machine to have it
 asked once. Nothing of the asker's is lost by asking again: a run
-reads no input. Nothing waits between one asking and the next. It ends
+asked so reads no input, and one fed its asker's is asked once, as
+above. Nothing waits between one asking and the next. It ends
 as the first run that ends any other way ended, which is 255 where the
 next machine couldn't run it. It ends 75, so its asker may ask again
 later, once the node asked again answers anything but a machine that

@@ -28,7 +28,7 @@ use crate::{acts, run};
 /// What every node refuses a run that names no command with, before
 /// anything runs: what a node from before named acts answers one,
 /// having read past the word that says the run is an act.
-pub(super) const NAMES_NO_COMMAND: &str = "nothing to run: name a command";
+pub(super) const NAMES_NO_COMMAND: &str = run::fed::NAMES_NO_COMMAND;
 
 /// What an asker reads in place of `machine`'s refusal of a run with
 /// no command, where what it asked was an act: that machine's node,
@@ -123,7 +123,7 @@ impl<S: Store> Shared<S> {
         &self,
         mut asked: Run,
     ) -> Result<(String, mpsc::Receiver<Ran>), String> {
-        let Some(Acting { name, asker: cell }) = asked.act.clone() else {
+        let Some(Acting { name, asker: cell }) = asked.act.as_deref().cloned() else {
             return Err("this run is no act: it says none".to_owned());
         };
         if !asked.command.is_empty() {
@@ -200,17 +200,20 @@ impl<S: Store> Shared<S> {
             }
             .run();
             sent.by = Some(by);
-            sent.act = Some(Acting {
+            sent.act = Some(Box::new(Acting {
                 name: name.clone(),
                 asker: cell.clone(),
-            });
+            }));
             // Counted as handed on before its machine answers, as a
             // run is, so a room it is on its way to isn't let go.
             let handed = self.demand.running_on(&on);
             heard_from(self.asks.run(&on, sent).await?, on.clone(), handed)
         };
         run::journal(&self.runs.journal, &started);
-        Ok((on, run::journaled(self.runs.journal.clone(), id, said)))
+        Ok((
+            on,
+            run::journaled(self.runs.journal.clone(), (id, None), said),
+        ))
     }
 
     /// The machine the act `asked` is, by its `name`, runs on: this

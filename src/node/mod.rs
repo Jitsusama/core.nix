@@ -63,6 +63,7 @@ use crate::wire::{
 };
 use crate::within;
 use crate::{unanswered, words};
+use run_asked::hand_on_run;
 use turns::{Asked, Turns};
 
 mod acted;
@@ -175,6 +176,7 @@ pub use tie::{
     HALF_LIFE as TIE_HALF_LIFE, KIND as TIE_KIND, Talk, aliases as tie_aliases,
     records as tie_records, talk,
 };
+mod run_asked;
 mod turns;
 mod typed_said;
 mod unattended;
@@ -25163,11 +25165,16 @@ impl<S: Store> Shared<S> {
         if asked.act.is_some() {
             return self.act(asked).await;
         }
-        self.run_placed(asked).await
+        self.run_placed(asked, None).await
     }
 
-    /// Runs `asked`, which is no act, as [`Self::run`] says.
-    async fn run_placed(&self, mut asked: Run) -> Result<(String, mpsc::Receiver<Ran>), String> {
+    /// Runs `asked`, which is no act, as [`Self::run`] says, fed
+    /// `fed` where its asker's input follows its ask.
+    async fn run_placed(
+        &self,
+        mut asked: Run,
+        fed: Option<run_asked::Input>,
+    ) -> Result<(String, mpsc::Receiver<Ran>), String> {
         if asked.command.is_empty() {
             return Err(acted::NAMES_NO_COMMAND.to_owned());
         }
@@ -25217,14 +25224,11 @@ impl<S: Store> Shared<S> {
         // said to be one whose link would rest.
         let handed = self.demand.running_on(&machine);
         let from = asked.from.clone().unwrap_or_else(|| self.machine.clone());
-        let id = format!(
-            "{}.{}",
-            self.machine,
-            jiff::Timestamp::now().as_nanosecond()
-        );
+        let now = jiff::Timestamp::now();
+        let id = format!("{}.{}", self.machine, now.as_nanosecond());
         let mut started = serde_json::json!({
             "run": id,
-            "at": jiff::Timestamp::now().to_string(),
+            "at": now.to_string(),
             "by": by,
             "sessions": sessions,
             "from": from,
@@ -25238,6 +25242,7 @@ impl<S: Store> Shared<S> {
         if let Some(person) = asked.asked_by {
             started["asked_by"] = serde_json::json!(person);
         }
+        let (input, taken) = run_asked::noted(fed, (&machine, &self.machine), &mut started)?;
         // An agent's fence grants the work trees its session holds, and
         // the scratch of the quest it works, so the run is told the
         // session the kernel and pi's records prove asks, never one its
@@ -25280,7 +25285,8 @@ impl<S: Store> Shared<S> {
             let launcher = self.launcher(by, ground.as_ref(), &from, bounds, &mut started)?;
             let shell = shell_for(asked.asked_by, &home);
             let unset = shell.unsets();
-            let words = run::words(launcher, &self.realm, self.kit(), asked.command, shell);
+            let words = (asked.command, input.is_some());
+            let words = run::fed::words(launcher, &self.realm, self.kit(), words, shell);
             let (ran, said) = mpsc::channel(run::BACKLOG);
             if let Some(beside) = &beside {
                 beside.began();
@@ -25293,7 +25299,7 @@ impl<S: Store> Shared<S> {
             // that word keeps its place until it is killed.
             tokio::spawn(async move {
                 let told = (session, temporary);
-                run::here_without(words, folder, told, by, unset, bounds, ran).await;
+                run::fed::here(words, folder, told, by, (unset, bounds), input, ran).await;
                 drop(beside);
             });
             said
@@ -25311,7 +25317,8 @@ impl<S: Store> Shared<S> {
             said
         };
         let said = while_it_runs(said, (counted, handed));
-        Ok((machine, run::journaled(self.runs.journal.clone(), id, said)))
+        let said = run::journaled(self.runs.journal.clone(), (id, taken), said);
+        Ok((machine, said))
     }
 
     /// Why a run asked from another machine by an asker judged
@@ -27217,48 +27224,6 @@ fn start_names_a_runs_need(work: &Work) -> Option<String> {
     ))
 }
 
-/// Runs what a client asks, writing where it runs and then what it says as
-/// it goes, each line written before the next is taken, so a client that
-/// reads slowly slows the run. A client that hangs up, or says anything
-/// more, stops it.
-async fn hand_on_run<S: Store>(
-    shared: &Shared<S>,
-    asked: Run,
-    mut lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
-    mut writing: tokio::net::unix::OwnedWriteHalf,
-) {
-    // A machine it names whose link this node let rest is dialled
-    // before the run is placed.
-    shared.dialled_for(&asked.work, "a run names it").await;
-    let (machine, mut said) = match shared.run(asked).await {
-        Ok(running) => running,
-        Err(why) => {
-            // A client that hung up hears nothing.
-            let _ = write(&mut writing, &Reply::Err(why)).await;
-            return;
-        }
-    };
-    if write(&mut writing, &Reply::Ok(Response::Running { machine }))
-        .await
-        .is_err()
-    {
-        return;
-    }
-    loop {
-        tokio::select! {
-            ran = said.recv() => {
-                let ran = ran.unwrap_or_else(|| Ran::Failed("the run ended without saying how".to_owned()));
-                let ends = ran.ends();
-                if write(&mut writing, &ran).await.is_err() || ends {
-                    return;
-                }
-            }
-            // Dropping what it says stops the run.
-            _ = lines.next_line() => return,
-        }
-    }
-}
-
 /// How long a lend asked here waits for a link to its lender where none
 /// reaches it, or the one it went by ended before it said anything, and
 /// how often it asks again meanwhile. A switch restarts the lender's
@@ -28094,6 +28059,8 @@ mod tests {
     mod apart;
     // And a named act asked of a node, of its machine or another.
     mod acted;
+    // And a run fed its asker's input at a node's socket.
+    mod run_fed;
     // And what a node does as its machine's own addresses move.
     mod addresses_moved;
     // And the one budget its dials are taken from.
@@ -51144,27 +51111,21 @@ exec sleep 30 >/dev/null 2>&1
 
     /// A run of `script` through `/bin/sh` on `machine`.
     fn run_of(machine: &str, script: &str) -> Run {
-        Run {
-            work: Work {
-                needs: vec![Need::Machine(machine.to_owned())],
-                prefers: Vec::new(),
-                tolerates: Vec::new(),
-                may_wait: false,
-                lasts: None,
-                fence: None,
-            },
-            // A full path, since a build's home is no folder at all.
-            folder: Some(std::env::temp_dir()),
-            command: ["/bin/sh", "-c", script].map(str::to_owned).to_vec(),
-            by: None,
-            from: None,
-            asked_by: None,
-            quest: None,
-            proven: false,
-            made: false,
-            made_alike: false,
-            act: None,
-        }
+        let work = Work {
+            needs: vec![Need::Machine(machine.to_owned())],
+            prefers: Vec::new(),
+            tolerates: Vec::new(),
+            may_wait: false,
+            lasts: None,
+            fence: None,
+        };
+        // A full path, since a build's home is no folder at all.
+        let folder = Some(std::env::temp_dir());
+        run::asked(
+            work,
+            folder,
+            ["/bin/sh", "-c", script].map(str::to_owned).to_vec(),
+        )
     }
 
     /// Asks the node at `socket` for `run` and reads all it says, or why

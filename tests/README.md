@@ -81,6 +81,13 @@ reader.
   given; and a list out of shape, or naming one of the three, ending
   the attach 1 in one line that says the shape and the variable, its
   host asked nothing
+- `fed.rs`: `mycelium run --input` asking its node once for a run
+  that names its command beside the bytes to come, then feeding its
+  own standard input in pieces and saying its end; input past what a
+  run is fed refused with nothing asked; a node from before the
+  option said as that, with none of the input sent; a seat's of a
+  room beside its own refused with nothing asked; and a run a
+  machine turned away asked once, ending turned away
 - `flowed.rs`: a node given `--flow-to` or `--flow-from` a realm that
   opens with a dash ending 64 with the line that says why, before it
   serves, and serving where the dash is further in

@@ -32,6 +32,18 @@ areas sharing one would hide one from a reader:
   is told, and leaves a line in the node's log.
   `acted/refused.rs` holds the older node's refusal and the line
   each refusal leaves.
+- `run_fed.rs`: a run fed its asker's input at a node's socket. Its
+  ask names the command beside how many bytes follow, and the lines
+  after carry them and say they ended. More than four mebibytes go
+  through `cat` and come back the same; the record keeps the count
+  at its start and its end, never the bytes. An end said short of
+  the count, bytes past it, a line that is no piece and one past a
+  line's most each stop the command, its asker told why. An asker
+  that hangs up before the end stops it, the command reading no
+  end, and so does one that hangs up while the command reads
+  nothing. An act, a second command, too many bytes, a run that
+  says it came from another machine and one placed on another
+  start nothing.
 - `apart.rs`: a lend handed here while no link reaches the machine
   that handed it. It stands past when it would with a link, in the same
   day's count, said in the log once and not each lend. A link back

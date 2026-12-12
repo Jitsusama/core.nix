@@ -654,10 +654,10 @@ async fn an_act_crosses_a_link_as_its_name_and_its_machine_and_nothing_else_its_
     let kestrel = shared.asks.running_as("kestrel", vec![Ran::Exited(0)]);
     let mut said = run_of("kestrel", "true");
     said.command = Vec::new();
-    said.act = Some(crate::wire::Acting {
+    said.act = Some(Box::new(crate::wire::Acting {
         name: "says-so".to_owned(),
         asker: Some("T3RN22".to_owned()),
-    });
+    }));
     said.quest = Some("QEST-20261115-HARBOR".to_owned());
     said.asked_by = Some(By::Person);
     (said.proven, said.made, said.made_alike) = (true, true, true);
