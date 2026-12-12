@@ -116,6 +116,40 @@ function isLeft(was, address, ask) {
     return same(entryOf(was?.[String(address).toUpperCase()]), ask);
 }
 
+// Each thing a session asks him, as the daemon's want record says them:
+// what it leads with, then whatever else stands beside that (`also`,
+// modules/agents's wants.rs), the oldest first as the daemon lists
+// them. Each is shaped as the record is and says whose it is, and one
+// from beside says so (`beside`), since its session's presence speaks of
+// it elsewhere than of the first (SessionLines.js's wantStood).
+function everyAsked(record) {
+    const address = String(record?.address ?? "");
+    const beside = Array.isArray(record?.also) ? record.also : [];
+    return [record].concat(beside.map(one => Object.assign({}, one, { address, beside: true })));
+}
+
+// Those of them the daemon says ring, parted by whether theirs is the
+// ask he put off there.
+function parted(record, was, off) {
+    return everyAsked(record).filter(one => one?.rings === true
+        && isLeft(was, record?.address, one) === off);
+}
+
+// What a session asks him that rings: each thing by itself, never the
+// session once. A session that laid a look for him while its question
+// stood rang for the question alone, so the look made no sound, had no
+// notice and left no line, and he found it by going there (his desktop,
+// 2026-12-12, a look laid twenty minutes into a question).
+function ringing(record, was) {
+    return parted(record, was, false);
+}
+
+// What a session asks him that the daemon says rings and that rings
+// for nothing here, being the ask he put off.
+function hushed(record, was) {
+    return parted(record, was, true);
+}
+
 // The asks put off with one more, put off at `at`, in milliseconds, the
 // last put off kept last; one with no name leaves them as they were.
 function left(was, address, ask, at) {

@@ -340,6 +340,21 @@ function wantRung(wants, since) {
     return Object.assign({}, wants, { answer: false });
 }
 
+// What a session's presence says of one thing it asks him, as the bell
+// takes them (WantsLeft.js's everyAsked): of what it leads with, its `wants`,
+// as ever; of one standing beside that, the one it lists with that
+// thing's stamp and kind (`wanting`), and where it lists none such, as
+// when the daemon's record is a pace ahead of the presence read here,
+// the kind and stamp alone, which sounds as an ask does.
+function wantStood(presence, thing) {
+    if (thing?.beside !== true) {
+        return presence?.wants;
+    }
+    const standing = Array.isArray(presence?.wanting) ? presence.wanting : [];
+    return standing.find(one => one?.since === thing.since && one?.kind === thing.wants)
+        ?? { kind: thing.wants, since: thing.since };
+}
+
 // The sound a new want makes, of those the machine sets (`sounds`): the
 // bell, or for an answer he didn't wait for its own softer one, since it
 // asks only to be read and rang as a call does (Joel, 2026-12-11: "softer
