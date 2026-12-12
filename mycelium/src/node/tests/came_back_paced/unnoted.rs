@@ -4,10 +4,10 @@
 //! Where a session's own holder took it back from a failed carry,
 //! the node notes that return only once it has seen the session run
 //! here again, and it looks for the session every half second. So
-//! the session stands here, where a carry of it may be asked, a
-//! little before the return that brings it to its count is noted.
-//! This holds what a carry asked in that time is answered, and what
-//! one asked after it is.
+//! the session stands here, where a carry of it may be asked,
+//! before the return that brings it to its count is noted. This
+//! holds what a carry asked in that time is answered, and what one
+//! asked after it is.
 
 use super::*;
 
@@ -16,8 +16,8 @@ use super::*;
 // session's own holder took it back from a third failed carry and
 // the node hasn't yet seen it run, a carry asked then reads two
 // returns and is let past the count, and one asked once the node
-// has noted the third waits. This holds the gap as it is, so a
-// change that closes it shows here.
+// has noted the third waits. This holds the gap as it is on the
+// session's own road, so a change that closes it there shows here.
 #[tokio::test]
 async fn a_carry_asked_before_a_third_return_is_noted_is_let_past_the_count() {
     let dir = tempfile::tempdir().expect("a temporary folder");
