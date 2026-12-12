@@ -2416,12 +2416,18 @@ QtObject {
         expect("only one its node begins, or whose row names a hold, is asked no start",
             each.map(one => SessionReturns.nodes(one)),
             [true, false, false, false, false, false, false, false, true]);
-        const ranFenced = { id: "s-fenced", way: "boot",
-            returning: { state: "waits", begins: "hand", by: "press" } };
+        // A fence is said only of one whose row says it ran in one: a hand's
+        // row that ran in none waits for his press where its state is a
+        // word unknown, and the journal says no fence of it.
+        const pressFor = ran => ({ id: `s-${ran}`, way: "boot",
+            returning: { state: "waits", begins: "hand", ran, by: "press" } });
         expect("one left says why, by which of the three it is",
-            [SessionReturns.left(ranFenced), SessionReturns.left(returns("press")),
+            [SessionReturns.left(pressFor("fence")), SessionReturns.left(pressFor("strict")),
+                SessionReturns.left(pressFor("none")), SessionReturns.left(returns("press")),
                 SessionReturns.left(returns("none"))],
             ["it ran in a fence, which only his press begins it in again",
+                "it ran in a fence, which only his press begins it in again",
+                "only his press begins it again, as its row says",
                 "only his press begins it again, as its row says",
                 "nothing here may begin it, its node and its record not saying one fence it "
                 + "ran in, as its row says"]);

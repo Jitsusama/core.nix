@@ -2177,6 +2177,7 @@ ShellRoot {
             root.entries = { "s-sunk": root.returns("s-sunk", { state: "waits", by: "none" }),
                 "s-bare": root.returns("s-bare", { state: "waits" }) };
             root.startSaid = beganIn("h-sunk");
+            root.unhostedSaid = [];
             Sessions.reopened(root.entries["s-sunk"], "/tmp", "", null);
             Sessions.reopened(root.returns("s-bare", { state: "waits", by: "shell" }), "/tmp",
                 "", null);
@@ -2185,23 +2186,31 @@ ShellRoot {
             if (root.nodeAsks.length < 2)
                 return false;
             Expect.same("one nothing here may begin, and one whose return says no verdict, "
-                + "are asked no start where they are begun, and no window joins either",
-                [root.nodeAsks, spawned, root.since()],
-                [["mycelium --realm harbour holds", "mycelium --realm harbour holds"], [], []]);
+                + "are asked no start where they are begun, no window joins either, "
+                + "neither is left marked as begun, and the foot says each",
+                [root.nodeAsks, spawned, root.since(),
+                    ["s-sunk", "s-bare"].filter(id => Sessions.begunAt[id] !== undefined),
+                    root.unhostedSaid],
+                [["mycelium --realm harbour holds", "mycelium --realm harbour holds"], [], [],
+                    [], ["s-sunk unbegun", "s-bare unbegun"]]);
             return true;
         }
     }, {
         // One only his press begins, reaching the begin in the boot's own
-        // walk, which tells none: asked no start. His press begins it,
-        // through the node.
+        // walk, which tells none: asked no start, and the foot is told
+        // nothing. His press begins it, through the node, under the fence
+        // its entry was started with, though the road that reached the
+        // begin brought none, as a resume does (#9926's round).
         asks() {
             const pressed = { state: "waits", begins: "hand", ran: "fence", by: "press" };
-            root.entries = { "s-walked": root.returns("s-walked", pressed),
-                "s-pressed": root.returns("s-pressed", pressed) };
+            const fenced = id => Object.assign(root.returns(id, pressed),
+                { env: { PI_SANDBOX: "fence" } });
+            root.entries = { "s-walked": fenced("s-walked"), "s-pressed": fenced("s-pressed") };
             root.startSaid = beganIn("h-pressed");
+            root.unhostedSaid = [];
             Sessions.reopened(Object.assign({ untold: true, quiet: true },
                 root.entries["s-walked"]), "/tmp", "", null);
-            root.classed = Sessions.reopened(root.entries["s-pressed"], "/tmp", "", null);
+            root.classed = Sessions.reopened({ id: "s-pressed", env: null }, "/tmp", "", null);
         },
         holds() {
             if (root.nodeAsks.length < 3)
@@ -2211,9 +2220,11 @@ ShellRoot {
                 + "and is begun through the node at his press",
                 root.nodeAsks.length === 3 && begun.length === 1
                 && root.nodeAsks.filter(ask => ask.endsWith("pi --session s-walked")).length === 0
-                && root.nodeAsks[2] === `${root.startAsked}pi --session s-pressed`
-                && begun[0].endsWith(joins(root.classed, "h-pressed")),
-                `${root.nodeAsks.join("; ")}\n${begun.join("\n")}`);
+                && root.nodeAsks[2]
+                    === `${root.startAsked}env PI_SANDBOX=fence pi --session s-pressed`
+                && begun[0].endsWith(joins(root.classed, "h-pressed"))
+                && root.unhostedSaid.length === 0,
+                `${root.nodeAsks.join("; ")}\n${begun.join("\n")}\n${root.unhostedSaid}`);
             return true;
         }
     }, {

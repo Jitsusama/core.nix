@@ -46,7 +46,7 @@ function left(one) {
         return "nothing here may begin it, its node and its record not "
             + "saying one fence it ran in, as its row says";
     }
-    return one.returning?.begins === "hand"
+    return ["fence", "strict"].includes(one.returning?.ran)
         ? "it ran in a fence, which only his press begins it in again"
         : "only his press begins it again, as its row says";
 }

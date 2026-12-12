@@ -116,12 +116,15 @@ impl Returns<'_> {
 
     /// Takes out of `offered` each its node let go that names no hold,
     /// before any is counted or worded, and answers their sessions' ids.
+    /// One offered by the hold this daemon finds it in here stays: its
+    /// row is the one road its window comes back by (#9926's round).
     pub fn let_go(&self, offered: &mut Vec<Value>) -> Vec<String> {
         let mut passed = Vec::new();
         offered.retain(|record| {
-            let gone = self
-                .of(record)
-                .is_some_and(|said| said["state"] == "let-go" && hold(said).is_none());
+            let gone = !held_here(&record["session"])
+                && self
+                    .of(record)
+                    .is_some_and(|said| said["state"] == "let-go" && hold(said).is_none());
             if gone {
                 passed.extend(record["session"]["id"].as_str().map(str::to_owned));
             }
@@ -203,7 +206,7 @@ fn by(read: &Value, entry: &Value) -> (&'static str, &'static str) {
     if read["begins"] == "node" {
         return ("node", "byNode");
     }
-    if read.get("hold").is_some() {
+    if read.get("hold").is_some() || held_here(entry) {
         return ("hold", "byHold");
     }
     let unknown = read.get("unread").is_some();
@@ -222,6 +225,13 @@ fn by(read: &Value, entry: &Value) -> (&'static str, &'static str) {
         _ if unknown => ("none", "unknownDiffers"),
         _ => ("none", "fenceDiffers"),
     }
+}
+
+/// Whether `entry` is offered by the hold this daemon finds its session
+/// in here, in no window (unjoined.rs): it runs already, whatever its
+/// node's row says or leaves unsaid, so a window joins that hold.
+fn held_here(entry: &Value) -> bool {
+    entry[crate::unjoined::HELD].is_string()
 }
 
 /// A fence's word as the harness reads it, with only the white space
@@ -518,6 +528,7 @@ mod tests {
             offered("s-shape", "boot"),
             offered("s-old", "boot"),
             fenced("s-twice", &json!("fence")),
+            offered("s-bare", "boot"),
         ];
         let rows = [
             row(
@@ -543,6 +554,13 @@ mod tests {
                 true,
                 &json!({"state": "waits", "begins": "hand", "cause": "kept-twice",
                     "ran": "fence"}),
+            ),
+            // The row #9897's round found begun unasked: a state unknown
+            // beside a hand's unfenced session.
+            row(
+                "s-bare",
+                true,
+                &json!({"state": "resting", "begins": "hand", "ran": "none"}),
             ),
         ];
         let passed = laid(&mut records, &rows);
@@ -587,6 +605,10 @@ mod tests {
                     &*format!("its node doesn't say who begins it, {press}")
                 ),
                 ("press", &*format!("ran in a fence, {press}")),
+                (
+                    "press",
+                    &*format!("its node says resting, {unknown}, {press}")
+                ),
             ],
             "none of them is the shell's to begin by itself, and each row says why"
         );
@@ -606,7 +628,9 @@ mod tests {
             offered("s-stays", "boot"),
             offered("s-given", "given"),
             far,
+            offered("s-runs", "boot"),
         ];
+        records[5]["session"][crate::unjoined::HELD] = json!("h-own");
         let let_go = json!({"state": "let-go", "why": "it runs already"});
         let rows = [
             row("s-gone", true, &let_go),
@@ -618,6 +642,7 @@ mod tests {
             ),
             row("s-given", true, &let_go),
             row("s-far", true, &let_go),
+            row("s-runs", true, &let_go),
         ];
         let passed = laid(&mut records, &rows);
         assert_eq!(
@@ -631,8 +656,17 @@ mod tests {
             .collect();
         assert_eq!(
             left,
-            ["s-held", "s-stays", "s-given", "s-far"],
+            ["s-held", "s-stays", "s-given", "s-far", "s-runs"],
             "and it alone is offered no more"
+        );
+        assert_eq!(
+            (&records[4]["returning"]["by"], &records[4]["row"]["note"]),
+            (
+                &json!("hold"),
+                &json!("runs already, so Reopen only opens its window")
+            ),
+            "one let go that this daemon finds held here in no window keeps its row, whose \
+             Reopen opens its window"
         );
         assert_eq!(
             records[0]["returning"],
