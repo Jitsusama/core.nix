@@ -6522,9 +6522,15 @@ Singleton {
     // the day).
     readonly property real began: Date.now()
     property var told: ({})
-    // The newest raising heard of each want, so an ask that comes up from
-    // beneath one heard before it rings for nothing (WantRaisings.js's
-    // wantBeneath).
+    // The raisings heard of each want, its first and its newest, so an
+    // ask that comes up from beneath one heard before it rings for
+    // nothing and one raised over a want older than the shell rings
+    // (WantRaisings.js's wantBeneath and wantOver). Heard of every thing
+    // a session's record asks (onWantsChanged), never only of what rings
+    // here: with the ask beneath put off, held by the daemon's hour or
+    // out of reach, the one raised over it found nothing lower heard,
+    // read as having stood before the shell and rang for nothing, with
+    // no line (a council, 2026-12-12).
     property var raisings: ({})
     // The newest want the bell rang for, by its key, while it stands and
     // Joel hasn't gone to its window.
@@ -6594,6 +6600,14 @@ Singleton {
         }
         return by;
     }
+    onWantsChanged: {
+        let heard = raisings;
+        for (const record of Object.values(wants)) {
+            for (const thing of WantsLeft.everyAsked(record))
+                heard = WantRaisings.wantHeard(heard, record.address, thing);
+        }
+        raisings = heard;
+    }
     // Whether Joel can act on a session's want from here (Waiting.js's reachable): one he
     // can't neither waits on him nor rings.
     function reachable(session) {
@@ -6632,16 +6646,17 @@ Singleton {
         for (const session of stopped) {
             for (const thing of things(session)) {
                 const known = String(thing.known ?? "");
-                // Its raising is heard though its name was told before, as
-                // the same call asked anew is: heard only as a name was
-                // first told, an ask raised between the two rang as it
-                // came up from beneath (a council, 2026-12-12).
+                // A raising told is the same ask under whatever name the
+                // daemon serves it (WantRaisings.js's wantTold).
+                const raising = WantRaisings.wantTold(session.address, thing);
                 const beneath = WantRaisings.wantBeneath(raisings, session.address, thing);
                 const over = WantRaisings.wantOver(raisings, session.address, thing);
-                raisings = WantRaisings.wantHeard(raisings, session.address, thing);
-                if (told[known])
-                    continue;
+                const was = told[known] || (raising !== "" && told[raising]);
                 told[known] = true;
+                if (raising !== "")
+                    told[raising] = true;
+                if (was)
+                    continue;
                 // One that stood before the shell began rings for nothing,
                 // but not one raised over a want that did: it bears that
                 // want's stamp and came since (WantRaisings.js's wantOver).

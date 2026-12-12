@@ -9,8 +9,11 @@
 //! So over such a cell the key is the window's: it reads the
 //! clipboard of the desktop it runs on (clipboard.rs), on a thread
 //! of its own, and hands the cell what pi would have put there.
-//! Words go in as a paste. Whatever it can't hand over is said on
-//! the row under the bar, so the key never does nothing unsaid.
+//! Words go in as a paste. A picture is carried to the cell's
+//! machine on another thread (crossing.rs), the row under the bar
+//! saying so while it goes, and the path it lies at there goes in
+//! as pi's own paste types one. Whatever it can't hand over is said
+//! on the row under the bar, so the key never does nothing unsaid.
 //!
 //! Over a cell on this machine, or in a portal that can read no
 //! clipboard, the key stays the cell's, as every other key is.
@@ -24,8 +27,10 @@ use terminal_kit::layout::one_line;
 
 use super::{Told, Window};
 use crate::clipboard::{self, Held, Read};
+use crate::crossing;
 use crate::keys;
 use crate::modes::Does;
+use crate::reach::Reach;
 use crate::shell;
 
 /// What the row under the bar says a paste came to where it put
@@ -37,6 +42,9 @@ const NOTHING: &str = "nothing pasted";
 /// editor names the clipboard by.
 const EMPTY: &str = "E353: Nothing in register +";
 
+/// What it says while a picture is on its way to a cell's machine.
+const SENDING: &str = "sending the picture";
+
 /// How a window reads the clipboard of the desktop it runs on.
 pub(super) struct Clipboard {
     /// The program that reads it, or none where this portal runs
@@ -45,20 +53,28 @@ pub(super) struct Clipboard {
     /// Where a read of it is asked, on a thread that waits on the
     /// program in the window's place.
     pub(super) asks: Sender<clipboard::Ask>,
+    /// Where a picture read is sent to be carried to its cell's
+    /// machine, on a thread that waits on the node's runs.
+    pub(super) sends: Sender<crossing::Ask>,
 }
 
 impl Clipboard {
     /// The clipboard here, read on a thread that has the window
-    /// told what each read held. A window that has closed hears
-    /// nothing more.
-    pub(super) fn telling(tell: &Sender<Told>) -> Self {
-        let tell = tell.clone();
-        let pasted = move |read| {
-            let _ = tell.send(Told::Pasted(read));
+    /// told what each read held, and a thread that carries a
+    /// picture by runs asked of the node `reach` names and tells
+    /// the window where it lies as a read of its own. A window that
+    /// has closed hears nothing more.
+    pub(super) fn telling(tell: &Sender<Told>, reach: &Reach) -> Self {
+        let pasted = |tell: Sender<Told>| {
+            move |read| {
+                let _ = tell.send(Told::Pasted(read));
+            }
         };
+        let runs = Box::new(crossing::ran);
         Self {
             with: clipboard::here(|name| std::env::var(name).ok()),
-            asks: clipboard::reading(pasted),
+            asks: clipboard::reading(pasted(tell.clone())),
+            sends: crossing::sending(reach.clone(), runs, pasted(tell.clone())),
         }
     }
 }
@@ -98,33 +114,72 @@ impl<Out: Write> Window<Out> {
         None
     }
 
+    /// Sends a picture the clipboard held on its way to the machine
+    /// of the cell shown, to lie in its session's folder there.
+    fn sends(&mut self, ends: &'static str, bytes: Vec<u8>) -> Result<(), String> {
+        let machine = self.runs_afar().filter(|machine| !machine.is_empty());
+        // A cell the node has since said runs here takes the key
+        // as pi's own paste the next time it is pressed.
+        let here = "the node names no other machine this cell runs on";
+        let machine = machine.ok_or_else(|| format!("{here}; {}", crossing::AGAIN))?;
+        let ask = crossing::Ask {
+            address: self.cell.address.clone(),
+            session: self.cell.session.clone(),
+            machine,
+            ends,
+            bytes,
+        };
+        let sent = self.clipboard.sends.send(ask);
+        sent.map_err(|_| "the thread that sends a picture has gone; :restart starts it".to_owned())
+    }
+
     /// Hands the cell what the clipboard held when he pressed
-    /// Ctrl+V over it: words, as a paste. A picture, nothing at
-    /// all, or a clipboard that couldn't be read is said on the row
-    /// under the bar, and so is a read that came back once another
-    /// cell was shown, or this one's record, which is pasted
-    /// nowhere: it was meant for the cell he pressed over, and what
-    /// he can't see isn't typed into.
+    /// Ctrl+V over it: words, as a paste. A picture is sent on its
+    /// way to the cell's machine, which the row under the bar says
+    /// until the path it lies at there comes back as words of its
+    /// own. Nothing at all, a clipboard that couldn't be read or a
+    /// picture that couldn't be sent is said on the row under the
+    /// bar, and so is a read that came back once another cell was
+    /// shown, or this one's record, which is pasted nowhere: it was
+    /// meant for the cell he pressed over, and what he can't see
+    /// isn't typed into. Each is said after «nothing pasted».
     pub(super) fn pasted(&mut self, read: Read) {
         let moved = read.address != self.cell.address || self.reads_a_record();
+        let sending = Some(vec![SENDING.to_owned()]);
         let why = match read.held {
             _ if moved => format!("{} is no longer the cell shown", read.address),
             Ok(Held::Words(words)) => {
                 let typed = keys::typed(&Event::Paste(words), self.joined.mode());
                 self.joined.write(typed.unwrap_or_default());
+                // A picture's path has come: it is on its way no more.
+                if self.modes.note == sending {
+                    self.modes.note = None;
+                }
                 return;
             }
-            Ok(Held::Picture { .. }) => {
-                let machine = self.runs_afar().filter(|machine| !machine.is_empty());
-                let machine = machine.unwrap_or_else(|| "another machine".to_owned());
-                format!("a picture doesn't cross to {machine} yet")
-            }
+            Ok(Held::Picture { ends, bytes }) => match self.sends(ends, bytes) {
+                Ok(()) => {
+                    self.modes.note = sending;
+                    return;
+                }
+                Err(why) => why,
+            },
             Ok(Held::Nothing) => {
                 self.modes.note = Some(vec![EMPTY.to_owned()]);
                 return;
             }
             Err(why) => why,
         };
-        self.modes.note = Some(vec![NOTHING.to_owned(), why]);
+        // What a why says after its last `; ` is what could be
+        // done instead: a part of its own, which a row with no
+        // room for it leaves out before it leaves out the why.
+        // Only the last, as another's words passed on in a why may
+        // hold one too.
+        let (why, instead) = match why.rsplit_once("; ") {
+            Some((why, instead)) => (why, Some(instead)),
+            None => (&*why, None),
+        };
+        let said = [NOTHING, why].into_iter().chain(instead);
+        self.modes.note = Some(said.map(str::to_owned).collect());
     }
 }

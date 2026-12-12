@@ -1,7 +1,7 @@
 use disk_guard::clock::Awake;
 use disk_guard::pass::Learned;
 use disk_guard::plan::{Candidate, Class};
-use disk_guard::state::{Memory, load, private, save, share};
+use disk_guard::state::{Memory, forget_part_written, load, private, save, share};
 use disk_guard::surveyed::{self, Offered, Surveyed};
 use std::fs;
 
@@ -74,6 +74,63 @@ fn a_save_replaces_the_file_whole_and_leaves_nothing_beside_it() {
     );
     let loaded = load::<Memory>(&path).unwrap();
     assert!(loaded.is_some(), "the saved file isn't there");
+}
+
+// A write that fails leaves nothing of itself: on a folder with no
+// room left, the part it wrote held the room every later write needed.
+#[test]
+fn a_save_that_fails_leaves_nothing_part_written() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("memory.json");
+    // A folder with something in it where the file goes: no rename
+    // puts a file there.
+    fs::create_dir(&path).unwrap();
+    fs::write(path.join("held"), "").unwrap();
+    assert!(
+        save(&path, &remembered()).is_err(),
+        "a file was saved over a folder"
+    );
+    assert_eq!(
+        fs::read_dir(dir.path().join(".writing")).unwrap().count(),
+        0,
+        "a save that failed left what it had written"
+    );
+}
+
+// What a writer killed part way left is named for a process that has
+// ended, so nothing writes it again: a guard clears it as it starts,
+// and leaves what a process still running may be writing.
+#[test]
+fn what_an_ended_writer_left_part_written_goes_and_a_running_ones_stays() {
+    let dir = tempfile::tempdir().unwrap();
+    let writing = dir.path().join(".writing");
+    fs::create_dir(&writing).unwrap();
+    let mut ended = std::process::Command::new("true").spawn().unwrap();
+    let gone = ended.id();
+    ended.wait().unwrap();
+    let mine = std::process::id();
+    let left = [
+        format!("survey.json.{gone}.new"),
+        format!("survey.json.{mine}.new"),
+        "survey.json.new".to_owned(),
+    ];
+    for name in &left {
+        fs::write(writing.join(name), "part").unwrap();
+    }
+    forget_part_written(dir.path());
+    let mut names: Vec<_> = fs::read_dir(&writing)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    let mut kept = left[1..].to_vec();
+    kept.sort();
+    assert_eq!(
+        names, kept,
+        "what an ended writer left stayed, or more went"
+    );
+    // A folder never written in has nothing to clear.
+    forget_part_written(&dir.path().join("none"));
 }
 
 // The machine's guard keeps its state in a folder any account may pass

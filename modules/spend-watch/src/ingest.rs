@@ -197,6 +197,8 @@ pub struct Pass {
     pub behind: bool,
     /// Whether a log read is still waiting on the parent it names.
     pub waiting: bool,
+    /// Whether any log couldn't be read, and so is tried again next pass.
+    pub failed: bool,
 }
 
 impl Pass {
@@ -212,6 +214,7 @@ impl Pass {
             }
             Err(error) => {
                 eprintln!("reading {}: {error}", found.path.display());
+                self.failed = true;
                 false
             }
         }
@@ -722,6 +725,7 @@ fn scan_slice(
         turns,
         behind: offset + (used as u64) < metadata.len() && want == slice,
         waiting: !carry.copies_known,
+        failed: false,
     })
 }
 

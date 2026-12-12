@@ -70,7 +70,6 @@ fn a_disk_pressed_by_day_and_healthy_by_its_hours_is_measured_in_them_once() {
     // guard itself saved.
     let env = Env {
         boot: None,
-        system_boot: None,
         state: home.root.join("state"),
         ..Machine::new().env
     };

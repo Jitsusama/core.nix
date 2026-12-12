@@ -22,6 +22,8 @@ use std::sync::OnceLock;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+mod stood;
+
 /// How many runs go from this machine to builders at once.
 pub const AT_ONCE: u32 = 8;
 
@@ -182,6 +184,7 @@ pub fn here(turns: &Path, waits: Option<Waits>) -> Here {
 /// every gate that hadn't.
 pub fn declined(turns: &Path) -> Here {
     if someone_waits(turns, BEHIND) {
+        stood::Came::now().wrote(turns, stood::HERE, stood::Stand::Away);
         return Here::Away(
             "a run waits behind for the next changed-checks turn here, and this one was told \
              not to wait, so it isn't run here"
@@ -200,7 +203,11 @@ fn here_saying(
     left: &dyn Fn() -> bool,
 ) -> Here {
     let had = fs::create_dir_all(turns).and_then(|()| match waits {
-        None => moved(turns),
+        None => moved(turns).inspect(|had| {
+            if had.is_err() {
+                stood::Came::now().wrote(turns, stood::HERE, stood::Stand::Away);
+            }
+        }),
         Some(waits) => kept(turns, &waits, say, left),
     });
     match had {
@@ -341,6 +348,27 @@ fn kept(
             unusable.join("; ")
         ));
     }
+    let came = stood::Came::now();
+    came.wrote(turns, stood::HERE, stood::Stand::Waits);
+    let had = in_line(turns, waits, say, left)?;
+    let ended = if had.is_ok() {
+        stood::Stand::Ran
+    } else {
+        stood::Stand::Left
+    };
+    came.wrote(turns, stood::HERE, ended);
+    Ok(had)
+}
+
+/// [`kept`]'s turn once its first look found none free: waited for, or
+/// why the run gave up.
+fn in_line(
+    turns: &Path,
+    waits: &Waits,
+    say: &mut dyn FnMut(&str),
+    left: &dyn Fn() -> bool,
+) -> io::Result<Result<fs::File, String>> {
+    let behind = waits.behind.is_some();
     // Held until the turn is, so no run that doesn't wait takes the one
     // let go between two looks of this one's; from before a word is said,
     // so a run behind never passes a kept run that is still saying its
@@ -577,7 +605,11 @@ fn turn_of(
                 );
             }
             eprintln!("nix-offload: {full}, so this waits its turn");
-            waited(turns, name, count).map(Some)
+            let came = stood::Came::now();
+            came.wrote(turns, name, stood::Stand::Waits);
+            let turn = waited(turns, name, count)?;
+            came.wrote(turns, name, stood::Stand::Ran);
+            Ok(Some(turn))
         }
     }
 }
