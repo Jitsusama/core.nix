@@ -42,9 +42,14 @@ fn a_pipe_where_a_machines_declaring_is_read_declares_nothing_and_is_never_waite
     let came = heard.recv_timeout(PATIENCE);
     // A reader that did wait is let go, the case failed or not: both
     // ends opened at once wait on nobody, and let go they end its
-    // read.
+    // read. The pipe's name is taken away before they are, so a
+    // reader that comes to its open later than this finds no file
+    // where it would find a pipe nobody holds, and wait on it for
+    // good with the join below waiting on it.
     let both = OFlags::RDWR | OFlags::NONBLOCK | OFlags::CLOEXEC;
-    drop(rustix::fs::open(&file, both, Mode::empty()).expect("both of the pipe's ends open"));
+    let held = rustix::fs::open(&file, both, Mode::empty()).expect("both of the pipe's ends open");
+    fs::remove_file(&file).expect("the pipe's name is taken away");
+    drop(held);
     let sent = reading.join().expect("the reading's run");
     sent.expect("the case hears the reading");
 
