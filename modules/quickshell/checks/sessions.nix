@@ -506,6 +506,8 @@ in
   # the screen in use as its walk began, and a window noted away from a
   # screen named for a prototype's key is noted as any other. A boot's own
   # walk puts windows back without the keys, and his press spends its once.
+  # A look at the screens begun before his press puts no window back ahead
+  # of the walk.
   twin-screens-each-take-their-own-windows-back =
     let
       inherit (reopenStandIns)

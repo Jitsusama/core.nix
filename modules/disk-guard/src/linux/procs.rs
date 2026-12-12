@@ -154,13 +154,13 @@ fn told(path: PathBuf) -> io::Result<Option<String>> {
 }
 
 /// A process whose stat or status is there and won't read, so far as
-/// it was read: one that can't be judged, as one that hides its files
-/// is, rather than one gone, which would hold nothing. None where its
-/// folder is gone too.
+/// it was read, its start among that where its stat read: one that
+/// can't be judged, as one that hides its files is, rather than one
+/// gone, which would hold nothing. None where its folder is gone too.
 fn unjudged(
     dir: &Path,
     pid: u32,
-    start_ticks: u64,
+    start: Option<u64>,
     name: String,
 ) -> Option<crate::activity::Process> {
     use std::os::unix::fs::MetadataExt;
@@ -169,7 +169,8 @@ fn unjudged(
     Some(crate::activity::Process {
         pid,
         uid,
-        start_ticks,
+        start_ticks: start.unwrap_or_default(),
+        start_unread: start.is_none(),
         name,
         ..crate::activity::Process::default()
     })
@@ -189,7 +190,7 @@ fn stat_fields(stat: &str) -> Option<(&str, Vec<&str>)> {
 fn process(dir: &Path, pid: u32) -> Option<crate::activity::Process> {
     use std::os::unix::ffi::OsStrExt;
     let Ok(stat) = told(dir.join("stat")) else {
-        return unjudged(dir, pid, 0, String::new());
+        return unjudged(dir, pid, None, String::new());
     };
     let stat = stat?;
     let (name, fields) = stat_fields(&stat)?;
@@ -200,7 +201,7 @@ fn process(dir: &Path, pid: u32) -> Option<crate::activity::Process> {
     }
     let start_ticks = fields.get(19)?.parse().ok()?;
     let Ok(status) = told(dir.join("status")) else {
-        return unjudged(dir, pid, start_ticks, name);
+        return unjudged(dir, pid, Some(start_ticks), name);
     };
     let uid = status?
         .lines()
@@ -277,6 +278,7 @@ fn process(dir: &Path, pid: u32) -> Option<crate::activity::Process> {
         pid,
         uid,
         start_ticks,
+        start_unread: false,
         name,
         exe,
         cwd: cwd.ok(),

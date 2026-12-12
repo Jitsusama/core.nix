@@ -73,7 +73,6 @@ fn a_clear_on_disks_that_owe_no_measure_owes_its_hours_one_and_reads_none_by_day
     // The account's glance, of the memory the guard itself saved.
     let env = Env {
         boot: None,
-        system_boot: None,
         state: home.root.join("state"),
         ..Machine::new().env
     };
@@ -539,7 +538,10 @@ fn a_clear_alone_never_read_in_its_hours_says_so_on_its_holder_and_once_in_the_l
         "a clear owed its hours under two days doesn't say its measure comes: {soon}"
     );
     let late = says(&guard, day + 2.0 * DAY + 5.0);
-    let waits = format!("for a clear alone it waits for the measure's hours, {night}.");
+    let waits = format!(
+        "for a clear alone it waits for the measure's hours, {night}, and none began in \
+         them, the guard not up in them or a writers' hold lasting through them."
+    );
     assert!(
         late.contains("and it isn't sized since") && late.ends_with(&waits),
         "a clear owed its hours two days says its measure comes still: {late}"
@@ -553,6 +555,24 @@ fn a_clear_alone_never_read_in_its_hours_says_so_on_its_holder_and_once_in_the_l
         beaten.ends_with(&waits),
         "a heartbeat says the measure of a clear owed its hours two days comes: {beaten}"
     );
+    // The command line marks the file anew as well, each holder read
+    // back from it: a wait the file doesn't carry both ways is said
+    // over as a measure that comes. The keep is on the late holder
+    // itself, so its words show the command wrote the file: one that
+    // left it alone reads as the heartbeat wrote it.
+    let mut machine = Machine::new();
+    machine.env.state = home.root.join("state");
+    machine.env.status = home.root.join("status.json");
+    for (act, kept) in [("add the only", true), ("remove", false)] {
+        let (code, _, err) = machine.run(&format!("keeps {} {act}", path.display()));
+        assert_eq!(code, 0, "keeps {act}: {err}");
+        let marked = beaten_says(&home, Box::new(|| ()), path);
+        assert!(
+            marked.ends_with(&waits) && marked.contains("you keep it: the only.") == kept,
+            "after `keeps {act}` the status says the measure of a clear owed its hours \
+             two days comes, or nothing of the keep: {marked}"
+        );
+    }
     // Awake by day alone, a week on, and started again the day after.
     let heard = hearing(&mut guard);
     let week = day + 7.0 * DAY + 5.0;

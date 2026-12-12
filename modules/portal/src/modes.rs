@@ -335,16 +335,21 @@ const MOVES: &str = "hjklwbeWBE0^$}{%+-_|";
 /// own (2026-12-10: "hjkl really don't work for me"). An arrow held
 /// with any other key is none of them, as Vim's Shift and Ctrl with
 /// one go by words, and one typed where a letter is waited for, as
-/// after `f` or `m`, is no letter.
+/// after `f` or `m`, is no letter. The keys beside the arrows are
+/// their letters so too, as his editor's are: Backspace is `h`,
+/// Home `0` and End `$` (his portal's journal of 11 December 2026
+/// holds Backspace twice said not to be here).
 fn moving(key: &KeyEvent) -> Option<char> {
     let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
     let alone = key.modifiers.is_empty();
     match key.code {
         KeyCode::Char(letter) if plain && MOVES.contains(letter) => Some(letter),
-        KeyCode::Left if alone => Some('h'),
+        KeyCode::Left | KeyCode::Backspace if alone => Some('h'),
         KeyCode::Down if alone => Some('j'),
         KeyCode::Up if alone => Some('k'),
         KeyCode::Right if alone => Some('l'),
+        KeyCode::Home if alone => Some('0'),
+        KeyCode::End if alone => Some('$'),
         _ => None,
     }
 }
@@ -1308,7 +1313,7 @@ impl Modes {
     /// here, by both keys; Escape ends a pair and says nothing.
     fn spends(&mut self, pair: char, code: KeyCode, named: &str) {
         if code != KeyCode::Esc {
-            self.note = Some(self.not_here(&format!("{pair} {named}")));
+            self.note = Some(not_here(&format!("{pair} {named}")));
         }
     }
 
@@ -1485,10 +1490,7 @@ impl Modes {
                 self.counts_on(figure, count);
                 vec![]
             }
-            _ if moving(key).is_some() => {
-                let moved = moving(key).map(|letter| moves(letter, count));
-                moved.into_iter().collect()
-            }
+            _ if !moved(key, count).is_empty() => moved(key, count),
             (_, KeyCode::Char('v' | 'V')) if plain => {
                 self.selects = Span::begun_by(key);
                 self.selects.map(Does::Select).into_iter().collect()
@@ -1508,21 +1510,9 @@ impl Modes {
                 vec![]
             }
             _ => self.changing(first, key, now).unwrap_or_else(|| {
-                self.note = Some(self.not_here(&named(key)));
+                self.note = Some(not_here(&named(key)));
                 vec![]
             }),
-        }
-    }
-
-    /// What a key with no meaning in normal says: that it isn't here,
-    /// and the two keys most wanted in its place, which while he
-    /// selects are the two that end a selection.
-    fn not_here(&self, key: &str) -> Vec<String> {
-        let not_here = format!("{key} not here");
-        if self.selects.is_some() {
-            parts(&[&not_here, "y yanks", "Esc ends"])
-        } else {
-            parts(&[&not_here, "i types", ":q closes"])
         }
     }
 }
@@ -1683,8 +1673,7 @@ impl Modes {
                 return self.unlisted(Mode::Normal);
             }
             (Some(pair), _) => {
-                let not_here = format!("{pair} {} not here", named(key));
-                self.note = Some(parts(&[&not_here, "i types", ":q closes"]));
+                self.note = Some(not_here(&format!("{pair} {}", named(key))));
                 return vec![];
             }
             // Over rows selected `y` copies them at once, as it
@@ -1758,8 +1747,7 @@ impl Modes {
                 return vec![Does::Open];
             }
             _ => {
-                let not_here = format!("{} not here", named(key));
-                self.note = Some(parts(&[&not_here, "i types", ":q closes"]));
+                self.note = Some(not_here(&named(key)));
                 return vec![];
             }
         };
@@ -1834,6 +1822,20 @@ fn moves(letter: char, count: Option<u32>) -> Does {
     }
 }
 
+/// What a key that moves Normal's cursor does after its count, and
+/// nothing where it's no such key: a letter's motion, and an arrow's
+/// or a key's beside the arrows as its letter's. His editor's
+/// Ctrl+End is its `G` and then its `$`: the last line, or a count's,
+/// and that line's last letter.
+fn moved(key: &KeyEvent, count: Option<u32>) -> Vec<Does> {
+    if key.code == KeyCode::End && controlled(key) {
+        let last = count.map_or(Move::Bottom, Move::Line);
+        return vec![Does::Scroll(last), moves('$', None)];
+    }
+    let moved = moving(key).map(|letter| moves(letter, count));
+    moved.into_iter().collect()
+}
+
 /// What one of four keys does after `g`: at `*` or `#` the word
 /// under the cursor is sought wherever it is, on or back, and at `e`
 /// or `E` the cursor goes back to the end of the word before, by
@@ -1886,6 +1888,8 @@ fn scrolls(key: &KeyEvent, count: Option<u32>) -> Option<Move> {
         KeyCode::Char('b') if control => Some(Move::Screens(lines)),
         KeyCode::PageDown => Some(Move::Screens(-lines)),
         KeyCode::PageUp => Some(Move::Screens(lines)),
+        // His editor's Ctrl+Home is its `g g`.
+        KeyCode::Home if control => Some(Move::first(count)),
         KeyCode::Char(row) if plain => Put::of(row).map(|row| Move::Onto(row, count.unwrap_or(1))),
         _ => None,
     }
@@ -1950,6 +1954,14 @@ fn spelled(code: KeyCode) -> Option<&'static str> {
 
 fn parts(words: &[&str]) -> Vec<String> {
     words.iter().map(|part| (*part).to_owned()).collect()
+}
+
+/// What a key with no meaning where it was pressed says: that it
+/// isn't here, by its name, and nothing after it. His editor names
+/// no other key to press for one it doesn't take, and the two this
+/// named were the same whatever he had meant.
+fn not_here(key: &str) -> Vec<String> {
+    vec![format!("{key} not here")]
 }
 
 #[cfg(test)]
@@ -2876,7 +2888,7 @@ mod tests {
         modes.stand_on_the_counts(&counts);
         modes.take(&letter('p'), pi(), Instant::now());
         modes.counted();
-        assert_eq!(noted(&modes)[..2], ["p not here", "i types"]);
+        assert_eq!(noted(&modes), ["p not here"], "what p says, counted");
         // Nor does a note the window stands on the cell after it.
         let mut modes = normal();
         modes.stand_on_the_counts(&counts);
@@ -3103,11 +3115,11 @@ mod tests {
         );
         // A key that isn't the list's says so, and types nothing.
         assert_eq!(pressed(&mut modes, &[letter('x')]), []);
-        assert_eq!(noted(&modes), ["x not here", "i types", ":q closes"]);
+        assert_eq!(noted(&modes), ["x not here"], "what x says over a list");
         assert_eq!(modes.mode, listed, "a key of no meaning typed");
         // A key that makes no pair with a waiting g is spent with it.
         assert_eq!(pressed(&mut modes, &[letter('g'), letter('j')]), []);
-        assert_eq!(noted(&modes), ["g j not here", "i types", ":q closes"]);
+        assert_eq!(noted(&modes), ["g j not here"], "both keys, and no more");
         assert_eq!(
             pressed(&mut modes, &[letter('j')]),
             [Does::Choose(Step::By(1))],
@@ -3168,7 +3180,7 @@ mod tests {
         // Held with Control it is no key of the list's, as any other.
         let held = key(KeyCode::Char('-'), CONTROL);
         assert_eq!(pressed(&mut modes, &[held]), []);
-        assert_eq!(noted(&modes), ["Ctrl+- not here", "i types", ":q closes"]);
+        assert_eq!(noted(&modes), ["Ctrl+- not here"], "what Ctrl+- says");
     }
 
     #[test]
@@ -3205,9 +3217,9 @@ mod tests {
         let mut modes = list();
         pressed(&mut modes, &[letter('g')]);
         assert_eq!(pressed(&mut modes, &[key(KeyCode::Char('^'), CONTROL)]), []);
-        assert_eq!(noted(&modes), ["g Ctrl+^ not here", "i types", ":q closes"]);
+        assert_eq!(noted(&modes), ["g Ctrl+^ not here"], "after a g");
         assert_eq!(pressed(&mut modes, &[letter('^')]), []);
-        assert_eq!(noted(&modes), ["^ not here", "i types", ":q closes"]);
+        assert_eq!(noted(&modes), ["^ not here"], "with no Ctrl held");
     }
 
     #[test]
@@ -3277,7 +3289,7 @@ mod tests {
         pressed(&mut modes, &[letter(':'), letter('x')]);
         pressed(&mut modes, &[key(KeyCode::Enter, NONE)]);
         let unknown = "E492: Not an editor command: x";
-        assert_eq!(noted(&modes), [unknown, ":q closes"]);
+        assert_eq!(noted(&modes), [unknown], "what :x says over a list");
         assert_eq!(modes.mode, listed, "a command nobody knows left the list");
     }
 
@@ -3491,7 +3503,7 @@ mod tests {
         modes.take(&enter, pi(), now);
         assert!(modes.still_held(&enter, now), "a command's repeated");
         let unknown = "E492: Not an editor command: x";
-        assert_eq!(noted(&modes), [unknown, ":q closes"]);
+        assert_eq!(noted(&modes), [unknown], "what :x says, Return held");
         let mut modes = normal();
         pressed(&mut modes, &[letter('i')]);
         assert!(!modes.still_held(&enter, now), "i held a Return back");
@@ -4384,7 +4396,7 @@ mod tests {
         pressed(&mut modes, &[letter('q')]);
         assert_eq!(noted(&modes), ["q does nothing", ":q closes"]);
         pressed(&mut modes, &[letter('p')]);
-        assert_eq!(noted(&modes), ["p not here", "i types", ":q closes"]);
+        assert_eq!(noted(&modes), ["p not here"], "what p says");
         pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
         assert_eq!(modes.note, None);
     }
@@ -4394,7 +4406,8 @@ mod tests {
         // His journal of 2026-12-11 holds ten notes of "that key",
         // and nothing there says which keys he pressed.
         for (code, held, name) in [
-            (KeyCode::Backspace, NONE, "Backspace"),
+            (KeyCode::Backspace, CONTROL, "Ctrl+Backspace"),
+            (KeyCode::End, ALT, "Alt+End"),
             (KeyCode::Delete, NONE, "Delete"),
             (KeyCode::Insert, NONE, "Insert"),
             (KeyCode::BackTab, SHIFT, "Shift+Tab"),

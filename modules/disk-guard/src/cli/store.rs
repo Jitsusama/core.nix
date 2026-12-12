@@ -147,17 +147,23 @@ impl Ends {
             at: super::wall(),
             ..Ends::default()
         };
-        // A folder two sources name is read, and said, once.
-        let folders: BTreeSet<_> = config
-            .sources
-            .values()
-            .filter_map(|source| match source {
-                Source::Workspaces { quests, .. } => Some(quests),
-                _ => None,
-            })
-            .collect();
-        for folder in folders {
-            ends.take(crate::workspaces::standing(folder));
+        // A folder two sources name is read, and said, once: as one the
+        // harness has worked beside where either source says it has.
+        let mut folders = BTreeMap::new();
+        for source in config.sources.values() {
+            if let Source::Workspaces {
+                quests,
+                trees,
+                sessions,
+                ..
+            } = source
+            {
+                let worked = crate::workspaces::worked(trees.as_deref(), sessions.as_deref());
+                *folders.entry(quests).or_insert(false) |= worked;
+            }
+        }
+        for (folder, worked) in folders {
+            ends.take(crate::workspaces::standing(folder, worked));
         }
         ends
     }

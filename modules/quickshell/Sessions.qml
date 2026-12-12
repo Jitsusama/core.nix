@@ -1773,8 +1773,8 @@ Singleton {
         const named = everyAsked(address)
             .find(one => String(one.known ?? "") === String(known ?? "")) ?? null;
         wantsLeave(WantsLeft.left(wantsLeft, address, { known: known,
-            wants: named?.wants ?? "", said: named?.said, answers: named?.answers },
-            wantsClock()));
+            wants: named?.wants ?? "", said: named?.said, whole: named?.whole,
+            answers: named?.answers }, wantsClock()));
     }
     // The asks he put off that the daemon was asked to put off and hasn't
     // yet said are, each name with its session's address: once its hour
@@ -1989,8 +1989,23 @@ Singleton {
         return Places.connected(screens, Object.values(Niri.workspaces ?? {}));
     }
     property var screensWaiting: []
-    function lookAtScreens(then) {
+    // Those of the looks waiting that begin a walk (reopenAll), answered
+    // before the rest, in the order they asked. The looks waiting are let go
+    // before any is answered, so a look begun before his press, as the
+    // windows settling ask one, was answered ahead of the walk's own with
+    // nothing held (placingNow), and put the windows open then back before a
+    // session was placed: a chat kept on a workspace of its own landed on
+    // the one the sessions were then asked onto
+    // (vm-desktop-launcher-finds-sessions, 2026-12-12). Answered first, a
+    // walk has begun, and holds, before any other look's answer moves a
+    // thing. Kept beside the list rather than as a count of walks to begin,
+    // which a throw between its rise and its fall would leave holding every
+    // move until the shell started again.
+    property var walksWaiting: []
+    function lookAtScreens(then, walk) {
         screensWaiting = screensWaiting.concat([then]);
+        if (walk === true)
+            walksWaiting = walksWaiting.concat([then]);
         if (screensWaiting.length > 1)
             return;
         screensPatience.restart();
@@ -2004,8 +2019,10 @@ Singleton {
     function screensLooked() {
         screensPatience.stop();
         const waiting = screensWaiting;
+        const walks = walksWaiting;
         screensWaiting = [];
-        waiting.forEach(then => then());
+        walksWaiting = [];
+        walks.concat(waiting.filter(then => !walks.includes(then))).forEach(then => then());
     }
     // Looks in a row niri has left unanswered. A screen that came while
     // niri lagged, as at a redock on 2026-11-15, was never seen, so the
@@ -3478,8 +3495,9 @@ Singleton {
         const here = worded.filter(one => one.machine === undefined);
         // Those joined again at once count among those reopened too.
         const counted = tell === undefined ? null : { ids: worded.map(one => one.id), tell };
+        // Answered before any other look waiting, so its walk holds first.
         lookAtScreens(() => reopenHere(here, gone, kept, told ?? "", momentOf, arranged,
-            counted));
+            counted), true);
     }
     // One the walk begins, joins or wakes telling it nothing, as a boot's
     // own walk does each, is kept by id for his press to tell, should it
@@ -6522,9 +6540,15 @@ Singleton {
     // the day).
     readonly property real began: Date.now()
     property var told: ({})
-    // The newest raising heard of each want, so an ask that comes up from
-    // beneath one heard before it rings for nothing (WantRaisings.js's
-    // wantBeneath).
+    // The raisings heard of each want, its first and its newest, so an
+    // ask that comes up from beneath one heard before it rings for
+    // nothing and one raised over a want older than the shell rings
+    // (WantRaisings.js's wantBeneath and wantOver). Heard of every thing
+    // a session's record asks (onWantsChanged), never only of what rings
+    // here: with the ask beneath put off, held by the daemon's hour or
+    // out of reach, the one raised over it found nothing lower heard,
+    // read as having stood before the shell and rang for nothing, with
+    // no line (a council, 2026-12-12).
     property var raisings: ({})
     // The newest want the bell rang for, by its key, while it stands and
     // Joel hasn't gone to its window.
@@ -6618,6 +6642,14 @@ Singleton {
         }
         return by;
     }
+    onWantsChanged: {
+        let heard = raisings;
+        for (const record of Object.values(wants)) {
+            for (const thing of WantsLeft.everyAsked(record))
+                heard = WantRaisings.wantHeard(heard, record.address, thing);
+        }
+        raisings = heard;
+    }
     // Whether Joel can act on a session's want from here (Waiting.js's reachable): one he
     // can't neither waits on him nor rings.
     function reachable(session) {
@@ -6656,16 +6688,17 @@ Singleton {
         for (const session of stopped) {
             for (const thing of things(session)) {
                 const known = String(thing.known ?? "");
-                // Its raising is heard though its name was told before, as
-                // the same call asked anew is: heard only as a name was
-                // first told, an ask raised between the two rang as it
-                // came up from beneath (a council, 2026-12-12).
+                // A raising told is the same ask under whatever name the
+                // daemon serves it (WantRaisings.js's wantTold).
+                const raising = WantRaisings.wantTold(session.address, thing);
                 const beneath = WantRaisings.wantBeneath(raisings, session.address, thing);
                 const over = WantRaisings.wantOver(raisings, session.address, thing);
-                raisings = WantRaisings.wantHeard(raisings, session.address, thing);
-                if (told[known])
-                    continue;
+                const was = told[known] || (raising !== "" && told[raising]);
                 told[known] = true;
+                if (raising !== "")
+                    told[raising] = true;
+                if (was)
+                    continue;
                 // One that stood before the shell began rings for nothing,
                 // but not one raised over a want that did: it bears that
                 // want's stamp and came since (WantRaisings.js's wantOver).

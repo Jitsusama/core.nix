@@ -286,14 +286,14 @@ fi
 # A site's build names each compiled script still holding a comment marked
 # to stay, here two, before it fails.
 copied "${work}/script"
-for each in site looks; do
+for each in site model; do
   {
     echo '/*! kept */'
     cat "${source}/${each}.ts"
   } >"${work}/script/${each}.ts"
 done
 refused "${work}/script" "site.js: holds /*! once compiled" "a script keeping a comment"
-[[ ${said} == *"looks.js: holds /*! once compiled"* ]] || {
+[[ ${said} == *"model.js: holds /*! once compiled"* ]] || {
   echo "the build named one script keeping a comment, not each: ${said}" >&2
   exit 1
 }

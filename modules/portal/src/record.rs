@@ -48,8 +48,10 @@ mod log;
 mod marked;
 mod notes;
 mod reported;
+mod resumed;
 mod shown;
 mod told;
+mod when;
 
 pub use far::Far;
 pub use log::Log;
@@ -89,6 +91,8 @@ const WHOLE: &str = "This talk is still being read, oldest first: a machine it c
 pub enum Kind {
     /// Something Joel typed.
     Person,
+    /// When he typed it, over its words (`when`).
+    When,
     /// Something the model wrote.
     Model,
     /// A tool the model called: its name, and what it was called with.
@@ -97,6 +101,7 @@ pub enum Kind {
     /// message, a job's report, the harness's word.
     Heard,
     /// A call that failed: its tool's name, and what it printed.
+    /// A job that failed is one too, by its number (`reported`).
     Failed,
     /// Where the model was given a summary in place of the talk
     /// before, which the page still holds above it.
@@ -266,7 +271,7 @@ impl Page {
 fn held(entry: &Value) -> Vec<(Kind, String)> {
     let message = &entry["message"];
     match (entry["type"].as_str(), message["role"].as_str()) {
-        (Some("message"), Some("user")) => typed(&message["content"]),
+        (Some("message"), Some("user")) => typed(message),
         (Some("message"), Some("assistant")) => answered(&message["content"]),
         (Some("message"), Some("toolResult")) if message["isError"] == true => failed(message),
         // What an extension said to the model is on his screen only
@@ -312,14 +317,18 @@ fn text(content: &Value) -> String {
 
 /// The lines of something typed to a session: Joel's own where it
 /// is, a skill's page pi put where he asked for it by name being the
-/// line he typed, and else what was said in his place.
-fn typed(content: &Value) -> Vec<(Kind, String)> {
-    let text = text(content);
+/// line he typed, and else what was said in his place. His own are
+/// under a line of when he typed them, where the log kept that.
+fn typed(message: &Value) -> Vec<(Kind, String)> {
+    let text = text(&message["content"]);
     if !wrote::own(&text) {
         return heard(&text);
     }
     let text = wrote::skill_typed(&text).unwrap_or(text);
-    said(Kind::Person, &text)
+    let his = said(Kind::Person, &text);
+    let at = message["timestamp"].as_i64().filter(|_| !his.is_empty());
+    let at = at.and_then(when::when).map(|at| (Kind::When, at));
+    at.into_iter().chain(his).collect()
 }
 
 /// Words as the one line of an entry, cut as a call is: a peer's
@@ -332,12 +341,15 @@ fn line(kind: Kind, words: &str) -> Vec<(Kind, String)> {
 }
 
 /// What was said to the session that he didn't type: a job's
-/// report as the line of how it ended (`reported`), a line for each
+/// report as the line of how it ended, of the kind a failed call
+/// is where the job failed (`reported`), a line for each
 /// message the mesh delivered, of who said it and what (`told`),
-/// and else its words as the one line.
+/// and else its words as the one line. The harness's line after a
+/// summary is no line (`resumed`): the summary's note says it.
 fn heard(words: &str) -> Vec<(Kind, String)> {
-    if let Some(report) = reported::reported(words) {
-        return line(Kind::Heard, &report);
+    let words = resumed::beyond(words);
+    if let Some((kind, report)) = reported::reported(words) {
+        return line(kind, &report);
     }
     let Some(rows) = told::told(words) else {
         return line(Kind::Heard, words);
@@ -484,6 +496,11 @@ mod tests {
         );
     }
 
+    /// What the harness says to a session after a summary.
+    const RESUMED: &str = "[Automated message, no human input: the context was compacted to \
+                           keep this session affordable.] Carry on with what you were working \
+                           on, from where you left off.";
+
     #[test]
     fn a_summary_given_in_place_of_the_talk_is_said_as_pi_s_screen_says_it() {
         let summed = |id: &str, tokens: Value| {
@@ -498,6 +515,8 @@ mod tests {
             summed("e5", json!(999)),
             summed("e6", json!(12_000_000)),
             summed("e7", Value::Null),
+            typed("e8", RESUMED),
+            typed("e9", &format!("{RESUMED}\n\nA quest is loaded.")),
         ];
         let read = [
             "Person e1: Run the gate",
@@ -507,6 +526,7 @@ mod tests {
             "Compacted e5: Compacted from 999 tokens",
             "Compacted e6: Compacted from 12,000,000 tokens",
             "Compacted e7: Compacted",
+            "Heard e9: A quest is loaded.",
         ];
         assert_eq!(page(&entries), read, "the talk before a summary stays");
     }
@@ -651,6 +671,7 @@ mod tests {
             // What pi tells the model alone is on no screen of his.
             told("e4", false, json!("[Quest workflow context] Now: loaded")),
             told("e5", true, json!("  \n")),
+            typed("e6", &report.replace("\n`", "\nFailed. `")),
         ];
         let read = page(&entries);
         let short = [
@@ -664,7 +685,9 @@ mod tests {
             long.ends_with('\u{2026}'),
             "a cut wall says it goes on: {long}"
         );
-        assert_eq!(read.len(), 3, "what pi doesn't show, and what says nothing");
+        let failed = "Failed e6: j1 Failed. `cargo test` exited 0 after 2 seconds. (no output)";
+        assert_eq!(read[3], failed, "a job the harness says failed");
+        assert_eq!(read.len(), 4, "what pi doesn't show, and what says nothing");
     }
 
     #[test]

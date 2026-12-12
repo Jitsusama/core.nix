@@ -293,6 +293,12 @@ pub struct Process {
     pub uid: u32,
     /// When it started, in clock ticks since boot.
     pub start_ticks: u64,
+    /// Whether its start wouldn't read, `start_ticks` then saying
+    /// nothing: held to a start it never had, the process read as gone
+    /// the moment its start read, and no answer of the system daemon's
+    /// was ever about it. Left out by a daemon from before it was told.
+    #[serde(default)]
+    pub start_unread: bool,
     pub name: String,
     #[serde(default, with = "crate::state::paths::maybe")]
     pub exe: Option<PathBuf>,
@@ -318,11 +324,15 @@ impl Process {
     /// Whether this process, which couldn't be read, has exited since it
     /// was scanned under `proc`, as most of a build's do within a second:
     /// gone, it holds nothing, and kept it would keep every candidate. One
-    /// whose stat is there and won't say can't be taken for gone.
+    /// whose stat is there and won't say can't be taken for gone, and one
+    /// whose start was never read has exited only when no process has its
+    /// pid: whatever start reads now may be its own.
     #[must_use]
     pub fn exited(&self, proc: &Path) -> bool {
         !self.readable
-            && crate::sys::started(proc, self.pid)
-                .is_ok_and(|ticks| ticks != Some(self.start_ticks))
+            && crate::sys::started(proc, self.pid).is_ok_and(|ticks| match ticks {
+                Some(ticks) => !self.start_unread && ticks != self.start_ticks,
+                None => true,
+            })
     }
 }

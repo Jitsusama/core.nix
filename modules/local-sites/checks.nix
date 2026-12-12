@@ -68,23 +68,42 @@ let
   diskPassed = inRealm.jitsusama.local-sites.feeds.disk.kinds.disk-account.fields;
   diskHeldBack = (import ./disk-fields.nix).heldBack;
 
-  # The system page, built as the server serves it, which the strip's
-  # check reads as well as holding it.
+  # The machines' page, built as the server serves it, on plain looks.
+  plainLooks = {
+    dark = {
+      background = "black";
+      person = "white";
+    };
+    light = {
+      background = "white";
+      person = "black";
+    };
+  };
   systemSite = sites.localSite {
     name = "system";
     src = ../system/site;
     webKit = pkgs.emptyDirectory;
-    tint = "action";
-    looks = {
-      dark = {
-        background = "black";
-        action = "white";
-      };
-      light = {
-        background = "white";
-        action = "black";
-      };
-    };
+    tint = "person";
+    looks = plainLooks;
+  };
+
+  # The machines' page as one not yet redrawn is built: its own way home
+  # taken off its mark's line, so the build writes the strip over it, which
+  # the strip's checks read. It stands in for a page still wearing the
+  # first head, whichever those are as each is redrawn, and goes with the
+  # strip once none is left.
+  stripSource = pkgs.runCommandLocal "system-site-without-its-way-home" { } ''
+    cp -r ${../system/site} $out
+    chmod -R u+w $out
+    sed -i 's|<a class="way-home" href="../">|<a class="home" href="../">|' $out/index.html
+    grep -q '<a class="home" href="../">' $out/index.html
+  '';
+  stripSite = sites.localSite {
+    name = "system";
+    src = stripSource;
+    webKit = pkgs.emptyDirectory;
+    tint = "person";
+    looks = plainLooks;
   };
 in
 # The ask row's checks change with the kit's ask.ts and the launcher's look
@@ -123,7 +142,7 @@ import ./ask-checks.nix args
       ''
         ${lib.getExe pkgs.bash} ${./tests/each-live-page-opens-with-the-strip.sh} ${
           lib.escapeShellArgs [
-            "${systemSite}"
+            "${stripSite}"
             ./site.sh
             (lib.getExe' pkgs.typescript "tsc")
             (lib.getExe pkgs.nodejs)
@@ -131,7 +150,7 @@ import ./ask-checks.nix args
             ../theme/web/bare-sheet.sh
             ./kept-comments.sh
             "${./kit}"
-            "${../system/site}"
+            "${stripSource}"
             "system"
             "${sites.kit}/kit"
             "${webKit}"
@@ -618,8 +637,9 @@ import ./ask-checks.nix args
     pkgs.callPackage ./package.nix { }
   );
 
-  # The system page, laid out as a folder that stands alone, loads nothing
-  # from outside it and opens with no strip; a site that still loads
+  # The machines' page as one not yet redrawn (stripSource), laid out as a
+  # folder that stands alone, loads nothing from outside it and opens with
+  # no strip; a site that still loads
   # something from outside fails its build, saying which file and address;
   # and a link to another site stays
   # (tests/a-live-site-stands-alone-as-a-folder.sh). Its web kit is the
@@ -630,9 +650,9 @@ import ./ask-checks.nix args
       # one it carries in is the theme's own.
       site = sites.localSite {
         name = "system";
-        src = ../system/site;
+        src = stripSource;
         inherit webKit;
-        tint = "action";
+        tint = "person";
       };
     in
     pkgs.runCommandLocal "a-live-site-stands-alone-as-a-folder" { } ''
