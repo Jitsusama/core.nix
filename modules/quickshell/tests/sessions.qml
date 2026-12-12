@@ -2172,9 +2172,12 @@ ShellRoot {
                     '{"ask":[],"asked":{"A ask-1":"A"}}']),
             JSON.stringify([asks(left, stands, {}), asks(left, stands, named)]));
         // One of its kind raised anew stays out of For You until he has
-        // been to its session, yet is asked of nothing, as the one
-        // standing once he has been there is, and one kept as a bare
-        // name, which says no "not been to": Agents shows each.
+        // been to its session, and the daemon is asked to put it off by
+        // the name it stands under: asked of nothing, Agents' row for it
+        // stood in alert with For You quiet and no key left to quiet it
+        // (a council, 2026-12-12). The one standing once he has been
+        // there is asked of nothing, as is one kept as a bare name,
+        // which says no "not been to": Agents shows each.
         const none = '{"ask":[],"asked":{}}';
         const anew = { A: { known: "A ask-2", wants: "question", since: "1970-01-01T00:00:00Z" } };
         const been = { A: Object.assign({}, left.A, { visited: true }) };
@@ -2215,13 +2218,23 @@ ShellRoot {
             JSON.stringify(unheard)
                 === '[{"B ask-1":"B"},{"A ask-2":"A"},{"A ask-1":"B"},{}]',
             JSON.stringify(unheard));
-        const quiet = [asks(left, held, named), asks(left, anew, {}),
+        expect("one of its kind raised anew, held to be the one he put off, is asked for "
+            + "by the name it stands under, once",
+            JSON.stringify([WantsLeft.isLeft(left, "A", anew.A), asks(left, anew, {}),
+                asks(left, anew, { "A ask-2": "A" })])
+                === JSON.stringify([true,
+                    '{"ask":[{"address":"A","known":"A ask-2"}],"asked":{"A ask-2":"A"}}',
+                    '{"ask":[],"asked":{"A ask-2":"A"}}']),
+            JSON.stringify([WantsLeft.isLeft(left, "A", anew.A), asks(left, anew, {}),
+                asks(left, anew, { "A ask-2": "A" })]));
+        const quiet = [asks(left, held, named),
+            asks(left, { A: Object.assign({}, anew.A, { wants: "approval" }) }, {}),
             asks(left, {}, named), asks({}, stands, named),
-            WantsLeft.isLeft(left, "A", anew.A) ? none : "not held",
-            asks(been, stands, {}), asks(bare, stands, {})];
+            asks(been, stands, {}), asks(been, anew, {}), asks(bare, stands, {})];
         expect("one the daemon says is put off, one whose session asks something else or "
-            + "nothing, one he didn't put off, one raised anew, one whose session he has "
-            + "been to and one kept by name alone are asked of nothing, and forgotten",
+            + "nothing, one he didn't put off, one whose session he has been to, with "
+            + "the same standing or one raised anew, and one kept by name alone are "
+            + "asked of nothing, and forgotten",
             quiet.every(each => each === none), JSON.stringify(quiet));
     }
 
