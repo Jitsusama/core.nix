@@ -272,8 +272,8 @@ Programs run beside the repository rather than built into the command:
   and what was taken out would ride with it), one the gate's
   `--owes` doesn't answer for here, and one that clashes with a
   head before it. A tip whose every head main holds is passed over
-  unsaid; a word dated over thirty minutes from the clock, either
-  way, is taken down, and said with what the clock read; a branch
+  unsaid; a word dated over an hour back by the clock, or thirty
+  minutes ahead, is taken down, and said with what it read; a branch
   under `landing/` not named by the commit it stands at carries
   nothing: at a train's tip that old it is taken down and said,
   and otherwise it is said, with how to take it down where its
@@ -742,7 +742,7 @@ Programs run beside the repository rather than built into the command:
   before it merges, run beside them
 - `merge-gate-back-test.sh`: the gate's cases for a head that takes
   back one merge of main's, run beside them
-- `gate-test-kit.sh`: what the ten share, sourced by each: their folder,
+- `gate-test-kit.sh`: what the suites share, sourced by each: their folder,
   git's settings, the checks kept as passed, `expect` and `owed`; it sets
   aside what a shell holds of a repository, as `red-first-test.sh`
   does, so neither commits in a repository a hook named
