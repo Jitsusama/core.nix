@@ -132,10 +132,13 @@ impl<S: Store> Shared<S> {
         (self.kept_unattended(held)).then(|| (UNATTENDED.to_owned(), true.into()))
     }
 
-    /// This node's own words of `leaving` that a carry's line keeps
-    /// as it is judged, read of the same hold: who started it
+    /// This node's own words of `leaving` that a carry's line keeps,
+    /// a judged carry's as it is judged and the person's as it is
+    /// kept, read of the same hold: who started it
     /// ([`Self::starter_kept`]), and that nobody attends it
-    /// ([`Self::unattended_left`]).
+    /// ([`Self::unattended_left`]). A move changes the machine a
+    /// session runs on and nothing of who answers it, so the line
+    /// keeps the word whoever asked the carry.
     pub(super) fn left_kept(
         &self,
         leaving: &Session,

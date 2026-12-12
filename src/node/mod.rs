@@ -18244,7 +18244,7 @@ impl<S: Store> Shared<S> {
             "fence": fence,
         });
         if let Some(kept) = kept.as_object_mut() {
-            kept.extend(self.starter_left(session));
+            kept.extend(self.left_kept(session, None));
         }
         self.keep_as_this_runs(kept)
             .map_err(|error| format!("the carry couldn't be kept, so it isn't carried: {error}"))?;
