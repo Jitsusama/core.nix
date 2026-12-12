@@ -9330,8 +9330,8 @@ in order and says each step:
    So is one to a worker (The Link) whose
    `declared` doesn't say `takes_carries`, as `tern is a worker that
    doesn't declare it takes carries, so nothing is carried there (a
-   worker is lent by a provider's link, reaches aquifer, or leaves
-   within 30 days)`.
+   worker is lent by a provider's link, reaches a guarded network, or
+   leaves within 30 days)`.
    So is every carry to a machine a provider's link lent, a room for
    agents and a worker that takes carries included, whose `declared`
    doesn't say `starts_carried`, since a session carried to one
@@ -10654,7 +10654,8 @@ session says of itself:
   `takes_carries`, and never for a strict session, since a worker's
   strict fence is its own word, which no node holds it to.
   A carry doesn't count a machine in the cloud as a worker, paid for
-  or not, where no provider's link lent it, it reaches no `aquifer`,
+  or not, where no provider's link lent it, it reaches no guarded
+  network,
   and it stays more than 30 days: it is one of the person's own, and
   takes any carry, strict sessions too, under its own fences as the
   Mac does. A machine this node made leaves when its make ends, as
@@ -14407,8 +14408,8 @@ last said them there, while that is under two minutes old, since it
 reads neither of its own truly. A host declares each machine within it
 in `hosts`, in the same shape, and its node writes its `power` and
 `room` to each file each minute, whole.
-Where given, `basin` names the basin it is one of, as each cell an
-Aquifer basin makes says it, so a map can draw the basin once rather
+Where given, `basin` names the basin it is one of, as each cell a
+basin makes says it, so a map can draw the basin once rather
 than every cell in it: lower-case letters, digits and hyphens, at most
 63, read as no basin in any other shape, which spoils nothing else
 declared. It is the cell's own word and only ever drawn, never weighed
@@ -14601,7 +14602,7 @@ worker that doesn't say so is refused (Carrying a Quest), and one of
 the person's own machines takes carries either way. A carry counts a
 machine in the cloud as one of the person's own, though it declares
 `costs_money`, where no provider's link lent it, it reaches no
-`aquifer`, and its `leaves_at`, or its make's end, is more than 30 days
+guarded network, and its `leaves_at`, or its make's end, is more than 30 days
 out (Carrying a Quest).
 Where true, `starts_carried` says a carried session starts on a
 machine a provider's link lent, a room included: its launcher makes
@@ -30235,7 +30236,7 @@ Each lands behind a seam above, or as a seam of its own:
   there, and a provider's offer promises the kit its machine would carry.
 - **Providers:** programs beside a node that offer shapes of machine
   and make one for a start that may cost (`"Offers"` and `"Start"`,
-  above), reach it and let it go, such as Aquifer's, which lives
+  above), reach it and let it go, such as a program that lives
   outside this repository; next, each says when one is lost and what it
   cost. A machine a provider made shows as a place like any other. A
   machine that can't dial out is dialled in, through its provider's

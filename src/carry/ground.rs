@@ -144,7 +144,7 @@ fn in_the_cloud(
     guarded: &Guarded,
 ) -> bool {
     !machine.worker
-        && !reaches_aquifer(machine, said, guarded)
+        && !reaches_guarded(machine, said, guarded)
         && said
             .leaves_at
             .is_none_or(|leaves| now.checked_add(STAYS_FOR).is_ok_and(|month| leaves > month))
@@ -160,16 +160,15 @@ fn in_the_cloud(
 /// a carry ordered there goes though the room leaves sooner than a month,
 /// as its maker chose; an ease or a placement still weighs its leaving.
 fn a_room(machine: &Machine, said: &Declared, guarded: &Guarded) -> bool {
-    machine.held_for == HeldFor::Agents && !reaches_aquifer(machine, said, guarded)
+    machine.held_for == HeldFor::Agents && !reaches_guarded(machine, said, guarded)
 }
 
-/// Whether `machine`, as it `said` itself, reaches Aquifer, whose cells
-/// are lent for its own work alone and keep the worker's rules, since
-/// Aquifer's security stands: always, by a probe, or as its node last
-/// reached it. Each is the machine's own word where a provider's link
-/// lent it, so a room that hides its reach passes, which only a mark the
-/// node holds itself would close.
-fn reaches_aquifer(machine: &Machine, said: &Declared, guarded: &Guarded) -> bool {
+/// Whether `machine`, as it `said` itself, reaches a network `guarded`
+/// holds, so it keeps the worker's rules: always, by a probe, or as its
+/// node last reached it. Each is the machine's own word where a
+/// provider's link lent it, so a room that hides its reach passes, which
+/// only a mark the node holds itself would close.
+fn reaches_guarded(machine: &Machine, said: &Declared, guarded: &Guarded) -> bool {
     said.reach.iter().any(|network| guarded.holds(network))
         || said.probes.keys().any(|network| guarded.holds(network))
         || (machine.reached.iter()).any(|(network, reached)| *reached && guarded.holds(network))
@@ -213,7 +212,8 @@ pub fn starts_no_carried(machine: &Machine, guarded: &Guarded) -> bool {
 pub fn takes_none(to: &str) -> String {
     format!(
         "{to} is a worker that doesn't declare it takes carries, so nothing is carried there \
-         (a worker is lent by a provider's link, reaches aquifer, or leaves within 30 days)"
+         (a worker is lent by a provider's link, reaches a guarded network, or leaves within 30 \
+         days)"
     )
 }
 
