@@ -253,7 +253,7 @@ impl Own for At<'_> {
 /// `named`, this ask's environment, then mycelium's counts, asked of
 /// main's copy of their script (`lists.rs`), then which road a head
 /// of mycelium's is on where main moved under it, which is told and
-/// owes nothing (`which.rs`). The last three read main in the
+/// owes nothing (`which/`). The last three read main in the
 /// repository at `repo`.
 fn gates(
     repo: &std::path::Path,

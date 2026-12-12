@@ -161,7 +161,7 @@ read the same from any folder of the checkout. The line refuses nothing
 and reads no run, nor the gate it says stands: the runs it names
 are the writer's, on a machine lent for builds, and a head that holds a
 merge of main's is read from its base with main as any other
-(`tools/merge-net/src/ready/which.rs`).
+(`tools/merge-net/src/ready/which/mod.rs`).
 
 A head that moves a path under `harness/` merges on the harness's gate the
 same way: main's copy of `harness/scripts/merge-gate.sh`, called from a tree
