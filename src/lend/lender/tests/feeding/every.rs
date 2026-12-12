@@ -129,3 +129,77 @@ async fn a_dated_token_is_minted_again_as_its_end_runs_short_though_its_feed_say
         "past halfway it is minted again, the day its feed says not yet gone"
     );
 }
+
+// A feed's `every_s` is read from the file at each ask and counted
+// from the mint held, so one raised later holds the token for the
+// longer while it says now: the token isn't minted at the while the
+// file said when it was.
+#[tokio::test]
+async fn an_every_s_raised_later_counts_from_the_mint_by_what_the_file_says_now() {
+    let feeding = Feeding::printing(&lasting(NOW + DAY));
+    feeding.names(&every(&feeding.command, 600));
+    feeding.feeds.fed(NOW).await;
+    feeding.names(&every(&feeding.command, SIX_HOURS));
+    feeding.feeds.fed(NOW + 600).await;
+    assert_eq!(
+        feeding.mints(),
+        1,
+        "the while the file said at its mint has passed, and it says a longer one now"
+    );
+    feeding.feeds.fed(NOW + SIX_HOURS - 1).await;
+    assert_eq!(
+        feeding.mints(),
+        1,
+        "the control: not sooner than the every_s the file says now"
+    );
+    feeding.feeds.fed(NOW + SIX_HOURS).await;
+    assert_eq!(
+        feeding.mints(),
+        2,
+        "it is minted again that long after its mint"
+    );
+}
+
+// A machine's clock may be set back. A token minted before then was
+// minted in what is now the time to come: no `every_s` has passed
+// since, and its end is further off than it was, so nothing is
+// minted, it is fed on, and health finds nothing wrong with it.
+#[tokio::test]
+async fn a_clock_set_back_mints_nothing_and_health_says_answering() {
+    let feeding = Feeding::printing(&lasting(NOW + DAY));
+    feeding.names(&every(&feeding.command, SIX_HOURS));
+    feeding.feeds.fed(NOW).await;
+    let fed = feeding.feeds.fed(NOW - DAY).await;
+    assert_eq!(
+        feeding.mints(),
+        1,
+        "a mint a day ahead of the clock isn't one its every_s has passed since"
+    );
+    assert_eq!(fed, a_days(), "and the token held is fed on");
+    assert_eq!(
+        feeding.health(NOW - DAY),
+        ("answering".to_owned(), String::new()),
+        "health says nothing of a clock set back"
+    );
+}
+
+// A feed that says no `every_s` mints its token again only as its
+// end runs short, with two hours of it left, and health warns only
+// within the last hour. A mint that fails between the two is tried
+// again every five minutes with the token standing, and health says
+// nothing of it till that last hour.
+#[tokio::test]
+async fn a_mint_failed_for_a_feed_saying_no_every_s_isnt_said_while_its_token_stands_long() {
+    let feeding = Feeding::printing(&lasting(NOW + DAY));
+    feeding.feeds.fed(NOW).await;
+    feeding.names(&json!({"delta": {"command": failing(&feeding)}}));
+    let short = NOW + DAY - feeds::MINTED_AGAIN_WITHIN + 1;
+    let fed = feeding.feeds.fed(short).await;
+    assert_eq!(feeding.mints(), 2, "a mint is tried as its end runs short");
+    assert_eq!(fed, a_days(), "it failed, and the token held is fed on");
+    assert_eq!(
+        feeding.health(short),
+        ("answering".to_owned(), String::new()),
+        "more than an hour of it is left, so health says nothing yet"
+    );
+}

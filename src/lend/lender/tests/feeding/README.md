@@ -9,4 +9,8 @@ that shares its helpers:
   says a longer while; one whose feed's `every_s` has passed since
   its mint is minted again, though its `exp` is far off, whenever
   the file came to say so; and a mint that fails then keeps the
-  token held and waits as any failed mint does.
+  token held and waits as any failed mint does. An `every_s` raised
+  later counts from the mint by what the file says now; a clock set
+  back mints nothing and health says nothing of it; and a feed that
+  says no `every_s` has health say nothing of a failed mint while
+  its token stands long.
