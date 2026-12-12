@@ -44,7 +44,10 @@ use std::path::{Path, PathBuf};
 /// what it copied is known to be counted already: the history holds any
 /// of the parent's turns from before the fork, or the parent is a
 /// snapshot taken for the fork and another session holds what it copied
-/// (`for_itself`).
+/// (`for_itself`). The disk is still asked one thing, each pass a log
+/// waits: whether a file is at the path its parent is named by. No
+/// snapshot is ever there once its fork was made, so a file that came
+/// to be at that name would be taken as the parent landed.
 pub fn carried(header: &Value, brought: Option<&Path>, counted: bool) -> bool {
     parent(header).is_some_and(|parent| counted || here(Path::new(parent), brought).is_file())
 }
