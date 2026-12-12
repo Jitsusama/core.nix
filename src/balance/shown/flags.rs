@@ -509,10 +509,11 @@ fn imbalanced(reading: &Reading) -> String {
         (Some(each), false) => format!(" and {each:.2}"),
         (None, _) => String::new(),
     };
-    // The machine a packer cordons is the emptiest, so where new work
-    // is kept off the least loaded the lean is said as a cordon keeps
-    // it, whatever the others are: one over, saturated or unheard
-    // doesn't fit as well, and the work still goes to the cordoned.
+    // A machine being emptied is soon the least loaded, so where new
+    // work is kept off the least loaded the lean is said as a cordon
+    // keeps it, whatever the others are: one over, saturated or
+    // unheard doesn't fit as well, and the work still goes to the
+    // cordoned.
     let leans = if least.refuses.is_some() {
         format!(
             "which would lean new work to {}, but it {}",

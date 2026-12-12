@@ -848,8 +848,9 @@ mod tests {
 
     // KP0L6A's third condition for the packer's loop switching on at
     // home (2026-12-07): the balance says which machine new work is
-    // kept off and why. The row says it of the taint a node gives by
-    // the cordon's key, which only prefers not, and of no other.
+    // kept off and why. The row says it of a taint by the cordon's
+    // key that only prefers not, here one each machine says of
+    // itself, and of no other.
     #[test]
     fn a_machine_its_node_cordons_says_why_in_its_row_and_no_other_does() {
         use crate::declared::{Effect, Taint};
