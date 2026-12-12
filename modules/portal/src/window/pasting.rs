@@ -43,6 +43,7 @@ use terminal_kit::layout::one_line;
 use super::{Told, Window};
 use crate::clipboard::{self, Held, Read};
 use crate::crossing;
+use crate::crossing::here::Known;
 use crate::keys;
 use crate::modes::Does;
 use crate::reach::Reach;
@@ -72,6 +73,10 @@ const BESIDE: &str = "the node names no other machine this cell runs on";
 /// runs on: no cell is yet told from one on another.
 const UNSAID: &str = "the node hasn't said yet which machine this one is";
 
+/// Why none ever goes where the node refuses to list its machines,
+/// as one from before it kept them does.
+const UNLISTED: &str = "the node doesn't say which machine this one is";
+
 /// Where the session of the cell shown runs, as far as the node
 /// has said.
 enum Runs {
@@ -81,6 +86,8 @@ enum Runs {
     Beside,
     /// Nowhere known: the node hasn't said which machine is its own.
     Unsaid,
+    /// Nowhere known, and the node won't say.
+    Unlisted,
 }
 
 /// How a window reads the clipboard of the desktop it runs on.
@@ -127,8 +134,10 @@ impl<Out: Write> Window<Out> {
     /// shown is read from that record at each word of the node's,
     /// so the record is its session's.
     fn runs(&self) -> Runs {
-        let Some(here) = self.clipboard.here.name() else {
-            return Runs::Unsaid;
+        let here = match self.clipboard.here.known() {
+            Known::Named(here) => here,
+            Known::Unsaid => return Runs::Unsaid,
+            Known::Unlisted => return Runs::Unlisted,
         };
         let record = self.held.get(&format!("cell:{}", self.cell.address));
         let machine = record.and_then(|cell| cell.get("machine")?.as_str());
@@ -204,6 +213,7 @@ impl<Out: Write> Window<Out> {
             Runs::Afar(machine) => machine,
             Runs::Beside => return Err(format!("{BESIDE}; {}", crossing::AGAIN)),
             Runs::Unsaid => return Err(format!("{UNSAID}; {}", crossing::AGAIN)),
+            Runs::Unlisted => return Err(format!("{UNLISTED}; {}", crossing::UNMENDED)),
         };
         let ask = crossing::Ask {
             address: self.cell.address.clone(),

@@ -3,9 +3,11 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
+import { placed } from "../draw.ts";
 import { houseOf } from "../storeys.ts";
 import {
   emptyOf,
+  finding,
   footOf,
   NAMELESS,
   saidInside,
@@ -17,7 +19,7 @@ import {
   unhousedOf,
 } from "../standing.ts";
 import { drawn } from "./drawn.ts";
-import { beforeEero, beforeEeroAway, NOW, networkFrom, records, silent } from "./house.ts";
+import { beforeEero, beforeEeroAway, NOW, networkFrom, reading, records, silent } from "./house.ts";
 
 // A moment whose hour and minute read the same in any zone a test runs in.
 const SINCE = new Date(2026, 11, 12, 1, 13).getTime();
@@ -184,6 +186,25 @@ it("in the round before eero has written, the house's place says why, and the fo
   assert.equal(unhousedOf(networkFrom(), houseOf(networkFrom())), "");
 });
 
+it("the round before eero is the house's own records, and none the house doesn't hold", () => {
+  // net.json says what that round tells otherwise, and the live test tells its stand-in
+  // every record of it. Here the round is made from the house's own records, so one told
+  // under a key the house holds none of would be left out, the two tiers then reading
+  // different houses for one minute: it is refused instead.
+  const concern = { key: "concern:slow:switch:port 3", kind: "concern", concern: "slow" };
+  assert.throws(() => beforeEero({ gone: [], told: [concern] }), {
+    message:
+      "the house holds no concern:slow:switch:port 3 for the round before eero to tell otherwise",
+  });
+  const eero = { key: "source:eero", kind: "source", name: "eero", state: "signed-out" };
+  const round = beforeEero({ gone: ["device:modem"], told: [eero] });
+  assert.equal(round.length, records.length - 1, "a record gone that round was told");
+  assert.deepEqual(
+    round.find((record) => record.key === "source:eero"),
+    eero,
+  );
+});
+
 it("while a name is being found, the foot says a silent source's reason itself", () => {
   const why = "eero's cloud didn't answer in time";
   const network = networkFrom(silent("eero", why));
@@ -200,6 +221,42 @@ it("while a name is being found, the foot says a silent source's reason itself",
     footOf({ state: "live", since: SINCE }, network, [], saidInside(network, house)),
     "Live since 01:13. Read from the modem and the switch. No answer from eero.",
   );
+});
+
+it("a name found over a network with no device leaves eero's reason said once, in its place", () => {
+  // Away from home in the round before eero has written, net tells no device: the sentence
+  // in the outline's place stands whatever the find holds, and says eero's reason itself.
+  const why = "eero hasn't written what it read; see systemctl --user status eero-daemon";
+  const away = reading(beforeEeroAway());
+  for (const query of ["", "t", "no device is named like this"]) {
+    const place = placed("live", away, { path: [], query });
+    assert.equal(
+      place,
+      `<p class="empty">eero isn't answering, so no device is drawn: ${why}.</p>`,
+      `the find holding "${query}"`,
+    );
+    const found = finding("live", away.network, query);
+    const foot = footOf(
+      { state: "live", since: SINCE },
+      away.network,
+      [],
+      saidInside(away.network, away.house, found),
+    );
+    assert.equal(times(place + foot, why), 1, `eero's reason with the find holding "${query}"`);
+  }
+  // The outline is the found rows only where it draws them: a name held, over a device told.
+  const whole = reading();
+  assert.equal(finding("live", whole.network, "t"), true);
+  assert.equal(finding("broken", whole.network, "t"), true, "a house stopped is found in still");
+  assert.equal(finding("live", whole.network, "  "), false, "spaces alone name nothing");
+  assert.equal(finding("live", whole.network, ""), false);
+  assert.equal(finding("live", networkFrom(beforeEero()), "t"), true, "the modem is told to find");
+  assert.equal(finding("live", undefined, "t"), false, "nothing is drawn before net has told");
+  assert.ok(
+    placed("live", whole, { path: [], query: "t" }).includes('class="node floor found"'),
+    "a name found over the house drew no found row",
+  );
+  assert.equal(placed("live", undefined, { path: [], query: "" }), "");
 });
 
 it("the foot says what the page is still reaching for, and what a watch couldn't read", () => {

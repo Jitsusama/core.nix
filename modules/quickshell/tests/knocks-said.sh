@@ -6,7 +6,8 @@
 # spawned; a held knock spawns nothing, so only its line tells it from a
 # knock that was lost. The lines are read in the order the cases make
 # them: counted wherever they stood, a knock held by one thing and said
-# as held by another passed (a council, 2026-12-12).
+# as held by another passed (a council, 2026-12-12). The last ten are
+# his safe word's across the two clocks' faults, two for each.
 #
 # Usage: knocks-said.sh QS, QS being Quickshell's own program.
 set -euo pipefail
@@ -47,6 +48,16 @@ $word
 $knocked
 $knocked
 $knocked
+$word
+$word
+$word
+$word
+$word
+$word
+$word
+$word
+$word
+$word
 LINES
   echo "FAIL said the knock lines above marked <, meant those marked >, in that order" >&2
   cat heard

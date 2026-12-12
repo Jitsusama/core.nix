@@ -7,6 +7,7 @@
 // markup: the kit's walk marks it on the rows drawn, so moving it draws
 // nothing.
 
+import type { Standing } from "../../local-sites/kit/feed.ts";
 import {
   deviceFacts,
   deviceWays,
@@ -35,7 +36,7 @@ import {
   storeySaid,
   whereOf,
 } from "./outline.ts";
-import { staleOf, unhousedOf } from "./standing.ts";
+import { emptyOf, staleOf, unhousedOf } from "./standing.ts";
 import { joinsOf, litBy, type Storey } from "./storeys.ts";
 import { type Stop, traceOf } from "./trace.ts";
 import { addressOf } from "./where.ts";
@@ -399,4 +400,23 @@ function outline(reading: Reading, shown: Shown): string {
   );
 }
 
-export { outline, type Shown };
+/**
+ * What stands in the outline's place while net's feeds stand as `state`:
+ * the sentence saying why no row is drawn, where none is, whatever the find
+ * holds; else the outline of what was `read`, with nothing said as now that
+ * wasn't read now, not while net is away or the server gone. Nothing before
+ * net has told every kind, which the foot says.
+ */
+function placed(
+  state: Standing["state"] | undefined,
+  read: Omit<Reading, "live"> | undefined,
+  shown: Shown,
+): string {
+  const empty = emptyOf(state, read?.network);
+  if (read === undefined || empty !== "") {
+    return empty === "" ? "" : `<p class="empty">${escaped(empty)}</p>`;
+  }
+  return outline({ ...read, live: state === "live" }, shown);
+}
+
+export { outline, placed, type Shown };

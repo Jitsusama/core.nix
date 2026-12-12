@@ -16,11 +16,17 @@ interface Told {
   readonly [field: string]: unknown;
 }
 
+/** What a round tells otherwise than the house does: the keys gone, and the records told. */
+interface Otherwise {
+  readonly gone: readonly string[];
+  readonly told: readonly Told[];
+}
+
 interface Kept {
   readonly now: number;
   readonly kinds: { readonly [kind: string]: readonly Told[] };
   /** What the round before eero's daemon has written its record tells otherwise. */
-  readonly before_eero: { readonly gone: readonly string[]; readonly told: readonly Told[] };
+  readonly before_eero: Otherwise;
 }
 
 const kept: Kept = JSON.parse(readFileSync(new URL("net.json", import.meta.url), "utf8"));
@@ -119,11 +125,19 @@ function silent(
  * The house in the round before eero's daemon has written its record, as the first after a
  * login can be: net tells what else answered alone, the modem and the switch, with no link
  * and no internet, and why eero's record wasn't read. It is what net.json says that round
- * tells otherwise, which net's own tests hold to the daemon (serve.rs).
+ * tells otherwise, which net's own tests hold to the daemon (serve.rs). Each record told
+ * otherwise stands for the house's own of its key, so one the house holds none of is refused
+ * rather than left out: the live test's stand-in is told it, and the two would read different
+ * houses for the one minute.
  */
-function beforeEero(): readonly Told[] {
-  const { gone } = kept.before_eero;
-  const otherwise = new Map(kept.before_eero.told.map((record) => [record.key, record]));
+function beforeEero(round: Otherwise = kept.before_eero): readonly Told[] {
+  const { gone } = round;
+  const otherwise = new Map(round.told.map((record) => [record.key, record]));
+  for (const key of otherwise.keys()) {
+    if (!records.some((record) => record.key === key)) {
+      throw new Error(`the house holds no ${key} for the round before eero to tell otherwise`);
+    }
+  }
   return records
     .filter((record) => !gone.includes(record.key))
     .map((record) => otherwise.get(record.key) ?? record);

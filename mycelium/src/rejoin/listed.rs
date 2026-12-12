@@ -281,12 +281,6 @@ struct Listed {
     by: Option<u32>,
 }
 
-/// What a join that waits says of the session `name`, which the node
-/// has listed on `on` no more for as long as it is given to return.
-fn listed_no_more(name: &str, on: &str) -> String {
-    format!("{name} is listed on {on} no more, so it is taken to have ended.")
-}
-
 impl Listed {
     /// When this watch next acts with nothing said, if it does.
     fn due(&self) -> Option<tokio::time::Instant> {
@@ -418,6 +412,12 @@ impl Listed {
             }
         }
     }
+}
+
+/// What a join that waits says of the session `name`, which the node
+/// has listed on `on` no more for as long as it is given to return.
+fn listed_no_more(name: &str, on: &str) -> String {
+    format!("{name} is listed on {on} no more, so it is taken to have ended.")
 }
 
 impl Seat {

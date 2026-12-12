@@ -124,6 +124,31 @@ it("two drawings that differ only in the moments their ages are told from are on
   assert.deepEqual(momentsOf("<dd>12</dd>"), []);
 });
 
+it("an age is taken with whatever moment it holds, one before 1970 or between seconds too", () => {
+  // The page gives each age drawn its moment by its place among the drawing's, so an age
+  // left out of them would hand every age after it its neighbour's. eero's own stamp for
+  // when it first saw a device is read whole, and one before 1970 is a moment below zero.
+  const now = 1_700_000_000;
+  const before1970 = -86_400;
+  const drawn = [
+    `<dd>${age(now - 60, now)}, by eero</dd>`,
+    `<dd>${age(before1970, now)}</dd>`,
+    `<dd>${age(now - 0.5, now)}</dd>`,
+    `<p>as eero last read it, ${age(now - 900, now, "for")}</p>`,
+  ].join("");
+  assert.deepEqual(momentsOf(drawn), [
+    String(now - 60),
+    String(before1970),
+    String(now - 0.5),
+    String(now - 900),
+  ]);
+  assert.equal(
+    ageless(drawn),
+    '<dd><span class="age"></span>, by eero</dd><dd><span class="age"></span></dd>' +
+      '<dd><span class="age"></span></dd><p>as eero last read it, <span class="age" data-for></span></p>',
+  );
+});
+
 it("a signal's minus is a minus sign, and a list ends on and", () => {
   assert.deepEqual([dbm(-78), dbm(0)], ["\u221278", "0"]);
   assert.deepEqual(
