@@ -954,14 +954,17 @@ mod tests {
                         {"value": "Roll It Back", "label": "Roll It Back", "description": "",
                             "recommended": false}]},
                 "rings": true, "putOff": false,
-                "known": "SKIFF approval@2026-12-12T01:26:11.000Z"},
+                "known": "SKIFF approval@2026-12-12T01:26:11.000Z asks:ccac37ff9ca523fd"},
                 {"wants": "blocked", "said": "no road on", "whole": "", "withheld": false,
                 "since": "2026-12-12T01:30:00.000Z", "answers": null, "rings": false,
                 "putOff": false, "known": "SKIFF blocked@2026-12-12T01:30:00.000Z"}]),
             "what else it asks him isn't served beside its first, each as its first is, \
              the oldest first, and nothing that isn't his to answer"
         );
-        put_off.put("SKIFF approval@2026-12-12T01:26:11.000Z", 1_000);
+        put_off.put(
+            "SKIFF approval@2026-12-12T01:26:11.000Z asks:ccac37ff9ca523fd",
+            1_000,
+        );
         let later = served_at(&[asking_all("SKIFF", &question, &all)], &put_off, 2_000);
         assert_eq!(
             (
@@ -977,6 +980,78 @@ mod tests {
             alone[0]["also"],
             json!([]),
             "a presence that lists nothing standing, as an older harness's, asks its first alone"
+        );
+    }
+
+    /// The harness keeps one want a kind, under one id, through every
+    /// ask of the kind raised while another stands, and says the topmost
+    /// (read in its source at 659a251e, 2026-12-12). Known by that id
+    /// alone, an ask raised over one Joel had put off was the one put
+    /// off, held silent for its hour, and one raised over one that had
+    /// rung never rang. So an ask that offers answers is known by a
+    /// mark of what it says and offers beside the id, a sum and none of
+    /// its letters: another ask is another name; the same ask said again
+    /// by wants made anew, as after a park, which count its raising
+    /// anew, keeps its name; and a want that offers none is known as it
+    /// was, so one rewording itself as it counts up is one want still.
+    #[test]
+    fn an_ask_raised_over_another_of_its_kind_is_known_by_itself() {
+        let id = "approval@2026-12-12T03:12:00.000Z";
+        let ask = |said: &str, offered: &[&str], raised: u64| {
+            let choices: Vec<Value> = offered.iter().map(|one| json!({"value": one})).collect();
+            json!({"id": id, "kind": "approval", "said": said,
+                "since": "2026-12-12T03:12:00.000Z",
+                "ask": {"choices": choices, "raised": raised}})
+        };
+        let look = ask("Look: the chart", &["Keep It", "Roll It Back"], 7);
+        let call = ask("Allow bash?", &["yes", "no"], 8);
+        let who = |want: &Value| known("SKIFF", want);
+        assert_eq!(
+            [who(&look), who(&call)],
+            [
+                format!("SKIFF {id} asks:ccac37ff9ca523fd"),
+                format!("SKIFF {id} asks:6cc424832d88be97")
+            ],
+            "who an ask and the one raised over it are, their want's id one: each by a \
+             mark of what it says and offers, the same at every making"
+        );
+        assert_eq!(
+            [
+                who(&ask(
+                    "Look: the chart",
+                    &["Keep It", "Roll It Back"],
+                    1_796_000_000_000
+                )),
+                who(&ask("Look: the chart", &["Keep It"], 7)),
+                who(&ask("Look: the chart", &["Roll It Back", "Keep It"], 7)),
+            ]
+            .map(|other| other == who(&look)),
+            [true, false, false],
+            "whether it is the same ask: said again under another count of raisings, \
+             offering one answer fewer, and offering them the other way round"
+        );
+        let counting = |said: &str| {
+            json!({"id": id, "kind": "approval", "said": said,
+            "since": "2026-12-12T03:12:00.000Z"})
+        };
+        assert_eq!(
+            [
+                who(&counting("Holds 2 calls")),
+                who(&counting("Holds 3 calls"))
+            ],
+            [format!("SKIFF {id}"), format!("SKIFF {id}")],
+            "who a want that offers no answers is, reworded or not: its id alone"
+        );
+        let mut put_off = PutOff::default();
+        put_off.put(&who(&look), 1_000);
+        let said = |want: &Value| {
+            let wants = served_at(&[asking("SKIFF", "running", want)], &put_off, 2_000);
+            (wants[0]["putOff"].clone(), wants[0]["rings"].clone())
+        };
+        assert_eq!(
+            [said(&look), said(&call)],
+            [(json!(true), json!(false)), (json!(false), json!(true))],
+            "whether the ask he put off and the one raised over it say so and ring"
         );
     }
 
