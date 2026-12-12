@@ -430,6 +430,20 @@ QtObject {
                 WantsLeft.again(off, { SKIFF: record(held({ known: ninth.known })) }, {}),
                 WantsLeft.again(bare, { SKIFF: record(held({ known: ninth.known })) }, {})],
             [false, true, [true, none], none, none]);
+        // The daemon says `withheld` of a held line too, beside a whole
+        // it serves: that whole is then all that can be weighed of the
+        // ask, so it is kept with it. Kept without, the next ask of the
+        // kind with a held line and the same answers was the one put
+        // off whatever it asked in whole (a council, 2026-12-12).
+        const lineHeld = more => call(8, Object.assign({ said: "", withheld: true }, more));
+        const lined = WantsLeft.left({}, "SKIFF", lineHeld({}), putAt);
+        expect("an ask whose line alone the daemon held back is kept with what it asks in "
+            + "whole: one asked anew that asks another thing is a new ask, and one that "
+            + "asks the same is held to be it and asked of nothing at the daemon",
+            ["whole" in lined.SKIFF, lined.SKIFF.whole !== lined.SKIFF.mark,
+                asked(lined, lineHeld({ known: ninth.known, whole: "git push --force" })),
+                asked(lined, lineHeld({ known: ninth.known }))],
+            [true, true, [false, none], [true, none]]);
         const tenth = call(10, {});
         const two = WantsLeft.again(off, { SKIFF: record(ninth, [tenth]) }, {});
         expect("two asks standing that are each shown to be the one he put off are both "

@@ -292,8 +292,10 @@ PRESSED_AT = """(nth) => {
 # rows and their drawings are most of its elements, and its two sheets, twelve modules
 # and the kit's nine most of its files, with the sprig the head and the cursor mask with.
 # Two of the nine are the kit's outline.ts and walk.ts, every outline's rows and walk, which
-# the page read from its own page.ts and site.ts before they were the kit's.
-BUDGET = Budget(files=32, kilobytes=465, elements=250)
+# the page read from its own page.ts and site.ts before they were the kit's. As measured on
+# 12 December 2026, once the walk took the order of a drawing and grew by one kilobyte with
+# the outline: 32 files, 465.6 KB (476,807 bytes) and 242 elements.
+BUDGET = Budget(files=32, kilobytes=466, elements=250)
 # The narrowest window held, narrower than any phone the suite names, where the title
 # takes a second line and never pushes the page wider than the window.
 NARROWEST = (320, 844)

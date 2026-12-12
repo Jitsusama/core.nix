@@ -215,21 +215,32 @@ feed speaks.
   keeps what it cost, and its minute's spend is kept for the backtest, so
   no figure gets cheaper with age; only what reads a turn itself (the
   burn, yesterday's notice, a span's unfinished hour) reads the weeks
-  kept. The history keeps the time it let go up to and itself refuses a
-  turn from before it, by a trigger, so a log read again never counts
-  one twice, by this spend-watch or one from before a system was taken
-  back; a log first met with turns that old adds nothing for them.
+  kept. The history keeps each session the time of its latest turn let
+  go (`aged_sessions`) and itself refuses a turn of that session from
+  then or before, by a trigger, so a log read again never counts one
+  twice, by this spend-watch or one from before a system was taken
+  back; a log met late, with turns however old, is counted and they go
+  at the next letting-go. A history a spend-watch of 12 December 2026
+  let turns go from holds that one's floor for every session
+  (`turns_floor` in `meta`) where it stood, and a log first met there
+  with turns older than it adds nothing for them.
   A session whose only log was forgotten has its turns out of the hours
-  until the log reads again, so the history keeps for it how far down
-  they are owed back (`turns_owed:<session>` in `meta`, the forgotten
-  log's path beside it under `turns_owed_log:<session>`): until that log
-  is read to its end the session's turns come back in down to there and
-  none of them is let go, while every other session's go as ever. A log
-  that never reads holds back its own session's turns alone. The days
-  are counted back from the newest turn held where the clock reads
-  later, so a clock read ahead lets nothing go. The file doesn't shrink
-  by this: its freed pages are written over, and only a `VACUUM` with
-  the watch stopped gives them back to the disk.
+  until the log reads again, so the history says it is owed them
+  (`turns_owed:<session>` in `meta`, the forgotten log's path beside it
+  under `turns_owed_log:<session>`): until that log is read to its end
+  none of the session's turns is let go, and under a floor kept from
+  before they come back in down to that floor as it stood, while every
+  other session's go as ever. A log that never reads holds back its own
+  session's turns alone. A copy's turns from before its fork are its
+  parent's to count, and a cut-off is one session's, so a parent whose
+  turns went still counts as held, and a copy read whole while its
+  parent isn't here is owed its turns the same way until the parent
+  lands (its log's path kept as `its parent`); one whose parent never
+  lands keeps its turns for good. The days are counted back from the
+  newest turn held where the clock reads later, so a clock read ahead
+  lets nothing go. The file doesn't shrink by this: its freed pages are
+  written over, and only a `VACUUM` with the watch stopped gives them
+  back to the disk.
 - **History.** A shape that only grows is brought up to date where it
   stands, by the daemon as it starts, in minutes on a large one; a
   command reading it meanwhile is told to try again, and with no daemon

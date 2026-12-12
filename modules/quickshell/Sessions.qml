@@ -6562,18 +6562,21 @@ Singleton {
     // the day).
     readonly property real began: Date.now()
     property var told: ({})
-    // The raisings heard of each want, its first and its newest, so an
-    // ask that comes up from beneath one heard before it rings for
-    // nothing and one raised over a want older than the shell rings
-    // (WantRaisings.js's wantBeneath and wantOver). Heard of every thing
+    // The raisings heard of each want, its first and its newest, and
+    // the highest that went by the bell here, so an ask that comes up
+    // from beneath one that did rings for nothing and one raised over a
+    // want older than the shell rings (WantRaisings.js's wantBeneath,
+    // wantBelled and wantOver). Heard of every thing
     // a session's record asks (onWantsChanged), never only of what rings
     // here: with the ask beneath put off, held by the daemon's hour or
     // out of reach, the one raised over it found nothing lower heard,
     // read as having stood before the shell and rang for nothing, with
     // no line (a council, 2026-12-12).
     property var raisings: ({})
-    // The newest want the bell rang for, by its key, while it stands and
-    // Joel hasn't gone to its window.
+    // The newest want the bell rang for, while it stands and Joel hasn't
+    // gone to its window: by its raising, which it keeps whatever the
+    // daemon names it next, and by the daemon's name where it counts
+    // none (WantRaisings.js's wantRung).
     property string rung: ""
     // The wants that ring, as the daemon serves them, by their session's
     // address, each session's oldest first: none while it doesn't answer,
@@ -6624,7 +6627,9 @@ Singleton {
     // oldest that rings: what its notice says (pieces/Pi.qml).
     function rang(session) {
         const all = things(session);
-        return all.find(one => String(one.known ?? "") === rung) ?? all[0] ?? null;
+        const kept = rung === "" ? undefined
+            : all.find(one => WantRaisings.wantRung(session?.address, one) === rung);
+        return kept ?? all[0] ?? null;
     }
     // The wants the daemon says ring that ring for nothing here, their ask
     // being one he put off, by the daemon's name for each. Each is said
@@ -6645,10 +6650,18 @@ Singleton {
     property var unrung: ({})
     onHushedChanged: {
         for (const known of Object.keys(hushed)) {
-            if (told[known] || unrung[known])
-                continue;
-            unrung[known] = true;
+            // By its raising too: named anew by the daemon, one that
+            // rang and was put off after said this line, and one said
+            // already said it again (a council, 2026-12-12).
             const one = hushed[known];
+            const raising = WantRaisings.wantTold(one.address, one);
+            const was = told[known] || unrung[known]
+                || (raising !== "" && (told[raising] || unrung[raising]));
+            unrung[known] = true;
+            if (raising !== "")
+                unrung[raising] = true;
+            if (was)
+                continue;
             if (!(Date.parse(one.since ?? "") < began))
                 console.info(SessionLines.wantBellUnrung(one.address, one.wants, wordsShown,
                     "put off"));
@@ -6701,7 +6714,8 @@ Singleton {
         .sort((a, b) => String(things(a)[0].since).localeCompare(String(things(b)[0].since)))
     readonly property var ringing: stopped.find(session => key(session) === rung) ?? null
     function key(session) {
-        return String(rang(session)?.known ?? "");
+        const one = rang(session);
+        return one === null ? "" : WantRaisings.wantRung(session?.address, one);
     }
     onStoppedChanged: {
         // What the window with the keys shows, read once a pass and only
@@ -6715,6 +6729,9 @@ Singleton {
                 const raising = WantRaisings.wantTold(session.address, thing);
                 const beneath = WantRaisings.wantBeneath(raisings, session.address, thing);
                 const over = WantRaisings.wantOver(raisings, session.address, thing);
+                // Gone by the bell, whatever comes of it below: what
+                // comes up from beneath this one is asked of that.
+                raisings = WantRaisings.wantBelled(raisings, session.address, thing);
                 const was = told[known] || (raising !== "" && told[raising]);
                 told[known] = true;
                 if (raising !== "")
@@ -6743,7 +6760,7 @@ Singleton {
                         wordsShown, "shown"));
                     continue;
                 }
-                rung = known;
+                rung = WantRaisings.wantRung(session.address, thing);
                 root.sounds(session, thing);
             }
         }

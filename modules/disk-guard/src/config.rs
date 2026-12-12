@@ -842,6 +842,18 @@ pub struct Counting {
     /// the account says what keeps the store.
     #[serde(default)]
     pub store: crate::store_holders::Declared,
+    /// A file a count holds a `flock` on while it reads, where the
+    /// machine names one: whatever else reads the disk hard by night
+    /// locks it too, and neither reads beside the other. A count
+    /// waits while another holds it, and reads with no lock where no
+    /// file is there, as while its account is signed out; the guard
+    /// never makes the file, and opens it through no link anywhere
+    /// along its path. A pass asks once, as it begins: whoever names
+    /// a lock makes the file before the night's first reader, as its
+    /// account signs in, and never puts another in its place, or a
+    /// reader that makes it later locks a file no count holds.
+    #[serde(default)]
+    pub reads_lock: Option<PathBuf>,
 }
 
 /// What a disk's account is held to. A share is of the disk's size.
@@ -883,6 +895,7 @@ impl Default for Counting {
             hours: Counting::hours(),
             budgets: Budgets::default(),
             store: crate::store_holders::Declared::default(),
+            reads_lock: None,
         }
     }
 }
@@ -1072,7 +1085,8 @@ impl Config {
             nix.profiles = Some(PathBuf::from("/nix/var/nix/profiles"));
         }
         let roots = &rendered.holders.roots;
-        // A writers' mark the guard can't find never holds it, so a
+        // A writers' mark the guard can't find never holds it, and a
+        // lock a count can't find is one it reads without, so a
         // mistyped one would pass unseen; it is refused here instead.
         for path in [&nix.bin, &nix.store]
             .into_iter()
@@ -1080,6 +1094,7 @@ impl Config {
             .chain(roots)
             .chain(&rendered.writer_holds)
             .chain(&rendered.calls_heard)
+            .chain(&rendered.account.reads_lock)
         {
             if !plain_absolute(path) {
                 return Err(format!("{} is not a plain absolute path", path.display()));

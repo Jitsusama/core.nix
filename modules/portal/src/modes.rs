@@ -417,6 +417,10 @@ pub enum Does {
     /// The line says the letter under his cursor and its number, as
     /// his editor's `ga` says them.
     Numbers,
+    /// What is copied where he is goes into the cell shown, that
+    /// often as one, as his editor's `p` puts a register into what
+    /// runs in a terminal's buffer.
+    Puts(u32),
     /// A selection of the finder's rows begins at its choice.
     Pick,
     /// The rows of the finder's list last selected are selected
@@ -1329,6 +1333,29 @@ impl Modes {
         self.count = Some(counted.min(MOST));
     }
 
+    /// Whether a key is one of a count's, and takes it as one: a
+    /// figure begins a count or goes on with one, said on the row
+    /// under the line, where Vim says one, and 0 begins none, since
+    /// alone it's the key to a line's start; and Delete after a
+    /// count takes its last figure back and says nothing, as his
+    /// editor's does, so `3 4 Delete j` goes down three lines and
+    /// `3 Delete j` one (Neovim 0.12.6).
+    fn counts_by(&mut self, key: &KeyEvent, count: Option<u32>) -> bool {
+        let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
+        match (key.code, count) {
+            (KeyCode::Char(figure @ '0'..='9'), _)
+                if plain && (figure != '0' || count.is_some()) =>
+            {
+                self.counts_on(figure, count);
+            }
+            (KeyCode::Delete, Some(count)) if key.modifiers.is_empty() => {
+                self.count = Some(count / 10).filter(|left| *left > 0);
+            }
+            _ => return false,
+        }
+        true
+    }
+
     /// What a key that goes from one buffer to another does, where
     /// it's one: his own keys for `:bn` and `:bp`, his editor's for
     /// `:bfirst` and `:blast` beside them, and Vim's own key
@@ -1369,10 +1396,15 @@ impl Modes {
     /// line's first column, which over a cell are both its one
     /// prompt. Either pair types nothing while he selects, as his
     /// editor's doesn't, and is spent there as one of no work.
+    /// Insert is his editor's `i`, after a count too; while he
+    /// selects, or held with Shift, it begins nothing there.
     fn types(&self, first: Option<char>, key: &KeyEvent) -> bool {
         let begins = match first {
             Some('g') => matches!(key.code, KeyCode::Char('i' | 'I')) && self.selects.is_none(),
             Some(_) => false,
+            None if key.code == KeyCode::Insert => {
+                key.modifiers.is_empty() && self.selects.is_none()
+            }
             None => matches!(
                 key.code,
                 KeyCode::Char('i' | 'a' | 'I' | 'A') | KeyCode::Enter
@@ -1485,15 +1517,8 @@ impl Modes {
                 self.waits_on(pair, count, now);
                 vec![]
             }
-            // A figure begins a count or goes on with one, said on the
-            // row under the line, where Vim says one; 0 begins none,
-            // since alone it's the key to a line's start.
-            (_, KeyCode::Char(figure @ '0'..='9'))
-                if plain && (figure != '0' || count.is_some()) =>
-            {
-                self.counts_on(figure, count);
-                vec![]
-            }
+            // A figure of a count, or the key that takes one back.
+            _ if self.counts_by(key, count) => vec![],
             _ if !moved(key, count).is_empty() => moved(key, count),
             (_, KeyCode::Char('v' | 'V')) if plain => {
                 self.selects = Span::begun_by(key);
@@ -1513,7 +1538,7 @@ impl Modes {
                 self.note = Some(parts(&["q does nothing", ":q closes"]));
                 vec![]
             }
-            _ => self.changing(first, key, now).unwrap_or_else(|| {
+            _ => self.changing(first, key, count, now).unwrap_or_else(|| {
                 self.note = Some(not_here(&named(key)));
                 vec![]
             }),
@@ -2892,9 +2917,9 @@ mod tests {
         assert_eq!(modes.note, None, "the note outlived the count it said");
         // A key's own note takes its place and says nothing of them.
         modes.stand_on_the_counts(&counts);
-        modes.take(&letter('p'), pi(), Instant::now());
+        modes.take(&letter('K'), pi(), Instant::now());
         modes.counted();
-        assert_eq!(noted(&modes), ["p not here"], "what p says, counted");
+        assert_eq!(noted(&modes), ["K not here"], "what K says, counted");
         // Nor does a note the window stands on the cell after it.
         let mut modes = normal();
         modes.stand_on_the_counts(&counts);
@@ -3671,6 +3696,73 @@ mod tests {
     }
 
     #[test]
+    fn insert_gives_the_cell_the_keys_as_i_does_and_selecting_or_with_shift_it_doesn_t() {
+        // Neovim 0.12.6, a terminal buffer: Insert and `3 Insert`
+        // begin typing; `v Insert` selects still, and Shift+Insert
+        // begins nothing.
+        let insert = key(KeyCode::Insert, NONE);
+        for keys in [vec![insert.clone()], vec![letter('3'), insert.clone()]] {
+            let mut modes = normal();
+            let did = pressed(&mut modes, &keys);
+            assert_eq!(did, [Does::Scroll(Move::Bottom)], "what {keys:?} does");
+            assert_eq!(modes.mode, Mode::Cell, "who has the keys after {keys:?}");
+            assert_eq!(modes.count, None, "a count outlived the key it was for");
+        }
+        let mut modes = normal();
+        let did = pressed(&mut modes, &[letter('v'), insert]);
+        assert_eq!(
+            did,
+            [Does::Select(Span::Letters)],
+            "Insert over a selection"
+        );
+        assert_eq!(
+            modes.mode,
+            Mode::Normal,
+            "a selection gave the cell the keys"
+        );
+        assert_eq!(modes.selects(), Some(Span::Letters), "the selection ended");
+        assert_eq!(noted(&modes), ["Insert not here"], "what it says there");
+        let mut modes = normal();
+        let did = pressed(&mut modes, &[key(KeyCode::Insert, SHIFT)]);
+        assert_eq!(did, [], "what Shift+Insert does");
+        assert_eq!(
+            modes.mode,
+            Mode::Normal,
+            "Shift+Insert gave the cell the keys"
+        );
+    }
+
+    #[test]
+    fn delete_after_a_count_takes_its_last_figure_back_and_says_nothing() {
+        // The runs themselves are held to Neovim's by chords.rs.
+        let delete = key(KeyCode::Delete, NONE);
+        let mut modes = normal();
+        let keys = [letter('3'), letter('4'), delete.clone()];
+        assert_eq!(pressed(&mut modes, &keys), [], "what 3 4 Delete does");
+        assert_eq!(modes.count, Some(3), "the count after one Delete");
+        assert_eq!(modes.note, None, "a figure taken back was said");
+        assert_eq!(
+            pressed(&mut modes, from_ref(&delete)),
+            [],
+            "the next Delete"
+        );
+        assert_eq!(modes.count, None, "a count of no figures stood");
+        assert_eq!(modes.note, None, "the last figure taken back was said");
+        // With no count left it is the key that would change the text.
+        pressed(&mut modes, &[delete]);
+        assert_eq!(
+            noted(&modes).len(),
+            1,
+            "Delete with no count says one thing"
+        );
+        // Held with a key it takes no figure back.
+        let mut modes = normal();
+        pressed(&mut modes, &[letter('3'), key(KeyCode::Delete, SHIFT)]);
+        assert_eq!(noted(&modes), ["Shift+Delete not here"], "held with Shift");
+        assert_eq!(modes.count, None, "a count outlived the key it was for");
+    }
+
+    #[test]
     fn normal_sends_the_cell_no_key() {
         let mut modes = normal();
         let did = pressed(
@@ -4423,8 +4515,8 @@ mod tests {
         let mut modes = normal();
         pressed(&mut modes, &[letter('q')]);
         assert_eq!(noted(&modes), ["q does nothing", ":q closes"]);
-        pressed(&mut modes, &[letter('p')]);
-        assert_eq!(noted(&modes), ["p not here"], "what p says");
+        pressed(&mut modes, &[letter('K')]);
+        assert_eq!(noted(&modes), ["K not here"], "what K says");
         pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
         assert_eq!(modes.note, None);
     }
@@ -4436,12 +4528,12 @@ mod tests {
         for (code, held, name) in [
             (KeyCode::Backspace, CONTROL, "Ctrl+Backspace"),
             (KeyCode::End, ALT, "Alt+End"),
-            (KeyCode::Delete, NONE, "Delete"),
-            (KeyCode::Insert, NONE, "Insert"),
+            (KeyCode::Delete, SHIFT, "Shift+Delete"),
+            (KeyCode::Insert, SHIFT, "Shift+Insert"),
             (KeyCode::BackTab, SHIFT, "Shift+Tab"),
             (KeyCode::BackTab, NONE, "Shift+Tab"),
             (KeyCode::F(5), NONE, "F5"),
-            (KeyCode::Delete, CONTROL, "Ctrl+Delete"),
+            (KeyCode::Delete, ALT, "Alt+Delete"),
             (KeyCode::Char('x'), ALT, "Alt+x"),
             (KeyCode::Char('X'), CONTROL | SHIFT, "Ctrl+X"),
             (KeyCode::Backspace, ALT | SHIFT, "Alt+Shift+Backspace"),

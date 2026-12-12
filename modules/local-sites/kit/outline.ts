@@ -5,9 +5,32 @@
 // Nothing here holds where the cursor is or what is open: the walk does
 // (walk.ts), which a page makes of its outline and reads these through.
 //
-// An outline is drawn as a tree: each row a treeitem named by its data-id,
-// its own line its first element, and what it holds a group under that,
-// which may end with the row's ways out (.ways).
+// The markup a page draws, which is all the kit reads of it:
+// - the outline, one element that keeps the keys while its rows are walked;
+// - each row a `[role=treeitem]` named by a `data-id` no other row has,
+//   saying `aria-expanded`, "false" where the right arrow may open it; its
+//   first element is its own line, the part the window is scrolled to show
+//   and the part that steps back, unless the page hands another;
+// - in an open row, as the row's own child, a `[role=group]`: its block,
+//   which grows and folds away, so a box whose block-size can be moved. It
+//   holds the rows the row holds, so a row's holders are the rows it is
+//   drawn inside, and may hold as its own child the row's ways out, a
+//   `.ways` of links each wearing its key as `data-way`;
+// - `deepest` on the row open deepest, the one whose ways out the keys
+//   follow, and `fold` on a row its page opens itself (its `unfold`).
+// What the kit sets, which the markup never writes and the sheet draws:
+// - on each row the id `row-N`, `aria-selected`, `here` on the cursor's
+//   row, and `still` beside `here` where a drawing put the cursor there
+//   and no key or pointer: the sheet shows `.here` (focus stays on the
+//   outline, so no row has a ring) and lets the cursor's mark arrive only
+//   on `.here:not(.still)`;
+// - on the outline `aria-activedescendant`, and `has-open` while a row is
+//   open: the sheet steps back the rows off the way. A strength it changes
+//   by opacity on a row's line, or on the part its page hands instead, is
+//   eased by the kit over the theme's `--arrive` on its `--ease`. What it
+//   changes otherwise, or elsewhere in the row, changes at once: a page
+//   whose sheet fades something inside the line hands that as its part,
+//   or its rows step back with no easing.
 
 /** How the cursor's row is marked as an outline is drawn or walked. */
 interface Marking {
@@ -152,15 +175,24 @@ function arrive(
   }
 }
 
+/** A block folding away, for whoever draws the outline before it has. */
+interface Folding {
+  /** Lets the block fold on and does nothing once it has: a drawing that needs no wait came. */
+  readonly forget: () => void;
+  /** Stands the block back whole and does nothing more: its row is open again. */
+  readonly undo: () => void;
+}
+
 /**
  * Folds the block under `row` away, from its own height to nothing, then does `then`, which
  * draws the outline without it; at once where there is no block or less motion is asked for.
+ * Gives the folding while it lasts, and nothing where `then` is already done.
  */
-function leave(row: HTMLElement | undefined, then: () => void): void {
+function leave(row: HTMLElement | undefined, then: () => void): Folding | null {
   const block = row?.querySelector<HTMLElement>(":scope > [role=group]") ?? undefined;
   if (block === undefined || still()) {
     then();
-    return;
+    return null;
   }
   const tall = `${block.getBoundingClientRect().height}px`;
   const going = block.animate(
@@ -170,7 +202,7 @@ function leave(row: HTMLElement | undefined, then: () => void): void {
     ],
     { ...arrival(), fill: "forwards" },
   );
-  // A drawing that comes meanwhile takes the block away, which ends it as well.
+  // Calling the folding off ends it as well as its finishing does, and either comes once.
   let ended = false;
   const end = (): void => {
     if (!ended) {
@@ -180,7 +212,16 @@ function leave(row: HTMLElement | undefined, then: () => void): void {
   };
   going.addEventListener("finish", end);
   going.addEventListener("cancel", end);
+  return {
+    forget: () => {
+      ended = true;
+    },
+    undo: () => {
+      ended = true;
+      going.cancel();
+    },
+  };
 }
 
-export type { Marking, Part };
+export type { Folding, Marking, Part };
 export { arrive, holdersOf, leave, markRows, rowOf, rowsOf, strengths };

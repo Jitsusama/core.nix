@@ -38,8 +38,13 @@
 // the same answers that would run other commands were one ask held to
 // the line alone (a council, 2026-12-12). One kept before the whole
 // was weighed says the first mark alone and is held by it, as it was,
-// and so is one whose whole the daemon held back (`withheld`): its
-// line and answers are all that can be weighed of it.
+// and so is one whose whole the daemon held back (`withheld`, and no
+// whole served): its line and answers are all that can be weighed of
+// it. The daemon says `withheld` of a held line beside a whole it
+// serves as well (its wants.rs's weighed), and that whole is kept:
+// dropped, another ask of the kind with a held line and the same
+// answers was the one put off whatever it asked in whole, and rang
+// for nothing (a council, 2026-12-12).
 //
 // One kept before marks were says none, and hides every ask of its kind
 // as it did, as does one he has been to, which is held to a name. One
@@ -258,7 +263,8 @@ function left(was, address, ask, at) {
     }
     const beside = entriesOf(was?.[where]).filter(entry => entry.known !== known);
     const kept = { known, kind: String(ask?.wants ?? ""), visited: false, at, mark: markOf(ask) };
-    next[where] = keptAs(beside.slice(1 - KEPT_EACH).concat([ask?.withheld === true ? kept
+    const unweighed = ask?.withheld === true && String(ask?.whole ?? "") === "";
+    next[where] = keptAs(beside.slice(1 - KEPT_EACH).concat([unweighed ? kept
         : Object.assign(kept, { whole: wholeMarkOf(ask) })]));
     return next;
 }

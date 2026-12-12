@@ -390,7 +390,7 @@ mod tests {
     fn o_takes_the_cursor_to_the_selection_s_other_end_and_only_while_selecting() {
         for begins in ['v', 'V'] {
             let mut modes = normal();
-            pressed(&mut modes, &[letter(begins), letter('p')]);
+            pressed(&mut modes, &[letter(begins), letter('K')]);
             assert_eq!(
                 pressed(&mut modes, &[letter('o')]),
                 [Does::OtherEnd],
@@ -628,8 +628,8 @@ mod tests {
         );
         // A key normal doesn't know says so while selecting as it
         // does with nothing selected.
-        pressed(&mut modes, &[letter('p')]);
-        assert_eq!(noted(&modes), ["p not here"], "what p says, selecting");
+        pressed(&mut modes, &[letter('K')]);
+        assert_eq!(noted(&modes), ["K not here"], "what K says, selecting");
     }
 
     #[test]

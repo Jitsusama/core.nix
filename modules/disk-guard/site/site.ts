@@ -10,7 +10,7 @@
 
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
 import { type Actions, listen } from "../../local-sites/kit/keys.ts";
-import { type Marking, rowOf, rowsOf } from "../../local-sites/kit/outline.ts";
+import { rowOf, rowsOf } from "../../local-sites/kit/outline.ts";
 import type { Held, Moved } from "../../local-sites/kit/records.ts";
 import { tell } from "../../local-sites/kit/status.ts";
 import { closing, pressable } from "../../local-sites/kit/steps.ts";
@@ -70,7 +70,7 @@ const unfolded = new Set<string>();
 // The row the reader is on and the row opened in place are the walk's, the kit's, as every
 // outline's are: the disk's hands it its folds, and the drawing on a row's line as the part
 // that steps back. Until a hand puts the cursor anywhere it stands on the first row.
-const walk = new Walk(tree, { redraw, unfold, part: sapOf });
+const walk = new Walk(tree, { draw: drawRows, unfold, part: sapOf });
 
 /** Now, in seconds since 1970, as the records count time. */
 function now(): number {
@@ -191,20 +191,17 @@ function drawDisks(account: Account | undefined): void {
 }
 
 /**
- * Draws the outline of `account` as it stands, and marks the cursor on it, which stays on
- * its row, or goes to the innermost open row still drawn, or the first, when its row is
- * drawn no more or no hand has put it anywhere.
+ * Writes the rows of the disk shown as they stand, for the walk, which shuts what a row
+ * that's gone held open and marks the cursor. False where no disk is shown.
  */
-function drawOutline(account: Account, moved: Marking): void {
-  const shown = (): string =>
-    outline(account, { path: walk.path, unfolded }, { now: now(), room: roomIn(tree) });
-  write(tree, shown());
-  // A row that's gone takes what it held open with it, so nothing is open unseen.
-  if (walk.shutGone()) {
-    write(tree, shown());
+function drawRows(): boolean {
+  const account = chosen();
+  if (account === undefined) {
+    return false;
   }
+  write(tree, outline(account, { path: walk.path, unfolded }, { now: now(), room: roomIn(tree) }));
   fitNames(tree);
-  walk.drawn(moved);
+  return true;
 }
 
 /** The page as it stands: the disks, then the disk shown as its outline, or what stands for none. */
@@ -230,15 +227,7 @@ function draw(): void {
   const warned = caveatOf(account, now());
   caveat.hidden = warned === "";
   write(caveat, warned);
-  drawOutline(account, { arriving: false, scroll: false });
-}
-
-/** Draws the outline again as the reader left it, the cursor where `moved` says. */
-function redraw(moved: Marking): void {
-  const account = chosen();
-  if (account !== undefined) {
-    drawOutline(account, moved);
-  }
+  walk.redraw({ arriving: false, scroll: false });
 }
 
 // ---- Folds, and the keys that are the disk's own. ----
@@ -259,7 +248,7 @@ function unfold(id: string): void {
   } else {
     unfolded.add(id);
   }
-  redraw({ arriving: false, scroll: true });
+  walk.redraw({ arriving: false, scroll: true });
   // The second fold gives way to the rows it stood for, and the cursor to the first of them.
   if (id === MORE) {
     const first = rowsOf(tree)[at]?.dataset["id"];
@@ -401,7 +390,7 @@ setInterval(() => {
 
 // Which crates the hull names depends on the room it has, so it's drawn again when that
 // changes, which only the reader's own window does, and fitted again once the faces are in.
-new ResizeObserver(() => redraw({ arriving: false, scroll: false })).observe(tree);
+new ResizeObserver(() => walk.redraw({ arriving: false, scroll: false })).observe(tree);
 document.fonts.ready.then(() => fitNames(tree));
 
 themeSwitch();

@@ -1746,14 +1746,60 @@ QtObject {
                 WantRaisings.wantTold("LIVE01", { answers: { raised: 9 } }),
                 WantRaisings.wantTold("LIVE01", { answers: null })],
             ["LIVE01 approval@pile raised:9", "", "", ""]);
-        expect("an ask is from beneath only where one raised after it was heard of its "
-            + "session's want",
+        // What rings by its raising is known by it, and by the daemon's
+        // name where it says no count: the notice of an ask that rang
+        // stands while the ask does, whatever the daemon names it next.
+        expect("what rang is known by its raising, and by its name where it counts none",
+            [WantRaisings.wantRung("live01", Object.assign({ known: "LIVE01 a raised:9" },
+                piled("approval@pile", 9))),
+                WantRaisings.wantRung("LIVE01", { known: "LIVE01 question-1", answers: null }),
+                WantRaisings.wantRung("LIVE01", {})],
+            ["LIVE01 approval@pile raised:9", "LIVE01 question-1", ""]);
+        // An ask that offers no answers says no count and names no want,
+        // yet it is the topmost of one: its kind and its start name that
+        // want as the daemon does, to the millisecond. Heard before any
+        // count of its want, it is a floor every count is raised over,
+        // so a question with choices raised over a kept one from before
+        // the shell rings (a council, 2026-12-12). Heard after a count,
+        // or saying no kind or no time, it changes nothing.
+        const answerless = (kind, since) => ({ wants: kind, since: since, answers: null });
+        const stamp = "2026-12-12T07:00:00.000Z";
+        const floored = [answerless("question", "2026-12-12T07:00:00Z"),
+            answerless("", stamp), answerless("approval", "then"),
+            piled(`question@${stamp}`, 4), piled(`approval@${stamp}`, 6),
+            answerless("approval", stamp)]
+            .reduce((heard, one) => WantRaisings.wantHeard(heard, "live01", one), undefined);
+        expect("an ask that counts nothing, heard before any count of its want, is a floor "
+            + "the counts of that want are raised over",
+            [floored, WantRaisings.wantOver(floored, "LIVE01", piled(`question@${stamp}`, 4)),
+                WantRaisings.wantOver(floored, "LIVE01", piled(`approval@${stamp}`, 6))],
+            [{ [`LIVE01 question@${stamp}`]: { first: -1, newest: 4 },
+                [`LIVE01 approval@${stamp}`]: { first: 6, newest: 6 } }, true, false]);
+        // From beneath is asked of what went by the bell, never of what
+        // was only heard: an ask raised over this one that never rang
+        // here, put off or out of reach, and then went, left this one
+        // read as answered there and silent (a council, 2026-12-12).
+        const belled = [piled("approval@pile", 7), piled("approval@pile", 9),
+            piled("approval@pile", 8), piled("question@one", 3), piled("approval@new", 5),
+            piled("question@one", null), { answers: null }]
+            .reduce((heard, one) => WantRaisings.wantBelled(heard, "live01", one), raisings);
+        expect("what went by the bell is kept as the highest raising of its want that did, "
+            + "beside what was heard, and none is from beneath what was only heard",
+            [belled, WantRaisings.wantBeneath(raisings, "LIVE01", piled("approval@pile", 8)),
+                WantRaisings.wantHeard(belled, "live01", piled("approval@pile", 12))[
+                    "LIVE01 approval@pile"]],
+            [{ "LIVE01 approval@pile": { first: 6, newest: 9, told: 9 },
+                "LIVE01 question@one": { first: 3, newest: 3, told: 3 },
+                "LIVE01 approval@new": { first: 5, newest: 5, told: 5 } }, false,
+                { first: 6, newest: 12, told: 9 }]);
+        expect("an ask is from beneath only where one raised after it went by the bell, of "
+            + "its session's want",
             [["LIVE01", "approval@pile", 8], ["live01", "approval@pile", 8],
                 ["OTHER1", "approval@pile", 8], ["LIVE01", "approval@pile", 9],
                 ["LIVE01", "approval@pile", 10], ["LIVE01", "approval@pile", null],
                 ["LIVE01", "question@one", 2], ["LIVE01", "approval@else", 2]]
                 .map(([address, want, raised]) =>
-                    WantRaisings.wantBeneath(raisings, address, piled(want, raised)))
+                    WantRaisings.wantBeneath(belled, address, piled(want, raised)))
                 .concat([WantRaisings.wantBeneath(undefined, "LIVE01",
                     piled("approval@pile", 8))]),
             [true, true, false, false, false, false, true, false, false]);
