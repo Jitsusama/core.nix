@@ -2342,7 +2342,7 @@ Provider {
             provider.lookAnswers = left;
         };
         if (told.steer === null)
-            wantAnswered(told, choice, heard);
+            wantAnswered(told, choice, heard, one);
         else
             Sessions.steer(told.address, told.steer, heard);
     }
@@ -2360,8 +2360,10 @@ Provider {
     // with its why, and one answerKept refused before it went, or whose session took nothing
     // of it first, with the shell's own, `put` saying which: true of one that went. A
     // session's refusal heard after the node's word reaches no look here: it stays held as
-    // taken until its session lowers the want or raises another under its id.
-    function wantAnswered(told, choice, heard) {
+    // taken until its session lowers the want or raises another under its id. One to a
+    // look its session raised beside what it leads with (`look.besides`) says the look's
+    // title as what it was to, so its session's Talk says so (TalkAnswers.js's saidTo).
+    function wantAnswered(told, choice, heard, look) {
         const agents = provider.source("agents");
         if (!agents) {
             heard(false, null, false);
@@ -2369,7 +2371,8 @@ Provider {
         }
         const drawn = TalkAnswers.drawnAt(told.asks, told.raised);
         const fields = Object.assign(TalkAnswers.naming(drawn), { value: choice.value });
-        const chose = { label: choice.label, typed: choice.label, answers: drawn };
+        const chose = Object.assign({ label: choice.label, typed: choice.label, answers: drawn },
+            look?.besides === true ? { beside: String(look.title ?? "") } : {});
         agents.answerKept(told.address, fields, chose, (put, why, unheard, refused) => {
             if (refused === true)
                 heard(put === true, null, true, String(why ?? ""));
@@ -3648,7 +3651,8 @@ Provider {
         // row was made from (a changed one makes it anew), so the node refuses it once the
         // session asks something else (wants.rs's answer_of), as a Talk's answer is. It's kept
         // among the session's answers as a Talk's is (Agents.qml's answerKept), so its Talk
-        // shows it, and a Return there right after doesn't send a second.
+        // shows it, and a Return there right after doesn't send a second; one to a thing
+        // beside the first is kept with the line this row drew (TalkAnswers.js's saidTo).
         const answer = (fields, label) => {
             const agents = provider.source("agents");
             // One nothing said of may have arrived, so the foot says so rather than nothing;
@@ -3665,7 +3669,8 @@ Provider {
             };
             if (agents)
                 agents.answerKept(address, Object.assign(TalkAnswers.naming(answers), fields),
-                    { label, typed: label, answers }, answered);
+                    Object.assign({ label, typed: label, answers },
+                        beside ? { beside: beside.note } : {}), answered);
         };
         const named = id => ({
             verb: Words.verb(`verb:on:waiting:${id}`),
