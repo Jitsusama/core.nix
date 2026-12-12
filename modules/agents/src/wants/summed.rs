@@ -259,7 +259,8 @@ mod tests {
             json!({"kind": "question", "said": "  ", "asked": "\n"}),
             json!({"kind": "question", "said": 7}),
             json!({"kind": "question", "since": since, "ask": {"choices": []}}),
-            json!({"kind": "question", "ask": {"allowOther": true, "recommended": ""}}),
+            json!({"kind": "question",
+                "ask": {"allowOther": true, "recommended": "", "look": {}}}),
             json!({"kind": "approval", "since": since,
                 "ask": {"choices": [{"label": "Yes"}], "look": null}}),
         ];
