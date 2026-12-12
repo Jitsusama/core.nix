@@ -52,7 +52,8 @@ reader finds the file before reading any.
 
 - `hold/`: a session's program held past the terminal it began in.
 - `hosted_attach/`: a terminal joining a conversation a pi host holds.
-- `rejoin.rs`: a session elsewhere joined, and joined again.
+- `rejoin.rs`, `rejoin/`: a session elsewhere joined, and joined
+  again.
 - `carry/`: a quest and its sessions carried to another machine.
 - `fork.rs`, `wake.rs`: a session forked, and a parked one woken.
 - `steer.rs`, `words.rs`: what the person says to a session.
