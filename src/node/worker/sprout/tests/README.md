@@ -152,7 +152,8 @@ to an area, each a module of `tests.rs` that shares its helpers:
   program; and nothing kept, the log told, where the cell the start
   counts toward is another than the one the hold was read for, a
   session having come to stand between the two readings, the sprout
-  held there by a pipe where the machine's declaring is read. Held
+  held there by a pipe where the kernel says what a pi beside is,
+  at a node asked by hand that nothing runs, each wait bounded. Held
   to Linux.
 - `words.rs`: what a sprout may name beside its words and where it
   begins, below its own hold and beside. A model named ends the
