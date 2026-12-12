@@ -238,3 +238,16 @@ it("the part of a row a page says steps back is the one that does", () => {
     { frames: [{ opacity: "0.6" }, { opacity: "0.3" }], timing: TIMING },
   ]);
 });
+
+it("the rows standing in refuse a selector a browser would, and take each form the kit asks in", () => {
+  const { rows, outline } = outlineOf("a", "a/x");
+  const asked = (selector: string): unknown => outline.querySelectorAll(selector);
+  const refused = ["[data-id=1]", "[data-way=-]", ".1x", "[1x]", "a:hover", "> a", 'a[x="""]'];
+  for (const selector of refused) {
+    assert.throws(() => asked(selector), SyntaxError, `'${selector}' was answered`);
+  }
+  for (const selector of ["[data-id=_1]", "[data-way=-o]", ".-x", '[data-id="1"]']) {
+    assert.deepEqual(asked(selector), [], `'${selector}' was refused, or found something`);
+  }
+  assert.deepEqual(asked("[role=treeitem] > [role=group] div[data-id]"), [nth(rows, 1)]);
+});

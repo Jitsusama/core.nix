@@ -10,15 +10,19 @@ import { Drawn, holderOf, Row } from "./outlined.ts";
 /** A drawing that moves nothing: no sprig coming in, the window left where it is. */
 const AT_REST: Marking = { arriving: false, scroll: false };
 
+/** What a case has its page hand the walk, a thing named as undefined left unsaid. */
+type Said = { readonly [Each in keyof Walking]?: Walking[Each] | undefined };
+
 /**
  * A walk of rows named `ids`, one named `a/b` held by the row named `a`, on a page that draws
  * a row only where the row holding it is open, and each row off the way fainter while anything
- * is open; `said` is what else the page hands the walk. A case takes a row away by taking its
- * name from `there`, hides one as a find does by naming it in `hidden`, leaves the page with
- * nothing to draw from by unsetting `state.heard`, and draws `again`. `told` keeps, in order,
- * each time the page drew and each time the way was followed.
+ * is open; `said` is what else the page hands the walk, and what it leaves unsaid, as a page
+ * with no find does `hides`. A case takes a row away by taking its name from `there`, hides one
+ * as a find does by naming it in `hidden`, leaves the page with nothing to draw from by
+ * unsetting `state.heard`, and draws `again`. `told` keeps, in order, each time the page drew
+ * and each time the way was followed.
  */
-function walked(ids: readonly string[], said: Partial<Walking> = {}) {
+function walked(ids: readonly string[], said: Said = {}) {
   const drawn = new Drawn();
   const there = [...ids];
   const hidden = new Set<string>();
@@ -58,7 +62,7 @@ function walked(ids: readonly string[], said: Partial<Walking> = {}) {
     told.push(`draws ${path.join(" ")}`);
     return true;
   };
-  const handed: Walking = {
+  const all = {
     draw,
     hides: () => hidden.size > 0,
     follows: () => {
@@ -66,7 +70,9 @@ function walked(ids: readonly string[], said: Partial<Walking> = {}) {
     },
     ...said,
   };
-  const walk: Walk = new Walk(drawn as unknown as HTMLElement, handed);
+  // What a case names as undefined is handed under no name at all, as a page leaves it.
+  const handed = Object.fromEntries(Object.entries(all).filter(([, each]) => each !== undefined));
+  const walk: Walk = new Walk(drawn as unknown as HTMLElement, handed as unknown as Walking);
   /** Draws the page again as it stands, the cursor marked as `marking` says. */
   const again = (marking: Marking = AT_REST): void => walk.redraw(marking);
   /** Which rows are drawn open, by the ids they're named by, in the order a reader meets them. */
