@@ -149,11 +149,13 @@ fn a_disk_that_is_no_mount_now_has_no_record_until_it_is_mounted_again() {
 // One that won't read says so, where it said each disk was no mount,
 // and a mount elsewhere whose name is no text leaves the list read:
 // any account that may mount a folder of its own could name one so.
+// The second disk's name holds a space, which the kernel lists as
+// `\040`: a disk a person plugs in and names is the likeliest to.
 #[test]
 fn a_list_of_mounts_that_wont_read_is_said_as_that_and_one_naming_no_text_is_read() {
-    let served = Served::saying(&["more"], &json!({"used_bytes": 1}));
+    let served = Served::saying(&["more disk"], &json!({"used_bytes": 1}));
     let here = served.root.path().to_owned();
-    let more = here.join("more");
+    let more = here.join("more disk");
     std::fs::create_dir(&more).expect("the second disk is there");
     served.set(|set| set.own_list = Some(served.env.clone()));
     let sources = || {
@@ -172,6 +174,12 @@ fn a_list_of_mounts_that_wont_read_is_said_as_that_and_one_naming_no_text_is_rea
         ([unchecked.clone(), unchecked], 2),
         "a list that isn't there should be said of each disk, by its kind and the \
          kernel's number, and read once for the glance and once for the whole read"
+    );
+    assert_eq!(
+        (served.looked(130.0), locked(&served.set).listed),
+        (false, 3),
+        "a look with the list still unread should glance once and read no disk whole: \
+         one that can't be checked is asked nothing, or each look would read whole"
     );
     let list = served.env.processes.join("self/mountinfo");
     std::fs::create_dir_all(served.env.processes.join("self")).expect("the list has a folder");
@@ -204,9 +212,7 @@ fn a_list_of_mounts_that_wont_read_is_said_as_that_and_one_naming_no_text_is_rea
 }
 
 // The root is a mount wherever it is, so the unit's daemon, which names
-// no disk, reads no list at a read or a look, and a list that won't
-// read takes no record from a daemon that serves the root beside a
-// mount named by hand.
+// no disk, reads no list at a read or a look.
 #[test]
 fn a_daemon_of_the_root_alone_reads_no_list_of_mounts() {
     let folder = tempfile::tempdir().expect("the case has a folder");
@@ -222,10 +228,34 @@ fn a_daemon_of_the_root_alone_reads_no_list_of_mounts() {
         (1, false, 0),
         "it should read the root whole once, see nothing moved, and ask for no list"
     );
-    let unread = Err(io::Error::other("the case's list won't read"));
-    assert!(
-        matches!(still(&unread, Path::new("/")), Ok(true)),
-        "the root is no mount where the list won't read"
+}
+
+// A list that won't read says nothing of a mount named by hand, and
+// takes neither the root's record nor a look at it from a daemon that
+// serves both.
+#[test]
+fn a_list_that_wont_read_leaves_the_root_read_beside_a_mount_named_by_hand() {
+    let folder = tempfile::tempdir().expect("the case has a folder");
+    let env = places(folder.path());
+    let set = Set::of_a_disk();
+    locked(&set).answer = Some(json!({"used_bytes": 1}));
+    locked(&set).own_list = Some(env.clone());
+    let disks = vec![PathBuf::from("/"), folder.path().to_owned()];
+    let (_shared, holder, _wakes) = serving(env, disks, reads(&set));
+    holder.read();
+    let looked = holder.look();
+    let seen = |set: &Set| (set.reads, set.listed);
+    assert_eq!(
+        (seen(&locked(&set)), looked),
+        ((1, 3), false),
+        "the root alone should be read whole, nothing seen to move, and the list asked \
+         for at each glance and at the whole read"
+    );
+    locked(&set).used = Some(HELD + MOVED);
+    assert_eq!(
+        (holder.look(), locked(&set).reads),
+        (true, 2),
+        "the root that moved wasn't seen, or more than it was read whole"
     );
 }
 
@@ -263,6 +293,14 @@ fn health_says_since_when_its_disks_are_being_read_and_nothing_once_they_were() 
         (locked(&served.set).mid.last(), unsaid()),
         (Some(&json!(190.0)), true),
         "a look should be said as a read while it glances, and not once it ended"
+    );
+    served.set(|set| set.used = Some(HELD + MOVED));
+    assert!(served.looked(220.0), "a disk that moved wasn't read whole");
+    assert_eq!(
+        (&locked(&served.set).mid[3..], unsaid()),
+        (&[json!(220.0), json!(220.0)][..], true),
+        "a look that reads whole should be said as a read from its glance to the end \
+         of its whole read, and not after"
     );
     served.set(|set| set.fails = true);
     served.at(250.0);

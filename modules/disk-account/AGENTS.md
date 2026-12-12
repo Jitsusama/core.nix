@@ -86,7 +86,9 @@ nothing and clears nothing.
   either, and health says its `mount couldn't be checked`, with the
   kernel's number. A mount that is still listed and hidden by one over
   its parent is read as the folder now at its path: nothing checks for
-  that yet.
+  that yet. The list is read before the disks are, so a disk unmounted
+  while they're read may be said once as the disk beneath: the next
+  look, or the next ask a second on, takes its record away.
 - **Health:** daemon-serve's own fields, `sources` keyed by each disk's
   path (`answering`, or `not answering` with the kind of failure and
   the kernel's number for it; a disk that won't read has no record that
@@ -94,7 +96,9 @@ nothing and clears nothing.
   `disks`. `reading_since` is when the read of its disks under way
   began, a look's glance at them or a whole read, and null while none
   is: asks wait on a read, so one stuck on a disk that went shows here
-  as a read minutes old. `watched`
+  as a read minutes old. Nothing reads the field yet, so only an ask
+  of health by hand sees such a read, and a clock that says no time
+  says it as null throughout. `watched`
   is of the disks it serves: a watch of another disk's key is none. The
   guard's own words for a failure may name a file or a folder, so they
   go to the daemon's log and never to health. A kept file that won't
