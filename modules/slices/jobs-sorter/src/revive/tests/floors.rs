@@ -241,6 +241,35 @@ fn the_group_with_the_most_above_its_floors_is_asked_first() {
     );
 }
 
+#[test]
+fn the_order_is_by_what_each_holds_above_its_own_floors_not_by_what_it_counts_as_idle() {
+    let own = service("order-above");
+    // 500 MiB idle, 100 MiB of it held above the floor.
+    group(
+        &own.0.join("agents.slice"),
+        500 * MIB,
+        1000 * MIB,
+        900 * MIB,
+    );
+    loose(&own.0.join("background.slice"), 300 * MIB);
+    let (mut reviver, heard) = asking(&own.0, &[], meets());
+    assert!(
+        reviver.step(&laptop(23_044, 1), Instant::now()),
+        "asked at once"
+    );
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [
+            cache("background.slice", 300 * MIB),
+            cache("agents.slice", 100 * MIB),
+            plain(ASKED - 400 * MIB),
+        ],
+        "the group that counts the most as idle was asked first, though it holds the less \
+         above its own floor: a group's figure is what it may give, which its own floors \
+         cap as it is weighed, and the groups are asked in the order of their figures"
+    );
+}
+
 /// What the kernel is told and what the reviver says at a give-up
 /// 285 MiB short, where `app.slice` holds 8 GiB of idle cache,
 /// `session.slice` 2 GiB and `agents.slice` 100 MiB, each above no
