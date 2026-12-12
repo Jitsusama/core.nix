@@ -1096,7 +1096,9 @@ in
       notices daemon says chimes, from a chat program the machine says who
       he is in (`notices.senders.<name>.addressed`). Quieter and shorter
       than the want bell, so it's never taken for it; never while notices
-      are held, nor while a call is on. Null makes none.
+      are held, nor while a call is on, nor while Joel is away, his screen
+      is locked or his keys have been still an hour, as the want bell is
+      held. Null makes none.
     '';
   };
 
