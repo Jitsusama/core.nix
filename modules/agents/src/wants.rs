@@ -1345,7 +1345,7 @@ mod tests {
             "ask": {"choices": [{"value": "Keep It"}]}});
         let all = [standing(&question, true), standing(&look, true)];
         let both = Wants::default();
-        both.hold(served(&[asking_all("BUOY", &question, &all)]).iter());
+        let _ = both.hold(served(&[asking_all("BUOY", &question, &all)]).iter(), 0);
         assert_eq!(
             ["BUOY question-1", "BUOY approval-2", "BUOY approval-3"].map(|known| {
                 both.put_off(&json!({"ask": "not-now", "address": "BUOY", "known": known}))
