@@ -2162,7 +2162,7 @@ pub(super) mod tests {
             machines,
             loads: &Loads::new(),
             workers: &["osprey".to_owned(), "tern".to_owned()].into(),
-            guarded: &Guarded::of(&[]),
+            guarded: &Guarded::of(&["moorage"]),
         };
         choose(&here, cells, &reading(machines, now()), history, now())
     }
@@ -3464,7 +3464,7 @@ pub(super) mod tests {
         let mut paid = laptops();
         let lent = paid[1].declared.as_mut().expect("declared");
         lent.costs_money = true;
-        lent.reach.push("aquifer".to_owned());
+        lent.reach.push("moorage".to_owned());
         assert!(
             why_not(&chose(&paid, &[cell("s1")], &history))
                 .starts_with("no machine with room is a peer"),
@@ -3844,7 +3844,7 @@ pub(super) mod tests {
         let mut paid = realm();
         let said = paid[1].declared.as_mut().expect("declared");
         said.costs_money = true;
-        said.reach.push("aquifer".to_owned());
+        said.reach.push("moorage".to_owned());
         said.takes_carries = true;
         assert!(
             matches!(
