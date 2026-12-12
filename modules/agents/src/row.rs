@@ -380,8 +380,9 @@ fn known_as(listed: Option<(String, String)>, keywords: &[&str]) -> String {
 }
 
 /// What a session's row notes: the machine it's on where it isn't here,
-/// then its `note`, which one out of reach doesn't say.
-fn noted(session: Session, note: &str, words: &Words) -> String {
+/// then its `note`, which one out of reach doesn't say but while it still
+/// `asks`, its want riding out its machine's redial (`Session::rides`).
+fn noted(session: Session, note: &str, asks: bool, words: &Words) -> String {
     let machine = [("machine", session.machine())];
     let place_said = if session.here() {
         String::new()
@@ -393,7 +394,7 @@ fn noted(session: Session, note: &str, words: &Words) -> String {
             &machine,
         )
     };
-    if session.reachable() {
+    if session.reachable() || asks {
         joined(&[place_said.as_str(), note])
     } else {
         place_said
@@ -430,7 +431,7 @@ pub fn row(session: Session, place: Place, known: &Known, words: &Words) -> Row 
     let asks = session.asks(known.joel_can);
     let stands = session.stands(known.joel_can, known.jobs);
     let (asked, note) = asked_and_noted(presence, asks, &title, words);
-    let noted = noted(session, &note, words);
+    let noted = noted(session, &note, asks, words);
     let orchestrator = session.under();
     let under = if orchestrator.is_empty() || orchestrator == address {
         String::new()
@@ -1353,6 +1354,49 @@ mod tests {
             shown(&record),
             "working:working:false:false",
             "out of reach it says, ranks and counts as working, its ask unsaid"
+        );
+        // Its machine's link being made again, it keeps its standing, rank,
+        // count and ask for a minute from the node's mark, the clock given:
+        // the node says no words to attach by then, so it rides as one
+        // that could be joined before the mark.
+        let marked: i64 = 1_796_000_000_000;
+        record["presence"]["unreachableSince"] = json!(marked);
+        record["attach"] = Value::Null;
+        let joined = std::collections::HashSet::from(["P".to_owned()]);
+        let none = std::collections::HashSet::new();
+        let shown_as = |on: i64, joined: &std::collections::HashSet<String>| {
+            let judged = Given {
+                joel_can: JoelCan::default().at(marked + on).joining(joined),
+                ..given()
+            };
+            let row = made(&record, Place::default(), &judged);
+            format!(
+                "{}:{}:{}:{}",
+                row.state,
+                row.counts_as(),
+                row.waits_on_joel,
+                row.note
+            )
+        };
+        assert_eq!(
+            shown_as(59_000, &joined),
+            "needs:needs:true:skiff, out of reach \u{b7} May I push?",
+            "59 s after its mark it rides the redial out"
+        );
+        assert_eq!(
+            shown_as(61_000, &joined),
+            "working:working:false:skiff, out of reach",
+            "61 s after it, it has left as before"
+        );
+        assert_eq!(
+            shown_as(59_000, &none),
+            "working:working:false:skiff, out of reach",
+            "one nothing joined before the mark rides nothing"
+        );
+        assert_eq!(
+            shown(&record),
+            "working:working:false:false",
+            "judged at no instant, it rides nothing"
         );
     }
 

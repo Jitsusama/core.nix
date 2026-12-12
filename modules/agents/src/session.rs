@@ -4,11 +4,19 @@
 //! in; whether what it wants is truly Joel's is joels.rs's. Ported from
 //! the shell's Sessions.qml and Jobs.qml, whose cases these tests carry.
 
+use std::time::Duration;
+
 use serde_json::Value;
 
 use crate::address::{entries, kept, listed};
 use crate::joels::{JoelCan, asks_joel, only_shows};
 use crate::standing::{self, Stands};
+
+/// How long a want keeps its row's standing once its machine is marked out
+/// of reach, in milliseconds, as the shell's list keeps it (Waiting.js's
+/// `REDIAL_MS`, which says why a minute): a link made again marks every
+/// session on its machine for the 7 to 12.5 s a redial took on 2026-12-12.
+pub const REDIAL_MS: i64 = 60_000;
 
 /// One session's record, as the node holds it.
 #[derive(Clone, Copy)]
@@ -213,11 +221,37 @@ impl<'a> Session<'a> {
         self.0.get("state").and_then(Value::as_str) != Some("unreachable")
     }
 
+    /// Whether its want rides out its machine's redial at `now_ms`, as the
+    /// shell judges it (Waiting.js's ridesOut): its machine marked out of
+    /// reach less than a minute from then (`REDIAL_MS`), by the node's own
+    /// mark, `presence.unreachableSince`, in milliseconds since 1970. One
+    /// marked at no instant, or a minute or more ahead of the clock, rides
+    /// nothing, so no mark holds a row longer.
+    pub fn rides(self, now_ms: i64) -> bool {
+        let since = self
+            .presence()
+            .and_then(|presence| presence.get("unreachableSince"))
+            .and_then(Value::as_i64);
+        !self.reachable()
+            && since.is_some_and(|since| now_ms.saturating_sub(since).abs() < REDIAL_MS)
+    }
+
+    /// How long from `now_ms` until its ride ends, so its row is made again
+    /// then though nothing else moved; none where it rides nothing.
+    pub fn rides_for(self, now_ms: i64) -> Option<Duration> {
+        let since = self.presence()?.get("unreachableSince")?.as_i64()?;
+        let left = since.saturating_add(REDIAL_MS).saturating_sub(now_ms);
+        self.rides(now_ms)
+            .then(|| Duration::from_millis(u64::try_from(left).unwrap_or(0)))
+    }
+
     /// Whether Joel can act on its want from here, as the shell judges it
-    /// (Waiting.js's reachable): its machine in reach, and it here, with a
-    /// window, with words that join it from here, or with answers For You
-    /// gives through the node.
-    pub fn actionable(self) -> bool {
+    /// (Waiting.js's reachable and ridesOut): it here, with a window, with
+    /// words that join it from here, or with answers For You gives through
+    /// the node; and its machine in reach, or out of it for less than a
+    /// redial takes (`rides`), when one joined before the mark counts as
+    /// joined still, the node giving no words for a machine out of reach.
+    pub fn actionable(self, joel_can: &JoelCan) -> bool {
         let answers = self
             .presence()
             .and_then(|presence| presence.get("wants"))
@@ -226,7 +260,11 @@ impl<'a> Session<'a> {
             .0
             .get("window")
             .is_some_and(|window| !matches!(window, Value::Null | Value::Bool(false)));
-        self.reachable() && (self.windowed() || window || answers)
+        let way_in = self.windowed() || window || answers;
+        if self.reachable() {
+            return way_in;
+        }
+        self.rides(joel_can.now()) && (way_in || joel_can.joined(self.address()))
     }
 
     /// Whether it has a window to go to: one here, as a held session's
@@ -293,13 +331,15 @@ impl<'a> Session<'a> {
     /// can't interact with"), so its row says, leads with, ranks and acts as
     /// that, and Home's summary and the networks' counts count it so, as
     /// the shell's For You and bell leave it out. Nor does one whose want
-    /// only shows him something ask him (`joels::only_shows`).
+    /// only shows him something ask him (`joels::only_shows`). It is judged
+    /// at the instant `joel_can` was given, so a want keeps its row's
+    /// standing, rank and count through its machine's redial (`rides`).
     pub fn asks(self, joel_can: &JoelCan) -> bool {
         let shows = self
             .presence()
             .and_then(|presence| presence.get("wants"))
             .is_some_and(only_shows);
-        self.actionable() && !shows && asks_joel(self.presence(), joel_can)
+        self.actionable(joel_can) && !shows && asks_joel(self.presence(), joel_can)
     }
 
     /// The kind of want it has, whoever the want is put to, such as
