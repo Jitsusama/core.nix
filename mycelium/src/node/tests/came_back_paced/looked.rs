@@ -40,6 +40,22 @@ async fn answers(skiff: &Shared<Memory>, look: Request) -> String {
     format!("{:?}", answered(skiff, Ok(look)).await)
 }
 
+/// What skiff's node answers `look`, as it is written, where it
+/// takes every start on tern. Anything else it answers fails the
+/// case here, so what a later answer is held to is no refusal.
+async fn taken(skiff: &Shared<Memory>, look: Request) -> String {
+    let said = answered(skiff, Ok(look)).await;
+    assert!(
+        matches!(
+            &said,
+            Answer::Ok(Response::Placement(Placement::Placed { machine, .. }))
+                if machine == "tern"
+        ),
+        "the starts are taken on tern: {said:?}"
+    );
+    format!("{said:?}")
+}
+
 /// HARBOR's quest's three sessions, by their ids.
 const THREE: [&str; 3] = ["s-harbour", "s-jetty", "s-wren"];
 
@@ -47,16 +63,16 @@ const THREE: [&str; 3] = ["s-harbour", "s-jetty", "s-wren"];
 // person's own carry asks it, and the person's look of a carry said
 // ordered are asked nothing, as the person's carry is; and an
 // agent's look of sessions each below its count is let past it. Each
-// is answered word for word as it was with nothing counted, whatever
-// skiff's node answers a look of these starts.
+// is answered word for word as it was with nothing counted, when
+// skiff's node took every start on tern.
 #[tokio::test]
 async fn a_look_ahead_the_count_does_not_hold_is_answered_as_with_nothing_counted() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut skiff, _) = skiff_orchestrated(dir.path()).await;
-    let unordered = answers(&skiff, looks(QUEST, &THREE, false)).await;
-    let agents = answers(&skiff, looks(QUEST, &THREE, true)).await;
+    let unordered = taken(&skiff, looks(QUEST, &THREE, false)).await;
+    let agents = taken(&skiff, looks(QUEST, &THREE, true)).await;
     vouches(&mut skiff, By::Person);
-    let persons = answers(&skiff, looks(QUEST, &THREE, true)).await;
+    let persons = taken(&skiff, looks(QUEST, &THREE, true)).await;
     skiff.vouched = None;
     let now = jiff::Timestamp::now();
     for id in THREE {
