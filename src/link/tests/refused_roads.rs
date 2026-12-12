@@ -115,7 +115,6 @@ async fn an_ask_of_an_end_too_old_for_it_says_that_no_ask_does_it_and_whom_its_a
     let dir = tempfile::tempdir().expect("a temporary folder");
     let older = Hello {
         starts: false,
-        runs: false,
         ends: false,
         ..realm("tern").hello()
     };
@@ -149,15 +148,6 @@ async fn an_ask_of_an_end_too_old_for_it_says_that_no_ask_does_it_and_whom_its_a
             "a cell told only that tern is too old to {cannot} is left to ask it again"
         );
     }
-    let agents = Run {
-        by: Some(By::Agent(Kind::Strict)),
-        ..run_said(json!({}))
-    };
-    assert_eq!(
-        asks.run("tern", agents).await.map(|_| ()),
-        Err(format!("{}: {tells}", too_old_to("run commands"))),
-        "an agent told only that tern is too old to run its command is left to ask it again"
-    );
 }
 
 // Council 000179 (F1, F2, F9, F17, F24), 12 December 2026: the

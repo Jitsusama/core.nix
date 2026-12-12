@@ -44339,12 +44339,14 @@ mod tests {
     }
 
     /// How a refusal ends where no ask of a worker's does what was
-    /// asked, and where none of a room's does, each ahead of what its
-    /// asker tells.
+    /// asked, and where none of a room's does, each ahead of what is
+    /// told. A room's run doesn't say that a cell asked it, so its
+    /// asker is told what a session does and never to do it.
     const NO_WORKERS: &str = "no ask of a worker's lifts that, and that isn't the person's to do \
                               by hand: tell your orchestrator, as a finding, that ";
     const NO_ROOMS: &str = "no ask of a room's lifts that, and that isn't the person's to do by \
-                            hand: tell your orchestrator, as a finding, that ";
+                            hand: a session that meets this tells its orchestrator, as a \
+                            finding, that ";
 
     /// A quest kestrel, which made skiff, said tern was given too.
     const GIVEN: &str = "QEST-20261124-GIVEN1";
@@ -44656,11 +44658,6 @@ mod tests {
         let persons = "it is the person's, or one they asked, and only an agent's runs for a room \
                        beside this one: ask it from the machine that made skiff, whose runs it \
                        takes";
-        // An agent can ask nothing from the machine that made skiff.
-        let asked = "it is one the person asked for, and only an agent's own runs for a room \
-                     beside this one: no ask of a room's lifts that; the machine that made \
-                     skiff takes it, asked there by the person: tell your orchestrator, as a \
-                     finding, that tern asked skiff a run the person asked for";
         let needs = "it needs more of a machine than that it is skiff: ask it again needing \
                      nothing else of one";
         let prefers = "it prefers or tolerates something of a machine: ask it again preferring \
@@ -44683,12 +44680,14 @@ mod tests {
                 },
                 persons,
             ),
+            // The person's own run, which their node sent as an
+            // agent's: the person reads its refusal.
             (
                 Run {
                     asked_by: Some(By::Person),
                     ..packed(Some(GIVEN))
                 },
-                asked,
+                persons,
             ),
             (
                 needing(crate::placement::Need::Machine("wren".to_owned())),
