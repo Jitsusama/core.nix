@@ -235,6 +235,19 @@ does = "Left a square"
 act = "left"
 group = "moving"
 
+# The keys beside the arrows are their letters as the arrows are, as
+# his editor's: Backspace is h, Home 0 and End $, after a count, while
+# he selects and after y, and Ctrl+Home is g g and Ctrl+End G and then
+# $ (his portal's journal of 11 December 2026 holds Backspace and
+# Ctrl+End twice each said not to be here). His editor's Backspace
+# goes on from a line's first square to the line before; this one
+# stops there, as h does.
+[[key]]
+chord = "Backspace"
+does = "Left a square"
+act = "left"
+group = "moving"
+
 [[key]]
 chord = "j"
 does = "Down a line"
@@ -367,6 +380,12 @@ act = "line-start"
 group = "moving/lines"
 
 [[key]]
+chord = "Home"
+does = "To the line's start"
+act = "line-start"
+group = "moving/lines"
+
+[[key]]
 chord = "^"
 does = "To the line's first letter"
 group = "moving/lines"
@@ -406,6 +425,12 @@ group = "moving/lines"
 # each. After it j and k keep to each line's end.
 [[key]]
 chord = "$"
+does = "To the line's end; after a count, to that many lines' end"
+act = "line-end"
+group = "moving/lines"
+
+[[key]]
+chord = "End"
 does = "To the line's end; after a count, to that many lines' end"
 act = "line-end"
 group = "moving/lines"
@@ -600,9 +625,21 @@ act = "first"
 group = "scrolling"
 
 [[key]]
+chord = "Ctrl+Home"
+does = "To the top of what the cell has scrolled off; after a count, to that line"
+act = "first"
+group = "scrolling"
+
+[[key]]
 chord = "G"
 does = "To the bottom, where the cell is now; after a count, to that line"
 act = "last"
+group = "scrolling"
+
+# As G and then $, which is where his editor's goes.
+[[key]]
+chord = "Ctrl+End"
+does = "To the bottom line's end; after a count, to that line's end"
 group = "scrolling"
 
 # The line Normal's cursor is on is put at a row of the view, the
@@ -1259,6 +1296,22 @@ group = "copying/motions"
 [[key]]
 chord = "y Up"
 does = "Copy the cursor's line and the one above"
+group = "copying/motions"
+
+# And by the keys beside the arrows that are h, 0 and $.
+[[key]]
+chord = "y Backspace"
+does = "Copy the square before the cursor"
+group = "copying/motions"
+
+[[key]]
+chord = "y Home"
+does = "Copy from the line's start to the cursor"
+group = "copying/motions"
+
+[[key]]
+chord = "y End"
+does = "Copy to the line's end; after a count, to that many lines' end"
 group = "copying/motions"
 
 # By his editor's + and - the same lines are copied as by j and k, and

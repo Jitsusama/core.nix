@@ -1250,27 +1250,50 @@ mod tests {
     /// arrow, the run with its letter, and `same` or `differs`.
     const ARROWS: &str = include_str!("modes/arrows.neovim.txt");
 
-    #[test]
-    fn an_arrow_is_its_letter_exactly_where_neovim_takes_it_as_the_letter() {
+    /// How many lines of `table` the portal takes as Neovim does:
+    /// the run with a key and the run with its letters as one where
+    /// the line's answer is `same`, and as two where it differs or
+    /// `apart` says the portal keeps the key to itself.
+    fn taken_as_neovim_takes_them(table: &str, apart: impl Fn(&str) -> bool) -> usize {
         let did = |run: &str| {
             let mut modes = normal();
             let keys: Vec<Event> = run.split(' ').map(one).collect();
             (pressed(&mut modes, &keys), modes.mode)
         };
         let mut as_one = 0;
-        for line in ARROWS.lines() {
+        for line in table.lines() {
             let said: Vec<&str> = line.split('\t').collect();
-            let [arrows, letters, answer] = said[..] else {
+            let [with, letters, answer] = said[..] else {
                 panic!("a line says two runs and an answer: {line}");
             };
-            // Held with Ctrl, Neovim takes Up and Down as the bare
-            // arrows. The portal takes no arrow held with a key, as
-            // the key language holds every layer of his to.
-            let same = answer == "same" && !arrows.starts_with("Ctrl+");
-            assert_eq!(did(arrows) == did(letters), same, "{line}");
+            let same = answer == "same" && !apart(with);
+            assert_eq!(did(with) == did(letters), same, "{line}");
             as_one += usize::from(same);
         }
+        as_one
+    }
+
+    #[test]
+    fn an_arrow_is_its_letter_exactly_where_neovim_takes_it_as_the_letter() {
+        // Held with Ctrl, Neovim takes Up and Down as the bare
+        // arrows. The portal takes no arrow held with a key, as
+        // the key language holds every layer of his to.
+        let as_one = taken_as_neovim_takes_them(ARROWS, |arrows| arrows.starts_with("Ctrl+"));
         assert_eq!(as_one, 32, "the runs Neovim takes as one");
+    }
+
+    /// Neovim's own word on the keys beside the arrows, as `ARROWS`
+    /// has it of the arrows: a line is the run with Backspace, Home
+    /// or End, alone or with Ctrl, the run with the letters it
+    /// stands for, and `same`. Left out are the runs Neovim takes
+    /// as one and the portal doesn't: a Backspace that goes on to
+    /// the line before, and `y` before Ctrl+Home or Ctrl+End.
+    const BESIDE: &str = include_str!("modes/beside.neovim.txt");
+
+    #[test]
+    fn a_key_beside_the_arrows_is_the_letters_neovim_takes_it_as() {
+        let as_one = taken_as_neovim_takes_them(BESIDE, |_| false);
+        assert_eq!(as_one, 20, "the runs Neovim takes as one");
     }
 
     /// Neovim's own word on a key that would change a buffer it

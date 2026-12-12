@@ -335,16 +335,21 @@ const MOVES: &str = "hjklwbeWBE0^$}{%+-_|";
 /// own (2026-12-10: "hjkl really don't work for me"). An arrow held
 /// with any other key is none of them, as Vim's Shift and Ctrl with
 /// one go by words, and one typed where a letter is waited for, as
-/// after `f` or `m`, is no letter.
+/// after `f` or `m`, is no letter. The keys beside the arrows are
+/// their letters so too, as his editor's are: Backspace is `h`,
+/// Home `0` and End `$` (his portal's journal of 11 December 2026
+/// holds Backspace twice said not to be here).
 fn moving(key: &KeyEvent) -> Option<char> {
     let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
     let alone = key.modifiers.is_empty();
     match key.code {
         KeyCode::Char(letter) if plain && MOVES.contains(letter) => Some(letter),
-        KeyCode::Left if alone => Some('h'),
+        KeyCode::Left | KeyCode::Backspace if alone => Some('h'),
         KeyCode::Down if alone => Some('j'),
         KeyCode::Up if alone => Some('k'),
         KeyCode::Right if alone => Some('l'),
+        KeyCode::Home if alone => Some('0'),
+        KeyCode::End if alone => Some('$'),
         _ => None,
     }
 }
@@ -1485,10 +1490,7 @@ impl Modes {
                 self.counts_on(figure, count);
                 vec![]
             }
-            _ if moving(key).is_some() => {
-                let moved = moving(key).map(|letter| moves(letter, count));
-                moved.into_iter().collect()
-            }
+            _ if !moved(key, count).is_empty() => moved(key, count),
             (_, KeyCode::Char('v' | 'V')) if plain => {
                 self.selects = Span::begun_by(key);
                 self.selects.map(Does::Select).into_iter().collect()
@@ -1820,6 +1822,20 @@ fn moves(letter: char, count: Option<u32>) -> Does {
     }
 }
 
+/// What a key that moves Normal's cursor does after its count, and
+/// nothing where it's no such key: a letter's motion, and an arrow's
+/// or a key's beside the arrows as its letter's. His editor's
+/// Ctrl+End is its `G` and then its `$`: the last line, or a count's,
+/// and that line's last letter.
+fn moved(key: &KeyEvent, count: Option<u32>) -> Vec<Does> {
+    if key.code == KeyCode::End && controlled(key) {
+        let last = count.map_or(Move::Bottom, Move::Line);
+        return vec![Does::Scroll(last), moves('$', None)];
+    }
+    let moved = moving(key).map(|letter| moves(letter, count));
+    moved.into_iter().collect()
+}
+
 /// What one of four keys does after `g`: at `*` or `#` the word
 /// under the cursor is sought wherever it is, on or back, and at `e`
 /// or `E` the cursor goes back to the end of the word before, by
@@ -1872,6 +1888,8 @@ fn scrolls(key: &KeyEvent, count: Option<u32>) -> Option<Move> {
         KeyCode::Char('b') if control => Some(Move::Screens(lines)),
         KeyCode::PageDown => Some(Move::Screens(-lines)),
         KeyCode::PageUp => Some(Move::Screens(lines)),
+        // His editor's Ctrl+Home is its `g g`.
+        KeyCode::Home if control => Some(Move::first(count)),
         KeyCode::Char(row) if plain => Put::of(row).map(|row| Move::Onto(row, count.unwrap_or(1))),
         _ => None,
     }
@@ -4388,7 +4406,8 @@ mod tests {
         // His journal of 2026-12-11 holds ten notes of "that key",
         // and nothing there says which keys he pressed.
         for (code, held, name) in [
-            (KeyCode::Backspace, NONE, "Backspace"),
+            (KeyCode::Backspace, CONTROL, "Ctrl+Backspace"),
+            (KeyCode::End, ALT, "Alt+End"),
             (KeyCode::Delete, NONE, "Delete"),
             (KeyCode::Insert, NONE, "Insert"),
             (KeyCode::BackTab, SHIFT, "Shift+Tab"),
