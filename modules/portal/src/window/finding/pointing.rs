@@ -33,7 +33,10 @@
 //! to, and is told nothing.
 //! The line says the look and that `g x` opens what it points at,
 //! his editor's pair for what is under its cursor, which opens it
-//! as Return on its row would and tells nobody more.
+//! as Return on its row would and tells nobody more. A look that
+//! asks more than to be seen is his to answer and is told nothing
+//! on any road; the line says it the same, with what answers it,
+//! and the pair opens it and leaves it waiting on him.
 //!
 //! Return on a look that offers choices goes a level in instead
 //! (levels.rs): its first row opens it as above and each row under
@@ -138,8 +141,13 @@ impl<Out: Write> Window<Out> {
     /// needed him still however often he came (Joel, 11 December
     /// 2026: "i visit this, 20 times, and it doesn't go away").
     /// Nothing is opened by a key that only goes on. What something
-    /// here would open is kept for `g x`, and the line says so; one
-    /// that offers him a choice is his to answer and is left as is.
+    /// here would open is kept for `g x`, and the line says so. One
+    /// that asks more of him is his to answer and is told nothing:
+    /// it is kept for the pair and said the same, with what answers
+    /// it where its choices are answered from here, so the pair
+    /// that opens one look opens the other (he pressed it over a
+    /// picture with three choices, 12 December 2026, and nothing
+    /// opened).
     pub(super) fn sees_what_it_came_for(&mut self, sessions: &[Value]) {
         let all = cells::sessions(&self.held);
         let by = |id: &str| {
@@ -149,21 +157,29 @@ impl<Out: Write> Window<Out> {
         let here = Some(self.cell.address.as_str());
         let looks = looks::among(sessions, cells::now(), by);
         let untold = |answer: &answer::Answer| !self.beheld.told.contains(answer);
-        let came_for = |look: &&Look| {
-            look.address.as_deref() == here && look.answer.as_ref().is_some_and(untold)
-        };
-        let Some(look) = looks.iter().find(came_for) else {
+        let its = |look: &&Look| look.address.as_deref() == here;
+        let came_for = |look: &&Look| its(look) && look.answer.as_ref().is_some_and(untold);
+        let asks = |look: &&Look| its(look) && look.answer.is_none();
+        // One that only wants seeing comes before one that asks.
+        let seen = looks.iter().find(came_for);
+        let Some(look) = seen.or_else(|| looks.iter().find(asks)) else {
             return;
         };
-        self.seen_there(look);
+        if seen.is_some() {
+            self.seen_there(look);
+        }
         if self.led_by(look).is_some() {
             return;
         }
-        // Its session is told already: what opens it later tells
-        // nobody again.
+        // Its session is told already, or isn't to be: what opens
+        // it later tells nobody.
         let mut kept = look.clone();
         kept.answer = None;
-        self.modes.note = Some(vec![format!("Look: {}", kept.title), self.opens_by(&kept)]);
+        let mut opens = self.opens_by(&kept);
+        if answer::offered(&kept) {
+            opens.push_str(" · :Looks answers it");
+        }
+        self.modes.note = Some(vec![format!("Look: {}", kept.title), opens]);
         // One look is kept for a cell, the last he came to it for.
         let all = &mut self.beheld.kept;
         all.retain(|look| look.address != kept.address);

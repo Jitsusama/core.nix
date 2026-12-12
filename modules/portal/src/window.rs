@@ -10097,7 +10097,7 @@ mod tests {
         let told = |opened: &Opened| opened.lowered.try_iter().count();
         // A look that offers him a choice is his to answer, and one
         // another cell points him at is read there: next tells
-        // neither, and says no pair that opens one.
+        // neither, and the pair opens the one this cell asks of.
         opened.struck_at(chord.0, chord.1, at);
         opened.hears_joined("MIRROR", "echo at MIRROR; sleep 30");
         opened.until("at MIRROR");
@@ -10112,7 +10112,7 @@ mod tests {
         at += Duration::from_secs(60);
         opened.struck_at(KeyCode::Char('g'), KeyModifiers::NONE, at);
         opened.struck_at(KeyCode::Char('x'), KeyModifiers::NONE, at);
-        notes(&opened, &["no look to open here", ":Looks lists them"]);
+        assert_eq!(opened_for_him(&opened), [PLAN], "its own that asks");
         // Going back to the cell before is a road to it as next is,
         // and asks the node what that cell points him at.
         let _ = opened.gathers();
@@ -10139,6 +10139,59 @@ mod tests {
         let whom: Vec<String> = opened.lowered.try_iter().map(to).collect();
         assert_eq!(whom, ["GATE01"], "the cell he left, or not the one shown");
         assert_eq!(opened_for_him(&opened), [""; 0], "and something opened");
+    }
+
+    // Joel came to a cell whose look was a picture with three
+    // choices and pressed `g x`, which opened nothing (12 December
+    // 2026; the day before: "i also want to mmmake sure that I can
+    // ultimately engage with things whether through the luancher,
+    // the portal or otherwise"). A look that asks is his to answer
+    // and is told nothing; what it points at opens by the same
+    // pair, and the line says so and what answers it.
+    #[test]
+    fn a_look_that_asks_is_said_as_he_comes_to_its_cell_and_g_x_opens_it_and_tells_nobody() {
+        let (mut opened, mut at) = on_a_desk();
+        let told = |opened: &Opened| opened.lowered.try_iter().count();
+        opened.struck_at(KeyCode::Char('n'), KeyModifiers::ALT, at);
+        opened.hears_joined("MIRROR", "echo at MIRROR; sleep 30");
+        opened.until("at MIRROR");
+        let picks = json!([{"value": "keep"}, {"value": "drop"}]);
+        let asks = looks_at_the_plan(&[("session:s2", &picks)]);
+        opened.window.hear(asks).expect("it hears");
+        let opens = format!("g x opens {PLAN} · :Looks answers it");
+        notes(&opened, &["Look: A look", &opens]);
+        assert_eq!(told(&opened), 0, "a look that asks was told he saw it");
+        assert_eq!(opened_for_him(&opened), [""; 0], "coming to it opened it");
+        at += Duration::from_secs(60);
+        opened.struck_at(KeyCode::Char('g'), KeyModifiers::NONE, at);
+        opened.struck_at(KeyCode::Char('x'), KeyModifiers::NONE, at);
+        assert_eq!(opened_for_him(&opened), [PLAN], "g x opened nothing");
+        // Opened, it still waits on his answer: nobody is told.
+        let ended = Pointed::Page(opener::Opened {
+            target: PLAN.to_owned(),
+            went: Ok(()),
+        });
+        opened.window.hear(Told::Opened(ended)).expect("it hears");
+        assert_eq!(
+            told(&opened),
+            0,
+            "opening a look that asks told its session"
+        );
+        // One another cell asks of him is said and opened in its own.
+        at += Duration::from_secs(60);
+        opened.struck_at(KeyCode::Char('^'), KeyModifiers::CONTROL, at);
+        opened.hears_joined("GATE01", "echo at GATE01; sleep 30");
+        opened.until("at GATE01");
+        let others = looks_at_the_plan(&[("session:s2", &picks)]);
+        opened.window.hear(others).expect("it hears");
+        let said = opened.window.modes.note.clone().unwrap_or_default();
+        let named = said.iter().any(|line| line.starts_with("Look:"));
+        assert!(!named, "another cell's look is said here: {said:?}");
+        at += Duration::from_secs(60);
+        opened.struck_at(KeyCode::Char('g'), KeyModifiers::NONE, at);
+        opened.struck_at(KeyCode::Char('x'), KeyModifiers::NONE, at);
+        notes(&opened, &["no look to open here", ":Looks lists them"]);
+        assert_eq!(opened_for_him(&opened), [""; 0], "another cell's opened");
     }
 
     /// The address of the cell whose session a look's answer tells.
