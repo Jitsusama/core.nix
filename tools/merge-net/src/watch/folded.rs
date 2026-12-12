@@ -335,8 +335,9 @@ mod tests {
 
     #[test]
     fn a_check_two_lists_name_is_handed_to_the_round_once() {
-        // The round meets each name it is handed once as it settles, so
-        // one handed twice would be told twice where it failed.
+        // The round gives each name it is handed a place among its
+        // attempts, so one handed twice would take two and be met twice
+        // as the round settles, for one check that runs once.
         let owed = Owed(vec![due(0, "gate-a gate-b"), due(1, "gate-b gate-c")]);
         assert_eq!(
             owed.beside(vec!["vm-a".to_owned(), "gate-a".to_owned()]),

@@ -12526,14 +12526,40 @@ mod tests {
 
     #[test]
     fn the_stand_in_moves_each_folder_the_table_holds() {
-        // `Stand::moved_under` knows the first two rows and answers that
-        // any other never moved, so a third row would land with every
+        // `Stand::moved_under` answers that a folder it wasn't taught
+        // never moved, so a row it can't move would land with every
         // case here green and nothing having settled it.
+        let world = both_folded_at("h");
+        for row in folded::FOLDERS {
+            assert_eq!(
+                world.moved_under("s", "h", row.folder),
+                Ok(true),
+                "the folders table holds {}, which these cases can't move: give the \
+                 stand-in a way to move it, and a case that settles it beside the others",
+                row.folder
+            );
+        }
+    }
+
+    #[test]
+    fn a_main_that_moved_two_folders_waits_on_the_first_though_the_second_passed() {
+        // gate-a is on the first list alone and no builder took it, so
+        // the first row waits where the second passed. Beside a test that
+        // failed the round ends, and a settling that let the wait fall
+        // to the pass would make this head, which never ran what it
+        // owed, the base the next round reads its lists at.
+        let state = state("gate-first-of-two-waits");
+        let world = Stand {
+            changed: changed("vm-a"),
+            ..both_folded_at("h")
+        }
+        .exits("h", "gate-a", &[UNSENT; SENDS as usize])
+        .exits("h", "vm-a", &[1, 1]);
         assert_eq!(
-            folded::FOLDERS.len(),
-            2,
-            "the folders table holds a row these cases can't move: give the stand-in a way \
-             to move it, and a case that settles it beside the others"
+            (round(&world, &state, "s"), state.heads().0.as_deref()),
+            (Ok(Round::Failed("h".into())), Some("s")),
+            "a head whose first folder's owed check never ran became the base both \
+             folders are compared with"
         );
     }
 
