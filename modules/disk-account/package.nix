@@ -23,6 +23,9 @@ rustPlatform.buildRustPackage rec {
       ../disk-guard/Cargo.toml
       ../disk-guard/src
       ../disk-guard/tests/guard/account_fields.txt
+      # The files the guards keep, which a case has the guard's own
+      # code read, as the guard's suite lays them down.
+      ../disk-guard/tests/guard/account_kept.rs
       # The record a case has the daemon serve, as the disk's page's
       # tests draw it: a case holds the two to each other.
       ../disk-guard/site/tests/daemons-record.json

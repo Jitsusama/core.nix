@@ -12,6 +12,11 @@ use super::*;
 use disk_guard::accounting::{Account, Chunks, Pool};
 use std::io::Write as _;
 
+// The files the guards keep, as the guard's own suite lays them down:
+// the file says why two suites read it.
+#[path = "../../../../disk-guard/tests/guard/account_kept.rs"]
+mod account_kept;
+
 /// The fields at an account's top that follow what its disk holds, so
 /// two reads of a disk other cases write to say them differently.
 const FOLLOWS_USE: [&str; 7] = [
@@ -50,6 +55,26 @@ fn shape(said: &Value) -> Value {
                 .collect(),
         ),
         other => other.clone(),
+    }
+}
+
+/// Notes in `into` each place `told` says nothing where `raw`, the
+/// answer it was told from, says something: a field the table names in
+/// a way that refuses what the guard's own code says there.
+fn refused(raw: &Value, told: &Value, at: &str, into: &mut Vec<String>) {
+    match (told, raw) {
+        (Value::Object(fields), _) => {
+            for (name, told) in fields {
+                refused(&raw[name], told, &format!("{at}/{name}"), into);
+            }
+        }
+        (Value::Array(members), Value::Array(said)) => {
+            for (nth, (told, raw)) in members.iter().zip(said).enumerate() {
+                refused(raw, told, &format!("{at}/{nth}"), into);
+            }
+        }
+        (Value::Null, said) if !said.is_null() => into.push(at.to_owned()),
+        _ => {}
     }
 }
 
@@ -166,15 +191,73 @@ fn what_a_record_tells_of_a_pool_holds_together_as_the_real_disks_is_held_to() {
     sizes_hold_together(&record);
 }
 
+/// Lays down six files the guards keep, so not every field the command
+/// is held to is empty, and a field that follows the disk's use is
+/// said deeper than the top.
+fn keeps(served: &Served) {
+    let disk = served.root.path();
+    let (machines, accounts) = (&served.env.system_state, &served.env.state);
+    let kept = [
+        (accounts.join("swap.json"), PEAKS.to_owned()),
+        (served.env.system_config.clone(), HELD.to_owned()),
+        (
+            machines.join(disk_guard::written::FILE),
+            account_kept::written(),
+        ),
+        (
+            machines.join(disk_guard::store_kept::FILE),
+            account_kept::store_read(),
+        ),
+        (
+            machines.join(disk_guard::least::FILE),
+            account_kept::least(disk, "0001-01-01"),
+        ),
+        (
+            accounts.join(disk_guard::ledger::FILE),
+            account_kept::measured(),
+        ),
+    ];
+    for (file, text) in kept {
+        std::fs::write(&file, text).unwrap_or_else(|why| panic!("{}: {why}", file.display()));
+    }
+}
+
+/// Holds what the table allows each mark to what the guard's own code
+/// says, not to a copy of the rule: a figure that came to refuse a yes
+/// or no, or a day held to another shape than the guard writes, would
+/// tell as nothing a field of `answered`, which `command` is told from.
+fn tells_what_the_guard_says(answered: &Value, command: &Value) {
+    let mut unsaid = Vec::new();
+    refused(answered, command, "", &mut unsaid);
+    assert_eq!(
+        unsaid, [""; 0],
+        "the table tells as nothing what the guard's own answer says there"
+    );
+    let said_of = |pointer: &str| command.pointer(pointer).cloned();
+    assert_eq!(
+        [
+            said_of("/written/0/day"),
+            said_of("/store/kinds/0/name"),
+            said_of("/store/keeps_outputs"),
+            said_of("/budgets/1/last_within"),
+        ],
+        [
+            Some(json!("2026-12-09")),
+            Some(json!("generations")),
+            Some(json!(true)),
+            Some(json!("0001-01-01")),
+        ],
+        "the answer the table is held to says no day of writing, no kind of the store's \
+         roots, not whether builds' outputs are kept or no day its disk was last within \
+         a budget: {command}"
+    );
+}
+
 #[test]
 fn a_record_is_what_the_command_answers_less_its_path_with_its_key_and_when_it_was_read() {
     let served = Served::disks(&[]);
     served.set(|set| set.used = None);
-    // Two kept files, so not every field the command is held to is
-    // empty, and a field that follows the disk's use is said deeper
-    // than the top.
-    std::fs::write(served.env.state.join("swap.json"), PEAKS).expect("the peaks are kept");
-    std::fs::write(&served.env.system_config, HELD).expect("the machine's config is kept");
+    keeps(&served);
     let disk = served.root.path();
     let command = cli::account_answer(&served.env, disk).expect("the command answers");
     let records = served.listed();
@@ -217,7 +300,9 @@ fn a_record_is_what_the_command_answers_less_its_path_with_its_key_and_when_it_w
     // What no other case moves is held to the command's by value. What
     // follows the disk's use is held to the command's by shape: a size
     // told as nothing, a line dropped or a line's name moved fails.
-    let command = told::told(&command, &told::ACCOUNT);
+    let answered = command;
+    let command = told::told(&answered, &told::ACCOUNT);
+    tells_what_the_guard_says(&answered, &command);
     for (name, said) in command.as_object().expect("an account is an object") {
         if FOLLOWS_USE.contains(&name.as_str()) {
             assert_eq!(

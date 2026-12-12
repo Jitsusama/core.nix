@@ -5,7 +5,8 @@
 # records to it (../../../disk-account/src/serve/told.rs). A line's
 # second word is how a record tells the field, and so what the answer
 # may say there: none for a number, a yes or no, or nothing; `word`
-# for text with no `/` in it, or nothing; `count` for a list, told as
+# for text with no `/` in it, or nothing; `day` for a day written as
+# `2026-12-09`, or nothing; `count` for a list, told as
 # how many it holds; `whether` for anything, told as whether it says
 # any; `untold` for one left out, because it holds a path or a
 # folder's name, or is told another way. A field added to the answer
@@ -46,11 +47,11 @@ uncounted_bytes
 swap_files[].path untold
 swap_files[].bytes
 swap_files[].used_bytes
-swap_peaks[].day word
+swap_peaks[].day day
 swap_peaks[].used_bytes
 swap_peaks[].on_disk_bytes
 swap_peaks[].programs_bytes
-written[].day word
+written[].day day
 written[].swapped_out_bytes
 written[].disks[].name word
 written[].disks[].written_bytes
@@ -92,11 +93,11 @@ budgets[].item untold
 budgets[].bytes
 budgets[].budget_bytes
 budgets[].over_bytes
-budgets[].last_within word
+budgets[].last_within day
 budgets[].days_past_since
 budgets[].days_past
-budgets[].past_each_day_since word
-budgets[].oldest_day_kept word
+budgets[].past_each_day_since day
+budgets[].oldest_day_kept day
 budgets_unread whether
 quests_unread_long whether
 holders_measured_at

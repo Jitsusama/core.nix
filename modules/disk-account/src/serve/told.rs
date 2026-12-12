@@ -15,6 +15,7 @@
 //! marks, and the guard's holds what its answer says to them.
 
 use disk_guard::accounting::names_no_place;
+use disk_guard::least::dated;
 use serde_json::{Map, Value};
 
 /// How one field of the answer is told.
@@ -31,6 +32,13 @@ pub(super) enum Told {
     /// word by, so the two can't part. A list or an object is told by
     /// `Each` or `Fields` alone, so none passes whole.
     Word,
+    /// A day written as `2026-12-09`, or nothing. A day is a key of a
+    /// file a guard keeps, and the account's guard keeps its own where
+    /// any of its programs may write: text in a day's place is told as
+    /// nothing, so no sentence reaches a page under a day's name. The
+    /// rule is the guard's own (`least::dated`), by which it reads the
+    /// days it counts.
+    Day,
     /// An object, by the fields named here and no other.
     Fields(&'static [(&'static str, Told)]),
     /// A list, each of its members told alike.
@@ -43,7 +51,7 @@ pub(super) enum Told {
     Whether,
 }
 
-use Told::{Count, Each, Fields, Figure, Whether, Word};
+use Told::{Count, Day, Each, Fields, Figure, Whether, Word};
 
 /// One kind of Btrfs chunk.
 const CHUNKS: Told = Fields(&[
@@ -69,8 +77,8 @@ const CLASS: Told = Fields(&[
 ]);
 
 /// A day's writing, each drive by the kernel's name for it.
-const DAY: Told = Fields(&[
-    ("day", Word),
+const WRITTEN: Told = Fields(&[
+    ("day", Day),
     ("swapped_out_bytes", Figure),
     (
         "disks",
@@ -142,11 +150,11 @@ const BUDGET: Told = Fields(&[
     ("bytes", Figure),
     ("budget_bytes", Figure),
     ("over_bytes", Figure),
-    ("last_within", Word),
+    ("last_within", Day),
     ("days_past_since", Figure),
     ("days_past", Figure),
-    ("past_each_day_since", Word),
-    ("oldest_day_kept", Word),
+    ("past_each_day_since", Day),
+    ("oldest_day_kept", Day),
 ]);
 
 /// The account as a record tells it. The disk's own path goes untold,
@@ -184,13 +192,13 @@ pub(super) const ACCOUNT: Told = Fields(&[
     (
         "swap_peaks",
         Each(&Fields(&[
-            ("day", Word),
+            ("day", Day),
             ("used_bytes", Figure),
             ("on_disk_bytes", Figure),
             ("programs_bytes", Figure),
         ])),
     ),
-    ("written", Each(&DAY)),
+    ("written", Each(&WRITTEN)),
     ("store", STORE),
     ("budgets", Each(&BUDGET)),
     ("budgets_unread", Whether),
@@ -205,6 +213,7 @@ pub(super) fn told(answer: &Value, how: &Told) -> Value {
     match (how, answer) {
         (Figure, Value::Number(_) | Value::Bool(_)) => answer.clone(),
         (Word, Value::String(word)) if names_no_place(word) => answer.clone(),
+        (Day, Value::String(day)) if dated(day) => answer.clone(),
         (Fields(named), Value::Object(fields)) => {
             let mut tells = Map::new();
             for (name, how) in *named {
@@ -225,6 +234,6 @@ pub(super) fn told(answer: &Value, how: &Told) -> Value {
         (Whether, Value::String(why)) => (!why.is_empty()).into(),
         (Whether, Value::Array(whys)) => (!whys.is_empty()).into(),
         (Whether, _) => true.into(),
-        (Figure | Word | Fields(_) | Each(_) | Count, _) => Value::Null,
+        (Figure | Word | Day | Fields(_) | Each(_) | Count, _) => Value::Null,
     }
 }

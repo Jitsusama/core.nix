@@ -571,6 +571,7 @@ fn named(how: &told::Told, at: &str, into: &mut Vec<(String, &'static str)>) {
         told::Told::Each(how) => return named(how, &format!("{at}[]"), into),
         told::Told::Figure => "",
         told::Told::Word => "word",
+        told::Told::Day => "day",
         told::Told::Count => "count",
         told::Told::Whether => "whether",
     };
@@ -637,6 +638,13 @@ fn what_the_account_says_in_another_shape_than_is_named_is_told_as_nothing() {
     account["classes"] = json!({"name": "/hidden"});
     account["store"] = Value::Null;
     account["swap_files"] = json!(["/hidden/swapfile"]);
+    // The account's guard keeps its peaks where any of its programs
+    // may write, each under a key the command says as the day.
+    account["swap_peaks"] = json!([
+        {"day": "<b>hidden</b>", "used_bytes": 1},
+        {"day": "2026-12-1O", "used_bytes": 2},
+        {"day": 20_261_210, "used_bytes": 3},
+    ]);
     let record = told::told(&account, &told::ACCOUNT);
     for name in [
         "size_bytes",
@@ -655,6 +663,15 @@ fn what_the_account_says_in_another_shape_than_is_named_is_told_as_nothing() {
         record["swap_files"],
         json!([null]),
         "a swap file said as a path was told"
+    );
+    assert_eq!(
+        record["swap_peaks"],
+        json!([
+            {"day": null, "used_bytes": 1},
+            {"day": null, "used_bytes": 2},
+            {"day": null, "used_bytes": 3},
+        ]),
+        "text that is no day was told under a day's name"
     );
     assert_eq!(
         record["lines"],
