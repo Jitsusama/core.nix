@@ -9,6 +9,11 @@
 //! bytes, in its record of runs. Each case that says a wrong thing
 //! asks in the words of the wire, since no client of this crate's
 //! says one.
+//!
+//! A fed run placed on a machine this node dialled is fed across the
+//! link: the same bytes reach the command there, both nodes keep the
+//! count, and an asker or a link that goes before the input's end
+//! stops the command there, which reads no end.
 
 use std::io::{BufRead as _, Write as _};
 use std::os::unix::net::UnixStream;
@@ -208,12 +213,23 @@ async fn said_to(
     does: impl FnOnce(&mut Asker) + Send + 'static,
 ) -> Vec<Value> {
     let ask = json!({"Run": fed_run_of("skiff", script, bytes)});
+    said_of(socket, (ask, "skiff"), does).await
+}
+
+/// What the node at `socket` says of `ask`, a fed run, once
+/// `machine` runs it, to an asker that then does as `does` has it:
+/// each line it says after, to its hang-up.
+async fn said_of(
+    socket: &Path,
+    (ask, machine): (Value, &'static str),
+    does: impl FnOnce(&mut Asker) + Send + 'static,
+) -> Vec<Value> {
     let socket = socket.to_owned();
     let asking = tokio::task::spawn_blocking(move || {
         let (mut asker, first) = Asker::asks(&socket, &ask);
         assert_eq!(
             first,
-            json!({"Ok": {"Running": {"machine": "skiff"}}}),
+            json!({"Ok": {"Running": {"machine": machine}}}),
             "it runs"
         );
         does(&mut asker);
@@ -404,53 +420,191 @@ async fn a_fed_run_that_names_an_act_a_second_command_or_too_many_bytes_starts_n
     );
 }
 
-// The machine a run says it came from is its asker's own word, so a
-// refusal says it back in quotes, a backtick in it as its code
-// point: it reads as no call to run.
+// A run that says it came from another machine is what a link's end
+// asks its node at this socket. Until a link carried a run's input
+// such a run was refused where it was fed; it is fed now as any
+// asked here.
 #[tokio::test]
-async fn a_fed_run_that_says_it_came_from_another_machine_starts_nothing_its_word_said_back() {
+async fn a_fed_run_that_says_it_came_from_another_machine_is_fed_as_any_asked_here() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("skiff").join("work.sock");
     let _running = alone(&Memory::default(), "skiff", &socket);
     asks_as_person(&socket);
     let mut came = json!(fed_run_of("skiff", "cat", 4));
-    came["from"] = json!("`mycelium holds self end`");
+    came["from"] = json!("kestrel");
+    let said = said_of(&socket, (json!({"Run": came}), "skiff"), |asker| {
+        asker.feeds(b"four");
+        asker.says("\"End\"");
+    });
     assert_eq!(
-        refused(&socket, json!({"Run": came})).await,
-        json!({"Err": "a run asked from \"\\u{60}mycelium holds self end\\u{60}\" came saying \
-                       input follows, and no link carries a run's input yet, so nothing was \
-                       started: a session that meets this tells its orchestrator, as a \
-                       finding"}),
-        "the word it came by is said back as a word, never as a call"
+        said.await,
+        [
+            json!({"Out": STANDARD.encode(b"four")}),
+            json!({"Exited": 0})
+        ],
+        "it read its input whole, and its end"
     );
 }
 
-// Until a link carries a run's input, a fed run that would go to
-// another machine starts nothing there or here.
+/// The folder each machine of [`linked_to_kestrel`] keeps in `dir`,
+/// by its socket.
+fn socket_of(dir: &Path, machine: &str) -> PathBuf {
+    dir.join(machine).join("work.sock")
+}
+
+// The person's words above, met where the cell is on a machine this
+// node dialled: the input crosses the link a piece at a time. The
+// ruling's fourth term across a link: 4 MiB and more through `cat`
+// on kestrel, asked of skiff, come back the same, so no end of the
+// link and neither node waits to write while it has something to
+// read. Each node keeps the count in its own record, and no byte.
 #[tokio::test]
-async fn a_fed_run_placed_on_another_machine_starts_nothing_and_says_no_link_carries_its_input() {
+async fn a_fed_run_placed_on_a_machine_this_node_dialled_is_fed_across_the_link_and_kept_by_both() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (near_socket, nodes) = linked_to_kestrel(dir.path(), true).await;
-    let far = fed_through(
+    let input = input_of(4 * 1024 * 1024 + 3);
+    let long = input.len() as u64;
+    let came = fed_through(
         near_socket,
-        fed_run_of("kestrel", "cat", 4),
-        b"four".to_vec(),
+        fed_run_of("kestrel", "cat", long),
+        input.clone(),
     )
-    .await;
-    assert_eq!(
-        far.err(),
-        Some(
-            "kestrel would run it, and a run is fed only on the machine it is asked of until a \
-             link carries its input, so nothing was started and none of its input was sent: no \
-             call of mycelium's feeds a run on another machine yet: a session that meets this \
-             tells its orchestrator, as a finding"
-                .to_owned()
-        ),
-        "what a fed run asked of skiff for kestrel is told"
-    );
+    .await
+    .expect("it runs on kestrel");
+    let err = String::from_utf8_lossy(&came.err);
+    assert_eq!(came.ended, Some(Ran::Exited(0)), "it read its end: {err}");
+    assert_eq!(came.out.len(), input.len(), "every byte came back: {err}");
+    assert!(came.out == input, "and each as it was sent");
     for machine in ["skiff", "kestrel"] {
-        let record = fs::read_to_string(dir.path().join(machine).join("runs.jsonl"));
-        assert_eq!(record.ok(), None, "{machine} keeps no run of it");
+        let (record, lines) = kept(&socket_of(dir.path(), machine), 2).await;
+        assert_eq!(
+            lines[0]["input"],
+            json!(long),
+            "{machine}'s start says how many bytes its ask said: {}",
+            lines[0]
+        );
+        assert_eq!(
+            lines[1]["input"],
+            json!(long),
+            "{machine}'s end says how many went on: {}",
+            lines[1]
+        );
+        assert!(
+            record.len() < 4096,
+            "{machine}'s record holds the count and never the bytes: {} bytes of record",
+            record.len()
+        );
     }
     stop(nodes).await;
+}
+
+/// A script that reads four bytes of its input, says `got`, reads
+/// the rest and then leaves the file `read_its_end`: what it does
+/// only once it read an end.
+fn says_got_then_reads_on(read_its_end: &Path) -> String {
+    format!(
+        "head -c 4 > /dev/null; echo got; cat > /dev/null; : > '{}'",
+        read_its_end.display()
+    )
+}
+
+/// What a command says as it writes `got` and a line's end.
+fn got() -> Value {
+    json!({"Out": STANDARD.encode(b"got\n")})
+}
+
+// An asker that hangs up on its own node before its input ended
+// stops the command on the other machine, as one that hangs up
+// stops any run there, and the command reads no end. It hangs up
+// only once the command said it read what was sent, so the piece
+// had crossed and kestrel's record says how much.
+#[tokio::test]
+async fn an_asker_that_hangs_up_before_its_input_ended_stops_the_command_on_the_other_machine() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (near_socket, nodes) = linked_to_kestrel(dir.path(), true).await;
+    let read_its_end = dir.path().join("read-its-end");
+    let script = says_got_then_reads_on(&read_its_end);
+    let ask = json!({"Run": fed_run_of("kestrel", &script, 10)});
+    let said = said_of(&near_socket, (ask, "kestrel"), |asker| {
+        asker.feeds(b"four");
+        assert_eq!(asker.hears(), Some(got()), "the piece reached the command");
+        // Its writing half alone, so what the node says is still read.
+        (asker.says.shutdown(std::net::Shutdown::Write)).expect("it hangs up");
+    });
+    assert_eq!(said.await, Vec::<Value>::new(), "it is told nothing more");
+    let (_, lines) = kept(&socket_of(dir.path(), "kestrel"), 2).await;
+    assert_eq!(
+        lines[1]["ended"],
+        json!({"Stopped": "its asker let go"}),
+        "kestrel keeps the run as stopped: {}",
+        lines[1]
+    );
+    assert_eq!(
+        lines[1]["input"],
+        json!(4),
+        "with how much of its input had reached the command: {}",
+        lines[1]
+    );
+    assert!(
+        !read_its_end.exists(),
+        "the command read an end its asker never said"
+    );
+    stop(nodes).await;
+}
+
+// The ruling's first term: a link that drops while a run is fed
+// stops the command on the other machine, which reads no end. The
+// link drops here as skiff's node stops, once the command said it
+// read what had crossed.
+#[tokio::test]
+async fn a_link_that_drops_while_a_run_is_fed_stops_the_command_which_reads_no_end() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (near_socket, [near, far]) = linked_to_kestrel(dir.path(), true).await;
+    let read_its_end = dir.path().join("read-its-end");
+    let script = says_got_then_reads_on(&read_its_end);
+    let ask = json!({"Run": fed_run_of("kestrel", &script, 10)});
+    let (reached, crossed) = tokio::sync::oneshot::channel();
+    let (looked, looking) = std::sync::mpsc::channel::<()>();
+    let said = said_of(&near_socket, (ask, "kestrel"), move |asker| {
+        asker.feeds(b"four");
+        assert_eq!(asker.hears(), Some(got()), "the piece reached the command");
+        // The case stops skiff's node on this word, and what that
+        // node says as it stops is none of this case's to read.
+        let _ = reached.send(());
+        let _ = looking.recv_timeout(PATIENCE);
+        (asker.says.shutdown(std::net::Shutdown::Both)).expect("it lets go");
+    });
+    let looks = async {
+        tokio::time::timeout(PATIENCE, crossed)
+            .await
+            .expect("the piece crosses in time")
+            .expect("the asker says so");
+        let (stop_near, near) = near;
+        drop(stop_near);
+        let stopped = tokio::time::timeout(PATIENCE, near).await;
+        assert!(
+            matches!(stopped, Ok(Ok(Ok(())))),
+            "skiff's node stops, and its link with it: {stopped:?}"
+        );
+        let (_, lines) = kept(&socket_of(dir.path(), "kestrel"), 2).await;
+        assert_eq!(
+            lines[1]["ended"],
+            json!({"Stopped": "its asker let go"}),
+            "kestrel keeps the run as stopped: {}",
+            lines[1]
+        );
+        assert!(
+            !read_its_end.exists(),
+            "the command read an end nobody said"
+        );
+        let _ = looked.send(());
+    };
+    tokio::join!(said, looks);
+    let (stop_far, far) = far;
+    drop(stop_far);
+    let stopped = tokio::time::timeout(PATIENCE, far).await;
+    assert!(
+        matches!(stopped, Ok(Ok(Ok(())))),
+        "kestrel's node stops cleanly: {stopped:?}"
+    );
 }

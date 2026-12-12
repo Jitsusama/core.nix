@@ -4261,6 +4261,8 @@ impl<S: Store> End<S> {
             Frame::Taken { ask } => self.runs.taken(ask),
             // Dropping it stops it.
             Frame::Unrun { ask } => drop(self.runs.here.remove(&ask)),
+            // A stand-in: no run is fed over a link yet.
+            Frame::Feed { .. } | Frame::FeedTaken { .. } => {}
             Frame::Entries { ask, asked } => self.entries_here(ask, asked),
             Frame::Unentries { ask } => self.runs.entering.let_go(ask),
             Frame::Lend { ask, lend } => self.lend_here(ask, lend),
@@ -4487,6 +4489,8 @@ impl<S: Store> End<S> {
             | Frame::Ran { .. }
             | Frame::Taken { .. }
             | Frame::Unrun { .. }
+            | Frame::Feed { .. }
+            | Frame::FeedTaken { .. }
             // What entries this machine asked of the worker say, where
             // it asks any, and how those the worker asked here, which
             // are refused, are let go.
@@ -8191,6 +8195,7 @@ mod tests {
     mod copies_named;
     mod dialled;
     mod entries;
+    mod fed_runs;
     mod guards_again;
     mod here_mark;
     mod holds_before;
@@ -22194,6 +22199,7 @@ mod tests {
             lends: true,
             parks: true,
             plain_runs: true,
+            feeds: true,
             hands: true,
             patches: false,
             takes: true,
