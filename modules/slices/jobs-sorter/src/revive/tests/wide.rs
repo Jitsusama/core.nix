@@ -683,7 +683,6 @@ fn a_group_that_cannot_be_asked_after_giving_is_told_apart_in_the_give_ups_endin
             "The idle cache agents.slice holds above its floors can't be read (its \
              memory.stat names no file_dirty), so none of it is asked for while that is so, \
              which is said once.",
-            NONE,
             "kswapd gave up reclaiming and stayed so 1 s after agents.slice was asked for \
              400 MiB and the jobs slice for 170 MiB, and no ask is made of agents.slice, \
              whose idle cache above the floors or count of floors taken from can't be read, \
@@ -695,7 +694,8 @@ fn a_group_that_cannot_be_asked_after_giving_is_told_apart_in_the_give_ups_endin
              that the jobs slice's by its own count, last 1 s before.",
         ],
         "the ending says how much of the idle cache the jobs slice gave by its own count, \
-         so the rest reads as what the groups gave above their floors"
+         so the rest reads as what the groups gave above their floors; and that no group \
+         may be asked is not said of a group whose files may read again"
     );
 }
 

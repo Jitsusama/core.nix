@@ -68,9 +68,14 @@ pub(super) struct Each {
     /// a group left alone, one that gave less, where the asking
     /// stopped.
     pub(super) leads: Vec<String>,
-    /// Whether any group may be asked, now, once its time alone is
-    /// out or once the walk reads it to its end: where none may,
-    /// every group there is having been read, that is said once.
+    /// Whether any group may be asked, now or once what keeps it
+    /// from the asking passes: its time alone, a walk cut short in
+    /// it, files that can't be read, a write that failed in a way
+    /// that may pass. Where none may, each group there is being
+    /// kept from it by what lasts, that is said once, and for as
+    /// long as the sorter runs: a group never asked, one that
+    /// refused a write for good, and one that counts no floors
+    /// taken from.
     pub(super) askable: bool,
     /// What is left of the idle cache the jobs slice's own
     /// `memory.stat` counted as it was weighed, once what it gave as
@@ -197,6 +202,9 @@ struct Weighed {
     refused: Left,
     /// Those not weighed for files that can't be read.
     unread: Left,
+    /// How many of those may be asked once their files read: each
+    /// but one that counts no floors taken from.
+    later: usize,
 }
 
 /// The groups directly under the user's service, as they are asked.
@@ -390,6 +398,7 @@ impl Groups {
         let mut alone = Vec::new();
         let mut read = Vec::new();
         let (mut refused, mut unread) = (Left::default(), Left::default());
+        let mut later = 0;
         for (name, path) in under {
             if self.never.contains(&name) {
                 continue;
@@ -448,6 +457,7 @@ impl Groups {
                 Err(Unread::Why(why)) => {
                     self.once.unread(&name, &why, said);
                     unread.add(&name, of_jobs);
+                    later += 1;
                 }
             }
         }
@@ -478,6 +488,7 @@ impl Groups {
                 Err(Unread::Why(why)) => {
                     self.once.unread(&name, &why, said);
                     unread.add(&name, self.jobs == name);
+                    later += 1;
                 }
             }
         }
@@ -491,6 +502,7 @@ impl Groups {
             cut,
             refused,
             unread,
+            later,
         }
     }
 
@@ -664,9 +676,9 @@ impl Groups {
         let looked = through.since();
         let (groups, cut) = (weighed.groups, weighed.cut);
         // How many groups may be asked, now or once left alone no
-        // more or read to their end, and how many of those read are
-        // left unasked for want of a mebibyte.
-        let mut askable = groups.len() + weighed.alone.len() + cut.len();
+        // more, read to their end or read at all, and how many of
+        // those read are left unasked for want of a mebibyte.
+        let mut askable = groups.len() + weighed.alone.len() + cut.len() + weighed.later;
         let mut little = groups.len();
         let mut leads = weighed.alone;
         if !cut.is_empty() {
@@ -709,7 +721,6 @@ impl Groups {
                         self.once.unread(&name, &why, said);
                         leads.extend(self.unread(&name));
                     }
-                    askable -= 1;
                     little -= 1;
                     continue;
                 }
@@ -747,9 +758,12 @@ impl Groups {
                     leads.push(lead);
                     false
                 }
+                // Only a refusal for good takes the group out of
+                // those that may be asked: one gone, unread by now
+                // or failed for a while is asked at the next ask.
                 Took::None(lead) => {
                     leads.extend(lead);
-                    askable -= 1;
+                    askable -= usize::from(self.refused.contains(&name));
                     little -= 1;
                     continue;
                 }

@@ -6,6 +6,7 @@
 //! as a whole is in `over.rs` beside this.
 
 use super::cache::{ASKED, MIB, REST, short};
+use super::rows::asked_at;
 use super::wide::{Answer, asking, cache, events, floors, group, loose, meets, plain, service};
 use super::*;
 use crate::tests::OwnDir;
@@ -601,6 +602,19 @@ fn between(name: &str) -> OwnDir {
     own
 }
 
+/// A kernel that answers the ask of `background.slice` with what
+/// `answer` makes of the folder of `agents.slice`, and meets every
+/// other.
+fn spoiling(mut answer: impl FnMut(&Path) -> io::Result<()> + Send + 'static) -> Answer {
+    Box::new(move |group, _| {
+        if group.ends_with("background.slice") {
+            answer(&group.with_file_name("agents.slice"))
+        } else {
+            Ok(())
+        }
+    })
+}
+
 /// What the kernel is told and what the reviver says over two asks,
 /// a second apart, of a give-up 285 MiB short under such a `service`,
 /// where the kernel answers the ask of `background.slice`, made
@@ -608,16 +622,9 @@ fn between(name: &str) -> OwnDir {
 /// weighed by then and not yet asked.
 fn spoiled_between(
     service: &Path,
-    mut answer: impl FnMut(&Path) -> io::Result<()> + Send + 'static,
+    answer: impl FnMut(&Path) -> io::Result<()> + Send + 'static,
 ) -> (Vec<(String, String)>, Vec<String>) {
-    let spoils: Answer = Box::new(move |group, _| {
-        if group.ends_with("background.slice") {
-            answer(&group.with_file_name("agents.slice"))
-        } else {
-            Ok(())
-        }
-    });
-    let (mut reviver, heard) = asking(service, &[], spoils);
+    let (mut reviver, heard) = asking(service, &[], spoiling(answer));
     let began = Instant::now();
     assert!(reviver.step(&laptop(23_044, 1), began), "asked at once");
     let heard = heard.lock().unwrap().clone();
@@ -675,46 +682,94 @@ fn a_group_that_cannot_be_read_by_its_own_write_is_asked_for_none_and_said_once(
 }
 
 #[test]
-fn that_no_group_may_be_asked_is_said_only_where_every_group_was_read_and_none_may() {
-    // Whether the jobs slice is a group to ask beside the two that
-    // fall out of the asking at their own writes: one that holds
-    // nothing above its floors, which may be asked once it does.
-    for is_a_group in [false, true] {
+fn that_no_group_may_be_asked_is_said_only_where_what_keeps_each_group_from_the_asking_lasts() {
+    // What keeps each of the two groups from the asking, and how
+    // often the line is said: before the first ask's own line, and
+    // over two asks.
+    let rows = [
+        ("each write fails in a way that may pass", [0, 0]),
+        ("the one there is is gone at its write", [0, 0]),
+        ("one is gone at its write, one unread by its own", [0, 0]),
+        (
+            "one refuses for good, one is unread by its own write",
+            [0, 0],
+        ),
+        ("one refuses for good; one counts none by its write", [0, 1]),
+        ("each counts no floors taken from", [1, 1]),
+        (
+            "one refuses for good; one is unread, then counts none",
+            [0, 1],
+        ),
+        ("each counts none, and the jobs slice is a group", [0, 0]),
+    ];
+    for (row, (kept_by, said_so)) in rows.into_iter().enumerate() {
         let own = between("all-out");
-        if !is_a_group {
-            fs::remove_file(own.0.join("jobs.slice/memory.current")).unwrap();
+        let [agents, background, jobs] =
+            ["agents.slice", "background.slice", "jobs.slice"].map(|name| own.0.join(name));
+        // The jobs slice is no group but in the last row, where it
+        // holds nothing above its floors and may be asked once it
+        // does.
+        if row < 7 {
+            fs::remove_file(jobs.join("memory.current")).unwrap();
         }
-        // The first group asked is gone by its write, and the second
-        // can't be read by its own.
-        let (heard, said) = spoiled_between(&own.0, |agents| {
-            fs::write(agents.join("memory.low"), "soft\n")?;
-            failing(2)
-        });
-        assert_eq!(
-            heard,
-            [
-                cache("background.slice", 400 * MIB),
-                cache("jobs.slice", 100 * MIB),
-                plain(ASKED - 100 * MIB),
-            ],
-            "with one group gone at its write and the other unreadable by its own, the \
-             jobs slice's own cache is asked for before anything goes the plain way"
-        );
-        // Before the first ask's own line, and over both asks.
+        let mute = |group: &Path| fs::write(group.join("memory.events"), "high 0\nmax 0\n");
+        // The group asked first fails its write with the kernel's
+        // error, its answer having spoiled a file of the other's.
+        let spoils = |file: &'static str, says: &'static str, kernel| {
+            spoiling(move |agents| {
+                fs::write(agents.join(file), says)?;
+                failing(kernel)
+            })
+        };
+        let answer: Answer = match row {
+            0 => Box::new(|group, _| {
+                if group.ends_with("jobs.slice") {
+                    Ok(())
+                } else {
+                    failing(24)
+                }
+            }),
+            1 => {
+                fs::remove_dir_all(&agents).unwrap();
+                spoiling(|_| failing(2))
+            }
+            2 => spoils("memory.low", "soft\n", 2),
+            3 => spoils("memory.low", "soft\n", 13),
+            4 => spoils("memory.events", "high 0\nmax 0\n", 13),
+            // The group that can't be read at the first ask reads
+            // by the second, and counts no floors taken from.
+            6 => {
+                fs::write(background.join("memory.low"), "soft\n").unwrap();
+                of_agents(move |_| {
+                    floors(&background, 400 * MIB, "0", "0");
+                    mute(&background)?;
+                    failing(13)
+                })
+            }
+            _ => {
+                mute(&agents).unwrap();
+                mute(&background).unwrap();
+                meets()
+            }
+        };
+        let (mut reviver, _) = asking(&own.0, &[], answer);
+        asked_at(&mut reviver, Instant::now(), &[0, 1]);
+        let said = reviver.said;
         let none = |line: &&String| line.starts_with("No group under the user's service may be");
         let at_the_first = said.iter().take_while(|line| !line.starts_with("kswapd"));
-        let said_so = [
-            at_the_first.filter(none).count(),
-            said.iter().filter(none).count(),
-        ];
         assert_eq!(
+            [
+                at_the_first.filter(none).count(),
+                said.iter().filter(none).count(),
+            ],
             said_so,
-            [usize::from(!is_a_group); 2],
-            "that no group may be asked is said, once and for as long as the sorter runs, \
-             at the ask where every group there is was read and each fell out of the \
-             asking at its own write, and not where a group beside them may still be \
-             asked (the jobs slice a group: {is_a_group}), which the walk reads whatever \
-             the groups before it by name hold: {said:?}"
+            "that no group may be asked is said once and for as long as the sorter runs, \
+             so only where what keeps each group there is from the asking lasts as long: \
+             it is never asked, refused a write for good, or counts no floors taken from. \
+             A group gone at its write, one that can't be read and one whose write \
+             failed in a way that may pass are asked again, so the line is not said of \
+             them, nor where a group beside them may still be asked. Here \
+             {kept_by}: {said:?}"
         );
     }
 }

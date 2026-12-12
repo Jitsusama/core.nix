@@ -79,7 +79,8 @@ impl Once {
         );
     }
 
-    /// Says once that no group may be asked.
+    /// Says once that no group may be asked, where each is kept from
+    /// the asking by what lasts as long as the sorter runs.
     pub(super) fn none(&mut self, said: &mut Vec<String>) {
         self.once(
             "none",
