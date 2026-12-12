@@ -350,3 +350,9 @@ impl Kept {
         let _ = last.wait_for(is).await;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    mod sprouts;
+    mod waits;
+}

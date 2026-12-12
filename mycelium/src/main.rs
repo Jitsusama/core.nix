@@ -17294,10 +17294,10 @@ mod tests {
 
         /// The networks that a command, and then a link's dialled end
         /// run as `account`, each read the node at `socket` guards.
-        fn guarded_read(socket: &Path, account: u32) -> (Vec<String>, Vec<String>) {
+        fn guarded_read(socket: &Path, account: u32) -> [mycelium::guarded::Guarded; 2] {
             let command = super::super::guarded_by(socket);
             let end = super::super::guarded_by_its_node(socket, account, PATIENCE);
-            (command.said().to_vec(), end.said().to_vec())
+            [command, end]
         }
 
         mod guarded;
