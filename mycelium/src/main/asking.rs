@@ -24,9 +24,10 @@ pub(super) struct Asked {
     /// A taint the work doesn't mind, by its key, such as `on-battery`.
     #[arg(long = "tolerate")]
     pub(super) tolerates: Vec<String>,
-    /// Says a machine out of reach for now would do. A placing then
-    /// answers `pending` rather than refused; a run or a start is
-    /// refused all the same, and told that such a machine would do.
+    /// Says a machine out of reach for now would do. Where only such a
+    /// machine would take the work, a placing answers `pending` rather
+    /// than refused; a run or a start is refused all the same, and told
+    /// that such a machine would do.
     #[arg(long)]
     pub(super) may_wait: bool,
     /// How long the work runs, such as `90m` or `2h`, so it goes nowhere
