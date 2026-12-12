@@ -231,3 +231,21 @@ async fn a_session_the_person_carries_from_a_hold_somebody_attends_keeps_no_such
          nothing of who attends it: {line}"
     );
 }
+
+// Our finding of 12 December 2026: the line of the person's carry
+// kept its session's starter and no word of who attends it, so a
+// session nobody attends that the person moved arrived, and came
+// back where its carry failed, as one somebody attends, and asked
+// from then on at a window nobody is at. A move changes the machine
+// a session runs on and nothing of who answers it, whoever asks the
+// move.
+#[tokio::test]
+async fn a_session_the_person_carries_keeps_that_nobody_attends_it() {
+    let line = Box::pin(persons_carry_kept(true)).await;
+    assert_eq!(
+        line.get("unattended"),
+        Some(&json!(true)),
+        "the line of the person's carry of a seat whose hold nobody attends keeps that \
+         nobody attends it: {line}"
+    );
+}

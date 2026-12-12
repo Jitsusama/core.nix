@@ -1023,7 +1023,8 @@ areas sharing one would hide one from a reader:
   the node marked it; and a seat saying a host holds it leaves as
   one nobody attends where its seat is kept so. Beside them, the
   line of the person's carry of a session whose hold somebody
-  attends says nothing of who attends it.
+  attends says nothing of who attends it, and that of one whose
+  hold nobody attends keeps the word, as a seat's own carry's does.
 - `secret.rs`: a secret's value handed to a node. A room takes one
   only from the end of its link with the machine its record says made
   it, refuses one past a bound in fixed words, and, having no place

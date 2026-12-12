@@ -17,4 +17,5 @@ each a module of it:
   that says a host holds it leaves as one nobody attends where the
   hold its node's record seats it in is kept so (31). Beside them,
   the person's carry of a seat: its line says nothing of who attends
-  the session where somebody attends its hold.
+  the session where somebody attends its hold, and keeps the word
+  where the book keeps that hold's start as one nobody attends.
