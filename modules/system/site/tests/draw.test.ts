@@ -1,0 +1,276 @@
+// The outline's markup: a row for each machine at hand, the cloud's three rows and the parts
+// across them, each row's children drawn only once it's opened, what each opens to, the ways
+// out on the row open deepest, and every word of a record reaching the page as text.
+
+import assert from "node:assert/strict";
+import { test as it } from "node:test";
+import { outline } from "../draw.ts";
+import { escaped } from "../opened.ts";
+import { ACROSS, AWAY, IDLE, STOPPED, WORK } from "../outline.ts";
+import {
+  all,
+  CLOUD,
+  fleetTold,
+  machineTold,
+  NEARLY_FULL,
+  partTold,
+  pattern,
+  read,
+  systemTold,
+} from "./told.ts";
+
+const NOW = new Date(2026, 11, 12, 2, 47).getTime();
+const FULL = `machine:${CLOUD}417287`;
+const FLEET = systemTold(fleetTold(new Date(2026, 11, 9, 12).toISOString()), {
+  parts: [partTold("mycelium"), partTold("network", { holds: "12 devices" }), partTold("code")],
+});
+
+/** The ids of the rows `markup` draws, in order. */
+function rows(markup: string): string[] {
+  return all(markup, String.raw`role="treeitem" data-id="([^"]*)"`);
+}
+
+it("draws a hundred machines as five rows until one is opened", () => {
+  const drawn = outline(FLEET, [], NOW);
+  assert.deepEqual(rows(drawn), ["machine:kestrel", WORK, IDLE, AWAY, ACROSS]);
+  assert.equal(all(drawn, String.raw`(role="group")`).length, 0, "a shut row drew what it holds");
+  // A square a machine in the cloud, and kestrel's screen with its three bars.
+  assert.equal(
+    all(drawn, String.raw`(<rect class)`).length,
+    15 + 32 + 59 + 4,
+    "a square a machine",
+  );
+  assert.ok(drawn.length < 20_000, `107 machines at rest drew ${drawn.length} letters of markup`);
+  assert.match(
+    read(drawn),
+    pattern(String.raw`At work in the cloud 15 machines · one disk nearly full 79 cells`),
+  );
+  assert.match(read(drawn), pattern(String.raw`Idle in the cloud 32 ready, holding nothing`));
+  assert.match(
+    read(drawn),
+    pattern(String.raw`Out of reach 59 machines · 6 still hold cells 11 cells`),
+  );
+});
+
+it("draws no row for a part of the cloud that holds nothing", () => {
+  const drawn = outline(systemTold([machineTold("kestrel"), machineTold("osprey")]), [], NOW);
+  assert.deepEqual(rows(drawn), ["machine:kestrel", "machine:osprey", ACROSS]);
+  assert.doesNotMatch(drawn, pattern(String.raw`in the cloud|Out of reach`));
+});
+
+it("opens the cloud at work to a row a machine under one line of heads", () => {
+  const drawn = outline(FLEET, [WORK], NOW);
+  assert.equal(rows(drawn).length, 5 + 15, "each machine at work wasn't a row inside");
+  assert.equal(all(drawn, String.raw`(class="kid heads")`).length, 1);
+  assert.deepEqual(all(drawn, String.raw`<i>(\w+)<\/i>`), ["processor", "memory", "disk"]);
+  assert.equal(
+    all(drawn, String.raw`(class="tri")`).length,
+    16,
+    "three columns a machine, and the heads",
+  );
+  assert.deepEqual(
+    all(drawn, String.raw`class="what tail cut" translate="no">(\d+)<`).slice(0, 3),
+    ["417287", "531904", "602118"],
+    "a cloud machine goes by its last six digits",
+  );
+  assert.equal(
+    all(drawn, String.raw`(class="trouble")`).length,
+    1 + 1,
+    "one reading in its look's tone",
+  );
+  assert.match(
+    read(drawn),
+    pattern(
+      String.raw`each 96 cores, 378 GB of memory, a 492 GB disk named nest-cloud-k4t9wq-1796 and the digits shown`,
+    ),
+  );
+  assert.match(
+    drawn,
+    pattern(String.raw`class="sr">processor busy 10%, memory in use 10%, disk full 96%<`),
+  );
+  assert.doesNotMatch(
+    drawn,
+    pattern(String.raw`class="ways"`),
+    "a part of the cloud at work has no way out to draw",
+  );
+});
+
+it("opens a cloud machine inside its row to its readings, whole name and ways out", () => {
+  const drawn = outline(FLEET, [WORK, FULL], NOW);
+  const inside = drawn.slice(drawn.indexOf('class="deep"'), drawn.indexOf("531904"));
+  assert.deepEqual(all(inside, String.raw`class="what">(\w+)<`), [
+    "Processor",
+    "Memory",
+    "Disk",
+    "Cells",
+  ]);
+  assert.match(read(inside), pattern(String.raw`Disk of 492 GB · nearly full 20 GB free`));
+  assert.match(
+    read(inside),
+    pattern(String.raw`whole name nest-cloud-k4t9wq-1796417287 system NixOS 26\.11`),
+  );
+  assert.deepEqual(all(inside, String.raw`data-way="(\w)"`), ["l", "m"]);
+  assert.match(
+    inside,
+    pattern(String.raw`href="mycelium:machine\/nest-cloud-k4t9wq-1796417287\?from=system"`),
+  );
+  assert.match(
+    inside,
+    pattern(String.raw`href="\.\.\/mycelium\/#machine=nest-cloud-k4t9wq-1796417287"`),
+  );
+  assert.doesNotMatch(
+    drawn,
+    pattern(String.raw`<dt>each<\/dt>`),
+    "what the row shares stood under a machine open in it",
+  );
+  assert.match(drawn, pattern(String.raw`class="node cloud trouble open deepest"`));
+  assert.match(drawn, pattern(String.raw`class="node group open" role="treeitem" data-id="work"`));
+});
+
+it("opens the idle to nine machines named and the rest counted, keeping one opened past them", () => {
+  const drawn = outline(FLEET, [IDLE], NOW);
+  assert.equal(rows(drawn).length, 5 + 9);
+  assert.match(read(drawn), pattern(String.raw`and 23 more, each ready and holding nothing`));
+  assert.deepEqual(all(drawn, String.raw`data-way="(\w)"`), ["m"], "the rest are on the map");
+  const last = `machine:${CLOUD}700031`;
+  const kept = outline(FLEET, [IDLE, last], NOW);
+  assert.equal(rows(kept).length, 5 + 10, "the machine opened past the nine wasn't drawn");
+  assert.match(read(kept), pattern(String.raw`and 22 more, each ready`));
+});
+
+it("opens out of reach to those that still hold cells, and when the rest were heard", () => {
+  const drawn = outline(FLEET, [AWAY], NOW);
+  assert.equal(rows(drawn).length, 5 + 6, "only those still holding cells are named");
+  assert.match(read(drawn), pattern(String.raw`900000 last heard 9 Dec, 12:00 5 cells`));
+  assert.match(
+    read(drawn),
+    pattern(String.raw`Last heard all today|Last heard a bar a day, 9 to 12 Dec 59`),
+  );
+  assert.match(read(drawn), pattern(String.raw`53 of them hold nothing the oldest 9 Dec, 12:00`));
+  assert.deepEqual(all(drawn, String.raw`class="chan" style="--days: (\d+)"`), ["4"]);
+  assert.deepEqual(all(drawn, String.raw`data-way="(\w)"`), ["m"]);
+  const opened = outline(FLEET, [AWAY, `machine:${CLOUD}900000`], NOW);
+  const inside = opened.slice(opened.indexOf('class="deep"'));
+  assert.equal(
+    all(inside.slice(0, inside.indexOf("900001")), String.raw`(class="meter")`).length,
+    0,
+  );
+  assert.match(
+    read(inside),
+    pattern(String.raw`whole name nest-cloud-k4t9wq-1796900000 last heard 9 Dec, 12:00`),
+  );
+});
+
+it("opens a machine at hand to a line a reading, and draws what asks in its tone", () => {
+  const looks = [
+    NEARLY_FULL,
+    { side: "code failing", matters: "Builds there fail.", health: "bad" },
+  ];
+  const kestrel = machineTold("kestrel", {
+    health: "bad",
+    side: looks.map((look) => look.side),
+    looks,
+    cells: [6, 12],
+    figures: { cores: 16, cpu_busy: 0.1, disk: 492e9, disk_free: 20e9, charge: 74 },
+  });
+  const drawn = outline(systemTold([kestrel]), ["machine:kestrel"], NOW);
+  assert.deepEqual(all(drawn, String.raw`class="what">(\w+)<`).slice(0, 7), [
+    "Processor",
+    "Memory",
+    "Disk",
+    "Battery",
+    "Cells",
+    "Network",
+    "Code",
+  ]);
+  assert.match(
+    drawn,
+    pattern(String.raw`<p class="kid trouble"><span class="g"><svg class="dia trouble"`),
+  );
+  assert.match(read(drawn), pattern(String.raw`Disk of 492 GB · nearly full 20 GB free`));
+  assert.match(
+    read(drawn),
+    pattern(String.raw`Memory not read`),
+    "a reading not read wasn't said so",
+  );
+  assert.match(
+    drawn,
+    pattern(String.raw`<p class="kid worth trouble">.*code failing .*Builds there fail\.`),
+  );
+  assert.match(
+    read(drawn),
+    pattern(String.raw`this machine · nearly full disk, 20 GB free, and 1 more 18 cells`),
+  );
+  assert.deepEqual(
+    all(drawn, String.raw`data-way="(\w)"`),
+    ["l", "m", "d"],
+    "its own disk is a way out",
+  );
+});
+
+it("says how many cells a dot stands for where a machine holds more than a row of dots", () => {
+  const busy = machineTold("kestrel", { cells: [45, 100] });
+  const drawn = read(outline(systemTold([busy]), ["machine:kestrel"], NOW));
+  assert.ok(drawn.includes("Cells 45 busy, a dot for every 3 145"), `145 cells read as ${drawn}`);
+  const few = machineTold("kestrel", { cells: [6, 12] });
+  const plain = read(outline(systemTold([few]), ["machine:kestrel"], NOW));
+  assert.ok(plain.includes("Cells 6 busy 18"), "a dot a cell needs no words");
+});
+
+it("names those stopped on purpose in one quiet line, opened to the map", () => {
+  const kite = machineTold("kite", { reached: false, stopped: true });
+  const drawn = outline(systemTold([machineTold("kestrel"), kite]), [STOPPED], NOW);
+  assert.deepEqual(rows(drawn), ["machine:kestrel", STOPPED, ACROSS]);
+  assert.match(read(drawn), pattern(String.raw`One machine stopped: kite \.`));
+  assert.match(drawn, pattern(String.raw`data-way="m"`));
+});
+
+it("says why there are no machines to draw, and still draws the parts across them", () => {
+  const none = systemTold([]);
+  assert.match(outline(none, [], NOW), pattern(String.raw`<p class="empty">`));
+  assert.deepEqual(rows(outline(none, [], NOW)), [ACROSS]);
+  const [machines] = none.parts;
+  assert.ok(machines, "the machines part is told");
+  const awaited = { ...none, parts: [{ ...machines, machinesUntold: 2 }] };
+  const [kestrel] = systemTold([machineTold("kestrel")]).parts;
+  assert.ok(kestrel, "the machines part is told");
+  const behind = { ...none, parts: [{ ...kestrel, machinesUntold: 1 }] };
+  assert.ok(
+    read(outline(behind, [], NOW)).includes("One more machine named, not read yet."),
+    "a machine named a push before its record went unsaid beside those drawn",
+  );
+  assert.match(outline(awaited, [], NOW), pattern(String.raw`Two machines named, none read yet\.`));
+  const unread = { ...none, parts: [{ ...machines, says: "mycelium machines gave no answer" }] };
+  assert.match(outline(unread, [], NOW), pattern(String.raw`Mycelium machines gave no answer\.`));
+});
+
+it("is a machine's home, and links none the node gave no name", () => {
+  const nameless = { ...machineTold("unnamed", { address: null }), key: "machine:#1" };
+  const drawn = outline(systemTold([machineTold("kestrel"), nameless]), ["machine:#1"], NOW);
+  assert.match(
+    drawn,
+    pattern(
+      String.raw`data-home="system\/#machine=kestrel"><a class="line" href="#machine=kestrel"`,
+    ),
+  );
+  assert.match(
+    drawn,
+    pattern(String.raw`data-id="machine:#1"[^>]*><button type="button" class="line"`),
+  );
+  assert.doesNotMatch(
+    drawn,
+    pattern(String.raw`#machine=unnamed`),
+    "a nameless machine led to another on the map",
+  );
+});
+
+it("a record's words reach the page as text, never as markup", () => {
+  assert.equal(escaped(`<b a="x">'&'</b>`), "&#60;b a=&#34;x&#34;&#62;&#39;&#38;&#39;&#60;/b&#62;");
+  const sly = machineTold("<img src=x onerror=alert(1)>", {
+    health: "watch",
+    side: ['<script>alert("side")</script>'],
+    figures: { model: "<b>bold</b>" },
+  });
+  const drawn = outline(systemTold([sly]), [sly.key], NOW);
+  assert.doesNotMatch(drawn, pattern(String.raw`<img|<script|<b>`));
+});

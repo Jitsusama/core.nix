@@ -153,18 +153,20 @@ function wantNamed(address, kind, since) {
 // want it came in, as the session's `presence` lists everything standing
 // (`wanting`), found by its kind and since when, and by its target among
 // `presence.looks`: one its session lists nowhere there has no look's row,
-// so it keeps this one. None where `plain` is false, his having no way to
-// act on its session but the answers the daemon serves (Waiting.js's
-// reachable), since these rows give none yet. A session that asked a
-// question while a look of its own stood first rang for the question and
-// listed it nowhere, and so did one whose first ask he had put off
-// (Y2YBTS's council on the bell, 2026-12-12).
-function beside(things, presence, plain) {
+// so it keeps this one, with none of the answers served of it: its row
+// opens nothing, and an answer given there would say he saw what he was
+// never shown. A session that asked a question while a look of its own
+// stood first rang for the question and listed it nowhere, and so did one
+// whose first ask he had put off (Y2YBTS's council on the bell,
+// 2026-12-12).
+function beside(things, presence) {
     const standing = Array.isArray(presence?.wanting) ? presence.wanting : [];
-    const lays = one => standing.some(want => sameAsk(want, one) && lookListed(want, presence));
-    return (Array.isArray(things) && plain !== false ? things : [])
+    const looks = one => standing.filter(want => sameAsk(want, one) && lookOf(want) !== null);
+    const lays = one => looks(one).some(want => lookListed(want, presence));
+    return (Array.isArray(things) ? things : [])
         .filter(one => one?.beside === true && String(one.known ?? "") !== ""
-            && !sameAsk(presence?.wants, one) && !lays(one));
+            && !sameAsk(presence?.wants, one) && !lays(one))
+        .map(one => (looks(one).length > 0 ? Object.assign({}, one, { answers: null }) : one));
 }
 
 // Whether a presence's want and a thing the daemon serves are one ask: of
@@ -174,15 +176,40 @@ function sameAsk(want, one) {
         && String(want?.since ?? "") === String(one.since ?? "");
 }
 
+// The look a want lays, or null where it lays none.
+function lookOf(want) {
+    const look = want?.ask?.look;
+    return typeof look === "object" && look !== null ? look : null;
+}
+
 // Whether a want lays a look that its session's presence lists among its
 // looks, by the look's target.
 function lookListed(want, presence) {
-    const look = want?.ask?.look;
-    if (typeof look !== "object" || look === null) {
-        return false;
-    }
-    return (Array.isArray(presence?.looks) ? presence.looks : [])
+    const look = lookOf(want);
+    return look !== null && (Array.isArray(presence?.looks) ? presence.looks : [])
         .some(listed => String(listed?.target ?? "") === String(look.target ?? ""));
+}
+
+// The thing an answer naming `want` is to, among what a session asks as the
+// agents daemon serves it (`record`, its want record): one beside its first
+// (`also`) where that one's answers say that want, else its first, as the
+// daemon finds what an answer is for (wants.rs's offered). His answer is
+// held to what that thing asks: held to the first's, one given on a row
+// beside it was refused as asking something else than he was shown.
+function answersTo(record, want) {
+    const also = Array.isArray(record?.also) ? record.also : [];
+    return also.find(one => typeof want === "string" && one?.answers?.want === want)
+        ?? record ?? null;
+}
+
+// What his answer, drawn as `drawn` (TalkAnswers.js's asked, or a row's), is
+// held to, of what its session asks as the daemon serves it (`record`): the
+// want it names, what the thing so named says now (`asksNow`, by `asksOf`,
+// TalkAnswers.js's, handed in since this file imports nothing), what it was
+// drawn saying, and where it says none, what that thing says now.
+function heldTo(record, drawn, asksOf) {
+    const asksNow = asksOf(answersTo(record, drawn?.want));
+    return { want: drawn?.want, says: drawn?.says ?? asksNow, drawn, asksNow };
 }
 
 // The key such a row stands under: its session's, then the kind of ask and
