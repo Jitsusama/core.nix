@@ -72,6 +72,9 @@ note names it. What else a move must see to:
   `frames/kinds.rs`, `hyphae.rs`, `hyphae/counted.rs` and `mod.rs` by
   path, and fail when one is gone: the head that moves one, or moves
   out of `mod.rs` what a case there reads it for, renames it there.
+  Cases there that count where a word is written name
+  `node_away.rs`, `asks/carries.rs` and `mod.rs` by path as well, and
+  fail when what they count moves to another file.
   One case reads every file under this folder but its tests, so a
   piece is held to `said!` wherever it moves.
 - Comments and notes name files here by path too, in
