@@ -202,7 +202,10 @@ fn listed<'a>(said: &'a Value, key: &str) -> &'a [Value] {
 /// A machine's own figures, as the node says them, its bytes in whole
 /// gigabytes and its processor's share in tenths, and its names plain, as
 /// they reach a terminal; what it didn't say, or a name with nothing plain
-/// left in it, is said as unknown.
+/// left in it, is said as unknown. Whether it costs money is what the
+/// machine declares of itself, a yes or a no: a page sets the cloud's
+/// machines apart by it, and one that declares neither is unknown, never
+/// guessed from what it was made for.
 fn figures(said: &Value) -> Value {
     let at = |pointer: &str| said.pointer(pointer).cloned().unwrap_or(Value::Null);
     let named = |pointer: &str| match said.pointer(pointer) {
@@ -232,6 +235,11 @@ fn figures(said: &Value) -> Value {
         "updated_at": at("/updated/at"),
         "update_step": step(said.pointer("/updated/step")),
         "update_why": super::why::update_why(said.get("updated").unwrap_or(&Value::Null)),
+        "costs_money": said
+            .pointer("/declared/costs_money")
+            .filter(|costs| costs.is_boolean())
+            .cloned()
+            .unwrap_or(Value::Null),
     })
 }
 
