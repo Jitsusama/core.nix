@@ -223,7 +223,12 @@ async fn only_the_persons_own_login_is_said_a_sessions_entries() {
 }
 
 // An ask is held to ids before a reader hears it: a session or an
-// entry named by what could be a path is refused, saying which.
+// entry named by what could be a path is refused, saying which,
+// and the entry's refusal ends with the command that asks it, as
+// it is typed of this node's realm, an id still to say where the
+// ask's was none. An entry to read on after beside one to read
+// before is refused whole by the page's words, whatever it names,
+// so it is told of no id to say in a command that names none.
 #[tokio::test]
 async fn an_ask_that_names_what_is_no_id_is_refused_before_a_reader_hears_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -239,10 +244,23 @@ async fn an_ask_that_names_what_is_no_id_is_refused_before_a_reader_hears_it() {
     let refused = next(&mut said).await;
     let why = refused["Err"].as_str().unwrap_or_default();
     assert!(
-        why.starts_with("the entry to read after is named by its id"),
+        why.starts_with("the entry to read after is named by its id")
+            && why.ends_with(
+                ": where ID stands, say the id a reader said of an entry, in `mycelium \
+                 --realm work entries s-a --after ID`"
+            ),
         "{refused}"
     );
-    assert_eq!(handed(dir.path()), None, "and no reader heard either");
+    let ask = json!({"Entries": {"session": "s-a", "after": "e 1", "last": 5, "before": "e9"}});
+    let mut said = asks(dir.path(), &ask).await;
+    assert_eq!(
+        next(&mut said).await,
+        json!({"Err": "an ask for the entries before one reads on after none: its page is \
+                       counted back from that one; that page, read on after none, is \
+                       `mycelium --realm work entries s-a --last 5 --before e9`"}),
+        "beside an entry to read before, in the page's words"
+    );
+    assert_eq!(handed(dir.path()), None, "and no reader heard any of them");
 }
 
 // A log is read from its end back, a page at a time: an ask says
@@ -269,30 +287,47 @@ async fn an_ask_for_the_last_entries_before_one_is_handed_the_reader_as_it_was_s
 }
 
 // A page is held to its shape before a reader hears of it, each
-// refusal saying which word is amiss: a count that is none or past
-// the most, an entry to read before that is no id, one named with
-// no count, which would ask for all a log held before it, one
-// named by an ask that follows, since what is written next comes
-// after it, and one named beside an entry to read on after, since
-// a page is counted back from the one.
+// refusal saying which word is amiss and ending with the command
+// that asks for the page it could have meant, as it is typed of
+// this node's realm, a name that opens with `-` said in it as
+// `ID`, since typed back it would be read as a flag: a
+// count that is none or past the most, however far below nought
+// or past what the word holds, an entry to read before that is no
+// id, one named with no count, which would ask for all a log held
+// before it, one named by an ask that follows, since what is
+// written next comes after it, and one named beside an entry to
+// read on after, since a page is counted back from the one.
 #[tokio::test]
 async fn an_ask_for_a_page_out_of_shape_is_refused_before_a_reader_hears_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     reader_saying(dir.path(), &entry("e1", 5), "true");
     let _node = skiff(dir.path());
 
-    let count = "an ask for the last of a session's entries says how many, from 1 to 2000";
-    let id = "the entry to read before is named by its id, of letters, digits, - and _, 96 at most";
-    let uncounted = "an ask for the entries before one says how many of the last it wants";
+    let count = "an ask for the last of a session's entries says how many, from 1 to 2000: \
+                 the most is `mycelium --realm work entries s-a --last 2000`";
+    let id = "the entry to read before is named by its id, of letters, digits, - and _, 96 at \
+              most: where ID stands, say the id a reader said of an entry, in `mycelium \
+              --realm work entries s-a --last 5 --before ID`";
+    let uncounted = "an ask for the entries before one says how many of the last it wants, \
+                     from 1 to 2000: the most is `mycelium --realm work entries s-a --last \
+                     2000 --before e9`";
+    let dashed = "an ask for the entries before one says how many of the last it wants, from \
+                  1 to 2000: the most is `mycelium --realm work entries s-a --last 2000 \
+                  --before ID`";
     let followed = "an ask for the entries before one follows nothing: what is written next \
-                    comes after it";
+                    comes after it; that page, unfollowed, is `mycelium --realm work entries \
+                    s-a --last 5 --before e9`";
     let after = "an ask for the entries before one reads on after none: its page is counted \
-                 back from that one";
+                 back from that one; that page, read on after none, is `mycelium --realm work \
+                 entries s-a --last 5 --before e9`";
     for (asked, why) in [
         (json!({"session": "s-a", "last": 0}), count),
         (json!({"session": "s-a", "last": 2001}), count),
+        (json!({"session": "s-a", "last": -1}), count),
+        (json!({"session": "s-a", "last": 4_294_967_296_u64}), count),
         (json!({"session": "s-a", "last": 5, "before": "e 1"}), id),
         (json!({"session": "s-a", "before": "e9"}), uncounted),
+        (json!({"session": "s-a", "before": "-e9"}), dashed),
         (
             json!({"session": "s-a", "last": 5, "before": "e9", "follow": true}),
             followed,

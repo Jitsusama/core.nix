@@ -293,6 +293,111 @@ fn what_is_written_of_an_ask_for_entries_bounds_is_what_the_node_holds() {
     }
 }
 
+/// Runs `mycelium` with `words`, at a socket nothing listens at and
+/// in a home of its own, so it asks no node of the machine the
+/// tests run on, whatever realm its words name.
+fn ran_alone(words: &[&str]) -> std::process::Output {
+    let home = tempfile::tempdir().expect("a home");
+    std::process::Command::new(env!("CARGO_BIN_EXE_mycelium"))
+        .arg("--socket")
+        .arg(home.path().join("node.sock"))
+        .args(words)
+        .env("HOME", home.path())
+        .env_remove("MYCELIUM_WORKER_SOCKET")
+        .env_remove("MYCELIUM_REALM")
+        .output()
+        .expect("mycelium runs")
+}
+
+/// What `mycelium entries` says on its error stream of `words`,
+/// asked in the realm `REALM` with no node to ask: what it refuses
+/// itself, before it asks one, less the name it says first.
+fn entries_refused(words: &[&str]) -> String {
+    let ran = ran_alone(&[&["--realm", "REALM", "entries"][..], words].concat());
+    let said = String::from_utf8_lossy(&ran.stderr);
+    let said = said.trim_end();
+    said.strip_prefix("mycelium: ").unwrap_or(said).to_owned()
+}
+
+// The document says each refusal of a page out of shape whole, by
+// the names it gives a session and an entry, and the command says
+// them of an ask so named in the words a node holds: so the three
+// can't part unseen.
+#[test]
+fn what_is_written_of_a_page_out_of_shape_is_what_the_command_refuses_it_in() {
+    let protocol = protocol();
+    let shapes: [&[&str]; 5] = [
+        &["SESSION", "--last", "0"],
+        &["SESSION", "--last", "50", "--before", "no id"],
+        &["SESSION", "--before", "ID"],
+        &["SESSION", "--last", "50", "--before", "ID", "--follow"],
+        &["SESSION", "--last", "50", "--before", "ID", "--after", "ID"],
+    ];
+    for words in shapes {
+        let refused = entries_refused(words);
+        assert_eq!(
+            protocol.matches(&refused).count(),
+            1,
+            "PROTOCOL.md says once what {words:?} is refused in: {refused}"
+        );
+    }
+}
+
+// A refusal that names a command is held by running it, not by a
+// reader's eye: the words inside its backticks are typed back as
+// they stand, an entry's id said where `ID` does, and the command
+// refuses none of them for its shape. No node listens where it
+// asks, so none is answered, and none ends as one asked wrongly;
+// none follows, which would ask until a node came. Among them: a
+// count out of range each way, a name that is no id before and
+// after, one that opens with `-`, and each word a page before an
+// entry is refused for.
+#[test]
+fn the_command_a_page_out_of_shape_is_refused_with_is_refused_for_its_shape_no_more() {
+    let shapes: [&[&str]; 9] = [
+        &["s-a", "--last", "0"],
+        &["s-a", "--last", "2001", "--lean"],
+        &["s-a", "--last", "5", "--before", "no id"],
+        &["s-a", "--after", "no id"],
+        &["s-a", "--after", "no id", "--last", "5", "--before", "e9"],
+        &["s-a", "--before", "e9"],
+        &["s-a", "--before=-e9"],
+        &["s-a", "--last", "5", "--before", "e9", "--follow"],
+        &["s-a", "--last", "5", "--before", "e9", "--after", "e1"],
+    ];
+    for words in shapes {
+        let refused = entries_refused(words);
+        let mut said = refused.split('`');
+        let (Some(_), Some(named), Some(""), None) =
+            (said.next(), said.next(), said.next(), said.next())
+        else {
+            panic!("{words:?} is refused by naming one command, last: {refused}");
+        };
+        let typed: Vec<&str> = named
+            .split(' ')
+            .map(|word| if word == "ID" { "e9" } else { word })
+            .collect();
+        let Some((&"mycelium", typed)) = typed.split_first() else {
+            panic!("{words:?} is refused by naming this command: {named}");
+        };
+        assert_eq!(
+            typed.get(..3),
+            Some(&["--realm", "REALM", "entries"][..]),
+            "{words:?} names the realm it was asked in: {named}"
+        );
+
+        let ran = ran_alone(typed);
+
+        let answered = String::from_utf8_lossy(&ran.stderr);
+        let for_shape = ["an ask for the", "is named by its id"];
+        assert!(
+            ran.status.code() != Some(64) && !for_shape.iter().any(|said| answered.contains(said)),
+            "`{named}`, typed back, is refused for its shape no more: {answered}"
+        );
+        assert!(ran.stdout.is_empty(), "and no node answered it: {named}");
+    }
+}
+
 // How many asks for entries made over links a node answers at once
 // is a number laid by hand in the document too, which the end of a
 // link that asks paces itself by, and the refusal past it says it.

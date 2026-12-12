@@ -433,11 +433,13 @@ async fn a_page_of_entries_asked_over_a_link_is_handed_the_reader_as_said_and_he
     for (asked, why) in [
         (
             json!({"session": "s-a", "last": 2001}),
-            "an ask for the last of a session's entries says how many, from 1 to 2000",
+            "an ask for the last of a session's entries says how many, from 1 to 2000: the \
+             most is `mycelium --realm work entries s-a --last 2000`",
         ),
         (
             json!({"session": "s-a", "before": "e9"}),
-            "an ask for the entries before one says how many of the last it wants",
+            "an ask for the entries before one says how many of the last it wants, from 1 to \
+             2000: the most is `mycelium --realm work entries s-a --last 2000 --before e9`",
         ),
     ] {
         let mut said = asks(&link, maker, asked.clone()).await;
