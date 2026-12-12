@@ -184,9 +184,11 @@ pub fn held(s: &Sources) -> Vec<Reading> {
             "80ECO2",
         )
         .from(from),
+        // One copy's most: two shells stand for a moment at a hand-over,
+        // and health's most-mib is their sum.
         Reading::new(
-            "the most the shell held at once {}",
-            figure("health.memory.quickshell.most-mib"),
+            "the most one shell held {}",
+            figure("health.memory.quickshell.copy-most-mib"),
             " MiB",
             "80ECO2",
         )
@@ -426,6 +428,20 @@ mod tests {
             ])),
             ..Sources::default()
         };
+        // Two shells stand for a moment as one hands over to the next,
+        // and their sum, 863 MiB on 11 December, isn't what a shell held.
+        let both = Sources {
+            health: Some(BTreeMap::from([
+                ("health.memory.quickshell.most-mib".to_owned(), 863.0),
+                ("health.memory.quickshell.copy-most-mib".to_owned(), 478.0),
+            ])),
+            ..Sources::default()
+        };
+        assert_eq!(
+            held(&both)[2].words(),
+            "the most one shell held 478 MiB",
+            "the shell's row reads every copy's sum, not the most one held"
+        );
         let read = held(&s);
         let words: Vec<String> = read.iter().map(Reading::words).collect();
         assert_eq!(
@@ -433,7 +449,7 @@ mod tests {
             [
                 "the fullest disk 93% in use, at most 90%",
                 "the most pi held at once 4,096 MiB",
-                "the most the shell held at once: no reading yet",
+                "the most one shell held: no reading yet",
                 "the most defunct children under one parent: no reading yet",
             ]
         );

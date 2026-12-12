@@ -364,8 +364,26 @@ fn usable_said(read: &Opened, late: usize) -> Vec<String> {
             read.usable_over
         ));
     }
+    let viewers = read.viewer.len() + read.viewer_untold;
+    if viewers > 0 {
+        let slowest = read
+            .viewer
+            .iter()
+            .copied()
+            .fold(None, |most: Option<f64>, ms| {
+                Some(most.map_or(ms, |most| most.max(ms)))
+            });
+        let slowest = slowest.map_or_else(
+            || "none of them told usable".to_owned(),
+            |ms| format!("the slowest told usable in {ms} ms"),
+        );
+        said.push(format!(
+            "{viewers} more were a viewer's command line, not his chord's, and are counted \
+             apart, held to no bar here: {slowest}"
+        ));
+    }
     // One opening may be on screen, and not yet said, as the hour is read.
-    let told = read.usable.len() + read.untold.len() + read.unshaped + read.usable_over;
+    let told = read.usable.len() + read.untold.len() + read.unshaped + read.usable_over + viewers;
     if read.opens.len() > told + 1 {
         said.push(format!(
             "{} openings were on screen, and only {told} said whether they could be used",
