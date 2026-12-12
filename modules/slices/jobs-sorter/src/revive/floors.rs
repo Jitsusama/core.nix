@@ -36,9 +36,15 @@ pub(super) const DEEPEST: usize = 8;
 /// by this, never for more.
 pub(super) const WIDEST: usize = 512;
 
-/// Linux's «no such device»: what a file of a cgroup removed since
-/// the file was opened answers a read or a write with, as our
-/// council's finding reasons from kernfs; no kernel was asked here.
+/// Linux's «no such device», which is taken for a group gone as «no
+/// such file» is. Each read and each write here is one call that
+/// opens a group's file and then acts on it. A group removed before
+/// the open answers «no such file», so this could come only of a
+/// group removed between the two, and that arm runs seldom if ever.
+/// That the kernel answers so then is reasoned from how it retires
+/// the files of a group it removes, and was asked of no kernel
+/// here. Where it answers otherwise, the failure is said as any
+/// other is, of a group that is there no more by the next ask.
 const ENODEV: i32 = 19;
 
 /// Whether `error` says the group a file or a folder was asked of is
