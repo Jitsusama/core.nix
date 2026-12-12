@@ -390,9 +390,10 @@ fn repo_write(call: &Call<'_>, rest: &[String]) -> Result<(), Refusal> {
 /// state of success or failure, each once and as a string, and beside
 /// them at most a description: a link, another name, a state still
 /// pending, or a key given twice, which GitHub might read either way,
-/// is refused.
+/// is refused. So is a target with a query, which says nothing a status
+/// needs and might say a field over the body's.
 fn status_write(call: &Call<'_>, rest: &[String]) -> Result<(), Refusal> {
-    if call.method != "POST" || rest.len() != 1 {
+    if call.method != "POST" || rest.len() != 1 || call.target.contains('?') {
         return Err(not_allowed(call));
     }
     let fields = fields_in(call.body).ok_or_else(|| {

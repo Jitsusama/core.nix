@@ -294,6 +294,12 @@ fn merge_nets_answer_passes_only_as_a_post_to_one_commits_statuses() {
     for (method, target) in [
         ("POST", "/repos/o/r/statuses".to_owned()),
         ("POST", format!("/repos/o/r/statuses/{HEAD}/more")),
+        (
+            "POST",
+            format!("/repos/o/r/statuses/{HEAD}?context=ci/build"),
+        ),
+        ("POST", format!("/repos/o/r/statuses/{HEAD}?state=success")),
+        ("POST", format!("/repos/o/r/statuses/{HEAD}?")),
         ("PUT", format!("/repos/o/r/statuses/{HEAD}")),
         ("PATCH", format!("/repos/o/r/statuses/{HEAD}")),
         ("DELETE", format!("/repos/o/r/statuses/{HEAD}")),
