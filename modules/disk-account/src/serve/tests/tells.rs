@@ -4,39 +4,106 @@
 //! to.
 
 use super::*;
+use disk_guard::accounting::{NO_CLASS, SWAP};
+use disk_guard::budgets::{Held, What};
 
-/// An account with every field the command answers, each said but a
-/// second kind's `made_by` and `for`, which the guard leaves out where
-/// a kind declares none. Every path in it, every folder's name and
-/// every sentence that holds one has the word `hidden`; a field the
-/// guard hasn't yet, `later`, is at each depth.
+/// What the guard holds `account()` to, each as the guard's own type
+/// says one: a budget for each thing it can hold to one, the count's
+/// own two rows among the classes, and of the disk's use, which alone
+/// has days, one line last within on a day kept and one past on each.
+/// What a budget is on is matched with no arm for the rest, so one
+/// the guard comes to hold doesn't compile here until it has a budget
+/// above, and the file one with it.
+fn budgets() -> Vec<Value> {
+    let item = What::Item {
+        class: "work trees".to_owned(),
+        name: "hidden-quest".to_owned(),
+    };
+    let held = [
+        (What::Healthy, 58, 50),
+        (What::Used, 58, 40),
+        (What::Class(SWAP.to_owned()), 8, 16),
+        (What::Class(NO_CLASS.to_owned()), 3, 2),
+        (What::Largest("caches".to_owned()), 5, 6),
+        (item, 12, 10),
+        (What::Between, 2, 4),
+        (What::Uncounted, 3, 1),
+    ];
+    let said = |(what, holds, may): (What, u64, u64)| {
+        let (within, after, days, each, oldest) = match &what {
+            What::Healthy => (Some("2026-12-08"), Some(2), None, None, Some("2026-12-01")),
+            What::Used => (None, None, Some(10), Some("2026-12-01"), Some("2026-12-01")),
+            What::Class(_)
+            | What::Largest(_)
+            | What::Item { .. }
+            | What::Between
+            | What::Uncounted => (None, None, None, None, None),
+        };
+        let mut said = Held { what, holds, may }.json();
+        said["last_within"] = json!(within);
+        said["days_past_since"] = json!(after);
+        said["days_past"] = json!(days);
+        said["past_each_day_since"] = json!(each);
+        said["oldest_day_kept"] = json!(oldest);
+        said["later"] = json!("/hidden/budget");
+        said
+    };
+    held.into_iter().map(said).collect()
+}
+
+/// An account with every field the command answers, each said
+/// somewhere but a second kind's `made_by` and `for`, which the guard
+/// leaves out where a kind declares none. Every path in it, every
+/// folder's name and every sentence that holds one has the word
+/// `hidden`; a field the guard hasn't yet, `later`, is at each depth.
+/// No figure in it can be worked out from the rest as the guard works
+/// one out: what is in use isn't the size less what is free, what is
+/// divided isn't the data stored, and each kind of chunk has its own
+/// three, so a reader that reckons a figure rather than reads it
+/// reads another account. What the rows hold still sums to what is in
+/// use, as the page's tests hold of any record.
 fn account() -> Value {
-    let chunks = json!({"chunks_bytes": 9, "stored_bytes": 7, "empty_bytes": 2, "later": "x"});
     json!({
         "schema": "disk-guard.account/2",
         "path": "/hidden",
-        "size_bytes": 100, "free_bytes": 40, "used_bytes": 60,
-        "lines": [{"name": "data stored", "bytes": 7, "later": "/hidden/line"}],
+        "size_bytes": 100, "free_bytes": 40, "used_bytes": 58,
+        "lines": [{"name": "data stored", "bytes": 44, "later": "/hidden/line"}],
         "btrfs": {
-            "devices_bytes": 100, "unallocated_bytes": 30,
-            "data": chunks, "metadata": chunks, "system": chunks,
+            "devices_bytes": 100, "unallocated_bytes": 38,
+            "data": {"chunks_bytes": 50, "stored_bytes": 44, "empty_bytes": 6, "later": "x"},
+            "metadata": {"chunks_bytes": 9, "stored_bytes": 7, "empty_bytes": 2, "later": "x"},
+            "system": {"chunks_bytes": 3, "stored_bytes": 2, "empty_bytes": 1, "later": "x"},
             "later": "/hidden/pool",
         },
-        "divided_bytes": 7,
+        "divided_bytes": 45,
         "classes": [{
-            "name": "work trees", "own_bytes": 5, "shared_bytes": 1,
+            "name": "work trees", "own_bytes": 20, "shared_bytes": 1,
             "roots": ["/hidden/trees"],
             "made_by": "the work broker", "for": "checkouts",
             "items": [
-                {"name": "hidden-quest", "own_bytes": 3, "shared_bytes": 1, "later": "hidden"},
-                {"name": "hidden-tree", "own_bytes": 2, "shared_bytes": 0},
+                {"name": "hidden-quest", "own_bytes": 12, "shared_bytes": 1, "later": "hidden"},
+                {"name": "hidden-tree", "own_bytes": 8, "shared_bytes": 0},
             ],
             "later": "/hidden/class",
+        }, {
+            "name": "caches", "own_bytes": 9, "shared_bytes": 0,
+            "roots": ["/hidden/caches"],
+            "made_by": "a build", "for": "what it fetched",
+            "items": [
+                {"name": "hidden-cache", "own_bytes": 5, "shared_bytes": 0},
+                {"name": "hidden-other", "own_bytes": 4, "shared_bytes": 0},
+            ],
+        }, {
+            "name": SWAP, "own_bytes": 8, "shared_bytes": 0,
+            "roots": [], "made_by": null, "for": null, "items": [],
+        }, {
+            "name": NO_CLASS, "own_bytes": 3, "shared_bytes": 0,
+            "roots": [], "made_by": null, "for": null, "items": [],
         }],
         "counted_at": 50.0,
         "count_notes": ["/hidden/trees/one wasn't counted", "/hidden/two neither"],
-        "shared_between_classes_bytes": 1,
-        "uncounted_bytes": 1,
+        "shared_between_classes_bytes": 2,
+        "uncounted_bytes": 3,
         "swap_files": [{"path": "/hidden/swapfile", "bytes": 8, "used_bytes": 4}],
         "swap_peaks": [{
             "day": "2026-12-10", "used_bytes": 4, "on_disk_bytes": 3,
@@ -81,13 +148,7 @@ fn account() -> Value {
             "unrooted_paths": 2, "unrooted_bytes": 3,
             "shared_bytes": 5, "keeps_outputs": true,
         },
-        "budgets": [{
-            "on": "item", "class": "work trees", "item": "hidden-quest",
-            "bytes": 3, "budget_bytes": 2, "over_bytes": 1,
-            "last_within": "2026-12-08", "days_past_since": 2, "days_past": null,
-            "past_each_day_since": null, "oldest_day_kept": "2026-12-01",
-            "later": "/hidden/budget",
-        }],
+        "budgets": budgets(),
         "quests_unread_long": [
             "A quest has been unread since 2026-12-01T00:00:00Z, and until it reads no \
              tree's builds are cleared as nobody's or as idle: \
@@ -100,29 +161,53 @@ fn account() -> Value {
 }
 
 /// What a record tells of `account()`, before the daemon adds what it
-/// serves a record with: its key, its kind and when it was read.
+/// serves a record with: its key, its kind and when it was read. Its
+/// budgets are the guard's own less the folder each is on and the
+/// field the guard hasn't yet; the file says each by hand.
 fn tells() -> Value {
-    let chunks = json!({"chunks_bytes": 9, "stored_bytes": 7, "empty_bytes": 2});
+    let told = |mut held: Value| {
+        if let Some(fields) = held.as_object_mut() {
+            fields.remove("item");
+            fields.remove("later");
+        }
+        held
+    };
+    let budgets: Vec<Value> = budgets().into_iter().map(told).collect();
     json!({
-        "size_bytes": 100, "free_bytes": 40, "used_bytes": 60,
-        "lines": [{"name": "data stored", "bytes": 7}],
+        "size_bytes": 100, "free_bytes": 40, "used_bytes": 58,
+        "lines": [{"name": "data stored", "bytes": 44}],
         "btrfs": {
-            "devices_bytes": 100, "unallocated_bytes": 30,
-            "data": chunks, "metadata": chunks, "system": chunks,
+            "devices_bytes": 100, "unallocated_bytes": 38,
+            "data": {"chunks_bytes": 50, "stored_bytes": 44, "empty_bytes": 6},
+            "metadata": {"chunks_bytes": 9, "stored_bytes": 7, "empty_bytes": 2},
+            "system": {"chunks_bytes": 3, "stored_bytes": 2, "empty_bytes": 1},
         },
-        "divided_bytes": 7,
+        "divided_bytes": 45,
         "classes": [{
-            "name": "work trees", "own_bytes": 5, "shared_bytes": 1,
+            "name": "work trees", "own_bytes": 20, "shared_bytes": 1,
             "made_by": "the work broker", "for": "checkouts",
             "items": [
-                {"own_bytes": 3, "shared_bytes": 1},
-                {"own_bytes": 2, "shared_bytes": 0},
+                {"own_bytes": 12, "shared_bytes": 1},
+                {"own_bytes": 8, "shared_bytes": 0},
             ],
+        }, {
+            "name": "caches", "own_bytes": 9, "shared_bytes": 0,
+            "made_by": "a build", "for": "what it fetched",
+            "items": [
+                {"own_bytes": 5, "shared_bytes": 0},
+                {"own_bytes": 4, "shared_bytes": 0},
+            ],
+        }, {
+            "name": SWAP, "own_bytes": 8, "shared_bytes": 0,
+            "made_by": null, "for": null, "items": [],
+        }, {
+            "name": NO_CLASS, "own_bytes": 3, "shared_bytes": 0,
+            "made_by": null, "for": null, "items": [],
         }],
         "counted_at": 50.0,
         "count_notes": 2,
-        "shared_between_classes_bytes": 1,
-        "uncounted_bytes": 1,
+        "shared_between_classes_bytes": 2,
+        "uncounted_bytes": 3,
         "swap_files": [{"bytes": 8, "used_bytes": 4}],
         "swap_peaks": [{
             "day": "2026-12-10", "used_bytes": 4, "on_disk_bytes": 3, "programs_bytes": 6,
@@ -156,12 +241,7 @@ fn tells() -> Value {
             "unrooted_paths": 2, "unrooted_bytes": 3,
             "shared_bytes": 5, "keeps_outputs": true,
         },
-        "budgets": [{
-            "on": "item", "class": "work trees",
-            "bytes": 3, "budget_bytes": 2, "over_bytes": 1,
-            "last_within": "2026-12-08", "days_past_since": 2, "days_past": null,
-            "past_each_day_since": null, "oldest_day_kept": "2026-12-01",
-        }],
+        "budgets": budgets,
         "budgets_unread": false,
         "quests_unread_long": true,
         "holders_measured_at": 70.0,
@@ -262,7 +342,9 @@ fn the_record_the_pages_tests_draw_is_the_one_served_here() {
 
 /// Each field `said` holds, beneath `at`, as the guard's list spells
 /// one: a member of a list as `[]`, a field of an object after a dot.
-/// A field that says nothing is one all the same.
+/// One that says nothing where it stands isn't held there: a field
+/// said as nothing wherever it appears is one the page's tests never
+/// draw a value of.
 fn fields_of(said: &Value, at: &str, into: &mut BTreeSet<String>) {
     match said {
         Value::Object(fields) => {
@@ -276,10 +358,30 @@ fn fields_of(said: &Value, at: &str, into: &mut BTreeSet<String>) {
                 fields_of(member, &format!("{at}[]"), into);
             }
         }
+        Value::Null => {}
         _ => {
             into.insert(at.to_owned());
         }
     }
+}
+
+// A budget's days are said as nothing on every budget but the disk's
+// use, and were on every budget the file had: counted as said, a field
+// no record ever gave a value of passed the case below.
+#[test]
+fn a_field_said_only_as_nothing_is_none_the_file_says() {
+    let mut held = BTreeSet::new();
+    let said = json!({
+        "never": null,
+        "each": [{"once": null, "never": null, "always": 1}, {"once": "a day"}],
+    });
+    fields_of(&said, "", &mut held);
+    let held: Vec<&str> = held.iter().map(String::as_str).collect();
+    assert_eq!(
+        held,
+        ["each[].always", "each[].once"],
+        "a field said as nothing wherever it stands is held as said, or one said once isn't"
+    );
 }
 
 // The file is of an account that says every field, at every depth:

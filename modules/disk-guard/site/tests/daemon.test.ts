@@ -21,11 +21,14 @@ import { DRIVE, HOLD, MORE, STORE, WITHIN } from "../outline.ts";
 import { holding, read, type Told, theDaemons, theDay } from "./day.ts";
 import { NOW, words } from "./drawn.ts";
 
-/** A row that is no class, as the daemon's record has each: held to no line. */
-function beside(kind: Cargo["kind"], name: string, holds: number): Cargo {
+/**
+ * A row as the daemon's record has one, a class's where `kind` names none: held to no
+ * line, sharing nothing and with no folder counted apart, but for what `more` says.
+ */
+function row(name: string, holds: number, more: Partial<Cargo> = {}): Cargo {
   return {
-    key: kind,
-    kind,
+    key: `class:${name}`,
+    kind: "class",
     name,
     named: true,
     holds,
@@ -36,7 +39,18 @@ function beside(kind: Cargo["kind"], name: string, holds: number): Cargo {
     whatFor: "",
     folders: [],
     each: null,
+    ...more,
   };
+}
+
+/** A row that is no class, as the daemon's record has each, against what it may hold. */
+function beside(
+  kind: Cargo["kind"],
+  name: string,
+  holds: number,
+  more: Partial<Cargo> = {},
+): Cargo {
+  return row(name, holds, { key: kind, kind, ...more });
 }
 
 /**
@@ -49,46 +63,59 @@ const MOMENTS = new RegExp(`disk read ${THEN} classes counted ${THEN}, [\\d,]+ n
 /** The one sentence under the outline of a record counted that long before. */
 const MISSED = /^Classes counted [\d,]+ nights ago\.$/u;
 
-/** One kind of Btrfs chunk as the daemon's record has all three. */
-const CHUNKS = { cut: 9, stored: 7, empty: 2 };
-
-/** The daemon's record as the page should read it, each figure the one the record says. */
+/**
+ * The daemon's record as the page should read it, each figure the one the record says.
+ * None can be reckoned from the rest as the page reckons where a record doesn't say:
+ * what is in use isn't the size less what is free, what is divided isn't the data
+ * stored, and each kind of chunk has its own three figures. Its budgets are one for each
+ * thing the guard holds to one: the disk's use past both its lines, each with its days;
+ * the count's own two classes, one within its line and one past; a class whose largest
+ * folder is within what each may hold, and one with a folder past it; and what the
+ * classes share and what none has counted.
+ */
 const READ: Account = {
   key: "disk-account:/",
   mount: "/",
   size: 100,
   free: 40,
-  used: 60,
-  lines: [{ name: "data stored", bytes: 7 }],
+  used: 58,
+  lines: [{ name: "data stored", bytes: 44 }],
   btrfs: true,
-  pool: { devices: 100, unallocated: 30, data: CHUNKS, metadata: CHUNKS, system: CHUNKS },
-  divided: 7,
+  pool: {
+    devices: 100,
+    unallocated: 38,
+    data: { cut: 50, stored: 44, empty: 6 },
+    metadata: { cut: 9, stored: 7, empty: 2 },
+    system: { cut: 3, stored: 2, empty: 1 },
+  },
+  divided: 45,
   cargo: [
-    beside("own", "the filesystem's own", 53),
-    {
-      key: "class:work trees",
-      kind: "class",
-      name: "work trees",
-      named: true,
-      holds: 5,
-      may: null,
-      over: 0,
+    row("work trees", 20, {
       shared: 1,
       madeBy: "the work broker",
       whatFor: "checkouts",
-      folders: [3, 2],
-      each: { may: 2, past: [3] },
-    },
-    beside("uncounted", "not yet counted", 1),
-    beside("between", "shared between classes", 1),
+      folders: [12, 8],
+      each: { may: 10, past: [12] },
+    }),
+    beside("own", "the filesystem's own", 13),
+    row("caches", 9, {
+      madeBy: "a build",
+      whatFor: "what it fetched",
+      folders: [5, 4],
+      each: { may: 6, past: [] },
+    }),
+    row("swap files", 8, { may: 16 }),
+    row("in no class", 3, { may: 2, over: 1 }),
+    beside("uncounted", "not yet counted", 3, { may: 1, over: 2 }),
+    beside("between", "shared between classes", 2, { may: 4 }),
   ],
   countedAt: 50,
   readAt: 100,
   cleared: 0,
   notes: 2,
   unnamed: { classes: 0, budgets: 0 },
-  line: null,
-  budget: null,
+  line: { may: 50, over: 8, since: { within: "2026-12-08", after: 2 } },
+  budget: { may: 40, over: 18, since: { days: 10, oldest: "2026-12-01" } },
   unjudged: false,
   peaks: [{ day: "2026-12-10", used: 4, onDisk: 3, programs: 6 }],
   days: [
@@ -189,16 +216,17 @@ function passedByTheFeed(): readonly string[] {
 
 /**
  * The daemon's record three ways, so that each field the feed passes says something in one
- * of them that the page can't work out from the rest: as it is served; with what is in use,
- * what is divided and what none has counted each other than the page reckons where a
- * record doesn't say; and with the budgets unread. As served, each of those four says
- * what the page would fall back to, so the record alone reads the same without them.
+ * of them that the page can't work out from the rest: as it is served, where what is in
+ * use and what is divided are each other than the page reckons where a record doesn't say;
+ * with what none has counted other than it reckons; and with the budgets unread. As
+ * served, those two say what the page would fall back to, so the record alone reads the
+ * same without them.
  */
 function threeWays(): readonly Told[] {
   const record = theDaemons();
   return [
     record,
-    { ...record, used_bytes: 61, divided_bytes: 8, uncounted_bytes: 3 },
+    { ...record, uncounted_bytes: 4 },
     { ...record, budgets: null, budgets_unread: true },
   ];
 }
@@ -256,9 +284,9 @@ it("each field the feed passes changes what the page reads once it alone is drop
 });
 
 // The most swap in use is drawn in the row of the class the guard counts swap files in,
-// and the daemon's record has no such class, so those days are held as read, above, and
-// drawn of the day (inside.test.ts). Its store is no class's either, so it is a row of
-// its own.
+// which the daemon's record has, as it has the one for files under no class's root. Its
+// store is no class's, so it is a row of its own. Since when the disk's use has been past
+// the guard's budget is read, above, and drawn nowhere yet: only the line's days are.
 it("every part of the page the daemon's record feeds is drawn from it", () => {
   const account = read(theDaemons());
   const room = { wide: 960, rem: 16 };
@@ -266,31 +294,66 @@ it("every part of the page the daemon's record feeds is drawn from it", () => {
   const opened = (id: string): string =>
     words(outline(account, { path: [id], unfolded }, { now: NOW, room }));
   const parts: readonly (readonly [string, string, readonly string[]])[] = [
-    ["the hold's row", opened(""), ["The hold 60.0% full · held to no line 60 B"]],
+    ["the hold's row", opened(""), ["The hold 58.0% full · 8 B past your line 58 B"]],
     [
-      "the class's row",
+      "the row of a class with a folder past what each may hold",
       opened("class:work trees"),
       [
-        "work trees one folder is past its own line 5 B",
-        "Largest folder of 2, one past its line 3 B",
+        "work trees one folder is past its own line 20 B",
+        "Largest folder of 2, one past its line 12 B",
         "Made by the work broker",
         "holds checkouts",
         "shares 1 B more that something outside it holds too",
-        "each folder may hold 2 B",
+        "each folder may hold 10 B",
       ],
+    ],
+    [
+      "the row of a class whose largest folder is within what each may hold",
+      opened("class:caches"),
+      ["Largest folder of 2 5 B", "Made by a build", "each folder may hold 6 B"],
+    ],
+    [
+      "the swap files' row",
+      opened("class:swap files"),
+      [
+        "swap files 8 B to spare 8 B",
+        "Under its line by 8 B",
+        "Fullest on 10 Dec 4 B",
+        "the most written to the disk 3 B, on 10 Dec",
+        "programs' memory at its most 6 B, on 10 Dec",
+        "may hold 16 B",
+      ],
+    ],
+    [
+      "the row of what is in no class",
+      opened("class:in no class"),
+      ["in no class over by 1 B 3 B", "Past its line by 1 B", "may hold 2 B"],
+    ],
+    [
+      "the row of what none has counted",
+      opened("uncounted"),
+      ["not yet counted over by 2 B 3 B", "Past its line by 2 B"],
+    ],
+    [
+      "the row of what the classes share",
+      opened("between"),
+      ["shared between classes 2 B to spare 2 B", "Under its line by 2 B"],
     ],
     [
       "the filesystem's own row",
       opened("own"),
-      ["metadata 7 B stored, and 2 B its chunks hold empty", "system 9 B of chunks."],
+      ["metadata 7 B stored, and 2 B its chunks hold empty", "system 3 B of chunks."],
     ],
     [
       "the hold opened",
       opened(HOLD),
       [
         "Open 40 B",
-        "As Btrfs counts it data, metadata, and cut but empty 70 B",
-        "data stored 7 B",
+        "Past your line at 50% by 8 B",
+        "As Btrfs counts it data, metadata, and cut but empty 62 B",
+        "the guard's budget 40 B, over by 18 B",
+        "data stored 44 B",
+        "Last within it on 8 Dec, and past it on each of the 2 days kept since.",
         "The count had two notes",
         "open in your machines m",
       ],
@@ -322,6 +385,9 @@ it("every part of the page the daemon's record feeds is drawn from it", () => {
       holdOf(account, room),
       [
         'data-key="class:work trees"',
+        'data-key="class:caches"',
+        'data-key="class:swap files"',
+        'data-key="class:in no class"',
         'data-key="between"',
         'data-key="uncounted"',
         'data-key="own"',
