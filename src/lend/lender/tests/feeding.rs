@@ -12,6 +12,8 @@ use super::*;
 use crate::lend::lender::feeds::Hand;
 use crate::lend::{Fed, Key};
 
+mod every;
+
 /// When each test begins, in seconds since the epoch.
 const NOW: i64 = 1_900_000_000;
 
