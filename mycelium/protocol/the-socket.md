@@ -7380,11 +7380,12 @@ store verify --sigs-needed 1 --option trusted-public-keys 'NAME:KEY
 what the machine's own signing keys would sign), after it has
 fetched it and before
 the check of all it needs above, and a node started with no such key
-refuses every take of mycelium before nix runs. A unit starts
-whichever build its link names, and a build from before takes refuses
-a flag it doesn't know, so a unit gives the key as `MYCELIUM_TAKE_KEY`
-in the node's environment instead, which such a build ignores, and
-which set to nothing gives no key. Keys beside that one are the
+refuses every take of mycelium before nix runs. A unit that gives
+its node a key starts whichever build its link names, as below, and
+a build from before takes refuses a flag it doesn't know, so a unit
+gives the key as `MYCELIUM_TAKE_KEY` in the node's environment
+instead, which such a build ignores, and which set to nothing gives
+no key. Keys beside that one are the
 words of `MYCELIUM_TAKE_KEY_ALSO` there: a build that knows one key
 alone reads `MYCELIUM_TAKE_KEY` whole as that key, so given two in
 it would take no build, and never the one that reads both. They are
