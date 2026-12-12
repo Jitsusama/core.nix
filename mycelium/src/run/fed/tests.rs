@@ -66,11 +66,11 @@ async fn fed_all(words: Vec<String>, input: Vec<u8>, ended: bool) -> (Vec<u8>, V
     }
 }
 
-// A lead's ruling of 12 December 2026, its fourth term: no end waits
-// to write while it has something to read. `cat` says each byte back
-// as it reads it, so a step that fed the whole input before it handed
-// on what the command said would stand still once the command's pipe
-// and its own backlog were full, well short of this much.
+// No end waits to write while it has something to read. `cat` says
+// each byte back as it reads it, so a step that fed the whole input
+// before it handed on what the command said would stand still once
+// the command's pipe and its own backlog were full, well short of
+// this much.
 #[tokio::test]
 async fn a_command_that_answers_as_it_reads_is_fed_its_whole_input_and_then_its_end() {
     let input = input_of(4 * 1024 * 1024 + 3);
