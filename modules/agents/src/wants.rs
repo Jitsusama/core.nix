@@ -2106,6 +2106,25 @@ mod tests {
              none, and at the first's; naming the first; naming no want at the first's \
              raising and at the other's; and naming a want the session doesn't ask"
         );
+        let stuck = json!({"id": "blocked@2026-12-12T01:30:00.000Z", "kind": "blocked",
+            "said": "no road on", "since": "2026-12-12T01:30:00.000Z"});
+        let beside_none = served(&[asking_all(
+            "KELP",
+            &question,
+            &[standing(&question, true), standing(&stuck, true)],
+        )]);
+        assert_eq!(
+            answer_of(
+                &json!({"ask": "answer", "address": "KELP", "value": "high"}),
+                &beside_none,
+                0
+            )
+            .and_then(Result::ok)
+            .map(|ask| ask["steer"]["want"].clone()),
+            Some(json!("question@2026-12-12T01:06:10.000Z")),
+            "the want steered to by an answer naming none, where the thing beside the \
+             first offers no answers"
+        );
     }
 
     /// A presence lists what it has standing, and each thing of Joel's
