@@ -246,9 +246,15 @@ fn a_viewers_line_that_hung_or_sat_behind_a_stall_still_shows() {
          counted as his chord's"
     );
     assert_eq!(
-        (read.usable_over, read.unshaped, read.untimed()),
-        (1, 1, 4),
-        "a viewer's line the reader couldn't read was kept quiet as a viewer's"
+        (
+            read.usable_over,
+            read.unshaped,
+            read.untimed(),
+            read.viewer_unread
+        ),
+        (1, 1, 4, 2),
+        "a viewer's line the reader couldn't read was kept quiet as a viewer's, or not \
+         counted as one"
     );
     let untimed = figure_of(&read, "launcher lines the hour couldn't time");
     assert_eq!(
@@ -256,8 +262,9 @@ fn a_viewers_line_that_hung_or_sat_behind_a_stall_still_shows() {
         Some(4.0),
         "a viewer's hang gave the figure nothing"
     );
-    let slow = "2 were a viewer's command line never told usable, a second or more in or \
-                behind such a stall";
+    let slow = "2 were a viewer's command line never told usable a second or more in, or \
+                behind a stall of 100 ms or more, that said no earliest time of a second or \
+                more";
     let first = format!(
         "the first saying no time past the bar: \"main quickshell[1]: launcher: opening \
          {hung}\""
@@ -269,9 +276,10 @@ fn a_viewers_line_that_hung_or_sat_behind_a_stall_still_shows() {
         untimed.behind
     );
     let usable = usable_of(&read);
-    let said = "2 of those were never told usable a second or more in, or behind a stall \
-                of 100 ms or more: the shell hung under a viewer's line as under his \
-                chord's, and each is counted among the lines that gave the hour no time";
+    let said = "2 of the viewer's lines were never told usable a second or more in, or \
+                behind a stall of 100 ms or more, and said no earliest time of a second or \
+                more: the shell hung under a viewer's line as under his chord's, and each \
+                is counted among the lines that gave the hour no time";
     assert!(
         usable.behind.iter().any(|line| line == said),
         "the usable figure doesn't say a viewer's line hung: {:?}",
@@ -308,11 +316,12 @@ fn a_frames_line_that_names_no_rows_made_is_said() {
 }
 
 #[test]
-fn a_frames_word_of_a_viewer_holds_only_for_the_line_that_follows_it_soon() {
+fn a_frames_word_of_a_viewer_holds_only_for_the_lines_that_follow_it_soon() {
     // The shell started again after a viewer's frame, so the next line
     // to tell an opening usable is another opening's, minutes on; and a
-    // frame's word is spent by the first line it tells of, or by the
-    // next frame's line where its own opening's never came.
+    // frame's word is spent, for each kind of line, by the first of
+    // that kind it tells of, or by the next frame's line where its own
+    // opening's never came.
     let line = |at: f64, said: &str| format!("{at} main quickshell[1]: launcher: opening {said}\n");
     let viewer = frame(", over mpv");
     let lines = [
@@ -338,5 +347,340 @@ fn a_frames_word_of_a_viewer_holds_only_for_the_line_that_follows_it_soon() {
         (read.opens.len(), read.viewer_shown.len()),
         (1, 0),
         "his chord's line on screen after a viewer's lost opening was counted apart"
+    );
+}
+
+// A viewer's opening shut before it was told usable whose line says it
+// could have been no sooner than most of a second was dropped whole,
+// and one behind a stall was shown as «saying no time past the bar»
+// though it said one (#9951's round). One that hung a second or more
+// in, or sat behind a stall, is a hang still, whatever time under a
+// second its line says (#9975's round).
+#[test]
+fn a_viewers_line_never_told_usable_keeps_the_earliest_it_says() {
+    let viewer = frame(", over swayimg");
+    let lines = journal(&[
+        // Shut under a second in behind no stall: late, and no hang.
+        &viewer,
+        "not usable 700 ms from the chord, its longest stall 0 ms, closed first; not usable \
+         before 650 ms",
+        &viewer,
+        "not usable 900 ms from the chord, its longest stall 800 ms, 60 ms in: filling \
+         780, closed first; not usable before 870 ms, picked 880 ms in",
+        &viewer,
+        "not usable 3000 ms from the chord, its longest stall 0 ms, closed first; not \
+         usable before 400 ms",
+    ]);
+    let read = crate::launcher::from(Some(0), &lines, "");
+    assert_eq!(
+        (&read.viewer_late[..], read.viewer_untold, read.viewer_slow),
+        (&[650.0, 870.0, 400.0][..], 3, 2),
+        "a viewer's line that says an earliest time past the bar lost it, or one that \
+         hung or sat behind a stall under a second wasn't counted as slow"
+    );
+    assert_eq!(
+        read.first_slow, None,
+        "a line that says a time past the bar was kept as the first saying none"
+    );
+    let usable = usable_of(&read);
+    let said = "3 of those were never told usable and could have been no sooner than \
+                their lines say, the latest 870 ms";
+    assert!(
+        usable.behind.iter().any(|line| line == said),
+        "the usable figure doesn't say how late a viewer's line was: {:?}",
+        usable.behind
+    );
+    let untimed = figure_of(&read, "launcher lines the hour couldn't time");
+    assert_eq!(
+        (usable.now, untimed.now),
+        (None, Some(2.0)),
+        "a viewer's line under a second was held to his chord's bar, or its hang gave \
+         the figure of lines not timed nothing"
+    );
+    let first = "the first of a viewer's that hung with an earliest time under a second: \
+                 \"main quickshell[1]: launcher: opening not usable 900 ms from the chord, \
+                 its longest stall 800 ms, 60 ms in: filling 780, closed first; not usable \
+                 before 870 ms, picked 880 ms in\"";
+    assert!(
+        untimed.behind.iter().any(|line| line == first),
+        "the figure of lines not timed counts a viewer's hang it shows no line of: {:?}",
+        untimed.behind
+    );
+}
+
+// A second is the line between a viewer's hang the hour times and one
+// it can only count, and the bar the line between the two it quotes.
+#[test]
+fn a_viewers_hang_is_counted_under_a_second_and_timed_at_one() {
+    let viewer = frame(", over mpv");
+    let hung = |before: u32| {
+        format!(
+            "not usable 3000 ms from the chord, its longest stall 0 ms, closed first; not \
+             usable before {before} ms"
+        )
+    };
+    let (under, at, on_the_bar, past_it) = (hung(999), hung(1000), hung(30), hung(31));
+    let lines = journal(&[
+        &viewer,
+        &under,
+        &viewer,
+        &at,
+        &viewer,
+        &on_the_bar,
+        &viewer,
+        &past_it,
+    ]);
+    let read = crate::launcher::from(Some(0), &lines, "");
+    assert_eq!(
+        (
+            &read.viewer_late[..],
+            read.viewer_slow,
+            &read.viewer_hangs()[..]
+        ),
+        (&[999.0, 1000.0, 31.0][..], 3, &[1000.0][..]),
+        "a viewer's hang with an earliest time of a second was counted as untimed, one \
+         just under it wasn't, or one on the bar was kept as late"
+    );
+    let quoted = |first: &Option<String>, before: &str| {
+        first.as_ref().is_some_and(|line| line.ends_with(before))
+    };
+    assert!(
+        quoted(&read.first_slow, "before 30 ms")
+            && quoted(&read.first_viewer_slow, "before 999 ms"),
+        "the first viewer's hang of each kind isn't the one kept: {:?} {:?}",
+        read.first_slow,
+        read.first_viewer_slow
+    );
+    let usable = usable_of(&read);
+    let count = "0 openings in the last hour, chord or ask to its list drawn and its keys \
+                 taken, and 1 viewer's command lines that took a second or more, timed \
+                 with them";
+    assert_eq!(
+        (usable.now, usable.behind[0].as_str()),
+        (Some(1000.0), count),
+        "an hour of a viewer's hang alone reads as one he opened nothing in"
+    );
+}
+
+// A viewer's opening the shell hung under for seconds raised nothing
+// where the launcher later told it usable: a hang is one whoever
+// opened the launcher, so it is timed with his chord's.
+#[test]
+fn a_viewers_line_a_second_or_more_until_usable_is_timed_as_a_hang() {
+    let (chord, viewer) = (frame(""), frame(", over mpv"));
+    let lines = journal(&[
+        &viewer,
+        "presented 60 ms from the chord",
+        "usable 4200 ms from the chord, its longest stall 4100 ms, 30 ms in: x",
+        &chord,
+        "usable 21 ms from the chord, its longest stall 0 ms",
+        &viewer,
+        "usable 107 ms from the chord, its longest stall 40 ms, 20 ms in: opening 13",
+        &viewer,
+        "not usable 3000 ms from the chord, its longest stall 0 ms, closed first; not \
+         usable before 2400 ms",
+        // A second is the line: one just under it is no hang.
+        &viewer,
+        "usable 999 ms from the chord, its longest stall 0 ms",
+        &viewer,
+        "usable 1000 ms from the chord, its longest stall 0 ms",
+    ]);
+    let read = crate::launcher::from(Some(0), &lines, "");
+    assert_eq!(
+        (&read.usable[..], &read.viewer[..], &read.viewer_late[..]),
+        (
+            &[21.0][..],
+            &[4200.0, 107.0, 999.0, 1000.0][..],
+            &[2400.0][..]
+        ),
+        "a viewer's line was counted among his chord's, or lost its time"
+    );
+    assert_eq!(
+        (&read.viewer_hangs()[..], read.viewer_slow),
+        (&[4200.0, 1000.0, 2400.0][..], 0),
+        "a viewer's opening a second or more until usable wasn't taken as a hang, one \
+         under a second was, or one timed was counted as untimed too"
+    );
+    let usable = usable_of(&read);
+    assert_eq!(
+        usable.now,
+        Some(4200.0),
+        "a viewer's opening a second or more until usable gave the figure nothing"
+    );
+    let count = "1 openings in the last hour, chord or ask to its list drawn and its keys \
+                 taken, and 3 viewer's command lines that took a second or more, timed \
+                 with them";
+    let said = "a viewer's line that took a second or more until usable, told so or by the \
+                earliest its line says, is a hang of the shell's whoever opened the \
+                launcher, so it is timed in this figure beside his chord's";
+    assert!(
+        usable.behind[0] == count && usable.behind.iter().any(|line| line == said),
+        "the usable figure doesn't count the viewer's hangs it is taken over, or doesn't \
+         say it timed them: {:?}",
+        usable.behind
+    );
+}
+
+// His chord's openings on screen and never said usable must show beside
+// whole viewer's lines: a viewer's line the reader couldn't read is none
+// of those that said whether one of his chord's could be used.
+#[test]
+fn his_chords_openings_that_never_said_usable_show_beside_a_viewers_lines() {
+    let (chord, viewer) = (frame(""), frame(", over swayimg"));
+    let lines = journal(&[
+        &chord,
+        "presented 20 ms from the chord",
+        &chord,
+        "presented 21 ms from the chord",
+        &chord,
+        "presented 22 ms from the chord",
+        &viewer,
+        "presented 50 ms from the chord",
+        "usable 40 ms from the chord, its longest stall 0 ms",
+        &viewer,
+        "presented 51 ms from the chord",
+        "not usable 500 ms from the chord, and then some other words",
+        &viewer,
+        "presented 52 ms from the chord",
+        "usable 70000 ms from the chord, its longest stall 0 ms",
+    ]);
+    let read = crate::launcher::from(Some(0), &lines, "");
+    assert_eq!(
+        (
+            read.opens.len(),
+            read.viewer_shown.len(),
+            read.viewer_unread
+        ),
+        (3, 3, 2),
+        "a viewer's line on screen was counted as his chord's, or one the reader couldn't \
+         read wasn't counted as a viewer's"
+    );
+    let said = "3 openings were on screen, and only 0 said whether they could be used";
+    let usable = usable_of(&read);
+    assert!(
+        usable.behind.iter().any(|line| line == said),
+        "a viewer's lines hid that his chord's openings never said whether they could be \
+         used: {:?}",
+        usable.behind
+    );
+}
+
+// The launcher writes an opening's line on screen as niri answers and
+// its usable line at a tick of its own watch, so under a hang niri's
+// answer may come after: it is the viewer's all the same.
+#[test]
+fn a_viewers_line_on_screen_after_its_usable_line_is_still_the_viewers() {
+    let viewer = frame(", over swayimg");
+    let both = [
+        &viewer,
+        "usable 40 ms from the chord, its longest stall 0 ms",
+        "presented 300 ms from the chord",
+    ];
+    let read = crate::launcher::from(Some(0), &journal(&both), "");
+    assert_eq!(
+        (&read.viewer_shown[..], &read.viewer[..], read.over_viewer),
+        (&[300.0][..], &[40.0][..], None),
+        "a viewer's line on screen written after its usable line was counted as his \
+         chord's, or the frame's word outlived its two lines"
+    );
+}
+
+// One shut before niri presented it writes no line on screen, so the
+// frame's word waits for one: his chord's own frame ends it.
+#[test]
+fn a_viewers_opening_shut_before_it_was_on_screen_leaves_his_chords_lines_his() {
+    let (chord, viewer) = (frame(""), frame(", over swayimg"));
+    let lines = journal(&[
+        &viewer,
+        "not usable 300 ms from the chord, its longest stall 0 ms, closed first",
+        &chord,
+        "presented 20 ms from the chord",
+        "usable 21 ms from the chord, its longest stall 0 ms",
+    ]);
+    let read = crate::launcher::from(Some(0), &lines, "");
+    let opens: Vec<f64> = read.opens.iter().map(|(_, ms)| *ms).collect();
+    assert_eq!(
+        (&opens[..], read.viewer_shown.len(), &read.usable[..]),
+        (&[20.0][..], 0, &[21.0][..]),
+        "a viewer's word, kept for a line on screen that never came, took his chord's"
+    );
+    assert_eq!(
+        (read.viewer_untold, read.untold.len()),
+        (1, 0),
+        "the viewer's shut line was counted as his chord's"
+    );
+}
+
+// A frame's word of a viewer lapses for a line on screen a minute on,
+// and ends at a frame's line that can't say what it was opened over;
+// the figure on screen says so as the usable one does.
+#[test]
+fn a_viewers_word_lapses_for_a_line_on_screen_and_ends_at_a_frame_that_cant_say() {
+    let line = |at: f64, said: &str| format!("{at} main quickshell[1]: launcher: opening {said}\n");
+    let viewer = frame(", over mpv");
+    let lines = [
+        line(1.0, &viewer),
+        line(62.0, "presented 44 ms from the chord"),
+        line(100.0, &viewer),
+        line(
+            100.5,
+            "took 52 ms to its frame, 9 ms working (searching 4), over mpv",
+        ),
+        line(101.0, "presented 45 ms from the chord"),
+        line(101.2, "usable 20 ms from the chord"),
+    ]
+    .concat();
+    let read = crate::launcher::from(Some(0), &lines, "");
+    let opens: Vec<f64> = read.opens.iter().map(|(_, ms)| *ms).collect();
+    assert_eq!(
+        (&opens[..], read.viewer_shown.len(), &read.usable[..]),
+        (&[44.0, 45.0][..], 0, &[20.0][..]),
+        "a frame's word of a viewer held for a line on screen a minute on, or past a \
+         frame's line that names no rows made"
+    );
+    let said = "1 of the lines of an opening's first frame named no rows made, so none \
+                could say whether its opening was a viewer's, and each was read as his \
+                chord's: the launcher's words there may have changed";
+    let shown = figure_of(&read, "launcher open ms p99");
+    assert!(
+        shown.behind.iter().any(|line| line == said),
+        "the figure on screen doesn't say a frame's line couldn't tell: {:?}",
+        shown.behind
+    );
+}
+
+// A viewer's time past the longest an opening is counted as taking was
+// cut to it with no word, the cut time given as one measured.
+#[test]
+fn a_viewers_time_past_the_longest_is_read_as_that_and_said() {
+    let viewer = frame(", over mpv");
+    let lines = journal(&[
+        &viewer,
+        "presented 70000 ms from the chord",
+        "not usable 90000 ms from the chord, its longest stall 0 ms; not usable before \
+         80000 ms",
+    ]);
+    let read = crate::launcher::from(Some(0), &lines, "");
+    let over = ", 1 of them saying a time past 60 s, a hang's or a stepped clock's, each \
+                read as that";
+    let shown = figure_of(&read, "launcher open ms p99");
+    assert_eq!(
+        shown.behind[1..],
+        [format!(
+            "1 more were a viewer's command line, not his chord's, and are counted apart, \
+             held to no bar here: the slowest on screen in 60000 ms{over}"
+        )],
+        "a viewer's time on screen past the longest was cut to it with no word"
+    );
+    let late = format!(
+        "1 of those were never told usable and could have been no sooner than their lines \
+         say, the latest 60000 ms{over}"
+    );
+    let usable = usable_of(&read);
+    assert!(
+        usable.now == Some(60000.0) && usable.behind.contains(&late),
+        "a viewer's earliest time past the longest was cut to it with no word, or gave \
+         the figure nothing: {:?}",
+        usable.behind
     );
 }

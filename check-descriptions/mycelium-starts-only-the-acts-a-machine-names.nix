@@ -6,5 +6,5 @@
   systemctl the system links and no path of the store; the one polkit rule speaking of an
   act's unit names the machine's account and those units alone; and an act with no account,
   an account sudoers would read as more than one, a name mycelium wouldn't take or a command
-  outside the store is refused
+  outside the store is refused, while an account named with a dot is taken
 ''

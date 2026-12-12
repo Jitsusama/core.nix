@@ -40,6 +40,7 @@ use crate::language;
 use crate::verbs;
 
 mod caret;
+mod changing;
 mod command;
 mod ending;
 mod history;
@@ -387,6 +388,9 @@ pub enum Does {
     /// What the look he came to the cell shown for points at is
     /// opened, as his editor's `gx` opens what is under its cursor.
     Opens,
+    /// The line says which cell is shown and how far down its lines
+    /// his cursor is, as his editor's Ctrl+G says it of a buffer.
+    Names,
     /// A selection of the finder's rows begins at its choice.
     Pick,
     /// The rows of the finder's list last selected are selected
@@ -649,6 +653,9 @@ pub struct Modes {
     /// read only while it's the pair's first key (modes/yanking.rs),
     /// or the count typed before a register's mark while that waits.
     yank: yanking::Waiting,
+    /// The operator that waits with it: `y`, or one that would
+    /// change what it works on (modes/changing.rs).
+    operator: char,
     /// The register named after its mark, while a copy's key is
     /// waited for (modes/registered.rs).
     register: Option<char>,
@@ -689,6 +696,7 @@ impl Default for Modes {
             caret: caret::Caret::default(),
             flash: None,
             yank: (None, None),
+            operator: 'y',
             register: None,
             ending: None,
             escape: Escape::Window,
@@ -1387,6 +1395,9 @@ impl Modes {
             // And its pair for what is under the cursor, which here
             // is what the cell shown points him at.
             (Some('g'), KeyCode::Char('x')) if plain => vec![Does::Opens],
+            // His editor's key for which file he is in: no bar need
+            // name the cell for him to know it.
+            (None, KeyCode::Char('g')) if controlled(key) => vec![Does::Names],
             // Every key of Vim's that begins typing on a line types
             // here, since a cell has one place to type (`types`).
             _ if self.types(first, key) => self.gives(key.code, now),
@@ -1459,10 +1470,10 @@ impl Modes {
                 self.note = Some(parts(&["q does nothing", ":q closes"]));
                 vec![]
             }
-            _ => {
+            _ => self.changing(first, key, now).unwrap_or_else(|| {
                 self.note = Some(self.not_here(&named(key)));
                 vec![]
-            }
+            }),
         }
     }
 
@@ -1813,6 +1824,11 @@ fn placed(at: Option<Put>, count: Option<u32>) -> Vec<Does> {
     (line.into_iter().chain(at.map(Move::Put)))
         .map(Does::Scroll)
         .collect()
+}
+
+/// Whether `key` is pressed with Control held and nothing else.
+fn controlled(key: &KeyEvent) -> bool {
+    key.modifiers == KeyModifiers::CONTROL
 }
 
 /// Where a key that moves normal's view moves it, as Vim's own do,
@@ -2735,9 +2751,9 @@ mod tests {
         assert_eq!(modes.note, None, "the note outlived the count it said");
         // A key's own note takes its place and says nothing of them.
         modes.stand_on_the_counts(&counts);
-        modes.take(&letter('x'), pi(), Instant::now());
+        modes.take(&letter('p'), pi(), Instant::now());
         modes.counted();
-        assert_eq!(noted(&modes)[..2], ["x not here", "i types"]);
+        assert_eq!(noted(&modes)[..2], ["p not here", "i types"]);
         // Nor does a note the window stands on the cell after it.
         let mut modes = normal();
         modes.stand_on_the_counts(&counts);
@@ -4247,8 +4263,8 @@ mod tests {
         let mut modes = normal();
         pressed(&mut modes, &[letter('q')]);
         assert_eq!(noted(&modes), ["q does nothing", ":q closes"]);
-        pressed(&mut modes, &[letter('x')]);
-        assert_eq!(noted(&modes), ["x not here", "i types", ":q closes"]);
+        pressed(&mut modes, &[letter('p')]);
+        assert_eq!(noted(&modes), ["p not here", "i types", ":q closes"]);
         pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
         assert_eq!(modes.note, None);
     }

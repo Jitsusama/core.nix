@@ -10,7 +10,12 @@
 # `list` reads a folder whose files each hold a path in quotes, as the list
 # of them. `counts` reads one whose files each hold a set of one path and how
 # many times it waits, above 0, and `points` one whose files each hold a set
-# of one name and the points it waits on, each as one set of them all. Each
+# of one name and the points it waits on, each as one set of them all.
+# `dated` reads one whose files each hold a set of one path and its row: how
+# many `lines` of it wait, above 0, the `head` that lowers them, on one
+# line and with no tab, and the day they're gone `by`, as YYYY-MM-DD, and
+# nothing more; whether that day is one of the calendar and whether it has
+# passed are its rule's to say. Each
 # refuses a file named for another entry, or holding another kind, saying
 # which, as it does anything in the folder but its note and its entries, and
 # the list's old file come back beside the folder, as a rebase keeping a
@@ -88,5 +93,22 @@ in
 
   points = ofOne "a list of points" (
     points: builtins.isList points && points != [ ] && lib.all builtins.isString points
+  );
+
+  dated = ofOne "lines above 0, the head that lowers them and the day they're gone by" (
+    row:
+    builtins.isAttrs row
+    &&
+      lib.attrNames row == [
+        "by"
+        "head"
+        "lines"
+      ]
+    && builtins.isInt row.lines
+    && row.lines > 0
+    && builtins.isString row.head
+    && builtins.match "[^\t\n]+" row.head != null
+    && builtins.isString row.by
+    && builtins.match "[0-9]{4}-[0-9]{2}-[0-9]{2}" row.by != null
   );
 }

@@ -522,7 +522,8 @@ fn follow_windows(windows: &Path, to: &mpsc::Sender<Heard>) {
 /// How long the loop waits at `at` for something to be said: a minute at
 /// most, or less where places are to be kept once the windows are still,
 /// a making owed is held by the floor between them (floor.rs), or a
-/// want's hour, a landing's day or Joel's day ends ([`clock::wait_for`]).
+/// want's hour, a landing's day, a want's ride through its machine's
+/// redial or Joel's day ends ([`clock::wait_for`]).
 fn wait((still, floor): (&Still, &Floor), inputs: &Inputs, at: Instant) -> Duration {
     let now = clock::now_ms();
     let ms = i64::try_from(now).unwrap_or(i64::MAX);
@@ -531,6 +532,7 @@ fn wait((still, floor): (&Still, &Floor), inputs: &Inputs, at: Instant) -> Durat
         &[
             inputs.put_off.wait(now),
             inputs.landed_due(ms),
+            inputs.rides_end(ms),
             clock::day_ends_in(ms),
         ],
     )
