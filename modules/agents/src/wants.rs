@@ -839,6 +839,98 @@ mod tests {
         served_at(sessions, &PutOff::default(), 0)
     }
 
+    /// A running session whose presence leads with `lead` and says
+    /// `standing` as everything it has standing, as the harness lists
+    /// it: each want with whether it is the person's, then its senses.
+    fn asking_all(address: &str, lead: &Value, standing: &[Value]) -> Value {
+        let mut session = asking(address, "running", lead);
+        session["presence"]["wanting"] = json!(standing);
+        session
+    }
+
+    /// A want as a presence lists it standing, the person's or not.
+    fn standing(want: &Value, for_person: bool) -> Value {
+        let mut one = want.clone();
+        one["forPerson"] = json!(for_person);
+        one
+    }
+
+    /// A session with a question standing put up a look that asks, twenty
+    /// minutes on: its presence still led with the question, the one
+    /// record served for it was the question's, and the bell, which rings
+    /// once for each want it knows, never rang for the look (Joel's
+    /// desktop, 2026-12-12, 01:26 UTC: he made eleven trips to a session
+    /// that had asked him and been silent). Each thing it asks him beside
+    /// the first is served on its record, known by itself, so each rings
+    /// for itself: never its orchestrator's, an action, a secret's ask or
+    /// what it only wants word of from outside.
+    #[test]
+    fn what_a_session_asks_beside_its_first_is_served_each_known_by_itself() {
+        let question = json!({"id": "question@2026-12-12T01:06:10.000Z", "kind": "question",
+            "said": "which tide?", "since": "2026-12-12T01:06:10.000Z"});
+        let look = json!({"id": "approval@2026-12-12T01:26:11.000Z", "kind": "approval",
+            "said": "Look: the chart", "since": "2026-12-12T01:26:11.000Z",
+            "ask": {"choices": [{"value": "Keep It"}, {"value": "Roll It Back"}]}});
+        let stuck = json!({"id": "blocked@2026-12-12T01:30:00.000Z", "kind": "blocked",
+            "said": "no road on", "since": "2026-12-12T01:30:00.000Z"});
+        let of_kind = |kind: &str| {
+            json!({"id": format!("{kind}@2026-12-12T01:10:00.000Z"),
+            "kind": kind, "said": "not his", "since": "2026-12-12T01:10:00.000Z"})
+        };
+        let all = [
+            standing(&question, true),
+            standing(&of_kind("question"), false),
+            standing(&of_kind("action"), true),
+            standing(&of_kind("secret-ask"), true),
+            standing(&look, true),
+            standing(&stuck, true),
+            json!({"unit": "changes/github.com/o/r/1", "id": "s1"}),
+        ];
+        let mut put_off = PutOff::default();
+        let wants = served_at(&[asking_all("SKIFF", &question, &all)], &put_off, 0);
+        let known: Vec<&Value> = wants.iter().map(|one| &one["known"]).collect();
+        assert_eq!(
+            known,
+            [&json!("SKIFF question@2026-12-12T01:06:10.000Z")],
+            "a session is one record still, the one its presence leads with"
+        );
+        assert_eq!(
+            wants[0]["also"],
+            json!([{"wants": "approval", "said": "Look: the chart", "whole": "",
+                "withheld": false, "since": "2026-12-12T01:26:11.000Z",
+                "answers": {"want": "approval@2026-12-12T01:26:11.000Z", "own": false,
+                    "choices": [
+                        {"value": "Keep It", "label": "Keep It", "description": "",
+                            "recommended": false},
+                        {"value": "Roll It Back", "label": "Roll It Back", "description": "",
+                            "recommended": false}]},
+                "rings": true, "putOff": false,
+                "known": "SKIFF approval@2026-12-12T01:26:11.000Z"},
+                {"wants": "blocked", "said": "no road on", "whole": "", "withheld": false,
+                "since": "2026-12-12T01:30:00.000Z", "answers": null, "rings": false,
+                "putOff": false, "known": "SKIFF blocked@2026-12-12T01:30:00.000Z"}]),
+            "what else it asks him isn't served beside its first, each as its first is, \
+             the oldest first, and nothing that isn't his to answer"
+        );
+        put_off.put("SKIFF approval@2026-12-12T01:26:11.000Z", 1_000);
+        let later = served_at(&[asking_all("SKIFF", &question, &all)], &put_off, 2_000);
+        assert_eq!(
+            (
+                &later[0]["rings"],
+                &later[0]["also"][0]["rings"],
+                &later[0]["also"][0]["putOff"]
+            ),
+            (&json!(true), &json!(false), &json!(true)),
+            "one of them put off rings for nothing and says so, its session's first as it was"
+        );
+        let alone = served(&[asking("KELP", "running", &question)]);
+        assert_eq!(
+            alone[0]["also"],
+            json!([]),
+            "a presence that lists nothing standing, as an older harness's, asks its first alone"
+        );
+    }
+
     /// Each want record's session and the whole question it serves, "?"
     /// where it serves none as words.
     fn wholes(wants: &[Value]) -> Vec<(&str, &str)> {
@@ -1122,7 +1214,7 @@ mod tests {
                 "title": "BUOY Quest", "asked": "BUOY Quest", "wants": "approval", "said": "",
                 "whole": "", "withheld": false, "since": "2026-11-13T04:00:00Z",
                 "parked": true, "answers": null, "rings": true, "putOff": false,
-                "known": "BUOY approval 2026-11-13T04:00:00Z"}),
+                "known": "BUOY approval 2026-11-13T04:00:00Z", "also": []}),
             "one asking nothing in words is named by its session, and offers no answers"
         );
         assert_eq!(
