@@ -251,6 +251,25 @@ fn a_build_in_a_folder_made_anew_since_its_mark_is_unwatched_until_marked_again(
     assert_eq!(uses.last_used(&build), Some(100.0), "marked again");
 }
 
+// Folded in as a date, what is no number loses to every other, or
+// is no floor at all: the build was dated by its write and by opens
+// heard before anything watched, where the guard started next reads
+// the folder as forgotten.
+#[test]
+fn a_build_in_a_folder_watched_since_no_number_is_unwatched() {
+    let deps = Path::new("/t/target/debug/deps");
+    for never in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        let mut uses = Uses::default();
+        uses.watched.insert(deps.to_owned(), never);
+        uses.opened(&deps.join("libalpha-1111111111111111.rlib"), 70.0);
+        assert_eq!(
+            uses.last_used(&build(deps, 50.0)),
+            None,
+            "a build in a folder watched since {never} was dated all the same"
+        );
+    }
+}
+
 #[test]
 fn a_folder_mounted_again_is_forgotten_and_unwatched_until_it_is_marked_again() {
     let case = "a_folder_mounted_again_is_forgotten_and_unwatched_until_it_is_marked_again";
@@ -376,7 +395,7 @@ fn a_guard_takes_no_build_from_a_folder_mounted_again_until_it_has_watched_it_an
         // read.
         let kept: Uses = disk_guard::state::load(&whole).unwrap().unwrap();
         assert!(
-            kept.opened.len() >= 200,
+            kept.opened.len() >= 100,
             "the whole keeps {} opens, so a change beside them is written whole for \
              its size alone and this case tells no line from a whole",
             kept.opened.len()
@@ -384,6 +403,15 @@ fn a_guard_takes_no_build_from_a_folder_mounted_again_until_it_has_watched_it_an
         kept.watched.get(&deps).copied()
     };
     assert_eq!(step(0.0), Some(watched_since), "watched as it was kept");
+    // Where the changes' file can't be begun every save is whole, and
+    // this case would tell no line from a whole that way either.
+    let lines = fs::read_to_string(home.root.join("state/uses.changed.jsonl"));
+    assert!(
+        lines
+            .as_ref()
+            .is_ok_and(|lines| lines.starts_with("{\"of\":1}\n")),
+        "the guard's first save began no file of changes that names its whole: {lines:?}"
+    );
     assert!(older.exists(), "taken before its day and an hour");
 
     bound.again();

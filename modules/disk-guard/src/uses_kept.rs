@@ -226,7 +226,9 @@ pub struct Kept {
     saved: Uses,
     /// The highest count either file names, so the next whole's is
     /// neither's: changes left behind by a write that failed halfway
-    /// never name the whole written after them.
+    /// never name the whole written after them. That lapses at the
+    /// last number, where the next whole is numbered one whatever the
+    /// other file names: only files written by hand reach it.
     count: u64,
     /// Whether the next save writes the whole whatever changed: the
     /// changes' file isn't there to take a line, or can't be trusted
@@ -235,10 +237,11 @@ pub struct Kept {
     /// Whether the changes' file couldn't be begun after the last
     /// whole that landed: each change is written whole until it can be.
     refused: bool,
-    /// Whether that refusal was said and its end not yet. Apart from
-    /// `refused`, which a whole that doesn't land takes back so it is
-    /// owed plainly: a refusal is one, and said once, through it.
-    told: bool,
+    /// Why, as that refusal was said, its end not yet said. Apart
+    /// from `refused`, which a whole that doesn't land takes back so
+    /// it is owed plainly: a refusal is one, and said once, through
+    /// it, and again only where its reason is another.
+    told: Option<String>,
     tells: Tells,
     whole_bytes: u64,
     /// The bytes of the lines of changes, less the first that names the
@@ -313,7 +316,7 @@ fn read_between(state: &Path, tells: Tells, between: impl FnOnce()) -> (Uses, Ke
         count: kept.whole.max(read.of),
         owed: !found || !read.sound,
         refused: false,
-        told: false,
+        told: None,
         tells,
         whole_bytes,
         changed_bytes: read.bytes,
@@ -355,11 +358,18 @@ fn changes(text: &[u8], whole: u64, uses: &mut Uses, tells: &Tells) -> Read {
         .and_then(|line| serde_json::from_slice::<Of>(line).ok())
         .map_or(0, |of| of.of);
     if of != whole || of == 0 {
-        tells.say(format_args!(
-            "what changed of what uses each source names whole {of} and the whole kept \
-             is {whole}, zero being none that reads or names itself, so the changes are \
-             left unread"
-        ));
+        // Changes that name a whole before the one kept were begun
+        // before it landed: between a command's two reads beside a
+        // running guard, or as a guard stopped or was refused before
+        // it began them again. The whole holds them and nothing is
+        // wrong, so nothing is said.
+        if of == 0 || of > whole {
+            tells.say(format_args!(
+                "what changed of what uses each source names whole {of} and the whole \
+                 kept is {whole}, zero being none that reads or names itself, so the \
+                 changes are left unread"
+            ));
+        }
         return unsound(of);
     }
     let lines: Vec<&[u8]> = lines.filter(|line| !line.is_empty()).collect();
@@ -390,6 +400,15 @@ fn changes(text: &[u8], whole: u64, uses: &mut Uses, tells: &Tells) -> Read {
         tells.say(format_args!(
             "what changed of what uses each source ends without its newline, as a file \
              cut while it was written does, so the whole is written next"
+        ));
+    }
+    // Said as every other read that owes the whole is, so the log
+    // shows an earlier guard's line was found and closed.
+    if distrusts {
+        tells.say(format_args!(
+            "a line of what changed of what uses each source stops a folder counting \
+             as watched, as a guard from before none waited as a line could leave, so \
+             the whole is written next"
         ));
     }
     Read {
@@ -458,7 +477,10 @@ impl Kept {
     /// end is said once too, or nothing would say when megabytes
     /// stopped being written at each change; what was said is kept
     /// apart, so a whole that doesn't land between the two neither
-    /// says the refusal again nor leaves its end unsaid.
+    /// says the refusal again nor leaves its end unsaid. Both are
+    /// said within one guard's life: nothing on disk carries what
+    /// was said, so a guard started while a refusal lasts says it
+    /// again, and one started after its end says nothing of it.
     fn writes_whole(&mut self, wall: f64) -> io::Result<()> {
         // A count at its last number, as only a file written by hand
         // names, begins again at one: zero is the number that means
@@ -476,20 +498,20 @@ impl Kept {
         self.whole_bytes = fs::metadata(&self.whole).map_or(0, |meta| meta.len());
         self.changed_bytes = 0;
         self.whole_at = wall;
-        let begun = self.begins();
-        match (&begun, self.told) {
-            (Err(error), false) => self.tells.say(format_args!(
+        let begun = self.begins().map_err(|error| error.to_string());
+        match (&begun, &self.told) {
+            (Err(error), told) if told.as_ref() != Some(error) => self.tells.say(format_args!(
                 "beginning what changed of what uses each source again: {error}; each \
                  change is written whole until it can be"
             )),
-            (Ok(()), true) => self.tells.say(format_args!(
+            (Ok(()), Some(_)) => self.tells.say(format_args!(
                 "what changed of what uses each source is begun again, and each change \
                  is kept as a line once more"
             )),
             _ => {}
         }
         self.refused = begun.is_err();
-        self.told = self.refused;
+        self.told = begun.err();
         self.owed = self.refused;
         Ok(())
     }

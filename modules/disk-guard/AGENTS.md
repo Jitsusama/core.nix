@@ -843,16 +843,20 @@ or launchd, and [`home.nix`][2] the account's.
   next, five minutes on at most while saves land, since a guard that
   read the folder as still watched would take a build nothing heard as
   unopened. A line that says such a change, as a guard from before that
-  rule could leave, owes the whole as it is read. A whole is numbered,
-  and the lines name the whole they were
+  rule could leave, owes the whole as it is read, and that is said. A
+  whole is numbered, and the lines name the whole they were
   made since: lines beside another whole are left unread, and a line
   torn as it was written, or a file that doesn't end with a line's end,
   is read as far as it's sound, with one line said in the log and the
-  whole written at the next save, never a reason not to start. The
+  whole written at the next save, never a reason not to start. Lines
+  that name a whole before the one kept are said nowhere: that whole
+  holds them, as where it landed between a command's two reads. The
   lines' file is begun beside itself and moved into place, so none ever
   stands without its first line; where it can't be begun that is said
-  once, each change is written whole until it can, and that it could
-  again is said once. It marks each
+  once, and again where the reason changes, each change is written
+  whole until it can, and that it could again is said once. Both are
+  said in one guard's life: one started while it can't be begun says
+  so again, and one started after says nothing of it. It marks each
   quest's `tmp/` and the
   folders right in it too, then each quest's own folder and the folders
   right in it, filing what opens there under the entry a survey offers, so

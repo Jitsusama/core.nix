@@ -101,7 +101,11 @@ fn a_whole_that_fails_within_a_refusal_neither_says_it_again_nor_hides_its_end()
         fs::remove_file(&making).unwrap();
     };
     fails(&mut kept, LIB0, 400.0);
-    kept.save(&uses, 405.0).unwrap();
+    assert_eq!(
+        kept.save(&uses, 405.0).unwrap(),
+        Saved::Whole,
+        "the whole that failed wasn't written at the next save"
+    );
     let lasting = told();
     assert_eq!(
         lasting.len(),
@@ -110,7 +114,11 @@ fn a_whole_that_fails_within_a_refusal_neither_says_it_again_nor_hides_its_end()
     );
     fails(&mut kept, LIB1, 700.0);
     fs::remove_dir(&path).unwrap();
-    kept.save(&uses, 705.0).unwrap();
+    assert_eq!(
+        kept.save(&uses, 705.0).unwrap(),
+        Saved::Whole,
+        "the whole that failed wasn't written once the refusal ended"
+    );
     let ended = told();
     assert_eq!(
         ended.len(),
@@ -123,42 +131,125 @@ fn a_whole_that_fails_within_a_refusal_neither_says_it_again_nor_hides_its_end()
     );
 }
 
+// Nothing on disk carries what a guard said, so each says a refusal
+// the once in its own life: one started while it lasts says it again,
+// with what it couldn't read, and one started after its end, over a
+// state that reads, says nothing of it.
+#[test]
+fn a_guard_started_within_a_refusal_says_it_again_and_one_after_its_end_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let (uses, mut kept) = kept_whole(dir.path());
+    let path = dir.path().join(CHANGED);
+    fs::remove_file(&path).unwrap();
+    fs::create_dir(&path).unwrap();
+    opened(&uses, LIB0, 9.0);
+    kept.save(&uses, 400.0).unwrap_err();
+    let (next, mut kept, said) = started_heard(dir.path());
+    let told = || said.lock().unwrap().clone();
+    assert_eq!(told().len(), 1, "a start over a refusal: {:?}", told());
+    assert!(
+        told()[0].starts_with("reading what changed of what uses each source: "),
+        "a changes' file that can't be read isn't said as that: {:?}",
+        told()
+    );
+    opened(&next, LIB1, 9.5);
+    assert_eq!(kept.save(&next, 700.0).unwrap(), Saved::Whole, "no whole");
+    assert!(
+        told().len() == 2 && told()[1].contains("written whole until it can be"),
+        "a guard started within a refusal didn't say it the once: {:?}",
+        told()
+    );
+    fs::remove_dir(&path).unwrap();
+    opened(&next, LIB2, 9.7);
+    assert_eq!(kept.save(&next, 1_000.0).unwrap(), Saved::Whole, "no whole");
+    assert!(
+        told().len() == 3 && told()[2].contains("kept as a line once more"),
+        "the guard that said a refusal didn't say its end: {:?}",
+        told()
+    );
+    let (_, _, after) = started_heard(dir.path());
+    assert_eq!(
+        *after.lock().unwrap(),
+        Vec::<String>::new(),
+        "a guard started after a refusal's end, over a state that reads, said something"
+    );
+}
+
+// A refusal held to its first reason hid that the disk had filled
+// behind a folder cleared by hand.
+#[test]
+fn a_refusal_whose_reason_changes_is_said_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let (uses, mut kept, said) = started_heard(dir.path());
+    busy(&uses);
+    fs::create_dir(dir.path().join(CHANGED)).unwrap();
+    // Refused first where the file is made beside its name, at a
+    // link to nowhere, which the write that fails takes away: the
+    // next is refused at the folder in its name's place.
+    let making = dir.path().join(".writing");
+    fs::create_dir(&making).unwrap();
+    let beside = format!("{CHANGED}.{}.new", std::process::id());
+    std::os::unix::fs::symlink("/nowhere/at/all", making.join(beside)).unwrap();
+    kept.save(&uses, 100.0).unwrap();
+    opened(&uses, LIB0, 9.0);
+    assert_eq!(kept.save(&uses, 400.0).unwrap(), Saved::Whole, "no whole");
+    let said = said.lock().unwrap().clone();
+    assert_eq!(said.len(), 2, "one line a reason: {said:?}");
+    assert_ne!(said[0], said[1], "the case's two refusals read the same");
+}
+
 /// What one mangling does to the two files in a guard's state.
 type Mangled = fn(&Path);
 
+// One line each, with the files left as a guard leaves them: a whole
+// that won't read has changes beside it that then name another, and
+// a line torn as it was written has no newline.
 #[test]
-fn what_a_start_leaves_unread_is_said_in_one_line() {
-    let cases: [(&str, Mangled); 4] = [
-        ("which starts afresh", |state| {
-            fs::write(state.join(WHOLE), "{").unwrap();
-            fs::remove_file(state.join(CHANGED)).unwrap();
-        }),
-        ("ends without its newline", |state| {
+fn what_a_start_leaves_unread_is_said_a_line_each() {
+    let cases: [(&[&str], Mangled); 5] = [
+        (
+            &[
+                "which starts afresh",
+                "names whole 1 and the whole kept is 0",
+            ],
+            |state| fs::write(state.join(WHOLE), "{").unwrap(),
+        ),
+        (&["ends without its newline"], |state| {
             let text = fs::read(state.join(CHANGED)).unwrap();
             fs::write(state.join(CHANGED), &text[..text.len() - 1]).unwrap();
         }),
-        ("and the 0 after it are dropped", |state| {
+        (&["and the 0 after it are dropped"], |state| {
             let mut text = fs::read(state.join(CHANGED)).unwrap();
-            text.extend(b"{\"opened\":\n");
+            text.extend(b"{\"opened\":");
             fs::write(state.join(CHANGED), text).unwrap();
         }),
-        ("names whole 7 and the whole kept is 1", |state| {
+        (&["names whole 7 and the whole kept is 1"], |state| {
             fs::write(state.join(CHANGED), "{\"of\":7}\n").unwrap();
+        }),
+        (&["stops a folder counting as watched"], |state| {
+            let mut text = fs::read(state.join(CHANGED)).unwrap();
+            text.extend(b"{\"watched\":{\"/t/a\":null}}\n");
+            fs::write(state.join(CHANGED), text).unwrap();
         }),
     ];
     for (says, mangled) in cases {
         let dir = tempfile::tempdir().unwrap();
-        let (uses, mut kept) = kept_whole(dir.path());
+        let (uses, mut kept) = started(dir.path());
+        busy(&uses);
+        uses.lock().unwrap().watching(Path::new("/t/a"), 1.0);
+        kept.save(&uses, 100.0).unwrap();
         opened(&uses, LIB0, 9.0);
-        kept.save(&uses, 400.0).unwrap();
+        assert_eq!(kept.save(&uses, 400.0).unwrap(), Saved::Changes, "no line");
         mangled(dir.path());
         let (_, _, said) = started_heard(dir.path());
         let said = said.lock().unwrap().clone();
-        assert_eq!(said.len(), 1, "not one line for what {says}: {said:?}");
-        assert!(
-            said[0].contains(says),
-            "the line doesn't say what it leaves unread, {says}: {said:?}"
-        );
+        assert_eq!(said.len(), says.len(), "for what {says:?}: {said:?}");
+        for (said, says) in said.iter().zip(says) {
+            assert!(
+                said.contains(says),
+                "a line doesn't say what it leaves unread, {says}: {said}"
+            );
+        }
     }
 }
 
@@ -172,7 +263,7 @@ fn a_whole_landing_between_a_readers_two_reads_leaves_it_short_of_nothing() {
     let (uses, mut kept) = kept_whole(dir.path());
     opened(&uses, LIB0, 9.0);
     assert_eq!(kept.save(&uses, 400.0).unwrap(), Saved::Changes, "no line");
-    let (tells, _) = heard();
+    let (tells, said) = heard();
     let (read, _) = read_between(dir.path(), tells, || {
         assert_eq!(
             kept.save(&uses, 100.0 + WHOLE_EVERY).unwrap(),
@@ -184,6 +275,13 @@ fn a_whole_landing_between_a_readers_two_reads_leaves_it_short_of_nothing() {
         read,
         *uses.lock().unwrap(),
         "a reader whose two reads a whole landed between read other than the guard holds"
+    );
+    // Said, it went to the standard error of a command run beside a
+    // healthy guard, and read as damage where nothing is wrong.
+    assert_eq!(
+        *said.lock().unwrap(),
+        Vec::<String>::new(),
+        "changes that name the whole before the one kept, which holds them, were said"
     );
 }
 
@@ -337,11 +435,49 @@ fn a_count_at_its_last_number_begins_again_at_one() {
     );
 }
 
+// The count reaches its last number from the changes' first line
+// alone, beside an ordinary whole: the next whole is numbered one,
+// as the one before it was, and the lines after it are read.
+#[test]
+fn changes_that_name_the_last_number_are_left_unread_and_the_next_whole_is_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let (uses, _) = kept_whole(dir.path());
+    let last = format!("{{\"of\":{}}}\n", u64::MAX);
+    fs::write(dir.path().join(CHANGED), last).unwrap();
+    let (next, mut kept, said) = started_heard(dir.path());
+    let said = said.lock().unwrap().clone();
+    assert!(
+        said.len() == 1 && said[0].contains("names whole 18446744073709551615"),
+        "changes that name a later whole than the one kept weren't said: {said:?}"
+    );
+    assert_eq!(
+        *next.lock().unwrap(),
+        *uses.lock().unwrap(),
+        "the whole beside changes that name the last number wasn't read"
+    );
+    opened(&next, LIB0, 9.0);
+    assert_eq!(kept.save(&next, 400.0).unwrap(), Saved::Whole, "no whole");
+    let whole = dir.path().join(WHOLE);
+    let numbered: serde_json::Value = state::load(&whole).unwrap().unwrap();
+    assert_eq!(
+        numbered["whole"].as_u64(),
+        Some(1),
+        "the whole after the last number isn't numbered one"
+    );
+    opened(&next, LIB1, 9.5);
+    assert_eq!(kept.save(&next, 700.0).unwrap(), Saved::Changes, "no line");
+    assert_eq!(
+        read(dir.path()).0,
+        *next.lock().unwrap(),
+        "a line kept after the whole that follows the last number was left unread"
+    );
+}
+
 // Skipped as an open dated by no number is, the folder's earlier date
 // stood on disk: the side that trusts opens heard before it.
 #[test]
 fn a_watched_folder_dated_by_no_number_is_kept_as_forgotten() {
-    for never in [f64::NAN, f64::INFINITY] {
+    for never in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
         let dir = tempfile::tempdir().unwrap();
         let (uses, mut kept) = started(dir.path());
         busy(&uses);
