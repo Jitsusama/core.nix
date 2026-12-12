@@ -1762,6 +1762,9 @@ async fn run_paced(
     } else {
         takeover::Name::Unproved
     };
+    // Laid as this goes, where the link ends before its end is made
+    // and no link holds its machine ([`leaving::Owed`]).
+    let owed = leaving::Owed::to(&store, &other.machine, Housed::of(starting.as_ref()));
     let (claim, mut asked_before) = takeover::claimed_as(&store, &other.machine, name)
         .await
         .map_err(turned_away)?;
@@ -2002,16 +2005,7 @@ async fn run_paced(
         ),
         unheld,
         awaited,
-        housed: if matches!(
-            starting
-                .as_ref()
-                .and_then(|starting| starting.asking.as_ref()),
-            Some(Asking::Dialled)
-        ) {
-            Housed::ApartFromItsNode
-        } else {
-            Housed::InItsNode
-        },
+        housed: owed.end_made(),
         node: starting.map(|starting| starting.node),
         fared: None,
         handed_on,
@@ -4132,7 +4126,7 @@ fn let_in_by_word(store: &impl Store, machine: &str) -> bool {
 /// Whether a link of this machine's own with `machine` stands, as the
 /// store's marks say: one was let in ([`admitted`]) and none has
 /// dropped since ([`End::leave`]). One that a newer link took over
-/// marks its drop before the newer is let in, so the newer stands. A
+/// marks none, and the newer is let in after it, so the newer stands. A
 /// drop stamped at the millisecond the next link was let in reads as
 /// one since, as does any where the clock was set back between the
 /// two, and one stamped ahead of the clock ([`left_now`], where
