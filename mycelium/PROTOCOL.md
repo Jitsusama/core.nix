@@ -9405,9 +9405,9 @@ in order and says each step:
    So is a carry whose sessions' starts the
    machine wouldn't take: the node is asked `"Takes"` once, with each
    session's arrival and the quest's own, and its refusal is said, as
-   `HARBOR's sessions can't start on osprey now: this asks as a fenced
-   agent, so it starts nothing held on a Mac: ...`, before any session
-   is told to carry and end. Asked for the person's own carry, the
+   `HARBOR isn't carried to osprey now: this asks as a fenced agent,
+   so it starts nothing held on a Mac: ...`, before any session is
+   told to carry and end. Asked for the person's own carry, the
    node answers a session's arrival
    from its own machine as the look before a carry of its own does
    (below): refused where the fence it would start in there
@@ -11439,8 +11439,8 @@ session whose arrival it names. It is refused in an order's words,
 for the session whose wait ends last, so a command that orders again
 at the minute it is told is let for every one; or in the words of a
 session's own carry, where the asker's start counts toward that
-session. The command says it as any refused look, `QUEST's sessions
-can't start on tern now: ADDRESS was closed and run again here by 3
+session. The command says it as any refused look, `QUEST isn't
+carried to tern now: ADDRESS was closed and run again here by 3
 failed carries begun within the hour, ...`. So the command that
 carries a quest, which asks the look before it orders, tells none of
 the quest's sessions where one of them is at its count. The node
