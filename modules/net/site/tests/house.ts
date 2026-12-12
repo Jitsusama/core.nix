@@ -1,9 +1,14 @@
-// A made-up house told as net's daemon tells it (modules/net/src/serve.rs):
-// each record is net's own object with its key and kind, a concern's own
-// kind under `concern` and its place worst first under `rank`.
+// The made-up house the tests share, told as net's daemon tells it
+// (modules/net/src/serve.rs): each record is net's own object with its key
+// and kind, a concern's own kind under `concern` and its place worst first
+// under `rank`. It is net.json, the one the live test's stand-in net
+// holds, so the node tests and the browser read the same house.
 
+import { readFileSync } from "node:fs";
 import { Held } from "../../../local-sites/kit/records.ts";
-import type { Watched } from "../model.ts";
+import { houseOf } from "../storeys.ts";
+import { KINDS, type Network, networkOf, type Watched } from "../model.ts";
+import type { Mycelium } from "../mycelium.ts";
 
 interface Told {
   readonly key: string;
@@ -11,150 +16,18 @@ interface Told {
   readonly [field: string]: unknown;
 }
 
-const records: readonly Told[] = [
-  {
-    key: "device:modem",
-    kind: "device",
-    id: "modem",
-    name: "Modem",
-    roles: ["modem"],
-    addresses: ["192.168.100.1"],
-    macs: [],
-    source: "modem",
-    read_at: 1_700_000_100,
-    ports: [{ name: "cable", kind: "coax", link: "up" }],
-    modem: {
-      docsis: "3.1",
-      downstream: [
-        { channel: 16, kind: "sc-qam", power_dbmv: 2.1, snr_db: 38.6, uncorrectable: 878 },
-        { channel: 3, kind: "sc-qam", power_dbmv: 1.5, snr_db: 40.2, uncorrectable: 12 },
-      ],
-      upstream: [{ channel: 1, kind: "atdma", power_dbmv: 44 }],
-    },
-  },
-  {
-    key: "device:eero:1",
-    kind: "device",
-    id: "eero:1",
-    name: "Basement",
-    roles: ["router", "access-point"],
-    addresses: ["192.168.4.1"],
-    macs: ["00:00:5e:00:53:01"],
-    source: "eero",
-    read_at: 1_700_000_000,
-    path: { through: ["modem"], down: { a: "modem", room_mbps: 370, unmeasured: 0 } },
-    radios: [{ name: "5 GHz low", channel: 36, width_mhz: 80, busy_pct: 12, busiest_pct: 40 }],
-  },
-  {
-    key: "device:eero:2",
-    kind: "device",
-    id: "eero:2",
-    name: "Upstairs",
-    roles: ["access-point"],
-    addresses: ["192.168.4.2"],
-    macs: [],
-    source: "eero",
-    path: { through: ["eero:1", "modem"] },
-    radios: [{ name: "2.4 GHz", channel: 6, busy_pct: 55 }],
-  },
-  {
-    key: "device:mac:00:00:5e:00:53:10",
-    kind: "device",
-    id: "mac:00:00:5e:00:53:10",
-    name: "Kitchen Printer",
-    roles: ["client", "printer"],
-    addresses: ["192.168.4.30", "fe80::1"],
-    macs: ["00:00:5e:00:53:10"],
-    source: "eero",
-    path: { through: ["eero:2", "eero:1", "modem"] },
-    speed: { down_mbps: 0.4, up_mbps: 0.1, busiest_down_mbps: 3.2, busiest_down_at: 1_700_000_050 },
-  },
-  // A device net couldn't name is told, and the page says it couldn't read it.
-  { key: "device:mac:00:00:5e:00:53:99", kind: "device", id: "mac:00:00:5e:00:53:99" },
-  {
-    key: "link:eero:1|modem",
-    kind: "link",
-    a: { device: "eero:1", port: "wan" },
-    b: { device: "modem", port: "lan" },
-    medium: "ethernet",
-    speed_mbps: 1000,
-    source: "eero",
-    crossings: 3,
-  },
-  {
-    key: "link:eero:2|eero:1",
-    kind: "link",
-    a: { device: "eero:2" },
-    b: { device: "eero:1", radio: "5 GHz low" },
-    medium: "wifi",
-    speed_mbps: 866,
-    channel: 36,
-    signal_dbm: -61,
-    source: "eero",
-  },
-  {
-    key: "link:mac:00:00:5e:00:53:10|eero:2",
-    kind: "link",
-    a: { device: "mac:00:00:5e:00:53:10" },
-    b: { device: "eero:2", radio: "2.4 GHz" },
-    medium: "wifi",
-    speed_mbps: 72,
-    signal_dbm: -74,
-    source: "eero",
-  },
-  {
-    key: "source:modem",
-    kind: "source",
-    name: "modem",
-    what: "the modem's own status pages",
-    state: "answering",
-    read_at: 1_700_000_200,
-  },
-  {
-    key: "source:eero",
-    kind: "source",
-    name: "eero",
-    what: "eero's own account of the network",
-    state: "answering",
-    read_at: 1_700_000_000,
-  },
-  {
-    key: "internet",
-    kind: "internet",
-    provider: "Example ISP",
-    down_mbps: 369.86,
-    up_mbps: 11.93,
-    measured_at: 1_699_990_000,
-    source: "eero",
-  },
-  // Told in key order, as a watch hears them, which isn't net's worst first.
-  {
-    key: "concern:lost:modem:downstream channel 16",
-    kind: "concern",
-    concern: "lost",
-    device: "modem",
-    on: "downstream channel 16",
-    says: "The modem's downstream channel 16 has lost 878 pieces of data.",
-    rank: 0,
-  },
-  {
-    key: "concern:busy:eero:2:2.4 GHz",
-    kind: "concern",
-    concern: "busy",
-    device: "eero:2",
-    on: "2.4 GHz",
-    says: "Upstairs's 2.4 GHz radio is busy 55% of the time.",
-    rank: 2,
-  },
-  {
-    key: "concern:weak:mac:00:00:5e:00:53:10",
-    kind: "concern",
-    concern: "weak",
-    device: "mac:00:00:5e:00:53:10",
-    says: "Kitchen Printer is heard at -74 dBm.",
-    rank: 1,
-  },
-];
+interface Kept {
+  readonly now: number;
+  readonly kinds: { readonly [kind: string]: readonly Told[] };
+}
+
+const kept: Kept = JSON.parse(readFileSync(new URL("net.json", import.meta.url), "utf8"));
+
+/** Every record of the house, whatever its kind. */
+const records: readonly Told[] = Object.values(kept.kinds).flat();
+
+/** The moment the house's times are told against, in seconds since the epoch. */
+const NOW = kept.now;
 
 /** Each watch told `these` whole, each to its kind's, and the kinds told. */
 function told(these: readonly Told[] = records): {
@@ -176,5 +49,62 @@ function told(these: readonly Told[] = records): {
   return { watched, kinds: new Set(these.map((record) => record.kind)) };
 }
 
+/**
+ * The network `these` records make once every kind has been told, a kind
+ * they hold none of told as empty, which every case expects to be drawn.
+ */
+function networkFrom(these: readonly Told[] = records): Network {
+  const network = networkOf(told(these).watched, new Set(KINDS));
+  if (network === undefined) {
+    throw new Error("every kind was told, so the page draws the house");
+  }
+  return network;
+}
+
+/** The house as the page reads it: its network, its storeys, and no mycelium beside it. */
+function reading(these: readonly Told[] = records, mycelium: Mycelium = { machines: [] }) {
+  const network = networkFrom(these);
+  return { network, house: houseOf(network), mycelium, now: NOW };
+}
+
+/** `these` with the record of `key` changed by `change`, or dropped where it gives none. */
+function changed(
+  key: string,
+  change: (record: Told) => Told | undefined,
+  these: readonly Told[] = records,
+): readonly Told[] {
+  if (!these.some((record) => record.key === key)) {
+    throw new Error(`the house holds no ${key} to change`);
+  }
+  return these.flatMap((record) => (record.key === key ? (change(record) ?? []) : [record]));
+}
+
+/** The first of `these`, which the case's house holds. */
+function first<T>(these: readonly T[]): T {
+  const [one] = these;
+  if (one === undefined) {
+    throw new Error("the case's house holds what it reads first");
+  }
+  return one;
+}
+
+// The house's own, by the ids net gives them.
+const mac = (end: string): string => `mac:00:00:5e:00:53:${end}`;
+const IDS = {
+  upstairs: "eero:3",
+  main: "eero:2",
+  basement: "eero:1",
+  kestrel: mac("20"),
+  printer: mac("10"),
+  display: mac("11"),
+  tern: mac("21"),
+  tv: mac("30"),
+  wren: mac("22"),
+  closet: mac("40"),
+  gull: mac("23"),
+  porch: mac("31"),
+  tablet: mac("32"),
+} as const;
+
 export type { Told };
-export { records, told };
+export { changed, first, IDS, NOW, networkFrom, reading, records, told };

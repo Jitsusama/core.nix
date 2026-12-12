@@ -1,0 +1,153 @@
+// The marks as markup: a storey's windows, a device's signal, a meter and
+// the modem's channels as a strip.
+
+import assert from "node:assert/strict";
+import { test as it } from "node:test";
+import { stripOf } from "../line.ts";
+import { lineIn, meter, signal, stop, storey, strip } from "../marks.ts";
+import type { Lit } from "../outline.ts";
+
+/** Each of `mark`'s shapes of `tag`, by its attributes. */
+function shapes(mark: string, tag: string): { [name: string]: string }[] {
+  return [...mark.matchAll(new RegExp(`<${tag} ([^>]*)/>`, "gu"))].map(([, attributes]) =>
+    Object.fromEntries(
+      [...(attributes ?? "").matchAll(/(?<name>[a-z-]+)="(?<value>[^"]*)"/gu)].map((each) => [
+        each.groups?.["name"] ?? "",
+        each.groups?.["value"] ?? "",
+      ]),
+    ),
+  );
+}
+
+const windows = (mark: string) => shapes(mark, "rect").filter((each) => each["class"] !== "wall");
+const PLAIN = { roof: false, ground: undefined, worth: false } as const;
+
+it("a storey draws a window for each device: lit, lit whole where busy, hollow where faint", () => {
+  const drawn = windows(storey(["busy", "lit", "faint"], PLAIN));
+  assert.deepEqual(
+    drawn.map((each) => [each["class"], each["x"], each["y"], each["height"]]),
+    [
+      ["lit busy", "12.5", "16.5", "11"],
+      ["lit", "20.7", "16.5", "11"],
+      ["faint", "28.9", "16.5", "11"],
+    ],
+  );
+});
+
+it("eight to fourteen devices stand in two rows of seven, as the drawing sets them", () => {
+  const drawn = windows(
+    storey(
+      Array.from({ length: 9 }, (): Lit => "lit"),
+      PLAIN,
+    ),
+  );
+  assert.deepEqual(
+    drawn.map((each) => each["y"]),
+    ["9", "9", "9", "9", "9", "9", "9", "23.5", "23.5"],
+  );
+  assert.equal(drawn[7]?.["x"], "12.5");
+});
+
+it("fifteen devices wrap to a third row of seven, every window inside the walls", () => {
+  const drawn = windows(
+    storey(
+      Array.from({ length: 15 }, (): Lit => "lit"),
+      PLAIN,
+    ),
+  );
+  assert.equal(drawn.length, 15);
+  const rows = [...new Set(drawn.map((each) => each["y"]))];
+  assert.equal(rows.length, 3);
+  assert.equal(drawn.filter((each) => each["y"] === rows[2]).length, 1);
+  for (const each of drawn) {
+    const [top, tall, left] = [Number(each["y"]), Number(each["height"]), Number(each["x"])];
+    // The walls stand from 3 to 41 down and from 7 to 73 across.
+    assert.ok(top > 3 && top + tall < 41, `a window at ${top} of ${tall} left the walls`);
+    assert.ok(left > 7 && left + 5.8 < 73, `a window at ${left} left the walls`);
+    assert.ok(tall >= 3, `a window ${tall} tall can't be told from a line`);
+  }
+});
+
+it("forty devices still stand inside the walls", () => {
+  const drawn = windows(
+    storey(
+      Array.from({ length: 40 }, (): Lit => "lit"),
+      PLAIN,
+    ),
+  );
+  assert.equal(drawn.length, 40);
+  assert.ok(drawn.every((each) => Number(each["y"]) + Number(each["height"]) < 41));
+});
+
+it("the top storey wears the roof, the ground lies where it is told, and gold says worth a look", () => {
+  const bare = storey([], PLAIN);
+  assert.deepEqual(
+    [bare.includes("M1 3 40 -19 79 3"), bare.includes("earth"), bare.includes("worth")],
+    [false, false, false],
+  );
+  const top = storey([], { roof: true, ground: undefined, worth: true });
+  assert.deepEqual([top.includes("M1 3 40 -19 79 3"), top.includes('class="worth"')], [true, true]);
+  assert.ok(storey([], { ...PLAIN, ground: "top" }).includes('d="M0 3h7M73 3h7"'));
+  assert.ok(storey([], { ...PLAIN, ground: "foot" }).includes('d="M0 41h7M73 41h7"'));
+  assert.deepEqual(
+    [lineIn(true).includes("worth"), lineIn(false).includes("worth")],
+    [true, false],
+  );
+});
+
+it("a device's mark lights as many arcs as it is heard by", () => {
+  const lit = (mark: string): number =>
+    shapes(mark, "path").filter((each) => each["class"] === "sig lit").length;
+  assert.deepEqual([signal(0), signal(1), signal(2), signal(3)].map(lit), [0, 1, 2, 3]);
+  assert.notEqual(signal("wired"), signal("resting"));
+  assert.ok(!signal("resting").includes("lit"), "a device at rest was drawn lit");
+});
+
+it("every mark but the strip is hidden from a screen reader, since its row says it", () => {
+  for (const mark of [storey(["lit"], PLAIN), lineIn(true), signal(2), meter(0.5), stop("roof")]) {
+    assert.ok(mark.includes('aria-hidden="true"'), mark);
+  }
+});
+
+it("a meter is filled as far as its share", () => {
+  assert.deepEqual(
+    shapes(meter(0.55), "rect").map((each) => [each["class"], each["width"]]),
+    [
+      ["rail", "60"],
+      ["fill", "33"],
+    ],
+  );
+});
+
+it("a strip draws each channel's bar: the one losing data gold, one with no reading hollow", () => {
+  const channel = (number: number, snrDb: number | undefined) => ({
+    channel: number,
+    kind: "sc-qam",
+    powerDbmv: 2,
+    snrDb,
+    uncorrectable: 0,
+  });
+  const bars = stripOf(
+    [channel(15, 40), channel(16, 38), channel(17, undefined)],
+    "down",
+    new Set([16]),
+  );
+  const drawn = strip(bars, "3 channels down, channel 16 losing data");
+  const rects = shapes(drawn, "rect");
+  assert.deepEqual(
+    rects.map((each) => each["class"]),
+    ["ok", "bad", "none"],
+  );
+  const tall = rects.map((each) => Number(each["height"]));
+  assert.ok((tall[1] ?? 0) > (tall[0] ?? 0), "the channel losing data didn't stand out");
+  assert.ok(
+    (tall[2] ?? 99) < (tall[0] ?? 0),
+    "a channel with no reading stood as tall as one read",
+  );
+  // Every bar stands on the strip's foot, 16 units down.
+  for (const each of rects.slice(0, 2)) {
+    assert.equal(Number(each["y"]) + Number(each["height"]), 16);
+  }
+  assert.ok(drawn.includes('role="img" aria-label="3 channels down, channel 16 losing data"'));
+  assert.ok(drawn.includes("--bars: 3"));
+});

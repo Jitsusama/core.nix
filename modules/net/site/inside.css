@@ -1,0 +1,275 @@
+/* What an opened row holds, loaded after site.css: inside a storey, and
+   inside a device on it, the same grid a step in. One line for marks: each
+   row is a mark, a name, a few words and one figure, the mark on the first
+   line of its words; under them the short pairs of a label and a value,
+   and a device's trace out to the internet. */
+
+.in {
+  position: relative;
+  grid-column: 2 / -1;
+  display: grid;
+  grid-template-columns: 1.75rem fit-content(20rem) minmax(0, 1fr) auto;
+  padding-block-end: var(--items);
+}
+
+.kid {
+  padding-block: 0.3rem;
+  line-height: 1.5rem;
+}
+
+a.kid {
+  cursor: pointer;
+}
+
+.kid .g,
+.hop .g {
+  align-self: start;
+  display: grid;
+  place-items: center start;
+  block-size: 1.5rem;
+}
+
+.kid .what,
+.hop .what {
+  padding-inline-end: var(--items);
+  overflow-wrap: anywhere;
+  font-family: var(--serif);
+  font-size: var(--step-body);
+  color: var(--strong);
+}
+
+.says:empty {
+  display: none;
+}
+
+.num {
+  justify-self: end;
+  padding-inline-start: var(--items);
+  font-size: var(--step-small);
+  line-height: 1.5rem;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.kid.worth .num {
+  color: var(--look);
+}
+
+.deep {
+  grid-column: 2 / -1;
+  display: grid;
+  grid-template-columns: 2.9rem fit-content(14rem) minmax(0, 1fr) auto;
+  padding-block: var(--tie) var(--mark);
+}
+
+/* The short pairs of a thing open, a label and its value, and under them,
+   on the one open deepest, the ways out of it: words, each wearing its
+   key. */
+.facts {
+  grid-column: 2 / -1;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--items);
+  margin: var(--mark) 0 var(--tie);
+}
+
+.facts dt {
+  font: italic var(--step-small) / 1.5rem var(--serif);
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  font: var(--step-small) / 1.5rem var(--serif);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.ways {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tie) var(--items);
+  margin: var(--mark) 0 var(--tie);
+  font-family: var(--serif);
+  font-size: var(--step-body);
+}
+
+.deep > :is(.facts, .ways) {
+  grid-column: 1 / -1;
+}
+
+.ways a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mark);
+  min-block-size: var(--target);
+  color: var(--strong);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--tint) 70%, transparent);
+  text-underline-offset: 0.2em;
+}
+
+.ways i {
+  color: var(--muted);
+}
+
+/* ---- A device's trace: a line of stops, how each reaches the next said
+   on its link and how fast beside it. The stops are drawn in marks.css;
+   how the line runs, across at a desk and down the page on a phone, is
+   below. ---- */
+
+.trace {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hop {
+  position: relative;
+  line-height: 1.5rem;
+}
+
+.hop .g {
+  block-size: 2.1rem;
+}
+
+.hop .says {
+  font-size: var(--step-small);
+}
+
+/* ---- At a desk the trace runs across: each stop's mark, its name under
+   it, and its link to the next beside it, how it reaches it above the
+   link and how fast below. A device's facts stand in two columns. ---- */
+
+@media (min-width: 40.01rem) {
+  .trace {
+    display: flex;
+    margin-block-start: var(--mark);
+  }
+
+  .hop {
+    flex: 1 1 0;
+    display: grid;
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+    grid-template-rows: 1.25rem 2.1rem 1.25rem auto;
+    align-items: center;
+    min-inline-size: 0;
+  }
+
+  .hop:last-child {
+    flex: 0 1 auto;
+  }
+
+  .hop .g {
+    grid-area: 2 / 1;
+  }
+
+  .hop .says {
+    grid-area: 1 / 2;
+    justify-self: center;
+    line-height: 1.25rem;
+    white-space: nowrap;
+  }
+
+  .hop .num {
+    grid-area: 3 / 2;
+    justify-self: center;
+    padding: 0;
+    line-height: 1.25rem;
+  }
+
+  .hop .what {
+    grid-area: 4 / 1 / 5 / 3;
+    padding: 0.15rem var(--mark) 0 0;
+    font-size: var(--step-small);
+  }
+
+  .hop:is(.wire, .wifi)::after {
+    content: "";
+    position: absolute;
+    inset: calc(1.25rem + 1.05rem - 1px) 0.3rem auto calc(2.25rem + 0.3rem);
+    border-block-start: 2px solid var(--tint);
+  }
+
+  .hop.wifi::after {
+    border-block-start-style: dashed;
+  }
+
+  .deep .facts {
+    grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr);
+    margin-block-start: var(--items);
+  }
+}
+
+/* ---- A phone: a row's words go under its name, its figure staying on
+   the first line at the far edge, and the trace runs down the page, each
+   stop a row and its link the line to the next. ---- */
+
+@media (max-width: 40rem) {
+  .in {
+    grid-template-columns: 1.6rem minmax(0, 1fr) auto;
+  }
+
+  .deep {
+    grid-template-columns: 2.9rem minmax(0, 1fr) auto;
+  }
+
+  .kid .says,
+  .hop .says {
+    grid-column: 2 / span 2;
+    grid-row: 2;
+  }
+
+  .kid .num,
+  .hop .num {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .trace {
+    display: grid;
+    grid-template-columns: inherit;
+  }
+
+  .hop {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: inherit;
+    align-items: baseline;
+    min-block-size: 3.6rem;
+  }
+
+  .hop :is(.what, .says, .num) {
+    padding-block-start: 0.3rem;
+  }
+
+  .hop:is(.wire, .wifi)::after {
+    content: "";
+    position: absolute;
+    inset-block: 2.1rem -0.1rem;
+    inset-inline-start: calc(1.125rem - 1px);
+    border-inline-start: 2px solid var(--tint);
+  }
+
+  .hop.wifi::after {
+    border-inline-start-style: dashed;
+  }
+
+  .deep .facts {
+    margin-block-start: var(--items);
+  }
+}
+
+/* The trace's stops take the columns of the device holding them, their own
+   tracks where a browser draws subgrids and a copy of them otherwise. */
+@supports (grid-template-columns: subgrid) {
+  @media (max-width: 40rem) {
+    .trace,
+    .hop {
+      grid-template-columns: subgrid;
+    }
+  }
+}

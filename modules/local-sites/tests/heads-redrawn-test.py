@@ -1,8 +1,9 @@
 """The heads gate passes the head a redrawn page opens with and names each way one strays.
 
 A redrawn page's head is its mark's line, holding the two ways out of the
-page, then the title and one sentence, with the page's one status at its
-foot (heads.py's `REDRAWN_PARTS`). The head written here is the case the
+page, and a find between them where the page finds by name, then the title
+and one sentence, with the page's one status at its foot (heads.py's
+`REDRAWN_PARTS`). The head written here is the case the
 gate must pass; each other case changes one thing about it and expects the
 one line saying what to change back. What a browser reads of any head is
 heads-test.py's.
@@ -131,6 +132,43 @@ def test_a_redrawn_head_holds_its_three_parts_in_order(old: str, new: str) -> No
 )
 def test_the_marks_line_holds_the_two_ways_out(old: str, new: str) -> None:
     """Home as a link one folder up, then the list of keys, opened by the browser's own command."""
+    assert faults(changed(old, new)) == [heads.WAYS]
+
+
+# The find a page that finds by name writes between home and the keys, as the network page
+# does: a word with its key, and beside it, unshown until it is asked for, what is typed.
+FIND = '<button type="button" class="way-find">Find <kbd>/</kbd></button>'
+FINDING = (
+    '<span class="finding" hidden><label><i>find</i> <input type="search"></label>'
+    ' <button type="button" class="find-stop"><kbd>esc</kbd></button></span>'
+)
+HOME = '<a class="way-home" href="../">Your Sites</a>'
+
+
+def test_a_find_may_stand_between_home_and_the_keys() -> None:
+    """A page that finds by name says so on the mark's line, what is typed unshown beside it."""
+    assert faults(changed(HOME, f"{HOME}\n      {FIND}")) == []
+    assert faults(changed(HOME, f"{HOME}\n      {FIND}\n      {FINDING}")) == []
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        # Before home, after the keys, or twice.
+        (HOME, f"{FIND}{HOME}"),
+        (KEYS, f"{KEYS}{FIND}"),
+        (HOME, f"{HOME}{FIND}{FIND}"),
+        # Its key written as a letter, or not at all, or another word or key.
+        (HOME, HOME + FIND.replace("<kbd>/</kbd>", "/")),
+        (HOME, HOME + FIND.replace(" <kbd>/</kbd>", "")),
+        (HOME, HOME + FIND.replace("Find", "Search")),
+        (HOME, HOME + FIND.replace("<kbd>/</kbd>", "<kbd>f</kbd>")),
+        # What is typed shown at rest, which is a fourth control on the line.
+        (HOME, HOME + FIND + FINDING.replace(" hidden", "")),
+    ],
+)
+def test_a_find_on_the_marks_line_is_held_to_its_place_and_its_key(old: str, new: str) -> None:
+    """The find is one word and its key, between home and the keys, and nothing typed at rest."""
     assert faults(changed(old, new)) == [heads.WAYS]
 
 

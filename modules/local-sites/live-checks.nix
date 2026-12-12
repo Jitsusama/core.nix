@@ -294,13 +294,15 @@ onLinux {
   # The network page, built on the theme's own web kit as a machine builds
   # it, read in headless Chromium through the server beside a stand-in net
   # and a stand-in node (modules/net/site/tests/network-reads-live-test.py):
-  # live with every device drawn in its tree and on its map, a name from
-  # the Wi-Fi drawn as words, one going with its link, a machine mycelium
-  # runs on following the node and linked to its place on the map, broken
-  # while net is away and live once it's back, stale once the server goes,
-  # every device within a phone's width as each floor stacks there,
-  # within its budget, the web-design skill's page checks passing at two
-  # widths in both looks, and nothing logged. Both feeds are the ones
+  # live with the house drawn as one outline, a storey a row, the line in
+  # and those at rest, each row opened in place, a device to its trace out
+  # to the internet, Find turned into what is typed, a name from the Wi-Fi
+  # drawn as words, one going with its link, a machine mycelium runs on
+  # following the node and linked to its place on the map, broken while net
+  # is away and live once it's back, stale once the server goes, the
+  # drawing's measures kept at a phone's window and a desk's, within its
+  # budget, the web-design skill's page checks and pixels probes passing at
+  # two widths in both looks, and nothing logged. Both feeds are the ones
   # home.nix declares for a machine in a realm, so the server under test
   # passes the page what a machine's does. Chromium builds only on Linux.
   network-site-reads-live =

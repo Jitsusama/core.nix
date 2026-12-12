@@ -1,13 +1,14 @@
 # Your home network, now
 
-> A live, read-only map of Joel's home network, floor by floor: each
-> eero with how busy its radios are, every device on it with its address
-> and signal, the switch, the modem and the internet, and each device's
-> route to the internet with where it runs out of room.
+> A live, read-only view of Joel's home network as a house: a storey for
+> each Wi-Fi point with a window for every device heard on it, what is
+> worth a look said on the row it belongs to, the line in with the
+> modem's channels, the devices at rest, and each device's way out to
+> the internet, hop by hop.
 
-- [The page](index.html): the map, walked by keyboard or pointer, with
-  each device's details and every device as a tree beside it.
-- [The page as text](index.md): how to read the map, its keys, and what
+- [The page](index.html): one outline, walked by keyboard or pointer, a
+  storey opened in place to its devices and a device to its trace.
+- [The page as text](index.md): how to read the house, its keys, and what
   the data holds.
 - The data: net's records of the network, which the page watches live
   over the sites' server at /feed/net. An agent on the machine runs

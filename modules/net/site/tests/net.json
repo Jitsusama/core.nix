@@ -1,5 +1,6 @@
 {
   "domain": "net",
+  "now": 1700000000,
   "kinds": {
     "device": [
       {
@@ -9,13 +10,33 @@
         "name": "Modem",
         "roles": ["modem"],
         "addresses": ["192.168.100.1"],
-        "macs": [],
         "source": "modem",
-        "read_at": 1700000100,
-        "ports": [{ "name": "cable", "kind": "coax", "link": "up" }],
+        "read_at": 1699999980,
+        "up_s": 1036800,
         "modem": {
-          "docsis": "3.1",
+          "address": "100.64.0.98/20",
           "downstream": [
+            {
+              "channel": 13,
+              "kind": "sc-qam",
+              "power_dbmv": 2.0,
+              "snr_db": 40.1,
+              "uncorrectable": 4
+            },
+            {
+              "channel": 14,
+              "kind": "sc-qam",
+              "power_dbmv": 1.8,
+              "snr_db": 39.8,
+              "uncorrectable": 0
+            },
+            {
+              "channel": 15,
+              "kind": "sc-qam",
+              "power_dbmv": 1.5,
+              "snr_db": 40.4,
+              "uncorrectable": 12
+            },
             {
               "channel": 16,
               "kind": "sc-qam",
@@ -24,14 +45,52 @@
               "uncorrectable": 878
             },
             {
-              "channel": 3,
+              "channel": 17,
               "kind": "sc-qam",
-              "power_dbmv": 1.5,
-              "snr_db": 40.2,
-              "uncorrectable": 12
+              "power_dbmv": 1.9,
+              "snr_db": 40.0,
+              "uncorrectable": 3
+            },
+            {
+              "channel": 18,
+              "kind": "sc-qam"
+            },
+            {
+              "channel": 19,
+              "kind": "sc-qam",
+              "power_dbmv": 1.7,
+              "snr_db": 39.5,
+              "uncorrectable": 7
+            },
+            {
+              "channel": 159,
+              "kind": "ofdm",
+              "power_dbmv": 3.2,
+              "snr_db": 41.2,
+              "uncorrectable": 0
             }
           ],
-          "upstream": [{ "channel": 1, "kind": "atdma", "power_dbmv": 44 }]
+          "upstream": [
+            {
+              "channel": 1,
+              "kind": "atdma",
+              "power_dbmv": 44.0
+            },
+            {
+              "channel": 2,
+              "kind": "atdma",
+              "power_dbmv": 43.5
+            },
+            {
+              "channel": 3,
+              "kind": "atdma",
+              "power_dbmv": 45.0
+            },
+            {
+              "channel": 4,
+              "kind": "atdma"
+            }
+          ]
         }
       },
       {
@@ -41,45 +100,74 @@
         "name": "Basement",
         "roles": ["router", "access-point"],
         "addresses": ["192.168.4.1"],
-        "macs": ["00:00:5e:00:53:01"],
         "source": "eero",
-        "read_at": 1700000000,
+        "read_at": 1699999970,
+        "up_s": 777600,
         "path": {
-          "through": ["modem"],
-          "down": { "a": "modem", "room_mbps": 370, "unmeasured": 0 }
+          "through": ["modem"]
         },
         "radios": [
-          { "name": "5 GHz low", "channel": 36, "width_mhz": 80, "busy_pct": 12, "busiest_pct": 40 }
+          {
+            "name": "2.4 GHz",
+            "channel": 1,
+            "busy_pct": 8
+          },
+          {
+            "name": "5 GHz low",
+            "channel": 36,
+            "busy_pct": 12
+          }
         ]
       },
       {
         "key": "device:eero:2",
         "kind": "device",
         "id": "eero:2",
-        "name": "Upstairs",
+        "name": "Main floor",
         "roles": ["access-point"],
         "addresses": ["192.168.4.2"],
-        "macs": [],
         "source": "eero",
-        "path": { "through": ["eero:1", "modem"] },
-        "radios": [{ "name": "2.4 GHz", "channel": 6, "busy_pct": 55 }]
+        "read_at": 1699999970,
+        "path": {
+          "through": ["eero:1", "modem"]
+        },
+        "radios": [
+          {
+            "name": "2.4 GHz",
+            "channel": 11,
+            "busy_pct": 14
+          },
+          {
+            "name": "5 GHz low",
+            "channel": 36,
+            "busy_pct": 9
+          }
+        ]
       },
       {
-        "key": "device:mac:00:00:5e:00:53:10",
+        "key": "device:eero:3",
         "kind": "device",
-        "id": "mac:00:00:5e:00:53:10",
-        "name": "Kitchen Printer",
-        "roles": ["client", "printer"],
-        "addresses": ["192.168.4.30", "fe80::1"],
-        "macs": ["00:00:5e:00:53:10"],
+        "id": "eero:3",
+        "name": "Upstairs",
+        "roles": ["access-point"],
+        "addresses": ["192.168.4.3"],
         "source": "eero",
-        "path": { "through": ["eero:2", "eero:1", "modem"] },
-        "speed": {
-          "down_mbps": 0.4,
-          "up_mbps": 0.1,
-          "busiest_down_mbps": 3.2,
-          "busiest_down_at": 1700000050
-        }
+        "read_at": 1699999970,
+        "path": {
+          "through": ["eero:2", "eero:1", "modem"]
+        },
+        "radios": [
+          {
+            "name": "2.4 GHz",
+            "channel": 6,
+            "busy_pct": 55
+          },
+          {
+            "name": "5 GHz low",
+            "channel": 36,
+            "busy_pct": 10
+          }
+        ]
       },
       {
         "key": "device:mac:00:00:5e:00:53:20",
@@ -87,11 +175,82 @@
         "id": "mac:00:00:5e:00:53:20",
         "name": "kestrel",
         "roles": ["client"],
-        "addresses": ["192.168.4.40"],
-        "macs": ["00:00:5e:00:53:20"],
+        "addresses": ["192.168.4.61"],
         "source": "eero",
-        "path": { "through": ["eero:1", "modem"] },
-        "speed": { "down_mbps": 42, "up_mbps": 3.5 }
+        "read_at": 1699999970,
+        "vendor": "Example Computers",
+        "path": {
+          "through": ["eero:3", "eero:2", "eero:1", "modem"]
+        },
+        "speed": {
+          "down_mbps": 38,
+          "up_mbps": 2.5
+        },
+        "detail": {
+          "eero": {
+            "first_seen": "2023-11-02T22:13:20Z",
+            "last_active": "2023-11-14T22:12:40Z",
+            "node": "3"
+          }
+        }
+      },
+      {
+        "key": "device:mac:00:00:5e:00:53:10",
+        "kind": "device",
+        "id": "mac:00:00:5e:00:53:10",
+        "name": "Hall printer",
+        "roles": ["client", "printer"],
+        "addresses": ["192.168.4.30", "fe80::1"],
+        "source": "eero",
+        "read_at": 1699999970,
+        "path": {
+          "through": ["eero:3", "eero:2", "eero:1", "modem"]
+        },
+        "speed": {
+          "down_mbps": 0,
+          "up_mbps": 0
+        },
+        "detail": {
+          "eero": {
+            "first_seen": "2023-01-18T22:13:20Z",
+            "last_active": "2023-11-14T22:12:35Z",
+            "node": "3"
+          }
+        }
+      },
+      {
+        "key": "device:mac:00:00:5e:00:53:11",
+        "kind": "device",
+        "id": "mac:00:00:5e:00:53:11",
+        "name": "Office display",
+        "roles": ["client"],
+        "addresses": ["192.168.4.31"],
+        "source": "eero",
+        "read_at": 1699999970,
+        "path": {
+          "through": ["eero:3", "eero:2", "eero:1", "modem"]
+        },
+        "speed": {
+          "down_mbps": 2.1,
+          "up_mbps": 0.1
+        }
+      },
+      {
+        "key": "device:mac:00:00:5e:00:53:21",
+        "kind": "device",
+        "id": "mac:00:00:5e:00:53:21",
+        "name": "tern",
+        "roles": ["client"],
+        "addresses": ["192.168.4.62"],
+        "source": "eero",
+        "read_at": 1699999970,
+        "path": {
+          "through": ["eero:2", "eero:1", "modem"]
+        },
+        "speed": {
+          "down_mbps": 6.3,
+          "up_mbps": 0.4
+        }
       },
       {
         "key": "device:mac:00:00:5e:00:53:30",
@@ -100,84 +259,248 @@
         "name": "<b>Den</b> TV",
         "roles": ["client"],
         "addresses": ["192.168.4.50"],
-        "macs": ["00:00:5e:00:53:30"],
         "source": "eero",
-        "path": { "through": ["eero:1", "modem"] }
+        "read_at": 1699999970,
+        "path": {
+          "through": ["eero:2", "eero:1", "modem"]
+        }
+      },
+      {
+        "key": "device:mac:00:00:5e:00:53:22",
+        "kind": "device",
+        "id": "mac:00:00:5e:00:53:22",
+        "name": "wren",
+        "roles": ["client"],
+        "addresses": ["192.168.4.63"],
+        "source": "eero",
+        "read_at": 1699999970,
+        "speed": {
+          "down_mbps": 0.8,
+          "up_mbps": 0
+        }
+      },
+      {
+        "key": "device:mac:00:00:5e:00:53:40",
+        "kind": "device",
+        "id": "mac:00:00:5e:00:53:40",
+        "name": "Closet switch",
+        "roles": ["switch"],
+        "addresses": ["192.168.4.9"],
+        "source": "switch",
+        "read_at": 1699999950
+      },
+      {
+        "key": "device:mac:00:00:5e:00:53:23",
+        "kind": "device",
+        "id": "mac:00:00:5e:00:53:23",
+        "name": "gull",
+        "roles": ["client"],
+        "addresses": ["192.168.4.70"],
+        "source": "eero",
+        "read_at": 1699999970,
+        "detail": {
+          "eero": {
+            "first_seen": "2023-10-05T22:13:20Z",
+            "last_active": "2023-11-14T19:13:20Z",
+            "node": "2"
+          }
+        }
+      },
+      {
+        "key": "device:mac:00:00:5e:00:53:31",
+        "kind": "device",
+        "id": "mac:00:00:5e:00:53:31",
+        "name": "Porch light",
+        "roles": ["client"],
+        "addresses": [],
+        "source": "eero",
+        "read_at": 1699999970,
+        "vendor": "Example Lamps",
+        "detail": {
+          "eero": {
+            "last_active": "2023-11-14T17:13:20Z",
+            "node": "1"
+          }
+        }
+      },
+      {
+        "key": "device:mac:00:00:5e:00:53:32",
+        "kind": "device",
+        "id": "mac:00:00:5e:00:53:32",
+        "name": "Spare tablet",
+        "roles": ["client"],
+        "addresses": [],
+        "source": "eero",
+        "read_at": 1699999970
+      },
+      {
+        "key": "device:mac:00:00:5e:00:53:99",
+        "kind": "device",
+        "id": "mac:00:00:5e:00:53:99"
       }
     ],
     "link": [
       {
         "key": "link:eero:1|modem",
         "kind": "link",
-        "a": { "device": "eero:1", "port": "wan" },
-        "b": { "device": "modem", "port": "lan" },
+        "a": {
+          "device": "eero:1",
+          "port": "wan"
+        },
+        "b": {
+          "device": "modem",
+          "port": "lan"
+        },
         "medium": "ethernet",
-        "speed_mbps": 1000,
         "source": "eero",
-        "crossings": 5
+        "speed_mbps": 1000
       },
       {
         "key": "link:eero:1|eero:2",
         "kind": "link",
-        "a": { "device": "eero:2" },
-        "b": { "device": "eero:1", "radio": "5 GHz low" },
+        "a": {
+          "device": "eero:2",
+          "port": "1"
+        },
+        "b": {
+          "device": "eero:1",
+          "port": "2"
+        },
+        "medium": "ethernet",
+        "source": "eero",
+        "speed_mbps": 1000
+      },
+      {
+        "key": "link:eero:2|eero:3",
+        "kind": "link",
+        "a": {
+          "device": "eero:3",
+          "radio": "5 GHz low"
+        },
+        "b": {
+          "device": "eero:2",
+          "radio": "5 GHz low"
+        },
         "medium": "wifi",
+        "source": "eero",
+        "channel": 36,
+        "signal_dbm": -61
+      },
+      {
+        "key": "link:eero:3|mac:00:00:5e:00:53:20",
+        "kind": "link",
+        "a": {
+          "device": "mac:00:00:5e:00:53:20",
+          "radio": "5 GHz"
+        },
+        "b": {
+          "device": "eero:3",
+          "radio": "5 GHz low"
+        },
+        "medium": "wifi",
+        "source": "eero",
         "speed_mbps": 866,
         "channel": 36,
-        "signal_dbm": -61,
-        "source": "eero",
-        "crossings": 2
+        "signal_dbm": -52
       },
       {
-        "key": "link:eero:2|mac:00:00:5e:00:53:10",
+        "key": "link:eero:3|mac:00:00:5e:00:53:10",
         "kind": "link",
-        "a": { "device": "mac:00:00:5e:00:53:10" },
-        "b": { "device": "eero:2", "radio": "2.4 GHz" },
+        "a": {
+          "device": "mac:00:00:5e:00:53:10",
+          "radio": "2.4 GHz"
+        },
+        "b": {
+          "device": "eero:3",
+          "radio": "2.4 GHz"
+        },
         "medium": "wifi",
+        "source": "eero",
         "speed_mbps": 72,
-        "signal_dbm": -66,
-        "source": "eero",
-        "crossings": 1
+        "channel": 6,
+        "signal_dbm": -78
       },
       {
-        "key": "link:eero:1|mac:00:00:5e:00:53:20",
+        "key": "link:eero:3|mac:00:00:5e:00:53:11",
         "kind": "link",
-        "a": { "device": "mac:00:00:5e:00:53:20" },
-        "b": { "device": "eero:1", "radio": "5 GHz low" },
+        "a": {
+          "device": "mac:00:00:5e:00:53:11",
+          "radio": "5 GHz"
+        },
+        "b": {
+          "device": "eero:3",
+          "radio": "5 GHz low"
+        },
         "medium": "wifi",
-        "speed_mbps": 650,
-        "signal_dbm": -52,
         "source": "eero",
-        "crossings": 1
+        "speed_mbps": 433,
+        "channel": 36,
+        "signal_dbm": -58
       },
       {
-        "key": "link:eero:1|mac:00:00:5e:00:53:30",
+        "key": "link:eero:2|mac:00:00:5e:00:53:21",
         "kind": "link",
-        "a": { "device": "mac:00:00:5e:00:53:30" },
-        "b": { "device": "eero:1", "radio": "5 GHz low" },
+        "a": {
+          "device": "mac:00:00:5e:00:53:21"
+        },
+        "b": {
+          "device": "eero:2",
+          "port": "2"
+        },
+        "medium": "ethernet",
+        "source": "eero"
+      },
+      {
+        "key": "link:eero:2|mac:00:00:5e:00:53:30",
+        "kind": "link",
+        "a": {
+          "device": "mac:00:00:5e:00:53:30",
+          "radio": "5 GHz"
+        },
+        "b": {
+          "device": "eero:2",
+          "radio": "5 GHz low"
+        },
         "medium": "wifi",
-        "speed_mbps": 390,
-        "signal_dbm": -58,
         "source": "eero",
-        "crossings": 1
+        "speed_mbps": 433,
+        "channel": 36,
+        "signal_dbm": -64
+      },
+      {
+        "key": "link:eero:1|mac:00:00:5e:00:53:22",
+        "kind": "link",
+        "a": {
+          "device": "mac:00:00:5e:00:53:22",
+          "radio": "5 GHz"
+        },
+        "b": {
+          "device": "eero:1",
+          "radio": "5 GHz low"
+        },
+        "medium": "wifi",
+        "source": "eero",
+        "speed_mbps": 866,
+        "channel": 36,
+        "signal_dbm": -55
       }
     ],
     "source": [
-      {
-        "key": "source:modem",
-        "kind": "source",
-        "name": "modem",
-        "what": "the modem's own status pages",
-        "state": "answering",
-        "read_at": 1700000200
-      },
       {
         "key": "source:eero",
         "kind": "source",
         "name": "eero",
         "what": "eero's own account of the network",
         "state": "answering",
-        "read_at": 1700000000
+        "read_at": 1699999970
+      },
+      {
+        "key": "source:modem",
+        "kind": "source",
+        "name": "modem",
+        "what": "the modem's own status pages",
+        "state": "answering",
+        "read_at": 1699999980
       }
     ],
     "internet": [
@@ -185,30 +508,40 @@
         "key": "internet",
         "kind": "internet",
         "provider": "Example ISP",
-        "down_mbps": 369.86,
-        "up_mbps": 11.93,
-        "measured_at": 1699990000,
+        "down_mbps": 940,
+        "up_mbps": 38,
+        "measured_at": 1699992800,
         "source": "eero"
       }
     ],
     "concern": [
+      {
+        "key": "concern:busy:eero:3:2.4 GHz",
+        "kind": "concern",
+        "concern": "busy",
+        "device": "eero:3",
+        "on": "2.4 GHz",
+        "says": "Upstairs' 2.4 GHz radio is busy 55% of the time.",
+        "rank": 1
+      },
       {
         "key": "concern:lost:modem:downstream channel 16",
         "kind": "concern",
         "concern": "lost",
         "device": "modem",
         "on": "downstream channel 16",
-        "says": "The modem's downstream channel 16 has lost 878 pieces of data it couldn't repair since the modem started, against at most 12 on any other; if that keeps climbing, Example ISP can check the line.",
+        "says": "The modem's downstream channel 16 has lost 878 pieces of data it couldn't repair since the modem started, against at most 12 on any other.",
         "rank": 0
       },
       {
-        "key": "concern:busy:eero:2:2.4 GHz",
+        "key": "concern:weak:mac:00:00:5e:00:53:10:2.4 GHz:eero:3",
         "kind": "concern",
-        "concern": "busy",
-        "device": "eero:2",
+        "concern": "weak",
+        "device": "mac:00:00:5e:00:53:10",
         "on": "2.4 GHz",
-        "says": "Upstairs' 2.4 GHz radio, on channel 6, is busy 55% of the time.",
-        "rank": 1
+        "other": "eero:3",
+        "says": "Hall printer has a weak signal to Upstairs: −78 dBm, and from −70 down its speed falls.",
+        "rank": 2
       }
     ]
   }

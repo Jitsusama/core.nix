@@ -27,7 +27,7 @@
 # A live site is built by Nix from its TypeScript on the kit (site.nix
 # says how) and mounted here with the feed it watches. system/ is the
 # first: how the whole system stands, watched live from the system
-# daemon's socket; network/ maps the home network, watched live from
+# daemon's socket; network/ draws the home network, watched live from
 # net's (modules/net). Their sources are modules/system/site and
 # modules/net/site, declared here rather than in their daemons' modules,
 # so a machine with a daemon and no local sites still evaluates.
@@ -408,13 +408,13 @@ in
       network = {
         name = "Your home network, now";
         what = lib.concatStrings [
-          "A live map of your home network, floor by floor: each eero's radios and "
-          "how busy they are, every device with its address and signal, and each "
-          "one's route to the internet."
+          "Your home network as a house, floor by floor: every device on the Wi-Fi "
+          "point it hangs from, what is worth a look, and each one's way out to the "
+          "internet, hop by hop."
         ];
         asks = lib.concatStrings [
-          "Press Return on this machine to see its route to the internet; say what "
-          "you'd want it to show."
+          "Open a floor, then this machine, to trace its way out to the internet; "
+          "say what you'd want it to show."
         ];
       };
     }

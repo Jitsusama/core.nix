@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Your home network, now.</title>
-<meta name="description" content="Every device on your home network, floor by floor, with how busy each radio is, each device's route to the internet, and what's worth a look.">
+<meta name="description" content="Your home network as a house: every device on the floor whose Wi-Fi point it hangs from, what's worth a look, and each device's way out to the internet, hop by hop.">
 <meta property="og:title" content="Your home network, now.">
-<meta property="og:description" content="Every device on your home network, floor by floor, with how busy each radio is, each device's route to the internet, and what's worth a look.">
+<meta property="og:description" content="Your home network as a house: every device on the floor whose Wi-Fi point it hangs from, what's worth a look, and each device's way out to the internet, hop by hop.">
 <meta property="og:type" content="website">
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="@dark-ground@">
@@ -21,6 +21,80 @@
   } catch (_error) {
     // A browser that keeps nothing shows the system's theme, as it should.
   }
+  // A visit waits unseen until the house draws (site.ts), so its first sight is the page
+  // whole rather than a head whose foot drops as the rows arrive.
+  document.documentElement.classList.add("waits");
+  // site.css alone says how long it may wait, showing it then, and the mark goes as it does.
+  addEventListener("animationend", (event) => {
+    if (event.animationName === "shown") {
+      document.documentElement.classList.remove("waits");
+    }
+  });
+  // A reader who presses a key, points or moves focus while it waits sees it at once, so the
+  // first Tab's skip link is seen where it lands, its ring with it. Each is heard, since each
+  // can come alone: a key that moves no focus, a press on what takes none, and focus brought
+  // from the browser's own bar or by a screen reader with no key the page hears.
+  // Focus the page's own script moves, as a landing on a deep link does, is no reader's act,
+  // so it shows nothing: until the reader's first act, focus() marks what it moves as the page's.
+  // Kept in a block, so its names reach none of the page's other scripts.
+  {
+    let moving = false;
+    const focuses = [HTMLElement, SVGElement].map((kind) => [kind, kind.prototype.focus]);
+    const marked = (focus) =>
+      function (options) {
+        moving = true;
+        try {
+          focus.call(this, options);
+        } finally {
+          moving = false;
+        }
+      };
+    for (const [kind, focus] of focuses) {
+      kind.prototype.focus = marked(focus);
+    }
+    // What the press that shows the page landed on was never seen, so that press only shows it:
+    // its click is let go, and the next press acts.
+    const unseen = (event) => {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    const acts = ["keydown", "pointerdown", "focusin"];
+    // What ends a showing press's hold on its click: the reader's next key or press.
+    const ends = ["keydown", "pointerdown"];
+    const seen = (event) => {
+      if (event.type === "focusin" && moving) {
+        return;
+      }
+      for (const act of acts) {
+        removeEventListener(act, seen, { capture: true });
+      }
+      for (const [kind, focus] of focuses) {
+        kind.prototype.focus = focus;
+      }
+      // A page already shown, by its draw or its cap, lets the reader's first act act.
+      if (!document.documentElement.classList.contains("waits")) {
+        return;
+      }
+      document.documentElement.classList.remove("waits");
+      if (event.type === "pointerdown") {
+        addEventListener("click", unseen, { capture: true, once: true });
+        // A press that ends in no click, as a drag or a right button's, leaves the click of the
+        // next key or press its own, so the only click let go is the one this press makes.
+        const next = () => {
+          removeEventListener("click", unseen, { capture: true });
+          for (const end of ends) {
+            removeEventListener(end, next, { capture: true });
+          }
+        };
+        for (const end of ends) {
+          addEventListener(end, next, { capture: true });
+        }
+      }
+    };
+    for (const act of acts) {
+      addEventListener(act, seen, { capture: true });
+    }
+  }
 </script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="../local-sites/web/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
@@ -29,104 +103,78 @@
 <link rel="stylesheet" href="../local-sites/web/theme.css">
 <link rel="stylesheet" href="../local-sites/web/base.css">
 <link rel="stylesheet" href="../local-sites/kit/switch.css">
-<link rel="stylesheet" href="../local-sites/kit/head.css">
+<link rel="stylesheet" href="../local-sites/kit/quiet-head.css">
+<link rel="stylesheet" href="marks.css">
 <link rel="stylesheet" href="site.css">
-<link rel="stylesheet" href="map.css">
-<link rel="stylesheet" href="panel.css">
+<link rel="stylesheet" href="inside.css">
 <link rel="alternate" type="text/markdown" href="index.md">
 <link rel="describedby" type="text/plain" href="llms.txt">
 </head>
 <body>
 
-<a class="skip" href="#map-view">Skip to the map</a>
+<a class="skip" href="#outline">Skip to the house</a>
 
-<div class="head">
-  <svg class="mark" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M3.5 14.5L16 4l12.5 10.5"/>
-      <path d="M7 12v15.5h18V12"/>
-      <path d="M12 19.2a5.6 5.6 0 0 1 8 0"/>
-      <path d="M9.4 16.4a9.4 9.4 0 0 1 13.2 0"/>
-      <circle cx="16" cy="23" r="1.6"/>
-    </g>
-  </svg>
-  <header class="page-head">
-  <button type="button" class="help" aria-label="? Keys and look" aria-haspopup="dialog" commandfor="keys" command="show-modal">?</button>
-  <p class="eyebrow">your home network<span class="sep">·</span>floor by floor</p>
-  <h1>Your Home Network, <em>Now</em></h1>
-  <!-- Not a live region: the map moves with every record, and a screen reader would say the
-       sentence whole each time; the standing line's status speaks for the feeds. -->
-  <p id="lede" class="lede">Reaching net for every device on it.</p>
-  <p class="standing"><span class="glyph" aria-hidden="true"></span>
-    <span id="asof" class="asof" role="status" data-state="connecting">Reaching net.</span></p>
-  </header>
-</div>
+<div class="page">
+<header class="page-head">
+  <p class="crest-line">
+    <span class="crest-mark">
+      <svg class="crest" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M3.5 14.5L16 4l12.5 10.5"/>
+        <path d="M7 12v15.5h18V12"/>
+        <path d="M12 19.2a5.6 5.6 0 0 1 8 0"/>
+        <path d="M9.4 16.4a9.4 9.4 0 0 1 13.2 0"/>
+        <circle cx="16" cy="23" r="1.6"/>
+      </svg>
+    </span>
+    <span class="out">
+      <a class="way-home" href="../">Your Sites</a>
+      <button type="button" class="way-find" id="find-way">Find <kbd>/</kbd></button>
+      <span class="finding" id="finding" hidden><label><i>find</i> <input id="find" type="search" size="1" aria-label="Find a device by name, address or maker" autocomplete="off" spellcheck="false"></label> <button type="button" class="find-stop" id="find-stop" aria-label="esc, stop finding"><kbd>esc</kbd></button></span>
+      <button type="button" class="way-keys" aria-haspopup="dialog" commandfor="keys" command="show-modal">Keys <kbd>?</kbd></button>
+    </span>
+  </p>
+  <h1 id="title" tabindex="-1">Your Home Network, <em>Now</em></h1>
+  <p class="purpose">Every device in the house, on the floor whose Wi-Fi point it hangs from. Open a floor for its devices, and a device to trace its way out, hop by hop.</p>
+</header>
 
-<main id="main" class="stage">
-  <figure class="map" id="map" aria-labelledby="map-title">
-    <h2 id="map-title" class="sr">The Map</h2>
-    <section class="map-view" id="map-view" data-map data-level="device" aria-roledescription="map" aria-label="The home network, floor by floor" aria-describedby="map-help">
-      <p id="map-help" class="sr">Arrow keys, or h, j, k and l, walk to the nearest device that way. Return opens it in the panel, with its route to the internet. Minus steps one device toward the internet. Escape closes the details. i and o zoom, and 0 fits the map. Shift with an arrow moves it. The panel holds the same devices as a tree.</p>
-      <svg class="map-draw" id="map-draw" aria-hidden="true"></svg>
-    </section>
-    <figcaption class="map-foot">
-      <div class="foot-words">
-        <p id="where" class="where" role="status"></p>
-      </div>
-      <fieldset class="zoom">
-        <legend class="sr">Zoom</legend>
-        <button type="button" data-zoom="in" aria-label="Zoom in" title="Zoom in (i)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></button>
-        <button type="button" data-zoom="out" aria-label="Zoom out" title="Zoom out (o)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12"/></svg></button>
-        <button type="button" data-zoom="fit" aria-label="Fit the map" title="Fit the map (0)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button>
-      </fieldset>
-      <noscript><p>The map is drawn in the browser, live from net; without scripts, read <a href="index.md">the page as text</a>, or type <code>net</code> in a terminal.</p></noscript>
-    </figcaption>
-  </figure>
-
-  <aside class="panel" id="panel" aria-labelledby="panel-title">
-    <h2 id="panel-title" class="sr">Details</h2>
-    <search class="find">
-      <label for="find" class="sr">Find a device by name or address</label>
-      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M12.5 12.5L17 17"/></svg>
-      <input id="find" type="search" placeholder="Find a device by name or address" autocomplete="off" spellcheck="false">
-    </search>
-    <div class="panel-body" id="panel-body" tabindex="-1"><p class="hint">Reaching net.</p></div>
-    <section class="network" aria-labelledby="tree-title">
-      <h2 id="tree-title" class="tree-title">Every Device</h2>
-      <div class="tree" id="tree" role="tree" aria-labelledby="tree-title"></div>
-    </section>
-  </aside>
+<main id="main">
+  <div id="outline" class="ol" role="tree" aria-label="The house, floor by floor" tabindex="0"></div>
+  <noscript><p class="empty">The house is drawn in the browser, live from net; without scripts, read <a href="index.md">the page as text</a>, or type <code>net</code> in a terminal.</p></noscript>
 </main>
+
+<p class="foot"><span class="dot" aria-hidden="true"></span><span id="asof" role="status" data-state="connecting">Reaching its daemon.</span></p>
+</div>
 
 <dialog class="keypanel" id="keys" aria-labelledby="keys-title">
   <h2 id="keys-title">Keys</h2>
+  <h3>Getting Around</h3>
   <dl>
-    <div><dt>Arrows, <kbd>h</kbd> <kbd>j</kbd> <kbd>k</kbd> <kbd>l</kbd></dt><dd>On the map, walk to the nearest device that way</dd></div>
-    <div><dt><kbd>Return</kbd></dt><dd>Open the device you're on: its details, and its route to the internet drawn on the map</dd></div>
-    <div><dt><kbd>-</kbd></dt><dd>Step one device toward the internet: from a laptop to its eero, from an eero to the one wired to the modem, then the modem</dd></div>
-    <div><dt><kbd>Esc</kbd></dt><dd>Close the details and show how the network stands</dd></div>
-    <div><dt><kbd>Shift</kbd> and arrows</dt><dd>Move the map</dd></div>
-    <div><dt><kbd>i</kbd> <kbd>o</kbd></dt><dd>Zoom in or out; <kbd>+</kbd> zooms in too</dd></div>
-    <div><dt><kbd>0</kbd></dt><dd>Fit the map to the room it has</dd></div>
-    <div><dt><kbd>/</kbd></dt><dd>Find a device by its name or an address</dd></div>
-    <div><dt><kbd>Tab</kbd></dt><dd>Move through the map, zoom, find and the panel, then the list of every device</dd></div>
-    <div><dt>In the tree</dt><dd><kbd>j</kbd> and <kbd>k</kbd> step, <kbd>l</kbd> opens a branch, <kbd>h</kbd> closes it or climbs, <kbd>g</kbd> and <kbd>G</kbd> go to the first and last, <kbd>Return</kbd> opens the device</dd></div>
+    <div><dt><kbd>j</kbd> <kbd>k</kbd></dt><dd>Step to the next or the last row, whatever it is</dd></div>
+    <div><dt><kbd>g</kbd> <kbd>G</kbd></dt><dd>Go to the first or the last</dd></div>
+    <div><dt><kbd>Return</kbd></dt><dd>Open the row in place, under itself, or shut it: a floor to its devices, a device to its way out, the line in to its channels; At rest opens to the devices it stands for</dd></div>
+    <div><dt><kbd>-</kbd></dt><dd>Step out: shut what is open deepest</dd></div>
+    <div><dt><kbd>/</kbd></dt><dd>Find a device by its name, an address or its maker; Return goes to it where it is in the house</dd></div>
+    <div><dt><kbd>Esc</kbd></dt><dd>Step out, or let go of what was found</dd></div>
+  </dl>
+  <h3>On What Is Open</h3>
+  <dl>
+    <div><dt><kbd>m</kbd></dt><dd>Open a machine on the mycelium map</dd></div>
+    <div><dt><kbd>o</kbd></dt><dd>Open the modem's own page, where it keeps one</dd></div>
     <div><dt><kbd>?</kbd> <kbd>F1</kbd></dt><dd>This list, and again to close it; <kbd>Esc</kbd> closes it too</dd></div>
   </dl>
-  <p class="hint">On the map, a coloured ring drawn a little outside a box marks the device the arrows are on. A heavy outline marks the one you opened, and a lighter one each device on its route.</p>
   <div class="look">
   <h3>Look</h3>
-  <div class="switch" role="radiogroup" aria-label="Theme">
-    <label title="Light"><input type="radio" name="theme" value="light"><span class="sr">Light</span>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-    </label>
-    <label title="Match System"><input type="radio" name="theme" value="system" checked><span class="sr">Match System</span>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></svg>
-    </label>
-    <label title="Dark"><input type="radio" name="theme" value="dark"><span class="sr">Dark</span>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
-    </label>
-  </div>
+    <div class="switch" role="radiogroup" aria-label="Theme">
+      <label title="Light"><input type="radio" name="theme" value="light"><span class="sr">Light</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      </label>
+      <label title="Match System"><input type="radio" name="theme" value="system" checked><span class="sr">Match System</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></svg>
+      </label>
+      <label title="Dark"><input type="radio" name="theme" value="dark"><span class="sr">Dark</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+      </label>
+    </div>
   </div>
   <form method="dialog"><button type="submit" class="close">Close</button></form>
 </dialog>

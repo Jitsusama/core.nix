@@ -1,317 +1,406 @@
-/* Your home network, now: every device floor by floor, on one screen. The
-   map takes the room the screen has and scrolls under the hand; the panel
-   beside it says what is open, or how the network stands. An interface to
-   keep open, so its words sit at the interface size. The drawing's inks
-   are in map.css and the panel's in panel.css. */
+/* The house at night: every device a window on the floor whose Wi-Fi
+   point it hangs from, lit while it's heard, the line in under the
+   basement and the windows gone dark set to one side.
+
+   The house is the outline, under a short head (the kit's quiet-head.css):
+   a storey a row, its drawing on the page's one left edge and its name a
+   column in; then the line in; then those at rest folded into one row; and
+   each row opened in place, under itself, a storey to its devices and a
+   device to its trace. No bar, no pane, no rule, no band: rows are set
+   apart by their space, and where the reader is by ink and a sprig in the
+   margin. The serif names and is read; the mono face counts, and every
+   figure ends at the page's far edge. The marks are in marks.css, loaded
+   before this, and what an opened row holds in inside.css, after it. */
 
 :root {
-  /* Rose marks the site's emphasis: the machine hue, since everything on
-     this map is a machine. Gold keeps its one meaning, look here. */
+  /* Rose marks the page's emphasis: the machine hue, since everything in
+     this house is a machine. Gold keeps its one meaning, look here, and a
+     lit window is the cream of the title, so gold is never a device. */
   --tint: var(--machine);
   --look: var(--warning);
-  /* The panel is wide enough for a device's name on one line and a fact
-     with its label beside it, and never more than a third of the screen. */
-  --panel: min(27rem, 34vw);
+  --lit: var(--strong);
 }
 
-/* One screen: the strip, the head, then the stage taking what's left, so
-   the page itself never scrolls; only the map and the panel do. Where the
-   screen is too small for both side by side, they stack and the page
-   scrolls as any page does. */
-html,
-body {
-  block-size: 100%;
+/* The page's one column, the column each storey's drawing stands in, and
+   the drawing's own size. */
+.page {
+  --col: 7rem;
+  --wide: 92px;
+  --tall: calc(var(--wide) * 0.55);
+  --pad: 13px;
+
+  box-sizing: border-box;
+  inline-size: min(100%, 46rem);
+  margin-inline: auto;
+  padding: var(--items) var(--inset) var(--frames);
 }
 
-body {
-  display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
-  min-block-size: 100dvh;
+.code,
+.num,
+.when {
+  font-family: var(--mono);
+  font-feature-settings: var(--mono-features);
 }
 
-@media (min-width: 60rem) and (min-height: 34rem) {
-  body {
-    block-size: 100dvh;
-    overflow: hidden;
+.code,
+kbd {
+  font-size: var(--step-small);
+}
+
+/* The page's own mark, in its tint: smaller than the kit's room for one,
+   its ink on the edge. */
+.page-head .crest-mark .crest {
+  inline-size: 36px;
+  block-size: 36px;
+  fill: none;
+  stroke: var(--tint);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The title at the display's optical size, as the drawing set it, which
+   sets its letters closer: at the size the kit gives it, a phone's column
+   is narrower than its words, and it keeps one line. Narrower than a
+   phone, it wraps rather than widen the page. */
+.page-head > #title {
+  font-variation-settings:
+    "SOFT" var(--title-soft),
+    "WONK" var(--title-wonk),
+    "opsz" 96;
+}
+
+@media (max-width: 22rem) {
+  .page-head > #title {
+    white-space: normal;
   }
 }
 
-.head {
-  display: flex;
+/* ---- The find, a word on the mark's line that turns into what is typed.
+   Its key is drawn as the kit draws the Keys' own, and the field is the
+   words alone: no box, no rule, the caret in the page's tint. ---- */
+
+.page-head :is(.way-find, .find-stop) kbd {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-inline-size: 1.5em;
+  block-size: 1.5em;
+  padding-inline: 0.35em;
+  border: 1px solid color-mix(in oklab, var(--muted) 55%, transparent);
+  border-radius: 0.4em;
+  color: var(--muted);
+  font: normal var(--step-small) / 1 var(--mono);
+}
+
+.finding {
+  display: inline-flex;
   align-items: center;
-  gap: var(--mark) var(--groups);
-  padding: var(--mark) var(--inset);
-  border-block-end: 1px solid var(--rule);
+  gap: var(--mark);
+  min-block-size: var(--target);
+  color: var(--muted);
+  font-family: var(--serif);
+  font-size: var(--step-body);
 }
 
-/* The kit's head (head.css), laid as one bar over the map rather than its
-   column, so the map keeps the screen: the eyebrow over the title on the
-   left and the lede over the standing line beside them. Where the bar is
-   too narrow, its parts stack again. The "?" stays in the page's corner,
-   where the kit puts it on every page. */
-:root .head .page-head {
-  display: grid;
-  flex: 1;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 0 var(--groups);
-  margin: 0;
-}
-
-.page-head .eyebrow {
-  grid-area: 1 / 1;
-}
-
-.page-head h1 {
-  grid-area: 2 / 1;
-}
-
-:root .head .page-head .lede {
-  grid-area: 1 / 2;
-  max-inline-size: none;
-  font-size: var(--step-base);
-}
-
-.page-head .standing {
-  grid-area: 2 / 2;
-}
-
-@media (max-width: 48rem) {
-  :root .head .page-head {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--tie);
-  }
-
-  /* The lede by name too, since its place above outweighs `> *`. */
-  :root .head .page-head > *,
-  :root .head .page-head .lede {
-    grid-area: auto;
-  }
-}
-
-.mark {
-  color: var(--tint);
-  flex: none;
-}
-
-:root .head .page-head h1 {
-  font-size: var(--step-large);
-  line-height: 1.2;
-}
-
-/* Every word on the page clears 7:1, so the title's tint is deepened
-   toward the strong ink, as mycelium's is. */
-.head h1 em {
-  color: color-mix(in oklab, var(--tint) 60%, var(--strong));
-}
-
-/* The switch acts only through the page's script, so the list of keys of
-   a page without one doesn't offer it. */
-html:not(.js) .keypanel .look {
+.finding[hidden],
+.page-head .out > .way-find[hidden] {
   display: none;
 }
 
-.sr {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-/* ---- The stage: the map and its panel. ---- */
-
-/* The stage keeps the last row, the one taking what's left, whether or not
-   the builder wrote the strip above the head. */
-.stage {
-  grid-row: -2;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--panel);
-  min-block-size: 0;
-}
-
-@media (max-width: 60rem), (max-height: 34rem) {
-  .stage {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .map {
-    block-size: max(26rem, 70dvh);
-  }
-}
-
-.map {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  min-block-size: 0;
-  margin: 0;
-  background: var(--sunken);
-}
-
-/* The drawing keeps its words at reading size, so a map wider than the
-   room scrolls inside its own region rather than shrinking its type. */
-.map-view {
-  min-block-size: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-
-.map-view:focus-visible {
-  outline-offset: -3px;
-}
-
-/* The kit holds images to their column; the drawing is drawn at its own
-   zoom, so held to the column it would shrink its words under 12 px. */
-.map-draw {
-  display: block;
-  max-width: none;
-}
-
-/* What a browser hasn't taken up everywhere yet is asked for only where it
-   says it can, as the kit asks: a gutter kept so a scrollbar coming never
-   moves the map, and a drag across it that selects no words. */
-@supports (scrollbar-gutter: stable) {
-  .map-view {
-    scrollbar-gutter: stable;
-  }
-}
-
-@supports (user-select: none) {
-  .map-draw {
-    user-select: none;
-  }
-}
-
-/* A name the map's edge would cut waits, hidden, for a scroll. */
-.map-draw .cut {
-  visibility: hidden;
-}
-
-.map-foot {
-  display: flex;
+.finding label {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--items);
-  padding: var(--tie) var(--items);
-  border-block-start: 1px solid var(--rule);
+  gap: var(--mark);
 }
 
-.foot-words {
-  display: grid;
-  gap: 2px;
-  min-inline-size: 0;
-}
-
-.where {
+.finding input {
+  min-block-size: 0;
+  padding: 0 0.15em;
+  border: 0;
+  background: none;
   color: var(--strong);
-  font-size: var(--step-small);
-  line-height: 1.4;
+  caret-color: var(--tint);
+  font: inherit;
+  font-weight: 480;
 }
 
-/* The zoom's buttons are a fieldset, named by its legend for a reader, so
-   the box a fieldset draws by itself is taken off. It keeps its buttons'
-   width on a phone, where the caption beside it would otherwise squeeze it
-   and leave its 44 px buttons spilling out of it. */
-.zoom {
-  flex: none;
-  display: flex;
-  gap: var(--tie);
-  margin: 0;
+/* The field is the words typed and no more: Escape and the key beside it
+   let go of them, so the browser's own mark for that isn't drawn too. */
+.finding input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.finding .find-stop {
+  min-block-size: var(--target);
   padding: 0;
   border: 0;
-  min-inline-size: 0;
-}
-
-/* Each is 44 px, a finger's reach. */
-.zoom button {
-  flex: none;
-  inline-size: 44px;
-  block-size: 44px;
-  display: grid;
-  place-items: center;
   background: none;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  color: var(--strong);
+  cursor: pointer;
 }
 
-.zoom svg {
-  inline-size: 20px;
-  block-size: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-}
+/* ---- The outline. One grid: the drawings' column, the names', the words'
+   and the figures'. Each row is a row of it and what it holds a grid a
+   step in, so every level's marks sit on the words' edge of the level
+   above. The top storey's roof stands above its row, so the outline
+   leaves it room. ---- */
 
-/* ---- Keys. ---- */
-
-.keypanel {
-  max-inline-size: min(32rem, calc(100vw - 2 * var(--items)));
-  background: var(--raised);
-  color: var(--text);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  padding: var(--groups) var(--inset);
-}
-
-.keypanel::backdrop {
-  background: color-mix(in srgb, var(--shadow) 60%, transparent);
-}
-
-.keypanel h2 {
-  margin-block-end: var(--apart);
-}
-
-.keypanel dl {
+.ol {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--mark) var(--groups);
+  grid-template-columns: var(--col) fit-content(18rem) minmax(0, 1fr) auto;
+  padding-block-start: 14px;
 }
 
-/* A key and what it does share the list's columns where the browser can,
-   and otherwise sit side by side. */
-.keypanel dl div {
+/* The outline holds focus and the row the reader is on shows it, below. */
+.ol:focus-visible {
+  outline: none;
+}
+
+/* Each row, and its line, takes the columns of the grid holding it. */
+.node,
+.line,
+.kid {
   grid-column: 1 / -1;
-  display: flex;
-  gap: var(--groups);
+  display: grid;
+  grid-template-columns: inherit;
 }
 
 @supports (grid-template-columns: subgrid) {
-  .keypanel dl div {
-    display: grid;
+  .node,
+  .line,
+  .kid {
     grid-template-columns: subgrid;
   }
 }
 
-.keypanel dd {
+/* A row's line is pressed whole, and draws no box: a link where the thing
+   has an address, a button where it hasn't. */
+.line,
+.kid {
+  position: relative;
+  align-items: baseline;
   margin: 0;
+  padding-inline: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.keypanel .close {
-  margin-block-start: var(--groups);
-  min-block-size: 44px;
-  padding: var(--mark) var(--apart);
-  background: none;
-  border: 1px solid var(--field);
-  border-radius: var(--radius);
+.line {
+  padding-block: var(--pad);
+  cursor: pointer;
+}
+
+.line .sap {
+  align-self: center;
+  display: grid;
+  place-items: start;
+}
+
+/* A name with nowhere to wrap, wider than the room it has, breaks wherever
+   it must rather than spill past its row or widen the page. */
+.line .name {
+  padding-inline-end: var(--items);
+  overflow-wrap: anywhere;
+  font-family: var(--serif);
+  font-weight: 480;
+  font-size: var(--step-section);
+  font-variation-settings:
+    "SOFT" 100,
+    "WONK" 0,
+    "opsz" 48;
   color: var(--strong);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ti .twisty {
-    transition: none;
+.says {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: var(--step-body);
+  color: var(--text);
+}
+
+/* What is worth a look, said in gold after its diamond. */
+.asks {
+  color: var(--look);
+}
+
+/* One edge for figures: each ends at the page's far edge. */
+.when {
+  justify-self: end;
+  padding-inline-start: var(--items);
+  font-size: var(--step-small);
+  line-height: 1;
+  color: var(--muted);
+  text-align: end;
+  white-space: nowrap;
+}
+
+/* Those at rest: one row, its name said aside, and opened, rows at the
+   same level a size smaller, each under its own small mark. */
+.group .name {
+  font-style: italic;
+  font-weight: 400;
+}
+
+.resting > .line {
+  --pad: 9px;
+}
+
+.resting > .line .name {
+  font-size: var(--step-large);
+}
+
+.napping {
+  display: grid;
+  place-items: center start;
+  inline-size: var(--wide);
+}
+
+/* The rest of those at rest, behind a row of words alone. */
+.more > .line .rest,
+.fact.more {
+  grid-column: 2 / -1;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: var(--step-small);
+  color: var(--muted);
+}
+
+.fact.more {
+  margin: var(--tie) 0;
+}
+
+/* What a find matched, underlined in the tint rather than filled. */
+mark {
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--tint);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.18em;
+}
+
+/* ---- Where the reader is: the row's name in the page's colour and the
+   sprig in the margin, whichever hand put them there, on the first line
+   of the row's words. The kit's walk marks the row once it's drawn, so a
+   drawing replays nothing; the sprig comes in only when a key or the
+   pointer moved it, and a row already under the cursor keeps it still. The
+   sprig is the kit's drawing, named from this sheet: an address kept in a
+   custom property is read from the sheet that uses it. ---- */
+
+.here > .line .name,
+.here > .line .rest,
+.here > .kid .what {
+  color: var(--tint);
+}
+
+@supports (mask: none) {
+  .here > .line::before,
+  .here > .kid::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: -1.5rem;
+    inset-block-start: calc(var(--pad) + 1.1rem - 0.35rem);
+    inline-size: 1.1rem;
+    block-size: 0.7rem;
+    background: var(--tint);
+    mask: url("../local-sites/kit/sprig.svg") center / contain no-repeat;
+  }
+
+  .here > .kid::before {
+    inset-block-start: 0.7rem;
+  }
+
+  .here:not(.still) > :is(.line, .kid)::before {
+    animation: sprig-in var(--arrive) var(--ease);
   }
 }
 
-@media (forced-colors: active) {
-  .p-ring {
-    stroke: Highlight;
+@keyframes sprig-in {
+  from {
+    opacity: 0;
+    translate: -0.4rem 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .here > :is(.line, .kid)::before {
+    animation: none;
+  }
+}
+
+/* ---- Once something is open, everything that isn't on the way to it
+   steps back: its words into the quiet role, which still reads, and its
+   drawing to 45%, since a word faded by opacity falls under the contrast
+   every word here keeps. The row the reader is on keeps its name's ink. A
+   fold holds nothing, so an opened one is never on the way. A device found
+   stands in front of whatever is open under the find, so it steps back
+   for nothing. ---- */
+
+.ol.has-open > .node:is(.fold, :not(.open, .found)) > .line :is(.says, .asks, .when),
+.ol.has-open > .node:is(.fold, :not(.open, .found)):not(.here) > .line .name,
+.in:has(> .node.open) > .node:not(.open) > .kid :is(.says, .asks, .num),
+.in:has(> .node.open) > .node:not(.open, .here) > .kid .what,
+.in:has(> .node.open) > .kid :is(.what, .says, .num),
+.in:has(> .node.open) > .facts :is(dt, dd) {
+  color: var(--muted);
+}
+
+.ol.has-open > .node:is(.fold, :not(.open, .found)) > .line :is(.sap, .dia),
+.in:has(> .node.open) > .node:not(.open) > .kid .g,
+.in:has(> .node.open) > .kid :is(.g, .meter, .chan) {
+  opacity: 0.45;
+}
+
+/* A visit stays unseen until the house draws (site.ts), and a second at
+   most, so a script that never runs can't leave it blank. This second is
+   the only cap: index.html takes the mark away as it ends. Faded out
+   rather than hidden, so a link keeps its focus while it waits. */
+.waits body {
+  opacity: 0;
+  animation: shown 0s 1s forwards;
+}
+
+@keyframes shown {
+  to {
+    opacity: 1;
+  }
+}
+
+/* ---- A phone: a row's words go under its name, its figure staying on
+   the first line at the far edge. ---- */
+
+@media (max-width: 40rem) {
+  .page {
+    --col: 5rem;
+    --wide: 66px;
+    --pad: 12px;
+
+    padding-block-start: var(--tie);
   }
 
-  .n-look,
-  .n-look-mark {
-    fill: Mark;
+  .page-head .out > :is(a, button),
+  .finding {
+    font-size: var(--step-small);
+  }
+
+  .ol {
+    grid-template-columns: var(--col) minmax(0, 1fr) auto;
+  }
+
+  .line .says {
+    grid-column: 2 / span 2;
+    grid-row: 2;
+  }
+
+  .here > .line::before,
+  .here > .kid::before {
+    inset-inline-start: -1.25rem;
+    inline-size: 1rem;
   }
 }
