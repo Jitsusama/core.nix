@@ -171,7 +171,9 @@ grow no further:
   sprouted ends with it; refused over a link no key proved, it
   keeps nothing.
 - `refused_roads.rs`: what a refusal ends by where this end starts
-  nothing for a worker and where the other end is too old for an
-  ask. How the same gate is asked so that it is answered, that no
-  ask of its asker's does it and whom its asker tells, and the words
-  this machine's node reads, which gain none.
+  nothing for a worker, where the other end is too old for an ask
+  and where the person's run comes over a link nothing proved. How
+  the same gate is asked so that it is answered, that no ask of its
+  asker's does it and whom its asker tells, the person's road said
+  first where a run says it is theirs, and the words this machine's
+  node reads, which gain none.
