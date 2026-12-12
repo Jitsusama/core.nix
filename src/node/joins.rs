@@ -90,9 +90,10 @@ struct Left {
 pub struct Standing {
     joins: Vec<Join>,
     /// Each conversation hosted on this node's machine whose last
-    /// join left since this node began and none stands of since,
-    /// newest last, [`MOST`] at most: the oldest goes first, and of
-    /// one gone nothing is said ([`Standing::hosted`]).
+    /// join left since this node began, newest last, [`MOST`] at
+    /// most: the oldest goes first, and of one gone nothing is said
+    /// ([`Standing::hosted`]). One joined again since keeps its
+    /// place, unread while a join of it stands.
     left: Vec<Left>,
     next: u64,
     /// How many times the joins have changed, so a judgement of the
