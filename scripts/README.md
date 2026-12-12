@@ -256,8 +256,14 @@ Programs run beside the repository rather than built into the command:
   it has begun: a landing main moved under says so as origin's branch
   `landing/TIP`, at its passed tip, once the gate has said yes to its
   own kept pass, and takes it down as it ends, as one stopped by INT
-  or TERM does. One killed outright leaves it, and its writer takes
-  it down by hand: `git push origin --delete landing/TIP`. A landing
+  or TERM does. One killed outright leaves it. `merge-train.sh stop
+  TIP`, run as main's copy from any checkout, takes the word down
+  and reads it back gone, and ends 0 only then: a landing reads its
+  own word just before its push and pushes nothing where it is gone
+  or can't be read, so the stop reaches one still running, on any
+  machine, and no train made after carries its heads. It ends 2,
+  with nothing stopped, where no word stands: a landing that has
+  said none yet is stopped by ending its command alone. A landing
   whose tip still holds main says nothing and is carried by none.
   Each making reads those branches, oldest tip first, and leaves
   out, saying why, a tip dated ahead or more than twenty-five
@@ -710,6 +716,14 @@ Programs run beside the repository rather than built into the command:
 - `merge-train-lints-test.sh`: the train's cases of a tip made again
   that a lint or a warning refuses, in a repository and with a
   stand-in cargo of their own, run beside them
+- `merge-train-stop.sh`: what `merge-train.sh stop TIP` runs, as
+  main's copy: it takes down origin's branch `landing/TIP`, the word
+  a landing says once it has begun, and reads it back gone, so that
+  landing pushes nothing and no train carries its heads. Its opening
+  comment tells the word's whole life, and what a stop doesn't reach
+- `merge-train-stop-test.sh`: the train's cases of a landing stopped
+  by its word, in a repository and with a stand-in cargo of their
+  own, run beside them
 - `merge-gate-rise-test.sh`: the gate's cases for a rise in what waits,
   with a dull stand-in for main's reader and for nix, run beside them
 - `merge-gate-ends-test.sh`: the gate's cases for how it ends, since
