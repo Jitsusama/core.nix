@@ -9,7 +9,8 @@ use super::*;
 
 /// Has `given` started to guard `networks`, in that order.
 fn guards(given: &mut Given, networks: &[&str]) {
-    let _ = (given, networks);
+    let networks = networks.iter().map(|&one| one.to_owned()).collect();
+    given.guards = Guarded::started_with(networks);
 }
 
 /// What skiff's node, started to guard `networks`, answers at its

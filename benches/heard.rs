@@ -196,6 +196,7 @@ fn run_node(store: Folders, socket: &Path) -> io::Result<Running> {
                 logs: "/nowhere/sessions".into(),
                 words: mycelium::words::Book::at("/nowhere/said.jsonl".into()),
                 declared: "/nowhere/declared.json".into(),
+                guards: mycelium::guarded::Guarded::started_with(Vec::new()),
                 receptors: None,
                 stimuli: None,
                 senses: None,

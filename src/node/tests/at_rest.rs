@@ -329,7 +329,12 @@ async fn a_machine_at_rest_reads_stopped_to_who_asks_and_out_of_reach_to_the_nod
         now: jiff::Timestamp::now().to_zoned(jiff::tz::TimeZone::UTC),
         shapes: crate::swarm::Shapes::default(),
     };
-    let drawn = crate::machines::table(std::slice::from_ref(&answered), &[], &look);
+    let drawn = crate::machines::table(
+        std::slice::from_ref(&answered),
+        &[],
+        &look,
+        &Guarded::of(&[]),
+    );
     let row = drawn.lines().nth(1).unwrap_or_default();
     assert!(
         row.contains("  rested  "),

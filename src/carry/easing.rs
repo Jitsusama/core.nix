@@ -3069,6 +3069,7 @@ mod tests {
         let machines: Vec<Machine> = realm();
         let declared = declaring(&[Kind::Fence]);
         let here = Here {
+            guarded: &crate::guarded::Guarded::of(&[]),
             name: "skiff",
             declared: Some(&declared),
             machines: &machines,
@@ -3635,6 +3636,7 @@ mod tests {
         let declared = declaring(&[Kind::Fence]);
         let machines = &measured(machines, at);
         let here = Here {
+            guarded: &crate::guarded::Guarded::of(&[]),
             name: "skiff",
             declared: Some(&declared),
             machines,
@@ -4694,6 +4696,7 @@ mod tests {
                     .collect();
                 let machines = measured(&machines, at);
                 let here = Here {
+                    guarded: &crate::guarded::Guarded::of(&[]),
                     name: "skiff",
                     declared: Some(&declared),
                     machines: &machines,

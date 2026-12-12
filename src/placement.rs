@@ -56,6 +56,7 @@ use crate::declared::Declared;
 use crate::declared::{Effect, Lively, Taint};
 use crate::disk::Band;
 use crate::facts::{AcceleratorKind, HeldFor, Machine, Readiness};
+use crate::guarded::Guarded;
 use crate::offer::Offer;
 use crate::room::{Limit, Room};
 
@@ -1111,8 +1112,8 @@ pub struct Judgement {
 
 /// Places `work` among `machines`, each carrying its `loads`.
 #[must_use]
-pub fn place(work: &Work, machines: &[Machine], loads: &Loads) -> Placement {
-    decide(work, machines, loads).placement
+pub fn place(work: &Work, machines: &[Machine], loads: &Loads, guarded: &Guarded) -> Placement {
+    decide(work, machines, loads, guarded).placement
 }
 
 /// Whether `decision` placed its work on a machine heard lately but past
@@ -1207,8 +1208,8 @@ pub fn full_keeping(
 /// Places `work` among `machines`, each carrying its `loads`, saying how
 /// each was judged.
 #[must_use]
-pub fn decide(work: &Work, machines: &[Machine], loads: &Loads) -> Decision {
-    decide_refusing(work, machines, loads, &[])
+pub fn decide(work: &Work, machines: &[Machine], loads: &Loads, guarded: &Guarded) -> Decision {
+    decide_refusing(work, machines, loads, &[], guarded)
 }
 
 /// When this node first heard each machine's kit, by the kit's path,
@@ -1400,8 +1401,9 @@ pub fn decide_refusing(
     machines: &[Machine],
     loads: &Loads,
     refused: &[Miss],
+    guarded: &Guarded,
 ) -> Decision {
-    decide_newest(work, machines, loads, refused, &Kits::default())
+    decide_newest(work, machines, loads, refused, &Kits::default(), guarded)
 }
 
 /// As [`decide_refusing`], work that weighs kits ([`kits_weighed`])
@@ -1414,8 +1416,10 @@ pub fn decide_newest(
     loads: &Loads,
     refused: &[Miss],
     kits: &Kits,
+    guarded: &Guarded,
 ) -> Decision {
-    decide_newest_as_of(work, machines, loads, refused, kits, jiff::Timestamp::now())
+    let now = jiff::Timestamp::now();
+    decide_newest_as_of(work, machines, loads, refused, kits, now, guarded)
 }
 
 /// As [`decide_newest`], judged as of `now`, the clock of whoever
@@ -1429,6 +1433,7 @@ pub fn decide_newest_as_of(
     refused: &[Miss],
     kits: &Kits,
     now: jiff::Timestamp,
+    guarded: &Guarded,
 ) -> Decision {
     decide_weighing(
         work,
@@ -1437,6 +1442,7 @@ pub fn decide_newest_as_of(
         (refused, kits),
         now,
         &Weights::STARTING,
+        guarded,
     )
 }
 
@@ -1452,6 +1458,7 @@ pub fn decide_run_as_of(
     refused: &[Miss],
     kits: &Kits,
     now: jiff::Timestamp,
+    guarded: &Guarded,
 ) -> Decision {
     decide_weighing(
         work,
@@ -1460,6 +1467,7 @@ pub fn decide_run_as_of(
         (refused, kits),
         now,
         &Weights::for_a_run(),
+        guarded,
     )
 }
 
@@ -1507,6 +1515,7 @@ fn decide_weighing(
     refused: (&[Miss], &Kits),
     now: jiff::Timestamp,
     weights: &Weights,
+    guarded: &Guarded,
 ) -> Decision {
     let mut draw = |many: usize| {
         // Each `RandomState` is seeded afresh, so its hash of nothing is a
@@ -1514,7 +1523,15 @@ fn decide_weighing(
         let draw = RandomState::new().hash_one(());
         usize::try_from(draw % u64::try_from(many.max(1)).unwrap_or(1)).unwrap_or(0)
     };
-    decide_at(work, machines, loads, refused, now, &mut draw, weights)
+    decide_at(
+        work,
+        machines,
+        loads,
+        refused,
+        now,
+        &mut draw,
+        (weights, guarded),
+    )
 }
 
 /// Places `work` among `machines` as of `now`, with `pick` choosing which
@@ -1535,7 +1552,7 @@ fn place_at(
         unheard,
         now,
         pick,
-        &Weights::STARTING,
+        (&Weights::STARTING, &Guarded::of(&[])),
     )
     .placement
 }
@@ -1552,6 +1569,7 @@ pub fn decide_as(
     refused: &[Miss],
     now: jiff::Timestamp,
     weights: &Weights,
+    guarded: &Guarded,
 ) -> Decision {
     let unheard = Kits::default();
     decide_at(
@@ -1561,7 +1579,7 @@ pub fn decide_as(
         (refused, &unheard),
         now,
         &mut |_| 0,
-        weights,
+        (weights, guarded),
     )
 }
 
@@ -1577,9 +1595,9 @@ fn decide_at(
     (refused, kits): (&[Miss], &Kits),
     now: jiff::Timestamp,
     pick: &mut dyn FnMut(usize) -> usize,
-    weights: &Weights,
+    (weights, guarded): (&Weights, &Guarded),
 ) -> Decision {
-    let lasting = lasting_reach(machines);
+    let lasting = lasting_reach(machines, guarded);
     let judged: Vec<Judged> = machines
         .iter()
         .map(|one| {
@@ -1587,7 +1605,7 @@ fn decide_at(
             let mut judged = judge(work, one, load, now, weights);
             // A room made for agents to share is paid for by being up, so
             // it takes work that names none of the workers.
-            if one.declared.as_ref().is_some_and(Declared::is_worker)
+            if (one.declared.as_ref()).is_some_and(|said| said.is_worker(guarded))
                 && one.held_for != HeldFor::Agents
                 && !names_worker(work, &lasting)
                 && !names_by_name(work, &one.name)
@@ -1903,8 +1921,9 @@ pub fn to_make<'a>(
     rather_cuts: bool,
     offers: &'a [Offer],
     machines: &[Machine],
+    guarded: &Guarded,
 ) -> Result<&'a Offer, Vec<Miss>> {
-    let named = names_worker(work, &lasting_reach(machines));
+    let named = names_worker(work, &lasting_reach(machines, guarded));
     let judged: Vec<(Judged, &Offer)> = offers
         .iter()
         .map(|offer| {
@@ -2345,11 +2364,11 @@ pub(crate) fn past_lively(lively: &Lively, room: &Room) -> Option<String> {
 /// The networks the person's own lasting machines reach, always or by a
 /// probe: what a worker alone reaches is the worker's, so work needing it
 /// names the worker, and what one of the person's own reaches names none.
-fn lasting_reach(machines: &[Machine]) -> BTreeSet<&str> {
+fn lasting_reach<'a>(machines: &'a [Machine], guarded: &Guarded) -> BTreeSet<&'a str> {
     machines
         .iter()
         .filter_map(|one| one.declared.as_ref())
-        .filter(|declared| !declared.is_worker())
+        .filter(|declared| !declared.is_worker(guarded))
         .flat_map(|declared| {
             let always = declared.reach.iter().map(String::as_str);
             always.chain(declared.probes.keys().map(String::as_str))
@@ -2407,10 +2426,11 @@ fn worker_refuses() -> Because {
 /// ranks, so it lifts no pin, else work would rather a worker with no
 /// room could leave for the person's own machines.
 #[must_use]
-pub fn asked_on(work: &Work, here: &Machine, machines: &[Machine]) -> Work {
+pub fn asked_on(work: &Work, here: &Machine, machines: &[Machine], guarded: &Guarded) -> Work {
     let mut work = work.clone();
-    let is_worker = |one: &Machine| one.declared.as_ref().is_some_and(Declared::is_worker);
-    let names_one = names_worker(&work, &lasting_reach(machines))
+    let is_worker =
+        |one: &Machine| (one.declared.as_ref()).is_some_and(|said| said.is_worker(guarded));
+    let names_one = names_worker(&work, &lasting_reach(machines, guarded))
         || work.needs.iter().any(|need| {
             machines
                 .iter()
@@ -2808,6 +2828,29 @@ pub(crate) mod tests {
         0
     }
 
+    /// A decision as a node that guards no network makes it
+    /// ([`super::decide_at`]).
+    fn decide_at(
+        work: &Work,
+        machines: &[Machine],
+        loads: &Loads,
+        unheard: (&[Miss], &Kits),
+        now: jiff::Timestamp,
+        pick: &mut dyn FnMut(usize) -> usize,
+        weights: &Weights,
+    ) -> Decision {
+        let guarded = Guarded::of(&[]);
+        super::decide_at(
+            work,
+            machines,
+            loads,
+            unheard,
+            now,
+            pick,
+            (weights, &guarded),
+        )
+    }
+
     #[test]
     fn a_decision_says_how_each_machine_was_judged_and_its_chance() {
         let realm = [
@@ -2873,14 +2916,30 @@ pub(crate) mod tests {
             },
         )]);
         let work = needing(Vec::new());
-        let starting = decide_as(&work, &realm, &loads, &[], now(), &Weights::STARTING);
+        let starting = decide_as(
+            &work,
+            &realm,
+            &loads,
+            &[],
+            now(),
+            &Weights::STARTING,
+            &Guarded::of(&[]),
+        );
         assert_eq!(placed(&starting.placement), Some("skiff"));
         assert_eq!(starting.weights, Weights::STARTING);
         let heavier = Weights {
             session: 1.0,
             ..Weights::STARTING
         };
-        let decided = decide_as(&work, &realm, &loads, &[], now(), &heavier);
+        let decided = decide_as(
+            &work,
+            &realm,
+            &loads,
+            &[],
+            now(),
+            &heavier,
+            &Guarded::of(&[]),
+        );
         assert_eq!(
             placed(&decided.placement),
             Some("kestrel"),
@@ -3278,7 +3337,8 @@ pub(crate) mod tests {
         );
         let refused = full(&machines, &holding, &Loads::new(), &BTreeMap::new());
         let work = needing(vec![Need::Reach("cloud".to_owned())]);
-        let decision = decide_refusing(&work, &machines, &Loads::new(), &refused);
+        let decision =
+            decide_refusing(&work, &machines, &Loads::new(), &refused, &Guarded::of(&[]));
         assert_eq!(
             placed(&decision.placement),
             Some("tern"),
@@ -3288,7 +3348,8 @@ pub(crate) mod tests {
         let refused = full(&machines, &both, &Loads::new(), &BTreeMap::new());
         assert!(
             matches!(
-                decide_refusing(&work, &machines, &Loads::new(), &refused).placement,
+                decide_refusing(&work, &machines, &Loads::new(), &refused, &Guarded::of(&[]))
+                    .placement,
                 Placement::Refused { .. }
             ),
             "with both full it goes nowhere, so a machine is made for it"
@@ -3710,7 +3771,15 @@ pub(crate) mod tests {
             "a run starts no session, so it meets no room that minds for one"
         );
         let (loads, kits) = (Loads::new(), Kits::default());
-        let run = decide_run_as_of(&needing(Vec::new()), &realm, &loads, &[], &kits, now());
+        let run = decide_run_as_of(
+            &needing(Vec::new()),
+            &realm,
+            &loads,
+            &[],
+            &kits,
+            now(),
+            &Guarded::of(&[]),
+        );
         assert_eq!(
             placed(&run.placement),
             Some("skiff"),
@@ -3860,13 +3929,22 @@ pub(crate) mod tests {
     // rooms that lost a token would otherwise go dark for builds.
     #[test]
     fn a_run_is_kept_off_no_room_by_what_a_session_there_would_lack() {
-        type Decides = fn(&Work, &[Machine], &Loads, &[Miss], &Kits, jiff::Timestamp) -> Decision;
+        type Decides =
+            fn(&Work, &[Machine], &Loads, &[Miss], &Kits, jiff::Timestamp, &Guarded) -> Decision;
         let mut skiff = machine("skiff", "linux", 30, &[]);
         skiff.room.as_mut().expect("a room").lacks =
             Some(vec!["tool-gateway".to_owned(), "delta".to_owned()]);
         let work = needing(Vec::new());
         let decide = |decide: Decides, realm: &[Machine]| {
-            let decision = decide(&work, realm, &Loads::new(), &[], &Kits::default(), now());
+            let decision = decide(
+                &work,
+                realm,
+                &Loads::new(),
+                &[],
+                &Kits::default(),
+                now(),
+                &Guarded::of(&[]),
+            );
             placed(&decision.placement).map(str::to_owned)
         };
         let lone = [skiff.clone()];
@@ -3911,7 +3989,15 @@ pub(crate) mod tests {
         let tern = declares(machine("tern", "linux", 12, &[]));
         let run = |needs: Vec<Need>, realm: &[Machine]| {
             let (loads, kits) = (Loads::new(), Kits::default());
-            let decision = decide_run_as_of(&needing(needs), realm, &loads, &[], &kits, now());
+            let decision = decide_run_as_of(
+                &needing(needs),
+                realm,
+                &loads,
+                &[],
+                &kits,
+                now(),
+                &Guarded::of(&[]),
+            );
             placed(&decision.placement).map(str::to_owned)
         };
         let both = [skiff.clone(), tern];
@@ -4457,6 +4543,7 @@ pub(crate) mod tests {
                 &[],
                 now(),
                 &Weights::STARTING,
+                &Guarded::of(&[]),
             );
             assert_eq!(
                 placed(&decision.placement),
@@ -4551,6 +4638,7 @@ pub(crate) mod tests {
             &[],
             now(),
             &Weights::STARTING,
+            &Guarded::of(&[]),
         );
         let Placement::Placed {
             machine: chosen,
@@ -4576,6 +4664,7 @@ pub(crate) mod tests {
             &[],
             now(),
             &Weights::STARTING,
+            &Guarded::of(&[]),
         );
         assert_eq!(
             placed(&alone.placement),
@@ -4598,6 +4687,7 @@ pub(crate) mod tests {
             &[],
             now(),
             &Weights::STARTING,
+            &Guarded::of(&[]),
         );
         assert!(
             placed_past_room(&decision),
@@ -4612,6 +4702,7 @@ pub(crate) mod tests {
             &[],
             now(),
             &Weights::STARTING,
+            &Guarded::of(&[]),
         );
         assert!(
             !placed_past_room(&decision),
@@ -5015,6 +5106,7 @@ pub(crate) mod tests {
             &[],
             now(),
             &Weights::STARTING,
+            &Guarded::of(&[]),
         )
     }
 
@@ -5566,7 +5658,15 @@ pub(crate) mod tests {
         let realm = [rented("wren", 48), rented("tern", 16)];
         let chosen = |weights: &Weights| {
             let work = needing(Vec::new());
-            let decision = decide_as(&work, &realm, &Loads::new(), &[], now(), weights);
+            let decision = decide_as(
+                &work,
+                &realm,
+                &Loads::new(),
+                &[],
+                now(),
+                weights,
+                &Guarded::of(&[]),
+            );
             placed(&decision.placement).map(str::to_owned)
         };
         assert_eq!(
@@ -5964,14 +6064,29 @@ pub(crate) mod tests {
         };
         let realm = [fresh(rented("wren", 48)), fresh(rented("tern", 16))];
         let work = needing(Vec::new());
-        let start = decide_newest(&work, &realm, &Loads::new(), &[], &Kits::default());
+        let start = decide_newest(
+            &work,
+            &realm,
+            &Loads::new(),
+            &[],
+            &Kits::default(),
+            &Guarded::of(&[]),
+        );
         assert_eq!(
             placed(&start.placement),
             Some("tern"),
             "a start fills the tightest room"
         );
         let now = jiff::Timestamp::now();
-        let run = decide_run_as_of(&work, &realm, &Loads::new(), &[], &Kits::default(), now);
+        let run = decide_run_as_of(
+            &work,
+            &realm,
+            &Loads::new(),
+            &[],
+            &Kits::default(),
+            now,
+            &Guarded::of(&[]),
+        );
         assert_eq!(
             (placed(&run.placement), run.weights.keeps),
             (Some("wren"), None),
@@ -6274,8 +6389,14 @@ pub(crate) mod tests {
         };
         let mut tolerant = needing(vec![Need::Reach("home".to_owned())]);
         tolerant.tolerates.push(LOOSER_GROUND.to_owned());
-        let Placement::Refused { misses } =
-            decide_refusing(&tolerant, &realm, &Loads::new(), &[looser]).placement
+        let Placement::Refused { misses } = decide_refusing(
+            &tolerant,
+            &realm,
+            &Loads::new(),
+            &[looser],
+            &Guarded::of(&[]),
+        )
+        .placement
         else {
             panic!("nowhere takes it");
         };
@@ -6431,7 +6552,7 @@ pub(crate) mod tests {
             lent,
         ];
         for need in [Vec::new(), vec![Need::Reach("internet".to_owned())]] {
-            let work = asked_on(&needing(need.clone()), &cloud, &realm);
+            let work = asked_on(&needing(need.clone()), &cloud, &realm, &Guarded::of(&[]));
             assert_eq!(
                 placed(&place(&work, &realm)),
                 Some("cloud"),
@@ -6442,6 +6563,7 @@ pub(crate) mod tests {
             &needing(vec![Need::Reach("lent-net".to_owned())]),
             &cloud,
             &realm,
+            &Guarded::of(&[]),
         );
         assert_eq!(
             placed(&place(&elsewhere, &realm)),
@@ -6454,13 +6576,16 @@ pub(crate) mod tests {
         // agent was lent a worker for could leave it for the person's own
         // machines whenever the worker it would rather has no room.
         assert_eq!(
-            placed(&place(&asked_on(&rather, &cloud, &realm), &realm)),
+            placed(&place(
+                &asked_on(&rather, &cloud, &realm, &Guarded::of(&[])),
+                &realm
+            )),
             Some("cloud"),
             "while would rather another by name stays"
         );
         let at_home = needing(Vec::new());
         assert_eq!(
-            asked_on(&at_home, &realm[1], &realm),
+            asked_on(&at_home, &realm[1], &realm, &Guarded::of(&[])),
             at_home,
             "work asked on the person's own machine is placed as asked"
         );
@@ -6480,6 +6605,7 @@ pub(crate) mod tests {
                 &[],
                 now(),
                 &Weights::STARTING,
+                &Guarded::of(&[]),
             )
         };
         let past = |machines: &[Machine]| placed_past_room(&decided(machines));
@@ -6521,7 +6647,13 @@ pub(crate) mod tests {
     fn a_machine_is_made_only_for_work_that_names_a_worker() {
         let offers = [offer("open", "0.0", None, &["estuary"])];
         let realm = [machine("skiff", "linux", 0, &["home", "internet"])];
-        let Err(misses) = to_make(&needing(Vec::new()), false, &offers, &realm) else {
+        let Err(misses) = to_make(
+            &needing(Vec::new()),
+            false,
+            &offers,
+            &realm,
+            &Guarded::of(&[]),
+        ) else {
             panic!("work naming nothing has no worker made for it")
         };
         assert_eq!(misses[0].because, [worker_refuses()], "saying why");
@@ -6530,7 +6662,8 @@ pub(crate) mod tests {
                 &needing(vec![Need::Reach("internet".to_owned())]),
                 false,
                 &offers,
-                &realm
+                &realm,
+                &Guarded::of(&[])
             )
             .is_err(),
             "nor for work needing what the person's own machines reach"
@@ -6540,7 +6673,8 @@ pub(crate) mod tests {
                 &needing(vec![Need::Reach("estuary".to_owned())]),
                 false,
                 &offers,
-                &realm
+                &realm,
+                &Guarded::of(&[])
             )
             .map(|chosen| chosen.shape.as_str()),
             Ok("open"),
@@ -6578,21 +6712,23 @@ pub(crate) mod tests {
         ];
         let mut work = needing(vec![Need::Reach("work".to_owned())]);
         assert_eq!(
-            to_make(&work, false, &offers, &[]).map(|chosen| chosen.shape.as_str()),
+            to_make(&work, false, &offers, &[], &Guarded::of(&[]))
+                .map(|chosen| chosen.shape.as_str()),
             Ok("small"),
             "of the two that reach what it needs, the cheaper, by amount and not by how it is written"
         );
 
         work.lasts = Some(jiff::SignedDuration::from_hours(2));
         assert_eq!(
-            to_make(&work, false, &offers, &[]).map(|chosen| chosen.shape.as_str()),
+            to_make(&work, false, &offers, &[], &Guarded::of(&[]))
+                .map(|chosen| chosen.shape.as_str()),
             Ok("large"),
             "not one that would end before the work does, and one living exactly as long will do"
         );
 
         work.needs.push(Need::Accelerator(AcceleratorKind::Gpu));
         work.needs.push(Need::Machine("skiff".to_owned()));
-        let Err(misses) = to_make(&work, false, &offers, &[]) else {
+        let Err(misses) = to_make(&work, false, &offers, &[], &Guarded::of(&[])) else {
             panic!("no offer promises a gpu, and none is a machine already named");
         };
         assert_eq!(
@@ -7232,14 +7368,16 @@ pub(crate) mod tests {
         let offers = [offer("large", "1.16", Some(43_200), &["work"])];
         let mut work = needing(vec![Need::Cloud]);
         assert_eq!(
-            to_make(&work, false, &offers, &[]).map(|chosen| chosen.shape.as_str()),
+            to_make(&work, false, &offers, &[], &Guarded::of(&[]))
+                .map(|chosen| chosen.shape.as_str()),
             Ok("large"),
             "whatever a provider makes is in the cloud, and the need names it"
         );
 
         work.lasts = Some(jiff::SignedDuration::from_hours(12));
         assert_eq!(
-            to_make(&work, false, &offers, &[]).map(|chosen| chosen.shape.as_str()),
+            to_make(&work, false, &offers, &[], &Guarded::of(&[]))
+                .map(|chosen| chosen.shape.as_str()),
             Ok("large"),
             "one that lives exactly as long as the work will do"
         );
@@ -7436,14 +7574,23 @@ pub(crate) mod tests {
     // what was so as its machines were judged, and no other.
     #[test]
     fn a_run_and_a_start_are_judged_as_of_the_moment_handed() {
-        type Decides = fn(&Work, &[Machine], &Loads, &[Miss], &Kits, jiff::Timestamp) -> Decision;
+        type Decides =
+            fn(&Work, &[Machine], &Loads, &[Miss], &Kits, jiff::Timestamp, &Guarded) -> Decision;
         let osprey = [with_runs(machine("osprey", "linux", 8, &[]), 2, None, None)];
         let work = needing(vec![cores(7)]);
         let late = now() + ROOM_HEARD_WITHIN + jiff::SignedDuration::from_mins(1);
         let both: [Decides; 2] = [decide_run_as_of, decide_newest_as_of];
         for decide in both {
             let why = |at: jiff::Timestamp| {
-                let decided = decide(&work, &osprey, &Loads::new(), &[], &Kits::default(), at);
+                let decided = decide(
+                    &work,
+                    &osprey,
+                    &Loads::new(),
+                    &[],
+                    &Kits::default(),
+                    at,
+                    &Guarded::of(&[]),
+                );
                 match decided.placement {
                     Placement::Placed { machine, .. } => panic!("{machine} takes it"),
                     Placement::Pending { misses } | Placement::Refused { misses } => {
@@ -8706,7 +8853,7 @@ pub(crate) mod tests {
         let heard: Declared = serde_json::from_value(said).expect("it reads");
         laptop.declared.as_mut().expect("declared").probes = heard.probes;
         assert_eq!(
-            lasting_reach(std::slice::from_ref(&laptop)),
+            lasting_reach(std::slice::from_ref(&laptop), &Guarded::of(&[])),
             BTreeSet::from(["home", "internet"]),
             "so work needing it names no worker"
         );
@@ -8778,7 +8925,8 @@ pub(crate) mod tests {
             cutting("the-cutter", "3.00"),
         ];
         assert_eq!(
-            to_make(&work, true, &dearer, &[]).map(|chosen| chosen.shape.as_str()),
+            to_make(&work, true, &dearer, &[], &Guarded::of(&[]))
+                .map(|chosen| chosen.shape.as_str()),
             Ok("a-plain"),
             "never a dearer machine for its tree"
         );
@@ -8787,13 +8935,14 @@ pub(crate) mod tests {
             cutting("the-cutter", "0.50"),
         ];
         assert_eq!(
-            to_make(&work, true, &even, &[]).map(|chosen| chosen.shape.as_str()),
+            to_make(&work, true, &even, &[], &Guarded::of(&[])).map(|chosen| chosen.shape.as_str()),
             Ok("the-cutter"),
             "at the same price, the one cutting its tree"
         );
         // #775 round 2 F1, F7 and F12: only where the node would rather.
         assert_eq!(
-            to_make(&work, false, &even, &[]).map(|chosen| chosen.shape.as_str()),
+            to_make(&work, false, &even, &[], &Guarded::of(&[]))
+                .map(|chosen| chosen.shape.as_str()),
             Ok("a-plain"),
             "where the node wouldn't rather one, a cutter is as any other at its price"
         );
@@ -8803,7 +8952,8 @@ pub(crate) mod tests {
         paid.costs.currency = "EUR".to_owned();
         let free = [paid, offer("the-free", "0", None, &["work"])];
         assert_eq!(
-            to_make(&work, false, &free, &[]).map(|chosen| chosen.shape.as_str()),
+            to_make(&work, false, &free, &[], &Guarded::of(&[]))
+                .map(|chosen| chosen.shape.as_str()),
             Ok("the-free"),
             "one costing nothing, though a currency sorting earlier costs"
         );
@@ -8811,7 +8961,7 @@ pub(crate) mod tests {
         paid.costs.currency = "EUR".to_owned();
         let free = [paid, offer("the-plain", "0.00", None, &["work"])];
         assert_eq!(
-            to_make(&work, true, &free, &[]).map(|chosen| chosen.shape.as_str()),
+            to_make(&work, true, &free, &[], &Guarded::of(&[])).map(|chosen| chosen.shape.as_str()),
             Ok("the-plain"),
             "nor a cutter that costs for a zone a free machine takes"
         );
@@ -8823,7 +8973,8 @@ pub(crate) mod tests {
         let codes = [cutting("a-cutter", "0.50"), dearer];
         for rather in [false, true] {
             assert_eq!(
-                to_make(&work, rather, &codes, &[]).map(|chosen| chosen.shape.as_str()),
+                to_make(&work, rather, &codes, &[], &Guarded::of(&[]))
+                    .map(|chosen| chosen.shape.as_str()),
                 Ok("the-dearer"),
                 "the earlier currency's code, though it costs more and the other cuts trees"
             );

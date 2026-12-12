@@ -47,6 +47,7 @@ use super::{Arose, START_UNSENT, Step, step_said};
 use crate::balance::{Flag, HELD_FROM, Reading, WINDOW};
 use crate::declared::{Declared, Kind};
 use crate::facts::Machine;
+use crate::guarded::Guarded;
 use crate::placement::{self, Loads, Need, Placement, Work};
 use crate::record::{Session, State};
 use crate::room::Limit;
@@ -829,17 +830,21 @@ pub struct Here<'a> {
     /// worker's word that it takes carries is only its own, so one this
     /// doesn't name takes none from it.
     pub workers: &'a BTreeSet<String>,
+    /// The networks its node guards, by which each machine is judged.
+    pub guarded: &'a Guarded,
 }
 
 impl<'a> Here<'a> {
     /// The machine named `name` among the realm's `machines`, as its own
-    /// configuration says of it, carrying to the `workers` named.
+    /// configuration says of it, carrying to the `workers` named and
+    /// judging each by what its node `guarded`.
     #[must_use]
     pub fn of(
         name: &'a str,
         machines: &'a [Machine],
         loads: &'a Loads,
         workers: &'a BTreeSet<String>,
+        guarded: &'a Guarded,
     ) -> Self {
         Self {
             name,
@@ -850,7 +855,20 @@ impl<'a> Here<'a> {
             machines,
             loads,
             workers,
+            guarded,
         }
+    }
+
+    /// Whether a session in the fence `kind` may be carried from this
+    /// machine to `machine`, as its node guards ([`ground::firm`]).
+    fn firm_to(&self, kind: Option<Kind>, machine: &Machine) -> Result<(), String> {
+        ground::firm(
+            kind,
+            self.declared,
+            &machine.name,
+            Some(machine),
+            self.guarded,
+        )
     }
 }
 
@@ -1054,8 +1072,8 @@ fn carry(
     let aside = starts_nowhere(here);
     let peers: Vec<Machine> = peers(here, reading, history, now)
         .into_iter()
-        .filter(|machine| !ground::starts_no_carried(machine))
-        .filter(|machine| aside.is_none() || ground::kept_as_lent(machine))
+        .filter(|machine| !ground::starts_no_carried(machine, here.guarded))
+        .filter(|machine| aside.is_none() || ground::kept_as_lent(machine, here.guarded))
         .collect();
     if peers.is_empty() && aside.is_none() {
         return nothing(
@@ -1083,7 +1101,9 @@ fn starts_nowhere(here: &Here) -> Option<String> {
     let mut silent: Vec<&str> = here
         .machines
         .iter()
-        .filter(|machine| takes_from(here, machine) && ground::starts_no_carried(machine))
+        .filter(|machine| {
+            takes_from(here, machine) && ground::starts_no_carried(machine, here.guarded)
+        })
         .map(|machine| machine.name.as_str())
         .collect();
     silent.sort_unstable();
@@ -1219,7 +1239,7 @@ fn peers(here: &Here, reading: &Reading, history: &History, now: Timestamp) -> V
 fn takes_from(here: &Here, machine: &Machine) -> bool {
     machine.name != here.name
         && machine.declared.is_some()
-        && match ground::Lent::of(machine) {
+        && match ground::Lent::of(machine, here.guarded) {
             ground::Lent::Not => true,
             ground::Lent::TakesCarries => here.workers.contains(&machine.name),
             ground::Lent::TakesNone => false,
@@ -1270,7 +1290,7 @@ fn carried(
     // machine of the person's own outside the cloud, nor one that
     // hasn't said its room lately or is being emptied.
     let peers = lent_to_no_run(peers, &mut left_out, now);
-    let peers = off_the_persons_own(peers, &mut left_out, now);
+    let peers = off_the_persons_own(peers, &mut left_out, now, here.guarded);
     let peers = heard_and_staying(peers, &mut left_out, now);
     // One it chose within the day and was handed all the same is
     // chosen by none, and said nothing of beside the rest, as one it
@@ -1334,7 +1354,7 @@ fn carried(
         // one placed is never one the carry refuses, hiding the next.
         let mut firm = Vec::new();
         for machine in peers {
-            match ground::firm(cell.fence, here.declared, &machine.name, Some(&machine)) {
+            match here.firm_to(cell.fence, &machine) {
                 Ok(()) => firm.push(machine),
                 Err(why) => refused.push(why),
             }
@@ -1395,11 +1415,12 @@ fn carried(
 /// does, so a carry past a room placement refused says why the room
 /// didn't take it. One past a machine left out before placing says
 /// nothing of it: that is said only where nothing is carried.
-fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Result<Taker, String> {
+fn placed(work: &Work, peers: &[Machine], here: &Here, now: Timestamp) -> Result<Taker, String> {
+    let (loads, guarded) = (here.loads, here.guarded);
     let (cloud, workers): (Vec<Machine>, Vec<Machine>) = peers
         .iter()
         .cloned()
-        .partition(|machine| ground::in_cloud(machine, now));
+        .partition(|machine| ground::in_cloud(machine, now, guarded));
     // Cloud ground is the person's own, so it stays past the bar a carry
     // holds it to and is placed for a session that long rather than
     // refused for leaving at all.
@@ -1408,10 +1429,10 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
         ..work.clone()
     };
     let mut refused = Vec::new();
-    if let Some(best) = best_alone(&staying, &cloud, loads, now, &mut refused) {
+    if let Some(best) = best_alone(&staying, &cloud, (loads, guarded), now, &mut refused) {
         return Ok(Taker::judged(&best, refused));
     }
-    match best_alone(work, &workers, loads, now, &mut refused) {
+    match best_alone(work, &workers, (loads, guarded), now, &mut refused) {
         Some(best) => Ok(Taker::judged(&best, refused)),
         None => Err(told(&refused)),
     }
@@ -1501,7 +1522,7 @@ const fn unclear(one: &placement::Judgement) -> Option<&'static str> {
 fn best_alone(
     work: &Work,
     machines: &[Machine],
-    loads: &Loads,
+    (loads, guarded): (&Loads, &Guarded),
     now: Timestamp,
     refused: &mut Vec<String>,
 ) -> Option<placement::Judgement> {
@@ -1511,7 +1532,7 @@ fn best_alone(
         let mut named = work.clone();
         named.needs.push(Need::Machine(machine.name.clone()));
         let alone = std::slice::from_ref(machine);
-        let decision = placement::decide_as(&named, alone, loads, &[], now, weights);
+        let decision = placement::decide_as(&named, alone, loads, &[], now, weights, guarded);
         match decision.placement {
             Placement::Placed { .. } => taking.extend(decision.judged),
             Placement::Pending { misses } | Placement::Refused { misses } => {
@@ -1674,12 +1695,13 @@ fn off_the_persons_own(
     peers: Vec<Machine>,
     left_out: &mut Vec<String>,
     now: Timestamp,
+    guarded: &Guarded,
 ) -> Vec<Machine> {
     peers
         .into_iter()
         .filter(|machine| {
-            let theirs = !ground::in_cloud(machine, now)
-                && ground::Lent::at(machine, now) == ground::Lent::Not;
+            let theirs = !ground::in_cloud(machine, now, guarded)
+                && ground::Lent::at(machine, now, guarded) == ground::Lent::Not;
             if theirs {
                 left_out.push(format!(
                     "{} is one of the person's own machines outside the cloud, which easing \
@@ -1780,7 +1802,7 @@ fn reasoned(
     history: &History,
     now: Timestamp,
 ) -> Result<(Taker, String), String> {
-    let to = placed(work, peers, here.loads, now)?;
+    let to = placed(work, peers, here, now)?;
     let why = why(here.name, &to, reading, history);
     if crate::carry::seats_why_holds(&why) {
         return Ok((to, why));
@@ -2140,6 +2162,7 @@ pub(super) mod tests {
             machines,
             loads: &Loads::new(),
             workers: &["osprey".to_owned(), "tern".to_owned()].into(),
+            guarded: &Guarded::of(&[]),
         };
         choose(&here, cells, &reading(machines, now()), history, now())
     }
@@ -2206,6 +2229,7 @@ pub(super) mod tests {
             machines: &realm,
             loads: &Loads::new(),
             workers: &BTreeSet::new(),
+            guarded: &Guarded::of(&[]),
         };
         let mut unfelt = realm.clone();
         unfelt[0].room = None;
@@ -2287,6 +2311,7 @@ pub(super) mod tests {
                 machines: latest,
                 loads: &Loads::new(),
                 workers: &BTreeSet::new(),
+                guarded: &Guarded::of(&[]),
             };
             let mut on = reading(latest, now());
             on.held = balance::read(held, &[], now()).flags.into();
@@ -2427,14 +2452,15 @@ pub(super) mod tests {
         skiff.declared = Some(declaring(&[Kind::Fence]));
         let machines = [tern, skiff];
         let (loads, workers) = (Loads::new(), BTreeSet::new());
-        let here = Here::of("skiff", &machines, &loads, &workers);
+        let guarded = Guarded::of(&[]);
+        let here = Here::of("skiff", &machines, &loads, &workers, &guarded);
         assert_eq!(
             here.declared,
             machines[1].declared.as_ref(),
             "skiff, listed second, by its own facts"
         );
         assert!(
-            Here::of("osprey", &machines, &loads, &workers)
+            Here::of("osprey", &machines, &loads, &workers, &guarded)
                 .declared
                 .is_none()
         );
@@ -2495,6 +2521,7 @@ pub(super) mod tests {
             machines: &realm,
             loads: &Loads::new(),
             workers: &BTreeSet::new(),
+            guarded: &Guarded::of(&[]),
         };
         // The watch still holds it over, as it does just after one cool
         // reading among hot ones.
@@ -3598,6 +3625,7 @@ pub(super) mod tests {
             machines: &several,
             loads: &Loads::new(),
             workers: &["wren".to_owned()].into(),
+            guarded: &Guarded::of(&[]),
         };
         let chosen = choose(
             &here,
@@ -5316,6 +5344,7 @@ pub(super) mod tests {
             machines: &realm,
             loads: &Loads::new(),
             workers: &named,
+            guarded: &Guarded::of(&[]),
         };
         let on = reading(&realm, now());
         assert_eq!(
@@ -5363,6 +5392,7 @@ pub(super) mod tests {
             machines: &realm,
             loads: &Loads::new(),
             workers: &["tern".to_owned()].into(),
+            guarded: &Guarded::of(&[]),
         };
         let history = hot_for(&realm, 11);
         let reading = reading(&realm, now());
@@ -5422,6 +5452,7 @@ pub(super) mod tests {
                 machines,
                 loads: &Loads::new(),
                 workers: &BTreeSet::new(),
+                guarded: &Guarded::of(&[]),
             };
             let history = hot_for(machines, 11);
             choose(

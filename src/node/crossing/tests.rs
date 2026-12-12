@@ -8,6 +8,7 @@ use crate::awake::Awake;
 use crate::client::Client;
 use crate::flow::{Code, Flows};
 use crate::group::{Group, Pattern};
+use crate::guarded::Guarded;
 use crate::link::dial::Ssh;
 use crate::link::discovery::Listed;
 use crate::link::membership::Realm;
@@ -31,9 +32,8 @@ struct Node {
     _stop: tokio::sync::oneshot::Sender<()>,
 }
 
-/// Runs `realm`'s node in `dir`, with flows `to` and `from`, its
-/// realm's sessions going by `heard`.
-fn node(dir: &Path, realm: &str, to: &[&str], from: &[&str], heard: &[&str]) -> Node {
+/// A store whose sessions go by `heard`.
+fn hearing(heard: &[&str]) -> Memory {
     let store = Memory::default();
     for address in heard {
         let presence = json!({
@@ -43,6 +43,13 @@ fn node(dir: &Path, realm: &str, to: &[&str], from: &[&str], heard: &[&str]) -> 
         });
         store.start_here(&address.to_lowercase(), presence, true);
     }
+    store
+}
+
+/// Runs `realm`'s node in `dir`, with flows `to` and `from`, its
+/// realm's sessions going by `heard`.
+fn node(dir: &Path, realm: &str, to: &[&str], from: &[&str], heard: &[&str]) -> Node {
+    let store = hearing(heard);
     let sockets = dir.join("mycelium");
     let socket = sockets.join(format!("{realm}.sock"));
     let log = dir.join(realm).join("crossings.jsonl");
@@ -85,6 +92,7 @@ fn node(dir: &Path, realm: &str, to: &[&str], from: &[&str], heard: &[&str]) -> 
         logs: "/nowhere/sessions".into(),
         words: crate::words::Book::at("/nowhere/said.jsonl".into()),
         declared: "/nowhere/declared.json".into(),
+        guards: Guarded::of(&[]),
         receptors: None,
         stimuli: None,
         senses: None,

@@ -261,6 +261,10 @@ pub enum Request {
     /// to read and write where its node does whatever its own login's
     /// environment says: answered with [`Response::Keeps`].
     Keeps {},
+    /// The networks this node guards, for a process that judges apart
+    /// from it ([`crate::guarded`]): answered with
+    /// [`Response::Guarded`].
+    Guarded {},
     /// One quest this node's store holds, and one document of it by the
     /// name the quest's hypha lists it under, if one is named: answered
     /// with [`Response::Hypha`], the quest's record and the document
@@ -2857,6 +2861,9 @@ pub enum Response {
     /// The folders the node was started with, boxed since they are larger
     /// than any answer but a machine.
     Keeps(Box<Keeps>),
+    /// The networks the node was started to guard, in the order given;
+    /// none where it was started with none ([`Request::Guarded`]).
+    Guarded(Vec<String>),
     /// The quest's record asked for, with the document asked for of it
     /// if one was, boxed since a document is larger than any other
     /// answer.

@@ -19,6 +19,7 @@ use std::path::{Component, Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::guarded::Guarded;
 use crate::hold::start::Kit;
 use crate::placement::Need;
 
@@ -1141,12 +1142,13 @@ impl Declared {
 
     /// Whether it is a worker: a machine lent or paid for, which work goes
     /// to but which isn't one of the person's own lasting machines, so
-    /// nothing but the work is carried there.
+    /// nothing but the work is carried there. One that reaches a
+    /// network the judge's node guards is one too, as `guarded` says.
     #[must_use]
-    pub fn is_worker(&self) -> bool {
+    pub fn is_worker(&self, guarded: &Guarded) -> bool {
         self.costs_money
             || self.leaves_at.is_some()
-            || self.reach.iter().any(|network| network == "aquifer")
+            || self.reach.iter().any(|network| guarded.holds(network))
     }
 
     /// The rules a sprout begun here is judged by: what work like it
@@ -1154,8 +1156,8 @@ impl Declared {
     /// worker, which keeps the work it takes as placement pins it there,
     /// so a preference would only move that work out of its tree.
     #[must_use]
-    pub fn sprouts_ruled_by(&self) -> (&[NeedsIn], &[PrefersIn]) {
-        let prefers: &[PrefersIn] = if self.is_worker() {
+    pub fn sprouts_ruled_by(&self, guarded: &Guarded) -> (&[NeedsIn], &[PrefersIn]) {
+        let prefers: &[PrefersIn] = if self.is_worker(guarded) {
             &[]
         } else {
             &self.prefers_in
@@ -2940,7 +2942,7 @@ mod tests {
             carry_takes: None,
         };
         assert!(
-            !lasting.is_worker(),
+            !lasting.is_worker(&Guarded::of(&[])),
             "a machine of the person's own is none"
         );
         for (worker, why) in [
@@ -2966,7 +2968,7 @@ mod tests {
                 "it reaches aquifer",
             ),
         ] {
-            assert!(worker.is_worker(), "a worker, as {why}");
+            assert!(worker.is_worker(&Guarded::of(&[])), "a worker, as {why}");
         }
     }
 

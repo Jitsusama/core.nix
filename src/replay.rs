@@ -39,6 +39,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::balance::Reading;
+use crate::guarded::Guarded;
 use crate::hindsight::{self, Hindsight};
 use crate::placement::{self, Placement, Weights};
 use crate::placements::Record;
@@ -89,9 +90,15 @@ pub struct Change {
 
 /// Answers each kept placement in `records` that named a machine again
 /// under `weights`, judging the starts, as placed and as replayed, by the
-/// balance `readings` kept around them.
+/// balance `readings` kept around them, and each machine by what the
+/// node of whoever replays `guarded`.
 #[must_use]
-pub fn replay(records: &[Record], readings: &[Reading], weights: &Weights) -> Replay {
+pub fn replay(
+    records: &[Record],
+    readings: &[Reading],
+    weights: &Weights,
+    guarded: &Guarded,
+) -> Replay {
     let mut starts = 0;
     let mut changed = Vec::new();
     let mut asks = 0;
@@ -111,6 +118,7 @@ pub fn replay(records: &[Record], readings: &[Reading], weights: &Weights) -> Re
                 &record.refused,
                 at,
                 weights,
+                guarded,
             )
         };
         let own = decide(&record.decision.weights);
@@ -239,7 +247,15 @@ mod tests {
     fn kept(chosen: &str, machines: Vec<crate::facts::Machine>, loads: Loads) -> Record {
         let work = needing(Vec::new());
         let at = AT.parse().expect("a time");
-        let mut decision = decide_as(&work, &machines, &loads, &[], at, &Weights::STARTING);
+        let mut decision = decide_as(
+            &work,
+            &machines,
+            &loads,
+            &[],
+            at,
+            &Weights::STARTING,
+            &Guarded::of(&[]),
+        );
         let passed = match decision.placement {
             Placement::Placed { passed, .. } => passed,
             other => panic!("the starting weights placed nothing: {other:?}"),
@@ -355,6 +371,7 @@ mod tests {
             &[],
             AT.parse().expect("a time"),
             &then,
+            &Guarded::of(&[]),
         );
         let record = Record {
             at: AT.to_owned(),
@@ -368,7 +385,7 @@ mod tests {
         let said = serde_json::to_value(&record).expect("a record");
         assert_eq!(said["decision"]["weights"].get("running"), None, "{said}");
         let kept: Record = serde_json::from_value(said).expect("a record");
-        let replay = replay(&[kept], &[], &Weights::STARTING);
+        let replay = replay(&[kept], &[], &Weights::STARTING, &Guarded::of(&[]));
         assert_eq!(replay.stale, 0, "its own weights still draw what it kept");
         assert_eq!(
             replay.answered,
@@ -415,6 +432,7 @@ mod tests {
                     &[],
                     AT.parse().expect("a time"),
                     &spreading,
+                    &Guarded::of(&[]),
                 )
             },
             ..filling.clone()
@@ -428,7 +446,12 @@ mod tests {
         // The regrets and the starts counted as filled, as kept and
         // as replayed.
         let judged = |record: &Record, weights: &Weights| {
-            let replay = replay(std::slice::from_ref(record), &readings, weights);
+            let replay = replay(
+                std::slice::from_ref(record),
+                &readings,
+                weights,
+                &Guarded::of(&[]),
+            );
             assert_eq!(
                 (replay.starts, replay.changed.len(), replay.stale),
                 (1, 0, 0),
@@ -483,7 +506,7 @@ mod tests {
         ];
         let records = [kept("skiff", realm, Loads::new())];
         let readings = [a_minute_on(&[("kestrel", 0.1), ("skiff", 0.3)])];
-        let replay = replay(&records, &readings, &Weights::STARTING);
+        let replay = replay(&records, &readings, &Weights::STARTING, &Guarded::of(&[]));
         assert_eq!(replay.starts, 1);
         assert!(replay.changed.is_empty(), "{:?}", replay.changed);
         assert_eq!(replay.replayed, replay.kept);
@@ -499,7 +522,7 @@ mod tests {
             session: 1.0,
             ..Weights::STARTING
         };
-        let replay = replay(&records, &readings, &heavier);
+        let replay = replay(&records, &readings, &heavier, &Guarded::of(&[]));
         assert_eq!(replay.weights, heavier);
         assert_eq!(
             replay.changed,
@@ -527,7 +550,7 @@ mod tests {
             session: 1.0,
             ..Weights::STARTING
         };
-        let replay = replay(&[asked], &readings, &heavier);
+        let replay = replay(&[asked], &readings, &heavier, &Guarded::of(&[]));
         assert_eq!(replay.starts, 0);
         assert_eq!(replay.changed, []);
         assert_eq!(replay.asks, 1);
@@ -554,7 +577,7 @@ mod tests {
             session: 1.0,
             ..Weights::STARTING
         };
-        let replay = replay(&[started, asked], &readings, &heavier);
+        let replay = replay(&[started, asked], &readings, &heavier, &Guarded::of(&[]));
         let elsewhere = [Change {
             at: AT.to_owned(),
             kept: "skiff".to_owned(),
@@ -598,7 +621,12 @@ mod tests {
                 ..Weights::STARTING
             },
         ] {
-            let replay = replay(&[started.clone(), asked.clone()], &readings, &weights);
+            let replay = replay(
+                &[started.clone(), asked.clone()],
+                &readings,
+                &weights,
+                &Guarded::of(&[]),
+            );
             assert_eq!(replay.stale, 2, "under {weights:?}");
             assert_eq!((replay.starts, replay.asks), (0, 0), "under {weights:?}");
             assert_eq!(
@@ -615,7 +643,7 @@ mod tests {
         let (machines, loads) = crowded_skiff();
         let mut asked = kept("skiff", machines, loads);
         asked.start = false;
-        let replay = replay(&[asked], &[], &Weights::STARTING);
+        let replay = replay(&[asked], &[], &Weights::STARTING, &Guarded::of(&[]));
         assert_eq!(replay.asks, 1);
         assert_eq!(replay.answered, []);
     }
@@ -635,7 +663,7 @@ mod tests {
             Record {
                 at: AT.to_owned(),
                 start: false,
-                decision: decide_as(&work, machines, loads, &[], at, weights),
+                decision: decide_as(&work, machines, loads, &[], at, weights, &Guarded::of(&[])),
                 work,
                 machines: machines.to_vec(),
                 loads: loads.clone(),
@@ -655,7 +683,12 @@ mod tests {
             Some("wren"),
             "a run goes where the most room is"
         );
-        let again = replay(std::slice::from_ref(&run), &[], &Weights::STARTING);
+        let again = replay(
+            std::slice::from_ref(&run),
+            &[],
+            &Weights::STARTING,
+            &Guarded::of(&[]),
+        );
         assert_eq!((again.asks, again.stale), (1, 0));
         assert_eq!(
             again.answered,
@@ -663,7 +696,7 @@ mod tests {
             "the weights its node runs answer a run where its node did"
         );
         let start = Record { start: true, ..run };
-        let again = replay(&[start], &[], &Weights::STARTING);
+        let again = replay(&[start], &[], &Weights::STARTING, &Guarded::of(&[]));
         assert_eq!(
             again.changed,
             elsewhere("wren", "tern"),
@@ -678,7 +711,7 @@ mod tests {
             session: 1.0,
             ..Weights::STARTING
         };
-        let again = replay(&[run], &[], &heavier);
+        let again = replay(&[run], &[], &heavier, &Guarded::of(&[]));
         assert_eq!(
             again.answered,
             elsewhere("skiff", "kestrel"),
@@ -690,13 +723,18 @@ mod tests {
         // and elsewhere where it keeps to nothing.
         let asked = answered(&machines, &Loads::new(), &Weights::STARTING);
         assert_eq!(placed_on(&asked.decision.placement), Some("tern"));
-        let again = replay(std::slice::from_ref(&asked), &[], &Weights::STARTING);
+        let again = replay(
+            std::slice::from_ref(&asked),
+            &[],
+            &Weights::STARTING,
+            &Guarded::of(&[]),
+        );
         assert_eq!(
             (again.asks, again.answered),
             (1, Vec::new()),
             "an ask weighed filling is answered again filling"
         );
-        let again = replay(&[asked], &[], &Weights::for_a_run());
+        let again = replay(&[asked], &[], &Weights::for_a_run(), &Guarded::of(&[]));
         assert_eq!(
             again.answered,
             elsewhere("tern", "wren"),

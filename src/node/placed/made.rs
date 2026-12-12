@@ -64,9 +64,15 @@ impl<S: Store> Shared<S> {
         offers.offers = self
             .offered_on_ground(offers.offers, fence)
             .map_err(|why| format!("nowhere: {}, and {why}", placement::said(misses)))?;
-        placement::to_make(work, rather_cuts, &offers.offers, &self.machines())
-            .map_err(|offered| nothing_offered(misses, &offered, &offers.unanswered))
-            .cloned()
+        placement::to_make(
+            work,
+            rather_cuts,
+            &offers.offers,
+            &self.machines(),
+            &self.guarded,
+        )
+        .map_err(|offered| nothing_offered(misses, &offered, &offers.unanswered))
+        .cloned()
     }
 
     /// `asked`, which may cost, started in the cloud, as every machine of
@@ -258,11 +264,12 @@ impl<S: Store> Shared<S> {
             .collect();
         let machines = self.machines();
         let rather_cuts = rather_a_cutter(&asked);
-        if let Ok(offer) = placement::to_make(&asked.work, rather_cuts, &free, &machines) {
+        let guarded = &self.guarded;
+        if let Ok(offer) = placement::to_make(&asked.work, rather_cuts, &free, &machines, guarded) {
             let offer = offer.clone();
             return self.start_made_of(asked, &offer, &who, fence).await;
         }
-        match placement::to_make(&asked.work, rather_cuts, &offers, &machines) {
+        match placement::to_make(&asked.work, rather_cuts, &offers, &machines, guarded) {
             Ok(costs) => Err(format!(
                 "{nowhere}; and {} from {} would, but costs {} {} an hour, so say it may cost",
                 costs.shape, costs.provider, costs.costs.hourly, costs.costs.currency

@@ -26,9 +26,9 @@
 use std::path::Path;
 
 use crate::builders::Builder;
-use crate::declared::Declared;
 use crate::disk::Band;
 use crate::facts::{Machine, Readiness, RunsBeside, Stopped};
+use crate::guarded::Guarded;
 use crate::room::Limit;
 use crate::swarm::{GAP, Look, drawn_width, fit, padded, unmarked, wrapped};
 
@@ -83,7 +83,7 @@ const BUILDER_COLUMNS: [&str; 4] = ["builder", "state", "jobs", "systems"];
 /// `builders`, drawn as `look` says: a heading, a row each, the net's
 /// line ([`net`]), and beneath them what about each is worth a look.
 #[must_use]
-pub fn table(machines: &[Machine], builders: &[Builder], look: &Look) -> String {
+pub fn table(machines: &[Machine], builders: &[Builder], look: &Look, guarded: &Guarded) -> String {
     let mut out = String::new();
     if machines.is_empty() {
         out.push_str("No machine of the realm has said what it is.\n");
@@ -103,7 +103,7 @@ pub fn table(machines: &[Machine], builders: &[Builder], look: &Look) -> String 
             }
         }
         out.push_str(&columns(&headings, &rows, look));
-        let under = [net(machines), builds(machines, look)];
+        let under = [net(machines, guarded), builds(machines, look)];
         if under.iter().any(Option::is_some) {
             out.push('\n');
         }
@@ -343,8 +343,8 @@ fn linked(machine: &Machine) -> &[String] {
 /// it, or by what it declares of itself, as a room is told from a
 /// person's own machine where a build is passed on
 /// ([`crate::take::passed::whom`]).
-fn is_room(machine: &Machine) -> bool {
-    machine.worker || machine.declared.as_ref().is_some_and(Declared::is_worker)
+fn is_room(machine: &Machine, guarded: &Guarded) -> bool {
+    machine.worker || (machine.declared.as_ref()).is_some_and(|said| said.is_worker(guarded))
 }
 
 /// How many of the rooms among `machines` in reach link another of
@@ -357,13 +357,13 @@ fn is_room(machine: &Machine) -> bool {
 /// itself: only a link's end says what a machine links, so a room's
 /// node holds neither its own links nor any room's link with it, and
 /// the count it could make would leave out every link it is an end of.
-fn net(machines: &[Machine]) -> Option<String> {
-    if machines.first().is_some_and(is_room) {
+fn net(machines: &[Machine], guarded: &Guarded) -> Option<String> {
+    if machines.first().is_some_and(|here| is_room(here, guarded)) {
         return None;
     }
     let rooms: Vec<&Machine> = machines
         .iter()
-        .filter(|each| each.state == Readiness::Ready && is_room(each))
+        .filter(|each| each.state == Readiness::Ready && is_room(each, guarded))
         .collect();
     if rooms.len() < 2 {
         return None;
@@ -806,6 +806,12 @@ mod tests {
 
     use super::*;
     use crate::swarm::Shapes;
+
+    /// The table as a node that guards no network draws it
+    /// ([`super::table`]).
+    fn table(machines: &[Machine], builders: &[Builder], look: &Look) -> String {
+        super::table(machines, builders, look, &Guarded::of(&[]))
+    }
 
     fn look(width: usize) -> Look {
         Look {

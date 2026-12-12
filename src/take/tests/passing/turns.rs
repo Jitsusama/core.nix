@@ -16,6 +16,7 @@ enum NoRoom {
 fn passes_to_none_for_good(take: &Take, others: &[Machine]) -> Option<String> {
     let reached: Vec<String> = others.iter().map(|room| room.name.clone()).collect();
     let here = Here {
+        guarded: &crate::guarded::Guarded::of(&[]),
         name: "skiff",
         declared: Ok(Some(&a_workers())),
         maker: Ok(None),
@@ -33,6 +34,7 @@ fn passes_to_none_for_good(take: &Take, others: &[Machine]) -> Option<String> {
 fn looks_that_cant_read_look_again(take: &Take) -> (bool, bool) {
     let unread = Unread(UNREAD.to_owned());
     let undeclared = Here {
+        guarded: &crate::guarded::Guarded::of(&[]),
         name: "skiff",
         declared: Err(&unread),
         maker: Ok(None),

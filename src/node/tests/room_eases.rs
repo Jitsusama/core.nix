@@ -451,7 +451,7 @@ async fn a_made_node_whose_machine_declares_no_workers_is_no_room() {
     fs::write(&declared, serde_json::to_vec(&said).expect("it is JSON"))
         .expect("what it declares is written");
     assert!(
-        crate::declared::read(&declared).is_some_and(|said| !said.is_worker()),
+        crate::declared::read(&declared).is_some_and(|said| !said.is_worker(&Guarded::of(&[]))),
         "what it declares still reads, and as no worker's"
     );
     let line = last_look_beside(&room, &[], beside).await;

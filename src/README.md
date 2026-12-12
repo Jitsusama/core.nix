@@ -25,6 +25,8 @@ reader finds the file before reading any.
 
 - `facts.rs`: what a node measures of its machine.
 - `declared.rs`: what the machine's configuration says of it.
+- `guarded.rs`: the networks a node guards, as its judges are handed
+  them.
 - `busy.rs`, `disk.rs`, `room.rs`, `within.rs`, `reach.rs`,
   `own_health.rs`: one measured fact each.
 - `awake.rs`, `handover.rs`: a machine kept awake, and one leaving.

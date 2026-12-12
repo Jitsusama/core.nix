@@ -158,6 +158,11 @@ pub struct Starting {
     /// living on a machine that worker links itself, for its list alone
     /// ([`super::shown`]); none for any other, which takes no such word.
     pub shown: Option<super::shown::Shown>,
+    /// The networks this machine's node guards, by which the link's end
+    /// judges each machine: the node's own for a link it keeps, and
+    /// its answer to the one ask a link another machine dialled puts
+    /// to it as it starts.
+    pub guarded: crate::guarded::Guarded,
 }
 
 /// How a link carries what this machine's node asks of the other machine.
@@ -2002,15 +2007,18 @@ pub(super) async fn end_start(
 /// Carries `quest`'s sessions from `here` to `to`, as the other end asks
 /// for the person, through this machine's node at `node`, answering where
 /// each went; `vouched` as the link's end weighed who asks
-/// ([`crate::carry::through::for_a_link`]).
+/// ([`crate::carry::through::for_a_link`]), its hands judging by
+/// `guarded`, the networks that end holds its node guards.
 pub(super) async fn carry(
     node: PathBuf,
     shares: Places,
     here: String,
     (quest, to, vouched): (String, String, bool),
+    guarded: crate::guarded::Guarded,
 ) -> Reply {
     let carried = tokio::task::spawn_blocking(move || {
-        crate::carry::through::for_a_link(node, shares, (&quest, &here, &to), vouched)
+        let said = (vouched, guarded);
+        crate::carry::through::for_a_link(node, shares, (&quest, &here, &to), said)
     })
     .await;
     match carried {

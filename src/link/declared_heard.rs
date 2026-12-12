@@ -19,6 +19,7 @@ use std::time::Duration;
 use tokio::time::Instant;
 
 use crate::declared::Declared;
+use crate::guarded::Guarded;
 
 /// How long what the other end last declared stands while it declares
 /// nothing: a node's restart, or a few slow answers, and not much more.
@@ -106,8 +107,12 @@ impl DeclaredHeard {
 /// nothing, and one whose last declaration is `standing_in` for nothing,
 /// since what it declares now is unknown, though what it stands on for a
 /// carry is kept.
-pub(super) fn withheld_above(declared: Option<&Declared>, standing_in: bool) -> bool {
-    standing_in || declared.is_none_or(Declared::is_worker)
+pub(super) fn withheld_above(
+    declared: Option<&Declared>,
+    standing_in: bool,
+    guarded: &Guarded,
+) -> bool {
+    standing_in || declared.is_none_or(|said| said.is_worker(guarded))
 }
 
 #[cfg(test)]
@@ -208,14 +213,19 @@ mod tests {
         let began = Instant::now();
         let declared = declaring.heard("tern", (Some(fenced()), false), began);
         assert!(
-            !withheld_above(declared.as_ref(), declaring.standing_in()),
+            !withheld_above(
+                declared.as_ref(),
+                declaring.standing_in(),
+                &Guarded::of(&[])
+            ),
             "a peer declaring itself is shared quests above"
         );
 
         let kept = declaring.heard("tern", SILENT, began + Duration::from_secs(30));
 
         assert!(
-            kept.is_some() && withheld_above(kept.as_ref(), declaring.standing_in()),
+            kept.is_some()
+                && withheld_above(kept.as_ref(), declaring.standing_in(), &Guarded::of(&[])),
             "kept for a carry, it is withheld them while it says nothing"
         );
     }
@@ -234,7 +244,8 @@ mod tests {
         );
 
         assert!(
-            !declaring.standing_in() && !withheld_above(again.as_ref(), declaring.standing_in()),
+            !declaring.standing_in()
+                && !withheld_above(again.as_ref(), declaring.standing_in(), &Guarded::of(&[])),
             "a peer that declares itself again is no longer withheld quests above"
         );
     }
@@ -254,7 +265,7 @@ mod tests {
             "what stood in for a silence goes once the node answers declaring nothing"
         );
         assert!(
-            withheld_above(None, declaring.standing_in()),
+            withheld_above(None, declaring.standing_in(), &Guarded::of(&[])),
             "declaring nothing, it is still withheld quests above"
         );
     }
