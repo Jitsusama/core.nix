@@ -1076,7 +1076,8 @@ def test_a_chord_over_what_a_failed_command_said_opens_its_place_afresh(shell: S
     a list the viewer's line hides, no source following but its own, the failure still said
     over it, and its first key let the launcher go (a council, 2026-12-12). The viewer's line
     is left first, as `:help` leaves it, so the place opens afresh: its rows shown, every
-    source following, and its keys its own.
+    source following, and its keys its own: a letter is counted, as one typed on its find
+    line is, where the viewer's launcher counted none and shut.
     """
     failed_on_a_viewers_line(shell)
     shell.as_account(shell.ipc("collection", "emoji"))
@@ -1095,8 +1096,8 @@ def test_a_chord_over_what_a_failed_command_said_opens_its_place_afresh(shell: S
     rest = {"windows", "applications"} - set(following)
     assert not rest, f"the place opened with sources following no opening: {sorted(rest)}"
     assert after["open"], "a key in the place the chord opened let the launcher go"
-    assert after["current"] != stepped["current"], (
-        f"j in the place the chord opened moved nothing from {stepped['current']}"
+    assert after["taken"] != stepped["taken"], (
+        f"a key in the place the chord opened was counted as none, at {stepped['taken']}"
     )
 
 
