@@ -374,9 +374,11 @@ reader.
   exchange and its clones printing only through `said!`, no test
   under `src` reading the source, or `PROTOCOL.md`, and a hang-up
   notice repeating what `holds` says of a hold its node did not answer,
-  each call the sources name with its row in `calls.md`, and the one
+  each call the sources name with its row in `calls.md`, the one
   sentence that has a sprouted session load a quest written once, in
-  the sprout's own source.
+  the sprout's own source, and the files a process holds open read by
+  what the kernel says of them, none looked at but one named as a
+  session's log or said to be locked as a machine's claim is.
   A test that reads the source alone lives here, since the checks a
   merge waits for run this program and no test of the library's
 - `spellings.rs`: each old spelling of a command, and each silent alias
