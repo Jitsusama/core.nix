@@ -1349,14 +1349,15 @@ def test_classes_held_to_no_line_are_never_said_as_within_one(
     names = page.locator(f"{ROW} > .line .name")
     # The stand-in mends the day it holds as it is told, so what the day held is read first.
     budgets = [held for held in listed(day, "budgets") if held["class"] not in CACHES_AND_CHECKOUTS]
-    # What the machine holds the disk to won't read, so no class is held to a line: every
-    # row of them stands behind a fold that says so, and none is said as within one.
+    # What the machine holds the disk to won't read, so no class can be judged: every row
+    # of them stands behind a fold that says so, and none is said as within a line or as
+    # held to none, since each is held to one the page couldn't read.
     accounting_daemon.tell(
         "disk-account", changed=[{"key": day["key"], "budgets": None, "budgets_unread": True}]
     )
     the_hold_says(page, "69.2% full · held to no line", "unread budgets weren't heard")
     expect(names, "rows judged against no line were said as within theirs").to_have_text(
-        ["The hold", "Held to no line", "The drive"]
+        ["The hold", "Not judged", "The drive"]
     )
     expect(
         the_row(page, UNHELD).locator("> .line .says"), "the fold missaid what it stands for"
@@ -1365,9 +1366,16 @@ def test_classes_held_to_no_line_are_never_said_as_within_one(
     unfolded(page, UNHELD)
     listed_rows = page.locator(f"{ROW}.cargo.resting")
     expect(listed_rows, "the fold didn't list nine of its rows").to_have_count(LISTED)
+    # A class is held to a line the page couldn't read; a line beside the classes has none.
+    classes = page.locator(f'{ROW}.cargo.resting[data-id^="class:"]')
+    assert classes.count() > 0, "the fold listed no class"
     expect(
-        listed_rows.locator("> .line .says"), "a row held to no line said other than that"
-    ).to_have_text(["no line set"] * LISTED)
+        classes.locator("> .line .says"), "a class whose line went unread was said to have none"
+    ).to_have_text(["not judged"] * classes.count())
+    beside = page.locator(f'{ROW}.cargo.resting:not([data-id^="class:"])')
+    expect(
+        beside.locator("> .line .says"), "a line beside the classes was said as not judged"
+    ).to_have_text(["no line set"] * beside.count())
     # A small crate's box is its line, so a row with no line draws its cargo and no box.
     expect(
         listed_rows.locator(".small .edge"), "a row held to no line drew a line's box"

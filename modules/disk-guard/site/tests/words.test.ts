@@ -193,6 +193,19 @@ it("a class told with no name says no line is told, whether or not one is set", 
   assert.equal(row && standingSaid(row), "no line told", "its budget names no class to match");
 });
 
+it("a class whose line couldn't be read is not judged, and a line beside the classes still has none", () => {
+  const unread = { budgets: null, budgets_unread: true };
+  const account = day({ ...nameless(["rest of home"]), ...unread });
+  const said = (name: string): string | undefined => {
+    const row = account.cargo.find((each) => each.name === name);
+    return row && standingSaid(row, account.unjudged);
+  };
+  assert.equal(said("caches"), "not judged", "it is held to a line the page couldn't read");
+  const unnamed = account.cargo.find((each) => each.kind === "class" && !each.named);
+  assert.equal(unnamed && standingSaid(unnamed, account.unjudged), "not judged");
+  assert.equal(said("the filesystem's own"), "no line set", "which can have no line");
+});
+
 it("a line passed says since when, as far as the days kept say", () => {
   const { budget } = day();
   assert.equal(

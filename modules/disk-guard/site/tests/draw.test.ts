@@ -135,7 +135,7 @@ it("the fold opens to rows at the same level, nine listed and the rest behind a 
   assert.ok(!all.some(([id]) => id === MORE));
 });
 
-it("classes held to no line stand behind a fold that says so, and no row says within", () => {
+it("classes whose lines couldn't be read stand behind a fold that says not judged, and no row says within", () => {
   const account = read(told({ budgets: null, budgets_unread: true }));
   const shut = drawn(account);
   assert.deepEqual(
@@ -149,20 +149,39 @@ it("classes held to no line stand behind a fold that says so, and no row says wi
   );
   assert.equal(
     lineOf(shut, UNHELD),
-    "Held to no line 19 classes, the largest the yard's git store 659.4 GiB",
+    "Not judged 19 classes, the largest the yard's git store 659.4 GiB",
+    "they are held to lines the page couldn't read, so it says none is set for none of them",
   );
   const open = drawn(account, [], [UNHELD]);
   assert.equal(rows(open).length, 3 + 9 + 1, "nine rows and a second fold of its own");
   assert.equal(
     lineOf(open, "class:the yard&#39;s git store"),
-    "the yard's git store no line set 143.3 GiB",
+    "the yard's git store not judged 143.3 GiB",
   );
+  const judged = rows(open).filter(([id]) => id.startsWith("class:"));
+  assert.ok(judged.length > 0, "the fold lists classes");
+  for (const [id] of judged) {
+    assert.ok(lineOf(open, id).includes(" not judged "), `${id} was said to have no line set`);
+  }
   assert.equal(lineOf(open, UNHELD_MORE), "and 13 more, each under 19 GiB");
   assert.equal(rows(drawn(account, [], [UNHELD, UNHELD_MORE])).length, 3 + 22);
   for (const markup of [shut, open]) {
     assert.ok(!markup.includes("Within their lines"), "no row is said as within a line");
     assert.ok(!markup.includes('class="asks"'), "and none is gold");
   }
+});
+
+it("more than a few classes truly held to no line stand behind a fold that says so", () => {
+  const none = new Set(["caches", "checkouts", "logs and journal", "the yard's tools"]);
+  const budgets = (theDay()["budgets"] as { class: string | null }[]).filter(
+    (held) => held.class === null || !none.has(held.class),
+  );
+  const account = read(told({ budgets }));
+  assert.ok(
+    lineOf(drawn(account), UNHELD).startsWith("Held to no line 4 classes, the largest "),
+    "the budgets read, so a class with none has none",
+  );
+  assert.equal(lineOf(drawn(account, [], [UNHELD]), "class:caches"), "caches no line set 19.4 GiB");
 });
 
 it("a few classes held to no line stand as rows of their own, before the fold of those within", () => {
