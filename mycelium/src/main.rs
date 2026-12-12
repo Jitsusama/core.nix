@@ -11096,18 +11096,8 @@ fn cell_found<T>(
         Err(several) => return Err(not_found(several)),
     };
     let name = &cell.name;
-    let mut alike: Vec<String> = mycelium
-        .cells
-        .iter()
-        .filter(|each| each.name.eq_ignore_ascii_case(name))
-        .map(|each| each.name.escape_debug().to_string())
-        .collect();
-    alike.sort_unstable();
-    if alike.len() > 1 {
-        return Err(not_found(format!(
-            "{asked} could be {}",
-            alike.join(" or ")
-        )));
+    if let Some(twins) = mycelium.case_twins(asked, cell) {
+        return Err(not_found(twins));
     }
     let id = session_of(cell)?;
     let stands = stands_of(socket, account).map_err(|(what, why)| {
