@@ -1,9 +1,10 @@
 // Drives the knock for a message to Joel (modules/quickshell/Knocks.qml)
 // through what holds it, with niri, the shell's options, held notices and
 // what the sessions say of him stood in for. Its first knock is made on
-// the shell's own clock, the one a desktop runs, and the rest at a time
-// the cases say (`time`), so a burst is the cases' two seconds and
-// never the builder's: it sounds where nothing holds, asking the calls
+// the shell's own clocks, the two a desktop runs, and the rest at a time
+// the cases say (`time`, and `ahead` for the wall's clock), so a burst
+// is the cases' two seconds and never the builder's: it sounds where
+// nothing holds, asking the calls
 // program first; held notices, his away mark, his locked screen and his keys an
 // hour still each hold it, as they hold the want bell, where held
 // notices alone did and it sounded at his desk with him away
@@ -14,8 +15,11 @@
 // word or from a message after the hold lifts, and says its line inside
 // a sound's two seconds, and a message that sounded takes none from the
 // safe word behind it, heard alone or with a message, while a message
-// behind the safe word's sound makes no second; and a notice that isn't
-// to him, or no sound set, makes none and spends no burst. The
+// behind the safe word's sound makes no second; a notice that isn't
+// to him, or no sound set, makes none and spends no burst; and a burst
+// is what both clocks call one, so a sleep, a wall clock set back, a
+// running clock gone back or stood still and a clock that answers
+// nothing each knock. The
 // `the-knock-is-held-as-the-bell-is` check reads the lines this shell
 // says after it, in the order the cases make them (knocks-said.sh).
 import qs
@@ -27,8 +31,12 @@ import "Expect.js" as Expect
 ShellRoot {
     id: root
 
-    // The time the cases say it is, which Knocks.qml makes each knock at.
+    // The time the cases say it is on the clock that runs, which
+    // Knocks.qml makes each knock at.
     property real time: 100000
+    // How far ahead of it the wall's clock reads: a sleep moves it on,
+    // and it is set, back as well as on.
+    property real ahead: 1700000000000
 
     readonly property string played: 'exec "$2" --volume=0.4 "$3"'
     readonly property var knock: ["sh", "-c", `"$1" || ${root.played}`, "chime",
@@ -54,19 +62,58 @@ ShellRoot {
         return spawned;
     }
 
-    // The clock a desktop runs was run by no case, each setting its own
-    // first, so one that answered nothing, or seconds, or the wall's
-    // time, which is set back and held every knock until it came round
-    // again, passed them all (a council, 2026-12-12). This one knock is
-    // made on it: the burst it begins is kept from a moment on the
-    // shell's own clock, which nothing sets.
+    // The clocks a desktop runs were run by no case, each setting its
+    // own first, so one that answered nothing, or seconds, or the wall's
+    // time alone, which is set back and held every knock until it came
+    // round again, passed them all (a council, 2026-12-12). This one
+    // knock is made on them: the burst it begins is kept from a moment
+    // on the shell's running clock and on the wall's, and the running
+    // clock has moved on by the time it is read again, where one read
+    // once and kept would hold every knock after the first.
     function ownClock() {
-        const before = KeyTimes.now();
+        const before = [KeyTimes.now(), Date.now()];
         const spawned = chimed(true, false);
-        const began = Knocks.last.knock;
-        Expect.same("on the clock a desktop runs a message knocks, and its burst is kept "
-            + "from that moment on the shell's own clock, which nothing sets",
-            [spawned, began >= before && began <= KeyTimes.now()], [[root.knock], true]);
+        const began = Knocks.last.knock ?? {};
+        const after = Knocks.clock() ?? {};
+        Expect.same("on the clocks a desktop runs a message knocks, and its burst is kept "
+            + "from that moment on the shell's running clock and on the wall's, the "
+            + "running clock moving on after",
+            [spawned, began.ran >= before[0] && began.ran <= KeyTimes.now(),
+                began.wall >= before[1] && began.wall <= Date.now(), after.ran > began.ran],
+            [[root.knock], true, true, true]);
+    }
+
+    // The two clocks, one against the other. A burst is what both call
+    // one: the running clock stands still while the machine sleeps, so
+    // by it alone a knock up to two seconds after a wake made no sound
+    // and no line, his safe word's too, and by the wall's alone a clock
+    // set back held every knock until it came round again (councils,
+    // 2026-12-12). Each fault here knocks, and the knock it makes begins
+    // a burst as any does. Read after the cases that count every sound.
+    function clocks() {
+        const alarm = root.alarm;
+        const slept = chimed(false, true);
+        root.ahead += 3600000;
+        Expect.same("his safe word half a second of running time behind its own knock "
+            + "knocks where the machine slept an hour between, and one behind that "
+            + "makes no second",
+            [slept, chimed(false, true, 500), chimed(false, true, 1)], [[alarm], [alarm], []]);
+        const set = chimed(false, true);
+        root.ahead -= 5000;
+        Expect.same("and where the wall's clock was set back between",
+            [set, chimed(false, true, 1), chimed(false, true, 1)], [[alarm], [alarm], []]);
+        Expect.same("a running clock gone back knocks, and the burst that begins is kept "
+            + "from where it went back to",
+            [chimed(false, true), chimed(false, true, -5000), chimed(false, true, 1)],
+            [[alarm], [alarm], []]);
+        const still = chimed(false, true);
+        root.ahead += 2000;
+        Expect.same("a running clock that stands still knocks again once the wall's says "
+            + "two seconds, and not before they are up again",
+            [still, chimed(false, true, 0), chimed(false, true, 0)], [[alarm], [alarm], []]);
+        Knocks.clock = () => undefined;
+        Expect.same("a clock that answers nothing knocks every time",
+            [chimed(false, true, 0), chimed(false, true, 0)], [[alarm], [alarm]]);
     }
 
     function cases() {
@@ -178,9 +225,10 @@ ShellRoot {
         try {
             ownClock();
             Knocks.last = ({});
-            Knocks.clock = () => root.time;
+            Knocks.clock = () => ({ ran: root.time, wall: root.time + root.ahead });
             cases();
             bursts();
+            clocks();
             Qt.callLater(Qt.exit, 0);
         } catch (error) {
             Expect.fail(Expect.thrown(error));

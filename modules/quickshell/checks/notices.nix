@@ -69,13 +69,15 @@
   # held notices, his away mark, his locked screen and his keys an hour
   # still, where held notices alone held it; his safe word knocks whatever
   # holds, a knock held or one just made spending no burst of its; a
-  # message behind his safe word's knock makes no second; a burst is told
-  # on the shell's monotonic clock, which nothing sets, where the wall's
-  # clock coming round to a stamp left ahead of it took his safe word's
-  # sound; and each knock, and each one held, is said once in the journal
+  # message behind his safe word's knock makes no second; a burst is what
+  # the shell's monotonic clock and the wall's both call one, where the
+  # wall's alone coming round to a stamp left ahead of it took his safe
+  # word's sound and the monotonic alone stood still through a sleep, so
+  # a sleep, either clock gone back, the monotonic one stood still and a
+  # clock that answers nothing each knock; and each knock, and each one held, is said once in the journal
   # with why (modules/quickshell/tests/knocks-said.sh reads the lines in
   # order), as modules/quickshell/tests/knocks.qml drives Knocks.qml
-  # through Quickshell itself, its first knock on the clock a desktop
+  # through Quickshell itself, its first knock on the clocks a desktop
   # runs and the rest at a time the cases say, with niri, the shell's
   # options, held notices and what the sessions say of him stood in for.
   the-knock-is-held-as-the-bell-is =

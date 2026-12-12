@@ -2401,10 +2401,11 @@ works the same way everywhere.
   agents with his safe word (a critical notice in `pineapple.stop`)
   knocks the same way even then, since it can't wait: a knock held, or
   one made a moment before, takes no sound from it. A burst is two
-  seconds on the shell's own clock, which nothing sets, so the wall's
-  clock set back or on reaches none; that clock stands still while the
-  machine sleeps, so a sleep begun inside two seconds of a knock leaves
-  what was left of them to run after the wake. A message inside two
+  seconds by both the shell's running clock, which nothing sets but
+  which stands still while the machine sleeps, and the wall's, which a
+  sleep moves on but which is set: where the two disagree the knock
+  sounds, so neither a clock set back or on nor a sleep takes one. A
+  message inside two
   seconds of that knock makes no second one. The desktop
   makes one other sound, softly, and it means something needs him now: when a
   pi session first stands stopped on his keys, a question or a yes
