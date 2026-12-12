@@ -1019,9 +1019,27 @@ impl<Out: Write> Window<Out> {
         (self.counts(), among.0, among.1)
     }
 
-    /// What the line says now, the keys in `mode` and `beside` the
-    /// note said at its right, where one is.
-    fn says<'a>(&'a self, mode: line::Mode<'a>, beside: Option<&'a [String]>) -> Says<'a> {
+    /// The line the cell's own program says it would draw under
+    /// itself and draws none of, as the node holds it now: the
+    /// portal's line says it. A record is no cell's screen, and its
+    /// line says nothing of the line of the cell under it, as it
+    /// says nothing of how that cell stands.
+    fn own_line(&self) -> line::Footer {
+        match self.record_says() {
+            Some(_) => line::Footer::default(),
+            None => line::Footer::of(cells::footer(&self.held, &self.cell.address)),
+        }
+    }
+
+    /// What the line says now, the keys in `mode`, `beside` the
+    /// note said at its right, where one is, and `pi` the cell's own
+    /// line where the portal is the one to say it.
+    fn says<'a>(
+        &'a self,
+        mode: line::Mode<'a>,
+        beside: Option<&'a [String]>,
+        pi: line::Pi<'a>,
+    ) -> Says<'a> {
         Says {
             mode,
             standing: self.shown_stands(),
@@ -1035,6 +1053,7 @@ impl<Out: Write> Window<Out> {
             note: beside,
             whole: false,
             newer: self.newer.stands(),
+            pi,
         }
     }
 
@@ -1105,7 +1124,13 @@ impl<Out: Write> Window<Out> {
             line::Mode::Command(_) | line::Mode::Search { .. } => (None, None),
             _ => (None, note),
         };
-        line::draw(&mut frame, row, &self.says(mode, beside), &self.theme);
+        let own = self.own_line();
+        line::draw(
+            &mut frame,
+            row,
+            &self.says(mode, beside, own.pi()),
+            &self.theme,
+        );
         let at = self.modes.caret();
         let typing = line::typed(&mut frame, row + 1, mode, at, &self.theme);
         if let Some(note) = under {
@@ -8081,6 +8106,93 @@ mod tests {
         json!({"key": format!("cell:{address}"), "kind": "cell", "type": "session",
             "name": address, "title": format!("\u{3c0} - {name} - world"), "id": address,
             "standing": standing})
+    }
+
+    /// The gate as the node says it once its program says its line,
+    /// which that program draws itself or leaves to the portal.
+    fn gate_says_its_line(drawn: bool) -> Value {
+        json!({"changed": [
+            {"key": "cell:GATE01", "kind": "cell", "type": "session", "name": "GATE01",
+                "title": "π - Gate on a Room - core.nix", "id": "s1", "standing": "moving",
+                "footer": {"drawn": drawn,
+                    "left": [{"text": "~/src/core", "rank": 1}],
+                    "right": [{"text": "main", "rank": 0}]}},
+        ]})
+    }
+
+    /// The portal's line, the row over the window's last.
+    fn line_of(opened: &Opened) -> String {
+        let mut rows = opened.rows();
+        rows.pop();
+        rows.pop().unwrap_or_default()
+    }
+
+    /// Whether a line says the gate's own line, its left after the
+    /// mode and its right before the counts.
+    fn says_the_gate_s_line(line: &str) -> bool {
+        line.contains("  ~/src/core  ") && line.ends_with("  main  W 1")
+    }
+
+    #[test]
+    fn the_line_says_the_cell_s_own_line_while_its_program_draws_none() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 9));
+        opened.until("ready");
+        let line = line_of(&opened);
+        assert!(!line.contains("core"), "a line nobody said: {line:?}");
+        let mut hears = |drawn: bool| {
+            let heard = Told::Node(Heard::Answer(gate_says_its_line(drawn)));
+            opened.window.hear(heard).expect("it hears");
+            line_of(&opened)
+        };
+        let line = hears(false);
+        assert!(says_the_gate_s_line(&line), "{line:?}");
+        // A line the program draws itself is said once, by it.
+        let line = hears(true);
+        assert!(
+            !line.contains("core") && !line.contains("main") && line.ends_with("W 1"),
+            "a line the program draws is said under it again: {line:?}"
+        );
+        let line = hears(false);
+        assert!(says_the_gate_s_line(&line), "{line:?}");
+        // A cell the node no longer holds says nothing of its line.
+        let gone = Told::Node(Heard::Answer(json!({"gone": ["cell:GATE01"]})));
+        opened.window.hear(gone).expect("it hears");
+        let line = line_of(&opened);
+        assert!(
+            !line.contains("core"),
+            "a cell gone says its line: {line:?}"
+        );
+    }
+
+    #[test]
+    fn a_window_opens_saying_the_line_its_cell_s_program_draws_none_of() {
+        let mut opens = opens_on("echo ready; sleep 30", Came::Named);
+        opens.held.took(&gate_says_its_line(false));
+        let mut opened = window_on(opens, (60, 9));
+        opened.until("ready");
+        let line = line_of(&opened);
+        assert!(says_the_gate_s_line(&line), "{line:?}");
+    }
+
+    #[test]
+    fn a_record_s_line_says_nothing_of_the_line_of_the_cell_under_it() {
+        let record = "echo all said in $1; sleep 30";
+        let mut opened = recorded_by("echo the gate; sleep 30", record);
+        let heard = Told::Node(Heard::Answer(gate_says_its_line(false)));
+        opened.window.hear(heard).expect("it hears");
+        let line = line_of(&opened);
+        assert!(says_the_gate_s_line(&line), "{line:?}");
+        records(&mut opened);
+        let line = line_of(&opened);
+        assert!(
+            !line.contains("core") && !line.contains("main"),
+            "a record's line says the line of the cell under it: {line:?}"
+        );
+        opened.type_in(":q");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        back_at_the_gate(&mut opened, ":q");
+        let line = line_of(&opened);
+        assert!(says_the_gate_s_line(&line), "{line:?}");
     }
 
     #[test]
