@@ -190,14 +190,15 @@ it("the record as the daemon tells it is read whole: nothing unread, and every c
     "the daemon's record didn't read as its one disk, each figure where the record says it",
   );
   // The record lists its classes as the count does and the page its rows by size.
+  const byName = (one: string, other: string) => one.localeCompare(other);
   const classes = (record["classes"] as { name: string }[]).map((each) => each.name);
   const rows = accounts.flatMap((account) => account.cargo);
   assert.deepEqual(
     rows
       .filter((each) => each.kind === "class")
       .map((each) => each.name)
-      .sort(),
-    classes.sort(),
+      .sort(byName),
+    classes.sort(byName),
     "each class the daemon tells should be a row, and no other",
   );
   assert.equal(
