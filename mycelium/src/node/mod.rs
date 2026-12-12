@@ -58737,8 +58737,9 @@ esac
             .expect("the node answers in time")
             .expect("the client asks");
         assert_eq!(
-            refused,
-            Err("nowhere: skiff isn't kestrel".to_owned()),
+            refused.expect_err("no machine takes it"),
+            "nowhere: the realm knows no machine \"kestrel\"; `mycelium machines` lists each one \
+             it knows",
             "a start nowhere can take says why, as the launcher shows it"
         );
         let Ok(Response::Started(started)) = started else {
@@ -61142,16 +61143,14 @@ exec sleep 30 >/dev/null 2>&1
         };
         let why = refused(7).await;
         let rest = why.strip_prefix(CORES_TAKEN_NOW).unwrap_or_default();
-        assert!(
-            rest.starts_with("nowhere: tern isn't osprey")
-                && rest.ends_with("; osprey lacks 7 cores free"),
+        assert_eq!(
+            rest, "nowhere: osprey lacks 7 cores free",
             "the words first, then the refusal as it was: {why}"
         );
         let why = refused(9).await;
-        assert!(
-            why.starts_with("nowhere: tern isn't osprey")
-                && why.ends_with("; osprey lacks 9 cores free"),
-            "a run osprey never has the cores for is refused as it was: {why}"
+        assert_eq!(
+            why, "nowhere: osprey lacks 9 cores free",
+            "a run osprey never has the cores for is refused as it was"
         );
     }
 
