@@ -23,7 +23,7 @@
 //! Every few hours a keep traces every check again, so a copy misjudged
 //! is carried no further than that.
 //!
-//! A gate's base is most often a head of main past the newest recorded one:
+//! A gate's base is most often a head of main past the nearest recorded one:
 //! in four hours on 12 November, 80 of 183 runs evaluated their base, 50 of
 //! them within three minutes of it landing. So a gate judges reach from the
 //! nearest recorded head the base came after: at the base, it evaluates only
@@ -541,16 +541,16 @@ fn from_kept(text: &str, tree: &str) -> Option<BTreeMap<String, Reads>> {
     Some(each)
 }
 
-/// How many commits back from the base a gate looks for a record: main
-/// lands some eighty an hour, and a record further back than these has so
-/// much of main between it and the base that it spares next to nothing.
-const BACK: &str = "--max-count=512";
+/// How far back along the base's own line a gate looks for a record: main
+/// lands some twenty merges an hour, and a record a day of them behind has
+/// so much of main between it and the base that it spares next to nothing.
+const BACK: [&str; 2] = ["--first-parent", "--max-count=512"];
 
 /// The head of main nearest the base whose checks' reads were recorded
 /// alone, and its derivations: the base itself, or the last recorded commit
-/// it came after, by git's order back from the base and not by when a
-/// record was written. On 12 December a gate 17 merges past one recorded
-/// head judged from another 25 behind, whose record was written later.
+/// on its own line of first parents, and not the one a keep wrote last. On
+/// 12 December a gate 17 merges past one recorded head judged from another
+/// 25 behind, whose keep had ended later.
 pub fn recorded(root: &str, base: &str, system: &str) -> Option<(String, Derivations)> {
     let named = format!("-{system}.alone.reads.json");
     let found: BTreeSet<String> = fs::read_dir(crate::cache().join("changed-checks"))
@@ -564,7 +564,7 @@ pub fn recorded(root: &str, base: &str, system: &str) -> Option<(String, Derivat
     if found.is_empty() {
         return None;
     }
-    let behind = crate::run("git", &["-C", root, "rev-list", BACK, base]).ok()?;
+    let behind = crate::run("git", &["-C", root, "rev-list", BACK[0], BACK[1], base]).ok()?;
     behind
         .lines()
         .map(str::trim)

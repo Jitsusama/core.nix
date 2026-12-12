@@ -1,12 +1,12 @@
 //! Whether a keep of a head of main carries each check's derivation from
-//! the newest record before it rather than evaluating the head whole, and
+//! the nearest record before it rather than evaluating the head whole, and
 //! how far carrying may go.
 //!
 //! On 13 November each keep evaluated its head whole: about 800 ordinary
 //! checks in 88 to 198 s, beside the VM tests traced together in 149 to
 //! 495 s. A keep took a median of about 560 s, so records trailed main by
 //! 50 to 160 files and gates evaluated 400 to 650 checks. Gates already
-//! carry a base's derivations from the newest record (`past` in
+//! carry a base's derivations from the nearest record (`past` in
 //! `alone.rs`), so a keep does the same: each check main reached nothing of
 //! since keeps the record's derivation, and only the rest are evaluated.
 //! When main reached nothing the VM tests read together, what they read is
@@ -66,7 +66,7 @@ pub struct Kept {
     pub evaluated: bool,
 }
 
-/// Keep `base`'s derivations, carried from the newest record when they may
+/// Keep `base`'s derivations, carried from the nearest record when they may
 /// be, or else as `whole` keeps them, saying whether it evaluated them
 /// itself. Derivations another run had kept by the time `whole` read them,
 /// a gate's or a tree's seed, count as one more carry rather than as an
@@ -80,7 +80,7 @@ pub fn keep(
     noted: &mut Run,
     whole: impl FnOnce(&mut Run) -> Result<bool, String>,
 ) -> Result<Kept, String> {
-    let record = newest(root, base, system);
+    let record = nearest(root, base, system);
     if let Some(record) = &record {
         match &record.refused {
             Some(why) => eprintln!(
@@ -158,9 +158,9 @@ pub fn keep(
     Ok(whole)
 }
 
-/// The newest record of a head of main `base` came after, and whether a
+/// The record of the head of main nearest before `base`, and whether a
 /// keep of `base` may carry from it.
-fn newest(root: &str, base: &str, system: &str) -> Option<Record> {
+fn nearest(root: &str, base: &str, system: &str) -> Option<Record> {
     let (head, known) = alone::recorded(root, base, system).filter(|(head, _)| head != base)?;
     let at = alone::keeping(&crate::cache(), &head, system);
     let carried = fs::read_to_string(&at)
