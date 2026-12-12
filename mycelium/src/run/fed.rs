@@ -170,6 +170,55 @@ pub fn from_before(whose: &str) -> String {
     )
 }
 
+/// What a run asked with input is told where the end of the link
+/// reaching `machine` didn't say it carries a run's input: its hello
+/// is from before the word, and it was asked nothing.
+#[must_use]
+pub fn from_an_older_end(machine: &str) -> String {
+    format!(
+        "{machine}'s end of the link is older than --input, so nothing was started and none \
+         of its input was sent: no call of mycelium's feeds a run there until {machine} runs \
+         a newer build: {UNMENDED}"
+    )
+}
+
+/// What the node's end of a link another machine dialled answers a
+/// run that is fed: such a link carries no run's input yet. Its
+/// node says it to the run's asker naming both machines ([`afar`]).
+pub const DIALLED_IN: &str = "a link the other machine dialled carries no run's input";
+
+/// Why the node of `here` sent a fed run to `machine` no further, as
+/// its asker reads it: `why`, the link's own words, but where they
+/// are those of a link `machine` dialled ([`DIALLED_IN`]).
+#[must_use]
+pub fn afar(why: String, (machine, here): (&str, &str)) -> String {
+    if why != DIALLED_IN {
+        return why;
+    }
+    format!(
+        "{machine} is reached from {here} only by a link {machine} dialled, and such a link \
+         carries no run's input yet, so nothing was started and none of its input was sent: \
+         no call of mycelium's feeds a run there yet: {UNMENDED}"
+    )
+}
+
+/// What the link's end on `here` answers a fed run that a room
+/// beside it asks.
+#[must_use]
+pub fn not_for_a_room_beside(here: &str) -> String {
+    format!("{here} feeds no run a room beside it asks yet, so nothing was started: {UNMENDED}")
+}
+
+/// What stops a fed run a piece of whose input came over a link
+/// before the end that runs it said it takes one.
+#[must_use]
+pub fn out_of_turn() -> String {
+    format!(
+        "the run was stopped: a piece of its input came over the link before the one before \
+         it was taken: {UNMENDED}"
+    )
+}
+
 /// What a run asked with input, of a room beside the room it is asked
 /// from, is told: a node's worker socket takes no input. The command
 /// only believes its asker is a room's seat, so it speaks of the run.

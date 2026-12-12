@@ -79,6 +79,9 @@ pub(in crate::link) struct Runs {
     /// Where what each ask for entries made of the other machine
     /// says goes, by ask.
     pub(in crate::link) entered: HashMap<u64, mpsc::UnboundedSender<Entered>>,
+    /// What tells the task feeding each fed run asked of the other
+    /// machine that that end takes one more piece, by ask.
+    pub(in crate::link) feeding: HashMap<u64, mpsc::Sender<()>>,
     /// Where runs and lends tell the link's loop what to send.
     pub(in crate::link) saying: mpsc::UnboundedSender<RunSaid>,
 }
@@ -105,6 +108,7 @@ impl Runs {
             lending: HashMap::new(),
             entering: entries::Entering::default(),
             entered: HashMap::new(),
+            feeding: HashMap::new(),
             saying,
         };
         (runs, said)
@@ -120,6 +124,7 @@ impl Runs {
         }
         if ends {
             self.asked.remove(&ask);
+            self.feeding.remove(&ask);
         }
     }
 
@@ -309,9 +314,18 @@ impl<S: Store> End<S> {
     /// narrower, and the log says either way, naming the room that
     /// asked and, where it is let, the quest and how its command
     /// begins.
+    /// One that is fed is refused before any of that: no room
+    /// beside this one feeds a run here yet.
     pub(in crate::link) fn run_for_a_sibling(&mut self, ask: u64, run: Run) {
         let run = arrived(run, &self.other);
         let (room, here) = (self.other.clone(), self.here.clone());
+        if run.fed.is_some() {
+            said!("run: refused a run {room}, a sibling room, asked: it is fed its asker's input");
+            let refused = Ran::Failed(crate::run::fed::not_for_a_room_beside(&here));
+            // The link outlives this call, so its loop is there to send it.
+            let _ = self.runs.saying.send(RunSaid::Ran(ask, refused));
+            return;
+        }
         let node = self.lets_a_run(&run).and_then(|by| {
             let node = self.node.clone().ok_or_else(|| {
                 Unrun::told(
@@ -565,15 +579,19 @@ impl<S: Store> End<S> {
 
     /// Runs `run`, numbered `ask`, through this machine's node at
     /// `node`, sending the other end what it says until it ends, the
-    /// other end lets go of it or the link drops.
+    /// other end lets go of it or the link drops. One that is fed
+    /// takes its input from the other end a piece at a time
+    /// ([`Self::fed_here`]).
     fn runs_on(&mut self, node: PathBuf, ask: u64, run: Run) {
         let window = Arc::new(tokio::sync::Semaphore::new(runs::RUN_WINDOW));
         let (stop, stopped) = oneshot::channel();
+        let (fed, feeds) = run.fed.as_ref().map(|_| runs::Fed::new()).unzip();
         self.runs.here.insert(
             ask,
             RunningHere {
                 window: window.clone(),
                 _stop: stop,
+                fed,
             },
         );
         self.handover.ran = true;
@@ -581,7 +599,7 @@ impl<S: Store> End<S> {
             (node, self.here.clone()),
             run,
             (ask, self.runs.saying.clone()),
-            window,
+            (window, feeds),
             stopped,
         ));
     }
@@ -601,6 +619,11 @@ impl<S: Store> End<S> {
                 Frame::Ran { ask, ran }
             }
             RunSaid::Taken(ask) => Frame::Taken { ask },
+            RunSaid::Feed(ask, feed) => Frame::Feed { ask, feed },
+            RunSaid::FeedTaken(ask) => {
+                self.runs.takes_a_feed(ask);
+                Frame::FeedTaken { ask }
+            }
             RunSaid::Entered(ask, entered) => {
                 if entered.ends() {
                     self.runs.entering.let_go(ask);
@@ -609,6 +632,7 @@ impl<S: Store> End<S> {
             }
             RunSaid::Unrun(ask) => {
                 self.runs.asked.remove(&ask);
+                self.runs.feeding.remove(&ask);
                 Frame::Unrun { ask }
             }
             RunSaid::Unentries(ask) => {

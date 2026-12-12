@@ -167,6 +167,7 @@ pub use before_it_stood::{closed_unheard, failure_said, never_stood, never_up, t
 use dial::Connection;
 pub use frames::copies;
 pub use frames::kinds::Frame;
+use frames::kinds::says_its_body_alone;
 use frames::queued::{Waiting, pull};
 use frames::read_and_sent::{read_frames, send};
 pub use frames::tally;
@@ -4260,6 +4261,8 @@ impl<S: Store> End<S> {
             Frame::Taken { ask } => self.runs.taken(ask),
             // Dropping it stops it.
             Frame::Unrun { ask } => drop(self.runs.here.remove(&ask)),
+            Frame::Feed { ask, feed } => self.fed_here(ask, feed),
+            Frame::FeedTaken { ask } => self.runs.feed_taken(ask),
             Frame::Entries { ask, asked } => self.entries_here(ask, asked),
             Frame::Unentries { ask } => self.runs.entering.let_go(ask),
             Frame::Lend { ask, lend } => self.lend_here(ask, lend),
@@ -4486,6 +4489,8 @@ impl<S: Store> End<S> {
             | Frame::Ran { .. }
             | Frame::Taken { .. }
             | Frame::Unrun { .. }
+            | Frame::Feed { .. }
+            | Frame::FeedTaken { .. }
             // What entries this machine asked of the worker say, where
             // it asks any, and how those the worker asked here, which
             // are refused, are let go.
@@ -7874,32 +7879,6 @@ fn answers_to(presence: &store::Presence, name: &str) -> bool {
         .any(|its| its.eq_ignore_ascii_case(name))
 }
 
-/// Whether a presence says no lease: an end says a stub with a list of
-/// no leases, and a word that says no list says none either.
-fn unleased(leases: Option<&[Value]>) -> bool {
-    leases.is_none_or(<[Value]>::is_empty)
-}
-
-/// Whether `frame`, a presence, says its body alone: no lease, no
-/// hold, no starter, no hold stood in before and no return beside
-/// it. A word that is no presence says none of them, and is none.
-/// Every word of a presence is named, so one added later is weighed
-/// here rather than read as said alone.
-fn says_its_body_alone(frame: &Frame) -> bool {
-    matches!(
-        frame,
-        Frame::Presence {
-            session: _,
-            body: _,
-            leases,
-            held: None,
-            started_by: None,
-            held_before,
-            returning: None,
-        } if unleased(leases.as_deref()) && held_before.is_empty()
-    )
-}
-
 /// Whether a presence a worker said speaks only for a session of its own
 /// machine, `worker`: one that names no machine, or names that one.
 fn speaks_for(body: &Value, worker: &str) -> bool {
@@ -8216,6 +8195,7 @@ mod tests {
     mod copies_named;
     mod dialled;
     mod entries;
+    mod fed_runs;
     mod guards_again;
     mod here_mark;
     mod holds_before;
@@ -20682,7 +20662,7 @@ mod tests {
                 "by": {"Agent": "fence"}
             }))
             .expect("a run as a node says it");
-            Asked::Run(Run { asked_by, ..said }, ran)
+            Asked::Run(Run { asked_by, ..said }, ran, None)
         };
         let older = Hello {
             plain_runs: false,
@@ -22219,6 +22199,7 @@ mod tests {
             lends: true,
             parks: true,
             plain_runs: true,
+            feeds: true,
             hands: true,
             patches: false,
             takes: true,
@@ -33832,6 +33813,7 @@ mod tests {
             RunningHere {
                 window: window.clone(),
                 _stop: stop,
+                fed: None,
             },
         );
         tokio::spawn(hand_lent(7, answers, saying, (window, stopped)));
