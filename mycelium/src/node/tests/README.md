@@ -924,11 +924,18 @@ areas sharing one would hide one from a reader:
   that doesn't say `follow` is said no quiet while its reader says
   nothing. A follow is handed to the reader as the ask said it,
   and a read is handed no such word; a follow that is sent nothing
-  is said `Quiet` each 15 seconds; one past its time that sent no
-  entry is cut after the entry it named, or naming none where it
-  named none, and the log says no failure; eight are answered at
-  once beside four reads and a ninth is refused in words of its
-  own. Each time passes on a clock the case holds.
+  is said `Quiet` each 15 seconds, and asked on the session's own
+  machine is said it again at 300 seconds, no end; one made over a
+  link past its time that sent no entry is cut after the entry it
+  named, or naming none where it named none, and the log says no
+  failure; eight are answered at once beside four reads and a
+  ninth is refused in words of its own. A follow asked on its own
+  machine stands past 300 seconds, and an hour on, with the one
+  reader it began with; an asker of one that takes no line for 30
+  seconds is hung up on, the log saying so once by what it asked,
+  and asking again after the last entry it took loses none; a
+  reader that ends badly under a follow fails it in the reader's
+  own last words. Each time passes on a clock the case holds.
 - `entries_paged.rs`: a page of a session's entries asked of a
   node. An ask for the last entries alone is handed the reader as
   said, with no word it left out; a reader's first line that names
