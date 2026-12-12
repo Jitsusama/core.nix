@@ -523,6 +523,45 @@ async fn whoever_ordered_a_carry_is_told_whole_of_a_return_the_persons_stop_held
     assert_eq!(told_whole(&skiff), whole, "told whole");
 }
 
+// Where whether the person's stop stands can't be told, agents'
+// starts are held as the stop holds them, and the node asks the
+// start again at its first look once it can tell. That refusal
+// ends in no order to its asker, so it was told as it is, and
+// whoever read it couldn't tell that anything asks again, nor
+// what mends it and where. The book's folder is a file here, so
+// nobody can ask after a stop beside it, whoever runs the case;
+// the fault is said as the system says it of that very path.
+#[tokio::test]
+async fn whoever_ordered_a_carry_is_told_whole_of_a_return_held_while_the_stop_cant_be_told() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, session, began) = eases(dir.path(), carried_on(dir.path(), "WCJQSG"));
+    let no_folder = dir.path().join("no-folder");
+    fs::write(&no_folder, "").expect("a file where the book's folder would be");
+    skiff.starts = Arc::new(starts::Starts::at(no_folder.join("starts")));
+    let stop = no_folder.join("starts.stopped");
+    let fault = fs::symlink_metadata(&stop).expect_err("no stop can be asked after there");
+    let failing = carry_fails(&skiff, (&session, began), "WCJQSG", ("share", UNSHARED));
+    tokio::time::timeout(PATIENCE, Box::pin(failing))
+        .await
+        .expect("what the node does of its failing ends in time");
+    let whole = format!(
+        "{}agents' starts are held, since whether the person stopped them can't be told \
+         from {}: {fault}. That was said to skiff's node, which asked the start: it asks it \
+         again by itself at its first look after it can read that path and finds no stop \
+         there. Making the path one skiff's node can read mends it; no call of mycelium's \
+         does: {}.",
+        told_until_why(),
+        stop.display(),
+        crate::acts::TELLS
+    );
+    assert_eq!(told_whole(&skiff), whole, "told whole");
+    assert_eq!(
+        held_kept(&skiff, began),
+        1,
+        "and it is kept as owed its start, for the look that can tell to ask"
+    );
+}
+
 // A return owed since the limits paced it, asked again as the
 // person's stop is made, is refused by the stop. Until 12 December
 // 2026 it was then told of once more, in words that said the limits
