@@ -6,7 +6,7 @@
 //! jobs slice idle cache by its own count, so the two would differ,
 //! and holds each line the reviver says word for word.
 
-use super::cache::{ASKED, MIB, denied, short};
+use super::cache::{ASKED, MIB, denied, holds, short};
 use super::held::short_by;
 use super::over::gives;
 use super::stops::of_agents;
@@ -77,33 +77,51 @@ fn floors_over_the_groups_that_cut_the_asks_part_way_leave_the_rest_to_the_jobs_
 
 #[test]
 fn what_the_jobs_slice_gave_as_a_group_comes_off_its_own_count_before_it_is_asked_by_it() {
-    let own = service("as-a-group-first");
-    // The user's service holds 100 MiB above its soft floor, and the
-    // jobs slice 300 MiB of idle cache above none.
-    floors(&own.0, WHOLE, "0", &(WHOLE - 100 * MIB).to_string());
-    loose(&own.0.join("jobs.slice"), 300 * MIB);
-    let (heard, said) = asked_once(&own.0, &laptop(23_044, 1), gives(vec![own.0.clone()]));
-    assert_eq!(
-        heard,
-        [
-            cache("jobs.slice", 100 * MIB),
-            cache("jobs.slice", 200 * MIB),
-            plain(ASKED - 300 * MIB),
-        ],
-        "the jobs slice is asked as a group for the 100 MiB the floors over it leave, then \
-         by its own count for the 200 MiB that leaves of the 300 it counts as idle, and \
-         only then the plain way: the 100 MiB it gave as a group is not asked for twice, \
-         and none of its idle cache is passed over for its programs"
-    );
-    assert_eq!(
-        said,
-        [format!(
-            "kswapd gave up reclaiming, 285 MiB short of its high marks, {HELD}, so the jobs \
-             slice gave back 100 MiB of idle cache above its floors and 200 MiB of idle cache \
-             by its own count and 270 MiB more off cache and programs alike to bring it back."
-        )],
-        "the line says each part of what the one cgroup gave, under its one name"
-    );
+    // What the jobs slice's memory.stat counts as idle, in MiB, once
+    // it has given 100 MiB as a group, where the kernel has taken
+    // that or more off the 300 it counted; and what it is then
+    // asked for by its own count.
+    for (counts, by_its_own) in [(None, 200), (Some(150), 150)] {
+        let own = service("as-a-group-first");
+        // The user's service holds 100 MiB above its soft floor, and
+        // the jobs slice 300 MiB of idle cache above none.
+        floors(&own.0, WHOLE, "0", &(WHOLE - 100 * MIB).to_string());
+        loose(&own.0.join("jobs.slice"), 300 * MIB);
+        let mut gives = gives(vec![own.0.clone()]);
+        let recounts: Answer = Box::new(move |jobs, words| {
+            gives(jobs, words)?;
+            if let Some(counts) = counts.filter(|_| words.starts_with("104857600 ")) {
+                holds(jobs, counts * MIB);
+            }
+            Ok(())
+        });
+        let (heard, said) = asked_once(&own.0, &laptop(23_044, 1), recounts);
+        assert_eq!(
+            heard,
+            [
+                cache("jobs.slice", 100 * MIB),
+                cache("jobs.slice", by_its_own * MIB),
+                plain(ASKED - (100 + by_its_own) * MIB),
+            ],
+            "the jobs slice is asked as a group for the 100 MiB the floors over it leave, \
+             then by its own count for what that leaves of the 300 it counted as it was \
+             weighed, or for what it counts by then where that is the less ({counts:?}), \
+             and only then the plain way: the 100 MiB it gave as a group is not asked for \
+             twice, no more is asked than its memory.stat counts as idle as the ask is \
+             made, and none of its idle cache is passed over for its programs"
+        );
+        assert_eq!(
+            said,
+            [format!(
+                "kswapd gave up reclaiming, 285 MiB short of its high marks, {HELD}, so the \
+                 jobs slice gave back 100 MiB of idle cache above its floors and \
+                 {by_its_own} MiB of idle cache by its own count and {} MiB more off cache \
+                 and programs alike to bring it back.",
+                470 - by_its_own
+            )],
+            "the line says each part of what the one cgroup gave, under its one name"
+        );
+    }
 }
 
 #[test]
@@ -291,20 +309,26 @@ fn a_jobs_slice_left_alone_as_a_group_for_a_floor_in_it_is_asked_by_its_own_coun
     let (mut reviver, heard) = asking(&own.0, &[], taken);
     let began = Instant::now();
     assert!(reviver.step(&short_by(90), began), "asked at once");
-    assert!(
-        reviver.step(&short_by(90), began + Duration::from_secs(1)),
-        "still standing at the next look: asked for the rest"
-    );
+    for seconds in [1, 6] {
+        assert!(
+            reviver.step(&short_by(90), began + Duration::from_secs(seconds)),
+            "still standing {seconds} s in: asked for the rest, and SPACED after"
+        );
+    }
     assert_eq!(
         *heard.lock().unwrap(),
         [
             cache("jobs.slice", 180 * MIB),
-            cache("jobs.slice", 400 * MIB)
+            cache("jobs.slice", 400 * MIB),
+            cache("jobs.slice", 400 * MIB),
+            plain(WHOLE - 400 * MIB),
         ],
         "a jobs slice left alone as a group, a floor in it having been taken from, while \
          the group beside it has under a mebibyte, was asked the plain way alone beside \
-         400 MiB its own memory.stat counts as idle: an ask of the jobs slice alone read \
-         no floor, and asked for that cache first"
+         400 MiB its own memory.stat counts as idle, or was asked as a group again inside \
+         its minute once its own count had met an ask: an ask of the jobs slice alone \
+         read no floor, and asked for that cache first, and an ask it meets by its own \
+         count ends no row a floor in it began"
     );
     assert_eq!(
         reviver.said,
@@ -319,10 +343,16 @@ fn a_jobs_slice_left_alone_as_a_group_for_a_floor_in_it_is_asked_by_its_own_coun
              other group's cache reads as surely idle above its floors, so the jobs slice \
              gave back 400 MiB of idle cache to bring it back, and was asked for nothing off \
              cache and programs alike, 180 MiB being what a shortfall of 90 MiB is sized to.",
+            "kswapd gave up reclaiming and stayed so 5 s after the jobs slice was asked for \
+             400 MiB, and a floor in the jobs slice was taken from 6 s ago and it is asked \
+             for none above its floors for 60 s from then, and under a mebibyte of each \
+             other group's cache reads as surely idle above its floors, so the jobs slice \
+             gave back 400 MiB of idle cache and 624 MiB more off cache and programs alike \
+             to bring it back.",
         ],
-        "each line says what the jobs slice is left unasked for and for how long, and \
-         that its idle cache gave all the same; neither says «above its floors» of what \
-         it gave as a floor in it was taken from"
+        "each line says what the jobs slice is left unasked for and for how long, at the \
+         ask after its own count met one too, and that its idle cache gave all the same; \
+         none says «above its floors» of what it gave as a floor in it was taken from"
     );
 }
 
