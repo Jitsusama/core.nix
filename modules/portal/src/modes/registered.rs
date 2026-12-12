@@ -6,7 +6,8 @@
 //! selection or `"+yy` from Normal copy what `y` and `yy` copy. Any
 //! other register isn't here, and is said not to be, since nothing
 //! here could put back what it was given. After a register's name
-//! only a copy's key is taken, `y` or `Y`, a count before it: a key
+//! only a copy's key is taken, `y` or `Y`, or a put's, `p` or `P`
+//! (changing.rs), a count before it: a key
 //! that moves the cursor there would move it in Vim and forget the
 //! register, which nobody means, so it's spent with the keys waiting
 //! and said not to be here. A count typed before the `"` and one
@@ -58,15 +59,17 @@ impl Modes {
                 self.counts_on(figure, count);
                 self.register = Some(name);
             }
-            (Some(_), KeyCode::Char('y' | 'Y')) if plain => {
-                // Both counts are the copy's, multiplied.
+            (Some(_), KeyCode::Char(does @ ('y' | 'Y' | 'p' | 'P'))) if plain => {
+                // Both counts are the copy's or the put's, multiplied.
                 let before = self.yank.0;
                 let both = before.unwrap_or(1).saturating_mul(count.unwrap_or(1));
                 let times = before.or(count).map(|_| both);
-                return Some(match self.selects {
-                    Some(span) => self.selecting(key, now, span),
-                    None => self.yanking(None, key, times, now).unwrap_or_default(),
-                });
+                let did = match (does, self.selects) {
+                    ('p' | 'P', _) => self.changing(None, key, times, now),
+                    (_, Some(span)) => Some(self.selecting(key, now, span)),
+                    (_, None) => self.yanking(None, key, times, now),
+                };
+                return Some(did.unwrap_or_default());
             }
             (name, _) => {
                 let waiting = name.map_or_else(|| "\"".to_owned(), |name| format!("\" {name}"));

@@ -417,6 +417,10 @@ pub enum Does {
     /// The line says the letter under his cursor and its number, as
     /// his editor's `ga` says them.
     Numbers,
+    /// What is copied where he is goes into the cell shown, that
+    /// often as one, as his editor's `p` puts a register into what
+    /// runs in a terminal's buffer.
+    Puts(u32),
     /// A selection of the finder's rows begins at its choice.
     Pick,
     /// The rows of the finder's list last selected are selected
@@ -1534,7 +1538,7 @@ impl Modes {
                 self.note = Some(parts(&["q does nothing", ":q closes"]));
                 vec![]
             }
-            _ => self.changing(first, key, now).unwrap_or_else(|| {
+            _ => self.changing(first, key, count, now).unwrap_or_else(|| {
                 self.note = Some(not_here(&named(key)));
                 vec![]
             }),
@@ -2913,9 +2917,9 @@ mod tests {
         assert_eq!(modes.note, None, "the note outlived the count it said");
         // A key's own note takes its place and says nothing of them.
         modes.stand_on_the_counts(&counts);
-        modes.take(&letter('p'), pi(), Instant::now());
+        modes.take(&letter('K'), pi(), Instant::now());
         modes.counted();
-        assert_eq!(noted(&modes), ["p not here"], "what p says, counted");
+        assert_eq!(noted(&modes), ["K not here"], "what K says, counted");
         // Nor does a note the window stands on the cell after it.
         let mut modes = normal();
         modes.stand_on_the_counts(&counts);
@@ -4511,8 +4515,8 @@ mod tests {
         let mut modes = normal();
         pressed(&mut modes, &[letter('q')]);
         assert_eq!(noted(&modes), ["q does nothing", ":q closes"]);
-        pressed(&mut modes, &[letter('p')]);
-        assert_eq!(noted(&modes), ["p not here"], "what p says");
+        pressed(&mut modes, &[letter('K')]);
+        assert_eq!(noted(&modes), ["K not here"], "what K says");
         pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
         assert_eq!(modes.note, None);
     }

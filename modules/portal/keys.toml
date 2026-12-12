@@ -130,6 +130,51 @@ chord = "Insert"
 does = "Give the keys to the cell"
 group = "cells"
 
+# His editor's put, which in a terminal's buffer types the register
+# into what runs there (Neovim 0.12.6). His register is the clipboard
+# where he is, so what he copied anywhere goes into the cell, wherever
+# it runs, and Normal is never left; a count before it puts that
+# often. A register named first is the clipboard too ("+, "* and "").
+[[key]]
+chord = "p"
+does = "Put what is copied here into the cell; after a count, that often"
+group = "cells"
+
+[[key]]
+chord = "P"
+does = "Put what is copied here into the cell; after a count, that often"
+group = "cells"
+
+[[key]]
+chord = "\" + p"
+does = "Put what is copied here into the cell, the clipboard named as a register"
+group = "cells"
+
+[[key]]
+chord = "\" * p"
+does = "Put what is copied here into the cell, the clipboard named as a register"
+group = "cells"
+
+[[key]]
+chord = "\" \" p"
+does = "Put what is copied here into the cell, the clipboard named as a register"
+group = "cells"
+
+[[key]]
+chord = "\" + P"
+does = "Put what is copied here into the cell, the clipboard named as a register"
+group = "cells"
+
+[[key]]
+chord = "\" * P"
+does = "Put what is copied here into the cell, the clipboard named as a register"
+group = "cells"
+
+[[key]]
+chord = "\" \" P"
+does = "Put what is copied here into the cell, the clipboard named as a register"
+group = "cells"
+
 [[key]]
 chord = "Space b"
 does = "Open the cell shown before, as Ctrl+^ does"
