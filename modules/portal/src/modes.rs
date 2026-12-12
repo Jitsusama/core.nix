@@ -366,6 +366,8 @@ pub enum Counted {
     Key,
     /// By a count before `:b`.
     Line,
+    /// By a count before `:bd`, which takes it off the list.
+    Unlists,
 }
 
 impl Counted {
@@ -373,7 +375,7 @@ impl Counted {
     pub fn none(self, number: u32) -> String {
         match self {
             Self::Key => format!("E92: Buffer {number} not found"),
-            Self::Line => "E16: Invalid range".to_owned(),
+            Self::Line | Self::Unlists => "E16: Invalid range".to_owned(),
         }
     }
 }
@@ -523,8 +525,9 @@ pub enum Does {
     /// The buffer a command named is opened: by its number, its
     /// address, its name or a part of its name.
     Named(String),
-    /// The buffer of a number is opened, or the line says there is
-    /// none in the words of how it was asked for.
+    /// The buffer of a number is opened, or taken off the list where
+    /// it was asked for so, or the line says there is none in the
+    /// words of how it was asked for.
     Numbered(u32, Counted),
     /// The cell a command named is opened, a buffer or not: by its
     /// address, its name or a part of its name.

@@ -13,6 +13,9 @@
 :bd<Space>0<CR>	E939: Positive count required
 :9b<CR>	E16: Invalid range
 :0b<CR>	E16: Invalid range
+:9bd<CR>	E16: Invalid range
+:0bd<CR>	E16: Invalid range
+:2q<CR>	E16: Invalid range
 :2ls<CR>	E481: No range allowed
 :2e<CR>	E481: No range allowed
 :2Rec<CR>	E481: No range allowed
