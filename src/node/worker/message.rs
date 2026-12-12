@@ -23,8 +23,8 @@ pub(super) use crate::store::folders::id_parts;
 /// Its `omni` is kept beside them where it is one a worker may say
 /// ([`mesh::omni_said`]), and one that isn't refuses the message rather
 /// than send it short of what its text counts on, in words that end
-/// by saying what is taken and, by what refused it, what the session
-/// does or whom it tells. Anything else in it
+/// by saying what isn't refused so and, by what refused it, what the
+/// session does or whom it tells. Anything else in it
 /// is let go. Its process is `pid`, the
 /// connection's as this machine's kernel names it, not the one its id
 /// gives: a fenced session runs in a process namespace of its own, where

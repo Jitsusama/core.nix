@@ -76,8 +76,9 @@ pub const OMNI_FOR_A_SESSION: &str = "A message that says no omni isn't refused 
 /// it. A harness builds an `omni` from what its session said, as a
 /// question's record holds its title and choices, so one past a bound
 /// may be the session's own doing: it is told that one within the
-/// bound is taken, that saying less is its to do where its own words
-/// made it so, and whom to tell where its harness did. It says
+/// bound isn't refused for it, that saying less is its to do where
+/// its own words made it so, and whom to tell where its harness did.
+/// One within that bound may yet be past the other. It says
 /// nothing of a message with no `omni`, which beside a bound reads as
 /// leave to send the text without the record it counts on.
 pub const OMNI_PAST_FOR_A_SESSION: &str = "One within the bound isn't refused so. Where what the \
@@ -88,9 +89,9 @@ pub const OMNI_PAST_FOR_A_SESSION: &str = "One within the bound isn't refused so
 /// As [`omni`], refusing in the words a worker's own session is told:
 /// why, then [`OMNI_PAST_FOR_A_SESSION`] of an object, which only a
 /// bound refuses, and [`OMNI_FOR_A_SESSION`] of anything else, so the
-/// refusal ends by saying what is taken and whom to tell. The home
-/// end of a link says [`omni`]'s own words in its log, where no
-/// session reads them.
+/// refusal ends by saying what isn't refused so and whom to tell.
+/// The home end of a link says [`omni`]'s own words in its log,
+/// where no session reads them.
 ///
 /// # Errors
 ///

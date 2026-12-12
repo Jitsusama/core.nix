@@ -22980,10 +22980,10 @@ orchestrator. The refusal of one past a bound ends by saying that one
 within the bound isn't refused so; that where what the session
 itself said made it so, saying that in less is the session's to do;
 and that where its harness made it so, it is the same finding. A
-node built before 12 December 2026 ends each refusal at its bound.
-One said as `null` is none,
-kept by neither its node nor the home end of its link; a node built
-before it lets it go unsaid, so the `Sent` message carries none.
+node built before these endings says neither: its refusal ends at
+why. One said as `null` is none, kept by neither its node nor the
+home end of its link; a node built before an `omni` was kept lets
+one go unsaid, so the `Sent` message carries none.
 The home end of a worker's link
 judges it, a whole kind, the receptors' network and what a message
 withdraws the same way, and lets go one its node should have
