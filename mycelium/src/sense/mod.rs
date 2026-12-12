@@ -61,8 +61,12 @@ pub use wanted::{WANTED, source, wanted, wanted_roomed};
 /// The kind of standing want a sense is, as a presence says it.
 pub const KIND: &str = "sense";
 
-/// The most senses one cell is taken to hold.
-pub const MOST: usize = 16;
+/// The most senses one cell is taken to hold: enough for a session
+/// that watches forty threads and the channels they sit in. Each unit
+/// is read once for every cell that wants it, by a receptor that paces
+/// its own asks of its source, so a cell holding more costs that source
+/// no more reads, only a longer wait between a unit's turns.
+pub const MOST: usize = 64;
 
 /// The longest a sense may be said, in bytes.
 pub const LONGEST: usize = 256;
