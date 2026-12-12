@@ -11,6 +11,7 @@ use crate::survey::DAY;
 use crate::surveying::after;
 use disk_guard::band::Band;
 use disk_guard::config::Source;
+use disk_guard::daemon::Explained;
 use disk_guard::keeps::keep;
 use std::fs;
 use std::path::Path;
@@ -164,6 +165,73 @@ fn a_plan_lists_an_entry_and_the_command_at_its_name_each_as_itself() {
         kinds,
         ["producer", "scratch"],
         "a plan listed an entry and the command at its name as one of the two, twice"
+    );
+}
+
+/// Asked why a path in an entry goes or stays, the guard answers for
+/// the entry. A command's candidate at the entry's very name is no
+/// file, and of the two the one the survey offered last answered: the
+/// command's kind and windows, for a folder a scratch source deletes.
+#[test]
+fn a_path_in_an_entry_at_a_commands_name_is_explained_by_the_entry() {
+    // The survey offers by its sources' names, so one command's name
+    // sorts before the scratch source's and one after.
+    for source in ["a", "zz"] {
+        let home = Home::new();
+        let work = home.root.join("scratch/plain");
+        fs::create_dir_all(&work).unwrap();
+        let entry = home.cold_scratch(&format!("plain#{source}"));
+        let mut config = nearly_full(&home);
+        let sweep = band_run(&home.root.join("ran"), &work, true);
+        config.sources.insert(source.to_owned(), sweep);
+        let explained = home.guard(config).explain(&tick(), &entry.join("out"));
+        let kind = match explained.unwrap() {
+            Explained::Offered { candidate, .. } => candidate.class.kind(),
+            other => panic!("an entry's file beside a command named {source}: {other:?}"),
+        };
+        assert_eq!(
+            kind, "scratch",
+            "a file in an entry at the name of a command named {source} was explained as the \
+             command's"
+        );
+    }
+}
+
+/// A clear asked of a folder tells whether a command lies in it by the
+/// command's name as it is spelled, which is no file. Followed where
+/// a link at that very name led, the command went into a clear of the
+/// folder the link led into and out of a clear of the one it is named
+/// in.
+#[test]
+fn a_clear_asked_places_a_command_by_its_name_and_not_by_a_link_at_that_name() {
+    // How often the command ran in a clear asked of `asked`, a link
+    // at its candidate's name leading to `led`.
+    let ran = |led: &str, asked: &str| {
+        let home = Home::new();
+        let root = home.root.clone();
+        let work = root.join("scratch/plain");
+        fs::create_dir_all(work.join("sub")).unwrap();
+        fs::create_dir_all(root.join("other")).unwrap();
+        std::os::unix::fs::symlink(root.join(led), root.join("scratch/plain#sweep")).unwrap();
+        let marker = root.join("ran");
+        let mut config = home.config("0%", "0%");
+        let sweep = band_run(&marker, &work, false);
+        config.sources.insert("sweep".to_owned(), sweep);
+        disk_guard::clears::ask(&root.join("state"), &root.join(asked), 0.0).unwrap();
+        home.guard(config).step(&tick(), &CALM).unwrap();
+        runs(&marker)
+    };
+    assert_eq!(
+        ran("other", "scratch"),
+        1,
+        "a clear of the folder a command is named in left it out, a link at its name leading \
+         out of that folder"
+    );
+    assert_eq!(
+        ran("scratch/plain/sub", "scratch/plain/sub"),
+        0,
+        "a clear of a folder inside the one a command runs in ran it, a link at its name \
+         leading into that folder"
     );
 }
 

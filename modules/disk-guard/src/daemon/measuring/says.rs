@@ -23,6 +23,26 @@ pub(super) fn begins(at: f64, why: &str, places: usize, rest: Option<f64>) -> St
     )
 }
 
+/// That the journal a guard started from holds lines of `kinds` it
+/// doesn't know, which may be clears another version of it made: none
+/// where it holds none. What such a clear took from isn't read, so a
+/// place there rests on, and nothing else shows that it does.
+pub(super) fn passed_over(kinds: &[String]) -> Option<String> {
+    if kinds.is_empty() {
+        return None;
+    }
+    let named: Vec<String> = kinds
+        .iter()
+        .map(|kind| crate::quoted(Path::new(kind)))
+        .collect();
+    Some(format!(
+        "the journal holds lines of kinds this guard doesn't know ({}), as a guard of \
+         another version writes of what it cleared: where each took from isn't read, so a \
+         place one took from rests on its size from before, a day at the most",
+        named.join(", ")
+    ))
+}
+
 /// What a measure's places rest on, by how old a walk they may `rest`
 /// on: it is what tells a night's measure, which walks what the night
 /// hasn't, from one by day.

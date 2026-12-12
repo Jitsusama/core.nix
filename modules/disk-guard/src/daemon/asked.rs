@@ -107,12 +107,18 @@ impl Guard {
         let mut ended = Ok(());
         for (file, ask) in asks {
             // A source's root may be named through a link, and an ask's
-            // folder never is.
+            // folder never is. A command's name is no file, and goes
+            // as it is spelled: an entry at that very name may be a
+            // link, and followed it put the command where that leads.
             let inside: Vec<Offer> = offers
                 .iter()
                 .filter(|offer| {
                     let path = &offer.candidate.path;
-                    let resolved = fs::canonicalize(path).unwrap_or_else(|_| path.clone());
+                    let resolved = if offer.candidate.class.command() {
+                        path.clone()
+                    } else {
+                        fs::canonicalize(path).unwrap_or_else(|_| path.clone())
+                    };
                     resolved.starts_with(&ask.path) && crate::plan::clears(&offer.candidate)
                 })
                 .cloned()

@@ -453,9 +453,22 @@ impl Guard {
             });
         match running {
             Ok(_) => self.dedupe_out = Some((tick.wall, stop, out)),
-            Err(error) => say!("disk-guard: linking the store's files: {error}"),
+            Err(error) => {
+                say!("disk-guard: linking the store's files: {error}");
+                return Ok(());
+            }
         }
-        Ok(())
+        // Said as it begins: a guard that stops while the linking goes
+        // never hears its end, and with no line of it the next guard
+        // rested the store's place on its size from before the links.
+        self.journal.write(&Line::Action {
+            at: tick.wall,
+            band,
+            path: store,
+            kind: DEDUPE.to_owned(),
+            size: 0,
+            outcome: Outcome::Kept(crate::pass::LINKING.to_owned()),
+        })
     }
 
     /// Whether the store's runtime roots can be read, without which the

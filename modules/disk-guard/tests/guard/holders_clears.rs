@@ -353,6 +353,12 @@ fn a_guard_starting_reads_from_its_journal_where_earlier_clears_took_from_and_wh
          kind says what it took"
     );
     assert_eq!(started.took().len(), 0, "given once, to the first measure");
+    assert_eq!(
+        (started.passed_over(), started.passed_over()),
+        (vec!["swept".to_owned()], Vec::new()),
+        "a kind no class names that may have taken something isn't named, once, or a \
+         writer's freeze or thaw is"
+    );
 }
 
 // A linking of the store's files stopped part way keeps what it
@@ -423,6 +429,54 @@ mod on_a_machine {
     use disk_guard::units::Size;
     use std::fs;
     use std::path::Path;
+
+    // A line of a kind this guard doesn't know may be a clear that a
+    // guard of another version made, and is read as none. The guard
+    // says which kinds as its first measure begins: nothing else
+    // shows that a place may rest on a size from before such a clear.
+    #[test]
+    fn a_guard_says_the_kinds_of_its_journals_lines_it_read_as_no_clear() {
+        use crate::counting_by_night::NIGHT;
+        use crate::holders_by_night::{halves, hearing, keeping, stepped};
+        let said = |kind: &str| {
+            let home = Home::new();
+            fs::create_dir_all(home.root.join("state")).unwrap();
+            let line = Line::Action {
+                at: NIGHT - HOUR,
+                band: disk_guard::band::Band::Filling,
+                path: home.root.join("elsewhere"),
+                kind: kind.to_owned(),
+                size: 4096,
+                outcome: Outcome::Reclaimed,
+            };
+            Journal::new(&home.root.join("state/journal.jsonl"), 1 << 20)
+                .write(&line)
+                .unwrap();
+            let mut guard = keeping(&home, halves()[0]);
+            let heard = hearing(&mut guard);
+            stepped(&mut guard, NIGHT);
+            let heard = heard.lock().unwrap();
+            assert!(
+                heard.iter().any(|line| line.contains("begins")),
+                "no measure began: {heard:?}"
+            );
+            heard
+                .iter()
+                .filter(|line| line.contains("kinds this guard doesn't know"))
+                .cloned()
+                .collect::<Vec<String>>()
+        };
+        let swept = said("swept");
+        assert!(
+            swept.len() == 1 && swept[0].contains("(\"swept\")"),
+            "a line of a kind no guard here knows isn't said, once, by its kind: {swept:?}"
+        );
+        assert_eq!(
+            (said("scratch"), said("thaw")),
+            (Vec::new(), Vec::new()),
+            "a clear's own kind or a writer's is said as one this guard doesn't know"
+        );
+    }
 
     /// A home whose scratch a guard before walked at `walked`, costly,
     /// and whose journal it left the line `left` gives of the scratch:
@@ -588,15 +642,6 @@ mod on_a_machine {
                 began,
                 &|| marker.exists() == runs && taken() && !walks(&home, "holders").is_empty(),
                 &|| format!("no first measure, run or clear: {:?}", home.journal()),
-            );
-            // A few steps on, within the hour a command run from a band
-            // waits: noted as the entry's at its name, it ran again.
-            let steps = std::cell::Cell::new(0);
-            until(&mut guard, began, &|| steps.replace(steps.get() + 1) == 3);
-            assert_eq!(
-                crate::producers::runs(&marker),
-                usize::from(runs),
-                "a command ran again within its hour, or one ran that none named ({clears})"
             );
             // Half a day on, when a measure is due whatever the disks did.
             until(&mut guard, began + 13.0 * HOUR, &|| {

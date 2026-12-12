@@ -26,8 +26,8 @@ pub use spaced::{
     LastMeasure, MEASURED_AT_LEAST, MEASURED_AT_MOST, MEASURED_EVERY, MOVED, SPARED, due, spacing,
 };
 pub use walks::{
-    CLEARS, COSTLY, Clears, Folded, LastWalk, RESTS, SAID, SLOW, Sizing, Taken, Unkept, forget,
-    left_short, size, took,
+    CLEARS, COSTLY, Clears, Folded, LastWalk, RESTS, ROUNDS, SAID, SLOW, Sizing, Taken, Unkept,
+    forget, left_short, size, took,
 };
 
 /// How many holders a status file lists, biggest first.

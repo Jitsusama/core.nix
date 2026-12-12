@@ -86,8 +86,11 @@ impl Store {
     /// every delete, as what a build roots again after a listing; one with
     /// `refused` can't be deleted, as a Mac's protected app, and stops a
     /// delete there, the paths before it gone; one with `lingers` Nix says
-    /// it deleted and leaves, as what an evaluation registers again; while `listing-slow` is
-    /// there, every listing after the first waits on it.
+    /// it deleted and leaves, as what an evaluation registers again; while
+    /// `listing-slow` is there, every listing after the first waits on it,
+    /// and while `slow` is there a linking ends only when it is stopped: a
+    /// linking that ended by itself after a time ended as done on a loaded
+    /// builder, before the case that stops it had seen what it waits for.
     fn new() -> Store {
         BEGUN.with(|begun| begun.set(None));
         let dir = tempfile::tempdir().unwrap();
@@ -139,7 +142,9 @@ impl Store {
                    [ -e {slow}-broken ] && {{ echo 'error: database is locked' >&2; exit 1; }}\n\
                    if [ -e {slow} ]; then\n\
                      trap 'echo stopped >> {linked}; exit 1' TERM\n\
-                     sleep 30 & wait\n\
+                     while [ -e {slow} ]; do\n\
+                       read -r -t 0.05 nothing <> {never}\n\
+                     done\n\
                    fi\n\
                    echo '1.0 GiB freed by hard-linking 3 files' >&2; exit 0\n\
                  fi\n\
@@ -364,13 +369,13 @@ impl Store {
         log.lines().map(str::to_owned).collect()
     }
 
-    /// The journal's lines for linking runs, oldest first.
+    /// The journal's lines for how linking runs ended, oldest first.
     fn deduped(&self) -> Vec<serde_json::Value> {
         let journal = fs::read_to_string(self.root.join("state/journal.jsonl")).unwrap_or_default();
         journal
             .lines()
             .map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap())
-            .filter(|line| line["kind"] == "dedupe")
+            .filter(|line| line["kind"] == "dedupe" && line["reason"] != disk_guard::pass::LINKING)
             .collect()
     }
 
@@ -2225,6 +2230,33 @@ fn a_guard_that_expires_generations_sizes_the_folder_their_profile_lies_in_again
         disk_guard::holders::Taken::of("generations", &offered),
         disk_guard::holders::Taken::Entry(profile),
         "an expire's name read back to another than its profile's link"
+    );
+}
+
+// A guard that stops while a linking goes never hears how it ended,
+// and what was linked by then stays linked. The linking is journalled
+// as it begins, so the guard started next reads a clear of the store's
+// place: with no line, the place rested on its size from before.
+#[test]
+fn a_linking_still_going_as_its_guard_ends_reads_as_a_clear_of_the_store_to_the_next() {
+    let store = Store::new();
+    fs::write(store.root.join("slow"), "").unwrap();
+    let mut guard = store.guard(store.config("0%", "0%"));
+    store.step_until(&mut guard, |store| !store.linked().is_empty());
+    assert!(
+        store.deduped().is_empty(),
+        "a linking still going has ended: {:?}",
+        store.deduped()
+    );
+    drop(guard);
+    let mut next =
+        disk_guard::journal::Journal::new(&store.root.join("state/journal.jsonl"), 1 << 20);
+    let took: Vec<disk_guard::holders::Taken> =
+        next.took().into_iter().map(|(taken, _)| taken).collect();
+    assert_eq!(
+        took,
+        [disk_guard::holders::Taken::Entry(store.root.join("store"))],
+        "a guard started while a linking went read no clear of the store's place"
     );
 }
 
