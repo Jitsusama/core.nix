@@ -23,6 +23,17 @@ let
   bareSheet = ../theme/web/bare-sheet.sh;
   # What fails a compiled script still holding a comment marked to stay.
   keptComments = ./kept-comments.sh;
+  # standalone.sh with what reads a page's tags for it beside it, where it
+  # looks for them, and nothing else of this folder, so an edit to anything
+  # else here lays no folder out again.
+  layingOut = lib.fileset.toSource {
+    root = ./.;
+    fileset = lib.fileset.unions [
+      ./addresses.awk
+      ./standalone.sh
+      ./tags.awk
+    ];
+  };
 
   # The kit, typechecked and tested, as the browser's modules and its
   # sheets, without their comments as a site's are (kit.sh builds it).
@@ -33,6 +44,12 @@ let
 in
 {
   inherit kit;
+
+  /**
+    The script `standalone` runs, with what it reads a page's tags by
+    beside it, for a check that lays out sites of its own with it.
+  */
+  standaloneScript = "${layingOut}/standalone.sh";
 
   /**
     What every live site shares, mounted at /local-sites/: the kit, and the
@@ -142,7 +159,7 @@ in
   standalone =
     { name, site }:
     pkgs.runCommandLocal "${name}-standalone" { } ''
-      ${lib.getExe pkgs.bash} ${./standalone.sh} ${
+      ${lib.getExe pkgs.bash} ${layingOut}/standalone.sh ${
         lib.escapeShellArgs [
           "${site}"
           "${kit}/kit"
