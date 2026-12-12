@@ -93,7 +93,10 @@ async fn a_parked_cell_keeps_its_senses_at_its_fence_while_its_host_runs() {
 // A fence seen of a cell after the gathering that last judged it
 // must still hold it once it parks: its process is gone, so no look
 // tells its fence again, and the looser one it was judged at would
-// let it sense what that fence refuses.
+// let it sense what that fence refuses. Two places keep it: the
+// park's hold (`parked_held`) and the judging by the strictest seen
+// (`fenced`). Drop either alone and this case still passes; it fails
+// only once both are gone.
 #[tokio::test]
 async fn a_parked_cell_is_held_at_a_fence_seen_after_it_was_last_judged() {
     let dir = tempfile::tempdir().expect("a temporary folder");
