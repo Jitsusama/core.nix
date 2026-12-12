@@ -147,7 +147,8 @@ impl<Out: Write> Window<Out> {
     /// it where its choices are answered from here, so the pair
     /// that opens one look opens the other (he pressed it over a
     /// picture with three choices, 12 December 2026, and nothing
-    /// opened).
+    /// opened). Where the cell waits on him for more looks than
+    /// one, it is the newest, whatever that asks.
     pub(super) fn sees_what_it_came_for(&mut self, sessions: &[Value]) {
         let all = cells::sessions(&self.held);
         let by = |id: &str| {
@@ -158,16 +159,14 @@ impl<Out: Write> Window<Out> {
         let looks = looks::among(sessions, cells::now(), by);
         let untold = |answer: &answer::Answer| !self.beheld.told.contains(answer);
         let its = |look: &&Look| look.address.as_deref() == here;
-        let came_for = |look: &&Look| its(look) && look.answer.as_ref().is_some_and(untold);
-        let asks = |look: &&Look| its(look) && look.answer.is_none();
-        // One that only wants seeing comes before one that asks.
-        let seen = looks.iter().find(came_for);
-        let Some(look) = seen.or_else(|| looks.iter().find(asks)) else {
+        // The newest of this cell's that waits on him, whatever it
+        // asks: one told he saw it waits on him no more.
+        let waits = |look: &&Look| its(look) && look.answer.as_ref().is_none_or(untold);
+        let Some(look) = looks.iter().find(waits) else {
             return;
         };
-        if seen.is_some() {
-            self.seen_there(look);
-        }
+        // One that asks more than to be seen is told nothing.
+        self.seen_there(look);
         if self.led_by(look).is_some() {
             return;
         }

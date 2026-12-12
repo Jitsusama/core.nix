@@ -10194,6 +10194,37 @@ mod tests {
         assert_eq!(opened_for_him(&opened), [""; 0], "another cell's opened");
     }
 
+    // WCJQSG as his steward, 12 December 2026: where a cell holds
+    // more looks than one, the newest he hasn't answered is the
+    // one said and opened, whatever it asks.
+    #[test]
+    fn the_newest_look_a_cell_waits_on_is_the_one_said_and_opened_whatever_it_asks() {
+        let (mut opened, mut at) = on_a_desk();
+        opened.struck_at(KeyCode::Char('n'), KeyModifiers::ALT, at);
+        opened.hears_joined("MIRROR", "echo at MIRROR; sleep 30");
+        opened.until("at MIRROR");
+        let look = |id: &str, minute: u8, choices: Value| {
+            json!({"id": id, "title": format!("The {id}"), "kind": "page",
+            "target": format!("https://tern.example/{id}"), "state": "waiting",
+            "asks": choices != json!([]), "choices": choices, "raised": 2,
+            "at": format!("2026-12-08T11:{minute:02}:00Z")})
+        };
+        let picks = json!([{"label": "Keep It"}, {"label": "Roll It Back"}]);
+        let looks = [look("plan", 20, json!([])), look("map", 30, picks)];
+        let session = json!({"key": "session:s2", "presence": {"looks": looks}});
+        let heard = Told::Reach(Answered::Lines(Some(vec![session])));
+        opened.window.hear(heard).expect("it hears");
+        let opens = "g x opens https://tern.example/map · :Looks answers it";
+        notes(&opened, &["Look: The map", opens]);
+        let told = opened.lowered.try_iter().count();
+        assert_eq!(told, 0, "the older, behind one that asks, was told");
+        at += Duration::from_secs(60);
+        opened.struck_at(KeyCode::Char('g'), KeyModifiers::NONE, at);
+        opened.struck_at(KeyCode::Char('x'), KeyModifiers::NONE, at);
+        let map = "https://tern.example/map";
+        assert_eq!(opened_for_him(&opened), [map], "not the newest");
+    }
+
     /// The address of the cell whose session a look's answer tells.
     fn to(tell: Tell) -> String {
         tell.answer.address
