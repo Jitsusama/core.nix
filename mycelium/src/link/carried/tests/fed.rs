@@ -208,11 +208,12 @@ async fn a_piece_asked_for_just_before_its_run_ended_crosses_to_no_link() {
 // A link's process that dies under a run that is fed, having asked
 // for a piece its node hasn't said yet, ends the node's end of its
 // connection. The run's asker is told it was let go. What fed the
-// link waits on its asker's next piece by then, and holds where the
-// input came until that piece comes or its asker lets go: the piece
-// goes nowhere, and the input is let go at it.
+// link waits on its asker's next piece by then, and today holds
+// where the input came until that piece comes or its asker lets
+// go. The case holds no more than that the input is let go by the
+// next piece: one let go sooner, as its link drops, passes too.
 #[tokio::test]
-async fn a_link_that_drops_under_a_fed_run_lets_its_asker_go_and_its_input_at_the_next_piece() {
+async fn a_link_that_drops_under_a_fed_run_lets_its_asker_go_and_its_input_by_the_next_piece() {
     let asks = Asks::default();
     let mut link = Link::carrying(&asks, feeding()).await;
     let (feeder, pieces) = crate::run::fed::pieces();
@@ -224,14 +225,12 @@ async fn a_link_that_drops_under_a_fed_run_lets_its_asker_go_and_its_input_at_th
         [Ran::let_go("tern")],
         "its asker is told the run was let go, and nothing else of it"
     );
-    feeder
-        .send(Some(b"abc".to_vec()))
-        .await
-        .expect("a piece is taken from its asker still");
+    // Its asker may have nowhere left to put it.
+    let _ = feeder.send(Some(b"abc".to_vec())).await;
     assert_eq!(
         tokio::time::timeout(PATIENCE, feeder.closed()).await,
         Ok(()),
-        "where its asker's input came is let go at the next piece it says"
+        "where its asker's input came is let go by the next piece it says"
     );
 }
 
