@@ -160,7 +160,7 @@ impl<S: Store> Shared<S> {
             Placement::Pending { misses } | Placement::Refused { misses } => Err(format!(
                 "{} doesn't take it now: {}",
                 self.machine,
-                placement::said(&misses)
+                placement::said_to(&asked.work, &misses)
             )),
         }
     }

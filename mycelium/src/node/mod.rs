@@ -5797,14 +5797,14 @@ fn lasting(work: &Work, offer: &Offer) -> Result<Duration, String> {
 }
 
 /// Why nothing was made for work no machine of the realm takes, as
-/// `misses` say: each offer's reasons, as `offered` says, and each
+/// `nowhere` says: each offer's reasons, as `offered` says, and each
 /// provider that couldn't say what it offers.
 fn nothing_offered(
-    misses: &[Miss],
+    nowhere: &str,
     offered: &[Miss],
     unanswered: &BTreeMap<String, String>,
 ) -> String {
-    let mut why = format!("nowhere: {}", placement::said(misses));
+    let mut why = format!("nowhere: {nowhere}");
     if offered.is_empty() && unanswered.is_empty() {
         why.push_str("; and no provider offers a machine");
     }
@@ -24939,7 +24939,7 @@ impl<S: Store> Shared<S> {
         (asked, by): (&Run, By),
     ) -> String {
         let why = if nowhere.away {
-            nowhere_now(&nowhere.misses)
+            nowhere_now(&asked.work, &nowhere.misses)
         } else {
             self.run_refused(asked, by, &nowhere.misses)
         };
@@ -24985,7 +24985,7 @@ impl<S: Store> Shared<S> {
                 "this asks as {by}, so it runs only where that fence runs a command: {why}"
             );
         }
-        format!("nowhere: {}", placement::said(misses))
+        format!("nowhere: {}", placement::said_to(&asked.work, misses))
     }
 
     /// This machine, as a refusal names it to the machine `from` that asked:
@@ -26908,10 +26908,10 @@ fn said_first(first: &str, recast: Option<Recast>, why: String) -> String {
 
 /// Why work that `misses` say only a machine out of reach would take
 /// starts nowhere now.
-fn nowhere_now(misses: &[Miss]) -> String {
+fn nowhere_now(work: &Work, misses: &[Miss]) -> String {
     format!(
         "nowhere now, though a machine out of reach would do: {}",
-        placement::said(misses)
+        placement::reasons_to(work, misses)
     )
 }
 

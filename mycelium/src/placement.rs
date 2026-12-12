@@ -61,7 +61,7 @@ use crate::room::{Limit, Room};
 
 mod said;
 mod saturation;
-pub use said::said;
+pub use said::{ending_to, reasons_to, said, said_to};
 pub use saturation::Saturation;
 
 /// The key a worker's refusal carries: a machine lent or paid for takes
