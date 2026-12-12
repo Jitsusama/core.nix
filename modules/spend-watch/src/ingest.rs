@@ -571,7 +571,7 @@ fn check_copies(
     let name = found.path.to_string_lossy().into_owned();
     let header = header(&found.path);
     let brought = found.brought.as_deref();
-    let held = held_parent(history, header.as_ref()).is_some();
+    let held = counted_under(history, found, header.as_ref()).is_some();
     if let Some(header) = header
         .as_ref()
         .filter(|header| crate::logs::copies::carried(header, brought, held))
@@ -630,6 +630,36 @@ fn held_parent(history: &History, header: Option<&serde_json::Value>) -> Option<
         .filter(|id| history.holds_turns(id, until) || crate::aged::went(history, id))
 }
 
+/// What says the turns a log copied are counted already, if anything
+/// does: the parent the history holds, or a snapshot taken here.
+fn counted_under(
+    history: &History,
+    found: &Found,
+    header: Option<&serde_json::Value>,
+) -> Option<String> {
+    held_parent(history, header).or_else(|| snapshot_here(history, found, header?))
+}
+
+/// The snapshot a header names as its parent, when it was taken for the
+/// fork on this machine: beside the log itself, for one of this
+/// machine's own, or, for a brought log of a session this machine has
+/// its own log of, beside any log the history has read for that session.
+/// A brought log of a session only elsewhere names a snapshot this
+/// machine never took.
+fn snapshot_here(history: &History, found: &Found, header: &serde_json::Value) -> Option<String> {
+    use crate::logs::copies::taken_beside;
+    let text = |key: &str| header.get(key).and_then(serde_json::Value::as_str);
+    let here = if found.brought.is_none() {
+        taken_beside(header, [found.path.as_path()])
+    } else {
+        let session = text("id").unwrap_or("");
+        history.this_machines_start(session).is_some()
+            && taken_beside(header, history.logs_of(session).iter().map(Path::new))
+    };
+    here.then(|| text("parentSession").map(str::to_owned))
+        .flatten()
+}
+
 fn scan_slice(
     history: &History,
     found: &Found,
@@ -680,11 +710,8 @@ fn scan_slice(
     carry.kind.clone_from(&found.kind);
     carry.machine.clone_from(&found.machine);
     // Only a read from its start meets the header.
-    carry.held_parent = if offset == 0 {
-        held_parent(history, header(path).as_ref())
-    } else {
-        None
-    };
+    let first = (offset == 0).then(|| header(path)).flatten();
+    carry.counted_under = counted_under(history, found, first.as_ref());
     carry.brought = found
         .brought
         .as_ref()

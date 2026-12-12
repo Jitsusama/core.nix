@@ -11,13 +11,21 @@
 //!
 //! One parent is no session's log at all: a snapshot taken for the fork
 //! itself, named `.fork-` and the fork's own id, and gone once the fork
-//! was made of it. No log ever lands at that name. For a fork of this
-//! machine's the snapshot was taken of a log here, which is read as any
-//! is, so what the fork copied is counted there and the fork is taken as
-//! carried. Home's history held fourteen such forks of 1 December 2026,
-//! waiting eleven days on, every turn each had copied held under another
-//! session too. A snapshot taken of a log this machine never read would
-//! lose what was spent before the fork; none is known.
+//! was made of it. No log ever lands at that name. Where the snapshot is
+//! named in the folder this machine's own log of the fork lies in, the
+//! fork was made here: the snapshot was taken of a log here, which is
+//! read as any is, so what the fork copied is counted there and the fork
+//! is taken as carried. Home's history held fourteen such forks of
+//! 1 December 2026, waiting eleven days on, every turn each had copied
+//! held under another session too. A log of the same session brought
+//! back from a machine it went on at takes what this machine's own log
+//! decided, so what it copied isn't counted again. A fork whose snapshot
+//! is named in another folder was made elsewhere and carried in: the log
+//! it was taken of was never read here, so it waits as any copy does and
+//! loses nothing. Two machines that keep their sessions under one path
+//! can't be told apart this way: a fork carried from one to the other
+//! reads as made there, and what was spent before it is lost; none is
+//! known.
 
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -26,28 +34,32 @@ use std::path::{Path, PathBuf};
 /// parent whose log is still there to count what was copied. A log
 /// brought from another machine names its parent by that machine's path,
 /// so its parent is looked for where that machine's sessions are brought,
-/// in the same project folder under the same name. `held` says whether
-/// the history holds any of the parent's turns from before the fork already.
-/// A fork of this machine's whose parent is a snapshot taken for it is
-/// carried whatever is held: the log the snapshot was taken of is read here.
-pub fn carried(header: &Value, brought: Option<&Path>, held: bool) -> bool {
-    parent(header).is_some_and(|parent| {
-        let parent = Path::new(parent);
-        held || here(parent, brought).is_file() || (brought.is_none() && snapshot(header, parent))
-    })
+/// in the same project folder under the same name. `counted` says whether
+/// what it copied is known to be counted already: the history holds any
+/// of the parent's turns from before the fork, or the parent is a
+/// snapshot taken for the fork on this machine (`taken_beside`).
+pub fn carried(header: &Value, brought: Option<&Path>, counted: bool) -> bool {
+    parent(header).is_some_and(|parent| counted || here(Path::new(parent), brought).is_file())
 }
 
 /// Whether the parent a header names is a snapshot taken for the fork
-/// itself: a file named `.fork-` and the id the header says is its own.
-/// A snapshot named for another fork is a log that isn't here.
-fn snapshot(header: &Value, parent: &Path) -> bool {
+/// itself, in the folder one of `logs` lies in: a file named `.fork-` and
+/// the id the header says is its own, beside a log this machine wrote for
+/// that session. A snapshot named for another fork is a log that isn't
+/// here, and one named in another folder was taken on another machine.
+pub fn taken_beside<'a>(header: &Value, logs: impl IntoIterator<Item = &'a Path>) -> bool {
     let own = header.get("id").and_then(Value::as_str).unwrap_or("");
-    !own.is_empty()
-        && parent
+    let Some(snapshot) = parent(header).map(Path::new) else {
+        return false;
+    };
+    let named_for_it = !own.is_empty()
+        && snapshot
             .file_stem()
             .and_then(|stem| stem.to_str())
             .and_then(|stem| stem.strip_prefix(".fork-"))
-            == Some(own)
+            == Some(own);
+    let folder = snapshot.parent();
+    named_for_it && folder.is_some() && logs.into_iter().any(|log| log.parent() == folder)
 }
 
 /// The session a header names as its parent, by its log's name: pi names
@@ -64,8 +76,8 @@ pub fn parent_id(header: &Value) -> Option<String> {
 /// its parent, and one of this machine's can be a fork of a session whose
 /// log is only ever brought; it's read whole meanwhile and checked again
 /// on each pass, to be read again for its own turns once the parent lands.
-pub fn awaits_parent(header: &Value, brought: Option<&Path>, held: bool) -> bool {
-    parent(header).is_some() && !carried(header, brought, held)
+pub fn awaits_parent(header: &Value, brought: Option<&Path>, counted: bool) -> bool {
+    parent(header).is_some() && !carried(header, brought, counted)
 }
 
 /// The parent a session's header names, if it names one.
