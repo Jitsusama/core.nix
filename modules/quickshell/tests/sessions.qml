@@ -870,11 +870,14 @@ ShellRoot {
         // began, so its being put off is said by no line. Put off as an
         // earlier ask of its kind that offers no answers, so it is only
         // held to be that one and the daemon is asked nothing of it
-        // (forgetting reads what was asked).
+        // (forgetting reads what was asked). And it spends none of
+        // the few lines said for the ask he put off, no line being
+        // said for it: counted first, it left one fewer for the names
+        // that say theirs (a council, 2026-12-12).
         Sessions.wantsLeave({ STOOD9: { known: "STOOD9 question-earlier", kind: "question",
             visited: false, at: putAt } });
         heard.push([Sessions.putOff.STOOD9 === true, "STOOD9" in Sessions.rings,
-            Object.keys(Sessions.hushed)]);
+            Object.keys(Sessions.hushed), "\nSTOOD9 question-earlier" in Sessions.unrung]);
         Sessions.wantsLeave({});
         expect("an ask raised anew as it was stays put off and rings for nothing; one that says "
             + "or offers other things, or follows one that offered none, rings and is put off "
@@ -884,13 +887,13 @@ ShellRoot {
             + "after one that asked another thing in whole; after one kept with its whole "
             + "and no sum it stays put off, asked for by no name; it is put off no more "
             + "after one the daemon summed otherwise; and one that stood before the shell "
-            + "began is put off as any is",
+            + "began is put off as any is, and counts no line said",
             JSON.stringify(heard) === JSON.stringify([
                 [true, false, ["OUTRCH approval-1"], []], [false, true, [], []],
                 [false, true, [], []], [true, false, ["OUTRCH approval-1"], []],
                 [true, false, ["OUTRCH approval-1"], ["OUTRCH approval-1"]],
                 [false, true, [], []], [true, false, ["OUTRCH approval-1"], []],
-                [false, true, [], []], [true, false, ["STOOD9 question-0"]]]),
+                [false, true, [], []], [true, false, ["STOOD9 question-0"], false]]),
             JSON.stringify(heard));
     }
 
