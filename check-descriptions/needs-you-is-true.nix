@@ -10,5 +10,10 @@
   let go once it asks something of another kind or one raised later, is from his being at its
   session the one standing then alone, an ask begun after he left being none he saw, one
   kept as a name alone is held to that name, each is read back from its file as written,
-  and an entry saying less than a whole one is read the way that hides least
+  and an entry saying less than a whole one is read the way that hides least;
+  and a want whose machine is marked out of reach rides it out for a minute from the node's
+  mark, said in tens of seconds, still at 59 s and no longer at 61 s, the clock given, only
+  where he could act on it but for the mark, by answers served, a window here or the words
+  that joined it, which are kept by its address while its machine is in reach, held
+  through its mark and let go with its record
 ''

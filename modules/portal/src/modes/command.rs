@@ -555,9 +555,9 @@ impl Modes {
     /// what it takes.
     fn sprouts(&mut self, asks: bool, after: &str) -> Vec<Does> {
         let Some(asked) = sprout(after) else {
-            // Vim's own words for it, E471.
+            // Vim's own words for it, letter for letter.
             let takes = ":Sprout [//zone or ~/folder] WORDS";
-            self.note = Some(parts(&["argument required", takes]));
+            self.note = Some(parts(&["E471: Argument required", takes]));
             return vec![];
         };
         match &asked {
@@ -591,7 +591,9 @@ impl Modes {
         match runs {
             _ if line.is_empty() => vec![],
             None => {
-                let unknown = format!("no command {line}");
+                // Vim's own words for it, letter for letter: what he
+                // reads in his editor for the same slip.
+                let unknown = format!("E492: Not an editor command: {line}");
                 self.note = Some(parts(&[&unknown, ":q closes"]));
                 vec![]
             }
@@ -621,9 +623,9 @@ impl Modes {
             Some(Runs::Sprouts) => self.sprouts(rest.starts_with('!'), after),
             // A command of the window's own that loses nothing takes
             // no `!`, as one his editor is given with no `-bang`
-            // takes none. Vim's own words for it, E477.
+            // takes none. Vim's own words for it.
             Some(Runs::Records | Runs::Messages) if rest.starts_with('!') => {
-                self.note = Some(parts(&["no ! allowed"]));
+                self.note = Some(parts(&["E477: No ! allowed"]));
                 vec![]
             }
             // Over a list it takes the finder away, since the page
@@ -635,9 +637,9 @@ impl Modes {
             }
             Some(Runs::Messages) if after == "clear" => vec![Does::Messages { clear: true }],
             Some(Runs::Messages) => {
-                // Vim's own words for it, E474.
+                // Vim's own words for it.
                 let takes = ":messages, or :messages clear";
-                self.note = Some(parts(&["invalid argument", takes]));
+                self.note = Some(parts(&["E474: Invalid argument", takes]));
                 vec![]
             }
             // A number after it names a buffer, as `:b` takes one:
@@ -647,8 +649,8 @@ impl Modes {
                 vec![Does::Record(numbered(after))]
             }
             Some(_) if !after.is_empty() => {
-                // Vim's own words for it, E488.
-                self.note = Some(vec![format!("trailing characters: {after}")]);
+                // Vim's own words for it.
+                self.note = Some(vec![format!("E488: Trailing characters: {after}")]);
                 vec![]
             }
             Some(Runs::Closes) => {
@@ -789,7 +791,7 @@ mod tests {
         ] {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), [], "what :{line} does");
-            let unknown = format!("no command {line}");
+            let unknown = format!("E492: Not an editor command: {line}");
             assert_eq!(noted(&modes), [unknown.as_str(), ":q closes"]);
         }
     }
@@ -879,14 +881,14 @@ mod tests {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), [], "what :{line} does");
             let takes = ":Sprout [//zone or ~/folder] WORDS";
-            assert_eq!(noted(&modes), ["argument required", takes], ":{line}");
+            assert_eq!(noted(&modes), ["E471: Argument required", takes], ":{line}");
         }
         // Small letters short of the whole word are no command, and
         // Vim's own `:sp` is none here.
         for line in ["sp", "sprou x", "S x", "sprouts x"] {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), [], "what :{line} does");
-            let unknown = format!("no command {line}");
+            let unknown = format!("E492: Not an editor command: {line}");
             assert_eq!(noted(&modes), [unknown.as_str(), ":q closes"]);
         }
         let mut modes = normal();
@@ -921,21 +923,21 @@ mod tests {
         for line in ["Record!", "Rec!", "Record! GATE01", "Record! 3"] {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), [], "what :{line} does");
-            assert_eq!(noted(&modes), ["no ! allowed"], "what :{line} says");
+            assert_eq!(noted(&modes), ["E477: No ! allowed"], "what :{line} says");
         }
         // A buffer is named by its number alone, so words after it
         // that are none are refused, as are words after a number.
         for after in ["GATE01", "3 4", "-3", "+3", "3rd", "99999999999"] {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, &format!("Record {after}")), []);
-            let trailing = format!("trailing characters: {after}");
+            let trailing = format!("E488: Trailing characters: {after}");
             assert_eq!(noted(&modes), [trailing.as_str()]);
         }
         // Short of its short form, or in small letters, it's none.
         for line in ["R", "Re", "rec", "record", "Records"] {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), [], "what :{line} does");
-            let unknown = format!("no command {line}");
+            let unknown = format!("E492: Not an editor command: {line}");
             assert_eq!(noted(&modes), [unknown.as_str(), ":q closes"]);
         }
     }
@@ -966,19 +968,19 @@ mod tests {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), [], "what :{line} does");
             let takes = ":messages, or :messages clear";
-            assert_eq!(noted(&modes), ["invalid argument", takes], ":{line}");
+            assert_eq!(noted(&modes), ["E474: Invalid argument", takes], ":{line}");
         }
         for line in ["messages!", "mes! clear"] {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), [], "what :{line} does");
-            assert_eq!(noted(&modes), ["no ! allowed"], "what :{line} says");
+            assert_eq!(noted(&modes), ["E477: No ! allowed"], "what :{line} says");
         }
         // Short of its short form it's none: `:me` is his editor's
         // menus, which the portal has none of.
         for line in ["m", "me", "Messages"] {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), [], "what :{line} does");
-            let unknown = format!("no command {line}");
+            let unknown = format!("E492: Not an editor command: {line}");
             assert_eq!(noted(&modes), [unknown.as_str(), ":q closes"]);
         }
     }
@@ -1094,7 +1096,10 @@ mod tests {
             assert_eq!(ran(&mut modes, line), [], "what :{line} does");
             let (_, rest) = line.split_at(line.find([' ', '!']).expect("something follows"));
             let after = rest.strip_prefix('!').unwrap_or(rest).trim();
-            assert_eq!(noted(&modes), [format!("trailing characters: {after}")]);
+            assert_eq!(
+                noted(&modes),
+                [format!("E488: Trailing characters: {after}")]
+            );
         }
         // Vim's `!` alone forces what needs no forcing.
         assert_eq!(ran(&mut normal(), "q!"), [Does::Leave]);
@@ -1221,7 +1226,7 @@ mod tests {
             pressed(&mut modes, &[letter(':'), recall.clone()]);
             assert_eq!(line(&modes), "nosuch thing", "after {recall:?}");
             // What was said of the line as it read goes with it.
-            modes.note = Some(parts(&["no buffer matches thing"]));
+            modes.note = Some(parts(&["E94: No matching buffer for thing"]));
             pressed(&mut modes, &[recall.clone(), recall.clone()]);
             assert_eq!(line(&modes), "b 2", "after {recall:?} thrice");
             // Nothing is said of the line recalled.
@@ -1601,7 +1606,7 @@ mod tests {
         assert_eq!(line(&modes), "b GATE01");
         // Nothing is said of what's pasted, as of what's typed.
         let mut modes = typed_on("");
-        modes.note = Some(parts(&["no buffer matches thing"]));
+        modes.note = Some(parts(&["E94: No matching buffer for thing"]));
         pressed(&mut modes, &[Event::Paste("qu".to_owned())]);
         assert_eq!(line(&modes), "qu");
         assert_eq!(modes.note, None, "the line said what :qu could be");
@@ -1636,10 +1641,36 @@ mod tests {
         assert_eq!(modes.mode, Mode::Normal);
     }
 
+    /// Neovim's own word on what it says of a slip: each line the
+    /// keys typed, a tab, and the message it then held, read from
+    /// Neovim 0.12.6 with no configuration and the keys fed as typed.
+    const REFUSALS: &str = include_str!("refusals.neovim.txt");
+
+    #[test]
+    fn a_slip_on_the_command_line_is_said_in_neovim_s_own_letters() {
+        let mut read = 0;
+        for said in REFUSALS.lines() {
+            let (keys, message) = said.split_once('\t').expect("keys, a tab, a message");
+            // What is said of a buffer, a mark or a search is the
+            // window's to say (window.rs), with the cells it holds.
+            let line = keys.strip_prefix(':').filter(|line| !line.starts_with('b'));
+            let Some(line) = line.and_then(|line| line.strip_suffix("<CR>")) else {
+                continue;
+            };
+            let line = line.replace("<Space>", " ");
+            let mut modes = normal();
+            assert_eq!(ran(&mut modes, &line), [], "what :{line} does");
+            assert_eq!(noted(&modes).first(), Some(&message), ":{line}");
+            read += 1;
+        }
+        assert_eq!(read, 7, "the lines that are the command line's own");
+    }
+
     #[test]
     fn a_command_nobody_knows_is_said_and_does_nothing() {
         let mut modes = normal();
         assert_eq!(ran(&mut modes, "w"), []);
-        assert_eq!(noted(&modes), ["no command w", ":q closes"]);
+        let unknown = "E492: Not an editor command: w";
+        assert_eq!(noted(&modes), [unknown, ":q closes"]);
     }
 }

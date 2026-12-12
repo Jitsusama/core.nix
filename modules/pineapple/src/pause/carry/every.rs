@@ -27,7 +27,11 @@
 //! record says so: each minute, but for a machine whose node answers
 //! and whose run then fails, which waits twice as long each time, up
 //! to an hour ([`Carrier::slowed`]), as a room another machine made
-//! does for as long as it is listed. A machine the press's record
+//! does for as long as it is listed. One asked whose stop's record
+//! here, or what its press paused, can't be read once it answers is
+//! told once, aside from the look's gives, and the road asks no
+//! machine of that stop while it reads so (src/pause/later.rs). A
+//! machine the press's record
 //! names as holding the stop is the road's as well in each other
 //! realm it is listed in, for as long as the stop stands: the
 //! carrier's own give leaves such a machine to the press, so nothing
@@ -141,9 +145,10 @@ use std::path::Path;
 use serde_json::Value;
 
 use super::super::beyond::{Fell, HELD};
-use super::super::later::{self, Unasked};
+use super::super::later::{self, Asked, Unasked};
 use super::super::reach::{self, Reached};
 use super::super::{AT_ONCE, PAUSED, Runs, Took, held_now, one_line, unstarted};
+use super::look::BROKE;
 use super::node::{self, Act, Answer};
 use super::note::Note;
 use super::{
@@ -174,6 +179,40 @@ pub(super) struct Slow {
     wait: u64,
 }
 
+/// What the journal is told, once, of the machine `one` asked the
+/// stop kept under `name` whose record, or what its press paused,
+/// was there and couldn't be read once the machine had answered:
+/// the realm it was asked in, as a failed give says it ([`tried`]),
+/// and, ahead of the machine's own words of how it failed, that it
+/// answered that it holds the stop or that the ask `failed`. An
+/// ask fares one way or the other (`Took::recorded`), and nothing
+/// else tells which once the record can't be read. It is no failed
+/// give, which is told as tried again: the road reads whom to ask
+/// from both records, so it asks no machine of the stop while
+/// either reads so. What the carrier itself gives then is its own
+/// to tell.
+fn unread_now(name: &str, one: &Reached, failed: Option<&str>) -> String {
+    let realm = one
+        .realm
+        .as_deref()
+        .map(|realm| format!(" in {}", one_line(realm, " ")))
+        .unwrap_or_default();
+    let (fared, how) = match failed {
+        None => ("which it answered that it holds", String::new()),
+        Some(why) => (
+            "an ask that failed",
+            format!("; it failed so: {}", one_line(why, BROKE)),
+        ),
+    };
+    format!(
+        "<4>asked {}{realm} the stop {}, {fared}, and couldn't note that: the stop's \
+         record here, or what its press paused, can't be read now, and the press's road \
+         asks no machine of it while that is so{how}",
+        one_line(&one.machine, " "),
+        one_line(name, " ")
+    )
+}
+
 /// A give of the stop kept under `name` that the press's road tried
 /// at the machine `one`, and why it `failed` where it did, said with
 /// the realm it was asked in: the road asks a machine once in each
@@ -189,6 +228,7 @@ fn tried(name: &str, one: &Reached, failed: Option<String>) -> Carried {
         machine: one.machine.clone(),
         gift: Gift::Stop,
         failed,
+        by_hand: None,
     }
 }
 
@@ -275,9 +315,17 @@ fn pressed(state: &Path, name: &str) -> Option<Value> {
 }
 
 /// The machines the press of the stop kept under `name` names as
-/// holding it, so that the stop and its resume there are the press's.
+/// holding it, so that the stop and its resume there are the press's;
+/// none where its pause is undone, whose resume has been and gone: a
+/// stop that stands beside such a record is the press's no longer,
+/// and each machine it names is asked by its node as any other.
 fn left_to_press(state: &Path, name: &str) -> BTreeSet<String> {
-    held_in(&pressed(state, name).unwrap_or_default())
+    let pressed = pressed(state, name).unwrap_or_default();
+    if pressed["undone"].is_null() {
+        held_in(&pressed)
+    } else {
+        BTreeSet::new()
+    }
 }
 
 /// The machines `pressed`, a press's record, names as holding its
@@ -333,6 +381,7 @@ fn give(
                     never_ran: false,
                     alone: true,
                     refused: false,
+                    road: node::Road::Act,
                 }),
                 Answer::Failed(failed) => Err(failed),
             }
@@ -413,7 +462,15 @@ impl Carrier {
     /// what its runs did before says nothing of them once it is back:
     /// out of reach in each realm it asked it in, since one that
     /// answered in another is in reach, and its run failed there.
-    /// Answers each it asked; a look that finds the folder held by
+    /// Answers each it asked, but one whose stop's record, or what
+    /// its press paused, couldn't be read once it answered: nothing
+    /// is noted of how it took the
+    /// stop, so it is told aside ([`unread_now`]), its waits set as
+    /// its ask fared and the stop alone waiting the minute for it,
+    /// should the record read again within that. A look that then
+    /// finds the stop's own record unread lets go the road's longer
+    /// wait for it, and each machine left out of it, as for a stop
+    /// kept here no longer ([`Carrier::ask_again`]). A look that finds the folder held by
     /// another asks none it finds so, and is counted as one that left
     /// the stop alone (`passed.rs`). A heard stop has no press, so
     /// nothing is asked for one.
@@ -454,7 +511,7 @@ impl Carrier {
                     self.hold_alone(&one.machine, name, answered);
                     Some(why)
                 }
-                Ok((took, fell)) => {
+                Ok(Asked { took, fell, unread }) => {
                     let away = fell
                         .as_ref()
                         .is_some_and(|fell| fell.how.never_ran && !fell.by_run);
@@ -462,7 +519,13 @@ impl Carrier {
                     seen.insert(&one.machine);
                     let at = (here.at, answered);
                     let fared = (&took, fell.as_ref());
-                    self.asked_later(&one.machine, name, at, fared, &mut missed)
+                    let failed = self.asked_later(&one.machine, name, at, fared, &mut missed);
+                    if unread {
+                        self.hold_alone(&one.machine, name, answered);
+                        self.aside.push(unread_now(name, one, failed.as_deref()));
+                        continue;
+                    }
+                    failed
                 }
             };
             carried.push(tried(name, one, failed));
@@ -685,5 +748,39 @@ impl Carrier {
         });
         self.slow
             .retain(|(_, name), _| stops.iter().any(|(kept, _)| kept == name));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Reached, unread_now};
+
+    #[test]
+    fn a_machine_asked_a_stop_whose_record_then_cant_be_read_is_told_as_its_ask_fared() {
+        let one = Reached {
+            machine: "room\n1".to_owned(),
+            realm: Some("work\n2".to_owned()),
+            asked: true,
+        };
+        let unread = "and couldn't note that: the stop's record here, or what its press \
+                      paused, can't be read now, and the press's road asks no machine of it \
+                      while that is so";
+        let rows = [
+            (None, "which it answered that it holds", ""),
+            (
+                Some("no link\n<0>reaches it"),
+                "an ask that failed",
+                "; it failed so: no link; <0>reaches it",
+            ),
+        ];
+        for (failed, fared, how) in rows {
+            assert_eq!(
+                unread_now("stop-all-1", &one, failed),
+                format!("<4>asked room 1 in work 2 the stop stop-all-1, {fared}, {unread}{how}"),
+                "the realm it was asked in and how the ask fared are told ahead of \
+                 anything the machine said, and how it failed last, on the one line, \
+                 since nothing else tells them once the record can't be read"
+            );
+        }
     }
 }

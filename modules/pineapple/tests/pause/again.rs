@@ -415,8 +415,9 @@ fn a_stop_a_machine_cant_take_leaves_a_grown_resume_wait_as_it_was() {
         );
     }
 
-    // Resumed, the stop's own resume is tried at the minute, not after the
-    // eight.
+    // Resumed, the stop's own resume is tried at the minute, not after
+    // the eight: a run that never ran may still have begun there, its
+    // word that it did lost with its link.
     let stopped = last + 2 * AGAIN_MS;
     pineapple::resume::resume(
         &state.join("stops"),
@@ -650,8 +651,8 @@ fn a_standing_stop_a_machine_cant_take_goes_first_and_grows_no_resumes_wait() {
          is held only to the minute after the last of them"
     );
 
-    // The stop is resumed just after its run failed there, a run that may
-    // still land late.
+    // The stop is resumed just after its last run failed there, a
+    // run that may have begun all the same.
     pineapple::resume::resume(&state.join("stops"), "all", failed + 6_000, "joel")
         .expect("resumed");
     here.unreached = None;

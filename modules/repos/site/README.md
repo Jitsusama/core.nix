@@ -7,19 +7,28 @@ note behind.
 
 | File          | What it holds                                                  |
 | ------------- | -------------------------------------------------------------- |
-| `site.ts`     | the page: its watches, its keys and what it says               |
+| `site.ts`     | the page: its watches, its keys, the cursor and what is open   |
 | `model.ts`    | the daemon's records and the mycelium's cells read as a grove  |
-| `draw.ts`     | the grove, the repositories as rows, and the one open          |
+| `outline.ts`  | which repositories are active, each one's phrase, a row's name |
+| `draw.ts`     | the outline drawn, each row opened in place under itself       |
+| `words.ts`    | how its words go into markup, the facts and the ways out       |
+| `marks.ts`    | the marks: a repository's tree, a leaf, a bud, a thread        |
+| `listed.ts`   | which of a season's trees are listed before the rest is folded |
+| `joins.ts`    | how the cells at work join one repository to another           |
 | `using.ts`    | what works in each repository, and how its use is said         |
-| `head.ts`     | the head's lede, its counts first, and its standing line       |
-| `address.ts`  | where the address lands, and what it says as the cursor moves  |
+| `weight.ts`   | what a checkout's git store weighs, and whether upkeep is due  |
+| `unread.ts`   | what the daemon's sources couldn't read, as the foot's words   |
+| `head.ts`     | the tab's title and the one line at the foot                   |
+| `address.ts`  | where the address lands, and what it says as rows open         |
 | `mycelium.ts` | the cells at work, live from the node, and their homes         |
+| `homes.ts`    | where another site is home to a thing, by the sites' rows      |
+| `asking.ts`   | when the sites are asked again where the cells are home        |
+| `pace.ts`     | when a paced draw may run again                                |
 | `page.ts`     | the page's parts marked and copied from, given what to act on  |
 | `index.html`  | the page, and `site.css` its styles                            |
-| `grove.css`   | the grove and the marks every part draws                       |
-| `drawer.css`  | the repository open beside the list                            |
+| `marks.css`   | the marks, alike wherever they're drawn                        |
 | `index.md`    | its Markdown twin, with `llms.txt` for a model                 |
 | `favicon.svg` | its mark, a tree on its ground                                 |
-| `tests/`      | the reading of the records and the address, tried              |
+| `tests/`      | each reading tried in Node, and the page tried live            |
 
 [site]: ../../local-sites/site.nix
