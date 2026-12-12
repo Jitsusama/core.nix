@@ -1976,7 +1976,9 @@
   # which group gave. And the two slices that hold what Joel touches are
   # never asked: the unit names app.slice and session.slice so, which must
   # be slices this module declares with floors, or a slice renamed here
-  # would be asked for its cache with nothing to say so.
+  # would be asked for its cache with nothing to say so. The check holds
+  # both halves, asked wide and two never asked, under the name it had
+  # when the first was all of it: its failure says which half to look at.
   idle-cache-is-given-back-by-the-whole-account =
     let
       inherit (graphical.config.systemd.user) slices;
@@ -1994,7 +1996,7 @@
       floored = slice: (slices.${slice}.sliceConfig or { }) ? MemoryMin;
     in
     holds "idle-cache-is-given-back-by-the-whole-account"
-      "The sorter isn't told to revive kswapd from jobs.slice alone, a slice right under the user's service, so the idle cache it asks each slice there for isn't the whole account's, or programs outside jobs are asked; or it isn't told never to ask app.slice and session.slice, the slices with floors that hold what Joel touches."
+      "One half of how idle cache is asked for doesn't hold. Asked wide: the sorter isn't told to revive kswapd from jobs.slice alone, a slice right under the user's service, so the slices beside jobs aren't asked for idle cache, or programs outside jobs are asked. Or two never asked: it isn't told never to ask app.slice and session.slice, the slices with floors that hold what Joel touches."
       (
         after "--revive" == [ (lib.escapeShellArg "jobs.slice") ]
         && after "--revive-never" == map (slice: lib.escapeShellArg "${slice}.slice") touched

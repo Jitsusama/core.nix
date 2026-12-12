@@ -1214,23 +1214,24 @@ in
             "pi-conversation-"
             "--slots"
             "%t/pi-host"
-            # When the kernel's reclaim thread gives up, each slice right
+            # When the kernel's reclaim thread gives up, the slices right
             # under the user's service, user@<uid>.service, the group
-            # this slice and every slice beside it sit in, gives back
-            # what the node is short of off its idle cache, the slice
-            # with the most first and none for more than it holds above
-            # its own floors and those inside it; then agents' work gives
-            # what that leaves, off the idle cache its own count holds
-            # first, as it did before any slice beside it was asked, and
-            # off its programs only for what is left. If that doesn't
-            # bring it back, the rest of a gibibyte of idle cache the
-            # same way, and off agents' programs no more than the node
-            # is short of by then; and a gibibyte as it comes if that
-            # doesn't either. Otherwise every program reclaims for
-            # itself until the OOM killer ends one. The sorter takes
-            # that service to be the parent of the slice named here
-            # (jobs-sorter/src/revive.rs), so a slice named here sits
-            # right under the user's service.
+            # this slice and every slice beside it sit in, give back
+            # what the node is short of off their idle cache: all but
+            # the two named never asked below, the first by name that
+            # cover it, the one with the most of those first, and none
+            # for more than it holds above its own floors and those
+            # inside it. Then agents' work gives what that leaves, off
+            # the idle cache its own count holds first, as it did before
+            # any slice beside it was asked, and off its programs only
+            # for what is left. If that doesn't bring it back, the rest
+            # of a gibibyte of idle cache the same way, and off agents'
+            # programs no more than the node is short of by then; and a
+            # gibibyte as it comes if that doesn't either. Otherwise
+            # every program reclaims for itself until the OOM killer
+            # ends one. The sorter takes that service to be the parent
+            # of the slice named here (jobs-sorter/src/revive.rs), so a
+            # slice named here sits right under the user's service.
             #
             # Each slice is asked by itself, through its own
             # memory.reclaim, rather than the service in one ask, for
@@ -1254,8 +1255,12 @@ in
             # cache on the machine was charged to none.
             "--revive"
             "jobs.slice"
-            # The slices that hold what Joel touches, his programs and
-            # the desktop, are asked for none of their idle cache. Above
+            # The other half of the same asking, which one check holds
+            # with the first (idle-cache-is-given-back-by-the-whole-account,
+            # named before there was a second half): the slices that
+            # hold what Joel touches, his programs and the desktop, are
+            # asked for none of their idle cache, so it is not the whole
+            # account that is asked. Above
             # a floor is what reclaim may take, not what it would: the
             # machine's own reclaim spreads over every group by size,
             # the system's among them, where these asks reach the
