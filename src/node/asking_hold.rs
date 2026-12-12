@@ -17,15 +17,123 @@
 //! ([`sessions_within`]): a pi that session started runs in its
 //! hold, and so does each session of a pi that hosts several, and
 //! neither is told by that hold's terminals.
+//!
+//! A conversation a pi host holds runs in no hold: whoever views
+//! it joins it through its host, and each such join here says its
+//! own to this node, which counts them
+//! ([`super::joins::Standing::hosted`]).
+//! So of an asker in no one hold whose start counts toward such a
+//! conversation, that count is how it stood ([`Among`]).
+//!
+//! How an asker stood is read before its start is counted, and
+//! the sessions standing here may change between the two. So the
+//! reading names the cell it was read for, and is kept only of a
+//! start that counts toward that cell ([`Stood::of`]).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use super::Processes;
-use super::asker::Claim;
+use super::asker::{Claim, charged};
 use super::worker::{asker_record, still_the_asker};
+use super::{Processes, Shared};
 use crate::hold::Held;
-use crate::wire::{Asker, Typed};
+use crate::store::Store;
+use crate::wire::{Asker, By, Typed};
+
+/// What a node read on its own thread, as a sprout was asked at its
+/// own socket, of the sessions standing here.
+pub(super) struct Among {
+    /// What their presences say owns each.
+    claims: Vec<Claim>,
+    /// The address each answers to, of those whose address a cell
+    /// goes by: its id, then that address.
+    cells: Vec<(String, String)>,
+    /// Each a pi host here holds whose joins this node counts
+    /// ([`super::joins::Standing::hosted`]): its id, how many joins of it
+    /// stood, and when the last left where none did.
+    hosted: Vec<(String, u32, Option<jiff::Timestamp>)>,
+}
+
+impl<S: Store> Shared<S> {
+    /// What this node reads now of the sessions standing here, for
+    /// the reading of how a sprout's asker stood ([`of_client`]).
+    pub(super) fn asked_among(&self) -> Among {
+        let standing = self.standing();
+        let claims = (standing.iter())
+            .filter_map(|presence| Claim::of(&presence.session, &presence.body))
+            .collect();
+        let kept = self.lock();
+        let cells = (kept.state.sessions().into_iter())
+            .filter(|session| crate::forage::is_address(&session.address))
+            .map(|session| (session.id, session.address))
+            .collect();
+        let counted = |presence: &crate::store::Presence| {
+            let said = presence.body.get("hosted")?;
+            let host = said.get("host")?.as_str()?;
+            let conversation = said.get("conversation")?.as_str()?;
+            let (joined, left) = kept.joins.hosted(&self.machine, host, conversation)?;
+            Some((presence.session.clone(), joined, left))
+        };
+        let hosted = standing.iter().filter_map(counted).collect();
+        Among {
+            claims,
+            cells,
+            hosted,
+        }
+    }
+}
+
+impl Among {
+    /// The address a cell goes by that `session` answers to, where
+    /// it answers to one.
+    fn cell(&self, session: &str) -> Option<String> {
+        let its = self.cells.iter().find(|(id, _)| id == session);
+        its.map(|(_, address)| address.clone())
+    }
+}
+
+/// How the asker of a sprout at the node's own socket stood, as
+/// the node read it before it counted that sprout's start, and the
+/// cell it read that for: the one session's whose hold the asker
+/// runs in, or the conversation's whose joins it counted; none
+/// where it read no session owned on the asker's line.
+pub(super) struct Stood {
+    asker: Asker,
+    cell: Option<String>,
+}
+
+impl Stood {
+    /// What is kept of this reading for a start asked `by` that
+    /// counts toward `cell`: how its asker stood, where that is the
+    /// cell this was read for. Of any other cell's nothing is kept,
+    /// and the log says so: the sessions standing here changed
+    /// between the reading and the count, and whose terminals and
+    /// whose typed word these are can no longer be said. The
+    /// person's start keeps it as read, since nothing of it is said
+    /// of the person's ([`crate::wire::Asked::fit`]).
+    pub(super) fn of(&self, (by, cell): (By, Option<&str>)) -> Option<Box<Asker>> {
+        if by == By::Person || self.cell.as_deref() == cell {
+            return Some(Box::new(self.asker.clone()));
+        }
+        let named = |cell: Option<&str>| match cell {
+            Some(cell) => format!("the cell {cell}"),
+            None => "no cell".to_owned(),
+        };
+        let too = match self.asker.typed {
+            Some(_) => ", nor of what it said was typed",
+            None => "",
+        };
+        said!(
+            "a sprout at the node's own socket was read as asked by {} where the node read \
+             how its asker stood, and its start counts toward {}: the sessions standing \
+             here changed between the two readings, so nothing is kept of how its asker \
+             stood{too}",
+            named(self.cell.as_deref()),
+            named(cell)
+        );
+        None
+    }
+}
 
 /// What a node read of the hold a sprout was asked from: how it
 /// stood, where its record says, and the line its log is owed where
@@ -60,6 +168,27 @@ pub(super) fn stood(
         );
         return (None, Some(uncounted));
     };
+    counted(
+        (joined, own.unjoined_since.clone()),
+        who,
+        client,
+        processes,
+        typed,
+    )
+}
+
+/// The reading of an asker whose terminals this node counted:
+/// `joined` of them, and since when none was, with what its
+/// session says was `typed`, kept only where the process `client`
+/// is its harness's own ([`its_harness`]); and the line owed where
+/// that word is dropped, naming the asker as `who` says it.
+fn counted(
+    (joined, unjoined_since): (u32, Option<String>),
+    who: &str,
+    client: (i32, Option<u64>),
+    processes: &Processes,
+    typed: Option<Typed>,
+) -> Read {
     let kept = typed.is_none() || its_harness(processes, client);
     let dropped = (!kept).then(|| {
         format!(
@@ -71,10 +200,26 @@ pub(super) fn stood(
     });
     let asker = Asker {
         joined,
-        unjoined_since: own.unjoined_since.clone(),
+        unjoined_since,
         typed: typed.filter(|_| kept),
     };
     (Some(asker), dropped)
+}
+
+/// The conversation a pi host here holds that a start the process
+/// `asker` asks counts toward ([`charged`]), where this node
+/// counts its joins ([`Among`]): its session's id, how many joins
+/// of it stood and when the last left. Where its host holds
+/// several the one is the session the asker names its own, as
+/// the cell its start counts toward is, which proves nothing: so
+/// the count is worth what that cell is.
+fn hosted<'a>(
+    asker: i32,
+    processes: &Processes,
+    among: &'a Among,
+) -> Option<&'a (String, u32, Option<jiff::Timestamp>)> {
+    let cell = charged(Some(asker), processes, &among.claims)?;
+    among.hosted.iter().find(|(session, ..)| *session == cell)
 }
 
 /// How the hold kept in `held` that the process `client` runs in
@@ -84,30 +229,55 @@ pub(super) fn stood(
 /// process runs in no one hold here or is the one that connected no
 /// longer ([`asker_record`]): a sprout from no hold says nothing of
 /// one, and what it said was typed is dropped and said so. None
-/// too where that hold isn't one session's alone, as `claims`, what
-/// the presences standing here say owns each session, tell it
-/// ([`sessions_within`]): nothing is kept of how it stood or of
+/// too where that hold isn't one session's alone, as what the
+/// presences standing here say owns each session, `among`, tells
+/// it ([`sessions_within`]): nothing is kept of how it stood or of
 /// what was said typed, and the line beside says so. Where they
 /// tell of no session on the asker's line at all it is read as
 /// it ever was, since the start then counts toward no cell.
+///
+/// Of a process in no one hold whose start counts toward a
+/// conversation a pi host here holds, how the joins of that
+/// conversation stood is answered in a hold's place ([`hosted`]):
+/// how many stood, and since when none did, as this node counted
+/// them, with what was said typed on a hold's terms.
+///
+/// Either reading names the cell it is of ([`Stood`]).
 pub(super) fn of_client(
     held: &Path,
     client: Option<(i32, Option<u64>)>,
-    (processes, claims): (&Processes, &[Claim]),
+    (processes, among): (&Processes, &Among),
     typed: Option<Typed>,
-) -> Read {
+) -> (Option<Stood>, Option<String>) {
     let found = client
         .ok_or_else(|| "the node took no process for its asker".to_owned())
         .and_then(|client| Ok((asker_record(held, client, processes)?, client)));
+    let read_for = |(asker, dropped): Read, cell: Option<String>| {
+        (asker.map(|asker| Stood { asker, cell }), dropped)
+    };
     match found {
         Ok((own, client)) => {
             let who = format!("the asker in {}, at the node's own socket,", own.id);
-            match sessions_within(&own, client.0, processes, claims) {
-                None | Some(1) => stood(&own, &who, client, processes, typed),
-                Some(sessions) => (None, Some(not_its_alone(&who, sessions, typed.is_some()))),
-            }
+            let cell = match sessions_within(&own, client.0, processes, &among.claims) {
+                None => None,
+                Some(Within::Alone(session)) => among.cell(session),
+                Some(Within::Shared(sessions, on_its_line)) => {
+                    let shared = not_its_alone(&who, (sessions, on_its_line), typed.is_some());
+                    return (None, Some(shared));
+                }
+            };
+            read_for(stood(&own, &who, client, processes, typed), cell)
         }
         Err(why) => {
+            let viewed =
+                client.and_then(|client| Some((client, hosted(client.0, processes, among)?)));
+            if let Some((client, (session, joined, left))) = viewed {
+                let who =
+                    format!("the asker of the hosted session {session}, at the node's own socket,");
+                let stands = (*joined, left.map(|left| left.to_string()));
+                let read = counted(stands, &who, client, processes, typed);
+                return read_for(read, among.cell(session));
+            }
             let dropped = typed.map(|_| {
                 format!(
                     "a sprout at the node's own socket said what was typed, and none of it \
@@ -119,55 +289,82 @@ pub(super) fn of_client(
     }
 }
 
-/// How many sessions `claims` say are owned by a process on the
-/// line of `asker`, itself or a forebear of it, that is the program
-/// of the hold `own` or runs below it: one where that hold is one
-/// session's alone, which is then the cell the asker's start counts
-/// toward ([`super::asker::charged`]), the nearest claimed on that
-/// line. More where a pi that session started asks, or a session
-/// of a pi that hosts several; nought where the sessions owned on
-/// the asker's line are all owned above that hold, as of a hold a
-/// session's command started, whose terminals aren't that
-/// session's. None where no session here is owned on the asker's
-/// line at all: the start then counts toward no cell, of which the
-/// node keeps nothing whatever the hold, and says nothing of that.
-/// This node's own process is no session's, as everywhere a claim
-/// is read. A claim proves nothing, so a session that says no
-/// owner is counted by none: this bounds a mistake, and no session
-/// set on being taken for another.
-fn sessions_within(
+/// Whose a hold is, as the claims standing here tell it
+/// ([`sessions_within`]).
+enum Within<'a> {
+    /// The one session's owned in it, which is owned on the
+    /// asker's line.
+    Alone(&'a str),
+    /// No one session's: how many are owned in it, and how many
+    /// of those on the asker's line.
+    Shared(usize, usize),
+}
+
+/// Whose the hold `own` is, as `claims` say which sessions are
+/// owned by a process that is its program or runs below it: one
+/// session's alone where they say so of one only, and that one is
+/// owned on the line of `asker`, itself or a forebear of it. It
+/// is then the cell the asker's start counts toward
+/// ([`super::asker::charged`]), the nearest claimed on that line.
+/// No one session's where more are owned in it, wherever in it:
+/// a pi that session started, a session of a pi that hosts
+/// several, and a session whose pi runs beside the asker's below
+/// one program, whose terminals the hold's are as much. Nor where
+/// none is, the sessions owned on the asker's line all owned
+/// above that hold, as of a hold a session's command started,
+/// whose terminals aren't that session's; nor where the one owned
+/// in it is owned off the asker's line. None where no session
+/// here is owned on the asker's line at all: the start then
+/// counts toward no cell, of which the node keeps nothing
+/// whatever the hold, and says nothing of that. This node's own
+/// process is no session's, as everywhere a claim is read. A
+/// claim proves nothing, so a session that says no owner is
+/// counted by none: this bounds a mistake, and no session set on
+/// being taken for another. The asker's line is read once, and
+/// each owner's off it once.
+fn sessions_within<'a>(
     own: &Held,
     asker: i32,
     processes: &Processes,
-    claims: &[Claim],
-) -> Option<usize> {
-    let on_its_line = |owner: i32| {
-        u32::try_from(owner) != Ok(std::process::id()) && processes.runs_below(asker, owner)
+    claims: &'a [Claim],
+) -> Option<Within<'a>> {
+    let line = processes.lineage(asker);
+    let owned = |claim: &'a Claim| {
+        let owner = claim.pid?;
+        let a_sessions = u32::try_from(owner) != Ok(std::process::id());
+        a_sessions.then_some((claim.session.as_str(), owner))
     };
-    let owned: Vec<(&str, i32)> = claims
-        .iter()
-        .filter_map(|claim| Some((claim.session.as_str(), claim.pid?)))
-        .filter(|(_, owner)| on_its_line(*owner))
-        .collect();
-    if owned.is_empty() {
+    let owned: Vec<(&str, i32)> = claims.iter().filter_map(owned).collect();
+    if !owned.iter().any(|(_, owner)| line.contains(owner)) {
         return None;
     }
-    let below_its_program = |owner: i32| {
-        i32::try_from(own.pid).is_ok_and(|program| processes.runs_below(owner, program))
+    let program = i32::try_from(own.pid).ok();
+    let mut lines: BTreeMap<i32, bool> = BTreeMap::new();
+    let mut in_it = |owner: i32| {
+        let reads = || program.is_some_and(|program| processes.runs_below(owner, program));
+        *lines.entry(owner).or_insert_with(reads)
     };
-    let within: BTreeSet<&str> = owned
-        .into_iter()
-        .filter(|(_, owner)| below_its_program(*owner))
-        .map(|(session, _)| session)
-        .collect();
-    Some(within.len())
+    let (mut within, mut on_its_line) = (BTreeSet::new(), BTreeSet::new());
+    for (session, owner) in owned {
+        if in_it(owner) {
+            within.insert(session);
+            if line.contains(&owner) {
+                on_its_line.insert(session);
+            }
+        }
+    }
+    match (within.len(), on_its_line.first()) {
+        (1, Some(session)) => Some(Within::Alone(session)),
+        (sessions, _) => Some(Within::Shared(sessions, on_its_line.len())),
+    }
 }
 
 /// The line a node's log is owed of a sprout `who` asked from a
-/// hold that `sessions` sessions, more than one or none, are
-/// owned in on the asker's line ([`sessions_within`]), which
-/// `typed` says whether it said what was typed.
-fn not_its_alone(who: &str, sessions: usize, typed: bool) -> String {
+/// hold that isn't one session's alone ([`Within::Shared`]):
+/// how many `sessions` are owned in it, and how many of them
+/// `on_its_line`, the asker's, which `typed` says whether it said
+/// what was typed.
+fn not_its_alone(who: &str, (sessions, on_its_line): (usize, usize), typed: bool) -> String {
     let too = if typed {
         ", nor of what it said was typed"
     } else {
@@ -175,9 +372,9 @@ fn not_its_alone(who: &str, sessions: usize, typed: bool) -> String {
     };
     format!(
         "{who} asked a sprout from a hold that isn't one session's alone: {sessions} sessions \
-         here are owned, as their presences say, by a process on the asker's line in that \
-         hold, so whose terminals its count tells of can't be said, and nothing is kept of \
-         how that hold stood{too}"
+         here are owned, as their presences say, by a process in that hold, {on_its_line} of \
+         them on the asker's line, so whose terminals its count tells of can't be said, and \
+         nothing is kept of how that hold stood{too}"
     )
 }
 

@@ -6,6 +6,14 @@
 //! them, at this node's own socket, and no link carries one, since a
 //! window is gone to on its own machine.
 //!
+//! A join of a conversation a pi host on this machine holds may say
+//! its own too. It places nothing, since a session here keeps the
+//! window its holder or its own presence says, and it takes no
+//! window from a join of a session elsewhere. It is counted
+//! ([`Standing::hosted`]): such a conversation runs in no hold of
+//! its own, so nothing else on its machine counts the terminals on
+//! it.
+//!
 //! A portal showing a cloud room's cell sent the talk line to nobody
 //! on 9 December 2026: the node listed no session of another machine
 //! in any window here, so nothing could say which cell it showed.
@@ -69,10 +77,24 @@ struct Join {
     window: Window,
 }
 
+/// A hosted conversation whose last join of a machine left, and
+/// when.
+#[derive(Debug, Clone)]
+struct Left {
+    on: String,
+    joins: Joins,
+    at: jiff::Timestamp,
+}
+
 /// The joins that stand now.
 #[derive(Debug, Default)]
 pub struct Standing {
     joins: Vec<Join>,
+    /// Each hosted conversation a join said and left since this
+    /// node began, newest last, [`MOST`] at most: the oldest goes
+    /// first, and of one gone nothing is said
+    /// ([`Standing::hosted`]).
+    left: Vec<Left>,
     next: u64,
     /// How many times the joins have changed, so a judgement of the
     /// sessions knows whether those it kept were placed by these.
@@ -111,13 +133,55 @@ impl Standing {
         Ok(key)
     }
 
-    /// Lets go of the join keyed `key`, whose connection closed.
-    pub fn leaves(&mut self, key: u64) {
-        let before = self.joins.len();
-        self.joins.retain(|join| join.key != key);
-        if self.joins.len() != before {
-            self.changed += 1;
+    /// Lets go of the join keyed `key`, whose connection closed
+    /// `at`, keeping of a hosted conversation's when it left.
+    pub fn leaves(&mut self, key: u64, at: jiff::Timestamp) {
+        let Some(place) = self.joins.iter().position(|join| join.key == key) else {
+            return;
+        };
+        let Join { on, joins, .. } = self.joins.remove(place);
+        self.changed += 1;
+        if matches!(joins, Joins::Hosted { .. }) {
+            self.left
+                .retain(|left| left.on != on || left.joins != joins);
+            if self.left.len() >= MOST {
+                self.left.remove(0);
+            }
+            self.left.push(Left { on, joins, at });
         }
+    }
+
+    /// How the joins said here of `conversation`, which the pi host
+    /// `host` on `here` holds, stand: how many do now, and when the
+    /// last left where none does. None where no join of it has said
+    /// its own since this node began, or more than [`MOST`]
+    /// conversations' last joins have left since its own did: a
+    /// join from before joins said theirs says none, and a node
+    /// can't tell that from no join.
+    #[must_use]
+    pub fn hosted(
+        &self,
+        here: &str,
+        host: &str,
+        conversation: &str,
+    ) -> Option<(u32, Option<jiff::Timestamp>)> {
+        let is = |on: &str, joins: &Joins| {
+            on == here
+                && matches!(joins, Joins::Hosted { host: its, conversation: one }
+                    if its == host && one == conversation)
+        };
+        let stand = (self.joins.iter())
+            .filter(|join| is(&join.on, &join.joins))
+            .count();
+        if stand > 0 {
+            return Some((u32::try_from(stand).unwrap_or(u32::MAX), None));
+        }
+        let left = self
+            .left
+            .iter()
+            .rev()
+            .find(|left| is(&left.on, &left.joins));
+        left.map(|left| (0, Some(left.at)))
     }
 
     /// How many times the joins have changed.
@@ -136,19 +200,22 @@ impl Standing {
         }
         session.window = (self.joins.iter().rev())
             .filter(|join| join.on == session.machine && join.joins.is(session))
-            .find(|join| self.newest_in(join))
+            .find(|join| self.newest_in(join, here))
             .map(|join| join.window.clone());
     }
 
-    /// Whether no later join stands in `join`'s window: one window
-    /// shows one session, the one joined there last.
-    fn newest_in(&self, join: &Join) -> bool {
+    /// Whether no later join of a session elsewhere stands in
+    /// `join`'s window: one window shows one session, the one joined
+    /// there last. A join of a conversation on `here` places
+    /// nothing, so takes no window from one that does.
+    fn newest_in(&self, join: &Join, here: &str) -> bool {
         let pane = |window: &Window| {
             (window.terminal == join.window.terminal)
                 && window.within == join.window.within
                 && window.id == join.window.id
         };
-        !(self.joins.iter()).any(|later| later.key > join.key && pane(&later.window))
+        let later = |later: &&Join| later.key > join.key && later.on != here;
+        !(self.joins.iter().filter(later)).any(|later| pane(&later.window))
     }
 }
 

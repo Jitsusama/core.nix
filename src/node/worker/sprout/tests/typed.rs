@@ -11,7 +11,7 @@ use super::*;
 /// names a time, as its holder would: whole, through a file beside
 /// it renamed into place, so a node that reads the record meanwhile
 /// reads it as it was or as it is, never emptied.
-fn stands(dir: &Path, joined: u32, since: Option<&str>) {
+pub(super) fn stands(dir: &Path, joined: u32, since: Option<&str>) {
     let record = dir.join("held").join("5e551011.json");
     let staged = record.with_file_name(".5e551011.json.tmp");
     let kept = fs::read(&record).expect("its record");
@@ -26,7 +26,7 @@ fn stands(dir: &Path, joined: u32, since: Option<&str>) {
 /// of this process, which asks: `status`, its status file whole. And
 /// that the hold's program, `4242`, is a pi, and `5151` a shell that
 /// pi started.
-fn asks_as(dir: &Path, status: &str) {
+pub(super) fn asks_as(dir: &Path, status: &str) {
     let procs = dir.join("proc");
     for (pid, said) in [
         (P4242, "Name:\tpi\nPPid:\t1\n".to_owned()),
@@ -267,7 +267,10 @@ async fn present_as_its_pi_says(store: &Memory, socket: &Path) {
 /// the cases that ask so, the only ones a start is kept for at this
 /// socket.
 #[cfg(target_os = "linux")]
-async fn kept_of(socket: &Path, asked: impl std::fmt::Display + Send + 'static) -> Value {
+pub(super) async fn kept_of(
+    socket: &Path,
+    asked: impl std::fmt::Display + Send + 'static,
+) -> Value {
     use std::io::{Read as _, Write as _};
     let book = socket.with_file_name("starts.jsonl");
     let socket = socket.to_owned();
@@ -307,7 +310,7 @@ async fn kept_of(socket: &Path, asked: impl std::fmt::Display + Send + 'static) 
 
 /// A sprout of a review of `change`, asked at the node's own socket
 /// from `dir`'s harbour of skiff itself, saying `typed` was typed.
-fn sprout_here(dir: &Path, change: &str, typed: &Value) -> Value {
+pub(super) fn sprout_here(dir: &Path, change: &str, typed: &Value) -> Value {
     let harbour = dir.join("harbour");
     json!({"Sprout": {"words": ["review", change], "folder": harbour, "on": "skiff",
                       "typed": typed}})
@@ -317,7 +320,7 @@ fn sprout_here(dir: &Path, change: &str, typed: &Value) -> Value {
 /// `store`, with this process standing in `dir`'s harbour below the
 /// hold's pi, which its session's presence names its owner, as on a
 /// machine whose sessions run as the node's account.
-async fn at_its_own_socket(
+pub(super) async fn at_its_own_socket(
     dir: &Path,
     socket: &Path,
     store: &Memory,
@@ -407,17 +410,20 @@ async fn a_sprout_at_the_nodes_own_socket_says_in_the_log_what_it_keeps_none_of(
     node.await.expect("the node's task").expect("the node ends");
 }
 
-/// What the node's log says, after naming the asker and before
-/// how many sessions it found, of a sprout asked from a hold that
-/// isn't one session's alone.
-const NOT_ITS_ALONE: &str = "asked a sprout from a hold that isn't one session's alone:";
-
-/// What that line says after how many sessions it found, of one
-/// that said what was typed.
-const WHOSE: &str = "sessions here are owned, as their presences say, by a process on the \
-                     asker's line in that hold, so whose terminals its count tells of can't be \
-                     said, and nothing is kept of how that hold stood, nor of what it said was \
-                     typed";
+/// What the node's log says of a sprout that said what was typed,
+/// asked at the node's own socket from the hold `5e551011`, which
+/// isn't one session's alone: `sessions` are owned in it, and
+/// `on_its_line` of them on the asker's line.
+#[cfg(target_os = "linux")]
+pub(super) fn not_its_alone(sessions: u32, on_its_line: u32) -> String {
+    format!(
+        "the asker in 5e551011, at the node's own socket, asked a sprout from a hold that \
+         isn't one session's alone: {sessions} sessions here are owned, as their presences \
+         say, by a process in that hold, {on_its_line} of them on the asker's line, so whose \
+         terminals its count tells of can't be said, and nothing is kept of how that hold \
+         stood, nor of what it said was typed"
+    )
+}
 
 // A hold's terminals are the one session's it was started for. A
 // pi that session starts runs in the hold too, and so does every
@@ -425,9 +431,9 @@ const WHOSE: &str = "sessions here are owned, as their presences say, by a proce
 // cell yet was credited with the hold's terminals and kept what it
 // said was typed beside them (found by a read of the change that
 // brought the reading to this socket, 11 December 2026). Nothing is
-// kept of a hold that more than one session's owner stands in on
-// the asker's line; the log says so, and the sprout starts all the
-// same. Held to Linux, as the cases above are and for their reason.
+// kept of a hold that more than one session's owner stands in,
+// on the asker's line or off it; the log says so, and the sprout
+// starts all the same. Held to Linux, as the cases above are.
 #[cfg(target_os = "linux")]
 #[tokio::test]
 async fn a_sprout_at_the_nodes_own_socket_keeps_nothing_of_a_hold_that_isnt_one_sessions_alone() {
@@ -438,8 +444,7 @@ async fn a_sprout_at_the_nodes_own_socket_keeps_nothing_of_a_hold_that_isnt_one_
     stands(dir.path(), 1, None);
     let typed = json!({"line": "7e".repeat(32), "at": 1_795_000_000_000_i64,
                        "changes": ["harbour#12"]});
-    let who = "the asker in 5e551011, at the node's own socket,";
-    let told = format!("{who} {NOT_ITS_ALONE} 2 {WHOSE}");
+    let told = not_its_alone(2, 2);
     let listed = |_: &Session| true;
 
     // A pi the hold's pi started, present as a session of its own,
@@ -469,8 +474,9 @@ async fn a_sprout_at_the_nodes_own_socket_keeps_nothing_of_a_hold_that_isnt_one_
 
     // A second session the hold's own pi says it owns, as a pi that
     // hosts several does, the asker naming the first as its own;
-    // the pi below stands off the asker's line now, and isn't
-    // counted.
+    // the pi below stands off the asker's line now, and its
+    // session is in the hold all the same.
+    let told = not_its_alone(3, 2);
     let mut said = presence("01d4", "7BESIDE");
     said["owner"] = json!({"pid": P4242});
     store.start_here("01d4", said, true);
@@ -506,8 +512,7 @@ async fn a_sprout_at_the_nodes_own_socket_keeps_nothing_of_a_hold_its_cell_is_ow
     stands(dir.path(), 1, None);
     let typed = json!({"line": "7e".repeat(32), "at": 1_795_000_000_000_i64,
                        "changes": ["harbour#12"]});
-    let who = "the asker in 5e551011, at the node's own socket,";
-    let told = format!("{who} {NOT_ITS_ALONE} 0 {WHOSE}");
+    let told = not_its_alone(0, 0);
 
     // The hold's program is started by a pi above it, which the
     // session's presence now names its owner.

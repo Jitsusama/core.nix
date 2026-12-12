@@ -444,7 +444,7 @@ impl Processes {
     /// Process `pid` and each of its forebears in turn, as far as can be
     /// read, nearest first: `pid` alone where its line wasn't
     /// listed ([`Self::line_asked`]).
-    fn lineage(&self, pid: i32) -> Vec<i32> {
+    pub(super) fn lineage(&self, pid: i32) -> Vec<i32> {
         self.line_asked(pid).unwrap_or_else(|_| vec![pid])
     }
 

@@ -7179,13 +7179,13 @@ struct Shared<S> {
     /// of itself, as it judged that asker while it still ran; none for
     /// every client, each judged as it asks.
     vouched: Option<Arc<Vouched>>,
-    /// How the hold a sprout was asked from at this node's own socket
-    /// stood, as the node read it while it judged that sprout
+    /// How the asker of a sprout at this node's own socket stood, as
+    /// the node read it while it judged that sprout
     /// ([`asking_hold::of_client`]), which the start that sprout makes
-    /// says of its asking ([`said_asking`]); none for every client, a
-    /// start one asks itself among them, and for every ask of the
-    /// node's own.
-    sprout_stood: Option<Arc<crate::wire::Asker>>,
+    /// says of its asking where it counts toward the cell that was read
+    /// for ([`asking_hold::Stood::of`]); none for every client, a start
+    /// one asks itself among them, and for every ask of the node's own.
+    sprout_stood: Option<Arc<asking_hold::Stood>>,
     /// The start this node asks to bring back a session whose carry
     /// it carried on failed, with what that carry's line kept of the
     /// session's starter here ([`Self::back_here`]); none for every
@@ -20899,7 +20899,7 @@ impl<S: Store> Shared<S> {
         let (client, started, processes) =
             (self.client, self.client_started, self.processes.clone());
         let (held, typed) = (self.held.clone(), asked.typed.take());
-        let (claims, _) = self.claims_saying_fences();
+        let among = self.asked_among();
         // What's declared is read, and its folders resolved, beside the
         // judging, off the node's serving thread, so a folder that hangs
         // holds up only this sprout; and how its asker's hold stood,
@@ -20914,7 +20914,7 @@ impl<S: Store> Shared<S> {
             let asking = client.map(|client| (client, started));
             (
                 judged,
-                asking_hold::of_client(&held, asking, (&processes, &claims), typed),
+                asking_hold::of_client(&held, asking, (&processes, &among), typed),
             )
         })
         .await;
@@ -22110,7 +22110,7 @@ impl<S: Store> Shared<S> {
         relayed: Option<(&str, bool)>,
     ) {
         let sprouted = self.sprout_asked(asked.asked.take(), who, at);
-        let stood = || self.sprout_stood.as_deref().cloned().map(Box::new);
+        let stood = || self.sprout_stood.as_deref().and_then(|stood| stood.of(who));
         asked.asked = sprouted.or_else(|| said_asking(who, at, &asked.command, relayed, stood()));
     }
 
@@ -27946,9 +27946,9 @@ async fn be_present<S: Store>(
 }
 
 /// Keeps the window a join here says it runs in, of the session it joins
-/// on another machine, until the join hangs up, judging the sessions
-/// again as it comes and as it goes. Only the person's own login says
-/// one: an agent names no window of the person's.
+/// on another machine or through a pi host here, until the join hangs up,
+/// judging the sessions again as it comes and as it goes. Only the
+/// person's own login says one: an agent names no window of the person's.
 async fn be_joined<S: Store>(
     shared: &Shared<S>,
     (on, joins, window): (String, Result<joins::Joins, String>, crate::record::Window),
@@ -27984,7 +27984,7 @@ async fn be_joined<S: Store>(
         // process's is.
         let _ = tokio::io::copy(&mut lines.into_inner(), &mut tokio::io::sink()).await;
     }
-    shared.lock().joins.leaves(key);
+    shared.lock().joins.leaves(key, jiff::Timestamp::now());
     shared.judge_sessions_apart();
 }
 
