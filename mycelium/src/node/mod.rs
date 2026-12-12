@@ -53072,13 +53072,7 @@ exec sleep 30 >/dev/null 2>&1
             command: vec!["pi".to_owned()],
             ..bare_start()
         };
-        let asking = || {
-            Request::Takes(Taking {
-                starts: vec![held.clone()],
-                ordered: false,
-                proven: false,
-            })
-        };
+        let asking = || Request::Takes(Taking::of(vec![held.clone()]));
         let book = socket.with_file_name("starts.jsonl");
         let kept = || fs::read_to_string(&book).map_or(0, |kept| kept.lines().count());
         let before = kept();
@@ -53154,9 +53148,8 @@ exec sleep 30 >/dev/null 2>&1
         let takes = |starts, ordered| {
             let socket = socket.clone();
             let taking = Taking {
-                starts,
                 ordered,
-                proven: false,
+                ..Taking::of(starts)
             };
             async move { ask(socket, Request::Takes(taking)).await }
         };
@@ -67157,11 +67150,7 @@ exec sleep 30 >/dev/null 2>&1
                 command: vec!["true".to_owned()],
                 ..bare_start()
             };
-            let taking = Taking {
-                starts: vec![asked.clone()],
-                ordered: false,
-                proven: false,
-            };
+            let taking = Taking::of(vec![asked.clone()]);
             for (door, refused) in [
                 (
                     "placed to start",
@@ -67203,11 +67192,7 @@ exec sleep 30 >/dev/null 2>&1
                 command: vec!["true".to_owned()],
                 ..bare_start()
             };
-            let taking = Taking {
-                starts: vec![asked.clone()],
-                ordered: false,
-                proven: false,
-            };
+            let taking = Taking::of(vec![asked.clone()]);
             for (door, refused) in [
                 ("asked", link.started(asked.clone(), 0).await.map(|_| ())),
                 (
@@ -68668,11 +68653,7 @@ esac
             .put_machine(&wren_cutting(true, false))
             .expect("what it said is kept");
         asks_as_person(&socket);
-        let asked = Request::Takes(Taking {
-            starts: vec![zoned(Some("areas/rows"), Vec::new())],
-            ordered: false,
-            proven: false,
-        });
+        let asked = Request::Takes(Taking::of(vec![zoned(Some("areas/rows"), Vec::new())]));
         let taken = ask(socket.clone(), asked).await;
         let Ok(Response::Placement(Placement::Placed { machine, .. })) = &taken else {
             panic!("the zoned start is taken: {taken:?}");
@@ -68702,14 +68683,7 @@ esac
                 started_before: None,
             };
             let arrival = crate::carry::arriving("QEST-20261107-HARBOR", "skiff", to, &one, None);
-            ask(
-                socket.clone(),
-                Request::Takes(Taking {
-                    starts: vec![arrival],
-                    ordered: false,
-                    proven: false,
-                }),
-            )
+            ask(socket.clone(), Request::Takes(Taking::of(vec![arrival])))
         };
         let not_yet = "where a carried session doesn't start yet";
         // A session's arrival, and the quest's own trees', whose session
@@ -69561,9 +69535,9 @@ esac
     /// `ordered` or not and marked `proven` or not.
     async fn looks_at(socket: &Path, arrival: Start, (ordered, proven): (bool, bool)) -> Reply {
         let taking = Taking {
-            starts: vec![arrival],
             ordered,
             proven,
+            ..Taking::of(vec![arrival])
         };
         ask(socket.to_owned(), Request::Takes(taking)).await
     }
@@ -69838,9 +69812,9 @@ esac
             starts.rotate_left(first);
             let (ordered, proven) = (false, true);
             let taking = Taking {
-                starts,
                 ordered,
                 proven,
+                ..Taking::of(starts)
             };
             let look = ask(socket.to_owned(), Request::Takes(taking)).await;
             assert!(look.is_err(), "a carry holding one is refused: {look:?}");
@@ -70147,9 +70121,8 @@ esac
         )];
         let ordered = false;
         let taking = Request::Takes(Taking {
-            starts,
             ordered,
-            proven: false,
+            ..Taking::of(starts)
         });
         let elsewhere = ask(socket.to_owned(), taking).await;
         assert!(
@@ -70505,9 +70478,8 @@ esac
         ask(
             socket.to_owned(),
             Request::Takes(Taking {
-                starts: vec![arrival],
                 ordered,
-                proven: false,
+                ..Taking::of(vec![arrival])
             }),
         )
         .await
@@ -71720,11 +71692,7 @@ esac
             started_before: None,
         };
         let arrival = crate::carry::arriving("QEST-20261115-HARBOR", "skiff", "gull", &dory, None);
-        let taking = Taking {
-            starts: vec![arrival],
-            ordered: false,
-            proven: false,
-        };
+        let taking = Taking::of(vec![arrival]);
         shared.would_take(&taking).await
     }
 

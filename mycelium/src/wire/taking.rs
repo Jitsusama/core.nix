@@ -26,3 +26,16 @@ pub struct Taking {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub proven: bool,
 }
+
+impl Taking {
+    /// A look at `starts` that says no more of them: nobody orders
+    /// their carry, and no link's end asks for the person.
+    #[must_use]
+    pub fn of(starts: Vec<Start>) -> Self {
+        Self {
+            starts,
+            ordered: false,
+            proven: false,
+        }
+    }
+}

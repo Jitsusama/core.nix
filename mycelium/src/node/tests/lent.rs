@@ -28,11 +28,7 @@ async fn takes(socket: &Path, to: &str, session: &str) -> Result<Response, Strin
         started_before: None,
     };
     let arrival = crate::carry::arriving("QEST-20261107-HARBOR", "skiff", to, &one, None);
-    let asked = Request::Takes(Taking {
-        starts: vec![arrival],
-        ordered: false,
-        proven: false,
-    });
+    let asked = Request::Takes(Taking::of(vec![arrival]));
     ask(socket.to_owned(), asked).await
 }
 
