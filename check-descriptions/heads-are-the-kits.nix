@@ -19,5 +19,8 @@
   not built with localSite from a path in the tree, or naming no page but the shared kit,
   failing for the reason each of its rules, run over localSite itself,
   is seen to; Home is the page the home is
-  built from; and the gate passes sites.md's own head and names each way a page strays from it
+  built from; the gate passes sites.md's own head and names each way a page strays from it;
+  and a page named redrawn is held instead to the head that replaces it, its mark's line with
+  the way home and the keys, its title and one sentence, nothing in it live and its one status
+  at its foot, a page wearing either head under the other's name failing
 ''

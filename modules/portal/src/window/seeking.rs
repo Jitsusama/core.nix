@@ -34,10 +34,10 @@ impl<Out: Write> Window<Out> {
         let says = match found {
             Some(Found::At(Some(End::Bottom))) => "search hit BOTTOM, continuing at TOP".to_owned(),
             Some(Found::At(Some(End::Top))) => "search hit TOP, continuing at BOTTOM".to_owned(),
-            Some(Found::Nowhere(said)) => format!("Pattern not found: {said}"),
+            Some(Found::Nowhere(said)) => format!("E486: Pattern not found: {said}"),
             Some(Found::Unread(said)) => format!("Not a pattern: {said}"),
-            Some(Found::Unsought) => "No previous regular expression".to_owned(),
-            Some(Found::Wordless) => "No string under cursor".to_owned(),
+            Some(Found::Unsought) => "E35: No previous regular expression".to_owned(),
+            Some(Found::Wordless) => "E348: No string under cursor".to_owned(),
             Some(Found::Lines) => "can't search for more than one line".to_owned(),
             Some(Found::At(None)) | None => return,
         };

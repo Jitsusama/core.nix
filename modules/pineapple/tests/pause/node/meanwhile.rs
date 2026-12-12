@@ -23,10 +23,10 @@ use super::{look, naming, runs_on};
 /// `bare` is asked of it, before that run answers, and `rested` in
 /// place of each wait for something another holds, handed how long
 /// the wait was to be, which takes no time here.
-struct Meanwhile<'a> {
-    machine: Machine,
-    then: Option<Box<dyn FnOnce() + 'a>>,
-    rested: Option<Box<dyn FnMut(Duration) + 'a>>,
+pub(super) struct Meanwhile<'a> {
+    pub(super) machine: Machine,
+    pub(super) then: Option<Box<dyn FnOnce() + 'a>>,
+    pub(super) rested: Option<Box<dyn FnMut(Duration) + 'a>>,
 }
 
 impl Runs for Meanwhile<'_> {
@@ -90,7 +90,7 @@ fn a_minute_of_looks(
 
 /// One look of `carrier` at `at` through `here`, as `look` is one
 /// through the fake machine alone.
-fn look_through(
+pub(super) fn look_through(
     carrier: &mut Carrier,
     named: &Plan,
     state: &Path,
@@ -520,6 +520,105 @@ fn a_stop_whose_pause_is_undone_is_none_a_held_lock_keeps_its_road_from() {
          and a minute of looks under it tells of none left without it"
     );
     drop(lock);
+    let _ = fs::remove_dir_all(&state);
+}
+
+/// What a machine's line opens with where how it took the stop
+/// couldn't be noted.
+const UNNOTED: &str = "couldn't note how it took the stop, so it stays named as asked";
+
+/// One look at a stop on everything the press's road asks of `bare`,
+/// the pause folder's lock swapped while `bare` is asked for one that
+/// names itself, which nothing opens, after `first` is done then.
+/// Answers what the look gave, and each line told aside from it.
+fn asked_under_a_lock_that_then_shuts(
+    state: &Path,
+    first: &dyn Fn(),
+) -> (Vec<Carried>, Vec<String>) {
+    asked_while(state, &|| {
+        first();
+        shut(state);
+    })
+}
+
+/// Swaps the pause folder's lock under `state` for one that names
+/// itself, which nothing opens.
+pub(super) fn shut(state: &Path) {
+    let lock = state.join("paused/.lock");
+    fs::remove_file(&lock).expect("the lock the press made");
+    symlink(".lock", &lock).expect("a lock that names itself, which nothing opens");
+}
+
+/// One look at a stop on everything the press's road asks of `bare`,
+/// `then` done while `bare` is asked. Answers what the look gave, and
+/// each line told aside from it.
+fn asked_while(state: &Path, then: &dyn Fn()) -> (Vec<Carried>, Vec<String>) {
+    let (fake, mut carrier) = pressed_alone(state, 1);
+    let mut here = Meanwhile {
+        machine: fake,
+        then: Some(Box::new(then)),
+        rested: None,
+    };
+    let gives = look_through(&mut carrier, &naming(&["bare"]), state, 1_000, &mut here);
+    assert_eq!(runs_on(&here.machine, "bare"), 1, "asked once");
+    (gives, carrier.take_aside())
+}
+
+#[test]
+fn a_stop_resumed_while_a_machine_is_asked_is_told_of_no_more_though_its_lock_then_shuts() {
+    let state = scratch("node-meanwhile-resumed-shut");
+
+    let (gives, aside) = asked_under_a_lock_that_then_shuts(&state, &|| resumed(&state, 2_000));
+
+    assert_eq!(
+        (gives, aside, pressed(&state, "bare")),
+        (vec![], Vec::<String>::new(), Some(true)),
+        "a stop resumed while the machine is asked has nothing more noted of it, \
+         so a lock that can't be asked for once it answers is told of no more \
+         than one still held is, in what the look gave or aside from it: \
+         nothing asks the machine again"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_lock_that_shuts_while_a_machine_is_asked_a_standing_stop_is_told_of() {
+    let state = scratch("node-meanwhile-shut-after");
+
+    let (gives, _) = asked_under_a_lock_that_then_shuts(&state, &|| {});
+
+    let told = gives[0]
+        .failed
+        .as_deref()
+        .map(|why| why.starts_with(UNNOTED));
+    assert_eq!(
+        (gives.len(), told, holding(&state), pressed(&state, "bare")),
+        (1, Some(true), vec!["mac".to_owned()], Some(true)),
+        "of a stop that still stands the same lock is told, the machine staying \
+         named as asked and not as holding the stop: {gives:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_lock_that_shuts_over_a_stop_taken_away_while_a_machine_is_asked_is_told_of_no_more() {
+    let state = scratch("node-meanwhile-shut-gone");
+    let gone = state.join(format!("stops/{ALL}.json"));
+
+    let (gives, aside) = asked_under_a_lock_that_then_shuts(&state, &|| {
+        fs::remove_file(&gone).expect("the stop's record taken away");
+    });
+
+    assert_eq!(
+        (
+            gives.iter().filter(|one| one.machine == "bare").count(),
+            aside
+        ),
+        (0, Vec::<String>::new()),
+        "a stop kept here no longer is one the machine itself says is gone, so \
+         nothing more is noted of it, the lock is told of no more and no record \
+         is told as unread: {gives:?}"
+    );
     let _ = fs::remove_dir_all(&state);
 }
 

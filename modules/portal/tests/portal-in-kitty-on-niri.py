@@ -317,14 +317,15 @@ SOUGHT = "waits on"
 # That line from its second word, with the end of line a yank by letters
 # takes where it ends on the square past the line's last letter.
 TO_ITS_END = "on  rooms link to rooms\n"
-# What the portal's line opens with while whole lines are selected and while
-# letters are, in the words his editor's line names those modes by. In Normal
-# it names none, as his editor's names none, and while a command is typed it
-# is the row under the line that says so, by the colon it opens with.
-NORMAL = ""
+# What the portal's line names a mode by after the cell's name, three
+# capitals each: Normal, whatever is typed on the row under the line, a
+# selection of whole lines and one of letters. Which thing is typed that row
+# says by what it opens with, a command by its colon.
+NORMAL = "NOR"
 COMMANDING = ":"
-LINES = "visual line"
-LETTERS = "visual"
+TYPING = "CMD"
+LINES = "V-L"
+LETTERS = "VIS"
 # What the stand-in node says the cell that needs Joel does now: the first
 # when the finder comes to rest on it, and the second a few seconds on.
 DOES = ("Reading what the build said", "Cutting the next build")
@@ -519,17 +520,14 @@ RECORD_SAYS = ("record", ":q goes back")
 LAST_HOLDS = "shadow"
 UNTYPED = ">"
 NO_LOOK = "no look has come from the node"
-# What the portal's line opens with while the keys are the cell's, and the
-# word that heads the finder's list.
-CELL = "insert"
+# What the portal's line names the mode by while the keys are the cell's,
+# and the word that heads the finder's list.
+CELL = "INS"
 FINDER = "Cells"
 # The other keys his editor begins typing with on a line, each as it is typed.
 TYPES = ("I", "A", "gi", "gI")
-# Every mode the portal's line names, and what the row under it opens with
-# while something is typed there: a command, a search either way, or a place
-# asked for.
-NAMES = (CELL, LETTERS, LINES)
-PROMPTS = (COMMANDING, "/", "?", PLACING)
+# Every mode the portal's line names. Under the finder it names none.
+NAMES = (NORMAL, TYPING, CELL, LETTERS, LINES)
 # The list a level out names the list of what needs Joel by this, and in
 # that list the stand-in node's one cell that needs him asks this.
 NEEDING = "Needs you"
@@ -757,17 +755,14 @@ class Desk:
     def opens(self, word: str) -> bool:
         """Say whether the window reads as in a mode.
 
-        His editor's line names a mode only while the keys aren't going to Normal, and its
-        command line says its own, and so does the portal's. Normal is told by what isn't
-        there: the window drawn, no mode named, and nothing typed on the row under the line.
-        A command being typed is told by that row's colon, and the rest by the mode the line
-        names.
+        The portal's line names every mode but the finder's, Normal among them, and what
+        is typed on the row under it is one mode to it whatever is typed. So a command
+        being typed is told by that mode named over the row's colon, and every other mode
+        by the name the line gives it. A window not drawn yet names none.
         """
         told = placed(self.listening)
         if word == COMMANDING:
-            return told[-1].startswith(COMMANDING)
-        if word == NORMAL:
-            return any(told[:-1]) and not mode(told[-2]) and not told[-1].startswith(PROMPTS)
+            return mode(told[-2]) == TYPING and told[-1].startswith(COMMANDING)
         return mode(told[-2]) == word
 
     def shows(self, words: str) -> bool:
@@ -839,8 +834,8 @@ def height(listening: str) -> int:
 def placed(listening: str) -> list[str]:
     """Give each row of kitty's screen by its place, without the blanks a row ends in.
 
-    The portal's line names no mode in Normal, so no word tells it from the row under it,
-    and the two are read by where they are: the last row but one and the last. `kitty @`
+    A note under the portal's line may hold any words, so no word tells the two rows
+    apart, and they are read by where they are: the last row but one and the last. `kitty @`
     drops the newlines its answer ends in, so the blank rows a screen ends in aren't told,
     and the row under the line is blank but for a moment. So what it tells is counted from
     the top, and the rows it left out are blank ones, up to as many as kitty says the window
@@ -1351,8 +1346,9 @@ def by_what_fits(desk: Desk, pictures: Path) -> None:
     held(lambda: not shows(FITS), "the list of buffers outlived the line it was over")
     held(lambda: desk.opens(NORMAL), "Escape on the command line hadn't given Normal")
     # While a command is typed the line says of the cells what it says
-    # in Normal, and names no command.
-    of_cells = line(desk.listening).split()
+    # in Normal, with the mode it names the one thing changed.
+    in_normal = line(desk.listening).split()
+    of_cells = [TYPING if word == NORMAL else word for word in in_normal]
     press(":")
     held(lambda: under(desk.listening) == ":", ": hadn't opened the command line")
     said = "the line said otherwise of the cells while a command was typed than in Normal"

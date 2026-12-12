@@ -676,6 +676,14 @@ finding say it. A base whose list is absent, or names no check, owes
 nothing, which the net says. It reads nothing of what else that gate asks,
 its red-first cases and its keepers' yeses.
 
+Each such folder is a row of `FOLDERS` in
+`tools/merge-net/src/watch/folded.rs`, the folder and its list. The
+agent harness is the second, under `harness/` once it is brought in, by
+`tools/merge-net/harness-gate.txt`, which names no check yet. Each row is
+judged alone: a main owes a folder's gate only where that folder moved,
+by that folder's list, and the net says each pass and each refusal by the
+folder's name. A main that moved two is good only past both.
+
 ## What Holds Nothing
 
 A test that failed before that merge too, or

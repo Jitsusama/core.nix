@@ -39,6 +39,93 @@ QtObject {
                 Stillness.hourGone(unseen, noon + 600 * minute)],
             [false, true, true, false, false]);
 
+        // What a shell keeps beside the word, and what each thing heard makes of it.
+        const kept = (state, more) => Object.assign(Stillness.begun(state, false), more ?? {});
+        const quiet = all => ({ all, said: "" });
+        const again = "so Joel is at the machine again";
+        const before = "the shell before said his keys still";
+        const lock = noon + 20 * minute;
+        Expect.same("a shell starts with no lock asked for, and owes a look only where told so",
+            [Stillness.begun(still, true), Stillness.begun(unseen, false),
+                Stillness.begun(still, "yes")],
+            [{ state: still, owed: true, asked: 0, pressed: false },
+                { state: unseen, owed: false, asked: 0, pressed: false },
+                { state: still, owed: false, asked: 0, pressed: false }]);
+        Expect.same("a key with no lock ends a stillness and a look owed, and is said",
+            [Stillness.keyed(kept(still), noon + 90 * minute),
+                Stillness.keyed(kept(still, { owed: true }), noon + 90 * minute),
+                Stillness.keyed(kept(back), noon + 95 * minute),
+                Stillness.keyed(kept(unseen), noon)],
+            [{ all: kept(back), said: `a key, ${again}` },
+                { all: kept(back), said: `a key, ${again}` },
+                quiet(kept(back)), quiet(kept(unseen))]);
+        // A council, 2026-12-11: a key at the lock ended his stillness on the line, and
+        // ten minutes on it read still from that key.
+        Expect.same("a key at a locked screen moves no word and no time, and is said once a lock",
+            [Stillness.keyed(kept(still, { asked: lock }), noon + 90 * minute),
+                Stillness.keyed(kept(still, { asked: lock, pressed: true }), noon + 91 * minute),
+                Stillness.keyed(kept(still, { owed: true, asked: lock }), noon + 90 * minute),
+                Stillness.keyed(kept(back, { asked: lock }), noon + 95 * minute)],
+            [{ all: kept(still, { asked: lock, pressed: true }),
+                said: "a key at the locked screen, which ends no stillness" },
+                quiet(kept(still, { asked: lock, pressed: true })),
+                { all: kept(still, { owed: true, asked: lock, pressed: true }),
+                    said: "a key at the locked screen, which ends no stillness" },
+                { all: kept(back, { asked: lock, pressed: true }),
+                    said: "a key at the locked screen, which ends no stillness" }]);
+        Expect.same("a lock asked for is kept by when, with no key at it said yet",
+            [Stillness.locking(kept(still, { pressed: true }), lock),
+                Stillness.locking(kept(back, { asked: noon, pressed: true }), lock)],
+            [quiet(kept(still, { asked: lock })), quiet(kept(back, { asked: lock }))]);
+        Expect.same("a lock let go with keys in use says him here, and with none says nothing",
+            [Stillness.lettingGo(kept(still, { asked: lock, pressed: true }), true,
+                noon + 90 * minute),
+                Stillness.lettingGo(kept(still, { owed: true, asked: lock }), true,
+                    noon + 90 * minute),
+                Stillness.lettingGo(kept(still, { asked: lock, pressed: true }), false,
+                    noon + 90 * minute),
+                Stillness.lettingGo(kept(back, { asked: lock }), true, noon + 95 * minute)],
+            [{ all: kept(back), said: `the lock let go with keys in use, ${again}` },
+                { all: kept(back), said: `the lock let go with keys in use, ${again}` },
+                quiet(kept(still)), quiet(kept(back))]);
+        Expect.same("ten minutes under a lock are a stillness from its asking, once",
+            [Stillness.lockedLong(kept(back, { asked: lock, pressed: true })),
+                Stillness.lockedLong(kept(unseen, { asked: lock })),
+                Stillness.lockedLong(kept(still, { asked: lock })),
+                Stillness.lockedLong(kept(back))],
+            [{ all: kept({ word: "still", since: lock, stillFrom: 0 },
+                { asked: lock, pressed: true }),
+                said: "ten minutes under the lock, so his keys are still from when it was"
+                    + " asked for" },
+                { all: kept({ word: "still", since: lock, stillFrom: 0 }, { asked: lock }),
+                    said: "ten minutes under the lock, so his keys are still from when it was"
+                        + " asked for" },
+                quiet(kept(still, { asked: lock })), quiet(kept(back))]);
+        Expect.same("ten still minutes are said on what's kept, with nothing for the journal",
+            [Stillness.stilledTen(kept(unseen, { asked: lock }), noon + 10 * minute),
+                Stillness.stilledTen(kept(still, { owed: true }), noon + 45 * minute)],
+            [quiet(kept(still, { asked: lock })), quiet(kept(still, { owed: true }))]);
+        Expect.same("who's marked at the machine ends a look owed, and only that",
+            [Stillness.marked(kept(still, { owed: true }), false, noon + 120 * minute),
+                Stillness.marked(kept(still, { owed: true }), true, noon + 90 * minute),
+                Stillness.marked(kept(still, { owed: true, asked: lock }), true,
+                    noon + 90 * minute),
+                Stillness.marked(kept(still, { owed: true, asked: lock }), false,
+                    noon + 90 * minute),
+                Stillness.marked(kept(still), true, noon + 90 * minute)],
+            [{ all: kept(still),
+                said: `${before} and nobody is marked at the machine, so they're still from`
+                    + " when it said" },
+                { all: kept(back),
+                    said: `${before}, but someone is marked at the machine, so he's here` },
+                { all: kept(still, { asked: lock }),
+                    said: `${before}, and whoever is marked at the machine is at a locked`
+                        + " screen, so they're still from when it said" },
+                { all: kept(still, { asked: lock }),
+                    said: `${before} and nobody is marked at the machine, so they're still from`
+                        + " when it said" },
+                quiet(kept(still))]);
+
         // The file's line, for the shell after this one and for what asks outside it.
         Expect.same("each word is said with its times, when, and the lock's word, and nothing else",
             [Stillness.line(still, noon + 11 * minute, false),

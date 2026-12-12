@@ -69,6 +69,12 @@ Item {
         signalName: "commanded"
     }
     SignalSpy {
+        id: dismissed
+
+        target: line
+        signalName: "dismissed"
+    }
+    SignalSpy {
         id: operated
 
         target: line
@@ -99,6 +105,7 @@ Item {
             // drop the next case's keys.
             line.unlinked();
             line.drawerHere = false;
+            line.dismisses = false;
             line.reselectable = false;
             line.registers = false;
             line.words = false;
@@ -113,6 +120,7 @@ Item {
             line.take();
             answered.clear();
             commanded.clear();
+            dismissed.clear();
             operated.clear();
             registered.clear();
             stepped.clear();
@@ -362,6 +370,53 @@ Item {
             // the count above could have moved.
             keyClick(Qt.Key_F5);
             verify(root.passedOn > before, "a key the line leaves is passed on");
+        }
+
+        // Where keys are only let go of, as over a viewer once its command
+        // line has said what went wrong: a key says so once and is no key
+        // taken, so what the launcher holds to the count, as what a
+        // command said, stands as it did, and nothing said of the key
+        // before it is rewritten.
+        function test_whereKeysAreOnlyLetGoOfAKeyLetsGoAndIsNoKeyTaken() {
+            toNormal();
+            keyClick("j");
+            compare(dismissed.count, 0, "a key where keys act lets nothing go");
+            line.dismisses = true;
+            const taken = line.keysTaken;
+            // The j above, pressed where keys act, is the one step counted.
+            const steps = stepped.count;
+            const said = JSON.stringify([line.keyTaken, line.keyActed, line.mode]);
+            const keys = ["k", Qt.Key_Return, Qt.Key_Escape, Qt.Key_Tab];
+            for (let at = 0; at < keys.length; at += 1) {
+                keyClick(keys[at]);
+                compare(dismissed.count, at + 1, `key ${at} let go once`);
+            }
+            compare(line.keysTaken, taken, "a key that lets go is no key taken");
+            compare(JSON.stringify([line.keyTaken, line.keyActed, line.mode]), said,
+                "what was said of the key before, after four that let go");
+            compare(stepped.count, steps, "a key that lets go steps nowhere");
+        }
+
+        // Shift comes before the colon on a keyboard: letting go at it,
+        // the command line could never be asked for again.
+        function test_whereKeysAreOnlyLetGoOfAModifierAloneLetsNothingGo() {
+            toNormal();
+            line.dismisses = true;
+            keyPress(Qt.Key_Shift);
+            keyRelease(Qt.Key_Shift);
+            keyPress(Qt.Key_Control);
+            keyRelease(Qt.Key_Control);
+            compare(dismissed.count, 0, "Shift and Ctrl alone let nothing go");
+        }
+
+        function test_whereKeysAreOnlyLetGoOfAColonStillOpensTheCommandLine() {
+            toNormal();
+            line.dismisses = true;
+            keyPress(Qt.Key_Shift);
+            keyClick(":");
+            keyRelease(Qt.Key_Shift);
+            compare(commanded.count, 1, "a colon goes on to the command line");
+            compare(dismissed.count, 0, "and lets nothing go");
         }
 
         function test_aColonOpeningTheCommandLineActs() {

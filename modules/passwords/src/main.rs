@@ -44,7 +44,7 @@
 //! an item listed is a row among its own, keyed `row:asks:<id>`, and only
 //! a `release` or `refuse` from the shell, by the act's key `ask:<id>`,
 //! answers it. With none listed it watches no folder, draws no row, and
-//! refuses a release as not listed.
+//! refuses a release saying no ask is answered here.
 //!
 //! An audit is the one ask that reads every password: asked by Joel alone
 //! (`asked`), never at start, on a timer or with a list, it asks each
@@ -223,6 +223,11 @@ struct Daemon {
     rows: Rows,
     /// What answers secret asks, where any references are listed.
     asks: Option<Arc<Engine>>,
+    /// Why each manager that can't be started can't, as `run` alone finds
+    /// it out: one naming no program, or a program that isn't there or
+    /// may not be run. An ask of one is refused at once, and a secret
+    /// ask before it draws a row. Gone once it starts.
+    stuck: HashMap<String, Lost>,
     /// Where each type is told, journald's own socket unless the managers
     /// file names another, as the asks' readings are.
     journal: PathBuf,
@@ -307,6 +312,7 @@ fn daemon(managers: &str, words: Option<&str>) -> Result<(), Failure> {
                 asks: Kept::default(),
             },
             asks: None,
+            stuck: HashMap::new(),
             journal,
         }),
         Condvar::new(),
@@ -385,7 +391,8 @@ fn answering_sign() -> Option<PathBuf> {
 /// over the runtime folder's `secret-asks`, and a thread that takes in
 /// each ask as it comes and tells the rows' watches. Where something it
 /// needs is missing, it says why and answers none, so a release is
-/// refused as not listed. Whether it answers them, it says.
+/// refused saying no ask is answered here. Whether it answers them, it
+/// says.
 fn answer_asks(shared: &Shared, given: ManagersFile, words: Option<&str>) -> bool {
     let absolute = |name: &str| {
         std::env::var_os(name)
@@ -723,6 +730,7 @@ fn run(shared: &Shared, manager: &Manager) {
                 &manager.name,
                 Standing::Refused(NO_PROGRAM.to_owned()),
             );
+            stick(shared, &manager.name, Lost::NoProgram);
             return;
         };
         let started = Instant::now();
@@ -748,7 +756,10 @@ fn run(shared: &Shared, manager: &Manager) {
             Ok(mut child) => {
                 let stdout = child.stdout.take();
                 if let Some(input) = child.stdin.take() {
-                    lock(shared).inputs.insert(manager.name.clone(), input);
+                    let mut daemon = lock(shared);
+                    daemon.stuck.remove(&manager.name);
+                    daemon.inputs.insert(manager.name.clone(), input);
+                    drop(daemon);
                     shared.1.notify_all();
                 }
                 if let Some(stdout) = stdout {
@@ -774,6 +785,15 @@ fn run(shared: &Shared, manager: &Manager) {
             Err(why) => {
                 eprintln!("<4>couldn't start {}: {why}", manager.name);
                 stand(shared, &manager.name, Standing::Refused(why.to_string()));
+                // A program that isn't there, or may not be run, is the
+                // settings' to mend. Any other failure may pass, so an
+                // ask waits for the next try as it does for one stopped.
+                if matches!(
+                    why.kind(),
+                    std::io::ErrorKind::NotFound | std::io::ErrorKind::PermissionDenied
+                ) {
+                    stick(shared, &manager.name, Lost::Unstartable(why.to_string()));
+                }
             }
         }
         // A manager that ran a while is started again soon; one that keeps
@@ -785,6 +805,13 @@ fn run(shared: &Shared, manager: &Manager) {
         };
         std::thread::sleep(again);
     }
+}
+
+/// Keeps why a manager can't be started, and wakes each ask waiting on
+/// it to start, which would only wait out its patience.
+fn stick(shared: &Shared, manager: &str, why: Lost) {
+    lock(shared).stuck.insert(manager.to_owned(), why);
+    shared.1.notify_all();
 }
 
 /// Says how a manager stands, telling each watch when that changed.
@@ -854,55 +881,142 @@ fn took_in(shared: &Shared, manager: &str, line: &str) {
 /// it within its patience, so the same ask is the road. `how` is how it
 /// stands, as "isn't running".
 fn back_soon(manager: &str, how: &str) -> String {
-    format!("{manager} {how}; passwords tries to start it again within a minute, so ask again")
+    format!("{manager} {how}; passwords tries to start it again within a minute")
 }
 
 /// Why a manager whose command is empty stands refused, which `run`
 /// never tries again.
 const NO_PROGRAM: &str = "it names no program";
 
-/// What is said of a manager with no command, which asking again never
-/// mends.
-fn no_program(manager: &str) -> String {
-    format!(
-        "{manager} names no program in passwords' settings, and no ask gives it one; tell \
-         your orchestrator, as a finding"
-    )
+/// How nothing came of asking a manager one thing. Two read what is
+/// said of it and can do different things about it: the person at his
+/// launcher, who can mend the settings or try again, and a session,
+/// which can ask again or tell its orchestrator, and is told how often
+/// asking again is worth it, so one stopped for good isn't asked
+/// without end.
+#[derive(Clone, Debug, PartialEq)]
+enum Lost {
+    /// The managers' file names none called this.
+    Unnamed,
+    /// It names no program, so `run` never starts it.
+    NoProgram,
+    /// Its program isn't there or may not be run, with the system's why.
+    Unstartable(String),
+    /// It isn't running, and `run` starts it again.
+    NotRunning,
+    /// It stopped before it answered, and `run` starts it again.
+    Stopped,
+    /// It runs, and let this many milliseconds go by unanswered.
+    Silent(u64),
+    /// It answered with an error of its own, in its words.
+    Said(String),
 }
 
-/// What is said of a manager the managers' file doesn't name, which
-/// nothing asked of the daemon adds.
-fn no_manager(manager: &str) -> String {
-    format!(
-        "no password manager is called {manager}, and no ask adds one; tell your \
-         orchestrator, as a finding"
-    )
+impl Lost {
+    /// What the person reads on his launcher after an act of his own:
+    /// what is wrong, what mends it and where that is, since where a
+    /// session is told to tell, he is the one told.
+    fn to_him(&self, manager: &str) -> String {
+        // Where passwords' settings are set, so a change to them is one
+        // he can name to whoever makes it.
+        const SET: &str = "which this machine's configuration sets \
+             (jitsusama.passwords.managers); a change there mends it";
+        match self {
+            Lost::Unnamed => {
+                format!("no password manager is called {manager}; passwords' settings name them")
+            }
+            Lost::NoProgram => {
+                format!("{manager} names no program in passwords' settings, {SET}")
+            }
+            Lost::Unstartable(why) => format!(
+                "{manager} can't be started ({why}); passwords' settings name its program, \
+                 {SET}"
+            ),
+            Lost::NotRunning => {
+                let soon = back_soon(manager, "isn't running");
+                format!("{soon}, so try again then")
+            }
+            Lost::Stopped => {
+                let soon = back_soon(manager, "stopped before it answered");
+                format!("{soon}, so try again then")
+            }
+            Lost::Silent(patience) => {
+                let waited = patience.div_ceil(1000);
+                format!("{manager} didn't answer within {waited} s; try again")
+            }
+            Lost::Said(message) => message.clone(),
+        }
+    }
+
+    /// What the person reads on the row of a secret ask he said yes to:
+    /// what came of his yes and what follows by itself. The asking again
+    /// is the session's, which is told to, so nothing here is his to do
+    /// but where only the settings mend it.
+    fn on_his_row(&self, manager: &str) -> String {
+        const UNRELEASED: &str = "so nothing was released; the session is told to ask again once";
+        match self {
+            Lost::NotRunning => format!("{manager} isn't running, {UNRELEASED}"),
+            Lost::Stopped => format!("{manager} stopped before it answered, {UNRELEASED}"),
+            Lost::Silent(patience) => {
+                let waited = patience.div_ceil(1000);
+                format!("{manager} didn't answer within {waited} s, {UNRELEASED}")
+            }
+            Lost::Said(message) => format!("{manager} said: {message}"),
+            Lost::Unnamed | Lost::NoProgram | Lost::Unstartable(_) => self.to_him(manager),
+        }
+    }
+
+    /// What a session reads in its ask's answer: the call that works
+    /// from where it stands, and where none does, who to tell.
+    fn to_session(&self, manager: &str) -> String {
+        const TELL: &str = "tell your orchestrator, as a finding";
+        const ONCE: &str = "ask again once; if it says this again";
+        match self {
+            Lost::Unnamed => {
+                format!("no password manager is called {manager}, and no ask adds one; {TELL}")
+            }
+            Lost::NoProgram => format!(
+                "{manager} names no program in passwords' settings, and no ask gives it \
+                 one; {TELL}"
+            ),
+            Lost::Unstartable(why) => {
+                format!("{manager} can't be started ({why}), and no ask mends it; {TELL}")
+            }
+            Lost::NotRunning => {
+                let soon = back_soon(manager, "isn't running");
+                format!("{soon}, so {ONCE}, {TELL}")
+            }
+            Lost::Stopped => {
+                let soon = back_soon(manager, "stopped before it answered");
+                format!("{soon}, so {ONCE}, {TELL}")
+            }
+            Lost::Silent(patience) => {
+                let waited = patience.div_ceil(1000);
+                format!(
+                    "{manager} didn't answer within the {waited} s this ask waits; {ONCE}, \
+                     {TELL}"
+                )
+            }
+            Lost::Said(message) => format!("{manager} said: {message}"),
+        }
+    }
 }
 
-/// What is said of a manager that let its `patience`, in milliseconds,
-/// go by unanswered: it runs still, so the same ask is the one road.
-fn unanswered(manager: &str, patience: u64) -> String {
-    format!(
-        "{manager} didn't answer in {} s; ask again",
-        patience.div_ceil(1000)
-    )
-}
-
-/// What is said where asks are off, to whatever walks to one: with no
-/// reference listed nothing is said of it, and a need gone missing is
-/// in the journal (`answer_asks`).
+/// What is said where asks are off, to the shell, which alone walks to
+/// one with the person's yes or no: with no reference listed nothing is
+/// said of it, and a need gone missing is in the journal (`answer_asks`).
 const ASKS_OFF: &str = "no secret ask is answered here: none is listed to release, or \
-     passwords' journal says what it lacks, and no ask changes either; tell your \
-     orchestrator, as a finding";
+     passwords' journal says what it lacks";
 
 /// Asks a manager one thing, waiting at most `patience` for its answer:
-/// the answer, or the interface's error code and what to say.
+/// the answer, or the interface's error code and how it was lost, which
+/// whoever asked says to whoever reads it.
 fn ask_of(
     shared: &Shared,
     manager: &str,
     mut asked: Map<String, Value>,
     patience: u64,
-) -> Result<Map<String, Value>, (&'static str, String)> {
+) -> Result<Map<String, Value>, (&'static str, Lost)> {
     let (sent, answered) = mpsc::channel();
     let started = Instant::now();
     let patience_for = Duration::from_millis(patience);
@@ -912,17 +1026,16 @@ fn ask_of(
         // waits for it within its patience rather than being refused.
         while !daemon.inputs.contains_key(manager) {
             if !daemon.held.managers().iter().any(|name| name == manager) {
-                return Err(("refused", no_manager(manager)));
+                return Err(("refused", Lost::Unnamed));
             }
-            // Waiting on one that is never started again would only end
-            // in words that say to ask again.
-            if matches!(daemon.held.standing(manager), Some(Standing::Refused(why)) if why == NO_PROGRAM)
-            {
-                return Err(("refused", no_program(manager)));
+            // Waiting on one that can't be started would only end in
+            // words that say to ask again.
+            if let Some(stuck) = daemon.stuck.get(manager) {
+                return Err(("refused", stuck.clone()));
             }
             let left = patience_for.saturating_sub(started.elapsed());
             if left.is_zero() {
-                return Err(("not-ready", back_soon(manager, "isn't running")));
+                return Err(("not-ready", Lost::NotRunning));
             }
             daemon = shared
                 .1
@@ -934,14 +1047,17 @@ fn ask_of(
         daemon.next += 1;
         asked.insert("id".to_owned(), json!(id));
         let line = Value::Object(asked).to_string();
+        // Both are a manager on its way to being started again, which
+        // the same ask may find up: not ready, as one that stops a
+        // moment later is, rather than refused.
         let Some(input) = daemon.inputs.get_mut(manager) else {
-            return Err(("refused", back_soon(manager, "isn't running")));
+            return Err(("not-ready", Lost::NotRunning));
         };
         if writeln!(input, "{line}")
             .and_then(|()| input.flush())
             .is_err()
         {
-            return Err(("refused", back_soon(manager, "stopped before it answered")));
+            return Err(("not-ready", Lost::Stopped));
         }
         daemon.pending.insert(id, (manager.to_owned(), sent));
         id
@@ -952,13 +1068,10 @@ fn ask_of(
         Ok(answer) => answer,
         // `run` lets go of whoever waits on a manager as it stops.
         Err(mpsc::RecvTimeoutError::Disconnected) => {
-            return Err((
-                "not-ready",
-                back_soon(manager, "stopped before it answered"),
-            ));
+            return Err(("not-ready", Lost::Stopped));
         }
         Err(mpsc::RecvTimeoutError::Timeout) => {
-            return Err(("not-ready", unanswered(manager, patience)));
+            return Err(("not-ready", Lost::Silent(patience)));
         }
     };
     if let Some(error) = answer.get("error") {
@@ -972,7 +1085,7 @@ fn ask_of(
             .and_then(Value::as_str)
             .unwrap_or("it refused")
             .to_owned();
-        return Err((code, message));
+        return Err((code, Lost::Said(message)));
     }
     Ok(answer)
 }
@@ -1112,16 +1225,14 @@ fn answer(shared: &Shared, asked: Ask, told: &Sender<String>) -> Value {
         } => type_in(shared, &id, &key, detail.as_deref(), window),
         Ask::Audit { id, asked } => audit_all(shared, &id, asked),
         Ask::LetIn { id, manager } => {
-            if !lock(shared).held.managers().contains(&manager) {
-                return error(&id, "refused", &no_manager(&manager));
-            }
-            // Letting in waits on Joel, for as long as he takes to answer.
+            // Letting in waits on Joel, for as long as he takes to answer,
+            // and it's he who reads what came of it.
             match ask_of(shared, &manager, asking("let-in", &[]), 120_000) {
                 Ok(_) => {
                     list(shared, true, true, PATIENCE);
                     json!({"id": id, "let": true})
                 }
-                Err((code, message)) => error(&id, code, &message),
+                Err((code, lost)) => error(&id, code, &lost.to_him(&manager)),
             }
         }
         Ask::Release { id, said } => answer_ask(shared, &id, |engine| engine.release(&said)),
@@ -1137,7 +1248,7 @@ fn answer(shared: &Shared, asked: Ask, told: &Sender<String>) -> Value {
 }
 
 /// The shell's yes or no to a secret ask, answered by the engine with
-/// the ask's id, or refused as not listed where asks are off.
+/// the ask's id, or refused where asks are off, saying so.
 fn answer_ask(shared: &Shared, id: &Value, answered: impl Fn(&Arc<Engine>) -> Value) -> Value {
     let engine = lock(shared).asks.clone();
     let Some(engine) = engine else {
@@ -1316,7 +1427,8 @@ fn secret(
             manager,
             asking("code", &[("entry", json!(entry))]),
             PATIENCE * 6,
-        )?;
+        )
+        .map_err(|(code, lost)| (code, lost.to_him(manager)))?;
         let Some(code) = answer.get("code").and_then(Value::as_str) else {
             return Err(("refused", "its manager gave no code".to_owned()));
         };
@@ -1335,7 +1447,8 @@ fn secret(
             &[("entry", json!(entry)), ("detail", json!(detail))],
         ),
         PATIENCE * 6,
-    )?;
+    )
+    .map_err(|(code, lost)| (code, lost.to_him(manager)))?;
     match answer.get("value").and_then(Value::as_str) {
         Some(value) => Ok(Revealed {
             value: value.to_owned(),
@@ -1853,8 +1966,9 @@ fn audit_read(shared: &Shared, id: &Value) -> Value {
                 }
                 read.push(manager);
             }
-            Err(failed) => {
-                first_failure.get_or_insert(failed);
+            // An audit is the person's own, read on his launcher.
+            Err((code, lost)) => {
+                first_failure.get_or_insert((code, lost.to_him(&manager)));
             }
         }
     }

@@ -111,7 +111,7 @@ impl Joined {
                 .cloned()
                 .ok_or("no newer place jumped from"),
             Jump::Before { .. } => kept.before().cloned().ok_or("no jump made here yet"),
-            Jump::Named { letter, .. } => kept.named(letter).cloned().ok_or("mark not set"),
+            Jump::Named { letter, .. } => kept.named(letter).cloned().ok_or("E20: Mark not set"),
         };
         if to.is_ok() && !matches!(jump, Jump::Walk { .. }) {
             kept.leaves(from);
@@ -235,7 +235,7 @@ mod tests {
     fn a_mark_of_his_own_names_a_square_and_is_gone_to_by_its_line_or_its_square() {
         let joined = on_line_58();
         let named = |letter, square| Jump::Named { letter, square };
-        assert_eq!(joined.jump(named('a', false)), Err("mark not set"));
+        assert_eq!(joined.jump(named('a', false)), Err("E20: Mark not set"));
         assert_eq!(here(&joined), at(3, "line 58"), "it went somewhere");
         assert_eq!(joined.jump(LINE), NONE_YET, "it left a place");
         joined.mark(Some('a'));
@@ -275,7 +275,10 @@ mod tests {
         let copied = |text: &str, picked| Ok(Some((text.to_owned(), picked)));
         // With no such place nothing is copied, why is said, the
         // cursor stays and no place is left.
-        assert_eq!(joined.operated_to(named('a', false)), Err("mark not set"));
+        assert_eq!(
+            joined.operated_to(named('a', false)),
+            Err("E20: Mark not set")
+        );
         assert_eq!(joined.operated_to(SQUARE), Err("no jump made here yet"));
         assert_eq!(here(&joined), at(3, "line 58"), "it went somewhere");
         assert_eq!(joined.jump(LINE), NONE_YET, "it left a place");

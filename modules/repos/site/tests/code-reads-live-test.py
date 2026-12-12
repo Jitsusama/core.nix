@@ -4,28 +4,49 @@ The page is the one Nix builds, served by the real local-sites server beside a
 stand-in repos daemon and a stand-in node (modules/local-sites/tests/
 stand_in_daemon.py), holding two repositories, their trees and a change under
 test names (repos.json) and one cell at work in a tree (node.json), with the
-sites' record, Code's homes and the map's homes among the documents. It must
-say it's live with every repository drawn, grow a repository whose tree is
-written now, drop a repository that goes, draw the cell at work and link it to
-its home on the map, say each repository's weight and due upkeep in its row and
-drawer, say broken when the daemon stops and live again, its repositories
-drawn, when it's back, say stale when the server goes, move its ages on while
-nothing is written, make today's growth yesterday's once the day turns, move no
-row or tree as the cursor steps, keep focus where it was through a redraw, let
-Tab reach the head's keys once, open on a headline and lede holding two lines,
-the lines the live ones take and those head.ts writes for counts up to 999
-repositories and for one thing worth a look of each kind but a gone folder,
-not shift as its feeds arrive on a first visit or a reload, nor hold room for
-what a reload forgets or at another width, show a first visit held unseen at a
-reader's first key, press or Tab, the press only showing it and one making no
-click leaving the next key its own, but not at its own
-landing on a deep link, draw a second's burst of records a few times rather
-than each, draw a thread for each cell joining two repositories on the map
-under the work and walk it by keys, and pass the web-design skill's page
-checks, its homes check and its walked map's check at a phone's width and a
-desk's in both looks. Anything the page logs fails it, but for the browser's
-own lines once the test takes the server away. The server, the browser and
-the tab are modules/local-sites/tests/live_page.py's.
+sites' record, Code's homes and the cells' homes among the documents. It must
+say it's live as one outline, the active repository a row and the quiet one
+folded, start its cursor on the first row whichever feed answers first and
+leave a cursor the reader put where it is, open a row in place under itself at
+a press, Return or the right arrow and shut it again, step out one level a
+press, keep one way down open at a time, open the fold at rest and a
+repository's resting trees to rows at the fold's own level, say what is open
+in its address, adding no step to Back, and open it again on a reload or from
+a link, end what is open deepest on its ways out, each leading where it says
+and taken by its key without the page being left, find repositories by name on
+/ and let go of them on Escape, the find one line with no box, step the cursor
+through every row and move none, give the cursor to a pointer that moved onto
+a row and not to one that sat still while the page redrew, replay no arrival
+when it is drawn again, hold the head's two ways out on the mark's line with
+no strip over the page, put a repository in leaf when a tree of it is written,
+give one that is written a row of its own, drop one that goes, say a
+repository's weight, its due upkeep and what works in it, draw a checkout a
+cell works in as a row, draw a cell at work in its tree and link it home by
+the sites' rows, their record or a pattern, and a cell that starts later once
+its site lists it, say on the facts which repositories a cell joins and open
+one from its link, say broken when the daemon stops and live again, its
+outline kept, when it's back, say stale when the server goes, move its ages on
+while nothing is written, make today's tree this week's once the day turns,
+keep focus through a redraw on the same link of two alike and on a way out,
+hand what was open back to its repository when an open tree goes, let a key
+tapped in the list of keys do what pressing it does and Tab reach those keys
+once, not shift as its feeds arrive on a first visit or a reload, nor hold
+room for what a reload forgets, for a visit kept before it was one outline or
+at another width, show a first visit held unseen at a reader's first key,
+press or Tab, the press only showing it and one making no click leaving the
+next key its own, but not at its own landing on a deep link, and at its cap
+when nothing draws, draw a second's burst of records a few times rather than
+each, keep to its budget, draw no word under 12 px on a phone, keep a name
+inside its row at every width, keep the find's placeholder and underline
+told apart under more contrast, stand to the measures of the look he accepted
+at a desk's window and a phone's, draw everything off the way to what is open
+at 45%, paint no band under the cursor, move nothing where less motion is
+asked for, scroll a short window only as far as shows an opened row's ways
+out, copy a row's folder on y, and pass the web-design skill's page checks,
+its pixels probes and its homes check at a phone's width and a desk's in both
+looks. Anything the page logs fails it, but for the browser's own lines once
+the test takes the server away. The server, the browser and the tab are
+modules/local-sites/tests/live_page.py's.
 
 Long because each case is one thing the page does, on the same server, stand-ins
 and browser, and the fixtures that start them live here alone.
@@ -36,6 +57,7 @@ import math
 import os
 import re
 import time
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -44,12 +66,12 @@ import pytest
 from live_page import (
     CAP_HELD,
     CAPPED_MS,
+    DESK,
     FIRST_SEEN,
-    HEAD_HEIGHTS,
     LOOKS,
+    PHONE,
     SIZES,
     TABBED,
-    WIDE_DESK,
     Budget,
     Opened,
     Served,
@@ -87,10 +109,38 @@ UNSEEN = "0"
 SEEN = "1"
 # The mark index.html sets on a first visit and page.ts clears once the repositories draw.
 WAITS = re.compile(r"\bwaits\b")
-# A phone's window short enough that an open drawer runs past its foot.
+# The marks draw.ts and page.ts set on a row: opened in place, the innermost one opened, and
+# under the cursor, with the mark of a cursor that was there before the outline was drawn again.
+OPEN = re.compile(r"\bopen\b")
+DEEPEST = re.compile(r"\bdeepest\b")
+STAYED = re.compile(r"\bstill\b")
+# A phone's window short enough that a repository opened near its foot runs past it.
 SHORT_PHONE = 360
-# Core's resting tree, in a season that stays folded until opened.
+# The stand-in's two repositories, as the repos daemon keys them: core, which a failing change
+# and a cell at work keep active, and notes, which nothing has touched in months, so it rests.
+CORE = "github:owl/core"
+NOTES = "local:~/src/notes"
+# Core's one checkout and its two trees, each written months ago, so both rest behind a fold
+# until one is written: the grove, which the cell works in and the change is for, and old.
+CHECKOUT = "/home/ada/src/core"
+GROVE = "/home/ada/trees/grove"
 OLD = "/home/ada/trees/old"
+# Core's one change, as the daemon keys it, and where GitHub keeps it.
+CHANGE = "change:github:owl/core#41"
+PULL = "https://github.com/owl/core/pull/41"
+# The cell node.json holds at work in the grove.
+CELL = "E2ZIAQ"
+# What outline.ts names the two folds the stand-in's outline draws: the repositories at rest,
+# and core's resting trees.
+AT_REST = ("fold", "rest")
+RESTING_TREES = ("fold", CORE, "resting")
+# How site.css draws a row that isn't on the way to what is open, and one that is: its drawing's
+# strength, and whether its words stand in the quiet role.
+RECEDED = {"drawing": "0.45", "words": "quiet"}
+WHOLE = {"drawing": "1", "words": "said"}
+# The property index.html holds the outline's room in, and where page.ts keeps it between visits.
+ROOM = "--room-outline"
+ROOM_KEPT = "code-outline"
 # Code draws a burst of records at most twice a second, so each second of one may draw this
 # often, with two draws over for its first record and its last.
 DRAWS_A_SECOND = 2
@@ -98,25 +148,16 @@ DRAWS_A_SECOND = 2
 BACK_MS = 15000
 # The kinds the repos daemon serves, each told whole, as home.nix declares them.
 KINDS = ["reading", "repository", "checkout", "tree", "change", "using"]
-# What a first visit to Code may cost, drawn from the stand-in's repositories: two of the files
-# are the map of ties, its view and its logic, one says what works in each repository, and the
-# kilobytes and elements count its section, its keys' lines in the list of keys and the tying
-# cell's link too, two of the kilobytes lead each tree's cells on to the other repositories
-# they work across, and two say what works unread where the daemon's reading stopped. One
-# element is each drawer's way to its row in the launcher, where its acts are. Three of the files
-# and four of the kilobytes are what keeps a draw light: its pace, the trees a drawer lists and
-# the foot's reasons. One kilobyte is the theme's 12 px floor on each step of its type, which
-# every page reads, one keeps a name with nowhere to wrap inside its stand and the find's
-# placeholder upright under more contrast, one is the head's opening words and the lines it
-# holds for its live ones, and one is what holds a first visit unseen until it draws. One more
-# shows it at a reader's first act, lets the cap be site.css's alone and waits for a part kept
-# no room. Two more, about 1.9 KB of index.html, tell the reader's first act from the page's own
-# focus, as its landing on a deep link moves, and let the press that shows a first visit only
-# show it. One file, two of the kilobytes and four elements are the kit's head, which every
-# live page shares: head.css less the page's own head rules, and the head itself, its title's
-# emphasis, the eyebrow's mark, the standing line's glyph and the quiet row, less the foot the
-# standing line came from.
-BUDGET = Budget(files=38, kilobytes=544, elements=280)
+# What a first visit to Code may cost, drawn from the stand-in's repositories at rest, one
+# active repository's row and the fold of the one at rest, as measured on 12 December 2026:
+# 37 files, 467.0 KB (478,191 bytes) and 165 elements. Its files sit at what the page asks for
+# now, on purpose, since each module is one more file a first visit waits on: the page, three
+# faces, the theme's two sheets, the kit's two and the page's two, seven of the kit's modules
+# and Code's eighteen, and the two records the cells' homes are read from. The kilobytes are
+# those files' bodies, 332 of them the three faces, with one of room. The elements are 80 in
+# the list of keys and its switch, 24 in the document's head, 19 in the page's head, 28 in the
+# outline's two rows and their drawings and 14 round them, with two of room.
+BUDGET = Budget(files=37, kilobytes=468, elements=167)
 CELLS_SITE = "cells/"
 
 
@@ -141,7 +182,7 @@ SITES = sites_homing_cells(["cell"])
 # of its live ones: its cells row claims nothing, so a reader of it links no cell home.
 WRITTEN = sites_homing_cells([])
 # Where the cells' site says the cell at work is home.
-CELL_HOME = f"{CELLS_SITE}#cell=E2ZIAQ"
+CELL_HOME = f"{CELLS_SITE}#cell={CELL}"
 # Where Code is home to each repository and present tree in repos.json, named as
 # the repos daemon names them (modules/repos/src/homes.rs).
 CODE_HOMES = [
@@ -174,20 +215,30 @@ CODE_HOMES = [
         "address": "code/#tree=%2Fhome%2Fada%2Ftrees%2Fold",
     },
 ]
+# The address Code is at with core open, with the grove open in it and with old open in it,
+# as address.ts says each, and the last as a link to it is written.
+CORE_ADDRESS = re.compile(r"#repo=owl%2Fcore$")
+GROVE_ADDRESS = re.compile(r"#tree=%2Fhome%2Fada%2Ftrees%2Fgrove$")
+NOTES_ADDRESS = re.compile(r"#repo=notes$")
+BARE_ADDRESS = re.compile(r"/code/$")
+OLD_LINK = "#tree=%2Fhome%2Fada%2Ftrees%2Fold"
 
 
 @pytest.fixture
 def repos_daemon(tmp_path: Path) -> Iterator[StandIn]:
+    """Stand in for the repos daemon, holding repos.json's records."""
     yield from standing_in(tmp_path / "repos.sock", "repos", HERE / "repos.json")
 
 
 @pytest.fixture
 def mycelium_node(tmp_path: Path) -> Iterator[StandIn]:
+    """Stand in for the mycelium's node, holding node.json's one cell."""
     yield from standing_in(tmp_path / "node.sock", "node", HERE / "node.json")
 
 
 @pytest.fixture
 def code_served(tmp_path: Path, repos_daemon: StandIn, mycelium_node: StandIn) -> Iterator[Served]:
+    """Serve Code beside both stand-ins, with the sites' record and homes among the documents."""
     feeds = {
         "repos": {"socket": str(repos_daemon.path), "kinds": {kind: {} for kind in KINDS}},
         # home.nix lets cells through whole, and Code asks only the fields it draws.
@@ -200,7 +251,7 @@ def code_served(tmp_path: Path, repos_daemon: StandIn, mycelium_node: StandIn) -
         # record for the readers of a row's homes.
         (documents / "rows.json").write_text(json.dumps(SITES))
         (documents / CELLS_SITE).mkdir()
-        thing = {"kind": "cell", "key": "E2ZIAQ", "name": "E2ZIAQ", "address": CELL_HOME}
+        thing = {"kind": "cell", "key": CELL, "name": CELL, "address": CELL_HOME}
         (documents / CELLS_SITE / "homes.json").write_text(json.dumps({"things": [thing]}))
         # Code's own homes, as the repos daemon writes them among the documents, which the
         # server answers for the mount: the repositories and the present trees.
@@ -211,6 +262,7 @@ def code_served(tmp_path: Path, repos_daemon: StandIn, mycelium_node: StandIn) -
 
 @pytest.fixture
 def code_opened(browser: Browser, code_served: Served) -> Iterator[Opened]:
+    """Open Code at a desk's width in the dark look, failing at the end on anything it logged."""
     root, _ = code_served
     opened = Opened(browser, f"{root}code/", SIZES[-1], "dark")
     yield opened
@@ -219,54 +271,146 @@ def code_opened(browser: Browser, code_served: Served) -> Iterator[Opened]:
 
 @pytest.fixture
 def code_page(code_opened: Opened) -> Page:
-    """Hand over Code once shown, since a first press on a page still waiting only shows it."""
-    page = code_opened.page
-    expect(page.locator("html"), "Code was never shown").not_to_have_class(WAITS, timeout=PACE_MS)
-    return page
+    """Hand over Code shown and drawn whole, since a press on a page still waiting only shows it."""
+    reads_whole(code_opened.page)
+    return code_opened.page
 
 
 def says_it_stands(page: Page, state: str, timeout: int = PACE_MS) -> None:
+    """Expect the foot to say Code stands as `state`."""
     expect(page.locator("#asof"), f"Code never said it was {state}").to_have_attribute(
         "data-state", state, timeout=timeout
     )
 
 
 def now() -> str:
+    """Give this moment as the daemons write one."""
     return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
-def row(page: Page, key: str) -> Locator:
-    return page.locator(f'#list .row[data-key="{key}"]')
+def faint_words(page: Page) -> list[str]:
+    """Give the words the skill's words.js finds too faint in `page`, as it stands now.
+
+    Sent after seen.js, which holds the answer the probes share, as `Opened.probed` sends
+    each: this reads a page a case has opened further than the shared checks do.
+    """
+    parts = [Path(os.environ["WEB_SKILL"], part).read_text() for part in ("seen.js", "words.js")]
+    found: list[str] = page.evaluate(";\n".join(parts))
+    return found
+
+
+def named(*parts: str) -> str:
+    """Give the id outline.ts names a row by: its kind, then what tells it from the others."""
+    return json.dumps(list(parts), separators=(",", ":"), ensure_ascii=False)
+
+
+def row(page: Page, *parts: str) -> Locator:
+    """Find the row outline.ts names by `parts`, wherever in the outline it is drawn."""
+    name = named(*parts).replace("\\", "\\\\").replace('"', '\\"')
+    return page.locator(f'#outline [role=treeitem][data-id="{name}"]')
+
+
+def repository(page: Page, key: str) -> Locator:
+    """Find the row of the repository the daemon keys as `key`."""
+    return row(page, "repository", key)
+
+
+def tree(page: Page, path: str) -> Locator:
+    """Find the row of the tree at `path`."""
+    return row(page, "tree", path)
+
+
+def cell(page: Page, name: str, holder: str = GROVE) -> Locator:
+    """Find the row of the cell `name` at work in the tree at `holder`."""
+    return row(page, "cell", named("tree", holder), name)
+
+
+def line(of: Locator) -> Locator:
+    """Find the row `of`'s own line, which is pressed, apart from what the row holds once open."""
+    return of.locator(":scope > :is(.line, .kid)")
+
+
+def cursor(page: Page) -> Locator:
+    """Find the row the cursor is on."""
+    return page.locator("#outline [role=treeitem].here")
 
 
 def listed(page: Page, key: str) -> Locator:
-    """Find the one key named `key` the list of keys offers to a tap: the map's own are words."""
+    """Find the one key named `key` the list of keys offers to a tap."""
     return page.locator("#keys").get_by_role("button", name=key, exact=True)
 
 
+def reads_whole(page: Page) -> None:
+    """Read Code live, shown, with every feed's answer drawn: core's change and cell, and the fold.
+
+    The outline at rest is whole once core's crown wears its change's bud and its cell's
+    thread, since those are the last records to change what a shut row draws.
+    """
+    says_it_stands(page, "live")
+    core = line(repository(page, CORE))
+    expect(core.locator(".crown .bud"), "core's change was never drawn").to_have_count(
+        1, timeout=PACE_MS
+    )
+    expect(
+        core.locator(".crown .thread"), "the cell at work in core was never drawn"
+    ).to_have_count(1, timeout=PACE_MS)
+    expect(line(row(page, *AT_REST)), "the one at rest wasn't folded").to_contain_text(
+        "1 repository", timeout=PACE_MS
+    )
+    expect(page.locator("html"), "Code was never shown").not_to_have_class(WAITS, timeout=PACE_MS)
+
+
+def opens(of: Locator, what: str) -> Locator:
+    """Press the line of the row `of`, as a reader opens it, find it open and give it back."""
+    line(of).click()
+    expect(of, f"a press on {what} didn't open it").to_have_class(OPEN, timeout=PACE_MS)
+    return of
+
+
 def grove_written_now(repos_daemon: StandIn, at: str | None = None) -> None:
-    """Write the grove tree now, or `at`, as a cell at work does, so the drawer shows it open."""
+    """Write the grove tree now, or `at`, as a cell at work does, so core lists it unfolded."""
     written = now() if at is None else at
-    repos_daemon.tell(
-        "tree", changed=[{"key": "tree:/home/ada/trees/grove", "written_at": written}]
+    repos_daemon.tell("tree", changed=[{"key": f"tree:{GROVE}", "written_at": written}])
+
+
+def opened_to(page: Page, repos_daemon: StandIn, thing: str) -> Locator:
+    """Open the outline down to the stand-in's `thing`: core, its change, its grove or the cell."""
+    grove_written_now(repos_daemon)
+    core = opens(repository(page, CORE), "core")
+    if thing == "repository":
+        return core
+    if thing == "change":
+        return opens(row(page, "change", CORE, CHANGE), "core's change")
+    grove = opens(tree(page, GROVE), "the grove")
+    if thing == "tree":
+        return grove
+    return opens(cell(page, CELL), "the cell at work in the grove")
+
+
+def redrawn(page: Page, repos_daemon: StandIn) -> None:
+    """Write the old tree now, which draws the outline anew, and wait until it has.
+
+    A drawing replaces every row, so a mark left on the first row's element is gone once the
+    outline is drawn again.
+    """
+    page.evaluate("() => { document.querySelector('#outline [role=treeitem]').kept = true; }")
+    repos_daemon.tell("tree", changed=[{"key": f"tree:{OLD}", "written_at": now()}])
+    page.wait_for_function(
+        "() => document.querySelector('#outline [role=treeitem]').kept !== true", timeout=PACE_MS
     )
 
 
-# The rows of the map of how the repositories join.
-TIE_ROWS = "#ties-map .tie-row"
-
-
 def spanning(mycelium_node: StandIn) -> None:
-    """Start a cell at work in core whose networks name notes too, so the map ties the two."""
-    cell: dict[str, object] = {
+    """Start a cell at work in core whose networks name notes too, which joins the two."""
+    started: dict[str, object] = {
         "key": "cell:W9TIES",
         "name": "W9TIES",
-        "cwd": "/home/ada/trees/grove",
+        "cwd": GROVE,
         "title": "Join the notes to the grove",
         "standing": "moving",
         "networks": ["repo.core", "repo.notes"],
     }
-    mycelium_node.tell("cell", changed=[cell])
+    mycelium_node.tell("cell", changed=[started])
 
 
 def clocked(browser: Browser, root: str, at: str) -> tuple[BrowserContext, Page, list[str]]:
@@ -287,471 +431,692 @@ def clocked(browser: Browser, root: str, at: str) -> tuple[BrowserContext, Page,
 
 
 def noise(logged: list[str]) -> list[str]:
-    return [line for line in logged if line.startswith(("warning:", "error:", "thrown:"))]
+    """Give the lines of `logged` a page shouldn't have: its warnings, errors and what it threw."""
+    return [each for each in logged if each.startswith(("warning:", "error:", "thrown:"))]
 
 
-def test_code_draws_every_repository_live(code_page: Page) -> None:
+def test_code_draws_its_outline_live(code_page: Page) -> None:
+    """Live, the active repository is a row, the quiet one is folded and the foot says where."""
+    core = repository(code_page, CORE)
+    expect(line(core).locator(".name"), "core's row didn't name it").to_have_text("core")
+    expect(line(core).locator(".says"), "core's row didn't say what asks").to_contain_text(
+        "a check fails, a change waits on a review"
+    )
+    expect(repository(code_page, NOTES), "a repository at rest had a row").to_have_count(0)
+    expect(line(row(code_page, *AT_REST)), "the fold didn't name itself").to_contain_text("At rest")
+    rows = code_page.locator("#outline [role=treeitem]")
+    expect(rows, "the outline at rest drew more than core and the fold").to_have_count(2)
+    expect(code_page.locator("#asof"), "Code didn't say where it read").to_contain_text(
+        "Read on kestrel."
+    )
+    expect(code_page, "the tab didn't count the failing change").to_have_title(
+        "Code: 1 thing worth a look"
+    )
+
+
+def test_the_cursor_opens_on_the_first_row_whichever_feed_answers_first(
+    browser: Browser, code_served: Served, repos_daemon: StandIn, mycelium_node: StandIn
+) -> None:
+    """A row drawn above the cursor before the reader moves it takes the cursor, as the first."""
+    # With no change and no cell heard nothing keeps core active, so both repositories rest
+    # and the fold is the only row, as when those feeds answer last.
+    repos_daemon.withhold("change")
+    mycelium_node.withhold("cell")
+    root, _ = code_served
+    opened = Opened(browser, f"{root}code/", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        fold = row(page, *AT_REST)
+        expect(line(fold), "the fold didn't hold both repositories").to_contain_text(
+            "2 repositories", timeout=PACE_MS
+        )
+        expect(cursor(page), "the cursor wasn't on the only row").to_have_attribute(
+            "data-id", named(*AT_REST)
+        )
+        repos_daemon.answer("change")
+        expect(repository(page, CORE), "core's change didn't give it a row").to_be_visible(
+            timeout=PACE_MS
+        )
+        expect(
+            cursor(page), "the cursor stayed on the fold, under the first row"
+        ).to_have_attribute("data-id", named("repository", CORE))
+    finally:
+        opened.close()
+
+
+def test_a_cursor_the_reader_put_stays_on_its_row_when_one_is_drawn_above_it(
+    browser: Browser, code_served: Served, repos_daemon: StandIn, mycelium_node: StandIn
+) -> None:
+    """Once a key has put the cursor on a row, a row drawn above it leaves the cursor there."""
+    repos_daemon.withhold("change")
+    mycelium_node.withhold("cell")
+    root, _ = code_served
+    opened = Opened(browser, f"{root}code/", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        fold = row(page, *AT_REST)
+        expect(line(fold), "the fold didn't hold both repositories").to_contain_text(
+            "2 repositories", timeout=PACE_MS
+        )
+        # A step with nowhere to go is the reader's all the same: the cursor is where they put it.
+        page.keyboard.press("j")
+        repos_daemon.answer("change")
+        expect(repository(page, CORE), "core's change didn't give it a row").to_be_visible(
+            timeout=PACE_MS
+        )
+        expect(cursor(page), "a row drawn above took the cursor the reader put").to_have_attribute(
+            "data-id", named(*AT_REST)
+        )
+    finally:
+        opened.close()
+
+
+def test_a_press_opens_a_row_in_place_and_a_second_shuts_it(code_page: Page) -> None:
+    """A press on a row's line opens it under itself, the outline keeping the keys, and shuts it."""
+    core = repository(code_page, CORE)
+    outline = code_page.locator("#outline")
+    expect(core, "core was open before it was pressed").to_have_attribute("aria-expanded", "false")
+    opens(core, "core")
+    expect(core, "an open row didn't say so").to_have_attribute("aria-expanded", "true")
+    expect(core, "the one row open wasn't the deepest").to_have_class(DEEPEST)
+    held = core.locator(":scope > .in[role=group]")
+    expect(held, "core opened to no group under its own line").to_have_count(1)
+    expect(held.locator(":scope > [role=treeitem]"), "core didn't hold its rows").to_have_count(2)
+    expect(held.locator(":scope > .fact"), "core opened with no line of facts").to_have_count(1)
+    expect(held.locator(":scope > .ways"), "core opened with no ways out").to_have_count(1)
+    expect(outline, "the outline didn't say something is open").to_have_class(
+        re.compile(r"\bhas-open\b")
+    )
+    expect(outline, "a press took the keys from the outline").to_be_focused()
+    expect(cursor(code_page), "a press didn't bring the cursor").to_have_attribute(
+        "data-id", named("repository", CORE)
+    )
+    line(core).click()
+    expect(core, "a second press didn't shut core").to_have_attribute(
+        "aria-expanded", "false", timeout=PACE_MS
+    )
+    expect(code_page.locator("#outline [role=group]"), "core kept what it held").to_have_count(0)
+    expect(outline, "the outline still said something is open").not_to_have_class(
+        re.compile(r"\bhas-open\b")
+    )
+
+
+@pytest.mark.parametrize("key", ["Enter", "ArrowRight"])
+def test_a_key_opens_the_row_the_cursor_is_on(code_page: Page, key: str) -> None:
+    """Return, or the right arrow, opens the row under the cursor in place."""
+    core = repository(code_page, CORE)
+    expect(cursor(code_page), "the cursor didn't start on core").to_have_attribute(
+        "data-id", named("repository", CORE)
+    )
+    code_page.keyboard.press(key)
+    expect(core, f"{key} didn't open the row under the cursor").to_have_class(OPEN)
+    expect(core.locator(":scope > .in"), f"{key} opened core to nothing").to_have_count(1)
+
+
+def test_the_right_arrow_never_shuts_what_return_does(code_page: Page) -> None:
+    """The right arrow on an open row leaves it open, where Return shuts it."""
+    core = repository(code_page, CORE)
+    code_page.keyboard.press("ArrowRight")
+    expect(core, "the right arrow didn't open core").to_have_class(OPEN)
+    code_page.keyboard.press("ArrowRight")
+    # A shutting row folds away over a moment, so it's given that long to show it stayed.
+    code_page.wait_for_function("() => document.getAnimations().length === 0")
+    expect(core, "a second right arrow shut core").to_have_class(OPEN)
+    code_page.keyboard.press("Enter")
+    expect(core, "Return didn't shut the open row").not_to_have_class(OPEN, timeout=PACE_MS)
+
+
+@pytest.mark.parametrize("key", ["-", "ArrowLeft", "Escape"])
+def test_stepping_out_shuts_what_is_open_deepest_one_level_a_press(
+    code_page: Page, repos_daemon: StandIn, key: str
+) -> None:
+    """Each press of a key that steps out shuts the innermost open row, the cursor going to it."""
+    grove = opened_to(code_page, repos_daemon, "tree")
+    core = repository(code_page, CORE)
+    # The cursor is taken elsewhere first, so stepping out is seen to bring it.
+    code_page.keyboard.press("G")
+    code_page.keyboard.press(key)
+    expect(grove, f"{key} didn't shut the grove").not_to_have_class(OPEN, timeout=PACE_MS)
+    expect(core, f"{key} shut core with the grove").to_have_class(DEEPEST)
+    expect(cursor(code_page), f"{key} didn't take the cursor to the grove").to_have_attribute(
+        "data-id", named("tree", GROVE)
+    )
+    code_page.keyboard.press(key)
+    expect(core, f"a second {key} didn't shut core").not_to_have_class(OPEN, timeout=PACE_MS)
+    expect(cursor(code_page), f"{key} didn't take the cursor to core").to_have_attribute(
+        "data-id", named("repository", CORE)
+    )
+    expect(code_page.locator("#outline .open"), "something stayed open").to_have_count(0)
+
+
+def test_opening_a_row_shuts_the_one_open_beside_it(code_page: Page, repos_daemon: StandIn) -> None:
+    """One way down is open at a time: opening the grove shuts the change open beside it."""
+    change = opened_to(code_page, repos_daemon, "change")
+    grove = opens(tree(code_page, GROVE), "the grove")
+    expect(change, "the change stayed open beside the grove").not_to_have_class(OPEN)
+    expect(change.locator("[role=group]"), "the shut change kept its facts").to_have_count(0)
+    deepest = code_page.locator("#outline .deepest")
+    expect(deepest, "more than one row was the deepest").to_have_count(1)
+    expect(deepest, "the grove wasn't the deepest").to_have_attribute(
+        "data-id", named("tree", GROVE)
+    )
+    expect(repository(code_page, CORE), "core, holding the grove, was shut").to_have_class(OPEN)
+    expect(grove.locator(":scope > .deep"), "the grove opened to nothing").to_have_count(1)
+
+
+def test_opening_another_repository_shuts_the_first(code_page: Page) -> None:
+    """Opening a repository shuts the one that was open, so one stands open at the top level."""
+    core = opens(repository(code_page, CORE), "core")
+    line(row(code_page, *AT_REST)).click()
+    notes = opens(repository(code_page, NOTES), "notes")
+    expect(core, "core stayed open beside notes").not_to_have_class(OPEN)
+    expect(code_page.locator("#outline > .open:not(.fold)"), "two stood open").to_have_count(1)
+    expect(notes, "notes wasn't the deepest").to_have_class(DEEPEST)
+
+
+def test_the_fold_at_rest_opens_its_repositories_at_its_own_level(code_page: Page) -> None:
+    """The fold at rest opens to rows after it at the top level, and a second press folds them."""
+    fold = row(code_page, *AT_REST)
+    notes = repository(code_page, NOTES)
+    expect(fold, "the fold was open before it was pressed").to_have_attribute(
+        "aria-expanded", "false"
+    )
+    line(fold).click()
+    expect(notes, "the fold didn't open to notes").to_be_visible()
+    expect(fold, "an open fold didn't say so").to_have_attribute("aria-expanded", "true")
+    expect(notes, "notes wasn't a row at the top level").to_have_attribute("aria-level", "1")
+    after = code_page.locator("#outline > [role=treeitem]")
+    expect(after, "notes wasn't drawn at the fold's own level").to_have_count(3)
+    expect(after.last, "notes wasn't drawn after the fold").to_have_attribute(
+        "data-id", named("repository", NOTES)
+    )
+    expect(fold.locator("[role=treeitem], [role=group]"), "the fold held its rows").to_have_count(0)
+    expect(notes, "a repository at rest wasn't marked as resting").to_have_class(
+        re.compile(r"\bresting\b")
+    )
+    expect(line(notes).locator(".says"), "notes didn't say its size").to_contain_text("1 checkout")
+    expect(code_page.locator("#outline"), "the fold took the keys").to_be_focused()
+    line(fold).click()
+    expect(notes, "a second press didn't fold notes away").to_have_count(0)
+
+
+def test_a_repository_at_rest_that_is_open_goes_with_its_fold(code_page: Page) -> None:
+    """Folding those at rest shuts the one of them that is open, so nothing is open unseen."""
+    fold = row(code_page, *AT_REST)
+    line(fold).click()
+    opens(repository(code_page, NOTES), "notes")
+    expect(code_page, "the address didn't name notes").to_have_url(NOTES_ADDRESS)
+    line(fold).click()
+    expect(repository(code_page, NOTES), "folding left notes drawn").to_have_count(0)
+    expect(
+        code_page.locator("#outline"), "the outline still said something is open"
+    ).not_to_have_class(re.compile(r"\bhas-open\b"))
+    expect(code_page, "the address still named notes, folded away").to_have_url(BARE_ADDRESS)
+
+
+def test_a_repositorys_resting_trees_open_from_their_fold_at_its_level(code_page: Page) -> None:
+    """A repository's resting trees stand behind one fold, which opens them beside itself."""
+    core = opens(repository(code_page, CORE), "core")
+    trees = core.locator(".tree")
+    expect(trees, "core's resting trees were drawn before they were asked for").to_have_count(0)
+    fold = row(code_page, *RESTING_TREES)
+    expect(line(fold), "the fold didn't count core's resting trees").to_contain_text(
+        "2 trees resting"
+    )
+    line(fold).click()
+    expect(trees, "the fold didn't open both resting trees").to_have_count(2)
+    level = fold.get_attribute("aria-level") or ""
+    for each in trees.all():
+        expect(each, "a tree wasn't drawn at its fold's level").to_have_attribute(
+            "aria-level", level
+        )
+    expect(
+        core.locator(":scope > .in > .tree"), "the trees weren't beside their fold"
+    ).to_have_count(2)
+    expect(core, "opening a fold shut the repository holding it").to_have_class(DEEPEST)
+    expect(code_page.locator("#outline"), "the fold took the keys").to_be_focused()
+
+
+def test_the_address_follows_what_is_open_and_a_reload_opens_it_again(
+    code_page: Page, repos_daemon: StandIn
+) -> None:
+    """The address names what is open, adds no step to Back, reopens on a reload and ends bare."""
+    steps = code_page.evaluate("() => history.length")
+    expect(code_page, "the address named something at rest").to_have_url(BARE_ADDRESS)
+    opened_to(code_page, repos_daemon, "repository")
+    expect(code_page, "the address didn't name core once open").to_have_url(CORE_ADDRESS)
+    opens(tree(code_page, GROVE), "the grove")
+    expect(code_page, "the address didn't name the grove once open").to_have_url(GROVE_ADDRESS)
+    assert code_page.evaluate("() => history.length") == steps, "opening added a step to Back"
+    code_page.reload()
     says_it_stands(code_page, "live")
-    for key in ["github:owl/core", "local:~/src/notes"]:
-        expect(row(code_page, key), f"Code drew no row for {key}").to_be_visible()
-    expect(code_page.locator("#asof"), "Code didn't say where it read").to_contain_text("kestrel")
-    expect(code_page.locator("#n-every"), "Code miscounted the repositories").to_have_text("2")
-    expect(code_page.locator("#n-growing"), "a resting grove was said growing").to_have_text("0")
+    grove = tree(code_page, GROVE)
+    expect(grove, "the reload didn't open the grove again").to_have_class(DEEPEST, timeout=PACE_MS)
+    expect(repository(code_page, CORE), "the reload didn't open core again").to_have_class(OPEN)
+    expect(cursor(code_page), "the reload left the cursor off what it opened").to_have_attribute(
+        "data-id", named("tree", GROVE)
+    )
+    code_page.keyboard.press("-")
+    expect(code_page, "stepping out didn't name core").to_have_url(CORE_ADDRESS)
+    code_page.keyboard.press("-")
+    expect(code_page, "the address named something once all was shut").to_have_url(BARE_ADDRESS)
+
+
+def test_a_deep_link_opens_its_tree_from_behind_its_fold(
+    browser: Browser, code_served: Served
+) -> None:
+    """A link to a resting tree opens it in its repository, listed though its season is folded."""
+    root, _ = code_served
+    opened = Opened(browser, f"{root}code/{OLD_LINK}", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        says_it_stands(page, "live")
+        old = tree(page, OLD)
+        expect(old, "the link didn't open its tree").to_have_class(DEEPEST, timeout=PACE_MS)
+        expect(repository(page, CORE), "the link didn't open the tree's repository").to_have_class(
+            OPEN
+        )
+        expect(cursor(page), "the link left the cursor off its tree").to_have_attribute(
+            "data-id", named("tree", OLD)
+        )
+        expect(line(row(page, *RESTING_TREES)), "the other tree left its fold").to_contain_text(
+            "1 tree resting"
+        )
+        expect(tree(page, GROVE), "the link unfolded a tree it doesn't name").to_have_count(0)
+    finally:
+        opened.close()
+
+
+def test_a_deep_link_opens_a_repository_at_rest_and_its_fold(
+    browser: Browser, code_served: Served
+) -> None:
+    """A link to a repository at rest opens the fold it stands behind, and the repository."""
+    root, _ = code_served
+    opened = Opened(browser, f"{root}code/#repo=notes", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        says_it_stands(page, "live")
+        notes = repository(page, NOTES)
+        expect(notes, "the link didn't open notes").to_have_class(DEEPEST, timeout=PACE_MS)
+        expect(row(page, *AT_REST), "the link left the fold shut").to_have_attribute(
+            "aria-expanded", "true"
+        )
+        expect(cursor(page), "the link left the cursor off notes").to_have_attribute(
+            "data-id", named("repository", NOTES)
+        )
+    finally:
+        opened.close()
+
+
+# Keeps every way out a press or a key takes, as its key and where it leads, and takes none of
+# them, so the page is never left and a link the browser has no program for opens nothing.
+WAYS_KEPT = """() => {
+  globalThis.taken = [];
+  addEventListener("click", (event) => {
+    const way = event.target instanceof Element ? event.target.closest("a[data-way]") : null;
+    if (way !== null) {
+      globalThis.taken.push([way.dataset.way, way.getAttribute("href")]);
+      event.preventDefault();
+    }
+  }, { capture: true });
+}"""
+# The keys that take a way out, as the list of keys names them.
+WAY_KEYS = ["o", "r", "w", "m"]
+# The ways out each kind of thing opens with, by the key each wears: a repository's row in the
+# launcher and its place on GitHub, a change's and a tree's change there, and a cell's row in
+# the launcher, its own window and its home on the map.
+WAYS = {
+    "repository": {"o": f"mycelium:repository/{CORE}", "r": "https://github.com/owl/core"},
+    "change": {"r": PULL},
+    "tree": {"r": PULL},
+    "cell": {
+        "o": f"mycelium:cell/{CELL}@kestrel",
+        "w": f"mycelium:cell/{CELL}@kestrel/go",
+        "m": f"../{CELL_HOME}",
+    },
+}
+
+
+@pytest.mark.parametrize("thing", list(WAYS))
+def test_each_way_out_of_what_is_open_leads_where_it_says_and_its_key_takes_it(
+    code_page: Page, repos_daemon: StandIn, thing: str
+) -> None:
+    """What is open deepest ends on its ways out, each leading where it says and taken by a key."""
+    opened = opened_to(code_page, repos_daemon, thing)
+    ways = code_page.locator("#outline .ways")
+    expect(ways, "ways out were drawn on more than the deepest row").to_have_count(1)
+    links = opened.locator(":scope > [role=group] > .ways a[data-way]")
+    expect(links, f"the {thing} didn't open with its ways out").to_have_count(len(WAYS[thing]))
+    drawn = {each.get_attribute("data-way"): each.get_attribute("href") for each in links.all()}
+    assert drawn == WAYS[thing], f"the {thing}'s ways out lead to {drawn}, not {WAYS[thing]}"
+    for each in links.all():
+        key = each.get_attribute("data-way") or ""
+        expect(each.locator("kbd"), f"the way {key} didn't wear its key").to_have_text(key)
+    address = code_page.url
+    code_page.evaluate(WAYS_KEPT)
+    for key in WAY_KEYS:
+        code_page.keyboard.press(key)
+    taken = code_page.evaluate("() => globalThis.taken")
+    wanted = [[key, WAYS[thing][key]] for key in WAY_KEYS if key in WAYS[thing]]
+    assert taken == wanted, f"the keys {WAY_KEYS} on the {thing} took {taken}, not {wanted}"
+    assert code_page.url == address, f"a way out's key left the page for {code_page.url}"
+
+
+def test_slash_finds_repositories_by_name_and_return_goes_to_the_first(code_page: Page) -> None:
+    """The find shows on /, narrows the outline to the names holding it, and Return goes to one."""
+    finding, find = code_page.locator("#finding"), code_page.locator("#find")
+    expect(finding, "the find stood at rest").to_be_hidden()
+    code_page.keyboard.press("/")
+    expect(find, "/ didn't take the keys to the find").to_be_focused()
+    # Every letter typed is the find's: o, r and m take ways out anywhere else.
+    code_page.keyboard.type("not")
+    expect(find, "the find didn't take what was typed").to_have_value("not")
+    rows = code_page.locator("#outline [role=treeitem]")
+    expect(rows, "the find didn't narrow the outline to notes").to_have_count(1)
+    expect(rows.first, "the find didn't find notes, at rest").to_have_attribute(
+        "data-id", named("repository", NOTES)
+    )
+    find.fill("zebra")
+    expect(rows, "a name nothing holds left rows drawn").to_have_count(0)
+    expect(code_page.locator("#outline .empty"), "nothing found wasn't said").to_have_text(
+        "No repository is named like zebra."
+    )
+    find.fill("owl")
+    expect(rows.first, "the find didn't read a repository's owner").to_have_attribute(
+        "data-id", named("repository", CORE)
+    )
+    code_page.keyboard.press("Enter")
+    expect(code_page.locator("#outline"), "Return left the keys in the find").to_be_focused()
+    expect(cursor(code_page), "Return didn't go to the first found").to_have_attribute(
+        "data-id", named("repository", CORE)
+    )
+    expect(finding, "the find hid while it still holds a name").to_be_visible()
+    expect(rows, "Return let go of what was found").to_have_count(1)
+
+
+@pytest.mark.parametrize("held", ["the find", "the outline"])
+def test_escape_lets_go_of_what_was_found(code_page: Page, held: str) -> None:
+    """Escape, in the find or on the outline with nothing open, lists every row again."""
+    finding, find = code_page.locator("#finding"), code_page.locator("#find")
+    code_page.keyboard.press("/")
+    find.fill("notes")
+    rows = code_page.locator("#outline [role=treeitem]")
+    expect(rows.first, "the find didn't find notes").to_have_attribute(
+        "data-id", named("repository", NOTES)
+    )
+    if held == "the outline":
+        code_page.keyboard.press("Enter")
+        expect(code_page.locator("#outline"), "Return left the keys in the find").to_be_focused()
+    code_page.keyboard.press("Escape")
+    expect(repository(code_page, CORE), "Escape didn't list core again").to_be_visible()
+    expect(row(code_page, *AT_REST), "Escape didn't fold those at rest again").to_be_visible()
+    expect(repository(code_page, NOTES), "Escape left notes out of its fold").to_have_count(0)
+    expect(find, "Escape left the name in the find").to_have_value("")
+    expect(finding, "Escape left the find standing").to_be_hidden()
+    expect(code_page.locator("#outline"), "Escape dropped the keys").to_be_focused()
+
+
+# What boxes the find once it's shown: a fill, a shadow, or an edge anywhere but under it.
+FIND_BOXED = """() => {
+  const style = getComputedStyle(document.querySelector("#find"));
+  const edged = ["Top", "Right", "Left"].filter(
+    (side) => Number.parseFloat(style[`border${side}Width`]) > 0,
+  );
+  return {
+    fill: style.backgroundColor,
+    image: style.backgroundImage,
+    shadow: style.boxShadow,
+    edged,
+    under: Number.parseFloat(style.borderBottomWidth),
+  };
+}"""
+# A colour that paints nothing, as the browser computes one.
+CLEAR = "rgba(0, 0, 0, 0)"
+
+
+def test_the_find_is_one_line_with_no_box_round_it(code_page: Page) -> None:
+    """Shown, the find is words over one line: no fill, no shadow and no edge but the one under."""
+    code_page.keyboard.press("/")
+    expect(code_page.locator("#find"), "/ didn't show the find").to_be_visible()
+    said = code_page.evaluate(FIND_BOXED)
+    assert said["fill"] == CLEAR, f"the find paints a fill: {said}"
+    assert said["image"] == "none", f"the find paints a ground: {said}"
+    assert said["shadow"] == "none", f"the find paints a shadow: {said}"
+    assert said["edged"] == [], f"the find draws an edge beside the one under it: {said}"
+    assert said["under"] > 0, f"the find draws no line under its words: {said}"
+
+
+def test_the_keys_step_the_cursor_through_every_row_in_reading_order(
+    code_page: Page, repos_daemon: StandIn
+) -> None:
+    """The cursor steps row by row through what is drawn, whatever level, and to either end."""
+    opened_to(code_page, repos_daemon, "tree")
+    order = [
+        named("repository", CORE),
+        named("change", CORE, CHANGE),
+        named("tree", GROVE),
+        named("cell", named("tree", GROVE), CELL),
+        named(*RESTING_TREES),
+        named(*AT_REST),
+    ]
+    rows = code_page.locator("#outline [role=treeitem]")
+    expect(rows, "the outline didn't draw the rows to step through").to_have_count(len(order))
+    here = cursor(code_page)
+    code_page.keyboard.press("g")
+    expect(here, "g didn't go to the first row").to_have_attribute("data-id", order[0])
+    for key, back in (("j", "k"), ("ArrowDown", "ArrowUp")):
+        for each in order[1:]:
+            code_page.keyboard.press(key)
+            expect(here, f"{key} didn't step to the next row").to_have_attribute("data-id", each)
+        code_page.keyboard.press(key)
+        expect(here, f"{key} stepped past the last row").to_have_attribute("data-id", order[-1])
+        for each in reversed(order[:-1]):
+            code_page.keyboard.press(back)
+            expect(here, f"{back} didn't step to the row before").to_have_attribute("data-id", each)
+    for last, first in (("G", "g"), ("End", "Home")):
+        code_page.keyboard.press(last)
+        expect(here, f"{last} didn't go to the last row").to_have_attribute("data-id", order[-1])
+        code_page.keyboard.press(first)
+        expect(here, f"{first} didn't go to the first row").to_have_attribute("data-id", order[0])
+    expect(here, "the cursor's row wasn't said as selected").to_have_attribute(
+        "aria-selected", "true"
+    )
+    expect(
+        code_page.locator("#outline"), "the outline didn't name the cursor's row"
+    ).to_have_attribute("aria-activedescendant", here.get_attribute("id") or "")
+    expect(code_page.locator('#outline [aria-selected="true"]'), "two rows held it").to_have_count(
+        1
+    )
+
+
+# Where each row's line stands and how tall it is, which the cursor moving must not change.
+LINES = """() => [...document.querySelectorAll("#outline [role=treeitem] > :is(.line, .kid)")]
+  .map((each) => {
+    const box = each.getBoundingClientRect();
+    return [box.left, box.top + scrollY, box.width, box.height];
+  })"""
+
+
+def test_stepping_the_cursor_moves_no_row(code_page: Page, repos_daemon: StandIn) -> None:
+    """The cursor stepping through an opened outline leaves every row where it stood."""
+    opened_to(code_page, repos_daemon, "tree")
+    code_page.wait_for_function("() => document.getAnimations().length === 0")
+    rows = code_page.locator("#outline [role=treeitem]")
+    before = code_page.evaluate(LINES)
+    code_page.keyboard.press("g")
+    for at in range(1, rows.count()):
+        code_page.keyboard.press("j")
+        expect(rows.nth(at), "j didn't step to the next row").to_have_class(re.compile(r"\bhere\b"))
+        assert code_page.evaluate(LINES) == before, f"stepping to row {at} moved the rows"
+
+
+def middle_of(drawn: Locator) -> tuple[int, int]:
+    """Give the point in the middle of `drawn`, on whole pixels, as a pointer's place is told."""
+    box = drawn.bounding_box()
+    assert box is not None, f"{drawn} wasn't drawn to point at"
+    return round(box["x"] + box["width"] / 2), round(box["y"] + box["height"] / 2)
+
+
+def test_a_pointer_moved_onto_a_row_gives_it_the_cursor_as_a_key_does(code_page: Page) -> None:
+    """A pointer that moves onto a row's line puts the cursor there, with nothing pressed."""
+    fold = row(code_page, *AT_REST)
+    expect(cursor(code_page), "the cursor didn't start on core").to_have_attribute(
+        "data-id", named("repository", CORE)
+    )
+    code_page.mouse.move(*middle_of(line(fold)))
+    expect(cursor(code_page), "the pointer didn't bring the cursor").to_have_attribute(
+        "data-id", named(*AT_REST)
+    )
+    expect(fold, "a row pointed at was opened").to_have_attribute("aria-expanded", "false")
+    expect(fold, "the pointer's cursor came in as one that had stayed").not_to_have_class(STAYED)
+    expect(code_page.locator("#outline .here"), "two rows held the cursor").to_have_count(1)
+
+
+# Tells the outline of a pointer's move at a point, as a browser does for a pointer that sits
+# still while the page under it is drawn again or scrolls: a move that goes nowhere.
+MOVE_TOLD = """([x, y]) => {
+  const under = document.elementFromPoint(x, y);
+  under.dispatchEvent(
+    new PointerEvent("pointermove", { clientX: x, clientY: y, bubbles: true, composed: true }),
+  );
+  return under.closest("[role=treeitem]")?.dataset.id ?? null;
+}"""
+
+
+def test_a_pointer_sitting_still_while_the_page_redraws_takes_no_cursor(
+    code_page: Page, repos_daemon: StandIn
+) -> None:
+    """A move told of a pointer that hasn't moved leaves the cursor where a key put it."""
+    fold = row(code_page, *AT_REST)
+    at = middle_of(line(fold))
+    code_page.mouse.move(*at)
+    expect(cursor(code_page), "the pointer didn't bring the cursor").to_have_attribute(
+        "data-id", named(*AT_REST)
+    )
+    code_page.keyboard.press("k")
+    expect(cursor(code_page), "k didn't take the cursor to core").to_have_attribute(
+        "data-id", named("repository", CORE)
+    )
+    redrawn(code_page, repos_daemon)
+    under = code_page.evaluate(MOVE_TOLD, list(at))
+    assert under == named(*AT_REST), f"the pointer sat over {under}, not the fold, proving nothing"
+    expect(cursor(code_page), "a pointer that sat still took the cursor").to_have_attribute(
+        "data-id", named("repository", CORE)
+    )
+    # The same pointer, moved a little along the same row, is the reader's again.
+    code_page.mouse.move(at[0] + 2, at[1])
+    expect(cursor(code_page), "the pointer, moved, didn't bring the cursor").to_have_attribute(
+        "data-id", named(*AT_REST)
+    )
+
+
+# What brings the sprig in on the row the cursor is on: the animation its margin's mark runs.
+SPRIG_COMES = """() => {
+  const line = document.querySelector("#outline .here > :is(.line, .kid)");
+  return getComputedStyle(line, "::before").animationName;
+}"""
+
+
+def test_a_redraw_replays_no_arrival_and_keeps_the_cursor_and_the_keys(
+    code_page: Page, repos_daemon: StandIn
+) -> None:
+    """Drawn again under the reader, the cursor's row is marked as stayed and its sprig is still."""
+    outline = code_page.locator("#outline")
+    outline.focus()
+    code_page.keyboard.press("j")
+    here = cursor(code_page)
+    expect(here, "j didn't step to the fold").to_have_attribute("data-id", named(*AT_REST))
+    expect(here, "a cursor a key moved was marked as one that stayed").not_to_have_class(STAYED)
+    came = code_page.evaluate(SPRIG_COMES)
+    assert came == "sprig-in", f"the sprig of a cursor a key moved ran {came}, not its arrival"
+    redrawn(code_page, repos_daemon)
+    expect(here, "the redraw moved the cursor").to_have_attribute("data-id", named(*AT_REST))
+    expect(here, "the redraw didn't mark the cursor as one that stayed").to_have_class(STAYED)
+    came = code_page.evaluate(SPRIG_COMES)
+    assert came == "none", f"the redraw ran {came} on the sprig again"
+    expect(outline, "the redraw took the keys from the outline").to_be_focused()
+    expect(outline, "the redraw left the outline naming no row").to_have_attribute(
+        "aria-activedescendant", here.get_attribute("id") or ""
+    )
 
 
 def test_a_key_tapped_in_the_list_of_keys_does_what_pressing_it_does(code_page: Page) -> None:
-    says_it_stands(code_page, "live")
-    chosen = code_page.locator('#list .row[aria-selected="true"]')
-    expect(chosen, "Code chose no row to start on").to_have_count(1)
-    first = chosen.get_attribute("data-key")
+    """A key tapped in the list the head's Keys opens closes the list and acts as typed."""
+    here = cursor(code_page)
+    expect(here, "the cursor didn't start on core").to_have_attribute(
+        "data-id", named("repository", CORE)
+    )
     head = code_page.locator(".page-head")
-    shown = head.locator("kbd, .switch")
-    expect(shown, "the head still shows a key or the switch").to_have_count(0)
-    control, keys = head.locator("button.help"), code_page.locator("#keys")
+    expect(head.locator(".switch"), "the head still shows the switch").to_have_count(0)
+    control, keys = head.locator("button.way-keys"), code_page.locator("#keys")
     control.click()
-    expect(keys, "the head's \"?\" didn't show the keys").to_be_visible()
+    expect(keys, "the head's Keys didn't show the keys").to_be_visible()
     expect(keys.locator(".switch"), "the list of keys doesn't hold the switch").to_be_visible()
     listed(code_page, "j").click()
     expect(keys, "a tapped j left the list of keys open over the step").to_be_hidden()
-    expect(chosen, "a tapped j didn't step to the next row").not_to_have_attribute(
-        "data-key", first or ""
+    expect(here, "a tapped j didn't step to the next row").to_have_attribute(
+        "data-id", named(*AT_REST)
     )
-    expect(code_page.locator("#list"), "the list didn't take the keys back").to_be_focused()
+    expect(code_page.locator("#outline"), "the outline didn't take the keys back").to_be_focused()
     control.click()
     listed(code_page, "k").click()
-    expect(chosen, "a tapped k didn't step back").to_have_attribute("data-key", first or "")
-    control.click()
-    listed(code_page, "l").click()
-    expect(chosen, "a tapped l didn't walk the grove").not_to_have_attribute(
-        "data-key", first or ""
+    expect(here, "a tapped k didn't step back").to_have_attribute(
+        "data-id", named("repository", CORE)
     )
-    expect(code_page.locator("#grove"), "a tapped l left the grove without keys").to_be_focused()
-
-
-def test_return_on_a_key_in_the_list_of_keys_presses_only_that_key(
-    code_page: Page, repos_daemon: StandIn
-) -> None:
-    says_it_stands(code_page, "live")
-    core = "github:owl/core"
-    # Core sorts first, ahead of notes, so a pressed k keeps the cursor on it.
-    expect(code_page.locator("#list .row").first).to_have_attribute("data-key", core)
-    # A tree written now is drawn open in core's drawer, for Return to step into.
-    grove_written_now(repos_daemon)
-    trees = code_page.locator("#open .tree")
-    expect(trees.first, "core's drawer drew no tree to step into").to_be_visible(timeout=PACE_MS)
-    control = code_page.locator(".page-head button.help")
-    stepped_in = code_page.locator('#open .tree[aria-current="true"]')
     control.click()
+    listed(code_page, "/").click()
+    expect(keys, "a tapped / left the list of keys open over the find").to_be_hidden()
+    expect(
+        code_page.locator("#find"), "a tapped / didn't take the keys to the find"
+    ).to_be_focused()
+
+
+def test_return_on_a_key_in_the_list_of_keys_presses_only_that_key(code_page: Page) -> None:
+    """Return on a key in the list does that key's act alone, and on Return opens the row."""
+    core = repository(code_page, CORE)
+    expect(cursor(code_page), "the cursor didn't start on core").to_have_attribute(
+        "data-id", named("repository", CORE)
+    )
+    control = code_page.locator(".page-head button.way-keys")
+    control.click()
+    # Core is the first row, so a pressed k keeps the cursor on it.
     listed(code_page, "k").focus()
     code_page.keyboard.press("Enter")
-    expect(row(code_page, core), "Return on k moved off core").to_have_attribute(
-        "aria-selected", "true"
+    expect(code_page.locator("#keys"), "Return on k left the list open").to_be_hidden()
+    expect(cursor(code_page), "Return on k moved off core").to_have_attribute(
+        "data-id", named("repository", CORE)
     )
-    expect(stepped_in, "Return on k stepped in too").to_have_count(0)
+    expect(core, "Return on k opened the row too").to_have_attribute("aria-expanded", "false")
     control.click()
     listed(code_page, "Return").focus()
     code_page.keyboard.press("Enter")
-    expect(stepped_in, "Return on the list's Return didn't step in").to_have_count(1)
-    expect(stepped_in, "the tree stepped into lost the keys to the list").to_be_focused()
-
-
-def test_a_tree_written_now_grows_its_repository(code_page: Page, repos_daemon: StandIn) -> None:
-    says_it_stands(code_page, "live")
-    written: dict[str, object] = {"key": "tree:/home/ada/trees/old", "written_at": now()}
-    repos_daemon.tell("tree", changed=[written])
-    expect(code_page.locator("#n-growing"), "a tree written now grew nothing").to_have_text(
-        "1", timeout=PACE_MS
-    )
-
-
-def test_a_repository_that_goes_leaves_the_list(code_page: Page, repos_daemon: StandIn) -> None:
-    says_it_stands(code_page, "live")
-    notes = row(code_page, "local:~/src/notes")
-    expect(notes, "Code drew no row for notes").to_be_visible()
-    repos_daemon.tell("repository", gone=["repository:local:~/src/notes"])
-    expect(notes, "the gone repository was still drawn").to_have_count(0, timeout=PACE_MS)
-    expect(row(code_page, "github:owl/core"), "the one left went too").to_be_visible()
-
-
-def test_a_seasons_button_opens_its_trees_and_keeps_focus_in_the_drawer(code_page: Page) -> None:
-    says_it_stands(code_page, "live")
-    row(code_page, "github:owl/core").click()
-    trees = code_page.locator("#open .tree")
-    expect(trees, "core's folded trees were drawn before they were asked for").to_have_count(0)
-    code_page.evaluate(
-        """() => {
-          globalThis.listFocused = false;
-          document.querySelector("#list").addEventListener("focus", () => {
-            globalThis.listFocused = true;
-          });
-        }"""
-    )
-    code_page.get_by_role("button", name="Open them").first.click()
-    expect(trees, "the button didn't open the folded trees").to_have_count(2)
-    expect(
-        code_page.locator(".drawer:focus, .drawer :focus"), "focus left the drawer"
-    ).to_have_count(1)
-    assert not code_page.evaluate("() => globalThis.listFocused"), "focus went by the list"
-
-
-def test_a_repositorys_weight_and_due_upkeep_are_said(code_page: Page) -> None:
-    says_it_stands(code_page, "live")
-    # Only core's checkout weighs anything, reckoned from one folder, and git
-    # would gather it now.
-    expect(row(code_page, "github:owl/core"), "core's weight wasn't said").to_contain_text(
-        "about 2.5 GB, upkeep due"
-    )
-    expect(code_page.locator("#open"), "the drawer didn't say why").to_contain_text(
-        "about 2.5 GB in git: 7,168 loose, 11 packs; git's upkeep is due"
-    )
-
-
-def test_what_works_in_a_repository_is_said(code_page: Page) -> None:
-    says_it_stands(code_page, "live")
-    # Three of Ada's processes work in core, one in its checkout and two in the grove, whose
-    # season folds it shut, and nothing works in notes, whose row stays quiet.
-    expect(row(code_page, "github:owl/core"), "what works in core wasn't said").to_contain_text(
-        "40% of a core, 1.3\u00a0GB of memory"
-    )
-    expect(row(code_page, "local:~/src/notes"), "notes said a use").not_to_contain_text("memory")
-    expect(code_page.locator("#open"), "the checkout's use wasn't said").to_contain_text(
-        "1\u00a0process: 10% of a core, 300\u00a0MB of memory"
-    )
-
-
-def test_a_cell_at_work_is_drawn_in_its_repository(code_page: Page) -> None:
-    says_it_stands(code_page, "live")
-    expect(row(code_page, "github:owl/core"), "the cell at work wasn't drawn").to_contain_text(
-        "1 cell", timeout=PACE_MS
-    )
-
-
-def test_a_cell_at_work_links_to_its_home_on_the_map(
-    code_page: Page, repos_daemon: StandIn
-) -> None:
-    says_it_stands(code_page, "live")
-    # A tree written today is drawn open in the drawer, where its cells are named; an older
-    # one folds shut.
-    grove_written_now(repos_daemon)
-    home = code_page.locator(f'#open a[href="../{CELL_HOME}"]')
-    expect(home, "the cell at work wasn't linked to its home").to_contain_text(
-        "E2ZIAQ", timeout=PACE_MS
-    )
-
-
-def test_a_home_without_its_rows_has_cells_linked_by_its_record(
-    code_opened: Opened, repos_daemon: StandIn, tmp_path: Path
-) -> None:
-    # A home from before it listed its rows apart keeps every row in its record.
-    documents = tmp_path / "documents"
-    (documents / "rows.json").unlink()
-    (documents / "sites.json").write_text(json.dumps(SITES))
-    code_opened.expecting("the server responded with a status of 404")
-    code_page = code_opened.page
-    code_page.reload()
-    says_it_stands(code_page, "live")
-    grove_written_now(repos_daemon)
-    home = code_page.locator(f'#open a[href="../{CELL_HOME}"]')
-    expect(home, "a record's cells row didn't link the cell home").to_contain_text(
-        "E2ZIAQ", timeout=PACE_MS
-    )
-
-
-def test_a_cell_is_linked_home_by_its_sites_pattern(
-    code_page: Page, repos_daemon: StandIn, tmp_path: Path
-) -> None:
-    # The page first opened reads the cells' record, so it's let finish before the record goes,
-    # or its read is answered not found and the page logs it.
-    says_it_stands(code_page, "live")
-    grove_written_now(repos_daemon)
-    home = code_page.locator(f'#open a[href="../{CELL_HOME}"]')
-    expect(home, "the record didn't link the cell home").to_contain_text("E2ZIAQ", timeout=PACE_MS)
-    # A site whose every cell has its page there says so as a pattern, keeping no record.
-    documents = tmp_path / "documents"
-    (documents / CELLS_SITE / "homes.json").unlink()
-    pattern = sites_homing_cells([{"kind": "cell", "address": "#cell={name}"}])
-    (documents / "rows.json").write_text(json.dumps(pattern))
-    code_page.reload()
-    says_it_stands(code_page, "live")
-    grove_written_now(repos_daemon)
-    expect(home, "the pattern didn't link the cell home").to_contain_text("E2ZIAQ", timeout=PACE_MS)
-
-
-def test_a_cell_that_starts_once_code_is_open_links_to_its_home(
-    code_page: Page, repos_daemon: StandIn, mycelium_node: StandIn, tmp_path: Path
-) -> None:
-    says_it_stands(code_page, "live")
-    grove_written_now(repos_daemon)
-    expect(code_page.locator(f'#open a[href="../{CELL_HOME}"]')).to_contain_text(
-        "E2ZIAQ", timeout=PACE_MS
-    )
-    started: dict[str, object] = {
-        "key": "cell:Q3NEWS",
-        "name": "Q3NEWS",
-        "cwd": "/home/ada/trees/grove/modules",
-        "title": "Weigh the grove",
-        "standing": "moving",
-        "networks": ["repo.core"],
-    }
-    mycelium_node.tell("cell", changed=[started])
-    # The cell is drawn before its site lists it, so the ask its start brings finds no home.
-    expect(code_page.locator("#open"), "the cell that started wasn't drawn").to_contain_text(
-        "Q3NEWS", timeout=PACE_MS
-    )
-    things = [
-        {"kind": "cell", "key": key, "name": key, "address": f"{CELLS_SITE}#cell={key}"}
-        for key in ("E2ZIAQ", "Q3NEWS")
-    ]
-    (tmp_path / "documents" / CELLS_SITE / "homes.json").write_text(json.dumps({"things": things}))
-    home = code_page.locator(f'#open a[href="../{CELLS_SITE}#cell=Q3NEWS"]')
-    # Code asks again 2 s after, then 4 s and 8 s, so the link lands within the third wait.
-    expect(home, "a cell that started later wasn't linked home").to_contain_text(
-        "Q3NEWS", timeout=ASKED_AGAIN_MS
-    )
-
-
-def test_a_repos_daemon_that_stops_is_said_broken_then_live(
-    code_page: Page, repos_daemon: StandIn
-) -> None:
-    says_it_stands(code_page, "live")
-    repos_daemon.leave()
-    says_it_stands(code_page, "broken")
-    # What the daemon holds moves while it's away, so only reading it again shows it.
-    repos_daemon.tell("repository", gone=["repository:local:~/src/notes"])
-    repos_daemon.start()
-    says_it_stands(code_page, "live", BACK_MS)
-    expect(row(code_page, "local:~/src/notes"), "Code didn't read the daemon again").to_have_count(
-        0, timeout=PACE_MS
-    )
-    expect(row(code_page, "github:owl/core"), "core wasn't drawn again").to_be_visible()
-    expect(code_page.locator("#n-every"), "the count didn't follow").to_have_text("1")
-
-
-def test_a_sites_server_that_goes_is_said_stale(code_opened: Opened, code_served: Served) -> None:
-    code_page = code_opened.page
-    says_it_stands(code_page, "live")
-    _, server = code_served
-    code_opened.loses(server)
-    says_it_stands(code_page, "stale")
-
-
-def test_ages_move_on_while_nothing_is_written(
-    browser: Browser, code_served: Served, repos_daemon: StandIn
-) -> None:
-    root, _ = code_served
-    # Two hours on from mid-morning stay within the day, so only the ages may change.
-    at = "2026-11-17T10:00:00Z"
-    context, page, logged = clocked(browser, root, at)
-    try:
-        repos_daemon.tell(
-            "repository", changed=[{"key": "repository:github:owl/core", "written_at": at}]
-        )
-        grove_written_now(repos_daemon, at)
-        when = row(page, "github:owl/core").locator(".when")
-        expect(when, "a repository written now wasn't said so").to_have_text("1m", timeout=PACE_MS)
-        trees = page.locator("#open .tree")
-        expect(trees.first, "core's drawer drew no tree to step into").to_be_visible(
-            timeout=PACE_MS
-        )
-        # A tree stepped into holds focus. Marking the element itself shows the minute told its
-        # age in place: a redraw would focus a new element, the same tree drawn again.
-        stepped_in = page.locator('#open .tree[aria-current="true"]')
-        page.locator(".page-head button.help").click()
-        listed(page, "Return").focus()
-        page.keyboard.press("Enter")
-        expect(stepped_in, "Return didn't step into the tree").to_be_focused()
-        # A draw still owed when the tree is marked lands in the fast-forward and draws the tree
-        # anew, ages and all, which reads as the minute redrawing it. So the feeds' last answers
-        # are let draw first, the cell's home and core's use, then every paced draw they owe.
-        expect(
-            page.locator(f'#open a[href="../{CELL_HOME}"]'), "the cell's home wasn't linked"
-        ).to_be_visible(timeout=PACE_MS)
-        expect(row(page, "github:owl/core"), "what works in core wasn't said").to_contain_text(
-            "of memory", timeout=PACE_MS
-        )
-        page.clock.run_for(SETTLED_MS)
-        expect(stepped_in, "the draws owed took focus off the tree").to_be_focused()
-        stepped_in.evaluate("tree => { tree.kept = true; }")
-        page.clock.fast_forward("02:00:00")
-        expect(when, "an age stood still while nothing was written").to_have_text(
-            "2h", timeout=PACE_MS
-        )
-        expect(stepped_in.locator(".when"), "a tree's age stood still").to_have_text("2h")
-        expect(stepped_in, "telling the ages again took focus away").to_be_focused()
-        kept = page.evaluate("() => document.activeElement?.kept === true")
-        assert kept, "the minute drew the focused tree again rather than telling its age"
-        assert noise(logged) == [], f"Code logged while its ages moved on: {noise(logged)}"
-    finally:
-        context.close()
-
-
-def test_the_day_turning_makes_todays_growth_yesterdays(
-    browser: Browser, code_served: Served, repos_daemon: StandIn
-) -> None:
-    root, _ = code_served
-    at = "2026-11-17T23:30:00Z"
-    context, page, logged = clocked(browser, root, at)
-    try:
-        grove_written_now(repos_daemon, at)
-        growing = page.locator("#n-growing")
-        expect(growing, "a tree written now grew nothing").to_have_text("1", timeout=PACE_MS)
-        page.clock.fast_forward("01:00:00")
-        expect(growing, "yesterday's tree still grew today").to_have_text("0", timeout=PACE_MS)
-        assert noise(logged) == [], f"Code logged as the day turned: {noise(logged)}"
-    finally:
-        context.close()
-
-
-def test_stepping_the_cursor_moves_no_row(code_page: Page) -> None:
-    says_it_stands(code_page, "live")
-    rows = code_page.locator("#list .row")
-    expect(rows, "Code drew no rows to step through").to_have_count(2)
-    rows.first.click()
-    # Where each row stands and how tall it is: the cursor moving must change neither.
-    boxes = (
-        "() => [...document.querySelectorAll('#list .row')]"
-        ".map(each => [each.offsetTop, each.offsetHeight])"
-    )
-    before = code_page.evaluate(boxes)
-    code_page.keyboard.press("j")
-    expect(rows.nth(1), "j didn't step to the next row").to_have_attribute("aria-selected", "true")
-    expect(rows.nth(1).locator(".row-keys"), "the cursor's keys weren't shown").to_be_visible()
-    assert code_page.evaluate(boxes) == before, "stepping the cursor moved the rows"
-
-
-def test_stepping_through_the_trees_moves_no_tree(code_page: Page, repos_daemon: StandIn) -> None:
-    says_it_stands(code_page, "live")
-    for path in ["grove", "old"]:
-        repos_daemon.tell(
-            "tree", changed=[{"key": f"tree:/home/ada/trees/{path}", "written_at": now()}]
-        )
-    trees = code_page.locator("#open .tree")
-    expect(trees, "core's drawer didn't draw both trees open").to_have_count(2, timeout=PACE_MS)
-    row(code_page, "github:owl/core").click()
-    boxes = (
-        "() => [...document.querySelectorAll('#open .tree')]"
-        ".map(each => [each.offsetTop, each.offsetHeight])"
-    )
-    before = code_page.evaluate(boxes)
-    code_page.keyboard.press("Enter")
-    stepped_in = code_page.locator('#open .tree[aria-current="true"]')
-    expect(stepped_in, "Return didn't step into the first tree").to_be_focused()
-    expect(code_page.locator(".drawer-keys"), "the trees' keys weren't shown").to_be_visible()
-    assert code_page.evaluate(boxes) == before, "stepping in moved the trees"
-    code_page.keyboard.press("j")
-    expect(trees.nth(1), "j didn't step to the next tree").to_have_attribute("aria-current", "true")
-    assert code_page.evaluate(boxes) == before, "stepping through the trees moved them"
-
-
-def test_a_phone_shows_the_trees_keys_at_the_foot_of_the_window(
-    code_page: Page, repos_daemon: StandIn
-) -> None:
-    says_it_stands(code_page, "live")
-    code_page.set_viewport_size({"width": 390, "height": SHORT_PHONE})
-    for path in ["grove", "old"]:
-        repos_daemon.tell(
-            "tree", changed=[{"key": f"tree:/home/ada/trees/{path}", "written_at": now()}]
-        )
-    expect(code_page.locator("#open .tree"), "core's trees weren't drawn open").to_have_count(
-        2, timeout=PACE_MS
-    )
-    row(code_page, "github:owl/core").click()
-    code_page.keyboard.press("Enter")
-    stepped_in = code_page.locator('#open .tree[aria-current="true"]')
-    expect(stepped_in, "Return didn't step into the first tree").to_be_focused()
-    # The drawer's head at the window's top, so its foot lies below the window.
-    drawer = code_page.locator(".drawer")
-    code_page.evaluate(
-        "() => scrollTo(0, document.querySelector('.drawer').getBoundingClientRect().top + scrollY)"
-    )
-    box = drawer.bounding_box()
-    assert box is not None, "the drawer wasn't drawn"
-    assert box["height"] > SHORT_PHONE, "the drawer fit the window, proving nothing"
-    line = code_page.locator(".drawer-keys").bounding_box()
-    assert line is not None, "the trees' keys weren't drawn"
-    foot = line["y"] + line["height"]
-    assert foot <= SHORT_PHONE + 1, f"the trees' keys sat below the window, at {line}"
-    assert foot >= SHORT_PHONE - 1, f"the trees' keys sat above the window's foot, at {line}"
-
-
-def test_a_redraw_keeps_focus_where_it_was(code_page: Page, repos_daemon: StandIn) -> None:
-    says_it_stands(code_page, "live")
-    every = code_page.locator('#lede a[data-place="every"]')
-    every.focus()
-    # A tree written now makes core grow, which the lede says again around the link.
-    grove_written_now(repos_daemon)
-    expect(code_page.locator("#lede"), "the lede wasn't said again").to_contain_text(
-        "1 growing", timeout=PACE_MS
-    )
-    expect(every, "the lede said again lost the link focused in it").to_be_focused()
-
-
-def redrawn_drawer(code_page: Page, repos_daemon: StandIn) -> None:
-    """Write the grove tree again, and wait for the drawer to be drawn anew for it."""
-    code_page.evaluate("() => { document.querySelector('#open .tree').dataset.before = ''; }")
-    grove_written_now(repos_daemon)
-    code_page.wait_for_function(
-        "() => document.querySelector('#open [data-before]') === null", timeout=PACE_MS
-    )
-
-
-def test_a_redraw_keeps_focus_on_a_link_in_a_tree(code_page: Page, repos_daemon: StandIn) -> None:
-    says_it_stands(code_page, "live")
-    grove_written_now(repos_daemon)
-    home = code_page.locator(f'#open a[href="../{CELL_HOME}"]').first
-    expect(home, "the cell's home wasn't linked").to_contain_text("E2ZIAQ", timeout=PACE_MS)
-    row(code_page, "github:owl/core").click()
-    code_page.keyboard.press("Enter")
-    expect(code_page.locator('#open .tree[aria-current="true"]')).to_be_focused()
-    home.focus()
-    redrawn_drawer(code_page, repos_daemon)
-    expect(home, "a redraw took focus off the link to the tree").to_be_focused()
-
-
-def test_focus_stays_in_the_drawer_when_the_tree_holding_it_goes(
-    code_page: Page, repos_daemon: StandIn
-) -> None:
-    says_it_stands(code_page, "live")
-    grove_written_now(repos_daemon)
-    home = code_page.locator(f'#open a[href="../{CELL_HOME}"]').first
-    expect(home, "the cell's home wasn't linked").to_contain_text("E2ZIAQ", timeout=PACE_MS)
-    row(code_page, "github:owl/core").click()
-    code_page.keyboard.press("Enter")
-    expect(code_page, "the address didn't name the tree stepped into").to_have_url(
-        re.compile("#tree=")
-    )
-    home.focus()
-    repos_daemon.tell("tree", gone=["tree:/home/ada/trees/grove"])
-    expect(home, "the tree stayed in the drawer").to_have_count(0, timeout=PACE_MS)
-    held = code_page.evaluate("() => document.activeElement.closest('.drawer') !== null")
-    assert held, "focus fell out of the drawer with the tree that held it"
-    expect(code_page, "the address still named the tree gone").not_to_have_url(re.compile("#tree="))
+    expect(core, "Return on the list's Return didn't open the row").to_have_class(OPEN)
+    expect(code_page.locator("#outline"), "the row opened lost the keys").to_be_focused()
 
 
 def test_tab_reaches_the_keys_in_the_list_of_keys_once(code_page: Page) -> None:
-    says_it_stands(code_page, "live")
-    code_page.locator(".page-head button.help").click()
+    """The keys the list offers are one stop for Tab, stepped by the arrows, Home and End."""
+    code_page.locator(".page-head button.way-keys").click()
     keys = code_page.locator("#keys dt [role=button]")
-    expect(keys, "the list's keys weren't made pressable").to_have_count(12)
-    on_map = code_page.locator("#keys dl.on-map kbd")
-    expect(on_map, "the list no longer names the map's own keys").to_have_count(3)
-    told = code_page.locator("#keys dl.on-map [role=button]")
-    expect(told, "a key that acts only on the map was offered to a tap").to_have_count(0)
-    # The repositories' cursor stands on its first row, so a key that let End through to them
-    # would move it.
-    rows = code_page.locator("#list .row")
-    expect(rows, "the list didn't draw both repositories").to_have_count(2)
-    chosen = code_page.locator('#list .row[aria-selected="true"]')
-    expect(chosen, "the list's cursor didn't stand on its first row").to_have_attribute(
-        "data-key", rows.first.get_attribute("data-key") or ""
+    expect(keys, "the list's keys weren't made pressable").to_have_text(
+        ["j", "k", "g", "G", "Return", "-", "/", "o", "r", "w", "m", "y"]
+    )
+    told = code_page.locator("#keys dt kbd:not([role=button])")
+    expect(told, "a key that only names one was offered to a tap").to_have_text(["Esc", "?", "F1"])
+    # The outline's cursor stands on its first row, so a key that let End through to it would
+    # move it.
+    here = cursor(code_page)
+    expect(here, "the cursor didn't stand on the first row").to_have_attribute(
+        "data-id", named("repository", CORE)
     )
     keys.first.focus()
     code_page.keyboard.press("ArrowRight")
     expect(keys.nth(1), "the right arrow didn't move to the next key").to_be_focused()
     code_page.keyboard.press("End")
     expect(keys.last, "End didn't move to the last key").to_be_focused()
-    first = rows.first.get_attribute("data-key") or ""
-    expect(chosen, "End on a key moved the list's cursor too").to_have_attribute("data-key", first)
+    expect(here, "End on a key moved the outline's cursor too").to_have_attribute(
+        "data-id", named("repository", CORE)
+    )
     keys.nth(2).focus()
     code_page.keyboard.press("Home")
     expect(keys.first, "Home didn't move to the first key").to_be_focused()
@@ -768,13 +1133,481 @@ def test_tab_reaches_the_keys_in_the_list_of_keys_once(code_page: Page) -> None:
     expect(keys.nth(1), "Tab back didn't come to the key last left").to_be_focused()
 
 
-# Every shift of the page the reader didn't cause, from its first paint on.
+def test_the_ways_home_and_to_the_keys_stand_on_the_marks_line_with_no_strip_over_the_page(
+    code_page: Page,
+) -> None:
+    """The head's two ways out are words at the end of the mark's line, and no strip is drawn."""
+    crest = code_page.locator(".page-head > .crest-line")
+    home, keys = crest.locator("a.way-home"), crest.locator("button.way-keys")
+    expect(home, "the mark's line holds no way home").to_have_text("Your Sites")
+    expect(home, "the way home doesn't lead to the sites' root").to_have_attribute("href", "../")
+    expect(keys, "the mark's line holds no Keys").to_have_text("Keys ?")
+    expect(keys.locator("kbd"), "Keys doesn't wear its key").to_have_text("?")
+    expect(crest.locator(".crest-mark svg"), "the line holds no mark").to_be_visible()
+    held = crest.bounding_box()
+    assert held is not None, "the mark's line wasn't drawn"
+    for name, way in (("the way home", home), ("Keys", keys)):
+        box = way.bounding_box()
+        assert box is not None, f"{name} wasn't drawn"
+        assert box["y"] >= held["y"] - 1, f"{name} starts above the mark's line: {box} in {held}"
+        foot = box["y"] + box["height"]
+        assert foot <= held["y"] + held["height"] + 1, f"{name} runs under the mark's line: {box}"
+    expect(code_page.locator("nav.sites-strip"), "a strip is drawn over the page").to_have_count(0)
+    expect(
+        code_page.locator(".page-head .eyebrow, .page-head .lede, .page-head .standing"),
+        "the head still draws an eyebrow, a lede or a standing line",
+    ).to_have_count(0)
+
+
+def test_a_tree_written_now_puts_its_repository_in_leaf(
+    code_page: Page, repos_daemon: StandIn
+) -> None:
+    """A tree written now gives its repository's crown a leaf and lists the tree out of its fold."""
+    core = repository(code_page, CORE)
+    crown = line(core).locator(".crown")
+    expect(crown, "a crown with no tree written this week stood in leaf").not_to_have_class(
+        re.compile(r"\bgrows\b")
+    )
+    grove_written_now(repos_daemon)
+    expect(crown, "a tree written now left the crown bare").to_have_class(
+        re.compile(r"\bgrows\b"), timeout=PACE_MS
+    )
+    expect(crown.locator(".leaf.today"), "the crown drew no leaf for the tree").to_have_count(1)
+    opens(core, "core")
+    grove = tree(code_page, GROVE)
+    expect(grove, "the tree written now stayed behind the resting fold").to_have_class(
+        re.compile(r"\btoday\b")
+    )
+    expect(
+        line(grove).get_by_role("img"), "the tree's leaf didn't say its season"
+    ).to_have_attribute("aria-label", "written today")
+    expect(line(row(code_page, *RESTING_TREES)), "the fold still counted it").to_contain_text(
+        "1 tree resting"
+    )
+
+
+def test_a_repository_written_now_leaves_the_fold_for_a_row_of_its_own(
+    code_page: Page, repos_daemon: StandIn
+) -> None:
+    """A repository at rest that is written becomes active: a row of its own, and no fold left."""
+    repos_daemon.tell("repository", changed=[{"key": f"repository:{NOTES}", "written_at": now()}])
+    notes = repository(code_page, NOTES)
+    expect(notes, "notes, written now, got no row").to_be_visible(timeout=PACE_MS)
+    expect(notes, "notes was still drawn as resting").not_to_have_class(re.compile(r"\bresting\b"))
+    expect(line(notes).locator(".says"), "notes didn't say it was written").to_contain_text(
+        "written this week"
+    )
+    expect(row(code_page, *AT_REST), "a fold stood with nothing at rest").to_have_count(0)
+
+
+def test_a_repository_that_goes_leaves_the_outline(code_page: Page, repos_daemon: StandIn) -> None:
+    """A repository the daemon no longer holds is drawn no more, and the others stay."""
+    line(row(code_page, *AT_REST)).click()
+    notes = repository(code_page, NOTES)
+    expect(notes, "Code drew no row for notes").to_be_visible()
+    repos_daemon.tell("repository", gone=[f"repository:{NOTES}"])
+    expect(notes, "the gone repository was still drawn").to_have_count(0, timeout=PACE_MS)
+    expect(row(code_page, *AT_REST), "the fold stayed with nothing at rest").to_have_count(0)
+    expect(repository(code_page, CORE), "the one left went too").to_be_visible()
+
+
+def test_a_repositorys_weight_and_due_upkeep_are_said(code_page: Page) -> None:
+    """A repository's row says its upkeep is due, and opened, its facts say what it weighs."""
+    core = repository(code_page, CORE)
+    # Only core's checkout weighs anything, reckoned from one folder, and git
+    # would gather it now.
+    expect(line(core).locator(".says"), "core's due upkeep wasn't said").to_contain_text(
+        "upkeep due"
+    )
+    opens(core, "core")
+    expect(core.locator(":scope > .in > .fact"), "core's facts didn't say why").to_contain_text(
+        "about 2.5 GB in git: 7,168 loose, 11 packs; git's upkeep is due"
+    )
+
+
+def test_what_works_in_a_repository_is_said(code_page: Page, repos_daemon: StandIn) -> None:
+    """The facts of a repository and of a tree say what works in each, and a quiet one's none."""
+    # Three of Ada's processes work in core, one in its checkout and two in the grove, and
+    # nothing works in notes, whose facts stay quiet.
+    grove = opened_to(code_page, repos_daemon, "tree")
+    core = repository(code_page, CORE)
+    expect(core.locator(":scope > .in > .fact"), "what works in core wasn't said").to_contain_text(
+        "40% of a core, 1.3 GB of memory"
+    )
+    expect(grove.locator(":scope > .deep > .fact"), "the grove's use wasn't said").to_contain_text(
+        "2 processes: 30% of a core, 1.0 GB of memory"
+    )
+    line(row(code_page, *AT_REST)).click()
+    notes = opens(repository(code_page, NOTES), "notes")
+    facts = notes.locator(":scope > .in > .fact")
+    expect(facts, "notes opened with no facts").to_contain_text("~/src/notes")
+    expect(facts, "notes said a use").not_to_contain_text("memory")
+
+
+def test_a_checkout_a_cell_works_in_is_a_row_opened_to_its_weight_and_use(
+    code_page: Page, mycelium_node: StandIn
+) -> None:
+    """A checkout a cell works in is a row of its own, opened to the cell, its weight and use."""
+    started: dict[str, object] = {
+        "key": "cell:K7TRNK",
+        "name": "K7TRNK",
+        "cwd": CHECKOUT,
+        "title": "Mind the trunk",
+        "standing": "moving",
+        "networks": ["repo.core"],
+    }
+    mycelium_node.tell("cell", changed=[started])
+    core = opens(repository(code_page, CORE), "core")
+    checkout = row(code_page, "checkout", CHECKOUT)
+    expect(checkout, "the checkout a cell works in got no row").to_be_visible(timeout=PACE_MS)
+    expect(
+        line(checkout).locator(".what"), "the checkout's row didn't say its folder"
+    ).to_have_text("~/src/core")
+    expect(
+        line(checkout).locator(".says"), "the checkout's row didn't say its branch"
+    ).to_have_text("on main")
+    expect(
+        core.locator(":scope > .in > .fact"), "core's facts said its checkout too"
+    ).not_to_contain_text("~/src/core")
+    opens(checkout, "the checkout")
+    expect(checkout.locator(".cell"), "the checkout didn't hold its cell").to_contain_text("K7TRNK")
+    facts = checkout.locator(":scope > .deep > .fact")
+    expect(facts, "the checkout's weight wasn't said").to_contain_text(
+        "about 2.5 GB in git: 7,168 loose, 11 packs; git's upkeep is due"
+    )
+    expect(facts, "the checkout's use wasn't said").to_contain_text(
+        "1 process: 10% of a core, 300 MB of memory"
+    )
+
+
+def test_a_cell_at_work_is_drawn_in_its_tree(code_page: Page, repos_daemon: StandIn) -> None:
+    """A cell at work is counted on its tree's row and, the tree opened, is a row inside it."""
+    grove = opened_to(code_page, repos_daemon, "tree")
+    expect(line(grove).locator(".says"), "the grove didn't count its cell").to_contain_text(
+        "1 cell at work"
+    )
+    at_work = cell(code_page, CELL)
+    expect(at_work, "the cell wasn't a row inside its tree").to_have_attribute("aria-level", "3")
+    expect(line(at_work).locator(".what"), "the cell's row didn't name it").to_have_text(CELL)
+    expect(line(at_work).locator(".says"), "the cell's row didn't say its title").to_have_text(
+        "Draw the grove"
+    )
+    opens(at_work, "the cell")
+    expect(
+        at_work.locator(":scope > .deep > .fact"), "the cell's facts weren't said"
+    ).to_contain_text("moving · in ~/trees/grove/modules")
+
+
+def cell_home(page: Page, name: str = CELL) -> Locator:
+    """Find the line of the cell `name`'s row in the grove where it links to the cell's home."""
+    return line(cell(page, name)).and_(page.locator(f'a[href="../{CELLS_SITE}#cell={name}"]'))
+
+
+def test_a_cell_at_work_links_to_its_home_on_the_map(
+    code_page: Page, repos_daemon: StandIn
+) -> None:
+    """A cell's row is a link to its home on the site that claims cells."""
+    opened_to(code_page, repos_daemon, "tree")
+    expect(cell_home(code_page), "the cell at work wasn't linked to its home").to_contain_text(
+        CELL, timeout=PACE_MS
+    )
+
+
+def test_a_home_without_its_rows_has_cells_linked_by_its_record(
+    code_opened: Opened, repos_daemon: StandIn, tmp_path: Path
+) -> None:
+    """Where the home lists no rows apart, its record's cells row links a cell home."""
+    # A home from before it listed its rows apart keeps every row in its record.
+    documents = tmp_path / "documents"
+    (documents / "rows.json").unlink()
+    (documents / "sites.json").write_text(json.dumps(SITES))
+    code_opened.expecting("the server responded with a status of 404")
+    code_page = code_opened.page
+    code_page.reload()
+    reads_whole(code_page)
+    opened_to(code_page, repos_daemon, "tree")
+    expect(cell_home(code_page), "a record's cells row didn't link the cell home").to_contain_text(
+        CELL, timeout=PACE_MS
+    )
+
+
+def test_a_cell_is_linked_home_by_its_sites_pattern(
+    code_page: Page, repos_daemon: StandIn, tmp_path: Path
+) -> None:
+    """A site that says its cells' homes as a pattern, keeping no record, links a cell home."""
+    # The page first opened reads the cells' record, so it's let finish before the record goes,
+    # or its read is answered not found and the page logs it.
+    opened_to(code_page, repos_daemon, "tree")
+    home = cell_home(code_page)
+    expect(home, "the record didn't link the cell home").to_contain_text(CELL, timeout=PACE_MS)
+    # A site whose every cell has its page there says so as a pattern, keeping no record.
+    documents = tmp_path / "documents"
+    (documents / CELLS_SITE / "homes.json").unlink()
+    pattern = sites_homing_cells([{"kind": "cell", "address": "#cell={name}"}])
+    (documents / "rows.json").write_text(json.dumps(pattern))
+    # The address names the grove, so the reload opens it again.
+    code_page.reload()
+    says_it_stands(code_page, "live")
+    expect(home, "the pattern didn't link the cell home").to_contain_text(CELL, timeout=PACE_MS)
+
+
+def test_a_cell_that_starts_once_code_is_open_links_to_its_home(
+    code_page: Page, repos_daemon: StandIn, mycelium_node: StandIn, tmp_path: Path
+) -> None:
+    """A cell started later is drawn at once and linked home once its site lists it."""
+    grove = opened_to(code_page, repos_daemon, "tree")
+    expect(cell_home(code_page), "the cell at work wasn't linked home").to_contain_text(
+        CELL, timeout=PACE_MS
+    )
+    started: dict[str, object] = {
+        "key": "cell:Q3NEWS",
+        "name": "Q3NEWS",
+        "cwd": f"{GROVE}/modules",
+        "title": "Weigh the grove",
+        "standing": "moving",
+        "networks": ["repo.core"],
+    }
+    mycelium_node.tell("cell", changed=[started])
+    # The cell is drawn before its site lists it, so the ask its start brings finds no home,
+    # and its row is pressed rather than followed.
+    later = cell(code_page, "Q3NEWS")
+    expect(later, "the cell that started wasn't drawn").to_be_visible(timeout=PACE_MS)
+    expect(line(grove).locator(".says"), "the grove didn't count both cells").to_contain_text(
+        "2 cells at work"
+    )
+    things = [
+        {"kind": "cell", "key": key, "name": key, "address": f"{CELLS_SITE}#cell={key}"}
+        for key in (CELL, "Q3NEWS")
+    ]
+    (tmp_path / "documents" / CELLS_SITE / "homes.json").write_text(json.dumps({"things": things}))
+    # Code asks again 2 s after, then 4 s and 8 s, so the link lands within the third wait.
+    expect(
+        cell_home(code_page, "Q3NEWS"), "a cell that started later wasn't linked home"
+    ).to_contain_text("Q3NEWS", timeout=ASKED_AGAIN_MS)
+
+
+def test_a_cell_joining_two_repositories_is_said_on_their_facts(
+    code_page: Page, repos_daemon: StandIn, mycelium_node: StandIn
+) -> None:
+    """A cell working across two repositories is said, and linked, on the facts of what's open."""
+    grove = opened_to(code_page, repos_daemon, "tree")
+    core = repository(code_page, CORE)
+    facts = core.locator(":scope > .in > .fact")
+    # The one cell the stand-in holds names only its own repository, which joins nothing.
+    expect(facts, "core was said joined with nothing joining it").not_to_contain_text("joined")
+    spanning(mycelium_node)
+    expect(facts, "the join wasn't said on core's facts").to_contain_text(
+        "joined to notes by 1 cell", timeout=PACE_MS
+    )
+    expect(facts.locator("a", has_text="notes"), "notes wasn't linked home").to_have_attribute(
+        "href", "#repo=notes"
+    )
+    tying = opens(cell(code_page, "W9TIES"), "the cell joining the two")
+    led = tying.locator(":scope > .deep > .fact")
+    expect(led, "the cell didn't say where else it works").to_contain_text("also at work in notes")
+    expect(
+        led.locator("a", has_text="notes"), "the cell didn't lead on to notes"
+    ).to_have_attribute("href", "#repo=notes")
+    expect(grove, "the grove, holding the cell, was shut").to_have_class(OPEN)
+
+
+def test_a_link_to_a_joined_repository_opens_it_in_the_outline(
+    code_page: Page, mycelium_node: StandIn
+) -> None:
+    """Following a facts line's link to a repository opens it in place, from behind its fold."""
+    spanning(mycelium_node)
+    core = opens(repository(code_page, CORE), "core")
+    joined = core.locator(":scope > .in > .fact a", has_text="notes")
+    expect(joined, "the join wasn't linked on core's facts").to_be_visible(timeout=PACE_MS)
+    joined.click()
+    notes = repository(code_page, NOTES)
+    expect(notes, "the link didn't open notes").to_have_class(DEEPEST, timeout=PACE_MS)
+    expect(core, "core stayed open beside notes").not_to_have_class(OPEN)
+    expect(cursor(code_page), "the link left the cursor off notes").to_have_attribute(
+        "data-id", named("repository", NOTES)
+    )
+    expect(code_page, "the address didn't name notes").to_have_url(NOTES_ADDRESS)
+
+
+def test_a_repos_daemon_that_stops_is_said_broken_then_live(
+    code_page: Page, repos_daemon: StandIn
+) -> None:
+    """A daemon gone is said broken with the outline kept, and read again once it's back."""
+    core = opens(repository(code_page, CORE), "core")
+    repos_daemon.leave()
+    says_it_stands(code_page, "broken")
+    expect(core, "the outline shut what was open when its daemon went").to_have_class(OPEN)
+    # What the daemon holds moves while it's away, so only reading it again shows it.
+    repos_daemon.tell("repository", gone=[f"repository:{NOTES}"])
+    repos_daemon.start()
+    says_it_stands(code_page, "live", BACK_MS)
+    expect(row(code_page, *AT_REST), "Code didn't read the daemon again").to_have_count(
+        0, timeout=PACE_MS
+    )
+    expect(core, "core wasn't drawn again, open as it was").to_have_class(OPEN)
+
+
+def test_a_sites_server_that_goes_is_said_stale(code_opened: Opened, code_served: Served) -> None:
+    """Once the sites' server is gone the foot says the page is stale, its outline kept."""
+    code_page = code_opened.page
+    reads_whole(code_page)
+    _, server = code_served
+    code_opened.loses(server)
+    says_it_stands(code_page, "stale")
+    expect(code_page.locator("#asof"), "the foot didn't say why").to_contain_text(
+        "the sites' server can't be reached"
+    )
+    expect(repository(code_page, CORE), "the outline went with the server").to_be_visible()
+
+
+def test_ages_move_on_while_nothing_is_written(
+    browser: Browser, code_served: Served, repos_daemon: StandIn
+) -> None:
+    """Each minute tells every age again in place, drawing nothing anew under the reader."""
+    root, _ = code_served
+    # Two hours on from mid-morning stay within the day, so only the ages may change.
+    at = "2026-11-17T10:00:00Z"
+    context, page, logged = clocked(browser, root, at)
+    try:
+        repos_daemon.tell("repository", changed=[{"key": f"repository:{CORE}", "written_at": at}])
+        grove_written_now(repos_daemon, at)
+        core = repository(page, CORE)
+        when = line(core).locator(".when")
+        expect(when, "a repository written now wasn't said so").to_have_text("1m", timeout=PACE_MS)
+        opens(core, "core")
+        grove = opens(tree(page, GROVE), "the grove")
+        # A draw still owed when the tree is marked lands in the fast-forward and draws the tree
+        # anew, ages and all, which reads as the minute redrawing it. So the feeds' last answers
+        # are let draw first, the cell's home and the grove's use, then every paced draw they owe.
+        expect(cell_home(page), "the cell's home wasn't linked").to_be_visible(timeout=PACE_MS)
+        expect(
+            grove.locator(":scope > .deep > .fact"), "the grove's use wasn't said"
+        ).to_contain_text("of memory", timeout=PACE_MS)
+        page.clock.run_for(SETTLED_MS)
+        expect(cursor(page), "the draws owed took the cursor off the tree").to_have_attribute(
+            "data-id", named("tree", GROVE)
+        )
+        # Marking the element itself shows the minute told its age in place: a redraw would
+        # draw a new element, the same tree again.
+        grove.evaluate("tree => { tree.kept = true; }")
+        page.clock.fast_forward("02:00:00")
+        expect(when, "an age stood still while nothing was written").to_have_text(
+            "2h", timeout=PACE_MS
+        )
+        expect(line(grove).locator(".when"), "a tree's age stood still").to_have_text("2h")
+        assert grove.evaluate("tree => tree.kept === true"), (
+            "the minute drew the open tree again rather than telling its age"
+        )
+        expect(cursor(page), "telling the ages again moved the cursor").to_have_attribute(
+            "data-id", named("tree", GROVE)
+        )
+        expect(page.locator("#outline"), "telling the ages again took the keys").to_be_focused()
+        assert noise(logged) == [], f"Code logged while its ages moved on: {noise(logged)}"
+    finally:
+        context.close()
+
+
+def test_the_day_turning_makes_todays_tree_this_weeks(
+    browser: Browser, code_served: Served, repos_daemon: StandIn
+) -> None:
+    """Once midnight passes, a tree written before it is drawn as this week's, not today's."""
+    root, _ = code_served
+    at = "2026-11-17T23:30:00Z"
+    context, page, logged = clocked(browser, root, at)
+    try:
+        grove_written_now(repos_daemon, at)
+        core = repository(page, CORE)
+        leaves = line(core).locator(".crown .leaf")
+        expect(leaves, "a tree written now gave the crown no leaf").to_have_class(
+            "leaf today", timeout=PACE_MS
+        )
+        opens(core, "core")
+        grove = tree(page, GROVE)
+        expect(grove, "a tree written now wasn't today's").to_have_class(re.compile(r"\btoday\b"))
+        page.clock.fast_forward("01:00:00")
+        expect(leaves, "yesterday's tree was still today's leaf").to_have_class(
+            "leaf week", timeout=PACE_MS
+        )
+        expect(grove, "yesterday's tree was still today's").to_have_class(re.compile(r"\bweek\b"))
+        expect(core, "the day turning shut what was open").to_have_class(OPEN)
+        assert noise(logged) == [], f"Code logged as the day turned: {noise(logged)}"
+    finally:
+        context.close()
+
+
+def test_a_redraw_keeps_focus_on_the_same_link_of_two_alike(
+    code_page: Page, repos_daemon: StandIn
+) -> None:
+    """Focus on a link in a tree's facts comes back to it, not to the row that leads there too."""
+    grove = opened_to(code_page, repos_daemon, "tree")
+    # The change's own row leads to the same place and is drawn first, so focus coming back
+    # by where a link leads alone would land there.
+    alike = code_page.locator(f'#outline a[href="{PULL}"]')
+    expect(alike.first, "the change's row didn't lead where the tree's link does").to_have_class(
+        "kid"
+    )
+    link = grove.locator(f':scope > .deep > .fact a[href="{PULL}"]')
+    link.focus()
+    redrawn(code_page, repos_daemon)
+    expect(link, "a redraw took focus off the link in the tree's facts").to_be_focused()
+    expect(grove, "the redraw shut the tree").to_have_class(DEEPEST)
+
+
+def test_a_redraw_keeps_focus_on_a_way_out(code_page: Page, repos_daemon: StandIn) -> None:
+    """Focus on a way out of what's open stays on that way through a redraw."""
+    core = opens(repository(code_page, CORE), "core")
+    way = core.locator(':scope > .in > .ways a[data-way="r"]')
+    way.focus()
+    redrawn(code_page, repos_daemon)
+    expect(way, "a redraw took focus off the way out").to_be_focused()
+
+
+def test_an_open_tree_that_goes_hands_what_was_open_back_to_its_repository(
+    code_page: Page, repos_daemon: StandIn
+) -> None:
+    """When the open tree goes, its repository is the deepest again and the keys still step out."""
+    grove = opened_to(code_page, repos_daemon, "tree")
+    core = repository(code_page, CORE)
+    expect(code_page, "the address didn't name the tree opened").to_have_url(GROVE_ADDRESS)
+    grove.locator(f':scope > .deep > .fact a[href="{PULL}"]').focus()
+    repos_daemon.tell("tree", gone=[f"tree:{GROVE}"])
+    expect(grove, "the gone tree stayed in the outline").to_have_count(0, timeout=PACE_MS)
+    expect(core, "core wasn't the deepest once its tree went").to_have_class(DEEPEST)
+    expect(core.locator(":scope > .in > .ways"), "core drew no ways out again").to_have_count(1)
+    expect(cursor(code_page), "the cursor didn't go to the repository").to_have_attribute(
+        "data-id", named("repository", CORE)
+    )
+    expect(code_page, "the address still named the tree gone").to_have_url(CORE_ADDRESS)
+    held = code_page.evaluate("() => document.activeElement.closest('#outline') !== null")
+    assert held, "focus fell out of the outline with the tree that held it"
+    code_page.keyboard.press("-")
+    expect(core, "stepping out didn't shut core").not_to_have_class(OPEN, timeout=PACE_MS)
+    expect(code_page, "the address named something once all was shut").to_have_url(BARE_ADDRESS)
+
+
+# Every shift of the page the reader didn't cause, from its first paint on, and a way to read
+# them that takes in the ones the browser has measured and not yet told of.
 SHIFTS = """globalThis.shifted = 0;
-new PerformanceObserver((list) => {
-  for (const each of list.getEntries()) {
-    globalThis.shifted += each.hadRecentInput ? 0 : each.value;
-  }
-}).observe({ type: "layout-shift", buffered: true });"""
+{
+  const count = (entries) => {
+    for (const each of entries) {
+      globalThis.shifted += each.hadRecentInput ? 0 : each.value;
+    }
+  };
+  const shifts = new PerformanceObserver((list) => count(list.getEntries()));
+  shifts.observe({ type: "layout-shift", buffered: true });
+  globalThis.shiftedSoFar = () => {
+    count(shifts.takeRecords());
+    return globalThis.shifted;
+  };
+}"""
+# How far the page has shifted, read once its faces are in and two frames have passed, since a
+# shift is measured as the frame it happens in is drawn.
+SHIFTED = """async () => {
+  await document.fonts.ready;
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  return globalThis.shiftedSoFar();
+}"""
 
 
 # How a first visit is held, read the way the page sets it: the mark index.html sets and page.ts
@@ -785,7 +1618,7 @@ new PerformanceObserver((list) => {
 HELD = """const heldOf = () => ({
   waits: document.documentElement.classList.contains("waits"),
   opacity: getComputedStyle(document.body).opacity,
-  drawn: document.querySelector("#list .row") !== null,
+  drawn: document.querySelector("#outline [role=treeitem]") !== null,
   at: performance.now(),
 });
 document.addEventListener("DOMContentLoaded", () => {
@@ -798,21 +1631,21 @@ new MutationObserver((_, watching) => {
     watching.disconnect();
   }
 }).observe(document, { attributes: true, attributeFilter: ["class"], subtree: true });"""
+# What the page draws, which a visit that never draws must not hold.
+DRAWN = "#outline [role=treeitem]"
 
 
 @pytest.mark.parametrize("size", SIZES)
 def test_a_first_visit_holds_the_page_still(
     browser: Browser, code_served: Served, size: tuple[int, int]
 ) -> None:
+    """A first visit waits unseen until its repositories draw, then shows without a shift."""
     root, _ = code_served
     width, _ = size
     opened = Opened(browser, f"{root}code/", size, "dark", before=readied(SHIFTS, HELD, CAP_HELD))
 
     def reading(page: Page) -> None:
-        says_it_stands(page, "live")
-        expect(row(page, "github:owl/core"), "a first visit drew no row").to_be_visible()
-        html = page.locator("html")
-        expect(html, "a first visit was never shown").not_to_have_class(WAITS, timeout=PACE_MS)
+        reads_whole(page)
         loaded = page.evaluate("() => globalThis.loaded")
         assert loaded is not None, "a first visit was never read as it loaded"
         assert not loaded["drawn"], "a first visit drew as it loaded, so its hold went unread"
@@ -824,8 +1657,7 @@ def test_a_first_visit_holds_the_page_still(
         assert shown["drawn"], "a first visit was shown before its repositories drew"
         opacity = shown["opacity"]
         assert opacity == SEEN, f"a first visit was at opacity {opacity} once shown"
-        page.wait_for_timeout(1000)
-        shifted = page.evaluate("() => globalThis.shifted")
+        shifted = page.evaluate(SHIFTED)
         assert shifted < STILL, f"a first visit at {width} px shifted {shifted} as it drew"
 
     opened.first(reading)
@@ -835,6 +1667,7 @@ def test_a_first_visit_holds_the_page_still(
 def test_a_tab_while_a_first_visit_waits_shows_it_and_its_ring(
     browser: Browser, code_served: Served
 ) -> None:
+    """The first Tab on a visit held unseen shows it, the skip link focused with its ring."""
     root, _ = code_served
     ready = readied(TABBED, CAP_HELD, silent=True)
     opened = Opened(browser, f"{root}code/", SIZES[-1], "dark", before=ready)
@@ -843,6 +1676,7 @@ def test_a_tab_while_a_first_visit_waits_shows_it_and_its_ring(
 
 
 def test_a_key_while_a_first_visit_waits_shows_it(browser: Browser, code_served: Served) -> None:
+    """A key that moves no focus shows a visit held unseen."""
     root, _ = code_served
     ready = readied(CAP_HELD, silent=True)
     opened = Opened(browser, f"{root}code/", SIZES[-1], "dark", before=ready)
@@ -851,34 +1685,43 @@ def test_a_key_while_a_first_visit_waits_shows_it(browser: Browser, code_served:
 
 
 def test_a_press_while_a_first_visit_waits_shows_it(browser: Browser, code_served: Served) -> None:
+    """A press on the head's sentence, which takes no focus, shows a visit held unseen."""
     root, _ = code_served
     ready = readied(CAP_HELD, silent=True)
     opened = Opened(browser, f"{root}code/", SIZES[-1], "dark", before=ready)
-    opened.first(lambda page: shows_at_a_press(page, "#lede"))
+    opened.first(lambda page: shows_at_a_press(page, ".page-head .purpose"))
     opened.close()
+
+
+# The one control the page holds before any feed draws that acts without leaving it, and
+# whether it has acted: the head's Keys, which opens the list of keys.
+KEYS_CONTROL = ".page-head .way-keys"
+KEYS_OPEN = "() => document.querySelector('#keys').open"
 
 
 def test_the_press_that_shows_a_first_visit_only_shows_it(
     browser: Browser, code_served: Served
 ) -> None:
+    """The press that shows a visit held unseen opens nothing; the next press on Keys does."""
     root, _ = code_served
     ready = readied(CAP_HELD, silent=True)
     opened = Opened(browser, f"{root}code/", SIZES[-1], "dark", before=ready)
-    growing = '[data-place="growing"]'
-    acted = f"() => document.querySelector('{growing}').getAttribute('aria-current') === 'true'"
-    opened.first(lambda page: first_press_only_shows(page, growing, acted))
+    opened.first(lambda page: first_press_only_shows(page, KEYS_CONTROL, KEYS_OPEN))
     opened.close()
 
 
 def test_a_press_with_no_click_that_shows_a_first_visit_lets_a_key_act(
     browser: Browser, code_served: Served
 ) -> None:
+    """A press that makes no click shows the visit and leaves Return on Keys its own."""
     root, _ = code_served
     ready = readied(CAP_HELD, silent=True)
     opened = Opened(browser, f"{root}code/", SIZES[-1], "dark", before=ready)
-    growing = '[data-place="growing"]'
-    acted = f"() => document.querySelector('{growing}').getAttribute('aria-current') === 'true'"
-    opened.first(lambda page: a_press_with_no_click_lets_a_key_act(page, "#lede", growing, acted))
+    opened.first(
+        lambda page: a_press_with_no_click_lets_a_key_act(
+            page, ".page-head .purpose", KEYS_CONTROL, KEYS_OPEN
+        )
+    )
     opened.close()
 
 
@@ -906,6 +1749,7 @@ def holding_all_but(kinds: set[str]) -> Callable[[WebSocketRoute], None]:
 def test_a_deep_link_landing_leaves_a_first_visit_waiting(
     browser: Browser, code_served: Served
 ) -> None:
+    """A deep link's own landing, before every kind has come, doesn't show the visit half drawn."""
     root, _ = code_served
 
     def ready(page: Page) -> None:
@@ -915,13 +1759,16 @@ def test_a_deep_link_landing_leaves_a_first_visit_waiting(
     opened = Opened(browser, f"{root}code/#repo=owl%2Fcore", SIZES[-1], "dark", before=ready)
 
     def reading(page: Page) -> None:
+        core = repository(page, CORE)
+        expect(core, "the deep link's repository never drew").to_be_visible()
+        # Landing opens the repository, puts the cursor on it and brings it into the window,
+        # all the page's own moves.
+        expect(core, "the deep link didn't open its repository").to_have_class(DEEPEST)
+        expect(cursor(page), "the landing left the cursor off core").to_have_attribute(
+            "data-id", named("repository", CORE)
+        )
         expect(
-            row(page, "github:owl/core"), "the deep link's repository never drew"
-        ).to_be_visible()
-        # Landing puts the cursor on the repository and focus on the list, the page's own move.
-        page.wait_for_function("() => document.activeElement?.id === 'list'", timeout=PACE_MS)
-        expect(
-            page.locator("html"), "the page's own landing focus showed a first visit half drawn"
+            page.locator("html"), "the page's own landing showed a first visit half drawn"
         ).to_have_class(WAITS)
 
     opened.first(reading)
@@ -931,12 +1778,13 @@ def test_a_deep_link_landing_leaves_a_first_visit_waiting(
 def test_a_first_visit_whose_feeds_are_silent_is_shown_at_its_cap(
     browser: Browser, code_served: Served
 ) -> None:
+    """A visit whose feeds never answer is shown by site.css's cap, a second on, its mark gone."""
     root, _ = code_served
     ready = readied(HELD, FIRST_SEEN, silent=True)
     opened = Opened(browser, f"{root}code/", SIZES[-1], "dark", before=ready)
 
     def reading(page: Page) -> None:
-        shown_by_its_cap(page, "#list .row", "with its feeds silent")
+        shown_by_its_cap(page, DRAWN, "with its feeds silent")
         # Shown, the mark is gone too, so what reads it reads the page as it is.
         expect(page.locator("html"), "a first visit kept its mark once shown").not_to_have_class(
             WAITS, timeout=CAPPED_MS
@@ -949,295 +1797,196 @@ def test_a_first_visit_whose_feeds_are_silent_is_shown_at_its_cap(
 def test_a_first_visit_whose_script_never_runs_is_shown_at_its_cap(
     browser: Browser, code_served: Served
 ) -> None:
+    """A visit whose script never runs is still shown by the cap, so it can't stay blank."""
     root, _ = code_served
     ready = readied(HELD, FIRST_SEEN, emptied="**/code/site.js")
     opened = Opened(browser, f"{root}code/", SIZES[-1], "dark", before=ready)
-    opened.first(lambda page: shown_by_its_cap(page, "#list .row", "whose script never ran"))
+    opened.first(lambda page: shown_by_its_cap(page, DRAWN, "whose script never ran"))
     opened.close()
 
 
-# What the stand-in's grove holds worth a look, its one change failing, as the live lede says it.
-FAILING = "has 1 change whose checks fail."
-# The ledes head.ts writes for groves the stand-in's doesn't hold, by the page's own
-# modules, each opening on its counts, since the kit's title names the page and never moves:
-# one repository, two, 99 and 999, and the lede with nothing worth a look, or one
-# or three cells waiting, changes failing or changes asked for, or a pile of resting trees, as
-# model.ts says them, after what grew most or a grove resting. Each grove is built of only the
-# fields headOf and worthOf read, its repository named as short as the stand-in's core or as
-# long as eight characters, each name with every kind. A tree whose folder is gone, two things
-# worth a look or a longer name are said at a length a phone gives a third line.
-HEAD_FORMS = """async () => {
-  const { headOf } = await import("./head.js");
-  const { worthOf } = await import("./model.js");
-  const named = (name, today, { waiting = 0, failing = 0, asked = 0, resting = 0 } = {}) => ({
-    name, address: `#repo=${name}`, seasons: { today, week: 0, resting, gone: 0 },
-    cells: Array.from({ length: waiting }, () => ({ standing: "needs-you" })),
-    changes: [
-      ...Array.from({ length: failing }, () => ({ checks: "failing", review: null })),
-      ...Array.from({ length: asked }, () => ({ checks: "passing", review: "changes_asked" })),
-    ] });
-  const grove = (repositories) => ({
-    machine: "", roots: [], unread: [], repositories, worth: worthOf(repositories) });
-  const many = (count, today) =>
-    Array.from({ length: count }, (_, at) => named(`r${at}`, today));
-  const counts = [
-    [named("core", 0)], [named("core", 3), named("notes", 0)],
-    [...many(87, 0), ...many(12, 1)], many(999, 1)];
-  const worth = [
-    {}, { waiting: 1 }, { waiting: 3 }, { failing: 1 }, { failing: 3 }, { asked: 1 },
-    { asked: 3 }, { resting: 12 }];
-  const ledes = [3, 0].flatMap((today) => ["core", "kelp-bed"].flatMap((name) =>
-    worth.map((each) => [named(name, today, each)])));
-  return {
-    lede: [...counts, ...ledes].map((each) => headOf(grove(each)).lede),
-  };
-}"""
-# The lines each part's least height holds as the page's styles give it with no room kept: its
-# room is set invalid on the part for the reading, so its fallback holds, then given back.
-HELD_LINES = """(ids) => Object.fromEntries(ids.map((id) => {
-  const part = document.getElementById(id);
-  const room = `--room-${id}`;
-  part.style.setProperty(room, "initial");
-  const style = getComputedStyle(part);
-  const lines = parseFloat(style.minBlockSize) / parseFloat(style.lineHeight);
-  part.style.removeProperty(room);
-  return [id, lines];
-}))"""
-# The lines the lede opens on and holds, so a browser that breaks its words otherwise doesn't
-# move the page under it: as a part of a line for the hold, and within a pixel for the height
-# laid out, which the page rounds. A phone's lede holds three (site.css), as its live words and
-# the longest it writes for counts take three there. The words are held to the box within that
-# pixel too: the browser lays each line on whole pixels where the box holds the line-height's
-# fraction, so three lines at a phone's width round a pixel past it.
-HEAD_LINES = 2
-PHONE_LINES = 3
-PHONE_WIDE = 560
-HELD_WITHIN = 0.01
-LAID_WITHIN = 1
+# What a page holds at DOMContentLoaded of the outline's room, before any feed can draw: the
+# room index.html put back, what the last visit kept, and whether the page waits unseen; and
+# from then on, when a resize came and when the room went, read as it goes rather than
+# whenever the test looks.
+HELD_ROOM = f"""document.addEventListener("DOMContentLoaded", () => {{
+  const style = document.documentElement.style;
+  globalThis.held = style.getPropertyValue("{ROOM}");
+  globalThis.kept = JSON.parse(localStorage.getItem("{ROOM_KEPT}") ?? "null");
+  globalThis.waited = document.documentElement.classList.contains("waits");
+  addEventListener("resize", () => {{ globalThis.resizedAt ??= performance.now(); }});
+  new MutationObserver(() => {{
+    if (style.getPropertyValue("{ROOM}") === "") {{
+      globalThis.roomWentAt ??= performance.now();
+    }}
+  }}).observe(document.documentElement, {{ attributes: true, attributeFilter: ["style"] }});
+}});"""
+# Whether the page has let the outline's room go.
+ROOM_GONE = f'() => document.documentElement.style.getPropertyValue("{ROOM}") === ""'
 
 
-@pytest.mark.parametrize("size", [*SIZES, WIDE_DESK])
-def test_the_opening_words_take_the_lines_the_head_will(
-    browser: Browser, code_served: Served, size: tuple[int, int]
-) -> None:
-    # A first visit, or one at a width not seen before, keeps no room from the last (each tab
-    # here is a fresh context, holding nothing), so the words the page opens with must take the
-    # lines its headline and lede will, or everything under them moves as the feeds arrive.
-    root, _ = code_served
-    opened = Opened(browser, f"{root}code/", size, "light")
-    try:
-
-        def read_live(page: Page) -> None:
-            says_it_stands(page, "live")
-            expect(row(page, "github:owl/core"), "Code drew no row for core").to_be_visible()
-            lede = page.locator("#lede")
-            expect(lede, "the lede never said the failing change").to_contain_text(FAILING)
-
-        opened.first(read_live)
-        page = opened.page
-        lines = PHONE_LINES if size[0] <= PHONE_WIDE else HEAD_LINES
-        held = page.evaluate(HELD_LINES, ["lede"])
-        assert all(abs(each - lines) < HELD_WITHIN for each in held.values()), (
-            f"at {size} the head holds {held} lines, not {lines}"
-        )
-        forms = page.evaluate(HEAD_FORMS)
-        heights = page.evaluate(HEAD_HEIGHTS, [["lede"], forms])
-        for part, said in heights.items():
-            # The words themselves take the lines, for a browser the box doesn't reach. On a phone
-            # the opening words take two of its three, and only the live ones are held to all three.
-            bare = {
-                words: px
-                for words, px in said["bare"].items()
-                if abs(px - said["opening"]) > LAID_WITHIN
-                and not (words == "opening" and px < said["opening"] and lines > HEAD_LINES)
-            }
-            assert not bare, f"at {size} the {part}'s words alone take {bare} px, not {lines} lines"
-            assert abs(said["opening"] - lines * said["line"]) < LAID_WITHIN, (
-                f"at {size} the {part} opens {said['opening']} px, not {lines} lines"
-            )
-            assert abs(said["live"] - said["opening"]) <= LAID_WITHIN, (
-                f"at {size} the live {part} is {said['live']} px, not {said['opening']}"
-            )
-            grew = {
-                words: px
-                for words, px in zip(forms[part], said["forms"], strict=True)
-                if abs(px - said["opening"]) > LAID_WITHIN
-            }
-            assert not grew, f"at {size} these {part} forms leave {said['opening']} px: {grew}"
-    finally:
-        opened.close()
+def reloaded(page: Page) -> dict[str, object]:
+    """Reload Code, and once it's live give the room it held, kept and waited with as it loaded."""
+    page.add_init_script(HELD_ROOM)
+    page.reload()
+    says_it_stands(page, "live")
+    held: dict[str, object] = page.evaluate(
+        "() => ({ held: globalThis.held, kept: globalThis.kept, waited: globalThis.waited })"
+    )
+    return held
 
 
 def test_a_reload_holds_the_page_still(code_page: Page) -> None:
-    says_it_stands(code_page, "live")
-    expect(row(code_page, "github:owl/core"), "Code drew no row for core").to_be_visible()
-    code_page.add_init_script(
-        SHIFTS
-        + """
-        document.addEventListener("DOMContentLoaded", () => {
-          globalThis.held = document.documentElement.style.getPropertyValue("--room-list");
-        });"""
-    )
-    code_page.reload()
-    says_it_stands(code_page, "live")
-    expect(row(code_page, "github:owl/core"), "the reload drew no row").to_be_visible()
-    code_page.wait_for_timeout(1000)
-    shifted = code_page.evaluate("() => globalThis.shifted")
+    """A reload holds the outline's room from its first paint, shifts nothing, then lets it go."""
+    code_page.add_init_script(SHIFTS)
+    loaded = reloaded(code_page)
+    reads_whole(code_page)
+    shifted = code_page.evaluate(SHIFTED)
     assert shifted < STILL, f"the page shifted {shifted} as its feeds arrived on a reload"
-    assert code_page.evaluate("() => globalThis.held") != "", "the reload held no room"
-    room = code_page.evaluate(
-        "() => document.documentElement.style.getPropertyValue('--room-list')"
+    assert loaded["held"] != "", f"the reload held no room: {loaded}"
+    # Every feed has drawn by now, so the outline fits what it holds again, and did before the
+    # timer that lets the room go anyway, which starts after the page's clock does.
+    code_page.wait_for_function(ROOM_GONE, timeout=PACE_MS)
+    went = code_page.evaluate("() => globalThis.roomWentAt")
+    assert went < ROOM_HELD_MS, (
+        f"the room went at {went:.0f} ms, on its timer, not as the feeds drew"
     )
-    assert room == "", f"the list's room, {room}, was held after every feed had drawn"
 
 
 def test_a_reload_with_its_room_kept_is_seen_at_once(code_page: Page) -> None:
-    says_it_stands(code_page, "live")
-    expect(row(code_page, "github:owl/core"), "Code drew no row for core").to_be_visible()
+    """A reload that kept its room doesn't wait unseen, since nothing will shift."""
     code_page.add_init_script(HELD)
     code_page.reload()
     says_it_stands(code_page, "live")
     loaded = code_page.evaluate("() => globalThis.loaded")
     assert loaded is not None, "the reload was never read as it loaded"
-    # Every part's room is held from the first paint, so nothing is gained by waiting unseen.
+    # The outline's room is held from the first paint, so nothing is gained by waiting unseen.
     assert not loaded["waits"], "a reload with its room kept was marked to wait as it loaded"
     opacity = loaded["opacity"]
     assert opacity == SEEN, f"a reload with its room kept was at opacity {opacity} as it loaded"
 
 
-# What a page holds at DOMContentLoaded of each part's room, before any feed can draw.
-HELD_ROOM = """document.addEventListener("DOMContentLoaded", () => {
-  const style = document.documentElement.style;
-  globalThis.held = Object.fromEntries(
-    ["lede", "standing", "grove", "list", "open"].map(
-      (id) => [id, style.getPropertyValue(`--room-${id}`)],
-    ),
-  );
-  globalThis.loadedAt = performance.now();
-  addEventListener("resize", () => { globalThis.resizedAt ??= performance.now(); });
-  // When the list's room goes, read as it goes rather than whenever the test looks.
-  new MutationObserver(() => {
-    if (style.getPropertyValue("--room-list") === "") {
-      globalThis.roomWentAt ??= performance.now();
-    }
-  }).observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
-});"""
+# A visit kept before the page became one outline, under the names it was kept by then, its
+# heights taken of parts the page no longer draws, and none kept since. Left once, on the load
+# after it is added, so the visit after that reads what the page made of it.
+KEPT_BEFORE = f"""if (sessionStorage.getItem("left") === null) {{
+  sessionStorage.setItem("left", "once");
+  localStorage.removeItem("{ROOM_KEPT}");
+  const before = JSON.stringify({{ width: innerWidth, height: 999, heights: {{ list: 999 }} }});
+  localStorage.setItem("code-rooms", before);
+  localStorage.setItem("code-room", before);
+}}"""
 
 
-# A visit kept before the kit's head took the lede, its heights taken of other parts, and none
-# since, at this width.
-KEPT_BEFORE = """localStorage.removeItem("code-rooms");
-localStorage.setItem("code-room", JSON.stringify({ width: innerWidth, heights: { lede: 999 } }));"""
-
-
-def test_a_room_kept_before_the_kits_head_is_never_put_back(code_page: Page) -> None:
+def test_a_room_kept_before_the_outline_is_never_put_back(code_page: Page) -> None:
+    """A room kept under the page's older names holds nothing, and is let go at the next leaving."""
     code_page.add_init_script(KEPT_BEFORE)
-    code_page.add_init_script(HELD_ROOM)
+    loaded = reloaded(code_page)
+    assert loaded["held"] == "", f"the reload held {loaded['held']} from a visit kept before"
+    assert loaded["waited"], "a reload with no room of its own kept didn't wait to draw"
+    reads_whole(code_page)
     code_page.reload()
     says_it_stands(code_page, "live")
-    held = code_page.evaluate("() => globalThis.held")
-    assert held["lede"] == "", f"the reload held {held['lede']} from a visit kept before"
+    before = code_page.evaluate(
+        "() => ['code-rooms', 'code-room'].filter((name) => localStorage.getItem(name) !== null)"
+    )
+    assert before == [], f"the page still keeps {before}, from before it was one outline"
 
 
 def test_a_reload_holds_no_room_for_a_name_it_forgets(code_page: Page) -> None:
-    says_it_stands(code_page, "live")
+    """A reload forgets what was found, so the narrowed outline keeps no room and the page waits."""
+    code_page.keyboard.press("/")
     code_page.locator("#find").fill("notes")
-    expect(code_page.locator("#list .row"), "finding didn't narrow the list").to_have_count(1)
-    code_page.add_init_script(HELD_ROOM)
-    code_page.reload()
-    says_it_stands(code_page, "live")
-    held = code_page.evaluate("() => globalThis.held")
-    assert held["lede"] != "", "the reload held no room at all"
-    # The standing line always says how the feeds stand, so its room is held on every reload.
-    assert held["standing"] != "", "the reload held no room for the standing line"
-    # The reload forgets what was found, so the list it draws is every repository.
-    assert held["list"] == "", f"the reload held {held['list']} for a list it won't draw"
+    rows = code_page.locator("#outline [role=treeitem]")
+    expect(rows.first, "finding didn't narrow the outline").to_have_attribute(
+        "data-id", named("repository", NOTES)
+    )
+    loaded = reloaded(code_page)
+    # Kept as no height, rather than not kept: the last visit's room at this width is replaced.
+    assert loaded["kept"] == {"width": DESK, "height": None}, (
+        f"the visit left with a name found kept {loaded['kept']}, not that it keeps no room"
+    )
+    assert loaded["held"] == "", f"the reload held {loaded['held']} for an outline it won't draw"
+    assert loaded["waited"], "a reload holding no room didn't wait unseen to draw"
 
 
 @pytest.mark.parametrize("size", SIZES)
-def test_a_reload_whose_list_kept_no_room_holds_the_page_still(
+def test_a_reload_whose_outline_kept_no_room_holds_the_page_still(
     browser: Browser, code_served: Served, size: tuple[int, int]
 ) -> None:
+    """A reload that kept no room waits unseen as a first visit does, so nothing shifts in sight."""
     root, _ = code_served
     width, _ = size
     opened = Opened(browser, f"{root}code/", size, "dark")
 
     def reading(page: Page) -> None:
-        says_it_stands(page, "live")
-        # What was found is forgotten on a reload, so its list keeps no room while the rest do.
+        reads_whole(page)
+        # What was found is forgotten on a reload, so its outline keeps no room.
+        page.keyboard.press("/")
         page.locator("#find").fill("notes")
-        expect(page.locator("#list .row"), "finding didn't narrow the list").to_have_count(1)
-        page.add_init_script(SHIFTS + HELD_ROOM)
-        page.reload()
-        says_it_stands(page, "live")
-        expect(row(page, "github:owl/core"), "the reload drew no row").to_be_visible()
-        held = page.evaluate("() => globalThis.held")
-        assert held["lede"] != "", "the reload held no room at all, so proves nothing"
-        assert held["list"] == "", f"the reload held {held['list']} for a list it forgot"
-        page.wait_for_timeout(1000)
-        shifted = page.evaluate("() => globalThis.shifted")
-        assert shifted < STILL, f"a reload at {width} px shifted {shifted} as its list drew"
+        expect(page.locator("#outline [role=treeitem]"), "finding didn't narrow").to_have_count(1)
+        page.add_init_script(SHIFTS)
+        loaded = reloaded(page)
+        reads_whole(page)
+        assert loaded["held"] == "", f"the reload held {loaded['held']} for an outline it forgot"
+        shifted = page.evaluate(SHIFTED)
+        assert shifted < STILL, f"a reload at {width} px shifted {shifted} as its outline drew"
 
     opened.first(reading)
     opened.close()
 
 
-def test_a_reload_holds_no_room_for_a_place_the_address_left(
+def test_a_reload_holds_no_room_for_a_cell_its_address_doesnt_name(
     code_page: Page, repos_daemon: StandIn
 ) -> None:
-    says_it_stands(code_page, "live")
-    grove_written_now(repos_daemon)
-    code_page.locator('#lede a[data-place="growing"]').click()
-    expect(code_page.locator("#list .row"), "Growing didn't narrow the list").to_have_count(
-        1, timeout=PACE_MS
+    """A cell open inside a tree isn't in the address, so a reload keeps no room for it."""
+    opened_to(code_page, repos_daemon, "cell")
+    # The address names the tree, which is all a reload opens again.
+    expect(code_page, "the address didn't name the grove").to_have_url(GROVE_ADDRESS)
+    loaded = reloaded(code_page)
+    assert loaded["kept"] == {"width": DESK, "height": None}, (
+        f"the visit left with a cell open kept {loaded['kept']}, not that it keeps no room"
     )
-    # Choosing core puts it in the address, which then says nothing of Growing.
-    row(code_page, "github:owl/core").click()
-    code_page.add_init_script(HELD_ROOM)
-    code_page.reload()
-    says_it_stands(code_page, "live")
-    held = code_page.evaluate("() => globalThis.held")
-    assert held["lede"] != "", "the reload held no room at all"
-    assert held["list"] == "", f"the reload held {held['list']} for a Growing it won't draw"
+    assert loaded["held"] == "", f"the reload held {loaded['held']} for a cell it shuts"
+    expect(tree(code_page, GROVE), "the reload didn't open the grove").to_have_class(
+        DEEPEST, timeout=PACE_MS
+    )
 
 
-def test_a_reload_holds_room_for_the_season_its_address_opens(code_page: Page) -> None:
-    says_it_stands(code_page, "live")
-    code_page.evaluate("(path) => { location.hash = `#tree=${encodeURIComponent(path)}`; }", OLD)
-    expect(
-        code_page.locator('#open .tree[aria-current="true"]'), "the address didn't open the tree"
-    ).to_have_count(1, timeout=PACE_MS)
-    code_page.add_init_script(HELD_ROOM)
-    code_page.reload()
-    says_it_stands(code_page, "live")
-    held = code_page.evaluate("() => globalThis.held")
-    assert held["open"] != "", "the reload held no room for a drawer its address opens again"
+def test_a_reload_holds_room_for_the_tree_its_address_opens(code_page: Page) -> None:
+    """A tree the address opens is drawn again by a reload, which holds the room it took."""
+    code_page.evaluate("(link) => { location.hash = link; }", OLD_LINK)
+    old = tree(code_page, OLD)
+    expect(old, "the address didn't open the tree").to_have_class(DEEPEST, timeout=PACE_MS)
+    tall = code_page.locator("#outline").evaluate("outline => outline.offsetHeight")
+    loaded = reloaded(code_page)
+    assert loaded["held"] == f"{tall}px", (
+        f"the reload held {loaded['held']!r} for an outline its address opens again {tall} px tall"
+    )
+    assert not loaded["waited"], "a reload holding its room waited unseen all the same"
+    expect(old, "the reload didn't open the tree again").to_have_class(DEEPEST, timeout=PACE_MS)
 
 
-def test_a_reload_holds_no_room_for_a_season_only_z_opened(code_page: Page) -> None:
-    says_it_stands(code_page, "live")
-    row(code_page, "github:owl/core").click()
-    code_page.keyboard.press("z")
-    expect(code_page.locator("#open .tree"), "z didn't open the resting trees").to_have_count(2)
-    code_page.add_init_script(HELD_ROOM)
-    code_page.reload()
-    says_it_stands(code_page, "live")
-    held = code_page.evaluate("() => globalThis.held")
-    assert held["lede"] != "", "the reload held no room at all"
-    assert held["open"] == "", f"the reload held {held['open']} for trees it folds again"
+def test_a_reload_holds_no_room_for_a_fold_opened_by_hand(code_page: Page) -> None:
+    """A fold opened by hand is shut again by a reload, so the room it took isn't held."""
+    line(row(code_page, *AT_REST)).click()
+    expect(repository(code_page, NOTES), "the fold didn't open").to_be_visible()
+    loaded = reloaded(code_page)
+    assert loaded["kept"] == {"width": DESK, "height": None}, (
+        f"the visit left with a fold open kept {loaded['kept']}, not that it keeps no room"
+    )
+    assert loaded["held"] == "", f"the reload held {loaded['held']} for rows it folds again"
+    expect(repository(code_page, NOTES), "the reload left the fold open").to_have_count(0)
 
 
 def test_a_resize_before_the_feeds_arrive_lets_the_room_go(code_page: Page) -> None:
-    says_it_stands(code_page, "live")
-    # The page keeps room only for a list it drew, and live can come before the rows do on a
-    # busy builder, so the reload is left until there's a list whose room it keeps.
-    expect(row(code_page, "github:owl/core"), "Code drew no row for core").to_be_visible()
+    """Room is kept for the width it was measured at, so a resize lets it go before its time."""
     # Every feed answered by a socket that never speaks, so nothing draws and the room stays
     # held for its while, as on a slow start; the server answers from what it holds otherwise.
     code_page.route_web_socket("**", lambda _socket: None)
     code_page.add_init_script(HELD_ROOM)
     code_page.reload(wait_until="domcontentloaded")
-    assert code_page.evaluate("() => globalThis.held.list") != "", "the reload held no room"
+    assert code_page.evaluate("() => globalThis.held") != "", "the reload held no room"
     size = code_page.viewport_size or {"width": 1280, "height": 800}
     code_page.set_viewport_size({"width": size["width"] - 200, "height": size["height"]})
     # Well inside the 3 seconds the room is held for anyway, so only the resize can let it go.
@@ -1248,74 +1997,40 @@ def test_a_resize_before_the_feeds_arrive_lets_the_room_go(code_page: Page) -> N
     assert went < ROOM_HELD_MS, f"the room went on its timer, at {went} ms, not the resize"
 
 
-def test_a_burst_of_records_draws_the_list_a_few_times(
+def test_a_burst_of_records_draws_the_outline_a_few_times(
     code_page: Page, repos_daemon: StandIn
 ) -> None:
-    says_it_stands(code_page, "live")
-    expect(row(code_page, "github:owl/core"), "Code drew no row for core").to_be_visible()
+    """A second of records, each moving the outline, draws it a few times and lands the last."""
     code_page.evaluate(
         """() => {
           globalThis.writes = 0;
           new MutationObserver(() => { globalThis.writes += 1; })
-            .observe(document.querySelector("#list"), { childList: true });
+            .observe(document.querySelector("#outline"), { childList: true });
         }"""
     )
     # A second of a tree written over and over, as an agent's build does, each record moving
-    # the list, then a last record no other says: a repository going.
+    # the leaf in core's crown, then a last record no other says: a repository going.
     started = time.monotonic()
     for each in range(20):
         written = now() if each % 2 == 0 else "2026-01-01T00:00:00Z"
-        repos_daemon.tell(
-            "tree", changed=[{"key": "tree:/home/ada/trees/old", "written_at": written}]
-        )
+        repos_daemon.tell("tree", changed=[{"key": f"tree:{OLD}", "written_at": written}])
         time.sleep(0.05)
-    repos_daemon.tell("repository", gone=["repository:local:~/src/notes"])
+    repos_daemon.tell("repository", gone=[f"repository:{NOTES}"])
     lasted = time.monotonic() - started
-    notes = row(code_page, "local:~/src/notes")
-    expect(notes, "the burst's last record wasn't drawn").to_have_count(0, timeout=PACE_MS)
+    fold = row(code_page, *AT_REST)
+    expect(fold, "the burst's last record wasn't drawn").to_have_count(0, timeout=PACE_MS)
     writes = code_page.evaluate("() => globalThis.writes")
     allowed = math.ceil(lasted * DRAWS_A_SECOND) + 2
-    assert writes <= allowed, f"21 records in {lasted:.1f} s drew the list {writes} times"
+    assert writes <= allowed, f"21 records in {lasted:.1f} s drew the outline {writes} times"
 
 
-@pytest.fixture
-def spanned(tmp_path: Path, code_served: Served, mycelium_node: StandIn) -> None:
-    """Tie core and notes, with the tying cell home on the cells' site as the first is."""
-    _ = code_served
-    things = [
-        {"kind": "cell", "key": key, "name": key, "address": f"{CELLS_SITE}#cell={key}"}
-        for key in ("E2ZIAQ", "W9TIES")
-    ]
-    homes = tmp_path / "documents" / CELLS_SITE / "homes.json"
-    homes.write_text(json.dumps({"things": things}))
-    spanning(mycelium_node)
-
-
-# The tying cell is home, since Code asks the sites again for a cell that has none, which is
-# a later visit's cost and not a first's.
-@pytest.mark.usefixtures("spanned")
 def test_code_keeps_to_its_budget(code_opened: Opened) -> None:
-    says_it_stands(code_opened.page, "live")
-    expect(code_opened.page.locator(TIE_ROWS), "the map wasn't drawn").to_have_count(
-        2, timeout=PACE_MS
-    )
-    # Counted once every part the feeds draw is there, so the count is the page's
-    # whole and not how far it got.
-    for key in ["github:owl/core", "local:~/src/notes"]:
-        expect(row(code_opened.page, key), f"Code drew no row for {key}").to_be_visible()
-    # The cell tying the map works in core's grove beside the one already there.
-    expect(
-        row(code_opened.page, "github:owl/core"), "the cells at work weren't drawn"
-    ).to_contain_text("2 cells", timeout=PACE_MS)
+    """A first visit costs no more files, bytes and elements than the budget, and no body twice."""
+    # Counted once every part the feeds draw is there, so the count is the page's whole and
+    # not how far it got.
+    reads_whole(code_opened.page)
     code_opened.keeps_to(BUDGET)
     says_it_stands(code_opened.page, "live")
-
-
-@pytest.fixture
-def code_whole(repos_daemon: StandIn, mycelium_node: StandIn) -> None:
-    """Open a tree in the drawer with its cell named, not every tree folded, and draw the map."""
-    grove_written_now(repos_daemon)
-    spanning(mycelium_node)
 
 
 # The least a word may be drawn at, as the kit holds its own type steps.
@@ -1343,19 +2058,23 @@ READ_AT = """(least) => {
 }"""
 
 
-@pytest.mark.usefixtures("code_whole")
 @pytest.mark.parametrize("look", LOOKS)
 def test_a_phone_reads_every_word_code_draws(
-    browser: Browser, code_served: Served, look: str
+    browser: Browser, code_served: Served, repos_daemon: StandIn, look: str
 ) -> None:
     """At a phone's width no word is under 12 px, and the find's words are drawn in muted."""
     root, _ = code_served
     opened = Opened(browser, f"{root}code/", SIZES[0], look)
     try:
-        says_it_stands(opened.page, "live")
-        linked = opened.page.locator(f'#open a[href="../{CELL_HOME}"]')
-        expect(linked, "Code drew no cell to read").to_have_count(1, timeout=PACE_MS)
-        said = opened.page.evaluate(READ_AT, LEAST_PX)
+        page = opened.page
+        opened.first(reads_whole)
+        # Every kind of row the outline draws, each with its facts, and the find over them.
+        opened_to(page, repos_daemon, "cell")
+        line(row(page, *AT_REST)).click()
+        expect(repository(page, NOTES), "the fold didn't open to notes").to_be_visible()
+        page.keyboard.press("/")
+        expect(page.locator("#find"), "/ didn't show the find").to_be_visible()
+        said = page.evaluate(READ_AT, LEAST_PX)
         assert said["small"] == [], f"Code drew words under {LEAST_PX} px at a phone: {said}"
         assert said["placeholder"] == said["muted"], f"the find's words weren't muted: {said}"
         assert said["opacity"] == "1", f"the find's words were faded below muted: {said}"
@@ -1363,117 +2082,88 @@ def test_a_phone_reads_every_word_code_draws(
         opened.close()
 
 
-@pytest.mark.usefixtures("code_whole")
-@pytest.mark.parametrize("size", SIZES)
-def test_a_name_stays_inside_its_stand_at_every_width(
-    browser: Browser, code_served: Served, size: tuple[int, int]
-) -> None:
-    """No name spills past its stand or widens it, however long, and one that fits keeps a line.
+# The longest repository name on Joel's machine with no dot or dash to wrap
+# at, which fits a row at either width on one line.
+LONG_NAME = "infrastructure"
+# A name with nowhere to wrap that is wider than a phone, and at a desk wider than the names'
+# column, so no row can hold it on one line and only breaking it keeps it inside.
+WIDER_THAN_A_PHONE = LONG_NAME * 6
 
-    A name wraps at its dots and dashes, and one with neither breaks wherever it must
-    only when it is wider than the room it has, so it is never cut and never spills. Each
-    stand keeps the width the grove gives it, so a stand grown to hold its name fails too.
-    """
+# How the name `selector` finds is drawn in its row: how many lines it takes, how far its ink
+# runs past the outline on either side, how far it lies over the words after it, how far any
+# part of its row is pushed past the outline, how far the page scrolls sideways, and how wide
+# the outline stands.
+NAME_DRAWN = """(selector) => {
+  const name = document.querySelector(selector);
+  const words = document.createRange();
+  words.selectNodeContents(name);
+  const drawn = words.getBoundingClientRect();
+  const room = document.querySelector("#outline").getBoundingClientRect();
+  const next = name.nextElementSibling.getBoundingClientRect();
+  const lines = new Set([...words.getClientRects()].map((each) => Math.round(each.top)));
+  const across = Math.min(drawn.right, next.right) - Math.max(drawn.left, next.left);
+  const down = Math.min(drawn.bottom, next.bottom) - Math.max(drawn.top, next.top);
+  const parts = [...name.closest(".line, .kid").children, name.closest(".line, .kid")];
+  const furthest = Math.max(...parts.map((each) => each.getBoundingClientRect().right));
+  const page = document.documentElement;
+  return {
+    lines: lines.size,
+    spilt: Math.max(0, room.left - drawn.left, drawn.right - room.right),
+    over: across > 0 && down > 0 ? Math.min(across, down) : 0,
+    pushed: Math.max(0, furthest - room.right),
+    sideways: page.scrollWidth - page.clientWidth,
+    outline: room.width,
+  };
+}"""
+# How far a name's ink may stand past the outline and count as inside it: a rounding's worth.
+INSIDE = 0.5
+
+
+@pytest.mark.parametrize("size", SIZES)
+@pytest.mark.parametrize("what", ["a repository's name", "a tree's branch"])
+def test_a_name_stays_inside_its_row_at_every_width(
+    browser: Browser, code_served: Served, repos_daemon: StandIn, size: tuple[int, int], what: str
+) -> None:
+    """No name, however long, spills past its row or widens the page; one that fits keeps a line."""
+    # A name with nowhere to wrap breaks wherever it must only when it is wider than the room
+    # it has, so it is never cut and never spills, and the outline keeps the width its column
+    # gives it.
     root, _ = code_served
     opened = Opened(browser, f"{root}code/", size, LOOKS[0])
     try:
-        says_it_stands(opened.page, "live")
-        named = opened.page.locator(".grove .stand .nm").first
-        expect(named, "Code drew no stand's name in its grove").to_be_visible(timeout=PACE_MS)
-        opened.page.evaluate("document.fonts.ready.then(() => true)")
-        for name in (LONG_NAME, WIDER_THAN_A_PHONE):
-            said = opened.page.evaluate(SPILT, [name, STAND_PX])
-            assert said["stands"] > 0, f"Code drew no stand in its grove at {size}"
-            assert said["named"] == said["stands"], f"a stand drew no name at {size}: {said}"
-            assert said["spilt"] == [], f"{name} spilt past its stand at {size}: {said}"
-            assert said["resized"] == [], f"{name} resized its stand at {size}: {said}"
-        if size == SIZES[0]:
-            said = opened.page.evaluate(SPILT, [LONG_NAME, STAND_PX])
-            assert said["lines"] == 1, f"{LONG_NAME} broke though a phone has room: {said}"
+        page = opened.page
+        opened.first(reads_whole)
+        if what == "a tree's branch":
+            opens(repository(page, CORE), "core")
+            line(row(page, *RESTING_TREES)).click()
+            name, selector = line(tree(page, OLD)).locator(".what"), f'[data-path="{OLD}"] .what'
         else:
-            fitting = opened.page.evaluate(FITTING, [STAND_PX - FIT_SPARE, STAND_PX])
-            assert fitting is not None, f"no name could be made to just fit a stand: {size}"
-            said = opened.page.evaluate(SPILT, [fitting["name"], STAND_PX])
-            assert said["lines"] == 1, f"a name that fits its stand broke at a desk: {fitting}"
-            assert said["spilt"] == [], f"a name that fits spilt past its stand: {said}"
+            name = line(repository(page, CORE)).locator(".name")
+            selector = f'[data-key="{CORE}"] .name'
+        page.evaluate("document.fonts.ready.then(() => true)")
+        wide = page.evaluate(NAME_DRAWN, selector)["outline"]
+        for called in (LONG_NAME, WIDER_THAN_A_PHONE):
+            if what == "a tree's branch":
+                head = {"branch": called, "commit": "d4"}
+                repos_daemon.tell("tree", changed=[{"key": f"tree:{OLD}", "head": head}])
+            else:
+                renamed: dict[str, object] = {"key": f"repository:{CORE}", "name": called}
+                repos_daemon.tell("repository", changed=[renamed])
+            expect(name, f"{what} wasn't drawn as {called}").to_have_text(called, timeout=PACE_MS)
+            said = page.evaluate(NAME_DRAWN, selector)
+            assert said["spilt"] <= INSIDE, f"{called} spilt past the outline at {size}: {said}"
+            assert said["over"] <= INSIDE, (
+                f"{called} lies over the words after it at {size}: {said}"
+            )
+            assert said["pushed"] <= INSIDE, f"{called} pushed its row's end out at {size}: {said}"
+            assert said["sideways"] <= 0, f"{called} widened the page at {size}: {said}"
+            assert abs(said["outline"] - wide) <= INSIDE, (
+                f"{called} resized the outline from {wide} px at {size}: {said}"
+            )
+            if called == LONG_NAME:
+                assert said["lines"] == 1, f"{called} broke though its row has room: {said}"
     finally:
         opened.close()
-
-
-# The longest repository name on Joel's machine with no dot or dash to wrap
-# at, which at 12 px drew wider than a phone's stand of four to a row.
-LONG_NAME = "infrastructure"
-# A name with nowhere to wrap that is wider than a phone, so no stand can
-# hold it on one line and only breaking it keeps it inside.
-WIDER_THAN_A_PHONE = LONG_NAME * 6
-# How wide grove.css sets each stand at a desk.
-STAND_PX = 100
-# How far under its stand's width a name that fits may be drawn: one wider than the 96 px a name
-# was once held to, yet narrower than its stand, drew on one line before names were let break,
-# so it must still.
-FIT_SPARE = 4
-
-# A name with nowhere to wrap, made of the long name's letters, that on one line draws more
-# than `least` and less than `most` pixels wide in the first stand's type, with its width, or
-# null when no such name could be made.
-FITTING = """([least, most]) => {
-  const nm = document.querySelector(".grove .stand .nm");
-  const was = nm.textContent;
-  nm.style.whiteSpace = "nowrap";
-  const words = document.createRange();
-  const width = (name) => {
-    nm.textContent = name;
-    words.selectNodeContents(nm);
-    return words.getBoundingClientRect().width;
-  };
-  const letters = "infrastructure".repeat(4);
-  let found = null;
-  for (let length = 1; length <= letters.length && found === null; length += 1) {
-    for (let narrow = 0; narrow < 8 && found === null; narrow += 1) {
-      const name = letters.slice(0, length) + "i".repeat(narrow);
-      const drawn = width(name);
-      if (drawn > least && drawn < most) {
-        found = { name, width: drawn };
-      }
-    }
-  }
-  nm.style.whiteSpace = "";
-  nm.textContent = was;
-  return found;
-}"""
-
-# Each stand's name set to `name`, then how many stands and names there are, each name drawn
-# past its stand, each stand not as wide as the grove gives it, and the most lines any name
-# took. A grid of stands, as on a phone, gives each its column, every column alike; otherwise
-# each stand is `given` wide.
-SPILT = """([name, given]) => {
-  const spilt = [];
-  const resized = [];
-  const grove = getComputedStyle(document.querySelector(".grove"));
-  const width = grove.display === "grid" ? Number.parseFloat(grove.gridTemplateColumns) : given;
-  const stands = document.querySelectorAll(".grove .stand");
-  let named = 0;
-  let lines = 0;
-  for (const stand of stands) {
-    const nm = stand.querySelector(".nm");
-    if (!nm) continue;
-    named += 1;
-    nm.textContent = name;
-    const words = document.createRange();
-    words.selectNodeContents(nm);
-    const drawn = words.getBoundingClientRect();
-    const tops = new Set([...words.getClientRects()].map((line) => Math.round(line.top)));
-    lines = Math.max(lines, tops.size);
-    const room = stand.getBoundingClientRect();
-    if (drawn.left < room.left - 0.5 || drawn.right > room.right + 0.5) {
-      spilt.push(`${Math.round(drawn.width)} px in ${Math.round(room.width)}`);
-    }
-    if (Math.abs(room.width - width) > 0.5) {
-      resized.push(`${Math.round(room.width)} px for ${Math.round(width)}`);
-    }
-  }
-  return { stands: stands.length, named, lines, spilt, resized };
-}"""
 
 
 # The find's slant and ink, typed and as its placeholder.
@@ -1485,20 +2175,19 @@ SLANTS = """() => {
 }"""
 
 
-@pytest.mark.usefixtures("code_whole")
 @pytest.mark.parametrize("look", LOOKS)
 def test_more_contrast_sets_the_finds_placeholder_upright_beside_its_italic_words(
     browser: Browser, code_served: Served, look: str
 ) -> None:
-    """Under more contrast the placeholder is drawn in the text's ink, so only a slant tells it.
-
-    The kit slants a raised placeholder, which on Code's italic find would read as typed
-    words; without more contrast the placeholder keeps its field's slant and is told by ink.
-    """
+    """Under more contrast the placeholder is drawn in the text's ink, so only a slant tells it."""
+    # The kit slants a raised placeholder, which on Code's italic find would read as typed
+    # words; without more contrast the placeholder keeps its field's slant and is told by ink.
     root, _ = code_served
     opened = Opened(browser, f"{root}code/", SIZES[1], look)
     try:
-        says_it_stands(opened.page, "live")
+        opened.first(reads_whole)
+        opened.page.keyboard.press("/")
+        expect(opened.page.locator("#find"), "/ didn't show the find").to_be_visible()
         said = opened.page.evaluate(SLANTS)
         assert said["typed"] == "italic", f"Code's find no longer types in italic: {said}"
         assert said["said"] == said["typed"], f"the placeholder left its field's slant: {said}"
@@ -1517,11 +2206,11 @@ NON_TEXT = 3
 # The find's underline against the page behind it, as the browser paints
 # both: each ground from the root down to the find laid on a pixel, then the
 # underline over them, so a faded colour reads as it shows. The underline is
-# the colour leading the find's computed shadow, as Chromium writes it.
+# the edge under the find, the only one it draws.
 UNDERLINE = """() => {
   const find = document.querySelector("#find");
-  const shadow = getComputedStyle(find).boxShadow;
-  const colour = shadow.match(/^[a-z-]+\\([^)]*\\)|^[a-z]+/i)?.[0] ?? null;
+  const edge = getComputedStyle(find);
+  const colour = Number.parseFloat(edge.borderBottomWidth) > 0 ? edge.borderBottomColor : null;
   const grounds = [];
   for (let at = find; at !== null; at = at.parentElement) {
     grounds.unshift(getComputedStyle(at).backgroundColor);
@@ -1545,7 +2234,7 @@ UNDERLINE = """() => {
   const ground = painted(grounds);
   const line = painted([...grounds, colour]);
   const [light, dark] = [luminance(line), luminance(ground)].sort((a, b) => b - a);
-  return { shadow, colour, ground, line, ratio: (light + 0.05) / (dark + 0.05) };
+  return { colour, ground, line, ratio: (light + 0.05) / (dark + 0.05) };
 }"""
 
 
@@ -1553,15 +2242,15 @@ UNDERLINE = """() => {
 def test_more_contrast_draws_the_finds_underline_where_it_can_be_seen(
     browser: Browser, code_served: Served, look: str
 ) -> None:
-    """Under more contrast the find's underline, its only edge, stands out from the page.
-
-    The kit raises the rule and the field's border under more contrast but not the edge, so an
-    underline drawn in the edge kept the theme's faint line for the reader who asked for more.
-    """
+    """Under more contrast the find's underline, its only edge, stands out from the page."""
+    # The kit raises the rule and the field's border under more contrast but not the edge, so an
+    # underline drawn in the edge kept the theme's faint line for the reader who asked for more.
     root, _ = code_served
     opened = Opened(browser, f"{root}code/", SIZES[1], look)
     try:
-        says_it_stands(opened.page, "live")
+        opened.first(reads_whole)
+        opened.page.keyboard.press("/")
+        expect(opened.page.locator("#find"), "/ didn't show the find").to_be_visible()
         opened.page.emulate_media(contrast="more")
         said = opened.page.evaluate(UNDERLINE)
         assert said["colour"] is not None, f"the find drew no underline to measure: {said}"
@@ -1572,177 +2261,511 @@ def test_more_contrast_draws_the_finds_underline_where_it_can_be_seen(
         opened.close()
 
 
-@pytest.mark.usefixtures("code_whole")
 @pytest.mark.parametrize("look", LOOKS)
 @pytest.mark.parametrize("size", SIZES)
 def test_code_passes_the_skills_page_checks(
-    browser: Browser,
-    code_served: Served,
-    size: tuple[int, int],
-    look: str,
+    browser: Browser, code_served: Served, size: tuple[int, int], look: str
 ) -> None:
+    """At rest Code holds every pixel, breaks none of the skill's rules and links each name home."""
     root, _ = code_served
     opened = Opened(browser, f"{root}code/", size, look)
     try:
-        says_it_stands(opened.page, "live")
-        linked = opened.page.locator(f'#open a[href="../{CELL_HOME}"]')
-        expect(linked, "the checks would read no cell").to_have_count(1, timeout=PACE_MS)
+        opened.first(reads_whole)
+        opened.holds_every_pixel()
         opened.passes_the_skills_checks()
         # The skill's link check, which the shared checks leave out since only a page with
         # homes can pass it: every repository, tree and cell Code names links home.
         unlinked = opened.page.evaluate((Path(os.environ["WEB_SKILL"]) / "homes.js").read_text())
         assert unlinked == [], f"homes.js at {size} in the {look} look found {unlinked}"
-        # The skill's check for a walked map, last since it presses keys on it: every name
-        # clear of the others and of every thread, and the keys walking as a map's do.
-        expect(opened.page.locator(TIE_ROWS), "the map wasn't drawn").to_have_count(
-            2, timeout=PACE_MS
-        )
-        unwalked = opened.page.evaluate((Path(os.environ["WEB_SKILL"]) / "map.js").read_text())
-        assert unwalked == [], f"map.js at {size} in the {look} look found {unwalked}"
     finally:
         # Closed whatever failed, so what the page logged is said too.
         opened.close()
 
 
-def test_the_map_draws_a_thread_for_each_cell_joining_two_repositories(
-    code_page: Page, mycelium_node: StandIn
+@pytest.mark.parametrize("look", LOOKS)
+@pytest.mark.parametrize("size", SIZES)
+def test_an_outline_opened_to_a_cell_links_every_name_home(
+    browser: Browser, code_served: Served, repos_daemon: StandIn, size: tuple[int, int], look: str
 ) -> None:
-    says_it_stands(code_page, "live")
-    # The one cell the stand-in holds names only its own repository, which joins nothing; it's
-    # heard first, so the map hidden is the mycelium's word and not its silence.
-    expect(row(code_page, "github:owl/core"), "the cell at work wasn't drawn").to_contain_text(
-        "1 cell", timeout=PACE_MS
-    )
-    expect(code_page.locator("#ties"), "a map with nothing joined was shown").to_be_hidden()
-    spanning(mycelium_node)
-    rows = code_page.locator(TIE_ROWS)
-    expect(rows, "the map drew no row for each joined repository").to_have_count(2, timeout=PACE_MS)
-    expect(code_page.locator("#ties"), "the map wasn't shown").to_be_visible()
-    expect(rows.first, "core wasn't the first row, in the grove's order").to_have_attribute(
-        "data-key", "github:owl/core"
-    )
-    threads = code_page.locator("#ties-map [data-line]")
-    expect(threads, "the map drew a thread other than the cell's one").to_have_count(1)
-    lit = code_page.locator("#ties-map .tie-thread.lit")
-    expect(lit, "the threads of the row the keys rest on weren't lit").to_have_count(1)
-    here = code_page.locator("#ties-here")
-    expect(here, "the map didn't say what core joins").to_contain_text("Joined to notes by 1")
-    expect(here.locator("a", has_text="notes"), "notes wasn't linked home").to_have_attribute(
-        "href", "#repo=notes"
-    )
-    # The keys on the map when its last tie goes are handed to the list, not dropped, and said
-    # to be, so the next j isn't heard moving something else.
-    code_page.locator("#ties-map").focus()
-    mycelium_node.tell("cell", gone=["cell:W9TIES"])
-    expect(code_page.locator("#ties"), "the map stayed once nothing joined").to_be_hidden(
-        timeout=PACE_MS
-    )
-    expect(code_page.locator("#list"), "the keys fell out of the page").to_be_focused()
-    # Said outside the hidden map, where a screen reader still hears it.
-    ties_said = code_page.locator("#ties-said")
-    expect(ties_said, "the keys left the map unsaid").to_have_text(
-        "No cell at work joins two repositories now, so the keys are on the list."
-    )
-    expect(ties_said, "the map's last words hid with it").to_be_visible()
+    """Opened as deep as it goes, every repository, tree and cell the outline names links home."""
+    root, _ = code_served
+    opened = Opened(browser, f"{root}code/", size, look)
+    try:
+        page = opened.page
+        opened.first(reads_whole)
+        opened_to(page, repos_daemon, "cell")
+        line(row(page, *AT_REST)).click()
+        expect(repository(page, NOTES), "the fold didn't open to notes").to_be_visible()
+        expect(cell_home(page), "the cell's home wasn't linked").to_be_visible(timeout=PACE_MS)
+        unlinked = page.evaluate((Path(os.environ["WEB_SKILL"]) / "homes.js").read_text())
+        assert unlinked == [], f"homes.js at {size} in the {look} look found {unlinked}"
+        # And every word of it reads, those stepped back among them.
+        faint = faint_words(page)
+        assert faint == [], f"words.js at {size} in the {look} look found {faint}"
+    finally:
+        opened.close()
 
 
-def test_the_maps_keys_walk_its_rows(code_page: Page, mycelium_node: StandIn) -> None:
-    says_it_stands(code_page, "live")
-    spanning(mycelium_node)
-    rows = code_page.locator(TIE_ROWS)
-    expect(rows, "the map wasn't drawn").to_have_count(2, timeout=PACE_MS)
-    chosen = code_page.locator("#list .row[aria-selected='true']")
-    listed = chosen.get_attribute("data-key")
-    tied = code_page.locator("#ties-map")
-    tied.focus()
-    code_page.keyboard.press("j")
-    expect(rows.last, "j didn't step down the map").to_have_attribute("aria-selected", "true")
-    expect(rows.last, "the row the keys rest on wasn't marked").to_have_attribute("data-here", "")
-    expect(tied, "the reader wasn't told the row").to_have_attribute(
-        "aria-activedescendant", "tie-1"
-    )
-    expect(chosen, "the map's j stepped the list too").to_have_attribute("data-key", listed or "")
-    code_page.keyboard.press("k")
-    expect(rows.first, "k didn't step back up").to_have_attribute("aria-selected", "true")
-    # Sideways lies nothing, since the rows stand in one column: the keys stay, and say so in
-    # other words when asked again, so a repeat is heard too.
-    said = code_page.locator("#ties-said")
-    code_page.keyboard.press("ArrowLeft")
-    expect(said, "the left arrow said nothing").to_have_text(
-        "Nothing lies to the left of core on the map."
-    )
-    code_page.keyboard.press("ArrowLeft")
-    expect(said, "a second left arrow said the same").to_have_text(
-        "Still nothing to the left of core."
-    )
-    expect(rows.first, "the left arrow moved the keys").to_have_attribute("aria-selected", "true")
-    # A step clears the words, so the same words said after it are heard as new.
-    code_page.keyboard.press("j")
-    expect(said, "a step left the last words standing").to_have_text("")
-    code_page.keyboard.press("k")
-    # Home on the first row has nowhere to go, as the arrows past an end don't.
-    code_page.keyboard.press("Home")
-    expect(said, "Home on the first row said nothing").to_have_text(
-        "Nothing lies before core on the map."
-    )
-    # The list's own keys act on the list's cursor, which the map doesn't hold, so they say
-    # where they act rather than act on another repository than the one marked, and in other
-    # words when pressed again, so a repeat is heard too.
-    code_page.keyboard.press("z")
-    expect(said, "z on the map didn't say where it acts").to_have_text(
-        "z acts on the list: Return takes the keys to core there."
-    )
-    code_page.keyboard.press("z")
-    expect(said, "a second z said the same").to_have_text(
-        "z still acts on the list: Return takes the keys to core there."
-    )
-    # Escape on the map holds on to a find the list holds.
-    find = code_page.locator("#find")
-    find.fill("o")
-    tied.focus()
-    code_page.keyboard.press("Escape")
-    expect(find, "Escape on the map let go of the find").to_have_value("o")
-    expect(rows.first, "Escape moved the map").to_have_attribute("aria-selected", "true")
-    code_page.keyboard.press("Tab")
-    left = code_page.evaluate("() => document.activeElement.id !== 'ties-map'")
-    assert left, "Tab didn't leave the map"
+@dataclass(frozen=True)
+class Look:
+    """The look he accepted at one window, as interface.md's table gives it, in px.
+
+    Each is measured in the dark look from the window's top left, the page at its top: the one
+    left edge; the mark's line; the title and the sentence; where the first row starts; a row's
+    drawing, name and pitch; a row inside an opened one and a row inside that; a row of those
+    at rest once their fold is opened; and the sprig in the cursor's margin.
+    """
+
+    edge: float
+    line_top: float
+    line_tall: float
+    title_top: float
+    sentence_top: float
+    first_row: float
+    drawing_wide: float
+    drawing_tall: float
+    name: float
+    name_size: float
+    pitch: float
+    inside_mark: float
+    inside_words: float
+    inside_pitch: float
+    deeper_mark: float
+    rested_drawing_wide: float
+    rested_drawing_tall: float
+    rested_name_size: float
+    rested_pitch: float
+    sprig_wide: float
+    sprig_tall: float
+    sprig_left: float
 
 
-def test_return_on_the_map_opens_a_repository_as_the_list_does(
-    code_page: Page, mycelium_node: StandIn
+LOOK = {
+    DESK: Look(
+        edge=369,
+        line_top=16,
+        line_tall=44,
+        title_top=64,
+        sentence_top=120,
+        first_row=210,
+        drawing_wide=52,
+        drawing_tall=60,
+        name=429,
+        name_size=25,
+        pitch=65,
+        inside_mark=429,
+        inside_words=457,
+        inside_pitch=36,
+        deeper_mark=457,
+        rested_drawing_wide=40,
+        rested_drawing_tall=46,
+        rested_name_size=20,
+        rested_pitch=48,
+        sprig_wide=17.6,
+        sprig_tall=11.2,
+        sprig_left=24,
+    ),
+    PHONE: Look(
+        edge=23,
+        line_top=4,
+        line_tall=44,
+        title_top=52,
+        sentence_top=92,
+        first_row=193,
+        drawing_wide=44,
+        drawing_tall=51,
+        name=71,
+        name_size=20,
+        pitch=72,
+        inside_mark=71,
+        inside_words=94,
+        inside_pitch=47,
+        deeper_mark=94,
+        rested_drawing_wide=36,
+        rested_drawing_tall=41,
+        rested_name_size=17,
+        rested_pitch=61,
+        sprig_wide=16,
+        sprig_tall=11.2,
+        sprig_left=20,
+    ),
+}
+# How far a measure may stand from the look's and still be it: a pixel or two, since the
+# table's are whole pixels read off a picture.
+LOOK_WITHIN = 2
+# The most of the first window the head may take before the first row starts.
+HEAD_SHARE = 1 / 4
+
+# The page's measures as Look names them, with the page at its top, and beside them where the
+# ink of each thing on the one left edge starts: the mark, the title's first letter, the
+# sentence, each top row's drawing and the foot's dot. Ink is a letter's or a shape's own box,
+# since a drawing's box holds room its lines don't reach. The outline must stand with core and
+# a tree in it open, a cell inside that, the fold at rest open and the cursor on it.
+LOOK_MEASURED = """() => {
+  scrollTo({ top: 0, left: 0, behavior: "instant" });
+  const one = (selector) => document.querySelector(selector);
+  const box = (selector) => one(selector).getBoundingClientRect();
+  const ink = (element) => {
+    let left = Number.POSITIVE_INFINITY;
+    const letters = document.createRange();
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      if (node.textContent.trim() !== "") {
+        letters.selectNodeContents(node);
+        for (const each of letters.getClientRects()) {
+          left = each.width > 0 ? Math.min(left, each.left) : left;
+        }
+      }
+    }
+    for (const shape of element.querySelectorAll("svg *")) {
+      const drawn = shape.getBoundingClientRect();
+      left = drawn.width + drawn.height > 0 ? Math.min(left, drawn.left) : left;
+    }
+    return left;
+  };
+  const sprig = getComputedStyle(one("#outline > .here > .line"), "::before");
+  const px = (length) => Number.parseFloat(length);
+  const edges = {
+    "the mark": ink(one(".crest-mark")),
+    "the title": ink(one("#title")),
+    "the sentence": ink(one(".purpose")),
+    "the foot": box(".foot .dot").left,
+  };
+  for (const drawing of document.querySelectorAll("#outline > [role=treeitem] > .line .sap")) {
+    const called = drawing.parentElement.querySelector(".name").textContent;
+    edges[`the drawing of ${called}`] = ink(drawing);
+  }
+  return {
+    window: innerHeight,
+    edges,
+    look: {
+      edge: ink(one("#title")),
+      line_top: box(".crest-line").top,
+      line_tall: box(".crest-line").height,
+      title_top: box("#title").top,
+      sentence_top: box(".purpose").top,
+      first_row: box("#outline [role=treeitem]").top,
+      drawing_wide: box(".repo:not(.resting) > .line .crown").width,
+      drawing_tall: box(".repo:not(.resting) > .line .crown").height,
+      name: box(".repo > .line .name").left,
+      name_size: px(getComputedStyle(one(".repo > .line .name")).fontSize),
+      pitch: box(".repo.fold > .line").height,
+      inside_mark: box(".in > .node > .kid .g svg").left,
+      inside_words: box(".in > .node > .kid .what").left,
+      inside_pitch: box(".in > .node > .kid").height,
+      deeper_mark: box(".deep > .node > .kid .g svg").left,
+      rested_drawing_wide: box(".resting > .line .crown").width,
+      rested_drawing_tall: box(".resting > .line .crown").height,
+      rested_name_size: px(getComputedStyle(one(".resting > .line .name")).fontSize),
+      rested_pitch: box(".resting > .line").height,
+      sprig_wide: px(sprig.width),
+      sprig_tall: px(sprig.height),
+      sprig_left: -px(sprig.left),
+    },
+  };
+}"""
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_the_page_keeps_the_measures_of_the_look_he_accepted(
+    browser: Browser, code_served: Served, repos_daemon: StandIn, size: tuple[int, int]
 ) -> None:
-    says_it_stands(code_page, "live")
-    spanning(mycelium_node)
-    rows = code_page.locator(TIE_ROWS)
-    expect(rows, "the map wasn't drawn").to_have_count(2, timeout=PACE_MS)
-    chosen = code_page.locator("#list .row[aria-selected='true']")
-    find = code_page.locator("#find")
-    tied = code_page.locator("#ties-map")
-    tied.focus()
-    # Opening a repository moves the list's cursor, which takes the place of the address it
-    # had, as the list's own moves do, rather than adding a step to Back.
-    steps = code_page.evaluate("() => history.length")
-    code_page.keyboard.press("End")
+    """The head, the one left edge and each kind of row stand where the look's table puts them."""
+    root, _ = code_served
+    opened = Opened(browser, f"{root}code/", size, "dark")
+    try:
+        page = opened.page
+        opened.first(reads_whole)
+        opened_to(page, repos_daemon, "tree")
+        line(row(page, *AT_REST)).click()
+        expect(repository(page, NOTES), "the fold didn't open to notes").to_be_visible()
+        page.evaluate("document.fonts.ready.then(() => true)")
+        page.wait_for_function("() => document.getAnimations().length === 0")
+        said = page.evaluate(LOOK_MEASURED)
+        wanted = LOOK[size[0]]
+        astray = {
+            name: (round(said["look"][name], 1), measure)
+            for name, measure in asdict(wanted).items()
+            if abs(said["look"][name] - measure) > LOOK_WITHIN
+        }
+        assert astray == {}, (
+            f"at {size} these stand apart from the look, as (drawn, look): {astray}"
+        )
+        off = {
+            name: round(left, 1)
+            for name, left in said["edges"].items()
+            if abs(left - wanted.edge) > LOOK_WITHIN
+        }
+        assert off == {}, f"at {size} these start off the one left edge, {wanted.edge} px: {off}"
+        quarter = said["window"] * HEAD_SHARE
+        first = said["look"]["first_row"]
+        assert first <= quarter, (
+            f"at {size} the first row starts {first} px down, past a quarter of the window"
+        )
+    finally:
+        opened.close()
+
+
+# How each row's own line is drawn, by the id it is named by, once nothing is still fading: how
+# strong its drawing is, and whether its words stand in the quiet role, the name of the row
+# the cursor is on left out, since that keeps the page's ink, and so are words quiet wherever
+# they stand. Each line of facts, by the row holding it, says the same of its links.
+STRENGTHS = """() => {
+  const probe = document.createElement("span");
+  probe.style.color = "var(--muted)";
+  document.body.append(probe);
+  const muted = getComputedStyle(probe).color;
+  probe.remove();
+  const words = (found) => {
+    const quiet = found.filter((each) => getComputedStyle(each).color === muted).length;
+    if (found.length === 0) return "none";
+    if (quiet === found.length) return "quiet";
+    return quiet === 0 ? "said" : "some";
+  };
+  const rows = {};
+  for (const each of document.querySelectorAll("#outline [role=treeitem]")) {
+    const line = each.firstElementChild;
+    const drawing = line.querySelector(".sap, .g");
+    const named = each.matches(".here, .quiet") ? "" : ".name, .what, ";
+    rows[each.dataset.id] = {
+      drawing: drawing ? getComputedStyle(drawing).opacity : "none",
+      words: words([...line.querySelectorAll(`${named}.says`)]),
+    };
+  }
+  const facts = {};
+  for (const each of document.querySelectorAll("#outline .fact")) {
+    facts[each.closest("[role=treeitem]").dataset.id] = words([...each.querySelectorAll("a")]);
+  }
+  return { rows, facts };
+}"""
+
+
+def stepped_back(drawn: dict[str, str], wanted: dict[str, str]) -> bool:
+    """Whether a row `drawn` so is drawn as `wanted`, in each of the two it has to show."""
+    return all(drawn[part] in (wanted[part], "none") for part in wanted) and drawn != {
+        "drawing": "none",
+        "words": "none",
+    }
+
+
+def test_everything_off_the_way_to_what_is_open_recedes(code_page: Page) -> None:
+    """Once something is open, each row off the way to it has quiet words and a drawing at 45%."""
+    said = code_page.evaluate(STRENGTHS)
+    faint = {name: drawn for name, drawn in said["rows"].items() if not stepped_back(drawn, WHOLE)}
+    assert faint == {}, f"with nothing open these rows were drawn faint: {faint}"
+    # Both folds opened, so each is seen to recede as the rows it stands for do.
+    opens(repository(code_page, CORE), "core")
+    line(row(code_page, *RESTING_TREES)).click()
+    expect(tree(code_page, OLD), "the fold didn't open core's resting trees").to_be_visible()
+    code_page.wait_for_function("() => document.getAnimations().length === 0")
+    said = code_page.evaluate(STRENGTHS)
+    # Core is the deepest thing open, so all it holds is on the way, an opened fold's rows too.
+    wrong = {
+        name: drawn
+        for name, drawn in said["rows"].items()
+        if not stepped_back(drawn, RECEDED if name == named(*AT_REST) else WHOLE)
+    }
+    assert wrong == {}, f"with core open these rows were drawn otherwise: {wrong}"
+    line(row(code_page, *AT_REST)).click()
+    expect(repository(code_page, NOTES), "the fold didn't open to notes").to_be_visible()
+    opens(tree(code_page, GROVE), "the grove")
+    code_page.wait_for_function("() => document.getAnimations().length === 0")
+    said = code_page.evaluate(STRENGTHS)
+    core, grove = named("repository", CORE), named("tree", GROVE)
+    on_the_way = {core, grove, named("cell", grove, CELL)}
+    wrong = {
+        name: drawn
+        for name, drawn in said["rows"].items()
+        if not stepped_back(drawn, WHOLE if name in on_the_way else RECEDED)
+    }
+    assert wrong == {}, f"with the grove open these rows were drawn otherwise: {wrong}"
+    assert said["facts"][core] in ("quiet", "none"), f"core's facts kept their ink: {said['facts']}"
+    assert said["facts"][grove] in ("said", "none"), f"the grove's facts lost it: {said['facts']}"
+    # Stepped back, every word still reads: none is faded under the contrast the page keeps.
+    found = faint_words(code_page)
+    assert found == [], f"words.js on the opened outline found {found}"
+
+
+# What the row under the cursor paints, of its own and on its line, and how its name and its
+# margin's sprig are drawn beside the page's tint and another row's name.
+CURSOR_PAINTS = """() => {
+  const here = document.querySelector("#outline .here");
+  const line = here.firstElementChild;
+  const other = document.querySelector("#outline [role=treeitem]:not(.here) .name");
+  const probe = document.createElement("span");
+  probe.style.color = "var(--tint)";
+  document.body.append(probe);
+  const tint = getComputedStyle(probe).color;
+  probe.remove();
+  const paints = (element) => {
+    const style = getComputedStyle(element);
+    const edges = ["Top", "Right", "Bottom", "Left"].filter(
+      (side) => Number.parseFloat(style[`border${side}Width`]) > 0,
+    );
+    return { fill: style.backgroundColor, ground: style.backgroundImage, shadow: style.boxShadow,
+      edges, ring: style.outlineStyle };
+  };
+  const sprig = getComputedStyle(line, "::before");
+  return {
+    row: paints(here),
+    line: paints(line),
+    name: getComputedStyle(line.querySelector(".name")).color,
+    other: getComputedStyle(other).color,
+    tint,
+    sprig: { content: sprig.content, mask: sprig.maskImage, fill: sprig.backgroundColor,
+      wide: Number.parseFloat(sprig.width), across: line.getBoundingClientRect().width },
+  };
+}"""
+# What an element that paints nothing of its own computes to.
+UNPAINTED = {"fill": CLEAR, "ground": "none", "shadow": "none", "edges": [], "ring": "none"}
+
+
+@pytest.mark.parametrize("size", SIZES)
+@pytest.mark.parametrize("look", LOOKS)
+def test_the_cursor_is_ink_and_a_sprig_and_never_a_band(
+    browser: Browser, code_served: Served, size: tuple[int, int], look: str
+) -> None:
+    """The row under the cursor paints nothing: its name takes the tint and a sprig its margin."""
+    root, _ = code_served
+    opened = Opened(browser, f"{root}code/", size, look)
+    try:
+        page = opened.page
+        opened.first(reads_whole)
+        page.locator("#outline").focus()
+        page.keyboard.press("j")
+        expect(cursor(page), "j didn't step to the fold").to_have_attribute(
+            "data-id", named(*AT_REST)
+        )
+        said = page.evaluate(CURSOR_PAINTS)
+        assert said["row"] == UNPAINTED, f"the cursor's row paints {said['row']}"
+        assert said["line"] == UNPAINTED, f"the cursor's line paints {said['line']}"
+        assert said["name"] == said["tint"], f"the cursor's name isn't in the tint: {said}"
+        assert said["other"] != said["tint"], f"a row without the cursor wears the tint: {said}"
+        sprig = said["sprig"]
+        assert sprig["content"] != "none", f"the cursor draws no sprig in its margin: {sprig}"
+        assert sprig["mask"] != "none", (
+            f"the sprig isn't cut to its shape, so it's a block: {sprig}"
+        )
+        assert sprig["fill"] == said["tint"], f"the sprig isn't in the tint: {said}"
+        assert sprig["wide"] < sprig["across"] / 2, f"the sprig lies over its row: {sprig}"
+    finally:
+        opened.close()
+
+
+# Everything on the page that would take time to move or fade, as its styles compute.
+MOVING = """() => {
+  const moving = [];
+  for (const each of document.querySelectorAll("*")) {
+    for (const part of [null, "::before", "::after"]) {
+      const style = getComputedStyle(each, part);
+      const times = `${style.animationDuration}, ${style.transitionDuration}`
+        .split(",")
+        .map((time) => Number.parseFloat(time));
+      if (times.some((time) => time > 0)) {
+        moving.push(`${each.localName}.${each.className}${part ?? ""}`);
+      }
+    }
+  }
+  return moving;
+}"""
+# Counts every animation the page's script starts from now on, as an opening's or a shutting's
+# travel is: one started and already over would be missed by looking for it afterwards.
+TRAVELS_COUNTED = """() => {
+  globalThis.travelled = 0;
+  const animate = Element.prototype.animate;
+  Element.prototype.animate = function (...given) {
+    globalThis.travelled += 1;
+    return animate.apply(this, given);
+  };
+}"""
+TRAVELLED = "() => globalThis.travelled"
+
+
+def test_with_less_motion_asked_for_nothing_travels_or_fades(code_page: Page) -> None:
+    """With reduced motion every duration is 0 s, and an opening and a shutting come at once."""
+    core = repository(code_page, CORE)
+    code_page.evaluate(TRAVELS_COUNTED)
+    # With motion allowed the sprig comes in and an opening travels, so each is seen to stop.
+    code_page.keyboard.press("j")
+    code_page.keyboard.press("k")
+    moving = code_page.evaluate(MOVING)
+    assert moving != [], "nothing on the page takes time with motion allowed, proving nothing"
     code_page.keyboard.press("Enter")
-    expect(code_page, "Return didn't open notes").to_have_url(re.compile(r"#repo=notes$"))
-    assert code_page.evaluate("() => history.length") == steps, "Return added a step to Back"
-    expect(chosen, "notes wasn't the repository opened").to_have_attribute(
-        "data-key", "local:~/src/notes"
-    )
-    lister = code_page.locator("#list")
-    expect(lister, "Return didn't take the keys to the list").to_be_focused()
-    # The repository already open is opened as a link to it would be: the keys go to it, shown
-    # in the list even where a find had hidden it.
-    find.fill("core")
-    tied.focus()
+    expect(core, "Return didn't open core").to_have_class(OPEN)
+    travelled = code_page.evaluate(TRAVELLED)
+    assert travelled > 0, "an opening travelled nowhere with motion allowed, proving nothing"
+    code_page.keyboard.press("-")
+    expect(core, "stepping out didn't shut core").not_to_have_class(OPEN, timeout=PACE_MS)
+    code_page.emulate_media(reduced_motion="reduce")
+    code_page.evaluate("() => { globalThis.travelled = 0; }")
+    code_page.keyboard.press("j")
+    code_page.keyboard.press("k")
     code_page.keyboard.press("Enter")
-    expect(lister, "Return on the repository open did nothing").to_be_focused()
-    expect(find, "the find hid the repository opened").to_have_value("")
-    expect(chosen, "the list didn't show notes as opened").to_have_attribute(
-        "data-key", "local:~/src/notes"
-    )
-    rows.first.click()
-    expect(code_page, "a click didn't open core").to_have_url(re.compile(r"#repo=owl%2Fcore$"))
-    expect(rows.first, "a click left the map's keys elsewhere").to_have_attribute(
-        "aria-selected", "true"
+    expect(core, "Return didn't open core with less motion").to_have_class(OPEN)
+    moving = code_page.evaluate(MOVING)
+    assert moving == [], f"with less motion these still take time: {moving}"
+    code_page.keyboard.press("-")
+    # Read in the same turn as the key: a shutting that folded away would still be open.
+    shut = code_page.evaluate("() => document.querySelector('#outline .repo.open') === null")
+    assert shut, "with less motion a shutting row took its time"
+    travelled = code_page.evaluate(TRAVELLED)
+    assert travelled == 0, f"with less motion an opening and a shutting ran {travelled} animations"
+
+
+# Where an opened row's first line and its ways out stand in the window once the page has come
+# to rest, and how far it scrolled to: at rest is six frames running with no animation and the
+# page where it was, since an opening's block grows while the page scrolls under it, and
+# whether it got there within the milliseconds given.
+RESTED_AT = """async (within) => {
+  const frame = () => new Promise((done) => requestAnimationFrame(done));
+  const until = performance.now() + within;
+  let quiet = 0;
+  let last = scrollY;
+  while (quiet < 6 && performance.now() < until) {
+    await frame();
+    quiet = scrollY === last && document.getAnimations().length === 0 ? quiet + 1 : 0;
+    last = scrollY;
+  }
+  const row = document.querySelector("#outline .deepest");
+  const ways = row.querySelector(":scope > [role=group] > .ways").getBoundingClientRect();
+  return { rested: quiet >= 6, top: row.firstElementChild.getBoundingClientRect().top,
+    foot: ways.bottom, window: innerHeight, scrolled: scrollY };
+}"""
+
+
+def test_a_short_window_scrolls_only_as_far_as_shows_an_opened_rows_ways_out(
+    browser: Browser, code_served: Served
+) -> None:
+    """Opening a row whose ways out fall under the window brings them to its foot and no further."""
+    root, _ = code_served
+    opened = Opened(browser, f"{root}code/", (PHONE, SHORT_PHONE), "dark")
+    try:
+        opened.first(reads_whole)
+        opens(repository(opened.page, CORE), "core")
+        at = opened.page.evaluate(RESTED_AT, PACE_MS)
+        assert at["rested"], f"the page never came to rest once core was opened: {at}"
+        # The ways out's foot rests on the window's, to the pixel a scroll rounds to.
+        assert abs(at["foot"] - at["window"]) <= 1, (
+            f"the page didn't rest with the ways out at the window's foot: {at}"
+        )
+        assert at["scrolled"] > 0, f"the ways out fit the window unscrolled, proving nothing: {at}"
+        assert at["top"] >= 0, f"the opened row's first line was scrolled out of the window: {at}"
+    finally:
+        opened.close()
+
+
+def test_y_copies_the_folder_of_the_row_the_cursor_is_on(code_opened: Opened) -> None:
+    """The y key copies the cursor's row's folder and says so at the foot, or that it has none."""
+    code_opened.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    code_page = code_opened.page
+    reads_whole(code_page)
+    asof = code_page.locator("#asof")
+    code_page.keyboard.press("y")
+    expect(asof, "y didn't say what it copied").to_have_text(f"Copied {CHECKOUT}.")
+    copied = code_page.evaluate("() => navigator.clipboard.readText()")
+    assert copied == CHECKOUT, f"y copied {copied!r}, not core's folder"
+    code_page.keyboard.press("j")
+    code_page.keyboard.press("y")
+    expect(asof, "y on a fold didn't say it has no folder").to_have_text(
+        "The row you're on has no folder to copy."
     )

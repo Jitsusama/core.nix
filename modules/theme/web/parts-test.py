@@ -38,6 +38,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 from playwright.sync_api import TimeoutError as Late
+from probe_browser import text_of
 
 if TYPE_CHECKING:
     from playwright.sync_api import Page, Route, ViewportSize
@@ -423,7 +424,7 @@ def test_a_thread_of_five_pages_is_one_line_on_a_phone(tab: Page) -> None:
     )
     assert len(set(tops)) == 1, f"the thread's five names stand on {len(set(tops))} lines: {tops}"
     assert edges(tab, ".pages > li")["left"] >= 0, "the thread's first name starts off the page"
-    found = tab.evaluate((SKILL / "first.js").read_text())
+    found = tab.evaluate(text_of("first.js"))
     assert [line for line in found if "run of links" in line] == [], found
     wide = tab.evaluate((SKILL / "pixels.js").read_text())
     assert [line for line in wide if "reaches" in line] == [], wide
@@ -481,7 +482,7 @@ def test_a_rows_label_is_set_as_the_kits_label_is(tab: Page) -> None:
 
 
 def test_the_parts_pass_the_skills_pixels_and_floor_probes_on_a_phone(tab: Page) -> None:
-    probes = {probe: (SKILL / probe).read_text() for probe in ("pixels.js", "floor.js")}
+    probes = {probe: text_of(probe) for probe in ("pixels.js", "floor.js")}
     tab.set_viewport_size(PHONE)
     # Of the pixels probe, only that nothing runs wider than the window is
     # held here: a page shown once its faces are in has no shift to count.
