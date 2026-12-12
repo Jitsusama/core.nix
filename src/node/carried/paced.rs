@@ -1,15 +1,16 @@
 //! How often an agent's carries may close one session and have it run
 //! again where it was before the next carry of it waits. The node
-//! notes each failed carry it sees such a session run again after,
-//! and asks the count as it judges an agent's carry; this only counts.
+//! notes each failed carry it brings such a session back from, and
+//! asks the count as it judges an agent's carry; this only counts.
 //!
 //! A carry is counted by when it began, which the node knows of each
 //! one it brings a session back from, a stopped run's among them.
 //! One that took the hour to fail is so counted for nothing, and
-//! could close its session no oftener than that. A session that
-//! runs here again only once its node has stopped waiting for it,
-//! as one a hold still named then, is seen by nothing, and that
-//! carry is counted for nothing.
+//! could close its session no oftener than that. The node brings
+//! a session back where it saw it run here again inside the wait it
+//! gives it, or started it itself. Where it did neither, as where a
+//! hold still named the session as that wait ended, the carry is
+//! counted for nothing, whenever the session runs after.
 //!
 //! What is counted is kept in the node's memory alone, so a node
 //! started again has counted nothing: an agent then has its most
