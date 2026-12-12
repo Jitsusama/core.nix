@@ -2633,16 +2633,30 @@ as `the reading of what <file> declares ended with no answer, so what
 was last read of it stands`, and a machine that can start no thread
 reads on the thread that asks, said as `no thread could be started to
 read what <file> declares (<why>), so the thread that asks reads it`.
-Not read so, and so still waited on by the thread that asks for as
-long as the file is silent, are the readings that walk the file's seal
-before they read it, the words a fence's launcher is run by and an
-act's words among them, a take's judging of this machine, and the
-node's own start. A node measures its machine each
-minute, and at each reading of its realm's machines, on the thread
-that serves it, and there asks of each fence the machine was last read
-to declare whether its launcher would be taken. So a node whose
-machine declares a fence still stops answering within a minute of its
-file's mount going silent, and answers again only once the mount does.
+The words a fence's launcher is run by and an act's words are taken
+only where the file is sealed, and they go by that reading too: it
+walks the way to the file before it reads it and again after, on its
+own thread, and looks where the first word of each fence's `runs` and
+`runs_beside`, its launcher's program, leads. Each asker judges both
+walks for the accounts it trusts, so the seal, the words and where the
+program leads are of one reading, the file read between two looks at
+the way to it, and none is waited on past those 5 seconds. While the
+file is silent they are taken of what it last gave, a launcher's
+program where that reading found it to lead whatever its disk holds
+since. Where it gave nothing yet they are refused, the why
+`its file has given no answer, and no reading of it is kept`, since
+nothing says the file is sealed, though the log's line of that silence
+still says the file is read as declaring nothing. Each walk ends at an
+entry others than its owner may write; past one that only some
+accounts would trust it goes on, looking at what the path names and
+reading no file. So a node's start, and its measuring of its machine
+each minute and at each reading of its realm's machines, which asks of
+each fence the machine was last read to declare whether its launcher
+would be taken, wait 5 seconds at most on a file whose mount has gone
+silent. Not read so, and so still waited on by the thread that asks
+for as long as the file is silent, is a take's judging of this
+machine; and a node's start walks the seal of the kit it was given,
+which is another file, on the thread that starts it.
 An end of a link another
 machine dialled runs apart from the node, so it asks the node for
 `Machine` and says that; while no node answers within 5 seconds, it
@@ -8994,8 +9008,14 @@ and that is for whoever keeps <machine> to bring about. No ask runs
 an act there until then:` then the telling, where the declaration
 isn't sealed or can't be read, `<why>` then `it can't be read: it
 isn't a plain file` of a folder, a pipe or a device standing there,
-which is never waited on, or `it can't be read: it holds more than
-16777216 bytes` of a file longer than that; as
+which is never waited on, `it can't be read: it holds more than
+16777216 bytes` of a file longer than that; as `what <file> declares
+can't name an act: its file has given no answer, and no reading of it
+is kept. What mends it is the disk that file lies on answering
+<machine>'s node, which has read nothing of it since it started, and
+that is for whoever keeps <machine> to bring about. No ask runs an act
+there until then:` then the telling, where the file has never answered
+the node; as
 `<machine>'s act <name> runs <program>, which is no
 whole path, so it isn't run. What mends it is its declaration naming
 that program by its whole path, in <machine>'s configuration, which
