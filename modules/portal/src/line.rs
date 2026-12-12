@@ -161,7 +161,8 @@ pub struct Part {
 /// look when he can, or one now. That program draws its own line's
 /// marks in the colour of how much each wants him, so a check that
 /// failed reads red on it; said here all in one ink, the one line
-/// would hide what its two rows showed.
+/// would hide what its two rows showed. A tone buys no place: a part
+/// gives way by its rank alone, which is that program's to set.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Tone {
     #[default]
@@ -2209,6 +2210,26 @@ mod tests {
         let failed: Vec<_> = (31..34).map(ink).collect();
         assert_eq!(failed, [alert; 3], "one that wants him now: {line:?}");
         assert_eq!([36, 39].map(ink), [muted; 2], "the part after it");
+    }
+
+    #[test]
+    fn a_tone_buys_no_place_and_a_part_gives_way_by_its_rank_alone() {
+        let left = [part("core", 0)];
+        let right = [toned("x 3", 9, Tone::Alert), part("main", 2)];
+        let says = Says {
+            wanting: Some((0, 0)),
+            pi: Pi {
+                left: &left,
+                right: &right,
+            },
+            ..resting(Standing::Moving)
+        };
+        // 3, 2, 4 at the left, two squares, and 3, 2, 4 at the right.
+        assert_eq!(at(20, &says), row(20, "INS  core", "x 3  main"));
+        // A square short, the part of the greatest rank goes, though
+        // it is the one that wants him now and the others say nothing:
+        // which part outlasts which is that program's to say by rank.
+        assert_eq!(at(19, &says), row(19, "INS  core", "main"));
     }
 
     #[test]
