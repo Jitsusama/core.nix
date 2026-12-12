@@ -15,7 +15,9 @@
 //! stands as the first did: what a harness leaves there between two
 //! carries of one session is nothing these cases hold.
 
-use super::carry_failed::{QUEST, carried_on, carry_fails, given_and_held, joined, word_left};
+use super::carry_failed::{
+    QUEST, carried_on, carry_fails, given_and_held, joined, said_to, word_left,
+};
 use super::stop_let_go::eases;
 use super::*;
 
@@ -52,7 +54,10 @@ fn leaves_for_a_carry(skiff: &Shared<Memory>, minutes: i64) -> jiff::Timestamp {
     let handover = through::handover(scratch, QUEST, &skiff.hostname);
     fs::remove_dir_all(&handover).expect("its handover is emptied");
     fs::create_dir_all(&handover).expect("its handover");
+    // To the whole second: a carry dated ahead has its done file
+    // dated with it, and a disk may keep a file's time no finer.
     let began = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(minutes);
+    let began = jiff::Timestamp::from_second(began.as_second()).expect("a second");
     let carry = json!({"at": began.to_string(), "by": "KESTRL", "session": "s-harbour",
                        "address": "HARBOR", "quest": QUEST, "from": "skiff", "to": "tern",
                        "why": "skiff is short of memory", "fence": "none"});
@@ -76,13 +81,16 @@ fn leaves_for_a_carry(skiff: &Shared<Memory>, minutes: i64) -> jiff::Timestamp {
 /// Has HARBOR's session leave for a carry begun `minutes` ago
 /// ([`leaves_for_a_carry`]), that carry fail at its push, and the
 /// session's own holder take it back once the word stands, as the
-/// harness's join does while a hold of it stands ([`joined`]). When
-/// that carry began.
+/// harness's join does while a hold of it stands ([`joined`]). The
+/// node asks a session it saw run here again to go on, so one it
+/// didn't see inside its wait, as a loaded machine may leave it,
+/// fails here and not at a count further on. When that carry began.
 async fn comes_back_from_a_carry(
     skiff: &Shared<Memory>,
     session: &Session,
     minutes: i64,
 ) -> jiff::Timestamp {
+    let asked = said_to(skiff, "HARBOR").len();
     let began = leaves_for_a_carry(skiff, minutes);
     let failing = carry_fails(skiff, (session, began), "KESTRL", ("push", WHY));
     tokio::pin!(failing);
@@ -103,6 +111,11 @@ async fn comes_back_from_a_carry(
     tokio::time::timeout(PATIENCE, failing)
         .await
         .expect("it ends once the session runs here again");
+    assert_eq!(
+        said_to(skiff, "HARBOR").len(),
+        asked + 1,
+        "it was seen to run here again inside the node's wait, and asked to go on"
+    );
     began
 }
 
@@ -257,7 +270,8 @@ async fn the_wait_is_counted_from_the_third_last_carry_begun_within_the_hour() {
         waits_from(first),
         "it waits out the hour of the earliest of the three"
     );
-    // As one already on its way when the third was noted.
+    // As the node's own carry to ease its machine brings one: counted,
+    // and asked nothing.
     comes_back_from_a_carry(&skiff, &session, 20).await;
     assert_eq!(
         harbor_asks(&skiff, AGENT).await,
