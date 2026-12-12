@@ -22,9 +22,12 @@
 # reads that machine's ended logs over the node's run and writes each one's
 # line here, under that machine's name. It gathers as it starts and once a
 # day besides, so an end the node never told is still found, and `omni
-# necromass gather` does it when asked, as before such a machine is let go.
-# It lays nothing on the machine it reads, starts no session and asks
-# nothing of a person.
+# necromass gather` does it when asked. Each line it writes it lays back,
+# once, in that machine's own humus, where the next cell on its quest there
+# reads it. A provider that lets such a machine go runs the realm's
+# gatherer first, by `jitsusama.necromass.gathers`, since the logs go with
+# the machine. It lays no program on the machine it reads, starts no
+# session and asks nothing of a person.
 { omni, mycelium }:
 {
   config,
@@ -79,13 +82,36 @@ let
     };
     Install.WantedBy = [ "default.target" ];
   };
+  # The gatherer as whatever lets a machine go runs it, outside the
+  # account's login: of this realm's node, with that node's command and
+  # necromass by their store paths, and the words it is given after them.
+  gathers =
+    realm:
+    pkgs.writeShellScript "necromass-gather-${realm}" ''
+      export MYCELIUM_REALM=${lib.escapeShellArg realm}
+      exec ${package}/bin/necromass-gather --mycelium ${node} --necromass ${lib.getExe package} "$@"
+    '';
 in
 {
   imports = [ omni ];
 
-  jitsusama.omni.behind = lib.mkIf pkgs.stdenv.hostPlatform.isLinux [ package ];
+  options.jitsusama.necromass.gathers = lib.mkOption {
+    type = lib.types.attrsOf lib.types.package;
+    readOnly = true;
+    default = lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux (lib.genAttrs makes gathers);
+    defaultText = lib.literalMD "a program for each realm whose node here may make machines";
+    description = ''
+      The gatherer of each realm whose node here may make machines, as a
+      program that needs nothing of a login: `once <machine>` before one
+      is stopped, `once --leaving <machine>` before one is let go for
+      good, which takes its logs with it. Read it rather than setting
+      it; a realm whose node makes none has no entry.
+    '';
+  };
 
-  systemd.user = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+  config.jitsusama.omni.behind = lib.mkIf pkgs.stdenv.hostPlatform.isLinux [ package ];
+
+  config.systemd.user = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     services =
       lib.listToAttrs (map (realm: lib.nameValuePair "necromass-gather-${realm}" (gatherer realm)) makes)
       // {

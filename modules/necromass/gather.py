@@ -9,12 +9,18 @@ make the line of it, told where the log lies there. The log is read and let go; 
 line is kept.
 
 Everything is asked over the node's run, `mycelium run --need machine=<name>`, of the
-machine's own login, with the one script beside this, far.sh, which writes nothing there. So
-nothing is laid on the machine, and one made before this was written is read like any other.
-A run asked from a hold is held by the node to 8,192 bytes, its whole command, that script
-among its words; one a unit of the account's asks isn't, and this holds itself to the same
-wherever it runs. So the script goes without its comments and what is asked about many
-sessions goes in as many runs as it takes.
+machine's own login, with the one script beside this, far.sh. So no program is laid on the
+machine, and one made before this was written is read like any other. A run asked from a
+hold is held by the node to 8,192 bytes, its whole command, that script among its words; one
+a unit of the account's asks isn't, and this holds itself to the same wherever it runs. So
+the script goes without its comments and what is asked about many sessions goes in as many
+runs as it takes.
+
+A line written is laid back, once, in the humus of the machine its cell ended on, where the
+next cell on its quest there reads it as it starts: that machine's own line, in its own
+folder, and never another's. It goes as one word of the same run that finds whether the
+machine holds it already, so a line that run has no room for isn't laid, and neither is one
+for a machine gone out of reach by then; each is said in that pass and never tried again.
 
 What a machine answers is a stranger's text. A log is taken only by a name pi gives one, a
 size and a time only as digits, a record only as base64, and none of it reaches a shell
@@ -33,6 +39,11 @@ machine at that length or longer. Only the second is kept for good, being this m
 word; the rest are another machine's, and are judged again each pass. So a machine that
 lists a longer log under another's session keeps that session's line unwritten for as long
 as it does, and a pass of machines named compares those alone, and the humus.
+
+`--leaving` is for a machine about to be let go, which takes its logs with it: every log
+there gets its line now, a parked session's and one nothing says has ended too, and so does
+a session still running there, whose line names who let the machine go where `--by` says.
+Nothing is laid back on it.
 
 `watch` is how it runs unasked: it gathers from every machine as it starts and once a day,
 which is the fail-safe for an end the node never told, and whenever the node says a session
@@ -84,7 +95,10 @@ EXAMPLES
                              from that one alone
   necromass-gather once --settled 0 --at-most 0
                              every ended log now, as
-                             before a machine is let go
+                             before a machine is stopped
+  necromass-gather once --leaving a-machine
+                             every log there, as before
+                             it is let go for good
   necromass-gather watch --node <socket>
                              gather as sessions end
 
@@ -106,6 +120,10 @@ OPTIONS
                              in one pass, newest first;
                              0 is all of them
   --longest <megabytes>      a log longer is passed over
+  --leaving                  once: the machines named are
+                             being let go, so every log
+                             there has ended
+  --by <who>                 --leaving: who lets them go
   --node <socket>            watch: the node's interface
   --mycelium <program>       the node's command
   --necromass <program>      what writes a line
@@ -138,6 +156,8 @@ CLOCK = re.compile(r"now (\d{1,12})")
 ABOUT = re.compile(rf"about ({SESSION})")
 KEPT = re.compile(r"(sessions|presence) ([A-Za-z0-9+/=]*)")
 FOUND = re.compile(r"log (\d{1,15}) (\d{1,12})")
+# A day's file of the humus, as necromass names one.
+DAY = re.compile(r"\d{4}-\d\d-\d\d\.jsonl")
 # A machine's name, which is a folder of the humus and a word to the node, never more.
 MACHINE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
@@ -163,7 +183,8 @@ SAID_AT_MOST = 200
 # unit of the account's asks at the node's own socket, which refuses nothing at that size,
 # and holds itself to this all the same: one number, the smaller road's. So each ask is
 # counted as the node counts it, the script included, and what wouldn't fit one run is asked
-# in more or not at all.
+# in more or not at all. A line laid back goes as one word of one run, the only way in a run
+# has, so it has what that run's other words leave of this.
 RUN_AT_MOST = 8192
 # How long the watch waits before it dials a node that hung up or wasn't there again.
 DIALS_AGAIN = 30.0
@@ -181,6 +202,10 @@ TOO_LONG = "too long"
 UNREAD = "unread"
 UNSENT = "unsent"
 FOR_GOOD = frozenset({MOVED, TOO_LONG, UNREAD})
+# What became of a line written, on the machine its cell ended on: laid back there, held
+# there already, or neither.
+LAID = "laid"
+UNLAID = "unlaid"
 
 
 class UnreachedError(Exception):
@@ -295,6 +320,9 @@ class Ask:
     script: str
     # The sessions the node itself said ended or went, which is word enough of an end.
     told: frozenset[str] = frozenset()
+    # Whether the machines named are being let go, and who lets them go.
+    leaving: bool = False
+    by: str | None = None
 
 
 @dataclass(frozen=True)
@@ -306,6 +334,16 @@ class Became:
     bytes: int
     did: str
     why: str
+    # Whether its line was laid back where its cell ended, where one was written.
+    laid: str | None = None
+
+
+@dataclass(frozen=True)
+class Line:
+    """A line necromass wrote: the day's file it went into, and the line as written."""
+
+    day: str
+    text: str
 
 
 @dataclass(frozen=True)
@@ -483,7 +521,8 @@ def fetch(ask: Ask, machine: str, log: Log, into: Path) -> str | None:
     """Bring a log's bytes as they were listed, or say why they couldn't be.
 
     It is refused where it has been written since, so its size is no longer what was listed,
-    and where what was sent isn't that size whole.
+    and where what was sent isn't that size whole. A machine being let go is read as it
+    stands: a log grown since, as a session still running writes, is taken as it was listed.
     """
     lines = far(ask, machine, SENT_WITHIN, "bytes", log.name, str(log.size))
     first = next(lines, "")
@@ -491,7 +530,7 @@ def fetch(ask: Ask, machine: str, log: Log, into: Path) -> str | None:
     if found is None:
         lines.close()
         return "it is gone from there" if first == "gone" else "the machine sent no log"
-    if int(found.group(1)) != log.size:
+    if int(found.group(1)) < log.size or (int(found.group(1)) > log.size and not ask.leaving):
         lines.close()
         return "it has been written since it was listed"
     reader = zstd.ZstdDecompressor()
@@ -622,11 +661,14 @@ class Known:
     longest: dict[str, tuple[int, int, str]] = field(default_factory=dict)
     # Each session's longest log the humus has a line for, under each machine.
     lined: dict[str, dict[str, int]] = field(default_factory=dict)
+    # Whether the machines asked are being let go, with what still runs there.
+    leaving: bool = False
 
     @classmethod
     def read(cls, ask: Ask, listings: dict[str, Listing]) -> Known:
         """Read the node's sessions, this machine's logs and the humus, and each longest copy."""
-        known = cls(running(ask), held_here(ask.sessions), lines_held(ask.humus))
+        held = lines_held(ask.humus)
+        known = cls(running(ask), held_here(ask.sessions), held, leaving=ask.leaving)
         for machine, listing in sorted(listings.items()):
             for log in listing.logs:
                 copy = (log.size, log.written, machine)
@@ -643,7 +685,8 @@ class Known:
         """Say why a log gets no line where it lies, by what is known here alone."""
         if log.session in self.here:
             return MOVED, "this machine holds its log, and writes its line"
-        if log.session in self.runs:
+        # What runs on a machine being let go ends with it, and gets its line.
+        if log.session in self.runs and not (self.leaving and self.runs[log.session] == machine):
             return LIVES, f"the node lists it on {self.runs[log.session]}"
         if (longer := self.longest[log.session][2]) != machine:
             return MOVED, f"a longer copy of its log lies on {longer}"
@@ -668,23 +711,66 @@ def laid(logs: list[Log], folder: Path) -> None:
             (folder / log.file).write_text(json.dumps(header) + "\n")
 
 
-def write(ask: Ask, machine: str, lies: str, log: Path, state: Path) -> tuple[str, str]:
-    """Have necromass write a fetched log's line, and say what became of it and why."""
-    asked = [ask.necromass, "write", str(log), "--machine", machine, "--state", str(state)]
-    asked += ["--humus", str(ask.humus), "--lies", lies, "--format", "json"]
+@dataclass(frozen=True)
+class Brought:
+    """A log as it was fetched: where it lay, and where it and its records lie here."""
+
+    machine: str
+    lies: str
+    log: Path
+    state: Path
+
+
+def write(ask: Ask, here: Brought, ended_by: str | None = None) -> tuple[str, str, Line | None]:
+    """Have necromass write a fetched log's line, and say what became of it, why, and it."""
+    asked = [ask.necromass, "write", str(here.log), "--machine", here.machine]
+    asked += ["--state", str(here.state)]
+    asked += ["--humus", str(ask.humus), "--lies", here.lies, "--format", "json"]
+    asked += ["--ended-by", ended_by] if ended_by else []
     wrote = outcome(asked, SENT_WITHIN, "necromass")
     if wrote.returncode != 0:
         said = wrote.stderr.strip().splitlines()
         # Only a log it couldn't read is the log's own fault; the rest fails the pass.
         if wrote.returncode == FAILED and said and said[0] == "x the log couldn't be read":
-            return UNREAD, " ".join(line.strip() for line in said[1:]) or "necromass said no more"
+            unread = " ".join(line.strip() for line in said[1:]) or "necromass said no more"
+            return UNREAD, unread, None
         fail(FAILED, "necromass couldn't write a line", "\n  ".join(said) or "it said nothing")
     try:
-        line = within(json.loads(wrote.stdout), "line")
+        answer = json.loads(wrote.stdout)
     except ValueError, RecursionError:
-        line = None
+        answer = None
+    line, day = within(answer, "line"), Path(words(within(answer, "into")) or "").name
     how = words(within(line, "how")) or "how unsaid"
-    return WROTE, f"{how}, ended {words(within(line, 'ended')) or 'at a time unsaid'}"
+    ended = f"{how}, ended {words(within(line, 'ended')) or 'at a time unsaid'}"
+    if not isinstance(line, dict) or not DAY.fullmatch(day):
+        return WROTE, ended, None
+    # As necromass wrote it into the humus, so the line laid back is that line.
+    return WROTE, ended, Line(day, json.dumps(line, ensure_ascii=True, allow_nan=False))
+
+
+def lay_back(ask: Ask, machine: str, log: Log, line: Line) -> tuple[str, str]:
+    """Lay a line back, once, in the humus of the machine its cell ended on.
+
+    It says whether the line lies there now, and how, in words that name the log where it
+    doesn't: nothing lays that one again.
+    """
+    asked = ["lay", machine, line.day, log.file, str(log.size)]
+    # What the run has left for the line, which goes as base64: three bytes in each four.
+    left = RUN_AT_MOST - carried(["sh", "-c", ask.script, "far", *asked, ""])
+    if len(line.text) > (room := max(left, 0) // 4 * 3):
+        size = f"{len(line.text)} bytes, past the {room} its run has room for"
+        return UNLAID, f"not laid back there, the line of {log.file} being {size}"
+    sent = base64.b64encode(line.text.encode("ascii")).decode("ascii")
+    try:
+        said = list(far(ask, machine, ASKED_WITHIN, *asked, sent))
+    except UnreachedError as why:
+        unreached = f"the line of {log.file}, the machine out of reach: {why}"
+        return UNLAID, f"not laid back there, {unreached}"
+    if said == [LAID]:
+        return LAID, "laid back there"
+    if said == [HELD]:
+        return HELD, "held there already"
+    return UNLAID, f"not laid back there, the line of {log.file}, the machine not saying it was"
 
 
 @dataclass
@@ -695,9 +781,11 @@ class Far:
     machine: str
     listing: Listing
     scratch: Path
+    # What became of each line written, on the machine itself, by its log's name.
+    laid: dict[str, str]
 
-    def bring(self, log: Log, kept: About) -> tuple[str, str]:
-        """Fetch one ended log, write its line, and let the log go."""
+    def bring(self, log: Log, kept: About, ended_by: str | None = None) -> tuple[str, str]:
+        """Fetch one ended log, write its line, lay it back there, and let the log go."""
         ask = self.ask
         if log.size > ask.longest:
             return TOO_LONG, f"its log is {log.size} bytes, past the {ask.longest} a pass fetches"
@@ -716,7 +804,13 @@ class Far:
                     files[-1].parent.mkdir(parents=True, exist_ok=True)
                     files[-1].write_bytes(held)
             lies = f"{self.listing.folder}/{log.name}"
-            return write(ask, self.machine, lies, brought, state)
+            here = Brought(self.machine, lies, brought, state)
+            did, why, line = write(ask, here, ended_by)
+            # A machine being let go takes its humus with it.
+            if line is None or ask.leaving:
+                return did, why
+            self.laid[log.name], back = lay_back(ask, self.machine, log, line)
+            return did, f"{why}, {back}"
         finally:
             for file in files:
                 file.unlink(missing_ok=True)
@@ -754,22 +848,29 @@ def gathered(
     """Gather one machine's ended logs, and say what became of each log it holds."""
     roster = Roster.read(ask.state / f"{machine}.json")
     became, ended = judged(ask, machine, listing, known, roster)
+    back: dict[str, str] = {}
     try:
         kept = about(ask, machine, [log.session for log in ended])
         with tempfile.TemporaryDirectory(prefix="necromass-gather-", dir=ask.state) as root:
-            reached = Far(ask, machine, listing, Path(root))
+            reached = Far(ask, machine, listing, Path(root), back)
             laid(stubs, reached.scratch / "sessions/beside")
             for log in ended:
                 of = kept.get(log.session, About())
-                lives = has_ended(log, of, listing.now, ask.told)
-                became[log.name] = lives or reached.bring(log, of)
+                # On a machine being let go every log has ended, and what still ran there
+                # was ended by whoever lets it go.
+                lives = None if ask.leaving else has_ended(log, of, listing.now, ask.told)
+                by = ask.by if log.session in known.runs else None
+                became[log.name] = lives or reached.bring(log, of, by)
                 roster.keep(log, *became[log.name])
     except UnreachedError as why:
         for log in ended:
             became.setdefault(log.name, (UNSENT, f"the machine went out of reach: {why}"))
     finally:
         roster.write()
-    return [Became(log.name, log.session, log.size, *became[log.name]) for log in listing.logs]
+    return [
+        Became(log.name, log.session, log.size, *became[log.name], back.get(log.name))
+        for log in listing.logs
+    ]
 
 
 def gather(ask: Ask) -> list[From]:
@@ -808,7 +909,9 @@ def in_words(machines: list[From]) -> str:
             if log.did not in {HELD, LIVES}
         ]
         wrote = sum(log.did == WROTE for log in one.logs)
-        said.append(f"{one.machine}  {len(one.logs)} logs, {wrote} lines written")
+        unlaid = sum(log.laid == UNLAID for log in one.logs)
+        missed = f", {unlaid} not laid back there" if unlaid else ""
+        said.append(f"{one.machine}  {len(one.logs)} logs, {wrote} lines written{missed}")
     return "\n".join(said) if said else "no machine this one made"
 
 
@@ -965,6 +1068,8 @@ def asked(arguments: list[str]) -> Ask:
     ask.add_argument("--settled", type=float, default=10.0)
     ask.add_argument("--at-most", type=a_count, default=25)
     ask.add_argument("--longest", type=a_count, default=1024)
+    ask.add_argument("--leaving", action="store_true")
+    ask.add_argument("--by")
     ask.add_argument("--node", type=Path)
     ask.add_argument("--mycelium", default="mycelium")
     ask.add_argument("--necromass", default="necromass")
@@ -974,6 +1079,10 @@ def asked(arguments: list[str]) -> Ask:
     read = ask.parse_args(arguments)
     if read.command == "watch" and read.machines:
         ask.error("watch gathers from every machine this one made, and takes none by name")
+    if read.leaving and (read.command != "once" or not read.machines):
+        ask.error("--leaving is of machines named to `once`, since it ends what runs on them")
+    if read.by and not read.leaving:
+        ask.error("--by says who lets a machine go, so it goes with --leaving")
     try:
         script = spare((Path(__file__).resolve().parent / "far.sh").read_text(encoding="utf-8"))
     except OSError as why:
@@ -985,14 +1094,17 @@ def asked(arguments: list[str]) -> Ask:
         read.state,
         read.sessions,
         read.made_by,
-        read.settled * 60,
-        read.at_most,
+        # A machine being let go is read whole and now.
+        0.0 if read.leaving else read.settled * 60,
+        0 if read.leaving else read.at_most,
         read.longest << 20,
         read.node,
         read.mycelium,
         read.necromass,
         as_json=read.format == "json",
         script=script,
+        leaving=read.leaving,
+        by=read.by,
     )
 
 

@@ -40,13 +40,15 @@ onLinux {
   # a machine out of reach, fetches only so many in a pass, passes a log
   # too long over once, reads what a machine answers as a stranger's,
   # holding nothing that swells past what it listed, asks about many
-  # sessions in runs the node carries, and gathers from that
+  # sessions in runs the node carries, gathers from that
   # machine alone when the node says a session on it ended, one the node
-  # alone vouches for included
+  # alone vouches for included, lays each line it writes back once in the
+  # humus of the machine its cell ended on and says the one it couldn't,
+  # and writes every log's line for a machine being let go
   # (tests/gather-test.py), as the commands themselves, built, with
   # tests/node-stand-in.sh for the node. The stand-in runs what a machine
-  # is asked with GNU's stat, as such a machine's login does, so it runs on
-  # Linux.
+  # is asked with GNU's stat and util-linux's flock, as such a machine's
+  # login does, so it runs on Linux.
   necromass-is-gathered-from-machines-this-one-made =
     let
       package = pkgs.callPackage ./package.nix { };
@@ -56,6 +58,7 @@ onLinux {
       {
         nativeBuildInputs = [
           pkgs.python3
+          pkgs.util-linux
           pkgs.zstd
         ];
       }
@@ -90,8 +93,10 @@ onLinux {
   # watches that node and gathers as cells end on them, in the background
   # under a bound on its memory, with the node's own command and necromass
   # by their store paths, started with the account and again where it
-  # fails, and with no fence of its own, which the node would take for an
-  # agent's; a machine whose node makes none runs no gatherer.
+  # fails, with no fence of its own, which the node would take for an
+  # agent's, and gives whatever lets one of them go that realm's gatherer
+  # as a program with both in place; a machine whose node makes none
+  # runs no gatherer and gives none.
   necromass-is-gathered-as-cells-end-elsewhere =
     let
       making = account (bareNixos [
@@ -106,6 +111,7 @@ onLinux {
       inherit (making.systemd.user) services;
       gatherer = services.necromass-gather-harbour;
       started = lib.concatStringsSep " " (lib.toList gatherer.Service.ExecStart);
+      inherit (making.jitsusama.necromass) gathers;
       none = name: lib.all (unit: !lib.hasPrefix "necromass-gather" unit) (lib.attrNames name);
       fences = [
         "NoNewPrivileges"
@@ -116,7 +122,7 @@ onLinux {
       ];
     in
     holds "necromass-is-gathered-as-cells-end-elsewhere"
-      "A machine whose node makes others doesn't watch that node for cells ending on them, runs its gatherer outside background.slice, with no bound or no ceiling on its memory, unstarted or in a fence of its own, which the node takes for an agent's, or a machine that makes none runs one."
+      "A machine whose node makes others doesn't watch that node for cells ending on them, runs its gatherer outside background.slice, with no bound or no ceiling on its memory, unstarted or in a fence of its own, which the node takes for an agent's, gives whatever lets a machine go no gatherer of that realm with the node's command and necromass in place, or a machine that makes none runs or gives one."
       (
         lib.hasInfix "/bin/necromass-gather watch --node %t/mycelium/harbour.sock" started
         && lib.hasInfix " --mycelium /nix/store/" started
@@ -128,7 +134,13 @@ onLinux {
         && lib.all (fence: !(gatherer.Service ? ${fence})) fences
         && gatherer.Service.Restart == "on-failure"
         && gatherer.Install.WantedBy == [ "default.target" ]
+        && lib.attrNames gathers == [ "harbour" ]
+        && lib.hasInfix "export MYCELIUM_REALM=harbour\n" gathers.harbour.text
+        && lib.hasInfix "/bin/necromass-gather --mycelium /nix/store/" gathers.harbour.text
+        && lib.hasInfix " --necromass /nix/store/" gathers.harbour.text
+        && lib.hasInfix " \"$@\"\n" gathers.harbour.text
         && none (account workstation).systemd.user.services
+        && (account workstation).jitsusama.necromass.gathers == { }
       );
 
   # A machine Joel writes code on sweeps every quarter of an hour, in the

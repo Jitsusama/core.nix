@@ -7,7 +7,8 @@
 # whose command is past the 8,192 bytes the node carries is refused in the
 # node's words, as its worker socket refuses one asked from a hold. Each
 # other run is written to $STAND_IN/ran, so a test can see what was asked
-# of whom, and the script it was sent to $STAND_IN/sent.
+# of whom, and the script it was sent to $STAND_IN/sent, so a test can ask
+# it more.
 # Where the test left `<what>.says` in a machine's folder, that is answered
 # in place of running anything: what a machine that isn't to be trusted says.
 # Where it left `complaint` there, the run fails saying that, as a run does

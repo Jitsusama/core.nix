@@ -4,10 +4,11 @@
 # the humus is kept (gather.py says when, and reads every line this prints
 # as a stranger's). It is sent as `sh -c`'s script over the node's run,
 # so it lives nowhere on the machine it runs on, and asks only what any
-# login has: stat, head, grep, base64, zstd and date. It writes nothing.
-# A run carries only so many bytes, so it goes without its comments and
-# blank lines: every line here opening with `#` is one, and no line of a
-# string does. Its first word says which of three it does:
+# login has: stat, head, grep, base64, zstd, date and flock. Only `lay`
+# writes, and only the one file it names in the machine's own humus. A run
+# carries only so many bytes, so it goes without its comments and blank
+# lines: every line here opening with `#` is one, and no line of a string
+# does. Its first word says which of four it does:
 #
 #   lists                 where the logs lie, the machine's clock, then each
 #                         log's size, last write and name, with when its
@@ -15,6 +16,11 @@
 #   about <session>...    the harness's record and presence of each, as a
 #                         line of base64 apiece, and whether a park marked it
 #   bytes <log> <size>    the log's first <size> bytes, compressed, as base64
+#   lay <machine> <day> <log> <size> <line>
+#                         appends the line, sent as base64, to the humus
+#                         here, <machine>/<day>, unless that folder has a
+#                         line of that log at that size, and says which it
+#                         did: `laid` or `held`
 #
 # Each ends on a line saying `end`, so an answer cut short is known as one.
 set -u
@@ -65,12 +71,38 @@ bytes() {
   head -c "$2" "$sessions/$1" | zstd -q -c | base64
 }
 
+# The line of a cell that ended here, given back to this machine's own
+# humus, where the next cell on its quest reads it. Whether it is held and
+# its append are one step under the day's lock, so two never lay one end
+# twice, and a line that isn't whole base64 lays nothing.
+lay() {
+  for word in "$1" "$2" "$3" "$4"; do
+    case "$word" in
+      '' | . | .. | -* | *[!A-Za-z0-9._-]*) return 64 ;;
+      *) ;;
+    esac
+  done
+  folder="${XDG_STATE_HOME:-$HOME/.local/state}/humus/$1"
+  mkdir -p "$folder" || return 1
+  (
+    flock 9 || exit 1
+    if grep -qsF -- "/$3\", \"log_bytes\": $4}" "$folder"/*.jsonl; then
+      echo held
+    else
+      line=$(printf '%s' "$5" | base64 -d) || exit 1
+      printf '%s\n' "$line" >&9
+      echo laid
+    fi
+  ) 9>> "$folder/$2"
+}
+
 asked="$1"
 shift
 case "$asked" in
   lists) lists ;;
   about) about "$@" ;;
   bytes) bytes "$@" ;;
+  lay) lay "$@" || exit ;;
   *) exit 64 ;;
 esac
 echo end
