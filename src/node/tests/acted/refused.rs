@@ -86,3 +86,26 @@ async fn each_refusal_of_an_act_leaves_one_line_in_the_nodes_log_and_names_the_a
         );
     }
 }
+
+// A refusal that says an act's name back says one that passed for a
+// name, of small letters, digits and dashes: a name that is none is
+// refused as that first, whatever machines its run names, so no
+// refusal past it holds a word of the asker's making.
+#[tokio::test]
+async fn a_name_that_is_none_is_refused_as_that_before_its_machines_are_counted() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = skiff_asked_by_the_person(dir.path());
+    let mut nowhere = act_as_a_run("wake `true`", "skiff");
+    nowhere.work.needs.clear();
+    let mut several = act_as_a_run("wake `true`", "skiff");
+    several.work.needs.push(Need::Machine("kestrel".to_owned()));
+    for (asked, how) in [(nowhere, "no machine"), (several, "two machines")] {
+        let refused = shared.run(asked).await.map(|(on, _)| on);
+        assert_eq!(
+            refused,
+            Err(crate::acts::UNNAMED.to_owned()),
+            "a name holding a call of its asker's making, asked of {how}, is refused as \
+             no name and said back nowhere"
+        );
+    }
+}
