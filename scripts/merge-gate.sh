@@ -760,6 +760,32 @@ if ((!owes)); then
       "fix the code the line names rather than listing it." >&2
     end_as 1
   fi
+  # No code file past 800 lines grows and none arrives, whatever it says
+  # of its length: main's rule names each the head holds longer than
+  # main's tree does, written out here, so a head moves out what it adds.
+  write_out "${main}" main-index main-tree
+  if ((unwritten)); then
+    echo "merge-gate: git can't write main's tree, ${main:0:12}, out beside" \
+      "${sha:0:12}'s, as it says above, so the gate judged nothing. Ask once more." >&2
+    exit 4
+  fi
+  unsaid=0
+  grown=$(cd "${scratch}/tree" && GIT_DIR="${scratch}/none" bash "${scratch}/counts.sh" \
+    --name-grown "${scratch}/main-tree" 2>&1 < /dev/null) || unsaid=$?
+  if ((unsaid)); then
+    echo "${grown}" >&2
+    echo "merge-gate: main's ${rule} can't say which long files ${sha:0:12} lengthens," \
+      "ending ${unsaid} as it says above, so it doesn't merge." >&2
+    end_as 1
+  fi
+  if [[ -n ${grown} ]]; then
+    echo "${grown}" >&2
+    echo "merge-gate: ${sha:0:12} lengthens a code file past 800 lines, or brings one:" \
+      "above, each with its lines on main before and at ${sha:0:12} after. Move at least" \
+      "after less before lines out of each, into a file of its own, in a refactor" \
+      "commit of this head: none grows, whatever it says of why it is long." >&2
+    end_as 1
+  fi
 fi
 # The one list a count in may rise, as said below.
 suppression_list=nix/suppressions-waiting.txt
