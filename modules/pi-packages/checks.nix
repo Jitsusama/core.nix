@@ -108,6 +108,55 @@
       touch $out
     '';
 
+  # A package said to be a folder of another repository is fetched from
+  # that repository and installed from that folder, and stays under its own
+  # name: pi's link to it, and so every pi following that link, is where it
+  # was. The program's own tests (tests/folder.rs) prove what it then does.
+  a-folder-keeps-its-packages-place =
+    let
+      source = "git:example.org/someone/package";
+      held = {
+        repository = "example.org/someone/larger";
+        folder = "inside";
+      };
+      whole = account workstation;
+      home = account (
+        workstation.extendModules {
+          modules = [
+            {
+              home-manager.users.someone.jitsusama.pi-packages = {
+                harness = { inherit source; };
+                folders.${source} = held;
+              };
+            }
+          ];
+        }
+      );
+      start = lib.concatStringsSep " " (
+        lib.toList home.systemd.user.services.pi-packages.Service.ExecStart
+      );
+      key = lib.removePrefix "git:" source;
+      link = "${home.jitsusama.pi-packages.root}/${key}/current";
+    in
+    assert lib.assertMsg
+      (
+        lib.head home.jitsusama.pi-packages.links == link
+        && home.jitsusama.pi-packages.harness.install == "${home.jitsusama.pi-packages.root}/${key}"
+        && whole.jitsusama.pi-packages.folders == { }
+      )
+      "A package said to be a folder of another repository is given to pi somewhere other than under its own name, or an account that says nothing has one.";
+    pkgs.runCommandLocal "a-folder-keeps-its-packages-place" { nativeBuildInputs = [ pkgs.jq ]; } ''
+      bash ${./tests/a-folder-keeps-its-packages-place.sh} ${
+        lib.escapeShellArgs [
+          start
+          "https://${held.repository}"
+          held.folder
+          key
+        ]
+      }
+      touch $out
+    '';
+
   # clippy finds nothing in pi-packages, its tests included. This check only
   # lints; the tests run when the package itself builds (package.nix), and
   # prove a live process keeps its version, files unchanged, through an

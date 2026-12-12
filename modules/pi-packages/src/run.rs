@@ -223,6 +223,7 @@ fn update_to(
     let env = version::build_env(config);
     let (head, unfetched) = version::fetch(config, package, &place, &env)?;
     let commit = chosen(config, package, &place, head, named, &env)?;
+    let commit = version::named_by(config, package, &place, &commit, &env)?;
     let from = place.current_commit();
     let mut unwarmed = Vec::new();
     let stale = from.as_deref() == Some(commit.as_str())

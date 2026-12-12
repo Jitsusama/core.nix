@@ -257,12 +257,25 @@ pub fn fetch(
     let mirror = place.mirror();
     let mut unfetched = None;
     if mirror.exists() {
-        if let Err(why) = run(
+        // A package whose repository moved keeps its mirror, which is
+        // pointed where the package is fetched from now. What it held
+        // of the old repository stays reachable where the new one holds
+        // that history, as one merged in whole does.
+        let fetched = run(
             &config.git,
-            &["fetch", "--quiet", "--prune", "origin"],
+            &["remote", "set-url", "origin", &package.url],
             &mirror,
             env,
-        ) {
+        )
+        .and_then(|_| {
+            run(
+                &config.git,
+                &["fetch", "--quiet", "--prune", "origin"],
+                &mirror,
+                env,
+            )
+        });
+        if let Err(why) = fetched {
             unfetched = Some(why);
         }
     } else {
@@ -283,6 +296,42 @@ pub fn fetch(
     )
     .map_err(|_| format!("{} has no branch {}", package.url, package.branch))?;
     Ok((commit, unfetched))
+}
+
+/// The commit that names the version `commit` holds: itself, or for a
+/// package that is a folder of its repository, the last commit on
+/// `commit`'s own line to move that folder, so a commit that only moves
+/// the rest of the repository is no new version. Read along first
+/// parents: a writer's commit that a merge brought in sits off the line
+/// and carries the writer's time, and named by it a version could fall
+/// behind the one before.
+///
+/// # Errors
+///
+/// Says so when the folder was never on that line.
+pub fn named_by(
+    config: &Config,
+    package: &Package,
+    place: &Place,
+    commit: &str,
+    env: &[(String, String)],
+) -> Result<String, String> {
+    let Some(folder) = &package.folder else {
+        return Ok(commit.to_owned());
+    };
+    let moved = run(
+        &config.git,
+        &["rev-list", "-1", "--first-parent", commit, "--", folder],
+        &place.mirror(),
+        env,
+    )?;
+    if moved.is_empty() {
+        return Err(format!(
+            "{} has no folder {folder} on {}'s line, so nothing was built",
+            package.url, package.branch
+        ));
+    }
+    Ok(moved)
 }
 
 /// Whether the mirror holds `older` as `newer` itself or one of its
@@ -396,6 +445,33 @@ fn build_into(
     building: &Path,
     env: &[(String, String)],
 ) -> Result<(), String> {
+    match &package.folder {
+        Some(folder) => lay(config, place, commit, folder, building, env)?,
+        None => clone(config, package, place, commit, building, env)?,
+    }
+    if building.join("package.json").is_file() {
+        run(&config.pnpm, &INSTALL, building, env)?;
+        share_neighbours(config, package, building)?;
+    }
+    let found = check::problems(building, &config.node, env)?;
+    if found.is_empty() {
+        Ok(())
+    } else {
+        Err(found.join("; "))
+    }
+}
+
+/// Check `commit` out whole into `building`, a clone sharing the
+/// mirror's objects that names the package's own repository as its
+/// origin.
+fn clone(
+    config: &Config,
+    package: &Package,
+    place: &Place,
+    commit: &str,
+    building: &Path,
+    env: &[(String, String)],
+) -> Result<(), String> {
     let mirror = place.mirror().to_string_lossy().into_owned();
     let into = building.to_string_lossy().into_owned();
     run(
@@ -423,16 +499,39 @@ fn build_into(
         building,
         env,
     )?;
-    if building.join("package.json").is_file() {
-        run(&config.pnpm, &INSTALL, building, env)?;
-        share_neighbours(config, package, building)?;
+    Ok(())
+}
+
+/// Lay the files `folder` holds at `commit` into `building`, and nothing
+/// else: no repository, since one there would be the larger repository's,
+/// whose top is not the package's. What reads a version's history asks
+/// the mirror beside the versions.
+fn lay(
+    config: &Config,
+    place: &Place,
+    commit: &str,
+    folder: &str,
+    building: &Path,
+    env: &[(String, String)],
+) -> Result<(), String> {
+    fs::create_dir_all(building).map_err(|error| format!("{}: {error}", building.display()))?;
+    // An index of its own, beside the versions and never in one: the
+    // mirror is bare and keeps none, and one build runs at a time.
+    let index = place.dir.join(".laying.index");
+    let _ = fs::remove_file(&index);
+    let mut env = env.to_vec();
+    for (name, path) in [
+        ("GIT_DIR", place.mirror()),
+        ("GIT_INDEX_FILE", index.clone()),
+        ("GIT_WORK_TREE", building.to_path_buf()),
+    ] {
+        env.push((name.to_owned(), path.to_string_lossy().into_owned()));
     }
-    let found = check::problems(building, &config.node, env)?;
-    if found.is_empty() {
-        Ok(())
-    } else {
-        Err(found.join("; "))
-    }
+    let tree = format!("{commit}:{folder}");
+    let laid = run(&config.git, &["read-tree", &tree], &place.dir, &env)
+        .and_then(|_| run(&config.git, &["checkout-index", "--all"], &place.dir, &env));
+    let _ = fs::remove_file(&index);
+    laid.map(|_| ())
 }
 
 /// Point each dependency that names another package installed here at

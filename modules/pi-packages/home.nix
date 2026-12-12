@@ -32,6 +32,13 @@
 # before it. A pi says which version it loaded in the package's `loaded/`
 # folder, and each change there starts `pi-packages sweep`, which removes
 # what no pi runs any more, so a version goes with its last pi.
+#
+# A package may be one folder of a repository that holds more (`folders`):
+# only that folder's files are installed, with no repository among them,
+# and only a merge on the branch's own line that moves the folder is a new
+# version. It keeps the place its own name gives it, so a package whose
+# repository moved into another's folder is, to every pi following its
+# link, one more version.
 {
   config,
   lib,
@@ -57,6 +64,19 @@ let
   ];
   gitPackages = builtins.filter (source: lib.hasPrefix "git:" source) cfg.sources;
   urlOf = source: "https://${lib.removePrefix "git:" source}";
+  # What an update is told of one package: where it is fetched from, the
+  # place it is kept under, which is its own name's whatever repository
+  # holds it, and the folder of that repository it is, when it is one.
+  installed =
+    source:
+    let
+      held = cfg.folders.${source} or null;
+    in
+    {
+      url = urlOf (if held == null then source else "git:${held.repository}");
+      key = lib.removePrefix "git:" source;
+    }
+    // lib.optionalAttrs (held != null) { inherit (held) folder; };
   # Where each package's pis say what they loaded (src/loaded.rs).
   loadedDirs = map (source: "${cfg.root}/${lib.removePrefix "git:" source}/loaded") gitPackages;
   # Where pnpm keeps what the versions install, what it read of the
@@ -70,7 +90,7 @@ let
   configFile = pkgs.writeText "pi-packages.json" (
     builtins.toJSON {
       inherit (cfg) root;
-      packages = map (source: { url = urlOf source; }) gitPackages;
+      packages = map installed gitPackages;
       git = lib.getExe pkgs.git;
       node = lib.getExe cfg.node;
       pnpm = lib.getExe pkgs.pnpm;
@@ -119,6 +139,33 @@ in
       '';
       type = lib.types.listOf lib.types.str;
       default = [ ];
+    };
+    folders = lib.mkOption {
+      description = ''
+        The `git:` sources that are one folder of a repository holding
+        more, each by its name in `sources`. Only that folder's files are
+        installed, a commit that moves the rest of the repository is no
+        new version, and the package keeps the place and the link its own
+        name gives it, so one whose repository moved into a folder of
+        another turns only this.
+      '';
+      type = lib.types.attrsOf (
+        lib.types.submodule {
+          options = {
+            repository = lib.mkOption {
+              description = "The repository holding the folder, as a `git:` source names one, less the `git:`.";
+              type = lib.types.str;
+              example = "github.com/someone/larger";
+            };
+            folder = lib.mkOption {
+              description = "The folder of that repository that is the package.";
+              type = lib.types.str;
+              example = "inside";
+            };
+          };
+        }
+      );
+      default = { };
     };
     root = lib.mkOption {
       description = "Where each package's mirror, versions and current link are kept.";
