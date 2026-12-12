@@ -390,23 +390,34 @@ impl<S: Store> End<S> {
     fn lets_a_run(&self, run: &Run) -> Result<LetBy, Unrun> {
         use crate::placement::Need;
         let (room, here) = (&self.other, &self.here);
+        // A run that says who asked it is the person's own, which
+        // the node they typed it at sent as an agent's: the person
+        // reads this, and takes the road of one that says it is
+        // theirs.
+        let persons = run.by == Some(crate::wire::By::Person) || run.asked_by.is_some();
+        // Said of a maker only if one made this machine: an end
+        // nothing proved is told nothing of what the record keeps,
+        // so the road reads the same whether or not one is kept.
+        let from =
+            format!("ask it from the machine that made {here}, if one did, whose runs it takes");
         if !self.hears_a_proven_sibling() {
             let unproved = self.unproved_beside(format!(
                 "nothing proved it is {room}, neither the key this link came in by nor this \
                  node's dial of a line of its SSH file"
             ));
             let holds = format!("that {here} holds nothing that proves {room}");
-            return Err(Unrun::told(unproved, &holds));
+            // Proof is weighed first, so the person's run reads
+            // both roads here, theirs ahead of a session's.
+            return Err(if persons {
+                Unrun::unproved_persons(unproved, &from, room, &holds)
+            } else {
+                Unrun::told(unproved, &holds)
+            });
         }
-        // A run that says who asked it is the person's own, which
-        // the node they typed it at sent as an agent's: the person
-        // reads this, and takes the road of one that says it is
-        // theirs.
-        if run.by == Some(crate::wire::By::Person) || run.asked_by.is_some() {
-            let persons = "it is the person's, or one they asked, and only an agent's runs \
-                           for a room beside this one";
-            let from = format!("ask it from the machine that made {here}, whose runs it takes");
-            return Err(Unrun::next(persons, from));
+        if persons {
+            let why = "it is the person's, or one they asked, and only an agent's runs for a \
+                       room beside this one";
+            return Err(Unrun::next(why, from));
         }
         let named = |need: &Need| matches!(need, Need::Machine(name) if name == here);
         if !run.work.needs.iter().all(named) {
