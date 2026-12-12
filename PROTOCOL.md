@@ -25481,7 +25481,8 @@ reader at the first entry it has sent whole by which the reader's
 lines, those that are no entry among them, come to 33554432 bytes
 or more, or once it has answered for 300 seconds,
 and its `Cut` says as `after` the id of the last entry it sent
-whole and a `why` that ends `ask again after this entry`. Before a
+whole and a `why` that ends `ask again after this entry`, but of a
+page before an entry, whose `why` ends as written below. Before a
 `Cut` or a `Failed`, and where the node hangs up with no last
 line, what was sent after the last line break is no line and is
 dropped by its asker. A node answers 4 such asks at once
@@ -25624,32 +25625,66 @@ ask said it, on the one line, beside `session`, `after` and
 `follow`, and the reader is what counts, bounds and lightens: the
 entries it prints of a page, and what it says of the entries
 earlier than a page, are its own lines, sent on as any are. The
-node holds a page to its shape before any reader is run. It
+node says nothing of whether a page was read as one: a reader that
+pages may say so in a line of its own that names no entry, before
+every other, and the node sends that line on first and as it is,
+as it does any line. What such a line holds, and what an asker
+reads of a page where none is said, are the reader's to say. The
+node holds a page to its shape before any reader is run, and each
+refusal ends with the command that asks for the page the ask could
+have meant, as it is typed, every word of it mended at once: a
+count out of range, or none beside a `before`, made the most; no
+`follow` and no `after` beside a `before`; and `ID` where a name
+was no `id`, or opens with `-` and so would be read as a flag. It
+names the realm it is said in after `--realm`: a node says its own,
+and the command the one it was asked in. The command's `--after`,
+`--last`, `--before`, `--follow` and `--lean` are the ask's words
+of those names. Of a realm `REALM`, a session `SESSION` and an
+entry `ID`, it
 refuses a `last` out of that range as
-`an ask for the last of a session's entries says how many, from 1
-to 2000`;
+``an ask for the last of a session's entries says how many, from 1
+to 2000: the most is `mycelium --realm REALM entries SESSION
+--last 2000` ``;
 a `before` that is no such `id` as
-`the entry to read before is named by its id, of letters,
-digits, - and _, 96 at most`;
+``the entry to read before is named by its id, of letters,
+digits, - and _, 96 at most: where ID stands, say the id a reader
+said of an entry, in `mycelium --realm REALM entries SESSION
+--last 50 --before ID` ``;
 a `before` with no `last`, which would ask for all a log held
 before it, as
-`an ask for the entries before one says how many of the last it
-wants`;
+``an ask for the entries before one says how many of the last it
+wants, from 1 to 2000: the most is `mycelium --realm REALM entries
+SESSION --last 2000 --before ID` ``;
 a `before` in an ask that follows, as
-`an ask for the entries before one follows nothing: what is
-written next comes after it`;
+``an ask for the entries before one follows nothing: what is
+written next comes after it; that page, unfollowed, is `mycelium
+--realm REALM entries SESSION --last 50 --before ID` ``;
 and a `before` beside an `after`, as
-`an ask for the entries before one reads on after none: its page
-is counted back from that one`.
-A `last` that is no whole number, or is one below 0 or past
-4294967295, makes the line one the node can't read, answered as
-any such line is and not in those words. A page is answered under
+``an ask for the entries before one reads on after none: its page
+is counted back from that one; that page, read on after none, is
+`mycelium --realm REALM entries SESSION --last 50 --before ID` ``.
+An `after` that is no such `id`, in an ask that names no `before`,
+is refused as a `before` is, by its own name, in `mycelium --realm
+REALM entries SESSION --after ID`; beside a `before` it is held to
+no `id`, since such an ask is refused whatever its `after` names.
+A `last` that is a number below 0 or past 4294967295,
+however it is written, is refused in the range's words, as any
+count out of it is; one that is no number, one past what a 64-bit
+floating number holds, or one from 0 to 4294967295 written as
+anything but that whole number's digits, with a fraction, an
+exponent or a sign, makes the line one the node can't read,
+answered as any such line is and not in those words. A page is
+answered under
 the bounds any ask has, takes the turn its ask would take without
 the three, and its `Cut` names the last entry sent whole, as any
-does. A page before an entry that is cut can't be asked on as its
-`Cut` says, since `after` beside `before` is refused: its asker
-asks the page again for fewer, or asks on after that entry with no
-`before` and stops at the entry it named. A node, a link's end or
+does. A page before an entry that is cut can't be asked on as it
+was, since `after` beside `before` is refused, so its `why` ends
+with the command that reads on after that entry, with no `before`
+and no `last`, and `--lean` where the ask said `lean`, as
+``a page before an entry is asked on after none, so read on past
+this entry, and past where the page was to end, with `mycelium
+--realm REALM entries SESSION --after ID` ``;
+its asker stops at the entry it named. A node, a link's end or
 a reader from before the three reads none of them and answers the
 ask without them, the whole log or all that follows `after`, from
 its start and under the bounds any ask has. So its asker is said
@@ -25657,15 +25692,19 @@ what it didn't ask for, reaches the page it asked for only by
 asking on at each `Cut`, is told by nothing that its page went
 unread, and bounds what it keeps itself.
 `mycelium entries SESSION --last N` asks for a page, with
-`--before ID` and `--lean` for those words. With `--follow` it asks
+`--before ID` and `--lean` for those words. It holds what it was
+typed to an ask's shape itself, before it asks a node: it refuses
+as a node would, in a node's words, and ends 64. A count it reads
+as no whole number from 0 to 4294967295 it refuses before that, in
+its own words, ending 64 too. With `--follow` it asks
 again at a `Cut` as written above, and after an entry the `Cut`
 names it asks without `last`, so all that follows that entry is
-said; it asks without `last` too after an answer said quiet that
-held no whole line, which it takes for a log that held no page to
-say: where the reader was only slower than the node's quiet, it is
-then said the whole. After an answer said quiet that held a whole
-line and named no entry past the one asked after, it asks the same
-again, its `last` with it.
+said. After an answer said quiet that named no entry past the one
+asked after it asks the same again, its `last` with it, whether
+that answer held a whole line or none: a reader only slower than
+the node's quiet is asked for its page again and never for the
+whole log, and what the count then leaves out is only what the log
+gained past it while no answer read it.
 
 The end of a link asks its machine's node a session's entries for
 the machine at the link's other end as `{"EntriesFor": {"from",

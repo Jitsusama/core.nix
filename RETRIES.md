@@ -1097,10 +1097,13 @@ what one ask may hold, and for how long.
    end; such an ask says no `last`, whatever the first said
    (`--last`), so all that follows the entry is said and a count
    of the last leaves out nothing written since. (b) The same
-   again (less its `last` where that answer held no whole line:
-   the command takes the log to have held no page to say, where a
-   count would leave out what is written next, so a reader only
-   slower than the node's quiet is then asked for the whole),
+   again (its `last` with it, whether that answer held a whole
+   line or none: a reader only slower than the node's quiet is
+   asked for its page again and never for the whole log, and the
+   count leaves out only what the log gained past it while no
+   answer read it; the command as first made for a page, on 11
+   December 2026, asked again without it after an answer that
+   held no whole line),
    where the node said `Quiet` in that
    answer, no line was cut short, and the answer ended no sooner
    than 15 s after its ask: a node says `Quiet` only having sent
