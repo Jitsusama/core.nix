@@ -29575,13 +29575,15 @@ those `features` after attach's own, as given and in the order
 given; unset, or set to nothing, it says none. The list is bounded
 as it is read, as a join is asked: 8 names at most, each 1 to 32
 ASCII lowercase letters, digits and dashes, and none of attach's
-three, which a list adds to and never decides. One that breaks this
-is refused whole, no name of it said to a host: the join ends in a
-fault, as above, whose words are `MYCELIUM_VIEWER_FEATURES is no
-list of a viewer's features: it takes 8 names at most with a comma
-between, each 1 to 32 ASCII lowercase letters, digits and dashes,
-and none of edit, suspend and direct, which attach says for
-itself`. A name grants nothing: it is the host's to understand, one
+three, which a list adds to and never decides, and no name said
+twice, which a host would have to read as one feature or as two.
+One that breaks this is refused whole, no name of it said to a
+host: the join ends in a fault, as above, whose words are
+`MYCELIUM_VIEWER_FEATURES is no list of a viewer's features: it
+takes 8 names at most with a comma between, none said twice, each
+1 to 32 ASCII lowercase letters, digits and dashes, and none of
+edit, suspend and direct, which attach says for itself`. A name
+grants nothing: it is the host's to understand, one
 it doesn't know is passed over, and mycelium only carries it. A join
 of a session held here (`attach <id>`) says no features and never
 reads the variable.
