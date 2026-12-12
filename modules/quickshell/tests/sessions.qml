@@ -933,7 +933,11 @@ ShellRoot {
     // name it is served, so it rings no second time: the daemon has
     // changed how it names an ask, and a shell kept up beside a daemon
     // started again rang once more for every ask standing (a council,
-    // 2026-12-12). One that says no count rings as any new ask does,
+    // 2026-12-12). So one raising is told here under a mark, as an
+    // older daemon named it, then under another mark and then under
+    // the daemon's name now, which is the shell's own for a raising:
+    // told under that name first, a break in what the shell keeps of a
+    // raising would pass. One that says no count rings as any new ask does,
     // and one told again rings no second time. What rang for nothing
     // says so in the journal (sessions-heard.sh).
     //
@@ -964,10 +968,11 @@ ShellRoot {
         const told = also => Sessions.wantsKind.said(JSON.stringify({ id: "all",
             changed: [also === null ? first : Object.assign({}, first, { also: also })] }));
         const before = bells();
-        const renamed = Object.assign(ask("third", 9),
-            { known: "LIVE01 approval@pile asks:third" });
+        const marked = (mark, raised) => Object.assign(ask(mark, raised),
+            { known: `LIVE01 approval@pile asks:${mark}` });
         const left = Object.assign(ask("left", 3, "off"), { rings: false, putOff: true });
-        const heard = [ask("second", 8), ask("first", 7), ask("third", 9), renamed,
+        const heard = [ask("second", 8), ask("first", 7), marked("third", 9),
+            marked("reworded", 9), ask("third", 9),
             ask("uncounted", null), ask("second", 8), ask("second", 12),
             ask("between", 10), ask("stood", 3, "old"), ask("over", 4, "old"),
             ask("under", 2, "old"), left, ask("after", 4, "off")].map(one => {
@@ -977,14 +982,14 @@ ShellRoot {
         told(null);
         Sessions.rung = rungWas;
         expect("the bell rings for an ask raised after those heard of its want, for nothing "
-            + "for that raising under another name, for one that says no count, and for "
+            + "for that raising under two other names, for one that says no count, and for "
             + "nothing as one comes up from beneath or is told again; then for the same "
             + "call asked anew under a later raising and for nothing as one raised between "
             + "comes up; for nothing for one of a want older than the shell, for one raised "
             + "over that since and for nothing as another of it comes up from beneath; and "
             + "for nothing for one of an old want served as put off, then for one raised "
             + "over that",
-            JSON.stringify(heard) === "[1,1,2,2,3,3,4,4,4,5,5,5,6]", JSON.stringify(heard));
+            JSON.stringify(heard) === "[1,1,2,2,2,3,3,4,4,4,5,5,5,6]", JSON.stringify(heard));
     }
 
     function bellAsksTheFocus(live, bells, heardAnew) {
