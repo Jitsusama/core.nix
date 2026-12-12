@@ -13,9 +13,24 @@
   # receiver's answers as eero's device for it with its volume and what
   # it's doing, a real HP printer's pages as eero's device for it with its
   # ink and what it's doing, a source that doesn't answer said so while the
-  # rest are kept, and the made-up house the network page's tests read
-  # (site/tests/net.json) held to what net would serve, record for record.
+  # rest are kept, and a round before eero has written telling what else
+  # answered alone.
   net-reads-the-home-network = pkgs.callPackage ./package.nix { };
+  # The made-up house the network page's tests read (site/tests/net.json)
+  # is one net would serve, record for record, and what it says of the
+  # round before eero has written is what that round tells otherwise
+  # (src/serve.rs). Run here and not as net's package builds, by the one
+  # test the package leaves unrun, so a change to the page's house alone
+  # builds this and no new net (package.nix).
+  the-network-pages-house-is-one-net-serves =
+    (pkgs.callPackage ./package.nix { house = true; }).overrideAttrs
+      {
+        pname = "the-network-pages-house-is-one-net-serves";
+        checkFlags = [ "--ignored" ];
+        installPhase = ''
+          touch $out
+        '';
+      };
   # clippy finds nothing in net, its tests included.
   net-passes-clippy = passesClippy "net-passes-clippy" (pkgs.callPackage ./package.nix { });
 }

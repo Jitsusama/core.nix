@@ -399,12 +399,17 @@ them with eero's golden record into the golden record. The reader's tests
 run it against a stand-in switch on a loopback port, which serves the
 contract's pages only once signed in. After a change that's
 meant to move it, `NET_BLESS=1 cargo test` writes it anew; read the
-diff before committing it. The same run writes the made-up house the
-network page's tests read ([`site/tests/net.json`][house]) from its
-devices, links, sources and internet, each way out and concern worked out
-as a round does and the records split as `src/serve.rs` serves them, and
-net's tests hold the house to that, so the page is never tried on a
-record net couldn't tell. `cargo` runs from the dev shell:
+diff before committing it. With `-- --include-ignored` the same run
+writes the made-up house the network page's tests read
+([`site/tests/net.json`][house]) from its devices, links, sources and
+internet, each way out and concern worked out as a round does and the
+records split as `src/serve.rs` serves them, and under `before_eero` what
+the round before eero's daemon has written its record tells otherwise.
+One test holds the house to that, so the page is never tried on a record
+net couldn't tell. It is marked to be left unrun, since net's package is
+built without the house: `the-network-pages-house-is-one-net-serves`
+runs it beside the house, so a change to the page's house builds that
+check and no new net. `cargo` runs from the dev shell:
 `direnv exec ../.. cargo test` here.
 
 [record]: tests/network.json
