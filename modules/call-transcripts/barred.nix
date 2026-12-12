@@ -27,9 +27,9 @@
 #
 # Both summaries loaded the compiled model kept. A load that compiles
 # first, as after the graphics driver changes, takes minutes and was
-# never measured under a bar, so the model's process lifts its group's
-# once a load has run half a minute and says so in the journal
-# (modules/dictation/src/bin/call-transcripts/bar.rs).
+# never measured under a bar, so the model's process, told here the bar
+# is its own, lifts it once a load has run half a minute and says so in
+# the journal (modules/dictation/src/bin/call-transcripts/bar.rs).
 #
 # The daemon's stops are the group's too, which a group of its own
 # otherwise outlasts: stopped or started again through systemd, as a
@@ -42,6 +42,8 @@
 { systemd, writeShellScript }:
 asks:
 writeShellScript "call-summarizer" ''
+  # Said so the model's process knows the bar is its own to lift.
+  export SUMMARIZER_BARRED=1
   exec ${systemd}/bin/systemd-run --user --scope --quiet --collect \
     --slice=background.slice \
     --property=MemoryHigh=2G \

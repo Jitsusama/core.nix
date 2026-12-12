@@ -14,5 +14,6 @@
   stopped from that notice's Stop Transcribing, lets its recorders go with the call still on
   and isn't recorded once rejoined; a call holds logind's lock against going idle while it's
   on, transcribed or not, and lets go once it ends; and a process that only waits, run as
-  the model's is, is ended with its scope when the daemon is started again
+  the model's is, is told its scope's bar is its own, which a write of its account's lifts,
+  and is ended with its scope when the daemon is started again
 ''

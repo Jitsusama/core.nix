@@ -308,12 +308,21 @@ def restarted(joel: Joel, stopped: dict[str, Any], values: dict[str, Any]) -> di
         joel.wait_for(f"test -s {HELD_PID}", ANSWERS_WITHIN)
         pid = joel.run(f"cat {HELD_PID}").strip()
         group = joel.run(f"cut -d: -f3 /proc/{pid}/cgroup").strip()
+        high = f"/sys/fs/cgroup{group}/memory.high"
+        said = f"tr '\\0' '\\n' < /proc/{pid}/environ | grep -c '^SUMMARIZER_BARRED='"
+        told = joel.run(f"{said} || true")
+        bar = joel.run(f"cat {high}").strip()
+        # As the model's process lifts it: by a write of its account's, to the kernel's file.
+        lifted = joel.run(f"echo max > {high} && cat {high}").strip()
         joel.run(f"systemctl --user restart {DAEMON}")
         # The daemon answering again is the daemon started again.
         joel.wait_for(f"{joel.listing()} | grep -qF records", ANSWERS_WITHIN)
         gone = f"while test -e /sys/fs/cgroup{group}; do sleep 0.2; done"
         return {
             "group": group,
+            "told": told.strip(),
+            "bar": bar,
+            "lifted": lifted,
             "group left": joel.machine.execute(f"timeout 30 sh -c {shlex.quote(gone)}")[0] != 0,
             "process left": joel.machine.execute(f"test -e /proc/{pid}")[0] == 0,
         }
@@ -526,6 +535,15 @@ def test_a_call_stopped_isnt_transcribed_again_once_rejoined(
         raise
     finally:
         joel.run("systemctl --user stop call || true")
+
+
+def test_the_models_process_is_told_its_bar_is_its_own_and_may_lift_it(
+    restarted: dict[str, Any],
+) -> None:
+    """A process run as the model's is told it's barred, and its account's write lifts the bar."""
+    assert restarted["told"] == "1", "the process isn't told the bar is its own"
+    assert restarted["bar"] == str(BAR), f"its group's soft bar is {restarted['bar']}"
+    assert restarted["lifted"] == "max", f"its bar after a lift is {restarted['lifted']}"
 
 
 def test_the_daemon_started_again_ends_the_models_group(restarted: dict[str, Any]) -> None:
