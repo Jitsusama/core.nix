@@ -102,10 +102,12 @@ well: main's copy of `mycelium/scripts/writers-gate.sh`, run at the head
 with no tip on a machine lent for builds. `ready` reads the folder that run
 left, carried back to where it is asked and named there by
 `WRITERS_GATE_OUT`: its `rc.txt` saying `rc=0`, and its log naming the head
-whole with no tip laid over it. With the word unset, or naming a folder
-whose run was another head's, had a tip or didn't end 0, it refuses and says
-how to ask again. It reads no folder by default, since the gate's own
-default would be met only by a gate run beside a writer's seat. Where the
+whole with no tip laid over it and closed by the same `rc=0`, since the log
+is the head's and `rc.txt` the last run's, whatever its head. With the word
+unset, or naming a folder whose run was another head's, had a tip or didn't
+end 0, it refuses and says how to ask again. It reads no folder by default,
+since the gate's own default would be met only by a gate run beside a
+writer's seat. Where the
 log says which copy of the gate ran, that is held to main's; nothing signs
 the folder (`tools/merge-net/src/ready/writers.rs`).
 
@@ -118,8 +120,9 @@ the call that lists each commit's, the four names to export and the call
 that writes each commit again under them, since a rebase or an amend alone
 keeps the author's. A head rewritten so keeps its tree, and so the pass
 changed-checks gave it; its VM tests and its writers' gate, held to a
-commit's own name, are owed again. Where main holds fewer than 20 such commits, or no one address stands
-in more than half of their fields, `ready` refuses on no guess
+commit's own name, are owed again. Where main holds fewer than 20 such
+commits, or no one address stands in more than half of their fields,
+`ready` refuses on no guess
 (`tools/merge-net/src/ready/address.rs`).
 
 ## A Head Behind Main
