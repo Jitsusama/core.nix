@@ -559,6 +559,47 @@ fn a_question_or_a_supposition_about_his_rule_claims_nothing() {
 }
 
 /// The card names each claim on a line of its own for the orchestrator to
+/// The mesh's sessions quote in guillemets, and a reader of the card
+/// passes a line of it on inside them, blanks and all: on 12 December one
+/// was asked for his dated words over the card's own line, quoted so.
+#[test]
+fn a_claim_inside_guillemets_is_words_about_a_claim_and_isnt_counted() {
+    let about = [
+        "Line 42 of Joel's card: «  · landings he didn't see, which his rule passes over: 90, \
+         unjudged».",
+        "The ask to Joel's steward opens «cadence hour: his rule on landings is past».",
+        "It said «Joel wants it shut. He ruled it» and no more.",
+    ];
+    for text in about {
+        assert_eq!(
+            unbacked(text),
+            None,
+            "a claim quoted in guillemets was counted: {text}"
+        );
+    }
+    // A quote ends where it closes, read as three dots between its
+    // closing mark, and one left open is put back, so neither hides a
+    // claim of the cell's own.
+    let own = [
+        (
+            "«his words?» Joel wants it shut.",
+            "»...» Joel wants it shut.",
+        ),
+        ("« Joel wants it shut.", "« Joel wants it shut."),
+        (
+            "It closed » and Joel wants it shut.",
+            "It closed » and Joel wants it shut.",
+        ),
+    ];
+    for (text, claim) in own {
+        assert_eq!(
+            unbacked(text).as_deref(),
+            Some(claim),
+            "a claim beside a quote in guillemets, or after a stray one, was hidden: {text}"
+        );
+    }
+}
+
 /// pass on, so a message passing on the card's lines claims nothing; its
 /// own words around them are still judged.
 #[test]

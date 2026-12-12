@@ -19,8 +19,8 @@
 //! Joel ruled it". A date anywhere else dates something else, as a
 //! deadline, the hour a rule was broken, or when a cell told him, and a
 //! quote with no date may be the claimer's own words for the rule. A claim
-//! inside quotes or backticks, in a fenced block or on a line quoted with
-//! `>`, is words about a claim, not one. Each claim in a message is
+//! inside quotes, guillemets or backticks, in a fenced block or on a
+//! line quoted with `>`, is words about a claim, not one. Each claim in a message is
 //! judged, so one backed claim hides no other. A claim is read as its
 //! reader sees it, so neither a line break inside its sentence nor
 //! spacing of another width, as two spaces or a no-break one, hides it.
@@ -314,8 +314,9 @@ const NOTE_SAYS: [&str; 5] = [
 ];
 
 /// The marks [`unquoted`] leaves on both sides of three dots for a quoted
-/// name, as "`a.md`" is read: a curly quote closes on its right-hand mark.
-const QUOTES_CLOSED: [char; 3] = ['"', '`', '\u{201d}'];
+/// name, as "`a.md`" is read: a curly quote and a guillemet close on
+/// their right-hand mark.
+const QUOTES_CLOSED: [char; 4] = ['"', '`', '\u{201d}', '»'];
 
 /// The words naming him, lower case, with his name's possessive.
 const HIM: [&str; 5] = ["joel", "joel's", "he", "his", "him"];
@@ -995,8 +996,9 @@ fn uncarded(text: &str) -> String {
 }
 
 /// `text` with its bold and italic marks taken out, and every span in
-/// double quotes or backticks put by its quotes around three dots, so no
-/// claim inside one is read and no stop inside one ends a sentence. A
+/// double quotes, guillemets or backticks put by its quotes around three
+/// dots, so no claim inside one is read and no stop inside one ends a
+/// sentence. A
 /// quote left open is put back as written, since a stray quote mark would
 /// otherwise hide every claim after it. On a line that opens as a JSON
 /// object, as a ledger line passed on, a double quote or backslash after
@@ -1044,6 +1046,10 @@ fn unquoted(text: &str) -> String {
             None => match c {
                 '"' | '`' if opens => open = Some((c, c, String::new())),
                 '\u{201c}' if opens => open = Some((c, '\u{201d}', String::new())),
+                // A guillemet only ever opens, so a blank after it opens
+                // one all the same, as a line of the card quoted whole
+                // with the blanks it is set in by.
+                '«' => open = Some((c, '»', String::new())),
                 // Bold or italic marks stand between a stop and the space
                 // after it, as in "**I ran them.** That", and would join
                 // two sentences into one.
