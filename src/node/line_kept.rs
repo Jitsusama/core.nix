@@ -97,6 +97,25 @@ pub(super) fn taker_of<'a>(kept: &Kept, line: &Line, ended: &'a [Line]) -> Optio
     })
 }
 
+/// The holds among `ended`, lines an earlier boot left, that each
+/// keep `session` as theirs and that none of the others took over
+/// ([`taker_of`]), least first. A line's session is what the
+/// session in its hold said of itself, so two or more are one
+/// session and one that took its name, and nothing here tells
+/// which.
+///
+/// What it gives: the look that begins neither, and the row that
+/// says a hand begins it, read one rule.
+pub(super) fn keepers_of<'a>(kept: &Kept, session: &str, ended: &'a [Line]) -> Vec<&'a str> {
+    let mut holds: Vec<&str> = (ended.iter())
+        .filter(|other| other.session == session)
+        .filter(|other| taker_of(kept, other, ended).is_none())
+        .map(|other| other.id.as_str())
+        .collect();
+    holds.sort_unstable();
+    holds
+}
+
 /// What a judgement found that a line is kept by: each session of
 /// this machine that stands and no host runs, with the hold it
 /// stands in, and each hold lying here.

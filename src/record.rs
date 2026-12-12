@@ -154,6 +154,10 @@ pub enum Cause {
     Refused,
     /// Its node was started to begin no session after a boot.
     BeginsNone,
+    /// Two lines its node keeps each name it as theirs, and neither
+    /// took the other over, so nothing there tells which hold it
+    /// stood in: no look begins it while both stand.
+    KeptTwice,
 }
 
 /// A word of a return as it was said, or none where a later build

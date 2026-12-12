@@ -61,7 +61,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use super::comes_back::{Again, Kept, Line};
-use super::line_kept::taker_of;
+use super::line_kept::keepers_of;
 use super::tree_again::{self, TreeKept};
 use super::{
     BroughtBack, Shared, Vouched, answered, begun_memory, ended, shown_since, stands, starts,
@@ -587,12 +587,7 @@ impl<S: Store> Shared<S> {
         if self.taken_by_newer(kept, line, ended) {
             return true;
         }
-        let mut holds: Vec<&str> = (ended.iter())
-            .filter(|other| other.session == line.session)
-            .filter(|other| taker_of(kept, other, ended).is_none())
-            .map(|other| other.id.as_str())
-            .collect();
-        holds.sort_unstable();
+        let holds = keepers_of(kept, &line.session, ended);
         if holds.len() < 2 {
             return false;
         }
