@@ -7,10 +7,22 @@
 //! ([`super::worker`]), and so does one at the node's own socket,
 //! where a machine's sessions run as the node's own account and
 //! ask there.
+//!
+//! At the node's own socket the cell a start counts toward and the
+//! hold its asker runs in are two readings: the cell is the nearest
+//! session that claims a process on the asker's line, the hold the
+//! one whose program that line runs below. A hold's terminals are
+//! the one session's it was started for, so the two are taken
+//! together only where that hold is one session's alone
+//! ([`sessions_within`]): a pi that session started runs in its
+//! hold, and so does each session of a pi that hosts several, and
+//! neither is told by that hold's terminals.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use super::Processes;
+use super::asker::Claim;
 use super::worker::{asker_record, still_the_asker};
 use crate::hold::Held;
 use crate::wire::{Asker, Typed};
@@ -71,11 +83,17 @@ pub(super) fn stood(
 /// took no process for its asker, as of its own asks, or that
 /// process runs in no one hold here or is the one that connected no
 /// longer ([`asker_record`]): a sprout from no hold says nothing of
-/// one, and what it said was typed is dropped and said so.
+/// one, and what it said was typed is dropped and said so. None
+/// too where that hold isn't one session's alone, as `claims`, what
+/// the presences standing here say owns each session, tell it
+/// ([`sessions_within`]): nothing is kept of how it stood or of
+/// what was said typed, and the line beside says so. Where they
+/// tell of no session on the asker's line at all it is read as
+/// it ever was, since the start then counts toward no cell.
 pub(super) fn of_client(
     held: &Path,
     client: Option<(i32, Option<u64>)>,
-    processes: &Processes,
+    (processes, claims): (&Processes, &[Claim]),
     typed: Option<Typed>,
 ) -> Read {
     let found = client
@@ -84,7 +102,10 @@ pub(super) fn of_client(
     match found {
         Ok((own, client)) => {
             let who = format!("the asker in {}, at the node's own socket,", own.id);
-            stood(&own, &who, client, processes, typed)
+            match sessions_within(&own, client.0, processes, claims) {
+                None | Some(1) => stood(&own, &who, client, processes, typed),
+                Some(sessions) => (None, Some(not_its_alone(&who, sessions, typed.is_some()))),
+            }
         }
         Err(why) => {
             let dropped = typed.map(|_| {
@@ -96,6 +117,68 @@ pub(super) fn of_client(
             (None, dropped)
         }
     }
+}
+
+/// How many sessions `claims` say are owned by a process on the
+/// line of `asker`, itself or a forebear of it, that is the program
+/// of the hold `own` or runs below it: one where that hold is one
+/// session's alone, which is then the cell the asker's start counts
+/// toward ([`super::asker::charged`]), the nearest claimed on that
+/// line. More where a pi that session started asks, or a session
+/// of a pi that hosts several; nought where the sessions owned on
+/// the asker's line are all owned above that hold, as of a hold a
+/// session's command started, whose terminals aren't that
+/// session's. None where no session here is owned on the asker's
+/// line at all: the start then counts toward no cell, of which the
+/// node keeps nothing whatever the hold, and says nothing of that.
+/// This node's own process is no session's, as everywhere a claim
+/// is read. A claim proves nothing, so a session that says no
+/// owner is counted by none: this bounds a mistake, and no session
+/// set on being taken for another.
+fn sessions_within(
+    own: &Held,
+    asker: i32,
+    processes: &Processes,
+    claims: &[Claim],
+) -> Option<usize> {
+    let on_its_line = |owner: i32| {
+        u32::try_from(owner) != Ok(std::process::id()) && processes.runs_below(asker, owner)
+    };
+    let owned: Vec<(&str, i32)> = claims
+        .iter()
+        .filter_map(|claim| Some((claim.session.as_str(), claim.pid?)))
+        .filter(|(_, owner)| on_its_line(*owner))
+        .collect();
+    if owned.is_empty() {
+        return None;
+    }
+    let below_its_program = |owner: i32| {
+        i32::try_from(own.pid).is_ok_and(|program| processes.runs_below(owner, program))
+    };
+    let within: BTreeSet<&str> = owned
+        .into_iter()
+        .filter(|(_, owner)| below_its_program(*owner))
+        .map(|(session, _)| session)
+        .collect();
+    Some(within.len())
+}
+
+/// The line a node's log is owed of a sprout `who` asked from a
+/// hold that `sessions` sessions, more than one or none, are
+/// owned in on the asker's line ([`sessions_within`]), which
+/// `typed` says whether it said what was typed.
+fn not_its_alone(who: &str, sessions: usize, typed: bool) -> String {
+    let too = if typed {
+        ", nor of what it said was typed"
+    } else {
+        ""
+    };
+    format!(
+        "{who} asked a sprout from a hold that isn't one session's alone: {sessions} sessions \
+         here are owned, as their presences say, by a process on the asker's line in that \
+         hold, so whose terminals its count tells of can't be said, and nothing is kept of \
+         how that hold stood{too}"
+    )
 }
 
 /// Whether the process `client`, which asks a sprout, is one its

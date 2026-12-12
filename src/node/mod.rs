@@ -20972,10 +20972,12 @@ impl<S: Store> Shared<S> {
         let (client, started, processes) =
             (self.client, self.client_started, self.processes.clone());
         let (held, typed) = (self.held.clone(), asked.typed.take());
+        let (claims, _) = self.claims_saying_fences();
         // What's declared is read, and its folders resolved, beside the
         // judging, off the node's serving thread, so a folder that hangs
         // holds up only this sprout; and how its asker's hold stood,
-        // which is read of that hold's record.
+        // which is read of that hold's record and kept only where the
+        // sessions standing here claim it for one alone.
         let judged = tokio::task::spawn_blocking(move || {
             // Read as it starts, so a switch's new word counts from then.
             let declared = crate::declared::read(&declared_at);
@@ -20985,7 +20987,7 @@ impl<S: Store> Shared<S> {
             let asking = client.map(|client| (client, started));
             (
                 judged,
-                asking_hold::of_client(&held, asking, &processes, typed),
+                asking_hold::of_client(&held, asking, (&processes, &claims), typed),
             )
         })
         .await;
