@@ -218,7 +218,6 @@ in
     ];
     includes = [
       "modules/*/site/*.html"
-      "modules/mycelium/forage/*.html"
       "modules/call-under-load/page.html"
     ];
   };

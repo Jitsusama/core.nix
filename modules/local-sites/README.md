@@ -45,9 +45,9 @@ its readers keep its rows. The system page
 daemon; where each repository and tree is home on it changes with the
 disk, so the repos daemon writes its `homes.json` into the documents each
 time a reading changes them, and a mount without its own `homes.json`
-answers with the documents' one under its name. The forage page
-([`modules/mycelium/forage`][forage]), served at `/forage/`, sits
-beside the mycelium module it reads, since `/mycelium/` is the map's.
+answers with the documents' one under its name. What each cell is for
+and how far its plans have come, which a page of its own at `/forage/`
+once drew, is said by the map's opened cell.
 The disk's page
 ([`modules/disk-guard/site`][disk]), served at `/disk/`, accounts for every
 gigabyte on a disk, fed by the disk-account daemon. It is declared on
@@ -128,7 +128,6 @@ head that replaces it where the page is named redrawn.
 [disk-fields]: ./disk-fields.nix
 [disk-nix]: ./disk.nix
 [daemons]: ../../docs/daemons.md
-[forage]: ../mycelium/forage
 [map]: ../mycelium/site
 [home]: ./home
 [kept]: ./kept-comments.sh
