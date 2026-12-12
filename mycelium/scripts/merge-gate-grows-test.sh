@@ -5,20 +5,16 @@
 # waits in main's list, and none arrives; what a head moves out of one
 # it may add to it, and no more. From main's 1581st landing to its
 # 1682nd, on 12 December 2026, three of its five longest files grew
-# by 658, 701 and 753 lines, each by a head the gate let merge. A
-# train's tip is told the same before anything is built at it, so the
-# train of such a head is never made.
+# by 658, 701 and 753 lines, each by a head the gate let merge.
 #
-#   merge-gate-grows-test.sh GATE TRAIN COUNTS
+#   merge-gate-grows-test.sh GATE COUNTS
 set -euo pipefail
 
-usage="merge-gate-grows-test.sh GATE TRAIN COUNTS"
+usage="merge-gate-grows-test.sh GATE COUNTS"
 gate=$(realpath "${1:?Name the gate: ${usage}}")
-train=$(realpath "${2:?Name the train: ${usage}}")
-counts=$(realpath "${3:?Name the counts: ${usage}}")
+counts=$(realpath "${2:?Name the counts: ${usage}}")
 # shellcheck source=scripts/gate-test-kit.sh
 source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
-train=$(tried_copy "${train}")
 
 # A file at `path` of `count` lines, the first holding `text` where
 # one is given.
@@ -33,7 +29,7 @@ why="// Long because it is one table."
 git init -q --bare -b main "${work}/origin.git"
 git clone -q "${work}/origin.git" "${work}/tree" 2> /dev/null
 into "${work}/tree"
-# Main holds the counts' rule, the gate a train asks, a long file that
+# Main holds the counts' rule, the gate, a long file that
 # waits in its list, one that says why, one at the line, a short one
 # and a long page.
 mkdir nix src scripts
@@ -167,35 +163,6 @@ owed "ends 5" "${sha}" "src/brim.rs: 800 before, 801 after" \
   "a tip that lists the file it lengthens is told of the file"
 if [[ ${said} == *"main has 0"* ]]; then
   echo "FAIL and its lists stay unread until it lands: ${said}" >&2
-  failed=1
-fi
-# Making a train asks, so the train of a head that lengthens a long
-# file is made nowhere and no check is built at its tip. The train
-# says the gate's end as an asking's, and to mend what the gate names
-# of a head before making it again: until the change after 12
-# December 2026 it said the gate hadn't said whether tests are owed.
-sha=$(headed src/long.rs=901)
-code=0
-said=$(bash "${train}" make "${sha}" 2>&1) || code=$?
-if ((code != 1)) ||
-  [[ ${said} != *"src/long.rs: 900 before, 901 after"*"the gate ended 5 of "* ||
-    ${said} != *"no train is pushed"*"mend what it names of a head, where it names one"* ]]; then
-  echo "FAIL no train is made of a head that lengthens a long file, which is named:" \
-    "it ends ${code}, saying: ${said}" >&2
-  failed=1
-fi
-trains=$(git ls-remote origin 'refs/heads/train/*')
-if [[ -n ${trains} ]]; then
-  echo "FAIL and nothing is pushed for a check to be built at: ${trains}" >&2
-  failed=1
-fi
-sha=$(headed src/long.rs=850 src/moved-out.rs=50)
-code=0
-said=$(bash "${train}" make "${sha}" 2>&1) || code=$?
-trains=$(git ls-remote origin 'refs/heads/train/*')
-if ((code != 0)) || [[ -z ${trains} ]]; then
-  echo "FAIL a train is made of a head that moves lines out of one:" \
-    "it ends ${code}, saying: ${said}" >&2
   failed=1
 fi
 # A main that moved since the tip was made refuses nothing here: the

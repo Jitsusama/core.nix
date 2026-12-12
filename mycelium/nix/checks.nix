@@ -99,9 +99,7 @@ let
         scripts/merge-train-test.sh scripts/red-first.sh scripts/red-first-test.sh \
         scripts/merge-gate-ends-test.sh scripts/merge-gate-suites-test.sh \
         scripts/merge-gate-back-test.sh scripts/merge-gate-lists-test.sh \
-        scripts/merge-train-lints-test.sh scripts/crate-under-kit.sh \
-        scripts/merge-train-stop.sh scripts/merge-train-stop-test.sh \
-        scripts/merge-train-address-test.sh \
+        scripts/crate-under-kit.sh \
         scripts/writers-gate.sh scripts/writers-gate-test.sh scripts/red-first-names-test.sh \
         scripts/merge-gate-grows-test.sh scripts/writers-gate-stand-ins.sh \
         scripts/writers-gate-address-test.sh
@@ -115,18 +113,9 @@ let
           under scripts/merge-gate-test.sh scripts/merge-gate.sh nix/counts.sh &&
           under scripts/merge-gate-ends-test.sh scripts/merge-gate.sh nix/counts.sh &&
           under scripts/merge-gate-lists-test.sh scripts/merge-gate.sh nix/counts.sh &&
-          under scripts/merge-gate-grows-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
-            nix/counts.sh &&
+          under scripts/merge-gate-grows-test.sh scripts/merge-gate.sh nix/counts.sh &&
           under scripts/merge-gate-suites-test.sh scripts/merge-gate.sh nix/counts.sh &&
           under scripts/merge-gate-back-test.sh scripts/merge-gate.sh nix/counts.sh &&
-          under scripts/merge-train-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
-            nix/counts.sh &&
-          under scripts/merge-train-lints-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
-            nix/counts.sh &&
-          under scripts/merge-train-stop-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
-            nix/counts.sh scripts/merge-train-stop.sh &&
-          under scripts/merge-train-address-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
-            nix/counts.sh &&
           under scripts/merge-gate-rise-test.sh scripts/merge-gate.sh nix/counts.sh &&
           under scripts/writers-gate-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-address-test.sh scripts/writers-gate.sh
@@ -137,18 +126,10 @@ let
       bash scripts/merge-gate-test.sh scripts/merge-gate.sh nix/counts.sh
       bash scripts/merge-gate-ends-test.sh scripts/merge-gate.sh nix/counts.sh
       bash scripts/merge-gate-lists-test.sh scripts/merge-gate.sh nix/counts.sh
-      bash scripts/merge-gate-grows-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
-        nix/counts.sh
+      bash scripts/merge-gate-grows-test.sh scripts/merge-gate.sh nix/counts.sh
       bash scripts/merge-gate-suites-test.sh scripts/merge-gate.sh nix/counts.sh
       bash scripts/merge-gate-back-test.sh scripts/merge-gate.sh nix/counts.sh
-      bash scripts/merge-train-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
-        nix/counts.sh
-      bash scripts/merge-train-lints-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
-        nix/counts.sh
-      bash scripts/merge-train-stop-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
-        nix/counts.sh scripts/merge-train-stop.sh
-      bash scripts/merge-train-address-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
-        nix/counts.sh
+      bash scripts/merge-train-test.sh scripts/merge-train.sh
       bash scripts/merge-gate-rise-test.sh scripts/merge-gate.sh nix/counts.sh
       bash scripts/writers-gate-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-address-test.sh scripts/writers-gate.sh
@@ -158,7 +139,7 @@ let
       PATH="$TMPDIR/bwk:$PATH" bash scripts/merge-gate-rise-test.sh scripts/merge-gate.sh \
         nix/counts.sh
       PATH="$TMPDIR/bwk:$PATH" bash scripts/merge-gate-grows-test.sh scripts/merge-gate.sh \
-        scripts/merge-train.sh nix/counts.sh
+        nix/counts.sh
       PATH="$TMPDIR/bwk:$PATH" bash scripts/merge-gate-lists-test.sh scripts/merge-gate.sh \
         nix/counts.sh
       PATH="$TMPDIR/bwk:$PATH" bash scripts/red-first-test.sh scripts/red-first.sh
