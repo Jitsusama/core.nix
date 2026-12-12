@@ -9731,6 +9731,7 @@ mod tests {
     mod copies_in_alone;
     mod copies_in_answers;
     mod copies_named;
+    mod dialled;
     mod entries;
     mod here_mark;
     mod holds_before;
@@ -9788,6 +9789,7 @@ mod tests {
     use crate::store::memory::Memory;
     use crate::wire::By;
     use crate::wire::Started;
+    use dialled::dialled_starting;
 
     #[test]
     fn a_runs_quest_crosses_the_link_as_its_node_said_it() {
@@ -22040,26 +22042,6 @@ mod tests {
                     .all(|p| p.body.get("unreachableSeen").is_none()),
             "marked when the link went, and left for the node to see: {carried:?}"
         );
-    }
-
-    /// How kestrel's end starts on a link skiff dialled, apart from
-    /// kestrel's node on `node`, as SSH starts it.
-    fn dialled_starting(dir: &std::path::Path, node: PathBuf) -> Starting {
-        Starting {
-            guarded: Guarded::of(&[]),
-            node,
-            held: dir.join("held"),
-            asking: Some(Asking::Dialled),
-            steers: dir.join("steer"),
-            parked: dir.join("parked"),
-            health: None,
-            sources: None,
-            measure: None,
-            lender: None,
-            gates: None,
-            relays: false,
-            shown: None,
-        }
     }
 
     /// Skiff's store, hearing kestrel's end of a link skiff dialled, which

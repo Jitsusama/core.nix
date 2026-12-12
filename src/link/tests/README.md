@@ -21,6 +21,8 @@ grow no further:
   copies says, held by the store. A link by any way but that machine's
   own dial whose far end says the name is refused, with nothing kept
   or moved under it.
+- `dialled.rs`: how an end starts on a link another machine dialled,
+  apart from its node, a helper of the tests that start one so.
 - `entries.rs`: a session's entries asked over a link. An end says in
   its hello that it answers them, hands an ask its key proved to its
   own node for the machine at the other end, and says back what that
