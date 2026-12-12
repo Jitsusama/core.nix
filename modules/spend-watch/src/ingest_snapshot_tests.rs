@@ -380,17 +380,90 @@ fn two_forks_carried_in_one_of_the_other_count_the_oldest_turn_once() {
 }
 
 /// Says every log the history holds was read under the earlier rule, as
-/// a spend-watch of 12 December 2026 left them.
+/// a spend-watch of 12 December 2026 left them: what it kept of a log
+/// names no rule at all, so the word is taken out, not changed.
 fn read_under_the_earlier_rule(history: &History) {
-    let changed = history
+    let kept: Vec<(String, String)> = history
         .db
-        .execute(
-            "UPDATE files SET carry = replace(carry, '\"copies\":\"History\"', \
-             '\"copies\":\"Earlier\"')",
-            [],
-        )
-        .unwrap();
-    assert!(changed > 0, "no log was held to say so of");
+        .prepare("SELECT path, carry FROM files")
+        .unwrap()
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    assert!(!kept.is_empty(), "no log was held to say so of");
+    for (path, carry) in kept {
+        let mut carry: serde_json::Value = serde_json::from_str(&carry).unwrap();
+        let said = carry.as_object_mut().unwrap().remove("copies");
+        assert_eq!(
+            said,
+            Some(serde_json::json!("History")),
+            "what was kept of {path} doesn't say its copies are asked of the history"
+        );
+        history
+            .db
+            .execute(
+                "UPDATE files SET carry = ?2 WHERE path = ?1",
+                rusqlite::params![path, carry.to_string()],
+            )
+            .unwrap();
+    }
+}
+
+// A fork taken of a session whose turns all went, as one left more days
+// than turns are kept: no twin of what it copied is held, but the hours
+// keep what those turns cost, and the session's latest turn let go is
+// the fork's newest copy. So it counts its own alone, as beside a twin.
+#[test]
+fn a_fork_of_a_session_whose_turns_all_went_counts_what_it_copied_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = with_parent(dir.path());
+    // A session of 6 January 2027, which the days are counted back from.
+    let new = [
+        HEADER.replace("s1", "s9"),
+        TURN.replace("2026-10-14", "2027-01-06"),
+    ];
+    std::fs::write(project.join("2027_s9.jsonl"), new.join("\n") + "\n").unwrap();
+    let history = History::memory();
+    held_after(&history, dir.path(), 1);
+    let now = crate::time::parse("2027-01-06T12:00:00Z").unwrap();
+    assert_eq!(
+        crate::aged::let_go(&history, now),
+        Ok(1),
+        "the old turn of the session to be forked didn't go"
+    );
+    write_fork(&project, &snapshot_for(&project, "s2"), &[]);
+    assert_eq!(
+        held_after(&history, dir.path(), 3),
+        (2, 1.5, 0),
+        "a fork of a session whose turns all went doesn't hold its own turn and the \
+         new session's, a dollar and a half in the hours and no session owed: what it \
+         copied was counted beside the hours that keep it"
+    );
+}
+
+// A brought fork of a session only elsewhere waited under the earlier
+// rule whatever folders this machine had, since its snapshot was taken
+// on the machine it was brought from. Asked that rule once more, it
+// still waits.
+#[test]
+fn a_brought_fork_that_waited_under_the_earlier_rule_still_waits() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path().join("project");
+    write_fork(&project, &snapshot_for(&project, "s2"), &[]);
+    let history = History::memory();
+    scan(&history, &brought_from_teal(dir.path()), Reading::default()).unwrap();
+    read_under_the_earlier_rule(&history);
+    for _ in 0..3 {
+        scan(&history, &brought_from_teal(dir.path()), Reading::default()).unwrap();
+    }
+    assert_eq!(
+        held(&history),
+        (2, 1.0, 2),
+        "a brought fork that waited under the earlier rule doesn't hold both its \
+         turns, a dollar in the hours and its session owed them: it was taken as made \
+         here for a folder this machine has"
+    );
 }
 
 // A fork that waited under the earlier rule may have had every twin of

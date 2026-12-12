@@ -17,9 +17,18 @@
 //! Only the newest turns a fork copied are asked (`ASKED`), so a fork
 //! that waits for good costs each pass the same however much it
 //! copied. They are the ones a twin is likeliest held for still, since
-//! turns are let go oldest first (`aged`). A fork first read once every
-//! twin of those was let go finds none, and waits for good, counted for
-//! what it copied beside the hours that keep what its twins cost.
+//! turns are let go oldest first (`aged`).
+//!
+//! A fork taken of a session left longer than turns are kept finds no
+//! twin: every turn it copied was let go, and the hours keep what they
+//! cost. What is kept of them is each session's latest turn let go, to
+//! the instant. A fork takes a session's log whole, so its newest copy
+//! is that turn, and that is asked too (`WENT`): the instant itself, at
+//! or after the session began as a twin is, never a span the copy falls
+//! in, since sessions run beside one another and any would cover it.
+//! A fork whose newest copy is older than the latest turn its source
+//! let go, as one first read long after it was made, finds neither,
+//! and waits for good, counted for what it copied beside those hours.
 
 use crate::history::History;
 
@@ -38,15 +47,32 @@ const TWIN: &str = "SELECT EXISTS (
     JOIN sessions AS holder ON holder.id = twin.session
     WHERE twin.session <> ?1 AND twin.at >= holder.started)";
 
+/// The newest turn `session` holds from before `until`, where it is to
+/// the instant the latest turn another session let go, at or after that
+/// session's own start.
+const WENT: &str = "SELECT EXISTS (
+    SELECT 1
+    FROM (SELECT at FROM turns
+          WHERE session = ?1 AND at < ?2 ORDER BY at DESC LIMIT 1) AS copied
+    JOIN aged_sessions AS gone ON gone.upto = copied.at
+    JOIN sessions AS holder ON holder.id = gone.session
+    WHERE gone.session <> ?1 AND gone.upto >= holder.started)";
+
 /// Whether a turn `session` holds from before `until`, which is when
 /// its header says it began, is counted under another session as that
-/// session's own. A history that can't be asked says none is.
+/// session's own: held there still, or the latest that session let go.
+/// A history that can't be asked says none is, and one that has let
+/// nothing go has no table of what went, which says the same.
 pub fn held_elsewhere(history: &History, session: &str, until: f64) -> bool {
-    history
+    let held = history
         .db
         .query_row(TWIN, rusqlite::params![session, until, ASKED], |row| {
             row.get(0)
         })
+        .unwrap_or(false);
+    held || history
+        .db
+        .query_row(WENT, rusqlite::params![session, until], |row| row.get(0))
         .unwrap_or(false)
 }
 
@@ -68,18 +94,80 @@ mod tests {
                 .unwrap();
         }
         for (session, minute) in turns {
-            history
-                .db
-                .execute(
-                    "INSERT INTO turns (session, at, hour, model, provider, kind, input,
-                         output, cache_read, cache_write, cache_write_long, cost,
-                         cost_cache_write, cost_output, rebuilt, rebuilt_cost)
-                     VALUES (?1, ?2, 0, 'm', 'p', 'person', 1, 1, 0, 0, 0, 0.5, 0, 0, 0, 0)",
-                    rusqlite::params![session, f64::from(*minute) * 60.0],
-                )
-                .unwrap();
+            put(&history, session, *minute);
         }
         history
+    }
+
+    /// Puts a turn of `session`, made at `minute`, in the history.
+    fn put(history: &History, session: &str, minute: u32) {
+        history
+            .db
+            .execute(
+                "INSERT INTO turns (session, at, hour, model, provider, kind, input,
+                     output, cache_read, cache_write, cache_write_long, cost,
+                     cost_cache_write, cost_output, rebuilt, rebuilt_cost)
+                 VALUES (?1, ?2, 0, 'm', 'p', 'person', 1, 1, 0, 0, 0, 0.5, 0, 0, 0, 0)",
+                rusqlite::params![session, f64::from(minute) * 60.0],
+            )
+            .unwrap();
+    }
+
+    /// Thirty days on from the cases' first minute, as minutes.
+    const LATER: u32 = 30 * 24 * 60;
+
+    /// Lets every turn held go but one of a new session's, made thirty
+    /// days on, which the days kept are counted back from.
+    fn all_let_go(history: &History) {
+        history
+            .db
+            .execute(
+                "INSERT INTO sessions (id, cwd, repo, started) VALUES ('new', '/x', '', ?1)",
+                [f64::from(LATER) * 60.0],
+            )
+            .unwrap();
+        put(history, "new", LATER);
+        let went = crate::aged::let_go(history, f64::from(LATER) * 60.0);
+        assert!(
+            matches!(went, Ok(gone) if gone > 0),
+            "no old turn went: {went:?}"
+        );
+    }
+
+    // A fork taken of a session whose turns all went finds no twin, but
+    // the session's latest turn let go is kept to the instant, and the
+    // fork's newest copy is that turn: its cost is in the hours still.
+    #[test]
+    fn a_copy_that_is_another_session_s_latest_turn_let_go_is_held_elsewhere() {
+        let history = holding(&[("s1", 0.0), ("s2", FORKED)], &[("s1", 1), ("s1", 5)]);
+        all_let_go(&history);
+        put(&history, "s2", 1);
+        assert!(
+            !held_elsewhere(&history, "s2", FORKED),
+            "a copy older than the latest turn another session let go, which that \
+             session's span alone covers, was taken as counted under it"
+        );
+        put(&history, "s2", 5);
+        assert!(
+            held_elsewhere(&history, "s2", FORKED),
+            "a fork's newest copy, the latest turn the session it was taken of let go, \
+             isn't found counted in that session's hours"
+        );
+    }
+
+    // A fork's own copies may be what it last let go. They are from
+    // before it began, so they prove nothing for another fork, as a twin
+    // held from before its holder began proves nothing.
+    #[test]
+    fn the_latest_turn_a_fork_let_go_from_before_it_began_proves_nothing() {
+        let history = holding(&[("s2", FORKED), ("s3", FORKED + 600.0)], &[("s3", 1)]);
+        all_let_go(&history);
+        put(&history, "s2", 1);
+        assert!(
+            !held_elsewhere(&history, "s2", FORKED),
+            "a turn another fork let go, from before that fork began, is taken as that \
+             fork's own"
+        );
     }
 
     /// The fork's start in every case: half an hour in.
