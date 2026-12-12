@@ -1996,7 +1996,7 @@
       floored = slice: (slices.${slice}.sliceConfig or { }) ? MemoryMin;
     in
     holds "idle-cache-is-given-back-by-the-whole-account"
-      "One half of how idle cache is asked for doesn't hold. Asked wide: the sorter isn't told to revive kswapd from jobs.slice alone, a slice right under the user's service, so the slices beside jobs aren't asked for idle cache, or programs outside jobs are asked. Or two never asked: it isn't told never to ask app.slice and session.slice, the slices with floors that hold what Joel touches."
+      "Idle cache isn't asked for as it should be. Asked wide: the sorter isn't told to revive kswapd from jobs.slice alone, right under the user's service, so the slices beside jobs aren't asked, or programs outside jobs are. Or two never asked: it isn't told never to ask app.slice and session.slice, which hold what Joel touches."
       (
         after "--revive" == [ (lib.escapeShellArg "jobs.slice") ]
         && after "--revive-never" == map (slice: lib.escapeShellArg "${slice}.slice") touched
