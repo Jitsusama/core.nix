@@ -160,10 +160,14 @@ couldn't make is told as a road not read, the writer's to read. A
 folder's note, a `README.md` under the folder's `src` or `tests`, whose
 id moved is read once more with no lines around its change, since a row
 main laid beside the head's own moves the first id with no conflict:
-the same both ways then, the head keeps its road and is told to run
-rumdl and `nix/tree.sh` on the merge's tree as well. That is tried only
+the same both ways then, the head keeps its road. That is tried only
 where main took no line out of the note and no Rust under `mycelium/`
-holds both an `include` macro and the name `README.md`. It is
+holds both an `include` macro and the name `README.md`. A note no Rust
+so takes in asks for no test, whichever way its id was read: where main
+moved such notes alone of the head's files, rumdl and `nix/tree.sh` are
+still to run on the merge's tree and nothing more, and where it moved
+one and another file, the other file says the runs and those two go
+with them. It is
 read the same from any folder of the checkout. The line refuses nothing
 and reads no run, nor the gate it says stands: the runs it names
 are the writer's, on a machine lent for builds, and a head that holds a

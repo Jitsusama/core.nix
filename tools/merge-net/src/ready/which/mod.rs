@@ -24,10 +24,16 @@
 //! for it, about forty minutes each. Where such a note's id moves,
 //! it is read again with no lines around the change: the same then,
 //! the head's own lines stand over the merge as at the head, and it
-//! keeps its road, with rumdl and `nix/tree.sh` to run on the merge's
-//! tree. That holds only where main took no line out of the note and
-//! no Rust of the folder takes a note in for the compiler, read as a
-//! file that holds both an `include` macro and the name `README.md`.
+//! keeps its road. That is tried only where main took no line out of
+//! the note and no Rust of the folder takes a note in for the
+//! compiler, read as a file that holds both an `include` macro and
+//! the name `README.md`.
+//!
+//! A note no Rust takes in can move no test's result, whichever way
+//! its id was read. Where main moved notes alone of the head's files,
+//! what is still to run is rumdl and `nix/tree.sh` on the merge's
+//! tree and nothing more; where it moved a note and another file,
+//! the other file says the runs as above, and those two with them.
 //!
 //! Until 12 December 2026 a writer worked out which road it was, and
 //! made each id, by hand, and `ready` said nothing of it. It says
@@ -93,8 +99,11 @@ pub struct Shared {
     /// The id of its change from main to the merge, where git made
     /// the merge and gave one.
     pub merged: Option<String>,
+    /// Whether it is a folder's note that no Rust takes in for the
+    /// compiler, where git made the merge.
+    pub note: bool,
     /// Whether both ids are of its own lines alone, none around them:
-    /// a folder's note whose id with lines around it moved.
+    /// such a note whose id with lines around it moved.
     pub alone: bool,
 }
 
@@ -129,11 +138,20 @@ const CODE_RUN: &str = "where the head touches the crate's code, the library's t
      every test program the head adds or changes, and where it touches none, nothing; the \
      landing line says that tree's id, the main it was made with and the counts, raw";
 
-/// What is still to run where a folder's note kept its id by its own
-/// lines alone.
-const NOTE_RUN: &str = "; and rumdl and `nix/tree.sh` on that tree, a folder's note having kept \
-     its id by its own lines alone: main laid lines in it beside the head's and took none \
-     out, and no Rust takes such a note in";
+/// What is still to run where main moved folders' notes alone.
+const NOTES_RUN: &str = "rumdl and `nix/tree.sh`, and nothing more, main having moved of the \
+     head's files folders' notes alone, which no Rust takes in for the compiler, so no \
+     test's result moved with them; the landing line says that tree's id and the main it \
+     was made with";
+
+/// What is still to run besides where main moved a folder's note and
+/// another file.
+const NOTE_TOO: &str = "; and rumdl and `nix/tree.sh`, a folder's note that no Rust takes in \
+     being among them";
+
+/// What is said of a note read by its own lines alone.
+const ALONE: &str = ", a folder's note's id read by its own lines alone where main laid lines \
+     beside them and took none out of it";
 
 /// What a head that keeps no gate is told last.
 const REMADE: &str = "the head is remade on main and gated again";
@@ -239,22 +257,36 @@ pub fn told(under: &Under) -> String {
             }
         )
     }));
-    let noted = if shared.iter().any(|shared| shared.alone) {
-        NOTE_RUN
+    let alone = if shared.iter().any(|shared| shared.alone) {
+        ALONE
     } else {
         ""
     };
-    let run = if shared.iter().all(|shared| page(&shared.file)) {
-        PAGES_RUN
+    // A note asks for no test: what the head's other files main
+    // moved ask stands, and where there is none, nothing but the two
+    // that read a note.
+    let mut others = shared.iter().filter(|shared| !shared.note).peekable();
+    let (run, noted) = if others.peek().is_none() {
+        (NOTES_RUN, "")
     } else {
-        CODE_RUN
+        let run = if others.all(|shared| page(&shared.file)) {
+            PAGES_RUN
+        } else {
+            CODE_RUN
+        };
+        let noted = if shared.iter().any(|shared| shared.note) {
+            NOTE_TOO
+        } else {
+            ""
+        };
+        (run, noted)
     };
     format!(
         "{moved}; git merges the two with no conflict as the tree {tree}, and each file's \
-         change reads the same over that merge as at the head ({ids}), so a gate and a \
-         second step that passed stand; still to run, on that tree, on a machine lent for \
-         builds, unless it ran on a merge's tree made since main last moved one of them: \
-         {run}{noted}"
+         change reads the same over that merge as at the head ({ids}){alone}, so a gate \
+         and a second step that passed stand; still to run, on that tree, on a machine lent \
+         for builds, unless it ran on a merge's tree made since main last moved one of \
+         them: {run}{noted}"
     )
 }
 
@@ -361,8 +393,8 @@ fn read(repo: &Path, commit: &str, main: &str, moves: &[&str]) -> Result<String,
         let only = format!(":(literal){file}");
         crate::gits::patch_of(repo, (from, to), &ALONE_SHAPE, "--stable", &[&only])
     };
-    // Asked once, and only where a note's id moved: most heads share
-    // no note with main.
+    // Asked once, and only where main moved a note of the head's:
+    // most heads share none with main.
     let mut taken_in = None;
     let mut shared = Vec::with_capacity(both.len());
     for &file in &both {
@@ -379,25 +411,27 @@ fn read(repo: &Path, commit: &str, main: &str, moves: &[&str]) -> Result<String,
             file: file.to_owned(),
             at_head: Some(at_head),
             merged,
+            note: false,
             alone: false,
         };
         if let Some(tree) = tree.as_deref()
-            && read.merged != read.at_head
             && note(file)
-            && !main_took_a_line(repo, &base, &main, file)?
         {
             let taken = match taken_in {
                 Some(taken) => taken,
                 None => *taken_in.insert(rust_takes_a_note(repo, tree)?),
             };
-            let own = alone(&base, commit, file);
-            if !taken && own.is_some() && own == alone(&main, tree, file) {
-                read = Shared {
-                    file: file.to_owned(),
-                    at_head: own.clone(),
-                    merged: own,
-                    alone: true,
-                };
+            read.note = !taken;
+            if read.note
+                && read.merged != read.at_head
+                && !main_took_a_line(repo, &base, &main, file)?
+            {
+                let own = alone(&base, commit, file);
+                if own.is_some() && own == alone(&main, tree, file) {
+                    read.at_head.clone_from(&own);
+                    read.merged = own;
+                    read.alone = true;
+                }
             }
         }
         shared.push(read);
