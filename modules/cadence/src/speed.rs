@@ -35,13 +35,20 @@ pub const USABLE_WITHIN: f64 = 30.0;
 /// his, not the opening's), and the hour's figure in call-under-load
 /// reads that from the line. The day's is the median of those told.
 ///
-/// Nor is an opening over a viewer read as usable: the command line of
-/// a picture or video viewer isn't his chord for the launcher, which is
-/// what the bar is for. Its frame's line says `, over VIEWER` after the
-/// rows it made and before any `;` (Launcher.qml, #9925), and comes
-/// before the line that tells the same opening usable or not, so that
-/// next line is the viewer's; modules/call-under-load/src/launcher.rs
-/// reads the hour's the same way.
+/// Nor is an opening over a viewer read, on screen or usable: the
+/// command line of a picture or video viewer isn't his chord for the
+/// launcher, which is what both bars are for. Its frame's line says
+/// `, over VIEWER` after the rows it made and before any `;`
+/// (Launcher.qml, #9925), and comes before that opening's other lines,
+/// so the lines after it are the viewer's through the one that tells
+/// it usable or not. `-o cat` gives no times, so nothing here can tell
+/// a line written minutes on from one written at once: the word is held
+/// until that line, or until the next frame's line, which says its own
+/// opening's and so ends it where the viewer's opening told nothing, as
+/// where the shell started again. A launcher that writes no frame's
+/// line would leave it held for one opening more.
+/// modules/call-under-load/src/launcher.rs reads the hour's with its
+/// lines' times, and lets the word lapse a minute on.
 #[must_use]
 pub fn launcher(journal: &str) -> BTreeMap<String, f64> {
     let mut presented = Vec::new();
@@ -57,7 +64,9 @@ pub fn launcher(journal: &str) -> BTreeMap<String, f64> {
             continue;
         };
         if let Some(rest) = said.strip_prefix("opening presented ") {
-            presented.extend(first_number(rest));
+            if !over_a_viewer {
+                presented.extend(first_number(rest));
+            }
         } else if let Some(rest) = said.strip_prefix("opening took ") {
             over_a_viewer = rest
                 .split_once(" rows made (")
@@ -350,17 +359,49 @@ settling, 30 waiting for a frame and 11 drawing it, 32 rows made (Applications 1
   INFO qml: launcher: opening took 9 ms to its frame, 1 ms working (x), then 0 settling, 3 \
 waiting for a frame and 2 drawing it, 3 rows made (a, over b 3); 20 ms from the chord, heard \
 1 ms after it; its working ran x, over y
+  INFO qml: launcher: opening presented 20 ms from the chord
   INFO qml: launcher: opening usable 21 ms from the chord
   INFO qml: launcher: opening took 40 ms to its frame, 0 rows made (), over mpv
+  INFO qml: launcher: opening presented 66 ms from the chord
   INFO qml: launcher: opening not usable 900 ms from the chord, its longest stall 0 ms
+  INFO qml: launcher: opening presented 24 ms from the chord
   INFO qml: launcher: opening usable 25 ms from the chord
 ";
+        let figures = launcher(journal);
         assert_eq!(
-            launcher(journal).get("launcher.opening.usable"),
+            figures.get("launcher.opening.usable"),
             Some(&23.0),
             "a viewer's command line was read as his chord's opening, or a frame's word of \
              a viewer was held past the line it tells of, or a source's or a span's name \
              was read as that word"
+        );
+        // On 12 December the hour's 66 ms on screen was a viewer's line.
+        assert_eq!(
+            figures.get("launcher.opening.presented"),
+            Some(&22.0),
+            "a viewer's line on screen was read as his chord's opening"
+        );
+    }
+
+    #[test]
+    fn a_chords_frame_ends_a_viewers_word_whose_opening_told_nothing() {
+        // The shell started again under a viewer's line, so its opening
+        // said neither usable nor not; the next frame's line is his
+        // chord's, and so are the lines after it.
+        let journal = "\
+  INFO qml: launcher: opening took 40 ms to its frame, 0 rows made (), over mpv
+  INFO qml: launcher: opening took 9 ms to its frame, 3 rows made (a 3); 20 ms from the chord
+  INFO qml: launcher: opening presented 18 ms from the chord
+  INFO qml: launcher: opening usable 21 ms from the chord
+";
+        let figures = launcher(journal);
+        assert_eq!(
+            (
+                figures.get("launcher.opening.presented"),
+                figures.get("launcher.opening.usable")
+            ),
+            (Some(&18.0), Some(&21.0)),
+            "a viewer's word was held past his chord's own frame's line"
         );
     }
 

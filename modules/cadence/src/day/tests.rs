@@ -148,6 +148,7 @@ fn the_accounts_manager_ended_by_its_stop_limit_as_a_boot_ends_isnt_a_failed_uni
         {"index":0,"boot_id":"9a999d86ba33431a9949f58968d20773",
         "first_entry":1796944589809492,"last_entry":1797033751631438}]"#;
     let ended = boots_ended(BOOTS, "9a999d86-ba33-431a-9949-f58968d20773\n");
+    let ended = ended.expect("home's own list of boots reads");
     assert_eq!(
         ended,
         Boots::from([(
@@ -176,11 +177,26 @@ fn the_accounts_manager_ended_by_its_stop_limit_as_a_boot_ends_isnt_a_failed_uni
         0,
         "the manager's stop limit as its boot ended was counted"
     );
-    assert_eq!(
-        counted(manager, "timeout", old, last - 360_000_000),
-        1,
-        "a timeout of the manager's six minutes before its boot ended went uncounted"
-    );
+    // The limit's reach is five minutes before the boot's last entry,
+    // to the microsecond, and nothing after it: a timeout said after a
+    // boot's last entry is no stop of that boot's.
+    for (at, counts, what) in [
+        (last, 0, "at its boot's last entry"),
+        (last - 300_000_000, 0, "five minutes before its boot ended"),
+        (
+            last - 300_000_001,
+            1,
+            "a microsecond past five minutes before",
+        ),
+        (last - 360_000_000, 1, "six minutes before its boot ended"),
+        (last + 1, 1, "a microsecond after its boot's last entry"),
+    ] {
+        assert_eq!(
+            counted(manager, "timeout", old, at),
+            counts,
+            "a timeout of the manager's {what} wasn't counted as {counts}"
+        );
+    }
     assert_eq!(
         counted(manager, "timeout", running, 1_797_033_751_000_000),
         1,
@@ -217,11 +233,23 @@ fn the_accounts_manager_ended_by_its_stop_limit_as_a_boot_ends_isnt_a_failed_uni
         Some(&1),
         "a timeout that names no boot or time went uncounted"
     );
-    for (list, running) in [("not json", "9a999d86"), (BOOTS, " \n")] {
-        assert_eq!(
-            boots_ended(list, running),
-            Boots::new(),
-            "a list unread, or no boot known as running, named a boot ended"
+}
+
+// Unread, the list names no boot ended, so the manager's stop limit at
+// each reboot is counted again: its reader says why, where it said
+// nothing and the finding came back with no word of the cause.
+#[test]
+fn a_list_of_boots_unread_says_why_and_names_none_ended() {
+    let boots = r#"[{"boot_id":"808eb15ed5f94ca089cb2f84a8f98bbb","last_entry":7}]"#;
+    for (list, running, why) in [
+        ("not json", "9a999d86", "the list of boots doesn't read: "),
+        (boots, " \n", "the boot now running has no id"),
+    ] {
+        let unread = boots_ended(list, running);
+        assert!(
+            unread.as_ref().is_err_and(|said| said.starts_with(why)),
+            "a list unread, or no boot known as running, named a boot ended, or didn't \
+             say why not: {unread:?}"
         );
     }
 }

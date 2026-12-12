@@ -231,6 +231,14 @@ fn launcher(read: &Opened) -> [Measure; 3] {
             crate::launcher::LONGEST / 1000.0
         ));
     }
+    if !read.viewer_shown.is_empty() {
+        let slowest = read.viewer_shown.iter().copied().fold(0.0, f64::max);
+        shown.push(format!(
+            "{} more were a viewer's command line, not his chord's, and are counted apart, \
+             held to no bar here: the slowest on screen in {slowest} ms",
+            read.viewer_shown.len()
+        ));
+    }
     let shown = noted(shown);
     let late = read.untold.iter().filter(|least| **least > USABLE_WITHIN);
     let timed: Vec<f64> = read.usable.iter().chain(late).copied().collect();
@@ -278,6 +286,11 @@ fn untimed(read: &Opened) -> Measure {
         (read.usable_over, past.as_str()),
         (read.hung, long.as_str()),
         (read.stalled, stalled.as_str()),
+        (
+            read.viewer_slow,
+            "were a viewer's command line never told usable, a second or more in or \
+             behind such a stall",
+        ),
     ] {
         if many > 0 {
             behind.push(format!("{many} {what}"));
@@ -364,16 +377,31 @@ fn usable_said(read: &Opened, late: usize) -> Vec<String> {
             read.usable_over
         ));
     }
+    said.extend(viewers_said(read));
+    // One opening may be on screen, and not yet said, as the hour is read.
+    // A viewer's is in neither count: its line on screen is kept apart
+    // as its usable one is.
+    let told = read.usable.len() + read.untold.len() + read.unshaped + read.usable_over;
+    if read.opens.len() > told + 1 {
+        said.push(format!(
+            "{} openings were on screen, and only {told} said whether they could be used",
+            read.opens.len()
+        ));
+    }
+    said
+}
+
+/// What the usable figure leaves out as a viewer's command line among
+/// the openings `read`, and what of those still shows: one never told
+/// usable a second or more in, or behind a stall, is a hang of the
+/// shell's whatever the launcher was opened over. With it, how many
+/// frame's lines couldn't say whether theirs was a viewer's, each read
+/// as his chord's: reworded, every viewer's opening would be.
+fn viewers_said(read: &Opened) -> Vec<String> {
+    let mut said = Vec::new();
     let viewers = read.viewer.len() + read.viewer_untold;
     if viewers > 0 {
-        let slowest = read
-            .viewer
-            .iter()
-            .copied()
-            .fold(None, |most: Option<f64>, ms| {
-                Some(most.map_or(ms, |most| most.max(ms)))
-            });
-        let slowest = slowest.map_or_else(
+        let slowest = read.viewer.iter().copied().reduce(f64::max).map_or_else(
             || "none of them told usable".to_owned(),
             |ms| format!("the slowest told usable in {ms} ms"),
         );
@@ -382,12 +410,20 @@ fn usable_said(read: &Opened, late: usize) -> Vec<String> {
              apart, held to no bar here: {slowest}"
         ));
     }
-    // One opening may be on screen, and not yet said, as the hour is read.
-    let told = read.usable.len() + read.untold.len() + read.unshaped + read.usable_over + viewers;
-    if read.opens.len() > told + 1 {
+    if read.viewer_slow > 0 {
         said.push(format!(
-            "{} openings were on screen, and only {told} said whether they could be used",
-            read.opens.len()
+            "{} of those were never told usable a second or more in, or behind a stall of \
+             {STALLED} ms or more: the shell hung under a viewer's line as under his \
+             chord's, and each is counted among the lines that gave the hour no time",
+            read.viewer_slow
+        ));
+    }
+    if read.frames_unsaid > 0 {
+        said.push(format!(
+            "{} of the lines of an opening's first frame named no rows made, so none could \
+             say whether its opening was a viewer's, and each was read as his chord's: the \
+             launcher's words there may have changed",
+            read.frames_unsaid
         ));
     }
     said

@@ -10,8 +10,60 @@
 //! list still reads as one and code keeps its depth. A word wider
 //! than a row is broken at the row's end, never shortened: the page
 //! is copied from, and nothing of the talk is left out of it.
+//!
+//! A call or something a session heard is kept to one row, its end
+//! left out (`fitted`). There a word too long for the row is
+//! shortened in its middle, as a path is: a call is its tool and a
+//! path as often as not, and a row cut ahead of the path said
+//! `edit` or `bash cd` and no more, for a third of a long session's
+//! calls.
 
+use terminal_kit::layout::{one_line, shortened};
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
+
+/// How a row ends that leaves out the rest of its line.
+const CUT: &str = "\u{2026}";
+
+/// The fewest squares a word shortened in its middle is given: a
+/// file's name, and the mark of what was left out ahead of it.
+const LEAST: usize = 12;
+
+/// A line kept to one row of `cells` squares: its words as far as
+/// they fit, ended by the mark that some were left out. A word too
+/// long for what is left of the row is shortened in its middle to
+/// fill it, where enough is left to tell the word by, since a
+/// path's end names the thing. A line's first word is kept however
+/// little of it fits.
+pub(super) fn fitted(line: &str, cells: usize) -> String {
+    let line = one_line(line);
+    if line.width() <= cells {
+        return line.into_owned();
+    }
+    let mut kept = String::new();
+    let mut more = false;
+    let mut words = line.split(' ').filter(|word| !word.is_empty()).peekable();
+    while let Some(word) = words.next() {
+        let gap = usize::from(!kept.is_empty());
+        let left = cells.saturating_sub(kept.width() + gap + CUT.width());
+        let whole = word.width() <= left;
+        if !whole && left < LEAST && gap > 0 {
+            more = true;
+            break;
+        }
+        kept.push_str(&" "[..gap]);
+        if whole {
+            kept.push_str(word);
+            continue;
+        }
+        kept.push_str(&shortened(word, left));
+        more = words.peek().is_some();
+        break;
+    }
+    if more && !kept.ends_with(CUT) {
+        kept.push_str(CUT);
+    }
+    kept
+}
 
 /// One row of a line: how many squares it's set in by, and the
 /// bytes of the line it holds, so what draws the row can give each
@@ -159,6 +211,36 @@ mod tests {
         assert!(rows.iter().all(|row| row.width() <= 139), "{rows:?}");
         assert_eq!(rows.join(" "), long.trim_end(), "every word, in order");
         assert_eq!(drawn("never broken", 0), ["never broken"], "no width");
+    }
+
+    #[test]
+    fn a_line_kept_to_a_row_shortens_a_word_too_long_for_it_where_enough_is_left() {
+        assert_eq!(fitted("bash ls", 20), "bash ls", "it fits");
+        let words = "standing Merged the third step in its checks";
+        assert_eq!(
+            fitted(words, 30),
+            "standing Merged the third…",
+            "cut at a word"
+        );
+        // A path keeps its end, which names the thing, and as much
+        // of its start as fits beside it.
+        let path =
+            "/home/kestrel/work/trees/record-shows-markdown/modules/portal/src/record/far.rs";
+        let read = format!("read {path}");
+        let short = "read /home/kestrel/work/…/modules/portal/src/record/far.rs";
+        assert_eq!(fitted(&read, 60), short, "shortened in its middle");
+        assert_eq!(fitted(&read, 20), "read /home/…/far.rs", "to its name");
+        // The mark of what was left out ends it only where words were.
+        let then = format!("bash cd {path} && git fetch -q origin");
+        let both = "bash cd /home/…/modules/portal/src/record/far.rs…";
+        assert_eq!(fitted(&then, 50), both, "and the words after it left out");
+        // Too little is left of the row to tell the path by.
+        assert_eq!(fitted(&then, 18), "bash cd…", "the word is left out");
+        for cells in 1..=140 {
+            let wide = fitted(&then, cells).width();
+            assert!(wide <= cells, "{wide} squares in a row of {cells}");
+        }
+        assert_eq!(fitted("standing", 5), "s…ng", "its first word, whatever");
     }
 
     #[test]

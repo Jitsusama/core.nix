@@ -384,7 +384,7 @@ pub enum Does {
     /// What was last selected on the cell's screen is selected again,
     /// as his editor's `gv` selects its last area again.
     Reselect,
-    /// What the look next came to the cell shown for points at is
+    /// What the look he came to the cell shown for points at is
     /// opened, as his editor's `gx` opens what is under its cursor.
     Opens,
     /// A selection of the finder's rows begins at its choice.

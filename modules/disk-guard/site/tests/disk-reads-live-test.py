@@ -19,7 +19,9 @@ none as that and a socket that refuses as a daemon not answering, with why and
 no path, stand live and as it opens once a daemon answers there with no disk
 yet, and draw the account once it tells one, keep what it said
 of a machine that runs none while the server is away, say why with no path
-where the server comes back to a daemon gone, say a record it can't
+where the server comes back to a daemon gone, having moved nothing under its
+standing line as that went stale and then broken, nor on the narrowest phone
+as it went stale, its glyph at its words' first line, say a record it can't
 read and name the disk it shows beside one, name a disk that stands where the
 root's would, say a line of the feed it couldn't take until the records come
 whole again, draw a record's words as words and never as markup, say a record
@@ -199,6 +201,18 @@ MOVED_IN_THE_ADDRESS = (
   () => location.href,
 )"""
 )
+# Where what lies under the standing line's words stands on the page, to a tenth of a
+# pixel: the line of stamps and the hold. A sentence that takes more lines than the one
+# before it must move neither. Read once the page's faces are in, as STANDS is, so two
+# readings held equal don't straddle a face's swap. After them, how far the glyph's top
+# stands from the top of the words beside it: it marks their first line, however many
+# they are kept room for.
+UNDER_THE_STANDING = """async () => {
+  await document.fonts.ready;
+  const top = (part) => document.querySelector(part).getBoundingClientRect().top + scrollY;
+  const tenths = (edge) => Math.round(edge * 10) / 10;
+  return [tenths(top("#stamps")), tenths(top("#hull")), tenths(top(".glyph") - top("#standing"))];
+}"""
 # What the page counts of its own layout shift from when this runs, in a tab whose
 # clock a test moves, where the skill's own probe would wait on that clock.
 SHIFT_WATCHED = """() => {
@@ -287,7 +301,9 @@ PRESSED_AT = """(nth) => {
 # hold's crates and the twenty-two rows with their gauges and folds are most of
 # its elements, and its five sheets, seven modules and the theme's parts.css,
 # for the log's and the stores' counts, thirteen of its files.
-BUDGET = Budget(files=30, kilobytes=475, elements=1113)
+BUDGET = Budget(files=30, kilobytes=476, elements=1113)
+# A window narrower than the suite's phone, inside the sheet's narrowest rule (22.5rem).
+NARROWEST = (344, 844)
 
 
 def the_day() -> Record:
@@ -676,14 +692,25 @@ def test_a_server_back_while_the_daemon_is_away_says_why_over_the_account_withou
     try:
         opened.first(drawn)
         page = opened.page
+        under = page.evaluate(UNDER_THE_STANDING)
+        assert abs(under[2]) < 1, f"the glyph stands {under[2]} px off its words' first line"
         # The sites' server restarts while the daemon is gone, as a switch may leave them:
         # the page keeps its account, and the server, never having reached the daemon,
         # says why with the socket's whole path first.
         opened.loses(server)
         the_page_stands(page, "stale")
+        # The stale sentence is the longest the kit says and takes lines the live one
+        # doesn't at a phone's width. The head keeps their room, so nothing under moves:
+        # held by where things stand, which no timing decides, where the probe below
+        # counts moves a second apart and passed or failed by how the frames fell.
+        stale = page.evaluate(UNDER_THE_STANDING)
+        moved = f"what lies under the standing line stood at {under} live and stands at"
+        assert stale == under, f"going stale moved it: {moved} {stale}"
         accounting_daemon.leave()
         with serving_again(tmp_path, root):
             the_page_stands(page, "broken", BACK_MS)
+            broken = page.evaluate(UNDER_THE_STANDING)
+            assert broken == under, f"coming back broken moved it: {moved} {broken}"
             the_page_says(page, SAID, "the page lost its disk as the server came back")
             expect(page.locator("#manifest > li"), "the page lost its rows").to_have_count(ROWS)
             expect(
@@ -696,6 +723,27 @@ def test_a_server_back_while_the_daemon_is_away_says_why_over_the_account_withou
             )
             opened.holds_every_pixel()
             opened.passes_the_skills_checks()
+    finally:
+        opened.close()
+
+
+def test_the_narrowest_phone_keeps_the_stale_sentences_three_lines(
+    browser: Browser, disk_served: Served
+) -> None:
+    root, server = disk_served
+    # Narrower than the suite's phone, where the kit's stale sentence takes three lines
+    # beside the glyph and the sheet's narrowest rule keeps them. Only where things stand
+    # is read: the skill's probes are set for the suite's two sizes.
+    opened = Opened(browser, f"{root}disk/", NARROWEST, "dark")
+    try:
+        opened.first(drawn)
+        page = opened.page
+        under = page.evaluate(UNDER_THE_STANDING)
+        opened.loses(server)
+        the_page_stands(page, "stale")
+        stale = page.evaluate(UNDER_THE_STANDING)
+        moved = f"what lies under the standing line stood at {under} live and stands at"
+        assert stale == under, f"going stale moved it at {NARROWEST[0]} px: {moved} {stale}"
     finally:
         opened.close()
 

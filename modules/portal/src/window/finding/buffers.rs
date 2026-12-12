@@ -189,7 +189,7 @@ impl<Out: Write> Window<Out> {
         let his = matches!(self.modes.mode, Mode::Normal | Mode::Listed(_));
         let stayed = self.cell.address == from && self.modes.selects().is_none();
         if his && stayed && self.opening.is_none() && self.coming_up() {
-            self.ask_to_open(cell, By::Back);
+            self.ask_to_open(cell, By::Up);
         } else {
             // A cell may say no name: its address is what it goes by.
             let name = if cell.name.is_empty() {

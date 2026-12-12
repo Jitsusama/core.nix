@@ -342,6 +342,12 @@ mod tests {
             BTreeMap::from([("health.memory.quickshell.copy-most-mib".to_owned(), 478.0)]),
             "the day kept every copy's sum for the shell, or lost the most one copy held"
         );
+        // A day health wrote before it kept one copy's most.
+        assert_eq!(
+            super::figures(r#"{"figures": {"memory.quickshell.most-mib": 863.0}}"#),
+            BTreeMap::new(),
+            "the day fell back to every copy's sum where no copy's most was kept"
+        );
         let says: Vec<&str> = MEASURES
             .iter()
             .filter(|measure| measure.key.starts_with("health.memory.quickshell."))

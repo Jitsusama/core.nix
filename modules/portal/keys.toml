@@ -784,12 +784,12 @@ chord = "g v"
 does = "Select again what was last selected"
 group = "selecting"
 
-# Vim's own pair for what is under its cursor. The key to the next
-# cell that needs him tells a look that asks only to be seen that he
-# saw it and opens nothing; this opens what that look points at.
+# Vim's own pair for what is under its cursor. A key that goes to a
+# cell tells its look that asks only to be seen that he saw it and
+# opens nothing; this opens what that look points at.
 [[key]]
 chord = "g x"
-does = "Open what the look the next-cell key came for points at"
+does = "Open what the look he came to this cell for points at"
 group = "cells"
 
 [[key]]
