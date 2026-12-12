@@ -414,6 +414,33 @@ mod tests {
     }
 
     #[test]
+    fn a_block_the_node_cut_short_leaves_the_newest_entry_read_as_it_was() {
+        let (two, three) = (entry(&typed("e2", "Two")), entry(&replied("e3", "Three")));
+        let four = entry(&typed("e4", "Four"));
+        // The node names the last entry it said of the block, which
+        // is older than every entry the page shows.
+        let cut = json!({"Cut": {"after": "e2", "why": "32 MiB an answer: ask again"}});
+        let answers = vec![
+            answer(&[three, four, caught("e3", true)]),
+            vec![entering(), out(&two), cut.to_string()],
+            answer(&[]),
+        ];
+        let node = Node::of("record-far-block-cut", answers);
+        let mut far = read(&node.socket()).expect("the node says the record's newest");
+        let why = far.more().expect_err("no whole block was read").to_string();
+        assert_eq!(why, "the node said none of the entries before those read");
+        let coming = format!("Missing : {COMING}");
+        let newest = [&coming, "Model e3: Three", "Person e4: Four"];
+        assert_eq!(said(far.page()), newest, "the page stands");
+        let asked = [
+            json!({"lean": true, "last": NEWEST}),
+            json!({"lean": true, "last": BLOCK, "before": "e3"}),
+            json!({"lean": true, "after": "e4"}),
+        ];
+        assert_eq!(node.asked(), asked, "its gain is asked after its newest");
+    }
+
+    #[test]
     fn a_record_with_nothing_before_its_newest_is_whole_at_once() {
         let lines = [entry(&typed("e1", "One")), caught("e1", false)];
         let node = Node::of("record-far-short", vec![answer(&lines), answer(&[])]);
