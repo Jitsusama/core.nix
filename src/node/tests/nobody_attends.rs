@@ -525,3 +525,27 @@ fn a_line_without_the_word_reads_as_attended_and_is_written_again_without_it() {
     let start = serde_json::to_value(start_of_skiff()).expect("a start is JSON");
     assert_eq!(start.get("unattended"), None, "a start's: {start}");
 }
+
+// The lead's ruling of 12 December 2026: a word of another shape
+// fails the start whole, since a start read without it begins a
+// session somebody attends, the worse error for the person; and the
+// refusal names the word and the two values it takes.
+#[test]
+fn a_start_whose_word_is_neither_true_nor_false_is_no_start_and_is_told_what_it_takes() {
+    for (said, kind) in [
+        (json!("yes"), "a string"),
+        (json!(1), "a number"),
+        (json!(null), "null"),
+        (json!([true]), "a list"),
+        (json!({"so": true}), "an object"),
+    ] {
+        let mut start = serde_json::to_value(start_of_skiff()).expect("a start is JSON");
+        start["unattended"] = said;
+        let read = serde_json::from_value::<Start>(start.clone()).map_err(|why| why.to_string());
+        let refused = format!(
+            "a start's unattended is true or false and this one says {kind}: say true where \
+             nobody attends its session, or leave the word out"
+        );
+        assert_eq!(read, Err(refused), "a start that says {start}");
+    }
+}

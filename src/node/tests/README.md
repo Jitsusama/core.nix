@@ -972,7 +972,9 @@ areas sharing one would hide one from a reader:
   session in one; a carry's line keeps it as the book says it and as
   no caller does; the arrival sent afar, the start that brings a
   session back after a failed carry and the one that begins it again
-  after a boot each say it; and a line without it reads as attended.
+  after a boot each say it; a line without it reads as attended; and
+  a start whose word is neither true nor false is no start, told the
+  two it takes.
 - `secret.rs`: a secret's value handed to a node. A room takes one
   only from the end of its link with the machine its record says made
   it, refuses one past a bound in fixed words, and, having no place
