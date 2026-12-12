@@ -431,7 +431,11 @@ reader.
   asked of the node as the word `none`, and with no place beside a
   folder of that name; and a repository named as a tree spells it
   asked of the node as it was said, its asker told that it is asked
-  to begin with none only where no checkout here fetches from it
+  to begin with none only where no checkout here fetches from it;
+  and a place nothing here names refused by the command itself, its
+  node asked nothing, in words that name the call that lists the
+  places, which is run as lettered by the same person naming no
+  socket and lists each place a node standing in answers
 - `sprouted_quest.rs`: `mycelium sprout --quest`, which names the
   quest a sprouted session works. Said to the node's own socket and
   to a worker socket, below its hold and on a room beside, and by a
