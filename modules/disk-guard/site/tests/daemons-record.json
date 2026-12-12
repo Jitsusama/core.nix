@@ -13,7 +13,7 @@
   ],
   "btrfs": {
     "devices_bytes": 100,
-    "unallocated_bytes": 38,
+    "unallocated_bytes": 37,
     "data": {
       "chunks_bytes": 50,
       "stored_bytes": 44,
@@ -33,21 +33,12 @@
   "divided_bytes": 45,
   "classes": [
     {
-      "name": "work trees",
-      "own_bytes": 20,
-      "shared_bytes": 1,
-      "made_by": "the work broker",
-      "for": "checkouts",
-      "items": [
-        {
-          "own_bytes": 12,
-          "shared_bytes": 1
-        },
-        {
-          "own_bytes": 8,
-          "shared_bytes": 0
-        }
-      ]
+      "name": "in no class",
+      "own_bytes": 3,
+      "shared_bytes": 0,
+      "made_by": "",
+      "for": "",
+      "items": []
     },
     {
       "name": "caches",
@@ -67,19 +58,28 @@
       ]
     },
     {
+      "name": "work trees",
+      "own_bytes": 20,
+      "shared_bytes": 1,
+      "made_by": "the work broker",
+      "for": "checkouts",
+      "items": [
+        {
+          "own_bytes": 12,
+          "shared_bytes": 1
+        },
+        {
+          "own_bytes": 8,
+          "shared_bytes": 0
+        }
+      ]
+    },
+    {
       "name": "swap files",
       "own_bytes": 8,
       "shared_bytes": 0,
-      "made_by": null,
-      "for": null,
-      "items": []
-    },
-    {
-      "name": "in no class",
-      "own_bytes": 3,
-      "shared_bytes": 0,
-      "made_by": null,
-      "for": null,
+      "made_by": "",
+      "for": "",
       "items": []
     }
   ],
@@ -174,9 +174,9 @@
       "on": "healthy",
       "class": null,
       "bytes": 58,
-      "budget_bytes": 50,
-      "over_bytes": 8,
-      "last_within": "2026-12-08",
+      "budget_bytes": 47,
+      "over_bytes": 11,
+      "last_within": "2026-12-07",
       "days_past_since": 2,
       "days_past": null,
       "past_each_day_since": null,
@@ -186,25 +186,13 @@
       "on": "used",
       "class": null,
       "bytes": 58,
-      "budget_bytes": 40,
-      "over_bytes": 18,
+      "budget_bytes": 36,
+      "over_bytes": 22,
       "last_within": null,
       "days_past_since": null,
-      "days_past": 10,
+      "days_past": 9,
       "past_each_day_since": "2026-12-01",
       "oldest_day_kept": "2026-12-01"
-    },
-    {
-      "on": "class",
-      "class": "swap files",
-      "bytes": 8,
-      "budget_bytes": 16,
-      "over_bytes": 0,
-      "last_within": null,
-      "days_past_since": null,
-      "days_past": null,
-      "past_each_day_since": null,
-      "oldest_day_kept": null
     },
     {
       "on": "class",
@@ -243,10 +231,22 @@
       "oldest_day_kept": null
     },
     {
+      "on": "class",
+      "class": "swap files",
+      "bytes": 8,
+      "budget_bytes": 24,
+      "over_bytes": 0,
+      "last_within": null,
+      "days_past_since": null,
+      "days_past": null,
+      "past_each_day_since": null,
+      "oldest_day_kept": null
+    },
+    {
       "on": "shared_between_classes",
       "class": null,
       "bytes": 2,
-      "budget_bytes": 4,
+      "budget_bytes": 19,
       "over_bytes": 0,
       "last_within": null,
       "days_past_since": null,
