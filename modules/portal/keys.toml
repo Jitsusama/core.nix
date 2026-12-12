@@ -241,11 +241,11 @@ group = "moving"
 # $ (his portal's journal of 11 December 2026 holds Backspace and
 # Ctrl+End twice each said not to be here). His editor's Backspace
 # goes on from a line's first square to the line before; this one
-# stops there, as h does.
+# stops there, as h does. None names an act: the key language lists
+# each act's keys, and these are none of them.
 [[key]]
 chord = "Backspace"
 does = "Left a square"
-act = "left"
 group = "moving"
 
 [[key]]
@@ -382,7 +382,6 @@ group = "moving/lines"
 [[key]]
 chord = "Home"
 does = "To the line's start"
-act = "line-start"
 group = "moving/lines"
 
 [[key]]
@@ -432,7 +431,6 @@ group = "moving/lines"
 [[key]]
 chord = "End"
 does = "To the line's end; after a count, to that many lines' end"
-act = "line-end"
 group = "moving/lines"
 
 # By paragraphs, as his editor's } and { go: to the next line that holds
@@ -627,7 +625,6 @@ group = "scrolling"
 [[key]]
 chord = "Ctrl+Home"
 does = "To the top of what the cell has scrolled off; after a count, to that line"
-act = "first"
 group = "scrolling"
 
 [[key]]
@@ -636,11 +633,12 @@ does = "To the bottom, where the cell is now; after a count, to that line"
 act = "last"
 group = "scrolling"
 
-# As G and then $, which is where his editor's goes.
+# As G and then $, which is where his editor's goes: listed among
+# the keys that go by lines, where its end is.
 [[key]]
 chord = "Ctrl+End"
 does = "To the bottom line's end; after a count, to that line's end"
-group = "scrolling"
+group = "moving/lines"
 
 # The line Normal's cursor is on is put at a row of the view, the
 # cursor left on it, as his editor puts one: first and last are as
