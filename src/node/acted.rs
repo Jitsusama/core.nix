@@ -28,7 +28,7 @@ use crate::{acts, run};
 /// What every node refuses a run that names no command with, before
 /// anything runs: what a node from before named acts answers one,
 /// having read past the word that says the run is an act.
-pub(super) const NAMES_NO_COMMAND: &str = "nothing to run: name a command";
+pub(super) const NAMES_NO_COMMAND: &str = run::fed::NAMES_NO_COMMAND;
 
 /// What an asker reads in place of `machine`'s refusal of a run with
 /// no command, where what it asked was an act: that machine's node,
@@ -210,7 +210,10 @@ impl<S: Store> Shared<S> {
             heard_from(self.asks.run(&on, sent).await?, on.clone(), handed)
         };
         run::journal(&self.runs.journal, &started);
-        Ok((on, run::journaled(self.runs.journal.clone(), id, said)))
+        Ok((
+            on,
+            run::journaled(self.runs.journal.clone(), (id, None), said),
+        ))
     }
 
     /// The machine the act `asked` is, by its `name`, runs on: this

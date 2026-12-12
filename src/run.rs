@@ -12,7 +12,8 @@ use std::io::{self, Write};
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{ExitStatus, Stdio};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use base64::Engine;
@@ -163,8 +164,14 @@ pub fn journal(journal: &Path, line: &Value) {
 
 /// Hands on what run `id` says, from `said`, and keeps how it ended in the
 /// record of runs at `file`: as it said, or stopped once its reader let go.
+/// Where the run is fed, `input` counts the bytes of its input that went on
+/// from here, and that line keeps how many had by then, never the bytes.
 #[must_use]
-pub fn journaled(file: PathBuf, id: String, mut said: mpsc::Receiver<Ran>) -> mpsc::Receiver<Ran> {
+pub fn journaled(
+    file: PathBuf,
+    (id, input): (String, Option<Arc<AtomicU64>>),
+    mut said: mpsc::Receiver<Ran>,
+) -> mpsc::Receiver<Ran> {
     let (ran, heard) = mpsc::channel(BACKLOG);
     tokio::spawn(async move {
         let hung_up = json!({"Stopped": "its asker let go"});
@@ -184,7 +191,11 @@ pub fn journaled(file: PathBuf, id: String, mut said: mpsc::Receiver<Ran>) -> mp
             }
         };
         let at = jiff::Timestamp::now().to_string();
-        journal(&file, &json!({"run": id, "at": at, "ended": ended}));
+        let mut line = json!({"run": id, "at": at, "ended": ended});
+        if let Some(input) = input {
+            line["input"] = json!(input.load(Ordering::Relaxed));
+        }
+        journal(&file, &line);
     });
     heard
 }
@@ -322,6 +333,7 @@ pub fn asked(work: Work, folder: Option<PathBuf>, command: Vec<String>) -> Run {
         made: false,
         made_alike: false,
         act: None,
+        fed: None,
     }
 }
 

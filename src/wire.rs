@@ -2161,6 +2161,12 @@ pub struct Run {
     /// Boxed, so a frame that carries a run is no larger for the word.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub act: Option<Box<Acting>>,
+    /// The command this run is fed its asker's input for, and how many
+    /// bytes follow the ask ([`crate::run::fed`]): it names none of its
+    /// own then. Left out where none, so an older node or end reads a
+    /// run that names no command, as for [`Self::act`], and runs nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fed: Option<Box<crate::run::fed::Fed>>,
 }
 
 /// What is asked of a node's book of starts.

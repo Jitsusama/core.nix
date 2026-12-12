@@ -2945,6 +2945,17 @@ struct Running {
     /// machine hasn't.
     #[arg(long)]
     folder: Option<PathBuf>,
+    /// Feeds the command this command's own standard input, read
+    /// whole before anything is asked: 16777216 bytes at most, and a
+    /// longer one is refused with nothing asked. The command reads
+    /// its end once every byte came; a run sent fewer than its ask
+    /// said is stopped and says so, never left to read an early end.
+    /// It is asked once, and of no other machine after one turned it
+    /// away. A node from before the option starts nothing, and this
+    /// command says so. Nothing else of the run changes: its folder
+    /// is found as without it. Without it, a run reads nothing.
+    #[arg(long)]
+    input: bool,
     /// The command and its arguments, after `--`.
     #[arg(last = true, required = true)]
     command: Vec<String>,
@@ -9832,10 +9843,17 @@ fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<
     if let Some(worker) = below
         && let Some(room) = seats_room(&asked)
     {
+        if asked.input {
+            tell!("mycelium: {}", mycelium::run::fed::NOT_FROM_A_SEAT);
+            return Ok(ExitCode::from(DIDNT_RUN));
+        }
         return run_below(worker, &room, &asked.command);
     }
     let folder = said_within_home(asked.folder)?;
     let command = asked.command;
+    if asked.input {
+        return run_fed(socket, asked.work.into(), folder, command);
+    }
     let ask = |work: &Work| {
         let run = mycelium::run::asked(work.clone(), folder.clone(), command.clone());
         run_once(socket, &run)
@@ -9844,16 +9862,52 @@ fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<
     Ok(ExitCode::from(code))
 }
 
+/// Asks the node for a run of `command`, as [`run_there`] asks one,
+/// fed this command's standard input, which it reads whole first: one
+/// longer than a run is fed is refused with nothing asked. It is
+/// asked once, since its asker's input is read once: a run a machine
+/// turned away ends so ([`TURNED_AWAY`]), for its asker to ask again,
+/// as does one sent nowhere only for cores or memory busy now.
+fn run_fed(
+    socket: &Path,
+    work: Work,
+    folder: Option<PathBuf>,
+    command: Vec<String>,
+) -> io::Result<ExitCode> {
+    use mycelium::run::fed;
+    let input = match fed::whole(io::stdin().lock())? {
+        Ok(input) => input,
+        Err(why) => {
+            tell!("mycelium: {why}");
+            return Ok(ExitCode::from(DIDNT_RUN));
+        }
+    };
+    // Work that needs nothing is asked for once, whatever answers:
+    // the run itself is asked with all its work needs.
+    let once = Work {
+        needs: Vec::new(),
+        ..work.clone()
+    };
+    let run = Request::Run(fed::asked(work, folder, command, input.len() as u64));
+    let mut input = Some(input);
+    let ask = |_: &Work| asked_once(socket, &run, input.take());
+    let code = run_where_taken(once, ask, |said| {
+        tell!("mycelium: {}", fed::refused(said));
+    })?;
+    Ok(ExitCode::from(code))
+}
+
 /// Asks the node at `socket` for `run` once, writing what it writes as
 /// it comes, and answers how it went: unanswered where no node could
 /// be reached there, and failing where anything fails after.
 fn run_once(socket: &Path, run: &Run) -> io::Result<Went> {
-    asked_once(socket, &Request::Run(run.clone()))
+    asked_once(socket, &Request::Run(run.clone()), None)
 }
 
 /// Asks the node at `socket` for `asked`, a run or an act, once, as
-/// [`run_once`] says.
-fn asked_once(socket: &Path, asked: &Request) -> io::Result<Went> {
+/// [`run_once`] says, feeding it `input` once the node says it runs,
+/// where it is a run asked with one.
+fn asked_once(socket: &Path, asked: &Request, input: Option<Vec<u8>>) -> io::Result<Went> {
     // Only a node that couldn't be reached is said unanswered: once it
     // was asked, a machine may have the run, whatever fails after.
     let mut client = match Client::connect(socket) {
@@ -9870,6 +9924,9 @@ fn asked_once(socket: &Path, asked: &Request) -> io::Result<Went> {
         Ok(other) => return Err(io::Error::other(format!("the node answered {other:?}"))),
         Err(why) => return Ok(Went::Refused(why)),
     };
+    if let Some(input) = input {
+        client.feed(input)?;
+    }
     loop {
         if let Some(code) = run_said(client.next_ran()?)? {
             return Ok(Went::Ended { machine, code });
@@ -9908,7 +9965,7 @@ fn act_there(socket: &Path, asked: Acted) -> ExitCode {
         name: asked.name,
         on: asked.on,
     };
-    let code = match asked_once(socket, &Request::Act(act)) {
+    let code = match asked_once(socket, &Request::Act(act), None) {
         Ok(Went::Ended { code, .. }) => code,
         Ok(Went::Refused(why)) => {
             tell!("mycelium act: {}", act_refused(&why));

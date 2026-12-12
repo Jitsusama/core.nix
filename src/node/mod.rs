@@ -25165,11 +25165,16 @@ impl<S: Store> Shared<S> {
         if asked.act.is_some() {
             return self.act(asked).await;
         }
-        self.run_placed(asked).await
+        self.run_placed(asked, None).await
     }
 
-    /// Runs `asked`, which is no act, as [`Self::run`] says.
-    async fn run_placed(&self, mut asked: Run) -> Result<(String, mpsc::Receiver<Ran>), String> {
+    /// Runs `asked`, which is no act, as [`Self::run`] says, fed
+    /// `fed` where its asker's input follows its ask.
+    async fn run_placed(
+        &self,
+        mut asked: Run,
+        fed: Option<run_asked::Input>,
+    ) -> Result<(String, mpsc::Receiver<Ran>), String> {
         if asked.command.is_empty() {
             return Err(acted::NAMES_NO_COMMAND.to_owned());
         }
@@ -25219,14 +25224,11 @@ impl<S: Store> Shared<S> {
         // said to be one whose link would rest.
         let handed = self.demand.running_on(&machine);
         let from = asked.from.clone().unwrap_or_else(|| self.machine.clone());
-        let id = format!(
-            "{}.{}",
-            self.machine,
-            jiff::Timestamp::now().as_nanosecond()
-        );
+        let now = jiff::Timestamp::now();
+        let id = format!("{}.{}", self.machine, now.as_nanosecond());
         let mut started = serde_json::json!({
             "run": id,
-            "at": jiff::Timestamp::now().to_string(),
+            "at": now.to_string(),
             "by": by,
             "sessions": sessions,
             "from": from,
@@ -25240,6 +25242,7 @@ impl<S: Store> Shared<S> {
         if let Some(person) = asked.asked_by {
             started["asked_by"] = serde_json::json!(person);
         }
+        let (input, taken) = run_asked::noted(fed, (&machine, &self.machine), &mut started)?;
         // An agent's fence grants the work trees its session holds, and
         // the scratch of the quest it works, so the run is told the
         // session the kernel and pi's records prove asks, never one its
@@ -25282,7 +25285,8 @@ impl<S: Store> Shared<S> {
             let launcher = self.launcher(by, ground.as_ref(), &from, bounds, &mut started)?;
             let shell = shell_for(asked.asked_by, &home);
             let unset = shell.unsets();
-            let words = run::words(launcher, &self.realm, self.kit(), asked.command, shell);
+            let words = (asked.command, input.is_some());
+            let words = run::fed::words(launcher, &self.realm, self.kit(), words, shell);
             let (ran, said) = mpsc::channel(run::BACKLOG);
             if let Some(beside) = &beside {
                 beside.began();
@@ -25295,7 +25299,7 @@ impl<S: Store> Shared<S> {
             // that word keeps its place until it is killed.
             tokio::spawn(async move {
                 let told = (session, temporary);
-                run::here_without(words, folder, told, by, unset, bounds, ran).await;
+                run::fed::here(words, folder, told, by, (unset, bounds), input, ran).await;
                 drop(beside);
             });
             said
@@ -25313,7 +25317,8 @@ impl<S: Store> Shared<S> {
             said
         };
         let said = while_it_runs(said, (counted, handed));
-        Ok((machine, run::journaled(self.runs.journal.clone(), id, said)))
+        let said = run::journaled(self.runs.journal.clone(), (id, taken), said);
+        Ok((machine, said))
     }
 
     /// Why a run asked from another machine by an asker judged

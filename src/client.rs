@@ -374,14 +374,23 @@ impl Client {
         self.next()
     }
 
-    /// Feeds the run this connection asked for `input`: a stand-in the
-    /// cases name until it does.
+    /// Feeds the run this connection asked for `input`, as the lines
+    /// that follow a fed run's ask ([`crate::run::fed::sent`]), from a
+    /// thread of its own: what the run says is read here meanwhile,
+    /// so neither waits on the other. A node that hangs up before it
+    /// took them all is told by what is read, not by this.
     ///
     /// # Errors
     ///
-    /// None yet.
-    pub fn feed(&self, _input: Vec<u8>) -> io::Result<()> {
-        todo!()
+    /// When the connection can't be written from another thread.
+    pub fn feed(&self, input: Vec<u8>) -> io::Result<()> {
+        let writing = self.writing.try_clone()?;
+        std::thread::spawn(move || {
+            // A run that ended before it read its input whole takes
+            // no more of it, and its reader says how it ended.
+            let _ = crate::run::fed::sent(writing, &input);
+        });
+        Ok(())
     }
 
     /// The next of what a run says, or nothing once the node has gone.
