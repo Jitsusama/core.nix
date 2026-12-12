@@ -129,6 +129,12 @@ pub struct Hello {
     /// of it.
     #[serde(default)]
     pub plain_runs: bool,
+    /// Whether it carries a fed run's input, taking each piece of it
+    /// the other end says ([`Frame::Feed`](super::Frame::Feed)) for
+    /// its node and saying when it takes one more; an end older than
+    /// this reads no piece, so a run that is fed is not asked of it.
+    #[serde(default)]
+    pub feeds: bool,
     /// Whether it hands the lend it is handed on to its node, which lends
     /// its own sessions from it where it came from the machine that node
     /// borrows from; an end older than this would end a link that handed
@@ -598,6 +604,7 @@ impl Membership for Realm {
             lends: true,
             parks: true,
             plain_runs: true,
+            feeds: false,
             hands: true,
             patches: true,
             takes: true,

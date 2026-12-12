@@ -1503,6 +1503,8 @@ async fn write(writing: &mut (impl AsyncWrite + Unpin), said: &impl Serialize) -
 
 #[cfg(test)]
 mod tests {
+    mod fed;
+
     use std::pin::Pin;
     use std::sync::{Arc, OnceLock};
     use std::task::{Context, Poll};

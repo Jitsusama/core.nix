@@ -10,6 +10,7 @@ use crate::link::membership::Hello;
 use crate::link::steers::Replies;
 use crate::link::{before, path_read, ways};
 use crate::record::Returning;
+use crate::run::fed::Feed;
 use crate::share::exchange::Say;
 use crate::wire::{Entered, Ran, Reply, Run, Start};
 use serde::{Deserialize, Serialize};
@@ -410,6 +411,21 @@ pub enum Frame {
     },
     /// The asker of a run has let go of it, so it is stopped.
     Unrun {
+        /// Which ask.
+        ask: u64,
+    },
+    /// A piece of the input of a fed run asked of this end's machine,
+    /// or that it ended: said only against a [`Frame::FeedTaken`].
+    Feed {
+        /// Which ask.
+        ask: u64,
+        /// The piece, or the end.
+        feed: Feed,
+    },
+    /// The end that runs a fed run takes one more piece of its input:
+    /// first once its node answered the run as running, and again as
+    /// each piece is written to that node.
+    FeedTaken {
         /// Which ask.
         ask: u64,
     },

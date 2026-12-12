@@ -170,6 +170,18 @@ pub fn from_before(whose: &str) -> String {
     )
 }
 
+/// What the node's end of a link another machine dialled answers a
+/// run that is fed: such a link carries no run's input yet. Its
+/// node says it to the run's asker naming both machines ([`afar`]).
+pub const DIALLED_IN: &str = "a link the other machine dialled carries no run's input";
+
+/// A stand-in until a link carries a run's input: `why` as it came,
+/// whichever machines it is of.
+#[must_use]
+pub fn afar(why: String, (_machine, _here): (&str, &str)) -> String {
+    why
+}
+
 /// What a run asked with input, of a room beside the room it is asked
 /// from, is told: a node's worker socket takes no input. The command
 /// only believes its asker is a room's seat, so it speaks of the run.
