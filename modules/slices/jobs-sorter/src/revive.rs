@@ -202,6 +202,17 @@
 //! as a rise does, the test not having passed, unless the group is
 //! gone by then, which keeps no floor.
 //!
+//! That count is of any reclaim, not of this ask alone. While
+//! kswapd has given up every program reclaims for itself, and the
+//! giver of ended work's cache asks the same cgroups on its own
+//! thread, so a rise across an ask may be another reclaimer's, and
+//! the group is then left alone for what its own ask didn't do.
+//! That errs toward asking less, never more: the floors are safe,
+//! and the rest of the ask goes the plain way sooner. How often it
+//! happens on a machine isn't known. The journal counts it: each
+//! line that says «a floor in X was taken from as it gave» is one
+//! rise, whoever's it was.
+//!
 //! Only a refusal that can't pass takes a group out for as long as
 //! the sorter runs: a write refused for want of leave, or of words
 //! the kernel takes, since neither changes under a running sorter.
