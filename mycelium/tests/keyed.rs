@@ -165,12 +165,13 @@ fn a_node_given_its_flag_again_takes_mycelium_by_each_key_and_says_which() {
     );
 }
 
-// What the keys are for: nix is asked of a build alone with each key
-// the node was given trusted and no other, so a build any one of them
-// signed is taken, and one none of them signed is refused in words
-// naming them all. Nix is stood in for here, and finds none signed.
+// A node says a revision only as a build of its store that holds one,
+// and one that says none takes no build, since it can't tell a take
+// forward from one back. A node cargo built is no build of any store,
+// so a real one given keys refuses by its machine's name, and nix,
+// stood in for here, is asked nothing.
 #[test]
-fn a_node_asks_nix_of_a_build_by_every_key_it_was_given_and_no_other() {
+fn a_node_that_is_no_build_of_its_store_refuses_a_take_by_its_machines_name() {
     let home = home();
     let home = home.path();
     let nix = home.join("nix");
@@ -183,19 +184,20 @@ fn a_node_asks_nix_of_a_build_by_every_key_it_was_given_and_no_other() {
     let (node, _watching) = served(home, &mut node);
     let answered = take_answered(home);
     assert!(
-        answered.contains("nix couldn't find a signature of house-1 or one-1 on /nix/store/"),
-        "the refusal names each key the build could have been signed by: {answered}"
+        answered.contains(&format!(
+            "tern's node runs a program that lies in no build of its store, so it says no \
+             revision and /nix/store/0123456789abcdfghijklmnpqrsvwxyz-mycelium isn't taken: \
+             a switch that names a build for its nodes that says its commit mends it, as \
+             does making a cloud machine anew from an image that holds one; no call of \
+             mycelium's does: {}",
+            mycelium::acts::TELLS
+        )),
+        "the refusal names its machine, what its node runs and what mends that: {answered}"
     );
-    let asked = fs::read_to_string(nix.join("asked")).unwrap_or_default();
-    let asked: Vec<&str> = asked.lines().collect();
-    let trusted = asked.windows(2).find_map(|pair| match pair {
-        ["trusted-public-keys", keys] => Some(*keys),
-        _ => None,
-    });
     assert_eq!(
-        trusted,
-        Some("house-1:a2V5 one-1:a2V5"),
-        "nix is told to trust the node's keys and no other: {asked:?}"
+        fs::read_to_string(nix.join("asked")).unwrap_or_default(),
+        "",
+        "nix is asked nothing of a build the node refuses for what it runs itself"
     );
     said_once_ended(home, node);
 }

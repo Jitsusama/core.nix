@@ -4,7 +4,9 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
+use rustix::fs::{Mode, OFlags};
 use serde_json::json;
 
 use super::*;
@@ -25,6 +27,9 @@ mod swapping;
 mod telling;
 mod unproved;
 mod went;
+
+/// How long a test waits for what should come.
+const PATIENCE: Duration = Duration::from_secs(10);
 
 /// Takes `take` on `given`'s machine as one a room beside it passed
 /// on.
@@ -148,6 +153,9 @@ impl Stood {
 /// where there is none. Its `nix`, asked of a path and all it needs,
 /// finds unsigned whichever of `needs` names `unsigned`, and asked of
 /// paths alone, whichever of them does.
+///
+/// Its node runs a build of its own store that says revision 999, as a
+/// node must say one to take any: older than each build a case takes.
 fn stood() -> Stood {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let at = |name: &str| dir.path().join(name);
@@ -200,6 +208,11 @@ fn stood() -> Stood {
     for folder in ["store", "asks", "profiles"] {
         std::fs::create_dir(at(folder)).expect("a folder is made");
     }
+    let ran = at("store").join(entry("ran-mycelium"));
+    std::fs::create_dir_all(ran.join("bin")).expect("the build its node runs");
+    std::fs::create_dir_all(ran.join("share/mycelium")).expect("its revision's folder");
+    std::fs::write(ran.join("share/mycelium/revision"), "999\n").expect("its revision");
+    std::fs::write(ran.join("bin/mycelium"), "").expect("the program its node is");
     let restarts = Arc::new(AtomicUsize::new(0));
     let counted = Arc::clone(&restarts);
     let given = Given {
@@ -208,8 +221,7 @@ fn stood() -> Stood {
         verify: at("nix"),
         links: at("links"),
         kept: at("taken.json"),
-        // Its image's own mycelium, which is no build of its store.
-        runs: at("mycelium"),
+        runs: ran.join("bin/mycelium"),
         keys: vec![signing::KEY.to_owned()],
         realm: Some("work".to_owned()),
         linked: Arc::new(|_| false),
@@ -610,21 +622,36 @@ async fn a_take_under_way_holds_its_turn_so_a_second_waits() {
     let (given, take) = (tern.given.clone(), mycelium_at(&path));
     let taking = tokio::spawn(async move { here(&given, &take).await });
     // Opening the fifo to write waits until its nix is fetching.
-    let fetching = tokio::task::spawn_blocking(move || {
+    let opened = held.clone();
+    let mut opening = tokio::task::spawn_blocking(move || {
         std::fs::OpenOptions::new()
             .write(true)
-            .open(held)
+            .open(opened)
             .expect("the fifo is opened")
-    })
-    .await
-    .expect("its nix is fetching");
+    });
+    let Ok(fetching) = tokio::time::timeout(PATIENCE, &mut opening).await else {
+        // A take refused before it fetches never reads the fifo, and a
+        // runtime waits for its opener as it ends. Both of the fifo's
+        // ends opened at once wait on nobody and let the opener go,
+        // where an open to read alone would wait in its turn on a nix
+        // that came late and left; the name is taken away before they
+        // close, so nothing opens it after.
+        let both = OFlags::RDWR | OFlags::NONBLOCK | OFlags::CLOEXEC;
+        let freed = rustix::fs::open(held.as_path(), both, Mode::empty()).expect("both ends open");
+        std::fs::remove_file(&held).expect("the fifo's name is taken away");
+        drop(opening.await.expect("the opener ends"));
+        drop(freed);
+        panic!("its nix was fetching within {PATIENCE:?}, and it wasn't");
+    };
+    let fetching = fetching.expect("its nix is fetching");
     assert!(
         tern.given.busy.try_lock().is_err(),
         "the take under way holds its turn"
     );
     drop(fetching);
-    taking
+    tokio::time::timeout(PATIENCE, taking)
         .await
+        .expect("the take ends within the rig's patience once its nix is let go")
         .expect("the take ends")
         .expect("the build is taken");
     assert!(

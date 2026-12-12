@@ -2,7 +2,8 @@
 //! node runs, or one that says no revision, is refused before any link
 //! moves and before anything of it runs. Nor is one timed more than a
 //! day ahead taken, which would raise the floor past every build made
-//! before then.
+//! before then. A node that can't say the revision it runs takes none
+//! at all, and says by its machine's name what would mend that.
 //!
 //! A harness is held to the same floor by the file it says its own
 //! revision in, against the harness its profile names, once nix found
@@ -145,14 +146,20 @@ async fn a_build_that_says_no_revision_isnt_taken_even_where_the_node_says_none(
             let ran = tern.build_at("aaa-running", true, running);
             tern.given.runs = ran.join("bin/mycelium");
             let path = tern.build_at("ddd-unsaid", true, said);
-            assert_eq!(
-                here(&tern.given, &mycelium_at(&path)).await,
-                Err(format!(
+            // A node that says none is asked no further than itself.
+            let refused = if running.is_some() {
+                format!(
                     "{} says no revision in share/mycelium/revision, as every build that \
                      keeps take's floor does, so it isn't taken: one that says none could \
                      be any build, of any age",
                     path.display()
-                )),
+                )
+            } else {
+                refused_unsaid(&runs_unsaid(&ran), &path)
+            };
+            assert_eq!(
+                here(&tern.given, &mycelium_at(&path)).await,
+                Err(refused),
                 "{running:?} {said:?}"
             );
             assert_eq!(tern.linked(), None, "{running:?} {said:?}");
@@ -161,13 +168,67 @@ async fn a_build_that_says_no_revision_isnt_taken_even_where_the_node_says_none(
     }
 }
 
+/// What tern's node, which `runs` what can't say its revision, refuses
+/// a take of the build at `path` with: what it runs, then what mends
+/// that, which is no take and nothing its asker does.
+pub(super) fn refused_unsaid(runs: &str, path: &Path) -> String {
+    format!(
+        "tern's node {runs} {} isn't taken: a switch that names a build for its nodes that \
+         says its commit mends it, as does making a cloud machine anew from an image that \
+         holds one; no call of mycelium's does: {}",
+        path.display(),
+        crate::acts::TELLS
+    )
+}
+
+/// How a node says it runs the build `ran`, which says no revision.
+fn runs_unsaid(ran: &Path) -> String {
+    format!(
+        "runs {}, which says no revision in share/mycelium/revision, so nothing says which \
+         builds would take it back and",
+        ran.display()
+    )
+}
+
+/// How a node says it runs a program of no build.
+pub(super) const RUNS_NO_BUILD: &str =
+    "runs a program that lies in no build of its store, so it says no revision and";
+
 #[tokio::test]
-async fn a_node_running_no_build_with_a_revision_takes_one_that_says_its_own() {
-    // The image's own mycelium, as `stood` runs, predates the floor.
-    let tern = stood();
+async fn a_node_whose_build_says_no_revision_takes_no_build_and_fetches_none() {
+    for said in [None, Some("soon\n"), Some("0\n")] {
+        let mut tern = stood();
+        let ran = tern.build_at("aaa-running", true, said);
+        tern.given.runs = ran.join("bin/mycelium");
+        let path = tern.build_at("eee-first", true, Some("5\n"));
+        assert_eq!(
+            here(&tern.given, &mycelium_at(&path)).await,
+            Err(refused_unsaid(&runs_unsaid(&ran), &path)),
+            "a node whose build says {said:?} is told whole why it takes none"
+        );
+        assert_eq!(
+            tern.asked_of_nix(),
+            [""; 0],
+            "nix is asked nothing: {said:?}"
+        );
+        assert_eq!(tern.linked(), None, "no link is pointed: {said:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_node_whose_program_lies_in_no_build_of_its_store_takes_no_build() {
+    let mut tern = stood();
+    // An image's own mycelium, as a node from before the floor runs.
+    tern.given.runs = tern.dir.path().join("mycelium");
+    std::fs::write(&tern.given.runs, "").expect("the program its node is");
     let path = tern.build_at("eee-first", true, Some("5\n"));
-    assert!(here(&tern.given, &mycelium_at(&path)).await.is_ok());
-    assert_eq!(tern.linked(), Some(path));
+    assert_eq!(
+        here(&tern.given, &mycelium_at(&path)).await,
+        Err(refused_unsaid(RUNS_NO_BUILD, &path)),
+        "it is told whole why it takes none"
+    );
+    assert_eq!(tern.asked_of_nix(), [""; 0], "nix is asked nothing");
+    assert_eq!(tern.linked(), None, "no link is pointed");
 }
 
 /// A harness in `tern`'s store named `name`, which says `revision` as a

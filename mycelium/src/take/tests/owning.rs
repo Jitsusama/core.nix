@@ -151,6 +151,64 @@ fn a_link_stays_where_the_units_own_build_is_no_newer_or_cannot_be_told() {
     }
 }
 
+/// What a node said of running the build its link names over its
+/// unit's own, a line for each start.
+fn said_of_running() -> Vec<String> {
+    let said = crate::lines::said().into_iter();
+    said.filter(|line| line.starts_with("mycelium: this node runs "))
+        .collect()
+}
+
+#[test]
+fn a_node_running_a_taken_build_over_its_units_own_says_so_and_why_at_each_start() {
+    let unsaid = "its unit's own says no revision, so nothing says it is the newer";
+    for (taken, own, why) in [
+        (Some("1000\n"), None, unsaid),
+        (Some("1000\n"), Some("0\n"), unsaid),
+        (None, None, unsaid),
+        (None, Some("2000\n"), "the taken build says no revision"),
+        (
+            Some("1000\n"),
+            Some("1000\n"),
+            "its unit's own is revision 1000, no newer than the taken build's 1000",
+        ),
+        (
+            Some("1000\n"),
+            Some("999\n"),
+            "its unit's own is revision 999, no newer than the taken build's 1000",
+        ),
+    ] {
+        let (tern, path, own) = told_its_own(taken, own);
+        let before = said_of_running().len();
+        let line = format!(
+            "mycelium: this node runs {}, the build a take pointed its link at, not its \
+             unit's own, {}: {why}",
+            path.display(),
+            own.display()
+        );
+        assert_eq!(
+            started::started(&tern.given),
+            Started::Standing,
+            "it stands on the build its link names"
+        );
+        assert_eq!(
+            said_of_running()[before..],
+            [line.as_str()],
+            "it says once which build it runs, and why its link stays"
+        );
+        assert_eq!(
+            started::started(&tern.given),
+            Started::Standing,
+            "and stands on it at its next start"
+        );
+        assert_eq!(
+            said_of_running()[before..],
+            [line.as_str(), line.as_str()],
+            "and once more at its next start"
+        );
+    }
+}
+
 #[test]
 fn a_link_stays_where_the_node_is_told_no_build_or_runs_another_than_its_link_names() {
     let (mut tern, path, own) = told_its_own(Some("1000\n"), Some("2000\n"));
