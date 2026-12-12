@@ -82,6 +82,13 @@ stands where the head was weighed against it: where it moved, the head is
 weighed again at the main that is, three times at most, and then told to ask
 again (`tools/merge-net/src/ready/stands.rs`).
 
+A yes is also written on the head at GitHub, as the commit status
+`merge-net/ready`, given twenty seconds, and the yes stands where that write
+fails. No rule asks for the status. It stays written after main moves or a
+later ask refuses the head, and an asker inside the harness's fence writes
+none, its GitHub door refusing the call
+(`tools/merge-net/src/ready/stamped.rs`).
+
 ## A Head Behind Main
 
 A head behind origin's main merges as it stands where
