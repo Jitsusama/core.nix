@@ -19,8 +19,17 @@ const WHOLE: View = { z: 1, dx: 0, dy: 0 };
 /** A window narrower than this hangs an opened cell's outline under the cell, not beside it. */
 const STACKED_UNDER = 1024;
 
-/** How wide an opened cell's outline is at the most, in px: 33 rem. */
+/** How wide an opened cell's outline is at the least beside its cell, in px: 33 rem. */
 const HUNG_WIDTH = 528;
+
+/** How wide an opened cell's outline is at the most, in px: 40 rem, a row's measure. */
+const HUNG_WIDEST = 640;
+
+/** How far right of its cell an opened cell's outline hangs where the window has the room, in px. */
+const HUNG_BESIDE = 300;
+
+/** How far past each side of an opened cell's outline the ground clears, in px. */
+const ROOM_BESIDE = 50;
 
 /** Whether an opened cell's outline hangs under the cell in `frame`, as on a phone. */
 function stacked(frame: Frame): boolean {
@@ -70,9 +79,31 @@ const UNDER_CELL = 80;
 /** The least room under a cell an outline is hung in there, in px; with less it rises over it. */
 const LEAST_UNDER = 160;
 
-/** Where an opened cell's outline hangs, its top left corner, and how tall its words stand. */
+/**
+ * Where an opened cell's outline hangs, its top left corner; how tall its
+ * words stand and how wide it is; and how much of the window's foot it
+ * keeps clear of.
+ */
 interface Hung extends Place {
   readonly tall: number;
+  readonly wide: number;
+  readonly foot: number;
+}
+
+/**
+ * How wide an opened cell's outline is in `frame`: 40 rem, a row's measure,
+ * where the window has it, under the cell or beside it; beside the cell,
+ * the room there is to the window's edge where that is less, and never
+ * under 33 rem; and no wider than the window less its edges. It is sized
+ * by its window, never by the words it holds.
+ */
+function wideOf(frame: Frame): number {
+  const within = frame.width - 2 * frame.words.left;
+  if (stacked(frame)) {
+    return Math.min(HUNG_WIDEST, within);
+  }
+  const beside = frame.width - frame.words.left - (seatOf(frame).x + HUNG_BESIDE);
+  return Math.min(within, Math.max(HUNG_WIDTH, Math.min(HUNG_WIDEST, beside)));
 }
 
 /**
@@ -82,42 +113,49 @@ interface Hung extends Place {
  * higher as keeps it clear, though never up under the head's words, nor,
  * under the cell, over the cell itself while that leaves it room to be
  * read: an outline taller than the room that leaves scrolls inside itself.
+ * `foot` is how much of the window's foot the foot's line takes as it
+ * stands, which is more than one line's where a narrow window wraps it;
+ * the outline keeps clear of that, and never of less than one line's.
  */
-function hangOf(frame: Frame, tall = 0): Hung {
+function hangOf(frame: Frame, tall = 0, foot = FOOT): Hung {
   const seat = seatOf(frame);
   const keep = keepOf(frame).y1;
+  const clear = Math.max(FOOT, foot);
+  const wide = wideOf(frame);
   const held = (y: number, least: number): number =>
-    Math.max(least, Math.min(y, frame.height - FOOT - tall));
+    Math.max(least, Math.min(y, frame.height - clear - tall));
   if (stacked(frame)) {
     const under = seat.y + UNDER_CELL;
-    const least = frame.height - FOOT - under < LEAST_UNDER ? keep + 8 : under;
-    return { x: frame.words.left, y: held(keep + 250 + 24, least), tall };
+    const least = frame.height - clear - under < LEAST_UNDER ? keep + 8 : under;
+    return { x: frame.words.left, y: held(keep + 250 + 24, least), tall, wide, foot: clear };
   }
   // Beside the cell, and no further right than leaves the outline its width.
-  const inset = frame.words.left;
-  const width = Math.min(HUNG_WIDTH, frame.width - 2 * inset);
   return {
-    x: Math.min(seat.x + 300, frame.width - inset - width),
+    x: Math.min(seat.x + HUNG_BESIDE, frame.width - frame.words.left - wide),
     y: held(seat.y - 110, keep + 8),
     tall,
+    wide,
+    foot: clear,
   };
 }
 
 /**
  * The room an opened cell's outline, hung at `hang`, takes, which the
  * ground clears under: as far down a wide window as the outline's words
- * stand, so no line runs under its last row, however many rows it holds.
+ * stand, so no line runs under its last row, however many rows it holds,
+ * and as far past its right side as its left, since what a row says ends
+ * on that side.
  */
 function roomOf(frame: Frame, hang: Hung): Box {
   if (stacked(frame)) {
     return { x0: 0, y0: hang.y - 24, x1: frame.width, y1: frame.height };
   }
   // One taller than the window has room for scrolls inside itself, down to the foot's room.
-  const shown = Math.min(hang.tall, frame.height - FOOT - hang.y);
+  const shown = Math.min(hang.tall, frame.height - hang.foot - hang.y);
   return {
-    x0: hang.x - 50,
+    x0: hang.x - ROOM_BESIDE,
     y0: hang.y - 40,
-    x1: hang.x + 550,
+    x1: hang.x + hang.wide + ROOM_BESIDE,
     y1: hang.y + Math.max(ROOM_TALL, shown + ROOM_PAST),
   };
 }
