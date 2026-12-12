@@ -808,7 +808,7 @@ fn it_tells_the_journal_that_it_opened_what_its_line_said_and_how_it_ended() {
     running.type_in(":nonesuch");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     running.until("the line refusing it", |rows| {
-        rows[24].starts_with("E492: Not an editor command: nonesuch")
+        rows[24] == "E492: Not an editor command: nonesuch"
     });
     running.type_in(":q");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -829,7 +829,7 @@ fn it_tells_the_journal_that_it_opened_what_its_line_said_and_how_it_ended() {
     assert!(sized.ends_with(unasked), "its size was said as {sized:?}");
     let noted = entries
         .iter()
-        .find(|entry| entry.contains(&format!("\nPORTAL_SAID={unknown} \u{b7} :q closes\n")));
+        .find(|entry| entry.contains(&format!("\nPORTAL_SAID={unknown}\n")));
     assert!(
         noted.is_some(),
         "the line's refusal wasn't said: {entries:?}"
