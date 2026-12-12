@@ -544,14 +544,15 @@ mod tests {
     /// What it answered of `y` before Ctrl+End, which an ask says
     /// `CE`, from every square of the screens no line wraps on:
     /// alone, after counts from 1 to 9, and `2yCE`, `3yCE` and
-    /// `2y2CE`, whose counts it multiplies.
+    /// `2y2CE`, whose counts it multiplies. And alone from every
+    /// square of the one whose first line wraps.
     const LASTS: &str = include_str!("lasts.neovim.txt");
 
     #[test]
     fn y_takes_to_the_last_letter_of_the_last_line_or_a_count_s_what_neovim_s_takes() {
-        let screens = [SCREENS[0], SCREENS[1], SCREENS[2], SHORT];
+        let screens = [SCREENS[0], SCREENS[1], SCREENS[2], SHORT, SCREENS[3]];
         let asked = answered_by(&screens, LASTS, to_the_last);
-        assert_eq!(asked, [280, 120, 470, 220], "the asks read");
+        assert_eq!(asked, [280, 120, 470, 220, 41], "the asks read");
     }
 
     /// The rows `y` took lines between and where its cursor went.

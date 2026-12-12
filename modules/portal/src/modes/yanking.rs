@@ -218,7 +218,7 @@ mod tests {
     use super::super::tests::{GOES, letter, normal, noted};
     use super::super::{Letter, Mode, Span};
     use super::*;
-    use crate::pressed::{ALT, NONE, key, pressed};
+    use crate::pressed::{ALT, CONTROL, NONE, key, pressed};
     use crate::words::Word;
 
     /// The keys that type each letter of a word.
@@ -352,6 +352,28 @@ mod tests {
             [Does::Yanks(Taken::By(Motion::Match), 1)],
             "with no count it's the bracket's other end"
         );
+    }
+
+    #[test]
+    fn y_before_ctrl_end_copies_to_the_last_letter_and_the_key_map_lists_it() {
+        let mut modes = normal();
+        let ctrl_end = key(KeyCode::End, CONTROL);
+        pressed(&mut modes, &typed("y"));
+        let alone = Taken::Last { counted: false };
+        let did = pressed(&mut modes, std::slice::from_ref(&ctrl_end));
+        assert_eq!(did, [Does::Yanks(alone, 1)], "y and Ctrl+End");
+        assert!(modes.flashes(), "what it copied isn't lit");
+        assert_eq!(noted(&modes), [""; 0], "it said something");
+        // A count before the y and one after it name the line.
+        pressed(&mut modes, &typed("2y3"));
+        let to_a_line = Taken::Last { counted: true };
+        let did = pressed(&mut modes, &[ctrl_end]);
+        assert_eq!(did, [Does::Yanks(to_a_line, 6)], "2y3 and Ctrl+End");
+        let listed = crate::chords::every();
+        let row = listed.iter().find(|row| row[0] == "y Ctrl+End");
+        let does = row.map(|row| row[1].as_str());
+        let said = "Copy from the cursor to the last line's last letter";
+        assert_eq!(does, Some(said), "what the key map says of it");
     }
 
     #[test]

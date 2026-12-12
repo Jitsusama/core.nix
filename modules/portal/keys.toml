@@ -1302,6 +1302,11 @@ does = "Copy the cursor's line and every line above"
 group = "copying/motions"
 
 [[key]]
+chord = "y Ctrl+End"
+does = "Copy from the cursor to the last line's last letter"
+group = "copying/motions"
+
+[[key]]
 chord = "y h"
 does = "Copy the square before the cursor"
 group = "copying/motions"
