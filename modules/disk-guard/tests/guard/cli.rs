@@ -516,8 +516,19 @@ impl Machine {
     /// How a command's words ended, with its answer and its notes: a
     /// failure whole, so a case reads what it says to try.
     pub(crate) fn ended(&self, words: Vec<String>, room: Room) -> (Ended, String, String) {
+        self.ended_at([false; 3], words, room)
+    }
+
+    /// How a command's words ended as `ended` says, where these of
+    /// its three streams are `terminals`.
+    pub(crate) fn ended_at(
+        &self,
+        terminals: [bool; 3],
+        words: Vec<String>,
+        room: Room,
+    ) -> (Ended, String, String) {
         let (mut out, mut err) = (Vec::new(), Vec::new());
-        let mut context = Context::new(Environment::of([false; 3], &[]), words, &[]).unwrap();
+        let mut context = Context::new(Environment::of(terminals, &[]), words, &[]).unwrap();
         context.room = room;
         let ended = parse(&context.args)
             .and_then(|command| run(command, &self.env, &context, &mut out, &mut err));

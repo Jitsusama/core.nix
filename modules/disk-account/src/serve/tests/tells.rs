@@ -88,6 +88,11 @@ fn account() -> Value {
             "past_each_day_since": null, "oldest_day_kept": "2026-12-01",
             "later": "/hidden/budget",
         }],
+        "quests_unread_long": [
+            "A quest has been unread since 2026-12-01T00:00:00Z, and until it reads no \
+             tree's builds are cleared as nobody's or as idle: \
+             \"/hidden/quests/AAAAAA/README.md\" has a frontmatter that never closes.",
+        ],
         "holders_measured_at": 70.0,
         "holders_owed_since": 80.0,
         "later": {"path": "/hidden/later"},
@@ -158,6 +163,7 @@ fn tells() -> Value {
             "past_each_day_since": null, "oldest_day_kept": "2026-12-01",
         }],
         "budgets_unread": false,
+        "quests_unread_long": true,
         "holders_measured_at": 70.0,
         "holders_owed_since": 80.0,
     })

@@ -114,6 +114,8 @@ mod procs;
 mod producers;
 mod quest_heard;
 mod quest_temp;
+#[cfg(target_os = "linux")]
+mod quests_unread;
 mod reclaim;
 mod replaced;
 #[cfg(target_os = "linux")]
@@ -137,6 +139,8 @@ mod store_holders;
 mod store_kept;
 mod store_owners;
 mod store_roots;
+#[cfg(target_os = "linux")]
+mod store_unread_long;
 mod survey;
 mod survey_commands;
 mod survey_spares;

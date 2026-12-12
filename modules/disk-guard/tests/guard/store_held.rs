@@ -156,6 +156,20 @@ fn a_tree_someone_holds_hasnt_ended_whatever_its_quests_say() {
     assert!(!said.contains("couldn't be"), "{said}");
 }
 
+// A stat that is there and won't read, as with descriptors run out,
+// says nothing of its process having ended: taken for gone, its tree
+// read as ended while a session worked in it.
+#[test]
+fn a_holder_whose_stat_wont_read_still_holds_its_tree() {
+    let machine = keeping(&kept(&owners()));
+    holding(&machine);
+    record(&machine, "done", "/home/u/trees/done/src", (7, 100), "s-1");
+    assert_eq!(told(&machine), with_held(&[]), "with its holder gone");
+    std::fs::create_dir_all(machine.env.processes.join("7/stat")).unwrap();
+    let done = ["/home/u/trees/done"];
+    assert_eq!(told(&machine), with_held(&done), "with a stat unread");
+}
+
 #[test]
 fn a_tree_inside_one_someone_holds_hasnt_ended_and_no_quest_or_folder_is_held() {
     let machine = keeping(&kept(&owners()));

@@ -1,7 +1,7 @@
 //! The cases of a folder of quests whose entries won't all list,
 //! which no real folder gives on demand.
 
-use super::{among, as_far_as_each_goes, stood};
+use super::{Quests, among, stood};
 use std::ffi::OsString;
 use std::fs;
 use std::io;
@@ -22,10 +22,11 @@ fn entries(quests: &Path) -> impl Iterator<Item = io::Result<(OsString, PathBuf)
 }
 
 // An account that read the entries that did list as every quest there
-// is would say a tree the lost one lists had ended by the others,
-// while the guard, clearing by what listed, keeps what those list.
+// is would say a tree the lost one lists had ended by the others. The
+// guard takes the lost one for a quest that says nothing, which may be
+// going and list any tree, and goes on ending what a quest over lists.
 #[test]
-fn an_entry_that_wont_list_ends_the_accounts_read_with_the_first_why_and_loses_the_guard_none() {
+fn an_entry_that_wont_list_ends_the_accounts_read_and_is_a_quest_unread_to_the_guard() {
     let root = tempfile::tempdir().unwrap();
     let readme = |id: &str, status: &str| {
         fs::create_dir_all(root.path().join(id)).unwrap();
@@ -34,16 +35,22 @@ fn an_entry_that_wont_list_ends_the_accounts_read_with_the_first_why_and_loses_t
     };
     readme("AAAAAA", "active");
     readme("BBBBBB", "concluded");
-    let why = stood(among(entries(root.path()))).err();
+    let why = format!("{}: lost", crate::quoted(root.path()));
+    let account = stood(root.path(), among(entries(root.path())));
     assert_eq!(
-        why.map(|why| why.to_string()).as_deref(),
-        Some("lost"),
-        "the account reads no quest of a folder an entry of which won't list"
+        account.unlisted.map(|folder| (folder.at, folder.why)),
+        Some((root.path().to_owned(), why.clone())),
+        "the account holds the folder unlisted by the first, so what did list ends no owner"
     );
-    let read: Vec<(String, bool)> = as_far_as_each_goes(among(entries(root.path())))
-        .into_iter()
-        .map(|(id, _, over)| (id, over))
+    assert_eq!(account.quests.len(), 2, "and is still given what did list");
+    let found = Quests::of(root.path(), among(entries(root.path())));
+    let read: Vec<(&str, bool)> = found
+        .read
+        .iter()
+        .map(|(id, quest)| (id.as_str(), quest.over))
         .collect();
-    let both = [("AAAAAA".to_owned(), false), ("BBBBBB".to_owned(), true)];
-    assert_eq!(read, both, "the guard clears by the quests that did list");
+    let both = [("AAAAAA", false), ("BBBBBB", true)];
+    assert_eq!(read, both, "the guard reads the quests that did list");
+    let unread: Vec<&str> = found.unread.iter().map(|folder| &*folder.why).collect();
+    assert_eq!(unread, [why], "and holds the folder unread by the first");
 }
