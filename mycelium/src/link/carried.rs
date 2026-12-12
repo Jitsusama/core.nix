@@ -43,6 +43,7 @@ pub(super) use self::again::Left;
 use self::again::{ASKED_AGAIN_AFTER, Refused, asked_again_after, refused};
 use super::starts::{Ask, Asked, Asks, Homing, Reaching};
 use crate::lend::{BACKLOG, Hands, Lend, Lent};
+use crate::run::fed::Feed;
 use crate::steer::Steer;
 use crate::wire::{Entered, Entries, Ran, Reply, Request, Response, Run, Start};
 
@@ -441,6 +442,8 @@ pub enum Newer {
     StartsOf,
     /// An ask for a session's entries.
     Entries,
+    /// A run's input, a piece a line.
+    Feeds,
 }
 
 /// What a link said it carries as it connected. A link runs apart from
@@ -485,6 +488,7 @@ impl Carries {
             stops,
             starts_of,
             entries,
+            feeds,
         } = request
         else {
             return None;
@@ -507,6 +511,7 @@ impl Carries {
             (Newer::Stops, *stops),
             (Newer::StartsOf, *starts_of),
             (Newer::Entries, *entries),
+            (Newer::Feeds, *feeds),
         ]);
         Some((machine, said))
     }
@@ -595,6 +600,8 @@ enum ToLink {
     /// The asker of the run of this ask, or of the entries it
     /// asked, took a piece of what was said.
     Took { took: u64 },
+    /// A piece of the input of the fed run of this ask, or its end.
+    Feed { feed: u64, piece: Feed },
 }
 
 /// A line the link writes to the node.
@@ -628,6 +635,11 @@ enum FromLink {
     /// line, and drops it.
     Twice {
         twice: Vec<String>,
+    },
+    /// The link takes one more piece of the input of the fed run of
+    /// this ask.
+    Fed {
+        fed: u64,
     },
 }
 
@@ -886,7 +898,7 @@ impl Handing<'_> {
                     self.said_why = Some(why);
                 }
             },
-            Err(_) => {}
+            Ok(FromLink::Fed { .. }) | Err(_) => {}
         }
         Ok(())
     }
@@ -2083,6 +2095,7 @@ mod tests {
             stops: true,
             starts_of: true,
             entries: true,
+            feeds: true,
         })
         .expect("a carry is said")
         .replace(",\"reopens\":true", "");
@@ -3026,6 +3039,7 @@ mod tests {
             stops: true,
             starts_of: true,
             entries: true,
+            feeds: true,
         })
         .expect("a carry is said");
         assert!(
@@ -3522,6 +3536,7 @@ mod tests {
             stops: true,
             starts_of: true,
             entries: true,
+            feeds: true,
         })
         .expect("a carry is said");
         assert!(

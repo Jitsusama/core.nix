@@ -52,6 +52,7 @@ impl Readers {
                     let _ = taken.try_send(());
                 }
             }
+            ToLink::Feed { .. } => {}
         }
         None
     }

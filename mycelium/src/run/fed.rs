@@ -187,6 +187,13 @@ pub fn from_an_older_end(machine: &str) -> String {
 /// node says it to the run's asker naming both machines ([`afar`]).
 pub const DIALLED_IN: &str = "a link the other machine dialled carries no run's input";
 
+/// What the node's end of a link another machine dialled answers a
+/// fed run where that link's process didn't say it carries a run's
+/// input, being from before the word. Its node says it to the run's
+/// asker naming both machines ([`afar`]).
+pub const FROM_AN_OLDER_LINK: &str =
+    "the link that machine dialled was made by a build older than --input";
+
 /// Why the node of `here` sent a fed run to `machine` no further, as
 /// its asker reads it: `why`, the link's own words, but where they
 /// are those of a link `machine` dialled ([`DIALLED_IN`]).
