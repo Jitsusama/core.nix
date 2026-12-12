@@ -13,8 +13,23 @@ pub struct Package {
     /// The branch whose head is installed.
     pub branch: String,
     /// Its folder under the root: the url's host and path, as pi names a
-    /// git package's folder.
+    /// git package's folder, then the folder it is of the repository when
+    /// it is one, unless the settings name another ([`Package::kept_at`]).
     pub key: PathBuf,
+    /// The folder of the repository that is the package, when the
+    /// repository holds more than it: only that folder's files are
+    /// installed, and only a commit that moves it is a new version.
+    pub folder: Option<String>,
+}
+
+/// The folders `path` names, when each is a name: none empty, `.` or
+/// `..`, and nothing from the root.
+fn named_folders(path: &str) -> Option<PathBuf> {
+    let parts: Vec<&str> = path.trim_end_matches('/').split('/').collect();
+    let named = parts
+        .iter()
+        .all(|part| !part.is_empty() && *part != "." && *part != "..");
+    named.then(|| parts.iter().collect())
 }
 
 impl Package {
@@ -40,7 +55,37 @@ impl Package {
             url: url.to_owned(),
             branch: branch.to_owned(),
             key,
+            folder: None,
         })
+    }
+
+    /// The package as `folder` of its repository, kept under the
+    /// repository's place and then that folder.
+    ///
+    /// # Errors
+    ///
+    /// Says so when `folder` is no path of names inside the repository.
+    pub fn of_folder(mut self, folder: &str) -> Result<Self, String> {
+        let inside = named_folders(folder)
+            .ok_or_else(|| format!("{folder} names no folder inside {}", self.url))?;
+        self.key.push(&inside);
+        self.folder = Some(inside.to_string_lossy().into_owned());
+        Ok(self)
+    }
+
+    /// The package kept under `key` whatever its url says: a package
+    /// whose repository moved keeps its mirror, its versions and the
+    /// `current` every reader was given, and only where it is fetched
+    /// from turns.
+    ///
+    /// # Errors
+    ///
+    /// Says so when `key` names no host and path to keep it under.
+    pub fn kept_at(mut self, key: &str) -> Result<Self, String> {
+        self.key = named_folders(key)
+            .filter(|named| named.components().count() >= 2)
+            .ok_or_else(|| format!("{key} names no host and path to keep {} under", self.url))?;
+        Ok(self)
     }
 }
 
@@ -94,7 +139,14 @@ impl Config {
             .iter()
             .map(|package| {
                 let url = package["url"].as_str().ok_or("a package has no url")?;
-                Package::new(url, package["branch"].as_str().unwrap_or("main"))
+                let mut found = Package::new(url, package["branch"].as_str().unwrap_or("main"))?;
+                if let Some(folder) = package["folder"].as_str() {
+                    found = found.of_folder(folder)?;
+                }
+                if let Some(key) = package["key"].as_str() {
+                    found = found.kept_at(key)?;
+                }
+                Ok(found)
             })
             .collect::<Result<Vec<_>, String>>()?;
         let path = value["path"].as_array().map_or_default(|dirs| {
