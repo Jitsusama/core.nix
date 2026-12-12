@@ -10,12 +10,11 @@ use serde_json::Value;
 /// what follows it, the one recommended, whether his own words are
 /// taken, and a look's kind, target, title and carried text), sixteen
 /// hex digits and none of its letters. "" where it can't be written
-/// out, which no reader takes for a sum, and where it says nothing: no
-/// line, no whole question and nothing offered. Such a want summed by
-/// its kind alone, so every one of a kind summed alike, and the shell,
-/// which takes an equal sum to show the very ask he put off, had the
-/// next one quieted in Agents' row too, whatever it was about (a
-/// council, 2026-12-12).
+/// out, which no reader takes for a sum, and where it says nothing
+/// (`says_nothing`). Such a want summed by its kind alone, so every
+/// one of a kind summed alike, and the shell, which takes an equal
+/// sum to show the very ask he put off, had the next one quieted in
+/// Agents' row too, whatever it was about (a council, 2026-12-12).
 ///
 /// Not when it was raised: its id, its start and the count of its
 /// raising change each time its session says it again, and the sum is
@@ -37,23 +36,37 @@ use serde_json::Value;
 /// which its session could have had by not asking. Nor is it a lock on
 /// what it sums: it is keyed by nothing, so whoever reads a record, or
 /// the file the shell keeps sums in, can check a guess at a held-back
-/// ask against it, as with the name an ask is known by (`known`).
+/// ask against it, and can work a short value between parts that are
+/// known out of it, as with the name an ask is known by (`known`).
 pub(super) fn summed(wants: &Value) -> String {
+    if says_nothing(wants) {
+        return String::new();
+    }
     let offered = wants["ask"].as_object().map(|ask| {
         ask.iter()
             .filter(|(part, _)| *part != "raised")
             .collect::<Vec<_>>()
     });
-    let wordless = |part: &Value| part.is_null() || part.as_str() == Some("");
-    let nothing = offered.iter().flatten().next().is_none();
-    if wordless(&wants["said"]) && wordless(&wants["asked"]) && nothing {
-        return String::new();
-    }
     let said = (&wants["kind"], &wants["said"], &wants["asked"], offered);
     serde_json::to_string(&said).map_or_else(
         |_| String::new(),
         |written| format!("{:016x}", super::sum(&written)),
     )
+}
+
+/// Whether `wants` says nothing, as this daemon serves it: no word in
+/// its line or its whole question, no answer to give (`answers`), and
+/// no look. Read as empty to the letter, a want of blanks, one whose
+/// line is no text, and one whose `ask` held a part but no answer to
+/// give were each served with no word and no answer, and summed by
+/// their kind and those empty parts, alike (a council, 2026-12-12).
+/// A line held back is words, and is summed.
+fn says_nothing(wants: &Value) -> bool {
+    let blank = |part: &Value| part.as_str().unwrap_or("").trim().is_empty();
+    let look = wants["ask"]["look"]
+        .as_object()
+        .is_some_and(|look| !look.is_empty());
+    blank(&wants["said"]) && blank(&wants["asked"]) && super::answers(wants).is_null() && !look
 }
 
 #[cfg(test)]
