@@ -15,7 +15,9 @@ use serde::{Deserialize, Serialize};
 use super::falling::Hour;
 use super::lines::{figure, shown_lines};
 use super::measures::asked::{self, Seen};
-use super::measures::{Class, FINDINGS, FIRST_WORK, HELD, Measure, UNRUN, UNSEEN, drag, worst};
+use super::measures::{
+    Class, FINDINGS, FIRST_WORK, HELD, Measure, UNRUN, UNSEEN, apps, drag, worst,
+};
 use super::owing::{by_owner, of_changes};
 use super::stuck::{Out, THREE_DAYS};
 use crate::write_whole;
@@ -484,7 +486,10 @@ fn still_told(kept: &Kept, open: &[String]) -> Vec<String> {
 
 /// What became of last hour's drag, and how many hours it has now gone
 /// unmoved: back in, moved down, or not moved, which past two hours asks
-/// the orchestrator to steer it.
+/// the orchestrator to steer it. A drag on a figure of his apps whose
+/// hour wasn't written again stands on last hour's reading, so it is
+/// said to have no new one and keeps its count, an hour more counted
+/// only by a reading more.
 fn follow(last: Option<&Held>, measures: &[Measure]) -> (Option<String>, u32) {
     let Some(last) = last else {
         return (None, 0);
@@ -502,6 +507,15 @@ fn follow(last: Option<&Held>, measures: &[Measure]) -> (Option<String>, u32) {
             Some(format!(
                 "Last hour's drag, {}, wasn't read this hour.",
                 last.says
+            )),
+            last.unmoved,
+        ),
+        Some(m) if m.key.starts_with(apps::FIGURE) && apps::read_before(measures) => (
+            Some(format!(
+                "{FOLLOWED}{}, has no new reading: still {}, with {}.",
+                last.says,
+                figure(m.now),
+                owner_or_none(&last.owner)
             )),
             last.unmoved,
         ),
@@ -736,6 +750,39 @@ mod tests {
         assert!(card.contains("hasn't moved in 2 hours"), "{card}");
         assert!(card.contains("Orchestrator: please steer it."), "{card}");
         assert_eq!(next.drag.map(|d| d.unmoved), Some(2), "it counts on");
+    }
+
+    // On 11 December the 22:12Z card read his apps' 20:35Z hour a second
+    // time and said its launcher figure hadn't moved in an hour more.
+    #[test]
+    fn a_drag_on_an_app_hour_read_before_keeps_its_count_and_says_no_new_reading() {
+        let at = 1_794_694_180;
+        let hour = format!(
+            r#"{{"at": {at}, "measures": [{{"measure": "launcher usable ms p99", "now": 107.0,
+            "target": 30.0, "lower_is_better": true, "owner": "OWNER"}}]}}"#
+        );
+        let key = "apps:launcher usable ms p99";
+        let (again, _) = apps::anew(Some(&hour), at + 3600, Some(at));
+        let (card, next) = compose("22:12", &again, &held(key, 107.0, 3), &none());
+        assert!(
+            card.contains(&format!(
+                "Last hour's drag, {key} said, has no new reading: still 107, with OWNER.\n"
+            )),
+            "a drag on an hour read before isn't said so, or asks to be steered: {card}"
+        );
+        assert_eq!(
+            next.drag.map(|d| (d.key, d.unmoved)),
+            Some((key.to_owned(), 3)),
+            "one reading counted as an hour more, or the drag was let go"
+        );
+        let (anew, _) = apps::anew(Some(&hour), at + 3600, None);
+        let (card, next) = compose("22:12", &anew, &held(key, 107.0, 3), &none());
+        assert!(card.contains("hasn't moved in 4 hours"), "{card}");
+        assert_eq!(
+            next.drag.map(|d| d.unmoved),
+            Some(4),
+            "a reading more, unmoved, wasn't counted"
+        );
     }
 
     #[test]

@@ -549,7 +549,13 @@ fn failed(
             "MESSAGE_ID=d9b373ed55a64feb8242e02dbe79a49c",
         ],
     )?;
-    Ok(day::failed_units(&failed, runs, held))
+    // The boots that ended tell the account manager's stop limit at a
+    // reboot from its other timeouts; with no list, each is counted.
+    let boots = command("journalctl", &["--list-boots", "-o", "json", "--no-pager"]);
+    // Unread, no boot is known to have ended, so every timeout is counted.
+    let running = fs::read_to_string("/proc/sys/kernel/random/boot_id").unwrap_or_default();
+    let ended = day::boots_ended(&boots.unwrap_or_default(), &running);
+    Ok(day::failed_units(&failed, runs, held, &ended))
 }
 
 /// The crashes coredumpctl's answer names by program, none where it says

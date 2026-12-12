@@ -8,7 +8,9 @@
 //! on, and the hour's figures keep both: the second is the one his hands
 //! feel, and ran to 241 ms on 5 December 2026 in openings on screen
 //! within 57. The spans beside the call still set only the times on
-//! screen against each other.
+//! screen against each other. An opening over a picture or video viewer
+//! is that viewer's command line and not his chord for the launcher: its
+//! frame's line says so, and what it took to be usable is kept apart.
 
 use crate::figures::percentile;
 use serde::Serialize;
@@ -78,20 +80,32 @@ const USABLE: &str = "opening usable ";
 /// again, or one given up on at 15 s.
 const NOT_USABLE: &str = "opening not usable ";
 
+/// The same of an opening's first frame, which says what it was opened
+/// over: read only for that, since its line comes before the one that
+/// tells the same opening usable or not.
+const TOOK: &str = "opening took ";
+
+/// What the frame's line says, past the rows it made and before any
+/// `;`, of an opening that is the command line over a picture or video
+/// viewer and not his chord's: `, over VIEWER` (Launcher.qml, #9925).
+const OVER: &str = ", over ";
+
 /// Which of its lines a head opens.
 #[derive(Clone, Copy)]
 enum Head {
     OnScreen,
     Usable,
     Untold,
+    Took,
 }
 
 /// Each head the launcher's lines are read by, with what a line opening
 /// with it says, so journalctl is asked for the heads that are read.
-const HEADS: [(&str, Head); 3] = [
+const HEADS: [(&str, Head); 4] = [
     (PRESENTED, Head::OnScreen),
     (USABLE, Head::Usable),
     (NOT_USABLE, Head::Untold),
+    (TOOK, Head::Took),
 ];
 
 /// How long the launcher watches an opening that never calms before it
@@ -196,6 +210,16 @@ pub struct Read {
     /// cut to one short line.
     pub first_passed: Option<String>,
     pub unread: Option<String>,
+    /// The ms until each opening over a viewer could be used: a viewer's
+    /// command line, which is not his chord for the launcher, so it is
+    /// kept apart from `usable` and held to no bar of the chord's.
+    pub viewer: Vec<f64>,
+    /// How many openings over a viewer were never told usable, or said
+    /// a usable time past [`LONGEST`]: counted, and read no further.
+    pub viewer_untold: usize,
+    /// When a frame's line last said its opening was over a viewer, in
+    /// s, until the line that tells that opening usable or not is read.
+    pub over_viewer: Option<f64>,
 }
 
 impl Read {
@@ -228,7 +252,31 @@ impl Read {
     /// `at` s, its `text` kept where it is the first not to read past
     /// its wait.
     fn take(&mut self, at: f64, said: Said, text: &str) {
+        // The frame's line comes first, and the next line to tell an
+        // opening usable or not is that opening's: one written past the
+        // longest an opening is watched is another's, its own frame's
+        // line lost, as where the shell started again between them.
+        let over = match said {
+            Said::Took(over) => {
+                self.over_viewer = over.then_some(at);
+                return;
+            }
+            Said::OnScreen(_) => false,
+            Said::Usable(_) | Said::Untold(..) => self
+                .over_viewer
+                .take()
+                .is_some_and(|took| at - took <= LONGEST / 1000.0),
+        };
+        if over {
+            match said {
+                Said::Usable(ms) if ms <= LONGEST => self.viewer.push(ms),
+                _ => self.viewer_untold += 1,
+            }
+            return;
+        }
         match said {
+            // Taken above, and never reached here.
+            Said::Took(_) => {}
             Said::OnScreen(ms) => {
                 self.shown_over += usize::from(ms > LONGEST);
                 self.opens.push((at, ms.min(LONGEST)));
@@ -280,6 +328,9 @@ enum Said {
     /// Not told usable when its watch ended, this many ms in, and what
     /// its line says past that.
     Untold(f64, Ended),
+    /// Its first frame drawn, and whether its line says it was opened
+    /// over a viewer.
+    Took(bool),
 }
 
 /// What a `not usable` line says past its wait.
@@ -409,8 +460,22 @@ fn said(text: &str) -> Option<Said> {
             Head::OnScreen => Said::OnScreen(ms),
             Head::Usable => Said::Usable(ms),
             Head::Untold => Said::Untold(ms, ended(ms, past)),
+            Head::Took => Said::Took(over_a_viewer(past)),
         })
     })
+}
+
+/// Whether a frame's line, past its time, says its opening was over a
+/// viewer: `, over VIEWER` after the rows it made, which the line names
+/// in brackets, and before the first `;`, past which it says how long
+/// from the chord and what its working ran. Looked for only there, so no
+/// source's name among the rows, nor a span's past the `;`, stands for
+/// it; a line that names no rows made is an older launcher's, and says
+/// none.
+fn over_a_viewer(past: &str) -> bool {
+    past.split_once(" rows made (")
+        .and_then(|(_, made)| made.split_once(')'))
+        .is_some_and(|(_, said)| said.split(';').next().unwrap_or("").contains(OVER))
 }
 
 /// The time `text` opens with, `N ms`, and what follows it; none where
