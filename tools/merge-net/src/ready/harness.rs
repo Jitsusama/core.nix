@@ -24,6 +24,13 @@
 //! no longer has, and is refused, and a run at the same head names
 //! the newer main.
 //!
+//! The gate runs the head's folder as it stands and merges nothing,
+//! so a head behind a main that moved `harness/` after the head left
+//! it would land a folder git made of the two, which no gate ran.
+//! Such a head is refused before any folder is read, and told to be
+//! made again on main: where the commit the head left main at has
+//! another `harness` than main's, no pass at that head lets it by.
+//!
 //! The two gates leave files of the same names, so the log is held to
 //! the line the harness's gate alone writes of what it judged. A
 //! folder the writers' gate left, or one both gates were pointed at,
@@ -133,7 +140,7 @@ pub fn passed(
 /// folder under it, it would read no harness on either side and call
 /// the two the same.
 fn unmoved(repo: &Path, base: &str, main: &str) -> Result<(), String> {
-    let at = |commit: &str| crate::said_at(repo, &["ls-tree", "--full-tree", commit, "--", JUDGED]);
+    let at = |commit: &str| folder_at(repo, commit);
     let based = at(base).map_err(|why| {
         format!(
             "the base its run named, {}, wasn't read here: {why}",
@@ -149,6 +156,36 @@ fn unmoved(repo: &Path, base: &str, main: &str) -> Result<(), String> {
         "its run judged the head against {}, and origin's main has moved {JUDGED}/ since, \
          so it is a pass over a harness main no longer has",
         short(base)
+    ))
+}
+
+/// What git lists of the `harness` folder at `commit`, from the top
+/// of the tree in the repository at `repo`.
+fn folder_at(repo: &Path, commit: &str) -> Result<String, String> {
+    crate::said_at(repo, &["ls-tree", "--full-tree", commit, "--", JUDGED])
+}
+
+/// Whether `main` still has the `harness` folder it had where
+/// `commit` left it, in the repository at `repo`: what the head is
+/// told where main has moved the folder since, or where git didn't
+/// say.
+fn uncut(repo: &Path, commit: &str, main: &str) -> Result<(), String> {
+    let unread = |why: String| {
+        format!(
+            "whether origin's main has moved {JUDGED}/ since the head left it wasn't \
+             read: {why}"
+        )
+    };
+    let left = crate::said_at(repo, &["merge-base", main, commit]).map_err(unread)?;
+    let left = left.trim();
+    if folder_at(repo, left).map_err(unread)? == folder_at(repo, main).map_err(unread)? {
+        return Ok(());
+    }
+    Err(format!(
+        "origin's main has moved {JUDGED}/ since the head left it at {}, so what would \
+         land is a folder git makes of the two, which no gate ran: make the head again \
+         on origin's main, and run the harness's gate at the head that makes",
+        short(left)
     ))
 }
 
@@ -169,14 +206,16 @@ fn refusal(commit: &str, moved: &str, why: &str) -> String {
 }
 
 /// Whether the harness's gate lets `commit`, whose change is `files`,
-/// merge, by the folder `named` and what `stands` says of its run's
-/// base: what is told of a pass that stands, nothing where none is
+/// merge, by what `cut` says of main since the head left it, the
+/// folder `named` and what `stands` says of its run's base: what is
+/// told of a pass that stands, nothing where none is
 /// asked, and the refusal where one is owed or where no pass could
 /// let the change by.
 pub fn judged(
     commit: &str,
     files: &[String],
     named: Option<&Path>,
+    cut: &dyn Fn() -> Result<(), String>,
     stands: &dyn Fn(&str) -> Result<(), String>,
 ) -> Result<Option<String>, String> {
     if let Some(never) = barred(commit, files) {
@@ -185,6 +224,13 @@ pub fn judged(
     let Some(moved) = asked_of(files) else {
         return Ok(None);
     };
+    if let Err(why) = cut() {
+        return Err(format!(
+            "{} moves {}, which merges on the harness's gate passed at the head, and {why}",
+            short(commit),
+            super::plainly(moved)
+        ));
+    }
     let Some(folder) = named else {
         return Err(refusal(
             commit,
@@ -208,17 +254,22 @@ pub fn judged(
 }
 
 /// [`judged`], of the folder `named` in this ask's environment and
-/// what git reads here of `main`.
+/// what git reads of `main` in the repository at `repo`.
 pub fn here(
+    repo: &Path,
     commit: &str,
     main: &str,
     files: &[String],
     named: Option<&OsStr>,
 ) -> Result<Option<String>, String> {
     let named = named.filter(|folder| !folder.is_empty()).map(Path::new);
-    judged(commit, files, named, &|base| {
-        unmoved(Path::new("."), base, main)
-    })
+    judged(
+        commit,
+        files,
+        named,
+        &|| uncut(repo, commit, main),
+        &|base| unmoved(repo, base, main),
+    )
 }
 
 #[cfg(test)]

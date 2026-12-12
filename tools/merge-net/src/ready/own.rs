@@ -207,9 +207,12 @@ impl Own for At<'_> {
     /// is, and each gate is asked whatever the other said.
     fn gated(&self) -> Result<(), String> {
         each_gate(
-            gates(self.commit, self.main, self.files, &|word| {
-                std::env::var_os(word)
-            }),
+            gates(
+                std::path::Path::new("."),
+                (self.commit, self.main),
+                self.files,
+                &|word| std::env::var_os(word),
+            ),
             &|passed| self.tell(passed),
         )
     }
@@ -247,10 +250,11 @@ impl Own for At<'_> {
 /// What each gate of a folder's own says of `commit`, whose change
 /// past `main` is `files`: mycelium's writers' gate, then the
 /// harness's, each read from the folder its own word names in
-/// `named`, this ask's environment.
+/// `named`, this ask's environment. The harness's reads main in the
+/// repository at `repo`.
 fn gates(
-    commit: &str,
-    main: &str,
+    repo: &std::path::Path,
+    (commit, main): (&str, &str),
     files: &[String],
     named: &dyn Fn(&str) -> Option<std::ffi::OsString>,
 ) -> [Result<Option<String>, String>; 2] {
@@ -258,7 +262,7 @@ fn gates(
     let harness = named(super::harness::FOLDER);
     [
         super::writers::here(commit, main, files, writers.as_deref()),
-        super::harness::here(commit, main, files, harness.as_deref()),
+        super::harness::here(repo, commit, main, files, harness.as_deref()),
     ]
 }
 
@@ -291,14 +295,18 @@ mod tests {
 
     #[test]
     fn each_gate_reads_the_folder_its_own_word_names_and_no_other() {
-        let head = "19d3faf735635eaed94dbe97c44b0450d4a92668";
+        let repo = crate::tests::scratch("own-gates");
+        std::fs::write(repo.join("w"), "").unwrap();
+        crate::tests::git_in(&repo, &["add", "w"]);
+        let head = crate::tests::commit(&repo, "a");
+        let at = (head.as_str(), head.as_str());
         let moves = |file: &str| vec![file.to_owned()];
         let only = |word: &'static str| {
             move |asked: &str| (asked == word).then(|| "/no/such/folder".into())
         };
         let [writers, harness] = gates(
-            head,
-            "main",
+            &repo,
+            at,
             &moves("harness/a/b.ts"),
             &only("HARNESS_GATE_OUT"),
         );
@@ -310,8 +318,8 @@ mod tests {
              folder alone: {writers:?} {harness:?}"
         );
         let [writers, harness] = gates(
-            head,
-            "main",
+            &repo,
+            at,
             &moves("harness/a/b.ts"),
             &only("WRITERS_GATE_OUT"),
         );
@@ -323,11 +331,12 @@ mod tests {
             "the writers' folder was read as the harness's: {writers:?} {harness:?}"
         );
         let [writers, harness] = gates(
-            head,
-            "main",
+            &repo,
+            at,
             &moves("mycelium/src/main.rs"),
             &only("HARNESS_GATE_OUT"),
         );
+        std::fs::remove_dir_all(&repo).unwrap();
         assert!(
             writers
                 .as_ref()
