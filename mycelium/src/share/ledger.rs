@@ -21,7 +21,6 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::io::{self, Read as _};
-use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -34,6 +33,10 @@ use super::landed::Landed;
 use super::settle::State;
 use super::tree::{Met, Quest, Shared};
 use super::version::Version;
+
+mod stamp;
+
+use stamp::Stamp;
 
 /// One file as this machine last saw it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -1339,35 +1342,6 @@ fn copy_of(ledger: &Ledger) -> Ledger {
     #[cfg(test)]
     COPIED.with(|copied| copied.set(copied.get() + 1));
     ledger.clone()
-}
-
-/// What tells one written ledger from another without reading it: the
-/// file's inode, size and change time. Every ledger is written whole to a
-/// new file and renamed into place, by this process or any other, so a
-/// write gives the path an inode it didn't have just before. Only a
-/// filesystem that hands a freed inode straight back, such as ext4, could
-/// show two writes as one: another process writing the ledger twice
-/// within the tick of the clock it was last read or kept in, the second
-/// given back the inode the first freed and of the length read. This
-/// process keeps what it writes itself as read, so its own writes never
-/// count among the two.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Stamp {
-    device: u64,
-    inode: u64,
-    len: u64,
-    changed: (i64, i64),
-}
-
-impl Stamp {
-    fn of(metadata: &fs::Metadata) -> Self {
-        Self {
-            device: metadata.dev(),
-            inode: metadata.ino(),
-            len: metadata.len(),
-            changed: (metadata.ctime(), metadata.ctime_nsec()),
-        }
-    }
 }
 
 /// The ledgers this process last read or wrote, by path, each with the
