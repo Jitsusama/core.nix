@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The merge gate's cases for how it ends, in a repository of its own
-# made here: 0 with its yes, 1 or 3 with a refusal it chose, and with
-# none of those where it judged nothing, since whatever asked reads
+# made here: 0 with its yes, 1 with a refusal it chose, and with
+# neither where it judged nothing, since whatever asked reads
 # the end as the gate's answer.
 #
 #   merge-gate-ends-test.sh GATE COUNTS
@@ -22,7 +22,6 @@ git add nix
 first=$(commit first)
 git push -q origin HEAD:main
 head=$(commit head)
-pass "${head}"
 
 # Whether the gate, asked with what follows `why`, ended `want` and
 # said `words`.
@@ -39,10 +38,10 @@ ends() {
 # What the gate said when last asked so.
 said_last=""
 
-# Its yes ends 0, of a head and of a main, and so does the naming of
-# its checks.
-ends 0 "holds main and every check a merge waits for passed there" \
-  "the gate's yes to a head ends 0" "${head}"
+# Its yes ends 0, of a head's counts and of a main, and so does the
+# naming of its checks.
+ends 0 "holds main and keeps the counts that only fall" \
+  "the gate's yes of a head's counts ends 0" --lists "${head}"
 pass_as_main "${first}"
 ends 0 "passed every Linux check" "its yes to a main ends 0" --after "${first}"
 ends 0 "checks.x86_64-linux.merge-gate-holds" "naming its checks ends 0" --asks
@@ -51,8 +50,8 @@ ends 0 "checks.x86_64-linux.merge-gate-holds" "naming its checks ends 0" --asks
 # nothing of a commit made here and so refuses, else the account's
 # own, and either way its words name the folder it read.
 mkdir -p "${work}/state/nix-offload/passed"
-cp "${MERGE_GATE_PASSED}/${head}" "${work}/state/nix-offload/passed/${head}"
-unnamed=(0 "passed there, by what ${work}/state/nix-offload/passed keeps. No Mac")
+cp "${MERGE_GATE_PASSED}/${first}" "${work}/state/nix-offload/passed/${first}"
+unnamed=(0 "by what ${work}/state/nix-offload/passed keeps, so a lock")
 if [[ -e /etc/systemd/system/nix-offload-keep.socket ]]; then
   unnamed=(1 "nothing kept in /var/lib/nix-offload-passed says these passed at")
 fi
@@ -61,10 +60,10 @@ unset MERGE_GATE_PASSED
 exec bash "${gate}" "\$@"
 EOF
 XDG_STATE_HOME="${work}/state" gate="${work}/no-folder.sh" ends "${unnamed[@]}" \
-  "with no folder named the gate reads the machine's own, and says which" "${head}"
+  "with no folder named the gate reads the machine's own, and says which" --after "${first}"
 unsaid=${said_last}
 XDG_STATE_HOME="${work}/state" MERGE_GATE_PASSED="" ends "${unnamed[@]}" \
-  "a folder named as nothing is no folder named" "${head}"
+  "a folder named as nothing is no folder named" --after "${first}"
 if [[ ${unsaid}${said_last} == *"MERGE_GATE_PASSED names"* ]]; then
   echo "FAIL a folder not named is said to be named: ${unsaid} ${said_last}" >&2
   failed=1
@@ -73,27 +72,28 @@ fi
 # refusal, since one left named from an earlier carry is read too.
 named="merge-gate: MERGE_GATE_PASSED names ${kept_said}, so every pass is read there"
 named+=" and nowhere else. Unset it where no pass was carried."
-ends 0 "${named}" "a folder named is said to be named, beside a yes" "${head}"
+ends 0 "${named}" "a folder named is said to be named, beside a yes" --after "${first}"
 # It is said to stderr alone, first and on a line of its own, so a yes
 # read from stdout holds none of it, and a gate whose stderr is shut,
 # so can't say it, says its yes all the same.
-heard=$(bash "${gate}" "${head}" 2>&1 > /dev/null) || true
-shown=$(bash "${gate}" "${head}" 2> /dev/null) || true
+heard=$(bash "${gate}" --after "${first}" 2>&1 > /dev/null) || true
+shown=$(bash "${gate}" --after "${first}" 2> /dev/null) || true
 if [[ ${heard%%$'\n'*} != "${named}" || ${shown} == *"MERGE_GATE_PASSED names"* ]]; then
   echo "FAIL a folder named is said first, on a line of stderr's: ${heard} / ${shown}" >&2
   failed=1
 fi
-shut=$(bash "${gate}" "${head}" 2>&-) || shut="ended $?"
-whole="holds main and every check a merge waits for passed there, by what ${kept_said} keeps."
-if [[ ${shut} != "merge-gate: ${head:0:12} ${whole} No Mac"* ]]; then
+shut=$(bash "${gate}" --after "${first}" 2>&-) || shut="ended $?"
+whole="passed every Linux check, those left for main among them, by what ${kept_said} keeps,"
+if [[ ${shut} != "merge-gate: ${first:0:12} is on main's line, and it, with all it held, ${whole} so"* ]]; then
   echo "FAIL the gate's yes opens stdout, folder named, with its stderr shut: ${shut}" >&2
   failed=1
 fi
 mkdir "${work}/no pass"
 MERGE_GATE_PASSED="${work}/no pass" ends 1 "MERGE_GATE_PASSED names ${work}/no\\ pass, so" \
-  "and beside a refusal, its name said so a space in it shows" "${head}"
+  "and beside a refusal, its name said so a space in it shows" --after "${first}"
 # And it is said first: a refusal's own words come on a later line.
-refused=$(MERGE_GATE_PASSED="${work}/no pass" bash "${gate}" "${head}" 2>&1 > /dev/null) || true
+refused=$(MERGE_GATE_PASSED="${work}/no pass" bash "${gate}" --after "${first}" 2>&1 > /dev/null) ||
+  true
 ordered="merge-gate: MERGE_GATE_PASSED names ${work}/no\\ pass, so"
 if [[ ${refused} != "${ordered}"*$'\n'"merge-gate: nothing kept in "* ]]; then
   echo "FAIL a folder named is said ahead of a refusal's words: ${refused}" >&2
@@ -105,7 +105,7 @@ fi
 as_c=$(LC_ALL=C bash -c 'printf %q "$1"' _ "${work}/no pass")
 code=0
 outside=$(cd "${work}/no pass" && GIT_CEILING_DIRECTORIES="${work}" LC_ALL=C \
-  MERGE_GATE_PASSED="${work}/no pass" bash "${gate}" "${head}" 2>&1 > /dev/null) || code=$?
+  MERGE_GATE_PASSED="${work}/no pass" bash "${gate}" --after "${first}" 2>&1 > /dev/null) || code=$?
 gits=$'\n'"fatal: not a git repository"
 named_c="merge-gate: MERGE_GATE_PASSED names ${as_c}, so"
 if ((code != 128)) || [[ ${outside} != "${named_c}"*"${gits}"* ]]; then
@@ -115,45 +115,40 @@ fi
 # And a refusal whose stderr is shut is no yes: it says none, and ends
 # 4, its words unsaid, by no choice of its own.
 code=0
-shut=$(MERGE_GATE_PASSED="${work}/no pass" bash "${gate}" "${head}" 2>&-) || code=$?
-if ((code != 4)) || [[ ${shut} == *"holds main"* ]]; then
+shut=$(MERGE_GATE_PASSED="${work}/no pass" bash "${gate}" --after "${first}" 2>&-) || code=$?
+if ((code != 4)) || [[ ${shut} == *"may take it"* ]]; then
   echo "FAIL a refusal with its stderr shut is no yes: it ended ${code}, saying: ${shut}" >&2
   failed=1
 fi
 # A folder's name is said on one line, however it is spelled, in a
 # yes and in a refusal, so none of it passes for the gate's words.
 MERGE_GATE_PASSED="${work}/no pass" ends 1 "nothing kept in ${work}/no\\ pass says these" \
-  "a refusal says a folder's name with its space marked" "${head}"
+  "a refusal says a folder's name with its space marked" --after "${first}"
 if mkdir "${work}/"$'two\nlines'; then
-  cp "${MERGE_GATE_PASSED}/${head}" "${work}/"$'two\nlines'"/${head}"
-  MERGE_GATE_PASSED="${work}/"$'two\nlines' ends 0 "by what \$'${work}/two\\nlines' keeps. No Mac" \
-    "a yes says a folder's name on one line, though the name holds two" "${head}"
+  cp "${MERGE_GATE_PASSED}/${first}" "${work}/"$'two\nlines'"/${first}"
+  MERGE_GATE_PASSED="${work}/"$'two\nlines' ends 0 "by what \$'${work}/two\\nlines' keeps, so a lock" \
+    "a yes says a folder's name on one line, though the name holds two" --after "${first}"
 else
   echo "FAIL no folder here takes a name of two lines, so a yes naming one is unasked" >&2
   failed=1
 fi
 # A refusal it chose ends 1.
-ends 1 "Name the commit by its whole sha" "a commit not named whole ends 1" "${head:0:12}"
+ends 1 "Name the commit by its whole sha" "a commit not named whole ends 1" --lists "${head:0:12}"
+ends 1 "merge-gate.sh --after SHA, or merge-gate.sh --lists SHA" \
+  "a commit named with no word of what is asked of it ends 1" "${head}"
 ends 1 "isn't on main" "a head asked of as a landing ends 1" --after "${head}"
-ends 1 "both whole" "a passed tip not named whole ends 1" --remade "${head:0:12}" "${head}"
 ends 1 "and no commit" "the checks asked for with a commit ends 1" --asks "${head}"
 # A list left empty names nothing, and that ends 1 too.
 sed '/^after=(/,/^)/{/^  /d;}' "${gate}" > "${work}/emptied.sh"
 gate="${work}/emptied.sh" ends 1 "the gate names no check there" \
   "a list with nothing in it ends 1" --asks --after
-unbuilt=$(commit unbuilt)
-ends 1 "nothing kept in" "a head no check passed at ends 1" "${unbuilt}"
 git checkout -q -b aside "${first}^{commit}"
 git commit -q --allow-empty -m "main moves"
 git push -q origin HEAD:main
-ends 1 "doesn't hold main as it is now" "a head that doesn't hold main ends 1" "${head}"
-# And 3 where all it refuses is that a pass carries.
+ends 1 "doesn't hold main as it is now" "a head that doesn't hold main ends 1" --lists "${head}"
 onto=$(git rev-parse HEAD)
 git checkout -q -b again "${onto}"
 remade=$(commit remade)
-ends 3 "so no pass at it carries" \
-  "a tip that is no line of merges, asked of as one made again, ends 3" \
-  --remade "${head}" "${remade}"
 
 # A git that fails under the gate with an end of its own stops the gate
 # with that end and git's words: 2 is no answer of the gate's.
@@ -179,40 +174,38 @@ fi
 exec "${real_git}" "\$@"
 EOF_GIT
 chmod +x "${work}/failing-git/git"
-pass "${remade}"
 PATH="${work}/failing-git:${PATH}" GIT_ENDS=2 ends 2 "the tree can't be listed" \
-  "a git that ends 2 under the gate stops it with 2 and git's words" "${remade}"
+  "a git that ends 2 under the gate stops it with 2 and git's words" --lists "${remade}"
 
-# One that ends as the gate's own answers do is no answer of the
+# One that ends as the gate's own refusal does is no answer of the
 # gate's: it ends 4, saying it judged nothing, under git's words.
-# Until the change after 7 December 2026 it ended as git did, and the
-# train read a git that ended 1 as the gate's considered no.
 # The gate's scratch folder is made under the folder named here, so a
 # case can see that none is left.
 mkdir "${work}/scratch"
-for as_git in 1 3; do
-  TMPDIR="${work}/scratch" PATH="${work}/failing-git:${PATH}" GIT_ENDS=${as_git} \
-    ends 4 "so it judged nothing" \
-    "a git that ends ${as_git} under the gate is no refusal of the gate's" "${remade}"
-  # In that one run, and above: what failed is read before the gate's
-  # word that something did.
-  above=${said_last%%merge-gate: the gate ended*}
-  if [[ ${above} == "${said_last}" || ${above} != *"the tree can't be listed"* ]]; then
-    echo "FAIL and git's own words stand above the gate's, not: ${said_last}" >&2
-    failed=1
-  fi
-  left=$(ls -A "${work}/scratch")
-  if [[ -n ${left} ]]; then
-    echo "FAIL and the gate's scratch folder is gone after an end it didn't" \
-      "choose, not left as ${left}" >&2
-    failed=1
-  fi
-done
+TMPDIR="${work}/scratch" PATH="${work}/failing-git:${PATH}" GIT_ENDS=1 \
+  ends 4 "so it judged nothing" \
+  "a git that ends 1 under the gate is no refusal of the gate's" --lists "${remade}"
+# In that one run, and above: what failed is read before the gate's
+# word that something did.
+above=${said_last%%merge-gate: the gate ended*}
+if [[ ${above} == "${said_last}" || ${above} != *"the tree can't be listed"* ]]; then
+  echo "FAIL and git's own words stand above the gate's, not: ${said_last}" >&2
+  failed=1
+fi
+left=$(ls -A "${work}/scratch")
+if [[ -n ${left} ]]; then
+  echo "FAIL and the gate's scratch folder is gone after an end it didn't" \
+    "choose, not left as ${left}" >&2
+  failed=1
+fi
 # The same after an end it chose, a head refused once its tree was
 # written out.
-unpassed=$(commit unpassed)
-TMPDIR="${work}/scratch" ends 1 "nothing kept in" \
-  "a head on main no check passed at is refused, its tree written out" "${unpassed}"
+git checkout -q --detach
+git rm -q nix/counts.sh
+unruled=$(commit unruled)
+git checkout -q again
+TMPDIR="${work}/scratch" ends 1 "doesn't keep nix/counts.sh as a file" \
+  "a head that keeps no rule is refused, its tree written out" --lists "${unruled}"
 left=$(ls -A "${work}/scratch")
 if [[ -n ${left} ]]; then
   echo "FAIL and the gate's scratch folder is gone after a refusal, not left" \
@@ -229,7 +222,7 @@ if cmp -s "${gate}" "${work}/cut-short.sh"; then
 fi
 gate="${work}/cut-short.sh" ends 4 "so it judged nothing" \
   "a copy of the gate cut short ends 4, not well" --asks
-# The same read off a pipe, as the train reads main's copy.
+# The same read off a pipe.
 code=0
 said=$(bash -s -- --asks < "${work}/cut-short.sh" 2>&1) || code=$?
 if ((code != 4)) || [[ ${said} != *"so it judged nothing"* ]]; then
@@ -254,8 +247,8 @@ fi
 # said it had ended 0.
 code=0
 said=$(TMPDIR="${work}/scratch" PATH="${work}/failing-git:${PATH}" \
-  bash -c 'GIT_KILLS=$$ exec bash "$@"' killed "${gate}" "${remade}" 2>&1) || code=$?
-if ((code == 0 || code == 1 || code == 3)); then
+  bash -c 'GIT_KILLS=$$ exec bash "$@"' killed "${gate}" --lists "${remade}" 2>&1) || code=$?
+if ((code == 0 || code == 1)); then
   echo "FAIL a gate that is killed ends as no answer of its own: it ended" \
     "${code}, saying: ${said}" >&2
   failed=1
@@ -288,16 +281,16 @@ printf '#!%s\nexit 1\n' "${BASH}" > "${work}/no-rm/rm"
 chmod +x "${work}/no-rm/rm"
 TMPDIR="${work}/unremoved" PATH="${work}/no-rm:${work}/failing-git:${PATH}" GIT_ENDS=1 \
   ends 4 "so it judged nothing" \
-  "an end not chosen is 4 though the scratch folder can't be removed" "${remade}"
+  "an end not chosen is 4 though the scratch folder can't be removed" --lists "${remade}"
 TMPDIR="${work}/unremoved" PATH="${work}/no-rm:${PATH}" \
-  ends 0 "holds main and every check a merge waits for passed there" \
-  "a yes stays a yes though the scratch folder can't be removed" "${remade}"
+  ends 0 "holds main and keeps the counts that only fall" \
+  "a yes stays a yes though the scratch folder can't be removed" --lists "${remade}"
 # A git that can't say whether one commit holds another has said
 # neither yes nor no: until that change its failing was read as a no,
 # and the head told it didn't hold main.
 PATH="${work}/failing-git:${PATH}" GIT_FAILS_AT=--is-ancestor GIT_ENDS=128 \
   ends 4 "git couldn't say whether ${remade:0:12} holds" \
-  "a git that fails asked whether a head holds main is no refusal" "${remade}"
+  "a git that fails asked whether a head holds main is no refusal" --lists "${remade}"
 PATH="${work}/failing-git:${PATH}" GIT_FAILS_AT=--is-ancestor GIT_ENDS=128 \
   ends 4 "holds ${first:0:12}" \
   "nor is one that fails asked whether main holds a landing" --after "${first}"
@@ -311,9 +304,8 @@ GIT_INDEX_FILE="${work}/long-index" git update-index --add \
   --cacheinfo "100644,${blob},${crate_under:+${crate_under}/}${long}"
 tree=$(GIT_INDEX_FILE="${work}/long-index" git write-tree)
 unwritable=$(git commit-tree "${tree}" -p "${remade}" -m "a name too long to write")
-pass "${unwritable}"
 ends 1 "git can't write ${unwritable:0:12}'s tree out" \
-  "a head whose tree can't be written out is refused by the gate itself" "${unwritable}"
+  "a head whose tree can't be written out is refused by the gate itself" --lists "${unwritable}"
 # That is the head's only where main's own tree writes out beside it:
 # a git that can write neither, on a full disk or a scratch folder
 # gone, says nothing of the head. Until the change after 7 December
@@ -322,17 +314,34 @@ ends 1 "git can't write ${unwritable:0:12}'s tree out" \
 for stage in read-tree checkout-index; do
   PATH="${work}/failing-git:${PATH}" GIT_FAILS_AT=${stage} GIT_ENDS=1 \
     ends 4 "nor main's own" \
-    "a git that fails at ${stage} for main's tree too is no refusal of the head" "${remade}"
+    "a git that fails at ${stage} for main's tree too is no refusal of the head" \
+    --lists "${remade}"
 done
 # Nor is a git stopped by a signal as it wrote the head's, though it
 # would write main's.
 PATH="${work}/failing-git:${PATH}" GIT_FAILS_AT=checkout-index GIT_ENDS=137 \
   GIT_FAILS_ONCE="${work}/stopped-once" ends 4 "git was stopped writing" \
-  "a git killed as it wrote the head's tree out is no refusal of the head" "${remade}"
+  "a git killed as it wrote the head's tree out is no refusal of the head" --lists "${remade}"
 # One that fails for the head's alone, by a path of the head's, is.
 rm "${work}/stopped-once"
 PATH="${work}/failing-git:${PATH}" GIT_FAILS_AT=checkout-index GIT_ENDS=1 \
   GIT_FAILS_ONCE="${work}/stopped-once" ends 1 "where it wrote main's own" \
-  "a git that fails for the head's tree alone refuses the head" "${remade}"
+  "a git that fails for the head's tree alone refuses the head" --lists "${remade}"
+
+# A checkout cut short of its history can't say what two commits
+# share, so the gate judges nothing in one, of a head's counts or of
+# a main that landed, and says that asked again as it is the answer
+# is the same.
+git clone -q --depth 1 "file://${work}/origin.git" "${work}/short"
+into "${work}/short"
+for asked in --lists --after; do
+  ends 4 "this checkout holds only part of the history" \
+    "a checkout cut short of its history judges nothing, asked ${asked}" "${asked}" "${remade}"
+  if [[ ${said_last} != *"Asked again as it is, the gate says the same"* ]]; then
+    echo "FAIL and says that asked again as it is the answer is the same: ${said_last}" >&2
+    failed=1
+  fi
+done
+into "${work}/tree"
 
 finish
