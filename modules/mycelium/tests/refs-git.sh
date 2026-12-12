@@ -159,19 +159,24 @@ asked refs/library/main
 [ "$calls" -eq 0 ] || fail "a read inside the wait asked git"
 [ -z "$said" ] || fail "a read inside the wait said something"
 
-# Another repository of the machine's is read while that wait stands,
-# and reading it well leaves the wait; one failing waits on its own.
+# Another repository read in the same folder, as a host of two programs
+# would be, is read while that wait stands, and reading it well leaves
+# the wait; one failing waits on its own and moves no other's.
 library=$url
 url=https://git.example/someone/archive.git
 asked refs/archive/main
 [ "$ended" -eq 0 ] || fail "another repository was held by the library's wait: $ended"
 [ "$calls" -eq 1 ] || fail "another repository wasn't asked inside the library's wait"
 [ -e "$waits" ] || fail "another repository's good read ended the library's wait"
-read -r before _ <"$waits"
+now=$(date +%s)
+printf '480 %s\n' $((now + 400)) >"$waits"
 standin "" 128
 asked refs/archive/main
+[ "$ended" -eq 75 ] || fail "another repository's failed read ended $ended, not 75"
+[[ $why == *"archive.git"*"asked again in 120 s"* ]] ||
+	fail "another repository's failure didn't wait on its own: $why"
 read -r pause _ <"$waits"
-[ "$pause" -eq "$before" ] || fail "another repository's failure moved the library's wait"
+[ "$pause" -eq 480 ] || fail "another repository's failure moved the library's wait to $pause s"
 url=$library
 
 # Each failure after a wait doubles it, to ten minutes at most.
