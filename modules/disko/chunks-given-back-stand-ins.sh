@@ -52,7 +52,8 @@ real_timeout=$(command -v timeout)
 cat >"$work/bin/btrfs" <<EOF
 #!$BASH
 set -euo pipefail
-if [ "\$*" = "filesystem usage -b /" ]; then
+at=\$(cat "$work/at")
+if [ "\$*" = "filesystem usage -b \$at" ]; then
   if [ -s "$work/garbled" ]; then
     exit 1
   fi
@@ -73,7 +74,7 @@ if [ "\$*" = "filesystem usage -b /" ]; then
   fi
   exit 0
 fi
-if [ "\$#" -ne 4 ] || [ "\$1 \$2" != "balance start" ] || [ "\$4" != / ] \
+if [ "\$#" -ne 4 ] || [ "\$1 \$2" != "balance start" ] || [ "\$4" != "\$at" ] \
   || ! [[ \$3 =~ ^-[dm]usage=[0-9]+,limit=[0-9]+$ ]]; then
   echo "the stand-in for btrfs was asked: \$*" >&2
   exit 99
@@ -173,6 +174,29 @@ lasts() {
   if [ "\$ended" -eq 0 ]; then
     echo "\$step" >>"$work/outlived"
     exit 0
+  fi
+  # Where a case says so, the step is slow to die: signalled, it
+  # stays until the case lets it go, and notes itself as never let go
+  # where half a minute passes first, so a script that waits for a
+  # step it shouldn't fails its case and hangs nothing.
+  if [ -e "$work/dies-slowly" ]; then
+    asked=0
+    until [ -e "$work/let-die" ]; do
+      asked=\$((asked + 1))
+      if [ "\$asked" -gt 600 ]; then
+        echo "\$step" >>"$work/unreleased"
+        break
+      fi
+      "$real_sleep" 0.05
+    done
+  fi
+  # Where a case says so, the step writes as much again once it is
+  # signalled, a moment on, as one that ends the chunk it was moving
+  # does, and only then is noted as ended.
+  if [ -e "$work/writes-on" ]; then
+    "$real_sleep" 0.2
+    awk '{ \$7 += 2301952; print }' "\$written" >"\$written.new"
+    mv "\$written.new" "\$written"
   fi
   echo "\$step" >>"$work/ended"
   echo \$((\$(cat "\$room") + sign * \$1)) >"\$room"
@@ -442,10 +466,12 @@ disk() {
   rm -f "$work/real-timeout" "$work/begun" "$work/takes" "$work/goes"
   rm -f "$work/overrun" "$work/misplaced" "$work/garbles" "$work/took"
   rm -f "$work/step-garbles" "$work/frees" "$work/came-again" "$work/goes-unread"
-  rm -f "$work/step-breaks"
+  rm -f "$work/step-breaks" "$work/writes-on"
+  rm -f "$work/dies-slowly" "$work/let-die" "$work/unreleased"
   rm -rf "$work/run" "$work/kept" "$work/tmp"
   mkdir -p "$work/run/1000" "$work/kept" "$work/tmp"
   echo 0 >"$work/stays"
+  echo / >"$work/at"
   : >"$work/ended"
   echo $(($1 * gib)) >"$work/size"
   echo $(($2 * gib)) >"$work/free"
@@ -562,6 +588,8 @@ $work/tmp:" ]; then
 
 # Runs the script at CLOCK (03:00:00 unless given), on a night whose
 # 06:00 is SHIFT seconds off the clock face's, and notes how it ended.
+# It is given the mount AT names, / unless one is, and the stand-in
+# for btrfs answers for that one alone.
 # It runs with the folder its unit names for the word of a short
 # night, or by hand with none named where STATELESS says so. What it
 # says goes to no journal, and it is told of none, unless JOURNAL says
@@ -571,7 +599,9 @@ $work/tmp:" ]; then
 # a unit's terminal inherits one.
 give() {
   local status=0 journal=(-u JOURNAL_STREAM) folder=(-u CHUNKS_GIVEN_BACK_STATE) stream
+  local but_mount=$((${#as_given[@]} - 1))
   : >"$work/err"
+  printf '%s\n' "${AT:-/}" >"$work/at"
   if [ "${JOURNAL:-}" = own ]; then
     stream=$(stat -c %d:%i "$work/err")
     journal=("JOURNAL_STREAM=$stream")
@@ -583,7 +613,8 @@ give() {
   fi
   echo "${CLOCK:-03:00:00}" >"$work/clock"
   echo "${SHIFT:-0}" >"$work/shift"
-  env "${journal[@]}" "${folder[@]}" "${as_given[@]}" >"$work/out" 2>"$work/err" || status=$?
+  env "${journal[@]}" "${folder[@]}" "${as_given[@]:0:but_mount}" "${AT:-/}" \
+    >"$work/out" 2>"$work/err" || status=$?
   echo "$status" >"$work/status"
   expect_nothing_kept
   if [ -e "$work/overrun" ]; then
@@ -596,9 +627,14 @@ give() {
 # Runs the script by night as give does, and ends it by the signal a
 # unit stopped sends once its first step is under way, noting how it
 # ended. Both waits ask twenty times a second, a minute at most: the
-# step's start and its noted end each come in their own time.
+# step's start and its noted end each come in their own time. A step
+# slow to die is let go by what its case names: "left", once the
+# script has ended; "forgotten", once the word of the night before
+# is gone, with the script still there; and "hurried", once the
+# script has ended after that and a second signal, sent until it ends
+# since one before its wait ends none. Let go late, it is noted so.
 give_ended() {
-  local script status=0 asked=0
+  local script status=0 asked=0 slow="" running
   echo 03:00:00 >"$work/clock"
   echo 0 >"$work/shift"
   env -u JOURNAL_STREAM CHUNKS_GIVEN_BACK_STATE="$work/state" "${as_given[@]}" \
@@ -613,7 +649,37 @@ give_ended() {
     "$real_sleep" 0.05
   done
   kill -TERM "$script"
+  slow=$(cat "$work/dies-slowly" 2>/dev/null) || true
+  if [ "$slow" = forgotten ] || [ "$slow" = hurried ]; then
+    asked=0
+    until [ ! -e "$work/state/short" ]; do
+      asked=$((asked + 1))
+      if [ "$asked" -gt 600 ]; then
+        echo "the word stayed" >>"$work/unreleased"
+        break
+      fi
+      "$real_sleep" 0.05
+    done
+  fi
+  if [ "$slow" = hurried ]; then
+    asked=0
+    while :; do
+      running=$(jobs -pr)
+      if [ -z "$running" ]; then
+        break
+      fi
+      kill -TERM "$script" 2>/dev/null || true
+      asked=$((asked + 1))
+      if [ "$asked" -gt 600 ]; then
+        echo "the script stayed" >>"$work/unreleased"
+        break
+      fi
+      "$real_sleep" 0.05
+    done
+  fi
+  [ "$slow" != forgotten ] || : >"$work/let-die"
   wait "$script" || status=$?
+  : >"$work/let-die"
   asked=0
   until [ -s "$work/ended" ] || [ "$asked" -gt 1200 ]; do
     asked=$((asked + 1))
@@ -630,6 +696,17 @@ expect() {
   if [ "$steps" != "$1" ] || [ "$status" != "$2" ]; then
     echo "$3, but the steps run were '$steps' and it ended $status, not '$1' and $2"
     cat "$work/err"
+    exit 1
+  fi
+}
+
+# A step slow to die was let go by its case, in the case's time.
+expect_released() {
+  local late
+  if [ -e "$work/unreleased" ]; then
+    late=$(tr '\n' ' ' <"$work/unreleased")
+    echo "$1, but the step was let go late: $late"
+    cat "$work/out" "$work/err"
     exit 1
   fi
 }
