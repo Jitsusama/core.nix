@@ -294,12 +294,12 @@ pub(super) fn judged(
             .and_then(fragment_named)
             .or_else(|| field(block, "ExecStart").and_then(named))
             .and_then(|path| resolved(&path));
-        // A unit file that names a program says whether its starter is
-        // given a key: what a drop-in has systemd show can't give it one.
-        let state = match text.as_deref() {
-            Some(text) if fragment_words(text).is_some() => fragment_state(text),
-            _ => field(block, "ExecStart").and_then(named_state),
-        };
+        // A unit file that gives its starter no key is read on to what
+        // systemd shows, since a drop-in that gives one is what starts.
+        let state = text
+            .as_deref()
+            .and_then(fragment_state)
+            .or_else(|| field(block, "ExecStart").and_then(named_state));
         let pid = field(block, "MainPID")
             .and_then(|pid| pid.parse::<u32>().ok())
             .filter(|&pid| pid != 0);
@@ -398,7 +398,9 @@ fn named_state(exec: &str) -> Option<String> {
 /// mycelium's `starts-its-link.sh` says, so it goes by no link: a node
 /// of its that still runs the link's build is one a restart mends, and
 /// no take. No key is `''` in a unit file, nothing at all as systemd
-/// shows an empty word, so the `--` after it, and no word there.
+/// shows an empty word, so the `--` after it, and no word there. Keys
+/// beside no first key aren't read for: the module that lays the unit
+/// refuses them.
 fn starter_state<'a>(path: &str, mut args: impl Iterator<Item = &'a str>) -> Option<String> {
     if !BUILD_STARTERS.contains(&path.rsplit('/').next().unwrap_or(path)) {
         return None;

@@ -19,10 +19,10 @@
 //! Joel ruled it". A date anywhere else dates something else, as a
 //! deadline, the hour a rule was broken, or when a cell told him, and a
 //! quote with no date may be the claimer's own words for the rule. A claim
-//! inside quotes, guillemets or backticks, in a fenced block or on a
-//! line quoted with `>`, is words about a claim, not one. Each claim in a message is
-//! judged, so one backed claim hides no other. A claim is read as its
-//! reader sees it, so neither a line break inside its sentence nor
+//! inside quotes, guillemets or backticks, in a fenced block or on a line
+//! quoted with `>`, is words about a claim, not one. Each claim in a
+//! message is judged, so one backed claim hides no other. A claim is read
+//! as its reader sees it, so neither a line break inside its sentence nor
 //! spacing of another width, as two spaces or a no-break one, hides it.
 //!
 //! A question, as "Is this Joel's rule?", or a sentence opening on a
@@ -504,7 +504,7 @@ const fn unseen(c: char) -> bool {
 pub fn quoted(said: &str) -> String {
     format!(
         "\"{}\"",
-        said.replace(['"', '`', '\u{201c}', '\u{201d}'], "'")
+        said.replace(['"', '`', '\u{201c}', '\u{201d}', '«', '»'], "'")
     )
 }
 
@@ -998,9 +998,11 @@ fn uncarded(text: &str) -> String {
 /// `text` with its bold and italic marks taken out, and every span in
 /// double quotes, guillemets or backticks put by its quotes around three
 /// dots, so no claim inside one is read and no stop inside one ends a
-/// sentence. A
-/// quote left open is put back as written, since a stray quote mark would
-/// otherwise hide every claim after it. On a line that opens as a JSON
+/// sentence. A quote left open is put back as written, since a stray
+/// quote mark would otherwise hide every claim after it; one in
+/// guillemets is left open at its line's end, since a guillemet opens
+/// with a blank after it and a stray one would otherwise pair with a
+/// closing one lines below. On a line that opens as a JSON
 /// object, as a ledger line passed on, a double quote or backslash after
 /// a backslash in a double-quoted span is the span's text and doesn't
 /// close it, so a claim quoted inside the line stays quoted. Anywhere else
@@ -1015,8 +1017,8 @@ fn unquoted(text: &str) -> String {
     let mut chars = text.char_indices().peekable();
     while let Some((at, c)) = chars.next() {
         if c == '\n' {
-            if in_json && let Some((opened, _, quote)) = open.take_if(|(opened, ..)| *opened == '"')
-            {
+            let cut = |opened: char| opened == '«' || (in_json && opened == '"');
+            if let Some((opened, _, quote)) = open.take_if(|(opened, ..)| cut(*opened)) {
                 plain.push(opened);
                 plain.push_str(&quote);
             }

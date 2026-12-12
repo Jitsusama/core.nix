@@ -320,17 +320,9 @@ fn a_node_running_the_build_its_link_names_reads_as_taken() {
     assert_eq!(
         read,
         vec![
-            Service {
-                unit: "mycelium.service".to_owned(),
-                runs: Runs::Taken,
-                taken: Some(TOOK.to_owned()),
-            },
+            took("mycelium.service"),
             service("mycelium-other.service", Runs::Another),
-            Service {
-                unit: "mycelium-leads.service".to_owned(),
-                runs: Runs::Taken,
-                taken: Some(TOOK.to_owned()),
-            },
+            took("mycelium-leads.service"),
             service("x.service", Runs::Another),
         ],
         "a node running its link's build, or the build its program ends in, past a \
@@ -353,9 +345,10 @@ fn a_node_given_no_key_running_its_links_build_isnt_a_take() {
     // starts the unit's own build whatever its link names. A node still
     // running the link's build is one a restart mends, so it runs another
     // build and its link is never asked. The first unit's file gives no
-    // key, whatever a drop-in has systemd show; the next two have no file
-    // and give none, as `''` and as systemd shows an empty word, nothing
-    // between two spaces; the last gives a key, and is a take.
+    // key, and nor do the next two with no file, as `''` and as systemd
+    // shows an empty word, nothing between two spaces. The last two are
+    // given one, by a drop-in over a file that gives none, which is what
+    // systemd starts, and by systemd's words alone: each is a take.
     let shows = |unit: &str, keys: &str| {
         format!(
             "Id={unit}\nMainPID=41\nExecStart={{ path={STARTS}/bin/starts-its-link ; \
@@ -364,19 +357,23 @@ fn a_node_given_no_key_running_its_links_build_isnt_a_take() {
         )
     };
     let blocks = [
-        shows("mycelium.service", KEY),
+        shows("mycelium.service", ""),
         shows("mycelium-quoted.service", "''"),
         shows("mycelium-shown.service", ""),
+        shows("mycelium-dropped.service", KEY),
         shows("mycelium-keyed.service", KEY),
     ]
     .join("\n\n");
     let fragment = |path: &str| {
-        (path == "/u/mycelium.service").then(|| {
-            format!(
-                "[Service]\nExecStart={STARTS}/bin/starts-its-link \
-                 %S/mycelium-mycelium.service {BUMPED} '' -- node\n"
-            )
-        })
+        let unit = path.strip_prefix("/u/")?;
+        ["mycelium.service", "mycelium-dropped.service"]
+            .contains(&unit)
+            .then(|| {
+                format!(
+                    "[Service]\nExecStart={STARTS}/bin/starts-its-link %S/mycelium-{unit} \
+                     {BUMPED} '' -- node\n"
+                )
+            })
     };
     let closure = |root: &str| Some(BTreeSet::from([root.to_owned()]));
     let asked = std::cell::RefCell::new(Vec::new());
@@ -394,22 +391,23 @@ fn a_node_given_no_key_running_its_links_build_isnt_a_take() {
             service("mycelium.service", Runs::Another),
             service("mycelium-quoted.service", Runs::Another),
             service("mycelium-shown.service", Runs::Another),
-            Service {
-                unit: "mycelium-keyed.service".to_owned(),
-                runs: Runs::Taken,
-                taken: Some(TOOK.to_owned()),
-            },
+            took("mycelium-dropped.service"),
+            took("mycelium-keyed.service"),
         ],
         "a node given no key that still runs its link's build was read as a take, which \
          a restart ends, or one given a key wasn't"
     );
     assert_eq!(
         *asked.borrow(),
-        vec!["%S/mycelium-mycelium-keyed.service".to_owned()],
+        vec![
+            "%S/mycelium-mycelium-dropped.service".to_owned(),
+            "%S/mycelium-mycelium-keyed.service".to_owned()
+        ],
         "the link of a starter given no key was read, or a keyed one's wasn't"
     );
 }
 
+/// The service `unit` running the build it took, `TOOK`.
 fn took(unit: &str) -> Service {
     Service {
         unit: unit.to_owned(),
