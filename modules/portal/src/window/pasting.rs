@@ -37,12 +37,29 @@ const NOTHING: &str = "nothing pasted";
 /// editor names the clipboard by.
 const EMPTY: &str = "E353: Nothing in register +";
 
-/// Has the window told what a read of the clipboard held. A window
-/// that has closed hears nothing more.
-pub(super) fn pasted(tell: &Sender<Told>) -> impl Fn(Read) + Send + 'static {
-    let tell = tell.clone();
-    move |read| {
-        let _ = tell.send(Told::Pasted(read));
+/// How a window reads the clipboard of the desktop it runs on.
+pub(super) struct Clipboard {
+    /// The program that reads it, or none where this portal runs
+    /// on no desktop whose clipboard it can read (clipboard.rs).
+    pub(super) with: Option<&'static str>,
+    /// Where a read of it is asked, on a thread that waits on the
+    /// program in the window's place.
+    pub(super) asks: Sender<clipboard::Ask>,
+}
+
+impl Clipboard {
+    /// The clipboard here, read on a thread that has the window
+    /// told what each read held. A window that has closed hears
+    /// nothing more.
+    pub(super) fn telling(tell: &Sender<Told>) -> Self {
+        let tell = tell.clone();
+        let pasted = move |read| {
+            let _ = tell.send(Told::Pasted(read));
+        };
+        Self {
+            with: clipboard::here(|name| std::env::var(name).ok()),
+            asks: clipboard::reading(pasted),
+        }
     }
 }
 
@@ -67,13 +84,13 @@ impl<Out: Write> Window<Out> {
         let Does::Pastes { sent, pressed } = does else {
             return Some(does);
         };
-        // A record shown in the cell's place takes nothing pasted.
-        let reads = self.clipboard.filter(|_| !self.shows_a_record());
+        let reads = self.clipboard.with;
         let Some(with) = reads.filter(|_| self.runs_afar().is_some()) else {
             return Some(Does::Send(sent));
         };
         let address = self.cell.address.clone();
-        if pressed && self.copied.send(clipboard::Ask { with, address }).is_err() {
+        let ask = clipboard::Ask { with, address };
+        if pressed && self.clipboard.asks.send(ask).is_err() {
             // A thread that has gone reads nothing.
             let why = "the thread that reads the clipboard has gone".to_owned();
             self.modes.note = Some(vec![NOTHING.to_owned(), why]);
@@ -85,10 +102,11 @@ impl<Out: Write> Window<Out> {
     /// Ctrl+V over it: words, as a paste. A picture, nothing at
     /// all, or a clipboard that couldn't be read is said on the row
     /// under the bar, and so is a read that came back once another
-    /// cell was shown, which is pasted nowhere: it was meant for
-    /// the cell he pressed over.
+    /// cell was shown, or this one's record, which is pasted
+    /// nowhere: it was meant for the cell he pressed over, and what
+    /// he can't see isn't typed into.
     pub(super) fn pasted(&mut self, read: Read) {
-        let moved = read.address != self.cell.address || self.shows_a_record();
+        let moved = read.address != self.cell.address || self.reads_a_record();
         let why = match read.held {
             _ if moved => format!("{} is no longer the cell shown", read.address),
             Ok(Held::Words(words)) => {

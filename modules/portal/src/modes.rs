@@ -2164,6 +2164,12 @@ mod tests {
         let other = key(KeyCode::Char('b'), KeyModifiers::CONTROL);
         let did = modes.take(&other, TermMode::empty(), now);
         assert_eq!(did, [Does::Send(vec![0x02])]);
+        let both = key(
+            KeyCode::Char('v'),
+            KeyModifiers::CONTROL | KeyModifiers::ALT,
+        );
+        let did = modes.take(&both, TermMode::empty(), now);
+        assert!(matches!(did[..], [Does::Send(_)]), "with Alt: {did:?}");
         let did = modes.take(&letter('v'), TermMode::empty(), now);
         assert_eq!(did, [Does::Send(b"v".to_vec())]);
         assert_eq!(modes.mode, Mode::Cell, "the keys left the cell");

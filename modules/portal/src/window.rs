@@ -386,13 +386,9 @@ pub struct Window<Out: Write> {
     /// Where a page to open is sent, on a thread that waits on the
     /// opener in the window's place.
     browses: Sender<Open>,
-    /// The program that reads the clipboard of the desktop this
-    /// portal runs on, or none where it runs on none it can read
-    /// (clipboard.rs).
-    clipboard: Option<&'static str>,
-    /// Where a read of that clipboard is asked, on a thread that
-    /// waits on it in the window's place.
-    copied: Sender<clipboard::Ask>,
+    /// How the clipboard of the desktop this portal runs on is
+    /// read, for Ctrl+V over a cell on another machine.
+    clipboard: pasting::Clipboard,
     /// Where what tells a session he saw its look is sent, on a
     /// thread that waits on the node in the window's place.
     lowers: Sender<Tell>,
@@ -519,7 +515,6 @@ impl<Out: Write> Window<Out> {
         let closing = reach::closing(opens.reach.clone(), answers(&tell));
         let reopening = reach::reopening(answers(&tell));
         let browses = opener::opening(pointed(&tell, Pointed::Page));
-        let copied = clipboard::reading(pasting::pasted(&tell));
         let lowers = answer::telling(opens.reach.node.clone(), pointed(&tell, Pointed::Seen));
         let sprouting = reach::sprouting(opens.reach, answers(&tell));
         let order = Order::of(&opens.held, opens.waits.clone());
@@ -545,6 +540,7 @@ impl<Out: Write> Window<Out> {
             lapsed: Vec::new(),
             journal: Journal::default(),
             join: 0,
+            clipboard: pasting::Clipboard::telling(&tell),
             tell,
             asks,
             looks,
@@ -582,8 +578,6 @@ impl<Out: Write> Window<Out> {
             recorded,
             opener: opener::here(|name| std::env::var(name).ok()),
             browses,
-            clipboard: clipboard::here(|name| std::env::var(name).ok()),
-            copied,
             lowers,
             lowering: Vec::new(),
         };
@@ -1781,9 +1775,9 @@ mod tests {
         window.opener = None;
         // Nor does one read a clipboard: what a window would ask of
         // it is read here, once a test says it runs on a desk.
-        let (copies, copied) = mpsc::channel();
-        window.copied = copies;
-        window.clipboard = None;
+        let (reads, copied) = mpsc::channel();
+        window.clipboard.asks = reads;
+        window.clipboard.with = None;
         let (lowers, lowered) = mpsc::channel();
         window.lowers = lowers;
         window.clock = || NOW;
@@ -13840,7 +13834,7 @@ mod tests {
             "machine": "kes\u{1b}trel\n"});
         let heard = Told::Node(Heard::Answer(json!({"changed": [session]})));
         opened.window.hear(heard).expect("it hears");
-        opened.window.clipboard = Some("reads-it");
+        opened.window.clipboard.with = Some("reads-it");
     }
 
     /// Ctrl+V as the window's terminal says it, pressed, held on
@@ -13888,7 +13882,7 @@ mod tests {
         assert_eq!(opened.window.modes.note, None, "a key taken said something");
         // Through ssh, or on no desk, there is none to read and the
         // key is the cell's, as it is over a cell on this machine.
-        opened.window.clipboard = None;
+        opened.window.clipboard.with = None;
         ctrl_v(&mut opened, KeyEventKind::Press);
         opened.type_in("x");
         let (rows, _) = opened.until("170");
@@ -13907,7 +13901,7 @@ mod tests {
         opened.gives();
         // A desk with a clipboard, and a session the node says
         // runs here.
-        opened.window.clipboard = Some("reads-it");
+        opened.window.clipboard.with = Some("reads-it");
         let session = json!({"key": "session:s1", "kind": "session", "here": true});
         let heard = Told::Node(Heard::Answer(json!({"changed": [session]})));
         opened.window.hear(heard).expect("it hears");
@@ -13967,11 +13961,34 @@ mod tests {
         );
         // A thread that has gone is said, since it reads nothing.
         let (gone, _) = mpsc::channel();
-        opened.window.copied = gone;
+        opened.window.clipboard.asks = gone;
         ctrl_v(&mut opened, KeyEventKind::Press);
         let gone = "the thread that reads the clipboard has gone";
         notes(&opened, &["nothing pasted", gone]);
         // None of it reached the cell, which still waits on a line.
+        opened.type_in("kept");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        opened.until("got [kept]");
+    }
+
+    #[test]
+    fn words_read_once_the_cell_s_record_is_what_he_reads_are_pasted_nowhere() {
+        let cell = "echo the gate; read -r a; echo got [$a]; sleep 30";
+        let mut opened = recorded_by(cell, "echo all said in $1; sleep 30");
+        runs_afar_from_a_desk(&mut opened);
+        // He pressed Ctrl+V over the cell, took the keys and asked
+        // for its record before the clipboard answered: what he
+        // can't see isn't typed into.
+        records(&mut opened);
+        let words = clipboard::Held::Words("stray\n".to_owned());
+        held_for(&mut opened, "GATE01", Ok(words));
+        notes(
+            &opened,
+            &["nothing pasted", "GATE01 is no longer the cell shown"],
+        );
+        runs(&mut opened, "q");
+        back_at_the_gate(&mut opened, ":q");
+        opened.gives();
         opened.type_in("kept");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);
         opened.until("got [kept]");

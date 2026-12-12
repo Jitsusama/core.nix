@@ -504,12 +504,6 @@ impl<Out: Write> Window<Out> {
         shown.is_some_and(|shown| shown.cell == self.join) && self.modes.mode != Mode::Cell
     }
 
-    /// Whether a record stands in a cell's place now, whoever has
-    /// the keys: what is pasted then is for no cell he can see.
-    pub(super) fn shows_a_record(&self) -> bool {
-        self.recorded.shown.is_some()
-    }
-
     /// What the line says of the record shown, while it says nothing
     /// else: that it is one, and what goes back.
     pub(super) fn record_says(&self) -> Option<&[String]> {
