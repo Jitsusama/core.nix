@@ -568,6 +568,10 @@ areas sharing one would hide one from a reader:
   wait ends last, a session's own in its own carry's words, and a
   look nobody ordered, the person's, or one of sessions below their
   count is answered as with nothing counted.
+  `came_back_paced/among.rs` holds whom a look of several names:
+  in its own carry's words where the asker's own wait ends last
+  and an order's where another's does, and of two whose waits end
+  at one minute the one whose id sorts last.
   `came_back_paced/told.rs` holds which sessions that look passes
   over: one the node told a carry since the carries it noted of it
   began, and none whose told carry itself came back, while a new

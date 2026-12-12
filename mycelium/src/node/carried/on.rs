@@ -76,9 +76,10 @@ impl<S: Store> Shared<S> {
     /// is refused with ([`paced::refusal`]), or its own carry's
     /// where the asker's start counts toward that session. Of
     /// several such it names the one whose wait ends last, so an
-    /// asker told a minute asks at it and is let for every one. A
-    /// command orders a quest's sessions one after another, each
-    /// asked the count as it is ordered
+    /// asker told a minute asks at it and is let for every one;
+    /// of those whose waits end at one minute, the one whose id
+    /// sorts last. A command orders a quest's sessions one after
+    /// another, each asked the count as it is ordered
     /// ([`Self::ordered_carried_on`]), so until the look asked it
     /// too, one at its count ordered after one below its own left
     /// those before it told and carried without it. The look is
@@ -87,7 +88,8 @@ impl<S: Store> Shared<S> {
     /// carry noted between the look and an order is seen by that
     /// order alone. The person's look is asked nothing, as the
     /// person's carry is, and who asks is judged only where a
-    /// session is at its count.
+    /// session is at its count: where that judging fails, the look
+    /// is refused in the judging's words.
     ///
     /// A session this node told a carry that no return noted of it
     /// is of ([`told_since_noted`]) is passed over: its order was
