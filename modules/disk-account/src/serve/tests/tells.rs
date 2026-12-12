@@ -491,24 +491,31 @@ fn a_read_that_failed_is_told_by_its_kind_and_not_in_the_guards_words() {
 /// depth, which its suite holds to what the command says.
 const ANSWERED: &str = include_str!("../../../../disk-guard/tests/guard/account_fields.txt");
 
-/// Each field `how` tells, beneath `at`, as the guard's list spells one.
+/// Each field `how` tells, beneath `at`, as the guard's list spells
+/// one and marks how it's told.
 fn named(how: &told::Told, at: &str, into: &mut Vec<String>) {
-    match how {
+    let mark = match how {
         told::Told::Fields(fields) => {
             for (name, how) in *fields {
                 let dot = if at.is_empty() { "" } else { "." };
                 named(how, &format!("{at}{dot}{name}"), into);
             }
+            return;
         }
-        told::Told::Each(how) => named(how, &format!("{at}[]"), into),
-        _ => into.push(at.to_owned()),
-    }
+        told::Told::Each(how) => return named(how, &format!("{at}[]"), into),
+        told::Told::Figure => "",
+        told::Told::Word => " word",
+        told::Told::Count => " count",
+        told::Told::Whether => " whether",
+    };
+    into.push(format!("{at}{mark}"));
 }
 
 // The table follows the guard's answer through one list both suites
 // read: the guard's fails when its command answers a field the list
-// doesn't name, at any depth, and this one until the table tells each
-// field the list names and none it marks as left out.
+// doesn't name, at any depth, or says one in another shape than its
+// mark there allows, and this one until the table tells each field the
+// list names as the list marks it, and none it marks as left out.
 #[test]
 fn each_field_the_command_answers_is_told_or_named_as_left_out() {
     let mut tells = Vec::new();
@@ -519,11 +526,12 @@ fn each_field_the_command_answers_is_told_or_named_as_left_out() {
             .lines()
             .filter(|line| !line.starts_with('#') && !line.is_empty())
     };
-    let mut listed: Vec<&str> = lines().filter(|line| !line.contains(' ')).collect();
+    let mut listed: Vec<&str> = lines().filter(|line| !line.ends_with(" untold")).collect();
     listed.sort_unstable();
     assert_eq!(
         tells, listed,
-        "what the table tells isn't each field the guard's list names as told"
+        "what the table tells, and how, isn't each field the guard's list names as told \
+         with its mark"
     );
     let untold: Vec<&str> = lines()
         .filter_map(|line| line.strip_suffix(" untold"))

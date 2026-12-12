@@ -58,7 +58,11 @@ nothing and clears nothing.
   names how it's told, and one added at any depth fails a case until
   then: the guard's suite holds its answer to one list of fields
   (`modules/disk-guard/tests/guard/account_fields.txt`), and this
-  suite holds the table to that list.
+  suite holds the table to that list. The list marks how each field
+  is told, so the table's kind for a field is held to the mark, and
+  the guard's own answer to what a field so marked may say. A case
+  names the answer's schema: a move of it fails here until the table
+  is read against what each field means under the new one.
 - **Which disks:** each mount named after the socket, or `/` alone. A
   mount is `/` or one the kernel lists (`/proc/self/mountinfo`), and
   the key is the kernel's spelling of it. A folder within a mount is
