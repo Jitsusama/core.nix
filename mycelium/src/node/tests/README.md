@@ -657,7 +657,10 @@ areas sharing one would hide one from a reader:
   with the whole minute the limits said there is room; a look
   before then asks nothing and tells nobody; the look at it brings
   the session back and asks it to go on; and one paced again as it
-  is asked is kept owed again and told to nobody twice.
+  is asked is kept owed again and told to nobody twice, as is one
+  the person's stop refuses as it is asked. What whoever ordered
+  the carry is told of a return the limits paced, and of one the
+  stop held, is held whole.
 - `back_listed.rs`: where a session its node still lists comes
   back after its carry failed. A carry's line kept before it kept
   the folder its session ran in names none, so the start that
