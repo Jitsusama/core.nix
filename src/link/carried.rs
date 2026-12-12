@@ -2219,8 +2219,6 @@ mod tests {
     /// A bare reopening of `s-gone`, asked of no machine in particular.
     fn reopening() -> Start {
         Start {
-            title: None,
-            owner: None,
             work: crate::placement::Work {
                 needs: Vec::new(),
                 prefers: Vec::new(),
@@ -2229,17 +2227,8 @@ mod tests {
                 lasts: None,
                 fence: None,
             },
-            folder: None,
-            strict: false,
             command: vec!["pi".to_owned(), "--session".to_owned(), "s-gone".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..super::super::tests::makers::bare_start()
         }
     }
 

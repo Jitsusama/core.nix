@@ -1,0 +1,34 @@
+//! What the link's tests make over and over, kept once: its own
+//! tests and those of the files beside it write a case over these.
+
+use super::*;
+use crate::placement::Work;
+
+/// A start that says nothing: no need, folder, command or word of
+/// its own. A case of the link's writes over it only what it is
+/// about (`..bare_start()`), so a word a start gains is said here once.
+pub(in crate::link) fn bare_start() -> Start {
+    Start {
+        work: Work {
+            needs: Vec::new(),
+            prefers: Vec::new(),
+            tolerates: Vec::new(),
+            may_wait: false,
+            lasts: None,
+            fence: None,
+        },
+        folder: None,
+        strict: false,
+        command: Vec::new(),
+        may_cost: false,
+        carries: false,
+        none_joined: false.into(),
+        once: None,
+        title: None,
+        owner: None,
+        zone: None,
+        made_by: None,
+        asked: None,
+        starter: None,
+    }
+}

@@ -17,20 +17,10 @@ use crate::declared::Kind;
 /// A start of `command` asked here, for skiff, in `dir`'s harbour.
 fn asked_here(dir: &Path, command: &[&str]) -> Start {
     Start {
-        title: None,
-        owner: None,
         work: work(vec![Need::Machine("skiff".to_owned())]),
         folder: Some(dir.join("harbour")),
-        strict: false,
         command: command.iter().map(|word| (*word).to_owned()).collect(),
-        may_cost: false,
-        carries: false,
-        none_joined: false.into(),
-        once: None,
-        zone: None,
-        made_by: None,
-        asked: None,
-        starter: None,
+        ..bare_start()
     }
 }
 

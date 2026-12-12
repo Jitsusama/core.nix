@@ -9845,6 +9845,7 @@ mod tests {
     mod here_mark;
     mod holds_before;
     mod judged_alike;
+    pub(super) mod makers;
     mod node_away;
     mod nodes_own;
     mod other_words_narrowed;
@@ -22259,8 +22260,6 @@ mod tests {
     #[test]
     fn a_reopening_is_asked_only_of_an_end_whose_node_judges_one() {
         let start = || Start {
-            title: None,
-            owner: None,
             work: crate::placement::Work {
                 needs: Vec::new(),
                 prefers: Vec::new(),
@@ -22269,17 +22268,8 @@ mod tests {
                 lasts: None,
                 fence: None,
             },
-            folder: None,
-            strict: false,
             command: vec!["pi".to_owned(), "--session".to_owned(), "s-gone".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..makers::bare_start()
         };
         let newer = realm("kestrel").hello();
         let older = Hello {

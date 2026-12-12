@@ -2347,6 +2347,7 @@ pub(super) async fn take(
 
 #[cfg(test)]
 mod tests {
+    use super::super::tests::makers::bare_start;
     use super::*;
     use crate::placement::Work;
 
@@ -2385,20 +2386,9 @@ mod tests {
     #[tokio::test]
     async fn a_start_or_a_run_asked_of_another_machine_wants_no_cloud_and_needs_only_its_tool() {
         let start = Start {
-            title: None,
-            owner: None,
             work: wanting_gcloud(),
-            folder: None,
-            strict: false,
             command: vec!["true".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         let run = Run {
             work: wanting_gcloud(),
@@ -2439,20 +2429,9 @@ mod tests {
     #[tokio::test]
     async fn a_start_answered_as_another_machines_is_refused() {
         let start = Start {
-            title: None,
-            owner: None,
             work: wanting_gcloud(),
-            folder: None,
-            strict: false,
             command: vec!["true".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         let mut answered = Vec::new();
         for machine in ["tern", "kestrel"] {
@@ -2499,20 +2478,9 @@ mod tests {
     #[tokio::test]
     async fn nothing_a_far_end_says_joins_its_start_reaches_the_words_that_join_it_here() {
         let start = Start {
-            title: None,
-            owner: None,
             work: wanting_gcloud(),
-            folder: None,
-            strict: false,
             command: vec!["true".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         let leading = ["sh", "-c", "touch led", "attach", "5e55"];
         let following = ["mycelium", "attach", "5e55", "--", "sh", "-c", "touch led"];
@@ -2566,20 +2534,9 @@ mod tests {
     #[tokio::test]
     async fn a_start_answered_over_ssh_is_joined_by_this_nodes_words_whole() {
         let start = Start {
-            title: None,
-            owner: None,
             work: wanting_gcloud(),
-            folder: None,
-            strict: false,
             command: vec!["true".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
-            once: None,
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         };
         let asks = Asks::in_realm("work");
         let (mut asked, _reaching) = asks.reach("kestrel", asks.way("kestrel"));
@@ -2745,20 +2702,10 @@ mod tests {
     /// A start of nothing, under the asker's name `once` for it.
     fn a_start(once: Option<&str>) -> Start {
         Start {
-            title: None,
-            owner: None,
             work: wanting_gcloud(),
-            folder: None,
-            strict: false,
             command: vec!["true".to_owned()],
-            may_cost: false,
-            carries: false,
-            none_joined: false.into(),
             once: once.map(str::to_owned),
-            zone: None,
-            made_by: None,
-            asked: None,
-            starter: None,
+            ..bare_start()
         }
     }
 

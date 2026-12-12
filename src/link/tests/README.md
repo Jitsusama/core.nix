@@ -48,6 +48,9 @@ grow no further:
   presence. What it answers to and what its presence lists are the
   ones it is judged by: of more than 64 the first, its own and the
   newest, as a worker's refusal and a cell's finder read them.
+- `makers.rs`: what these tests make over and over, kept once: a
+  start that says nothing, which a case writes over, in this file's
+  tests and in those of the files beside `../mod.rs`.
 - `node_away.rs`: a start asked while this machine's node is away, as
   it is while a take restarts it. It is held until the node is back,
   no longer than its asker waits, eight at once, and handed on once.
