@@ -7,9 +7,10 @@
 
 use super::cache::{ASKED, MIB, REST, holds};
 use super::stops::{failing, of_agents};
-use super::wide::{asking, bare, cache, loose, meets, plain, service};
+use super::wide::{Answer, asking, bare, cache, loose, meets, plain, service};
 use super::*;
 use crate::revive::floors::{self as walked, Weighed};
+use std::sync::{Arc, Mutex};
 
 /// The most groups one ask's walk weighs, which the trees here are
 /// built to.
@@ -344,38 +345,67 @@ fn a_group_that_covers_the_ask_and_gives_none_of_it_has_the_group_after_it_asked
     }
 }
 
+/// Makes the `memory.stat` of the group at `folder` a pipe, and
+/// starts a thread that answers the one read of it with what the
+/// file said, having moved `clock` on by `takes` first. A look at
+/// the groups reads that file of each group once and writes
+/// nothing, so this is how a case has the look itself take time.
+fn slow_to_weigh(folder: &Path, takes: Duration, clock: &Arc<Mutex<Instant>>) {
+    let stat = folder.join("memory.stat");
+    let said = fs::read(&stat).unwrap();
+    fs::remove_file(&stat).unwrap();
+    let piped = std::process::Command::new("mkfifo").arg(&stat).status();
+    assert!(
+        piped.is_ok_and(|made| made.success()),
+        "a pipe is made where the group's memory.stat was"
+    );
+    let clock = Arc::clone(clock);
+    std::thread::spawn(move || {
+        // Opening a pipe to write waits for the look to open it.
+        let mut pipe = fs::OpenOptions::new().write(true).open(stat).unwrap();
+        *clock.lock().unwrap() += takes;
+        pipe.write_all(&said).unwrap();
+    });
+}
+
 #[test]
 fn an_asks_line_says_how_long_the_look_at_the_groups_and_the_asks_took_where_either_was_slow() {
-    // The clock is read as an ask begins, as the look at the groups
-    // ends, before and after each ask for cache alone, and as the
-    // last write is answered. What it says at each of those reads,
-    // in milliseconds from the first, what agents.slice holds of
-    // idle cache in MiB, and what the line says of the time.
-    let rows: [([u64; 5], u64, &str); 5] = [
+    // How long the look at the groups, each ask for cache alone and
+    // the plain ask take, in milliseconds, what agents.slice holds
+    // of idle cache in MiB, and what the line says of the time.
+    let rows: [([u64; 3], u64, &str); 5] = [
+        ([300, 0, 0], 8192, ", and the look at the groups took 0.3 s"),
+        ([0, 500, 0], 8192, ", and the asks took 0.5 s"),
         (
-            [0, 300, 300, 300, 300],
-            8192,
-            ", and the look at the groups took 0.3 s",
-        ),
-        ([0, 0, 0, 500, 500], 8192, ", and the asks took 0.5 s"),
-        (
-            [0, 300, 300, 1500, 1500],
+            [300, 1200, 0],
             8192,
             ", and the look at the groups took 0.3 s and the asks 1.2 s",
         ),
-        ([0, 100, 100, 200, 200], 8192, ""),
-        ([0, 0, 0, 0, 400], 100, ", and the asks took 0.4 s"),
+        ([100, 100, 0], 8192, ""),
+        ([0, 0, 400], 100, ", and the asks took 0.4 s"),
     ];
-    for (reads, idle, took) in rows {
+    for ([look, for_cache, plainly], idle, took) in rows {
         let own = service("slow");
         loose(&own.0.join("agents.slice"), idle * MIB);
-        let (mut reviver, _) = asking(&own.0, &[], meets());
         let began = Instant::now();
-        let mut reads = reads.into_iter();
-        reviver.slice.clock = Box::new(move || {
-            let read = reads.next().expect("the clock is read five times an ask");
-            began + Duration::from_millis(read)
+        // The clock moves by what happens and by nothing else: the
+        // look's one read of the group's memory.stat, and the
+        // kernel's answer to each write.
+        let clock = Arc::new(Mutex::new(began));
+        slow_to_weigh(
+            &own.0.join("agents.slice"),
+            Duration::from_millis(look),
+            &clock,
+        );
+        let (moved, read) = (Arc::clone(&clock), Arc::clone(&clock));
+        let slow: Answer = Box::new(move |_, words| {
+            let for_cache_alone = words.ends_with("swappiness=0");
+            let takes = if for_cache_alone { for_cache } else { plainly };
+            *moved.lock().unwrap() += Duration::from_millis(takes);
+            Ok(())
         });
+        let (mut reviver, _) = asking(&own.0, &[], slow);
+        reviver.slice.clock = Box::new(move || *read.lock().unwrap());
         assert!(reviver.step(&laptop(23_044, 1), began), "asked at once");
         let gave = match idle {
             100 => {
@@ -391,8 +421,10 @@ fn an_asks_line_says_how_long_the_look_at_the_groups_and_the_asks_took_where_eit
                  to bring it back."
             )],
             "the ask's line says how long the look at the groups took before the first \
-             write, and how long the writes after it, each where it was over a tenth of a \
-             second and neither where it was not, so a slow walk is seen in the journal"
+             write, and how long the writes after it, the plain one among them, each \
+             where it was over a tenth of a second and neither where it was not: here \
+             the look took {look} ms, the ask for cache {for_cache} and the plain one \
+             {plainly}, on a clock that only they move"
         );
     }
 }
