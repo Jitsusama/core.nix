@@ -39,21 +39,17 @@ use tokio::net::UnixStream;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::{AbortHandle, JoinSet};
 
+pub(super) use self::again::Left;
+use self::again::{ASKED_AGAIN_AFTER, Refused, asked_again_after, refused};
 use super::starts::{Ask, Asked, Asks, Homing, Reaching};
 use crate::lend::{BACKLOG, Hands, Lend, Lent};
 use crate::steer::Steer;
 use crate::wire::{Entered, Entries, Ran, Reply, Request, Response, Run, Start};
 
+mod again;
 mod says;
 
 use says::carries;
-
-/// How long a link waits before asking its node again once it can't reach
-/// it, as while the node restarts: short, since until it asks again the
-/// node reads its machine ready with no link to ask it through, and a
-/// missing socket costs nothing to try. A node that refuses the link is
-/// asked again slower ([`asked_again_after`]).
-const ASKED_AGAIN_AFTER: Duration = Duration::from_millis(500);
 
 /// What a link answers its node for an ask the other machine never
 /// answered, its connection there having ended first.
@@ -68,50 +64,6 @@ const DROPPED: &str = "the link dropped before it answered";
 /// link's asks, before it hangs up and asks again: a node that took the
 /// call and never answers would otherwise hold the asks for good.
 const ANSWERED_WITHIN: Duration = Duration::from_secs(5);
-
-/// A node's own answer that it carries none of a link's asks, told
-/// apart from a node that can't be reached, never answers or hangs up:
-/// it answers the same until what it refused changes.
-#[derive(Debug)]
-struct Refused(String);
-
-impl std::fmt::Display for Refused {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for Refused {}
-
-/// The longest a link waits before it asks again a node that refuses
-/// to let it carry: so that a link refused for good costs its node two
-/// askings a minute, each with a dialled end's ask of what it guards,
-/// and one whose refusal is mended carries within the half minute.
-const REFUSED_AGAIN_WITHIN: Duration = Duration::from_secs(30);
-
-/// How long a link waits before it asks its node again, having waited
-/// `waited` before the asking that ended as `carried`: twice as long
-/// where the node refused it ([`Refused`]), up to
-/// [`REFUSED_AGAIN_WITHIN`], since a node that refuses answers the
-/// same until what it refused changes, and each asking costs it a
-/// connection and a judgement of the process that asks; and
-/// [`ASKED_AGAIN_AFTER`] after any other end, a node away, one that
-/// never answered and one that carried and hung up among them, since
-/// such a node is restarting.
-fn asked_again_after(waited: Duration, carried: &io::Result<()>) -> Duration {
-    if refused(carried) {
-        (waited * 2).min(REFUSED_AGAIN_WITHIN)
-    } else {
-        ASKED_AGAIN_AFTER
-    }
-}
-
-/// Whether an asking of the node that ended as `carried` was refused
-/// by it ([`Refused`]): by a node that is there, then.
-fn refused(carried: &io::Result<()>) -> bool {
-    let why = carried.as_ref().err().and_then(io::Error::get_ref);
-    matches!(why, Some(why) if why.is::<Refused>())
-}
 
 /// What a link's asking of its node last knew of whether a node is
 /// there, which a start held for it goes by
@@ -1071,9 +1023,9 @@ fn running_on<T: Crossed>(
     handing
 }
 
-/// A link's asking of its node, until it is dropped, and what it
-/// last knew of whether a node is there.
-pub(super) struct Carrying(tokio::task::JoinHandle<()>, watch::Receiver<Node>);
+/// A link's asking of its node, until it is dropped, what it last
+/// knew of whether a node is there, and its end's word that it left.
+pub(super) struct Carrying(tokio::task::JoinHandle<()>, watch::Receiver<Node>, Left);
 
 impl Carrying {
     /// What this asking last knew of the node ([`Node`]), which a
@@ -1081,6 +1033,12 @@ impl Carrying {
     /// ([`super::node_away::Away`]).
     pub(super) fn node(&self) -> watch::Receiver<Node> {
         self.1.clone()
+    }
+
+    /// Where this asking's end says it let its machine's claim go,
+    /// from when the node is asked no more ([`Left`]).
+    pub(super) fn left(&self) -> Left {
+        self.2.clone()
     }
 }
 
@@ -1093,7 +1051,9 @@ impl Drop for Carrying {
 /// What this machine's node at `node` asks of `machine`, for a link
 /// `machine` dialled: asked of the node over its socket for as long as
 /// what this answers is held, and asked again whenever the node can't be
-/// reached, as while it restarts. `copies` is whether this end was
+/// reached, as while it restarts, until its end says it left
+/// ([`Left`]): it is asked no more from then, and nothing is said of
+/// how an asking in hand ended. `copies` is whether this end was
 /// started with the word that `machine` keeps copies of the quests
 /// shared with it, said to the node each time it is asked. The last it answers hears once the node
 /// first takes the asks, or the first asking fails: a node that can't be
@@ -1127,6 +1087,8 @@ pub(super) fn from_node(
     let (taken, first_taken) = oneshot::channel();
     let (took, taking) = watch::channel(Node::default());
     let machine = machine.to_owned();
+    let left = Left::default();
+    let leaving = left.clone();
     let task = tokio::spawn(async move {
         let mut said = None;
         let mut taken = (Some(taken), took);
@@ -1139,6 +1101,9 @@ pub(super) fn from_node(
             if let Some(first) = taken.0.take() {
                 let _ = first.send(());
             }
+            // An end that left is no end of the node's any more, so
+            // how this asking ended says nothing of the node.
+            leaving.or_rests().await;
             wait = asked_again_after(wait, &carried);
             if !refused(&carried) {
                 // The node hung up or none answered: away from now,
@@ -1164,9 +1129,10 @@ pub(super) fn from_node(
                 }
             }
             tokio::time::sleep(wait).await;
+            leaving.or_rests().await;
         }
     });
-    (asked, Carrying(task, taking), first_taken)
+    (asked, Carrying(task, taking, left), first_taken)
 }
 
 /// Tells the log, where it wasn't told since a node last answered,

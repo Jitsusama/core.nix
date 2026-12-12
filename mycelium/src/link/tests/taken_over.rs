@@ -15,8 +15,11 @@
 //! stands, and by an older one whose newer link asked too long ago
 //! to be waiting yet, or asked and is gone. And they hold a takeover
 //! to dropping what the machine's node alone said, as a drop does.
+//!
+//! The last holds the older end, where it runs apart from its node,
+//! to asking that node no more once it let its machine's claim go.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use super::*;
 
@@ -270,5 +273,107 @@ async fn a_link_asked_for_too_long_ago_marks_its_own_drop() {
     marked_once(
         &skiff,
         "the link's drop is counted: no newer link is known to wait for its claim",
+    );
+}
+
+/// A node at `socket` as kestrel's is while a newer link takes an
+/// older one over: it takes the asks of the first end that asks to
+/// carry them and of the second, hangs up on the first as the
+/// second's take its place, and refuses each asking after those, as
+/// a node does an end that holds no claim. How many it heard.
+fn node_of_a_takeover(socket: &std::path::Path) -> Arc<AtomicUsize> {
+    let listener = tokio::net::UnixListener::bind(socket).expect("the node listens");
+    let heard = Arc::new(AtomicUsize::new(0));
+    let (asked, newer) = (Arc::clone(&heard), Arc::new(tokio::sync::Notify::new()));
+    tokio::spawn(async move {
+        while let Ok((stream, _)) = listener.accept().await {
+            let (asked, newer) = (Arc::clone(&asked), Arc::clone(&newer));
+            tokio::spawn(async move {
+                let (reading, mut writing) = stream.into_split();
+                let mut lines = BufReader::new(reading).lines();
+                let Ok(Some(line)) = lines.next_line().await else {
+                    return;
+                };
+                let carry = serde_json::from_str::<crate::wire::Request>(&line);
+                if !matches!(carry, Ok(crate::wire::Request::Carry { .. })) {
+                    return;
+                }
+                let turn = asked.fetch_add(1, Ordering::Relaxed);
+                let reply: Reply = match turn {
+                    0 | 1 => Ok(Response::Carrying),
+                    _ => Err("this node lets no such end carry its asks".to_owned()),
+                };
+                let mut said = serde_json::to_vec(&reply).expect("a reply");
+                said.push(b'\n');
+                let _ = writing.write_all(&said).await;
+                match turn {
+                    0 => newer.notified().await,
+                    1 => {
+                        newer.notify_one();
+                        while matches!(lines.next_line().await, Ok(Some(_))) {}
+                    }
+                    _ => {}
+                }
+            });
+        }
+    });
+    heard
+}
+
+/// A link between skiff and kestrel that skiff dialled, kestrel's
+/// end run apart from its node, whose socket is `node.sock` in
+/// `dir`, as SSH starts it: its ends, skiff's first.
+fn dialled(skiff: &Memory, kestrel: &Memory, dir: &std::path::Path) -> Ends {
+    let (near, far) = tokio::io::duplex(1 << 16);
+    let (reading, writing) = tokio::io::split(far);
+    let starting = dialled_starting(dir, dir.join("node.sock"));
+    let kestrel = kestrel.clone();
+    let apart = tokio::spawn(async move {
+        let far = connection(reading, writing);
+        run(kestrel, &member("kestrel"), far, None, Some(starting))
+            .await
+            .map(|_| ())
+    });
+    (end(skiff, "skiff", near), apart)
+}
+
+// An end taken over lets its machine's claim go and leaves a second
+// on. Its node had hung up on it as the newer end's asking took its
+// place, so it asked the node again half a second on, was refused
+// as an end that holds no claim, and said so in the log of the
+// machine that dialled it: at every hand-on, of a link that had
+// only moved. The newer end looks for the claim each quarter second
+// and asks its node as it takes it; the node hangs up on the older
+// end then, whose asking comes again half a second after that, and
+// which leaves a second after its claim went. So the case is red
+// for as long as the look and the half second together are the
+// shorter; the node's count holds it whatever is said.
+#[tokio::test(start_paused = true)]
+async fn an_end_a_newer_link_takes_over_asks_its_node_no_more() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let asked = node_of_a_takeover(&dir.path().join("node.sock"));
+    let (skiff, kestrel) = (Memory::default(), Memory::default());
+    skiff.start_here("harbor", json!({"session": "harbor"}), true);
+    kestrel.start_here("walgit", json!({"session": "walgit"}), true);
+    let (first, first_far) = dialled(&skiff, &kestrel, dir.path());
+    until(&skiff, |store| carries(store, "walgit", "kestrel")).await;
+    until(&kestrel, |store| carries(store, "harbor", "skiff")).await;
+
+    let _second = dialled(&skiff, &kestrel, dir.path());
+    taken_over(first, "kestrel").await;
+    taken_over(first_far, "skiff").await;
+
+    let refused: Vec<String> = (crate::lines::said().into_iter())
+        .filter(|line| line.contains("can't carry its node's asks"))
+        .collect();
+    assert!(
+        refused.is_empty(),
+        "the end taken over said its node refused it: {refused:#?}"
+    );
+    let heard = asked.load(Ordering::Relaxed);
+    assert_eq!(
+        heard, 2,
+        "kestrel's node heard {heard} askings, where the older end's first and the newer \
+         end's are the two there are to hear"
     );
 }
