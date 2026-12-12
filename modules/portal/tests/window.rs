@@ -1844,7 +1844,14 @@ fn started_as_ostiole_its_help_and_each_refusal_before_a_window_say_ostiole() {
         // The codes it ends with are said only as the table is.
         (&["--help", "--json"][..], None, "ostiole itself broke"),
         (&[][..], None, "ostiole draws on a terminal"),
-        (&["--sideways", "gate"][..], None, "ostiole"),
+        (
+            &["--sideways", "gate"][..],
+            None,
+            "ostiole takes no --sideways",
+        ),
+        // A number below nothing is no option to the kit, which leaves
+        // it to the line's own reading: that refuses it by name too.
+        (&["-5"][..], None, "ostiole takes no -5"),
         (&["gate", "--realm"][..], None, "ostiole --help"),
         (
             &[][..],
