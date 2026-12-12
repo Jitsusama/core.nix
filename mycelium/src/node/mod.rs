@@ -27907,7 +27907,7 @@ async fn be_joined<S: Store>(
         // process's is.
         let _ = tokio::io::copy(&mut lines.into_inner(), &mut tokio::io::sink()).await;
     }
-    (shared.lock().joins).leaves(key);
+    (shared.lock().joins).leaves(key, &shared.machine, jiff::Timestamp::now());
     shared.judge_sessions_apart();
 }
 

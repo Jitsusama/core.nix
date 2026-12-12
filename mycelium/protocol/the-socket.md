@@ -324,10 +324,11 @@ name this machine itself as `on`, of a conversation a pi host here
 holds: it puts no session in a window, since a session here keeps
 the window its holder or its own presence says, and it takes no
 window from a join of a session elsewhere, however late it came. The
-node counts such joins, how many of a conversation stand, for the
-`asked` of a sprout that conversation asks (`"Sprout"`), and keeps
-nothing of one once none of it stands, nor of any across its own
-start. Only the
+node counts such joins, how many of a conversation stand and when
+the last of them left, for the `asked` of a sprout that conversation
+asks (`"Sprout"`), keeping when the last left of the 256
+conversations to lose theirs latest, and nothing of any across its
+own start. Only the
 person's own login says one, so an agent's is refused, as is one
 naming neither a held id nor a host and conversation, one with a
 word or a window written past 65535 bytes, and one past the 256 joins
@@ -4920,16 +4921,10 @@ the asking process runs in. There the asker runs as the account
 that keeps that hold's folder, so a count made from marks is that
 account's own to make, and is worth no more than its word. A cell
 that is a conversation a pi host holds runs in no hold, and of its
-sprout at a node's own socket that node says `joined` from 12
+sprout at a node's own socket that node says the two from 12
 December 2026 by its own count of the joins of that conversation
-said at that socket (`Joined`): how many stand, where one does.
-Where none stands it says neither key and keeps nothing of what
-was typed: a view of that conversation from another machine comes
-through its host and says no join there, so a node can't tell none
-from somebody. A build of 12 December 2026 before this one said
-`joined` 0 there and
-`unjoined_since` when the last left; a line so kept is read as it
-was, the time as that node's
+said at that socket (`Joined`): `joined` how many stand, and
+`unjoined_since` when the last left where none does, as that node's
 clock read it.
 `"typed": {"line": HASH, "at": MILLISECONDS,
 "changes": [CHANGE, ...]}` is what the asking session said the
@@ -4940,7 +4935,7 @@ may say which, and what each is worth:
 
 | Key | Whose word | Worth | Who is refused it |
 |---|---|---|---|
-| `joined`, `unjoined_since`, and `asked_of`, which answers them to the lane (`StartedOwn`) | the node's own reading of the asking hold, or its own count of the joins said to it of a conversation a pi host holds | where that hold's terminals stood as its session asked, or how many joins of that conversation the person's own login had said and not hung up, where one had, as far as the node that says so is believed | every session and every client: a worker's `"Sprout"` that says `joined`, `unjoined_since`, `asked_of` or `asked` is refused whole, as one saying any key that socket doesn't take, and of every other ask a node counts itself it drops whatever `asked` was handed, as above |
+| `joined`, `unjoined_since`, and `asked_of`, which answers them to the lane (`StartedOwn`) | the node's own reading of the asking hold, or its own count of the joins said to it of a conversation a pi host holds | where that hold's terminals stood as its session asked, or how many joins of that conversation the person's own login had said and not hung up, as far as the node that says so is believed | every session and every client: a worker's `"Sprout"` that says `joined`, `unjoined_since`, `asked_of` or `asked` is refused whole, as one saying any key that socket doesn't take, and of every other ask a node counts itself it drops whatever `asked` was handed, as above |
 | `typed` | the asking session's, handed with its sprout by a process its pi started itself | nothing of a person: no node reads its line, time or changes, and none judges by them | nobody is refused a start for it, and it is dropped, the start begun all the same, where it isn't its shape, says a key of its own twice or, on the line that opens its connection, is itself said twice, and where the node that takes the sprout can't tell its asking process from a command the session fenced, or reads it at its own socket in a hold that isn't one session's alone, as below (`"Sprout"`); it is never said or answered without the node's `joined` beside it |
 
 Both are left out, and the start begins as it would with neither:
@@ -4950,8 +4945,8 @@ asked any other way than by a cell's sprout, a `"Start"` a client
 asks itself among them, and of the person's own sprout; where a
 sprout at a node's own socket comes of a process the node can't
 place in one hold there, but for one whose start counts toward a
-conversation a pi host there holds that a join said to that node
-stands of; where the
+conversation a pi host there holds that a join has told that node
+of since it began; where the
 node the start is relayed to doesn't take it as its maker's, as
 above, so on a room a room beside relayed it to; where either node is
 from before these keys, an older one passing over them inside an
@@ -5702,17 +5697,13 @@ said what was typed, and none of it is kept: WHY; it goes on as one
 that said nothing typed`. Of a process it places in no one hold
 whose start
 counts toward a conversation a pi host on that machine holds, the
-node says in a hold's place how many joins of that conversation
-stood as it counted them (`Joined`), while one stands, and keeps
-what was typed on a
+node says in a hold's place how the joins of that conversation
+stood as it counted them (`Joined`), and keeps what was typed on a
 hold's terms, naming it in what it drops `the asker of the hosted
-session SESSION, at the node's own socket,`; where no join of that
-conversation stands there, it says of it what it says
-of any process in no hold, since a view of it from another machine
-through its host says no join there, and a join from before joins
-said
-their own says none, so none can't be told from somebody. Which of
-a host's conversations
+session SESSION, at the node's own socket,`; where no join ever told
+it of that conversation since it began, it says of it what it says
+of any process in no hold, since a join from before joins said
+their own can't be told from none. Which of a host's conversations
 asks is the one the asker names its own, as the cell its start
 counts toward is, which proves nothing. How an asker stood is read
 before its start is counted, on a reading of the sessions standing
