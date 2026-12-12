@@ -22,6 +22,8 @@ async fn the_persons_waits_on_a_cells_tray_are_counted_apart_from_the_cells_own(
         let shared = shared.clone();
         tokio::spawn(async move { shared.sensed_within("AAAAAA".to_owned(), read, 30).await })
     };
+    // A realm other than a fixture's, so the call names the node's.
+    shared.realm = "other".to_owned();
     let mut person = shared.clone();
     (person.client, person.client_started) = (Some(70), None);
     (shared.client, shared.client_started) = (Some(one.0), Some(one.1));
@@ -35,7 +37,11 @@ async fn the_persons_waits_on_a_cells_tray_are_counted_apart_from_the_cells_own(
     let Ok(Ok(Err(why))) = fifth else {
         panic!("one ask more than the person may wait by on a cell is refused: {fifth:?}");
     };
-    assert!(why.contains("wait already"), "{why}");
+    assert!(why.contains("the person's own login wait already"), "{why}");
+    assert!(
+        why.contains("`mycelium --realm other sensed --cell AAAAAA`, reads at once"),
+        "and it names the read that answers at once, in the node's realm: {why}"
+    );
     waits.push(wait(&shared));
     settled().await;
     assert!(
@@ -368,6 +374,8 @@ async fn a_session_waits_by_a_few_asks_at_once_and_a_wait_left_is_counted_no_lon
     store.start_here("bbbbbb", presence("BBBBBB", Some(other), &[&theirs]), true);
     shared.gather_senses_once(&open).await;
     (shared.client, shared.client_started) = (Some(one.0), Some(one.1));
+    // A realm other than a fixture's, so the call names the node's.
+    shared.realm = "other".to_owned();
     // It has read all there is, so each of its asks waits.
     let read = shared.sensing.tray.seq();
     let wait = |shared: &Shared<Memory>, cell: &'static str| {
@@ -387,7 +395,11 @@ async fn a_session_waits_by_a_few_asks_at_once_and_a_wait_left_is_counted_no_lon
         "four asks of one session wait at once"
     );
     let why = refused(wait(&shared, "AAAAAA")).await;
-    assert!(why.contains("wait already"), "{why}");
+    assert!(why.contains("this session wait already"), "{why}");
+    assert!(
+        why.contains("`mycelium --realm other sensed --cell AAAAAA`, reads at once"),
+        "and it names the read that answers at once, in the node's realm: {why}"
+    );
     let mut theirs = shared.clone();
     (theirs.client, theirs.client_started) = (Some(other.0), Some(other.1));
     let another = wait(&theirs, "BBBBBB");
