@@ -3549,7 +3549,7 @@ mod tests {
         // A place ends in how many keys are listed under it, and a
         // key is set in under it: its chord, then what it does, each
         // row's from one column.
-        assert_eq!(rows[6].trim(), across("While the cell has the keys", "5"));
+        assert_eq!(rows[6].trim(), across("While the cell has the keys", "6"));
         let leaves = "Escape         Take the keys from the cell";
         assert_eq!(rows[7].trim(), leaves);
         let next = "Alt+n          Take the keys and open the next cell that\u{2026}";
@@ -3560,7 +3560,9 @@ mod tests {
         );
         let inset = |row: &str| row.len() - row.trim_start().len();
         assert_eq!(inset(&rows[7]), inset(&rows[6]) + 2, "a key isn't set in");
-        assert!(rows[12].trim().starts_with("In Normal  "), "{:?}", rows[12]);
+        // The place after it opens the page after this one.
+        let (paged, _) = drawn(80, 24, &Shows { chosen: 7, ..shows });
+        assert!(paged[6].trim().starts_with("In Normal  "), "{:?}", paged[6]);
         // The preview says a key by its chord, where it works and
         // what it does, and a place by how many keys it lists.
         let said: Vec<&str> = rows[14..18].iter().map(|row| row.trim()).collect();
@@ -3568,7 +3570,7 @@ mod tests {
         assert_eq!(said, ["Escape", place, "", "Take the keys from the cell"]);
         let (rows, _) = drawn(80, 24, &Shows { chosen: 0, ..shows });
         let said: Vec<&str> = rows[14..17].iter().map(|row| row.trim()).collect();
-        assert_eq!(said, ["While the cell has the keys", "5 keys", ""]);
+        assert_eq!(said, ["While the cell has the keys", "6 keys", ""]);
         // One key under a place is counted as one, and a word no
         // key holds is said to find none.
         let one = help::answering("ctrl+\\ ctrl+n");
@@ -3591,10 +3593,17 @@ mod tests {
         assert_eq!(rows[6].trim(), "no key answers that");
         // A key at a page's head stands under no row of its place's,
         // and ends in where it works; the next row doesn't.
-        let (rows, _) = drawn(80, 24, &Shows { chosen: 8, ..shows });
+        let (rows, _) = drawn(
+            80,
+            24,
+            &Shows {
+                chosen: 15,
+                ..shows
+            },
+        );
         let head = rows[6].trim();
         assert!(
-            head.starts_with("Shift+Escape  ") && head.ends_with("  in Normal"),
+            head.starts_with("g I  ") && head.ends_with("  in Normal"),
             "{head:?}"
         );
         assert!(!rows[7].contains("in Normal"), "{:?}", rows[7]);

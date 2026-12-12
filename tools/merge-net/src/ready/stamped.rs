@@ -10,12 +10,12 @@
 //!
 //! A write that fails takes no yes away: it is said, with why, and
 //! the head merges as before wherever no rule asks for the status.
-//! Three askers write none. One whose origin isn't the repository
-//! merge-net watches, or who watches one that isn't at GitHub, is
-//! never sent. One inside the harness's fence is refused by its
-//! GitHub door, which lets no write under a repository's `statuses`
-//! (`modules/pi/github-door/src/judge.rs`), so a rule asking for the
-//! status would hold every head merged from inside that fence.
+//! Two askers write none: one whose origin isn't the repository
+//! merge-net watches, and one who watches a repository that isn't at
+//! GitHub, are never sent. One inside the harness's fence writes
+//! through its GitHub door, which carries this one status and no
+//! other (`modules/pi/github-door/src/judge.rs`), so the words
+//! sent here are the ones that door must let by.
 //!
 //! What the status doesn't say:
 //!
@@ -129,6 +129,10 @@ mod tests {
     const MAIN: &str = "fedcba9876543210fedcba9876543210fedcba98";
     const WATCHED: &str = "https://github.com/owner/name";
 
+    /// The harness's GitHub door carries a status of these three
+    /// fields and refuses any other, a fourth among them
+    /// (`modules/pi/github-door/src/judge/tests.rs` holds the same
+    /// words): a field added here is let by there in the same change.
     #[test]
     fn a_yes_is_written_on_the_whole_commit_under_one_name_with_its_main() {
         assert_eq!(

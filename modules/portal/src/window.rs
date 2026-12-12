@@ -4267,7 +4267,7 @@ mod tests {
             assert!(titled.ends_with(&whole), "{by} lists {titled:?}");
             let place = opened.rested_on();
             assert!(
-                place.starts_with("While the cell has the keys  ") && place.ends_with("  5"),
+                place.starts_with("While the cell has the keys  ") && place.ends_with("  6"),
                 "{by} rests on {place:?}"
             );
         };

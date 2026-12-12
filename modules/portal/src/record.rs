@@ -47,7 +47,9 @@ mod far;
 mod log;
 mod marked;
 mod notes;
+mod reported;
 mod shown;
+mod told;
 
 pub use far::Far;
 pub use log::Log;
@@ -269,9 +271,7 @@ fn held(entry: &Value) -> Vec<(Kind, String)> {
         (Some("message"), Some("toolResult")) if message["isError"] == true => failed(message),
         // What an extension said to the model is on his screen only
         // where it says so: the rest is the model's alone to read.
-        (Some("custom_message"), _) if entry["display"] == true => {
-            line(Kind::Heard, &text(&entry["content"]))
-        }
+        (Some("custom_message"), _) if entry["display"] == true => heard(&text(&entry["content"])),
         (Some("compaction"), _) => vec![(Kind::Compacted, compacted(entry))],
         _ => Vec::new(),
     }
@@ -316,7 +316,7 @@ fn text(content: &Value) -> String {
 fn typed(content: &Value) -> Vec<(Kind, String)> {
     let text = text(content);
     if !wrote::own(&text) {
-        return line(Kind::Heard, &text);
+        return heard(&text);
     }
     let text = wrote::skill_typed(&text).unwrap_or(text);
     said(Kind::Person, &text)
@@ -329,6 +329,21 @@ fn line(kind: Kind, words: &str) -> Vec<(Kind, String)> {
     let line = one(words);
     let line = (!line.is_empty()).then_some((kind, line));
     line.into_iter().collect()
+}
+
+/// What was said to the session that he didn't type: a job's
+/// report as the line of how it ended (`reported`), a line for each
+/// message the mesh delivered, of who said it and what (`told`),
+/// and else its words as the one line.
+fn heard(words: &str) -> Vec<(Kind, String)> {
+    if let Some(report) = reported::reported(words) {
+        return line(Kind::Heard, &report);
+    }
+    let Some(rows) = told::told(words) else {
+        return line(Kind::Heard, words);
+    };
+    let lines = rows.iter().flat_map(|row| line(Kind::Heard, row));
+    lines.collect()
 }
 
 /// A call that failed as one line: its tool's name and the start of
@@ -620,14 +635,17 @@ mod tests {
             json!({"type": "custom_message", "id": id, "customType": "mesh",
                 "display": display, "content": content})
         };
-        let report = "[Automated message, no human input: work is reporting.]\n\n[j1] exited 0";
+        let report = "[Automated message, no human input: background work is reporting.]\n\n\
+                      [j1] cargo test\n`cargo test` exited 0 after 2 seconds.\n(no output)";
         let wall = "A peer's long word of what it found. ".repeat(40);
         let entries = [
             typed("e1", report),
             told(
                 "e2",
                 true,
-                json!("Mesh message [c8fa49b9] (fyi) from PUR3W9:\n\nYour room waits."),
+                json!(
+                    "Mesh message [c8fa49b9] (fyi) from PUR3W9 to @W7JUQY at 19:38:\n\nIt waits."
+                ),
             ),
             told("e3", true, json!([{"type": "text", "text": wall}])),
             // What pi tells the model alone is on no screen of his.
@@ -636,8 +654,8 @@ mod tests {
         ];
         let read = page(&entries);
         let short = [
-            "Heard e1: [Automated message, no human input: work is reporting.] [j1] exited 0",
-            "Heard e2: Mesh message [c8fa49b9] (fyi) from PUR3W9: Your room waits.",
+            "Heard e1: j1 `cargo test` exited 0 after 2 seconds. (no output)",
+            "Heard e2: 19:38 PUR3W9 fyi: It waits.",
         ];
         assert_eq!(read[..2], short, "each thing said is one line");
         let long = read[2].strip_prefix("Heard e3: ").expect("a wall's line");

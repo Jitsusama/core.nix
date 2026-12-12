@@ -204,6 +204,10 @@ mod tests {
     /// keys stay the cell's, and the window says which key it was.
     const ITS_PASTE: &str = "Ctrl+V";
 
+    /// The chord the file lists that is sent to no cell and does
+    /// nothing but say so: the keys stay the cell's.
+    const ITS_STOP: &str = "Ctrl+Z";
+
     /// A chord the file lists, as the tests press and judge it.
     #[derive(Debug)]
     struct Listed {
@@ -419,6 +423,9 @@ mod tests {
                     let pastes = vec![Does::Pastes { sent, pressed }];
                     outcome(Modes::default(), keys) == (pastes, Mode::Cell)
                 }
+                // The key that would stop the session reaches no
+                // cell and asks nothing of the window.
+                (CELL, ITS_STOP) => outcome(Modes::default(), keys) == (vec![], Mode::Cell),
                 // Taken from the cell, a chord reaches it as nothing,
                 // and asks of the window only the verb it says it does.
                 (CELL, _) => outcome(Modes::default(), keys) == (listed.asks(), Mode::Normal),
@@ -843,11 +850,13 @@ mod tests {
 
     /// Keys as a cell that asked its terminal for nothing hears them,
     /// each as that terminal sends it; a key it sends as nothing, as a
-    /// mark held with Ctrl, is heard as nothing. The key that pastes
-    /// is said as that, with what it sends.
+    /// mark held with Ctrl, is heard as nothing, and so is the key
+    /// that would stop its session. The key that pastes is said as
+    /// that, with what it sends.
     fn sent(keys: &[Event]) -> Vec<Does> {
         let said = |key: &Event| {
-            let sent = crate::keys::typed(key, TermMode::empty())?;
+            let stops = *key == self::key(KeyCode::Char('z'), CONTROL);
+            let sent = crate::keys::typed(key, TermMode::empty()).filter(|_| !stops)?;
             Some(match crate::keys::pastes(key) {
                 Some(pressed) => Does::Pastes { sent, pressed },
                 None => Does::Send(sent),
@@ -1103,7 +1112,7 @@ mod tests {
     #[test]
     fn the_cell_hears_every_key_but_those_the_key_map_lists_as_taken_from_it() {
         let chords = chords();
-        let stays = [ITS_ESCAPE, ITS_PASTE];
+        let stays = [ITS_ESCAPE, ITS_PASTE, ITS_STOP];
         let leaves = |listed: &&Listed| listed.when == CELL && !stays.contains(&&*listed.chord);
         let leaving: Vec<&Listed> = chords.iter().filter(leaves).collect();
         let ways_out: Vec<&Vec<Event>> = leaving.iter().map(|listed| &listed.keys).collect();

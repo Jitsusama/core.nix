@@ -71,6 +71,18 @@ does = "Paste what is copied here into the cell, wherever it runs"
 when = "while the cell has the keys"
 group = "cells"
 
+# The key a program stops itself at, to be woken by the shell it runs
+# under; pi binds it so. A session in a cell runs under no shell, so
+# one stopped there shows a blank screen that echoes what is typed,
+# and no key wakes it (a cell was found so on 12 December 2026). The
+# key is sent to no cell, and the row under the bar says why. The
+# keys stay the cell's.
+[[key]]
+chord = "Ctrl+Z"
+does = "Nothing: it would stop the session, and nothing here wakes one"
+when = "while the cell has the keys"
+group = "cells"
+
 [[key]]
 chord = "i"
 does = "Give the keys to the cell"

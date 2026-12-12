@@ -4,6 +4,9 @@
 //! asked for, which are rarely the ones the window's terminal is in. pi
 //! asks for kitty's keyboard protocol and tells Shift+Return from Return
 //! by it; a shell asks for nothing and reads the oldest spellings.
+//!
+//! Long because how each key is spelt in each mode a cell asks for is
+//! tested here beside it, a key's bytes being all a case holds it to.
 
 use alacritty_terminal::term::TermMode;
 use crossterm::event::{
@@ -289,6 +292,18 @@ pub fn pastes(event: &Event) -> Option<bool> {
     };
     let is = key.modifiers == KeyModifiers::CONTROL && key.code == KeyCode::Char('v');
     is.then_some(key.kind == KeyEventKind::Press)
+}
+
+/// Whether what the terminal said is Ctrl+Z, pressed, held on or
+/// let go: the key a program stops itself at, to be woken by the
+/// shell it runs under. pi binds it so, and a session in a cell
+/// runs under no shell: stopped, its screen is blank, it echoes
+/// what is typed and no key wakes it.
+pub fn suspends(event: &Event) -> bool {
+    let Event::Key(key) = event else {
+        return false;
+    };
+    key.modifiers == KeyModifiers::CONTROL && key.code == KeyCode::Char('z')
 }
 
 #[cfg(test)]
