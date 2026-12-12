@@ -23,6 +23,9 @@ use crate::guarded::Guarded;
 use crate::hold::start::Kit;
 use crate::placement::Need;
 
+#[cfg(test)]
+mod keeper;
+
 /// Whether a machine is kept: never software's to drain or stop. Said
 /// as `true`; nothing is said of one that isn't.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
