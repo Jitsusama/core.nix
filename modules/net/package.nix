@@ -2,33 +2,42 @@
 # line takes the shape every command's does (../terminal-kit), and its
 # daemon serves as every daemon does (../daemon-serve), so the source is
 # cut from the modules folder holding it, and built from this one.
+#
+# With `house`, the source holds the made-up house the network page is
+# tried on (site/tests/net.json), for the one test that holds it to what
+# net serves, which the-network-pages-house-is-one-net-serves (checks.nix)
+# runs in the package's place. Without, it holds no house and that test is
+# left unrun: a change to the page's house alone then makes no new net,
+# which a machine would build again and restart at its next switch.
 {
   lib,
   rustPlatform,
+  house ? false,
 }:
 rustPlatform.buildRustPackage rec {
   pname = "net";
   version = "0.1.0";
   src = lib.fileset.toSource {
     root = ../.;
-    fileset = lib.fileset.unions [
-      ./Cargo.toml
-      ./Cargo.lock
-      ./src
-      # The record every view's tests draw from, and what it's collected
-      # from: a real modem's pages and eero's golden record.
-      ./tests/network.json
-      # The rates the page says, which net is held to saying alike, and
-      # the made-up house the page is tried on, held to what net serves.
-      ./site/tests/rates.json
-      ./site/tests/net.json
-      ./contract
-      ../eero/home-network.json
-      ../daemon-serve/Cargo.toml
-      ../daemon-serve/src
-      ../terminal-kit/Cargo.toml
-      ../terminal-kit/src
-    ];
+    fileset = lib.fileset.unions (
+      [
+        ./Cargo.toml
+        ./Cargo.lock
+        ./src
+        # The record every view's tests draw from, and what it's collected
+        # from: a real modem's pages and eero's golden record.
+        ./tests/network.json
+        # The rates the page says, which net is held to saying alike.
+        ./site/tests/rates.json
+        ./contract
+        ../eero/home-network.json
+        ../daemon-serve/Cargo.toml
+        ../daemon-serve/src
+        ../terminal-kit/Cargo.toml
+        ../terminal-kit/src
+      ]
+      ++ lib.optionals house [ ./site/tests/net.json ]
+    );
   };
   sourceRoot = "${src.name}/net";
   cargoLock.lockFile = ./Cargo.lock;

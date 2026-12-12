@@ -36,7 +36,9 @@ fn quest(quests: &Path, id: &str, frontmatter: &str) {
     fs::write(quests.join(id).join("README.md"), readme).unwrap();
 }
 
-// The trees nobody holds, in order, with nothing parked.
+// The trees nobody holds, in order, with nothing parked, where no
+// quest is known to have been made: a case's folder of quests that
+// isn't there holds none.
 fn unheld(
     records: &Path,
     quests: &Path,
@@ -44,7 +46,7 @@ fn unheld(
     running: impl Fn(u32, f64) -> bool,
 ) -> Vec<PathBuf> {
     let rests = (rosters, &Parks::default());
-    let mut over = unheld_trees(records, &Quests::read(quests, true), rests, running);
+    let mut over = unheld_trees(records, &Quests::read(quests, false), rests, running);
     over.sort();
     over
 }
@@ -83,6 +85,34 @@ fn each_workspace_is_read_with_what_its_quest_says() {
     // The end of the day it was last updated, in local time.
     crate::assert_exactly(found[0].finished, local("2026-10-04"));
     assert!((found[0].born - now()).abs() < 60.0, "{}", found[0].born);
+}
+
+// A workspace is read by the reading the guard's trees are: a body
+// says nothing of its quest, so a byte no text has far down one loses
+// no workspace, and one in the frontmatter leaves its quest unread.
+#[test]
+fn a_workspace_is_read_by_a_readme_whose_body_isnt_text_and_by_no_such_frontmatter() {
+    let root = tempfile::tempdir().unwrap();
+    let (spaces, quests) = (root.path().join("ws"), root.path().join("quests"));
+    let over = "---\nstatus: concluded\nupdated: 2026-10-03\n";
+    for (id, rest) in [
+        ("ABC123", &b"---\nsaid \xff\n"[..]),
+        ("DEF456", &b"note: \xff\n---\n"[..]),
+    ] {
+        fs::create_dir_all(spaces.join(id)).unwrap();
+        fs::create_dir_all(quests.join(id)).unwrap();
+        let text = [over.as_bytes(), rest].concat();
+        fs::write(quests.join(id).join("README.md"), text).unwrap();
+    }
+    let found: Vec<PathBuf> = find(&spaces, &quests)
+        .into_iter()
+        .map(|found| found.path)
+        .collect();
+    assert_eq!(
+        found,
+        [spaces.join("ABC123")],
+        "read by the body alone, or with a frontmatter that isn't text"
+    );
 }
 
 #[test]

@@ -277,6 +277,8 @@ onLinux {
   # live with the house drawn as one outline, a storey a row, then the
   # line in, each row opened in place, a device to its trace out to the
   # internet, a source that stopped answering said where the reader looks,
+  # what is open and an address kept through a round without eero, a round
+  # that only read the same things again writing nothing,
   # Find turned into what is typed, a name from the Wi-Fi drawn as words,
   # a device going with its link, a machine mycelium runs on
   # following the node and linked to its place on the map, broken while net

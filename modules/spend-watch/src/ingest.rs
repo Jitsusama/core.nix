@@ -750,16 +750,16 @@ mod tests {
     use super::*;
     use std::io::Write;
 
-    fn turns(history: &History) -> i64 {
+    pub(super) fn turns(history: &History) -> i64 {
         history
             .db
             .query_row("SELECT COUNT(*) FROM turns", [], |row| row.get(0))
             .unwrap()
     }
 
-    const HEADER: &str =
+    pub(super) const HEADER: &str =
         r#"{"type":"session","id":"s1","timestamp":"2026-10-14T10:00:00Z","cwd":"/x"}"#;
-    const TURN: &str = concat!(
+    pub(super) const TURN: &str = concat!(
         r#"{"type":"message","timestamp":"2026-10-14T10:01:00Z","#,
         r#""message":{"role":"assistant","model":"m","#,
         r#""usage":{"input":1,"output":1,"cacheRead":0,"cacheWrite":0,"cost":{"total":0.5}}}}"#
@@ -979,7 +979,7 @@ mod tests {
 
     /// A fork, s2, of s1 at 10:30, holding s1's turn at 10:01, its own at
     /// 10:31 and whatever `own` adds, written beside and moved over.
-    fn write_fork(project: &Path, parent: &str, own: &[String]) {
+    pub(super) fn write_fork(project: &Path, parent: &str, own: &[String]) {
         let header = serde_json::json!({
             "type": "session", "id": "s2", "timestamp": "2026-10-14T10:30:00Z",
             "cwd": "/y", "parentSession": parent,
@@ -1055,7 +1055,7 @@ mod tests {
         machine_logs(&dir.join("teal"), &[], Some(&teal)).collect()
     }
 
-    fn hours(history: &History) -> f64 {
+    pub(super) fn hours(history: &History) -> f64 {
         history
             .db
             .query_row("SELECT SUM(cost) FROM turn_hours", [], |row| row.get(0))
@@ -1568,7 +1568,7 @@ mod tests {
         );
     }
 
-    fn own(dir: &Path) -> Vec<Found> {
+    pub(super) fn own(dir: &Path) -> Vec<Found> {
         logs(dir)
             .into_iter()
             .map(|path| Found {
@@ -2334,3 +2334,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "ingest_snapshot_tests.rs"]
+mod snapshot_tests;

@@ -6646,12 +6646,23 @@ Singleton {
                 || besideNotReached(session, one) > 0);
     }
     // The sessions with a thing asked beside their first that rides a redial, by address:
-    // while one does, each is weighed again every ten seconds (`riding`).
+    // while one does, each is weighed again every ten seconds (`riding`), and the journal
+    // is told as each begins to and as each no longer does, as it is of a first (ridden):
+    // of one whose first only shows him something it said "left off" while a row stood.
     readonly property string riddenBeside: running.concat(parked)
         .filter(session => session.reachable === false
             && (asksStanding[String(session.address ?? "").toUpperCase()] ?? [])
                 .some(one => one.beside === true && besideNotReached(session, one) > 0))
         .map(session => String(session.address)).sort().join(" ")
+    property string riddenBesideSaid: ""
+    onRiddenBesideChanged: {
+        const { left, back } = Waiting.moved(riddenBesideSaid, riddenBeside);
+        riddenBesideSaid = riddenBeside;
+        for (const line of SessionLines.ridesBeside(left, wordsShown))
+            console.info(line);
+        for (const line of SessionLines.ridesBesideNoLonger(back, wordsShown))
+            console.info(line);
+    }
     // The one of a session's the bell last rang for, while that stands, and otherwise its
     // oldest that rings: what its notice says (pieces/Pi.qml).
     function rang(session) {

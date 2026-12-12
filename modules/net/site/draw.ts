@@ -35,7 +35,7 @@ import {
   storeySaid,
   whereOf,
 } from "./outline.ts";
-import { staleOf } from "./standing.ts";
+import { staleOf, unhousedOf } from "./standing.ts";
 import { joinsOf, litBy, type Storey } from "./storeys.ts";
 import { type Stop, traceOf } from "./trace.ts";
 import { addressOf } from "./where.ts";
@@ -182,7 +182,7 @@ function storeyNode(each: Storey, at: number, drawing: Drawing): string {
     devices.map((device) => litOf(device, network)),
     { roof: at === 0, ground, worth },
   );
-  const said = storeySaid(each, network, house);
+  const said = storeySaid(each, network, house, drawing.live);
   return node(
     {
       id,
@@ -274,7 +274,7 @@ function lineNode(drawing: Drawing): string {
   if (house.modem === undefined && network.internet === undefined) {
     return "";
   }
-  const said = lineSaid(network, house);
+  const said = lineSaid(network, house, drawing.live);
   const worth = onLine(network, house).length > 0;
   const channels = house.modem?.modem;
   const flow = flowing(network);
@@ -339,7 +339,7 @@ function smallCells(device: Device, { name, says, figure }: Small, drawing: Draw
 
 /**
  * What a found row says: where the device is, what it says there, and what the find matched;
- * and that it is heard now, while eero answers.
+ * and that it is heard now, while eero answers and the page is live.
  */
 function foundSays({ device, by }: Found, drawing: Drawing): { says: string; figure: string } {
   const { network, house, shown } = drawing;
@@ -347,7 +347,7 @@ function foundSays({ device, by }: Found, drawing: Drawing): { says: string; fig
   const matched = by === undefined ? "" : `<span translate="no">${marked(by, shown.query)}</span>`;
   return {
     says: dotted([named(whereOf(device, house)), escaped(said.says), gold(said, false), matched]),
-    figure: nowOf(network).trim(),
+    figure: nowOf(network, drawing.live).trim(),
   };
 }
 
@@ -381,15 +381,18 @@ function foundNodes(drawing: Drawing): string {
 /**
  * The outline: the storeys, then the line in, then what is said of the
  * house while eero isn't answering; or, while the find holds a name, every
- * device like it; and nothing where the house holds none, which the page
- * says in its own words.
+ * device like it. Where eero has told no storey, as in the round before
+ * its daemon has written, the house's place says why, over the line in.
+ * Nothing where net tells no device, which the page says in its own words.
  */
 function outline(reading: Reading, shown: Shown): string {
   const drawing: Drawing = { ...reading, shown };
   if (shown.query.trim() !== "") {
     return foundNodes(drawing);
   }
+  const unhoused = unhousedOf(reading.network, reading.house);
   return (
+    (unhoused === "" ? "" : `<p class="empty">${escaped(unhoused)}</p>`) +
     reading.house.storeys.map((each, at) => storeyNode(each, at, drawing)).join("") +
     lineNode(drawing) +
     staleLine(drawing)

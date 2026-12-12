@@ -6,7 +6,7 @@
 // how briefly it reads. Nothing here touches the page.
 
 import type { Channel, Concern, Device, Network } from "./model.ts";
-import { endAt, type House, linkBetween, via } from "./storeys.ts";
+import { endAt, type House, linkBetween, MODEM, MODEM_NAMED, via } from "./storeys.ts";
 import { dbm, lasted, linkSpeed } from "./words.ts";
 
 /** A sentence's own stop, which a phrase joined to others drops. */
@@ -44,9 +44,12 @@ function looksOf(network: Network): readonly Concern[] {
   return network.concerns.filter((concern) => concern.kind !== "ceiling");
 }
 
-/** Where `concern` is said: the line in for the modem's, else the storey its device is on. */
+/**
+ * Where `concern` is said: the line in for the modem's, read or not, since net files the
+ * router's cable to it on the modem by its id; else the storey its device is on.
+ */
 function placeOf(concern: Concern, house: House): Place | undefined {
-  if (concern.device === house.modem?.id) {
+  if (concern.device === MODEM || concern.device === house.modem?.id) {
     return "line";
   }
   const row = house.rowOf(concern.device);
@@ -96,7 +99,8 @@ function signalOf(network: Network, device: Device): number | undefined {
 
 /** `concern` in a few words, as its row says it shut. */
 function phraseOf(concern: Concern, house: House): string {
-  const name = house.byId.get(concern.device)?.name ?? concern.device;
+  const unread = concern.device === MODEM ? MODEM_NAMED : concern.device;
+  const name = house.byId.get(concern.device)?.name ?? unread;
   switch (concern.kind) {
     case "busy":
       return `its ${concern.on ?? "Wi-Fi"} radio is busy`;

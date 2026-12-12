@@ -1,6 +1,7 @@
 ''
   what the gatherer reads by name is still named so by who says it: the machine that made
-  one, in the row core's locked mycelium answers of a machine, and what necromass says first
-  of a humus it couldn't read or write and of a log it couldn't read, by which a failure that
-  is this machine's to mend is told from one log's
+  one, in the row core's locked mycelium answers of a machine; what necromass says first of
+  a log it couldn't read, by which one passed over for good is told from one tried again;
+  and the words necromass takes to write one log's line and answers of it, by which a machine
+  is asked to read a log where it lies and its line is taken
 ''

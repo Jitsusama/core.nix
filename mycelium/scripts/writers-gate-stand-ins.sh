@@ -3,6 +3,8 @@
 # and, where the host has none, flock in the cases of the writers'
 # gate, sourced by a suite of them once gate-test-kit.sh has named
 # ${work}: each keeps what it was asked and answers as a case orders.
+# With them, what each suite does to a case's orders and a repository
+# whose main the run can tell an address by.
 
 : "${work:?Source gate-test-kit.sh before writers-gate-stand-ins.sh}"
 
@@ -151,3 +153,29 @@ lets_go() {
 }
 chmod +x "${work}"/bin/*
 export PATH="${work}/bin:${PATH}"
+
+# A case's orders, emptied; and the Mac's library and the dev shell's
+# laid where the stand-ins say they are.
+orders() {
+  rm -rf "${STUB}" "${XDG_STATE_HOME}"
+  mkdir -p "${STUB}"
+}
+mac_fetched() {
+  mkdir -p "${STUB}/mac/lib/rustlib/aarch64-apple-darwin/lib"
+  printf '%s' "${STUB}/mac" > "${STUB}/mac-path"
+}
+shell_says() {
+  mkdir -p "${STUB}/host/lib/rustlib/x86_64-unknown-linux-gnu"
+}
+# A repository made at the folder named and entered, its main holding
+# twenty commits that change nothing, each under the kit's address:
+# as many as the run asks for before it tells which address main
+# bears, so a case's own commits are judged by it.
+seasoned_at() {
+  local nth
+  git init -q -b main "$1"
+  into "$1"
+  for nth in {1..20}; do
+    git commit -q --allow-empty -m "main before these cases, ${nth}"
+  done
+}

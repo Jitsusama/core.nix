@@ -512,3 +512,112 @@ fn a_repository_named_as_a_tree_spells_it_is_asked_of_the_node_as_it_was_said() 
         "the node is asked for it once each time, as it was said, never as a folder's path"
     );
 }
+
+/// `mycelium` with `args`, as the person asks it at home in `home`
+/// naming no socket, so of the node at the place the realm `work`
+/// has its socket.
+fn the_person_says(home: &Path, args: &[&str]) -> std::process::Output {
+    Command::new(env!("CARGO_BIN_EXE_mycelium"))
+        .args(args)
+        .current_dir(home)
+        .env("HOME", home)
+        .env("XDG_CONFIG_HOME", home.join("config"))
+        .env("XDG_RUNTIME_DIR", home.join("r"))
+        .env("XDG_STATE_HOME", home.join("s"))
+        .env("MYCELIUM_REALM", "work")
+        .env_remove("MYCELIUM_WORKER_SOCKET")
+        .env_remove("AGENTS_RUNTIME_DIR")
+        .output()
+        .expect("mycelium runs")
+}
+
+// The lead's term of 12 December 2026: a case runs the call each
+// refusal ends on, as lettered. A sprout into a place nothing here
+// is named by is refused by the command itself, before its node is
+// asked, in words that name the call that lists the places here:
+// where nothing ends as the name does, and where one place does in
+// its last step alone. The case takes that call out of what the
+// command said, runs it as the same asker from where they stood,
+// and reads the places its node lists, a line each.
+#[test]
+fn a_sprout_into_a_place_nothing_names_says_the_call_that_lists_them_and_it_does() {
+    let (home, rows) = checkout_on_tern();
+    let runtime = home.path().join("r/mycelium");
+    std::fs::create_dir_all(&runtime).expect("where the realm's socket goes");
+    let zone = rows.join("areas/wren");
+    let listed = serde_json::json!({"Ok": {"Places": [
+        {"folder": rows, "name": "~/src/rows", "kind": "checkout", "out": false},
+        {
+            "folder": zone, "name": "//areas/wren", "kind": "zone", "out": true,
+            "checkOut": "check it out"
+        },
+    ]}});
+    let asked = node_answering(
+        &runtime.join("work.sock"),
+        vec![always(listed.clone()), always(listed)],
+    );
+    let asks = || asked.lock().expect("the asks kept").clone();
+    for (n, (named, refusal)) in [
+        (
+            "gone",
+            "no checkout or zone here is named gone: `mycelium places` lists them",
+        ),
+        (
+            "//areas/rows",
+            "no checkout or zone here is named //areas/rows: the nearest is ~/src/rows, and \
+             `mycelium places` lists them all",
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let ran = the_person_says(home.path(), &["sprout", "--in", named, "make", "tea"]);
+        let said = String::from_utf8_lossy(&ran.stderr);
+        assert!(
+            !ran.status.success(),
+            "{named} names no place here, so it is refused: {said}"
+        );
+        assert!(
+            said.trim_end().ends_with(refusal),
+            "{named} is refused in these words whole: {said}"
+        );
+        assert_eq!(
+            asks().len(),
+            n,
+            "the command refused {named} itself, asking its node nothing"
+        );
+        let ticked: Vec<&str> = said.trim_end().split('`').collect();
+        let [_, call, _] = ticked.as_slice() else {
+            panic!("one call between backticks and no other thing in any: {said}");
+        };
+        let mut lettered = call.split(' ');
+        assert_eq!(
+            lettered.next(),
+            Some("mycelium"),
+            "a call of the command: {call}"
+        );
+        let args: Vec<&str> = lettered.collect();
+
+        let ran = the_person_says(home.path(), &args);
+
+        let said = String::from_utf8_lossy(&ran.stderr);
+        assert!(
+            ran.status.success(),
+            "the call {named}'s refusal names runs as lettered: {said}"
+        );
+        assert_eq!(
+            String::from_utf8_lossy(&ran.stdout),
+            format!(
+                "~/src/rows  {}\n//areas/wren  not checked out: check it out\n",
+                rows.display()
+            ),
+            "and lists each place its node answered, one not checked out by what checks it out"
+        );
+        assert_eq!(
+            asks().last().map(String::as_str),
+            Some("{\"Places\":{}}\n"),
+            "asking its node for the places, of {named}'s refusal"
+        );
+        assert_eq!(asks().len(), n + 1, "once");
+    }
+}

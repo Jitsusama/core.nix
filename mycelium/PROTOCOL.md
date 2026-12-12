@@ -1508,7 +1508,8 @@ The lines are:
 1. `{"Hello": {"machine", "realm", "version", "facts", "starts",
    "steers", "releases", "updates", "runs", "carries", "shows",
    "ends", "ends_starts", "ends_orphans", "lends", "reopens",
-   "parks", "plain_runs", "hands", "patches", "takes", "hyphae",
+   "parks", "plain_runs", "feeds", "hands", "patches", "takes",
+   "hyphae",
    "senses", "views", "ways", "many", "seats", "stood", "stays",
    "brakes", "homes", "lists", "unbegun", "secrets", "stops",
    "weighs", "stands", "starts_of", "entries", "unattended"}}`,
@@ -1546,7 +1547,10 @@ The lines are:
    running. `plain_runs` says its node runs the person's run sent to it
    as an agent's (`asked_by`) through a shell that reads no profile of
    its home; an end older than it would drop `asked_by` and run it
-   through the login shell, so none is asked of it. `hands` says it
+   through the login shell, so none is asked of it. `feeds` says it
+   carries a fed run's input, a piece a `Feed` against its own
+   `FeedTaken`, as below; an end older than it would read no piece, so
+   a run that is fed is not asked of it. `hands` says it
    hands a lend it is handed to its node, as below; an end older than
    it is handed none. `patches` says it takes a presence as what moved
    of it (`Patch`, below); an end older than it would skip one and keep
@@ -2831,13 +2835,14 @@ The lines are:
    came, but that one waiting only behind `Share` and `Machine` frames
    goes ahead of them where it reads nothing a share brings. That is a
    `Message`, `Presence`, `Patch`, `Ended`, `Replies`, `Ran`, `Taken`,
-   `Lent` or `Started`, which are what the sending end says of its
+   `FeedTaken`, `Lent` or `Started`, which are what the sending end says of its
    sessions and its answers; a `Follow`, a `Carries` or a `Ways`; and
    what it
    asks, but for a `Start`, a `Carry` and a `Run`: a `Steer`, an
    `Update`, a `Stood`, a `Take`, an `End`, a `Hands`, a `Lend`, a
    `Hypha`, a `Senses`, and
-   the `Unrun` or `Unlend` that stops a run or a lend. Until 5 December 2026 every
+   the `Unrun` or `Unlend` that stops a run or a lend, and the `Feed`
+   that carries a piece of a run's input. Until 5 December 2026 every
    ask kept its place, so a steer waited behind each share said before
    it, and each is an act on the disk. Shares and `Machine` frames
    keep their order between them, since what a machine declares
@@ -2898,7 +2903,7 @@ The lines are:
    after a `Start` waits for the shares before that one. A `Run` alone
    is passed. Where it is that first frame and a `Share` is said
    before it, the first after it that is no `Share`, `Machine`, `Run`,
-   `Unrun` or `Unlend` goes ahead of them all if it is a `Steer`, a
+   `Unrun`, `Feed` or `Unlend` goes ahead of them all if it is a `Steer`, a
    `Follow`, a `Carries`, a `Hands` or what the sending end says of
    its sessions and its answers: a run begins no session a steer could
    be to, a steer is written for its session to read in its own time
@@ -2906,7 +2911,8 @@ The lines are:
    `Hands` by itself, and a `Started` kept waiting is given up on. A
    `Run` with no `Share` before it is taken in its turn. Every other
    ask follows the `Run`, as the
-   `Unrun` that stops it does though it is looked past, and nothing
+   `Unrun` that stops it and a `Feed` of its input do though they are
+   looked past, and nothing
    passes the first `Machine` an end says, nor a later one while a
    worker refuses what that end asks, as above. Between
    two ends that both say `facts`, an end that has heard nothing at all
@@ -3246,7 +3252,24 @@ The lines are:
     the asking end sends as its asker takes each, so a run writing
     faster than its asker reads waits rather than filling the link.
     `{"Unrun": {"ask"}}` says the asker let go, and the run is stopped;
-    a link that drops stops every run it carried. Where a run's
+    a link that drops stops every run it carried. A run that says
+    `"fed"` (The Socket, `mycelium run --input`) is asked only of an
+    end saying `feeds`, and its asker's input follows it over the
+    link: the end asked says `{"FeedTaken": {"ask"}}` once its node
+    answered the run as running and again as each piece is written
+    to that node, and the asking end says
+    `{"Feed": {"ask", "feed"}}`, `feed` a `{"Piece": base64}` or
+    `"End"` as at the socket, only against that word: one piece for
+    each, the first too. So a run the far node refused was sent none
+    of its input, one piece at most is on its way, and the end asked
+    waits on its node for none. A `Feed` said with no `FeedTaken`
+    before it stops the run, its asker told why. No clock bounds the
+    wait for a `FeedTaken`: the run's end or the link's ends it, and
+    a link that drops hangs up on the far node with no end said, so
+    the command there is stopped having read none. A run a room
+    beside the end asked asks is refused where it is fed, and so is
+    one asked of a machine over a link that machine dialled, which
+    carries none yet: each before anything starts. Where a run's
     `Failed` opens with the other machine's name and says its node
     knows no such request, as a node older than its link's end
     answers, the asking node keeps it for ten minutes, or until a
@@ -8717,7 +8740,8 @@ A change found while hearing the other end is said at the next look:
   bytes said before it go with it at once, and count against the files
   after. A `Carry` sends only its own quest's shares so, with any
   `Shares`, and goes ahead of the other quests'. Whatever else it asks,
-  a `Run` or a `Lend` and the `Unrun` or `Unlend` that stops one, a
+  a `Run` or a `Lend`, the `Unrun` or `Unlend` that stops one and the
+  `Feed` of a run's input, a
   `Steer`, an `Update`, a `Take`, an `End`, a `Hypha` or a `Hands`,
   needs no file to be there: it goes ahead of the shares not yet gone
   and sends none with it, behind only an ask kept before it, and but
@@ -9405,9 +9429,9 @@ in order and says each step:
    So is a carry whose sessions' starts the
    machine wouldn't take: the node is asked `"Takes"` once, with each
    session's arrival and the quest's own, and its refusal is said, as
-   `HARBOR's sessions can't start on osprey now: this asks as a fenced
-   agent, so it starts nothing held on a Mac: ...`, before any session
-   is told to carry and end. Asked for the person's own carry, the
+   `HARBOR isn't carried to osprey now: this asks as a fenced agent,
+   so it starts nothing held on a Mac: ...`, before any session is
+   told to carry and end. Asked for the person's own carry, the
    node answers a session's arrival
    from its own machine as the look before a carry of its own does
    (below): refused where the fence it would start in there
@@ -11439,8 +11463,8 @@ session whose arrival it names. It is refused in an order's words,
 for the session whose wait ends last, so a command that orders again
 at the minute it is told is let for every one; or in the words of a
 session's own carry, where the asker's start counts toward that
-session. The command says it as any refused look, `QUEST's sessions
-can't start on tern now: ADDRESS was closed and run again here by 3
+session. The command says it as any refused look, `QUEST isn't
+carried to tern now: ADDRESS was closed and run again here by 3
 failed carries begun within the hour, ...`. So the command that
 carries a quest, which asks the look before it orders, tells none of
 the quest's sessions where one of them is at its count. The node
@@ -11974,13 +11998,20 @@ go, by that node or one started since, brings the session back and
 asks it to go on, for as long as the carry is looked for, a week
 from when it was ordered. A bring-back the limits pace is kept so
 too (`paced`, with `room`, the whole minute at or after when the
-limits said there is room). It is told as not brought back, in
-words that say the node asks again by itself and after which
-minute, and the first look at or after that minute, by that node
-or one started since, asks its start again, unless a stop of the
-person's stands then. Paced again, it is kept with the minute the
-limits say then and told to nobody twice. Until 12 December 2026
-it was told as not brought back and nothing asked it again.
+limits said there is room), and the first look at or after that
+minute, by that node or one started since, asks its start again,
+unless a stop of the person's stands then. Either is told as not
+brought back, in the refusal's words with their ending left off:
+that ending tells the start's asker to tell its orchestrator, and
+the asker was the node. In its place the telling says that the
+node asks again by itself, after the person resumes agents' starts
+or from which minute, so nothing is asked of whoever reads it.
+Where the limits said no minute the node can keep, it says that
+the node asks no more. One the stop or the limits refuse again as
+it is asked is kept as owed again, until the stop is let go or
+with the minute the limits say then, and told to nobody twice.
+Until 12 December 2026 a bring-back the limits paced was told as
+not brought back and nothing asked it again.
 One whose carry failed at its start is
 brought back so too
 where every start the carry asked began nowhere and its harness
@@ -20863,7 +20894,9 @@ The command run is the whole one, never the kept one.
 code, or 255 when it couldn't run.
 
 `mycelium run --input` feeds the command its asker's standard input,
-on the machine whose node it asks: no link carries a run's input yet.
+on the machine whose node it asks or on one that node dialled, the
+input crossing the link a piece at a time (Links, the `Run` frame). A
+machine reached only by a link it dialled itself is fed none yet.
 `mycelium run` reads that input whole before it asks anything, to
 16777216 bytes at most (16 MiB), and refuses a longer one with
 nothing asked. Its `Run` then says `"fed": {"command", "bytes"}`,
@@ -20894,11 +20927,17 @@ none of the input: where a run goes through a login shell, a plain
 shell ahead of it keeps the input on descriptor 3 with nothing on
 the standard input, and the login shell's script takes it back
 before the command. The node refuses, with nothing started, a fed
-run that is an act, that says a `"command"` of its own too, that
-came over a link, that says more bytes than a run is fed, and that
-it would place on another machine. The record's first line then
-says `"input"`, the bytes its ask said, and its last `"input"`, the
-bytes that reached the command's step: never the bytes themselves.
+run that is an act, that says a `"command"` of its own too, and that
+says more bytes than a run is fed. One it places on another machine
+it asks of the link that reaches it, the `"command"` empty again
+beside `"fed"` as it came, and hands the link each piece as the far
+end takes one; where that link's far end is older than `feeds`, or
+the machine is reached only by a link it dialled, the node answers
+that nothing was started and none of the input sent. The record's
+first line then says `"input"`, the bytes its ask said, and its last
+`"input"`, the bytes that reached the command's step where it ran
+here and the bytes handed to the link where it ran there, whose own
+record says what reached the command: never the bytes themselves.
 A fed run is asked once: its asker's input is read once, so one a
 machine turned away ends 75 and is asked of no other.
 
