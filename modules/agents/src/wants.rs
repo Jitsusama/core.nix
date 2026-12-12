@@ -1586,14 +1586,18 @@ mod tests {
         assert_eq!(
             (
                 said.iter().map(Vec::len).collect::<Vec<_>>(),
-                said[32].as_slice(),
+                said[31..=32].concat(),
             ),
             (
                 [vec![1; 33], vec![0; 7]].concat(),
-                [no_more.to_owned()].as_slice(),
+                vec![
+                    "agents: a want of KELP (question) reached here 1031 ms after it began"
+                        .to_owned(),
+                    no_more.to_owned(),
+                ],
             ),
             "how many lines a session renaming its want at each of forty makings is given, \
-             and the one after its thirty-second"
+             its thirty-second and the one after it"
         );
         let skiff = served(&[asking("SKIFF", "running", &question)]);
         assert_eq!(
