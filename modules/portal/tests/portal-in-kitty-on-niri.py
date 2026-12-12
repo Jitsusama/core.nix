@@ -560,10 +560,11 @@ WITHIN = "DRAWER"
 # A word he said to one of that quest's two cells, which neither goes by and
 # a cell of another quest does; the row of what he said; and how the title
 # counts that cell and that row, of the quest's two cells, the eight
-# lines they say and the three one of them wrote in its log.
+# lines they say and the five the log of one of them holds, what he typed
+# to it twice and the three lines its model wrote back.
 LANE = "sandbox"
 LANED = "you said  Run it in the sandbox"
-OF_LANE = " 2 of 13"
+OF_LANE = " 2 of 15"
 # What the list a level out says of its list of receptors once the choice
 # is on it, what the row of the stand-in node's receptor that fails ends in,
 # and what the portal's line says of that receptor at Return.
@@ -588,16 +589,16 @@ SPOKEN = "occupied"
 SEARCH = "what each cell says, asks, did, murmured"
 LATELY = "merged    Link the Rooms a Pair at a Time  core.nix"
 OLDER = "feat(rooms)"
-LISTED = "37 of 42"
+LISTED = "37 of 44"
 # How the title counts the cell he said the long thing to and that row of
 # it, once its last word is typed; and a word of it past where the row is
 # cut, which only the row's preview has room for.
-PAIR = " 2 of 42"
+PAIR = " 2 of 44"
 WHOLE = "anything,"
 AGAIN = "again"
 SAYS_IT = "the first pair again"
 HEARD = "you said  Cut the keys again"
-SIX = " 6 of 42"
+SIX = " 6 of 44"
 MURMURED = "murmured  Cut again, and handed to the rooms"
 # The log pi would keep of one cell's session, by the folder pi names for
 # where that cell works and the session's id at its name's end; what Joel
@@ -648,7 +649,7 @@ ASKED_NEXT = "Ship it on Friday then."
 ANSWERED_NEXT = "Friday it is."
 TYPED = f"you typed {ASKED_IT}"
 WRITTEN = f"wrote     {ANSWERED[1]}"
-TRIO = " 3 of 42"
+TRIO = " 3 of 44"
 # A word only a cell with no log on this machine wrote, whose lines the
 # stand-in node answers a recall with as a reader on that cell's machine
 # would; the rows of the newest line its model wrote and the one he typed,
@@ -659,7 +660,7 @@ FAR_WORD = "knock"
 FAR_WRITTEN = "wrote     It answered on the second knock."
 FAR_TYPED = "you typed Knock twice on the far room"
 FAR_OLDER = f"wrote     \u2026 and 3 older lines hold {FAR_WORD}"
-FAR_ROWS = " 4 of 45"
+FAR_ROWS = " 4 of 47"
 # What the row he typed that word on ends in: of the seven cells with no log
 # here, the six the stand-in node says unread, answering for the far one alone.
 FAR_LEFT = "6 cells on other machines not searched"
