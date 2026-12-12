@@ -18,7 +18,7 @@ use std::collections::HashMap;
 
 use serde_json::{Map, Value};
 
-use super::Frame;
+use crate::link::Frame;
 
 /// What moved between two bodies of one presence: the fields set anew,
 /// with their values, and those gone.

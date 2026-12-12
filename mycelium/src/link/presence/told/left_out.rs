@@ -46,7 +46,7 @@ const WHYS_SAID: usize = 3;
 /// The sessions living elsewhere a link left its other end untold of
 /// since its log last said so.
 #[derive(Debug, Default)]
-pub(super) struct Gathered {
+pub(in crate::link) struct Gathered {
     /// How many were left out for each cause, in the words that say
     /// it.
     whys: BTreeMap<String, usize>,
@@ -58,7 +58,7 @@ pub(super) struct Gathered {
 
 impl Gathered {
     /// Counts one session left out because of `why`.
-    pub(super) fn add(&mut self, why: &str) {
+    pub(in crate::link) fn add(&mut self, why: &str) {
         if let Some(count) = self.whys.get_mut(why) {
             *count += 1;
         } else if self.whys.len() < WHYS_COUNTED {
@@ -71,7 +71,7 @@ impl Gathered {
     /// What the log says at a keep, at `at`, of those gathered, left
     /// untold to `other`, and then none is gathered: nothing where
     /// none was, or where a line was said within [`SAID_EVERY`].
-    pub(super) fn owed(&mut self, other: &str, at: Instant) -> Option<String> {
+    pub(in crate::link) fn owed(&mut self, other: &str, at: Instant) -> Option<String> {
         let lately = |said: Instant| at.saturating_duration_since(said) < SAID_EVERY;
         if self.said.is_some_and(lately) {
             return None;
@@ -88,7 +88,7 @@ impl Gathered {
     /// are, or of more than it counted apart where some went
     /// uncounted: how many causes those were of nothing kept. It
     /// reads no clock, so a link dropped off its runtime says it too.
-    pub(super) fn left(&mut self, other: &str) -> Option<String> {
+    pub(in crate::link) fn left(&mut self, other: &str) -> Option<String> {
         let whys = std::mem::take(&mut self.whys);
         let uncounted = std::mem::take(&mut self.uncounted);
         let count = whys.values().sum::<usize>() + uncounted;
