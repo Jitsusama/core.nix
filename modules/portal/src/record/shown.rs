@@ -55,6 +55,12 @@
 //! taken off with nothing to write there, it would leave rows of
 //! nothing under a page that may never gain another.
 //!
+//! A page written whole over what stood is one update of the
+//! screen's, from its clearing to its last row: the window looks at
+//! a screen as it is drawn, and found a talk half drawn again, with
+//! his rows not there yet and the talk before them where its end
+//! will be. A screen that knows no such update draws it as it comes.
+//!
 //! Long because how each kind of line is drawn is tested here
 //! beside it, a row's bytes being all a case can hold it to.
 //!
@@ -69,7 +75,7 @@ use crossterm::queue;
 use crossterm::style::{
     Attribute, Color, Print, ResetColor, SetAttribute, SetBackgroundColor, SetForegroundColor,
 };
-use crossterm::terminal::{Clear, ClearType};
+use crossterm::terminal::{BeginSynchronizedUpdate, Clear, ClearType, EndSynchronizedUpdate};
 use terminal_kit::layout::{cut, one_line};
 
 use super::broken::{Piece, broken, fitted};
@@ -282,7 +288,7 @@ impl Shown {
         }
         if clears {
             let (all, scrolled) = (Clear(ClearType::All), Clear(ClearType::Purge));
-            queue!(out, MoveTo(0, 0), all, scrolled)?;
+            queue!(out, BeginSynchronizedUpdate, MoveTo(0, 0), all, scrolled)?;
         }
         self.rows += rows(&drawn);
         let foot = page.foot();
@@ -290,6 +296,9 @@ impl Shown {
             drawn = self.footed(foot, drawn, inks)?;
         }
         out.write_all(&drawn)?;
+        if clears {
+            queue!(out, EndSynchronizedUpdate)?;
+        }
         out.flush()
     }
 
@@ -653,8 +662,17 @@ mod tests {
     /// The row of his ground above his words and below them.
     const PAD: &str = "\u{1b}[48;5;8m  \u{1b}[K\u{1b}[0m\u{1b}[0m\r\n";
 
-    /// What clears the terminal and all that scrolled off it.
-    const CLEARED: &str = "\u{1b}[1;1H\u{1b}[2J\u{1b}[3J";
+    /// What clears the terminal and all that scrolled off it, for
+    /// the few rows a page waits under.
+    const WIPED: &str = "\u{1b}[1;1H\u{1b}[2J\u{1b}[3J";
+
+    /// What begins the one update a page written whole over what
+    /// stood is, and clears the terminal as `WIPED` does.
+    const CLEARED: &str = "\u{1b}[?2026h\u{1b}[1;1H\u{1b}[2J\u{1b}[3J";
+
+    /// What ends the one update a page written whole over what
+    /// stood is, after its last row.
+    const AT_ONCE: &str = "\u{1b}[?2026l";
 
     #[test]
     fn each_kind_of_line_is_a_row_drawn_as_pi_draws_its_kind() {
@@ -900,7 +918,7 @@ mod tests {
         // He went back to his first words and the model answered
         // them anew: the answer written before is no line now.
         talk.take(&follows("e3", "e1", "assistant", "It failed.").to_string());
-        let whole = format!("{CLEARED}{first}\r\n It failed.{END}");
+        let whole = format!("{CLEARED}{first}\r\n It failed.{END}{AT_ONCE}");
         assert_eq!(written(&mut shown, &talk, &INKS), whole, "the page whole");
         assert_eq!(written(&mut shown, &talk, &INKS), "", "nothing new again");
     }
@@ -939,7 +957,7 @@ mod tests {
         // nothing stands there to be taken off.
         shown.to(Some(61));
         let again = written(&mut shown, &talk, &INKS);
-        let whole = format!("{CLEARED}{}{foot}", rows(1, 2));
+        let whole = format!("{CLEARED}{}{foot}{AT_ONCE}", rows(1, 2));
         assert_eq!(again, whole, "written anew");
         talk.comes_whole(false);
         let read = format!("{off}{}", rows(3, 5));
@@ -1043,19 +1061,20 @@ mod tests {
         assert_eq!(waited(&mut shown, &asking), "", "into a pipe, nothing");
         shown.to(Some(40));
         let row = waited(&mut shown, &asking);
-        let alone = !row.starts_with(CLEARED) && row.contains(" asking the node");
+        let alone = !row.starts_with(WIPED) && row.contains(" asking the node");
         assert!(
             alone && row.matches("\r\n").count() == 1,
             "the row: {row:?}"
         );
         let why = "kestrel refused the entries: its node was given no reader of entries";
         let rows = waited(&mut shown, &["no record", "", why]);
-        assert!(rows.starts_with(CLEARED), "over the first: {rows:?}");
+        assert!(rows.starts_with(WIPED), "over the first: {rows:?}");
         assert_eq!(rows.matches("\r\n").count(), 4, "its rows: {rows:?}");
         assert!(rows.contains("reader of entries"), "cut short: {rows:?}");
         let first = written(&mut shown, &talk, &INKS);
         let took = first.starts_with(CLEARED) && first.contains(" reply 1");
         assert!(took, "the page in its place: {first:?}");
+        assert!(first.ends_with(AT_ONCE), "its update left open: {first:?}");
         assert_eq!(written(&mut shown, &talk, &INKS), "", "cleared once");
     }
 
@@ -1087,7 +1106,7 @@ mod tests {
         );
         // One more would scroll the count off: the page is cut again.
         talk.take(&said(14).to_string());
-        let again = format!("{CLEARED}{}{}", before("7"), rows(8, 14));
+        let again = format!("{CLEARED}{}{}{AT_ONCE}", before("7"), rows(8, 14));
         assert_eq!(written(&mut shown, &talk, &INKS), again, "cut again");
         // Told nothing of what's kept, every row is written.
         let whole = written(&mut Shown::default(), &talk, &INKS);

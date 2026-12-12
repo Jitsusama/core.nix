@@ -272,7 +272,12 @@ fn a_viewers_line_that_hung_or_sat_behind_a_stall_still_shows() {
         "2 were never told usable a second or more in, or behind a stall of 100 ms or \
          more, and said no earliest time of a second or more"
             .to_owned(),
-        format!("the first never told usable: \"main quickshell[1]: launcher: opening {hung}\""),
+        format!(
+            "the first that said no such time: \"main quickshell[1]: launcher: opening {hung}\""
+        ),
+        "2 more of a viewer's lines gave no time the hour could read, and are counted in \
+         «launcher lines the hour couldn't time»"
+            .to_owned(),
     ];
     assert_eq!(
         hangs.behind, said,
@@ -400,7 +405,7 @@ fn a_viewers_line_never_told_usable_keeps_the_earliest_it_says() {
         "a viewer's line under a second was held to his chord's bar, or its hang was \
          counted among his chord's lines and not in its own figure"
     );
-    let first = "the first never told usable: \"main quickshell[1]: launcher: opening not \
+    let first = "the first that said no such time: \"main quickshell[1]: launcher: opening not \
                  usable 900 ms from the chord, its longest stall 800 ms, 60 ms in: filling \
                  780, closed first; not usable before 870 ms, picked 880 ms in\"";
     assert!(
@@ -457,15 +462,22 @@ fn a_viewers_hang_is_counted_under_a_second_and_timed_at_one() {
     let hangs = figure_of(&read, VIEWER_HANGS);
     let said = [
         "4 of the 4 openings over a viewer in the last hour hung, his chord's counted in \
-         no part of this",
+         no part of this"
+            .to_owned(),
         "1 took a second or more until usable, told so or by the earliest its line says, \
-         the worst 1000 ms",
+         the worst 1000 ms"
+            .to_owned(),
         "3 were never told usable a second or more in, or behind a stall of 100 ms or \
-         more, and said no earliest time of a second or more",
+         more, and said no earliest time of a second or more"
+            .to_owned(),
+        format!(
+            "the first that said no such time: \"main quickshell[1]: launcher: opening \
+             {past_it}\""
+        ),
     ];
     assert_eq!(
-        (hangs.now, &hangs.behind[..3]),
-        (Some(4.0), &said.map(str::to_owned)[..]),
+        (hangs.now, &hangs.behind[..]),
+        (Some(4.0), &said[..]),
         "a viewer's hangs aren't each counted once in their own figure"
     );
     let usable = usable_of(&read);
@@ -572,6 +584,14 @@ fn a_viewers_line_a_second_or_more_until_usable_is_a_hang_of_its_own() {
         (count, &said.map(str::to_owned)[..]),
         "the usable figure counts a viewer's hang, or the viewer's figure doesn't say \
          how many hung and the worst"
+    );
+    let whose = "3 of the viewer's openings hung, a second or more until usable or never \
+                 told usable that long in or behind a stall: each is counted in «launcher \
+                 hangs under a viewer's command line» and in no figure of his chord's";
+    assert!(
+        usable.behind.iter().any(|line| line == whose),
+        "the usable figure doesn't say where a viewer's hangs with a time are counted: {:?}",
+        usable.behind
     );
 }
 
@@ -731,13 +751,15 @@ fn a_viewers_time_past_the_longest_is_read_as_that_and_said() {
          say, the latest 60000 ms{over}"
     );
     let (usable, hangs) = (usable_of(&read), figure_of(&read, VIEWER_HANGS));
-    let worst = "1 took a second or more until usable, told so or by the earliest its line \
-                 says, the worst 60000 ms";
+    let worst = format!(
+        "1 took a second or more until usable, told so or by the earliest its line says, \
+         the worst 60000 ms{over}"
+    );
     assert!(
         usable.now.is_none()
             && usable.behind.contains(&late)
             && hangs.now == Some(1.0)
-            && hangs.behind.iter().any(|line| line == worst),
+            && hangs.behind.contains(&worst),
         "a viewer's earliest time past the longest was cut to it with no word, or gave \
          its own figure nothing: {:?} {:?}",
         usable.behind,

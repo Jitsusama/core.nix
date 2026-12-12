@@ -47,9 +47,8 @@ disk, so the repos daemon writes its `homes.json` into the documents each
 time a reading changes them, and a mount without its own `homes.json`
 answers with the documents' one under its name. The forage page
 ([`modules/mycelium/forage`][forage]), served at `/forage/`, sits
-beside the mycelium module it reads, since `/mycelium/` is the map's, and
-so does the murmurs page ([`modules/mycelium/murmurs`][murmurs]), served at
-`/web/`, where the home has always listed it. The disk's page
+beside the mycelium module it reads, since `/mycelium/` is the map's.
+The disk's page
 ([`modules/disk-guard/site`][disk]), served at `/disk/`, accounts for every
 gigabyte on a disk, fed by the disk-account daemon. It is declared on
 every machine that imports the local sites, in [`disk.nix`][disk-nix],
@@ -127,7 +126,6 @@ head that replaces it where the page is named redrawn.
 [daemons]: ../../docs/daemons.md
 [forage]: ../mycelium/forage
 [map]: ../mycelium/site
-[murmurs]: ../mycelium/murmurs
 [home]: ./home
 [kept]: ./kept-comments.sh
 [kit-build]: ./kit.sh

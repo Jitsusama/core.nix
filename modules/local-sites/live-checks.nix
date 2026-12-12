@@ -181,32 +181,6 @@ onLinux {
       MYCELIUM_SITE = "${map}";
       NODE_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.kinds;
     } "${../mycelium/site/tests}/map-reads-live-test.py";
-  # The murmurs page, built on the theme's own web kit as a machine builds it,
-  # read in headless Chromium through the server beside a stand-in node
-  # (modules/mycelium/murmurs/tests/murmurs-reads-live-test.py): live with
-  # every murmur drawn newest first and counted, one said, settled or gone,
-  # a quiet node said in a line with no empty list or bare sky,
-  # one it can't read said, broken while the node is away with the murmurs
-  # kept and live once it's back, stale once the server goes with them kept,
-  # words drawn as words and never as markup, its keys and a tap on those the
-  # list its head's "?" opens names stepping the cursor, a tab whose renderer dies before its first
-  # reading opened once more, and the web-design skill's page checks
-  # passing at two widths in both looks with nothing logged. Chromium builds
-  # only on Linux. The node's feed is the one home.nix declares for a machine
-  # in a realm, so the server under test passes the page what a machine's does.
-  murmurs-site-reads-live =
-    let
-      murmurs = sites.localSite {
-        name = "web";
-        src = ../mycelium/murmurs;
-        inherit webKit;
-        tint = "program";
-      };
-    in
-    readsLive "murmurs-site-reads-live" {
-      MURMURS_SITE = "${murmurs}";
-      NODE_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.kinds;
-    } "${../mycelium/murmurs/tests}/murmurs-reads-live-test.py";
   # The forage page, built on the theme's own web kit as a machine builds it,
   # read in headless Chromium through the server beside a stand-in node
   # (modules/mycelium/forage/tests/forage-reads-live-test.py): live with
