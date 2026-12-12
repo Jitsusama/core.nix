@@ -21,7 +21,7 @@
 //! answer steered to it are each read from the same session's presence,
 //! and their cases share its stand-in sessions.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -43,10 +43,20 @@ pub const KIND: &str = "want";
 /// The place its keys are under, Agents'.
 const PLACE: &str = "agents";
 
-/// The want records served last, for answering one: shared between the
-/// daemon's loop, which holds them, and its asks.
+/// The want records served last, for answering one, with what the
+/// journal was told of them: shared between the daemon's loop, which
+/// holds them, and its asks.
 #[derive(Clone, Default)]
-pub struct Wants(Arc<Mutex<Vec<Value>>>);
+pub struct Wants(Arc<Mutex<Held>>);
+
+/// What `Wants` keeps under its lock.
+#[derive(Default)]
+struct Held {
+    /// The want records of the last making.
+    records: Vec<Value>,
+    /// What the journal was told of the things they ask.
+    said: Said,
+}
 
 impl Wants {
     /// Holds the wants among `records` from now on, and says a line for
@@ -58,9 +68,10 @@ impl Wants {
             .filter(|record| record["kind"] == KIND)
             .cloned()
             .collect();
-        let mut before = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let lines = reached(&before, &held, now_ms);
-        *before = held;
+        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let Held { records, said } = &mut *kept;
+        let lines = said.reached(records, &held, now_ms);
+        *records = held;
         lines
     }
 
@@ -68,7 +79,7 @@ impl Wants {
     /// there's none; None for any ask but an answer.
     pub fn answer(&self, said: &Value, node: Option<&Path>, now_ms: u128) -> Option<Value> {
         let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let steer = answer_of(said, &held, now_ms)?;
+        let steer = answer_of(said, &held.records, now_ms)?;
         drop(held);
         Some(match (steer, node) {
             (Err(why), _) => json!({"error": {"code": "not-an-ask", "message": why}}),
@@ -97,6 +108,7 @@ impl Wants {
         };
         let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let known = held
+            .records
             .iter()
             .find(|one| {
                 one["address"]
@@ -126,41 +138,143 @@ fn things(records: &[Value]) -> impl Iterator<Item = (&str, &Value)> {
     })
 }
 
-/// A line for the journal of each thing asked in `held` that `before`
-/// lacked, by who it is (`known`): whose it is, its kind, and how long
-/// after it began it reached this daemon, at `now_ms`.
-///
-/// The bell rang 15.7 s after an ask began (Joel's desktop, 2026-12-12)
-/// and only the shell said a time, as it rang, so nothing told the
-/// harness's wait before a panel is a want from the room's link, the
-/// node and this daemon; the link's pace was found by reading its
-/// source. With this line beside the shell's, each ring parts itself.
-/// A want whose machine's clock runs ahead of this one's says so
-/// rather than a time before none, and a daemon just started says
-/// each standing want once, at the age it has then.
-fn reached(before: &[Value], held: &[Value], now_ms: i64) -> Vec<String> {
-    let known: BTreeSet<&str> = things(before)
-        .filter_map(|(_, thing)| thing["known"].as_str())
-        .collect();
-    things(held)
-        .filter(|(_, thing)| {
-            thing["known"]
+/// How long a thing asked stays said after it was last seen standing,
+/// and how long a session's count of lines runs: an hour, as a want
+/// put off is held.
+const SAID_FOR_MS: i64 = 3_600_000;
+
+/// The most lines a session's wants are given in an hour, after which
+/// one says no more will be: a session asks a handful of things in an
+/// hour, and nine can stand at once (its first and `ALSO_AT_MOST`).
+const LINES_AN_HOUR: usize = 32;
+
+/// The longest kind a line says, in letters: the harness's longest is
+/// ten (`secret-ask`).
+const KIND_AT_MOST: usize = 24;
+
+/// What the journal was told of the things sessions ask, so each is
+/// said once and a presence can't fill the journal.
+#[derive(Default)]
+struct Said {
+    /// When the first making was held: this daemon's beginning, near
+    /// enough, since it makes as it starts.
+    began: Option<i64>,
+    /// Each thing said, by who it is (`known`), with when it was last
+    /// seen standing.
+    stood: BTreeMap<String, i64>,
+    /// Each session's lines in its hour running, by its address: when
+    /// the hour began and how many were given.
+    lines: BTreeMap<String, (i64, usize)>,
+}
+
+impl Said {
+    /// A line for the journal of each thing asked in `held` not said
+    /// yet, by who it is (`known`): whose it is, its kind, and how
+    /// long after it began it reached this daemon, at `now_ms`.
+    ///
+    /// The bell rang 15.7 s after an ask began (Joel's desktop,
+    /// 2026-12-12) and only the shell said a time, as it rang, so
+    /// nothing told the harness's wait before a panel is a want from
+    /// the room's link, the node and this daemon; the link's pace was
+    /// found by reading its source. With this line beside the shell's,
+    /// each ring parts itself.
+    ///
+    /// One is said once while it stands and for an hour after the
+    /// making that found it gone, as the shell's bell keeps it: one
+    /// that left and came back was said as one come late, a line of
+    /// minutes that matched no ring. What stood in `before` stood until
+    /// now, however long ago that making was, since one is made only
+    /// as something moves. A session is given `LINES_AN_HOUR` lines an
+    /// hour and told of once more, so one renaming its want at every
+    /// making writes no more than that (a council, 2026-12-12).
+    ///
+    /// The time is the making's, so up to the second this daemon
+    /// keeps between makings (floor.rs) is inside the figure, and it is this
+    /// machine's clock against the stamp the session wrote on its own:
+    /// across machines it holds their clocks' difference too.
+    fn reached(&mut self, before: &[Value], held: &[Value], now_ms: i64) -> Vec<String> {
+        let began = *self.began.get_or_insert(now_ms);
+        for (_, thing) in things(before) {
+            if let Some(at) = thing["known"]
                 .as_str()
-                .is_some_and(|who| !known.contains(who))
-        })
-        .map(|(address, thing)| {
-            let kind = match thing["wants"].as_str() {
-                Some(kind) if !kind.is_empty() => kind,
-                _ => "a want",
+                .and_then(|who| self.stood.get_mut(who))
+            {
+                *at = now_ms;
+            }
+        }
+        self.stood.retain(|_, at| now_ms - *at < SAID_FOR_MS);
+        self.lines
+            .retain(|_, (hour, _)| now_ms - *hour < SAID_FOR_MS);
+        let mut lines = Vec::new();
+        for (address, thing) in things(held) {
+            let Some(who) = thing["known"].as_str() else {
+                continue;
             };
-            let after = match clock::ms_of(&thing["since"]).map(|since| now_ms - since) {
-                Some(ms) if ms < 0 => format!(" {} ms before the time it says it began", -ms),
-                Some(ms) => format!(" {ms} ms after it began"),
-                None => ", saying no time it began".to_owned(),
-            };
-            format!("agents: a want of {address} ({kind}) reached here{after}")
-        })
-        .collect()
+            if self.stood.contains_key(who) {
+                continue;
+            }
+            let (_, given) = self.lines.entry(address.to_owned()).or_insert((now_ms, 0));
+            if *given > LINES_AN_HOUR {
+                continue;
+            }
+            *given += 1;
+            if *given > LINES_AN_HOUR {
+                lines.push(format!(
+                    "agents: says no more this hour of wants of {} reaching here, \
+                     {LINES_AN_HOUR} said",
+                    whose(address)
+                ));
+                continue;
+            }
+            self.stood.insert(who.to_owned(), now_ms);
+            lines.push(reaching(address, thing, now_ms, began));
+        }
+        lines
+    }
+}
+
+/// A session as a line names it: its address, or that it has none.
+fn whose(address: &str) -> &str {
+    if address.is_empty() {
+        "a session of no address"
+    } else {
+        address
+    }
+}
+
+/// The line of one `thing` of the session at `address` first held at
+/// `now_ms`, by a daemon that `began` then.
+///
+/// Its kind is its session's own word, so it is said only where it is
+/// a short plain word, as the harness's kinds are, and as "a want"
+/// otherwise: said as written, a presence wrote lines of its own into
+/// the journal through it (a council, 2026-12-12). One whose machine's
+/// clock runs ahead of this one's says so rather than a time before
+/// none, and one begun before this daemon says that, so a want that
+/// stood through a restart isn't read as one that came late.
+fn reaching(address: &str, thing: &Value, now_ms: i64, began: i64) -> String {
+    let plain = |kind: &&str| {
+        (1..=KIND_AT_MOST).contains(&kind.len())
+            && kind
+                .bytes()
+                .all(|one| one.is_ascii_lowercase() || one == b'-')
+    };
+    let kind = thing["wants"].as_str().filter(plain).unwrap_or("a want");
+    let since = clock::ms_of(&thing["since"]);
+    let after = match since.map(|since| now_ms - since) {
+        Some(ms) if ms < 0 => format!(" {} ms before the time it says it began", -ms),
+        Some(ms) => format!(" {ms} ms after it began"),
+        None => ", saying no time it began".to_owned(),
+    };
+    let older = if since.is_some_and(|since| since < began) {
+        ", having begun before this daemon did"
+    } else {
+        ""
+    };
+    format!(
+        "agents: a want of {} ({kind}) reached here{after}{older}",
+        whose(address)
+    )
 }
 
 /// How long Not Now puts a want off: an hour, after which it needs Joel
