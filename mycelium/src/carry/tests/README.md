@@ -9,4 +9,5 @@ Tests of `../mod.rs` kept apart from its own, each a module of them:
 - `framed.rs`: what a carry asked for the person answers once it
   failed, read whole as a command is given it by a node on a
   socket. A last line that only quotes how a find's own line opens
-  is answered whole.
+  is answered whole. A find whose starts the node refused, or
+  couldn't judge, is answered with its own line's opening left out.
