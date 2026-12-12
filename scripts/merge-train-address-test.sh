@@ -171,4 +171,36 @@ if [[ ${now} == "${west}"$'\t'* ]]; then
   failed=1
 fi
 
+# A head main already holds brings no commit of its own, so it bears
+# no address to hold a merge to. A landing whose tip rode two heads,
+# one of them landed some other way since, with another landing's
+# word standing on origin, tries its own heads on main before it
+# reads that word: it ends as it did before an address was read,
+# naming the tip to build, and says nothing of an address.
+git fetch -q origin refs/heads/main
+top=$(git rev-parse FETCH_HEAD)
+held=$(head_of "${top}" held)
+left=$(head_of "${top}" left)
+third=$(head_of "${top}" third)
+rode goes "riding ${held:0:12}" "a train of two heads is made" \
+  make "${held}" "${left}"
+pair=${said##*$'\n'}
+pass "${pair}"
+rode goes "riding ${third:0:12}" "and another's train of one" make "${third}"
+lone=${said##*$'\n'}
+git push -q origin "${lone}:refs/heads/landing/${lone}"
+git checkout -q -B mover "${top}"
+git merge -q --no-ff -m "landed some other way" "${held}"
+elsewhere=$(git rev-parse HEAD)
+git push -q origin HEAD:main
+rode refuses "so its pass doesn't carry: build the checks at" \
+  "a landing whose tip rode a head main holds since says its pass doesn't carry" \
+  land "${pair}"
+if [[ ${said} == *address* ]]; then
+  echo "FAIL and it says nothing of an address, the held head bearing" \
+    "none of its own: ${said}" >&2
+  failed=1
+fi
+points refs/heads/main "${elsewhere}" "and main stays where it was"
+
 finish
