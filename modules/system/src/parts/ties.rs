@@ -550,19 +550,26 @@ mod tests {
             json!(1.0),
             "a processor all busy wasn't said so"
         );
-        // A step finer than any view says it would tell every watch of the
-        // machine again at each reading, on the machine's own word.
+        // The count is the machine's own word, and past 1,024 it makes its
+        // share no finer. The share lies between two steps of 1,024, so it
+        // is said as another figure in any other count of steps, one more
+        // or one fewer among them.
         for cores in [json!(4_000_000_000_u32), json!(1e12), json!(100_000)] {
             assert_eq!(
-                busy(cores.clone(), 0.071_234_567),
+                busy(cores.clone(), 73.3 / 1024.0),
                 json!(73.0 / 1024.0),
-                "a machine saying {cores} cores was told finer than a room of 1,024"
+                "a machine saying {cores} cores wasn't said in 1,024 steps"
             );
         }
         assert_eq!(
-            busy(json!(1024), 0.5 + 0.4 / 1024.0),
-            json!(0.5),
-            "a room of 1,024 cores isn't said to the core"
+            busy(json!(1024), 513.0 / 1024.0),
+            json!(513.0 / 1024.0),
+            "a room of 1,024 cores wasn't said to the core"
+        );
+        assert_eq!(
+            busy(json!(1025), 513.0 / 1024.0),
+            json!(513.0 / 1024.0),
+            "a room of 1,025 cores was said finer than 1,024 steps"
         );
     }
 
