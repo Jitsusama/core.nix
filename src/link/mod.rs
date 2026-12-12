@@ -4129,8 +4129,9 @@ fn let_in_by_word(store: &impl Store, machine: &str) -> bool {
 /// marks none, and the newer is let in after it, so the newer stands. A
 /// drop stamped at the millisecond the next link was let in reads as
 /// one since, as does any where the clock was set back between the
-/// two, and one stamped ahead of the clock ([`left_now`], where
-/// links left several to a millisecond) whose next link was let in
+/// two, and one stamped ahead of the clock
+/// ([`presence::heard::left::left_now`], where links left several
+/// to a millisecond) whose next link was let in
 /// before the clock reached it: nothing waits for that link then, as
 /// nothing did before there was a wait. Some ends mark no drop: a
 /// link killed outright, one stopped with its node, one whose
