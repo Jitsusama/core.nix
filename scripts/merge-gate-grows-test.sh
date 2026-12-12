@@ -170,12 +170,16 @@ if [[ ${said} == *"main has 0"* ]]; then
   failed=1
 fi
 # Making a train asks, so the train of a head that lengthens a long
-# file is made nowhere and no check is built at its tip.
+# file is made nowhere and no check is built at its tip. The train
+# says the gate's end as an asking's, and to mend what the gate names
+# of a head before making it again: until the change after 12
+# December 2026 it said the gate hadn't said whether tests are owed.
 sha=$(headed src/long.rs=901)
 code=0
 said=$(bash "${train}" make "${sha}" 2>&1) || code=$?
 if ((code != 1)) ||
-  [[ ${said} != *"src/long.rs: 900 before, 901 after"*"the gate ended 5"*"no train is pushed"* ]]; then
+  [[ ${said} != *"src/long.rs: 900 before, 901 after"*"the gate ended 5 of "* ||
+    ${said} != *"no train is pushed"*"mend what it names of a head, where it names one"* ]]; then
   echo "FAIL no train is made of a head that lengthens a long file, which is named:" \
     "it ends ${code}, saying: ${said}" >&2
   failed=1

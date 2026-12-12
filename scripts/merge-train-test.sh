@@ -1602,10 +1602,10 @@ exec "${real_git}" "\$@"
 UNDIFFED
 chmod +x "${work}/undiffed/git"
 PATH="${work}/undiffed:${PATH}" rode refuses \
-  "the gate ended 4 without saying whether" \
+  "mend what it names of a head, where it names one, then make the train again" \
   "a train git failed under the gate for, asked what its tip owes, isn't made" \
   make "${unasked}"
-if [[ ${said} != *"fatal: the trees can't be read"* ]]; then
+if [[ ${said} != *"trees can't be read"*"the gate ended 4 of "*", asked what tests"* ]]; then
   echo "FAIL and what git said as it failed stands above the train's words: ${said}" >&2
   failed=1
 fi
