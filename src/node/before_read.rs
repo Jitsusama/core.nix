@@ -232,6 +232,15 @@ impl AtStart {
     /// ([`Self::unless`]). None where the connection ended, or its
     /// asker hung up while its line waited.
     ///
+    /// An ask let go so is not done once the read ends: its asker
+    /// was told nothing and asks again, so each try done late would
+    /// land beside the one that follows it, the crowd at the read's
+    /// end this waiting was cut against.
+    ///
+    /// It can't be dropped while it waits and asked again: the line
+    /// it read is held by it alone and goes with it. So it is asked
+    /// to its end, never raced against another wait.
+    ///
     /// What it gives: a session's presence and a link end's two asks
     /// are answered while the store is read, nothing that reads the
     /// node's messages reads a part of them, and an asker that gave
