@@ -599,6 +599,7 @@ fn kept(path: &Path, state: &Path, config: &Config) -> io::Result<Kept> {
     let left = super::measuring::Left {
         unfinished: unfinished.map(|left| left.at),
         settles: whole.map(|(began, ..)| *began),
+        unsettled: true,
         made,
     };
     Ok(Kept {

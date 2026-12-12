@@ -6,9 +6,9 @@
 //! what lets go of one.
 
 use super::says;
-use crate::holders::{Clears, Taken};
-use std::collections::BTreeSet;
-use std::path::PathBuf;
+use crate::holders::{Clears, RESTS, Taken};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 
@@ -67,6 +67,10 @@ pub(in crate::daemon) struct Again {
     /// until it goes: this guard made its clear, and makes it no
     /// second time.
     pub(in crate::daemon) stayed: Stayed,
+    /// The folder each of those files asks cleared, and when the
+    /// file was last said to stay, in wall seconds: it is said again
+    /// a day on, with its folder.
+    stays_said: BTreeMap<PathBuf, (PathBuf, f64)>,
     /// Each path a clear took from within the day, with when. A place
     /// one lies in, or under, is sized whatever rest its last walk
     /// earned where the clear is no older than the walk, so no holder
@@ -85,7 +89,7 @@ impl Again {
 
     /// Lets go of `file`, a clear's ask, by the guard's own removal
     /// or by what a case handed it in its place.
-    pub(in crate::daemon) fn let_go(&self, file: &std::path::Path) -> std::io::Result<()> {
+    pub(in crate::daemon) fn let_go(&self, file: &Path) -> std::io::Result<()> {
         match &self.lets_go {
             Some(lets_go) => lets_go(file),
             None => crate::clears::done(file),
@@ -100,12 +104,53 @@ const NAMED: usize = 3;
 impl Again {
     /// Says `line` of a measure, or of a clear's ask whose file
     /// stayed, in the guard's log, at `level`, and hands it to what
-    /// a case has listen.
+    /// a case has listen, its level before it: a warning said
+    /// plainly is one `journalctl -p warning` doesn't find.
     pub(in crate::daemon) fn says(&self, level: &str, line: &str) {
         say!("{level}disk-guard: {line}");
         if let Some(hears) = &self.hears {
-            hears(line);
+            hears(&format!("{level}{line}"));
         }
+    }
+
+    /// Says that the `file` of the ask whose clear of `folder` is
+    /// made stays, for `error`, at `now` in wall seconds.
+    pub(in crate::daemon) fn says_stays(
+        &mut self,
+        (folder, file): (&Path, &Path),
+        error: &std::io::Error,
+        now: f64,
+    ) {
+        let (level, line) = says::stays(folder, file, error);
+        self.says(level, &line);
+        let said = (folder.to_owned(), now);
+        self.stays_said.insert(file.to_owned(), said);
+    }
+
+    /// Says that the `file` of a clear's ask stays still, for the
+    /// `error` it gave at `now`, in wall seconds, where a day has
+    /// gone since it was last said, or the clock reads before then:
+    /// tried at each step, it isn't said at each. It names the
+    /// folder the first line did, which has left the journal by the
+    /// time a guard started next clears it again. A file never said
+    /// to stay is none this guard tries.
+    pub(in crate::daemon) fn stays_still(&mut self, file: &Path, error: &std::io::Error, now: f64) {
+        let Some((folder, said)) = self.stays_said.get_mut(file) else {
+            return;
+        };
+        if (0.0..RESTS).contains(&(now - *said)) {
+            return;
+        }
+        *said = now;
+        let (level, line) = says::stays_still(folder, file, error);
+        self.says(level, &line);
+    }
+
+    /// Says that the `file` of a clear's ask, which stayed, is gone.
+    pub(in crate::daemon) fn says_gone(&mut self, file: &Path) {
+        let (level, line) = says::gone(file);
+        self.says(level, &line);
+        self.stays_said.remove(file);
     }
 
     /// Notes that a clear took `taken` at `at`, in wall seconds,
