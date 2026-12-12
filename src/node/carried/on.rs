@@ -8,6 +8,7 @@ use super::super::{
     CARRIED_ON_WITHIN, CarryStarts, FailedHere, ForWhom, Shared, Vouched, answered, asks_in,
     carries_whole,
 };
+use super::paced;
 use crate::carry::{ease, easing, through};
 use crate::record::Session;
 use crate::share::exchange::Places;
@@ -15,6 +16,31 @@ use crate::store::Store;
 use crate::wire::{Answer, By};
 
 impl<S: Store> Shared<S> {
+    /// Refuses the carry an agent asks of its own `session`, going by
+    /// `address`, where that session ran here again after its most
+    /// failed carries of an agent's begun this hour
+    /// ([`paced::Returns::again`]), saying when to ask again and whom
+    /// to tell ([`paced::refusal`]). A carry that fails with nothing
+    /// started closes its session, and it comes back by a start of
+    /// this node's that no limit on new work counts, or by its own
+    /// holder with no start at all; until this was asked nothing
+    /// bounded how often an agent could have that done to one
+    /// session. Only a session's own carry asks it
+    /// ([`Self::carry_its_own`]): an orchestrator's order and the
+    /// carry a program on a room's maker asks of its seat are paced
+    /// by nothing yet. The person's carry is asked nothing and noted
+    /// by nothing. The node's own look to ease its machine is asked
+    /// nothing either, holding a session whose carry failed by its
+    /// own count, but a carry it made is noted as any agent's, since
+    /// it asks as one.
+    fn came_back_its_most(&self, session: &str, address: &str) -> Result<(), String> {
+        let now = jiff::Timestamp::now();
+        match self.carry_returns.again(session, now) {
+            Some(again) => Err(paced::refusal(address, again)),
+            None => Ok(()),
+        }
+    }
+
     /// Tells `target`, one of `sessions` standing here by `address` in
     /// capitals, the carry of itself that `said` asks, and carries it
     /// on as `vouched`, who asked as the node judged it while it ran:
@@ -30,7 +56,9 @@ impl<S: Store> Shared<S> {
     /// ([`Self::let_first`]). Vouched as an agent it is refused
     /// first while the person's stop of agents' starts stands
     /// ([`Self::own_starts_as_an_agent`]), at each judging, so a
-    /// stop made while its room was asked is seen before it is told.
+    /// stop made while its room was asked is seen before it is told,
+    /// and then where it ran here again after its most failed carries
+    /// this hour ([`Self::came_back_its_most`]).
     pub(in crate::node) async fn carry_its_own(
         &self,
         (sessions, target, seated): (&[Session], &Session, Option<crate::declared::Kind>),
@@ -39,10 +67,11 @@ impl<S: Store> Shared<S> {
         (vouched, going): (Vouched, Option<Box<dyn Send>>),
         first: &mut Owing,
     ) -> Result<(), String> {
+        let asker = easing::id(target);
         if matches!(vouched.by, By::Agent(_)) {
             self.own_starts_as_an_agent(address)?;
+            self.came_back_its_most(asker, address)?;
         }
-        let asker = easing::id(target);
         let extra = serde_json::json!({ "asker": asker, "quest": quest, "itself": true });
         // Before it is told, so a refusal it writes at once is read as
         // this carry's, not passed over as an earlier one's.
