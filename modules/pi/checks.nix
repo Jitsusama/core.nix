@@ -106,30 +106,46 @@ import ./host-checks.nix args
   # on a Linux machine and a Mac alike: the declared text is the file
   # beside the module, whole, and that file is the standard as it was
   # handed over, by its hash, so an edit to either fails here until the
-  # pin moves with it. The file is written over what stands there, and
-  # notes a hand wrote that differ are kept beside it first. It proves
-  # what a switch lays, not that a pi reads the file or heeds it.
+  # pin moves with it. A machine that says notes of its own has them
+  # first, a blank line after them however they end, and the standard
+  # whole after that. The file is written over what stands there, and
+  # notes a hand wrote that differ from what is declared are kept beside
+  # it first. It proves what a switch lays, not that a pi reads the file
+  # or heeds it.
   pi-s-own-notes-are-the-speaking-standard =
     let
       notes = home: home.home.file.".pi/agent/AGENTS.md";
       keeps = home: home.home.activation.piKeepsNotesLaidByHand;
       kept = builtins.readFile ./speaking-to-joel.txt;
-      # A switch that lays the standard whole, over what stands there,
-      # having first kept a hand's differing notes, before the links
-      # are checked.
+      own = "Source lives under ~/src here.\nA second line of its own.";
+      # The account of `machine` saying `said` as its own notes.
+      saying =
+        machine: said:
+        account (
+          machine.extendModules {
+            modules = [ { home-manager.users.someone.jitsusama.pi.notes = said; } ];
+          }
+        );
+      # A switch that lays `text` whole, over what stands there, having
+      # first kept a hand's notes that differ from the file it declares,
+      # before the links are checked.
       lays =
-        home:
-        (notes home).text == kept
+        home: text:
+        (notes home).text == text
         && (notes home).force
         && lib.hasInfix ''mv --backup=numbered -- "$notes" "$notes.laid-by-hand"'' (keeps home).data
-        && lib.hasInfix "! cmp -s" (keeps home).data
+        && lib.hasInfix ''! cmp -s "$notes" "$declared"'' (keeps home).data
+        && lib.hasInfix "declared=${builtins.unsafeDiscardStringContext (toString (notes home).source)}\n" (keeps home)
+        .data
         && lib.elem "checkLinkTargets" (keeps home).before;
     in
     holds "pi-s-own-notes-are-the-speaking-standard"
-      "The account's own notes for pi, on a Linux machine or a Mac, aren't the standard for writing to Joel as speaking-to-joel.txt keeps it, aren't written over a file a hand laid there with that file kept first, or the standard's file is no longer the one handed over, by its hash."
+      "The account's own notes for pi, on a Linux machine or a Mac, aren't the standard for writing to Joel as speaking-to-joel.txt keeps it, with a machine's own notes first and a blank line between where it says any; or they aren't written over a file a hand laid there, with a file that differs from the declared one kept first; or the standard's file is no longer the one handed over, by its hash."
       (
-        lays (account workstation)
-        && lays (account macWorkstation)
+        lays (account workstation) kept
+        && lays (account macWorkstation) kept
+        && lays (saying workstation own) (own + "\n\n" + kept)
+        && lays (saying macWorkstation (own + "\n")) (own + "\n\n" + kept)
         && lib.hasPrefix "## Speaking to Joel\n" kept
         &&
           builtins.hashString "sha256" kept

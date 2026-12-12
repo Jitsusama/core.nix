@@ -328,6 +328,21 @@ in
     };
   };
 
+  options.jitsusama.pi.notes = lib.mkOption {
+    type = lib.types.lines;
+    default = "";
+    example = "Source lives under ~/src on this machine.";
+    description = ''
+      A machine's own notes for pi, which every session of the account
+      reads before any project's: they stand first in
+      `~/.pi/agent/AGENTS.md`, a blank line after them, and the standard
+      for writing to Joel follows whole. Empty, the file is the standard
+      alone. A switch writes that file over whatever stands there, so a
+      machine's notes are said here or are moved aside at its next
+      switch.
+    '';
+  };
+
   options.jitsusama.pi.program = lib.mkOption {
     type = lib.types.nullOr (lib.types.pathWith { absolute = true; });
     default = null;
@@ -369,18 +384,26 @@ in
     # diff, and a .txt since its long lines are the standard's own, which
     # the Markdown rules would have wrapped.
     # pi-s-own-notes-are-the-speaking-standard pins its hash, so it moves
-    # only with the pin. It is declared so that no hand lays it, and
-    # written over whatever stands there, since a file a hand laid would
-    # otherwise stop the first switch that carries this. Notes a hand
-    # wrote that are not this text are first kept beside it, under a
-    # name that says so, numbered where one is there already.
+    # only with the pin. A machine's own notes (jitsusama.pi.notes) stand
+    # before it, a blank line between, so a machine says what is its own
+    # without a file of its own there. It is declared so that no hand
+    # lays it, and written over whatever stands there, since a file a
+    # hand laid would otherwise stop the first switch that carries this.
+    # Notes a hand wrote that are not what is declared are first kept
+    # beside it, under a name that says so, numbered where one is there
+    # already.
     home.file.".pi/agent/AGENTS.md" = {
-      text = builtins.readFile ./speaking-to-joel.txt;
+      text =
+        lib.optionalString (config.jitsusama.pi.notes != "") (
+          lib.removeSuffix "\n" config.jitsusama.pi.notes + "\n\n"
+        )
+        + builtins.readFile ./speaking-to-joel.txt;
       force = true;
     };
     home.activation.piKeepsNotesLaidByHand = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
       notes=${lib.escapeShellArg "${config.home.homeDirectory}/.pi/agent/AGENTS.md"}
-      if [ -f "$notes" ] && [ ! -L "$notes" ] && ! cmp -s "$notes" ${./speaking-to-joel.txt}; then
+      declared=${config.home.file.".pi/agent/AGENTS.md".source}
+      if [ -f "$notes" ] && [ ! -L "$notes" ] && ! cmp -s "$notes" "$declared"; then
         run mv --backup=numbered -- "$notes" "$notes.laid-by-hand"
       fi
     '';
