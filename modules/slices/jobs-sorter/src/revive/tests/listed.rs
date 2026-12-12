@@ -148,6 +148,17 @@ const OWN_ALONE: [&str; 2] = [
      programs alike to bring it back.",
 ];
 
+/// Puts a folder's mode back, as this is dropped, to one its owner
+/// may list it and remove it under: a case that panics while its
+/// folder may only be entered would leave one nothing here removes.
+struct Listable<'a>(&'a Path);
+
+impl Drop for Listable<'_> {
+    fn drop(&mut self) {
+        let _ = fs::set_permissions(self.0, fs::Permissions::from_mode(0o755));
+    }
+}
+
 #[test]
 fn the_jobs_slices_own_cache_is_asked_first_where_the_groups_cannot_be_listed() {
     // Whether the groups can't be listed for good, the user's service
@@ -159,8 +170,25 @@ fn the_jobs_slices_own_cache_is_asked_first_where_the_groups_cannot_be_listed() 
         let own = service("unlisted-own");
         holds(&own.0.join("jobs.slice"), 400 * MIB);
         loose(&own.0.join("agents.slice"), 8 * WHOLE);
+        // Dropped before the folder is, which is removed then and
+        // wants to be read for it.
+        let _listable = Listable(&own.0);
         let (mut reviver, heard) = if for_good {
             fs::set_permissions(&own.0, fs::Permissions::from_mode(0o111)).unwrap();
+            // A process that may override a folder's mode, root's
+            // among them, lists it all the same, and then nothing
+            // here stands for a service that can't be listed for
+            // want of leave. Said past what the tests keep of a
+            // case that passes.
+            if fs::read_dir(&own.0).is_ok() {
+                let _ = writeln!(
+                    io::stderr(),
+                    "the_jobs_slices_own_cache_is_asked_first_where_the_groups_cannot_be_listed: \
+                     this process lists a folder of mode 0o111, so the row of groups that \
+                     can't be listed for good is not run"
+                );
+                continue;
+            }
             asking(&own.0, &[], meets())
         } else {
             let missing = Some(own.0.join("no-such-service"));
@@ -172,9 +200,6 @@ fn the_jobs_slices_own_cache_is_asked_first_where_the_groups_cannot_be_listed() 
         let began = Instant::now();
         let asked = [0, 1]
             .map(|seconds| reviver.step(&laptop(23_044, 1), began + Duration::from_secs(seconds)));
-        // The folder is removed as the case ends, which wants it
-        // read.
-        fs::set_permissions(&own.0, fs::Permissions::from_mode(0o755)).unwrap();
         assert_eq!(asked, [true, true], "asked at once, then for the rest");
         let own_first = [
             cache("jobs.slice", 400 * MIB),
