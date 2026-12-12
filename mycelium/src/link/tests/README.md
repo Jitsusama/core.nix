@@ -47,6 +47,9 @@ grow no further:
   keep of its link, one ask at a time, until one reads an answer. It
   says in its log when an ask reads none and when one after reads an
   answer.
+- `have_living.rs`: the sessions a Have names as living, held to
+  its most. Which it names where their ids are long, which it leaves
+  and says so of, and that those left are told of first.
 - `here_mark.rs`: whether the person is at a machine, as it says with
   its machine. It is kept only of the machine that made this one, over
   a link a key proved, with when this end heard it. A word its node
