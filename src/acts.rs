@@ -509,6 +509,27 @@ mod tests {
         refused(&declarers(), "written by any account");
     }
 
+    // Our council 000073: a node reads the acts its machine declares
+    // on the thread that serves it, as an act is asked, and the read
+    // opened whatever stood at the path and waited on it. A pipe its
+    // declarer owns is sealed as a file is, so one laid there held
+    // the whole node at the next act asked.
+    #[test]
+    fn a_pipe_where_acts_are_declared_names_no_act_and_is_never_waited_on() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        crate::stand_in::piped::lay(&file);
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).expect("it is its own");
+        let came = crate::stand_in::piped::read_apart(&file, |file| {
+            declared(file, &declarers()).map(|acts| acts.len())
+        });
+        assert_eq!(
+            came,
+            Some(Err("it can't be read: it isn't a plain file".to_owned())),
+            "a pipe is never waited on and names no act, the refusal saying what stands there"
+        );
+    }
+
     #[test]
     fn one_act_of_a_name_runs_at_a_time_and_another_name_beside_it() {
         let going = Arc::new(Going::default());

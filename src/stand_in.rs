@@ -12,6 +12,9 @@
 //!
 //! And a folder short enough for the sockets a test binds beneath it,
 //! wherever the test is run ([`short_folder`]).
+//!
+//! And a pipe laid in a file's place with a read of it made apart,
+//! for the cases of each reader that must wait on none ([`piped`]).
 
 use std::io::Write;
 use std::os::unix::process::CommandExt;
@@ -234,6 +237,78 @@ pub fn short_folder() -> tempfile::TempDir {
         .unwrap_or_else(|| "/tmp".into());
     tempfile::tempdir_in(&within)
         .unwrap_or_else(|error| panic!("no temporary folder in {}: {error}", within.display()))
+}
+
+/// A pipe laid in a file's place and a read of it made apart, for the
+/// cases of each reader that must wait on none.
+pub mod piped {
+    use std::path::Path;
+    use std::process::Command;
+    use std::sync::mpsc;
+    use std::thread::JoinHandle;
+    use std::time::{Duration, Instant};
+
+    use rustix::fs::{Mode, OFlags};
+
+    /// Longer than reading a small file takes, so a case fails rather
+    /// than hangs.
+    const PATIENCE: Duration = Duration::from_secs(10);
+
+    /// Lays a pipe at `file`, by the program that makes one on every
+    /// system these cases run on.
+    ///
+    /// # Panics
+    ///
+    /// When that program can't be run or makes no pipe there.
+    pub fn lay(file: &Path) {
+        let made = Command::new("mkfifo")
+            .arg(file)
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "mkfifo made no pipe: {made}");
+    }
+
+    /// What `read` gives of the pipe at `file`, read on a thread of
+    /// its own, or nothing where it waited on the pipe past
+    /// [`PATIENCE`]. A reader that did wait is let go before this
+    /// returns, so its case fails and leaves no thread behind. One
+    /// that answered in time is only joined: the pipe is opened by
+    /// nothing but that reader.
+    ///
+    /// # Panics
+    ///
+    /// When the reader panics, or one that waited reads on past
+    /// [`PATIENCE`] again though it was let go.
+    pub fn read_apart<T: Send + 'static>(
+        file: &Path,
+        read: impl FnOnce(&Path) -> T + Send + 'static,
+    ) -> Option<T> {
+        let (says, heard) = mpsc::channel();
+        let reading = std::thread::spawn({
+            let file = file.to_owned();
+            move || says.send(read(&file)).expect("its case listens")
+        });
+        let came = heard.recv_timeout(PATIENCE).ok();
+        if came.is_none() {
+            let_go(file, &reading);
+        }
+        reading.join().expect("the reader ends");
+        came
+    }
+
+    /// Lets go a reader that waits on the pipe at `file`: both of the
+    /// pipe's ends are opened at once, which waits on nobody, and
+    /// closed, again until the reader has ended.
+    fn let_go(file: &Path, reading: &JoinHandle<()>) {
+        let both = OFlags::RDWR | OFlags::NONBLOCK | OFlags::CLOEXEC;
+        let until = Instant::now() + PATIENCE;
+        while !reading.is_finished() {
+            assert!(Instant::now() < until, "a reader let go reads on");
+            let ends = rustix::fs::open(file, both, Mode::empty());
+            drop(ends.expect("both of the pipe's ends open"));
+            std::thread::yield_now();
+        }
+    }
 }
 
 #[cfg(test)]

@@ -49959,8 +49959,8 @@ exec sleep 30 >/dev/null 2>&1
             said.ends_with(
                 "which this node proved: the 5 minutes after its proof are over, and no ask \
                  of the 1 room it found in them left this node; 1 look in them asked no \
-                 room, since what skiff declares can't be read (Is a directory (os error \
-                 21)), so whether it is a room, which alone passes a build on, can't be said"
+                 room, since what skiff declares can't be read (it isn't a plain file), so \
+                 whether it is a room, which alone passes a build on, can't be said"
             ),
             "a room that couldn't read what it declares says that, and why: {said}"
         );
@@ -50038,7 +50038,7 @@ exec sleep 30 >/dev/null 2>&1
         };
         assert_eq!(
             ask(socket.clone(), take_of("wren", None)).await,
-            Err(unread_as("Is a directory (os error 21)")),
+            Err(unread_as("it isn't a plain file")),
             "a declaration that can't be read holds, and says why it can't"
         );
         fs::remove_dir(&declaration).expect("the folder is taken away");
