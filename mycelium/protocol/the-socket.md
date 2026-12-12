@@ -5872,8 +5872,8 @@ than a sprout's --tolerate, so nothing was started: without the word
 it would weigh each machine as for work that tolerates nothing. What
 mends it is a build of mycelium here that reads the word, this
 command's build or a later, which is for whoever keeps this machine
-to bring about. No call sprouts a lane that tolerates a taint from
-this machine until then: a session that meets this tells its
+to bring about. Until then no call asked of the node here sprouts a
+lane that tolerates a taint: a session that meets this tells its
 orchestrator, as a finding`, at a worker socket as at the node's
 own; with `-o json` it prints that as `{"Err": WORDS}`. A node from
 before `"Sprout"` is asked the `"Start"` the command judged, as it
