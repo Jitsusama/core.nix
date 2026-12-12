@@ -23,8 +23,9 @@
 //!
 //! A successor's dial takes a turn of the node's budget of dials, as
 //! any dial of the node's does ([`refused::Bringing::turn`]), and
-//! holds it as any does: until the successor takes the link over or
-//! fails, or for as long as a dial that says nothing holds one,
+//! holds it as any does: until the successor stands as the way's
+//! link, or until the making of it ends another way, or for as
+//! long as a dial that says nothing holds one,
 //! whichever is first. So a node of fifty rooms whose links fall due
 //! together dials them a second time no faster than it dials
 //! anything, [`super::budget::IN_FLIGHT`] in flight at once, and a
@@ -47,16 +48,25 @@
 //! it has asked for the machine's claim has ended the first link all
 //! the same, which lets go for whatever asks: that link marks its
 //! own drop a second late, as any whose taker is gone does, and its
-//! way is dialled again as after any drop. A link that ends
-//! while its successor is being made is the way's link no longer:
-//! the successor is, where there is one, and the marks of a drop are
-//! its to lay if it fails before it stands ([`Given`]). The node is
-//! then told how the link before it ended, which stood, and not how
-//! a successor that never came up did ([`heard`]): why that one
-//! never stood is said in the log. So it is where a link other than
-//! the successor took the older one over as the successor was being
-//! made, and the successor then never stands: its node hears that
-//! takeover, as it would have with no successor.
+//! way is dialled again as after any drop. A link that ends of
+//! itself while its successor is being made is the way's link no
+//! longer: the successor is, and the marks of a drop are its to lay
+//! if it fails before it stands ([`Given`]). The node is then told
+//! how the link before it ended, which stood, and not how a
+//! successor that never came up did ([`heard`]): why that one never
+//! stood is said in the log.
+//!
+//! An older link lets go at an ask it heeds, its successor's or
+//! another link's, and before the asker holds the claim, so it is
+//! said handed on, and the successor's dial counted as one whose
+//! link was seen to stand, only once the successor stands. A
+//! successor that ends first, the older link over by then, is the
+//! way's link no more than the older is. Where none came up for it
+//! or it was turned away as it began, as where another link took
+//! the older one over, its node hears that takeover, as it would
+//! have with no successor, and the log says when the older ended.
+//! Where it had begun, its node hears how it ended, and the log
+//! says so in a line of its own.
 
 use std::future::Future;
 use std::io;
@@ -144,6 +154,9 @@ struct Tells {
     /// Whether the link this one was made to succeed ended as its
     /// machine handed over.
     handed_over: AtomicBool,
+    /// Whether the link stands: its end holds its machine's claim
+    /// and carries what crosses it.
+    stands: watch::Sender<bool>,
 }
 
 impl Told {
@@ -152,7 +165,20 @@ impl Told {
             idle: watch::channel(true).0,
             succeeding: AtomicBool::new(false),
             handed_over: AtomicBool::new(false),
+            stands: watch::channel(false).0,
         }))
+    }
+
+    /// Waits until the link stands, however long that is.
+    async fn stood(&self) {
+        let mut stands = self.0.stands.subscribe();
+        // Never closed: this holds what says it.
+        let _ = stands.wait_for(|stands| *stands).await;
+    }
+
+    /// Whether the link stands, as its end last said.
+    fn stands(&self) -> bool {
+        *self.0.stands.borrow()
     }
 
     /// Whether nothing crosses the link, as its end last said.
@@ -215,10 +241,13 @@ impl<S: Store> End<S> {
     /// Tells the node that may hand this link on whether anything
     /// crosses it now: an ask of this end's unanswered, or a run, a
     /// lend or a session's entries either end asked the other for.
+    /// And that the link stands, which an end that says this does:
+    /// it holds its machine's claim and carries what crosses it.
     pub(super) fn say_idle(&self) {
         let Some(told) = &self.succeeds else {
             return;
         };
+        (told.0.stands).send_if_modified(|stood| !std::mem::replace(stood, true));
         let idle = self.asks.is_empty() && self.runs.idle();
         (told.0.idle).send_if_modified(|was| std::mem::replace(was, idle) != idle);
     }
@@ -240,7 +269,10 @@ struct Link<'a> {
     said: Said,
     told: Told,
     began: Instant,
-    _minding: Minding,
+    /// What minds it as this machine's addresses move, for as long
+    /// as it runs: none once its end was heard, though it is held
+    /// here a while longer.
+    minding: Option<Minding>,
 }
 
 impl<'a, D: Dial, S: Store, M: Membership> Way<'a, D, S, M> {
@@ -265,15 +297,21 @@ impl<'a, D: Dial, S: Store, M: Membership> Way<'a, D, S, M> {
             said,
             told,
             began: Instant::now(),
-            _minding: minding,
+            minding: Some(minding),
         }
     }
 
     /// Runs a successor over `connection` beside `link` until one of
-    /// the two ends, and says which is the way's link from then.
+    /// the two ends, and where `link` ends as one taken over, on
+    /// until the successor stands or ends, and says which is the
+    /// way's link from then.
     /// `turn` is the dial's, given on once the successor has had as
     /// long as a dial that says nothing holds one, and let go as
-    /// this ends.
+    /// this ends. A link that ends as one taken over is handed on
+    /// only once the successor stands, since it lets go at an ask
+    /// it heeds, the successor's or another link's, and before the
+    /// asker holds the claim: until then the successor's dial
+    /// counts as none heard, and nothing says a hand-on.
     async fn handed(
         &self,
         link: &mut Link<'a>,
@@ -290,35 +328,73 @@ impl<'a, D: Dial, S: Store, M: Membership> Way<'a, D, S, M> {
         let stands = tokio::time::sleep(STANDS_WITHIN);
         tokio::pin!(silent, stands);
         let mut given_on = false;
-        let why = loop {
+        let taken = loop {
             tokio::select! {
                 biased;
-                ended = &mut link.running => return match ended {
+                ended = &mut link.running => match ended {
                     Ok(Ending::HandedOver) => {
                         successor.told.handed_over();
-                        Handed::Over
+                        return Handed::Over;
                     }
-                    Err(error) if taken_over_by(&error).is_some() => {
-                        turn.stands();
-                        Handed::On(successor, error)
-                    }
-                    ended => Handed::Ended(successor, ended),
+                    Err(error) if taken_over_by(&error).is_some() => break Ok(error),
+                    ended => return Handed::Ended(successor, ended),
                 },
-                ended = &mut successor.running => break match ended {
+                ended = &mut successor.running => break Err(match ended {
                     Ok(_) => "the newer one ended as its far end left".to_owned(),
                     Err(error) => format!("the newer one failed: {error}"),
-                },
+                }),
                 () = &mut silent, if !given_on => {
                     turn.gives_on();
                     given_on = true;
                 }
                 () = &mut stands => {
-                    break format!("the newer one didn't take it over within {STANDS_WITHIN:?}");
+                    let within = format!("within {STANDS_WITHIN:?}");
+                    break Err(format!("the newer one didn't take it over {within}"));
                 }
             }
         };
-        link.told.succeeding(false);
-        Handed::Not(why)
+        let taken = match taken {
+            // How long after it began the older link ended is read
+            // here, as its end is heard: the log says it only once
+            // the successor stands or ends, which may be minutes on.
+            Ok(taken) => (taken, link.began.elapsed()),
+            Err(why) => {
+                link.told.succeeding(false);
+                return Handed::Not(why);
+            }
+        };
+        // It is held here until the successor stands or ends, and
+        // is a link no longer: nothing minds it in that wait, so a
+        // move of this machine's addresses asks no word for it and
+        // says nothing of it.
+        link.minding = None;
+        // The older link is over, so the successor is the way's only
+        // link, standing or not. Nothing here bounds how long it
+        // takes to stand: one that never does ends by a link's own
+        // bounds, a hello unheard, a claim not had or a frame its
+        // far end doesn't take.
+        loop {
+            tokio::select! {
+                biased;
+                () = successor.told.stood() => {
+                    turn.stands();
+                    return Handed::On(successor, taken.1);
+                }
+                ended = &mut successor.running => {
+                    // One that stood and ended at one look was the
+                    // way's link all the same.
+                    let stood = successor.told.stands();
+                    if stood {
+                        turn.stands();
+                    }
+                    return Handed::Taken(taken, (ended, successor.said), stood);
+                }
+                () = &mut silent, if !given_on => {
+                    turn.gives_on();
+                    given_on = true;
+                }
+            }
+        }
     }
 
     /// The way dialled again for the link `told` is of, no sooner
@@ -369,14 +445,24 @@ enum Undialled {
     Failed(io::Error),
 }
 
+/// How a link ended as one taken over, and how long after it began.
+type Taken = (io::Error, Duration);
+
 /// How one handing on of a link went.
 enum Handed<'a> {
-    /// The link ended as one taken over, and how: the successor is
-    /// the way's link. One that holds its machine's claim by then
-    /// stands. One that doesn't, as where another link took the
-    /// older one over, may never stand, and that end is what its
-    /// node then hears.
-    On(Link<'a>, io::Error),
+    /// The link ended as one taken over, how long after it began,
+    /// and the successor stands: it is the way's link. How the link
+    /// ended goes no further: its node hears a link before the
+    /// way's last only where the last never stood ([`heard`]).
+    On(Link<'a>, Duration),
+    /// The link ended as one taken over, and how, and the successor
+    /// ended before this heard it stood: how the successor ended,
+    /// what its way in said, and whether it had stood. Neither is
+    /// the way's link. The takeover is what its node hears where
+    /// none came up for the successor or it was turned away as it
+    /// began, as where another link took the older one over
+    /// ([`heard`]), and the successor's own end otherwise.
+    Taken(Taken, (io::Result<Ending>, Said), bool),
     /// The link ended of itself as its successor was being made, and
     /// how: the successor is the way's link, and owes the marks of
     /// that end where it fails before it stands.
@@ -448,6 +534,12 @@ fn heard(
     }
 }
 
+/// Tells the log the link of the way `described`, which ended
+/// `began` after it began, was handed on to a newer one that stands.
+fn handed_on_said(described: &str, began: Duration) {
+    said!("{described}'s link was handed on to a newer one, {began:?} after it began");
+}
+
 /// Runs the link over `first`, a connection the way `dial` made, as
 /// [`super::run`] does, and each successor it is handed on to, until
 /// the last of them ends: how that one ended, and what its way in
@@ -504,13 +596,9 @@ pub async fn run<S: Store>(
             }
         };
         match handed {
-            Handed::On(successor, taken) => {
-                said!(
-                    "{described}'s link was handed on to a newer one, {:?} after it began",
-                    link.began.elapsed()
-                );
-                let older = std::mem::replace(&mut link, successor);
-                before = Some((Err(taken), older.said));
+            Handed::On(successor, began) => {
+                handed_on_said(&described, began);
+                link = successor;
                 tries = Tries::from(due(&link));
             }
             Handed::Ended(successor, ended) => {
@@ -527,6 +615,31 @@ pub async fn run<S: Store>(
                 let older = std::mem::replace(&mut link, successor);
                 before = Some((ended, older.said));
                 tries = Tries::from(due(&link));
+            }
+            Handed::Taken((taken, began), newer, stood) => {
+                if stood {
+                    handed_on_said(&described, began);
+                    return newer;
+                }
+                // One that didn't stand carried nothing, so it
+                // ended as no far end's leaving but as a failure.
+                match &newer.0 {
+                    // Why it never stood, and what its node is told,
+                    // are said as that is judged ([`heard`]): when
+                    // the older ended is known only here.
+                    Err(error) if never_stood(error) => said!(
+                        "{described}'s link ended as one taken over, {began:?} after it \
+                         began, as a newer one was being made for it"
+                    ),
+                    Err(error) => said!(
+                        "{described}'s link ended as one a newer link took over, {began:?} \
+                         after it began, and the newer one made for it ended before it stood \
+                         ({}): its node is told how the newer one ended",
+                        failure_said(error)
+                    ),
+                    Ok(_) => {}
+                }
+                return heard(&described, newer, Some((Err(taken), link.said)));
             }
             Handed::Over => return (Ok(Ending::HandedOver), link.said),
             Handed::Not(why) => said!(
