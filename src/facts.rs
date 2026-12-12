@@ -323,15 +323,29 @@ impl HereMark {
     /// that asked, before it is said to hold no word.
     #[must_use]
     pub fn read(file: &Path) -> Option<Self> {
+        Self::read_by(
+            file,
+            || jiff::Timestamp::now().as_millisecond(),
+            || std::thread::sleep(Self::EMPTY_AGAIN),
+        )
+    }
+
+    /// [`Self::read`], by the clock it is handed and doing what it
+    /// is handed while it waits: `now` says the time in milliseconds
+    /// since 1970 and is asked only of a file that read empty, and
+    /// `wait` is run once, between the two reads, only where that
+    /// file was written within [`Self::EMPTY_AGAIN`] of then. What
+    /// it gives: the reading is one body whoever asks, and a case
+    /// holds it with no thread, no sleep and no clock of its
+    /// machine's.
+    fn read_by(file: &Path, now: impl FnOnce() -> i64, wait: impl FnOnce()) -> Option<Self> {
         let (mut word, mut written) = Self::word(file)?;
         let lately = || {
-            let since = jiff::Timestamp::now()
-                .as_millisecond()
-                .saturating_sub(written);
+            let since = now().saturating_sub(written);
             u128::try_from(since).is_ok_and(|since| since <= Self::EMPTY_AGAIN.as_millis())
         };
         if word.trim().is_empty() && lately() {
-            std::thread::sleep(Self::EMPTY_AGAIN);
+            wait();
             (word, written) = Self::word(file)?;
         }
         let mark = match word.trim() {
@@ -344,14 +358,6 @@ impl HereMark {
             written,
             heard: None,
         })
-    }
-
-    /// Stands in for the reading the next commit gives [`Self::read`]
-    /// its body in, so its cases build on the code they start from
-    /// and are red there for want of it.
-    #[cfg(test)]
-    fn read_by(_: &Path, _: impl FnOnce() -> i64, _: impl FnOnce()) -> Option<Self> {
-        todo!()
     }
 
     /// What `file` holds, [`Self::MOST`] bytes of it at the most,
