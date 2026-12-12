@@ -393,6 +393,30 @@ mod tests {
         );
     }
 
+    // The table is read as its node starts. It was sealed and then
+    // opened by its path, and that open waited on whatever stood
+    // there. A pipe its declarer owns is sealed as a
+    // file is, so one laid there held the node's start for a writer
+    // that need never come.
+    #[test]
+    fn a_pipe_where_the_table_stands_opens_nothing_and_is_never_waited_on() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("open.json");
+        crate::stand_in::piped::lay(&file);
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).expect("it is its own");
+        let came =
+            crate::stand_in::piped::read_apart(&file, |file| Open::read(Some(file), &declarers()));
+        let why = format!(
+            "no unit is open to sense, since {} isn't taken: it isn't a plain file",
+            file.display()
+        );
+        assert_eq!(
+            came,
+            Some((Open::shut(), Some(why))),
+            "a pipe is never waited on, and the line says what stands there"
+        );
+    }
+
     #[test]
     fn a_table_holding_what_isnt_read_opens_nothing_and_says_why() {
         let tern = unit("changes/git.example/jsama/tern/12");

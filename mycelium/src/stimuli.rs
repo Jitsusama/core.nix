@@ -536,6 +536,7 @@ impl Signals {
 
 #[cfg(test)]
 mod tests {
+    mod on_no_pipe;
     use std::os::unix::fs::PermissionsExt as _;
 
     use super::*;

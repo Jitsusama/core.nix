@@ -97,4 +97,22 @@ mod tests {
         let error = read(folder.path()).expect_err("a folder isn't read");
         assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{error}");
     }
+
+    // A file is read whole into its reader's own memory, a node's
+    // among them, on the thread that serves it where the file is
+    // what its machine declares. Read with no bound, a file was as
+    // much as whoever laid it chose. The files read here are what a
+    // machine's configuration lays, what a lend keeps and what is
+    // written for a lend to read, so sixteen mebibytes is past any.
+    #[test]
+    fn a_file_past_sixteen_mebibytes_is_refused_in_words_that_say_the_bound() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("cuts.json");
+        let laid = fs::File::create(&file).expect("the file is made");
+        laid.set_len(16 * 1024 * 1024 + 1)
+            .expect("it is made a byte past the bound");
+        let error = read(&file).expect_err("a file past the bound isn't read");
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{error}");
+        assert_eq!(error.to_string(), "it holds more than 16777216 bytes");
+    }
 }
