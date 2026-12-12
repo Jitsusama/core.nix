@@ -7,7 +7,7 @@ use crate::config::{Config, Source};
 use crate::parks::Parks;
 use crate::plan::Class;
 use crate::survey::Offer;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 /// What the workspaces sources say of the trees quests list.
@@ -19,6 +19,28 @@ pub(super) struct Trees {
     /// Those a session that lives works in, each with how long
     /// unused, in seconds, its source keeps what is built there.
     pub(super) lived: Vec<(PathBuf, f64)>,
+    /// Those among the spent that finished quests list, which are
+    /// spent whatever else is unread.
+    pub(super) over: Vec<PathBuf>,
+    /// Each entry a finished or an idle quest lists that is no tree
+    /// to clear by, as its README spells it.
+    pub(super) refused: BTreeSet<PathBuf>,
+}
+
+impl Trees {
+    /// Whether a build in `dir` is spent: the nearest tree that holds
+    /// it, of those spent and those a session that lives works in, is
+    /// a spent one, and none a session works in lies as near. A
+    /// README is text a session wrote, and spent by any tree above
+    /// it, a build in a live quest's tree went with a finished
+    /// quest that listed the same tree or a folder above it: its own
+    /// quest's listing kept it from the idle, and from nothing else.
+    pub(super) fn spends(&self, dir: &Path) -> bool {
+        let depth = |tree: &PathBuf| dir.starts_with(tree).then(|| tree.components().count());
+        let spent = self.spent.iter().filter_map(depth).max();
+        let lived = self.lived.iter().filter_map(|(tree, _)| depth(tree)).max();
+        spent.is_some_and(|spent| lived.is_none_or(|lived| spent > lived))
+    }
 }
 
 /// The trees whose builds are spent: every tree a finished quest lists,
@@ -30,15 +52,23 @@ pub(super) struct Trees {
 /// no source clears a tree as nobody's or as an idle quest's. A tree a
 /// README lists is spent only inside a folder walked for builds
 /// (`workspaces::cut_under`); one a broker's record names is the
-/// broker's word, and is taken as it stands. With them too, the
-/// trees a session that lives works in, held to the same folders
-/// and those searched for store roots: a README that lists a home
-/// folder would keep every build beneath it as it would spend them.
+/// broker's word, and is taken as it stands. A README's tree is
+/// handed on as it leads, which is how a build's checkout is named,
+/// and each entry refused is told, for the log to say once. With
+/// them too, the trees a session that lives works in, held to the
+/// same folders and those searched for store roots: a README that
+/// lists a home folder would keep every build beneath it as it
+/// would spend them.
+/// Each folder of quests that lists is noted in `listed`, the guard's
+/// memory of them: one noted there, or beside a session's record or
+/// a host's roster that names a quest, was lost where it isn't
+/// there, and is unread (`workspaces::Quests::read`).
 pub(super) fn spent_trees(
     config: &Config,
     running: impl Fn(u32, f64) -> bool + Copy,
     (boot, clock): (&str, &crate::snapshots::Boot),
     parks: &Parked,
+    listed: &mut BTreeSet<PathBuf>,
 ) -> Trees {
     // A session keeps when it started in clock ticks since boot.
     let alive =
@@ -46,8 +76,18 @@ pub(super) fn spent_trees(
     let (mut spent, mut left, mut unread) = (Vec::new(), Vec::new(), Vec::new());
     let mut lived = Vec::new();
     let (walked, searched) = (walked(config, false), walked(config, true));
-    let cut = |tree: &PathBuf| crate::workspaces::cut_under(tree, &walked);
-    let worked_in = |tree: &PathBuf| crate::workspaces::cut_under(tree, &searched);
+    let mut refused = BTreeSet::new();
+    let mut cut = |listed: Vec<PathBuf>| -> Vec<PathBuf> {
+        let led = |tree: PathBuf| {
+            let led = crate::workspaces::cut_under(&tree, &walked);
+            if led.is_none() {
+                refused.insert(tree);
+            }
+            led
+        };
+        listed.into_iter().filter_map(led).collect()
+    };
+    let worked_in = |tree: PathBuf| crate::workspaces::cut_under(&tree, &searched);
     for (name, source) in &config.sources {
         let Source::Workspaces {
             quests,
@@ -62,13 +102,13 @@ pub(super) fn spent_trees(
         };
         let none = Parks::default();
         let resting = (rosters.as_deref(), parks.get(name).unwrap_or(&none));
-        let worked = crate::workspaces::worked(trees.as_deref(), sessions.as_deref());
-        let quests = crate::workspaces::Quests::read(quests, worked);
-        spent.extend(
-            crate::workspaces::finished_trees(&quests)
-                .into_iter()
-                .filter(cut),
-        );
+        let known = listed.contains(quests)
+            || crate::workspaces::names_a_quest(sessions.as_deref(), rosters.as_deref());
+        let (folder, quests) = (quests, crate::workspaces::Quests::read(quests, known));
+        if quests.listed() && !listed.contains(folder) {
+            listed.insert(folder.clone());
+        }
+        spent.extend(cut(crate::workspaces::finished_trees(&quests)));
         if let Some(records) = trees.as_deref() {
             left.extend(crate::workspaces::unheld_trees(
                 records, &quests, resting, running,
@@ -76,13 +116,13 @@ pub(super) fn spent_trees(
         }
         if let Some(sessions) = sessions.as_deref() {
             let idle = crate::workspaces::idle_trees(&quests, sessions, resting, boot, alive);
-            left.extend(idle.into_iter().filter(cut));
+            left.extend(cut(idle));
             let keeps = session_keeps.0.as_secs_f64();
             let worked = crate::workspaces::session_trees(&quests, sessions, resting, boot, alive);
             lived.extend(
                 worked
                     .into_iter()
-                    .filter(worked_in)
+                    .filter_map(worked_in)
                     .map(|tree| (tree, keeps)),
             );
         }
@@ -90,6 +130,7 @@ pub(super) fn spent_trees(
     }
     // A quest that says nothing may list a tree another source's
     // records name, so one unread in any folder keeps them all.
+    let over = spent.clone();
     if unread.is_empty() {
         spent.extend(left);
     }
@@ -97,6 +138,8 @@ pub(super) fn spent_trees(
         spent,
         unread,
         lived,
+        over,
+        refused,
     }
 }
 
@@ -138,7 +181,7 @@ pub(super) fn mark_lived(
 /// The folders `config` has walked for builds, each as it resolves,
 /// which is how the builds found beneath it are named; with those
 /// searched for store roots where `roots_too`.
-fn walked(config: &Config, roots_too: bool) -> Vec<PathBuf> {
+pub(super) fn walked(config: &Config, roots_too: bool) -> Vec<PathBuf> {
     let roots = config.sources.values().filter_map(|source| match source {
         Source::Cargo { roots, .. } | Source::Installs { roots, .. } => Some(roots),
         Source::StoreRoots { roots, .. } if roots_too => Some(roots),
@@ -210,4 +253,49 @@ pub(super) fn pinned_trees(config: &Config) -> Vec<PathBuf> {
         })
         .flat_map(|records| crate::workspaces::pinned_trees(records))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Trees;
+    use std::path::{Path, PathBuf};
+
+    // A build is its nearest listed tree's: one a session that lives
+    // works in is spent by no tree above it or the same as it, and
+    // a spent tree inside one a session works in spends its own.
+    #[test]
+    fn a_build_is_spent_by_the_nearest_tree_that_holds_it_and_kept_by_a_lived_one_as_near() {
+        let trees = |spent: &[&str], lived: &[&str]| Trees {
+            spent: spent.iter().map(PathBuf::from).collect(),
+            unread: Vec::new(),
+            lived: lived
+                .iter()
+                .map(|tree| (PathBuf::from(tree), 0.0))
+                .collect(),
+            over: Vec::new(),
+            refused: std::collections::BTreeSet::new(),
+        };
+        let spends = |spent: &[&str], lived: &[&str]| {
+            trees(spent, lived).spends(Path::new("/t/group/app/crate"))
+        };
+        assert!(spends(&["/t/group/app"], &[]), "by its tree");
+        assert!(spends(&["/t/group"], &["/t/other"]), "by a folder above it");
+        assert!(
+            !spends(&["/t/group/application"], &[]),
+            "by a name it opens"
+        );
+        assert!(!spends(&[], &["/t/group/app"]), "by no tree");
+        assert!(
+            !spends(&["/t/group/app"], &["/t/group/app"]),
+            "by the tree lived in"
+        );
+        assert!(
+            !spends(&["/t/group", "/t"], &["/t/group/app"]),
+            "from above one lived in"
+        );
+        assert!(
+            spends(&["/t/group/app"], &["/t/group"]),
+            "inside one lived in"
+        );
+    }
 }

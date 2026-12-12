@@ -53,7 +53,7 @@ pub(crate) fn checkout(root: &Path, name: &str, crate_dir: &str) -> PathBuf {
 
 /// A target kept away from its checkout, as `CARGO_TARGET_DIR` makes one,
 /// whose dep-info names the sources it was built from.
-fn tagged(target: &Path, sources: &[&Path]) -> PathBuf {
+pub(crate) fn tagged(target: &Path, sources: &[&Path]) -> PathBuf {
     file(&target.join("CACHEDIR.TAG"), CARGO_TAG);
     let names: Vec<String> = sources
         .iter()

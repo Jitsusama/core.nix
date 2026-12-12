@@ -88,6 +88,18 @@ pub fn processes(proc: &Path) -> io::Result<Vec<crate::activity::Process>> {
             all.push(process);
         }
     }
+    // Descriptors that ran out part way through are there again once
+    // the listing lets its own go: each whose stat wouldn't read is
+    // read once more, so a kernel thread or a zombie among them, which
+    // nobody vouches for, isn't kept as unreadable for the scan's life.
+    let (unread, mut all): (Vec<_>, Vec<_>) =
+        all.into_iter().partition(|process| process.start_unread);
+    for process in unread {
+        all.extend(self::process(
+            &proc.join(process.pid.to_string()),
+            process.pid,
+        ));
+    }
     Ok(all)
 }
 

@@ -462,6 +462,34 @@ mod beside_a_guard {
         }
     }
 
+    // A tree a finished quest lists is spent, and its build went at
+    // once, though a session lived on another quest that lists the
+    // same tree: a build is its nearest listed tree's, and one a
+    // session works in is no finished quest's to spend.
+    #[test]
+    fn a_finished_quests_listing_spends_no_build_in_a_tree_a_live_session_works_in() {
+        for (lives, stays) in [(false, false), (true, true)] {
+            let home = Home::new();
+            let built = held_tree(&home, 400);
+            fs::remove_file(home.root.join("cut/app.json")).unwrap();
+            let (quests, tree) = (home.root.join("quests"), home.root.join("trees/app"));
+            listing(&quests, "QEST-20200101-ISOVER", &tree, true);
+            if lives {
+                listing(&quests, QUEST, &tree, false);
+                recorded(&home.root.join("sessions"), QUEST, 400, "test");
+            }
+            unused_for(&built, 0.5);
+            let mut guard = home.guard(full(&home, false));
+            guard.step(&tick(), &CALM).unwrap();
+            assert_eq!(
+                built.exists(),
+                stays,
+                "a build half an hour unused in a finished quest's tree, a session living \
+                 on another quest that lists it ({lives}), stayed or went wrongly"
+            );
+        }
+    }
+
     /// A config as `full`'s that takes the development shells' links
     /// under the trees a day unused, its roots in `gcroots`.
     fn rooted(home: &Home, gcroots: &Path) -> Config {

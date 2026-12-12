@@ -135,9 +135,15 @@ impl Scan {
         if unread.is_empty() {
             return local;
         }
+        // A start that went unread says nothing of which process holds
+        // its pid, so a kept answer is never known to be its own.
+        let unsure = local
+            .iter()
+            .any(|process| !process.readable && process.start_unread);
         let current = match &voucher.heard {
             Some((at, Ok(_))) => {
-                at.elapsed() < fresh
+                !unsure
+                    && at.elapsed() < fresh
                     && unread
                         .iter()
                         .all(|process| voucher.asked_about.contains(process))

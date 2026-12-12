@@ -72,42 +72,49 @@ pub struct Stood {
 
 /// The quests of the folder `quests`: what says whether the owner of
 /// a store's roots has ended (`crate::cli::store`). A folder of
-/// quests that isn't there holds none, unless its parent is gone too
-/// where the harness has `worked`, as `readmes` tells them apart.
+/// quests that isn't there holds none, unless a quest is `known` to
+/// have been made in it, as `readmes` tells them apart.
 #[must_use]
-pub fn standing(quests: &Path, worked: bool) -> Stood {
-    stood(quests, readmes(quests, worked))
+pub fn standing(quests: &Path, known: bool) -> Stood {
+    stood(quests, readmes(quests, known).0)
 }
 
-/// Whether the harness has worked on this machine, by a folder of a
-/// broker's `records` or of `sessions` being there: what a quest
-/// could keep. An account that never ran it has neither, and its
-/// folder of quests was never made rather than lost.
-#[must_use]
-pub fn worked(records: Option<&Path>, sessions: Option<&Path>) -> bool {
-    let there = |folder: &Path| fs::symlink_metadata(folder).is_ok();
-    records.is_some_and(there) || sessions.is_some_and(there)
-}
+/// Why a folder of quests that isn't there lists none where a quest
+/// was made in it, with what to do: its line asks for a hand, and
+/// no quest's README reading again ends it.
+const LOST: &str = "it isn't there, where a quest was made once: mount what holds it, or make \
+                    it again, empty, where its quests are gone for good";
 
-/// Whether `tree`, an entry a README lists, is one to clear by: it
-/// lies strictly inside one of `roots`, the folders walked for
-/// builds as they resolve, and holds none of them, as it is spelled
-/// and as it leads where it is there. A README is text a session
-/// wrote, and a build is a spent tree's by lying under it: an entry
-/// left empty, the root, a home folder or a link to one would make
-/// every build beneath it its quest's, and a tree whose owner ended
-/// is walked whole.
+/// The tree to clear by that `tree`, an entry a README lists, names,
+/// if it names one: where it leads, which lies strictly inside one of
+/// `roots`, the folders walked for builds as they resolve, and holds
+/// none of them. A README is text a session wrote, and a build is a
+/// spent tree's by lying under it: an entry left empty, the root, a
+/// home folder or a link to one would make every build beneath it
+/// its quest's, and a tree whose owner ended is walked whole. It is
+/// judged by where it leads and not as it is spelled, which is how a
+/// build's checkout is named: a home reached through a link has its
+/// roots resolve and its READMEs spell the link, and held to its
+/// spelling every tree of such a home was refused.
 #[must_use]
-pub fn cut_under(tree: &Path, roots: &[PathBuf]) -> bool {
+pub fn cut_under(tree: &Path, roots: &[PathBuf]) -> Option<PathBuf> {
     use std::path::Component;
     let named = |part: Component| matches!(part, Component::RootDir | Component::Normal(_));
-    let within = |tree: &Path| {
-        roots.iter().any(|root| tree.starts_with(root))
-            && !roots.iter().any(|root| root.starts_with(tree))
+    if !tree.is_absolute() || !tree.components().all(named) {
+        return None;
+    }
+    let led = match fs::canonicalize(tree) {
+        Ok(led) => led,
+        // A tree that is gone leads nowhere and holds no build to
+        // take, so it is held to as it is spelled.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => tree.to_owned(),
+        // One that won't say where it leads, as a link that loops or
+        // a folder on its way that won't search, may lead anywhere.
+        Err(_) => return None,
     };
-    // A tree that is gone leads nowhere, and holds no build to take.
-    let leads = || fs::canonicalize(tree).map_or(true, |led| within(&led));
-    tree.components().all(named) && within(tree) && leads()
+    let within = roots.iter().any(|root| led.starts_with(root))
+        && !roots.iter().any(|root| root.starts_with(&led));
+    within.then_some(led)
 }
 
 /// What `standing` says of the folder at `path` as it listed.
@@ -140,14 +147,27 @@ pub struct Quests {
     /// Why each quest that said nothing did, and why the folder or an
     /// entry of it wouldn't list where one wouldn't.
     pub(super) unread: Vec<Unread>,
+    /// Whether the folder was there to list, which a guard notes: one
+    /// that listed once and isn't there later was lost.
+    listed: bool,
 }
 
 impl Quests {
-    /// The quests in the folder `quests`, on a machine the harness
-    /// has `worked` on or hasn't, as `readmes` takes it.
+    /// The quests in the folder `quests`, where a quest is `known`
+    /// to have been made or isn't, as `readmes` takes it.
     #[must_use]
-    pub fn read(quests: &Path, worked: bool) -> Quests {
-        Quests::of(quests, readmes(quests, worked))
+    pub fn read(quests: &Path, known: bool) -> Quests {
+        let (folder, listed) = readmes(quests, known);
+        Quests {
+            listed,
+            ..Quests::of(quests, folder)
+        }
+    }
+
+    /// Whether the folder was there to list.
+    #[must_use]
+    pub fn listed(&self) -> bool {
+        self.listed
     }
 
     /// What `read` says of the folder at `path` as it listed.
@@ -240,27 +260,27 @@ struct Folder {
     unlisted: Option<io::Error>,
 }
 
-/// The quests in a folder of them. A folder of quests that isn't
-/// there holds none, and a link to one that is gone is there and
-/// won't list: what it held may be going. So may what one held whose
-/// parent is gone too on a machine the harness has `worked` on, as a
-/// volume that didn't mount leaves it: the harness makes the folder
-/// with its first quest, so there it was lost, not never made.
-fn readmes(quests: &Path, worked: bool) -> Folder {
-    let lost = || {
-        let parent = quests.parent().filter(|_| worked);
-        parent.is_some_and(|parent| fs::symlink_metadata(parent).is_err())
-    };
-    match fs::read_dir(quests) {
+/// The quests in a folder of them, and whether it was there to list.
+/// A folder of quests that isn't there holds none, and a link to one
+/// that is gone is there and won't list: what it held may be going.
+/// So may what one held that isn't there where a quest is `known` to
+/// have been made in it, as a volume that didn't mount or a folder
+/// taken away leaves it: there it was lost, not never made. Whether
+/// its parent stands says neither: the harness makes the path whole
+/// with an account's first quest, so an account that never had one
+/// has no parent either, and a volume mounts over a folder that
+/// stays.
+fn readmes(quests: &Path, known: bool) -> (Folder, bool) {
+    let folder = match fs::read_dir(quests) {
         Ok(entries) => {
-            among(entries.map(|entry| entry.map(|entry| (entry.file_name(), entry.path()))))
+            let entries = entries.map(|entry| entry.map(|entry| (entry.file_name(), entry.path())));
+            return (among(entries), true);
         }
         Err(error)
             if error.kind() == io::ErrorKind::NotFound && fs::symlink_metadata(quests).is_err() =>
         {
-            let unlisted = lost().then(|| io::Error::other("its parent isn't there"));
             Folder {
-                unlisted,
+                unlisted: known.then(|| io::Error::other(LOST)),
                 ..Folder::default()
             }
         }
@@ -268,7 +288,8 @@ fn readmes(quests: &Path, worked: bool) -> Folder {
             unlisted: Some(error),
             ..Folder::default()
         },
-    }
+    };
+    (folder, false)
 }
 
 /// The quests among a folder's `entries`, each its name and its path.

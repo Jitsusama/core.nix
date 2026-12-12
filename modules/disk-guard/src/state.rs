@@ -172,6 +172,16 @@ pub struct Memory {
         skip_serializing_if = "std::collections::BTreeMap::is_empty"
     )]
     pub quests_unread: std::collections::BTreeMap<PathBuf, f64>,
+    /// Each folder of quests the guard has listed: one that listed
+    /// once and isn't there later was lost, as a volume that didn't
+    /// mount leaves it, and is held as one that won't list. Kept, so
+    /// a guard started with the folder gone knows that it stood.
+    #[serde(
+        default,
+        with = "paths::each",
+        skip_serializing_if = "BTreeSet::is_empty"
+    )]
+    pub quests_listed: BTreeSet<PathBuf>,
     /// When what holds the disks was last measured, how full each disk
     /// was then and how long it took. Kept, so a guard started again waits
     /// for the next measure as the last guard would have: on 3 December
@@ -223,6 +233,7 @@ impl Default for Memory {
             spent_due: false,
             ended: BTreeSet::new(),
             quests_unread: std::collections::BTreeMap::new(),
+            quests_listed: BTreeSet::new(),
             holders_measured: None,
             holders_owed: crate::holders::owed::Owed::default(),
             rest: serde_json::Map::new(),

@@ -242,13 +242,28 @@ or launchd, and [`home.nix`][2] the account's.
   guard's memory, by its last write as it was first found and no
   later than the look, so the account can say how long, and it keeps
   the trees found spent before as found, so only a tree that ended
-  meanwhile is walked once all read, and a tree held again since
-  isn't. A tree a README lists is cleared by only where it lies
-  strictly inside a folder walked for builds and holds none of them,
-  as it is spelled and as it leads: an entry left empty, the root, a
-  home folder or a link to one would make every build beneath it its
-  quest's, for a finished quest and an idle one alike. A tree a
-  broker's record names is the broker's word, taken as it stands
+  meanwhile is walked once all read, and a tree held again since, or
+  one a live session came to work in, isn't. A finished quest's tree
+  is spent whoever is unread, so its own pass doesn't wait on them. A
+  tree a README lists is cleared by only where it leads strictly
+  inside a folder walked for builds and holds none of them: an entry
+  left empty, the root, a home folder or a link to one would make
+  every build beneath it its quest's, for a finished quest and an
+  idle one alike. It is judged by where it leads, and handed on so,
+  since a build's checkout is named as it resolves: a home reached
+  through a link has READMEs that spell the link. An entry that names
+  no such tree is said in the daemon's log once in its life, in a
+  line that wants no hand, since a quest may list a folder it never
+  built in. A README can name any one folder inside a walked folder,
+  a git top or not, and a build is spent by the nearest listed tree
+  that holds its checkout: one a live session works in, as near or
+  nearer, keeps it from a finished quest that lists the same tree or
+  a folder above it. A tree that lies outside every walked folder
+  spends nothing, though what it built lies in one, which fails
+  toward keeping. A tree a broker's record names is the broker's
+  word, taken as it stands; the pass an ended tree gets to itself
+  leaves to upkeep one that leads, by then, above a walked folder,
+  every folder beneath which it would walk whole
   (`src/workspaces/quests.rs`, `src/daemon/quest_trees.rs`,
   `survey_says::Unread`). A build in
   a snapshot the broker pinned at a commit, its record shareable and its
@@ -424,7 +439,11 @@ or launchd, and [`home.nix`][2] the account's.
   read is one it can't read, and holds a tree its broker's record
   names it for, where one whose stat is gone has ended; one whose
   start won't read is vouched for and found exited by its pid alone,
-  the scan having no start to hold it to; a mapped
+  the scan having no start to hold it to, so the system daemon is
+  asked of it at every scan and no kept answer is taken for its own.
+  A stat that wouldn't open while the processes were listed, as when
+  descriptors run out part way, is read once more as the listing
+  ends, so a kernel thread or a zombie among them drops out; a mapped
   file's name is read as the bytes it is. An entry of Go's build cache
   isn't judged: Go trims it
   by age alone, and a process reading one keeps reading it once it's gone.
@@ -1978,10 +1997,14 @@ or launchd, and [`home.nix`][2] the account's.
   entry itself: one whose folder or README won't read is unread,
   whatever reading it said. A folder of quests that is there and won't
   list, a link to one that is gone among them, leaves every quest and
-  tree short of `yes`; one that isn't there holds none, unless its
-  parent is gone too where the harness has worked, a broker's
-  records or its sessions' folder being there, which is a folder
-  lost and not one never made. What went
+  tree short of `yes`; one that isn't there holds none, unless a
+  quest was made in it: its guard noted having listed it
+  (`quests_listed` in its memory), or a session's record or a host's
+  roster, of any source that names the folder, names a quest. That
+  is a folder lost and not one never made, said with what to do:
+  mount what holds it, or make it again, empty. An account that
+  never had a quest has no such folder, and waits on no hand. What
+  went
   unread is said under the owners, a sentence each, each with the path
   that wouldn't read and why: the account's config, each folder once
   however many sources name it, and the quests by their count with

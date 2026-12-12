@@ -312,8 +312,9 @@ impl Guard {
                 process.pid == pid && (!process.readable || (since - started).abs() <= 2.0)
             })
         };
-        let trees = spent_trees(&self.config, running, (&tick.boot, &boot), &parks);
-        self.said.quests.found(&trees.unread);
+        let listed = &mut self.memory.quests_listed;
+        let trees = spent_trees(&self.config, running, (&tick.boot, &boot), &parks, listed);
+        self.said.quests.found(&trees.unread, &trees.refused);
         let held = held_trees(&self.config, running, &parks);
         let snapshots = pinned_trees(&self.config);
         // A build's checkout is its sources' git top, which is the path a
@@ -323,7 +324,7 @@ impl Guard {
             if held.iter().any(|tree| dir.starts_with(tree)) {
                 return false;
             }
-            if trees.spent.iter().any(|tree| dir.starts_with(tree)) {
+            if trees.spends(dir) {
                 return true;
             }
             let Some(checkout) = finished::read(dir) else {

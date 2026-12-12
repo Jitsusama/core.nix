@@ -20,7 +20,7 @@ const CUT_SHORT: &str = "---\nstatus: active\n";
 
 /// How many surveys `home`'s guard has begun for `why`, or for
 /// anything where `why` is none.
-fn begun(home: &Home, why: Option<&str>) -> usize {
+pub(crate) fn begun(home: &Home, why: Option<&str>) -> usize {
     let journal = home.journal();
     let begun = journal.iter().filter(|line| line["event"] == "start");
     begun
@@ -30,7 +30,7 @@ fn begun(home: &Home, why: Option<&str>) -> usize {
 
 /// A user's config with no band to pass for, walking `{0}/trees` for
 /// cargo's builds beside these `sources`, `{0}` the home's root.
-fn sourced(home: &Home, sources: &str) -> disk_guard::config::Config {
+pub(crate) fn sourced(home: &Home, sources: &str) -> disk_guard::config::Config {
     let config = format!(
         r#"{{ "version": 1, "scope": "user", "status_file": true, "notify": false,
              "bands": {{ "filling": "0%", "nearly_full": "0%", "critically_full": "0%",
@@ -43,7 +43,7 @@ fn sourced(home: &Home, sources: &str) -> disk_guard::config::Config {
 }
 
 /// What an asked clear of nothing surveys, so a step has a survey.
-fn ask_a_survey(home: &Home) {
+pub(crate) fn ask_a_survey(home: &Home) {
     let empty = home.root.join("nothing-here");
     fs::create_dir_all(&empty).unwrap();
     disk_guard::clears::ask(&home.root.join("state"), &empty, 3600.0).unwrap();
@@ -300,7 +300,6 @@ fn listing_spends_its_own_tree_alone(status: &str) {
         String::new(),
         "/".to_owned(),
         home.root.display().to_string(),
-        format!("{walked}/app/.."),
         walked.clone(),
     ];
     fs::write(&readme, listing(&above)).unwrap();
@@ -358,29 +357,6 @@ fn a_tree_is_spent_under_a_root_spelled_through_a_link_and_one_walked_for_instal
     assert!(
         !installed.exists(),
         "an install under a root walked for installs stayed"
-    );
-}
-
-// A folder of quests whose parent is gone too, as a volume that didn't
-// mount leaves it, held quests where the harness has worked: read as a
-// folder never made, every tree its records name was nobody's.
-#[test]
-fn a_folder_of_quests_lost_with_its_parent_keeps_a_build_whose_holder_ended() {
-    let home = Home::new();
-    let built = held_tree(&home, 400);
-    let sources = r#""src": { "kind": "cargo", "roots": ["{0}/trees"] },
-        "workspaces": { "kind": "workspaces", "path": "{0}/workspaces",
-                        "quests": "{0}/volume/quests", "trees": "{0}/cut" }"#;
-    let mut guard = home.guard(sourced(&home, sources));
-    guard.step(&tick(), &CALM).unwrap();
-    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
-    guard.step(&tick_at(3661.0), &CALM).unwrap();
-    assert!(built.exists(), "taken with the folder of quests lost");
-    fs::create_dir_all(home.root.join("volume/quests")).unwrap();
-    guard.step(&tick_at(3722.0), &CALM).unwrap();
-    assert!(
-        !built.exists(),
-        "kept once the folder is there and holds none"
     );
 }
 
@@ -501,6 +477,83 @@ fn a_tree_held_again_and_ended_while_a_quest_is_unread_is_walked_once_all_read()
         !built.exists(),
         "kept, its holder gone and every quest read"
     );
+}
+
+/// Writes the README of quest `id` in `home`: its `status`, and the
+/// tree `held_tree` builds as the one it lists.
+fn lists_the_tree(home: &Home, id: &str, status: &str) {
+    let readme = home.root.join("quests").join(id).join("README.md");
+    let tree = home.root.join("trees/app");
+    let said = format!(
+        "---\nstatus: {status}\ntrees:\n  - path: {}\n---\n",
+        tree.display()
+    );
+    fs::create_dir_all(readme.parent().unwrap()).unwrap();
+    fs::write(&readme, said).unwrap();
+}
+
+// A tree an idle quest lists has no record, so no holder to read: a
+// session that took its quest up and ended within the stop left it
+// carried as spent throughout, its end was never new, and nothing
+// walked it as ended once every quest read.
+#[test]
+fn a_quests_tree_lived_in_again_and_left_while_a_quest_is_unread_is_walked_once_all_read() {
+    let home = Home::new();
+    held_tree(&home, 400);
+    let (record, holder) = (home.root.join("cut/app.json"), home.root.join("proc/400"));
+    fs::remove_file(&record).unwrap();
+    lists_the_tree(&home, "ABC123", "active");
+    let on_it = r#"{"quest":"ABC123","process":{"pid":400,"bootToken":"test","startTicks":9000}}"#;
+    fs::create_dir_all(home.root.join("sessions")).unwrap();
+    fs::write(home.root.join("sessions/a.json"), on_it).unwrap();
+    let readme = home.root.join("quests/DEF456/README.md");
+    fs::create_dir_all(readme.parent().unwrap()).unwrap();
+    fs::write(&readme, WHOLE).unwrap();
+    let mut guard = home.guard(crate::parked::parking(&home));
+    guard.step(&tick(), &CALM).unwrap();
+    fs::remove_dir_all(&holder).unwrap();
+    guard.step(&tick_at(3661.0), &CALM).unwrap();
+    assert_eq!(begun(&home, Some("ended")), 1, "as its session ended");
+    fs::write(&readme, CUT_SHORT).unwrap();
+    guard.step(&tick_at(3722.0), &CALM).unwrap();
+    let built = held_tree(&home, 400);
+    fs::remove_file(&record).unwrap();
+    guard.step(&tick_at(3783.0), &CALM).unwrap();
+    fs::remove_dir_all(&holder).unwrap();
+    guard.step(&tick_at(3844.0), &CALM).unwrap();
+    assert_eq!(begun(&home, Some("ended")), 1, "with a quest unread");
+    assert!(built.exists(), "taken with a quest unread");
+    fs::write(&readme, WHOLE).unwrap();
+    guard.step(&tick_at(3905.0), &CALM).unwrap();
+    assert_eq!(begun(&home, Some("ended")), 2, "once all read again");
+    assert!(
+        !built.exists(),
+        "kept, its session gone and every quest read"
+    );
+}
+
+// A finished quest's tree is spent whoever else is unread, and a
+// survey offers its builds: held back with the trees nobody holds
+// while a quest said nothing, its pass waited for every quest to
+// read, or for upkeep, six hours on a healthy disk.
+#[test]
+fn a_quest_concluded_beside_one_unread_has_its_trees_pass_without_waiting() {
+    let home = Home::new();
+    let built = held_tree(&home, 400);
+    fs::remove_file(home.root.join("cut/app.json")).unwrap();
+    lists_the_tree(&home, "ABC123", "active");
+    let readme = home.root.join("quests/DEF456/README.md");
+    fs::create_dir_all(readme.parent().unwrap()).unwrap();
+    fs::write(&readme, CUT_SHORT).unwrap();
+    let mut guard = home.guard(owned_trees(&home));
+    guard.step(&tick(), &CALM).unwrap();
+    assert_eq!(begun(&home, Some("ended")), 0, "with its quest going");
+    lists_the_tree(&home, "ABC123", "concluded");
+    guard.step(&tick_at(3661.0), &CALM).unwrap();
+    assert_eq!(begun(&home, Some("ended")), 1, "as its quest concluded");
+    assert!(!built.exists(), "kept beside a quest that says nothing");
+    guard.step(&tick_at(3722.0), &CALM).unwrap();
+    assert_eq!(begun(&home, Some("ended")), 1, "owed a pass once more");
 }
 
 // A tree's pass waits for a moment the machine can spare, and a quest

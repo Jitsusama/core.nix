@@ -7,7 +7,7 @@ use super::Guard;
 use crate::WARNING_LEVEL;
 use crate::journal::Line;
 use crate::survey::World;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 /// What the survey of `world`, begun at `at`, has to say in the journal,
@@ -101,12 +101,23 @@ impl Keeping {
 pub(super) struct Unread {
     said: Vec<String>,
     found: Vec<String>,
+    /// The trees finished quests list, as the last look read them.
+    over: BTreeSet<PathBuf>,
+    /// Each entry a README lists that is no tree to clear by: those
+    /// said, and those a look or a survey found since.
+    refused: (BTreeSet<PathBuf>, BTreeSet<PathBuf>),
 }
 
 impl Unread {
     /// Keeps why each of the quests `unread` says nothing, as a look
-    /// or a survey found them.
-    pub(super) fn found(&mut self, unread: &[crate::workspaces::Unread]) {
+    /// or a survey found them, and the entries `refused` that
+    /// finished and idle quests list and it clears nothing by.
+    pub(super) fn found(
+        &mut self,
+        unread: &[crate::workspaces::Unread],
+        refused: &BTreeSet<PathBuf>,
+    ) {
+        self.refused.1.extend(refused.iter().cloned());
         let mut whys: Vec<String> = unread.iter().map(|quest| quest.why.clone()).collect();
         whys.sort();
         whys.dedup();
@@ -116,6 +127,44 @@ impl Unread {
     /// Whether the last look or survey found a quest saying nothing.
     pub(super) fn any(&self) -> bool {
         !self.found.is_empty()
+    }
+
+    /// Keeps the trees finished quests list, `over`, as a look read
+    /// them.
+    pub(super) fn finished(&mut self, over: Vec<PathBuf>) {
+        self.over = over.into_iter().collect();
+    }
+
+    /// The line the guard's log wants of the entries READMEs list
+    /// that are no trees to clear by, each said once in a daemon's
+    /// life: a concluded quest whose builds never go looked the same
+    /// as one with none, and nothing told its README to mend. It
+    /// asks for no hand, since a quest may list a folder it never
+    /// built in.
+    pub(super) fn refused_anew(&mut self) -> Option<String> {
+        let (said, found) = &mut self.refused;
+        let anew: Vec<PathBuf> = std::mem::take(found)
+            .into_iter()
+            .filter(|tree| said.insert(tree.clone()))
+            .collect();
+        let (first, more) = anew.split_first()?;
+        let more = match more.len() {
+            0 => String::new(),
+            others => format!(", and {others} more"),
+        };
+        Some(format!(
+            "disk-guard: a quest lists {}{more}, which lies in no folder walked for builds or \
+             holds one, so no build is cleared as its quest's by it: a build goes with its \
+             quest where the README lists its tree itself, inside such a folder",
+            crate::quoted(first)
+        ))
+    }
+
+    /// Whether a survey offers what `tree`, noted as ended, left:
+    /// any does while every quest reads, and while one says nothing
+    /// only a finished quest's, which is spent whoever is unread.
+    pub(super) fn offers(&self, tree: &PathBuf) -> bool {
+        self.found.is_empty() || self.over.contains(tree)
     }
 
     /// The line the guard's log wants of the quests the last survey
@@ -139,7 +188,8 @@ impl Unread {
                 };
                 format!(
                     "{WARNING_LEVEL}disk-guard: {first}{more}, so no tree's builds are cleared \
-                     as nobody's or as an idle quest's until every quest's README reads"
+                     as nobody's or as an idle quest's until every quest's README reads and \
+                     every folder of them lists"
                 )
             }
         };
@@ -236,6 +286,9 @@ impl Guard {
         if let Some(line) = self.said.quests.changed() {
             say!("{line}");
         }
+        if let Some(line) = self.said.quests.refused_anew() {
+            say!("{line}");
+        }
     }
 
     /// Dates each of the quests `unread` in the guard's memory, for
@@ -274,6 +327,8 @@ impl Guard {
 #[cfg(test)]
 mod tests {
     use super::{Keeping, Unread};
+    use std::collections::BTreeSet;
+    use std::path::PathBuf;
 
     #[test]
     fn how_keeping_the_survey_went_is_said_as_it_changes_and_once() {
@@ -305,7 +360,7 @@ mod tests {
                 why,
                 since: None,
             });
-            said.found(&unread.collect::<Vec<_>>());
+            said.found(&unread.collect::<Vec<_>>(), &BTreeSet::new());
             said.changed()
         };
         assert_eq!(changed(Vec::new()), None, "with every quest read");
@@ -327,6 +382,35 @@ mod tests {
         assert!(
             again.starts_with("disk-guard: every quest's README reads again"),
             "{again}"
+        );
+    }
+
+    #[test]
+    fn an_entry_that_is_no_tree_to_clear_by_is_said_when_new_and_never_again() {
+        let mut said = Unread::default();
+        let mut anew = |refused: &[&str]| {
+            let refused: BTreeSet<PathBuf> = refused.iter().map(PathBuf::from).collect();
+            // As a look and a survey each hand in what they read.
+            said.found(&[], &refused);
+            said.found(&[], &refused);
+            said.refused_anew()
+        };
+        assert_eq!(anew(&[]), None, "with nothing refused");
+        let both = anew(&["/b", "/a"]).expect("two unsaid");
+        let named = "disk-guard: a quest lists \"/a\", and 1 more, which lies in no folder";
+        assert!(both.starts_with(named), "{both}");
+        assert_eq!(anew(&["/a", "/b"]), None, "both said");
+        let third = anew(&["/b", "/c"]).expect("one more, unsaid");
+        let alone = "disk-guard: a quest lists \"/c\", which lies in no folder";
+        assert!(
+            third.starts_with(alone),
+            "said with those said before: {third}"
+        );
+        assert_eq!(anew(&[]), None, "none found, and those said forgotten");
+        assert_eq!(
+            anew(&["/a", "/c"]),
+            None,
+            "said again once they went unfound"
         );
     }
 }

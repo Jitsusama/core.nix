@@ -289,20 +289,25 @@ pub(crate) mod said {
     /// and the broker's records of its trees, of which there are
     /// none, on a machine whose kernel says when it booted.
     fn reading(machine: &Machine, folders: &[&str]) {
-        let recorded: Vec<(&str, bool)> = folders.iter().map(|folder| (*folder, true)).collect();
-        reading_some_recorded(machine, &recorded);
+        let plain: Vec<(&str, bool)> = folders.iter().map(|folder| (*folder, false)).collect();
+        reading_some_sessions(machine, &plain);
     }
 
-    /// `reading`, each folder's source naming the broker's records or
-    /// not.
-    fn reading_some_recorded(machine: &Machine, folders: &[(&str, bool)]) {
-        let source = |(nth, (folder, recorded)): (usize, &(&str, bool))| {
-            let records = format!(r#", "trees": "{}""#, machine.root.join("cut").display());
+    /// `reading`, each folder's source naming a folder of sessions'
+    /// records or not.
+    fn reading_some_sessions(machine: &Machine, folders: &[(&str, bool)]) {
+        let source = |(nth, (folder, sessions)): (usize, &(&str, bool))| {
+            let named = format!(
+                r#", "sessions": "{}""#,
+                machine.root.join("sessions").display()
+            );
             format!(
-                r#""source-{nth}": {{ "kind": "workspaces", "path": "{}", "quests": "{}"{} }}"#,
+                r#""source-{nth}": {{ "kind": "workspaces", "path": "{}", "quests": "{}",
+                                     "trees": "{}"{} }}"#,
                 machine.root.join("workspaces").display(),
                 machine.root.join(folder).display(),
-                if *recorded { &records } else { "" }
+                machine.root.join("cut").display(),
+                if *sessions { &named } else { "" }
             )
         };
         let stat = "cpu  1 2 3\nbtime 1760000000\n";
@@ -639,16 +644,19 @@ pub(crate) mod said {
         assert!(said.contains(&why) && said.contains(&one), "{said}");
     }
 
-    // A folder of quests whose parent is gone too, as a volume that
-    // didn't mount leaves it, held quests where the harness has
-    // worked, by any source that names it: read as a folder never
-    // made, it left the others' quests to end every owner.
+    // A folder of quests that isn't there held quests where one was
+    // made in it, by a session's record that names a quest, of any
+    // source that names the folder, or by its guard's note of having
+    // listed it: read as a folder never made, it left the others'
+    // quests to end every owner. Records of trees say nothing of a
+    // quest, and an account with those and none waited on a hand.
     #[test]
-    fn a_folder_of_quests_lost_with_its_parent_is_unread_where_any_source_says_it_worked() {
+    fn a_folder_of_quests_not_there_is_unread_where_a_quest_was_made_in_it() {
         let machine = keeping(&kept(&owners()));
         let lost = format!(
             "A folder of this account's quests couldn't be listed, so no owner is said to \
-             have ended: {}: its parent isn't there.",
+             have ended: {}: it isn't there, where a quest was made once: mount what holds \
+             it, or make it again, empty, where its quests are gone for good.",
             quoted(&machine, "volume/more")
         );
         let adrift = [
@@ -656,12 +664,28 @@ pub(crate) mod said {
             ("volume/more", false),
             ("volume/more", true),
         ];
-        reading_some_recorded(&machine, &adrift);
-        assert_eq!(unread(&machine), Value::Null, "with no record ever kept");
+        reading_some_sessions(&machine, &adrift);
         std::fs::create_dir_all(machine.root.join("cut")).unwrap();
-        assert_eq!(unread(&machine), json!([lost]), "with records beside it");
-        reading_some_recorded(&machine, &[("quests", false), ("volume/more", false)]);
+        std::fs::create_dir_all(machine.root.join("sessions")).unwrap();
+        assert_eq!(unread(&machine), Value::Null, "with no quest named");
+        let on_a_quest = r#"{"quest":"ABC123","process":{"pid":1,"bootToken":"b","startTicks":1}}"#;
+        write_file(&machine.root.join("sessions/a.json"), on_a_quest);
+        assert_eq!(unread(&machine), json!([lost]), "with a session on one");
+        // Whichever source is read last, either's word that a quest
+        // was made there stands.
+        let recorded_first = [
+            ("quests", false),
+            ("volume/more", true),
+            ("volume/more", false),
+        ];
+        reading_some_sessions(&machine, &recorded_first);
+        assert_eq!(unread(&machine), json!([lost]), "by a source read first");
+        reading_some_sessions(&machine, &[("quests", false), ("volume/more", false)]);
         assert_eq!(unread(&machine), Value::Null, "with no source naming them");
+        let memory = machine.env.state.join(disk_guard::state::MEMORY);
+        let listed = json!({ "version": 1, "quests_listed": [machine.root.join("volume/more")] });
+        write_file(&memory, &listed.to_string());
+        assert_eq!(unread(&machine), json!([lost]), "by its guard's note of it");
     }
 
     // A quest whose folder is a link was read through it, and one

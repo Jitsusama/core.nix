@@ -18,7 +18,7 @@ mod holds;
 mod quests;
 
 pub use holds::{Holds, holds};
-pub use quests::{Quest, Quests, Standing, Stood, Unread, cut_under, standing, worked};
+pub use quests::{Quest, Quests, Standing, Stood, Unread, cut_under, standing};
 
 /// A quest's workspace and what the quest's README says of it.
 #[derive(Clone, Debug, PartialEq)]
@@ -437,6 +437,27 @@ pub(crate) fn hosted(rosters: &Path) -> HashSet<String> {
         .flat_map(|roster| roster.sessions)
         .filter_map(|hosted| hosted.quest)
         .collect()
+}
+
+/// Whether what sessions left says a quest was made on this account:
+/// a session's record in `sessions`, or a conversation a host's
+/// roster in `rosters` holds, that names one. A folder of quests
+/// that isn't there was then lost, not never made (`Quests::read`).
+/// Only a session that goes on keeps a quest's tree from being
+/// cleared as idle, and each such session's record names its quest:
+/// so where none names one, a folder lost keeps nothing that one
+/// that read would have. A folder of sessions that is there and
+/// won't list may hold such a record, and says one was made.
+#[must_use]
+pub fn names_a_quest(sessions: Option<&Path>, rosters: Option<&Path>) -> bool {
+    let recorded = |sessions: &Path| match fs::read_dir(sessions) {
+        Ok(entries) => entries
+            .filter_map(Result::ok)
+            .filter_map(|entry| Session::recorded(&entry))
+            .any(|session| session.quest.is_some()),
+        Err(error) => error.kind() != std::io::ErrorKind::NotFound,
+    };
+    sessions.is_some_and(recorded) || rosters.is_some_and(|rosters| !hosted(rosters).is_empty())
 }
 
 /// The sessions that run no process of their own yet go on: those a

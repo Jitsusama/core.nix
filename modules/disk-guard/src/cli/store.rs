@@ -92,14 +92,17 @@ pub(super) struct Ends {
 }
 
 /// What an account reads of its guard's memory: when the machine was
-/// awake, none yet where the guard has kept no span, and since when
-/// each quest that says nothing has.
-#[derive(serde::Deserialize)]
+/// awake, none yet where the guard has kept no span, since when each
+/// quest that says nothing has, and each folder of quests the guard
+/// has listed.
+#[derive(Default, serde::Deserialize)]
 struct Remembered {
     #[serde(default)]
     awake: crate::clock::Awake,
     #[serde(default, with = "crate::state::paths::keys")]
     quests_unread: BTreeMap<PathBuf, f64>,
+    #[serde(default, with = "crate::state::paths::each")]
+    quests_listed: BTreeSet<PathBuf>,
 }
 
 impl Ends {
@@ -126,12 +129,13 @@ impl Ends {
         };
         match Config::parse(&text) {
             Ok(config) => {
-                let mut ends = Ends::named_by(&config);
                 // A memory that won't read dates none: each is then
                 // dated by its own last write, as before a guard looks.
-                if let Ok(Some(memory)) = remembered(env) {
-                    ends.dated = memory.quests_unread;
-                }
+                // Nor does it say which folders have listed, so one
+                // that isn't there is lost only by a session's word.
+                let memory = remembered(env).ok().flatten().unwrap_or_default();
+                let mut ends = Ends::named_by(&config, &memory.quests_listed);
+                ends.dated = memory.quests_unread;
                 if trees {
                     ends.hold(&config, env);
                 }
@@ -141,29 +145,33 @@ impl Ends {
         }
     }
 
-    /// The quests the guard's `config` names the folders of.
-    fn named_by(config: &Config) -> Ends {
+    /// The quests the guard's `config` names the folders of, those
+    /// its guard has `listed` among them: one a quest was made in is
+    /// unread where it isn't there, as the guard reads it
+    /// (`crate::workspaces::Quests::read`).
+    fn named_by(config: &Config, listed: &BTreeSet<PathBuf>) -> Ends {
         let mut ends = Ends {
             at: super::wall(),
             ..Ends::default()
         };
-        // A folder two sources name is read, and said, once: as one the
-        // harness has worked beside where either source says it has.
+        // A folder two sources name is read, and said, once: as one a
+        // quest was made in where either source's sessions say so.
         let mut folders = BTreeMap::new();
         for source in config.sources.values() {
             if let Source::Workspaces {
                 quests,
-                trees,
                 sessions,
+                rosters,
                 ..
             } = source
             {
-                let worked = crate::workspaces::worked(trees.as_deref(), sessions.as_deref());
-                *folders.entry(quests).or_insert(false) |= worked;
+                let named =
+                    crate::workspaces::names_a_quest(sessions.as_deref(), rosters.as_deref());
+                *folders.entry(quests).or_insert(false) |= named || listed.contains(quests);
             }
         }
-        for (folder, worked) in folders {
-            ends.take(crate::workspaces::standing(folder, worked));
+        for (folder, known) in folders {
+            ends.take(crate::workspaces::standing(folder, known));
         }
         ends
     }
