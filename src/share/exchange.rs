@@ -28010,10 +28010,12 @@ mod tests {
             told.len() == 1 && told[0].contains("its own journal of a day there not either"),
             "and that quest's sessions are told that nothing comes: {told:?}"
         );
-        assert!(
-            !told[0].contains("--seat"),
-            "in words that name no gift of a seat on it: {told:?}"
-        );
+        for gift in ["--seat", "as a seat", "`"] {
+            assert!(
+                !told[0].contains(gift),
+                "in words that name no gift of a seat on it, {gift:?} among them: {told:?}"
+            );
+        }
     }
 
     // The security register's read of this change (2fabb601): the
