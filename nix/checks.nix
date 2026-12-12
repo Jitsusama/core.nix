@@ -341,7 +341,7 @@ let
     # build beside it holds the cores. Clippy's lines and the run's
     # are said as they come, so one that hangs is seen as it hangs.
     # The tests are the command's and, since 9 December 2026, those of
-    # tests/sources.rs, which read the source alone and call no code
+    # tests/sources/, which read the source alone and call no code
     # of the crate: a library test of that kind,
     # `no_line_outside_the_tests_reaches_stderr_but_through_here`,
     # stood red at main from the 797th to the 800th, every merge's
@@ -358,7 +358,7 @@ let
     # cargo ran none of one of the three fails, since a run of no
     # test ends as a pass does, and that refusal says the result
     # lines it read and how many counted; a tree without
-    # tests/sources.rs or tests/written.rs fails sooner, as tests
+    # tests/sources/ or tests/written.rs fails sooner, as tests
     # that did not build. Each of the three runs though another
     # fails, so a red names the tests that failed in all, eight of
     # them at most, and each one's result line. They find on their

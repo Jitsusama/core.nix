@@ -1,0 +1,21 @@
+# What the Crate's Sources May Not Hold
+
+One test program, `cargo test --test sources`, whose cases read the
+crate's sources alone and call no code of it. `main.rs` holds the
+helpers more than one module reads (the walk of `src`, a source read
+as far as its tests, a line that is a comment alone struck) and the
+cases of those helpers; each other file is a module of it by subject:
+
+- `ats.rs`: where a session's `at` and its name are read, each told
+  by its letters, and each file that reads one named with what for.
+- `calls.rs`: each call a source names in backticks has its row in
+  `../calls.md`, run by a case or owed by its keeper, and `UNRUN`.
+- `holds.rs`: the words said of a hold its node did not answer.
+- `links.rs`: what a link, a dial over ssh and a node's start hold to,
+  a device's numbers read off the system's stat, and every frame named.
+- `reads.rs`: no test under `src` reads the source or what is written.
+- `said.rs`: a hidden value's bytes reached by name, stderr only
+  through the log's writer, the link and the exchange through `said!`.
+- `words.rs`: words written where and as often as listed: those a
+  node answers before its store is read, the guarded words, and the
+  sentence that has a session load a quest.

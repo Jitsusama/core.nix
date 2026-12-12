@@ -6,7 +6,7 @@ each filled word struck to `_` and every flag kept. Beside it stands
 the case that runs that call from where its words are said and reads it
 answered, or `unrun` and the keeper who owes that case.
 `each_call_a_source_names_is_run_by_a_case_or_owed_by_its_keeper`, in
-`sources.rs`, holds this table to the sources: a call with no row, a
+`sources/calls.rs`, holds this table to the sources: a call with no row, a
 row of a call no source names, a case no test declares, and a count of
 `unrun` rows other than the one pinned there, which only falls.
 
