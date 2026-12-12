@@ -240,19 +240,25 @@ How this repository keeps Joel's repository standard:
   ```
 
   The other four are the repository's own, as its `AGENTS.md` tells
-  them of every head. Second, where the head is checked out, the
-  repository's gate, `changed-checks --here` on a room: it names each
+  them of every head. Second, where the head is checked out with
+  nothing uncommitted, the repository's gate,
+  `nix-offload there --changed --here` on a room: it names each
   check the head moved from its merge base with main, this folder's
-  among them, and builds them, VM tests aside. Third,
-  `merge-net needs`, and each VM test it names, run whole. Fourth,
-  `merge-net ready`, which builds its whole-tree checks at what the
-  head lands as and writes the status `merge-net/ready` on the head.
-  Fifth, the host's own merge of the pull, once that status is on the
-  head. Nothing on those four reads how the writers' gate ended: its
-  rc 0 at the very head that merges is the writer's to say in the
-  landing line, with the room it ran on, the minutes it began and
-  ended, what its `rc.txt` holds and the line of its log that opens
-  `head`, both raw.
+  among them, builds them, VM tests aside, and keeps the run where
+  the fourth step reads it. `changed-checks --here` by itself builds
+  the same and keeps no run that step reads. Third,
+  `merge-net needs`, asked of a merge-net built from main, since an
+  older one answers from an older list, and each VM test it names,
+  run whole. Fourth, `WRITERS_GATE_OUT=FOLDER merge-net ready HEAD`,
+  FOLDER the one the writers' gate left its `rc.txt` and its log in,
+  HEAD the head's full sha: ready refuses a head under `mycelium/`
+  unless that folder holds `rc=0` and a log of that very head run
+  with no tip, builds its whole-tree checks at what the head lands
+  as and writes the status `merge-net/ready` on the head. Fifth, the
+  host's own merge of the pull, once that status is on the head. The
+  landing line still says the room the gate ran on, the minutes it
+  began and ended, what its `rc.txt` holds and the line of its log
+  that opens `head`, both raw.
   No tip is made of a head, and none is made again where main moves
   under it: `merge-net ready` judges the head at what it lands as, and
   the four checks left for main are built at the main it lands as.
