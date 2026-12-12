@@ -8,7 +8,7 @@ use std::{fs, io};
 use super::super::asker::Processes;
 use super::super::{
     CARRIES_AS, FailedHere, HARNESS_UNSAID, HELD_ELSEWHERE, HELD_HERE_WITHIN, STARTED_FROM, Shared,
-    UNSTARTED_HERE, own_program, paced_for_an_agent, stopped_for_an_agent,
+    UNSTARTED_HERE, own_program, paced_for_an_agent, starts, stopped_for_an_agent,
 };
 use super::back::Unbrought;
 use crate::carry::{easing, kept, through};
@@ -183,18 +183,18 @@ impl<S: Store> Shared<S> {
                         "{shown}, whose carry to {to} failed at its {step} step with \
                          nothing started there, doesn't run again here: {why}"
                     );
-                    // Owed the start once the limits have room, and
-                    // said so to whoever is told it rests closed.
-                    let room = room.filter(|_| paced_for_an_agent(&why));
-                    let room = room.and_then(to_the_minute);
-                    if stopped_for_an_agent(&why) || room.is_some() {
-                        here.held.push((id.to_owned(), room));
+                    // Owed the start once the stop is let go or the
+                    // limits have room, and said so to whoever is
+                    // told it rests closed.
+                    let owed = Owed::of(&why, room);
+                    if owed == Owed::Unkept {
+                        said!(
+                            "{shown} is asked no start again: the limits pacing agents said \
+                             no minute this node can keep for when they have room"
+                        );
                     }
-                    let why = match room.map(asked_again_said) {
-                        Some(again) => format!("{why}. {again}"),
-                        None => why,
-                    };
-                    here.not.push((address, why));
+                    here.held.extend(owed.held(id));
+                    here.not.push((address, owed.said(&why, &self.machine)));
                 }
             }
         }
@@ -490,17 +490,88 @@ fn to_the_minute(room: i64) -> Option<jiff::Timestamp> {
         .ok()
 }
 
-/// What follows the limits' refusal of the start that would have
-/// brought a session back here, for whoever is told it rests closed:
-/// the refusal's own words end by telling its asker what to do, and
-/// its asker was this node, which asks again by itself once there is
-/// `room`. The minute is said in UTC with its `Z`, since whoever
-/// reads it may be in another zone. What it gives: nobody told of
-/// the session is left to act on words said to the node.
-fn asked_again_said(room: jiff::Timestamp) -> String {
-    format!(
-        "That was said to this machine's node, which asked the start: it asks it again \
-         by itself at its first look from {} on, so nothing is asked of whoever reads this",
-        room.strftime("%H:%MZ")
-    )
+/// What a session is owed here once this node's own start of it,
+/// the one that would have brought it back, was refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Owed {
+    /// Nothing: it was refused for something that isn't the node's
+    /// to wait out, and is asked no more.
+    Nothing,
+    /// That start once the person's stop of agents' starts is let
+    /// go, or once whether it stands can be told.
+    Stop,
+    /// That start from this whole minute on, when the limits pacing
+    /// agents said there is room ([`to_the_minute`]).
+    From(jiff::Timestamp),
+    /// Nothing, though the limits pacing agents refused it: they
+    /// said no minute this node can keep, so it is asked no more.
+    Unkept,
+}
+
+impl Owed {
+    /// What the refusal `why` leaves owed, which the limits
+    /// answered with `room`, in milliseconds since 1970, where the
+    /// book of starts said when there is room.
+    fn of(why: &str, room: Option<i64>) -> Self {
+        if stopped_for_an_agent(why) {
+            Self::Stop
+        } else if paced_for_an_agent(why) {
+            (room.and_then(to_the_minute)).map_or(Self::Unkept, Self::From)
+        } else {
+            Self::Nothing
+        }
+    }
+
+    /// What the node keeps of the session `id` as owed a start
+    /// ([`FailedHere`]'s `held`): its id with no time for the stop
+    /// and with the minute for the limits, and nothing where
+    /// nothing is owed.
+    fn held(self, id: &str) -> Option<(String, Option<jiff::Timestamp>)> {
+        match self {
+            Self::Nothing | Self::Unkept => None,
+            Self::Stop => Some((id.to_owned(), None)),
+            Self::From(minute) => Some((id.to_owned(), Some(minute))),
+        }
+    }
+
+    /// The refusal `why` as whoever is told the session rests closed
+    /// reads it. The stop's and the limits' own words end by telling
+    /// their asker what to do, in the second person, and the asker
+    /// was the node of `machine`: those endings are left off, and in
+    /// their place it says that that node asks again by itself and
+    /// when, or that it doesn't. The machine is said by its name,
+    /// since whoever is told may stand on another, and a minute in
+    /// UTC with its `Z`, since they may be in another zone. A
+    /// refusal that ends in neither is said as it is. What it
+    /// gives: nobody told of the session reads an order given to
+    /// the node as one to them, and each reads whether anything is
+    /// left for them to do.
+    fn said(self, why: &str, machine: &str) -> String {
+        let asked = format!("That was said to {machine}'s node, which asked the start");
+        let bare = |ending: &str| {
+            let bare = why.strip_suffix(ending).unwrap_or(why);
+            bare.trim_end().trim_end_matches(';').to_owned()
+        };
+        match self {
+            Self::Nothing => why.to_owned(),
+            Self::Stop if !why.ends_with(starts::STOPPED_FOR_AN_AGENT) => why.to_owned(),
+            Self::Stop => format!(
+                "{}. {asked}: it asks it again by itself at its first look \
+                 after the person resumes them, so nothing is asked of whoever reads this",
+                bare(starts::STOPPED_FOR_AN_AGENT)
+            ),
+            Self::From(minute) => format!(
+                "{} {asked}: it asks it again by itself at its first look from {} on, so \
+                 nothing is asked of whoever reads this",
+                bare(starts::PACED_FOR_AN_AGENT),
+                minute.strftime("%H:%MZ")
+            ),
+            Self::Unkept => format!(
+                "{} {asked} and was told no minute it can keep, so it asks it no more; no \
+                 call of mycelium's mends that: {}",
+                bare(starts::PACED_FOR_AN_AGENT),
+                crate::acts::TELLS
+            ),
+        }
+    }
 }
