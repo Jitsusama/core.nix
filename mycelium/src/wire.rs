@@ -28,6 +28,8 @@ mod none_joined;
 pub use none_joined::NoneJoined;
 mod sprout;
 pub use sprout::Sprout;
+mod taking;
+pub use taking::Taking;
 mod unattended;
 pub use unattended::Unattended;
 
@@ -1762,28 +1764,6 @@ impl Entered {
     pub fn ends(&self) -> bool {
         !matches!(self, Self::Out(_) | Self::Quiet)
     }
-}
-
-/// The starts a carry would ask, for [`Request::Takes`]: each session's
-/// arrival and its quest's own, as it would ask them were nobody to
-/// order it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Taking {
-    /// Each arrival, in the order the carry would start them.
-    pub starts: Vec<Start>,
-    /// Whether an orchestrator orders the carry, so an agent's arrival is
-    /// weighed as starting uncounted, as the carry line its order keeps
-    /// would free it. Only words: the start itself is held to that line.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub ordered: bool,
-    /// Whether the end of a link asks it for the person, of a carry
-    /// that end runs, as [`Request::Steer`]'s `proven` says of its
-    /// tell. Left out when not, as there. A node where no person
-    /// works takes the arrival of a carry home as the person's on
-    /// it, by the clauses that tell is held to, and never of a
-    /// carry said `ordered`.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub proven: bool,
 }
 
 /// The model a sprout's session runs on, as pi names one: a provider's
