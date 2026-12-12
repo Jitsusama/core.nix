@@ -26,8 +26,9 @@
 //! saying they run, which no launcher reads. Each takes the far
 //! machine's word for the time. So does a worker's link to a
 //! sibling it links, and to either what a session's step, what it
-//! has used, the lines it pins and what it waits on say is unread as
-//! its `at` is ([`WORKER_UNREAD`]): on 7 December 2026 a room where nobody
+//! has used, the lines it pins, the footer it says and what it waits
+//! on say is unread as its `at` is ([`WORKER_UNREAD`]): on 7 December
+//! 2026 a room where nobody
 //! worked had 198 of its 460 presence files written whole in 24
 //! seconds, about 150 of them for a step, a clock and a usage alone.
 //! So a lease that moved may stand there beside an older step, until
@@ -112,8 +113,10 @@ const UNREAD: [&str; 4] = ["at", "owner", mesh::HELD_AS, mesh::STARTED_BY_AS];
 
 /// The fields of a presence that tick as its session works and
 /// whose words nothing on a worker acts on, beside [`UNREAD`]: what
-/// it does this moment, what it has used, and the lines it pins
-/// above its window; and what it says of the code it runs, which
+/// it does this moment, what it has used, the lines it pins above
+/// its window, and its footer, the status line it says in parts for
+/// a viewer to draw, which moves as its step does and no worker
+/// draws; and what it says of the code it runs, which
 /// every session of a machine moves at once, twice, as an install
 /// lands, and which a watch on a worker counts builds by and
 /// nothing there acts on (council 000118, F21 and F34). Whether it
@@ -124,7 +127,7 @@ const UNREAD: [&str; 4] = ["at", "owner", mesh::HELD_AS, mesh::STARTED_BY_AS];
 /// (`interest::LAUNCHER`) moves seldom and is read as said: a
 /// worker's node counts a far session `paused` as stuck, and one
 /// said alone waited ten minutes to reach a sibling.
-const WORKER_UNREAD: [&str; 5] = ["step", "stepDetail", "usage", "strip", "code"];
+const WORKER_UNREAD: [&str; 6] = ["step", "stepDetail", "usage", "strip", "footer", "code"];
 
 /// What a session waits on of its own, of which a worker's node reads
 /// only whether there is any, to tell no lane idle that waits: so
@@ -341,10 +344,10 @@ impl Going {
 
 /// What of a presence's `body` far readers read: all but its unread
 /// fields, and of its usage only what the launcher's lists show. Where
-/// the far end is told as a `worker` is, what its step, its usage
-/// and the lines it pins say is unread too, but for when the last
-/// turn of one not at work ended, and of what it waits on only
-/// whether there is any.
+/// the far end is told as a `worker` is, what its step, its usage,
+/// the lines it pins and its footer say is unread too, but for when
+/// the last turn of one not at work ended, and of what it waits on
+/// only whether there is any.
 #[must_use]
 pub fn read(body: &Value, worker: bool) -> Value {
     let mut read = body.clone();
@@ -590,6 +593,22 @@ mod tests {
             read(&silent("18:00:09"), true)
         );
         assert_ne!(read(&paused(false), true), read(&paused(true), true));
+    }
+
+    #[test]
+    fn a_footer_that_ticks_is_nothing_moved_to_a_worker() {
+        // Proves the status line a session says in parts, which ticks
+        // as its step does and nothing on a worker draws, reads there
+        // as nothing moved; that it says one or not is read, and a
+        // far end told whole reads each move.
+        let saying = |meter: &str| {
+            json!({"session": "16V6F4", "busy": true, "footer": {"drawn": true,
+                   "left": [], "right": [{"text": meter, "rank": 10}]}})
+        };
+        let unsaid = json!({"session": "16V6F4", "busy": true});
+        assert_eq!(read(&saying("12%"), true), read(&saying("13%"), true));
+        assert_ne!(read(&saying("12%"), false), read(&saying("13%"), false));
+        assert_ne!(read(&saying("12%"), true), read(&unsaid, true));
     }
 
     #[test]

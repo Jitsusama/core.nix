@@ -2439,8 +2439,11 @@ The lines are:
    Each of these takes the far machine's word for the time: nothing
    holds it to this node's clock. So it goes
    from a worker to a sibling it links. To either, none reads what a
-   session's `step`, `stepDetail`, `strip` or `code` says, the last
-   since an install landing moves every session's at once; nor of
+   session's `step`, `stepDetail`, `strip`, `footer` or `code` says:
+   a `footer` is the status line a session says in parts for a
+   viewer to draw, which moves as its step does and no worker draws,
+   and `code` is unread since an install landing moves every
+   session's at once; nor of
    its `usage`,
    which a worker by its way in is never told, more than when the
    last turn of a session not at work ended; nor more of its `waits`
