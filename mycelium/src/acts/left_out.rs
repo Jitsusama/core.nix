@@ -12,9 +12,9 @@ use super::{TELLS, asked, declared};
 /// `apart_s` holds, `held` as the line says it.
 fn apart_line(name: &str, held: &str) -> String {
     format!(
-        "the act {name} isn't read, so it's left out: its `apart_s` holds {held}, and the \
-         seconds its runs are held apart are a whole number from 1 to 4294967295, or the \
-         key is left out"
+        "the act {name} isn't read, so it's left out: its \"apart_s\" holds {held}, and \
+         the seconds its runs are held apart are a whole number from 1 to 4294967295, or \
+         the key is left out"
     )
 }
 
@@ -23,7 +23,7 @@ fn apart_line(name: &str, held: &str) -> String {
 fn key_line(name: &str, key: &str) -> String {
     format!(
         "the act {name} isn't read, so it's left out: its row holds the key {key}, and a \
-         row holds `runs`, `does` and `apart_s` and no other"
+         row holds \"runs\", \"does\" and \"apart_s\" and no other"
     )
 }
 
@@ -102,7 +102,7 @@ fn an_ask_for_an_act_whose_row_is_left_out_is_told_the_cause_and_whose_it_is_to_
         asked(&file, "wake-watcher", &declarers(), "kestrel"),
         Err(format!(
             "kestrel declares an act named wake-watcher that its node doesn't read, so it \
-             isn't run: its `apart_s` holds 0, and the seconds its runs are held apart are \
+             isn't run: its \"apart_s\" holds 0, and the seconds its runs are held apart are \
              a whole number from 1 to 4294967295, or the key is left out. What mends it is \
              kestrel's configuration declaring it so, which is for whoever keeps kestrel \
              to bring about. No ask runs wake-watcher there until then: {TELLS}"
@@ -114,8 +114,8 @@ fn an_ask_for_an_act_whose_row_is_left_out_is_told_the_cause_and_whose_it_is_to_
         asked(&file, "mend-clock", &declarers(), "kestrel"),
         Err(format!(
             "kestrel declares an act named mend-clock that its node doesn't read, so it \
-             isn't run: its row holds the key \"apart\", and a row holds `runs`, `does` \
-             and `apart_s` and no other. What mends it is kestrel's configuration \
+             isn't run: its row holds the key \"apart\", and a row holds \"runs\", \"does\" \
+             and \"apart_s\" and no other. What mends it is kestrel's configuration \
              declaring it by those keys alone, or a build of mycelium there that reads \
              that one, which is for whoever keeps kestrel to bring about. No ask runs \
              mend-clock there until then: {TELLS}"

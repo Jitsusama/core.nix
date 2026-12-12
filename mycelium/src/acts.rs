@@ -399,11 +399,11 @@ mod tests {
             crate::lines::said()[before..],
             [
                 format!(
-                    "the act mend-clock isn't read, so it's left out: its `apart_s` holds \
+                    "the act mend-clock isn't read, so it's left out: its \"apart_s\" holds \
                      \"{opening}..., and the seconds its runs are held apart are a whole \
                      number from 1 to 4294967295, or the key is left out"
                 ),
-                "the act wake-watcher isn't read, so it's left out: its `apart_s` holds 0, \
+                "the act wake-watcher isn't read, so it's left out: its \"apart_s\" holds 0, \
                  and the seconds its runs are held apart are a whole number from 1 to \
                  4294967295, or the key is left out"
                     .to_owned(),
