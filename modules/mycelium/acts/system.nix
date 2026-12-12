@@ -18,7 +18,10 @@
 #   };
 #
 # An act may be asked twice, and by any session the node answers, so each
-# is a command that is harmless run again and whenever it is asked.
+# is a command that is harmless run again and whenever it is asked. One
+# that costs something each time it runs names how far apart its runs
+# are held (`apart`), the seconds its node leaves after one ends before
+# it begins the next.
 {
   config,
   lib,
@@ -89,6 +92,22 @@ in
                   or a disk's check. A Mac's act runs until it ends.
                 '';
               };
+              apart = lib.mkOption {
+                type = lib.types.nullOr (lib.types.ints.between 1 4294967295);
+                default = null;
+                example = 300;
+                description = ''
+                  How many seconds the node leaves between two runs of
+                  the act, counted from the end of the last it began, or
+                  from its own start where it has run none: one asked
+                  sooner is refused, in words that say the second to ask
+                  it again at. Left unset, the act runs whenever it is
+                  asked and its declaration says no such seconds. The
+                  node keeps them, not the machine: a node from before
+                  them reads past the word, and anything else of the
+                  account starts the act by its road as before.
+                '';
+              };
               says = lib.mkOption {
                 type = lib.types.singleLineStr;
                 example = "starts the builder again";
@@ -137,7 +156,7 @@ in
       type = lib.types.attrsOf (lib.types.attrsOf lib.types.anything);
       internal = true;
       readOnly = true;
-      description = "Each act as the machine's declaration says it to the node: the words to run and what it does.";
+      description = "Each act as the machine's declaration says it to the node: the words to run, what it does, and how far apart its runs are held where it names that.";
     };
   };
 
@@ -163,10 +182,17 @@ in
       }
     ];
 
-    jitsusama.mycelium.actsDeclared = lib.mapAttrs (name: act: {
-      runs = road name;
-      does = act.says;
-    }) cfg.acts;
+    # The seconds between runs go to the node only where an act names
+    # them: the node reads the key left out as none, and the key in any
+    # other shape than whole seconds as no act at all.
+    jitsusama.mycelium.actsDeclared = lib.mapAttrs (
+      name: act:
+      {
+        runs = road name;
+        does = act.says;
+      }
+      // lib.optionalAttrs (act.apart != null) { apart_s = act.apart; }
+    ) cfg.acts;
 
     # A Mac links what its node runs for each act.
     environment.systemPackages = lib.mkIf onMac (lib.mapAttrsToList (_: act: act.asRoot) cfg.acts);
