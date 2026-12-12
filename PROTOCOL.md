@@ -23361,11 +23361,15 @@ session itself said made it so, saying that in less is the session's
 to do; and that where its harness made it so, it is the same finding.
 The refusal of one that nests past its bound, which one past both is
 refused for, ends by saying that one that nests no deeper isn't
-refused so, and that how deep an `omni` nests is its harness's
-making, so the same finding and nothing for the session to do. A
-node built before these endings says none of them: its refusal ends
-at why. One built with the first two alone ends the refusal of one
-that nests too deep as it ends that of one past its bytes. One said
+refused so; that where what the session itself gave nests it so,
+giving that flatter is the session's to do; and that where its
+harness nests it so, it is the same finding. A node built before
+these endings says none of them: its refusal ends at why. One built
+with the first two alone ends the refusal of one that nests too deep
+as it ends that of one past its bytes. One built with the third as
+it first stood, on 12 December 2026, ends that refusal by saying
+flat that how deep an `omni` nests is its harness's making, with
+nothing for the session to do, which a node can't know. One said
 as `null` is none, kept by neither its node nor the
 home end of its link; a node built before an `omni` was kept lets
 one go unsaid, so the `Sent` message carries none.
