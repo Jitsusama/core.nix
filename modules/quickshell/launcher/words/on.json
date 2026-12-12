@@ -326,6 +326,23 @@
       "name": "Sharing the Screen"
     },
     {
+      "id": "on:away",
+      "in": "on",
+      "name": "Marked Away",
+      "said": {
+        "eyebrow": "on this desktop \u00b7 marked away",
+        "holds": "the bell and the knock make no sound"
+      },
+      "tells": {
+        "silent": "While you're marked away, no bell rings for a session that needs you and no message knocks. Tell a session on this machine you're back and the mark comes off."
+      }
+    },
+    {
+      "id": "on:away:since",
+      "in": "on",
+      "name": "Away Since"
+    },
+    {
       "id": "on:plate",
       "in": "on",
       "said": {

@@ -254,7 +254,8 @@ function awayMark(records, machine) {
 // `written`. 0 where nothing marks him away, or the mark bears no time
 // that is one, so what says since when says nothing rather than 1970.
 function markedSince(records, machine) {
-    return awayMark(records, machine) === null ? 0 : 0;
+    const written = awayMark(records, machine)?.written;
+    return Number.isFinite(written) && written > 0 ? written : 0;
 }
 
 // What becomes of a want's bell: "rung"; "held" while he's marked away,
