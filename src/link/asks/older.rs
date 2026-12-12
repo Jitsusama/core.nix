@@ -6,6 +6,7 @@ use crate::link::asks::roads;
 use crate::link::membership::Hello;
 use crate::link::starts::Asked;
 use crate::link::{stands, weigh};
+use crate::wire::{By, Maker};
 
 /// What an end that said `said` in its hello is too old to do of what is
 /// `asked`, if it is: it carries only what it said it carries, a take
@@ -74,22 +75,40 @@ pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'sta
 /// alone, as it was. Four of those this machine's node reads whole,
 /// or by its last words, to tell a build from before the ask from
 /// an ask unanswered: how a session stands, a room's starts, a stop
-/// kept and a quest by no view's name. The rest only this machine's
-/// node or the person asks, a node's own into its log, so the
-/// ending would tell neither what to do.
+/// kept and a quest by no view's name. The rest this machine's node
+/// or the person asks, or may: a node's own goes into its log, and
+/// the person has no orchestrator to tell, so the ending would tell
+/// neither what to do ([`a_cells`]).
 pub(in crate::link) fn refusal(asked: &Asked, why: &str, other: &str) -> String {
+    if !a_cells(asked) {
+        return why.to_owned();
+    }
+    format!("{why}: {}", roads::of_an_older_end(other))
+}
+
+/// Whether `asked` says a cell asked it, and so not the person: a
+/// start or a reopening its node counted as a cell's; a steer no node
+/// saw the person ask; a carry neither the person nor a program asked;
+/// a run an agent asked for itself; an end of a hold by its starter or
+/// that starter's orchestrator; a quest's view. One that says the
+/// person asked isn't, and neither is one that can't say who did, which
+/// the person may be the asker of: a start no node counted, a lend and
+/// a session's entries.
+fn a_cells(asked: &Asked) -> bool {
     let view = |name: &str| crate::wire::View::named(name).is_some();
-    let a_cells = match asked {
-        Asked::Start(_)
-        | Asked::Reopen(_)
-        | Asked::Steer(_)
-        | Asked::Lend(..)
-        | Asked::Entries(..)
-        | Asked::Carry { .. } => true,
-        Asked::Run(run, _) => run.asked_by.is_none(),
+    match asked {
+        Asked::Start(start) | Asked::Reopen(start) => start
+            .asked
+            .as_ref()
+            .is_some_and(|counted| matches!(counted.by, Maker::Cell(_))),
+        Asked::Steer(steer) => !steer.checked,
+        Asked::Carry { checked, asked, .. } => !checked && asked.is_none(),
+        Asked::Run(run, _) => run.asked_by.is_none() && run.by != Some(By::Person),
         Asked::End { by, .. } => !matches!(by, hold::end::Asker::Person),
         Asked::Hypha { document, .. } => document.as_deref().is_some_and(view),
-        Asked::Update
+        Asked::Lend(..)
+        | Asked::Entries(..)
+        | Asked::Update
         | Asked::Stood
         | Asked::Stays { .. }
         | Asked::Stops(_)
@@ -100,9 +119,5 @@ pub(in crate::link) fn refusal(asked: &Asked, why: &str, other: &str) -> String 
         | Asked::Take(_)
         | Asked::Passed(_)
         | Asked::Senses { .. } => false,
-    };
-    if !a_cells {
-        return why.to_owned();
     }
-    format!("{why}: {}", roads::of_an_older_end(other))
 }
