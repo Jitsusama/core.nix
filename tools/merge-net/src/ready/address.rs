@@ -8,27 +8,32 @@
 //! committer, the newest that morning, from the writers of five
 //! folders, and nothing had refused one. GitHub merges a head's
 //! commits as they are written and nothing after the merge reads them,
-//! so they are read here, at the one door every head passes.
+//! so they are read here, where a writer's head asks to merge. A head
+//! the net lands itself, a quarantine's, asks nothing here and is
+//! read by nothing, and neither is the merge `ready` makes when it
+//! takes main into a head, until that head is asked of again.
 //!
 //! Main's own address is the one that stands in most of the author's
 //! and committer's fields of the last 200 commits under origin's main
 //! that are not merges, read at each ask and written nowhere: no
 //! address stands in a file, nor in a line `ready` says. Fewer than 20
 //! such commits, or no one address in more than half of their fields,
-//! is said as unable to tell and refused on no guess. The rule and its
-//! words are those of mycelium's writers' gate
-//! (`mycelium/scripts/writers-gate.sh`), which asks them of its own
-//! folder's heads; mycelium's lead asked them of every head the day
-//! the 21 were counted.
+//! is said as unable to tell and refused on no guess. The rule is the
+//! one mycelium's writers hold their own folder's heads to, asked
+//! here of every head.
 //!
 //! A head that brings no commit past main is told so by a count of
 //! its commits, not by its addresses reading empty, and a commit that
 //! bears no address is refused as one bearing another.
 //!
 //! What is written on main stays written. A head refused has its
-//! commits written again under main's address, which leaves its tree
-//! as it was, so the pass at its earlier commits is carried to it
-//! (`earlier/same.rs`).
+//! commits written again under main's address, and the refusal names
+//! the call that does it: exporting the four names alone mends half,
+//! since a rebase or an amend keeps the author's field as written.
+//! That leaves the head's tree as it was, so the pass changed-checks
+//! gave its earlier commits is carried to it (`earlier/same.rs`). Its
+//! VM tests and its writers' gate are held to a commit's own name and
+//! are owed again, which the refusal says.
 
 use crate::state::short;
 
@@ -106,6 +111,12 @@ fn untold(why: &Untold) -> String {
     )
 }
 
+/// The call that writes a head's commits again under the names its
+/// shell exports, each with its tree as it was: a rebase alone keeps
+/// each author's field, and one onto main would move the tree.
+const AGAIN: &str = "git rebase --exec 'git commit --amend --no-edit --reset-author' \
+                     \"$(git merge-base origin/main HEAD)\"";
+
 /// What a head is told whose commits bear another address than main's
 /// own, in `fields` fields of its `commits` commits. No address is
 /// said.
@@ -115,10 +126,13 @@ fn another(commit: &str, main: &str, fields: usize, commits: usize) -> String {
          author's and committer's fields another address than main's own, or none: main's \
          own is the one most of the last {READ} commits under origin's main that are not \
          merges bear; `{}` names each commit's, and `{COUNTS}` counts main's, its first \
-         line the one main bears; write the head's commits again under that one, with \
-         GIT_AUTHOR_NAME, GIT_AUTHOR_EMAIL, GIT_COMMITTER_NAME and GIT_COMMITTER_EMAIL \
-         exported as main's commits have them, push, and ask again: a head whose tree is \
-         as it was keeps its pass",
+         line the one main bears; write the head's commits again under that one: in one \
+         shell export GIT_AUTHOR_NAME, GIT_AUTHOR_EMAIL, GIT_COMMITTER_NAME and \
+         GIT_COMMITTER_EMAIL as main's commits have them, and there `{AGAIN}` writes each \
+         again with its tree as it was, where a rebase or an amend alone keeps the \
+         author's; push, and ask again: the pass changed-checks gave is carried to a head \
+         whose tree is as it was, and the VM tests and the writers' gate it owes, each \
+         held to a commit's own name, are owed again at the new one",
         short(commit),
         names(commit, main)
     )

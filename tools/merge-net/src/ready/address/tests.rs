@@ -113,15 +113,32 @@ fn a_head_with_a_commit_under_another_address_is_refused_and_no_address_is_said(
          are not merges bear; `git log --format='%h %ae %ce' 30bc626d1386..19d3faf73563` \
          names each commit's, and `git log --no-merges -200 --format='%ae%n%ce' \
          origin/main | sort | uniq -c | sort -rn` counts main's, its first line the \
-         one main bears; write the head's commits again under that one, with \
-         GIT_AUTHOR_NAME, GIT_AUTHOR_EMAIL, GIT_COMMITTER_NAME and GIT_COMMITTER_EMAIL \
-         exported as main's commits have them, push, and ask again: a head whose tree \
-         is as it was keeps its pass",
+         one main bears; write the head's commits again under that one: in one shell \
+         export GIT_AUTHOR_NAME, GIT_AUTHOR_EMAIL, GIT_COMMITTER_NAME and \
+         GIT_COMMITTER_EMAIL as main's commits have them, and there `git rebase --exec \
+         'git commit --amend --no-edit --reset-author' \"$(git merge-base origin/main \
+         HEAD)\"` writes each again with its tree as it was, where a rebase or an amend \
+         alone keeps the author's; push, and ask again: the pass changed-checks gave is \
+         carried to a head whose tree is as it was, and the VM tests and the writers' \
+         gate it owes, each held to a commit's own name, are owed again at the new one",
         "a head under another address wasn't refused in these words"
     );
     assert!(
         !said.contains('@'),
         "the refusal says an address, which a public log then holds: {said}"
+    );
+}
+
+#[test]
+fn mains_own_address_is_told_where_its_fields_come_mixed_as_git_lists_them() {
+    let mixed: Vec<&str> = (0..40)
+        .map(|at| if at % 2 == 0 || at > 37 { OWN } else { OTHER })
+        .collect();
+    assert_eq!(
+        mains_own(&mixed),
+        Ok(OWN),
+        "21 of 40 fields bore main's address, each beside another's, and it wasn't \
+         told as main's own"
     );
 }
 
