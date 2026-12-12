@@ -100,7 +100,8 @@ async fn an_agents_look_ahead_of_an_order_waits_for_the_session_whose_wait_ends_
     let now = jiff::Timestamp::now();
     let harbours = ago(now, 45);
     came_back_from(&skiff, "s-wren", &[ago(now, 20), ago(now, 10)]);
-    came_back_from(&skiff, "s-jetty", &[ago(now, 50), ago(now, 40), ago(now, 30)]);
+    let jettys = [ago(now, 50), ago(now, 40), ago(now, 30)];
+    came_back_from(&skiff, "s-jetty", &jettys);
     came_back_from(&skiff, "s-harbour", &[harbours, ago(now, 35), ago(now, 25)]);
     let waits = format!(
         "HARBOR was closed and run again here by 3 failed carries begun within the hour, so \
