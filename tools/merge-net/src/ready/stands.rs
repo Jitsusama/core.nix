@@ -210,8 +210,8 @@ fn yes_with(
 /// Says the change at `head` is ready, as `ready` words it, with what is
 /// left to its writer, and keeps the answer by its `files`: said only
 /// with its pull request no draft (`draft.rs`). The yes is written on
-/// the head at GitHub too, with the main it was weighed against, and
-/// stands where that write is refused (`stamped.rs`).
+/// the head at GitHub too, with the main read when it was said, and
+/// stands where that write fails (`stamped.rs`).
 pub fn merges(head: &str, files: &[String], ready: &str, _: super::draft::Marked) -> ExitCode {
     println!("{ready}");
     eprintln!("merge-net: {}", left_to_merge(head));
