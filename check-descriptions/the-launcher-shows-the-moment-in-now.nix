@@ -115,9 +115,12 @@
   or answered until it ends, then opened and answered as seen, the words its want carried
   opening in its place where the file isn't here or can't be opened, which he's told at
   his next opening, a picture then opening nothing, answered nothing and said so on the
-  foot with which it was, its next Open asking the copy again and, none here still,
-  leading to its session and answering it as seen, and the one after opening the file
-  that has come, a second Open while a copy runs asking no second, one lowered while its copy ran
+  foot with which it was, its session told once as the machine's own line that its file
+  opened nothing and stands unseen, ending by what brings it from where the session stands,
+  each with where it holds, or who is told, its next Open asking the copy again and, none
+  here still, leading nowhere, answering nothing and telling its session nothing more, and
+  the one after opening the file that has come and answering it as seen, a second Open
+  while a copy runs asking no second, one lowered while its copy ran
   answered nothing, and a walk's opening of one answering nothing, telling his foot
   nothing and told itself that the file is being copied out, its
   drawer saying which opens and how its words begin; a file a session's presence says,

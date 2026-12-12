@@ -834,8 +834,8 @@ QtObject {
                 shippedOn.wholeOpening],
             ["its whole file once its quest has brought it here, else its start",
                 "its picture, once its quest has brought it here",
-                "its file isn't on this machine yet; Open again goes to its session",
-                "its file couldn't be opened here; Open again goes to its session",
+                "its file isn't on this machine yet; its session is told, and Open tries again",
+                "its file couldn't be opened here; its session is told why",
                 "only its start opened, since its whole file isn't on this machine yet",
                 "only its start opened, since its whole file couldn't be opened here",
                 "its whole file is being copied out here, and opens once that's done"]);

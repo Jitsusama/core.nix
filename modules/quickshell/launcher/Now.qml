@@ -1465,8 +1465,7 @@ Provider {
             // out and opened instead, off the shell's own thread, and is answered as
             // that ends (wholeAsked): he asked for it opened, which it is being. Every
             // Open asks, one whose file wasn't here at his last too, since a quest's
-            // folder may come home seconds after a press (2026-12-12: three, and his
-            // next Open led to the session past the file).
+            // folder may come home seconds after a press (2026-12-12: three).
             if (one.whole) {
                 wholeAsked(one, copy, at);
                 return true;
@@ -1592,13 +1591,25 @@ Provider {
     // as a press that has shown nothing yet invites, rides the first's copy, so no two
     // copiers write one look's file at once.
     property var wholeGoing: ({})
-    // The wordless looks whose file couldn't be opened at his last Open, each by id to
-    // the sum it named: its next Open tries the file again and, finding none still,
-    // leads to its session (wholeEnded). One naming another sum since, or opened
-    // since, is as one never tried.
-    property var wholeShort: ({})
-    function wholeLeads(one) {
-        return one.text === "" && wholeShort[one.id] === one.whole.sum;
+    // The wordless looks whose session was told its file opened nothing at his Open
+    // (wholeEnded), each by id to the sum it named and how the copier ended: told once
+    // for each, not at every press. One opened since is as one never told.
+    property var wholeTold: ({})
+    // Tells the session of look `one`, as the machine's own line, that his Open of its
+    // whole file opened nothing (LookCopies.js's unopenedTold), and says for the journal
+    // whether it was told. It is no going there of his, and no word of his.
+    function unopenedTells(one, code) {
+        const said = `${one.whole.sum} ${code}`;
+        if (wholeTold[one.id] === said)
+            return "was told so before";
+        // One raised as a want is its session's own, at the address that raised it.
+        const address = one.want?.address ?? lookCell(one)?.address ?? null;
+        if (address === null)
+            return "isn't held here to be told";
+        wholeTold[one.id] = said;
+        Sessions.steerUnasked(address, { text: LookCopies.unopenedTold(one.title,
+            one.whole, code), from: "machine" });
+        return "is told so";
     }
     // Runs `command` and tells `then` how it ended, -1 where it couldn't be run at
     // all, its own words of why journalled. The cases put their own in its place.
@@ -1654,7 +1665,7 @@ Provider {
             return;
         wholeGoing[one.id] = true;
         const whole = LookCopies.wholeCopied(one, copy.name, readerProgram);
-        const to = { copy, at, whole, his, short: wholeLeads(one),
+        const to = { copy, at, whole, his,
             dest: `${Quickshell.env("XDG_RUNTIME_DIR")}/${whole.name}` };
         copiesWhole(["timeout", String(wholePatience), wholeCopier, questsFolder,
             one.whole.quest, one.whole.path, one.whole.sum, to.dest], code => {
@@ -1669,32 +1680,25 @@ Provider {
     // journal says why the whole didn't, and he's told at his next opening that only
     // its start opened, where its drawer said the whole would; and with no words, as
     // a picture has none, nothing opens, which he's told with why, only a file not
-    // found said as not here yet, and his next Open that finds none still leads to its
-    // session (`to.short`), so no ending leaves a look he can't clear. Opened either
-    // way, one asking nothing
-    // back is answered as seen, where the press was his. A walk's copy that fails holds
-    // nothing against his own next Open: he was told nothing of it, so that Open would
-    // have led to the session, and told it he saw a file that never opened (#9754's round).
+    // found said as not here yet; the look stays on his list, answered nothing, and its
+    // session is told once that it opened nothing and what brings it (unopenedTells),
+    // where the press was his. It never leads to its session in the file's place: his
+    // second press did, and answered the look as seen, so on 2026-12-12 a session was
+    // told he saw a picture that had opened nowhere. He clears such a row with d, as
+    // any. Opened either way, one asking nothing back is answered as seen, where the
+    // press was his. A walk's copy that fails tells its session nothing: no press of
+    // his found the file missing.
     function wholeEnded(one, to, code) {
         const fell = LookCopies.fellTo(code, one.text !== "");
-        const leads = fell === "none" && to.his;
-        const led = leads && to.short;
-        const next = led ? ", and it led to its session, his last Open having found none too"
-            : ", and his next Open tries it again, leading to its session if none is here";
+        const stays = fell === "none" && to.his
+            ? `, it stays on his list unseen, and its session ${unopenedTells(one, code)}` : "";
         if (fell !== "whole")
             console.warn(`Now: look ${Presented.quoted(one.id)}'s whole file wasn't opened, `
                 + `since ${LookCopies.whySaid(code)}, so `
                 + (fell === "start" ? "the words its want carried open in its place"
-                    : `nothing opened${leads ? next : ""}`));
-        if (leads)
-            wholeShort[one.id] = one.whole.sum;
-        else if (fell === "whole")
-            delete wholeShort[one.id];
-        if (led) {
-            if (goToCell(one))
-                lookSeenOpened(one);
-            return;
-        }
+                    : `nothing opened${stays}`));
+        if (fell === "whole")
+            delete wholeTold[one.id];
         if (fell === "none" || (fell === "start" && !lookCopied(one, to.at))) {
             // Told only where the press was his: a walk from outside has ended by now,
             // and a word told then would open his launcher for a press he never made.

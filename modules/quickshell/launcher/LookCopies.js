@@ -149,6 +149,32 @@ function whySaid(code) {
         ?? `the copier ended ${code}`;
 }
 
+// What a look's session is told, as the machine's own line, when his Open of the whole
+// file it names (`named`, its quest and path) opened nothing, the copier having ended
+// `code`: that he was shown nothing and the look stands unseen, why, and what brings the
+// file to his machine from where the session stands, or who is told. Before, his second
+// press led him to the session and answered the look as seen, so a session was told he
+// saw a picture that never reached his screen (2026-12-12). No one call brings a file
+// home from every room, so each is said with where it holds (G2E0EI, the same day).
+function unopenedTold(title, named, code) {
+    const file = `${named?.path ?? "its file"} of ${named?.quest ?? "its quest"}`;
+    const opened = `The launcher couldn't open the file of your look ${JSON.stringify(
+        String(title ?? ""))} when he pressed it: `;
+    const stands = "He was shown nothing, and the look stands on his list unseen; his next "
+        + "press tries it again.";
+    if (code === NOT_HERE) {
+        return `${opened}${file} isn't on his machine. ${stands} Where the file is yours `
+            + "alone to read, `chmod 644` it; where the quest was never shared from this room, "
+            + `\`mycelium share ${named?.quest ?? "QUEST"}\` shares it where this room's node and `
+            + "program are new enough; else tell your orchestrator, as a finding, that "
+            + `${file} did not reach the machine he pressed on.`;
+    }
+    return `${opened}${whySaid(code)}. ${stands} If it opens at none of his presses, lay a `
+        + "look of a file that can be copied there, plain, through no link, 5 MiB at most "
+        + "and of the bytes the look names; if that can't be, tell your orchestrator, as a "
+        + "finding, what this line says.";
+}
+
 // Which of the launcher's words tell him what an Open that fell short did (`fell`, as
 // fellTo says it), by how the copier ended: only one that found no file (66) says it isn't
 // here yet, which waiting may mend; any other says it couldn't be opened here.

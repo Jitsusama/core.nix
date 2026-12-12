@@ -3537,17 +3537,19 @@ ShellRoot {
         const wholeStood = [agents.answered, theLauncher.hereTold, theLauncher.stayAsked];
         // What an Open of `look` did once its copy ended as `code`: what the copier was
         // asked, what was opened, whom was answered, what his foot was told and what a
-        // walk was. One `walked` is asked from outside, and that walk is over by the
-        // time its copy ends, as a copy outlasts the act that began it. Each begins with
-        // no look's file known unopened.
+        // walk was, and what its session was told as the machine's own line. One `walked`
+        // is asked from outside, and that walk is over by the time its copy ends, as a
+        // copy outlasts the act that began it. Each begins with no session told of a
+        // file that opened nothing.
         const walkStood = theLauncher.walkTold;
         const wholeOpened = (look, code, walked) => {
             now.lookAnswers = {};
-            now.wholeShort = {};
+            now.wholeTold = {};
             theLauncher.toldShut = [];
             theLauncher.walkTold = walked === true ? [] : null;
             const [asked, opened, answered] = [wholeAsks.length, Niri.spawned.length,
                 agents.answered.length];
+            const unasked = Sessions.steeredUnasked.length;
             theLauncher.walking = walked === true;
             const began = now.openLook(look);
             const walk = theLauncher.walkTold;
@@ -3556,6 +3558,8 @@ ShellRoot {
             const before = [Niri.spawned.length - opened, agents.answered.length - answered];
             wholeAsks.slice(asked).forEach(ask => ask.then(code));
             return { began, before, walk, asks: wholeAsks.slice(asked).map(ask => ask.command),
+                tells: Sessions.steeredUnasked.slice(unasked).map(one => [one.address,
+                    one.fields.from, one.fields.text]),
                 opens: Niri.spawned.slice(opened),
                 answers: agents.answered.slice(answered).map(one => one.fields.value),
                 told: theLauncher.toldShut.map(one => one[0][0][0]) };
@@ -3612,36 +3616,71 @@ ShellRoot {
                 === JSON.stringify([true, [], [], [now.waitingSaid("wholeUnopened", {})],
                     [], [], [now.waitingSaid("wholeAway", {})]]),
             JSON.stringify([shotAway, shotMissing]));
+        // Its session is told so, as the machine's own line and no word of his: which
+        // file of which quest didn't open, that he was shown nothing and it stands unseen,
+        // and what brings it from where the session stands, each said with where it
+        // holds, or who is told. One whose bytes are others is told why, and no share.
+        const shotFile = `attachments/looks/0123456789ab-shot.png of ${wholeQuest}`;
+        const toldOf = one => one.tells.map(told => [told[0], told[1],
+            told[2].startsWith("The launcher couldn't open the file of your look \"Shot W\" "
+                + "when he pressed it: "),
+            told[2].includes("He was shown nothing, and the look stands on his list unseen")]);
+        expect("its session is told its file opened nothing and stands unseen, as the machine's",
+            JSON.stringify([toldOf(shotMissing), toldOf(shotAway)])
+                === JSON.stringify([[["ROOMW1", "machine", true, true]],
+                    [["ROOMW1", "machine", true, true]]]),
+            JSON.stringify([shotMissing.tells, shotAway.tells]));
+        expect("one not here says which file of which quest, and ends by what brings it, each "
+            + "with where it holds, or who is told",
+            shotMissing.tells[0]?.[2].includes(`${shotFile} isn't on his machine. `)
+                && shotMissing.tells[0][2].endsWith("Where the file is yours alone to read, "
+                    + "`chmod 644` it; where the quest was never shared from this room, "
+                    + `\`mycelium share ${wholeQuest}\` shares it where this room's node and `
+                    + "program are new enough; else tell your orchestrator, as a finding, "
+                    + `that ${shotFile} did not reach the machine he pressed on.`),
+            shotMissing.tells[0]?.[2]);
+        expect("one that couldn't be opened says why, names no share, and ends by who is told",
+            shotAway.tells[0]?.[2].includes("it is past 5 MiB, or its bytes aren't the ones "
+                + "the look named. ")
+                && !shotAway.tells[0][2].includes("mycelium share")
+                && shotAway.tells[0][2].endsWith("tell your orchestrator, as a finding, what "
+                    + "this line says."),
+            shotAway.tells[0]?.[2]);
         // Its next Open tries its file again, since a quest's folder may come home a
-        // moment after a press, and finding none still leads to its session, as one did
-        // before a look named its file, so no ending of the copier leaves a row he can't
-        // clear; and the Open after that tries again, and opens the file once it has come.
+        // moment after a press, and finding none still it never leads to its session in
+        // the file's place, nor is the look answered as seen: his second press did both,
+        // and a session was told he saw a picture that opened nowhere (2026-12-12). Its
+        // session, told at his first press, is told nothing again; and the Open after
+        // that tries again, opens the file once it has come, and only then says seen.
         const ranStood = [Sessions.running, Sessions.wentTo];
-        const ledFrom = [wholeAsks.length, agents.answered.length, Niri.spawned.length];
+        const ledFrom = [wholeAsks.length, agents.answered.length, Niri.spawned.length,
+            Sessions.steeredUnasked.length];
         Sessions.running = Sessions.wanting;
         Sessions.wentTo = null;
         now.lookAnswers = {};
-        const ledThere = now.openLook(shotLook);
-        const ledBefore = Sessions.wentTo;
-        wholeAsks.slice(ledFrom[0]).forEach(ask => ask.then(66));
-        const ledTo = Sessions.wentTo?.address ?? null;
-        const ledSeen = agents.answered.slice(ledFrom[1]).map(one => one.fields.value);
-        Sessions.wentTo = null;
-        now.lookAnswers = {};
+        now.wholeTold = {};
         now.openLook(shotLook);
-        wholeAsks.slice(ledFrom[0] + 1).forEach(ask => ask.then(0));
-        root.same("and its next Open asks its copy again and, none here still, leads to its "
-            + "session and is answered as seen; the Open after asks again and opens the "
-            + "file that has come, leading nowhere",
-            [ledThere, ledBefore, ledTo, ledSeen, wholeAsks.length - ledFrom[0],
-                Sessions.wentTo, Niri.spawned.slice(ledFrom[2]), Object.keys(now.wholeShort)],
-            [true, null, "ROOMW1", ["seen"], 2, null,
-                [["xdg-open", `${wholeAt}-whole.png`]], []]);
+        wholeAsks.slice(ledFrom[0]).forEach(ask => ask.then(66));
+        const againThere = now.openLook(shotLook);
+        wholeAsks.slice(ledFrom[0] + 1).forEach(ask => ask.then(66));
+        const againDid = [Sessions.wentTo, agents.answered.slice(ledFrom[1]).length,
+            Sessions.steeredUnasked.length - ledFrom[3], Niri.spawned.length - ledFrom[2]];
+        now.openLook(shotLook);
+        wholeAsks.slice(ledFrom[0] + 2).forEach(ask => ask.then(0));
+        root.same("and its next Open asks its copy again and, none here still, goes nowhere, "
+            + "answers nothing and tells its session nothing more; the Open after asks "
+            + "again, opens the file that has come and is answered as seen",
+            [againThere, againDid, wholeAsks.length - ledFrom[0], Sessions.wentTo,
+                Niri.spawned.slice(ledFrom[2]),
+                agents.answered.slice(ledFrom[1]).map(one => one.fields.value),
+                Sessions.steeredUnasked.length - ledFrom[3], Object.keys(now.wholeTold)],
+            [true, [null, 0, 1, 0], 3, null, [["xdg-open", `${wholeAt}-whole.png`]],
+                ["seen"], 1, []]);
         Sessions.running = ranStood[0];
         Sessions.wentTo = ranStood[1];
         // A second Open while the first's copy runs, as a press that showed nothing yet
         // invites, asks no second copier to write the same file.
-        now.wholeShort = {};
+        now.wholeTold = {};
         const twiceFrom = wholeAsks.length;
         now.openLook(shotLook);
         now.openLook(shotLook);
@@ -3659,13 +3698,13 @@ ShellRoot {
         // answered done for a look that then opened nothing (a council, 2026-12-11).
         const walkedWhole = wholeOpened(shotLook, 0, true);
         const walkedUnopened = wholeOpened(shotLook, 66, true);
-        expect("a walk's opening of one answers nothing as seen and tells his foot nothing, "
-            + "and the walk is told its file is being copied out",
+        expect("a walk's opening of one answers nothing as seen, tells his foot nothing and "
+            + "its session nothing, and the walk is told its file is being copied out",
             JSON.stringify([walkedWhole.opens.length, walkedWhole.answers, walkedWhole.walk,
                 walkedUnopened.opens, walkedUnopened.answers, walkedUnopened.told,
-                walkedUnopened.walk])
+                walkedUnopened.walk, walkedUnopened.tells])
                 === JSON.stringify([1, [], [now.waitingSaid("wholeOpening", {})], [], [], [],
-                    [now.waitingSaid("wholeOpening", {})]]),
+                    [now.waitingSaid("wholeOpening", {})], []]),
             JSON.stringify([walkedWhole, walkedUnopened]));
         const shotSaid = now.lookDrawer(shotLook).facts.map(each => each.value);
         Sessions.wanting = [wholeWant("ROOMW1", { kind: "file", title: "Long W",
@@ -3680,7 +3719,7 @@ ShellRoot {
             JSON.stringify([shotSaid, longSaid]));
         // A look lowered while its copy runs is answered nothing once it ends: the answer
         // goes for the look as it stands then, not as it stood at the press.
-        now.wholeShort = {};
+        now.wholeTold = {};
         now.lookAnswers = {};
         const loweredFrom = [wholeAsks.length, agents.answered.length];
         now.openLook(shotLook);
@@ -3689,7 +3728,7 @@ ShellRoot {
         expect("a look lowered while its copy ran is answered nothing as that ends",
             agents.answered.length === loweredFrom[1],
             JSON.stringify(agents.answered.slice(loweredFrom[1])));
-        now.wholeShort = {};
+        now.wholeTold = {};
         theLauncher.walkTold = walkStood;
         now.copiesWhole = copierStood;
         now.lookAnswers = answersStood;
@@ -4067,7 +4106,8 @@ ShellRoot {
         // folder here (LookStands.js's opensWhole): his Open has that copied out and
         // opened, and its session is told he saw it only once it has opened; a walk's
         // Open opens it and tells its session nothing; and a copy that fails opens
-        // nothing and tells nothing, its next Open leading to its session.
+        // nothing, says nothing seen and tells its session once that it opened nothing,
+        // its next Open trying again and leading nowhere.
         const wQuest = "QEST-20261109-XY9H5C";
         Sessions.running = heldBefore[0].concat([{ address: "STOODW", title: "Session W",
             reachable: true, presence: { session: "s-w", wants: null, quest: wQuest,
@@ -4080,7 +4120,9 @@ ShellRoot {
             theLauncher.walkTold, theLauncher.open];
         const wAsks = [];
         now.copiesWhole = (command, then) => wAsks.push({ command, then });
-        const wFrom = [Sessions.steered.length, Niri.spawned.length];
+        const wFrom = [Sessions.steered.length, Niri.spawned.length,
+            Sessions.steeredUnasked.length];
+        now.wholeTold = {};
         const wSent = () => Sessions.steered.slice(wFrom[0]).map(one => [one.address,
             one.fields?.look, one.fields?.value]);
         // What an Open of it did once its copy ended as `code`: whether it began, how
@@ -4099,8 +4141,8 @@ ShellRoot {
         };
         // In turn: a walk's Open; a walk's whose copy isn't here yet, which holds
         // nothing against his own Open after it; his own, opened; his own whose copy
-        // isn't here; his next, which asks again and, none here still, leads to its
-        // session; and the one after, which asks again and opens the file come since.
+        // isn't here; his next, which asks again and, none here still, says nothing as
+        // seen; and the one after, which asks again and opens the file come since.
         const wWalked = wOpened(0, true);
         const wWalkedAway = wOpened(66, true);
         const wHis = wOpened(0, false);
@@ -4114,25 +4156,28 @@ ShellRoot {
         root.same("a file a presence says, naming its whole copy here, has that copied out "
             + "of its quest's folder and opened: a walk's Open tells its session nothing, "
             + "nor does its failed copy hold his own Open back, which tells its session he "
-            + "saw it once it has opened; his own that finds no file opens nothing, his "
-            + "next asks again and, finding none still, leads to its session, and the one "
-            + "after opens the file that has come",
+            + "saw it once it has opened; his own that finds no file opens nothing, says "
+            + "nothing seen and tells its session once, as the machine's, that it opened "
+            + "nothing; his next asks again and, finding none still, says nothing more, and "
+            + "the one after opens the file that has come and says it seen",
             [wOne?.kind, wAsks[0]?.command.slice(4), wWalked, wWalkedAway, wHis, wFailed,
                 wLed, wCame, Niri.spawned.slice(wFrom[1]).filter(one => one[0] === "xdg-open"),
-                wSent(), wSaid],
+                wSent(), wSaid, Sessions.steeredUnasked.slice(wFrom[2]).map(one =>
+                    [one.address, one.fields.from, one.fields.text.includes(
+                        `attachments/looks/w.md of ${wQuest} isn't on his machine`)])],
             ["file", [wQuest, "attachments/looks/w.md", "cd".repeat(32), `${wAt}-whole.txt`],
                 [true, 1, 0, 0], [true, 1, 0, 0], [true, 1, 0, 1], [true, 1, 1, 1],
-                [true, 1, 1, 2], [true, 1, 2, 3],
+                [true, 1, 1, 1], [true, 1, 1, 2],
                 [["xdg-open", `${wAt}-whole.txt`], ["xdg-open", `${wAt}-whole.txt`],
                     ["xdg-open", `${wAt}-whole.txt`]],
-                [["STOODW", "stood-w", "seen"], ["STOODW", "stood-w", "seen"],
-                    ["STOODW", "stood-w", "seen"]], true]);
+                [["STOODW", "stood-w", "seen"], ["STOODW", "stood-w", "seen"]], true,
+                [["STOODW", "machine", true]]]);
         now.copiesWhole = wStood[0];
         theLauncher.toldShut = wStood[1];
         theLauncher.hereTold = wStood[2];
         theLauncher.walkTold = wStood[3];
         theLauncher.open = wStood[4];
-        now.wholeShort = {};
+        now.wholeTold = {};
         // Its session gone, another of its quest held: a row of it pressed late leads to
         // none, where a look of the folder's leads to its quest's own (Looks.js's cellFor).
         Sessions.running = heldBefore[0].concat([ownOne]);

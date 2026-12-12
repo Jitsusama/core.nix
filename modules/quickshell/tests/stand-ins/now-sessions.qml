@@ -87,6 +87,12 @@ Singleton {
                 : puts ? { steered: { machine: "here" } } : { error: { message: "no" } }, reaches);
     }
 
+    // What the shell says to a session of its own, no going there of his: kept as sent.
+    property var steeredUnasked: []
+    function steerUnasked(address, fields) {
+        steeredUnasked = steeredUnasked.concat([{ address: address, fields: fields }]);
+    }
+
     function wanted(wants) {
         return "needs you";
     }
