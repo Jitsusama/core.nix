@@ -568,6 +568,10 @@ areas sharing one would hide one from a reader:
   wait ends last, a session's own in its own carry's words, and a
   look nobody ordered, the person's, or one of sessions below their
   count is answered as with nothing counted.
+  `came_back_paced/among.rs` holds whom a look of several names:
+  in its own carry's words where the asker's own wait ends last
+  and an order's where another's does, and of two whose waits end
+  at one minute the one whose id sorts last.
   `came_back_paced/unnoted.rs` holds what a session's own carry is
   answered after its own holder took it back from a third failed
   carry and before its node saw it run and noted the return: it is
