@@ -9,6 +9,13 @@
 # door refused changes nothing else, so only its line tells afterwards
 # why the mark still stood.
 #
+# It reads too the lines that say why a mark's day couldn't be said,
+# each time written as WHEN: one for the mark whose time was ahead of the
+# clock, which stood once the cases' first event was over, and none for
+# the mark with no time that stood for a moment inside that event; then
+# one for the next mark with no time, and none for the same said of the
+# marks after it.
+#
 # Usage: marked-away-said.sh QS, QS being Quickshell's own program.
 set -euo pipefail
 
@@ -30,6 +37,19 @@ $ended -1: couldn't be started
 $ended 3: this is a cloud machine: press it there
 LINES
   echo "FAIL said the press's lines above marked <, meant those marked >, in that order" >&2
+  cat heard
+  exit 1
+fi
+
+undated="launcher: Marked Away can't say since when:"
+stamp='[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z'
+grep -a -o -E "${undated}[^[:cntrl:]]*" heard > unsaid || true
+sed -E "s/${stamp}/WHEN/" unsaid > unsaid.plain
+if ! diff unsaid.plain - << LINES; then
+$undated the mark's time, WHEN, is more than a minute ahead of this clock's
+$undated the mark bears no time the shell takes: none, no number, or one from before 2020
+LINES
+  echo "FAIL said of marks with no day the lines above marked <, meant those marked >" >&2
   cat heard
   exit 1
 fi

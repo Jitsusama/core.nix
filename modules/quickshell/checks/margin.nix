@@ -129,14 +129,32 @@
   # its drawer drawn as Now draws it, in the shell's own words
   # (modules/quickshell/tests/marked-away.qml), through Quickshell itself,
   # with the sessions, the node's mark and the machine's knock sound stood in
-  # for. That the clock turns the line at the minute is read, not run. Its
+  # for. That the clock turns the line at the minute is read, not run, and so
+  # is a clock left at an old reading: no case can set the clock. The cases
+  # are run a second time over the vocabulary with the mark's own words taken
+  # out, as a machine that sets its vocabulary whole may leave it, where the
+  # piece says its own. Its
   # row's press that says he is back is made over doors stood in, one that
   # isn't there, one that refuses, one that takes it, one asked wrongly, a
   # program that can't be started and a machine that keeps no mark, and
   # modules/quickshell/tests/marked-away-said.sh reads what the journal holds
-  # of each. That the door is looked for again each minute is read, not run.
+  # of each, and why a mark's day couldn't be said. That the door is looked
+  # for again each minute is read, not run.
   marked-away-says-its-day =
     let
+      shipped = import ../launcher/words.nix;
+      wordless =
+        thing:
+        if thing.id == "on:away" then
+          removeAttrs thing [
+            "said"
+            "tells"
+          ]
+        else
+          thing;
+      bare = pkgs.writeText "words.json" (
+        builtins.toJSON (shipped.value // { things = map wordless shipped.value.things; })
+      );
       sessions = singleton "Sessions.qml" ''
         property bool markedAway: false
         property real markedSince: 0
@@ -168,6 +186,8 @@
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
       ${lib.getExe pkgs.bash} ${../tests/marked-away-said.sh} ${qs}
+      cp -f ${bare} launcher/words.json
+      MARKED_AWAY_WORDS=bare timeout 60 ${qs} -p shell.qml
       touch $out
     '';
 
