@@ -10,6 +10,7 @@ use super::stops::{failing, of_agents};
 use super::wide::{Answer, asking, bare, cache, loose, meets, plain, service};
 use super::*;
 use crate::revive::floors::{self as walked, Weighed};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// The most groups one ask's walk weighs, which the trees here are
@@ -382,27 +383,52 @@ fn a_group_that_covers_the_ask_and_gives_none_of_it_has_the_group_after_it_asked
     }
 }
 
+/// Makes a pipe at `path`, and says whether it did.
+fn piped(path: &Path) -> bool {
+    let made = std::process::Command::new("mkfifo").arg(path).status();
+    made.is_ok_and(|made| made.success())
+}
+
 /// Makes the `memory.stat` of the group at `folder` a pipe, and
-/// starts a thread that answers the one read of it with what the
-/// file said, having moved `clock` on by `takes` first. A look at
-/// the groups reads that file of each group once and writes
-/// nothing, so this is how a case has the look itself take time.
-fn slow_to_weigh(folder: &Path, takes: Duration, clock: &Arc<Mutex<Instant>>) {
+/// starts a thread that answers each read of it with what the file
+/// said, having moved `clock` on by `takes` before the first alone.
+/// A look at the groups reads that file of each group once and
+/// writes nothing, so this is how a case has the look itself take
+/// time. Says how many reads were answered, which the case holds
+/// at one: a second read is timed by nothing here, and where the
+/// pipe answered one read alone it held a second, and the build,
+/// for good.
+fn slow_to_weigh(folder: &Path, takes: Duration, clock: &Arc<Mutex<Instant>>) -> Arc<AtomicUsize> {
     let stat = folder.join("memory.stat");
     let said = fs::read(&stat).unwrap();
     fs::remove_file(&stat).unwrap();
-    let piped = std::process::Command::new("mkfifo").arg(&stat).status();
     assert!(
-        piped.is_ok_and(|made| made.success()),
+        piped(&stat),
         "a pipe is made where the group's memory.stat was"
     );
     let clock = Arc::clone(clock);
+    let reads = Arc::new(AtomicUsize::new(0));
+    let answered = Arc::clone(&reads);
     std::thread::spawn(move || {
-        // Opening a pipe to write waits for the look to open it.
-        let mut pipe = fs::OpenOptions::new().write(true).open(stat).unwrap();
-        *clock.lock().unwrap() += takes;
-        pipe.write_all(&said).unwrap();
+        let next = stat.with_extension("next");
+        // Opening a pipe to write waits for a read to open it.
+        while let Ok(mut pipe) = fs::OpenOptions::new().write(true).open(&stat) {
+            if answered.fetch_add(1, Ordering::SeqCst) == 0 {
+                *clock.lock().unwrap() += takes;
+            }
+            // A new pipe takes the file's place before this read is
+            // answered, so a read after it waits on one this thread
+            // opens next, never on the one it has done with. The
+            // case's folder is gone once the case has ended.
+            if !piped(&next) || fs::rename(&next, &stat).is_err() {
+                return;
+            }
+            if pipe.write_all(&said).is_err() {
+                return;
+            }
+        }
     });
+    reads
 }
 
 #[test]
@@ -429,11 +455,8 @@ fn an_asks_line_says_how_long_the_look_at_the_groups_and_the_asks_took_where_eit
         // look's one read of the group's memory.stat, and the
         // kernel's answer to each write.
         let clock = Arc::new(Mutex::new(began));
-        slow_to_weigh(
-            &own.0.join("agents.slice"),
-            Duration::from_millis(look),
-            &clock,
-        );
+        let agents = own.0.join("agents.slice");
+        let reads = slow_to_weigh(&agents, Duration::from_millis(look), &clock);
         let (moved, read) = (Arc::clone(&clock), Arc::clone(&clock));
         let slow: Answer = Box::new(move |_, words| {
             let for_cache_alone = words.ends_with("swappiness=0");
@@ -444,6 +467,14 @@ fn an_asks_line_says_how_long_the_look_at_the_groups_and_the_asks_took_where_eit
         let (mut reviver, _) = asking(&own.0, &[], slow);
         reviver.slice.clock = Box::new(move || *read.lock().unwrap());
         assert!(reviver.step(&laptop(23_044, 1), began), "asked at once");
+        assert_eq!(
+            reads.load(Ordering::SeqCst),
+            1,
+            "the look read agents.slice's memory.stat this many times, where this case \
+             times one read: the pipe that stands for that file moves the clock at its \
+             first read alone, so a look that reads the file again has to be given the \
+             time of each read here before these lines hold of it"
+        );
         let gave = match idle {
             100 => {
                 "agents.slice gave back 100 MiB of idle cache above its floors and the jobs \
