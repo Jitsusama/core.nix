@@ -1,6 +1,7 @@
 // How an opened cell and the outline's rows are put into markup: every word
-// the node says made safe, a row a link only where it leads somewhere, and
-// the outline a tree a screen reader can walk.
+// the node says made safe, what a cell is for and a plan's name marked as
+// its quest's own words, a plan's steps a strip of bars, a row a link only
+// where it leads somewhere, and the outline a tree a screen reader can walk.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
@@ -8,13 +9,26 @@ import type { Opened } from "../opened.ts";
 import type { Line } from "../outline.ts";
 import { escaped, hung, outline } from "../rows.ts";
 
+/** A strip of bars as rows.ts draws one: how wide, then its ticked bars and its others. */
+const BARS =
+  /<svg class="bars" viewBox="0 0 (?<wide>\d+) 12"[^>]*>(?:<path class="ticked" d="(?<ticked>[^"]*)"\/>)?(?:<path d="(?<open>[^"]*)"\/>)?<\/svg>/u;
+
 const opened: Opened = {
   id: "TERN02",
   name: "Mend <The> Sails",
   says: 'asks "which thread?" & waits',
   asks: true,
   when: "12m",
+  purpose: 'Mends <the> seam & its "patches".',
   rows: [
+    {
+      kind: "document",
+      what: "Mend the <Seam>",
+      says: "plan · 7 of 12 steps",
+      strip: { ticked: 7, steps: 12 },
+      quoted: true,
+      href: null,
+    },
     { kind: "made", what: "Rig The Skiff", says: "made it 2h ago", href: "#cell=SKIFF1" },
     { kind: "more", what: "45 more it talks with", says: "9 in the last hour", href: null },
     {
@@ -39,11 +53,88 @@ it("makes safe every word the node says", () => {
   assert.ok(!markup.includes("<The>"));
 });
 
+/** How many bars a strip in `markup` draws ticked and not, and how wide it is drawn. */
+function strip(markup: string): { ticked: number; open: number; wide: number } {
+  const drawn = BARS.exec(markup)?.groups;
+  const count = (path: string | undefined): number => (path ?? "").split("M").length - 1;
+  return {
+    ticked: count(drawn?.["ticked"]),
+    open: count(drawn?.["open"]),
+    wide: Number(drawn?.["wide"]),
+  };
+}
+
+/** The markup of a lone plan's row, `ticked` of `steps` steps ticked. */
+const planned = (ticked: number, steps: number): string =>
+  hung({
+    ...opened,
+    rows: [{ kind: "document", what: "A Plan", says: "", strip: { ticked, steps }, href: null }],
+  });
+
+// A quotation, since it is: a paragraph of the page's own standing free there would read as
+// the page explaining itself, which an interface never does at rest.
+it("writes what a cell is for under its name, quoted as its quest's words, and nothing for none", () => {
+  const markup = hung(opened);
+  assert.ok(
+    markup.includes(
+      '</h2><div class="in"><blockquote class="for" data-said-by="its quest">' +
+        "Mends &lt;the&gt; seam &amp; its &quot;patches&quot;.</blockquote>",
+    ),
+    markup.slice(0, 400),
+  );
+  const bare = hung({ ...opened, purpose: "" });
+  assert.ok(!bare.includes('class="for"'), "a cell with no purpose written was given a line");
+  assert.ok(bare.includes('</h2><div class="in"><p class="kid">'), "or a gap where one would be");
+});
+
+it("draws a plan's row as words that lead nowhere: its name, a bar a step, then its count", () => {
+  const markup = hung(opened);
+  assert.ok(
+    markup.includes('<span class="what" data-said-by="its quest">Mend the &lt;Seam&gt;</span>'),
+    "a plan's name is its quest's words, marked so and made safe",
+  );
+  assert.ok(
+    markup.includes('<span class="says steps"><svg class="bars" viewBox="0 0 82 12" width="82"'),
+    markup,
+  );
+  assert.ok(
+    markup.includes('</svg><span class="count">plan · 7 of 12 steps</span></span></p>'),
+    "its count follows its bars",
+  );
+  assert.deepEqual(strip(markup), { ticked: 7, open: 5, wide: 82 });
+  assert.ok(!markup.includes('<a class="kid" href="null"'), "a plan's row was made a link");
+  assert.deepEqual(strip(planned(19, 19)), { ticked: 19, open: 0, wide: 131 });
+  assert.deepEqual(strip(planned(0, 1)), { ticked: 0, open: 1, wide: 5 });
+});
+
+it("draws no strip for a document with no steps, and at most twenty bars for one with many", () => {
+  const none = hung({
+    ...opened,
+    rows: [{ kind: "document", what: "Waxed or Plain", says: "research", href: null }],
+  });
+  assert.ok(
+    none.includes('<span class="says steps"><span class="count">research</span></span>'),
+    none,
+  );
+  assert.ok(!none.includes('<svg class="bars"'), "a document with no steps drew bars");
+  assert.deepEqual(strip(planned(30, 60)), { ticked: 10, open: 10, wide: 138 });
+  assert.deepEqual(strip(planned(1, 3400)), { ticked: 1, open: 19, wide: 138 }, "one ticked shows");
+  assert.deepEqual(
+    strip(planned(3399, 3400)),
+    { ticked: 19, open: 1, wide: 138 },
+    "one left shows",
+  );
+  assert.deepEqual(strip(planned(3400, 3400)), { ticked: 20, open: 0, wide: 138 });
+  assert.deepEqual(strip(planned(0, 3400)), { ticked: 0, open: 20, wide: 138 });
+});
+
 it("hangs a cell's name, what it says and when, then its rows, its facts and its ways out", () => {
   const markup = hung(opened);
   const order = [
     'class="name"',
     'class="when">12m',
+    'class="for"',
+    "Mend the &lt;Seam&gt;",
     'href="#cell=SKIFF1"',
     "45 more it talks with",
     'class="fact"',
@@ -128,7 +219,13 @@ it("writes the outline as a tree: each row an item at its level, open or shut", 
 it("opens a cell's row in place to what the cell opens to, and marks the one open deepest", () => {
   const markup = outline([line("A", { open: true })], { ...drawing, deepest: "A" });
   assert.ok(markup.includes('class="node cell open deepest"'));
-  assert.ok(markup.includes('<div class="in" role="group"><a class="kid" href="#cell=SKIFF1">'));
+  assert.ok(
+    markup.includes(
+      '<div class="in" role="group"><blockquote class="for" data-said-by="its quest">',
+    ),
+    "an opened row says what its cell is for first, as the map does",
+  );
+  assert.ok(markup.includes('<a class="kid" href="#cell=SKIFF1">'));
   assert.ok(markup.includes('class="ways"'));
 });
 

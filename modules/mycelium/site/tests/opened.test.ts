@@ -1,10 +1,12 @@
-// What a cell opens to: its name, what it says and when; rows for who made
-// it, its strongest tie, how many more it talks with, and its repository and
-// tree; a line of facts; and its ways out, each with its key. The words are
-// written out whole, so an edit to any of them shows here.
+// What a cell opens to: its name, what it says and when; what it is for; a
+// row for each plan it keeps; rows for who made it, its strongest tie, how
+// many more it talks with, and its repository and tree; a line of facts; and
+// its ways out, each with its key. The words are written out whole, so an
+// edit to any of them shows here.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
+import type { Document } from "../forage.ts";
 import type { Now } from "../model.ts";
 import { cellAddress, codeAddress, openedOf, saysOf } from "../opened.ts";
 import { webOf } from "../web.ts";
@@ -22,6 +24,9 @@ const AT = "2026-12-12T00:12:00.000Z";
 const NOTES_THIS_HOUR = /^\d+ notes between them this hour$/u;
 const IN_THE_LAST_HOUR = /^\d+ in the last hour$/u;
 
+/** Words that would say a plan is over, or how far through it is as a share. */
+const OVER_OR_A_SHARE = /done|%|percent|finished|complete/iu;
+
 /** A reading of `more` and nothing else. */
 const reading = (more: Partial<Now>): Now => ({
   at: AT,
@@ -32,8 +37,31 @@ const reading = (more: Partial<Now>): Now => ({
   ties: [],
   fed: [],
   made: [],
+  forages: [],
   ...more,
 });
+
+/** A plan as a forage holds one, `ticked` of `steps` steps ticked. */
+const plan = (title: string, ticked: number, steps: number): Document => ({
+  kind: "plan",
+  title,
+  ticked,
+  steps,
+});
+
+/** What a lone cell that keeps `documents` opens to. */
+function keeping(documents: readonly Document[], purpose = "") {
+  const small = webOf(
+    reading({
+      cells: [{ name: "TERN01", type: "session" }],
+      forages: [{ cell: "TERN01", purpose, documents }],
+    }),
+  );
+  assert.ok(small);
+  const opened = openedOf(small, "TERN01");
+  assert.ok(opened);
+  return opened;
+}
 
 it("opens the drawing's cell to its name, what it asks, and when its last turn ended", () => {
   const opened = openedOf(web, drawn.cursor);
@@ -44,13 +72,79 @@ it("opens the drawing's cell to its name, what it asks, and when its last turn e
   );
 });
 
+it("says what the drawing's cell is for, and gives its plan a row before every other", () => {
+  const opened = openedOf(web, drawn.cursor);
+  assert.equal(
+    opened?.purpose,
+    "Mends the torn seam of the mainsail and its two patches before the boats go out in spring.",
+  );
+  assert.deepEqual(opened?.rows[0], {
+    kind: "document",
+    what: "Mend the Seam",
+    says: "plan · 7 of 12 steps",
+    strip: { ticked: 7, steps: 12 },
+    quoted: true,
+    href: null,
+  });
+});
+
+it("says steps of a plan, never that it is done nor a share of it, though every step is ticked", () => {
+  const rows = keeping([
+    plan("Stitch the Jib", 19, 19),
+    plan("Wax the Thread", 0, 1),
+    { kind: "research", title: "Waxed or Plain", ticked: 0, steps: 0 },
+    { kind: "", title: "Loose Leaf", ticked: 3, steps: 4 },
+    plan("Count Every Stitch", 1200, 3400),
+  ]).rows;
+  assert.deepEqual(
+    rows.map((row) => [row.says, row.strip]),
+    [
+      ["plan · 19 of 19 steps", { ticked: 19, steps: 19 }],
+      ["plan · 0 of 1 step", { ticked: 0, steps: 1 }],
+      ["research", undefined],
+      ["3 of 4 steps", { ticked: 3, steps: 4 }],
+      ["plan · 1,200 of 3,400 steps", { ticked: 1200, steps: 3400 }],
+    ],
+  );
+  const said = rows.map((row) => row.says).join(" ");
+  assert.ok(!OVER_OR_A_SHARE.test(said), said);
+});
+
+it("gives each document a cell keeps a row, as many as seven, and past that six and a count", () => {
+  const plans = (count: number) =>
+    Array.from({ length: count }, (_, at) => plan(`Plan ${at + 1}`, at, 9));
+  assert.deepEqual(
+    keeping(plans(2)).rows.map((row) => [row.kind, row.what]),
+    [
+      ["document", "Plan 1"],
+      ["document", "Plan 2"],
+    ],
+  );
+  assert.equal(keeping(plans(7)).rows.length, 7, "one more than six is named, not counted");
+  const many = keeping(plans(9)).rows;
+  assert.deepEqual(
+    many.map((row) => row.what),
+    ["Plan 1", "Plan 2", "Plan 3", "Plan 4", "Plan 5", "Plan 6", "3 more it keeps"],
+  );
+  assert.deepEqual(many.at(-1), { kind: "more", what: "3 more it keeps", says: "", href: null });
+});
+
+it("says no purpose and gives no row where a cell's forage says neither, or it has none", () => {
+  const bare = keeping([]);
+  assert.deepEqual([bare.purpose, bare.rows], ["", []]);
+  const none = webOf(reading({ cells: [{ name: "TERN01", type: "session" }] }));
+  assert.ok(none);
+  assert.deepEqual([openedOf(none, "TERN01")?.purpose, openedOf(none, "TERN01")?.rows], ["", []]);
+  assert.equal(keeping([], "Counts the cleats.").purpose, "Counts the cleats.");
+});
+
 it("gives it a row for who made it, its strongest tie, how many more, and where it works", () => {
   const rows = openedOf(web, drawn.cursor)?.rows ?? [];
   assert.deepEqual(
     rows.map((row) => row.kind),
-    ["made", "talk", "more", "place"],
+    ["document", "made", "talk", "more", "place"],
   );
-  const [made, talk, more, place] = rows;
+  const [, made, talk, more, place] = rows;
   assert.equal(made?.says, "made it 2h ago");
   assert.ok(made?.href?.startsWith("#cell=C"), "who made it opens that cell");
   assert.match(talk?.says ?? "", NOTES_THIS_HOUR);
@@ -155,6 +249,7 @@ it("opens a receptor to the cells that took what it heard, with no way to talk t
     ],
   );
   assert.deepEqual([opened?.says, opened?.ways], ["heard 1 thing this hour, 4 today", []]);
+  assert.equal(opened?.purpose, "", "a receptor works on no quest");
   const untaken = [...web.marks.values()].find((mark) => mark.cell?.short === "reviews");
   assert.deepEqual(openedOf(web, untaken?.id ?? "")?.facts, [
     "no cell took what it heard in the last ten minutes",
@@ -164,8 +259,8 @@ it("opens a receptor to the cells that took what it heard, with no way to talk t
 it("opens a husk to the cells it made, which is all the node holds of it", () => {
   const opened = openedOf(web, "ENDED0");
   assert.deepEqual(
-    [opened?.name, opened?.says, opened?.ways, opened?.facts],
-    ["A cell that has ended", "it made 1 cell still here", [], []],
+    [opened?.name, opened?.says, opened?.purpose, opened?.ways, opened?.facts],
+    ["A cell that has ended", "it made 1 cell still here", "", [], []],
   );
   assert.deepEqual(
     opened?.rows.map((row) => [row.kind, row.says]),

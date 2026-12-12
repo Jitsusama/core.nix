@@ -8,8 +8,8 @@
    Before the kit's head each page drew its own, five eyebrows and five
    ledes in five faces. A page to read stacks them on one
    centre axis; an interface starts them on its gutter's edge. A site may
-   still turn a part to its own world (forage's cap for a glyph) after
-   this sheet, but never reorders them or draws one apart.
+   still turn a part to its own world (a drawing of its own for a glyph)
+   after this sheet, but never reorders them or draws one apart.
 
    Every part is read only inside .page-head: the pages already use
    .standing, .glyph and .lede for their own heads, so linking this
@@ -78,7 +78,7 @@
    state is said by its shape and its words, never by colour alone. It takes
    no tap, so it's as tall as its words. Only the kit's dot, a span, is drawn
    here: a site that turns the glyph to its own world draws it as an svg
-   (forage's cap) and styles it itself. */
+   and styles it itself. */
 .page-head .standing {
   display: inline-flex;
   flex-wrap: wrap;

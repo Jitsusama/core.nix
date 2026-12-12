@@ -6,7 +6,9 @@
   latest reading and none once it is three minutes old, each tie's strength faded to now, what
   a receptor fed a cell kept for ten minutes, the builders kept as builders and never cells,
   and which cell made which from its record, its forage or its split, a cell two machines list
-  kept once; each cell read into its name, how it stands, what it asks and where it works; the
+  kept once; a forage read into what its cell is for, none where it shows nothing and cut at
+  the node's own length, and the documents it keeps, plans first, a count that is no count
+  none; each cell read into its name, how it stands, what it asks and where it works; the
   web drawn of them, a mark as large as the number it talks with, a line as wide as its pair is
   strong and as bright as the two heard each other lately, a maker that has ended a husk and a
   receptor tied to each cell it fed; the web laid out by its talk, the same marks giving the
@@ -20,7 +22,10 @@
   unsaid until the keys are on it; a line knocked out round a name; where each arrow lands,
   never on a mark off the window or under an opened cell's outline, and
   that the opposite comes back; an opened cell's rows, facts and ways out, a receptor's and a
-  husk's too, as markup with every word made safe; the foot's words, reaching until the web is
+  husk's too, as markup with every word made safe, what it is for under its name and a row for
+  each document it keeps, six and a count past seven, its steps a strip of at most twenty bars
+  and its count saying steps, never that it is done, both marked as its quest's own words; a
+  narrow window's outline never hung over its own cell; the foot's words, reaching until the web is
   drawn, or that a node too old to tell its ties gives no map, and its line for a machine or
   builder in trouble and the realm out of balance; the
   outline's rows, folded by how the cells stand, a fold's row for the rest kept where it is once

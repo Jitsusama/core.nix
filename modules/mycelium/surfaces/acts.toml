@@ -183,13 +183,13 @@ holds = "what each cell is for"
 [act.session.has]
 tool = "quest"
 
-# The drawing hangs three ways out of a cell: the launcher, its window and
-# Code. A cell's purpose and its plan come to the cell it opens, in place of
-# a way to the forage page.
-[act.map.owed]
-by = "1HE06W"
-due = "2026-12-13 18:00"
-why = "the opened cell says its purpose and its plan once the forage page folds into it"
+# The cell the map opens says what it is for under its name, in its quest's
+# own words, and gives each plan it keeps a row, its steps as bars and how
+# many are ticked. The page that drew them apart, at /forage/, folded into
+# it, so the map hangs no way to one.
+[act.map.has]
+file = "modules/mycelium/site/opened.ts"
+holds = ["purpose: forage?.purpose", "keptRows(forage?.documents"]
 
 [act.launcher.owed]
 by = "42P0R4"

@@ -14,7 +14,9 @@
 // messages each end sent, never what they said, with a strength the map
 // fades to now. A feeding (its `fed` kind) is which receptor fed which cell
 // and when, the one record of a cell taking what a receptor hears; who made
-// each cell is read off its record, else its forage (lineage.ts).
+// each cell is read off its record, else its forage (lineage.ts). A forage
+// (its `forage` kind) also says what a cell of this machine is for and the
+// plans it keeps, which an opened cell says (forage.ts).
 
 import {
   type Fields,
@@ -25,6 +27,7 @@ import {
   texts,
 } from "../../local-sites/kit/records.ts";
 import { BALANCE_FRESH_MS, type Balance, balanceOf, latestReading, sharesOf } from "./balance.ts";
+import { type Forage, foragesOf } from "./forage.ts";
 import { type Made, madeOf } from "./lineage.ts";
 import type { Builder } from "./words.ts";
 
@@ -104,6 +107,8 @@ interface Now {
   readonly fed: readonly Fed[] | null;
   /** The cell that made each cell, where the node knows one did (lineage.ts). */
   readonly made: readonly Made[];
+  /** What each cell of this machine is for and keeps, where its forage says either. */
+  readonly forages: readonly Forage[];
 }
 
 /**
@@ -368,6 +373,7 @@ function nowOf(heard: Heard, at: number): Now {
   const shares = sharesOf(reading);
   // The cells it draws, and so the only ones that may name a maker.
   const cells = heard.cell.all().filter(drawn);
+  const forages = heard.forage === undefined ? undefined : foragesOf(heard.forage);
   const now: Now = {
     at: new Date(at).toISOString(),
     cells: cells.map((record) => asPrinted(record, "cell")),
@@ -381,7 +387,10 @@ function nowOf(heard: Heard, at: number): Now {
     balance: balanceOf(reading),
     ties: tiesOf(heard.tie, at),
     fed: fedOf(heard.fed, at),
-    made: madeOf(cells, heard.forage),
+    made: madeOf(cells, forages),
+    forages: (forages ?? [])
+      .filter((each) => each.purpose !== "" || each.documents.length > 0)
+      .map(({ cell, purpose, documents }) => ({ cell, purpose, documents })),
   };
   // Every field is untyped JSON from the node, and plain keeps its shape.
   return plain(now) as Now;

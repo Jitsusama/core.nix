@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 PHONE, DESK = SIZES[0], SIZES[-1]
-LEGEND = f'{EXPLAINS}: "Whole is a purpose written" stands on the working surface'
+LEGEND = f'{EXPLAINS}: "Solid is a shoal sounded" stands on the working surface'
 REPEAT = f'{TWICE}: "KESTRL learns to hover" is drawn twice within one window'
 CUT = f"{HEAD_TALL}: the first row to act on starts 773 px down a first window of 844 px"
 MET = f'{OVER}: the drawn words "up" and "1122 days, 23 hours ago" overlap by 9 px'
@@ -33,7 +33,7 @@ MET = f'{OVER}: the drawn words "up" and "1122 days, 23 hours ago" overlap by 9 
 @pytest.fixture(autouse=True)
 def listed(monkeypatch: pytest.MonkeyPatch) -> None:
     """List one page breaking two rules on a phone and one at a desk, and one at times."""
-    still = {"forage": {PHONE[0]: frozenset({EXPLAINS, HEAD_TALL}), DESK[0]: frozenset({EXPLAINS})}}
+    still = {"shoals": {PHONE[0]: frozenset({EXPLAINS, HEAD_TALL}), DESK[0]: frozenset({EXPLAINS})}}
     monkeypatch.setattr(live_page, "AT_REST_STILL", still)
     monkeypatch.setattr(live_page, "AT_REST_AT_TIMES", {"network": {DESK[0]: frozenset({OVER})}})
 
@@ -63,26 +63,26 @@ def test_a_page_not_on_the_list_keeps_every_rule() -> None:
 
 def test_a_listed_page_showing_its_entry_passes_at_each_width() -> None:
     """What was measured when the list was made is what the page may still show."""
-    rests("forage/", PHONE, [LEGEND, CUT])
-    rests("forage/#cell=kestrl", DESK, [LEGEND])
+    rests("shoals/", PHONE, [LEGEND, CUT])
+    rests("shoals/#cell=kestrl", DESK, [LEGEND])
 
 
 def test_a_fault_not_in_a_pages_entry_fails_naming_only_what_is_new() -> None:
     """A page on the list for one rule isn't excused another, nor a phone's rule at a desk."""
     with pytest.raises(AssertionError) as new:
-        rests("forage/", PHONE, [LEGEND, REPEAT, CUT])
+        rests("shoals/", PHONE, [LEGEND, REPEAT, CUT])
     assert "said twice" in str(new.value)
     assert "explains at rest" not in str(new.value)
     with pytest.raises(AssertionError, match="head too tall"):
-        rests("forage/", DESK, [LEGEND, CUT])
+        rests("shoals/", DESK, [LEGEND, CUT])
 
 
 def test_a_rule_a_page_now_keeps_comes_off_its_entry() -> None:
     """A mended page that stayed listed could slip back unseen."""
     with pytest.raises(AssertionError) as mended:
-        rests("forage/", PHONE, [LEGEND])
+        rests("shoals/", PHONE, [LEGEND])
     said = str(mended.value)
-    assert "the page under /forage no longer shows ['head too tall']" in said, said
+    assert "the page under /shoals no longer shows ['head too tall']" in said, said
     assert "take that off its entry at this width in live_page.py's AT_REST_STILL" in said, said
 
 
@@ -98,10 +98,10 @@ def test_a_rule_broken_only_at_times_may_show_and_is_not_owed() -> None:
 
 def test_a_page_opened_with_nothing_feeding_it_owes_no_rule_and_gains_none() -> None:
     """A list that isn't drawn can't be cut, but a legend not listed is still one."""
-    rests("forage/", PHONE, [], fed=False)
-    rests("forage/", PHONE, [LEGEND], fed=False)
+    rests("shoals/", PHONE, [], fed=False)
+    rests("shoals/", PHONE, [LEGEND], fed=False)
     with pytest.raises(AssertionError, match="said twice"):
-        rests("forage/", PHONE, [REPEAT], fed=False)
+        rests("shoals/", PHONE, [REPEAT], fed=False)
 
 
 def test_the_real_list_names_only_the_probes_rules_at_the_two_windows() -> None:
@@ -139,7 +139,7 @@ def test_a_page_never_shown_fails_naming_its_window_and_look(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A bare timeout names neither, and which of a page's four tabs stayed unseen is the lead."""
-    opened = tab("forage/", PHONE)
+    opened = tab("shoals/", PHONE)
     monkeypatch.setattr(opened, "page", StandIn(shown=False), raising=False)
     unseen = r"still unseen past its cap, 10000 ms, at \(390, 844\) in the dark look"
     with pytest.raises(AssertionError, match=unseen):
@@ -153,7 +153,7 @@ def test_a_probe_is_run_after_what_the_probes_share(
     (tmp_path / "seen.js").write_text("(() => { globalThis.webSkill = {}; })()\n")
     (tmp_path / "rest.js").write_text("(() => [])()\n")
     monkeypatch.setenv("WEB_SKILL", str(tmp_path))
-    opened, page = tab("forage/", PHONE), StandIn(shown=True)
+    opened, page = tab("shoals/", PHONE), StandIn(shown=True)
     monkeypatch.setattr(opened, "page", page, raising=False)
     assert opened.probed("rest.js") == []
     assert page.ran == ["(() => { globalThis.webSkill = {}; })()\n;\n(() => [])()\n"]
@@ -167,7 +167,7 @@ def test_a_probe_answering_no_list_fails_naming_itself(
         (tmp_path / name).write_text("(() => undefined)()\n")
     monkeypatch.setenv("WEB_SKILL", str(tmp_path))
     for answer in ("no main", None):
-        opened = tab("forage/", DESK)
+        opened = tab("shoals/", DESK)
         monkeypatch.setattr(opened, "page", StandIn(shown=True, answers=answer), raising=False)
         said = rf"rest\.js at \(1440, 900\) in the dark look answered {answer!r}, not a list"
         with pytest.raises(AssertionError, match=said):

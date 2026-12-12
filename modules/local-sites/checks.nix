@@ -21,10 +21,10 @@ let
   webKit = (account workstation).xdg.dataFile."jitsusama/web".source;
 
   # An account on a machine in a realm. Its feeds are what the live checks
-  # (live-checks.nix) hand their servers, and what forage's feed passes is
-  # what forage-feed-passes-what-its-page-reads holds to the page, on every
-  # system. Each call of bareNixos evaluates a whole system, so every check
-  # here and there shares this one.
+  # (live-checks.nix) hand their servers, and what its node's feed passes of
+  # a forage is what forage-feed-passes-only-what-the-map-reads holds to the
+  # map, on every system. Each call of bareNixos evaluates a whole system, so
+  # every check here and there shares this one.
   inRealm = account (bareNixos [
     self.nixosModules.workstation
     {
@@ -173,25 +173,6 @@ import ./ask-checks.nix args
     inherit (inRealm.jitsusama.local-sites) mounts;
   };
 
-  # The forage page typechecks on the kit and builds, its tests passing
-  # (modules/mycelium/forage/tests), on the same plain looks.
-  forage-site-holds = sites.localSite {
-    name = "forage";
-    src = ../mycelium/forage;
-    webKit = pkgs.emptyDirectory;
-    tint = "program";
-    looks = {
-      dark = {
-        background = "black";
-        program = "white";
-      };
-      light = {
-        background = "white";
-        program = "black";
-      };
-    };
-  };
-
   # The disk's page typechecks on the kit and builds, its tests passing
   # (modules/disk-guard/site/tests), on the same plain looks. Among them
   # the page reads and draws the record the disk-account daemon's own
@@ -216,30 +197,29 @@ import ./ask-checks.nix args
     };
   };
 
-  # The node's feed passes every field the forage page reads off a forage
-  # record (modules/mycelium/forage/model.ts), as a machine in a realm
-  # declares it, so nothing the page draws goes missing live. The page's
-  # own tests hand it records whole, so they can't see a field the feed
-  # drops. A record's key is always passed.
-  forage-feed-passes-what-its-page-reads =
+  # The node's feed passes every field the map reads off a forage record,
+  # and no other, as a machine in a realm declares it: a field the feed
+  # dropped would leave an opened cell without its purpose or its plans
+  # live, where the map's own tests hand it records whole and can't see it,
+  # and a field the map doesn't read is one more of a quest's words on a
+  # feed any page here can open. The map reads a forage's record in one
+  # file, modules/mycelium/site/forage.ts, which reads no other record. A
+  # record's key is always passed.
+  forage-feed-passes-only-what-the-map-reads =
     let
-      passed = [ "key" ] ++ inRealm.jitsusama.local-sites.feeds.node.kinds.forage.fields;
-      read = lib.unique (readOffARecord (builtins.readFile ../mycelium/forage/model.ts));
-      dropped = lib.subtractLists passed read;
+      passed = inRealm.jitsusama.local-sites.feeds.node.kinds.forage.fields;
+      read = lib.unique (readOffARecord (builtins.readFile ../mycelium/site/forage.ts));
+      dropped = lib.subtractLists ([ "key" ] ++ passed) read;
+      unread = lib.subtractLists read passed;
     in
-    pkgs.runCommandLocal "forage-feed-passes-what-its-page-reads" { } (
-      if read == [ ] then
-        ''
-          echo "no field read off a forage record was found in model.ts"
-          exit 1
-        ''
-      else if dropped != [ ] then
-        ''
-          echo "the forage page reads ${lib.concatStringsSep ", " dropped}, which its feed drops"
-          exit 1
-        ''
-      else
-        "touch $out"
+    saysEach "forage-feed-passes-only-what-the-map-reads" (
+      lib.optional (read == [ ]) "no field read off a forage record was found in forage.ts"
+      ++ lib.optional (
+        dropped != [ ]
+      ) "the map reads ${lib.concatStringsSep ", " dropped} of a forage, which its feed drops"
+      ++
+        lib.optional (unread != [ ])
+          "the node's feed passes ${lib.concatStringsSep ", " unread} of a forage, which the map doesn't read"
     );
 
   # The disk's feed decides each field the disk-account daemon's record

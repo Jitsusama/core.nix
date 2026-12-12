@@ -61,6 +61,15 @@ const ROOM_TALL = 240;
 /** How far past the foot of an outline taller than that the ground stays clear, in px. */
 const ROOM_PAST = 30;
 
+/**
+ * How far under an opened cell's middle a narrow window's outline hangs at
+ * the highest, in px: room for the cell's ring and its thread's turn.
+ */
+const UNDER_CELL = 80;
+
+/** The least room under a cell an outline is hung in there, in px; with less it rises over it. */
+const LEAST_UNDER = 160;
+
 /** Where an opened cell's outline hangs, its top left corner, and how tall its words stand. */
 interface Hung extends Place {
   readonly tall: number;
@@ -70,19 +79,28 @@ interface Hung extends Place {
  * Where an opened cell's outline hangs in `frame`, its top left corner:
  * beside the cell in a wide window and under it in a narrow one, and, where
  * the outline is `tall` enough to run under the foot's line there, as much
- * higher as keeps it clear, though never up under the head's words.
+ * higher as keeps it clear, though never up under the head's words, nor,
+ * under the cell, over the cell itself while that leaves it room to be
+ * read: an outline taller than the room that leaves scrolls inside itself.
  */
 function hangOf(frame: Frame, tall = 0): Hung {
   const seat = seatOf(frame);
   const keep = keepOf(frame).y1;
-  const held = (y: number): number => Math.max(keep + 8, Math.min(y, frame.height - FOOT - tall));
+  const held = (y: number, least: number): number =>
+    Math.max(least, Math.min(y, frame.height - FOOT - tall));
   if (stacked(frame)) {
-    return { x: frame.words.left, y: held(keep + 250 + 24), tall };
+    const under = seat.y + UNDER_CELL;
+    const least = frame.height - FOOT - under < LEAST_UNDER ? keep + 8 : under;
+    return { x: frame.words.left, y: held(keep + 250 + 24, least), tall };
   }
   // Beside the cell, and no further right than leaves the outline its width.
   const inset = frame.words.left;
   const width = Math.min(HUNG_WIDTH, frame.width - 2 * inset);
-  return { x: Math.min(seat.x + 300, frame.width - inset - width), y: held(seat.y - 110), tall };
+  return {
+    x: Math.min(seat.x + 300, frame.width - inset - width),
+    y: held(seat.y - 110, keep + 8),
+    tall,
+  };
 }
 
 /**

@@ -61,8 +61,31 @@ it("keeps the outline inside a window too narrow to hang it where the drawing do
 
 it("hangs an outline too tall for its room higher, clear of the foot and never under the head", () => {
   assert.equal(hangOf(PHONE, 380).y, 844 - 56 - 380, "as much higher as keeps it off the foot");
-  assert.equal(hangOf(PHONE, 2000).y, keepOf(PHONE).y1 + 8, "and no higher than the head's words");
   assert.equal(hangOf(DESK, 300).y, 430, "one that fits hangs where the drawing does");
+  assert.equal(hangOf(DESK, 2000).y, keepOf(DESK).y1 + 8, "and no higher than the head's words");
+});
+
+// A cell that says what it is for and keeps a plan opens taller than a phone has room for
+// under it: risen further, its outline covered its own mark and its thread ran through its
+// words.
+it("never hangs a narrow window's outline over its own cell, however tall: it scrolls instead", () => {
+  const seat = keepOf(PHONE).y1 + 126;
+  assert.equal(hangOf(PHONE, 500).y, seat + 80, "no higher than leaves the thread its turn");
+  assert.equal(hangOf(PHONE, 2000).y, seat + 80);
+  const cleared = clearings(PHONE, hangOf(PHONE, 2000));
+  assert.equal(seen({ x: 195, y: seat }, PHONE, cleared), true, "its cell stays in sight");
+  assert.equal(seen({ x: 195, y: seat + 30 }, PHONE, cleared), true, "and its ring's room");
+});
+
+// A phone on its side, or a small tile: narrow enough to hang the outline under its cell, and
+// too short to leave it any room there.
+it("hangs a short narrow window's outline over its cell sooner than leave it no room", () => {
+  const side: Frame = { ...DESK, width: 844, height: 390 };
+  const { y } = hangOf(side, 400);
+  assert.equal(y, keepOf(side).y1 + 8, "risen to just under the head's words");
+  assert.ok(side.height - 56 - y >= 120, `its room is ${side.height - 56 - y} px`);
+  const tile: Frame = { ...DESK, width: 900, height: 500 };
+  assert.equal(hangOf(tile, 400).y, keepOf(tile).y1 + 8, "and in a tile as short");
 });
 
 it("clears the ground under every row of an outline taller than the room the drawing gave it", () => {

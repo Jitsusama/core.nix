@@ -6,8 +6,9 @@
 > changes.
 
 - [The page](index.html): the map, walked by keyboard or pointer, each
-  cell opened where it lies to who made it, whom it talks with and its
-  ways out, and the same cells as an outline. New work typed there is
+  cell opened where it lies to what it is for, how far its plans have
+  come, who made it, whom it talks with and its ways out, and the same
+  cells as an outline. New work typed there is
   handed to the launcher's Start New Work as a `mycelium:sprout` link,
   and starts only on Joel's Return there.
 - [The page as text](index.md): how to read the map, its keys, and what
