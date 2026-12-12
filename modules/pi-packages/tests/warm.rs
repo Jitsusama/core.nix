@@ -8,7 +8,6 @@ mod running;
 mod tree;
 
 use std::fs::{self, File};
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant, SystemTime};
@@ -42,6 +41,15 @@ fn saying(place: &Place, root: &Path, pi: &Value) -> Running {
 
 /// A pi that writes down what it was given into `seen`, and when it ran,
 /// where `current` led, then runs `then` and ends with `code`.
+///
+/// Its node is the shell itself and its `cli.js` the script the shell
+/// reads, so nothing a test writes is ever run as a program. A program
+/// written here could still be open for writing when the warm ran it:
+/// each test is a thread of one process, and a child another thread
+/// forks holds every file this process has open until it execs its own
+/// program, which the kernel refuses the run for as a text file busy.
+/// It failed so once, on a machine of 88 cores under a whole zone's
+/// checks. A script the shell only reads can't.
 struct FakePi {
     _scratch: tempfile::TempDir,
     seen: PathBuf,
@@ -57,26 +65,26 @@ impl FakePi {
         for folder in [&seen, &bundle, &tmp] {
             fs::create_dir_all(folder).expect("a folder");
         }
-        fs::write(bundle.join("cli.js"), "").expect("pi's entry");
-        let shell = program("sh");
-        let node = scratch.path().join("node");
+        let node = program("sh");
+        // The shell names the script it reads as `$0`, where a program
+        // would find it first among what it was given. A word the warm
+        // gave before the script isn't written down: the shell takes it
+        // as an option of its own, and ends the run on one it doesn't
+        // know.
         let script = format!(
-            "#!{shell}\n\
-             echo \"$@\" > {seen}/args\n\
+            "echo \"$0\" \"$@\" > {seen}/args\n\
              {cp} \"$PI_CODING_AGENT_DIR/settings.json\" {seen}/settings.json\n\
              echo \"$TMPDIR\" > {seen}/tmp\n\
              {readlink} {current} > {seen}/current\n\
              {then}\n\
              exit {code}\n",
-            shell = shell.display(),
             // The warm's PATH is the installer's, with no coreutils.
             cp = program("cp").display(),
             readlink = program("readlink").display(),
             seen = seen.display(),
             current = place.current().display(),
         );
-        fs::write(&node, script).expect("the fake");
-        fs::set_permissions(&node, fs::Permissions::from_mode(0o755)).expect("runnable");
+        fs::write(bundle.join("cli.js"), script).expect("pi's entry");
         let said = json!({ "node": node, "bundle": bundle, "tmp": tmp });
         Self {
             _scratch: scratch,
@@ -207,8 +215,13 @@ fn a_pi_whose_bundle_is_gone_is_not_run() {
 
     let outcome = fixture.advance("second");
 
-    assert_eq!(pi.saw("args"), None, "a pi that isn't there was run");
-    assert_eq!(outcome.unwarmed, Vec::<String>::new(), "{outcome:?}");
+    // A shell run on a script that isn't there writes nothing down and
+    // fails, so a pi run all the same shows as one left unwarmed.
+    assert_eq!(
+        outcome.unwarmed,
+        Vec::<String>::new(),
+        "a pi that isn't there was run: {outcome:?}"
+    );
 }
 
 #[test]
