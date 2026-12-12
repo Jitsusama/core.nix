@@ -22,9 +22,9 @@ const ACCOUNTS: &str = "/etc/passwd";
 const GROUPS: &str = "/etc/group";
 
 /// What a machine, named before it, answers a start or a run it won't
-/// begin in a folder its launcher's account can't enter, or a start in
-/// one its own can't, the folder after it ([`Account::refusal`],
-/// [`held_refusal`]).
+/// begin in a folder its launcher's account can't enter, or in one its
+/// own can't, or a run in what is no folder, the folder after it
+/// ([`Account::refusal`], [`held_refusal`], `run_stands_in`).
 pub(super) const CANT_BEGIN_IN: &str = " can't begin this in ";
 
 /// The home the machine's records give account `uid`: none where they
@@ -65,18 +65,48 @@ pub(super) fn bars_the_node(folder: &Path) -> Option<PathBuf> {
 /// `barred` stops the node's own account, which its holder runs as, on
 /// its way there.
 pub(super) fn held_refusal(machine: &str, folder: &Path, barred: &Path) -> String {
+    barred_refusal(machine, folder, barred, "holds")
+}
+
+/// What `machine` answers what it won't begin in `folder`, since
+/// `barred` stops the node's own account on its way there: a start,
+/// which its node `does` as it holds it, or a run, which it starts.
+fn barred_refusal(machine: &str, folder: &Path, barred: &Path, does: &str) -> String {
     let uid = rustix::process::geteuid().as_raw();
     let account = match Account::of(uid).and_then(|own| own.name) {
         Some(name) => format!("{uid} ({name})"),
         None => uid.to_string(),
     };
     format!(
-        "{machine}{CANT_BEGIN_IN}{}, since its node holds it as account {account}, which can't \
-         enter {}; ask again naming a folder that account can enter too: --folder /tmp names \
-         one on every machine",
+        "{machine}{CANT_BEGIN_IN}{}, since its node {does} it as account {account}, which \
+         can't enter {}; ask again naming a folder that account can enter too: --folder /tmp \
+         names one on every machine",
         folder.display(),
         barred.display()
     )
+}
+
+/// `folder`, where a run on `machine` begins, as one its node can
+/// start the run in. The node starts a run's process itself, as its
+/// own account, standing in that folder, whatever account a launcher
+/// then runs it as: so one its own account can't enter, or that is no
+/// folder, is refused before anything runs, since a run taken there
+/// ends in the kernel's words alone, which name no folder that works.
+/// A file standing at its name answers the kernel as a closed folder
+/// does, and is said for what it is: no folder.
+fn run_stands_in(machine: &str, folder: PathBuf) -> Result<PathBuf, String> {
+    let barred = bars_the_node(&folder).filter(|barred| *barred != folder || folder.is_dir());
+    if let Some(barred) = barred {
+        return Err(barred_refusal(machine, &folder, &barred, "starts"));
+    }
+    if !folder.is_dir() {
+        return Err(format!(
+            "{machine}{CANT_BEGIN_IN}{}, which is no folder there; ask again naming a folder \
+             that is: --folder /tmp names one on every machine",
+            folder.display()
+        ));
+    }
+    Ok(folder)
 }
 
 /// An account, as the kernel judges it entering a folder.
@@ -248,12 +278,22 @@ impl<S: Store> Shared<S> {
     /// stands in still: refused so where that account can't enter
     /// it, and begun in where it can, or where the records don't
     /// hold the account, whose way to a folder is never judged.
+    ///
+    /// Whichever folder that is, as its path reads here, is one the
+    /// node's own account can enter and that is a folder, or the run
+    /// is refused here and the log keeps the refusal
+    /// (`run_stands_in`). A room `beside`'s run alone is not judged
+    /// so: it may name no folder, so words that end on naming one
+    /// would send its asker to a call that is refused, and what
+    /// follows here begins it in the scratch of its quest or refuses
+    /// it as beginning nowhere.
     pub(super) fn run_begins_in(
         &self,
         by: By,
         named: Option<&Path>,
         temporary: Option<&Path>,
         home: &Path,
+        beside: bool,
     ) -> Result<PathBuf, String> {
         let held = matches!(by, By::Agent(_)) && self.launches_as.is_some();
         let home = self
@@ -261,12 +301,18 @@ impl<S: Store> Shared<S> {
             .as_deref()
             .filter(|_| held)
             .unwrap_or(home);
-        match named {
-            Some(named) if held => {
-                start::runs_in(named, home, &self.machine).inspect_err(|why| refused(why))
-            }
+        let folder = match named {
+            Some(named) if held => start::runs_in(named, home, &self.machine),
             _ => Ok(start::begins_in(named.or(temporary), home)),
-        }
+        };
+        let judged = |folder| {
+            if beside {
+                Ok(folder)
+            } else {
+                run_stands_in(&self.machine, folder)
+            }
+        };
+        folder.and_then(judged).inspect_err(|why| refused(why))
     }
 }
 
