@@ -2006,7 +2006,9 @@ QtObject {
                 false, false, false]);
         // Since when is when that mark's word was said, as the node carries
         // it, and nothing where no mark says him away or its time is none:
-        // the margin says it, and never a day in 1970.
+        // the margin says it, and never a day in 1970. A time that's no
+        // number is none, though it compares as one: digits in a string
+        // and a truth are both past nought.
         const since = (records, machine) => SessionLines.markedSince(records, machine);
         const dory = written => ({ name: "dory", here: true,
             here_mark: { mark: "away", written } });
@@ -2016,8 +2018,9 @@ QtObject {
                 since([{ name: "dory", here: true, here_mark: mark("here") }], "dory"),
                 since([{ name: "reef", here_mark: mark("away") }], "dory"),
                 since([dory(undefined)], "dory"), since([dory("soon")], "dory"),
-                since([dory(-1)], "dory"), since([dory(0)], "dory"), since([], "dory")],
-            [1796879175938, 7, 0, 0, 0, 0, 0, 0, 0]);
+                since([dory(-1)], "dory"), since([dory(0)], "dory"), since([], "dory"),
+                since([dory("7")], "dory"), since([dory(true)], "dory")],
+            [1796879175938, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
         // The bell rings unless he's marked away, his screen is locked or
         // the shell itself says his keys an hour still: the mark's word
         // first where several do, then the lock's, which is certain where
