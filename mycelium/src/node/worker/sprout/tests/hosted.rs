@@ -2,9 +2,9 @@
 //! session is a conversation a pi host holds. Such a one runs in
 //! no hold, so no holder counts its terminals: each join of it
 //! here says its own at the node's own socket, and the node's
-//! count of those stands where a hold's count would, while one
-//! stands. Held to Linux, as every case that reads a start kept
-//! at that socket.
+//! count of those stands where a hold's count would: how many
+//! stand, and since when none does. Held to Linux, as every case
+//! that reads a start kept at that socket.
 
 use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _};
 use tokio::net::UnixStream;
@@ -106,6 +106,63 @@ where
     }
 }
 
+/// As many joins as a node keeps at once, the `nth` of them of the
+/// conversation `of(nth)` hosted on `on`, each asked again until
+/// the node takes it: a node that keeps them all has let go of
+/// every join that stood before them.
+///
+/// A case that stands them keeps about 512 files open, each join's
+/// two ends, and two such run side by side: past the 1024 a process
+/// starts with under systemd. So this process is given all it may
+/// have first, as the node gives itself: that moves the limit of
+/// the whole test program, for every case run in it after, and
+/// only ever upward.
+async fn stand_in_place(
+    dir: &Path,
+    socket: &Path,
+    on: &str,
+    of: impl Fn(usize) -> String,
+) -> Vec<UnixStream> {
+    crate::open_files::raise().expect("this process may open all the files it may have");
+    let mut standing = Vec::new();
+    for nth in 0..crate::node::joins::MOST {
+        standing.push(stands_once_room(dir, socket, on, &of(nth)).await);
+    }
+    standing
+}
+
+/// A join of `conversation`, hosted on `on`, asked again of the
+/// node at `socket` until one that stood has left and the node
+/// takes it.
+async fn stands_once_room(dir: &Path, socket: &Path, on: &str, conversation: &str) -> UnixStream {
+    once_a_join_left("no join left to make room", |_| async move {
+        let (stream, answer) = asks_to_join(dir, socket, on, conversation).await;
+        if answer == r#"{"Ok":"Joined"}"# {
+            return Ok(stream);
+        }
+        tokio::task::yield_now().await;
+        Err(answer)
+    })
+    .await
+}
+
+/// Has a hosted `01h1` ask a sprout of the node at `socket`, which is
+/// to keep that none of its conversation's joins stands and since
+/// when: the node holds when its last join left still.
+async fn keeps_its_last_leaving(dir: &Path, socket: &Path) {
+    asks_as_its_hosts(dir);
+    let typed = json!({"line": "7e".repeat(32), "at": 1_795_000_000_000_i64,
+                       "changes": ["harbour#12"]});
+    let line = kept_of(socket, sprout_here(dir, "harbour#12", &typed)).await;
+    let asked = &line["asked"];
+    assert_eq!(asked["joined"], 0, "none of it stands: {line}");
+    let since = asked["unjoined_since"].as_str().unwrap_or_default();
+    assert!(
+        since.parse::<jiff::Timestamp>().is_ok(),
+        "when its last join left is kept still: {line}"
+    );
+}
+
 // Until a join of a hosted conversation says its own, the node
 // can't tell one nobody views from one viewed by a join that says
 // nothing, as every join from before this is. So of a conversation
@@ -142,7 +199,7 @@ async fn a_hosted_sessions_sprout_keeps_nothing_of_a_conversation_no_join_ever_t
 // (the node's keeper, 12 December 2026). The node counts the joins
 // of such a conversation said at its own socket by the person's
 // own login, and says that count where a hold's would stand: how
-// many stand, while one does.
+// many stand, and since when none does once the last has left.
 #[cfg(target_os = "linux")]
 #[tokio::test]
 async fn a_hosted_sessions_sprout_keeps_how_many_joins_of_its_conversation_stood() {
@@ -174,17 +231,17 @@ async fn a_hosted_sessions_sprout_keeps_how_many_joins_of_its_conversation_stood
 
 // Our finding of 12 December 2026: once the last join here of a
 // hosted conversation had left, its sprout said `joined` 0 and
-// since when. A view of it from another machine comes through its
-// host and says no join to this node, so that 0 was of a
-// conversation the person may have been looking at, and whoever
-// judged by it took the session for one nobody attends. A count of
-// none is no count the node can make: where no join of it stands,
-// the node keeps nothing of how its asker stood, and says what it
-// dropped in the words it says of a conversation no join ever told
-// it of.
+// since when, while a view of it from another machine, which
+// comes through its host, said no join to this node: that 0 could
+// be of a conversation the person was looking at. For as long as
+// that held, the node said nothing where none stood. Such a view
+// says its join here as any does (tests/viewed.rs), so none
+// standing is nobody viewing it through this machine's host, and
+// the node says so: `joined` 0, since when, and what was typed
+// beside its count, as of a hold no terminal is joined to.
 #[cfg(target_os = "linux")]
 #[tokio::test]
-async fn a_hosted_sessions_sprout_keeps_nothing_once_no_join_of_its_conversation_stands() {
+async fn a_hosted_sessions_sprout_says_since_when_no_join_of_its_conversation_stood() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("mycelium").join("work.sock");
     let store = Memory::default();
@@ -193,7 +250,7 @@ async fn a_hosted_sessions_sprout_keeps_nothing_once_no_join_of_its_conversation
     let typed = json!({"line": "7e".repeat(32), "at": 1_795_000_000_000_i64,
                        "changes": ["harbour#12"]});
 
-    let join = joins(dir.path(), &socket, "c-01h1").await;
+    let viewing = joins(dir.path(), &socket, "c-01h1").await;
     asks_as_its_hosts(dir.path());
     let line = kept_of(&socket, sprout_here(dir.path(), "harbour#12", &typed)).await;
     assert_eq!(line["asked"]["joined"], 1, "its one join stands: {line}");
@@ -201,7 +258,7 @@ async fn a_hosted_sessions_sprout_keeps_nothing_once_no_join_of_its_conversation
     // The join hangs up, and the node lets go of it once it has read
     // that: each sprout after is read anew, until one counts it no
     // longer.
-    drop(join);
+    drop(viewing);
     let (folder, at, word) = (dir.path(), socket.as_path(), &typed);
     let (line, logged) = once_a_join_left("the join never left", |nth| async move {
         let change = format!("harbour#{}", 13 + nth);
@@ -213,14 +270,77 @@ async fn a_hosted_sessions_sprout_keeps_nothing_once_no_join_of_its_conversation
         Ok((line, crate::lines::said().split_off(before)))
     })
     .await;
-    assert_eq!(
-        line["asked"],
-        Value::Null,
-        "no join of it stands here, which tells nothing of a view through its host from \
-         another machine: no count, and no word beside one: {line}"
+    let asked = &line["asked"];
+    assert_eq!(asked["joined"], 0, "none of it stands: {line}");
+    let since = asked["unjoined_since"].as_str().unwrap_or_default();
+    assert!(
+        since.parse::<jiff::Timestamp>().is_ok(),
+        "since when none stood, a time: {line}"
     );
-    let told = logged.iter().filter(|line| **line == IN_NO_HOLD).count();
-    assert_eq!(told, 1, "said once, as of one in no hold: {logged:?}");
+    assert_eq!(asked["typed"], typed, "beside the node's own count: {line}");
+    assert!(!logged.iter().any(|line| line == IN_NO_HOLD), "{logged:?}");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+// The node keeps when the last join left of so many conversations
+// and no more, the oldest going first. A node that kept a leaving
+// of every hosted join that went, those of conversations another
+// machine hosts among them, which it never counts, would let as
+// many of those as it keeps push out the leaving of a conversation
+// here, whose sprout then kept nothing, as of one no join ever
+// told of. Only a conversation hosted here leaves a time.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_hosted_conversations_leaving_outlasts_the_joins_of_conversations_hosted_elsewhere() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let (stop, node) = at_its_own_socket(dir.path(), &socket, &store).await;
+    hosted_here(dir.path(), &socket, &store).await;
+
+    // Its one join leaves. As many joins as the node keeps, each of
+    // a conversation tern hosts, stand only once it has, and then
+    // leave; as many again stand only once those have.
+    drop(joins(dir.path(), &socket, "c-01h1").await);
+    drop(stand_in_place(dir.path(), &socket, "tern", |nth| format!("c-{nth}")).await);
+    let standing = stand_in_place(dir.path(), &socket, "tern", |_| "c-9999".to_owned()).await;
+
+    keeps_its_last_leaving(dir.path(), &socket).await;
+    drop(standing);
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+// The same of a join that leaves while others of its conversation
+// stand: that is no last join's leaving, and a node that kept a
+// time for it all the same would push out the oldest it kept.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_hosted_conversations_leaving_outlasts_a_join_gone_while_others_of_its_own_stand() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let (stop, node) = at_its_own_socket(dir.path(), &socket, &store).await;
+    hosted_here(dir.path(), &socket, &store).await;
+
+    // Its one join leaves first. Then the last joins leave of one
+    // fewer conversations here than the node keeps leavings of: as
+    // many joins as it keeps, two of them of one conversation. So
+    // the node keeps as many leavings as it may, the oldest its own.
+    drop(joins(dir.path(), &socket, "c-01h1").await);
+    let most = crate::node::joins::MOST;
+    let each = |nth: usize| format!("c-{}", nth % (most - 1));
+    drop(stand_in_place(dir.path(), &socket, "skiff", each).await);
+    // One conversation's joins fill the node, standing only once
+    // those have left. One of them leaves, which the next to stand
+    // shows: the others of it stand still.
+    let mut standing = stand_in_place(dir.path(), &socket, "skiff", |_| "c-9999".to_owned()).await;
+    drop(standing.pop());
+    standing.push(stands_once_room(dir.path(), &socket, "skiff", "c-9999").await);
+
+    keeps_its_last_leaving(dir.path(), &socket).await;
+    drop(standing);
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
 }
