@@ -1027,8 +1027,8 @@ def opens(page: Page, cell: str) -> None:
     goes_in(page, cell)
 
 
-# What an opened cell's outline holds, as it reads: its name's line, each row as what it
-# names, what it says of it and where it leads, its line of facts and its ways out.
+# What an opened cell's outline holds, as it reads: its name's line, what it is for, each row
+# as what it names, what it says of it and where it leads, its line of facts and its ways out.
 OUTLINE_READ = """() => {
   const words = (each) => (each?.textContent ?? "").replace(/\\s+/g, " ").trim();
   const hung = document.querySelector("#opened");
@@ -1036,6 +1036,7 @@ OUTLINE_READ = """() => {
     name: words(hung.querySelector(".line .name")),
     says: words(hung.querySelector(".line .says")),
     asks: hung.querySelector(".line .says").classList.contains("asks"),
+    purpose: words(hung.querySelector(".for")),
     rows: [...hung.querySelectorAll(".kid")].map((each) =>
       [words(each.querySelector(".what")), words(each.querySelector(".says")),
         each.getAttribute("href")]),
@@ -1100,6 +1101,181 @@ def test_a_cell_that_needs_him_opens_on_what_it_asks_and_since_when(page: Page) 
     )
 
 
+# node.json's forages: the cell that needs him says what it is for and keeps one plan; the
+# busiest quotes its keeper over three lines in capitals and keeps two plans, research and a
+# report, told out of order; one says nothing; and the rest, as cells of another machine, have
+# none.
+PURPOSE = (
+    "Mends the torn seam of the mainsail and its two patches before the boats go out in spring."
+)
+QUOTED = 'Their keeper said at 09:15: "RIG THE SKIFF FOR THE SEASON BEFORE THE FIRST TIDE.'
+SAYS_NOTHING = "TERN03"
+FORAGELESS = "TERN01"
+# What an opened cell says of its forage, as it is drawn: what it is for, with how many lines
+# it takes, whether the page cut it and how far under the name's line it starts; each row of
+# a document it keeps, with how many of its bars are ticked and not, the face its count is
+# set in beside the facts' own, and whether it is anything a key or a press could land on;
+# how far under the name's line the first row starts; and whether its words run past its side.
+KEPT_READ = """() => {
+  const words = (each) => (each?.textContent ?? "").replace(/\\s+/g, " ").trim();
+  const hung = document.querySelector("#opened");
+  const line = hung.querySelector(".line").getBoundingClientRect();
+  const said = hung.querySelector(".for");
+  const bars = (path) => (path?.getAttribute("d") ?? "").split("M").length - 1;
+  const under = (each) => Math.round(each.getBoundingClientRect().top - line.bottom);
+  return {
+    purpose: said === null ? null : {
+      words: words(said),
+      by: said.dataset.saidBy,
+      lines: Math.round(said.getBoundingClientRect().height /
+        Number.parseFloat(getComputedStyle(said).lineHeight)),
+      cut: said.scrollHeight > said.clientHeight + 1,
+      under: under(said),
+    },
+    kept: [...hung.querySelectorAll(".kid:has(> .steps)")].map((each) => ({
+      name: words(each.querySelector(".what")),
+      by: each.querySelector(".what").dataset.saidBy,
+      says: words(each.querySelector(".says")),
+      ticked: bars(each.querySelector(".bars .ticked")),
+      open: bars(each.querySelector(".bars path:not(.ticked)")),
+      face: getComputedStyle(each.querySelector(".count")).fontFamily,
+      lands: each.matches("a, button, [tabindex], [role=treeitem], [role=option]"),
+    })),
+    mono: getComputedStyle(hung.querySelector(".fact")).fontFamily,
+    first: under(hung.querySelector(".kid")),
+    wide: hung.scrollWidth - hung.clientWidth,
+  };
+}"""
+# How far under its name's line an opened cell's first row starts where it says no purpose:
+# the kit's --mark, half a rem.
+ROWS_UNDER_PX = 8
+# Words that would say a plan is over, or how far through it is as a share.
+OVER_OR_A_SHARE = re.compile(r"done|%|percent|finished|complete", re.IGNORECASE)
+
+
+def test_an_opened_cell_says_what_it_is_for_under_its_name_and_its_plan_as_a_row_of_bars(
+    page: Page,
+) -> None:
+    opens(page, NEEDS)
+    read = page.evaluate(KEPT_READ)
+    said = read["purpose"]
+    assert said is not None, "the cell said nothing of what it is for"
+    assert said["words"] == PURPOSE, f"it said it is for {said['words']}"
+    assert said["by"] == "its quest", f"its purpose was marked as said by {said['by']}"
+    assert (said["lines"], said["cut"]) == (2, False), f"a purpose that fits was drawn as {said}"
+    assert 0 <= said["under"] < ROWS_UNDER_PX, f"it starts {said['under']} px under its name"
+    assert read["kept"] == [
+        {
+            "name": "Mend the Seam",
+            "by": "its quest",
+            "says": "plan · 7 of 12 steps",
+            "ticked": 7,
+            "open": 5,
+            "face": read["mono"],
+            "lands": False,
+        }
+    ], f"its plan was drawn as {read['kept']}"
+    rows = page.evaluate(OUTLINE_READ)["rows"]
+    assert rows[0] == ["Mend the Seam", "plan · 7 of 12 steps", None], f"its first row is {rows[0]}"
+    assert rows[1][2] == f"#cell={BUSIEST}", f"its maker's row didn't follow its plan's: {rows}"
+
+
+def test_a_cell_keeping_several_documents_gives_each_a_row_plans_first_and_says_only_steps(
+    page: Page,
+) -> None:
+    opens(page, BUSIEST)
+    kept = page.evaluate(KEPT_READ)["kept"]
+    drawn = [[each["name"], each["says"], each["ticked"], each["open"]] for each in kept]
+    assert drawn == [
+        ["Step the Mast", "plan · 19 of 19 steps", 19, 0],
+        # More steps than a strip has bars: twenty, ticked in its share.
+        ["Bend On the Sails and Reeve Every Sheet", "plan · 3 of 24 steps", 3, 17],
+        ["Hemp or Manila", "research", 0, 0],
+        ["Where the Rig Stood", "report · 1 of 1 step", 1, 0],
+    ], f"what it keeps was drawn as {drawn}"
+    said = " ".join(each["says"] for each in kept)
+    assert not OVER_OR_A_SHARE.search(said), f"a plan with every step ticked was said as {said}"
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_a_purpose_of_several_lines_in_capitals_is_cut_by_the_page_at_two(
+    browser: Browser, served: Served, size: tuple[int, int]
+) -> None:
+    with visiting(browser, home(served), size) as tab:
+        tab.first(lambda page: drawn_whole(page, MARKS))
+        opens(tab.page, BUSIEST)
+        read = tab.page.evaluate(KEPT_READ)
+        said = read["purpose"]
+        assert said is not None, "the cell said nothing of what it is for"
+        assert said["words"].startswith(QUOTED), f"its purpose read {said['words']}"
+        assert (said["lines"], said["cut"]) == (2, True), f"at {size} it was drawn as {said}"
+        assert read["wide"] <= 0, f"at {size} its words run {read['wide']} px past its side"
+
+
+@pytest.mark.parametrize("cell", [SAYS_NOTHING, FORAGELESS])
+def test_a_cell_with_no_purpose_and_no_plan_shows_neither_line_and_no_room_for_one(
+    page: Page, cell: str
+) -> None:
+    opens(page, cell)
+    read = page.evaluate(KEPT_READ)
+    assert read["purpose"] is None, f"a cell with no purpose written said {read['purpose']}"
+    assert read["kept"] == [], f"a cell that keeps nothing drew {read['kept']}"
+    assert read["first"] == ROWS_UNDER_PX, f"its rows start {read['first']} px under its name"
+
+
+def test_a_purpose_written_and_a_step_ticked_follow_the_node_and_go_with_its_forage(
+    page: Page, node: StandIn
+) -> None:
+    opens(page, FORAGELESS)
+    plan: Record = {"id": "PLAN-20261102-JIB", "kind": "plan", "title": "Stitch the Jib"}
+    written: Record = {
+        "key": f"forage:{FORAGELESS}",
+        "cell": FORAGELESS,
+        "purpose": "Stitches the jib before the wind turns.",
+        "documents": [{**plan, "ticked": 1, "open": 1}],
+    }
+    node.tell("forage", changed=[written])
+    expect(page.locator("#opened .for"), "a purpose written never showed").to_have_text(
+        "Stitches the jib before the wind turns.", timeout=SOON_MS
+    )
+    count = page.locator("#opened .steps .count")
+    expect(count, "its plan never showed").to_have_text("plan · 1 of 2 steps")
+    ticked: Record = {"key": written["key"], "documents": [{**plan, "ticked": 2, "open": 0}]}
+    node.tell("forage", changed=[ticked])
+    expect(count, "a step ticked never showed").to_have_text("plan · 2 of 2 steps", timeout=SOON_MS)
+    node.tell("forage", gone=[str(written["key"])])
+    expect(page.locator("#opened .for"), "a forage gone left its purpose").to_have_count(
+        0, timeout=SOON_MS
+    )
+    expect(page.locator("#opened .steps"), "and its plan's row").to_have_count(0)
+
+
+def test_on_a_phone_an_opened_cell_stays_in_sight_over_an_outline_that_scrolls_to_its_ways(
+    browser: Browser, served: Served
+) -> None:
+    with visiting(browser, home(served), PHONE_SIZE) as tab:
+        tab.first(lambda page: drawn_whole(page, MARKS))
+        page = tab.page
+        opens(page, BUSIEST)
+        hung = page.locator("#opened")
+        cell, outline = mark(page, BUSIEST).bounding_box(), hung.bounding_box()
+        assert cell is not None, "the opened cell's mark isn't drawn"
+        assert outline is not None, "its outline isn't drawn"
+        assert cell["y"] + cell["height"] <= outline["y"], (
+            f"its outline, from {outline['y']} px, covers its own mark, down to "
+            f"{cell['y'] + cell['height']} px"
+        )
+        room = PHONE_SIZE[1] - FOOT_ROOM
+        assert outline["y"] + outline["height"] <= room, (
+            f"its outline runs to {outline['y'] + outline['height']} px, under the foot's {room}"
+        )
+        ways = hung.locator(".ways a").last
+        ways.scroll_into_view_if_needed()
+        reached = ways.bounding_box()
+        assert reached is not None, "its last way out isn't drawn"
+        assert reached["y"] + reached["height"] <= room, "its ways out can't be scrolled to"
+
+
 def test_a_row_inside_an_opened_cell_leads_to_its_cell(page: Page) -> None:
     opens(page, NEEDS)
     page.locator("#opened a.kid").first.click()
@@ -1143,7 +1319,8 @@ def test_tab_from_the_map_reaches_an_opened_cells_rows_and_ways_before_the_foot(
 ) -> None:
     opens(page, NEEDS)
     page.locator("#web").focus()
-    # Its maker's row, its tie's and its place's, then its three ways out, then the foot.
+    # Its maker's row, its tie's and its place's, then its three ways out, then the foot: what
+    # it is for and its plan's row are words and a drawing, which lead nowhere, so no stop.
     reached = tabbed(page, 7)
     assert reached == ["kid", "kid", "kid", "a", "a", "a", "needs"], f"Tab stopped at {reached}"
 
@@ -1543,6 +1720,9 @@ def test_a_row_opens_in_place_to_what_its_cell_opens_to_on_the_map_and_shuts_aga
         for each in held.locator(".kid").all()
     ]
     assert drawn == [each[:2] for each in on_the_map["rows"]], f"the row opened to {drawn}"
+    expect(held.locator(":scope > .for"), "the row didn't say what its cell is for").to_have_text(
+        on_the_map["purpose"]
+    )
     assert " ".join(held.locator(".fact").inner_text().split()) == on_the_map["facts"]
     expect(held.locator(".ways a"), "the row opened with no ways out").to_have_count(len(OUT))
     assert rows(page) == OUTLINE, "opening a row moved the rows round it"
@@ -2198,7 +2378,8 @@ def test_a_thousand_cells_are_laid_out_in_slices_and_drawn_within_their_bound(
 
 # Words a record may hold that would be markup were they written as it: a title that is a
 # tag and a picture, a question with a handler in it, a folder with a tag, and a machine
-# named as a tag, which the foot and the outline both say.
+# named as a tag, which the foot and the outline both say. A forage's are its quest's, so
+# the same words are told as a purpose and a plan's title, with a kind that is a tag.
 MARKUP_TITLE = "<b>Hull</b><img src=x>"
 MARKUP_ASKS = '<u onmouseover="x">Which</u> & "what"?'
 MARKUP_MACHINE = "<b>wren</b>"
@@ -2213,6 +2394,9 @@ def test_a_records_words_are_drawn_as_words_and_never_as_markup(page: Page, node
         "cwd": "/home/tester/<u>src</u>",
     }
     node.tell("cell", changed=[named])
+    kept: Record = {"id": "PLAN-1", "kind": "<u>plan</u>", "title": MARKUP_TITLE, "ticked": 1}
+    quest: Record = {"key": f"forage:{NEEDS}", "purpose": MARKUP_ASKS, "documents": [kept]}
+    node.tell("forage", changed=[quest])
     down: Record = {"key": "machine:wren", "name": MARKUP_MACHINE, "state": "down"}
     node.tell("machine", changed=[down])
     expect(mark(page, NEEDS), "the title never reached its mark").to_have_attribute(
@@ -2229,6 +2413,10 @@ def test_a_records_words_are_drawn_as_words_and_never_as_markup(page: Page, node
     assert read["name"] == MARKUP_TITLE, f"the opened cell was named {read['name']}"
     assert read["says"] == MARKUP_ASKS, f"the opened cell said {read['says']}"
     assert read["rows"][-1][1] == "~/<u>src</u>", f"its folder read {read['rows'][-1]}"
+    assert read["purpose"] == MARKUP_ASKS, f"what it is for read {read['purpose']}"
+    assert read["rows"][0][:2] == [MARKUP_TITLE, "<u>plan</u> · 1 of 1 step"], (
+        f"its plan read {read['rows'][0]}"
+    )
     outlined(page)
     needs, machine = said_of(row(page, f"c:{NEEDS}")), said_of(row(page, f"m:{MARKUP_MACHINE}"))
     assert needs.startswith(f"{MARKUP_TITLE} {MARKUP_ASKS}"), f"the cell's row read {needs}"
@@ -2466,15 +2654,22 @@ def test_the_map_at_rest_passes_the_skills_page_checks_and_its_walk(
         passes_the_skills_checks(tab, walked=True)
 
 
+# Opened, the cell that needs him says what it is for and draws a plan's bars; the busiest
+# cuts a purpose in capitals and keeps four documents, one with more steps than a strip has
+# bars, so the checks read every way a forage is drawn.
 @pytest.mark.parametrize("look", LOOKS)
 @pytest.mark.parametrize("size", SIZES)
+@pytest.mark.parametrize("cell", [NEEDS, BUSIEST])
 def test_the_map_with_a_cell_open_passes_the_skills_page_checks_and_its_walk(
-    browser: Browser, served: Served, size: tuple[int, int], look: str
+    browser: Browser, served: Served, cell: str, size: tuple[int, int], look: str
 ) -> None:
     with visiting(browser, home(served), size, look) as tab:
         tab.first(lambda page: drawn_whole(page, MARKS))
-        tab.page.keyboard.press("Enter")
-        goes_in(tab.page, NEEDS)
+        if cell == NEEDS:
+            tab.page.keyboard.press("Enter")
+            goes_in(tab.page, NEEDS)
+        else:
+            opens(tab.page, cell)
         passes_the_skills_checks(tab, walked=True)
 
 

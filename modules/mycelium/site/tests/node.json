@@ -310,6 +310,86 @@
       }
     ],
     "fed": [],
-    "forage": []
+    "forage": [
+      {
+        "key": "forage:TERN02",
+        "kind": "forage",
+        "heard": 0,
+        "cell": "TERN02",
+        "session": "01a1a877-0000-7000-8000-000000000003",
+        "machine": "kestrel",
+        "quest": "QEST-20261103-TERN02",
+        "purpose": "Mends the torn seam of the mainsail and its two patches before the boats go out in spring.",
+        "status": "active",
+        "documents": [
+          {
+            "id": "PLAN-20261103-SEAM",
+            "kind": "plan",
+            "title": "Mend the Seam",
+            "stage": "build",
+            "ticked": 7,
+            "open": 5
+          }
+        ],
+        "lineage": { "started_by": "SKIFF1", "started_by_from": "book", "parent": null }
+      },
+      {
+        "key": "forage:SKIFF1",
+        "kind": "forage",
+        "heard": 0,
+        "cell": "SKIFF1",
+        "session": "01a1a877-0000-7000-8000-000000000001",
+        "machine": "kestrel",
+        "quest": "QEST-20261101-SKIFF1",
+        "purpose": "Their keeper said at 09:15: \"RIG THE SKIFF FOR THE SEASON BEFORE THE FIRST TIDE.\nSTEP THE MAST, THEN BEND ON THE SAILS, THEN REEVE EVERY SHEET AND HALYARD.\nDO NOT LAUNCH HER UNTIL THE RIG HAS STOOD A NIGHT, AND SAY WHEN SHE IS READY.\"",
+        "status": "active",
+        "documents": [
+          {
+            "id": "REPT-20261101-STOOD",
+            "kind": "report",
+            "title": "Where the Rig Stood",
+            "stage": "concluded",
+            "ticked": 1,
+            "open": 0
+          },
+          {
+            "id": "PLAN-20261101-MAST",
+            "kind": "plan",
+            "title": "Step the Mast",
+            "stage": "build",
+            "ticked": 19,
+            "open": 0
+          },
+          {
+            "id": "RSCH-20261101-HEMP",
+            "kind": "research",
+            "title": "Hemp or Manila",
+            "stage": "think"
+          },
+          {
+            "id": "PLAN-20261101-BEND",
+            "kind": "plan",
+            "title": "Bend On the Sails and Reeve Every Sheet",
+            "stage": "draft",
+            "ticked": 3,
+            "open": 21
+          }
+        ],
+        "lineage": { "started_by": null, "parent": null }
+      },
+      {
+        "key": "forage:TERN03",
+        "kind": "forage",
+        "heard": 0,
+        "cell": "TERN03",
+        "session": "01a1a877-0000-7000-8000-000000000004",
+        "machine": "kestrel",
+        "quest": "QEST-20261104-TERN03",
+        "purpose": null,
+        "status": "active",
+        "documents": [],
+        "lineage": { "started_by": "TERN01", "started_by_from": "book", "parent": null }
+      }
+    ]
   }
 }
