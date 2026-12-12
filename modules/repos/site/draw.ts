@@ -3,8 +3,9 @@
 // changes, its trees and its checkouts, a tree to the cells at work in it, each with a quiet
 // line of facts and, on the one open deepest, the ways out of it. The marks are marks.ts's and
 // which rows are active, and what each says, outline.ts's; how words go into markup is
-// words.ts's. The cursor is never in the markup: page.ts marks it on the rows drawn, so moving
-// it draws nothing.
+// words.ts's. The cursor is never in the markup: the kit's walk marks it on the rows drawn
+// (walk.ts and outline.ts there, whose openings say what markup they read), so moving it
+// draws nothing.
 
 import { cellLink } from "../../local-sites/kit/cell.ts";
 import type { Homes } from "./homes.ts";
