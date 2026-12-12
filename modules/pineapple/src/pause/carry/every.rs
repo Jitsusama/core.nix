@@ -148,7 +148,7 @@ use super::super::beyond::{Fell, HELD};
 use super::super::both;
 use super::super::later::{self, Asked, Unasked};
 use super::super::reach::{self, Reached};
-use super::super::{AT_ONCE, PAUSED, Runs, Took, held_now, one_line, unstarted};
+use super::super::{AT_ONCE, PAUSED, Runs, Took, held_now, unstarted};
 use super::node::{self, Act, Answer};
 use super::note::Note;
 use super::unsure;
@@ -182,18 +182,15 @@ pub(super) struct Slow {
 }
 
 /// A give of the stop kept under `name` that the press's road tried
-/// at the machine `one`, and why it `failed` where it did, said with
-/// the realm it was asked in: the road asks a machine once in each
+/// at the machine `one`, and why it `failed` where it did, with the
+/// realm it was asked in: the road asks a machine once in each
 /// realm, and one that took the stop in one may fail it in another,
 /// which a line naming the machine alone wouldn't tell apart.
 fn tried(name: &str, one: &Reached, failed: Option<String>) -> Carried {
-    let failed = failed.map(|why| match &one.realm {
-        Some(realm) => format!("in {}: {why}", one_line(realm, " ")),
-        None => why,
-    });
     Carried {
         name: name.to_owned(),
         machine: one.machine.clone(),
+        realm: one.realm.clone(),
         gift: Gift::Stop,
         failed,
         by_hand: None,
