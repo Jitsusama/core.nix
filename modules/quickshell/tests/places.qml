@@ -1857,16 +1857,31 @@ QtObject {
                 SessionLines.wantRung(undefined, stamped.since) === undefined],
             [true, { since: stamped.since, kind: "question", answer: false }, "bell.oga", true]);
         // What the presence says of one thing a session asks: of the first,
-        // what it leads with, as ever; of one beside it, the one it lists
-        // with that stamp and kind, and its kind and stamp alone where the
-        // presence lists none such, so the bell's line names the thing rung
-        // for and never the first's kind.
+        // what it leads with where that bears the thing's stamp; of one
+        // beside it, the one it lists as his with that stamp and kind; and
+        // the thing's own kind and stamp alone where the presence says no
+        // such, so the bell's line names the thing rung for, never the
+        // first's kind nor no kind at all. The daemon's record rang with
+        // the presence read here a pace behind it, and the line said
+        // "(a want)" for a question (his desktop, 18 of 443 ring lines
+        // from 4 to 12 December).
         const look = { beside: true, wants: "approval", since: "2026-12-12T01:26:11.000Z" };
         const listed = { kind: "approval", since: look.since, said: "Look: The tide table",
             forPerson: true };
         const presence = { wants: stamped, wanting: [stamped,
             { kind: "approval", since: stamped.since }, { kind: "question", since: look.since },
-            listed] };
+            { kind: "approval", since: look.since, answer: true }, listed] };
+        const ahead = { wants: "approval", since: look.since };
+        expect("what a presence a pace behind says of the first isn't taken for it",
+            [SessionLines.wantStood(presence, ahead),
+                SessionLines.wantStood({ wants: { kind: "question" } }, ahead),
+                SessionLines.wantStood(undefined, ahead),
+                SessionLines.wantStood(presence, { since: look.since }) === stamped,
+                SessionLines.wantSounded("rung", "a/b", SessionLines.wantRung(
+                    SessionLines.wantStood(undefined, ahead), ahead.since), 80)],
+            [{ kind: "approval", since: look.since }, { kind: "approval", since: look.since },
+                { kind: "approval", since: look.since }, true,
+                "sessions: rang the want bell for \"a/b\" (approval)"]);
         expect("what a presence says of a thing asked is said of that very thing",
             [SessionLines.wantStood(presence, { wants: "question", since: stamped.since })
                 === stamped,
@@ -1874,7 +1889,7 @@ QtObject {
                 SessionLines.wantStood({ wants: stamped }, look),
                 SessionLines.wantStood({ wants: stamped, wanting: "look" }, look),
                 SessionLines.wantStood(undefined, look),
-                SessionLines.wantStood(undefined, { wants: "question" }) === undefined,
+                SessionLines.wantStood(undefined, {}) === undefined,
                 SessionLines.wantSounded("rung", "a/b", SessionLines.wantRung(
                     SessionLines.wantStood({ wants: stamped }, look), look.since), 80)],
             [true, true, { kind: "approval", since: look.since },
