@@ -294,6 +294,28 @@ fn a_burn_is_judged_on_minutes_whose_turns_were_let_go() {
     );
 }
 
+// What was kept of minutes whose turns went is read by the span asked
+// for, as the turns are: an hour read again as it moves takes no minute
+// from before it or after.
+#[test]
+fn the_minutes_kept_of_turns_let_go_are_read_within_the_span_asked_for() {
+    let history = ordinary();
+    let gone = crate::aged::let_go(&history, NOW).unwrap();
+    assert!(gone > 2000, "only {gone} of seven weeks' turns were let go");
+    let nine = (NOW / DAY).floor() * DAY - 20.0 * DAY + 9.0 * HOUR;
+    let read: Vec<i64> = minutes(&history, nine, nine + HOUR)
+        .unwrap()
+        .into_keys()
+        .collect();
+    let first = crate::time::minute_of(nine);
+    assert_eq!(
+        read,
+        (0..6).map(|ten| first + ten * 10).collect::<Vec<_>>(),
+        "an hour of twenty days back, a dollar every ten minutes, read other minutes \
+         than its own six from those kept"
+    );
+}
+
 // A burn is something to look at, never to be told: the caps say when
 // spending fast is about to cost access.
 #[test]
