@@ -1030,6 +1030,8 @@ areas sharing one would hide one from a reader:
   line of the person's carry of a session whose hold somebody
   attends says nothing of who attends it, and that of one whose
   hold nobody attends keeps the word, as a seat's own carry's does.
+  `nobody_attends/desk.rs` holds the same two as the person's own
+  login asks the carry at a machine where a person works.
 - `secret.rs`: a secret's value handed to a node. A room takes one
   only from the end of its link with the machine its record says made
   it, refuses one past a bound in fixed words, and, having no place

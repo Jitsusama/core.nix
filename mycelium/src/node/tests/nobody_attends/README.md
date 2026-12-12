@@ -21,3 +21,9 @@ each a module of it:
   where the book keeps that hold's start as one nobody attends.
   The same two of a session in a hold of its own, which its node
   reads off the session's own process and no record of seats.
+- `desk.rs`: no such place, but a rig the file above had none of:
+  the person's carry asked by the person's own login at a machine
+  where a person works, whose node launches no session and keeps no
+  record of seats. Its line keeps the word where the book keeps the
+  start of the session's hold as one nobody attends, and says
+  nothing where somebody attends it.
