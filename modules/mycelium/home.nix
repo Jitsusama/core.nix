@@ -179,8 +179,10 @@ let
   # mycelium it names for its nodes (`nodeFrom`), held to core's own
   # where a node is named ahead of core. The kit's command is built
   # from the mycelium core holds, which says no date of its own, so
-  # the node's stands for it: a kit's date may be earlier than its
-  # command's sources and is never later. The node's date moves only
+  # the node's stands for it: that share of a kit's date may be
+  # earlier than its command's sources and is never later, and what
+  # the machine says of its own inputs is the machine's word, held
+  # to nothing here. The node's date moves only
   # when a node is named, which starts the node again anyway. Core's
   # own commit alone is never said: it moves at every pin of core,
   # whatever the commit touched, and written into the kit it moves
@@ -798,9 +800,11 @@ in
         the mycelium the machine names for its nodes (`nodeFrom`), or
         core's own where that is the earlier, in the file `made` at its
         root, which the node reads and says in its machine's record,
-        so work that weighs kits goes where the newest stands. A kit's
-        date may so be earlier than the sources its command is built
-        from, and is never later. Null,
+        so work that weighs kits goes where the newest stands. The
+        node's share of a kit's date may so be earlier than the
+        sources its command is built from, and is never later; this
+        option's share is the machine's own word, held to nothing
+        here. Null,
         the default, leaves the node's date alone. A count from
         before 2020 began is taken as no date, as an input with edits
         says 0 or 1, and where neither counts the kit says none. A
