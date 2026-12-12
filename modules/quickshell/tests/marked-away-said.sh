@@ -3,7 +3,8 @@
 # reads what it left in its log of each press on the Marked Away row,
 # which is all the journal tells of one: a line for each press the door
 # answered, with what it exited with and its own line, in the order the
-# cases press, and none for the press made while one was being asked. The
+# cases press, one for the press whose program couldn't be started, and
+# none for the press made while one was being asked. The
 # test's own cases read what the row and its drawer say; a press whose
 # door refused changes nothing else, so only its line tells afterwards
 # why the mark still stood.
@@ -25,6 +26,7 @@ if ! diff said - << LINES; then
 $ended 1: nothing was marked: nobody is there
 launcher: said back at the desk: marked here at 2026-12-12T21:00:00.000Z
 $ended 2: back takes nothing after it
+$ended -1: couldn't be started
 $ended 3: this is a cloud machine: press it there
 LINES
   echo "FAIL said the press's lines above marked <, meant those marked >, in that order" >&2

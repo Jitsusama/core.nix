@@ -15,8 +15,9 @@
 // one is there, and only there: the cases press it over doors stood in,
 // one that refuses, one that marks him back, one asked wrongly and one on
 // a machine that keeps no mark, and hold what the row and its drawer say
-// through each, that a press being asked offers no second, and that a
-// machine that keeps no mark is offered none again. What the journal
+// through each, that a press being asked offers no second, that one whose
+// program can't be started ends as a fault, and that a machine that keeps
+// no mark is offered none again. What the journal
 // holds of each press is read by tests/marked-away-said.sh. It exits 0
 // once every case holds, and otherwise 1, saying which didn't.
 import qs
@@ -143,16 +144,19 @@ ShellRoot {
             Expect.fail(Expect.thrown(error));
         }
     }
+    // Taken up once the event that told of the change is over, when
+    // everything the piece says of it has been made again: inside it the
+    // row's acts may still be those of a moment before.
     Connections {
         target: piece
         function onLookedChanged() {
-            root.turn();
+            Qt.callLater(root.turn);
         }
         function onAskingChanged() {
-            root.turn();
+            Qt.callLater(root.turn);
         }
         function onPressChanged() {
-            root.turn();
+            Qt.callLater(root.turn);
         }
     }
 
@@ -237,22 +241,32 @@ ShellRoot {
     }
 
     function faults() {
+        const ours = "The press went wrong by the launcher's own fault, which its journal "
+            + `names. ${usual} Still on: the press didn't take it off.`;
         press(door(true, 2, "back takes nothing after it"), () => {
             Expect.same("a press asked wrongly says the fault is the launcher's, then the "
-                + "usual way, and never the line a fault left", told(),
-                [[act], still, "The press went wrong by the launcher's own fault, which its "
-                    + `journal names. ${usual} Still on: the press didn't take it off.`]);
-            const cloud = "this is a cloud machine: press it there";
-            press(door(true, 3, cloud), () => {
-                Expect.same("a machine that keeps no mark says so in the door's words and "
-                    + "is offered no press again, through the next mark too",
-                    [told(), marked(false, 0, answers)[0], marked(true, 0, answers)[0], told()],
-                    [[[], still, "This is a cloud machine: press it there. Still on: the "
-                        + "press didn't take it off."], false, true,
-                        [[], "no bell rings and no message knocks, but for your safe word",
-                            `${usual} ${holding}`]]);
-                Qt.callLater(Qt.exit, 0);
+                + "usual way, and never the line a fault left", told(), [[act], still, ours]);
+            // A program that isn't there ends no stream and tells no exit,
+            // so a press that waited on those was asked for ever.
+            press({ there: [], says: ["/stood/no-such/say-back", "door"] }, () => {
+                Expect.same("a press whose program can't be started is a fault of the "
+                    + "launcher's too, and is offered again", told(), [[act], still, ours]);
+                keepsNone();
             });
+        });
+    }
+
+    function keepsNone() {
+        const cloud = "this is a cloud machine: press it there";
+        press(door(true, 3, cloud), () => {
+            Expect.same("a machine that keeps no mark says so in the door's words and is "
+                + "offered no press again, through the next mark too",
+                [told(), marked(false, 0, answers)[0], marked(true, 0, answers)[0], told()],
+                [[[], still, "This is a cloud machine: press it there. Still on: the press "
+                    + "didn't take it off."], false, true,
+                    [[], "no bell rings and no message knocks, but for your safe word",
+                        `${usual} ${holding}`]]);
+            Qt.callLater(Qt.exit, 0);
         });
     }
 
