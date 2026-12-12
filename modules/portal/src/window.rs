@@ -14224,8 +14224,13 @@ mod tests {
             ctrl_v(&mut opened, kind);
         }
         let asked: Vec<clipboard::Ask> = opened.copied.try_iter().collect();
-        let (with, address) = ("reads-it", "GATE01".to_owned());
-        assert_eq!(asked, [clipboard::Ask { with, address }]);
+        let (with, address, times) = ("reads-it", "GATE01".to_owned(), 1);
+        let ask = clipboard::Ask {
+            with,
+            address,
+            times,
+        };
+        assert_eq!(asked, [ask]);
         assert_eq!(opened.window.modes.note, None, "a key taken said something");
         // Through ssh, or on no desk, there is none to read and the
         // key is the cell's, as it is over a cell on this machine.
@@ -14282,7 +14287,7 @@ mod tests {
         // A picture that didn't reach the cell's machine says why,
         // in the words of the thread that carried it, and what
         // could be done is a part a row this narrow leaves out.
-        let (afar, again) = ("the picture wasn't taken in 15 s", "Ctrl+V sends it again");
+        let (afar, again) = ("the picture wasn't taken in 33 s", "Ctrl+V sends it again");
         held_for(&mut opened, "GATE01", Err(format!("{afar}; {again}")));
         notes(&opened, &["nothing pasted", afar, again]);
         assert_eq!(
@@ -14400,6 +14405,77 @@ mod tests {
             &opened,
             &["nothing pasted", "GATE01 is no longer the cell shown"],
         );
+        runs(&mut opened, "q");
+        back_at_the_gate(&mut opened, ":q");
+        opened.gives();
+        opened.type_in("kept");
+        opened.press(KeyCode::Enter, KeyModifiers::NONE);
+        opened.until("got [kept]");
+    }
+
+    /// How often each read asked of the clipboard since the last
+    /// look wants its words, each asked for the gate by the desk's
+    /// reader.
+    fn put(opened: &Opened) -> Vec<u32> {
+        let asked = opened.copied.try_iter();
+        let times = asked.map(|ask| {
+            assert_eq!((ask.with, &*ask.address), ("reads-it", "GATE01"), "asked");
+            ask.times
+        });
+        times.collect()
+    }
+
+    #[test]
+    fn p_puts_what_is_copied_into_a_cell_on_this_machine_and_normal_is_never_left() {
+        let mut opened = opened("echo ready; read -r a; echo got [$a]; sleep 30");
+        opened.until("ready");
+        // A desk with a clipboard, and a cell nothing says runs on
+        // another machine: Ctrl+V would be the cell's own key.
+        opened.window.clipboard.with = Some("reads-it");
+        opened.type_in("p");
+        assert_eq!(put(&opened), [1], "p asked the clipboard");
+        // A count before it puts that often.
+        opened.type_in("3p");
+        opened.type_in("2P");
+        assert_eq!(put(&opened), [3, 2], "a count's puts");
+        assert_eq!(opened.window.modes.note, None, "a put said something");
+        // Over a selection it is a change, which is said and puts
+        // nothing.
+        opened.type_in("vp");
+        assert_eq!(put(&opened), [0; 0], "a put over a selection");
+        notes(&opened, &["E21: Cannot make changes, 'modifiable' is off"]);
+        // What the clipboard held reaches the cell as a paste.
+        let words = clipboard::Held::Words("one \u{1b}two\n".to_owned());
+        held_for(&mut opened, "GATE01", Ok(words));
+        opened.until("got [one two]");
+        assert_eq!(opened.window.modes.mode, Mode::Normal, "a put left normal");
+    }
+
+    #[test]
+    fn p_says_why_where_nothing_can_be_put() {
+        let cell = "echo the gate; read -r a; echo got [$a]; sleep 30";
+        let mut opened = recorded_by(cell, "echo all said in $1; sleep 30");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // Through ssh, or on no desk, there is no clipboard to read.
+        opened.window.clipboard.with = None;
+        opened.type_in("p");
+        let unread = "the portal reads no clipboard where it runs";
+        notes(&opened, &["nothing pasted", unread]);
+        // A thread that has gone reads nothing.
+        opened.window.clipboard.with = Some("reads-it");
+        let (gone, _) = mpsc::channel();
+        let asks = std::mem::replace(&mut opened.window.clipboard.asks, gone);
+        opened.type_in("P");
+        let gone = "the thread that reads the clipboard has gone";
+        notes(&opened, &["nothing pasted", gone]);
+        opened.window.clipboard.asks = asks;
+        // A record is a page nothing changes: his editor's words
+        // for a put there, and the clipboard isn't read.
+        records(&mut opened);
+        opened.type_in("p");
+        notes(&opened, &["E21: Cannot make changes, 'modifiable' is off"]);
+        assert_eq!(put(&opened), [0; 0], "a put was asked where none can go");
+        // None of it reached the cell, which still waits on a line.
         runs(&mut opened, "q");
         back_at_the_gate(&mut opened, ":q");
         opened.gives();
