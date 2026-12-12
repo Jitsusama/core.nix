@@ -1,12 +1,33 @@
 //! What the journal is told of a start and of a pass: a start once its
-//! walk is done, the first pass to work after it, always, and any pass
+//! walk has ended, the first pass to work after it, always, and any pass
 //! that ran past the busiest wait. A start walks every log before its
 //! first pass, and a daemon that keeps the history says nothing of itself
 //! until that pass has written the status, so whoever reads a start has
 //! only the journal to say when it was done and what it cost.
 
-use super::{BUSIEST, Mark, Steps, Used, ended, pass_line, start_line, timed};
+use super::{
+    BUSIEST, Mark, Steps, Used, ended, lock, pass_line, start_line, timed, turned, walked,
+};
+use crate::config::Config;
+use crate::history::History;
+use crate::ingest::Walks;
 use std::time::{Duration, Instant};
+
+/// A config whose state and runtime folders are under `dir`, with no log,
+/// run or quest to find.
+fn config(dir: &std::path::Path) -> Config {
+    serde_json::from_value(serde_json::json!({
+        "sessions": dir.join("sessions"), "runs": dir.join("runs"),
+        "registry": dir.join("registry"), "quests": dir.join("quests"),
+        "state": dir, "runtime": dir.join("runtime"),
+    }))
+    .unwrap()
+}
+
+/// The names of the steps `steps` has ended, in order.
+fn named(steps: &Steps) -> Vec<&'static str> {
+    steps.spent.iter().map(|step| step.name).collect()
+}
 
 /// What a pass's steps are said to have cost, as `Steps::said` would.
 fn steps() -> String {
@@ -37,20 +58,26 @@ fn mark(from: Instant, secs: u64, megabytes: u64) -> Mark {
 
 /// A start that waited a second for its turn and walked the logs for 36,
 /// reading 900 MB as it walked.
-fn walked(began: Instant) -> Steps {
+fn spent_walking(began: Instant) -> Steps {
     let mut start = Steps::begun_at(mark(began, 0, 0));
     start.ended_at("turn", mark(began, 1, 0));
     start.ended_at("walk", mark(began, 37, 900));
     start
 }
 
-// A start says what it took once its walk is done, before any pass: its
-// length to its last step, and each step's cost. A start stopped in its
-// first pass has then still said what its walk read.
+// A start says what it took once its walk has ended, before any pass:
+// its length to its last step, and each step's cost. A start stopped in
+// its first pass has then still said what its walk read. The line is the
+// start's to its last step however long ago that was, so this start
+// ended a minute and more before it is said, and nothing is said of that
+// minute.
 #[test]
-fn a_start_says_what_it_took_once_its_walk_is_done() {
+fn a_start_says_what_it_took_once_its_walk_has_ended() {
+    let began = Instant::now()
+        .checked_sub(Duration::from_secs(100))
+        .expect("a machine up a hundred seconds");
     assert_eq!(
-        start_line(&walked(Instant::now())),
+        start_line(&spent_walking(began)),
         "the start took 37.0 s before any pass: turn 1.0 s, 0 MB read; \
          walk 36.0 s, 900 MB read",
         "a start's line isn't its length and its steps as spent"
@@ -134,7 +161,7 @@ fn a_first_pass_past_the_busiest_wait_says_both() {
 #[test]
 fn a_first_pass_is_timed_from_the_start_and_says_what_lay_between() {
     let began = Instant::now();
-    let start = walked(began);
+    let start = spent_walking(began);
     let mut steps = Steps::begun_at(mark(began, 39, 950));
     steps.ended_at("logs", mark(began, 40, 960));
     steps.ended_at("cleared", mark(began, 42, 960));
@@ -173,7 +200,6 @@ fn the_first_is_the_first_pass_to_work_and_takes_the_start_once() {
     let mut kept: Option<(&str, Instant, Instant)> = None;
     let mut steps = Steps::begun();
     let busy = || Err("the history was busy".to_owned());
-    let named = |steps: &Steps| -> Vec<&str> { steps.spent.iter().map(|step| step.name).collect() };
     let failed = ended(busy(), &mut steps, &mut kept, &mut start);
     assert!(failed.is_none(), "a pass that failed was called the first");
     assert!(
@@ -220,5 +246,87 @@ fn the_first_is_the_first_pass_to_work_and_takes_the_start_once() {
         shown(&kept),
         Some("again"),
         "a pass that failed let go of what the pass before it showed"
+    );
+}
+
+// A start's walk ends as its step `walk`, after the steps before it, and
+// only then is the start's line told, once: the line names the walk as
+// its last step, so one told before the walk had ended would not. The
+// machine here keeps no log, and the walk that read nothing is told as
+// any other.
+#[test]
+fn a_start_s_line_is_told_once_after_its_walk_has_ended() {
+    let dir = tempfile::tempdir().unwrap();
+    let config = config(dir.path());
+    let history = History::memory();
+    let mut start = Steps::begun();
+    start.ended("turn");
+    start.ended("setup");
+    let mut told: Vec<String> = Vec::new();
+    let start = walked(
+        (&history, &config, None),
+        &mut Walks::default(),
+        start,
+        |line| told.push(line.to_owned()),
+    );
+    assert_eq!(
+        named(&start),
+        ["turn", "setup", "walk"],
+        "a start's walk didn't end as its last step"
+    );
+    let [line] = told.as_slice() else {
+        panic!("a start's line was told {} times, not once", told.len());
+    };
+    let (opening, steps) = line.split_once(" s before any pass: ").unwrap_or_default();
+    let said: Vec<&str> = steps
+        .split("; ")
+        .filter_map(|step| step.split(' ').next())
+        .collect();
+    assert!(
+        opening.starts_with("the start took "),
+        "what was told isn't a start's line: {line}"
+    );
+    assert_eq!(
+        said,
+        ["turn", "setup", "walk"],
+        "a start's line was told before its walk had ended: {line}"
+    );
+}
+
+// A start that waits for the history's lock, as one beside a reader
+// does, charges that wait to its step `turn`, and the opening of the
+// history, which here waits on nothing, to `history`: so a slow start's
+// line says which of the two it waited in.
+#[test]
+fn a_start_s_wait_for_the_lock_is_its_turn_and_not_its_history() {
+    let dir = tempfile::tempdir().unwrap();
+    let config = config(dir.path());
+    let held = lock(dir.path()).unwrap();
+    let letting_go = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(1500));
+        drop(held);
+    });
+    let mut start = Steps::begun();
+    let had = turned(&config, &mut start);
+    letting_go.join().unwrap();
+    assert!(
+        had.is_ok(),
+        "a start didn't have the history once its lock was let go: {:?}",
+        had.err()
+    );
+    let spent: Vec<(&str, Duration)> = start
+        .spent
+        .iter()
+        .map(|step| (step.name, step.took))
+        .collect();
+    let [("turn", turn), ("history", history)] = spent.as_slice() else {
+        panic!(
+            "a start's turn ended the steps {:?}, not turn then history",
+            named(&start)
+        );
+    };
+    assert!(
+        *turn >= Duration::from_secs(1) && history < turn,
+        "the wait for the lock wasn't charged to the turn: turn {turn:?}, history {history:?}"
     );
 }
