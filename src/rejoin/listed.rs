@@ -10,7 +10,6 @@ use std::time::Duration;
 use serde_json::Value;
 use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _};
 
-use super::windows::FOLLOWED_AFTER_PART;
 use super::{Carried, Led, Still, Target, carried, kept_alive, listed_no_more, still};
 use crate::hold;
 use crate::record::{Session, State};
@@ -138,7 +137,7 @@ pub(super) type Says = tokio::io::Lines<tokio::io::BufReader<tokio::net::unix::O
 
 /// A watch that began ([`watch_of`]): what it says, the half its ask
 /// was written to, and the account its far end runs as.
-pub(super) type Watching = (Says, tokio::net::unix::OwnedWriteHalf, Option<u32>);
+type Watching = (Says, tokio::net::unix::OwnedWriteHalf, Option<u32>);
 
 /// Asks the node at `node` for a watch of its sessions: what it says
 /// from then on, with the half the ask was written to and the
@@ -186,7 +185,7 @@ pub(super) async fn watch_of(node: &Path) -> Result<Watching, Watched> {
 /// is listed there. Each time what the node says leaves `seat` a
 /// session of another id than it was, `sees` is told that session:
 /// the one a join goes by from then on.
-pub(super) async fn watched(
+async fn watched(
     node: &Path,
     on: &str,
     target: &Target,
@@ -242,9 +241,33 @@ pub(super) async fn watched(
 /// what it saw as a window opens.
 pub(super) fn keeps_none_yet(_: &Seat) {}
 
+/// How long a session this machine's node lists no more has to be
+/// listed again before a join that waits for a window takes it to
+/// have ended, where no carry is said to take it elsewhere: ten
+/// minutes. A node lists a session no more once it has ended, while
+/// its machine's node is replaced under it, and while a carry takes
+/// it to another machine, whose node lists it only once its trees
+/// have arrived and it has been taken up there, minutes on. An idle
+/// join kept ten minutes after a session truly ended costs nothing
+/// its person feels; a hold ended under a session that still runs is
+/// the one way left to it gone, which they do.
+pub const LEFT_AFTER: Duration = Duration::from_secs(600);
+
+/// The part of that wait a session must stand listed on another
+/// machine, and none in its hold, before a join that waits follows
+/// it there: a three-hundredth, two seconds of the ten minutes. A
+/// node says each session's change by itself, so one that lists a
+/// session elsewhere may come a moment before one that lists it in
+/// its hold again, as where a carry started its arrival and failed
+/// after; whatever is said inside that time is read first. It runs
+/// from when the session was first listed so: a later change of it
+/// there that leaves its title and the words that join it as they
+/// were begins nothing again.
+pub(super) const FOLLOWED_AFTER_PART: u32 = 300;
+
 /// What one watch keeps of the hold it watches.
 #[derive(Default)]
-pub(super) struct Listed {
+struct Listed {
     /// The ids of the sessions the node lists in the hold now.
     here: Vec<String>,
     /// Once it lists none there, when the last is taken to have left.
@@ -446,18 +469,14 @@ impl Seat {
 /// `--` are then the node's own, by which it reaches that machine.
 /// The program the words name first is not taken: a hold that
 /// follows goes on running its own ([`Over::follows`](super::Over::follows)).
-pub(super) fn joins_on(words: &[String], on: &str, held: &str) -> bool {
+fn joins_on(words: &[String], on: &str, held: &str) -> bool {
     reaching(words, on, held).is_some()
 }
 
 /// The words after the `--` of `words`, which a join runs here to
 /// reach the machine `on`, where `words` are a join of the session
 /// held as `held` there ([`joins_on`]); none where they are not.
-pub(super) fn reaching<'words>(
-    words: &'words [String],
-    on: &str,
-    held: &str,
-) -> Option<&'words [String]> {
+fn reaching<'words>(words: &'words [String], on: &str, held: &str) -> Option<&'words [String]> {
     let joins = words.iter().position(|word| word == "attach")?;
     let after = words.get(joins + 1..)?;
     let named = matches!(

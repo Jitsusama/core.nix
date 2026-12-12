@@ -11,7 +11,7 @@ use std::time::Duration;
 use notify::Watcher as _;
 use tokio::sync::mpsc;
 
-use super::{KEPT_MOST, Moved, Seat, Still, Target, Watched, still, watch_of};
+use super::{Moved, Seat, Still, Target, Watched, still, watch_of};
 use crate::hold;
 use crate::record::Session;
 use crate::wire::Event;
@@ -65,51 +65,15 @@ pub(super) struct Elsewhere {
     pub(super) by: Option<u32>,
 }
 
-/// How many asks in a row, each after a try that dropped, the node
-/// answers with no session running in the hold joined before a
-/// session it lists on another machine with no carry on record is
-/// followed there: two, so one listing read between a session's
-/// going and its coming back moves no window.
-pub(super) const GONE_AT: u32 = 2;
-
 /// How long a join waits for the record of the hold it is named to
 /// be written: a holder writes it once its first program has
 /// started, so a join that is that program may read before it is
 /// there, as one a holder starts again never does.
-pub(super) const RECORDED_WITHIN: Duration = Duration::from_secs(2);
+const RECORDED_WITHIN: Duration = Duration::from_secs(2);
 
-/// How long a session this machine's node lists no more has to be
-/// listed again before a join that waits for a window takes it to
-/// have ended, where no carry is said to take it elsewhere: ten
-/// minutes. A node lists a session no more once it has ended, while
-/// its machine's node is replaced under it, and while a carry takes
-/// it to another machine, whose node lists it only once its trees
-/// have arrived and it has been taken up there, minutes on. An idle
-/// join kept ten minutes after a session truly ended costs nothing
-/// its person feels; a hold ended under a session that still runs is
-/// the one way left to it gone, which they do.
-pub const LEFT_AFTER: Duration = Duration::from_secs(600);
-
-/// The part of that wait a session must stand listed on another
-/// machine, and none in its hold, before a join that waits follows
-/// it there: a three-hundredth, two seconds of the ten minutes. A
-/// node says each session's change by itself, so one that lists a
-/// session elsewhere may come a moment before one that lists it in
-/// its hold again, as where a carry started its arrival and failed
-/// after; whatever is said inside that time is read first. It runs
-/// from when the session was first listed so: a later change of it
-/// there that leaves its title and the words that join it as they
-/// were begins nothing again.
-pub(super) const FOLLOWED_AFTER_PART: u32 = 300;
-
-/// How long what a join started has to end, once hung up, before the
-/// process it started is killed.
-pub(super) const HUNG_UP_WITHIN: Duration = Duration::from_secs(2);
-
-/// What a join ends with once its own terminal has hung up, while
-/// it waits for a window, while the words it ran run, or before it
-/// tries again: as a shell says of a process a hang-up ended.
-pub(super) const HUNG_UP: i32 = 129;
+/// The most bytes a join keeps beside its hold of the session it saw
+/// there: as many as are read of it ([`hold::read_small`]).
+const KEPT_MOST: usize = 256;
 
 impl Windows {
     /// Those of the hold this process was named: the one its holder
@@ -294,7 +258,7 @@ impl Windows {
 
     /// What is told each session that a watch of this hold's
     /// join comes to see in the hold `target` names on `on`, a
-    /// window on the hold ([`watched`](super::listed::watched)): it lets go the task
+    /// window on the hold (`watched` in `listed.rs`): it lets go the task
     /// [`Self::learns`] left standing as this is made, where one
     /// is, then hands the one seen to [`keeps`] to write beside
     /// the hold, once, whatever comes of it. It borrows nothing
@@ -446,7 +410,7 @@ impl Drop for Windows {
 }
 
 /// Whether `word` is one word: something, with no space in it.
-pub(super) fn one_word(word: &str) -> bool {
+fn one_word(word: &str) -> bool {
     !word.is_empty() && !word.contains(|part: char| part.is_whitespace())
 }
 
@@ -475,7 +439,7 @@ pub(super) fn keeps(dir: &Path, id: &str, seat: &str, on: &str, held: &str) -> i
 
 /// Whether the file at `path` is named as one of the hold whose files
 /// all open with `own`, its id and a dot.
-pub(super) fn named_as(path: &Path, own: &str) -> bool {
+fn named_as(path: &Path, own: &str) -> bool {
     path.file_name()
         .and_then(|name| name.to_str())
         .is_some_and(|name| name.starts_with(own))
@@ -485,7 +449,7 @@ pub(super) fn named_as(path: &Path, own: &str) -> bool {
 /// it isn't there or can't be read. Its own words and no more: what
 /// lists the holds fills a count the record doesn't say from the
 /// marks its joins left, which is no word of its holder's.
-pub(super) fn recorded(dir: &Path, id: &str) -> Option<hold::Held> {
+fn recorded(dir: &Path, id: &str) -> Option<hold::Held> {
     hold::recorded(&dir.join(format!("{id}.json")))
 }
 
