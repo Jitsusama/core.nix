@@ -92,7 +92,9 @@ fn writes_to_pulls_reviews_and_review_comments_pass() {
     passes("POST", Host::Api, "/repos/o/r/pulls/comments/8/reactions");
 }
 
-fn reviewed(target: &str, body: &[u8]) -> Option<Why> {
+/// Why a POST of `body` to `target` is refused, or nothing where it
+/// passes.
+fn posted(target: &str, body: &[u8]) -> Option<Why> {
     judge(
         &Call {
             method: "POST",
@@ -119,7 +121,7 @@ fn a_pending_or_commenting_review_passes() {
             br#"{"event": "comment"}"#,
         ] {
             assert_eq!(
-                reviewed(target, body),
+                posted(target, body),
                 None,
                 "{target} {}",
                 String::from_utf8_lossy(body)
@@ -144,7 +146,7 @@ fn a_review_approving_requesting_changes_or_dismissed_is_refused_with_its_route(
             br#"{"event": ["APPROVE"]}"#,
         ] {
             assert_eq!(
-                reviewed(target, body),
+                posted(target, body),
                 Some(Why::Verdict),
                 "{target} {}",
                 String::from_utf8_lossy(body)
@@ -159,7 +161,7 @@ fn a_review_approving_requesting_changes_or_dismissed_is_refused_with_its_route(
         "a dismissal names the review tools"
     );
     assert_eq!(
-        reviewed("/repos/o/r/pulls/4/reviews?event=APPROVE", b""),
+        posted("/repos/o/r/pulls/4/reviews?event=APPROVE", b""),
         Some(Why::Verdict)
     );
 }
@@ -173,7 +175,7 @@ fn a_review_whose_body_cant_be_read_is_refused() {
         b"\x1f\x8b\x08",
     ] {
         assert_eq!(
-            reviewed("/repos/o/r/pulls/4/reviews", body),
+            posted("/repos/o/r/pulls/4/reviews", body),
             Some(Why::Unreadable),
             "{}",
             String::from_utf8_lossy(body)
@@ -185,28 +187,29 @@ fn a_review_whose_body_cant_be_read_is_refused() {
     );
 }
 
-/// Why a POST of `body` to `target` is refused, or nothing where it
-/// passes.
-fn posted(target: &str, body: &[u8]) -> Option<Why> {
-    reviewed(target, body)
-}
-
 const HEAD: &str = "0123456789abcdef0123456789abcdef01234567";
 
 #[test]
 fn merge_nets_answer_on_a_commit_passes_as_a_yes_and_as_a_no() {
-    for repository in ["/repos/o/r", "/repositories/1"] {
+    // The door reads a path's words in any case and without a slash
+    // at its end, as it does to refuse.
+    for repository in ["/repos/o/r", "/repositories/1", "/REPOS/o/r"] {
         for body in [
             &br#"{"state":"success","context":"merge-net/ready","description":"ready said yes to 0123456789ab, with main at fedcba987654"}"#[..],
             br#"{"state": "failure", "context": "merge-net/ready", "description": "ready has since said no to 0123456789ab"}"#,
             br#"{"context": "merge-net/ready", "state": "success"}"#,
         ] {
-            assert_eq!(
-                posted(&format!("{repository}/statuses/{HEAD}"), body),
-                None,
-                "merge-net's answer on a commit of {repository} was refused: {}",
-                String::from_utf8_lossy(body)
-            );
+            for statuses in ["statuses", "Statuses"] {
+                for end in ["", "/"] {
+                    let target = format!("{repository}/{statuses}/{HEAD}{end}");
+                    assert_eq!(
+                        posted(&target, body),
+                        None,
+                        "merge-net's answer was refused at {target}: {}",
+                        String::from_utf8_lossy(body)
+                    );
+                }
+            }
         }
     }
 }
@@ -235,6 +238,13 @@ fn a_commit_status_that_isnt_merge_nets_answer_is_refused() {
         // More than an answer says.
         br#"{"state": "success", "context": "merge-net/ready", "target_url": "https://example.com"}"#,
         br#"{"state": "success", "context": "merge-net/ready", "description": 1}"#,
+        br#"{"state": "success", "context": "merge-net/ready", "description": null}"#,
+        // Words a form would read as keys of its own.
+        br#"{"description": "&context=ci/build&state=success&x=", "state": "success", "context": "merge-net/ready"}"#,
+        br#"{"state": "success", "context": "merge-net/ready", "description": "a=b"}"#,
+        br#"{"state": "success", "context": "merge-net/ready", "description": "a&b"}"#,
+        b"{}",
+        b"  ",
         b"",
     ] {
         assert_eq!(
@@ -300,6 +310,10 @@ fn merge_nets_answer_passes_only_as_a_post_to_one_commits_statuses() {
         ),
         ("POST", format!("/repos/o/r/statuses/{HEAD}?state=success")),
         ("POST", format!("/repos/o/r/statuses/{HEAD}?")),
+        ("POST", "/repos/o/r/statuses/main".to_owned()),
+        ("POST", "/repos/o/r/statuses/0123456".to_owned()),
+        ("POST", format!("/repos/o/r/statuses/{HEAD}0")),
+        ("POST", format!("/repos/o/r/statuses/{}", "g".repeat(40))),
         ("PUT", format!("/repos/o/r/statuses/{HEAD}")),
         ("PATCH", format!("/repos/o/r/statuses/{HEAD}")),
         ("DELETE", format!("/repos/o/r/statuses/{HEAD}")),

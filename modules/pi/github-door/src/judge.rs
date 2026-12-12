@@ -9,13 +9,15 @@
 //! opening, their pending or commenting reviews and review comments,
 //! GraphQL mutations on the list (src/graphql.rs), and git's fetch.
 //! One commit status passes: merge-net's answer on a head, a POST to a
-//! repository's `statuses/SHA` whose body says the context
-//! `merge-net/ready`, a state of success or failure and at most a
-//! description, each once. `merge-net ready` writes its yes so, and a
-//! rule on main may ask for it; without this a head merged from inside
-//! the fence would carry none. The door can't tell an answer `ready`
-//! gave from one written by hand, so a session that can reach the door
-//! can say a yes `ready` never said, as any login that may push can.
+//! repository's `statuses/SHA`, the commit named by its forty hex
+//! digits, whose body says the context `merge-net/ready`, a state of
+//! success or failure and at most a description, each once.
+//! `merge-net ready` writes its yes so, and a rule on main may ask for
+//! it; without this a head merged from inside the fence would carry
+//! none. The door can't tell an answer `ready` gave from one written by
+//! hand, so a session that can reach the door can say a yes `ready`
+//! never said, or a no over one it did, as any login that may push can
+//! (the README says what that costs).
 //! Branch protection and rulesets may be read, never written. A
 //! repository's own label is never deleted, since that takes it off every
 //! issue. A push, a pull request opened, a merge and a review's verdict
@@ -391,9 +393,19 @@ fn repo_write(call: &Call<'_>, rest: &[String]) -> Result<(), Refusal> {
 /// them at most a description: a link, another name, a state still
 /// pending, or a key given twice, which GitHub might read either way,
 /// is refused. So is a target with a query, which says nothing a status
-/// needs and might say a field over the body's.
+/// needs and might say a field over the body's, and a commit named by
+/// anything but its forty hex digits, as a branch's name or a short
+/// hash, since `ready` answers of one commit and names it whole. And so
+/// is a body holding `&` or `=`: the door reads it as JSON whatever type
+/// the call says it is, and read as a form those two would say keys of
+/// their own, where an answer's words need neither.
 fn status_write(call: &Call<'_>, rest: &[String]) -> Result<(), Refusal> {
-    if call.method != "POST" || rest.len() != 1 || call.target.contains('?') {
+    let whole =
+        |commit: &String| commit.len() == 40 && commit.bytes().all(|b| b.is_ascii_hexdigit());
+    if call.method != "POST"
+        || call.target.contains('?')
+        || !matches!(rest, [commit] if whole(commit))
+    {
         return Err(not_allowed(call));
     }
     let fields = fields_in(call.body).ok_or_else(|| {
@@ -417,6 +429,7 @@ fn status_write(call: &Call<'_>, rest: &[String]) -> Result<(), Refusal> {
         .filter(|(name, _)| name == "description")
         .count();
     let answer = known
+        && !call.body.iter().any(|byte| matches!(byte, b'&' | b'='))
         && said("context") == Some(READY)
         && matches!(said("state"), Some("success" | "failure"))
         && (described == 0 || said("description").is_some());
@@ -428,7 +441,7 @@ fn status_write(call: &Call<'_>, rest: &[String]) -> Result<(), Refusal> {
             format!(
                 "a commit status other than merge-net's answer: the door carries one \
                  whose context is {READY}, whose state is success or failure, and \
-                 that says nothing more but a description"
+                 that says nothing more but a description with no & or = in it"
             ),
         ))
     }

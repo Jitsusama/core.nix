@@ -461,6 +461,11 @@ fn merge_nets_answer_reaches_github_and_another_status_never_does() {
         "GitHub saw something other than the one answer: {seen:?}"
     );
     assert_eq!(
+        (seen[0].method.as_str(), seen[0].target.as_str()),
+        ("POST", path.as_str()),
+        "the answer reached GitHub by another method or at another path"
+    );
+    assert_eq!(
         seen[0].body,
         yes.as_bytes(),
         "the answer reached GitHub changed"
@@ -469,6 +474,13 @@ fn merge_nets_answer_reaches_github_and_another_status_never_does() {
     assert!(
         journal.contains("refused why=not-allowed "),
         "the journal doesn't say the other status was refused: {journal}"
+    );
+    assert!(
+        journal.lines().any(|line| line.contains("passed ")
+            && line.contains(&path)
+            && line.contains("status=200")),
+        "the journal doesn't name the repository and the commit the answer was written on: \
+         {journal}"
     );
 }
 
