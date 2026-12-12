@@ -523,7 +523,7 @@ fn two_realms() -> Plan {
 }
 
 #[test]
-fn a_machine_let_go_unasked_is_journalled_with_the_realm_it_was_asked_in() {
+fn a_machine_let_go_unasked_is_journalled_with_the_realm_it_was_found_in() {
     let state = scratch("look-let-go-in-realm");
     let realms = two_realms();
     let mut here = machine();
@@ -545,8 +545,8 @@ fn a_machine_let_go_unasked_is_journalled_with_the_realm_it_was_asked_in() {
     assert_eq!(
         told,
         [let_go("mac (in work)"), let_go("builder (in personal)")],
-        "a machine let go unasked is said with the realm its stop was asked in, \
-         as a give is"
+        "a machine let go unasked is said with the realm it was found in, as a \
+         give is"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -582,8 +582,7 @@ fn a_machine_asked_in_a_realm_is_journalled_with_that_realm() {
             && failed[1].starts_with(&format!(
                 "<4>couldn't give builder (in personal) the resume of {C1}, tried again"
             )),
-        "and so does one that failed, beside the name and not in why it failed: \
-         {failed:?}"
+        "and so does one that failed, beside the name: {failed:?}"
     );
     assert_eq!(
         ended,

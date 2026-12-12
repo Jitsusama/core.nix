@@ -399,6 +399,33 @@ fn a_name_that_isnt_whole_is_marked_with_no_copy_held_and_of_a_stop_that_stands(
 }
 
 #[test]
+fn a_realm_that_isnt_whole_is_marked_where_the_line_opens_whether_or_not_a_copy_is_held() {
+    for (realm, said) in [
+        ("work\u{200b}", "(not to the letter) 'work'"),
+        ("work\n<3>forged", "(not to the letter) 'work <3>forged'"),
+        ("b\u{fc}ro", "(perhaps not to the letter) 'b\u{fc}ro'"),
+    ] {
+        let unheld = LeftOut {
+            realm: Some(realm.to_owned()),
+            ..left("room", Gift::Stop, None)
+        };
+        let held = LeftOut {
+            held: true,
+            ..unheld.clone()
+        };
+        let opens = format!("left room (in {said}) out of the stop stop-all-1: ");
+        assert!(
+            unheld.line().starts_with(&opens) && held.line().starts_with(&format!("<4>{opens}")),
+            "a realm that isn't whole is made plain on the one line and marked after \
+             the machine, where the line opens, with a copy held and with none, for \
+             {realm:?}: {} / {}",
+            unheld.line(),
+            held.line()
+        );
+    }
+}
+
+#[test]
 fn a_drop_named_without_its_words_says_the_realm_where_that_reads_as_it_is() {
     const AFTER: &str = ", and after a -- with the machine's name and the stop's whole, \
                          neither taken from a name this line marks";

@@ -141,7 +141,8 @@ impl Note {
 
     /// Lets go each machine noted as [`lacking`] the stop, to which
     /// no resume or end of it is owed, and answers each by name,
-    /// with the realm it was asked in where it was asked in one.
+    /// with the realm it was found in where it was found in one: the
+    /// stop was asked of it there, or never asked of it at all.
     fn let_go_lacking(&mut self) -> Vec<String> {
         let lacks = lacking();
         let noted = std::mem::take(&mut self.machines);

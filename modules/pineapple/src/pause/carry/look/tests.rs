@@ -117,6 +117,21 @@ fn a_refused_resume_marks_a_name_that_isnt_whole_ahead_of_its_drop() {
         "a name the line can't say to the letter is marked where the line opens \
          with it, as it is again beside the drop, so neither is typed from"
     );
+    let in_realm = Carried {
+        machine: "room".to_owned(),
+        realm: Some("work\n<3>forged".to_owned()),
+        ..refused
+    };
+    assert!(
+        carried_line(&in_realm, AGAIN_MS).starts_with(
+            "<4>couldn't give room (in (not to the letter) 'work <3>forged') the resume \
+             of joel-1, tried again in a minute, "
+        ),
+        "and so is a realm that isn't whole, made plain on the one line and marked \
+         where the line opens with it, so nothing it holds stands as it was ahead \
+         of words to type: {}",
+        carried_line(&in_realm, AGAIN_MS)
+    );
 }
 
 #[test]
