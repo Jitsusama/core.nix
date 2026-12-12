@@ -95,10 +95,18 @@ impl<Out: Write> Window<Out> {
         self.modes.note = Some(vec![said]);
     }
 
-    /// When the window is to be woken with nothing else heard: when
-    /// its modes ask, once the cell's name has stood its moment, or
-    /// as work asked of the node is counted on a second.
+    /// When the window is to be woken with nothing else heard: for
+    /// what it counts on, or to look at whether a newer portal is to
+    /// take its place while he is away from it (focus.rs).
     pub fn wakes(&self) -> Option<Instant> {
+        let looks = self.focus.looks();
+        self.counts_on().into_iter().chain(looks).min()
+    }
+
+    /// When the window next does something of its own that he'd
+    /// see: when its modes ask, once the cell's name has stood its
+    /// moment, or as work asked of the node is counted on a second.
+    pub(super) fn counts_on(&self) -> Option<Instant> {
         let named = self.named.into_iter().chain(self.awaited.ticks());
         self.modes.wakes().into_iter().chain(named).min()
     }
