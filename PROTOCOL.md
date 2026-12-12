@@ -12497,7 +12497,7 @@ node counts such joins, how many of a conversation stand and when
 the last of them left, for the `asked` of a sprout that conversation
 asks (`"Sprout"`), keeping when the last left of the 256
 conversations to lose theirs latest, and nothing of any across its
-own start. Nothing says such a join yet. Only the
+own start. Only the
 person's own login says one, so an agent's is refused, as is one
 naming neither a held id nor a host and conversation, one with a
 word or a window written past 65535 bytes, and one past the 256 joins
@@ -12506,7 +12506,26 @@ a node keeps. It says nothing more. `mycelium attach --on` and
 `KITTY_LISTEN_ON` and `MYCELIUM_APP_ID`, while the join runs, saying
 it again after the node comes back, after a second doubling to thirty,
 and nothing more where the node refuses it; a hold's program says
-none, since its holder says the windows joined to it. A window
+none, since its holder says the windows joined to it.
+`mycelium attach --host`, and an `attach` naming a cell that a pi
+host here holds, say a join of a conversation a pi host here
+holds, the same way and from the same variables, naming this
+machine as its node does: each asks the node that name first
+(`"Machine"`), again after a second doubling to thirty where the
+node can't be reached or doesn't answer within five seconds, and
+says no join where the node answers anything else. In a terminal
+that names no window it says the window `unnamed`, whose `id` is
+its own process number. One that is a hold's own program, as a
+window's seat is, says its join only while that hold counts a
+terminal joined to it: it lets the word go as the last leaves and
+says it again as one comes. It says it throughout where its
+hold's record says no count or can't be read, and where it is no
+child of its hold's holder, as one a held program started. One a
+link's key asks for another machine says none, so a join through
+a pi host asked from another machine is counted by no node yet. A
+terminal another machine joins to a hold whose own program is
+such a join is counted all the same, since that hold counts it as
+it does any other. A window
 joined to a holder says `joined_at` too.
 
 A `Carry` connection is how the end of a link another machine dialled
