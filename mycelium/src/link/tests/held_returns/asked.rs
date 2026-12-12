@@ -2,7 +2,7 @@
 //! and of which of them: the pace under its asks.
 //!
 //! Our council 000157, 11 December 2026: the cases that hear a
-//! return's words cross a link (`returns_said.rs`) hold what is said
+//! return's words cross a link (`said.rs`) hold what is said
 //! and none of when it is asked. So an end that asked at every pass,
 //! or never again of a hold that changed hands, or of the same 1024
 //! at every ask where a machine holds more, or told of a node it

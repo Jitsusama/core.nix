@@ -52,6 +52,24 @@ grow no further. An area of more than one file is a folder, and
 - `have_living.rs`: the sessions a Have names as living, held to
   its most. Which it names where their ids are long, which it leaves
   and says so of, and that those left are told of first.
+- `held_returns/`: what a machine's node says of a held session's
+  return after a boot, and of the holds it stood in before, as its
+  end of a link asks it and says it on. In `asked.rs`, when an end
+  asks its node of its held sessions' returns, and of which: again
+  half a minute on and no sooner, at once where another hold comes to
+  keep one, never asked about first past the 1024 one ask names, and
+  a node it can't ask told of once; it holds the keeper of what a
+  node said by itself, with no link run. In `said.rs`, what the end
+  says: it asks its node by the session's id, apart from its loop,
+  and both words cross beside the presence; a word the node moves or
+  takes back crosses by the next minute's keep, and what it last said
+  stands while it can't say; a node older than the ask holds back no
+  presence. In `unread.rs`, a word a node says in a shape its end
+  can't read, as a newer node may: the end says it once while its
+  link stands, by the word's key and the session and never by its
+  value, and tells the other end what it could read beside it; all a
+  node says of a session that is no words at all is said the same way
+  and holds back no presence.
 - `held_twice/`: a session this machine holds that another says
   lives there. In `kept.rs`, what the node keeps of a link's word of
   those it holds twice, the least to the bound and a count of the
@@ -97,25 +115,6 @@ grow no further. An area of more than one file is a folder, and
   name, as how a carry it took on ended. It is kept as it comes where
   something held the worker to its name before it said one, and
   under no other node's name.
-- `returns_asked.rs`: when an end asks its node of its held
-  sessions' returns, and of which: again half a minute on and no
-  sooner, at once where another hold comes to keep one, never asked
-  about first past the 1024 one ask names, and a node it can't ask
-  told of once. It holds the keeper of what a node said by itself,
-  with no link run.
-- `returns_said.rs`: what a machine's node says of a held session's
-  return after a boot, and of the holds it stood in before, said by
-  its end of a link. The end asks its node by the session's id, apart
-  from its loop, and both words cross beside the presence; a word the
-  node moves or takes back crosses by the next minute's keep, and what
-  it last said stands while it can't say. A node older than the ask
-  holds back no presence.
-- `returns_unread.rs`: a word a node says of a held session's return
-  in a shape its end can't read, as a newer node may. The end says it
-  once while its link stands, by the word's key and the session and
-  never by its value, and tells the other end what it could read
-  beside it; all a node says of a session that is no words at all is
-  said the same way and holds back no presence.
 - `refused_ids.rs`: what a line says of a word a worker said that
   this machine refuses, or holds until its sender stands, where its
   id is none the mesh writes: the id cut and said to be cut where

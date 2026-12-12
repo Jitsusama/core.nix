@@ -8214,6 +8214,7 @@ mod tests {
     mod fed_runs;
     mod guards_again;
     mod have_living;
+    mod held_returns;
     mod held_twice;
     mod here_mark;
     mod holds_before;
@@ -8226,9 +8227,6 @@ mod tests {
     mod person_ends;
     mod refused_ids;
     mod refused_roads;
-    mod returns_asked;
-    mod returns_said;
-    mod returns_unread;
     mod room_starter;
     mod stands;
     mod started_keys;
