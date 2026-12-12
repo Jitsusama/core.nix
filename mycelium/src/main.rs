@@ -54,6 +54,9 @@ use mycelium::wire::{
 use mycelium::{carry, hold, hosted_attach, install, link, node, place, rejoin, served};
 use terminal_kit::{Colour, Environment, Exit, Failure, Ink, Pen, Room};
 
+#[path = "main/asking.rs"]
+mod asking;
+use asking::Asked;
 #[path = "main/sprouting.rs"]
 mod sprouting;
 use sprouting::Sprouting;
@@ -2889,48 +2892,6 @@ struct Acted {
     /// The machine that runs it, by name.
     #[arg(long)]
     on: String,
-}
-
-/// Work to be placed, as its flags say it.
-#[derive(clap::Args)]
-struct Asked {
-    /// What a machine must be, as `kind=value`: `machine`, `system`,
-    /// `arch`, `reach`, `accelerator`, `tool` (one the realm's kit
-    /// holds), `cores` (that many free of the heavy runs its room says
-    /// it has in hand), `memory` (that many GiB free of what those runs
-    /// said and its room uses; each a run's need alone, which a start is
-    /// refused for naming) or `other` (any machine but the one named),
-    /// such as `system=linux`, `tool=gcloud`, `cores=12` or `memory=64`,
-    /// or `cloud` alone for a machine that costs money; given again for
-    /// each.
-    #[arg(long = "need", value_parser = need)]
-    needs: Vec<Need>,
-    /// What a machine had rather be, in the same words, most wanted first.
-    #[arg(long = "prefer", value_parser = need)]
-    prefers: Vec<Need>,
-    /// A taint the work doesn't mind, by its key, such as `on-battery`.
-    #[arg(long = "tolerate")]
-    tolerates: Vec<String>,
-    /// Waits for a machine out of reach rather than being refused.
-    #[arg(long)]
-    may_wait: bool,
-    /// How long the work runs, such as `90m` or `2h`, so it goes nowhere
-    /// that leaves before then.
-    #[arg(long)]
-    lasts: Option<jiff::SignedDuration>,
-}
-
-impl From<Asked> for Work {
-    fn from(asked: Asked) -> Self {
-        Work {
-            needs: asked.needs,
-            prefers: asked.prefers,
-            tolerates: asked.tolerates,
-            may_wait: asked.may_wait,
-            lasts: asked.lasts,
-            fence: None,
-        }
-    }
 }
 
 /// What `mycelium stops` is asked to do.
