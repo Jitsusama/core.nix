@@ -214,6 +214,40 @@ fn a_pause_that_cant_be_read_is_told_though_its_stop_was_resumed_meanwhile() {
 }
 
 #[test]
+fn a_pause_undone_while_a_machine_is_asked_is_told_of_no_more_though_its_stop_is_torn_since() {
+    let state = scratch("node-unread-undone");
+    let (fake, mut carrier) = pressed_alone(&state, 1);
+    let named = naming(&["bare"]);
+    let mut other = machine();
+    let mut here = doing(fake, || {
+        resumed(&state, 2_000);
+        pause::settle(&named, &state, "here", 2_000, &mut other)
+            .expect("a resume typed while the machine is asked settles");
+        fs::write(state.join(format!("stops/{ALL}.json")), "{").expect("the stop's record, torn");
+    });
+
+    let gives = look_through(&mut carrier, &named, &state, 1_000, &mut here);
+    let told = carrier.take_aside();
+    drop(here);
+
+    let resumes = asked_with(&other, "mycelium run --need machine=bare --");
+    assert_eq!(
+        (
+            gives,
+            told,
+            resumes.len(),
+            record(&state)["undone"].as_u64()
+        ),
+        (vec![], vec![], 1, Some(2_000)),
+        "a pause undone since the machine was named in it as asked had the \
+         machine to undo, and its undo asked it a resume, so a stop's record \
+         torn after that leaves nothing unsure of the machine and nothing is \
+         told of it: {resumes:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn a_pause_that_names_the_machine_no_longer_once_it_answers_is_told_as_one_no_resume_undoes() {
     let gone = "is kept here no longer";
     let nameless = "names the stop no longer";

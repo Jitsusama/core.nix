@@ -17,7 +17,8 @@
 //! machine as asked: a look where it finds the lock held leaves that
 //! machine without the stop, and is counted as one that left the stop
 //! alone; one that met no holder ends the count, as does one that
-//! didn't read the stop's record, which asks no lock for it.
+//! asked no lock for the stop: it didn't read the stop's record as
+//! it began, or read it then as other than it reads at its turn.
 //!
 //! Only a look that leaves a machine owed is counted: a stop some
 //! machine listed isn't noted as holding, or a resume some machine
@@ -133,8 +134,8 @@ impl Run {
 
 /// What is counted of one stop left alone: what was owed, the looks
 /// on end that left it, none once a look found the lock free,
-/// having listed every machine found none owed, or didn't read the
-/// stop's record, and when it was last told.
+/// having listed every machine found none owed, or asked no lock
+/// for the stop, and when it was last told.
 #[derive(Debug)]
 struct Count {
     owed: Gift,
@@ -226,8 +227,12 @@ impl Carrier {
     /// held lock keeps it from a machine of `machines`, or one noted,
     /// that is owed it. The count ends at the first look that gives
     /// the stop and whose press's road meets no holder
-    /// ([`Carrier::passed_by`]), or that finds no machine owed. A
-    /// look that couldn't list
+    /// ([`Carrier::passed_by`]), that finds no machine owed, or
+    /// that leaves the stop to the next look, its record reading at
+    /// its turn as other than it did as the look began, resumed
+    /// since or gone or unread: such a look asks no lock for it, so
+    /// the looks before it and after aren't on end. A look that
+    /// couldn't list
     /// every machine, `whole` being false, counts where it still
     /// finds one owed and can't say none is: where it finds none it
     /// neither counts nor ends the count, and is only stamped, so
@@ -242,7 +247,10 @@ impl Carrier {
     ) -> bool {
         match every::under_way(here.state, name, record) {
             None => false,
-            Some(Left::Moved) => true,
+            Some(Left::Moved) => {
+                self.passed.free(name);
+                true
+            }
             Some(Left::Held) => {
                 if self.owes(here, (name, record), machines) {
                     let gift = if stands(record) {

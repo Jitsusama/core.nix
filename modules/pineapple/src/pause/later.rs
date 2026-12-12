@@ -185,7 +185,9 @@ fn begin(state: &Path, name: &str, machine: &Reached, runs: &dyn Runs) -> Result
     let Some((said, mut paused)) = both::standing(state, name) else {
         return Err(Unasked::Nothing);
     };
-    let id = said["id"].as_str().unwrap_or(name).to_owned();
+    // Each stop read so gives an id, the pause's where its own
+    // record gives none (`both::read`).
+    let id = said["id"].as_str().unwrap_or_default().to_owned();
     // Sent as the clock reads, no sooner than the stop's own moment
     // and no sooner than the latest copy the press noted, and noted
     // with the machine before it is asked, so the resume is sent later
