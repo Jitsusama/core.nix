@@ -1156,6 +1156,16 @@ areas sharing one would hide one from a reader:
   none. A row that says who begins it says the fence it ran in,
   strict where its line says none, as `holds kept` does; one let
   go says neither, and a node asked of its sessions leaves it out.
+  One two lines keep that name no other says a hand begins it,
+  cause `kept-twice`, until a hold resumes it and a look lets both
+  lines go; its row says the strictest fence either line says; and
+  a pair where one line took the other over stays its node's.
+- `kept_twice.rs`: the edges of that row. On a node started to
+  begin none that cause is said first; a pair where one line took
+  the other over says the stricter fence of the two, though its
+  node begins it by the newer line's own; the cause is written as
+  the word a reader is told; and a row is judged again where only
+  who keeps its session moved.
 - `held_before.rs`: the holds a session stood in before, said on its
   row once it is back. What an old hold held is kept before its line
   is taken away, where the node began the session and where a hand
