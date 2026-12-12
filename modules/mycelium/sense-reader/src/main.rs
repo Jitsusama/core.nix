@@ -5,7 +5,7 @@
 //! REALM [--every SECONDS]`, or `sense-reader SOURCE --off --mycelium
 //! PROGRAM --realm REALM --every SECONDS` to say that no round follows.
 //!
-//! Its unit starts it on a timer (../readers.nix), with the folder it
+//! Its unit starts it on a timer (../readers/default.nix), with the folder it
 //! keeps its marks in as `STATE_DIRECTORY` and the credentials systemd
 //! loaded for it under `CREDENTIALS_DIRECTORY`. It answers nothing on its
 //! output: what it reads goes to mycelium, and what it met on the way to
