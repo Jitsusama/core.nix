@@ -8,9 +8,27 @@
 //! the look's, 2026-12-12). His launcher opens such a look by its
 //! words, so the two differed. Here the copy still goes first,
 //! since it is the file as it stands, and the words open where no
-//! copy is made.
+//! copy is made. Those are the file as its look was raised, and
+//! one written again since reads otherwise now: why no copy was
+//! made goes with them, so the line can say which he is reading.
 
 use super::{Carried, Folders, Short, written};
+
+/// What was made of a look's whole file for the opener: where it
+/// lies, and why no copy was made where it is the words the look
+/// carried that lie there in a copy's place.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Made {
+    pub at: String,
+    pub uncopied: Option<String>,
+}
+
+impl From<String> for Made {
+    fn from(at: String) -> Self {
+        let uncopied = None;
+        Self { at, uncopied }
+    }
+}
 
 /// The copy where one was made, or else the words the look's want
 /// carried whole, written out: they are the file as its session
@@ -21,8 +39,18 @@ pub(super) fn or_words(
     copied: Result<String, Short>,
     folders: &Folders,
     carried: &Carried,
-) -> Result<String, Short> {
-    copied.or_else(|short| written(folders, carried).map_err(|_| short))
+) -> Result<Made, Short> {
+    let short = match copied {
+        Ok(at) => return Ok(at.into()),
+        Err(short) => short,
+    };
+    match written(folders, carried) {
+        Ok(at) => Ok(Made {
+            at,
+            uncopied: Some(short.why),
+        }),
+        Err(_) => Err(short),
+    }
 }
 
 #[cfg(test)]
@@ -49,13 +77,18 @@ mod tests {
         };
         // A copy that was made is what opens, and nothing is written.
         let made = or_words(Ok("/copies/plan.md".to_owned()), &at, &carried("hello"));
-        assert_eq!(made.as_deref(), Ok("/copies/plan.md"));
+        assert_eq!(made, Ok("/copies/plan.md".to_owned().into()), "the copy");
         assert!(!at.copies.exists(), "words were written beside a copy");
-        // One that wasn't gives way to the words, under their sum.
+        // One that wasn't gives way to the words, under their sum,
+        // and why it wasn't goes with them.
         let sum = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
         let words = at.copies.join(format!("{sum}.md"));
         let wrote = or_words(Err(short()), &at, &carried("hello"));
-        assert_eq!(wrote.as_deref(), Ok(&*words.to_string_lossy()));
+        let stood_in = Made {
+            at: words.to_string_lossy().into_owned(),
+            uncopied: Some(short().why),
+        };
+        assert_eq!(wrote, Ok(stood_in), "the words in the copy's place");
         assert_eq!(fs::read_to_string(&words).ok().as_deref(), Some("hello"));
         // Words that open nowhere leave why the copy wasn't made,
         // with how the copier ended, for its session to be told.
