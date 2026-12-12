@@ -1104,11 +1104,7 @@ def begins_at_sunset(drawer: Json) -> bool:
 
 
 def test_date_steps_into_today_in_other_calendars(desktop: Desktop) -> None:
-    """Date steps into today in other calendars, once without the reader and once with it.
-
-    A subtest of its own since 2026-12-12: it opened the one below, whose failures read to a
-    place each fell here, so the list that excuses one excused the clock's cases with it.
-    """
+    """Date steps into today in other calendars, once without the reader and once with it."""
     # Seen from Greenwich, as whereabouts would say it, with no zone to move the clock to,
     # so the Hebrew day says when the sun sets there to begin it. What was there before is
     # put back after, or nowhere.
@@ -1118,6 +1114,10 @@ def test_date_steps_into_today_in_other_calendars(desktop: Desktop) -> None:
     desktop.found_at(said)
     try:
         calendars_asked(desktop)
+    except Exception:
+        # The clock's case asks the same reader next, and the two red together aren't excused.
+        desktop.as_account("systemctl --user restart timekeeping.service")
+        raise
     finally:
         desktop.found_at(was)
 
