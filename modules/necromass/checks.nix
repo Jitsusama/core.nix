@@ -188,7 +188,7 @@ onLinux {
       ];
     in
     holds "necromass-is-gathered-as-cells-end-elsewhere"
-      "A machine whose node makes others doesn't watch that node for cells ending on them, or a further realm's node that does, runs its gatherer outside background.slice, with no bound or no ceiling on its memory, what it reads and writes uncounted, unstarted, restarted as fast each time, failed by a stop it was asked for or in a fence of its own, which the node takes for an agent's, gives whatever lets a machine go no gatherer of such a realm with the node's command in place, or a machine whose node makes none, in a realm or in none, runs or gives one."
+      "A machine whose node makes others doesn't watch that node for cells ending on them, or a further realm's node that does, runs its gatherer outside background.slice, with no bound or no ceiling on its memory, what it reads and writes uncounted or what it writes a second unheld, unstarted, restarted as fast each time, failed by a stop it was asked for or in a fence of its own, which the node takes for an agent's, gives whatever lets a machine go no gatherer of such a realm with the node's command in place, or a machine whose node makes none, in a realm or in none, runs or gives one."
       (
         lib.hasInfix "/bin/necromass-gather watch --node %t/mycelium/harbour.sock" started
         && lib.hasInfix " --mycelium /nix/store/" started
@@ -198,6 +198,7 @@ onLinux {
         && gatherer.Service.MemoryHigh == "256M"
         && gatherer.Service.MemoryMax == "1G"
         && gatherer.Service.IOAccounting
+        && gatherer.Service.IOWriteBandwidthMax == "%h 1M"
         && lib.all (fence: !(gatherer.Service ? ${fence})) fences
         && gatherer.Service.Restart == "on-failure"
         && gatherer.Service.SuccessExitStatus == 143
