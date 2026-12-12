@@ -107,6 +107,95 @@ async fn a_desks_session_the_person_carries_keeps_no_word_where_somebody_attends
     );
 }
 
+/// Makes the kernel's stand-in beside `socket` never answer what
+/// the environment of s-harbour's pi is, which a look at that
+/// process reads: a pipe laid in that file's place and held open
+/// here, so a read of it waits for as long as what this answers is
+/// kept, and ends once it is let go.
+fn environment_never_told(socket: &Path) -> fs::File {
+    let environ = procs_of(socket).join(P7003.to_string()).join("environ");
+    fs::remove_file(&environ).expect("the file it was told by is taken away");
+    let made = std::process::Command::new("mkfifo")
+        .arg(&environ)
+        .status()
+        .expect("mkfifo runs");
+    assert!(made.success(), "mkfifo made no pipe: {made}");
+    fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&environ)
+        .expect("the pipe opens with no reader waited for")
+}
+
+/// The line `desk`, under `dir`, keeps of the person's carry of its
+/// one session, as [`persons_carry_kept`] asks it, where a look at
+/// that session's process would never be answered: the carry is
+/// given longer than any such look is waited for, a round at a
+/// time, until it is done.
+async fn carried_past_a_look(dir: &Path, desk: &Shared<Memory>) -> Value {
+    let never = environment_never_told(&dir.join("work.sock"));
+    tokio::time::pause();
+    let carrying = tokio::spawn({
+        let (dir, desk) = (dir.to_owned(), desk.clone());
+        async move { persons_carry_kept(&dir, &desk).await }
+    });
+    for _ in 0..8 {
+        if carrying.is_finished() {
+            break;
+        }
+        tokio::time::advance(Duration::from_secs(6)).await;
+        for _ in 0..32 {
+            tokio::task::yield_now().await;
+        }
+    }
+    tokio::time::resume();
+    let line = tokio::time::timeout(PATIENCE, carrying)
+        .await
+        .expect("the person's carry goes on where no look at its session is answered")
+        .expect("it runs whole");
+    drop(never);
+    line
+}
+
+// The person's carry goes at once where the person asks it, and
+// nothing a session's process holds may keep it: where the kernel
+// never answers what that process is, as of a file under a mount
+// that stopped answering, the carry goes on all the same, and its
+// line keeps the word its presence names, as it did before any
+// carry of the person's looked at a process.
+#[tokio::test]
+async fn a_desks_session_whose_process_is_never_told_is_carried_with_its_presences_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (desk, _let_go) = a_desk(dir.path(), nothing_more, Some(HELD)).await;
+    booked_here(&desk, &asked_just_now(true));
+    let line = Box::pin(carried_past_a_look(dir.path(), &desk)).await;
+    assert_eq!(
+        line.get("unattended"),
+        Some(&json!(true)),
+        "the line of the person's carry of a session whose process the kernel never told \
+         of keeps that nobody attends it, by the hold its presence names: {line}"
+    );
+}
+
+// And the starter of that hold: the cell the book names as starting
+// the hold the session's presence names.
+#[tokio::test]
+async fn a_desks_session_whose_process_is_never_told_is_carried_with_its_presences_starter() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (desk, _let_go) = a_desk(dir.path(), nothing_more, Some(HELD)).await;
+    let at = jiff::Timestamp::now().as_millisecond();
+    let agents = json!({"at": at, "by": By::Agent(crate::declared::Kind::Fence),
+                        "started_by": "KESTRL"});
+    booked_here(&desk, &agents);
+    let line = Box::pin(carried_past_a_look(dir.path(), &desk)).await;
+    assert_eq!(
+        line.get("starter"),
+        Some(&json!("KESTRL")),
+        "the line of the person's carry of a session whose process the kernel never told \
+         of names the cell its book says started the hold its presence names: {line}"
+    );
+}
+
 /// What a session says besides that names the wake file of
 /// [`HELD`], the hold it runs in.
 fn its_holds_wake(held: &Path) -> Value {

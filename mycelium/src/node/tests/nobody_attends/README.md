@@ -27,5 +27,7 @@ each a module of it:
   record of seats. Its line keeps the word where the book keeps the
   start of the session's hold as one nobody attends, and says
   nothing where somebody attends it.
+  One whose process a look could never be told of is carried all
+  the same, its line read as its presence names it.
   A session whose pi runs below another session's, in that one's
   hold, keeps the word by the hold its presence names.
