@@ -12,11 +12,15 @@
 //! in: by a relay, a sprout, a fork, a carry, a return after a failed
 //! carry and a beginning again after a boot.
 
-use super::super::worker::tests::worker_within;
-use super::begins_again::booked_last;
+use super::super::worker::tests::{presence, worker_within};
+use super::begins_again::looks_and_begins_none;
+use super::begins_again::{asked, begun, booked_last, booted, judged, left_by_a_boot, line};
+use super::carries_itself::{listed, skiff_room};
+use super::carry_failed::carried_on;
 use super::far::{skiff_asking_tern, tern_keeping_what_it_is_asked};
-use super::makers::{Keeps, MAKER, a_room, declaring_none, relayed_as};
+use super::makers::{BESIDE, Keeps, MAKER, a_room, declaring_none, relayed_as};
 use super::*;
+use crate::carry::ordered;
 
 /// The hold the starts below are asked from, or carried out of.
 const HELD: &str = "5e551011";
@@ -26,6 +30,14 @@ const QUEST: &str = "QEST-20261107-HARBOR";
 
 /// A commit as a gate names one, and an id as a lend does.
 const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
+
+/// `start` as an asker or a relaying node sends it, saying nobody
+/// attends its session: written and read as a line is.
+fn saying_nobody_attends(start: &Start) -> Start {
+    let mut said = serde_json::to_value(start).expect("a start is JSON");
+    said["unattended"] = json!(true);
+    serde_json::from_value(said).expect("a start reads, whatever it says of who attends it")
+}
 
 /// Keeps `line` in `node`'s book as a start that went ahead on skiff,
 /// held there as [`HELD`].
@@ -109,6 +121,31 @@ async fn a_gate_or_a_lend_asked_from_a_hold_nobody_attends_is_relayed_saying_not
     );
 }
 
+// A start crosses as many nodes as lie between its asker and the
+// machine it runs on, and the word only makes it stricter. So a room
+// keeps it of any relay, proved or not, its maker's or a room
+// beside's: nobody gains by saying it falsely.
+#[tokio::test]
+async fn a_start_saying_nobody_attends_it_is_booked_so_whichever_relay_says_it() {
+    for marked in [
+        (MAKER, true, true),
+        (BESIDE, true, false),
+        (MAKER, false, true),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+        let said = saying_nobody_attends(&declaring_none(&fenced));
+        let began = relayed_as(&link, dir.path(), marked, said).await;
+        assert!(began.is_ok(), "{marked:?}'s relay begins: {began:?}");
+        let booked = booked_last(dir.path());
+        assert_eq!(
+            booked["unattended"],
+            json!(true),
+            "{marked:?}'s relay is booked as one nobody attends: {booked}"
+        );
+    }
+}
+
 // A start that says nothing of who attends it is booked with no
 // such word, so every line an older node wrote reads as it always
 // did.
@@ -171,6 +208,21 @@ async fn sprouted_from_a_hold_booked_as(line: &Value) -> Value {
     booked_as(dir.path(), &held)
 }
 
+// The term that makes the ruling hold: an unattended session's first
+// sprout said nothing of who attends it, so its lane was started as
+// one somebody attends and could put a question to the person. The
+// node says the word itself of every start asked from a hold its
+// book keeps so, whatever the ask said or left out.
+#[tokio::test]
+async fn a_sprout_asked_from_a_hold_nobody_attends_is_booked_so_though_it_says_nothing() {
+    let booked = sprouted_from_a_hold_booked_as(&asked_just_now(true)).await;
+    assert_eq!(
+        booked["unattended"],
+        json!(true),
+        "the lane is booked as one nobody attends: {booked}"
+    );
+}
+
 // A sprout from a hold the book says nothing of is booked with no
 // such word: the node says it only of a hold it keeps so.
 #[tokio::test]
@@ -180,6 +232,281 @@ async fn a_sprout_asked_from_a_hold_somebody_attends_is_booked_with_no_such_word
         booked.get("unattended"),
         None,
         "the lane keeps no word of who attends it: {booked}"
+    );
+}
+
+// The same term, of a start a session asks at the node's own
+// socket: the node finds the hold its asker runs in by the process
+// at the other end, as it finds the hold a sprout is asked from,
+// and relays the start saying the word where its book keeps that
+// hold so; once a newer start of that hold says nothing, it says
+// nothing.
+#[tokio::test]
+async fn a_start_asked_from_a_hold_nobody_attends_is_relayed_saying_so() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, relayed) = asked_from_a_hold(dir.path()).await;
+    for unattended in [true, false] {
+        booked_here(&skiff, &asked_just_now(unattended));
+        let asked = Start {
+            work: work(vec![Need::Machine("tern".to_owned())]),
+            command: vec!["pi".to_owned()],
+            ..start_of_skiff()
+        };
+        let by = (
+            By::Agent(crate::declared::Kind::None),
+            Some("s-asker".to_owned()),
+        );
+        let began = skiff.counted(by, asked, 0, Whither::Placed, None).await;
+        assert!(
+            began.is_ok(),
+            "tern's node answers it as started: {began:?}"
+        );
+    }
+    let relayed = relayed.lock().expect("no test panicked holding it").clone();
+    let [kept_so, after] = relayed.as_slice() else {
+        panic!("tern was asked two starts and heard another count: {relayed:?}");
+    };
+    assert_eq!(
+        kept_so.get("unattended"),
+        Some(&json!(true)),
+        "the start asked while the book keeps its asker's hold so doesn't say so: {kept_so}"
+    );
+    assert_eq!(
+        after.get("unattended"),
+        None,
+        "the start asked once the book keeps that hold so no longer still says so: {after}"
+    );
+}
+
+// A fork is a new session with its source's words, started here by
+// whoever asks it. Where the source runs in a hold nobody attends,
+// so does the fork, the person's own ask of it too: what it would
+// put to the person is what its source would have.
+#[tokio::test]
+async fn a_fork_of_a_session_in_a_hold_nobody_attends_is_booked_so() {
+    for (unattended, kept) in [(true, Some(json!(true))), (false, None)] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        logged(dir.path(), "s-here");
+        let skiff = forking_skiff(dir.path(), &[("s-here", "HERE01", "skiff")], By::Person);
+        booked_here(&skiff, &asked_just_now(unattended));
+        let source = Session {
+            held: Some(HELD.to_owned()),
+            ..listed(&skiff, "s-here")
+        };
+        skiff.lock().state.set_sessions(vec![source]);
+        let brief = Duration::from_millis(20);
+        let (_, held, _let_go) = forked_held(&skiff, dir.path(), fork_of("s-here"), brief).await;
+        let booked = booked_as(dir.path(), &held);
+        assert_eq!(
+            booked.get("unattended"),
+            kept.as_ref(),
+            "the fork of a session in a hold booked {unattended}: {booked}"
+        );
+    }
+}
+
+// A carry ends the hold its session ran in, and the book may keep
+// that hold's line no longer by the time the session lands. So the
+// carry's own line keeps the word, as this node's book says it of
+// the hold the session leaves, and as no caller's word: one handed
+// in makes no session unattended, and takes the word from none.
+#[tokio::test]
+async fn a_carrys_line_keeps_that_nobody_attends_its_session_as_the_book_says_it() {
+    let said = json!({"act": ordered::ACT, "to": "tern", "why": "to spread load"});
+    for (unattended, handed, kept) in [
+        (true, json!({"itself": true}), Some(json!(true))),
+        (
+            true,
+            json!({"itself": true, "unattended": false}),
+            Some(json!(true)),
+        ),
+        (false, json!({"itself": true, "unattended": true}), None),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let room = skiff_room(dir.path(), &store);
+        booked_here(&room, &asked_just_now(unattended));
+        store.start_here("01b2", presence("01b2", "7WRKR1"), true);
+        room.read_sessions();
+        let target = Session {
+            held: Some(HELD.to_owned()),
+            ..listed(&room, "01b2")
+        };
+        let by = ("7WRKR1", ForWhom::ASeat(None, crate::declared::Kind::Fence));
+        let judged = room.carry_judged_from_here(&target, "7WRKR1", &said, by, handed.clone());
+        let line = judged.await.expect("the carry is judged").2;
+        assert_eq!(
+            line.get("unattended"),
+            kept.as_ref(),
+            "of a hold booked {unattended}, handed {handed}: {line}"
+        );
+    }
+}
+
+// The start a carry asks where its session lands is made anew, of
+// the session's id and its quest alone. The node that asks it reads
+// the word off the carry's line it kept, and says it on the start
+// it relays; and a start that says the word itself is relayed
+// saying it, whoever asked.
+#[tokio::test]
+async fn an_arrival_sent_afar_says_nobody_attends_it_where_its_carrys_line_does() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let mut skiff = skiff_asking_tern(dir.path(), &store, &[]).await;
+    let relayed = tern_keeping_what_it_is_asked(dir.path());
+    skiff.carries = dir.path().join("carries.jsonl");
+    let now = jiff::SignedDuration::ZERO;
+    let why = "to spread load";
+    let mut ferrys = carry_line(QUEST, "s-ferry", "tern", ("WCJQSG", why), now);
+    ferrys["unattended"] = json!(true);
+    let kelps = carry_line(QUEST, "s-kelp", "tern", ("person", ""), now);
+    fs::write(&skiff.carries, format!("{ferrys}\n{kelps}\n")).expect("its carries are kept");
+    let agents = || {
+        let by = By::Agent(crate::declared::Kind::None);
+        (by, Some("s-asker".to_owned()))
+    };
+    let arrival = |session: &str| {
+        let one = crate::carry::Done {
+            session: session.to_owned(),
+            started_before: None,
+        };
+        Start {
+            once: None,
+            ..crate::carry::arriving(QUEST, "skiff", "tern", &one, None)
+        }
+    };
+    let ferry = ordered_start(QUEST, "s-ferry", ("skiff", "tern"), why);
+    for (by, start) in [
+        (agents(), ferry),
+        ((By::Person, None), arrival("s-kelp")),
+        (
+            (By::Person, None),
+            saying_nobody_attends(&arrival("s-kelp")),
+        ),
+    ] {
+        let began = skiff.counted(by, start, 0, Whither::Placed, None).await;
+        assert!(
+            began.is_ok(),
+            "tern's node answers it as started: {began:?}"
+        );
+    }
+    let relayed = relayed.lock().expect("no test panicked holding it").clone();
+    let said: Vec<Option<&Value>> = relayed.iter().map(|one| one.get("unattended")).collect();
+    assert_eq!(
+        said,
+        [Some(&json!(true)), None, Some(&json!(true))],
+        "the arrival of a carry whose line says so says it, one whose line says nothing \
+         says nothing, and one that says it itself is relayed saying it: {relayed:?}"
+    );
+}
+
+// A carry that fails before any start leaves its session closed,
+// and the node brings it back by a start of its own making. That
+// start says the word where the carry's line does, so the session
+// is no more attended for having tried to leave.
+#[tokio::test]
+async fn a_session_brought_back_after_its_carry_failed_is_started_as_its_carrys_line_says() {
+    for (said, started) in [(Some(json!(true)), Some(json!(true))), (None, None)] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, _session, _began) = carried_on(dir.path(), "WCJQSG");
+        let at = jiff::Timestamp::now().to_string();
+        let mut newest = json!({"at": at, "by": "WCJQSG", "session": "s-harbour",
+                                "address": "HARBOR", "quest": QUEST, "from": "skiff",
+                                "to": "tern", "why": "skiff is short of memory",
+                                "fence": "none"});
+        if let Some(said) = &said {
+            newest["unattended"] = said.clone();
+        }
+        ordered::keep(&skiff.carries, &newest).expect("the carry is kept");
+        let back = serde_json::to_value(skiff.back_start("s-harbour")).expect("a start is JSON");
+        assert_eq!(
+            back.get("unattended"),
+            started.as_ref(),
+            "of a carry whose line says {said:?}: {back}"
+        );
+    }
+}
+
+// A boot ends every hold, and a session it ended is begun again in
+// a hold of its own by the line the node kept of the old one. That
+// line keeps the word, the start that begins the session again is
+// booked saying it, and the line of the hold it runs in again keeps
+// it in turn.
+#[tokio::test]
+async fn a_session_begun_again_after_a_boot_is_started_as_its_line_says() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let kept = json!({"ran": "none", "unattended": true});
+    left_by_a_boot(&skiff, dir.path(), "o1", ("s-one", "LANE01"), &kept);
+    skiff.settle_carries();
+    let (given, _let_go) = begun(dir.path(), 1).await;
+    asked(dir.path(), "o1").await;
+    let held = given_after(&given[0], "--id");
+    let booked = booked_last(dir.path());
+    assert_eq!(
+        booked["unattended"],
+        json!(true),
+        "its start is booked as one nobody attends: {booked}"
+    );
+
+    let none = json!({});
+    comes_back::stands_in(&skiff.store, dir.path(), ("s-one", "LANE01"), held, &none);
+    judged(&skiff).await;
+    skiff.tell_idle();
+    let again = line(dir.path(), held).expect("the hold it runs in again has a line");
+    assert_eq!(
+        again["unattended"],
+        json!(true),
+        "which keeps the word: {again}"
+    );
+}
+
+// The line of a hold keeps the word as the node's book says it of
+// that hold's start, and never as its session's presence does: a
+// session that could say itself attended would put to the person
+// what it was started not to.
+#[tokio::test]
+async fn a_hold_the_book_keeps_as_unattended_has_a_line_that_says_so() {
+    for (unattended, says, kept) in [
+        (true, json!({"unattended": false}), Some(json!(true))),
+        (false, json!({"unattended": true}), None),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = booted(dir.path());
+        comes_back::holds(dir.path(), HELD, &json!({}));
+        booked_here(&skiff, &asked_just_now(unattended));
+        comes_back::stands_in(&skiff.store, dir.path(), ("s-p1", "LANE01"), HELD, &says);
+        skiff.read_sessions();
+        skiff.tell_idle();
+        let line = line(dir.path(), HELD).expect("its line is kept");
+        assert_eq!(
+            line.get("unattended"),
+            kept.as_ref(),
+            "of a hold booked {unattended} whose session says {says}: {line}"
+        );
+    }
+}
+
+// A line laid as a hold here resumes a session keeps the word the
+// old line said, so a second boot before that session stands there
+// still begins it as one nobody attends.
+#[tokio::test]
+async fn a_line_laid_as_a_hold_resumes_keeps_that_nobody_attends_its_session() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let kept = json!({"ran": "none", "unattended": true});
+    left_by_a_boot(&skiff, dir.path(), "o1", ("s-one", "LANE01"), &kept);
+    let resumes = json!({"command": ["pi", "--session", "s-one"]});
+    comes_back::holds(dir.path(), "n1", &resumes);
+    assert!(
+        looks_and_begins_none(&skiff, dir.path()).await,
+        "no start is asked beside the hold that resumes it"
+    );
+    let line = line(dir.path(), "n1").expect("the hold that resumes it has a line");
+    assert_eq!(
+        line["unattended"],
+        json!(true),
+        "with the old line's word: {line}"
     );
 }
 

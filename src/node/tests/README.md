@@ -965,6 +965,14 @@ areas sharing one would hide one from a reader:
   is asked after again. Each ask goes by the link of the machine its
   carry went to, and by no other machine's. The failure kept on
   that yes says it arose where the carry went.
+- `nobody_attends.rs`: a start that says nobody attends its session.
+  The book keeps the word of any relay; the node says it itself of a
+  sprout or a start asked from a hold it keeps so, a gate's start and
+  a lend's apart, which it relays saying nothing, and of a fork of a
+  session in one; a carry's line keeps it as the book says it and as
+  no caller does; the arrival sent afar, the start that brings a
+  session back after a failed carry and the one that begins it again
+  after a boot each say it; and a line without it reads as attended.
 - `secret.rs`: a secret's value handed to a node. A room takes one
   only from the end of its link with the machine its record says made
   it, refuses one past a bound in fixed words, and, having no place

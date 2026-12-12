@@ -110,6 +110,31 @@ async fn a_session_seated_after_its_holds_first_is_not_that_holds_own() {
     assert_eq!(told_once_named(&seat, &later).await, of_no_asker());
 }
 
+// The lead's ruling of 11 December 2026: that nobody attends a hold
+// is no word of who asked its start, and a naming gives the hold
+// nobody to put anything to. So a hold marked as above is told of
+// no asker and is still told that nobody attends it.
+#[tokio::test]
+async fn a_hold_told_of_no_asker_is_still_told_nobody_attends_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut seat = room(dir.path(), Some("\"fence\""));
+    let mut line = vouched();
+    line["unattended"] = json!(true);
+    booked(&seat, line, "skiff", "5e551011");
+    seat.seats = Arc::new(seats::Seats::keeping_in(None, false));
+    let (first, next) = two_looks();
+    let (its, later) = (minted(first, 1), minted(next, 2));
+    looked(&seat, &[(&its, false)], first);
+    looked(&seat, &[(&its, false), (&later, false)], next);
+    let mut marked = of_no_asker();
+    marked["Ok"]["StartedOwn"]["unattended"] = json!(true);
+    assert_eq!(
+        told_once_named(&seat, &later).await,
+        marked,
+        "a marked hold is told of no asker, and that nobody attends it still"
+    );
+}
+
 // The same finding: a look comes each minute, so one may find two
 // sessions said in a hold that had no seat yet, and which of them
 // the hold was started for is then nobody's to tell. Neither is

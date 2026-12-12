@@ -7,6 +7,38 @@ use serde_json::json;
 use super::super::reads::room;
 use super::{AT, booked, told};
 
+// The lead's ruling of 11 December 2026: a session started to work
+// with nobody watching must put nothing to the person, and what it
+// is told as it starts is its starter's to say. So the node that
+// started it keeps the word on its book's line, and the session
+// reads it where it reads who started its hold, whoever that was.
+#[tokio::test]
+async fn a_seat_is_told_nobody_attends_it_where_its_nodes_book_keeps_its_start_so() {
+    for (by, started_by, told_by) in [
+        (
+            json!({"Agent": "strict"}),
+            json!("OSPREY"),
+            json!({"cell": "OSPREY"}),
+        ),
+        (json!("Person"), json!(null), json!("unknown")),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = room(dir.path(), None);
+        let line = json!({"at": AT, "by": by, "started_by": started_by, "unattended": true});
+        booked(&room, line, "skiff", "5e551011");
+        assert_eq!(
+            told(&room).await,
+            json!({"Ok": {"StartedOwn": {
+                "held": "5e551011",
+                "by": told_by,
+                "unattended": true,
+                "at": AT,
+            }}}),
+            "beside who started it, as the book's line says"
+        );
+    }
+}
+
 // The word is a start's own, by the lead's ruling of 11 December
 // 2026: a hold started anew under the same id by a start that says
 // nothing is told nothing of it, as the newest start under its id
