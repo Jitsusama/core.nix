@@ -597,7 +597,8 @@ Programs run beside the repository rather than built into the command:
   no string on that line or the two under it, and fails where there is
   one. Such a line on main sets every pin of every change aside, and a
   change that adds no pin never reaches the reader, so
-  `merge-gate-holds` asks it of the tree it builds, under each awk.
+  `merge-gate-fits-the-tree` asks it of the whole tree, under each
+  awk.
 - `writers-gate.sh`: a writer's own run of a head before it lands, on
   a room lent for builds, as `writers-gate.sh HEAD [TIP]`, each a
   whole sha. The quick lints come first, one after another, and a red
@@ -738,6 +739,17 @@ it builds at a head, and it and the train hold `shell=`, the name
 of the crate's dev shell in that flake. `nix/checks.nix`
 runs every suite twice, at the top and under a folder, whatever
 the words here say.
+
+The suites are built as `merge-gate-holds` from this folder and
+`nix/counts.sh` alone, the paths `gateReads` names there, so a
+head that changes neither asks for the build the head before it
+did and nix keeps its pass: the suites are the longest thing a
+merge waits for. A suite that comes to read a file outside those
+fails in that build until its path is named there. What the gate's
+scripts are asked of the whole tree is `merge-gate-fits-the-tree`,
+which any change builds again: that each file of this folder is in
+the cut, that the tree holds each folder or file the gate names in
+`suites_for`, and `red-first.sh --reads` over the tree's Rust.
 
 A landing may be asked from any folder of the checkout: its tip
 is laid whole, from the checkout's top, and judged as one asked

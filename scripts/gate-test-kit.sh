@@ -53,9 +53,9 @@ commit() {
 # The checks a merge waits for, and those left for main, as the gate
 # lists them.
 waited_for=(agents-cargo-goes-through-nix-offload counts-name-their-lines
-  counts-only-fall markdown-is-clean merge-gate-holds mycelium-passes-clippy
-  mycelium-type-checks-for-a-mac names-stay-out nix-is-clean
-  rust-is-formatted toml-is-clean tree-keeps-its-rules)
+  counts-only-fall markdown-is-clean merge-gate-fits-the-tree merge-gate-holds
+  mycelium-passes-clippy mycelium-type-checks-for-a-mac names-stay-out
+  nix-is-clean rust-is-formatted toml-is-clean tree-keeps-its-rules)
 left_for_main=(mycelium mycelium-as-shipped mycelium-needs-no-libraries
   mycelium-tests-pass-in-dev)
 
