@@ -205,8 +205,9 @@ impl<S: Store> Shared<S> {
     /// refused here even where a start of it would make a machine from an
     /// offer; and this node alone, so a machine it relays a start to may
     /// still refuse it. At most [`TAKES_MOST`] starts are asked at once.
-    /// One said ordered that an agent asks is refused first where a
-    /// session it would bring is at its count of failed carries
+    /// One said ordered that an agent asks is refused, before any
+    /// start is weighed, where a session it would bring is at its
+    /// count of failed carries
     /// ([`Self::none_came_back_its_most`]).
     pub(in crate::node) async fn would_take(&self, asked: &Taking) -> Reply {
         if asked.starts.is_empty() {
