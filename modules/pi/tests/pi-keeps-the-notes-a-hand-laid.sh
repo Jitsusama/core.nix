@@ -16,50 +16,62 @@ notes=$work/agent/AGENTS.md
 declared=$work/declared
 printf 'the declared notes\n' > "$declared"
 
-fail() {
-  echo "$1"
+# Says which of this file's cases went wrong, and ends it.
+wrong() {
+  echo "pi-keeps-the-notes-a-hand-laid: $1" >&2
   exit 1
+}
+
+# What stands in the folder pi's notes go in, and what a file there holds.
+stands() {
+  ls -A "$work/agent"
+}
+holds() {
+  cat "$notes$1"
 }
 
 # Runs the step, keeping what it said.
 keeps() {
-  said=$(bash "$step" "$notes" "$declared" 2>&1) || fail "the step failed: $said"
+  said=$(bash "$step" "$notes" "$declared" 2>&1) || wrong "the step failed: $said"
 }
 
 keeps
-[ -z "$said" ] || fail "with no notes there it said: $said"
-[ -z "$(ls -A "$work/agent")" ] || fail "with no notes there it made: $(ls -A "$work/agent")"
+[ -z "$said" ] || wrong "with no notes there it said: $said"
+there=$(stands)
+[ -z "$there" ] || wrong "with no notes there it made: $there"
 
 cp "$declared" "$notes"
 keeps
-[ -z "$said" ] || fail "over the declared notes laid by a hand it said: $said"
-[ -f "$notes" ] || fail "the declared notes laid by a hand were moved"
-[ ! -e "$notes.laid-by-hand" ] || fail "the declared notes laid by a hand were kept aside"
+[ -z "$said" ] || wrong "over the declared notes laid by a hand it said: $said"
+[ -f "$notes" ] || wrong "the declared notes laid by a hand were moved"
+[ ! -e "$notes.laid-by-hand" ] || wrong "the declared notes laid by a hand were kept aside"
 
 rm "$notes"
 printf 'what a link leads to\n' > "$work/elsewhere"
 ln -s "$work/elsewhere" "$notes"
 keeps
-[ -z "$said" ] || fail "over a link it said: $said"
-[ -L "$notes" ] || fail "a link was moved"
-[ ! -e "$notes.laid-by-hand" ] || fail "a link was kept aside"
+[ -z "$said" ] || wrong "over a link it said: $said"
+[ -L "$notes" ] || wrong "a link was moved"
+[ ! -e "$notes.laid-by-hand" ] || wrong "a link was kept aside"
 
 rm "$notes"
 printf 'a hand wrote this\n' > "$notes"
 keeps
-[ ! -e "$notes" ] || fail "a hand's notes still stand where the declared ones go"
-[ -f "$notes.laid-by-hand" ] || fail "a hand's notes weren't kept: $(ls -A "$work/agent")"
-[ "$(cat "$notes.laid-by-hand")" = 'a hand wrote this' ] ||
-  fail "a hand's notes were kept as: $(cat "$notes.laid-by-hand")"
+[ ! -e "$notes" ] || wrong "a hand's notes still stand where the declared ones go"
+there=$(stands)
+[ -f "$notes.laid-by-hand" ] || wrong "a hand's notes weren't kept: $there"
+kept=$(holds .laid-by-hand)
+[ "$kept" = 'a hand wrote this' ] || wrong "a hand's notes were kept as: $kept"
 case $said in
 *"$notes.laid-by-hand"*jitsusama.pi.notes*) ;;
-*) fail "the line doesn't say where the notes went and the option that takes them: $said" ;;
+*) wrong "the line doesn't say where the notes went and the option that takes them: $said" ;;
 esac
 
 printf 'a hand wrote this later\n' > "$notes"
 keeps
-[ "$(cat "$notes.laid-by-hand")" = 'a hand wrote this later' ] ||
-  fail "the later notes were kept as: $(cat "$notes.laid-by-hand")"
-[ -f "$notes.laid-by-hand.~1~" ] || fail "the earlier notes went: $(ls -A "$work/agent")"
-[ "$(cat "$notes.laid-by-hand.~1~")" = 'a hand wrote this' ] ||
-  fail "the earlier notes were kept as: $(cat "$notes.laid-by-hand.~1~")"
+kept=$(holds .laid-by-hand)
+[ "$kept" = 'a hand wrote this later' ] || wrong "the later notes were kept as: $kept"
+there=$(stands)
+[ -f "$notes.laid-by-hand.~1~" ] || wrong "the earlier notes went: $there"
+kept=$(holds .laid-by-hand.~1~)
+[ "$kept" = 'a hand wrote this' ] || wrong "the earlier notes were kept as: $kept"
