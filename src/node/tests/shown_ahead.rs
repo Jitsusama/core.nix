@@ -9,18 +9,9 @@
 //! once it was mended; the rest held before each mend and hold what
 //! neither must lend.
 
-use super::shown_alone::{Home, Room, home, names, tells};
+use super::shown_alone::{Home, Room, home, names, said_of, tells};
 use super::*;
 use crate::share::exchange::Say;
-
-/// The lines the log holds, past its first `before`, of tern's word
-/// of `session`.
-fn said_of(before: usize, session: &str) -> Vec<String> {
-    let of = format!("tern told of {session} ");
-    (crate::lines::said().into_iter().skip(before))
-        .filter(|line| line.contains(&of))
-        .collect()
-}
 
 /// Skiff's node linking tern, with wren, gull and heron workers in
 /// its book, and tern, its link open and its first facts heard:
