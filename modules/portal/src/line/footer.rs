@@ -12,8 +12,10 @@
 //! The shape is the program's word and is held to whole. No `footer`
 //! is a program too old to say one, and one that fails the shape is
 //! dropped rather than drawn in part, since half a line would read
-//! as all of it. A key the shape doesn't name is passed over: that
-//! program may say more of a part later.
+//! as all of it. A key the shape doesn't name is passed over here,
+//! though none reaches it yet: the node says a footer in a cell's
+//! record only in this exact shape (mycelium/src/networks/window.rs),
+//! so one with a key more is not said at all until the node learns it.
 
 use serde_json::Value;
 
