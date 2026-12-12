@@ -20,6 +20,24 @@ use crate::record::Session;
 use crate::store::Store;
 use crate::wire::{Answer, By, Request, Response, Start, Started};
 
+/// Why a session wasn't brought back here ([`Shared::back_here`]).
+/// What it gives: where the limits pacing agents refused its start,
+/// whoever asked reads when they let it beside the refusal, and need
+/// not read it out of the words.
+pub(in crate::node) struct Unbrought {
+    /// Why, as it is said to whoever answers for the session.
+    pub(in crate::node) why: String,
+    /// When the limits pacing agents' starts let its start, in
+    /// milliseconds since 1970, where it was they that refused it.
+    pub(in crate::node) room: Option<i64>,
+}
+
+impl From<String> for Unbrought {
+    fn from(why: String) -> Self {
+        Self { why, room: None }
+    }
+}
+
 impl<S: Store> Shared<S> {
     /// Whether the session `id` runs here, or waits parked to run
     /// again, as the sessions were last judged, and the hold here whose
@@ -132,7 +150,7 @@ impl<S: Store> Shared<S> {
         id: &str,
         handover: &Path,
         under: Option<fs::File>,
-    ) -> Result<Option<Started>, String> {
+    ) -> Result<Option<Started>, Unbrought> {
         let again = |within| {
             under.map_or_else(
                 || through::held(handover, id, within),
@@ -156,11 +174,12 @@ impl<S: Store> Shared<S> {
                 return Ok(None);
             }
             (false, Some(hold)) => {
-                return Err(format!(
+                let why = format!(
                     "the hold {hold} here still names it {} s on, so nothing is started; \
                      `mycelium holds {hold} end` ends that hold",
                     BACK_WITHIN.as_secs()
-                ));
+                );
+                return Err(why.into());
             }
             (false, None) => {}
         }
@@ -170,7 +189,7 @@ impl<S: Store> Shared<S> {
         let held = match again(HELD_HERE_WITHIN) {
             Ok(None) if self.left_to_holder(handover, id) => {
                 Self::unsay_failed(handover, id);
-                return Err(format!("{HELD_ELSEWHERE} by now, {UNSTARTED_HERE}"));
+                return Err(format!("{HELD_ELSEWHERE} by now, {UNSTARTED_HERE}").into());
             }
             Ok(held) => held,
             Err(error) => {
@@ -180,21 +199,20 @@ impl<S: Store> Shared<S> {
         };
         if let Some(machine) = self.runs_on().get(id).filter(|on| **on != self.machine) {
             Self::unsay_failed(handover, id);
-            return Err(format!(
-                "it is seen on {machine} by now, so nothing is started here"
-            ));
+            let why = format!("it is seen on {machine} by now, so nothing is started here");
+            return Err(why.into());
         }
         if !through::unstarted_in(handover).iter().any(|one| one == id) {
             Self::unsay_failed(handover, id);
-            return Err(STARTED_FROM.to_owned());
+            return Err(STARTED_FROM.to_owned().into());
         }
         if !through::failed_stands(handover, id) {
-            return Err(WORD_GONE.to_owned());
+            return Err(WORD_GONE.to_owned().into());
         }
         let start = self.back_start(id);
         let kept = start.folder.clone();
         let started = match (self.back_asked(id, start.clone()).await, kept) {
-            (Err(why), Some(kept)) if start::lacks_folder(&why, &self.machine, &kept) => {
+            (Err(not), Some(kept)) if start::lacks_folder(&not.why, &self.machine, &kept) => {
                 said!(
                     "{} has no folder {kept:?}, which the carry's line of the session \
                      \"{}\" keeps as where it ran, so it is brought back at home, where its \
@@ -220,16 +238,21 @@ impl<S: Store> Shared<S> {
 
     /// Asks this node for `start`, the one that brings the session
     /// `id` back ([`Self::back_start`]), booked as its own bringing
-    /// back, and answers what it started or why nothing was.
-    async fn back_asked(&self, id: &str, start: Start) -> Result<Started, String> {
+    /// back, and answers what it started or why nothing was, with
+    /// when the limits pacing agents let it where it was they that
+    /// refused it ([`Self::admitted`]).
+    async fn back_asked(&self, id: &str, start: Start) -> Result<Started, Unbrought> {
         let mut asking = self.asking_in(start.work.fence);
-        asking.brings_back = Some(Arc::new(self.failed_left(id, &start.command)));
-        match answered(&asking, Ok(Request::Start(start))).await {
-            Answer::Ok(Response::Started(started)) => Ok(started),
-            Answer::Ok(other) => Err(format!("its start was answered {other:?}")),
-            Answer::Err(why) => Err(why),
-            Answer::Refused(refused) => Err(refused.why),
-        }
+        let back = Arc::new(self.failed_left(id, &start.command));
+        asking.brings_back = Some(back.clone());
+        let why = match answered(&asking, Ok(Request::Start(start))).await {
+            Answer::Ok(Response::Started(started)) => return Ok(started),
+            Answer::Ok(other) => format!("its start was answered {other:?}"),
+            Answer::Err(why) => why,
+            Answer::Refused(refused) => refused.why,
+        };
+        let room = back.paced.get().copied();
+        Err(Unbrought { why, room })
     }
 
     /// Takes back the word [`Self::say_failed`] left in `handover` for

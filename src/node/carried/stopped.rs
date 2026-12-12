@@ -118,6 +118,18 @@ impl<S: Store> Shared<S> {
             let here = asking
                 .back_failed(&left, places, carry.at, failed, here)
                 .await;
+            // Paced again as it was asked: owed still, with the
+            // minute the limits say now, and told to nobody twice.
+            if let (Some(_), Some((_, Some(room)))) = (one.paced, here.held.first()) {
+                said!(
+                    "the session of the failed carry {} is paced still, so it is asked again \
+                     at the first look from {} on",
+                    carry.id.escape_debug(),
+                    room.strftime("%H:%MZ")
+                );
+                self.keep_held(std::slice::from_ref(&carry.id), &here);
+                continue;
+            }
             self.tell_stopped_kept(&one, &here);
         }
     }
@@ -130,6 +142,12 @@ impl<S: Store> Shared<S> {
             format!(
                 "The person's stop of agents' starts on this machine kept closed the session \
                  of a carry its node kept as failed at {}, and is let go now. ",
+                one.said.escape_debug()
+            )
+        } else if one.paced.is_some() {
+            format!(
+                "The limits pacing agents' starts on this machine kept closed the session \
+                 of a carry its node kept as failed at {}, and have room now. ",
                 one.said.escape_debug()
             )
         } else {

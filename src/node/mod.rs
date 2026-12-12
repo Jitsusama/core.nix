@@ -167,6 +167,10 @@ pub use spares::Trees;
 pub(crate) mod standing;
 mod start_unread;
 use start_unread::start_taken;
+mod start_refused;
+use start_refused::{
+    paced_for_an_agent, refused_as_admitted, stopped_for_an_agent, unbegun_as_admitted,
+};
 mod starts;
 mod starts_of;
 mod stops;
@@ -2286,42 +2290,6 @@ fn before_its_wait(why: &str) -> &str {
 // kept as a guard, should a hold ever be asked within the relay.
 fn held_there_already(why: &str, machine: &str, named: &[String]) -> bool {
     held_here_already(relayed_why(why, machine).unwrap_or(why), machine, named)
-}
-
-/// Whether `why`, a refusal of an agent's start a relay was taken as
-/// ([`relayed_why`]), was raised as it was admitted, before anything
-/// began: the person's stop, whether it stands unknown, or the limits
-/// pacing agents. Of what another machine answered only a relay's is
-/// read so, as no other start answered past room is admitted as an
-/// agent's; this node's own refusal of a carry's start is read so as
-/// it is raised ([`CarryStarts::refused_unbegun`]).
-fn refused_as_admitted(why: &str) -> bool {
-    why.starts_with(starts::UNTOLD_FOR_AN_AGENT)
-        || why.ends_with(starts::STOPPED_FOR_AN_AGENT)
-        || why.ends_with(starts::PACED_FOR_AN_AGENT)
-}
-
-/// Counts `refused`, this node's own refusal of a start, among
-/// `starts`, those of a carry this node carries on, where there is
-/// one: refused here as it was admitted
-/// ([`refused_as_admitted`]), the start was placed nowhere and said
-/// to no machine, so it began nowhere ([`CarryStarts`]). Its caller
-/// hands it none for a start asked again under a name an earlier
-/// ask went out by ([`Shared::admitted`]).
-fn unbegun_as_admitted(starts: Option<&CarryStarts>, refused: &str) {
-    if let Some(starts) = starts
-        && refused_as_admitted(refused)
-    {
-        starts.refused_unbegun();
-    }
-}
-
-/// Whether `why`, this node's own refusal of an agent's start, was
-/// raised by the person's stop of agents' starts, or because whether
-/// it stands can't be told: the start is good again once the stop is
-/// let go, as one the limits pace is not known to be.
-fn stopped_for_an_agent(why: &str) -> bool {
-    why.starts_with(starts::UNTOLD_FOR_AN_AGENT) || why.ends_with(starts::STOPPED_FOR_AN_AGENT)
 }
 
 /// Whether `answered`, `machine`'s answer to a start past room naming
@@ -6079,9 +6047,12 @@ struct FailedHere {
     kept: Vec<String>,
     /// The id of each session it would have brought back whose start
     /// the person's stop of agents' starts refused, or that couldn't
-    /// be told from one it did: its carry is owed that start once
-    /// the stop is let go ([`Shared::keep_held`]).
-    held: Vec<String>,
+    /// be told from one it did, with no time: its carry is owed that
+    /// start once the stop is let go ([`Shared::keep_held`]). And of
+    /// each whose start the limits pacing agents refused, with the
+    /// whole minute at or after when they said there is room: its
+    /// carry is owed that start then.
+    held: Vec<(String, Option<jiff::Timestamp>)>,
 }
 
 impl FailedHere {
@@ -6668,6 +6639,11 @@ struct BroughtBack {
     /// The cell that carry's line kept as the session's starter here
     /// as it left, or none where the node read none off it.
     starter: Option<String>,
+    /// When the limits pacing agents let this start, in milliseconds
+    /// since 1970, where they refused it as it was admitted
+    /// ([`Shared::admitted`]): said once, by the clone that asks it,
+    /// for whoever asked to read ([`Shared::back_here`]).
+    paced: std::sync::OnceLock<i64>,
 }
 
 /// The machine a rooms ask names, trimmed, where it reads as a machine's
@@ -23041,6 +23017,7 @@ impl<S: Store> Shared<S> {
             command: command.to_vec(),
             session: id.to_owned(),
             starter: starter.map(str::to_owned),
+            paced: std::sync::OnceLock::new(),
         }
     }
 
@@ -23335,7 +23312,10 @@ impl<S: Store> Shared<S> {
     /// answered, so it proves nothing and is counted as no nowhere.
     /// Nor does one under a name the record of carries keeps so
     /// since this carry began prove anything
-    /// ([`Self::named_before`]).
+    /// ([`Self::named_before`]). Where the limits refuse the start
+    /// this node asks to bring a session back, it says beside that
+    /// start when they would let it ([`BroughtBack`]), so a look
+    /// asks it again then.
     async fn admitted(
         &self,
         mut asked: starts::Kept,
@@ -23356,7 +23336,17 @@ impl<S: Store> Shared<S> {
             tokio::time::sleep(Duration::from_millis(wait)).await;
             asked.at = jiff::Timestamp::now().as_millisecond();
         }
-        (self.starts.admit(asked)).inspect_err(|refused| unbegun_as_admitted(starts, refused))
+        let back = (self.brings_back.as_deref()).map(|back| (back, asked.clone()));
+        (self.starts.admit(asked)).inspect_err(|refused| {
+            unbegun_as_admitted(starts, refused);
+            if let Some((back, asked)) = &back
+                && paced_for_an_agent(refused)
+                && let Some(room) = self.starts.room(asked)
+            {
+                // Set once: this clone asks the one start.
+                let _ = back.paced.set(room);
+            }
+        })
     }
 
     /// How a relay taken as an agent's says it was judged, and why it
@@ -28114,6 +28104,8 @@ mod tests {
     mod named_before;
     // And a carry's start the person's stop refused where it was asked.
     mod stop_let_go;
+    // And where the limits paced the start that brings its session back.
+    mod paced_asked_again;
     // And where a session still listed comes back after its carry failed.
     mod back_listed;
     mod stops;

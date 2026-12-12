@@ -80,7 +80,7 @@ pub(super) async fn fails_at_a_start_the_stop_refused(
 
 /// Waits until skiff's record says `times` that it told of the
 /// failed carry of HARBOR's session ordered at `began`.
-async fn told_times(skiff: &Shared<Memory>, began: jiff::Timestamp, times: usize) {
+pub(super) async fn told_times(skiff: &Shared<Memory>, began: jiff::Timestamp, times: usize) {
     while told_kept(skiff, began) < times {
         tokio::time::sleep(Duration::from_millis(10)).await;
     }

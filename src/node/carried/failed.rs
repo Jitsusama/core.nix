@@ -8,8 +8,9 @@ use std::{fs, io};
 use super::super::asker::Processes;
 use super::super::{
     CARRIES_AS, FailedHere, HARNESS_UNSAID, HELD_ELSEWHERE, HELD_HERE_WITHIN, STARTED_FROM, Shared,
-    UNSTARTED_HERE, own_program, stopped_for_an_agent,
+    UNSTARTED_HERE, own_program, paced_for_an_agent, stopped_for_an_agent,
 };
+use super::back::Unbrought;
 use crate::carry::{easing, kept, through};
 use crate::record::Session;
 use crate::store::Store;
@@ -143,10 +144,10 @@ impl<S: Store> Shared<S> {
             let shown = address.escape_debug();
             let word = said.iter().position(|(one, _)| one == id);
             let came = match word.map(|at| said.swap_remove(at).1) {
-                Some(Ok(_)) if !self.opens_on(id, step) => Err(HARNESS_UNSAID.to_owned()),
+                Some(Ok(_)) if !self.opens_on(id, step) => Err(HARNESS_UNSAID.to_owned().into()),
                 Some(Ok(held)) => self.back_here(id, &handover, held).await,
-                Some(Err(why)) => Err(why),
-                None => Err(STARTED_FROM.to_owned()),
+                Some(Err(why)) => Err(why.into()),
+                None => Err(STARTED_FROM.to_owned().into()),
             };
             match came {
                 Ok(started) => {
@@ -177,14 +178,22 @@ impl<S: Store> Shared<S> {
                     }
                     here.again.push(address);
                 }
-                Err(why) => {
+                Err(Unbrought { why, room }) => {
                     said!(
                         "{shown}, whose carry to {to} failed at its {step} step with \
                          nothing started there, doesn't run again here: {why}"
                     );
-                    if stopped_for_an_agent(&why) {
-                        here.held.push(id.to_owned());
+                    // Owed the start once the limits have room, and
+                    // said so to whoever is told it rests closed.
+                    let room = room.filter(|_| paced_for_an_agent(&why));
+                    let room = room.and_then(to_the_minute);
+                    if stopped_for_an_agent(&why) || room.is_some() {
+                        here.held.push((id.to_owned(), room));
                     }
+                    let why = match room.map(asked_again_said) {
+                        Some(again) => format!("{why}. {again}"),
+                        None => why,
+                    };
                     here.not.push((address, why));
                 }
             }
@@ -465,4 +474,33 @@ impl<S: Store> Shared<S> {
             );
         }
     }
+}
+
+/// The whole minute at or after `room`, when the limits pacing
+/// agents said they let a start, in milliseconds since 1970: what a
+/// node keeps and says of a session it is owed, so a look asks of
+/// one carry once a minute at most. None where it is no time.
+fn to_the_minute(room: i64) -> Option<jiff::Timestamp> {
+    let minute = jiff::TimestampRound::new()
+        .smallest(jiff::Unit::Minute)
+        .mode(jiff::RoundMode::Ceil);
+    jiff::Timestamp::from_millisecond(room)
+        .ok()?
+        .round(minute)
+        .ok()
+}
+
+/// What follows the limits' refusal of the start that would have
+/// brought a session back here, for whoever is told it rests closed:
+/// the refusal's own words end by telling its asker what to do, and
+/// its asker was this node, which asks again by itself once there is
+/// `room`. The minute is said in UTC with its `Z`, since whoever
+/// reads it may be in another zone. What it gives: nobody told of
+/// the session is left to act on words said to the node.
+fn asked_again_said(room: jiff::Timestamp) -> String {
+    format!(
+        "That was said to this machine's node, which asked the start: it asks it again \
+         by itself at its first look from {} on, so nothing is asked of whoever reads this",
+        room.strftime("%H:%MZ")
+    )
 }

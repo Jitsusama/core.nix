@@ -524,6 +524,7 @@ impl<S: Store> Shared<S> {
             why,
             asked,
             held: false,
+            paced: None,
         };
         let before = format!(
             "{to}'s node answered that the arrival of {} began no session there, after its \

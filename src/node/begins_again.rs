@@ -663,6 +663,7 @@ impl<S: Store> Shared<S> {
             command: start.command.clone(),
             session: line.session.clone(),
             starter: line.starter.clone().filter(|_| own),
+            paced: std::sync::OnceLock::new(),
         }));
         let command = start.command.clone();
         asking.tree_kept = tree.map(|tree| {
