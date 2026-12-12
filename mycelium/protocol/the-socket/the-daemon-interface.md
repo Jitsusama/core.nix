@@ -316,7 +316,13 @@ the terminals joined to it, and since when none is: a `joined` of 0
 is a session whose holder counts no terminal joined to it, and one
 left out is not known; both move as windows join and leave, so they
 too change while a cell lives),
-`plan`, `cwd`, the
+`plan`, `mission` (why its session exists and what ends it, as its
+session's record says it, whole and in the one shape a node keeps
+(The Socket): `purpose`, `end`, `by`, `at` and `changes`; left out
+where the record says none or says one in any other shape; it is
+passed for a reader to draw, and no table of `mycelium networks`
+shows it; a session may say another, so it too changes while a cell
+lives), `cwd`, the
 `trees` it holds, the folders it `shares`, a machine's or a
 receptor's `state`, a machine's `busy` and the sessions it `runs`, a
 receptor's `counts` and how many units are `wanted` of it, the

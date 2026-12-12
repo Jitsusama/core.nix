@@ -1028,7 +1028,7 @@ The lines are:
    and taken by whatever reads the field, as who leads whom is:
    `id`, `address`, `machine`, `state`, `title`, `working_on`,
    `groups`, `step`, `since`, `orchestrated_by`, `quest`, `wants`,
-   `landings`, `doing`, `events` and `at`. A lane listed so that
+   `landings`, `doing`, `mission`, `events` and `at`. A lane listed so that
    is out of reach leads nobody. What reads the store's own
    reading of the body, and not the listing, reads it still: a
    link takes the names it lists from a worker's session that

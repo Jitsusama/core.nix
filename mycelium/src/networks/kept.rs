@@ -55,6 +55,7 @@ macro_rules! record_fields {
     ("lines", Whole),
     ("machine", Whole),
     ("made_by", Whole),
+    ("mission", Whole),
     ("model_name", Whole),
     ("name", Whole),
     ("orchestrated_by", Whole),

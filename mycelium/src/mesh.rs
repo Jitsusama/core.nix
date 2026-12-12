@@ -18,6 +18,7 @@ use crate::store::Presence;
 use crate::wire::Draft;
 
 mod crossed;
+pub mod mission;
 mod omni;
 
 pub use crossed::crossed;
@@ -456,6 +457,7 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         wants: said.wants,
         landings: landings(&said.landings),
         doing: doing(&said.doing),
+        mission: mission::judged(presence.body.get("mission"), &presence.session),
         events: events(&said.events),
         window: said
             .terminal

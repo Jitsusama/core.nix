@@ -272,6 +272,16 @@ pub struct Session {
     /// says.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub doing: Option<Doing>,
+    /// Why it exists and what ends it, as its presence's `mission`
+    /// says, judged by the node that lists it ([`crate::mesh::mission`]):
+    /// there in the one shape, and none where its presence says none or
+    /// says one in any other. A record's is read by the same judging.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::mesh::mission::in_a_record"
+    )]
+    pub mission: Option<Box<Mission>>,
     /// What it did lately, newest first, as its presence says: its
     /// commits, pushes, changes proposed and merged, and stages moved.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -500,6 +510,55 @@ pub struct Doing {
     pub chose: Option<String>,
     /// When it said so, as an RFC 3339 instant.
     pub at: String,
+}
+
+/// Why a session exists and what ends it, as its presence's `mission`
+/// says in the one shape a node keeps ([`crate::mesh::mission`]),
+/// which alone reads one: a record's is read by that judging too.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Mission {
+    /// Why it exists, in one line.
+    pub purpose: String,
+    /// What ends it.
+    pub end: Ends,
+    /// Who said so: whoever started it, or its own cell.
+    pub by: SaidBy,
+    /// When it was said, as JavaScript's `toISOString` writes a time.
+    pub at: String,
+    /// How many times it has changed.
+    pub changes: u64,
+}
+
+/// What ends a session's mission.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Ends {
+    /// What this line says, once it has come about.
+    When(String),
+    /// Nothing of its own: it stands, as what this names does.
+    Standing(Stands),
+}
+
+/// What a session whose mission has no end of its own stands as.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Stands {
+    /// A keeper.
+    Keeper,
+    /// An owner.
+    Owner,
+    /// A lead.
+    Lead,
+}
+
+/// Who said a session's mission.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SaidBy {
+    /// Whoever started the session.
+    Starter,
+    /// The session's own cell.
+    Cell,
 }
 
 /// Something a session did: a commit, a push, a change proposed or

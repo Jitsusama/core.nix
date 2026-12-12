@@ -392,6 +392,7 @@ fn bare(name: String, is: Is) -> Cell {
         joined: None,
         unjoined_since: None,
         plan: None,
+        mission: None,
         cwd: None,
         state: None,
         busy: None,
@@ -811,6 +812,7 @@ fn session_cell(session: &Value) -> Option<Cell> {
             .get("doing")
             .filter(|doing| doing.is_object())
             .cloned(),
+        mission: crate::mesh::mission::kept(&session["mission"]),
         cwd: session["presence"]["cwd"].as_str().map(Box::from),
         state: None,
         busy: None,

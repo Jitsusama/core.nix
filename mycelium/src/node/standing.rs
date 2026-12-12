@@ -294,6 +294,7 @@ mod tests {
             wants: None,
             landings: Vec::new(),
             doing: None,
+            mission: None,
             events: Vec::new(),
             window: None,
             held: None,

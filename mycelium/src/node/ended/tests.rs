@@ -33,6 +33,7 @@ pub(super) fn session(id: &str, machine: &str, state: State, presence: Value) ->
         wants: None,
         landings: Vec::new(),
         doing: None,
+        mission: None,
         events: Vec::new(),
         window: None,
         held: None,
