@@ -11,7 +11,7 @@ use super::*;
 /// names a time, as its holder would: whole, through a file beside
 /// it renamed into place, so a node that reads the record meanwhile
 /// reads it as it was or as it is, never emptied.
-fn stands(dir: &Path, joined: u32, since: Option<&str>) {
+pub(super) fn stands(dir: &Path, joined: u32, since: Option<&str>) {
     let record = dir.join("held").join("5e551011.json");
     let staged = record.with_file_name(".5e551011.json.tmp");
     let kept = fs::read(&record).expect("its record");
@@ -26,7 +26,7 @@ fn stands(dir: &Path, joined: u32, since: Option<&str>) {
 /// of this process, which asks: `status`, its status file whole. And
 /// that the hold's program, `4242`, is a pi, and `5151` a shell that
 /// pi started.
-fn asks_as(dir: &Path, status: &str) {
+pub(super) fn asks_as(dir: &Path, status: &str) {
     let procs = dir.join("proc");
     for (pid, said) in [
         (P4242, "Name:\tpi\nPPid:\t1\n".to_owned()),
@@ -267,7 +267,10 @@ async fn present_as_its_pi_says(store: &Memory, socket: &Path) {
 /// the cases that ask so, the only ones a start is kept for at this
 /// socket.
 #[cfg(target_os = "linux")]
-async fn kept_of(socket: &Path, asked: impl std::fmt::Display + Send + 'static) -> Value {
+pub(super) async fn kept_of(
+    socket: &Path,
+    asked: impl std::fmt::Display + Send + 'static,
+) -> Value {
     use std::io::{Read as _, Write as _};
     let book = socket.with_file_name("starts.jsonl");
     let socket = socket.to_owned();
@@ -307,7 +310,7 @@ async fn kept_of(socket: &Path, asked: impl std::fmt::Display + Send + 'static) 
 
 /// A sprout of a review of `change`, asked at the node's own socket
 /// from `dir`'s harbour of skiff itself, saying `typed` was typed.
-fn sprout_here(dir: &Path, change: &str, typed: &Value) -> Value {
+pub(super) fn sprout_here(dir: &Path, change: &str, typed: &Value) -> Value {
     let harbour = dir.join("harbour");
     json!({"Sprout": {"words": ["review", change], "folder": harbour, "on": "skiff",
                       "typed": typed}})
@@ -317,7 +320,7 @@ fn sprout_here(dir: &Path, change: &str, typed: &Value) -> Value {
 /// `store`, with this process standing in `dir`'s harbour below the
 /// hold's pi, which its session's presence names its owner, as on a
 /// machine whose sessions run as the node's account.
-async fn at_its_own_socket(
+pub(super) async fn at_its_own_socket(
     dir: &Path,
     socket: &Path,
     store: &Memory,

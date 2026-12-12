@@ -508,6 +508,8 @@ pub(in crate::node::worker) mod beside;
 mod counted;
 mod ended;
 mod ends_with;
+#[cfg(target_os = "linux")]
+mod hosted;
 mod kept;
 mod made_there;
 pub(in crate::node::worker) mod named;

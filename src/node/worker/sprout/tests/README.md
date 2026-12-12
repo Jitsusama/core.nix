@@ -40,6 +40,10 @@ to an area, each a module of `tests.rs` that shares its helpers:
   begins the lane in that home as before,
   and a node whose own account runs its sessions makes the folder
   itself whatever is declared.
+- `hosted.rs`: what a sprout's line keeps of its asking where the
+  asking session is a conversation a pi host holds, which runs in no
+  hold. Nothing, and the log told as before, of a conversation no
+  join here ever told the node of. Held to Linux.
 - `named.rs`: which machine a sprout beside may name. A room is one
   whose own node says no person works there, or one the machine that
   made this one names in the record it keeps here of the machines it
