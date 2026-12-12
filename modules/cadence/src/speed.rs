@@ -34,10 +34,19 @@ pub const USABLE_WITHIN: f64 = 30.0;
 /// its wait holds differs with how its watch ended (a pick's closing is
 /// his, not the opening's), and the hour's figure in call-under-load
 /// reads that from the line. The day's is the median of those told.
+///
+/// Nor is an opening over a viewer read as usable: the command line of
+/// a picture or video viewer isn't his chord for the launcher, which is
+/// what the bar is for. Its frame's line says `, over VIEWER` after the
+/// rows it made and before any `;` (Launcher.qml, #9925), and comes
+/// before the line that tells the same opening usable or not, so that
+/// next line is the viewer's; modules/call-under-load/src/launcher.rs
+/// reads the hour's the same way.
 #[must_use]
 pub fn launcher(journal: &str) -> BTreeMap<String, f64> {
     let mut presented = Vec::new();
     let mut usable = Vec::new();
+    let mut over_a_viewer = false;
     let mut keys = Batches::default();
     let mut screens: BTreeMap<String, Batches> = BTreeMap::new();
     let mut changes = Batches::default();
@@ -49,8 +58,17 @@ pub fn launcher(journal: &str) -> BTreeMap<String, f64> {
         };
         if let Some(rest) = said.strip_prefix("opening presented ") {
             presented.extend(first_number(rest));
+        } else if let Some(rest) = said.strip_prefix("opening took ") {
+            over_a_viewer = rest
+                .split_once(" rows made (")
+                .and_then(|(_, made)| made.split_once(')'))
+                .is_some_and(|(_, past)| past.split(';').next().unwrap_or("").contains(", over "));
         } else if let Some(rest) = said.strip_prefix("opening usable ") {
-            usable.extend(first_number(rest));
+            if !std::mem::take(&mut over_a_viewer) {
+                usable.extend(first_number(rest));
+            }
+        } else if said.starts_with("opening not usable ") {
+            over_a_viewer = false;
         } else if said.contains(" keys presented a median ") {
             keys.add(said);
             if let Some(screen) = screens_of(said) {
@@ -315,6 +333,34 @@ followed, in the key's frame; on DP-4 at 60 Hz
         assert_eq!(
             figures, want,
             "an opening, a key or a change was misread, or a line that isn't one was read"
+        );
+    }
+
+    // On 11 December six openings past the bar were the command line
+    // over swayimg, 107 ms among them; from #9925 its frame's line says
+    // which an opening is.
+    #[test]
+    fn an_opening_over_a_viewer_is_no_part_of_the_days_usable_median() {
+        let journal = "\
+  INFO qml: launcher: opening took 52 ms to its frame, 9 ms working (searching 4), then 2 \
+settling, 30 waiting for a frame and 11 drawing it, 32 rows made (Applications 12, Windows \
+9), into programs, over swayimg; 60 ms from the chord, heard 3 ms after it
+  INFO qml: launcher: opening presented 60 ms from the chord
+  INFO qml: launcher: opening usable 107 ms from the chord, its longest stall 40 ms
+  INFO qml: launcher: opening took 9 ms to its frame, 1 ms working (x), then 0 settling, 3 \
+waiting for a frame and 2 drawing it, 3 rows made (a, over b 3); 20 ms from the chord, heard \
+1 ms after it; its working ran x, over y
+  INFO qml: launcher: opening usable 21 ms from the chord
+  INFO qml: launcher: opening took 40 ms to its frame, 0 rows made (), over mpv
+  INFO qml: launcher: opening not usable 900 ms from the chord, its longest stall 0 ms
+  INFO qml: launcher: opening usable 25 ms from the chord
+";
+        assert_eq!(
+            launcher(journal).get("launcher.opening.usable"),
+            Some(&23.0),
+            "a viewer's command line was read as his chord's opening, or a frame's word of \
+             a viewer was held past the line it tells of, or a source's or a span's name \
+             was read as that word"
         );
     }
 

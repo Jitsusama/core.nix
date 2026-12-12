@@ -95,3 +95,85 @@ fn a_quick_pick_s_own_stall_is_neither_counted_nor_shown() {
         "a quick pick's closing was counted as a line the hour couldn't time"
     );
 }
+
+/// A frame's line as the launcher writes one, `over` what it says after
+/// its place.
+fn frame(over: &str) -> String {
+    format!(
+        "took 52 ms to its frame, 9 ms working (searching 4), then 2 settling, 30 waiting \
+         for a frame and 11 drawing it, 32 rows made (Applications 12, Windows 9), into \
+         programs{over}; 60 ms from the chord, heard 3 ms after it"
+    )
+}
+
+// On 11 December six of the openings past 30 ms were the command line
+// over swayimg, 107 ms at 20:09:12Z among them, which is not his chord
+// for the launcher; from #9925 the frame's line says which they are.
+#[test]
+fn an_opening_over_a_viewer_is_counted_apart_from_his_chords() {
+    let (chord, viewer) = (frame(""), frame(", over swayimg"));
+    let lines = journal(&[
+        &viewer,
+        "presented 60 ms from the chord",
+        "usable 107 ms from the chord, its longest stall 40 ms, 20 ms in: opening 13",
+        &chord,
+        "usable 21 ms from the chord, its longest stall 0 ms",
+        &viewer,
+        "not usable 900 ms from the chord, its longest stall 0 ms, closed first",
+        // A source named as the mark is none, nor is a span's name past
+        // the `;`.
+        "took 9 ms to its frame, 1 ms working (x), then 0 settling, 3 waiting for a frame \
+         and 2 drawing it, 3 rows made (a, over b 3); 20 ms from the chord, heard 1 ms \
+         after it; its working ran x, over y",
+        "usable 25 ms from the chord, its longest stall 0 ms",
+    ]);
+    let read = crate::launcher::from(Some(0), &lines, "");
+    assert_eq!(
+        (&read.usable[..], &read.viewer[..], read.viewer_untold),
+        (&[21.0, 25.0][..], &[107.0][..], 1),
+        "a viewer's command line was counted among his chord's openings, or one of his \
+         chord's apart"
+    );
+    assert_eq!(
+        (read.passed_over, read.untold.len(), read.hung),
+        (0, 0, 0),
+        "a frame's line read as none of the launcher's, or a viewer's shut line was \
+         counted with his chord's"
+    );
+    let usable = usable_of(&read);
+    assert_eq!(
+        usable.now,
+        Some(25.0),
+        "a viewer's line was held to his chord's bar"
+    );
+    let apart = "2 more were a viewer's command line, not his chord's, and are counted \
+                 apart, held to no bar here: the slowest told usable in 107 ms";
+    assert!(
+        usable.behind.iter().any(|said| said == apart),
+        "the figure doesn't say what it counts apart: {:?}",
+        usable.behind
+    );
+}
+
+#[test]
+fn a_frames_word_of_a_viewer_holds_only_for_the_line_that_follows_it_soon() {
+    // The shell started again after a viewer's frame, so the next line
+    // to tell an opening usable is another opening's, minutes on; and a
+    // frame's word is spent by the first line it tells of.
+    let line = |at: f64, said: &str| format!("{at} main quickshell[1]: launcher: opening {said}\n");
+    let viewer = frame(", over mpv");
+    let lines = [
+        line(1.0, &viewer),
+        line(200.0, "usable 80 ms from the chord"),
+        line(300.0, &viewer),
+        line(301.0, "usable 90 ms from the ask"),
+        line(302.0, "usable 22 ms from the chord"),
+    ]
+    .concat();
+    let read = crate::launcher::from(Some(0), &lines, "");
+    assert_eq!(
+        (&read.usable[..], &read.viewer[..]),
+        (&[80.0, 22.0][..], &[90.0][..]),
+        "a frame's word of a viewer was held for a line minutes on, or for two lines"
+    );
+}
