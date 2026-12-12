@@ -219,3 +219,76 @@ pub(super) fn closes(key: Key, ended: u8) -> Option<u8> {
         Key::Gone => Some(ended),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // No case set a terminal's hang-up against a key (our council on
+    // the change that cut a join's parts out, 12 December 2026). A
+    // terminal that hangs up has gone, whatever was typed at it: a
+    // close typed and not yet read, or half spelt, ends the window as
+    // its join ended. [`typed`] reads this process's own terminal, so
+    // the test runs itself again as a process that reads one made
+    // here and ends as the window would.
+    #[test]
+    fn a_terminal_that_hangs_up_with_a_key_typed_or_half_spelt_has_gone() {
+        use rustix::event::{PollFd, PollFlags, poll};
+        use rustix::termios::{LocalModes, OptionalActions, tcgetattr, tcsetattr};
+        const NAME: &str = "a_terminal_that_hangs_up_with_a_key_typed_or_half_spelt_has_gone";
+        const READS: &str = "MYCELIUM_TEST_READS";
+        if std::env::var_os(READS).is_some() {
+            let (_stands, left) = std::os::unix::net::UnixStream::pair().expect("a pair");
+            let key = typed(&AtomicBool::new(true), &left).expect("a key, the pair standing");
+            std::process::exit(closes(key, 7).map_or(0, i32::from));
+        }
+        let (_, tests) = module_path!().split_once("::").expect("in a crate");
+        let mut reader = std::process::Command::new(std::env::current_exe().expect("this test"));
+        reader.arg(format!("{tests}::{NAME}"));
+        reader.args(["--exact", "--nocapture"]).env(READS, "1");
+        reader.stdout(std::process::Stdio::null());
+        // The keys typed, whether the reader has taken them before the
+        // terminal hangs up, and what the window then ends with.
+        for (keys, taken, ends) in [
+            (&b"\x03"[..], false, 7),
+            (b"\x1b[99;5", true, 7),
+            // Spelt whole, the same key is the person's own close.
+            (b"\x1b[99;5u", true, i32::from(INTERRUPTED)),
+        ] {
+            let (other_end, terminal) = pty_process::blocking::open().expect("a terminal");
+            let mut modes = tcgetattr(&terminal).expect("the terminal's modes");
+            modes.local_modes -= LocalModes::ICANON | LocalModes::ISIG | LocalModes::ECHO;
+            tcsetattr(&terminal, OptionalActions::Now, &modes).expect("keys come as typed");
+            let wrote = rustix::io::write(&other_end, keys);
+            assert_eq!(wrote, Ok(keys.len()), "the keys are typed");
+            let waits = || rustix::io::ioctl_fionread(&terminal).expect("how much waits there");
+            let mut says = [PollFd::new(&terminal, PollFlags::IN)];
+            while waits() < keys.len() as u64 {
+                let _ = poll(&mut says, None);
+            }
+            let read = rustix::io::fcntl_dupfd_cloexec(&terminal, 0).expect("the terminal again");
+            reader.stdin(read);
+            let mut reading = if taken {
+                let mut reading = reader.spawn().expect("the reader starts");
+                while waits() > 0 {
+                    let ended = reading.try_wait().expect("the reader is asked after");
+                    assert!(ended.is_none() || waits() == 0, "it ended with keys unread");
+                    std::thread::yield_now();
+                }
+                drop(other_end);
+                reading
+            } else {
+                drop(other_end);
+                // No reader comes before the terminal says it went: a
+                // program another test starts may hold its other end.
+                while !poll(&mut says, None).is_ok_and(|_| says[0].revents().intersects(gone())) {
+                    std::thread::yield_now();
+                }
+                reader.spawn().expect("the reader starts")
+            };
+            let ended = reading.wait().expect("the reader ends").code();
+            let keys = keys.escape_ascii();
+            assert_eq!(ended, Some(ends), "{keys}, taken first: {taken}");
+        }
+    }
+}
