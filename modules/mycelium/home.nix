@@ -456,8 +456,14 @@ let
     inherit config lib;
     mycelium = nodeFrom;
   };
-  # The file the home realm's node reads taints from (taints.nix).
-  taints = import ./taints.nix {
+  # The file the home realm's node reads taints from
+  # (placement/taints.nix).
+  taints = import ./placement/taints.nix {
+    inherit config lib;
+    mycelium = nodeFrom;
+  };
+  # The networks the home realm's node guards (placement/guards.nix).
+  guards = import ./placement/guards.nix {
     inherit config lib;
     mycelium = nodeFrom;
   };
@@ -498,6 +504,7 @@ let
     ++ entries.args
     ++ secretAsks.args
     ++ taints.args
+    ++ guards.args
     ++ lib.optionals isLinux builders
     ++ ownAgent cfg.signsInWith
     ++ kitArgs cfg.realm cfg.kit;
@@ -1002,6 +1009,7 @@ in
   // secretAsks.options
   // here.options
   // taints.options
+  // guards.options
   // pace.options
   // tells.options;
 
@@ -1015,6 +1023,7 @@ in
     { inherit (secretAsks) assertions; }
     { inherit (here) warnings; }
     { inherit (taints) warnings; }
+    { inherit (guards) warnings; }
     { inherit (senses) assertions; }
     { inherit (readers) assertions warnings; }
     # The reader runs as a systemd unit, so it reads on Linux alone, where
