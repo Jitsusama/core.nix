@@ -27,6 +27,7 @@ mod answering;
 mod cuts;
 mod day;
 mod drain;
+mod fed;
 pub mod feeds;
 mod handed;
 mod health;
