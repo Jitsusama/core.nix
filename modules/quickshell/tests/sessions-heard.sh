@@ -70,9 +70,11 @@ heard "a sound held by the lock, the one above and no other" 1 \
 # no running portal's, or none.
 heard "the want bell rung, his keys not an hour still, marked here again and not looked at" 8 \
   "sessions: rang the want bell for LIVE01 (a want)"
-# Two for a call held until he's back, and one for an ask for his yes
-# that says an answer's mark, which only a question is believed on.
-heard "the want bell rung for two calls held for him and an ask for his yes marked an answer" 3 \
+# Two for a call held until he's back, one for an ask for his yes
+# that says an answer's mark, which only a question is believed on, and
+# one for a look its session laid while its question stood, rung for by
+# itself and named by its own kind.
+heard "the want bell rung for two calls held, an ask for his yes marked an answer and a look" 4 \
   "sessions: rang the want bell for LIVE01 (approval)"
 heard "the want bell held for an ask for his yes marked an answer, him marked away" 1 \
   "sessions: held the want bell for LIVE01 (approval), since his desktop marks him away"
@@ -130,9 +132,9 @@ heard "the last of a file's lines saying it is the last" 1 \
 heard "a portal's file not believed, once for each kind of reason and no more" 16 \
   "sessions: the portal's file "
 heard "a cell a portal's line named that wasn't believed, never" 0 "LıVE01"
-# Under the fourteen bells and the one answer that sounded, and under none held.
-heard "what had the keys, under each sound that sounded and no other" 15 "sessions: as it rang "
-heard "no window having the keys as it rang" 12 "sessions: as it rang no window had the keys"
+# Under the fifteen bells and the one answer that sounded, and under none held.
+heard "what had the keys, under each sound that sounded and no other" 16 "sessions: as it rang "
+heard "no window having the keys as it rang" 13 "sessions: as it rang no window had the keys"
 rang="sessions: as it rang window 90 had the keys, its portal's file kitty-900 "
 heard "a portal showing another cell as it rang, the cell said" 1 "${rang}showing OUTRCH"
 heard "a portal's line not believed as it rang, and why" 1 \

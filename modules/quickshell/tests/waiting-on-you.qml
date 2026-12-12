@@ -281,6 +281,48 @@ QtObject {
             [{ known: again.known, kind: "approval", visited: true, at: putAt }, true, false]);
     }
 
+    // The bell rings for each thing a session asks him, never once for
+    // the session: the daemon serves what stands beside the want a session
+    // leads with, and a look laid twenty minutes into a standing question
+    // made no sound and left no line (his desktop, 2026-12-12). Each is
+    // its own to put off: the question put off, a look of another kind
+    // beside it still rings, and what he put off is said as hushed.
+    function eachThingAskedRings(expect) {
+        const thing = (kind, since, rings) => ({ known: `SKIFF ${kind}@${since}`, wants: kind,
+            since: since, rings: rings, said: `a ${kind}` });
+        const question = thing("question", "2026-12-12T01:06:10.000Z", true);
+        const look = thing("approval", "2026-12-12T01:26:11.000Z", true);
+        const stuck = thing("blocked", "2026-12-12T01:30:00.000Z", false);
+        const record = Object.assign({ key: "want:agents:SKIFF", kind: "want",
+            address: "SKIFF", also: [look, stuck] }, question);
+        const knowns = things => things.map(one => one.known);
+        const off = WantsLeft.left({}, "SKIFF", question, Date.parse("2026-12-12T01:10:00Z"));
+        expect("each thing a session asks that the daemon says rings is rung for, the first "
+            + "it asks and what stands beside it, the oldest first, and none that only waits",
+            [knowns(WantsLeft.ringing(record, {})), knowns(WantsLeft.hushed(record, {}))],
+            [[question.known, look.known], []]);
+        expect("each says whose it is, and one from beside the first says so",
+            WantsLeft.ringing(record, {}).map(one => [one.address, one.beside === true]),
+            [["SKIFF", false], ["SKIFF", true]]);
+        expect("the first put off, what stands beside it of another kind still rings, and "
+            + "the one put off is said as hushed",
+            [knowns(WantsLeft.ringing(record, off)), knowns(WantsLeft.hushed(record, off))],
+            [[look.known], [question.known]]);
+        const lookOff = WantsLeft.left({}, "SKIFF", look, Date.parse("2026-12-12T01:27:00Z"));
+        expect("what stands beside the first put off, the first still rings",
+            [knowns(WantsLeft.ringing(record, lookOff)),
+                knowns(WantsLeft.hushed(record, lookOff))],
+            [[question.known], [look.known]]);
+        const alone = Object.assign({}, record, { also: undefined });
+        expect("a record that says nothing stands beside its first, as a daemon before this "
+            + "serves one, rings for the first alone, and one whose first only waits for "
+            + "what stands beside it",
+            [knowns(WantsLeft.ringing(alone, {})),
+                knowns(WantsLeft.ringing(Object.assign({}, record, { rings: false }), {})),
+                knowns(WantsLeft.ringing(Object.assign({}, record, { also: "look" }), {}))],
+            [[question.known], [look.known], [question.known]]);
+    }
+
     function run() {
         const failures = [];
         const expect = (name, got, want) => {
@@ -678,6 +720,7 @@ QtObject {
 
         putOffHolds(expect);
         putOffKnowsANewAsk(expect);
+        eachThingAskedRings(expect);
 
         for (const failure of failures)
             console.warn(`FAIL ${failure}`);

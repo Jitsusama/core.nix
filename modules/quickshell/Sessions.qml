@@ -1232,6 +1232,10 @@ Singleton {
         return again.kept;
     }
 
+    // Read by its case, which tells a want's record anew as the daemon
+    // does.
+    readonly property alias wantsKind: reopenKind
+
     // The sessions the last boot's end took away, to reopen after a cold
     // boot (Joel, 2026-10-26: one act brings back every session live at
     // shutdown, each in its own window and folder, never one from before
