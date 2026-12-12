@@ -184,7 +184,7 @@ pub fn here(turns: &Path, waits: Option<Waits>) -> Here {
 /// every gate that hadn't.
 pub fn declined(turns: &Path) -> Here {
     if someone_waits(turns, BEHIND) {
-        stood::Came::now().wrote(turns, stood::HERE, false);
+        stood::Came::now().wrote(turns, stood::HERE, stood::Stand::Away);
         return Here::Away(
             "a run waits behind for the next changed-checks turn here, and this one was told \
              not to wait, so it isn't run here"
@@ -205,7 +205,7 @@ fn here_saying(
     let had = fs::create_dir_all(turns).and_then(|()| match waits {
         None => moved(turns).inspect(|had| {
             if had.is_err() {
-                stood::Came::now().wrote(turns, stood::HERE, false);
+                stood::Came::now().wrote(turns, stood::HERE, stood::Stand::Away);
             }
         }),
         Some(waits) => kept(turns, &waits, say, left),
@@ -349,8 +349,14 @@ fn kept(
         ));
     }
     let came = stood::Came::now();
+    came.wrote(turns, stood::HERE, stood::Stand::Waits);
     let had = in_line(turns, waits, say, left)?;
-    came.wrote(turns, stood::HERE, had.is_ok());
+    let ended = if had.is_ok() {
+        stood::Stand::Ran
+    } else {
+        stood::Stand::Left
+    };
+    came.wrote(turns, stood::HERE, ended);
     Ok(had)
 }
 
@@ -587,10 +593,7 @@ fn turn_of(
     let (turn, unusable) = free(turns, name, count)?;
     match turn {
         Some(turn) => Ok(Some(turn)),
-        None if moves => {
-            stood::Came::now().wrote(turns, name, false);
-            Ok(None)
-        }
+        None if moves => Ok(None),
         None => {
             // Said only as it waits, as the uplink's are, so a run that
             // takes a free turn or moves on says nothing of a wait.
@@ -603,8 +606,9 @@ fn turn_of(
             }
             eprintln!("nix-offload: {full}, so this waits its turn");
             let came = stood::Came::now();
+            came.wrote(turns, name, stood::Stand::Waits);
             let turn = waited(turns, name, count)?;
-            came.wrote(turns, name, true);
+            came.wrote(turns, name, stood::Stand::Ran);
             Ok(Some(turn))
         }
     }
