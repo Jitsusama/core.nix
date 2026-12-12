@@ -150,6 +150,21 @@ impl Inks {
             refused: tinted(theme.ink("alert"), theme.ink("background"), 12),
         }
     }
+
+    /// Inks a case tells apart by their numbers in what was
+    /// written, the one set for every case of a record's pages.
+    #[cfg(test)]
+    pub(super) const NUMBERED: Self = Self {
+        sunken: Color::AnsiValue(8),
+        heard: Color::AnsiValue(236),
+        muted: Color::AnsiValue(7),
+        alert: Color::AnsiValue(1),
+        strong: Color::AnsiValue(15),
+        rule: Color::AnsiValue(2),
+        code: Color::AnsiValue(10),
+        called: Color::AnsiValue(22),
+        refused: Color::AnsiValue(52),
+    };
 }
 
 /// The lines that stand together with no row between them.
@@ -604,17 +619,7 @@ mod tests {
     use super::*;
     use crate::wrote::{replied, typed};
 
-    const INKS: Inks = Inks {
-        sunken: Color::AnsiValue(8),
-        heard: Color::AnsiValue(236),
-        muted: Color::AnsiValue(7),
-        alert: Color::AnsiValue(1),
-        strong: Color::AnsiValue(15),
-        rule: Color::AnsiValue(2),
-        code: Color::AnsiValue(10),
-        called: Color::AnsiValue(22),
-        refused: Color::AnsiValue(52),
-    };
+    const INKS: Inks = Inks::NUMBERED;
 
     /// What a terminal is written of `page` after what `shown` has
     /// been written already.

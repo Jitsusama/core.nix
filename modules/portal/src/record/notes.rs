@@ -262,21 +262,9 @@ fn timed(when: Option<&Local>) -> String {
 
 #[cfg(test)]
 mod tests {
-    use crossterm::style::Color;
-
     use super::*;
 
-    const INKS: Inks = Inks {
-        sunken: Color::AnsiValue(8),
-        heard: Color::AnsiValue(236),
-        muted: Color::AnsiValue(7),
-        alert: Color::AnsiValue(1),
-        strong: Color::AnsiValue(15),
-        rule: Color::AnsiValue(2),
-        code: Color::AnsiValue(10),
-        called: Color::AnsiValue(22),
-        refused: Color::AnsiValue(52),
-    };
+    const INKS: Inks = Inks::NUMBERED;
 
     /// What ends every row: the look put back, then the row.
     const END: &str = "\u{1b}[0m\u{1b}[0m\r\n";
