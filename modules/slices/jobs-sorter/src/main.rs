@@ -3331,8 +3331,8 @@ mod settings_tests {
         for wrong in ["app.slice/chrome.scope", "app", "app-chrome.slice"] {
             assert!(
                 parsed(&format!("--revive jobs.slice --revive-never {wrong}")).is_err(),
-                "{wrong} was taken for a slice right under the account's, where it would \
-                 match no group that is asked and leave the slice meant asked, unseen"
+                "{wrong} was taken for a slice right under the user's service, where it \
+                 would match no group that is asked and leave the slice meant asked, unseen"
             );
         }
     }

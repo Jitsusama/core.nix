@@ -1961,14 +1961,13 @@
   # it holds above its floors, taking that group to be the cgroup's parent
   # (jobs-sorter/src/revive.rs), and asks the cgroup itself for what comes
   # off programs. So the unit names jobs.slice, and that alone: a slice
-  # right under the account's manager, whose parent is the account's whole
-  # service, with the apps', the agents', the background's and the
-  # session's slices in it. Named a level down, the ask for idle cache
-  # would reach the groups inside jobs alone, and nothing would say so: on
-  # 11 December nine give-ups in twelve minutes took jobs' idle cache from
-  # 3,176 MiB to 81, then its programs, beside 13,443 MiB idle in the three
-  # slices next to it. Named another slice, that one's programs would be
-  # asked.
+  # right under the user's service, user@<uid>.service, which holds the
+  # apps', the agents', the background's and the session's slices beside
+  # it. Named a level down, the ask for idle cache would reach the groups
+  # inside jobs alone, and nothing would say so: on 11 December nine
+  # give-ups in twelve minutes took jobs' idle cache from 3,176 MiB to 81,
+  # then its programs, beside 13,443 MiB idle in the three slices next to
+  # it. Named another slice, that one's programs would be asked.
   #
   # Each group is asked by itself, not the service in one ask, because an
   # ask made of a group doesn't see that group's own floors, its count of
@@ -1995,7 +1994,7 @@
       floored = slice: (slices.${slice}.sliceConfig or { }) ? MemoryMin;
     in
     holds "idle-cache-is-given-back-by-the-whole-account"
-      "The sorter isn't told to revive kswapd from jobs.slice alone, a slice right under the account's manager, so the idle cache it asks each slice there for isn't the whole account's, or programs outside jobs are asked; or it isn't told never to ask app.slice and session.slice, the slices with floors that hold what Joel touches."
+      "The sorter isn't told to revive kswapd from jobs.slice alone, a slice right under the user's service, so the idle cache it asks each slice there for isn't the whole account's, or programs outside jobs are asked; or it isn't told never to ask app.slice and session.slice, the slices with floors that hold what Joel touches."
       (
         after "--revive" == [ (lib.escapeShellArg "jobs.slice") ]
         && after "--revive-never" == map (slice: lib.escapeShellArg "${slice}.slice") touched

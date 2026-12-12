@@ -1215,19 +1215,20 @@ in
             "--slots"
             "%t/pi-host"
             # When the kernel's reclaim thread gives up, each slice right
-            # under the account's service, the group this slice and every
-            # slice beside it sit in, gives back what the node is short
-            # of off its idle cache, the slice with the most first and
-            # none for more than it holds above its own floors and those
-            # inside it; then agents' work gives what that leaves, off
-            # its programs too. If that doesn't bring it back, the rest
-            # of a gibibyte of idle cache the same way, and off agents'
-            # programs no more than the node is short of by then; and a
-            # gibibyte as it comes if that doesn't either. Otherwise
-            # every program reclaims for itself until the OOM killer ends
-            # one. The sorter takes that service to be the parent of the
-            # slice named here (jobs-sorter/src/revive.rs), so a slice
-            # named here sits right under the account's manager.
+            # under the user's service, user@<uid>.service, the group
+            # this slice and every slice beside it sit in, gives back
+            # what the node is short of off its idle cache, the slice
+            # with the most first and none for more than it holds above
+            # its own floors and those inside it; then agents' work gives
+            # what that leaves, off its programs too. If that doesn't
+            # bring it back, the rest of a gibibyte of idle cache the
+            # same way, and off agents' programs no more than the node
+            # is short of by then; and a gibibyte as it comes if that
+            # doesn't either. Otherwise every program reclaims for
+            # itself until the OOM killer ends one. The sorter takes
+            # that service to be the parent of the slice named here
+            # (jobs-sorter/src/revive.rs), so a slice named here sits
+            # right under the user's service.
             #
             # Each slice is asked by itself, through its own
             # memory.reclaim, rather than the service in one ask, for
