@@ -1583,22 +1583,8 @@ impl Joined {
         self.left(screen, owed);
     }
 
-    /// What `y` takes from the window's own cursor, `times` over, as
-    /// his clipboard takes it, with how much that is: whole lines,
-    /// one of Vim's objects or what a motion crosses, as his
-    /// editor's operator takes it.
-    /// It's held as a selection is, for the window to leave lit a
-    /// moment, and the cursor goes where his editor's does once it
-    /// has copied. Nothing where the screen holds nothing of it.
-    pub fn operated(&self, taken: Taken, times: u32) -> Option<(String, Picked)> {
-        let mut screen = self.screen.lock();
-        let owed = self.hold(&mut screen, Instant::now());
-        seat(&mut screen);
-        self.takes(&mut screen, (taken, times), owed)
-    }
-
-    /// What `operated` does once the screen is his to read: takes
-    /// it, holds it lit and rests the cursor.
+    /// What `operated` (jumped.rs) does once the screen is his to
+    /// read: takes it, holds it lit and rests the cursor.
     fn takes(
         &self,
         screen: &mut Term<Listener>,

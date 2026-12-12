@@ -75,6 +75,24 @@ pub enum Taken {
     To { to: Point, lines: bool },
 }
 
+impl Taken {
+    /// Whether the key it's taken by is one Vim counts as a jump:
+    /// to a line of the screen by `G`, `g g`, a percent or Ctrl+End,
+    /// by paragraphs and to a bracket's other. Going there under `y`
+    /// leaves the place the cursor stood, where it then rests
+    /// elsewhere.
+    pub fn jumps(self) -> bool {
+        matches!(
+            self,
+            Self::End { .. }
+                | Self::Line
+                | Self::Last { .. }
+                | Self::Percent
+                | Self::By(Motion::ParagraphOn | Motion::ParagraphBack | Motion::Match)
+        )
+    }
+}
+
 /// A `y` that waits: the count typed before it, and the key typed
 /// after it that waits for one more, once one was: `i` or `a` for
 /// an object's, a key to a letter of the line for the letter, a

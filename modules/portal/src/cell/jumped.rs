@@ -170,6 +170,29 @@ impl Joined {
         }
         took
     }
+
+    /// What `y` takes from the window's own cursor, `times` over, as
+    /// his clipboard takes it, with how much that is: whole lines,
+    /// one of Vim's objects or what a motion crosses, as his
+    /// editor's operator takes it.
+    /// It's held as a selection is, for the window to leave lit a
+    /// moment, and the cursor goes where his editor's does once it
+    /// has copied. Nothing where the screen holds nothing of it.
+    /// By a key Vim counts as a jump, going where the cursor then
+    /// rests is a jump from where it stood, as his editor's `y g g`
+    /// is; where the cursor stays, as after `y G`, the last jump
+    /// stands (Neovim 0.12.6, asked of each key `Taken::jumps` names).
+    pub fn operated(&self, taken: Taken, times: u32) -> Option<(String, Picked)> {
+        let mut screen = self.screen.lock();
+        let owed = self.hold(&mut screen, Instant::now());
+        seat(&mut screen);
+        let (from, began) = (jumps::place(&screen), screen.vi_mode_cursor.point);
+        let took = self.takes(&mut screen, (taken, times), owed);
+        if taken.jumps() && screen.vi_mode_cursor.point != began {
+            self.jumped(&screen, from);
+        }
+        took
+    }
 }
 
 #[cfg(test)]
@@ -315,6 +338,84 @@ mod tests {
         assert_eq!(here(&joined), at(3, "line 50"), "y H rests elsewhere");
         assert_eq!(joined.jump(SQUARE), Ok(()), "y H left no place");
         assert_eq!(here(&joined), at(3, "line 58"), "back from y H");
+    }
+
+    #[test]
+    fn y_by_a_key_that_jumps_leaves_the_place_only_where_the_cursor_then_rests_elsewhere() {
+        let paragraphs = Taken::By(Motion::ParagraphBack);
+        // Each goes up the screen's lines, the cursor rests where
+        // it took from, and that was a jump: `y g g`, `y 3 G`,
+        // `y 10 %`, `y 3 Ctrl+End` and `y {`.
+        for (taken, times, rests, key) in [
+            (Taken::End { back: true }, 1, "line 1", "y g g"),
+            (Taken::Line, 3, "line 3", "y 3 G"),
+            (Taken::Percent, 10, "line 7", "y 10 %"),
+            (Taken::Last { counted: true }, 3, "line 3", "y 3 Ctrl+End"),
+            (paragraphs, 1, "line 1", "y {"),
+        ] {
+            let joined = on_line_58();
+            let copied = joined.operated(taken, times);
+            assert!(copied.is_some(), "{key} copied nothing");
+            assert_eq!(here(&joined).1, rests, "where {key} rests");
+            assert_eq!(joined.jump(SQUARE), Ok(()), "{key} left no place");
+            assert_eq!(here(&joined), at(3, "line 58"), "back from {key}");
+        }
+        // Each of these goes down them, the cursor stays, and no
+        // place is left: `y G`, `y 60 G`, `y 99 %`, `y Ctrl+End`
+        // and `y }`.
+        for (taken, times, key) in [
+            (Taken::End { back: false }, 1, "y G"),
+            (Taken::Line, 60, "y 60 G"),
+            (Taken::Percent, 99, "y 99 %"),
+            (Taken::Last { counted: false }, 1, "y Ctrl+End"),
+            (Taken::By(Motion::ParagraphOn), 1, "y }"),
+        ] {
+            let joined = on_line_58();
+            let copied = joined.operated(taken, times);
+            assert!(copied.is_some(), "{key} copied nothing");
+            assert_eq!(here(&joined), at(3, "line 58"), "{key} moved the cursor");
+            assert_eq!(joined.jump(LINE), NONE_YET, "{key} left a place");
+        }
+        // A key that is no jump leaves none wherever the cursor
+        // rests: `y k` and `y b`.
+        for (motion, rests, key) in [
+            (Motion::Up, at(3, "line 57"), "y k"),
+            (Motion::WordBack, at(0, "line 58"), "y b"),
+        ] {
+            let joined = on_line_58();
+            let copied = joined.operated(Taken::By(motion), 1);
+            assert!(copied.is_some(), "{key} copied nothing");
+            assert_eq!(here(&joined), rests, "where {key} rests");
+            assert_eq!(joined.jump(LINE), NONE_YET, "{key} left a place");
+        }
+    }
+
+    #[test]
+    fn y_to_a_bracket_s_other_leaves_the_place_only_back_from_the_closing_one() {
+        let reads = "see (a b) x";
+        let on_square = |square| {
+            let script = "stty -echo; echo 'see (a b) x'; printf end; sleep 30";
+            let (joined, _, _) = shown_in(script, "end", TALL);
+            joined.stand(true);
+            joined.go(Motion::Up, 1);
+            joined.go(Motion::LineStart, 1);
+            joined.go(Motion::Right, square);
+            joined
+        };
+        // Back from the closing one the cursor rests on the opening
+        // one, and that was a jump.
+        let joined = on_square(8);
+        let (text, _) = joined.operated(Taken::By(Motion::Match), 1).expect("y %");
+        assert_eq!(text, "(a b)", "what y % copied from the closing one");
+        assert_eq!(here(&joined), at(4, reads), "where y % rests");
+        assert_eq!(joined.jump(SQUARE), Ok(()), "y % back left no place");
+        assert_eq!(here(&joined), at(8, reads), "back from y %");
+        // On from the opening one it stays, and leaves none.
+        let joined = on_square(4);
+        let (text, _) = joined.operated(Taken::By(Motion::Match), 1).expect("y %");
+        assert_eq!(text, "(a b)", "what y % copied from the opening one");
+        assert_eq!(here(&joined), at(4, reads), "y % on moved the cursor");
+        assert_eq!(joined.jump(LINE), NONE_YET, "y % on left a place");
     }
 
     #[test]
