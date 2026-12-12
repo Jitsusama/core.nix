@@ -387,7 +387,7 @@ pub fn called<'look>(look: &'look Look, copy: Option<&'look Whole>) -> &'look st
         std::path::Path::new(path).file_name()?.to_str()
     }
     let named = match copy {
-        Some(Whole::Copy(kept)) => name(&kept.path),
+        Some(Whole::Copy(kept) | Whole::Either(kept, _)) => name(&kept.path),
         Some(Whole::Words(_)) => name(&look.target),
         None if look.kind == Kind::Here => name(&look.target),
         None => None,

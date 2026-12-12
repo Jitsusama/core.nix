@@ -2,8 +2,8 @@
 //! and a look whose file his press opened nothing of, its session told so.
 
 use super::*;
-use crate::looks::whole::Kept;
 use crate::looks::whole::told::{self, Steer, Steered};
+use crate::looks::whole::{Carried, Kept, Whole};
 
 /// What was handed to the desktop's opener since last asked.
 fn opened_for_him(opened: &Opened) -> Vec<String> {
@@ -371,6 +371,14 @@ const SUM: &str = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00
 /// Where that file lies on its session's machine.
 const FAR: &str = "/work/quests/U30BT9/attachments/as-said.md";
 
+/// The plan's look as its session's presence says it stands,
+/// with where a copy of its file lies.
+fn stands() -> Value {
+    let copy = json!({"quest": "U30BT9", "path": "attachments/plan.md", "sha256": SUM});
+    json!({"id": "L30", "title": "The plan", "kind": "file", "target": FAR,
+        "state": "waiting", "raised": 3, "at": "2026-12-08T11:30:00Z", "copy": copy})
+}
+
 /// A window on a desk over the list of looks, the session of
 /// `key` pointing him at a plan whose copy its quest's folder
 /// holds, and what the window has sent to tell a session his
@@ -384,10 +392,7 @@ fn over_a_plan_of(key: &str) -> (Opened, Receiver<Steer>) {
     assert!(began, "the window began with no thread that tells one");
     let (steers, steered) = mpsc::channel();
     opened.window.beheld.steers = Some(steers);
-    let copy = json!({"quest": "U30BT9", "path": "attachments/plan.md", "sha256": SUM});
-    let look = json!({"id": "L30", "title": "The plan", "kind": "file", "target": FAR,
-        "state": "waiting", "raised": 3, "at": "2026-12-08T11:30:00Z", "copy": copy});
-    let session = json!({"key": key, "here": false, "presence": {"looks": [look]}});
+    let session = json!({"key": key, "here": false, "presence": {"looks": [stands()]}});
     let heard = Told::Reach(Answered::Lines(Some(vec![session])));
     opened.window.hear(heard).expect("it hears");
     opened.window.opener = Some("opens-it");
@@ -464,6 +469,50 @@ fn a_press_that_opens_nothing_of_a_look_s_file_tells_its_session_once() {
     let taken = Pointed::Unopened(Steered { by, of, went });
     opened.window.hear(Told::Opened(taken)).expect("it hears");
     notes(&opened, &with("The Mirror Builds is being told so"));
+}
+
+// A session's own look, as the harness lays one of a short file:
+// its want carries every word and names no copy, and its presence
+// names the copy. A look of a file of 6,610 bytes read so on 12
+// December 2026, and his press opened nothing.
+#[test]
+fn a_look_with_its_whole_words_and_a_copy_is_handed_over_with_both() {
+    let (mut opened, steered) = over_a_plan_of("session:s2");
+    let says = "# The plan\n\nfirst the mirror\n";
+    let look = json!({"title": "The plan", "kind": "file", "target": FAR, "text": says});
+    let session = json!({"key": "session:s2", "here": false,
+        "wants": {"ask": {"look": look}, "since": "2026-12-08T11:00:00Z"},
+        "presence": {"looks": [stands()]}});
+    let heard = Told::Reach(Answered::Lines(Some(vec![session])));
+    opened.window.hear(heard).expect("it hears");
+    // The opener's thread is handed the copy and the words behind
+    // it, and the line calls what opens by the copy's name.
+    opened.returns(Instant::now() + Duration::from_secs(2));
+    let sent: Vec<Open> = opened.browsed.try_iter().collect();
+    let kept = Kept {
+        quest: "U30BT9".to_owned(),
+        path: "attachments/plan.md".to_owned(),
+        sum: SUM.to_owned(),
+    };
+    let carried = Carried {
+        ending: "md".to_owned(),
+        words: says.to_owned(),
+    };
+    let asked = Open {
+        with: "opens-it",
+        target: FAR.to_owned(),
+        whole: Some(Whole::Either(kept.clone(), carried)),
+    };
+    assert_eq!(sent, [asked]);
+    notes(&opened, &["opening plan.md"]);
+    // Where neither was made its session is told, as the session
+    // of a look with a copy alone is.
+    let (target, went) = (FAR.to_owned(), Err("no copy".to_owned()));
+    let code = Some(66);
+    let ended = Pointed::Page(opener::Opened { target, went, code });
+    opened.window.hear(Told::Opened(ended)).expect("it hears");
+    let told: Vec<String> = steered.try_iter().map(|steer| steer.text).collect();
+    assert_eq!(told, [told::said("The plan", &kept, 66)], "its line");
 }
 
 #[test]

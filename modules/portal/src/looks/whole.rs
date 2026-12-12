@@ -28,7 +28,9 @@
 //! rooms' looks at his home, 2026-12-12), so where a want's words
 //! are the whole file it writes them into the same folder, under
 //! their own sum and the file's ending, and holds that file to its
-//! ending as it holds a copy. A named copy still goes first.
+//! ending as it holds a copy. A named copy still goes first, and
+//! a look that has both opens by its words where no copy is made
+//! (either.rs).
 
 use std::fs::{self, DirBuilder, OpenOptions};
 use std::io::Write;
@@ -44,6 +46,7 @@ use crate::crossing::sum::sha256;
 use crate::journal::unseen;
 use crate::shell::{self, Unanswered};
 
+mod either;
 pub mod told;
 
 /// A look's whole file, by how it is had on this machine.
@@ -53,6 +56,8 @@ pub enum Whole {
     Copy(Kept),
     /// Its words, which its want carried to their end.
     Words(Carried),
+    /// A copy of it, or else those words where no copy is made.
+    Either(Kept, Carried),
 }
 
 /// The copy of a file a look names: the quest whose folder holds
@@ -77,22 +82,25 @@ pub struct Carried {
 /// are read all the same.
 const BESIDE: &str = "they are whole beside the list";
 
-/// How a look's whole file is had here: by the copy it names, or
-/// else by its want's words where those are the file to its end.
-/// None for a look that names no copy and carries only a start, or
-/// nothing.
+/// How a look's whole file is had here: by the copy it names, by
+/// its want's words where those are the file to its end, or by
+/// the one or else the other where it has both. None for a look
+/// that names no copy and carries only a start, or nothing.
 pub fn had(look: &Look) -> Option<Whole> {
-    let copy = look.whole.clone().map(Whole::Copy);
-    copy.or_else(|| {
-        let words = look.text.clone().filter(|_| !look.cut)?;
+    let carried = look.text.clone().filter(|_| !look.cut).map(|words| {
         // A name that ends as a picture's does says nothing of
         // words: they are written as plain text.
         let reads = here::marks(&look.target).is_some_and(<[_]>::is_empty);
         let said = Path::new(&look.target).extension();
         let said = said.and_then(|ending| ending.to_str()).filter(|_| reads);
         let ending = said.map_or_else(|| "txt".to_owned(), str::to_ascii_lowercase);
-        Some(Whole::Words(Carried { ending, words }))
-    })
+        Carried { ending, words }
+    });
+    match (look.whole.clone(), carried) {
+        (Some(kept), Some(carried)) => Some(Whole::Either(kept, carried)),
+        (Some(kept), None) => Some(Whole::Copy(kept)),
+        (None, carried) => carried.map(Whole::Words),
+    }
 }
 
 /// The longest path within a quest's folder the harness names.
@@ -259,6 +267,10 @@ pub fn fetched(whole: &Whole) -> Result<String, Short> {
     match whole {
         Whole::Copy(kept) => copied(bounded(), &folders, kept, BACKSTOP),
         Whole::Words(carried) => Ok(written(&folders, carried)?),
+        Whole::Either(kept, carried) => {
+            let copied = copied(bounded(), &folders, kept, BACKSTOP);
+            either::or_words(copied, &folders, carried)
+        }
     }
 }
 
@@ -529,20 +541,37 @@ mod tests {
         // Only a start, or no words at all, is no whole file.
         let start = json!({"text": "# The plan\n", "cut": true});
         assert_eq!(of("/work/plan.md", &start), None, "cut at its end");
-        // A copy it names goes first, cut or whole.
+        // A copy it names goes first, and alone where its words
+        // are cut; whole words stand behind it.
         let copy = copy("U30BT9", "attachments/plan.md", SUM);
-        let kept = named(&copy).map(Whole::Copy);
-        assert!(kept.is_some(), "a copy in shape");
-        for given in [&all, &start] {
-            let look = wanted("/work/plan.md", given, &copy);
-            assert_eq!(had(&look), kept, "its copy, over {given}");
-        }
+        let kept = named(&copy).expect("a copy in shape");
+        let look = wanted("/work/plan.md", &start, &copy);
+        assert_eq!(had(&look), Some(Whole::Copy(kept.clone())), "its copy");
+        let look = wanted("/work/plan.md", &all, &copy);
+        let carried = Carried {
+            ending: "md".to_owned(),
+            words: "# The plan\n".to_owned(),
+        };
+        let both = Some(Whole::Either(kept, carried));
+        assert_eq!(had(&look), both, "both");
         // A presence's look carries no words: only a copy has it.
         let stood = json!({"id": "L1", "title": "The plan", "kind": "file",
             "target": "/work/plan.md"});
-        let alone = json!({"key": "session:s1", "presence": {"looks": [stood]}});
+        let alone = json!({"key": "session:s1", "presence": {"looks": [stood.clone()]}});
         let looks = super::super::among(&[alone], 1_796_731_200, |_| None);
         assert_eq!(had(&looks[0]), None, "a presence's, with no copy");
+        // As a session says its own look: the want carries every
+        // word and names no copy, and its presence names the copy.
+        let mut stood = stood;
+        stood["copy"] = copy;
+        let want = json!({"title": "The plan", "kind": "file",
+            "target": "/work/plan.md", "text": "# The plan\n"});
+        let said = json!({"key": "session:s1", "here": false,
+            "wants": {"since": "2026-12-08T11:00:00Z", "ask": {"look": want}},
+            "presence": {"looks": [stood]}});
+        let looks = super::super::among(&[said], 1_796_731_200, |_| None);
+        assert_eq!(looks.len(), 1, "one look: {looks:?}");
+        assert_eq!(had(&looks[0]), both, "a want's words, a presence's copy");
     }
 
     #[test]
