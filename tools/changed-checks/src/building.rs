@@ -13,15 +13,16 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::checks::Derivations;
-use crate::evaluating::PURE;
 use crate::quarantine::{self, Held};
 use crate::there::{self, Sent};
 use crate::{offload_dir, run, state};
 
 mod compared;
+mod nix;
 mod once_more;
 
 use compared::Outcome;
+pub use nix::Unbuilt;
 
 /// The seconds a check built here may print nothing before Nix fails it,
 /// as nix-offload's `there` gives every build it sends. A build here goes
@@ -105,7 +106,7 @@ pub fn built(
     held: &[Held],
     targets: &[String],
     after: &Derivations,
-) -> Result<Built, String> {
+) -> Result<Built, Unbuilt> {
     let began = Instant::now();
     let (quarantined, blocking): (Vec<&str>, Vec<&str>) = targets
         .iter()
@@ -127,8 +128,29 @@ pub fn built(
     if !blocking.is_empty() {
         sent = build(flake, system, &blocking, &kept)?;
     }
+    // The first build alone that never began (`nix.rs`) of a check main
+    // excuses only some failures of: what it comes to isn't known.
+    let mut unbegun = None;
     for (name, alone) in each_alone(flake, system, &quarantined, &kept)? {
-        if let Some(entry) = quarantine::find(held, name).filter(|_| !alone.passed) {
+        let entry = quarantine::find(held, name);
+        let alone = match alone {
+            Ok(alone) => alone,
+            Err(never) => {
+                let nothing = BTreeSet::new();
+                // Main excuses whatever such a check comes to.
+                if let Some(entry) = entry.filter(|entry| entry.excuses(&nothing)) {
+                    let why = entry.said(&nothing);
+                    eprintln!(
+                        "changed-checks: {name}'s build never began, but {why}, so it blocks \
+                         nothing"
+                    );
+                } else {
+                    unbegun.get_or_insert(never);
+                }
+                continue;
+            }
+        };
+        if let Some(entry) = entry.filter(|_| !alone.passed) {
             if entry.excuses(&alone.failed) {
                 let why = entry.said(&alone.failed);
                 eprintln!("changed-checks: {name} failed, but {why}, so it blocks nothing");
@@ -155,6 +177,11 @@ pub fn built(
             (before, now) => before.or(now),
         };
     }
+    // A run that failed is failed whatever a check never begun comes to;
+    // one that didn't is asked again, for that check.
+    if let Some(never) = unbegun.filter(|_| sent.passed) {
+        return Err(never);
+    }
     Ok(Built {
         checks: targets.len(),
         took: began.elapsed(),
@@ -171,7 +198,7 @@ fn each_alone<'a>(
     system: &str,
     names: &[&'a str],
     kept: &Kept,
-) -> Result<Vec<(&'a str, Sent)>, String> {
+) -> Result<Vec<Alone<'a>>, String> {
     let mut ended = Vec::new();
     for some in names.chunks(ALONE_AT_ONCE) {
         let these = std::thread::scope(|scope| {
@@ -180,15 +207,20 @@ fn each_alone<'a>(
                 .map(|name| scope.spawn(move || build(flake, system, &[name], kept)))
                 .collect();
             // Every one is joined, so none outlives the scope, before the
-            // first that couldn't be run ends the rest.
+            // first that couldn't be run ends the rest. One that never
+            // began says nothing of the rest, and ends none.
             let joined: Vec<_> = started
                 .into_iter()
                 .map(|one| {
                     one.join()
-                        .unwrap_or_else(|_| Err("a quarantined check's build panicked".to_owned()))
+                        .unwrap_or_else(|_| Err(Unbuilt::Broke(PANICKED.to_owned())))
                 })
                 .collect();
-            joined.into_iter().collect::<Result<Vec<_>, _>>()
+            let run = |one| match one {
+                Err(Unbuilt::Broke(why)) => Err(why),
+                ended => Ok(ended),
+            };
+            joined.into_iter().map(run).collect::<Result<Vec<_>, _>>()
         })?;
         ended.extend(some.iter().copied().zip(these));
     }
@@ -354,9 +386,15 @@ fn unasked(count: usize, why: &str) -> String {
     format!("the store couldn't be asked {of}: {why}")
 }
 
+/// A check built alone and how its build ended, or that it never began.
+type Alone<'a> = (&'a str, Result<Sent, Unbuilt>);
+
+/// What is said of a check built alone whose build panicked.
+const PANICKED: &str = "a quarantined check's build panicked";
+
 /// Build `targets` on the lent builder while one stands, and otherwise
 /// here, each from the derivation `kept` has for it.
-fn build(flake: &str, system: &str, targets: &[&str], kept: &Kept) -> Result<Sent, String> {
+fn build(flake: &str, system: &str, targets: &[&str], kept: &Kept) -> Result<Sent, Unbuilt> {
     if there::lent(&offload_dir()) {
         let journal = state().join("nix-offload/there.jsonl");
         let published = published(kept.commit);
@@ -375,7 +413,7 @@ fn build(flake: &str, system: &str, targets: &[&str], kept: &Kept) -> Result<Sen
     // now, so a build that carries one is asked which derivations it
     // built, and held to those the run compared (`compared`).
     let read = compared::as_it_stands(kept.commit, targets, &words);
-    let first = nix(&words, !read.is_empty())?;
+    let first = nix::build(&words, !read.is_empty())?;
     let mut failed = first.failed;
     let ended = if first.passed {
         compared::passed(&read, kept.compared(targets), &first.named)
@@ -394,7 +432,7 @@ fn build(flake: &str, system: &str, targets: &[&str], kept: &Kept) -> Result<Sen
         };
         match lost.again(&first.errors) {
             Some(again) => {
-                let second = nix(&again.words, true)?;
+                let second = nix::build(&again.words, true)?;
                 failed.extend(second.failed);
                 again.ended(second.passed, &second.errors, &second.named)
             }
@@ -414,54 +452,6 @@ fn build(flake: &str, system: &str, targets: &[&str], kept: &Kept) -> Result<Sen
         bytes: None,
         failed,
         uncompared: ended == Outcome::Unknown,
-    })
-}
-
-/// How a build Nix was asked for ended.
-struct Ended {
-    /// Whether every build of it passed.
-    passed: bool,
-    /// The subtests its log says failed.
-    failed: BTreeSet<String>,
-    /// Its lines that begin `error:`.
-    errors: Vec<String>,
-    /// What it wrote on its standard output, where it was asked which
-    /// derivations it built.
-    named: Vec<u8>,
-}
-
-/// Have Nix build `words` here, its log passed on, and, where `naming`,
-/// say which derivations it built (`--json`), which is kept and never
-/// passed on.
-fn nix(words: &[String], naming: bool) -> Result<Ended, String> {
-    let unrun = |error: io::Error| format!("running nix: {error}");
-    let mut command = Command::new("nix");
-    command
-        .args(["build", "--no-link", "--max-silent-time", SILENT_LONGEST])
-        .args(["--keep-going", "-L"])
-        .args(naming.then_some("--json"))
-        .args(PURE)
-        .args(standing())
-        .args(words)
-        .stderr(Stdio::piped());
-    if naming {
-        command.stdout(Stdio::piped());
-    }
-    let mut child = command.spawn().map_err(unrun)?;
-    // Nix names what it built once every build has ended, its log
-    // still open, and a gate's checks make more of that than a pipe
-    // holds. Read after the log, it would wait on Nix and Nix on it,
-    // so it is read beside the log.
-    let named = whole(child.stdout.take());
-    let mut errors = Vec::new();
-    let failed = quarantine::passed_on(&mut child, |line| {
-        errors.extend(line.starts_with("error:").then(|| line.to_owned()));
-    });
-    Ok(Ended {
-        passed: child.wait().map_err(unrun)?.success(),
-        failed,
-        errors,
-        named: named.join().unwrap_or_default(),
     })
 }
 

@@ -134,7 +134,12 @@ adds a line to `~/.local/state/changed-checks/runs.jsonl` saying what each
 side's evaluation took, chunk by chunk, what it named, what its build
 took, and what the two sides held and how long the tree waited for its
 base where they went side by side, so these
-times are read from the runs rather than measured once. The line and the
+times are read from the runs rather than measured once. A build that
+never began, because what answers to `nix` on the machine ended 75
+having run nothing, is no build's end: the run ends 75 saying so, fails
+no check and keeps no pass, and its line holds `unbegun`, the checks
+asked for and the seconds waited, where `built` would be. A check main
+quarantines whole blocks nothing so, as when it fails. The line and the
 run's closing words also say how many seconds old the tree's last commit
 was when the run began, `aged`: for a gate at a committed head, the wait
 from its last commit to the gate's work. The run begins once it has its

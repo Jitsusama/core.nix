@@ -98,7 +98,7 @@ pub fn help() -> Help {
         .exit(Exit::Usage, "asked wrongly, or the base shares no history")
         .exit(
             Exit::TryAgain,
-            "nowhere took the run, so nothing ran; ask again later",
+            "nowhere took the run, or a build of it never began; ask again later",
         )
         .passes("the far side's own code, when the run sent there fails")
         .subcommand(keep_main())
