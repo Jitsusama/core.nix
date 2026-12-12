@@ -57,7 +57,10 @@ reader.
   machine's processors are, as a test's node built in the crate is told
   not to
 - `declared.rs`: a node given `--declared` saying its machine as that
-  file declares, never as the account's own declaration says
+  file declares, never as the account's own declaration says; and one
+  given `--guards` saying those networks at its socket and in its
+  journal, each once in the order first given, and ending as a wrong
+  ask does, showing the name, where one is no network's name
 - `eased.rs`: a node given `--eases-carries-a-day` saying once it eases
   how many sessions it carries away in a day at most, 48 where it is
   told none, and ending at once, naming the flag, where what it is told
