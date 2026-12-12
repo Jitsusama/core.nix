@@ -32,6 +32,10 @@ fn a_slip_over_a_cell_is_said_in_neovim_s_own_letters() {
         // And so is one before `:bd`.
         ("9bd", ":9bd<CR>"),
         ("0bd", ":0bd<CR>"),
+        // Nought after `:bn`, and what is no number.
+        ("bn 0", ":bn<Space>0<CR>"),
+        ("bn x", ":bn<Space>x<CR>"),
+        ("bn 2 3", ":bn<Space>2<Space>3<CR>"),
     ];
     for (line, keys) in lines {
         runs(&mut among, line);
@@ -74,7 +78,7 @@ fn a_slip_over_a_cell_is_said_in_neovim_s_own_letters() {
     buffered(&mut among, &["MIRROR", "NEARBY"]);
     runs(&mut among, "2bd");
     notes(&among, &["buffer 2 deleted", "its cell runs on"]);
-    assert_eq!(REFUSALS.lines().count(), 28, "a line no case reads");
+    assert_eq!(REFUSALS.lines().count(), 31, "a line no case reads");
 }
 
 #[test]
