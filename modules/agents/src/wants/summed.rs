@@ -61,11 +61,20 @@ pub(super) fn summed(wants: &Value) -> String {
 /// give were each served with no word and no answer, and summed by
 /// their kind and those empty parts, alike (a council, 2026-12-12).
 /// A line held back is words, and is summed.
+///
+/// A word is a letter that takes a cell: one of letters of no width
+/// is drawn as nothing. And a look is one that says a title, which
+/// every reader of a look needs before it draws a thing. Either read
+/// by its shape alone summed by its kind and that empty part, alike
+/// (a third council, that day).
 fn says_nothing(wants: &Value) -> bool {
-    let blank = |part: &Value| part.as_str().unwrap_or("").trim().is_empty();
-    let look = wants["ask"]["look"]
-        .as_object()
-        .is_some_and(|look| !look.is_empty());
+    let blank = |part: &Value| {
+        let mut letter = [0; 4];
+        part.as_str().unwrap_or("").chars().all(|one| {
+            one.is_whitespace() || terminal_kit::layout::width(one.encode_utf8(&mut letter)) == 0
+        })
+    };
+    let look = !blank(&wants["ask"]["look"]["title"]);
     blank(&wants["said"]) && blank(&wants["asked"]) && super::answers(wants).is_null() && !look
 }
 
@@ -136,7 +145,11 @@ mod tests {
     /// a look does, one with no `ask` and no whole question, and one
     /// whose `ask` only counts its raising. The look alone was pinned,
     /// so the two ways most asks are written could move unseen (a
-    /// later council, the same day).
+    /// later council, the same day). Those two are apart by the
+    /// letter written and are two wants: a harness says a question
+    /// with no `ask` at every saying, and an ask always with its
+    /// answers, so no one question is said both ways and none he put
+    /// off moves between the two sums (a third council, that day).
     #[test]
     fn an_ask_is_summed_by_all_it_says_and_not_by_when_it_was_raised() {
         let first = look();
@@ -156,8 +169,8 @@ mod tests {
             ]
             .map(|want| sum_of(&want)),
             ["e6991da31cbcc8df", "4bc9f0d7536838d4"],
-            "the sums of a question that offers no answer, said with no ask and then with \
-             one that only counts its raising"
+            "the sums of a question that offers no answer, said with no ask, and of \
+             another want, which says an ask that only counts its raising"
         );
         let anew = [
             but(&first, "/ask/raised", json!(4)),
@@ -248,7 +261,12 @@ mod tests {
     /// one whose `ask` held a part but no answer to give were each
     /// served with no word and no answer, and still summed by their
     /// kind and those empty parts, alike (a later council, the same
-    /// day).
+    /// day). So were one whose words are letters of no width and one
+    /// whose look says no title, each drawn with nothing on every
+    /// surface; and no case held that an answer is one the daemon
+    /// serves, which it does of a want that says when it began, nor
+    /// that a line held back is words though it is served as none (a
+    /// third council, that day).
     #[test]
     fn a_want_that_says_nothing_says_no_sum() {
         let since = "2026-12-12T09:00:00.000Z";
@@ -263,6 +281,11 @@ mod tests {
                 "ask": {"allowOther": true, "recommended": "", "look": {}}}),
             json!({"kind": "approval", "since": since,
                 "ask": {"choices": [{"label": "Yes"}], "look": null}}),
+            json!({"kind": "question", "said": "\u{200b} \u{feff}", "asked": "\u{2060}"}),
+            json!({"kind": "approval", "since": since,
+                "ask": {"look": {"kind": "file", "target": "/work/report.md",
+                    "title": " ", "cut": true}}}),
+            json!({"kind": "approval", "ask": {"choices": [{"value": "yes"}]}}),
         ];
         let worded = [
             json!({"kind": "question", "said": "Which tide?"}),
@@ -270,7 +293,8 @@ mod tests {
             json!({"kind": "approval", "since": since,
                 "ask": {"choices": [{"value": "yes"}]}}),
             json!({"kind": "approval", "ask": {"look": {"kind": "file",
-                "target": "/work/report.md"}}}),
+                "target": "/work/report.md", "title": "The report"}}}),
+            json!({"kind": "question", "said": "{\"target\": 1}"}),
         ];
         assert_eq!(
             (
@@ -280,9 +304,18 @@ mod tests {
                     .map(|want| sum_of(want).len())
                     .collect::<Vec<_>>()
             ),
-            (vec![String::new(); 8], vec![16; 4]),
-            "the sums of eight wants that say nothing, then how long those of four that say \
-             a line, a whole question, an answer to give or a look"
+            (vec![String::new(); 11], vec![16; 5]),
+            "the sums of eleven wants that say nothing, then how long those of five that \
+             say a line, a whole question, an answer to give, a look or a line held back"
+        );
+        let payload = |target: u8| {
+            let said = format!("{{\"target\": {target}}}");
+            sum_of(&json!({"kind": "question", "said": said}))
+        };
+        assert_ne!(
+            payload(1),
+            payload(2),
+            "two questions whose lines are held back and say other things sum apart"
         );
     }
 
