@@ -1,0 +1,425 @@
+//! A cell or a buffer opened by name or number, deleted, and gone back to.
+
+use super::*;
+
+#[test]
+fn a_cell_the_leader_s_n_was_refused_is_no_place_bp_goes_on_from() {
+    let mut opened = opened_in("echo ready; sleep 30", (60, 15));
+    opened.until("ready");
+    node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "quiet")]);
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    buffered(&mut opened, &["NEARBY", "MIRROR"]);
+    opened.type_in(" n");
+    assert_eq!(opened.asked(), ["join MIRROR"]);
+    opened.hears_refused("MIRROR");
+    // He is still on the gate, the first buffer, and the one
+    // before it is round to the mirror, the last, refused or
+    // not. Gone on from the mirror, it would be the lanes.
+    runs(&mut opened, "bp");
+    assert_eq!(opened.asked(), ["join MIRROR"]);
+}
+
+#[test]
+fn a_silent_node_is_said_where_b_and_e_find_none_so_called() {
+    let mut opened = opened_in("echo ready; sleep 30", (60, 15));
+    opened.until("ready");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    let silent = Told::Node(Heard::Silent);
+    opened.window.hear(silent).expect("it hears");
+    for command in ["b", "e"] {
+        runs(&mut opened, &format!("{command} zebra"));
+        said_in_normal(&opened, "no word of the cells");
+    }
+    assert_eq!(opened.asked(), [""; 0], "a name no cell has asked");
+    // Tab writes nothing where it finds none, with no note over
+    // what's typed, and still writes one the node last told of.
+    opened.type_in(":b zebra");
+    opened.press(KeyCode::Tab, KeyModifiers::NONE);
+    written_alone(&opened, "b zebra");
+    assert_eq!(at_right(&opened.rows()[13]), "the node isn't answering");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    opened.type_in(":e mir");
+    opened.press(KeyCode::Tab, KeyModifiers::NONE);
+    written_and_said(&opened, "e MIRROR", "The Mirror Builds \u{b7} 1 of 1");
+}
+
+#[test]
+fn a_bracket_and_b_pressed_again_go_on_past_a_buffer_that_can_t_be_opened() {
+    let mut opened = opened_in("echo ready; sleep 30", (60, 15));
+    opened.until("ready");
+    node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "quiet")]);
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    buffered(&mut opened, &["NEARBY", "MIRROR"]);
+    opened.type_in("]b");
+    assert_eq!(opened.asked(), ["join NEARBY"]);
+    opened.hears_refused("NEARBY");
+    // The bracket is no other key of his between the two: the
+    // second goes on from the lanes to the mirror, as `:bn` run
+    // again does.
+    let later = Instant::now() + Duration::from_secs(2);
+    opened.struck_at(KeyCode::Char(']'), KeyModifiers::NONE, later);
+    opened.struck_at(KeyCode::Char('b'), KeyModifiers::NONE, later);
+    assert_eq!(opened.asked(), ["join MIRROR"]);
+    opened.hears_refused("MIRROR");
+    // And the other bracket goes back from the mirror the same
+    // way, round to none: both others are refused.
+    let last = later + Duration::from_secs(2);
+    opened.struck_at(KeyCode::Char('['), KeyModifiers::NONE, last);
+    opened.struck_at(KeyCode::Char('b'), KeyModifiers::NONE, last);
+    assert_eq!(
+        opened.asked(),
+        [""; 0],
+        "a cell refused was asked for again"
+    );
+    said_in_normal(&opened, "can't open any other buffer");
+}
+
+#[test]
+fn e_opens_the_cell_at_an_address_or_the_one_cell_a_name_fits() {
+    let mut opened = among_lanes();
+    // An address, whatever its case, of a cell that is no buffer.
+    runs(&mut opened, "e nearby");
+    asked_for_and_shown(&mut opened, "NEARBY");
+    // The one name that starts with what's said, though another
+    // holds it further in: Gate on a Room does.
+    runs(&mut opened, "e room");
+    asked_for_and_shown(&mut opened, "ROOM07");
+    runs(&mut opened, "e la");
+    said_in_normal(&opened, "more than one cell matches la");
+    // A part of a name that no other cell's name holds.
+    runs(&mut opened, "e builds");
+    asked_for_and_shown(&mut opened, "MIRROR");
+    // A whole name, though another cell's name holds it too.
+    runs(&mut opened, "e lanes");
+    asked_for_and_shown(&mut opened, "LANES2");
+    // The cell shown already is asked for no more.
+    runs(&mut opened, "edit Lanes");
+    assert_eq!(opened.asked(), [""; 0], "the cell shown was asked for");
+    shows_in_normal(&opened, "LANES2");
+    // A part that more than one name holds, and one that none does.
+    runs(&mut opened, "e o");
+    said_in_normal(&opened, "more than one cell matches o");
+    runs(&mut opened, "e zebra");
+    // Which ends, as the other does, by the command that lists
+    // the cells there are.
+    said_in_normal(&opened, "no cell matches zebra \u{b7} :Ex lists them");
+    assert_eq!(
+        opened.asked(),
+        [""; 0],
+        "a name that fits no one cell asked"
+    );
+    // And Vim's name for the file he was in before this one.
+    runs(&mut opened, "e#");
+    asked_for_and_shown(&mut opened, "MIRROR");
+}
+
+#[test]
+fn e_and_b_open_a_cell_by_the_address_its_session_began_as() {
+    let mut opened = among_lanes();
+    // A sprout's answer named the lanes by their session's own
+    // address, the last eight of its id; they go by their
+    // quest's now, and the name he was given opens them still.
+    let mut lanes = says("LANES2", "Lanes", "quiet");
+    lanes["id"] = json!("01a24bc5-d650-77bd-8eba-c0d0b4a7ded3");
+    node_says(&mut opened, std::slice::from_ref(&lanes));
+    runs(&mut opened, "b B4A7DED3");
+    said_in_normal(&opened, "E94: No matching buffer for B4A7DED3");
+    runs(&mut opened, "e b4a7ded3");
+    asked_for_and_shown(&mut opened, "LANES2");
+    // A buffer by then, it is `:b`'s by that name as well.
+    runs(&mut opened, "e GATE01");
+    asked_for_and_shown(&mut opened, "GATE01");
+    runs(&mut opened, "b B4A7DED3");
+    asked_for_and_shown(&mut opened, "LANES2");
+    // No part of it names the cell, as no part of an address does.
+    runs(&mut opened, "e GATE01");
+    asked_for_and_shown(&mut opened, "GATE01");
+    runs(&mut opened, "e b4a7ded");
+    said_in_normal(&opened, "no cell matches b4a7ded \u{b7} :Ex lists them");
+    // A cell that goes by that address now is the one it names.
+    let twin = says("B4A7DED3", "A Quest So Called", "quiet");
+    node_says(&mut opened, std::slice::from_ref(&twin));
+    runs(&mut opened, "e b4a7ded3");
+    asked_for_and_shown(&mut opened, "B4A7DED3");
+}
+
+#[test]
+fn b_opens_the_buffer_of_a_number_or_the_one_buffer_a_name_fits() {
+    let mut opened = among_lanes();
+    // The gate is the first buffer; the lanes, Lanes and the
+    // room are the second, third and fourth. The mirror is a
+    // cell the node holds and no buffer.
+    buffered(&mut opened, &["NEARBY", "LANES2", "ROOM07"]);
+    // A figure is a buffer's number: it opens no cell for having
+    // it in its name, as Room 7 Holds does.
+    runs(&mut opened, "b7");
+    said_in_normal(&opened, "E86: Buffer 7 does not exist");
+    assert_eq!(opened.asked(), [""; 0], "a figure asked for a cell");
+    runs(&mut opened, "b 3");
+    asked_for_and_shown(&mut opened, "LANES2");
+    runs(&mut opened, "b2");
+    asked_for_and_shown(&mut opened, "NEARBY");
+    // The one name that starts with what's said, though another
+    // holds it further in: Gate on a Room does.
+    runs(&mut opened, "b room");
+    asked_for_and_shown(&mut opened, "ROOM07");
+    runs(&mut opened, "b la");
+    notes(&opened, &["E93: More than one match for la"]);
+    // A cell that is no buffer is none of `:b`'s to open.
+    runs(&mut opened, "b builds");
+    said_in_normal(&opened, "E94: No matching buffer for builds");
+    runs(&mut opened, "b mirror");
+    said_in_normal(&opened, "E94: No matching buffer for mirror");
+    // A whole name, though another buffer's name holds it too.
+    runs(&mut opened, "b lanes");
+    asked_for_and_shown(&mut opened, "LANES2");
+    // The buffer shown already is asked for no more.
+    runs(&mut opened, "buffer Lanes");
+    assert_eq!(opened.asked(), [""; 0], "the cell shown was asked for");
+    shows_in_normal(&opened, "LANES2");
+    runs(&mut opened, "b o");
+    said_in_normal(&opened, "E93: More than one match for o");
+    assert_eq!(
+        opened.asked(),
+        [""; 0],
+        "a name that fits no one buffer asked"
+    );
+    // And Vim's name for the buffer he was in before this one.
+    runs(&mut opened, "b#");
+    asked_for_and_shown(&mut opened, "ROOM07");
+}
+
+#[test]
+fn a_session_that_ends_leaves_the_window_on_another_buffer_and_stays_listed() {
+    // As a session that ended ends its join, and as one let go.
+    for code in [0, 3] {
+        let mut opened = on_rooms_that_end_with(code);
+        opened.window.joined.write(b"\n".to_vec());
+        let (_, ended) = opened.until("opening Gate on a Room");
+        assert_eq!(
+            ended, None,
+            "a session's end closed a window of two buffers"
+        );
+        assert!(
+            opened.asked().contains(&"join GATE01".to_owned()),
+            "the buffer shown before wasn't asked for"
+        );
+        opened.hears_joined("GATE01", "echo the gate again; sleep 30");
+        opened.until("the gate again");
+        assert_eq!(opened.window.cell.address, "GATE01");
+        assert!(names_normal(&opened.rows()[13]), "{:?}", opened.rows()[13]);
+        notes(&opened, &["Rooms Link to Rooms ended", ":bd 2 unlists it"]);
+        // The one that ended is a buffer still, so its row says
+        // what it was until he unlists it.
+        assert_eq!(opened.window.buffers.number("ROOMS1"), Some(2));
+    }
+}
+
+#[test]
+fn a_window_ends_as_its_join_did_where_no_other_buffer_opens_or_the_join_failed() {
+    let went_with = |ended: Option<Ended>, code: i32| {
+        assert!(
+            matches!(ended, Some(Ended::Went { code: Some(ended), .. }) if ended == code),
+            "the window didn't end as its join did: {ended:?}"
+        );
+    };
+    // The node has nothing to join the other buffer by.
+    let mut opened = on_rooms_that_end_with(0);
+    opened.window.joined.write(b"\n".to_vec());
+    opened.until("opening Gate on a Room");
+    let refused = refuses(&opened, "GATE01");
+    went_with(opened.window.hear(refused).expect("it hears"), 0);
+    // The other buffer's session ends too: the one that ended
+    // first is listed still, and isn't gone back to.
+    let mut opened = on_rooms_that_end_with(0);
+    opened.window.joined.write(b"\n".to_vec());
+    opened.until("opening Gate on a Room");
+    opened.asked();
+    opened.hears_joined("GATE01", "echo the gate again; read -r go; exit 0");
+    opened.until("the gate again");
+    opened.window.joined.write(b"\n".to_vec());
+    let (_, ended) = opened.until("what no cell says");
+    went_with(ended, 0);
+    assert_eq!(opened.asked(), [""; 0], "a buffer that ended was asked for");
+    // Escape leaves the other buffer unopened.
+    let mut opened = on_rooms_that_end_with(3);
+    opened.window.joined.write(b"\n".to_vec());
+    opened.until("opening Gate on a Room");
+    went_with(opened.press(KeyCode::Esc, KeyModifiers::NONE), 3);
+    // A join that failed says why on its screen, which the end
+    // carries: no other buffer is shown over it.
+    let mut opened = on_rooms_that_end_with(1);
+    opened.window.joined.write(b"\n".to_vec());
+    let (_, ended) = opened.until("what no cell says");
+    went_with(ended, 1);
+    assert_eq!(
+        opened.asked(),
+        [""; 0],
+        "a failed join asked for another buffer"
+    );
+}
+
+#[test]
+fn bd_takes_a_buffer_off_the_list_and_asks_the_node_nothing_of_its_cell() {
+    let mut opened = among_turns();
+    // The gate, the rooms and the mirror: one, two and three.
+    buffered(&mut opened, &["ROOMS1", "MIRROR"]);
+    runs(&mut opened, "bd 2");
+    said_in_normal(&opened, "buffer 2 deleted");
+    assert_eq!(opened.asked(), [""; 0], "a buffer unlisted asked");
+    // Its number is no buffer's from then, and it is gone past.
+    runs(&mut opened, "b 2");
+    said_in_normal(&opened, "E86: Buffer 2 does not exist");
+    runs(&mut opened, "bn");
+    asked_for_and_shown(&mut opened, "MIRROR");
+    // By a name, of one that isn't shown.
+    runs(&mut opened, "bdelete gate");
+    said_in_normal(&opened, "buffer 1 deleted");
+    assert_eq!(opened.asked(), [""; 0], "a buffer unlisted asked");
+    // Its cell runs on, and opened again is a buffer with a
+    // number none had before.
+    runs(&mut opened, "e ROOMS1");
+    asked_for_and_shown(&mut opened, "ROOMS1");
+    runs(&mut opened, "b 4");
+    assert_eq!(opened.asked(), [""; 0], "the cell shown was asked for");
+    shows_in_normal(&opened, "ROOMS1");
+    // What names no buffer, or more than one, unlists none.
+    runs(&mut opened, "bd 9");
+    notes(&opened, &["E86: Buffer 9 does not exist"]);
+    runs(&mut opened, "bd zebra");
+    said_in_normal(&opened, "E94: No matching buffer for zebra");
+    runs(&mut opened, "bd lanes");
+    said_in_normal(&opened, "E94: No matching buffer for lanes");
+    runs(&mut opened, "bd o");
+    notes(&opened, &["E93: More than one match for o"]);
+    runs(&mut opened, "bp");
+    asked_for_and_shown(&mut opened, "MIRROR");
+}
+
+#[test]
+fn bd_of_the_buffer_shown_shows_the_one_before_it_or_else_the_first_of_the_others() {
+    let mut opened = among_turns();
+    // The gate, shown, was come to from the mirror, the third.
+    buffered(&mut opened, &["ROOMS1", "MIRROR"]);
+    runs(&mut opened, "bd");
+    asked_for_and_shown(&mut opened, "MIRROR");
+    // The gate, shown before the mirror, is a buffer no more, so
+    // the first of the others takes the mirror's place.
+    runs(&mut opened, "bd");
+    asked_for_and_shown(&mut opened, "ROOMS1");
+    // With no other the cell stays shown, and is no buffer.
+    runs(&mut opened, "bd");
+    said_in_normal(&opened, "buffer 2 deleted");
+    assert_eq!(
+        opened.window.modes.note.as_deref().map(<[String]>::len),
+        Some(2),
+        "nothing beside it says no other is left to show"
+    );
+    shows_the_cell(&opened, "ROOMS1");
+    runs(&mut opened, "bd");
+    said_in_normal(&opened, "no buffer: Rooms Link to Rooms");
+    runs(&mut opened, "bn");
+    said_in_normal(&opened, "no other buffer");
+    runs(&mut opened, "bf");
+    said_in_normal(&opened, "no buffer");
+    runs(&mut opened, "bl");
+    said_in_normal(&opened, "no buffer");
+    assert_eq!(opened.asked(), [""; 0], "no buffer asked for a cell");
+}
+
+#[test]
+fn ctrl_and_caret_goes_to_the_cell_shown_before_and_after_a_count_to_that_buffer() {
+    let mut opened = among_turns();
+    // Where it opens none it stands on the cell and says so, a
+    // selection ended as any note that stands there ends one.
+    opened.type_in("v");
+    opened.press(KeyCode::Char('^'), KeyModifiers::CONTROL);
+    said_in_normal(&opened, "E23: No alternate file");
+    assert_eq!(opened.asked(), [""; 0], "back asked the node of no cell");
+    runs(&mut opened, "e NEARBY");
+    asked_for_and_shown(&mut opened, "NEARBY");
+    runs(&mut opened, "e MIRROR");
+    asked_for_and_shown(&mut opened, "MIRROR");
+    // Each press is one of its own, read well after the last.
+    let start = Instant::now();
+    let after = |seconds: u64| start + Duration::from_secs(seconds);
+    opened.struck_at(KeyCode::Char('^'), KeyModifiers::CONTROL, after(2));
+    asked_for_and_shown(&mut opened, "NEARBY");
+    // A terminal that says the key as the 6 it is on says it so.
+    opened.struck_at(KeyCode::Char('6'), KeyModifiers::CONTROL, after(4));
+    asked_for_and_shown(&mut opened, "MIRROR");
+    // After a count it is the buffer of that number, as `:b` is.
+    opened.pressed_at(KeyCode::Char('1'), after(6));
+    opened.struck_at(KeyCode::Char('^'), KeyModifiers::CONTROL, after(6));
+    asked_for_and_shown(&mut opened, "GATE01");
+    opened.pressed_at(KeyCode::Char('7'), after(8));
+    opened.struck_at(KeyCode::Char('6'), KeyModifiers::CONTROL, after(8));
+    said_in_normal(&opened, "E92: Buffer 7 not found");
+    assert_eq!(opened.asked(), [""; 0], "a number no buffer has asked");
+    // And one that says the Shift the caret takes beside it.
+    let both = KeyModifiers::CONTROL | KeyModifiers::SHIFT;
+    opened.struck_at(KeyCode::Char('^'), both, after(10));
+    asked_for_and_shown(&mut opened, "MIRROR");
+    // The number of the buffer shown, the third, stays on it, a
+    // selection standing as it stood.
+    opened.pressed_at(KeyCode::Char('v'), after(12));
+    opened.pressed_at(KeyCode::Char('3'), after(12));
+    opened.struck_at(KeyCode::Char('^'), KeyModifiers::CONTROL, after(12));
+    let selects = opened.window.modes.selects();
+    assert!(selects.is_some(), "the buffer shown ended a selection");
+    assert_eq!(opened.asked(), [""; 0], "the buffer shown was asked for");
+}
+
+#[test]
+fn ctrl_and_caret_over_a_list_leaves_it_for_the_cell_before_and_stays_where_none_opens() {
+    let mut opened = among_turns();
+    // Each press is one of its own, read well after the last.
+    let start = Instant::now() + Duration::from_secs(60);
+    let after = |seconds: u64| start + Duration::from_secs(seconds);
+    let caret = KeyCode::Char('^');
+    let six = KeyCode::Char('6');
+    let one_of_one = |opened: &Opened| lists(opened, "Buffers", "1 of 1");
+    // With no cell shown before this one the list stays up and
+    // says so, as his editor's stays under its error.
+    runs(&mut opened, "ls");
+    let _looked = opened.asked();
+    opened.struck_at(caret, KeyModifiers::CONTROL, after(2));
+    notes(&opened, &["E23: No alternate file"]);
+    assert!(one_of_one(&opened), "{:?}", opened.rows());
+    // So it does under a count no buffer has, and under a command
+    // that opens none.
+    opened.pressed_at(KeyCode::Char('7'), after(4));
+    opened.struck_at(six, KeyModifiers::CONTROL, after(4));
+    notes(&opened, &["E92: Buffer 7 not found"]);
+    assert!(one_of_one(&opened), "{:?}", opened.rows());
+    runs(&mut opened, "bn");
+    notes(&opened, &["no other buffer", ":e opens a cell"]);
+    assert!(one_of_one(&opened), "{:?}", opened.rows());
+    assert_eq!(opened.window.modes.mode, Mode::Listed(String::new()));
+    let joins = |ask: &String| ask.starts_with("join");
+    assert!(!opened.asked().iter().any(joins), "a cell was asked for");
+    // The number of the buffer shown leaves the list for it.
+    opened.pressed_at(KeyCode::Char('1'), after(6));
+    opened.struck_at(caret, KeyModifiers::CONTROL, after(6));
+    shows_in_normal(&opened, "GATE01");
+    assert!(!one_of_one(&opened), "the list floats still");
+    assert!(!opened.asked().iter().any(joins), "a cell was asked for");
+    // With a cell shown before, the key leaves the list for it.
+    runs(&mut opened, "e NEARBY");
+    asked_for_and_shown(&mut opened, "NEARBY");
+    runs(&mut opened, "ls");
+    let _looked = opened.asked();
+    opened.struck_at(caret, KeyModifiers::CONTROL, after(8));
+    left_the_list_for(&mut opened, "GATE01");
+    assert!(
+        !lists(&opened, "Buffers", "2 of 2"),
+        "the list floats still"
+    );
+    // Over the list of every cell too, where after a count it is
+    // the buffer of that number.
+    runs(&mut opened, "Ex");
+    let _looked = opened.asked();
+    opened.pressed_at(KeyCode::Char('2'), after(10));
+    opened.struck_at(six, KeyModifiers::CONTROL, after(10));
+    left_the_list_for(&mut opened, "NEARBY");
+}
