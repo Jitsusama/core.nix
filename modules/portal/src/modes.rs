@@ -588,9 +588,11 @@ pub enum Does {
     /// What the row under the bar has told him takes the cell's
     /// place, as a page of every note the oldest first; or, where
     /// `clear` is asked, it is all forgotten, as `:messages clear`
-    /// forgets his editor's.
+    /// forgets his editor's. A count before either makes it the
+    /// `newest` so many that are shown, or that are kept.
     Messages {
         clear: bool,
+        newest: Option<u32>,
     },
 }
 
