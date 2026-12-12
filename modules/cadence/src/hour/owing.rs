@@ -916,7 +916,7 @@ fn landings_asked(m: &Measure, says: String) -> Filed {
         owner: m.owner.clone(),
         names: Vec::new(),
         text: format!(
-            "cadence hour: his rule on landings is past, and yours to steer: {says}. Past it: \
+            "cadence hour: too many landings in a row, and yours to steer: {says}. Past it: \
              {runs}. `cadence landed` on this machine lists each landing and what it gave him. \
              Please have each session named land next something he can see or use, saying \
              what after `For the person:` in its landing's line. It closes by itself once no \
@@ -2145,6 +2145,13 @@ mod tests {
                 && !text.contains("GATE01"),
             "the ask named no run past his rule, or one within it, or didn't say where he \
              sees them or what closes it: {key} {owner} {text}"
+        );
+        // The orchestrator passes the ask on to the sessions it names, in
+        // its own message, which is then read for claims of his rule.
+        assert_eq!(
+            ruled::unbacked(text),
+            None,
+            "the ask's own words, passed on, read as a claim of his rule: {text}"
         );
     }
 
