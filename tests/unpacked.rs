@@ -7,7 +7,9 @@ use std::time::{Duration, Instant};
 
 /// How long a line may take to be refused: its parser's work, given a
 /// minute on a loaded machine. A line still running then is stopped
-/// and the case fails with what it said.
+/// and the case fails with what it said. Only the line's own process
+/// is stopped, and what it said is read to the end of its pipes, which
+/// a process it started could hold open past the bound.
 const WITHIN: Duration = Duration::from_secs(60);
 
 // Our councils on the loop's leaving (000310 and 000311, 11 and 12
@@ -30,11 +32,15 @@ fn a_line_naming_the_pack_loop_ends_at_the_parser() {
         ),
     ] {
         // The line is to end before it reads a folder or asks a
-        // socket. Where a parser takes it again, a node starts: so
-        // its folders are under the one made here, what the session
+        // socket. A parser that takes either name again as it was
+        // refuses the line still, for what follows the name, so the
+        // bound is for a spelling that takes one bare. It names no
+        // realm and is left none, so a `node` taken so is asked
+        // wrongly for that and starts nothing, whoever runs the
+        // tests. For a spelling that runs on all the same, its
+        // folders are under the one made here and what the session
         // running the tests was left is taken from it as the other
-        // process tests take it (`tests/process/mod.rs`), and it is
-        // stopped at the bound.
+        // process tests take it (`tests/process/mod.rs`).
         let mut child = Command::new(env!("CARGO_BIN_EXE_mycelium"))
             .args(line)
             .env("HOME", dir.path())
@@ -43,6 +49,7 @@ fn a_line_naming_the_pack_loop_ends_at_the_parser() {
             .env("XDG_STATE_HOME", dir.path().join("s"))
             .env("XDG_DATA_HOME", dir.path().join("d"))
             .env("XDG_CACHE_HOME", dir.path().join("k"))
+            .env_remove("MYCELIUM_REALM")
             .env_remove("INVOCATION_ID")
             .env_remove("AGENTS_RUNTIME_DIR")
             .env_remove("MYCELIUM_TAKE_KEY")
