@@ -76,7 +76,7 @@ async fn a_hold_refused_a_wait_is_said_once_by_its_hold_and_why() {
             "3a17ed00, held here, was refused a wait for what a cell senses: 4 asks of this \
              session wait already for what it senses to move: one that ends, answered or \
              hung up, makes room for another, and the same ask with no `--wait`, `mycelium \
-             sensed --cell 7WRKR1`, reads at once",
+             --realm work sensed --cell 7WRKR1`, reads at once",
         ],
         "each said once, in the order asked, in the node's words alone"
     );

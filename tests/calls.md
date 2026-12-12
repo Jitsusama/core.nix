@@ -17,20 +17,19 @@ row of a call no source names, a case no test declares, and a count of
 | `act _ --on _` | `an_act_is_asked_by_name_of_the_node_and_ends_as_it_ended` | |
 | `attach _` | `a_join_of_a_hold_that_counts_nothing_is_counted_until_it_is_killed` | |
 | `attach _ --on _` | `a_join_tells_the_node_here_its_window_for_as_long_as_it_joins` | |
-| `balance --follow` | unrun KP0L6A | No case runs it. |
-| `carry _ --to _` | unrun KP0L6A | Said to the person's own login; its one case runs it from a room's session. |
+| `balance --follow` | unrun DU4LUY | No case runs it. |
+| `carry _ --to _` | unrun VTE40Q | Said to the person's own login; its one case runs it from a room's session. |
 | `cells` | `cells_refused_the_realm_are_read_of_this_machine_alone` | |
 | `holds` | `a_rooms_seat_lists_the_hold_it_runs_in` | |
 | `holds _ end` | `a_seats_end_of_a_hold_asks_the_worker_socket_to_end_what_its_cell_sprouted_beside` | Run from a cell's seat; said to the person's login too. |
 | `holds self end` | `a_hold_told_a_worker_socket_asks_it_to_end_the_hold_it_runs_in_and_names_none` | Said to a cell told a worker socket; from one told none, `a_hold_told_no_worker_socket_ends_itself_by_its_node_as_the_hold_it_was_named` runs it. |
 | `machines` | `a_session_with_no_node_socket_reads_the_realm_through_its_worker_socket` | |
 | `node --take-key` | `a_node_given_its_flag_again_takes_mycelium_by_each_key_and_says_which` | |
-| `places` | unrun KP0L6A | No case runs it. |
-| `sensed --cell _` | unrun J181AW | Names no realm, so a hold told none is refused it. |
+| `places` | unrun WT3NC4 | No case runs it. |
 | `sessions` | `a_session_with_no_node_socket_reads_the_realm_through_its_worker_socket` | |
-| `share` | unrun KP0L6A | A command's name: alone, it is refused for want of a quest. |
-| `share _` | unrun KP0L6A | No case runs it as the node's account. |
-| `share _ --to _ --seat` | unrun KP0L6A | Refused as written: `--to` is taken only with `--wait`. |
+| `share` | unrun G2E0EI | A command's name: alone, it is refused for want of a quest. |
+| `share _` | unrun G2E0EI | No case runs it as the node's account. |
+| `share _ --to _ --seat` | unrun G2E0EI | Refused as written: `--to` is taken only with `--wait`. |
 | `share _ --to _ --wait` | `a_share_takes_the_writing_back_only_when_asked_by_name` | |
 | `share _ --to _ --wait --read` | `a_share_takes_the_writing_back_only_when_asked_by_name` | |
 | `ssh --acts` | `the_acts_are_listed_with_no_realm_said` | |

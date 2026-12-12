@@ -1303,7 +1303,7 @@ fn the_guarded_words_makers_and_its_ask_are_written_where_and_as_often_as_listed
 
 /// How many of the calls in tests/calls.md no case runs: a number that
 /// only falls, lowered by the head that runs one.
-const UNRUN: usize = 11;
+const UNRUN: usize = 10;
 
 /// `code` with each string's continuation joined as Rust reads it: a
 /// `\` that ends a line, the break and the next line's leading blanks
