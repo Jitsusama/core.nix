@@ -156,7 +156,20 @@ folder; `ready` makes each id both ways and says the first twelve, each
 cut to twelve letters, with the main it read, the base and the merge's
 tree, so a landing line can quote them. A conflict, or an id that moved,
 is told as a head to remake on main and gate again; a merge or an id git
-couldn't make is told as a road not read, the writer's to read. It is
+couldn't make is told as a road not read, the writer's to read. A
+folder's note, a `README.md` under the folder's `src` or `tests`, whose
+id moved is read once more with no lines around its change, since a row
+main laid beside the head's own moves the first id with no conflict:
+the same both ways then, the head keeps its road. That is tried only
+where main took no line out of the note and no Rust under `mycelium/`
+holds both an `include` macro and the name `README.md`; a note either
+holds back, or a read git couldn't make, keeps the id it had, and the
+head is told which it was. A note no Rust
+so takes in asks for no test, whichever way its id was read: where main
+moved such notes alone of the head's files, rumdl and `nix/tree.sh` are
+still to run on the merge's tree and nothing more, and where it moved
+one and another file, the other file says the runs and those two go
+with them. It is
 read the same from any folder of the checkout. The line refuses nothing
 and reads no run, nor the gate it says stands: the runs it names
 are the writer's, on a machine lent for builds, and a head that holds a
