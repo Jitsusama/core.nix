@@ -12337,6 +12337,19 @@ mod tests {
         }
     }
 
+    /// Each check `world` built at `commit`, as often as it built it,
+    /// in name order.
+    fn built_at(world: &Stand, commit: &str) -> Vec<String> {
+        let mut checks: Vec<String> = world
+            .built()
+            .into_iter()
+            .filter(|(at, _)| at == commit)
+            .map(|(_, check)| check)
+            .collect();
+        checks.sort();
+        checks
+    }
+
     /// The checks the net found with no pass of a folder's gate, and why.
     fn unpassed(state: &State) -> Vec<(String, String)> {
         let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
@@ -12415,27 +12428,19 @@ mod tests {
         );
         // The check that failed is built at the base too, as the search
         // for its merge asks; what the round owed is what ran at the head.
-        let mut owed: Vec<String> = world
-            .built()
-            .into_iter()
-            .filter(|(commit, _)| commit == "h")
-            .map(|(_, check)| check)
-            .collect();
-        owed.sort();
-        owed.dedup();
+        // gate-c ran twice at the head, since a check that fails is run
+        // again before it counts; gate-b, which both lists name, ran once.
         assert_eq!(
-            owed,
-            ["gate-a", "gate-b", "gate-c"],
-            "the round didn't run at the head what both lists name"
+            built_at(&world, "h"),
+            ["gate-a", "gate-b", "gate-c", "gate-c"],
+            "the round didn't run at the head what both lists name, the shared check once"
         );
         assert_eq!(
             unpassed(&state),
             vec![("gate-c".to_owned(), "failed".to_owned())],
             "the check that failed wasn't told alone"
         );
-        let [first, second] = folded::FOLDERS else {
-            panic!("the folders with a gate of their own aren't two");
-        };
+        let (first, second) = (folded::FOLDERS[0], folded::FOLDERS[1]);
         assert!(
             said(&state).contains(&format!(
                 "h passed each of the 2 checks {}'s gate is owed",
@@ -12450,6 +12455,41 @@ mod tests {
                 second.folder, second.list
             )),
             "the refusal didn't name the second folder and its list: {}",
+            said(&state)
+        );
+    }
+
+    #[test]
+    fn a_main_that_moved_two_folders_is_refused_by_the_first_though_the_second_passed() {
+        // The rows are settled together, not by the last: a first folder
+        // whose check failed refuses the main whatever the second did.
+        let state = state("gate-first-of-two");
+        let world = both_folded_at("h").exits("h", "gate-a", &[1, 1]);
+        assert_eq!(
+            (round(&world, &state, "s"), state.heads().0.as_deref()),
+            (Ok(Round::Failed("h".into())), Some("s")),
+            "a main that failed a check the first folder's gate is owed was called good"
+        );
+        assert_eq!(
+            unpassed(&state),
+            vec![("gate-a".to_owned(), "failed".to_owned())],
+            "the check that failed wasn't told alone"
+        );
+        let (first, second) = (folded::FOLDERS[0], folded::FOLDERS[1]);
+        assert!(
+            said(&state).contains(&format!(
+                "not calling h good: {} moved since s, whose {} names",
+                first.folder, first.list
+            )),
+            "the refusal didn't name the first folder and its list: {}",
+            said(&state)
+        );
+        assert!(
+            said(&state).contains(&format!(
+                "h passed each of the 2 checks {}'s gate is owed",
+                second.folder
+            )),
+            "the second folder's pass wasn't said apart: {}",
             said(&state)
         );
     }
