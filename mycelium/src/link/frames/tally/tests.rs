@@ -456,6 +456,39 @@ fn each_kind_is_named_as_its_line_says_it() {
     }
 }
 
+// The case before this writes a handful of kinds. This reads every
+// one off the code: each arm of `kind` answers the name of the kind
+// it matches, which is the tag a frame's line bears, so a kind added
+// or mistyped there is caught without a frame of it made here.
+#[test]
+fn every_arm_that_names_a_kind_answers_that_kinds_own_name() {
+    let source = include_str!("../tally.rs");
+    let opening = "pub const fn kind(frame: &Frame) -> &'static str {";
+    let body = source.split(opening).nth(1).expect("`kind` is there");
+    let body = body.split("\n}\n").next().expect("`kind` ends");
+    let arms: Vec<(&str, &str)> = body
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("Frame::")?.split_once(" => "))
+        .collect();
+    assert_eq!(
+        arms.len(),
+        body.matches("Frame::").count(),
+        "each kind `kind` matches is an arm of one line: {body}"
+    );
+    assert!(arms.len() > 5, "more kinds than the case before writes");
+    for (matched, named) in arms {
+        let name = matched
+            .split(|letter: char| !letter.is_alphanumeric())
+            .next()
+            .unwrap_or(matched);
+        assert_eq!(
+            named.trim_end_matches(','),
+            format!("{name:?}"),
+            "the arm of {matched}"
+        );
+    }
+}
+
 #[test]
 fn a_tally_counts_each_kinds_frames_and_bytes_and_their_whole() {
     // Proves each kind's frames and bytes are counted apart and summed
