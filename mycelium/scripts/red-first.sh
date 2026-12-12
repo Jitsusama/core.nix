@@ -827,33 +827,33 @@ named() {
 # Asked as `stood_by texts` it says none of that. It says each test only
 # one side of a file holds, a line each: the file, `-` where BASE alone
 # holds it there and `+` where the head alone does, its name, and its
-# lines from its test attribute to its end as one word, every blank out
-# and a comma before what closes a bracket out too, since rustfmt lays a
-# line again, and drops such a comma, where the margin moves. A line
-# that holds `//` keeps its end, told as a byte no source holds: what
-# follows a comment on its line is the comment's, so a line joined onto
-# one is a line the test lost, and with every line's end out the two
-# read alike. What stands between two double quotes on one line is kept
-# as written, since a blank a string holds is the test's own: the quotes
-# are paired as they come, with no reading of Rust, so a quote in a
-# character's or a raw string's keeps the wrong half of a line as
-# written, on both sides alike; a line's end or a tab kept so is told as
-# a byte no source holds, since a line of this is one test and a tab
-# parts its fields. A string a backslash carries over a line's end loses
-# the blanks the next line opens with, as it does where Rust reads it,
-# so one set in anew as its test moves reads the same. It keeps the
-# backslash and the line's end, so it never reads as the string written
-# over lines with no backslash, which is read as code is, every blank
-# out. Where the carrying line holds `//` those blanks stay, behind its
-# end's byte, and a string straight after an `r` or a `#`, which may be
-# raw and so hold them as its own, is kept as written, each line's end
-# in it told twice, so it never reads as a plain string carried at the
-# same words. A raw string that holds a line's end with no backslash
-# before it is no string here and is read as code is, and in one that
-# holds a quote each piece between two quotes is read as a string of its
-# own, the first as written and each later one as a plain string is. A
-# file whose tests are read less surely says none, and a name a side
-# holds twice there is said once, its tests' lines one after another.
+# lines from its test attribute to its end as one word, read by Rust's
+# tokens, since rustfmt lays a line again where the margin moves. A
+# comma before what closes a bracket is out, and every blank but one
+# that parts two names, a name from a `'` or a string, an `r` and its
+# hashes from what they would open, a number's dot from a name or a raw
+# string, a number no lone dot stands before from a dot that no letter,
+# `_` or dot follows, or two marks that joined are one of Rust's or a
+# comment's; a digit is a name's there, and all outside ASCII but Rust's
+# five blanks. So `(a,)` reads as `(a)` and `x.0 .1` as `x.0.1`, which
+# Rust tells apart, and whether two marks that are no one mark stood
+# joined is not read. A `//` comment on a line of its own is out, as is
+# `///`, which Rust keeps; one after code keeps its line's end, since a
+# line joined onto it is a line the test lost, and like a `/* */`
+# comment is read as code is, so one that documents reads the same with
+# its words laid again. A string a backslash carries over a line's end
+# is told by its value, the backslash, the end and the blanks under it
+# out, so one wrapped anew reads the same; no other escape is valued. A
+# raw string is kept as written behind a byte of its own and a
+# character as written, so a quote in one opens no string. A line's end
+# or a tab so kept is told as a byte no source holds, as a comment's
+# line's end is: a line of this is one test and a tab parts its fields.
+# Asked so, a test keeps its empty lines and those that open `//`, which
+# a string may hold as its own. One whose words end inside a string or a
+# `/* */` comment was cut short by a line that read as its closing one:
+# it is told in words no other test has, and moves as none. A file whose
+# tests are read less surely says none, and a name a side holds twice
+# there is said once, its tests' lines one after another.
 #
 # The attributes that stand straight over a test attribute, with nothing
 # between them and it but empty lines and comments, `//` and `/* */`
@@ -873,37 +873,73 @@ named() {
 # together let by nothing either refuses. This reading's brackets are
 # counted on its lines less their comments and the strings a line holds
 # whole, never below none, and anew in each file. A file a side of which
-# holds one of the three bytes a test's words are told with is read less
+# holds one of the four bytes a test's words are told with is read less
 # surely and says none: written into a comment, the byte a line's end is
 # kept as would stand for one.
 stood_by() {
-  awk -v texts="${1:-}" '
-  function bare(words) {
-    gsub(/[[:space:]]+/, "", words)
-    gsub(/,\)/, ")", words)
-    gsub(/,\]/, "]", words)
-    gsub(/,\}/, "}", words)
-    return words
+  awk -v texts="${1:-}" "${reads_rust}"'
+  function packed(words, next_up,  out, at, count, part, name, mark, digits, parted) {
+    name = "[^\001-/:-@[-^`{-\177]"
+    mark = "(^|[\001-/:-@[-^`{-\177])"
+    digits = "[0-9][A-Za-z0-9_]*"
+    parted = name " (" name "|\047)|" mark "r(#* #|#+ " name ")|" mark digits "[.] " name
+    parted = parted "|(^|[\001-,/:-@[-^`{-\177-]|[.][.])" digits " [.]([\001-,/-@[-^`{-\177-]|$)"
+    parted = parted "|[-=!<>+*/%^&|.] =|& &|[|] [|]|< <|[-=>] >|: :|[.] [.]|< -|[*/] [*/!]"
+    gsub("([\t\n\v\f\r ]|'"${wide_spaces}"')+", " ", words)
+    count = split(words, part, " ")
+    out = (words ~ "^ " name ? " " : "") part[1]
+    for (at = 2; at <= count; at++)
+      out = out ((part[at - 1] " " part[at]) ~ parted ? " " : "") part[at]
+    if (words ~ / $/ && (words ~ name " $" || (part[count] " " next_up) ~ parted)) out = out " "
+    gsub(/,\)/, ")", out) + gsub(/,\]/, "]", out) + gsub(/,\}/, "}", out)
+    return out
   }
-  function squeezed(words,  out, kept, lines, count, at) {
-    count = split(words, lines, "\n")
-    words = ""
-    for (at = 1; at <= count; at++) {
-      words = words lines[at]
-      if (at < count) words = words "\n"
-      if (lines[at] ~ /\/\//) words = words "\036"
+  function uncarried(string,  out, carry) {
+    while (match(string, /\\\n[ \t\n\r]*|\\./)) {
+      carry = substr(string, RSTART, 2)
+      out = out substr(string, 1, RSTART - 1) (carry == "\\\n" ? "" : carry)
+      string = substr(string, RSTART + RLENGTH)
     }
-    out = ""
-    while (match(words, /"([^"\\\n]|\\.)*"/)) {
-      kept = substr(words, RSTART, RLENGTH)
-      if (RSTART > 1 && substr(words, RSTART - 1, 1) ~ /[r#]/) gsub(/\n/, "\n\n", kept)
-      else gsub(/\n[ \t\r]+/, "\n", kept)
-      gsub(/\n/, "\034", kept)
-      gsub(/\t/, "\035", kept)
-      out = out bare(substr(words, 1, RSTART - 1)) kept
+    return out string
+  }
+  function squeezed(words, side,  out, code, lexeme, kept, at, deep, raw, inked) {
+    inked = "^(\\\\.[^\047\n]*|[^\\\\]" (byted() ? "[\200-\277]*" : "") ")\047"
+    words = "\n" words
+    while (match(words, /\n[[:space:]]*\/\/[^\n]*|\/\/[^\n]*|\/\*|\047|r#*"|"/)) {
+      code = code substr(words, 1, RSTART - 1)
+      lexeme = substr(words, RSTART, RLENGTH)
       words = substr(words, RSTART + RLENGTH)
+      if (lexeme ~ /^\n/) code = code "\n"
+      else if (lexeme ~ /^\/\//) code = code lexeme "\036"
+      else if (lexeme == "/*") {
+        for (deep = 1; deep && match(words, /\/\*|\*\//); words = substr(words, RSTART + 2)) {
+          deep += substr(words, RSTART, 1) == "/" ? 1 : -1
+          lexeme = lexeme substr(words, 1, RSTART + 1)
+        }
+        if (deep) return "\037" side
+        code = code lexeme
+      } else if (lexeme == "\047" && !match(words, inked)) code = code lexeme
+      else {
+        raw = lexeme ~ /^r/ && (out == "" || code !~ /^[bc]?$/) && raw_before(code "r", out != "")
+        if (lexeme == "\047") kept = lexeme substr(words, 1, at = RLENGTH)
+        else if (raw) {
+          at = index(words, "\"" substr(lexeme, 2, length(lexeme) - 2))
+          if (!at) return "\037" side
+          at += length(lexeme) - 2
+          kept = "\037" lexeme substr(words, 1, at)
+        } else {
+          code = code substr(lexeme, 1, length(lexeme) - 1)
+          if (!match(words, /^([^"\\]|\\.)*"/)) return "\037" side
+          kept = "\"" uncarried(substr(words, 1, at = RLENGTH))
+        }
+        words = substr(words, at + 1)
+        gsub(/\n/, "\034", kept)
+        gsub(/\t/, "\035", kept)
+        out = out packed(code, raw ? "r" : "") kept
+        code = ""
+      }
     }
-    return out bare(words)
+    return out packed(code words)
   }
   function of(line) {
     sub(/^[[:space:]]*(pub[^ ]* )?(async )?fn /, "", line)
@@ -982,8 +1018,16 @@ stood_by() {
   }
   # One line of a side, `b` as BASE held it and `h` as the head does.
   function reads(s, line,    probe, at, bare, plain) {
-    if (index(line, "\034") || index(line, "\035") || index(line, "\036")) astray = 1
-    if (line ~ /^[[:space:]]*(\/\/.*)?$/) return
+    if (line ~ /\034|\035|\036|\037/) astray = 1
+    if (line ~ /^[[:space:]]*(\/\/.*)?$/) {
+      if (!texts) return
+      if (body[s] || armed[s]) text[s] = text[s] line "\n"
+      else {
+        if (over[s] != "") over[s] = over[s] line "\n"
+        if (over[s "0"] != "") over[s "0"] = over[s "0"] line "\n"
+      }
+      return
+    }
     for (at = 1; at <= short[s]; at++) {
       held[s, cut[s, at]] = held[s, cut[s, at]] line "\n"
       held[s "0", cut[s, at]] = held[s "0", cut[s, at]] line "\n"
@@ -1088,22 +1132,20 @@ stood_by() {
       }
     }
   }
+  # Each test side `s` of the file holds and `t` does not, under `mark`.
+  function lone(s, t, mark,  at, name, words) {
+    for (at = 1; !astray && at <= count[s]; at++) {
+      name = order[s, at]
+      words = squeezed(held[s, name], mark) "\t" squeezed(held[s "0", name], mark)
+      if (!((t, name) in seen)) print file "\t" mark "\t" name "\t" words
+    }
+  }
   function told(  at, name) {
     left("b")
     left("h")
     if (texts) {
-      for (at = 1; !astray && at <= count["b"]; at++) {
-        name = order["b", at]
-        if (!(("h", name) in seen)) {
-          print file "\t-\t" name "\t" squeezed(held["b", name]) "\t" squeezed(held["b0", name])
-        }
-      }
-      for (at = 1; !astray && at <= count["h"]; at++) {
-        name = order["h", at]
-        if (!(("b", name) in seen)) {
-          print file "\t+\t" name "\t" squeezed(held["h", name]) "\t" squeezed(held["h0", name])
-        }
-      }
+      lone("b", "h", "-")
+      lone("h", "b", "+")
       astray = 0
       split("", count)
     }
