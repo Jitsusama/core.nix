@@ -1218,9 +1218,9 @@ in
             # under the user's service, user@<uid>.service, the group
             # this slice and every slice beside it sit in, give back
             # what the node is short of off their idle cache: all but
-            # the two named never asked below, the first by name that
-            # cover it, the one with the most of those first, and none
-            # for more than it holds above its own floors and those
+            # the two named never asked below, the one with the most
+            # first and the next where it gives less, and none for
+            # more than it holds above its own floors and those
             # inside it. Then agents' work gives what that leaves, off
             # the idle cache its own count holds first, as it did before
             # any slice beside it was asked, and off its programs only

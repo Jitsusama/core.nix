@@ -29,21 +29,15 @@ use std::time::{Duration, Instant};
 /// manager's own `init.scope` and any slice another module or a
 /// machine adds, the offloads' and the call probes' among them, each
 /// asked like any other. So more groups than this may hold idle
-/// cache at one ask, and four holds all the same. The groups are
-/// weighed in the order of their names, and the walk stops once
-/// those weighed cover the ask at this many groups or fewer; where
-/// they never do, all are weighed. Those weighed are asked most
-/// first, so of them the ones left unasked hold the least above
-/// their floors. That asks the first by name that cover the ask,
-/// the most first among those, and not the most of all first: a
-/// group later by name that holds more is left until those before
-/// it cover an ask no longer. It trades spreading the asks by size
-/// for a walk that reads fewer groups before the first write, as
-/// memory is short. All are weighed anew at the next ask, which a
-/// give-up that stands gets. The kernel answered an ask of 256 MiB
-/// in a tenth of a second on 11 December and may take a second over
-/// a larger, and the plain part of the ask and the next look both
-/// wait on every one.
+/// cache at one ask, and four holds all the same. Every group the
+/// walk reaches is weighed at each ask, and they are asked the most
+/// first, so the ones left unasked hold the least above their
+/// floors, and a group that gives less than it was asked for, or
+/// none, is followed by the next at that same ask. All are weighed
+/// anew at the next ask, which a give-up that stands gets. The
+/// kernel answered an ask of 256 MiB in a tenth of a second on 11
+/// December and may take a second over a larger, and the plain part
+/// of the ask and the next look both wait on every one.
 pub(super) const AT_ONCE: usize = 4;
 
 /// One group's ask, as the kernel took it.
@@ -124,15 +118,6 @@ impl Each {
             looked,
         }
     }
-}
-
-/// Whether the `groups` weighed so far could give `bytes` between
-/// them at one ask, which asks [`AT_ONCE`] of them at the most.
-fn covers(groups: &[Group], bytes: u64) -> bool {
-    let mut figures: Vec<u64> = groups.iter().map(|group| group.figure).collect();
-    figures.sort_unstable_by(|one, other| other.cmp(one));
-    let most = figures.iter().take(AT_ONCE);
-    most.fold(0u64, |sum, figure| sum.saturating_add(*figure)) >= bytes
 }
 
 /// What an ask's line says where the floors over the groups, in the
@@ -339,15 +324,15 @@ impl Groups {
         }
     }
 
-    /// Weighs the groups `under` the user's service at `now`, for an
-    /// ask of `bytes`: which may be asked, and what to say of those
-    /// left alone. The walk goes in the order of their names and
-    /// stops once those weighed cover the bytes at [`AT_ONCE`] groups
-    /// or fewer, so no group after them is read.
+    /// Weighs the groups `under` the user's service at `now`: which
+    /// may be asked, the most first, and what to say of those left
+    /// alone. The walk goes in the order of their names and reads
+    /// every group its bound lets it reach, whatever those before
+    /// hold: a group that covers the ask may give none of it, and the
+    /// next is asked then.
     fn weighed(
         &mut self,
         under: Vec<(String, PathBuf)>,
-        bytes: u64,
         now: Instant,
         said: &mut Vec<String>,
     ) -> Weighed {
@@ -416,9 +401,6 @@ impl Groups {
                         figure: group.figure,
                         idle: group.idle,
                     });
-                    if covers(&groups, bytes) {
-                        break;
-                    }
                 }
                 Err(Unread::Gone) => {}
                 Err(Unread::Why(why)) => self.once.unread(&name, &why, said),
@@ -577,7 +559,7 @@ impl Groups {
                 looked: through.since(),
             });
         }
-        let Weighed { groups, alone } = self.weighed(under, bytes, now, said);
+        let Weighed { groups, alone } = self.weighed(under, now, said);
         let looked = through.since();
         // How many groups may be asked, now or once left alone no
         // more, and how many are left unasked for want of a mebibyte.
@@ -623,7 +605,7 @@ impl Groups {
             };
             let most = wanted.min(group.figure).min(spare);
             // Its holding fell to its floor since: the next may have
-            // more, the order being that of the walk.
+            // more, the order being that of the walk's figures.
             if mib(most) == 0 {
                 continue;
             }

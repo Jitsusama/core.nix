@@ -4,7 +4,8 @@
 //! the time it took, with each line the reviver says held word for
 //! word.
 
-use super::cache::{ASKED, MIB};
+use super::cache::{ASKED, MIB, REST};
+use super::stops::{failing, of_agents};
 use super::wide::{asking, cache, loose, meets, plain, service};
 use super::*;
 
@@ -72,68 +73,72 @@ fn a_walk_reads_no_more_groups_than_its_bound_and_counts_what_is_past_it_as_kept
 }
 
 #[test]
-fn the_walk_stops_once_the_groups_weighed_cover_the_ask() {
+fn a_group_later_by_name_that_holds_the_most_is_asked_first_whoever_covers_the_ask_before_it() {
     // What each group counts as idle, in MiB, in the order of their
-    // names, the last of them one whose floors can't be read, and
-    // which are asked, in the order asked.
-    let rows: [(&[u64], &[&str]); 3] = [
-        (&[600, 8192], &["a.slice"]),
-        (&[200, 400, 8192], &["b.slice", "a.slice"]),
-        (
-            &[150, 150, 150, 150, 8192],
-            &["a.slice", "b.slice", "c.slice", "d.slice"],
-        ),
+    // names, and which is asked.
+    let rows: [(&[u64], &str); 3] = [
+        (&[600, 8192], "b.slice"),
+        (&[200, 400, 8192], "c.slice"),
+        (&[120, 120, 120, 120, 120, 8192], "f.slice"),
     ];
-    for (idle, asked) in rows {
-        let own = service("covered");
-        let names = ["a.slice", "b.slice", "c.slice", "d.slice", "e.slice"];
+    for (idle, most) in rows {
+        let own = service("most-of-all");
+        let names = ["a", "b", "c", "d", "e", "f"];
         for (name, idle) in names.iter().zip(idle) {
-            loose(&own.0.join(name), idle * MIB);
+            loose(&own.0.join(format!("{name}.slice")), idle * MIB);
         }
-        let last = own.0.join(names[idle.len() - 1]);
-        fs::write(last.join("memory.low"), "soft\n").unwrap();
         let (mut reviver, heard) = asking(&own.0, &[], meets());
         assert!(
             reviver.step(&laptop(23_044, 1), Instant::now()),
             "asked at once"
         );
         assert_eq!(
-            reviver.said.len(),
-            1,
-            "the walk went on to a group past those that cover the ask, and read that its \
-             floors can't be read: once the groups weighed so far, in the order of their \
-             names, cover the 570 MiB wanted at four groups or fewer, no group after them \
-             is read, whatever it holds: {:?}",
-            reviver.said
-        );
-        let heard = heard.lock().unwrap();
-        let told: Vec<&str> = heard.iter().map(|(name, _)| name.as_str()).collect();
-        assert_eq!(
-            told, asked,
-            "the groups asked are the first by name that cover the ask, the most first \
-             among those, and nothing the plain way: {heard:?}"
+            *heard.lock().unwrap(),
+            [cache(most, ASKED)],
+            "the walk stopped at the groups that cover the 570 MiB wanted, first by name, \
+             and asked those, with {most} unread though it holds 8 GiB: every group is \
+             weighed at each ask and the one with the most is asked first, whichever \
+             groups before it by name cover the ask between them"
         );
     }
 }
 
 #[test]
-fn a_group_past_those_that_cover_the_ask_is_left_though_it_holds_the_most() {
-    let own = service("covered-first");
-    loose(&own.0.join("agents.slice"), 600 * MIB);
-    loose(&own.0.join("background.slice"), 8 * WHOLE);
-    let (mut reviver, heard) = asking(&own.0, &[], meets());
-    assert!(
-        reviver.step(&laptop(23_044, 1), Instant::now()),
-        "asked at once"
-    );
-    assert_eq!(
-        *heard.lock().unwrap(),
-        [cache("agents.slice", ASKED)],
-        "the group that covers the ask, first by name, is asked for it, and the group \
-         after it is not weighed, though it holds more: the first that cover the ask are \
-         asked, which trades asking the most of all first for a walk that reads fewer \
-         groups before the first write"
-    );
+fn a_group_that_covers_the_ask_and_gives_none_of_it_has_the_group_after_it_asked_at_that_ask() {
+    // The error the kernel answers each ask of agents.slice with, a
+    // short answer and files open at once, and whether that leaves
+    // the group alone at the ask after.
+    for (kernel, alone) in [(11, true), (24, false)] {
+        let own = service("covers-and-gives-none");
+        // Each covers the ask alone, and agents.slice is first by
+        // name where they hold the same.
+        loose(&own.0.join("agents.slice"), 8 * WHOLE);
+        loose(&own.0.join("background.slice"), 8 * WHOLE);
+        let (mut reviver, heard) = asking(&own.0, &[], of_agents(move |_| failing(kernel)));
+        let began = Instant::now();
+        assert!(reviver.step(&laptop(23_044, 1), began), "asked at once");
+        assert!(
+            reviver.step(&laptop(23_044, 1), began + Duration::from_secs(1)),
+            "still standing at the next look: asked for the rest"
+        );
+        let mut wanted = vec![
+            cache("agents.slice", ASKED),
+            cache("background.slice", ASKED),
+        ];
+        if !alone {
+            wanted.push(cache("agents.slice", REST));
+        }
+        wanted.push(cache("background.slice", REST));
+        assert_eq!(
+            *heard.lock().unwrap(),
+            wanted,
+            "the group that covers the ask, first by name, gave none of it (error {kernel}), \
+             and what it was asked for went to the jobs slice, off its programs, with \
+             8 GiB of idle cache unread in the group after it by name: a group that \
+             answers short, or whose write fails, is followed by the next at that same \
+             ask, and at each ask after"
+        );
+    }
 }
 
 #[test]

@@ -8,6 +8,7 @@
 use super::cache::{ASKED, MIB, REST, short};
 use super::wide::{Answer, asking, cache, events, floors, group, loose, meets, plain, service};
 use super::*;
+use crate::tests::OwnDir;
 use std::sync::{Arc, Mutex};
 
 /// A kernel that answers each ask of `agents.slice` with what
@@ -96,7 +97,7 @@ fn took_no_ask(error: &io::Error) -> String {
 }
 
 /// The kernel's answer to an ask that fails with its error `kernel`.
-fn failing(kernel: i32) -> io::Result<()> {
+pub(super) fn failing(kernel: i32) -> io::Result<()> {
     Err(io::Error::from_raw_os_error(kernel))
 }
 
@@ -576,21 +577,26 @@ fn a_group_whose_files_cannot_be_read_is_said_once_and_asked_for_none() {
     );
 }
 
-/// What the kernel is told and what the reviver says over two asks,
-/// a second apart, of a give-up 285 MiB short, where
-/// `background.slice` holds 400 MiB of idle cache, `agents.slice` 300
-/// and the jobs slice 100 by its own count, all under its floor; and
-/// the kernel answers the ask of `background.slice`, made first, with
-/// what `answer` makes of the folder of `agents.slice`, weighed by
-/// then and not yet asked.
-fn spoiled_between(
-    name: &str,
-    mut answer: impl FnMut(&Path) -> io::Result<()> + Send + 'static,
-) -> (Vec<(String, String)>, Vec<String>) {
+/// A user's service where `background.slice` holds 400 MiB of idle
+/// cache, `agents.slice` 300 and the jobs slice 100 by its own count,
+/// all under its floor.
+fn between(name: &str) -> OwnDir {
     let own = service(name);
     loose(&own.0.join("agents.slice"), 300 * MIB);
     loose(&own.0.join("background.slice"), 400 * MIB);
     group(&own.0.join("jobs.slice"), 100 * MIB, 100 * MIB, 100 * MIB);
+    own
+}
+
+/// What the kernel is told and what the reviver says over two asks,
+/// a second apart, of a give-up 285 MiB short under such a `service`,
+/// where the kernel answers the ask of `background.slice`, made
+/// first, with what `answer` makes of the folder of `agents.slice`,
+/// weighed by then and not yet asked.
+fn spoiled_between(
+    service: &Path,
+    mut answer: impl FnMut(&Path) -> io::Result<()> + Send + 'static,
+) -> (Vec<(String, String)>, Vec<String>) {
     let spoils: Answer = Box::new(move |group, _| {
         if group.ends_with("background.slice") {
             answer(&group.with_file_name("agents.slice"))
@@ -598,7 +604,7 @@ fn spoiled_between(
             Ok(())
         }
     });
-    let (mut reviver, heard) = asking(&own.0, &[], spoils);
+    let (mut reviver, heard) = asking(service, &[], spoils);
     let began = Instant::now();
     assert!(reviver.step(&laptop(23_044, 1), began), "asked at once");
     let heard = heard.lock().unwrap().clone();
@@ -625,7 +631,8 @@ fn a_group_that_cannot_be_read_by_its_own_write_is_asked_for_none_and_said_once(
         ("memory.events", Some("high 0\nmax 0\n"), Some(mute)),
         ("memory.current", None, None),
     ] {
-        let (heard, said) = spoiled_between("spoiled", move |agents| match says {
+        let own = between("spoiled");
+        let (heard, said) = spoiled_between(&own.0, move |agents| match says {
             Some(says) => fs::write(agents.join(file), says),
             None => fs::remove_file(agents.join(file)),
         });
@@ -651,27 +658,40 @@ fn a_group_that_cannot_be_read_by_its_own_write_is_asked_for_none_and_said_once(
 }
 
 #[test]
-fn groups_all_out_by_their_own_writes_leave_no_group_to_ask_which_is_said() {
-    // The first group asked is gone by its write, and the second
-    // can't be read by its own.
-    let (heard, said) = spoiled_between("all-out", |agents| {
-        fs::write(agents.join("memory.low"), "soft\n")?;
-        failing(2)
-    });
-    assert_eq!(
-        heard,
-        [
-            cache("background.slice", 400 * MIB),
-            cache("jobs.slice", 100 * MIB),
-            plain(ASKED - 100 * MIB),
-        ],
-        "with one group gone at its write and the other unreadable by its own, the jobs \
-         slice's own cache is asked for before anything goes the plain way"
-    );
-    assert!(
-        said.iter()
-            .any(|line| line.starts_with("No group under the user's service may be")),
-        "a group out of the asking at its own write still counted as one that may be \
-         asked, so that none may was not said: {said:?}"
-    );
+fn that_no_group_may_be_asked_is_said_only_where_every_group_was_read_and_none_may() {
+    // Whether the jobs slice is a group to ask beside the two that
+    // fall out of the asking at their own writes: one that holds
+    // nothing above its floors, which may be asked once it does.
+    for is_a_group in [false, true] {
+        let own = between("all-out");
+        if !is_a_group {
+            fs::remove_file(own.0.join("jobs.slice/memory.current")).unwrap();
+        }
+        // The first group asked is gone by its write, and the second
+        // can't be read by its own.
+        let (heard, said) = spoiled_between(&own.0, |agents| {
+            fs::write(agents.join("memory.low"), "soft\n")?;
+            failing(2)
+        });
+        assert_eq!(
+            heard,
+            [
+                cache("background.slice", 400 * MIB),
+                cache("jobs.slice", 100 * MIB),
+                plain(ASKED - 100 * MIB),
+            ],
+            "with one group gone at its write and the other unreadable by its own, the \
+             jobs slice's own cache is asked for before anything goes the plain way"
+        );
+        let none = "No group under the user's service may be";
+        assert_eq!(
+            said.iter().any(|line| line.starts_with(none)),
+            !is_a_group,
+            "that no group may be asked is said, once and for as long as the sorter runs, \
+             where every group there is was read and each fell out of the asking at its \
+             own write, and not where a group beside them may still be asked (the jobs \
+             slice a group: {is_a_group}), which the walk reads whatever the groups before \
+             it by name hold: {said:?}"
+        );
+    }
 }

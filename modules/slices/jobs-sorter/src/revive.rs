@@ -169,10 +169,9 @@
 //! way, `DEEPEST` groups deep at the most, and no more than it holds
 //! above its own floors. A group's own count is used, not the sum of
 //! the groups inside, because cache that ended units left stays in it
-//! under no floor. A floor of `max` keeps all. The groups are
-//! weighed in the order of their names, until those weighed cover
-//! the ask at `AT_ONCE` groups or fewer. Of those the group with the
-//! most is asked first, each for what is still wanted or its figure,
+//! under no floor. A floor of `max` keeps all. Every group the
+//! walk reaches is weighed at each ask, and the group with the most
+//! is asked first, each for what is still wanted or its figure,
 //! until the ask is met, no group has a mebibyte left, or `AT_ONCE`
 //! groups have been asked. Each write is held besides to what its
 //! group holds above its own floors and to the least that the user's
@@ -194,10 +193,12 @@
 //! be asked, four files read of each before the ask's first write,
 //! where at first an ask read one file. It is made on the thread
 //! whose asks bring kswapd back, as memory is short, and how many
-//! groups there are is the account's to choose. So the walk stops
-//! at the first groups by name that cover the ask, which leaves a
-//! group after them unread though it hold more (`AT_ONCE`'s note
-//! says what that trades). And one ask's walk reads no more than
+//! groups there are is the account's to choose. For a day the walk
+//! stopped at the first groups by name that covered the ask. That
+//! left a group that covered it and then answered short, failed its
+//! write or had fallen to its floor with no group behind it at that
+//! ask, and the rest went to the jobs slice as on 11 December, so
+//! the walk doesn't stop there. One ask's walk reads no more than
 //! `WIDEST` groups in all: what lies past that counts as kept by a
 //! floor, as what lies past `DEEPEST` does, so the group the walk
 //! stops in is asked for none at that ask, and one it doesn't reach
