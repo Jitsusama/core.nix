@@ -80,6 +80,14 @@ const REPEATS: Duration = Duration::from_millis(150);
 /// if my latest sprout worked or not").
 const READ: Duration = Duration::from_secs(3);
 
+/// What the row under the bar says of Ctrl+Z pressed while a cell
+/// has the keys: it is sent to no cell (keys.rs, `suspends`), and a
+/// key that does nothing says why.
+const UNSENT: [&str; 2] = [
+    "Ctrl+Z not sent",
+    "it would stop the session, and nothing here wakes one",
+];
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Mode {
     /// The keys go to the cell.
@@ -1127,12 +1135,18 @@ impl Modes {
 
     fn typing(&mut self, event: &Event, key: &KeyEvent, cell: TermMode, now: Instant) -> Vec<Does> {
         let send = |event: &Event| {
-            let sent = keys::typed(event, cell)?;
+            // Ctrl+Z is no cell's, pressed, held on or let go.
+            let sent = keys::typed(event, cell).filter(|_| !keys::suspends(event))?;
             Some(match keys::pastes(event) {
                 Some(pressed) => Does::Pastes { sent, pressed },
                 None => Does::Send(sent),
             })
         };
+        if keys::suspends(event) && key.kind == KeyEventKind::Press {
+            // A note of how many need him stands only in Normal, so
+            // none is under this one.
+            self.note = Some(parts(&UNSENT));
+        }
         if keys::is_next(key) {
             // Its release is nobody's: the cell never heard it pressed.
             if key.kind == KeyEventKind::Release {
@@ -2131,6 +2145,53 @@ mod tests {
         assert_eq!(did, [Does::Send(b"a".to_vec())]);
         assert_eq!(noted(&modes), [""; 0], "the note stood past a key typed on");
         assert_eq!(modes.mode, Mode::Cell, "the keys left the cell");
+    }
+
+    #[test]
+    fn ctrl_z_is_sent_to_no_cell_and_the_line_says_why() {
+        let ctrl_z = |kind| {
+            let (code, held) = (KeyCode::Char('z'), KeyModifiers::CONTROL);
+            Event::Key(KeyEvent::new_with_kind(code, held, kind))
+        };
+        let now = Instant::now();
+        // Pressed, held on or let go, to a cell that asked its
+        // terminal for nothing and to pi alike, which hears each
+        // as an escape of its own: nothing is sent, the keys stay
+        // the cell's and only the press says why.
+        for cell in [TermMode::empty(), pi()] {
+            let mut modes = Modes::default();
+            let did = modes.take(&ctrl_z(KeyEventKind::Press), cell, now);
+            assert_eq!(did, [], "pressed: {cell:?}");
+            let why = "it would stop the session, and nothing here wakes one";
+            assert_eq!(noted(&modes), ["Ctrl+Z not sent", why]);
+            modes.note = None;
+            for kind in [KeyEventKind::Repeat, KeyEventKind::Release] {
+                let did = modes.take(&ctrl_z(kind), cell, now);
+                assert_eq!(did, [], "{kind:?}: {cell:?}");
+            }
+            assert_eq!(noted(&modes), [""; 0], "said when held on or let go");
+            assert_eq!(modes.mode, Mode::Cell, "the keys left the cell");
+        }
+        // What was held to leave the cell by, and wasn't ended, is
+        // the cell's still, and the Ctrl+Z after it isn't.
+        let mut modes = Modes::default();
+        let begun = key(KeyCode::Char('\\'), KeyModifiers::CONTROL);
+        assert_eq!(modes.take(&begun, TermMode::empty(), now), []);
+        let did = modes.take(&ctrl_z(KeyEventKind::Press), TermMode::empty(), now);
+        assert_eq!(did, [Does::Send(vec![0x1c])], "the key held before it");
+        // No other key held with Ctrl is it, nor z with anything
+        // else, and none says what it says.
+        let mut modes = Modes::default();
+        let both = KeyModifiers::CONTROL | KeyModifiers::ALT;
+        for other in [
+            key(KeyCode::Char('y'), KeyModifiers::CONTROL),
+            key(KeyCode::Char('z'), both),
+            letter('z'),
+        ] {
+            let did = modes.take(&other, TermMode::empty(), now);
+            assert!(matches!(did[..], [Does::Send(_)]), "{other:?}: {did:?}");
+            assert_eq!(noted(&modes), [""; 0], "{other:?} said something");
+        }
     }
 
     #[test]

@@ -291,6 +291,18 @@ pub fn pastes(event: &Event) -> Option<bool> {
     is.then_some(key.kind == KeyEventKind::Press)
 }
 
+/// Whether what the terminal said is Ctrl+Z, pressed, held on or
+/// let go: the key a program stops itself at, to be woken by the
+/// shell it runs under. pi binds it so, and a session in a cell
+/// runs under no shell: stopped, its screen is blank, it echoes
+/// what is typed and no key wakes it.
+pub fn suspends(event: &Event) -> bool {
+    let Event::Key(key) = event else {
+        return false;
+    };
+    key.modifiers == KeyModifiers::CONTROL && key.code == KeyCode::Char('z')
+}
+
 #[cfg(test)]
 mod tests {
     use crossterm::event::KeyEventState;
