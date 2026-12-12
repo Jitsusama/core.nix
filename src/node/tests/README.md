@@ -1011,7 +1011,15 @@ areas sharing one would hide one from a reader:
   two it takes. A sprout that says the word is booked so from a hold
   somebody attends, is written again as it was said, with no such
   key where it said nothing, and is no sprout where its word is of
-  another shape.
+  another shape. `nobody_attends/kept.rs` holds six places where
+  one word of that code went by hand and no case here failed: the
+  line laid as a hold resumes a session says the word the book
+  keeps of that hold, and keeps it once the session stands there;
+  an arrival home that says the word is the person's still; a
+  carry's line that says `false` brings its session back attended;
+  the log says a start was marked by its asker's hold only where
+  the node marked it; and a seat saying a host holds it leaves as
+  one nobody attends where its seat is kept so.
 - `secret.rs`: a secret's value handed to a node. A room takes one
   only from the end of its link with the machine its record says made
   it, refuses one past a bound in fixed words, and, having no place
