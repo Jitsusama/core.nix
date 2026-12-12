@@ -5,7 +5,7 @@
 Starts NODE, the stand-in node, on the socket of a realm under the runtime
 folder, as his own node's is, with COMMAND, the words that join a cell, and
 a kitty running `portal --hold` in that realm on the niri in
-NIRI_SOCKET, four times over. The first is run with `--wait` as well, as the
+NIRI_SOCKET, five times over. The first is run with `--wait` as well, as the
 launcher's row runs it, after the stand-in node is told its machine has
 just booted, so it holds no session's cell. First it types with wtype,
 Shift+Escape with Shift held as a
@@ -282,6 +282,20 @@ other cell, its prompt as it was, no key pressed over the record having
 reached it; and unless Escape, `:q` and Return close that
 window too.
 
+Then a fifth is run in a kitty of its own with the address of the cell the
+stand-in node says runs on another machine, once wl-copy has put a picture
+on the desktop's clipboard, one longer than a single piece of a crossing.
+It fails unless, with the keys the cell's, Ctrl+V has the path of a file
+typed at that cell's prompt as a paste, under the folder a picture is
+written in for that cell's session, the journal told a picture was being
+sent; unless that file holds the picture byte for byte, is his account's
+alone to read, and nothing is left beside it, which takes the window
+reading that cell's record as one on another machine than the node's own,
+reading the clipboard itself, and running the node's command, here a
+stand-in that runs on this machine what it is asked to run on that one,
+once for the folder, once for each piece and once to join them; and unless
+Escape, `:q` and Return close that window too.
+
 What is on the screen is read as kitty tells it over its own socket, which
 is text and what a step waits on before the next key goes. After each step
 the screen is written to PICTURES as a PNG once it holds still, for a person
@@ -542,6 +556,23 @@ RECORD_SAYS = "record of A Drawer Draws in Time While Joel Types \u00b7 :q goes 
 ONE_HOLDS = "shadow"
 UNTYPED = ">"
 NO_LOOK = "no look has come from the node"
+# The address of the cell the fifth window is asked for, the one the
+# stand-in node says runs on another machine, and the title it gives that
+# cell; the picture copied, which opens as a PNG does, holds every byte a
+# file can and is longer than one piece of a crossing; where its file is
+# written on that cell's machine, under its session's id, as the path typed
+# at the cell's prompt says it; the rights it is left with, his account's
+# alone; and what the journal is told as one is sent.
+AFAR = "GATE01"
+ITS_FAR = "\u03c0 - Gate on a Room, Run in the Sandbox It Builds - core.nix"
+PICTURE = b"\x89PNG\r\n\x1a\n" + bytes(range(256)) * 400
+# The folder is where the portal has a picture written on a cell's machine:
+# nothing here makes a file by a name of its own choosing under it. Which
+# folder of the machine's that one lies in is the crossing's own cases to
+# hold; the walk holds that the path typed leads to the picture.
+PASTED = re.compile(rf"(?:/[\w.-]+)+/pi-pasted/id-{AFAR}/pi-clipboard-[0-9a-f-]{{36}}\.png")
+OWN = 0o600
+SENDING = "\nPORTAL_SAID=sending the picture\n"
 # What the portal's line names the mode by while the keys are the cell's,
 # and the word that heads the finder's list.
 CELL = "INS"
@@ -784,6 +815,8 @@ CTRL_O = ("-M", "ctrl", "o", "-m", "ctrl")
 # Ctrl held around 6, the key his editor goes to the buffer before by, as
 # a terminal says Ctrl+^ where no Shift is told beside it.
 CTRL_6 = ("-M", "ctrl", "6", "-m", "ctrl")
+# Ctrl held around v, the key a picture copied is pasted by.
+CTRL_V = ("-M", "ctrl", "v", "-m", "ctrl")
 # Ctrl held around u, the key his editor empties its command line by.
 CTRL_U = ("-M", "ctrl", "u", "-m", "ctrl")
 # How far in from the screen's corner the pointer goes, which is over the
@@ -874,9 +907,13 @@ def titles() -> list[str]:
 
 
 def clipboard() -> str:
-    """Give the text on the desktop's clipboard, or none where it holds none."""
+    """Give the text on the desktop's clipboard, or none where it holds none, or no text."""
     said = asked("wl-paste", "--no-newline")
-    return said.stdout.decode() if said.returncode == 0 else ""
+    try:
+        return said.stdout.decode() if said.returncode == 0 else ""
+    except UnicodeDecodeError:
+        # A picture: a step that fails over one says the screen, not its bytes.
+        return ""
 
 
 def screen(listening: str) -> str:
@@ -2614,6 +2651,55 @@ def by_what_he_typed(desk: Desk, pictures: Path) -> None:
     )
 
 
+def a_picture_pasted_afar(desk: Desk, pictures: Path, said: list[str], title: str) -> None:
+    """Paste a picture over the cell on another machine, and hold its file there to each byte."""
+    held, opens = desk.held, desk.opens
+    held(lambda: titles() == [title], f"no window was titled by the far cell, {title!r}")
+    held(lambda: desk.shows(SOUGHT), "the far cell hadn't drawn what it printed")
+    # At the screen's whole width, so the path typed is on one row.
+    niri("action", "maximize-column")
+    # Whoever has the keys over a cell he named, Escape leaves them the window's.
+    press("-k", "Escape")
+    held(lambda: opens(NORMAL), "Escape hadn't taken the keys from the far cell")
+    copied = Path(os.environ["HOME"]) / "picture.png"
+    copied.write_bytes(PICTURE)
+    # wl-copy stays to hand the picture on, so nothing it says is waited for.
+    with copied.open("rb") as picture:
+        subprocess.run(
+            ["wl-copy", "--type", "image/png"],
+            stdin=picture,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=True,
+            timeout=DEADLINE,
+        )
+    press("i")
+    held(lambda: opens(CELL), "i hadn't given the far cell the keys")
+    press(*CTRL_V)
+    typed: list[str] = []
+
+    def arrived() -> bool:
+        # A row the cell's terminal broke the path over is read as one.
+        typed[:] = PASTED.findall(screen(desk.listening).replace("\n", ""))
+        return bool(typed)
+
+    held(arrived, "Ctrl+V over a far cell hadn't typed a picture's path at the cell's prompt")
+    file = Path(typed[0])
+    if file.read_bytes() != PICTURE:
+        sys.exit(f"{file} held {file.stat().st_size} bytes that aren't the picture copied")
+    beside = sorted(entry.name for entry in file.parent.iterdir())
+    if beside != [file.name] or file.stat().st_mode & 0o777 != OWN:
+        rights = oct(file.stat().st_mode & 0o777)
+        sys.exit(f"{file} was left with rights {rights} among {beside}, not alone and his own")
+    held(
+        lambda: any(SENDING in entry for entry in said),
+        "the journal wasn't told a picture was being sent",
+    )
+    held(lambda: opens(CELL), "a picture pasted had taken the keys from the far cell")
+    shot(pictures, "35-a-picture-pasted-afar")
+    desk.closed()
+
+
 def ended(program: subprocess.Popen[bytes]) -> None:
     """End a program, killing it where it hasn't gone by itself in time."""
     program.terminate()
@@ -2731,7 +2817,7 @@ def logged(home: Path) -> None:
 
 
 def main() -> None:
-    """Start the stand-in node, type into the portal's kitty four times over, and end all."""
+    """Start the stand-in node, type into the portal's kitty five times over, and end all."""
     node, pictures, mark, command = sys.argv[1], Path(sys.argv[2]), sys.argv[3], sys.argv[4:]
     socket = Path(os.environ["XDG_RUNTIME_DIR"]) / "mycelium" / f"{REALM}.sock"
     socket.parent.mkdir()
@@ -2772,6 +2858,12 @@ def main() -> None:
         # session's log is written here, and reads that session's record.
         own = f"{mark} {ITS_OWN}"
         windowed(serving, socket, lambda desk: through_a_record(desk, pictures, own), RECORDED)
+        # The fifth is asked for the cell that runs on another machine, and
+        # pastes a picture there.
+        far = f"{mark} {ITS_FAR}"
+        windowed(
+            serving, socket, lambda desk: a_picture_pasted_afar(desk, pictures, said, far), AFAR
+        )
     finally:
         ended(serving)
 

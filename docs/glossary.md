@@ -397,6 +397,7 @@ screens themselves are the machine's, in Machine.
 | arrival line | one line at the top of the screen, where the launcher stands, showing the notice that waits on Joel as it comes, without taking the keys | | `NoticeLine.qml` |
 | notice kind | what a notice is about, as its program files it, said in its drawer's eyebrow: message, mail, device, network, status or transfer, with failed or bounced after it when it went wrong | | `notices:kind`, the notification's `category` hint |
 | Do Not Disturb | the setting that holds notices back while it's on, and on by itself while the screen may be shared | dnd, quiet | `session:quiet` |
+| Marked Away | the piece lit while this desktop's away mark says Joel is away from it, which holds the want bell and the knock, his safe word's knock apart | | `on:away` |
 | dictation | what Joel says, typed where the focus is, while he holds Super+D or after Return on its row | | `modules/dictation`, `Dictated.qml` |
 | question | what the desktop asks Joel: a centred box for a password or a yes, or the file chooser's which file, or where to save | | `Polkit.qml`, `Askpass.qml`, the file chooser's `said` |
 | mark | one drawn symbol, such as each one in the margin | glyph, icon | `glyphs.nix` |
@@ -743,6 +744,7 @@ entry can be copied from, opened at its site and filled in.
 | lock screen | what hides the desktop while Joel is away, until he signs in again | | swayidle |
 | at the machine | of Joel, having touched a key or the pointer in the last two minutes, or taken as there because the watcher died; what waits for him to be away waits on it, but a followed switch counts him there until the lock screen has the screens too | | `someone-at-the-machine` |
 | hand over | of a unit a switch keeps, to take the new system's files by its own reload afterwards, as the shell does once the launcher is idle, so a switch with someone there counts it as restarted | | `handsOver` |
+| away mark | the word, away or here, that a harness writes to a file as Joel says he leaves and is back, which the machine's node reads and carries as the machine's own; not the mark that someone is at the machine, which the watcher keeps by his keys | here mark | `here_mark` |
 | mark | the file that says someone is at the machine, which everything that asks reads: the watcher keeps it, its unit puts it up for a watcher that died, and it goes with the session | | `$XDG_RUNTIME_DIR/someone-at-the-machine` |
 | watcher | the one program that hears Joel's keys and touches, to keep the mark and to lock the screen as he steps away | | `swayidle-away` |
 | stick | the USB stick the guide writes for one machine, to install or reinstall it | reinstall stick | |

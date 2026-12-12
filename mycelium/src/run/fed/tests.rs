@@ -162,19 +162,22 @@ async fn a_command_that_reads_none_of_its_input_ends_as_it_would_have() {
     assert_eq!(ended, Ran::Exited(3), "and its own end");
 }
 
-// A link the other machine dialled answers a fed run in a few words
-// of its own, knowing neither machine's name as its asker would say
-// it; the node says them to the asker naming both, and what works.
-// Any other refusal of a link's is the asker's as it came.
+// The node's end of a link the other machine dialled answers a fed
+// run that link's process is too old for in a few words of its own,
+// knowing neither machine's name as its asker would say it; the
+// node says them to the asker naming both, and what works. Any
+// other refusal of a link's is the asker's as it came.
 #[test]
-fn a_fed_run_for_a_machine_that_dialled_in_is_refused_naming_both_machines() {
+fn a_fed_run_for_a_link_from_before_its_input_is_refused_naming_both_machines() {
     assert_eq!(
-        afar(DIALLED_IN.to_owned(), ("kestrel", "skiff")),
-        "kestrel is reached from skiff only by a link kestrel dialled, and such a link carries \
-         no run's input yet, so nothing was started and none of its input was sent: no call \
-         of mycelium's feeds a run there yet: a session that meets this tells its \
-         orchestrator, as a finding",
-        "the words of a link the other machine dialled"
+        afar(FROM_AN_OLDER_LINK.to_owned(), ("kestrel", "skiff")),
+        format!(
+            "the link kestrel dialled to skiff was made by a build older than --input, so \
+             nothing was started and none of its input was sent: no call of mycelium's feeds \
+             a run on kestrel until that link is made again by a newer build: {}",
+            crate::acts::TELLS
+        ),
+        "the words of a link from before the word"
     );
     assert_eq!(
         afar(

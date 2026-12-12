@@ -174,7 +174,7 @@ own socket skips in this ask, though not in every one: an answer
 holds a `document` only where one was asked for, so its asker tells
 which it was answered. A node from
 before 5 December 2026 refuses an ask that names none, as one it
-can't read. A room's session asks for a document
+can't read. A worker machine's session asks for a document
 of the worker socket, as `Hyphae` with a quest and a document, and
 is answered the same.
 
@@ -296,8 +296,8 @@ one is asked for:
   as the end of a link it dialled is; or, where no person works and
   sessions run as an account of their own, one that speaks for a link
   as a relayed start's asker does ([A Link](../a-link.md#a-link), `Relayed`), as
-  the end SSH started would be on a room whose node is started
-  `--unattended`, which none is yet: on a room as it runs that end
+  the end SSH started would be on a worker machine whose node is started
+  `--unattended`, which none is yet: on a worker machine as it runs that end
   is believed no more than a session. A session is neither. Said by any
   other asker they are dropped, the line reads as it would without
   them, and a line of its own says why:
@@ -393,7 +393,7 @@ say, and a view of these fields:
   `last_turn` is when its last turn ended where the node holds that.
   Neither is when the session was last heard, which says nothing of
   whether it works. A node knows the sessions of the machines it
-  hears, so the machine a room hangs from names more than a room.
+  hears, so the machine a worker machine hangs from names more than it does.
   A session writes its own presence, so each time is said as the
   node reads it, a session whose address is no address isn't named,
   and one that names a quest is said to work on it on its own word.
@@ -454,7 +454,7 @@ any quest that keeps nothing home what a record says: its id, title,
 status, priority and parent, and the names and sizes of its
 documents. Of a quest kept home it learns the id alone, as the
 bounds above say, since a record that says more is answered only to
-an end the quest was given ([A Link](../a-link.md#a-link)). On a room's
+an end the quest was given ([A Link](../a-link.md#a-link)). On a worker machine's
 worker socket a view is asked by a session in a hold, as every read
 is, so a strict hold reads none ([The Worker
 Socket](the-worker-socket.md#the-worker-socket)). What a session is handed is said as the
@@ -487,9 +487,9 @@ quest whole.
 
 #### A Cell's Open View
 
-A cell on a room reads of a far cell only what its own machine's
-node was told of it: of the machine the room hangs from with no
-last turn, of a machine the room has no link to nothing at all,
+A cell on a worker machine reads of a far cell only what its own machine's
+node was told of it: of the machine that one hangs from with no
+last turn, of a machine it has no link to nothing at all,
 since it hears of those sessions only as stubs, and of none whether
 it still holds a process. So it asks, as it asks for a quest's open
 view, with a word where a document's name would stand and a name
@@ -543,7 +543,7 @@ for every way one is asked (HBZALA, 7 December 2026):
   runs it, in any shape, is never said, since its process is the
   host's and the hold that joins it to a window runs none of it;
   nor is any on a machine whose kernel tells none, as a Mac. On a
-  room, which hold a session runs in is the node's own word, read
+  worker machine, which hold a session runs in is the node's own word, read
   from the peer the kernel names on the session's socket. On a
   machine where sessions run as the node's account it is matched
   from the presence against the holder's record. A session there
@@ -569,11 +569,11 @@ its own socket or its worker socket ([The Worker
 Socket](the-worker-socket.md#the-worker-socket)), and over a link only to its own
 workers and the machines it made, which hang from it ([A
 Link](../a-link.md#a-link)): no unit and no machine beside it. So the road is
-one hop. A room's node answers for its own cells; every other cell
+one hop. A worker machine's node answers for its own cells; every other cell
 it asks of the machine it hangs from, which answers from what its
 own node holds and passes nothing on. That machine holds the own
 word of each session on a machine it links, so a cell on a machine
-the room has no link to is said by it, naming that machine, with
+the worker machine has no link to is said by it, naming that machine, with
 its state and last turn, and with `process` and `memory` null:
 only that machine's own node could say those, and nothing is asked
 of it through another.
@@ -581,7 +581,7 @@ of it through another.
 A node or a link's end from before this view knows neither word:
 it takes one as a document's name, and refuses the ask in the words
 it refuses a quest it doesn't hold or reach. Such an end hands on no
-`Cells` answer either, which it reads as `"Otherwise"`. So a room
+`Cells` answer either, which it reads as `"Otherwise"`. So a worker machine
 reads a cell's view of the machine it hangs from only once both run
 a build that says it, which `views` in a hello doesn't tell; an end
 from before `views` is asked none. `mycelium hyphae show NAME cells`

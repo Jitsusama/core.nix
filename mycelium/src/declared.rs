@@ -24,9 +24,14 @@ use crate::hold::start::Kit;
 use crate::placement::Need;
 
 mod keeper;
+mod kept_sealed;
 mod raw;
+mod seal;
 
 pub use keeper::kept;
+use kept_sealed::kept_sealed;
+pub(crate) use kept_sealed::{UNANSWERED, text_sealed};
+pub(crate) use seal::{sealed, trusted};
 
 /// Whether a machine is kept: never software's to drain or stop. Said
 /// as `true`; nothing is said of one that isn't.
@@ -1408,7 +1413,8 @@ const SHARED_TREE: &str = "--shared-tree";
 ///
 /// # Errors
 ///
-/// When the file isn't sealed so, declares no words for `kind`, names a
+/// When the file isn't sealed so or has given this process no answer
+/// yet ([`UNANSWERED`]), declares no words for `kind`, names a
 /// program outside the store, doesn't end with `--`, or says
 /// `--shared-tree`.
 pub fn launcher(file: &Path, kind: Kind, declarers: &[u32]) -> Result<Vec<String>, String> {
@@ -1451,23 +1457,28 @@ fn launcher_of(
     declarers: &[u32],
     of: impl FnOnce(Doors) -> Vec<String>,
 ) -> Result<Vec<String>, String> {
-    sealed(file, declarers).map_err(|why| {
+    // The words and where their program leads, of the one reading.
+    let taken = kept_sealed(file, declarers, |raw| {
+        let runs = takes_fault_kept(|fault| raw.declared(file, fault))
+            .and_then(|declared| declared.fence)
+            .and_then(|mut fences| fences.remove(&kind))
+            .map(of)
+            .unwrap_or_default();
+        let led = runs.first().map(|program| raw.led(program));
+        (runs, led)
+    });
+    let (runs, led) = taken.map_err(|why| {
         format!(
             "what {} declares can't say how a {kind} command runs: {why}",
             file.display()
         )
     })?;
-    let runs = read(file)
-        .and_then(|declared| declared.fence)
-        .and_then(|mut fences| fences.remove(&kind))
-        .map(of)
-        .unwrap_or_default();
     let declares_none =
         || format!("this machine declares no way to run a command as its {kind} sessions run");
-    let Some(program) = runs.first() else {
+    let (Some(program), Some(led)) = (runs.first(), led) else {
         return Err(declares_none());
     };
-    let found = fs::canonicalize(program)
+    let found = led
         .map_err(|error| format!("its {kind} sessions' launcher {program} isn't there: {error}"))?;
     if !found.starts_with(STORE) {
         return Err(format!(
@@ -1695,93 +1706,6 @@ fn formatting(c: char) -> bool {
             | '\u{e0001}'
             | '\u{e0020}'..='\u{e007f}'
     )
-}
-
-/// How many links a path may pass through before it is taken as a loop,
-/// as Linux counts them.
-const HOPS: usize = 40;
-
-/// Whether no account but `declarers` can change what `file` names. The
-/// path is walked as given, link by link, since a link is only as sealed as
-/// what holds it: one an agent may repoint seals nothing, even where it
-/// points into the store. Each folder on the way down from the root and
-/// each link passed through belongs to one of them and lets no other
-/// write, but for a sticky folder, where nobody else may move what isn't
-/// theirs. Within the Nix store nothing changes, so nothing there is asked.
-pub(crate) fn sealed(file: &Path, declarers: &[u32]) -> Result<(), String> {
-    let given = std::path::absolute(file).map_err(|error| format!("it isn't there: {error}"))?;
-    let mut at = PathBuf::from("/");
-    trusted(
-        &at,
-        &fs::symlink_metadata(&at).map_err(|e| e.to_string())?,
-        declarers,
-    )?;
-    let mut ahead = parts(&given);
-    let mut hops = 0;
-    while let Some(part) = ahead.pop() {
-        if part == ".." {
-            at.pop();
-            continue;
-        }
-        let next = at.join(&part);
-        let said = fs::symlink_metadata(&next)
-            .map_err(|error| format!("{} can't be looked at: {error}", next.display()))?;
-        if !(next.starts_with(STORE) && next != Path::new(STORE)) {
-            trusted(&next, &said, declarers)?;
-        }
-        if said.file_type().is_symlink() {
-            hops += 1;
-            if hops > HOPS {
-                return Err(format!("it passes through more than {HOPS} links"));
-            }
-            let target = fs::read_link(&next)
-                .map_err(|error| format!("{} can't be read: {error}", next.display()))?;
-            if target.is_absolute() {
-                at = PathBuf::from("/");
-            }
-            ahead.extend(parts(&target));
-        } else {
-            at = next;
-        }
-    }
-    Ok(())
-}
-
-/// The names `path` walks through, last first, so the next is popped.
-fn parts(path: &Path) -> Vec<std::ffi::OsString> {
-    use std::path::Component;
-
-    path.components()
-        .rev()
-        .filter_map(|part| match part {
-            Component::Normal(name) => Some(name.to_owned()),
-            Component::ParentDir => Some("..".into()),
-            Component::RootDir | Component::CurDir | Component::Prefix(_) => None,
-        })
-        .collect()
-}
-
-/// Whether `entry`, as `said` describes it, belongs to one of `declarers`
-/// and lets no other write it. A link's own mode is never used, so only
-/// its owner is asked.
-pub(crate) fn trusted(entry: &Path, said: &fs::Metadata, declarers: &[u32]) -> Result<(), String> {
-    use std::os::unix::fs::MetadataExt;
-
-    if !declarers.contains(&said.uid()) {
-        return Err(format!(
-            "{} belongs to account {}, which isn't trusted to declare it",
-            entry.display(),
-            said.uid()
-        ));
-    }
-    let sticky = said.is_dir() && said.mode() & 0o1000 != 0;
-    if !said.file_type().is_symlink() && said.mode() & 0o022 != 0 && !sticky {
-        return Err(format!(
-            "{} may be written by others than its owner",
-            entry.display()
-        ));
-    }
-    Ok(())
 }
 
 /// The ceiling `said` reads as from a declaration of its own, and each

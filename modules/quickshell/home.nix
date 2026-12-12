@@ -1885,8 +1885,9 @@ in
       };
       # While the desktop marks Joel away: the mark holds the bell and the
       # knock, and nothing else on the screen says it stands
-      # (pieces/MarkedAway.qml). Beside For You's, since what it holds is
-      # the sound of what waits there.
+      # (pieces/MarkedAway.qml). After For You's, since what it holds is
+      # the sound of what waits there; on a machine that brings a meeting's
+      # piece it shares that one's order and stands before it by its name.
       markedAway = {
         order = 56;
         source = "markedAway";

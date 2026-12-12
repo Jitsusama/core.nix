@@ -26,6 +26,8 @@ mod acts;
 pub use acts::{Act, Acting};
 mod none_joined;
 pub use none_joined::NoneJoined;
+mod ran;
+pub use ran::Ran;
 mod sprout;
 pub use sprout::Sprout;
 mod unattended;
@@ -772,6 +774,11 @@ pub enum Request {
         /// can't read; a link that doesn't say is handed none.
         #[serde(default)]
         entries: bool,
+        /// Whether the link carries a run's input, a piece a line
+        /// ([`crate::run::fed`]), which one older than that can't
+        /// read; a link that doesn't say is handed no fed run.
+        #[serde(default)]
+        feeds: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:
@@ -2145,27 +2152,6 @@ impl std::fmt::Display for By {
             By::Person => f.write_str("the person"),
             By::Agent(kind) => write!(f, "a {kind} agent"),
         }
-    }
-}
-
-/// What a run says as it goes: its output as it comes, then how it ended.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Ran {
-    /// Bytes it wrote to its standard output, in base64.
-    Out(String),
-    /// Bytes it wrote to its standard error, in base64.
-    Err(String),
-    /// It ended with this exit code, or 128 and the signal that ended it.
-    Exited(i32),
-    /// It couldn't run, or its machine stopped answering, and why.
-    Failed(String),
-}
-
-impl Ran {
-    /// Whether nothing follows it.
-    #[must_use]
-    pub fn ends(&self) -> bool {
-        matches!(self, Self::Exited(_) | Self::Failed(_))
     }
 }
 

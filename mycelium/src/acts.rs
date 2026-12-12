@@ -131,13 +131,11 @@ struct Said {
 ///
 /// # Errors
 ///
-/// When the file isn't sealed so, or can't be read, saying why and no
-/// more: what refuses an act for it names the machine whose it is to
-/// mend, which whoever asks for an act knows ([`asked`]).
+/// When the file isn't sealed so, can't be read or has given the node
+/// no answer yet, saying why and no more: what refuses an act for it
+/// names the machine whose it is to mend, as its asker knows ([`asked`]).
 pub fn declared(file: &Path, declarers: &[u32]) -> Result<BTreeMap<String, Act>, String> {
-    crate::declared::sealed(file, declarers)?;
-    let text =
-        crate::plain_file::read(file).map_err(|error| format!("it can't be read: {error}"))?;
+    let text = crate::declared::text_sealed(file, declarers)?;
     let said =
         serde_json::from_slice::<Said>(&text).map_or_else(|_| BTreeMap::new(), |said| said.acts);
     Ok(said
@@ -175,14 +173,7 @@ pub fn asked(file: &Path, name: &str, declarers: &[u32], machine: &str) -> Resul
     if !named(name) {
         return Err(UNNAMED.to_owned());
     }
-    let all = declared(file, declarers).map_err(|why| {
-        format!(
-            "what {} declares can't name an act: {why}. What mends it is {machine}'s \
-             configuration, which lays that file, and that is for whoever keeps {machine} \
-             to bring about. No ask runs an act there until then: {TELLS}",
-            file.display()
-        )
-    })?;
+    let all = declared(file, declarers).map_err(|why| untaken(file, &why, machine))?;
     let Some(act) = all.get(name) else {
         return Err(undeclared(machine, name, &all));
     };
@@ -196,6 +187,27 @@ pub fn asked(file: &Path, name: &str, declarers: &[u32], machine: &str) -> Resul
         ));
     }
     Ok(act.clone())
+}
+
+/// What refuses an act on `machine` whose declaration at `file` isn't
+/// taken, for `why`: what would mend it, whose that is and who is told
+/// ([`TELLS`]). A file that has given the node no answer yet is mended by
+/// its disk answering, and any other by the configuration that lays it.
+fn untaken(file: &Path, why: &str, machine: &str) -> String {
+    let mends = if why == crate::declared::UNANSWERED {
+        format!(
+            "the disk that file lies on answering {machine}'s node, which has read nothing \
+             of it since it started"
+        )
+    } else {
+        format!("{machine}'s configuration, which lays that file")
+    };
+    format!(
+        "what {} declares can't name an act: {why}. What mends it is {mends}, and that is \
+         for whoever keeps {machine} to bring about. No ask runs an act there until then: \
+         {TELLS}",
+        file.display()
+    )
 }
 
 /// What refuses the act `name` on `machine`, which declares `all` and
@@ -662,6 +674,23 @@ mod tests {
         refused(&[0], "owned by an account that is no declarer");
         fs::set_permissions(&file, fs::Permissions::from_mode(0o666)).expect("it is opened");
         refused(&declarers(), "written by any account");
+    }
+
+    // A file that has given the node no answer is no fault of the
+    // configuration that lays it, so its refusal names the disk instead.
+    #[test]
+    fn an_act_whose_declaration_gave_no_answer_is_mended_by_its_disk_answering() {
+        let why = "its file has given no answer, and no reading of it is kept";
+        assert_eq!(
+            untaken(Path::new("/etc/skiff/declared.json"), why, "kestrel"),
+            format!(
+                "what /etc/skiff/declared.json declares can't name an act: its file has \
+                 given no answer, and no reading of it is kept. What mends it is the disk \
+                 that file lies on answering kestrel's node, which has read nothing of it \
+                 since it started, and that is for whoever keeps kestrel to bring about. \
+                 No ask runs an act there until then: {TELLS}"
+            )
+        );
     }
 
     // Our council 000073: a node reads the acts its machine declares

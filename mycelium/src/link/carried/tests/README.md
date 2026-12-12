@@ -4,5 +4,11 @@ What the tests of `../../carried.rs` keep apart from that file for
 its length:
 
 - `fed.rs`: a fed run asked of a machine over a link that machine
-  dialled is answered by the node's end of the link, which hands the
-  link nothing.
+  dialled. The node's end of the link says each piece of its input
+  only against the link's word that it takes one, and answers the
+  run itself for a link from before that word. The link's process
+  takes one piece ahead of its end, none of a run its end refused
+  or that isn't fed, and lets the input go short where the run is
+  let go. A piece it didn't say it takes lets the run go, its asker
+  told why. More than five mebibytes cross the two together and
+  come at the link's end the same.

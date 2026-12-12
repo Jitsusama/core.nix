@@ -123,6 +123,10 @@ areas sharing one would hide one from a reader:
   arrival is noted, so it stands as the cell it left as, only on the
   proofs that machine can check, and renames nothing that stands
   there.
+- `held_open.rs`: which log a process holds open, by the name the
+  kernel gives it. A process in a mount namespace of its own may name
+  a file where the node sees none, so a name proves an owner only
+  where a file lies at it as the node sees it.
 - `fares_listed.rs`: who may say how lines fare, and carry a node's
   asks, where a listing tells a machine's processes, as on a Mac: the
   end an ssh login runs, judged the person's, and the step a refusal

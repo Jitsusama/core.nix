@@ -10,7 +10,9 @@
 //! adds to its answer reaches no reader here until `ACCOUNT` names it.
 //! The guard's suite and this one read one list of the answer's fields
 //! (../../../disk-guard/tests/guard/account_fields.txt), so a field
-//! added there at any depth fails a case until it's decided here.
+//! added there at any depth fails a case until it's decided here. The
+//! list marks how each is told: this suite holds `ACCOUNT` to the
+//! marks, and the guard's holds what its answer says to them.
 
 use serde_json::{Map, Value};
 

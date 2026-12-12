@@ -331,10 +331,14 @@
       "name": "Marked Away",
       "said": {
         "eyebrow": "on this desktop \u00b7 marked away",
-        "holds": "the bell and the knock make no sound"
+        "holds": "no bell rings and no message knocks, but for your safe word",
+        "on": "on",
+        "since": "since {when}",
+        "yesterday": "yesterday"
       },
       "tells": {
-        "silent": "While you're marked away, no bell rings for a session that needs you and no message knocks. Tell a session on this machine you're back and the mark comes off."
+        "off": "The usual way to take the mark off is to tell a session on this machine you're back.",
+        "unheard": "This machine's node isn't answering, so the mark is as it was last read and may have come off since."
       }
     },
     {
