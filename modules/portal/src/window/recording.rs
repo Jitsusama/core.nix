@@ -553,5 +553,9 @@ mod tests {
         let long = named(&"mirror ".repeat(20));
         let whole = format!("record of {}mirror\u{2026}", "mirror ".repeat(7));
         assert_eq!(long, whole, "a long name, cut at a word");
+        // A name is its session's own words, another's as often
+        // as not: nothing in it acts on the terminal or ends the row.
+        let acts = named("Gate\u{1b}[2J on\na Room");
+        assert_eq!(acts, "record of Gate[2J on a Room", "a name that acts");
     }
 }
