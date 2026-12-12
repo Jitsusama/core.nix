@@ -649,7 +649,7 @@ fn machine_shaped(name: &str) -> bool {
 }
 
 /// A cell's place on the realm's map, as the map reads one from its
-/// address (modules/mycelium/site/view.js's fromHash): the cell's address
+/// address (modules/mycelium/site/address.ts's landing): the cell's address
 /// after `#cell=`, as it stands: a session's address is letters and
 /// digits (address.rs), none of which a link reads as its own. None
 /// where the daemon was told of no map, or for a name that's no address,

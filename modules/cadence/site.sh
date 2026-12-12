@@ -11,10 +11,11 @@
 # shares one watch of each kind among its pages, so while a page holds one
 # the sample times what a page opened then would wait, the server's held
 # records, rather than the node: the page's wait is what this measures. On
-# 26 November at 22:40 the message watch took 3.5 s and the cell watch
-# 2.8 s, where seven minutes before both took under 1 s, and the page
-# showed nothing new while they waited. site-reads-each-order.sh holds it
-# to each order the server sends a watch's lines in.
+# 26 November at 22:40 the message watch, which the page waited on then,
+# took 3.5 s and the cell watch 2.8 s, where seven minutes before both
+# took under 1 s, and the page showed nothing new while they waited.
+# site-reads-each-order.sh holds it to each order the server sends a
+# watch's lines in.
 #
 # Its help and failures take the shape every command of ours does
 # (docs/commands.md), by hand.
@@ -112,10 +113,10 @@ at=$(date +%s)
 hello=$(socket 1 "${timed}/hello.said" <<<'{"id":1,"ask":"hello"}')
 # The watches the page waits on before it lays its map, as site.rs's
 # WAITED_ON names them: they come first, so the cap never cuts one.
-readonly WAITED='["network","cell","machine","message"]'
+readonly WAITED='["cell","machine","tie"]'
 # Only plain names, since each names a file here and a field of the line:
 # a feed answering anything else gets no watch of it. At most 16, as each
-# holds a connection and its buffer for the wait; the node declares 11.
+# holds a connection and its buffer for the wait; the node declares 7.
 listed=$(jq --raw-output --argjson waited "${WAITED}" \
   '[.kinds[]? | strings | select(test("^[a-z][a-z_-]{0,31}$"))]
     | map(select(IN($waited[]))) + map(select(IN($waited[]) | not)) | .[:16][]' \
