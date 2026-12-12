@@ -17,10 +17,9 @@ args@{
 # hosted-pi.nix and host-patches alone, the harness's settings check with
 # harness-settings.nix alone, the timers' checks and the log rewrite's with
 # timers/ alone, and the windowed pi's with windowed-pi/ alone, so they sit
-# beside them. The hosted pi's are given pi's package folder, a word only
-# a checks.nix may say.
+# beside them.
 import ./host-checks.nix args
-// import ./hosted-pi-checks.nix (args // { folder = "pi-monorepo"; })
+// import ./hosted-pi-checks.nix args
 // import ./harness-settings-checks.nix args
 // import ./timers/checks.nix args
 // import ./timers/compressed-logs-checks.nix args

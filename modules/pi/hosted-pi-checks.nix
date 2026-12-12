@@ -1,21 +1,19 @@
 # The checks of pi as a host runs it, each running pi built with every
 # host patch applied exactly, which pi's checks.nix gathers beside its own,
 # kept apart since they change with hosted-pi.nix, host-patches and the
-# tests they run alone. pi's build names its package folder with a word
-# only a checks.nix may say, so pi's checks.nix gives it as folder.
+# tests they run alone.
 {
   account,
   lib,
   pkgs,
-  folder,
   workstation,
   ...
 }:
 let
   # pi as a host runs it, every host patch applied exactly (hosted-pi.nix).
-  hostedPi = import ./hosted-pi.nix {
-    inherit pkgs folder;
-  };
+  hostedPi = import ./hosted-pi.nix { inherit pkgs; };
+  # pi's package in it, by the folder npm installs it under.
+  folder = "pi-monorepo";
 in
 {
   # pi reads the idle timeout the workstation declares for it, by the name
