@@ -29,6 +29,17 @@ function wantBeneath(heard, address, thing) {
     return Number.isFinite(raised) && heard?.[wantOf(address, thing)] > raised;
 }
 
+// Whether a thing asked was raised over one heard here: a raising of
+// its want that counts lower was heard (wantHeard), so this one came
+// after the shell first heard that want, whenever the want itself
+// began. Every ask of a want bears the want's stamp, so one raised over
+// a want older than the shell read as having stood before it, rang for
+// nothing and left no line (a council, 2026-12-12).
+function wantOver(heard, address, thing) {
+    const raised = thing?.answers?.raised;
+    return Number.isFinite(raised) && heard?.[wantOf(address, thing)] < raised;
+}
+
 // The newest raising heard of each want, once this thing is heard too.
 function wantHeard(heard, address, thing) {
     const raised = thing?.answers?.raised;

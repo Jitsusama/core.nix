@@ -6632,12 +6632,20 @@ Singleton {
         for (const session of stopped) {
             for (const thing of things(session)) {
                 const known = String(thing.known ?? "");
+                // Its raising is heard though its name was told before, as
+                // the same call asked anew is: heard only as a name was
+                // first told, an ask raised between the two rang as it
+                // came up from beneath (a council, 2026-12-12).
+                const beneath = WantRaisings.wantBeneath(raisings, session.address, thing);
+                const over = WantRaisings.wantOver(raisings, session.address, thing);
+                raisings = WantRaisings.wantHeard(raisings, session.address, thing);
                 if (told[known])
                     continue;
                 told[known] = true;
-                const beneath = WantRaisings.wantBeneath(raisings, session.address, thing);
-                raisings = WantRaisings.wantHeard(raisings, session.address, thing);
-                if (Date.parse(thing.since ?? "") < began)
+                // One that stood before the shell began rings for nothing,
+                // but not one raised over a want that did: it bears that
+                // want's stamp and came since (WantRaisings.js's wantOver).
+                if (Date.parse(thing.since ?? "") < began && !over)
                     continue;
                 if (beneath) {
                     console.info(SessionLines.wantBellUnrung(session.address, thing.wants,
