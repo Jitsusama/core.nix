@@ -15,7 +15,10 @@
   answer names the one drawn, a row that read the ask by its id and count held to it the same;
   an answer to a thing its session asks beside its first is held to what that thing says, so
   it goes with the first answered or not, is refused as moved once that thing is raised anew
-  or gone, and as answered already at a second;
+  or gone, and as answered already at a second; kept with the line its row drew, cut short,
+  the thing gone by his press or not, it shows in its session's Talk a quarter hour under
+  whatever it asks, his words and then what they were to, each laid once, its words never
+  taken from his field as stale nor given back to it once its session takes it;
   and an answer names a talk of its own, and one its session says it took nothing of reads
   not delivered, with why, its words never given back, and holds no second answer; what
   its session said of an answer stands whichever of its word and the node's came first,

@@ -1,7 +1,7 @@
 // The drives' log reckoned for the drive's row: one drive over the days
-// kept, two by their names, a drive there on only some days, its wear from
-// one day, what the machine swapped out said once, and a day after today
-// left unsaid.
+// kept, two by their names, a drive there on only some days, one whose
+// only day is still being written, its wear from one day, what the machine
+// swapped out said once, and a day after today left unsaid.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
@@ -60,10 +60,39 @@ it("two drives are followed by their names, and one there on only some days keep
   );
 });
 
-it("a drive there for one day says that day's writes", () => {
+it("a drive there for one day that is over says that day's writes as its day's", () => {
   const log = logOf(read(told({ written: withDrive("sda", 3 * GIB, ["2026-12-05"]) })).days, NOW);
   const card = log?.drives[1];
-  assert.deepEqual([size(card?.aDay ?? 0), card?.most.day], ["3.0 GiB", "2026-12-05"]);
+  assert.deepEqual(
+    [size(card?.aDay ?? 0), card?.most?.day, card?.open],
+    ["3.0 GiB", "2026-12-05", false],
+  );
+});
+
+it("a drive whose one day is the newest kept has no day's writes yet, and that day is open", () => {
+  // The first day the guard runs, at ten in the morning: the day is still being written.
+  const first = logOf(read(told({ written: written().slice(-1) })).days, at("2026-12-10T10:00"));
+  const [drive] = first?.drives ?? [];
+  assert.ok(drive, "the one day kept holds the drive");
+  assert.deepEqual(
+    [drive.open, drive.aDay, drive.most],
+    [true, undefined, undefined],
+    "part of a day is no mean of days, and no day it was written most",
+  );
+  assert.deepEqual(
+    [drive.newest.day, size(drive.newest.bytes)],
+    ["2026-12-10", "661.2 GiB"],
+    "what it has been written that day is kept as that day's",
+  );
+  assert.equal(first?.span, "10 Dec");
+  // A drive first seen today, beside one kept ten days.
+  const log = logOf(read(told({ written: withDrive("sda", 3 * GIB, ["2026-12-10"]) })).days, NOW);
+  const card = log?.drives[1];
+  assert.deepEqual(
+    [card?.open, card?.aDay, size(card?.newest.bytes ?? 0)],
+    [true, undefined, "3.0 GiB"],
+  );
+  assert.equal(size(log?.drives[0]?.aDay ?? 0), "1.7 TiB", "the other's mean is its own");
 });
 
 it("what the machine swapped out is said once, of the newest day, where it swapped any", () => {

@@ -1319,9 +1319,12 @@ or launchd, and [`home.nix`][2] the account's.
   line, its title and one fixed sentence of purpose, one outline whose
   rows open in place. The hold opens on the disk drawn as a ship's hold
   in section, each class a crate to scale under his load line. Then come
-  each class past what it may hold, those within their lines folded into
-  one row, what keeps the Nix store, under its class or its own row,
-  and the drives, by what they were written and how worn. It is a live
+  each class past what it may hold, each held to no line, as rows of
+  their own or, where more than three, folded behind «Held to no line»,
+  or behind «Not judged» where the lines went unread, those within their
+  lines folded into one row where any is, what keeps the Nix store, under
+  its class or its own row, and the drives, by what they were written
+  and how worn. It is a live
   site on the local sites' kit (modules/local-sites/AGENTS.md), fed by the
   disk-account daemon's `disk-account` records through `/feed/disk`, and
   mounted and listed on every machine that imports the local sites
@@ -1431,7 +1434,8 @@ or launchd, and [`home.nix`][2] the account's.
   asked for has no account. A key whose mount opens on no slash, the
   empty mount among them, names no disk, as the address has it: the
   page reads that record into no account and says it unread at its
-  foot. A key is held to that one rule of the address's and
+  foot, and where it is the only record told, where its outline would
+  stand too. A key is held to that one rule of the address's and
   no other, so of a mount from the root the address may still name no
   disk, or another mount, and two kinds of record are read into an
   account and drawn as a place its own address cannot open. The first

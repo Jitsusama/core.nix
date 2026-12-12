@@ -6,8 +6,9 @@
 > written and how worn they are, and what keeps the Nix store.
 
 - [The page](index.html): one outline, the hold first, then a row for each
-  class past its line, one for the classes inside theirs, and the drive,
-  each opened in place by keyboard or pointer to its figures drawn.
+  class past its line, any held to no line, one for the classes inside
+  theirs, and the drive, each opened in place by keyboard or pointer to
+  its figures drawn.
 - [The page as text](index.md): how to read it, the keys, and what the
   data holds.
 - The data: the disk-account daemon's `disk-account` records, one a disk,
