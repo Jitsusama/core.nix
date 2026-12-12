@@ -1774,7 +1774,7 @@ Singleton {
             .find(one => String(one.known ?? "") === String(known ?? "")) ?? null;
         wantsLeave(WantsLeft.left(wantsLeft, address, { known: known,
             wants: named?.wants ?? "", said: named?.said, whole: named?.whole,
-            answers: named?.answers }, wantsClock()));
+            withheld: named?.withheld, answers: named?.answers }, wantsClock()));
     }
     // The asks he put off that the daemon was asked to put off and hasn't
     // yet said are, each name with its session's address: once its hour
@@ -1783,16 +1783,27 @@ Singleton {
     // as quiet as For You is (WantsLeft.js's again says why). Looked for
     // as the daemon's records move and as the asks put off do, though
     // not while it's away with one unheard, which its next words ask.
+    // An ask shown to be one he put off raised anew is asked for too, by
+    // the name it stands under, and the names asked for so are kept, so
+    // no more than a few are for one ask he put off (wantsStood).
     property var wantsAgain: ({})
+    property var wantsStood: ({})
     function wantsRenew() {
         if (wantsUnheard)
             return;
-        const due = WantsLeft.again(wantsLeft, wantRecords, wantsAgain);
+        const due = WantsLeft.again(wantsLeft, wantRecords, wantsAgain, wantsStood);
         wantsAgain = due.asked;
+        wantsStood = due.stood;
         for (const one of due.ask) {
-            // Said as it's asked: whether the daemon heard isn't known yet.
-            console.info(`sessions: asking the agents daemon to put off again the ask he `
-                + `put off of ${Viewers.idSaid(one.address, wordsShown)}`);
+            // Said as it's asked: whether the daemon heard isn't known
+            // yet. And said as what it is: his own ask said again, or a
+            // name he never saw, which the journal else told as his.
+            const whose = Viewers.idSaid(one.address, wordsShown);
+            const asking = "sessions: asking the agents daemon to put off";
+            console.info(one.standsFor === undefined
+                ? `${asking} again the ask he put off of ${whose}`
+                : `${asking} an ask of ${whose} raised anew, the same in whole as the one he `
+                    + `put off there`);
             wantsAsk(one.address, one.known);
         }
     }
@@ -1805,6 +1816,16 @@ Singleton {
             answer => root.wantsHeard(address, known, answer));
     }
     function wantsHeard(address, known, answer) {
+        // One it won't do is said, by its code where that is one: read
+        // for nothing, a row left in alert said nowhere why. It is asked
+        // no more while that ask stands (WantsLeft.js's again).
+        if (answer?.error !== undefined) {
+            const code = String(answer.error?.code ?? "");
+            console.info(`sessions: the agents daemon wouldn't put off an ask of `
+                + `${Viewers.idSaid(String(address).toUpperCase(), wordsShown)} (`
+                + `${/^[a-z][a-z-]{0,31}$/u.test(code) ? code : "no code said"}), so it is asked `
+                + `no more while that ask stands`);
+        }
         if (answer !== null)
             return;
         wantsAgain = WantsLeft.unheard(wantsAgain, address, known);
@@ -1880,7 +1901,8 @@ Singleton {
         // this once: read behind the shell's back, every ask put off needed
         // him again until it landed, and one put off before then was
         // written over what the file held.
-        Component.onCompleted: root.wantsLeft = WantsLeft.read(wantsLeftFile.text())
+        Component.onCompleted: root.wantsLeft = WantsLeft.read(wantsLeftFile.text(),
+            Date.now())
         // As the shell stops, a write still going or owed is written
         // before it goes.
         Component.onDestruction: {
@@ -6572,6 +6594,30 @@ Singleton {
     // answers the daemon serves of it (Waiting.js's reachable).
     function things(session) {
         return (rings[String(session?.address ?? "").toUpperCase()] ?? [])
+            .filter(one => Waiting.reachable(session, one.answers ?? null));
+    }
+    // Every thing each session asks him that he hasn't put off, here or
+    // by the daemon's hour, by its session's address, ringing or not:
+    // what For You gives a place, where the bell reads `rings` alone. A
+    // look that only shows him something and a run that ended blocked
+    // ring for nothing, so asked beside a first neither stood anywhere
+    // in For You (a session's look, 2026-12-12, laid beside its question
+    // and found in no list).
+    readonly property var asksStanding: {
+        void reopenKind.revision;
+        const by = {};
+        for (const one of Object.values(reopenKind.held)) {
+            if (one.kind === "want")
+                by[String(one.address).toUpperCase()] = WantsLeft.everyAsked(one)
+                    .filter(each => each?.putOff !== true
+                        && !WantsLeft.isLeft(wantsLeft, one.address, each, one));
+        }
+        return by;
+    }
+    // Those of a session's that he can act on from here, each judged by
+    // the answers the daemon serves of it, as `things` judges what rings.
+    function standingHere(session) {
+        return (asksStanding[String(session?.address ?? "").toUpperCase()] ?? [])
             .filter(one => Waiting.reachable(session, one.answers ?? null));
     }
     // The one of a session's the bell last rang for, while that stands, and otherwise its

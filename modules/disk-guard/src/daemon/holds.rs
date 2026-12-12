@@ -4,6 +4,17 @@
 use super::Guard;
 use crate::calls::{Heard, LONGEST};
 use std::fs;
+use std::path::{Path, PathBuf};
+
+/// The first of the `marks` that stands, where one does: a mark
+/// another program leaves while it reads or writes the disk hard, of
+/// which only the presence counts.
+pub(super) fn standing(marks: &[PathBuf]) -> Option<&Path> {
+    marks
+        .iter()
+        .find(|mark| fs::symlink_metadata(mark).is_ok())
+        .map(PathBuf::as_path)
+}
 
 impl Guard {
     /// Notes whether a writers' hold stands, and says so in the log as one
@@ -12,11 +23,7 @@ impl Guard {
     /// counts, or a call an account's calls-heard says is on, at the
     /// monotonic time `now`.
     pub(super) fn heed_holds(&mut self, now: f64) {
-        let mark = self
-            .config
-            .writer_holds
-            .iter()
-            .find(|mark| fs::symlink_metadata(mark).is_ok());
+        let mark = standing(&self.config.writer_holds);
         let heard = self
             .config
             .calls_heard

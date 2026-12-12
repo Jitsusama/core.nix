@@ -66,12 +66,16 @@ import pytest
 from live_page import (
     CAP_HELD,
     CAPPED_MS,
+    CLEAR,
     DESK,
     FIRST_SEEN,
     LOOKS,
+    MOVING,
     PHONE,
     SIZES,
     TABBED,
+    TRAVELLED,
+    TRAVELS_COUNTED,
     Budget,
     Opened,
     Served,
@@ -878,15 +882,6 @@ FIND_BOXED = """() => {
     edged,
     under: Number.parseFloat(style.borderBottomWidth),
   };
-}"""
-# What a colour that paints nothing computes to, asked of the page that computes it.
-CLEAR = """() => {
-  const probe = document.createElement("span");
-  probe.style.backgroundColor = "transparent";
-  document.body.append(probe);
-  const clear = getComputedStyle(probe).backgroundColor;
-  probe.remove();
-  return clear;
 }"""
 
 
@@ -2671,35 +2666,6 @@ def test_the_cursor_is_ink_and_a_sprig_and_never_a_band(
         assert sprig["wide"] < sprig["across"] / 2, f"the sprig lies over its row: {sprig}"
     finally:
         opened.close()
-
-
-# Everything on the page that would take time to move or fade, as its styles compute.
-MOVING = """() => {
-  const moving = [];
-  for (const each of document.querySelectorAll("*")) {
-    for (const part of [null, "::before", "::after"]) {
-      const style = getComputedStyle(each, part);
-      const times = `${style.animationDuration}, ${style.transitionDuration}`
-        .split(",")
-        .map((time) => Number.parseFloat(time));
-      if (times.some((time) => time > 0)) {
-        moving.push(`${each.localName}.${each.className}${part ?? ""}`);
-      }
-    }
-  }
-  return moving;
-}"""
-# Counts every animation the page's script starts from now on, as an opening's or a shutting's
-# travel is: one started and already over would be missed by looking for it afterwards.
-TRAVELS_COUNTED = """() => {
-  globalThis.travelled = 0;
-  const animate = Element.prototype.animate;
-  Element.prototype.animate = function (...given) {
-    globalThis.travelled += 1;
-    return animate.apply(this, given);
-  };
-}"""
-TRAVELLED = "() => globalThis.travelled"
 
 
 def test_with_less_motion_asked_for_nothing_travels_or_fades(code_page: Page) -> None:

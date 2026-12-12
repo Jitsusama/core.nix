@@ -9,65 +9,80 @@ terminal says the same account.
 
 ## How to Read It
 
-- **One sentence for the whole,** under the title: how full the disk is,
-  and how many classes are over what they may hold, then the disk against
-  the load line and the class furthest past its own.
-- **Under the sentence, whether what it shows is live,** with the two
-  moments its figures come from: when the disk was read, and when its
-  classes were counted, both said again each minute, so a reading from
-  before midnight is yesterday's by morning. When the daemon or the
-  sites' server can't be reached, it says since when and why, and keeps
-  showing how things stood then. On a machine that runs no disk-account
-  daemon it says so and draws no disk, and where a daemon it never heard
-  isn't answering it says why.
+- **One outline.** A row is its drawing, its name, one phrase and one
+  figure. Gold means one thing on every drawing and every word: past a
+  line.
+- **The hold is the first row,** the whole disk: the hull as full as the
+  disk is, the ring on its side where your line is, how full it is and
+  how far under or past that line. Opened, it is the disk drawn to one
+  scale: the hull is the disk, each class a crate in it, the largest
+  along the keel, what a crate holds past its own line gold at its top,
+  your line dashed across it and the open water above. A crate is named
+  where its name fits, and no word stands over the hull's rail. Under it:
+  what is open, how far the disk is from your line, how Btrfs itself
+  counts it, when the disk was read and its classes counted, the disk's
+  whole size, the guard's own budget and how far the disk is past it, the
+  disk's own lines, and the way to your machines. The
+  classes are as last counted and the disk as read now, so once more is
+  cleared than written after a count the hold says what has gone since,
+  and draws its crates only as far as the water. Once the count has
+  missed a night, a sentence under the outline says how many nights old
+  it is.
+- **Then each class past its line,** the furthest past first: its crate
+  as large as what it holds, a tick at its line, gold for what is past
+  it, and by how much. A class within its own line with a folder past
+  the line its folders are held to follows them. Opened, a class says how
+  far past as a meter with its line ticked, its folders as bars to one
+  scale with the largest's size, who makes it, what it holds, what it
+  shares and what it may hold. The daemon tells no folder's name, so a
+  folder is a size and never a name.
+- **Within their lines** is one row for every class inside its line, with
+  the filesystem's own records, what classes share and what none has
+  counted, so the rows sum to what the disk has in use. Opened, they are
+  rows at the same level, a size smaller, the largest first and nine
+  listed before the rest fold again, each a small crate filled as far as
+  its line. Each opens as a class does. The swap files' adds the fullest
+  its swap was each day kept. A class whose name holds a slash is told
+  with no name: it is a row called a class not named, judged against no
+  line, and a sentence under the outline says how many there are.
+- **The Nix store,** among them while it is within its line, opens on what
+  keeps it: what no root keeps first, then each kind of root with what it
+  alone keeps and how many roots it is, then the store's own figures.
+- **The drive is the last row:** what it was written a day and how much
+  of its rated life it says is used. Opened: what it was written each day
+  kept as bars, its rated life as a meter, what memory the machine
+  swapped out on the newest day, which is no one drive's, and what it
+  was written in all. Each drive is said by the kernel's name for it
+  where there is more than one.
 - **Which disk, where it could be mistaken:** the disks the guard
-  accounts for, each by its mount and how full it is, on one line under
-  the head and over the hold, which scrolls sideways where they outrun
-  it. They show where there is more than one, where the one shown isn't
-  `/`, where a record couldn't be read, so no other disk passes for `/`,
-  and where the page's address asks for one it holds no account of. The
-  address names a disk as `#disk=` and its mount, which opens on `/`:
-  one the daemon tells nothing of is said so, and one whose record came
-  and couldn't be read is said as that.
-- **The hold, in section,** under the head: the hull's inside is the
-  disk, to scale by area. Each class is a crate, stowed from the keel up
-  with the largest lowest, over the filesystem's own records as ballast.
-  What a class holds past what it may is piled over a line of its own
-  and washed in red lead. The load line painted across the hold is the
-  most the disk may have in use and stay healthy, the sea outside stands
-  where its use is, and an older mark lower on the hull is the guard's
-  own budget.
-- **The manifest,** a row a class, the one holding most first: what it
-  holds of its own, a gauge of that against what it may hold, and
-  whether it is within that or over it, and by how much. A row opens on
-  what the class is for, who makes it, what it shares with others and
-  how its folders stand, never their names. The filesystem's own
-  records, what classes share and what none has counted are rows too,
-  so the rows sum to what the disk has in use. A class whose name holds
-  a slash is told with no name: it is a row called a class not named,
-  judged against no line, and a sentence over the rows says how many
-  there are. The classes are as last counted and the disk as read now,
-  so once more is cleared than written after a count the rows sum to
-  more: the sum under them then says when the classes were counted and
-  how much has gone since, and the hold draws its crates only as far as
-  the water.
-- **The log:** what each drive was written a day over the days kept, and
-  how much of its rated life it says is used, a drive said by the
-  kernel's name for it where there is more than one; then what memory
-  the machine swapped out on the newest day, which is no one drive's.
-- **The stores:** what the Nix store holds, what no root keeps, and each
-  kind of root that keeps the rest, said by what it's for.
+  accounts for, each by its mount, how full it is and the digit that
+  shows it, as words on one line between the head and the outline, which
+  scrolls sideways where they outrun it. They show where there is more
+  than one, where the one shown isn't `/`, where a record couldn't be
+  read, so no other disk passes for `/`, and where the page's address
+  asks for one it holds no account of. The address names a disk as
+  `#disk=` and its mount, which opens on `/`: one the daemon tells
+  nothing of is said so, and one whose record came and couldn't be read
+  is said as that, never drawn empty.
+- **At the foot, whether what it shows is live.** When the daemon or the
+  sites' server can't be reached, it says since when and why, and the
+  page keeps showing how things stood then. On a machine that runs no
+  disk-account daemon the page says so where the outline would stand and
+  draws no disk, and where a daemon it never heard isn't answering it
+  says why.
 
 ## Keys
 
-| Key    | Does                                              |
-| ------ | ------------------------------------------------- |
-| j, k   | Step down or up through the manifest              |
-| a      | Go to the next class over its line                |
-| g, G   | Go to the first or the last row                   |
-| Return | Open the row: what its class is for and shares    |
-| 1 to 9 | Show another disk, where there is more than one   |
-| ?, F1  | The list of keys                                  |
+| Key       | Does                                                |
+| --------- | --------------------------------------------------- |
+| j, k      | Step to the next or the last row                    |
+| a         | Go to the next class over its line                  |
+| g, G      | Go to the first or the last row                     |
+| Return    | Open the row in place, or shut it; unfold a fold    |
+| -, Escape | Step out: shut what is open                         |
+| m         | Go from the hold, once open, to your machines       |
+| 1 to 9    | Show another disk, where there is more than one     |
+| ?, F1     | The list of keys                                    |
 
 ## What the Data Holds
 

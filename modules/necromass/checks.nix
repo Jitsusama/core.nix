@@ -35,8 +35,9 @@ onLinux {
   # that ended on a machine this one made, from the log, record and
   # presence it fetches and lets go, asks nothing of a machine another
   # made, leaves a running, a parked and an unsettled session alone, writes
-  # none where a session moved from, judging another machine's word of a
-  # move each pass, says a later log's carrying on as a septum, gets past
+  # none where a session moved from, though one carried from this machine
+  # ended where it went, judging another machine's word of a move each
+  # pass, says a later log's carrying on as a septum, gets past
   # a machine out of reach and a log one fails to send, fetches only so
   # many in a pass, counting only logs fetched, passes a log too long over
   # until its bound moves, reads what a machine answers as a stranger's,
@@ -48,10 +49,10 @@ onLinux {
   # fetched when asked to stop, asks about many sessions in runs the node
   # carries, gathers from that machine alone, once its log has settled,
   # when the node says a session on it ended, one the node alone vouches
-  # for included, tries an end it couldn't fetch and a machine it didn't
-  # reach so often and says each it gives up, says an end on a machine
-  # since let go, and watches on past a pass that fails, soon again where
-  # the node didn't answer, and a node that refuses
+  # for included, tries an end it couldn't fetch and a machine a pass
+  # wasn't done with so often and says each it gives up, says an end on a machine
+  # since let go, and watches on past a pass that fails, soon again and
+  # said once where the node didn't answer, and a node that refuses
   # (tests/gather-test.py), as the commands themselves, built, with
   # tests/node-stand-in.sh for the node. The stand-in runs what a machine
   # is asked with GNU's stat, as such a machine's login does, so it runs on
@@ -126,7 +127,8 @@ onLinux {
 
   # A machine whose node may make others, by a provider of its realm,
   # watches that node and gathers as cells end on them, in the background
-  # under a bound on its memory, with the node's own command and necromass
+  # under a bound on its memory, which ends a necromass that overruns it
+  # and never the gatherer, with the node's own command and necromass
   # by their store paths, started with the account and again where it
   # fails, more slowly each time, a stop it was asked for being no
   # failure, and with no fence of its own, which the
@@ -164,7 +166,7 @@ onLinux {
       ];
     in
     holds "necromass-is-gathered-as-cells-end-elsewhere"
-      "A machine whose node makes others doesn't watch that node for cells ending on them, or a further realm's node that does, runs its gatherer outside background.slice, with no bound or no ceiling on its memory, unstarted, restarted as fast each time, failed by a stop it was asked for or in a fence of its own, which the node takes for an agent's, or a machine whose node makes none, in a realm or in none, runs one."
+      "A machine whose node makes others doesn't watch that node for cells ending on them, or a further realm's node that does, runs its gatherer outside background.slice, with no bound or no ceiling on its memory, ended with a necromass that ceiling ends, unstarted, restarted as fast each time, failed by a stop it was asked for or in a fence of its own, which the node takes for an agent's, or a machine whose node makes none, in a realm or in none, runs one."
       (
         lib.hasInfix "/bin/necromass-gather watch --node %t/mycelium/harbour.sock" started
         && lib.hasInfix " --mycelium /nix/store/" started
@@ -173,6 +175,7 @@ onLinux {
         && gatherer.Service.Slice == "background.slice"
         && gatherer.Service.MemoryHigh == "256M"
         && gatherer.Service.MemoryMax == "1G"
+        && gatherer.Service.OOMPolicy == "continue"
         && lib.all (fence: !(gatherer.Service ? ${fence})) fences
         && gatherer.Service.Restart == "on-failure"
         && gatherer.Service.SuccessExitStatus == 143

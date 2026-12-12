@@ -211,6 +211,7 @@ let
   redrawn = [
     "Code"
     "Machines"
+    "Disk"
   ];
 in
 pkgs.runCommandLocal "heads-are-the-kits"

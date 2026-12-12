@@ -85,10 +85,11 @@ let
   realm = config.jitsusama.mycelium.realm or null;
   account = config.jitsusama.google.receptorAccount or null;
   myceliumProgram = lib.getExe mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
-  # The program the daemon asks a summary's questions of.
-  summarizer = pkgs.writeShellScript "call-summarizer" ''
-    exec ${dictation}/bin/call-transcripts ask ${pkgs.callPackage ./summarizer.nix { }}
-  '';
+  # The program the daemon asks a summary's questions of, which runs in
+  # a group of its own held to a soft bar (barred.nix says why).
+  summarizer =
+    pkgs.callPackage ./barred.nix { }
+      "${dictation}/bin/call-transcripts ask ${pkgs.callPackage ./summarizer.nix { }}";
 in
 {
   imports = [

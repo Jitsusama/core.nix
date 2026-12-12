@@ -14,12 +14,12 @@ import assert from "node:assert/strict";
 import { env } from "node:process";
 import { test as it } from "node:test";
 import { isDeepStrictEqual } from "node:util";
-import { caveatOf, linesOf, logOf, notesOf, rowOf, storesOf, sumOf } from "../draw.ts";
+import { caveatOf, outline } from "../draw.ts";
 import { holdOf } from "../hold.ts";
 import { type Account, accountsOf, type Cargo } from "../model.ts";
-import { headline, lede, stamps } from "../words.ts";
+import { DRIVE, HOLD, MORE, STORE, WITHIN } from "../outline.ts";
 import { holding, read, type Told, theDaemons, theDay } from "./day.ts";
-import { NOW, row, words } from "./drawn.ts";
+import { NOW, words } from "./drawn.ts";
 
 /** A row that is no class, as the daemon's record has each: held to no line. */
 function beside(kind: Cargo["kind"], name: string, holds: number): Cargo {
@@ -40,11 +40,14 @@ function beside(kind: Cargo["kind"], name: string, holds: number): Cargo {
 }
 
 /**
- * The stamps of a disk read and counted on days long before the one they are said on,
- * as the daemon's record has them, each by its day and the clock, the count with its age.
+ * When a disk read and counted on days long before the one they are said on was, as the
+ * hold's facts say the daemon's record's moments: each by its day and the clock, the
+ * count with its age.
  */
-const THEN = String.raw`on \d+ \w+ \d{4} at \d\d:\d\d`;
-const STAMPS = new RegExp(`^Disk read ${THEN} · classes counted ${THEN}, [\\d,]+ nights ago$`, "u");
+const THEN = String.raw`\d+ \w+ \d{4}, \d\d:\d\d`;
+const MOMENTS = new RegExp(`disk read ${THEN} classes counted ${THEN}, [\\d,]+ nights ago`, "u");
+/** The one sentence under the outline of a record counted that long before. */
+const MISSED = /^Classes counted [\d,]+ nights ago\.$/u;
 
 /** One kind of Btrfs chunk as the daemon's record has all three. */
 const CHUNKS = { cut: 9, stored: 7, empty: 2 };
@@ -109,15 +112,8 @@ const READ: Account = {
     paths: 20,
     bytes: 30,
     keepers: [
-      {
-        name: "generations",
-        roots: 4,
-        alone: 10,
-        shared: 5,
-        madeBy: "a switch",
-        whatFor: "rollbacks",
-      },
-      { name: "running", roots: 2, alone: 1, shared: 0, madeBy: "", whatFor: "" },
+      { name: "generations", roots: 4, alone: 10, whatFor: "rollbacks" },
+      { name: "running", roots: 2, alone: 1, whatFor: "" },
     ],
     unrootedPaths: 2,
     unrooted: 3,
@@ -259,68 +255,76 @@ it("each field the feed passes changes what the page reads once it alone is drop
   );
 });
 
-// The most swap in use is said in the row of the class the guard counts swap files in,
+// The most swap in use is drawn in the row of the class the guard counts swap files in,
 // and the daemon's record has no such class, so those days are held as read, above, and
-// drawn of the day (draw.test.ts).
+// drawn of the day (inside.test.ts). Its store is no class's either, so it is a row of
+// its own.
 it("every part of the page the daemon's record feeds is drawn from it", () => {
   const account = read(theDaemons());
-  const rowNamed = (name: string): string => words(rowOf(row(account, name), account, true));
-  const said = headline(account);
+  const room = { wide: 960, rem: 16 };
+  const unfolded = new Set([WITHIN, MORE]);
+  const opened = (id: string): string =>
+    words(outline(account, { path: [id], unfolded }, { now: NOW, room }));
   const parts: readonly (readonly [string, string, readonly string[]])[] = [
-    ["the sentence", `${said.lead} ${said.turn}`, ["60.0% full, one folder over."]],
-    ["the lede", lede(account, NOW), ["The disk holds 60 B of its 100 B."]],
+    ["the hold's row", opened(""), ["The hold 60.0% full · held to no line 60 B"]],
     [
       "the class's row",
-      rowNamed("work trees"),
+      opened("class:work trees"),
       [
-        "For Checkouts.",
-        "Made by The work broker.",
-        "Shares 1 B more that something outside it holds too",
-        "Folders Two counted apart",
-        "Each may hold 2 B: one is past it, at 3 B.",
+        "work trees one folder is past its own line 5 B",
+        "Largest folder of 2, one past its line 3 B",
+        "Made by the work broker",
+        "holds checkouts",
+        "shares 1 B more that something outside it holds too",
+        "each folder may hold 2 B",
       ],
     ],
     [
       "the filesystem's own row",
-      rowNamed("the filesystem's own"),
-      ["Metadata 7 B stored, and 2 B its chunks hold empty", "System 9 B of chunks."],
+      opened("own"),
+      ["metadata 7 B stored, and 2 B its chunks hold empty", "system 9 B of chunks."],
     ],
     [
-      "the sum",
-      words(sumOf(account, NOW)),
-      ["60 B in the hold and 40 B open make the disk's 100 B."],
-    ],
-    ["the disk's own lines", words(linesOf(account)), ["data stored 7 B 100.0%"]],
-    ["the count's notes", words(notesOf(account)), ["The count had two notes"]],
-    [
-      "the log",
-      words(logOf(account, NOW)),
+      "the hold opened",
+      opened(HOLD),
       [
-        "11 B written to the drive on 10 Dec, the one day kept.",
-        "3 in a hundred of the drive's rated life is used, after 99 B written in 12 hours",
-        "the machine swapped 2 B of memory out",
+        "Open 40 B",
+        "As Btrfs counts it data, metadata, and cut but empty 70 B",
+        "data stored 7 B",
+        "The count had two notes",
+        "open in your machines m",
       ],
     ],
     [
-      "the stores",
-      words(storesOf(account.store, NOW)),
+      "the drive",
+      opened(DRIVE),
       [
-        "30 B unpacked in 20 paths of the Nix store. No root keeps 3 B of it, in 2 paths",
-        "Rollbacks made by a switch 4 roots",
-        "Running 2 roots",
-        "More than one kind keeps 5 B.",
+        "The drive 11 B a day · 3 in 100 of its life 99 B",
+        "Written a day 10 Dec 11 B",
+        "Rated life used 3 in 100",
+        "Swapped out on 10 Dec 2 B",
+        "written in all 99 B, in 12 hours on",
       ],
     ],
     [
-      "the hold",
-      holdOf(account, 960, null),
+      "the store",
+      opened(STORE),
+      [
+        "The Nix store 20 paths, unpacked 30 B",
+        "No root keeps 2 paths 3 B",
+        "Rollbacks 4 roots 10 B",
+        "Running 2 roots 1 B",
+        "kept by more than one kind 5 B",
+      ],
+    ],
+    [
+      "the hull",
+      holdOf(account, room),
       [
         'data-key="class:work trees"',
         'data-key="between"',
         'data-key="uncounted"',
         'data-key="own"',
-        ">40 B <",
-        ">60 B<",
       ],
     ],
   ];
@@ -333,14 +337,14 @@ it("every part of the page the daemon's record feeds is drawn from it", () => {
     }
   }
   assert.match(
-    stamps(account, NOW),
-    STAMPS,
-    "the stamps should say when the daemon read the disk and when its classes were counted",
+    opened(HOLD),
+    MOMENTS,
+    "the hold should say when the daemon read the disk and when its classes were counted",
   );
-  assert.equal(
-    caveatOf(account),
-    "",
-    "a record whose budgets were read and whose classes are counted and named has no caveat",
+  assert.match(
+    caveatOf(account, NOW),
+    MISSED,
+    "a record whose budgets were read and whose classes are named says only how old its count is",
   );
 });
 

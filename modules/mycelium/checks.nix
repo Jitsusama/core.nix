@@ -366,6 +366,15 @@ let
     }
   );
   tellingStart = toString telling.systemd.user.services.tells-paid-machines.Service.ExecStart;
+  # A machine whose cells may sense the main branch of a repository it
+  # names.
+  refsReading = linux (
+    both
+    // {
+      senses.open = [ "refs/library" ];
+      readers.refs.repositories.library = "https://git.example/someone/library.git";
+    }
+  );
   bothLinux = bothOn.systemd.user.services;
   otherNode = toString bothLinux.mycelium-other.Service.ExecStart;
   otherApart = [
@@ -560,6 +569,247 @@ let
     flows:
     lib.any (check: !check.assertion && lib.hasInfix "jitsusama.mycelium.flows" check.message)
       (linux (both // { inherit flows; })).assertions;
+  # The check that the locked mycelium takes the words of the reader
+  # NAME runs as READER, its unit's ExecStart, as the check of the
+  # changes reader's words below says.
+  readersWordsTaken =
+    name: reader:
+    let
+      mycelium = lib.getExe (lockedFor pkgs.stdenv.hostPlatform.system);
+      words = lib.filter (word: word != "") (
+        lib.splitString " " (builtins.unsafeDiscardStringContext reader)
+      );
+      source = lib.elemAt words 1;
+      realms = lib.concatLists (
+        lib.imap0 (at: word: lib.optional (word == "--realm") (lib.elemAt words (at + 1))) words
+      );
+      asks = lib.concatMapStrings (
+        realm:
+        lib.concatMapStrings
+          (act: ''
+            ask ${
+              lib.escapeShellArgs [
+                "--realm"
+                realm
+                "receptors"
+                act
+                source
+              ]
+            }
+          '')
+          [
+            "wants"
+            "found"
+          ]
+        +
+          lib.concatMapStrings
+            (how: ''
+              reached ${how} ${
+                lib.escapeShellArgs [
+                  "--realm"
+                  realm
+                  "receptors"
+                  "wants"
+                  source
+                ]
+              }
+            '')
+            [
+              "quiet"
+              "hangs-up"
+            ]
+        + lib.concatMapStrings (state: ''
+          say ${state} ${
+            lib.escapeShellArgs [
+              "--realm"
+              realm
+              "receptors"
+              "say"
+              "slack"
+              "--state"
+              state
+              "--every"
+              "60"
+              "--pid"
+              "1"
+            ]
+          }
+          own ${state} ${
+            lib.escapeShellArgs [
+              "--realm"
+              realm
+              "receptors"
+              "say"
+              source
+              "--state"
+              state
+              "--every"
+              "60"
+              "--pid"
+              "1"
+            ]
+          }
+        '') standings
+      ) realms;
+      # How a reader may say it stands (sense-reader/src/stand.rs).
+      standings = [
+        "reading"
+        "quiet"
+        "failing"
+        "off"
+      ];
+      # A node that is reached and gives no answer: it listens at the
+      # socket it is given, says so by a file beside it, and takes each
+      # ask, then hangs up where told to and otherwise holds the asker
+      # without a word.
+      standIn = ./tests/a-node-that-gives-no-answer.py;
+    in
+    assert lib.assertMsg (realms != [ ]) "the ${name} reader names no realm: ${reader}";
+    # Kept in Nix because the locked mycelium and the reader's words come
+    # from this evaluation, and a script of its own would only be handed
+    # them back as words.
+    pkgs.runCommandLocal "mycelium-takes-the-${name}-reader-s-words" { } ''
+      # mycelium on the reader's words, in a home, state and runtime folder
+      # of its own, where no node listens.
+      run() {
+        rm -rf home state runtime
+        mkdir -p home state runtime
+        ended=0
+        HOME="$PWD/home" XDG_STATE_HOME="$PWD/state" XDG_RUNTIME_DIR="$PWD/runtime" \
+          timeout -k 10 60 ${mycelium} "$@" < /dev/null > said 2> told \
+          || ended=$?
+      }
+      # How the reader stands, said as the state $1: taken, it is in the
+      # receptor's file with every count at none.
+      say() {
+        state=$1
+        shift
+        run "$@"
+        if [ "$ended" != 0 ]; then
+          echo "mycelium ended $ended on how the reader says it stands:" "$@"
+          cat told
+          exit 1
+        fi
+        file=state/mycelium/receptors/slack.json
+        grep -q "\"state\":\"$state\"" "$file" \
+          && grep -q '"counts":{"hour":0,"today":0,"addressed":0}' "$file" || {
+          echo "mycelium took the reader's standing and didn't keep it as said, with no count:" "$@"
+          cat said told "$file"
+          exit 1
+        }
+      }
+      # How the reader stands, said as the state $1 of its own source:
+      # taken as the form is, or refused at once as a usage error with
+      # no receptor's file written.
+      own() {
+        state=$1
+        shift
+        run "$@"
+        file=state/mycelium/receptors/${source}.json
+        case $ended in
+          0)
+            grep -q "\"state\":\"$state\"" "$file" \
+              && grep -q '"counts":{"hour":0,"today":0,"addressed":0}' "$file" || {
+              echo "mycelium took the reader's own standing and didn't keep it as said:" "$@"
+              cat said told "$file"
+              exit 1
+            }
+            ;;
+          64)
+            if [ -e state/mycelium/receptors ]; then
+              echo "mycelium refused the reader's own standing and wrote of a receptor:" "$@"
+              ls state/mycelium/receptors
+              exit 1
+            fi
+            ;;
+          124 | 137) echo "mycelium hung on the reader's own standing:" "$@"; cat told; exit 1 ;;
+          *)
+            echo "mycelium ended $ended on the reader's own standing, neither taking it nor" \
+              "refusing it as a usage error:" "$@"
+            cat told
+            exit 1
+            ;;
+        esac
+      }
+      # One of the reader's asks of a node.
+      ask() {
+        run "$@"
+        case $ended in
+          1)
+            head -n 1 told | grep -q '^mycelium: no node answers at ' || {
+              echo "mycelium ended 1 on the reader's words, and not for want of a node:" "$@"
+              cat told
+              exit 1
+            }
+            ;;
+          0) echo "mycelium found a node where none runs:" "$@"; cat said told; exit 1 ;;
+          # timeout ends 124 on its TERM, and 137 once it kills a run that
+          # ignored that.
+          124 | 137) echo "mycelium hung, or was killed, on the reader's words:" "$@"; cat told; exit 1 ;;
+          *) echo "mycelium ended $ended on the reader's words:" "$@"; cat told; exit 1 ;;
+        esac
+      }
+      # One of the reader's asks of a node that is reached and gives no
+      # answer, the way $1 says: quiet, or hangs-up. Where the node's
+      # socket is, mycelium says itself, asked with none there.
+      reached() {
+        how=$1
+        shift
+        run "$@"
+        socket=$(head -n 1 told | sed -n 's/^mycelium: no node answers at \(.*\): [^:]*$/\1/p')
+        if [ -z "$socket" ]; then
+          echo "mycelium didn't say where its node's socket is:" "$@"
+          cat told
+          exit 1
+        fi
+        mkdir -p "$(dirname "$socket")"
+        ${lib.getExe pkgs.python3} ${standIn} "$socket" "$how" &
+        node=$!
+        waited=0
+        until [ -e "$socket.listening" ]; do
+          if [ "$waited" = 300 ] || ! kill -0 "$node" 2> /dev/null; then
+            echo "the stand-in node never listened at $socket"
+            exit 1
+          fi
+          waited=$((waited + 1))
+          sleep 0.1
+        done
+        ended=0
+        HOME="$PWD/home" XDG_STATE_HOME="$PWD/state" XDG_RUNTIME_DIR="$PWD/runtime" \
+          timeout -k 10 60 ${mycelium} "$@" < /dev/null > said 2> told \
+          || ended=$?
+        kill "$node"
+        wait "$node" 2> /dev/null || true
+        case $how in
+          quiet) gave="the node at [^ ]+ didn't answer within " ;;
+          *) gave="the node (at [^ ]+ )?hung up " ;;
+        esac
+        case $ended in
+          1)
+            head -n 1 told | grep -Eq "^mycelium: $gave" || {
+              echo "mycelium ended 1 on a node that $how, and not in the words round.rs" \
+                "reads as a node that gave no answer:" "$@"
+              cat told
+              exit 1
+            }
+            ;;
+          0)
+            echo "mycelium took a node that $how as one that answered:" "$@"
+            cat said told
+            exit 1
+            ;;
+          124 | 137) echo "mycelium hung on a node that $how:" "$@"; cat told; exit 1 ;;
+          *)
+            echo "mycelium ended $ended on a node that $how, where round.rs takes only 1" \
+              "as a node that gave no answer:" "$@"
+            cat told
+            exit 1
+            ;;
+        esac
+      }
+      ${asks}
+      touch $out
+    '';
 in
 # The Linux node's start script runs only on Linux: built for x86-64, it
 # can't run on a Mac, whose own realpath then misreads every case.
@@ -582,6 +832,42 @@ onLinux {
     pkgs.runCommandLocal "mycelium-tells-paid-reads-then-sends" { }
       ''
         bash ${./tests/tells-paid.sh} ${lib.head (lib.splitString " " tellingStart)}
+        touch "$out"
+      '';
+
+  # Each wanted branch is read with one ls-remote of its repository and
+  # said with its head, a branch the repository doesn't hold is left
+  # unsaid, and a read that fails says nothing and waits twice its last
+  # wait, asking nothing until it is over (readers/refs-git.sh). The script is
+  # held to each case in tests/refs-git.sh with a stand-in git, which
+  # the program the unit runs would put behind its own, so the script
+  # is run as it is kept. Then the program a machine's reader is told
+  # for its word, with the real git, reads a repository made here, at
+  # the path the machine named for it, as that branch's commit
+  # (tests/refs-reads-a-repository.sh).
+  mycelium-refs-git-reads-each-head =
+    let
+      # Read by a path from where the program runs, so the repository
+      # made in the build's own folder is the one the machine names.
+      running = linux (
+        both
+        // {
+          senses.open = [ "refs/library" ];
+          readers.refs.repositories.library = "library.git";
+        }
+      );
+    in
+    pkgs.runCommandLocal "mycelium-refs-git-reads-each-head"
+      {
+        nativeBuildInputs = [
+          pkgs.git
+          pkgs.jq
+        ];
+        reader = toString running.systemd.user.services.sense-reader-refs.Service.ExecStart;
+      }
+      ''
+        bash ${./tests/refs-git.sh} ${./readers/refs-git.sh}
+        bash ${./tests/refs-reads-a-repository.sh} "$reader"
         touch "$out"
       '';
 }
@@ -5623,7 +5909,7 @@ onLinux {
   # ends a round in flight before the off is said, and a switch that only
   # changes the unit keeps it standing, so a reader that stays is never
   # said off. That is what systemd and sd-switch do given those words,
-  # which nothing here runs (readers.nix says where each was read), so
+  # which nothing here runs (readers/default.nix says where each was read), so
   # the unit is held to what they rest on: no word of its own lets
   # another unit's stop or restart take it down, its stop is given at
   # least as long as saying the reader off can take, by the reader's own
@@ -5877,6 +6163,89 @@ onLinux {
         # A Mac runs no reader, so GitHub's program isn't named on one.
         && (mac sensing).jitsusama.mycelium.readers.changes.hosts."github.com".programs == [ forge ]
         && !((mac sensing).launchd.agents ? sense-reader-changes)
+      );
+
+  # A machine naming a repository says the `refs` source to its node, a
+  # unit for each word with `main` its one branch and the head its one
+  # field, and reads it with the changes reader's rounds while a cell
+  # may sense it; their timer begins each round on the second of the
+  # minute the machine's identity sets rather than on the minute's edge,
+  # so many machines reading one repository don't ask it at once. One
+  # naming none says and reads nothing, so no machine's units change
+  # until it names one.
+  mycelium-refs-reader-reads-the-heads-named =
+    holds "mycelium-refs-reader-reads-the-heads-named"
+      "A Linux machine naming a repository and opening it to its cells' senses doesn't say the refs source as a unit for each word with main its branch and a hex head, has no reader of its own state on a timer each minute at a second its identity sets, or one naming none says the source or has a reader, one opening none has a reader, a Mac has one, a word no table takes or a URL holding a password or token isn't refused, or an ssh user or a plain URL is, or a minute isn't the least between reads."
+      (
+        let
+          inherit (refsReading.systemd.user) services timers;
+          named = settings: linux (both // settings);
+          library.readers.refs.repositories.library = "https://git.example/someone/library.git";
+          hasReader =
+            home:
+            home.systemd.user.services ? sense-reader-refs
+            || home.systemd.user.services ? sense-reader-refs-stands
+            || (home.systemd.user.timers or { }) ? sense-reader-refs;
+          refusesWord =
+            word:
+            lib.any (
+              check:
+              !check.assertion
+              && lib.hasPrefix "jitsusama.mycelium.readers.refs.repositories names a word no table takes: ${word}. " check.message
+            ) (named { readers.refs.repositories.${word} = "https://git.example/a.git"; }).assertions;
+          refusesSecret =
+            url:
+            lib.any (
+              check:
+              !check.assertion
+              && lib.hasPrefix "jitsusama.mycelium.readers.refs.repositories gives a URL holding a password or token for library:" check.message
+            ) (named { readers.refs.repositories.library = url; }).assertions;
+          typeRefuses =
+            refs:
+            let
+              read = (named { readers.refs = refs; }).jitsusama.mycelium.readers.refs;
+            in
+            !(builtins.tryEval (builtins.deepSeq read read)).success;
+        in
+        refsReading.jitsusama.mycelium.senses.sources.refs.units == [
+          [
+            [ "library" ]
+            [ "main" ]
+          ]
+        ]
+        && refsReading.jitsusama.mycelium.senses.sources.refs.fields == { head = "hex"; }
+        && services.sense-reader-refs.Service.StateDirectory == "sense-reader/refs"
+        && lib.hasInfix "sense-reader-refs.json" (toString services.sense-reader-refs.Service.ExecStart)
+        && services ? sense-reader-refs-stands
+        &&
+          timers.sense-reader-refs.Timer == {
+            OnCalendar = "*:*:00";
+            RandomizedOffsetSec = "59s";
+            AccuracySec = "1s";
+          }
+        && lib.all (check: check.assertion) refsReading.assertions
+        # Naming none says nothing and reads nothing; naming one that no
+        # cell may sense says it and reads nothing.
+        && !(bothOn.jitsusama.mycelium.senses.sources ? refs)
+        && !hasReader bothOn
+        && (named library).jitsusama.mycelium.senses.sources ? refs
+        && !hasReader (named library)
+        && !(
+          (mac (both // library // { senses.open = [ "refs/library" ]; })).launchd.agents ? sense-reader-refs
+        )
+        && refusesWord "Library"
+        && lib.all refusesSecret [
+          "https://someone:secret@git.example/library.git"
+          "https://TOKEN@git.example/library.git"
+          "http://someone@git.example/library.git"
+          "ssh://git:secret@git.example/library.git"
+        ]
+        && !refusesSecret "ssh://git@git.example/library.git"
+        && !refusesSecret "git@git.example:library.git"
+        && !refusesSecret "https://git.example/someone/library.git"
+        && refusesWord "lib.rary"
+        && !refusesWord "library-2"
+        && typeRefuses { every = 59; }
       );
 
   # The owners a machine names for it are read through gh's own sign-in,
@@ -12484,243 +12853,17 @@ onLinux {
   # say it so of this one. Only the ask whose silence a round gives
   # time is run so; a node that doesn't take what was found ends a
   # round short whatever mycelium says of it.
-  mycelium-takes-the-changes-reader-s-words =
-    let
-      mycelium = lib.getExe (lockedFor pkgs.stdenv.hostPlatform.system);
-      words = lib.filter (word: word != "") (
-        lib.splitString " " (builtins.unsafeDiscardStringContext sensingReader)
-      );
-      source = lib.elemAt words 1;
-      realms = lib.concatLists (
-        lib.imap0 (at: word: lib.optional (word == "--realm") (lib.elemAt words (at + 1))) words
-      );
-      asks = lib.concatMapStrings (
-        realm:
-        lib.concatMapStrings
-          (act: ''
-            ask ${
-              lib.escapeShellArgs [
-                "--realm"
-                realm
-                "receptors"
-                act
-                source
-              ]
-            }
-          '')
-          [
-            "wants"
-            "found"
-          ]
-        +
-          lib.concatMapStrings
-            (how: ''
-              reached ${how} ${
-                lib.escapeShellArgs [
-                  "--realm"
-                  realm
-                  "receptors"
-                  "wants"
-                  source
-                ]
-              }
-            '')
-            [
-              "quiet"
-              "hangs-up"
-            ]
-        + lib.concatMapStrings (state: ''
-          say ${state} ${
-            lib.escapeShellArgs [
-              "--realm"
-              realm
-              "receptors"
-              "say"
-              "slack"
-              "--state"
-              state
-              "--every"
-              "60"
-              "--pid"
-              "1"
-            ]
-          }
-          own ${state} ${
-            lib.escapeShellArgs [
-              "--realm"
-              realm
-              "receptors"
-              "say"
-              source
-              "--state"
-              state
-              "--every"
-              "60"
-              "--pid"
-              "1"
-            ]
-          }
-        '') standings
-      ) realms;
-      # How a reader may say it stands (sense-reader/src/stand.rs).
-      standings = [
-        "reading"
-        "quiet"
-        "failing"
-        "off"
-      ];
-      # A node that is reached and gives no answer: it listens at the
-      # socket it is given, says so by a file beside it, and takes each
-      # ask, then hangs up where told to and otherwise holds the asker
-      # without a word.
-      standIn = ./tests/a-node-that-gives-no-answer.py;
-    in
-    assert lib.assertMsg (realms != [ ]) "the changes reader names no realm: ${sensingReader}";
-    # Kept in Nix because the locked mycelium and the reader's words come
-    # from this evaluation, and a script of its own would only be handed
-    # them back as words.
-    pkgs.runCommandLocal "mycelium-takes-the-changes-reader-s-words" { } ''
-      # mycelium on the reader's words, in a home, state and runtime folder
-      # of its own, where no node listens.
-      run() {
-        rm -rf home state runtime
-        mkdir -p home state runtime
-        ended=0
-        HOME="$PWD/home" XDG_STATE_HOME="$PWD/state" XDG_RUNTIME_DIR="$PWD/runtime" \
-          timeout -k 10 60 ${mycelium} "$@" < /dev/null > said 2> told \
-          || ended=$?
-      }
-      # How the reader stands, said as the state $1: taken, it is in the
-      # receptor's file with every count at none.
-      say() {
-        state=$1
-        shift
-        run "$@"
-        if [ "$ended" != 0 ]; then
-          echo "mycelium ended $ended on how the reader says it stands:" "$@"
-          cat told
-          exit 1
-        fi
-        file=state/mycelium/receptors/slack.json
-        grep -q "\"state\":\"$state\"" "$file" \
-          && grep -q '"counts":{"hour":0,"today":0,"addressed":0}' "$file" || {
-          echo "mycelium took the reader's standing and didn't keep it as said, with no count:" "$@"
-          cat said told "$file"
-          exit 1
-        }
-      }
-      # How the reader stands, said as the state $1 of its own source:
-      # taken as the form is, or refused at once as a usage error with
-      # no receptor's file written.
-      own() {
-        state=$1
-        shift
-        run "$@"
-        file=state/mycelium/receptors/${source}.json
-        case $ended in
-          0)
-            grep -q "\"state\":\"$state\"" "$file" \
-              && grep -q '"counts":{"hour":0,"today":0,"addressed":0}' "$file" || {
-              echo "mycelium took the reader's own standing and didn't keep it as said:" "$@"
-              cat said told "$file"
-              exit 1
-            }
-            ;;
-          64)
-            if [ -e state/mycelium/receptors ]; then
-              echo "mycelium refused the reader's own standing and wrote of a receptor:" "$@"
-              ls state/mycelium/receptors
-              exit 1
-            fi
-            ;;
-          124 | 137) echo "mycelium hung on the reader's own standing:" "$@"; cat told; exit 1 ;;
-          *)
-            echo "mycelium ended $ended on the reader's own standing, neither taking it nor" \
-              "refusing it as a usage error:" "$@"
-            cat told
-            exit 1
-            ;;
-        esac
-      }
-      # One of the reader's asks of a node.
-      ask() {
-        run "$@"
-        case $ended in
-          1)
-            head -n 1 told | grep -q '^mycelium: no node answers at ' || {
-              echo "mycelium ended 1 on the reader's words, and not for want of a node:" "$@"
-              cat told
-              exit 1
-            }
-            ;;
-          0) echo "mycelium found a node where none runs:" "$@"; cat said told; exit 1 ;;
-          # timeout ends 124 on its TERM, and 137 once it kills a run that
-          # ignored that.
-          124 | 137) echo "mycelium hung, or was killed, on the reader's words:" "$@"; cat told; exit 1 ;;
-          *) echo "mycelium ended $ended on the reader's words:" "$@"; cat told; exit 1 ;;
-        esac
-      }
-      # One of the reader's asks of a node that is reached and gives no
-      # answer, the way $1 says: quiet, or hangs-up. Where the node's
-      # socket is, mycelium says itself, asked with none there.
-      reached() {
-        how=$1
-        shift
-        run "$@"
-        socket=$(head -n 1 told | sed -n 's/^mycelium: no node answers at \(.*\): [^:]*$/\1/p')
-        if [ -z "$socket" ]; then
-          echo "mycelium didn't say where its node's socket is:" "$@"
-          cat told
-          exit 1
-        fi
-        mkdir -p "$(dirname "$socket")"
-        ${lib.getExe pkgs.python3} ${standIn} "$socket" "$how" &
-        node=$!
-        waited=0
-        until [ -e "$socket.listening" ]; do
-          if [ "$waited" = 300 ] || ! kill -0 "$node" 2> /dev/null; then
-            echo "the stand-in node never listened at $socket"
-            exit 1
-          fi
-          waited=$((waited + 1))
-          sleep 0.1
-        done
-        ended=0
-        HOME="$PWD/home" XDG_STATE_HOME="$PWD/state" XDG_RUNTIME_DIR="$PWD/runtime" \
-          timeout -k 10 60 ${mycelium} "$@" < /dev/null > said 2> told \
-          || ended=$?
-        kill "$node"
-        wait "$node" 2> /dev/null || true
-        case $how in
-          quiet) gave="the node at [^ ]+ didn't answer within " ;;
-          *) gave="the node (at [^ ]+ )?hung up " ;;
-        esac
-        case $ended in
-          1)
-            head -n 1 told | grep -Eq "^mycelium: $gave" || {
-              echo "mycelium ended 1 on a node that $how, and not in the words round.rs" \
-                "reads as a node that gave no answer:" "$@"
-              cat told
-              exit 1
-            }
-            ;;
-          0)
-            echo "mycelium took a node that $how as one that answered:" "$@"
-            cat said told
-            exit 1
-            ;;
-          124 | 137) echo "mycelium hung on a node that $how:" "$@"; cat told; exit 1 ;;
-          *)
-            echo "mycelium ended $ended on a node that $how, where round.rs takes only 1" \
-              "as a node that gave no answer:" "$@"
-            cat told
-            exit 1
-            ;;
-        esac
-      }
-      ${asks}
-      touch $out
-    '';
+  mycelium-takes-the-changes-reader-s-words = readersWordsTaken "changes" sensingReader;
+
+  # The refs reader asks in the same words of its own source, which a
+  # node knows only by the table a machine says. That the locked
+  # mycelium takes `refs` as a word is what this holds; what a node on
+  # an older table answers is mycelium's `receptors wants` to say, and
+  # it says no line for a word no unit opens with, so such a node's
+  # reader reads nothing until the node takes the table naming it.
+  mycelium-takes-the-refs-reader-s-words = readersWordsTaken "refs" (
+    toString refsReading.systemd.user.services.sense-reader-refs.Service.ExecStart
+  );
 
   # What a link key reaches here is what core names below: each ask a
   # linked machine may make, each kind of frame its link may carry and each

@@ -55,5 +55,7 @@
   kept by its own id with the instant its session said it as, his clock read nowhere, one
   no presence says as it stood any more let go, and a presence's look so kept is left out
   while said as it stood, where one said anew at another instant or under another id,
-  another session's, and any with none answered stay
+  another session's, and any with none answered stay; and a look its session raised
+  beside what it leads with is a look the same, said so, its session still among
+  those asking
 ''
