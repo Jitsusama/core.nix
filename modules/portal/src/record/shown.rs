@@ -9,8 +9,11 @@
 //! the screen parts as a cell's does (`outline`): what Joel typed
 //! stands on the sunken ground, each thing he sent a box of its own
 //! with a row of the ground above and below its words, as pi pads
-//! one. What was said in his place is a row each on that ground,
-//! muted, and what the model wrote stands on the plain ground.
+//! one. What was said in his place is a row each on the plain
+//! ground, muted, where what the model wrote stands: a session
+//! hears a hundred peers for each thing he says, and on his ground
+//! their rows buried the words he looks for. The sunken rows of a
+//! page are his alone.
 //!
 //! A tool it called is one row on the ground pi tints a call's box
 //! with, its name strong and bold as pi titles one, and one that
@@ -491,10 +494,10 @@ pub(super) fn row(
     out: &mut impl Write,
 ) -> io::Result<()> {
     let ground = match kind {
-        Kind::Person | Kind::Heard => Some(inks.sunken),
+        Kind::Person => Some(inks.sunken),
         Kind::Tool => Some(inks.called),
         Kind::Failed => Some(inks.refused),
-        Kind::Model | Kind::Compacted | Kind::Missing => None,
+        Kind::Model | Kind::Heard | Kind::Compacted | Kind::Missing => None,
     };
     let grounded = ground.is_some();
     let ink = match kind {
@@ -660,9 +663,7 @@ mod tests {
         let rows = [
             format!("{PAD}\u{1b}[48;5;8m Run the gate \u{1b}[K{END}{PAD}"),
             "\r\n".to_owned(),
-            "\u{1b}[48;5;8m\u{1b}[38;5;7m [Automated message, no human input: carry on] "
-                .to_owned(),
-            format!("\u{1b}[K{END}"),
+            format!("\u{1b}[38;5;7m [Automated message, no human input: carry on]{END}"),
             "\r\n".to_owned(),
             format!(" I'll run it.{END}{END} Then read it.{END}"),
             "\r\n".to_owned(),
@@ -716,7 +717,8 @@ mod tests {
             "\r\n".to_owned(),
             format!("{PAD}{}{PAD}", his("And say how it went")),
             "\r\n".to_owned(),
-            format!("\u{1b}[48;5;8m\u{1b}[38;5;7m [Automated message, no… \u{1b}[K{END}"),
+            // What was said in his place has none of his ground.
+            format!("\u{1b}[38;5;7m [Automated message, no…{END}"),
             "\r\n".to_owned(),
             "\u{1b}[48;5;22m\u{1b}[38;5;7m \u{1b}[1m\u{1b}[38;5;15mbash".to_owned(),
             format!("\u{1b}[38;5;7m\u{1b}[22m make the whole gate… \u{1b}[K{END}"),
