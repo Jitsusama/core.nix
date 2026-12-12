@@ -16512,6 +16512,7 @@ mod tests {
     use super::super::watch::HEARD_WITHIN;
     use rustix::io::Errno;
 
+    mod ended_unread;
     mod readme_refused;
     mod refused_once;
     mod watcher_asked;
