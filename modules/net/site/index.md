@@ -52,8 +52,8 @@ on it.
   in the first minute after a login, the house's place says so and why,
   over the line in. While the modem's pages don't answer, the line in
   says so, and opened, for how long and why. Any other source is named
-  at the foot with net's reason, and so is each of them while a name is
-  being found.
+  at the foot with net's reason, and so is each of them while the outline
+  is the devices a find matched.
 - **Now means read now.** While net is stopped or the sites' server can't
   be reached, the house stays as it last stood, the foot says since when,
   and no figure is said as now.
@@ -70,7 +70,10 @@ name, it takes net's id instead, and a link by id opens the device too,
 as the launcher's do. An address naming a device that isn't there now,
 as one that is off isn't, or a name two devices share, says so at the
 foot for as long as it is so, and opens nothing later unasked. In the
-minute before eero has been read, an address waits for the house.
+minute before eero has been read, no device is known to be there or not:
+the foot says nothing of the address, which waits for the house, or is
+let go at the reader's first key or press, so nothing opens under them
+later.
 
 ## Keys
 
