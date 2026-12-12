@@ -33,7 +33,7 @@ row of a call no source names, a case no test declares, and a count of
 | `machines` | `a_session_with_no_node_socket_reads_the_realm_through_its_worker_socket` | |
 | `node --guards _` | `a_node_started_to_guard_networks_says_them_at_its_socket_and_in_its_journal` | Said to whoever starts a node; the case starts one with the word three times and reads its networks answered. |
 | `node --take-key` | `a_node_given_its_flag_again_takes_mycelium_by_each_key_and_says_which` | |
-| `places` | `a_sprout_into_a_place_nothing_names_says_the_call_that_lists_them_and_it_does` | Said by the command to the person, of a place nothing here names; run as that person, naming no socket, which a stand-in at the realm's answers. |
+| `places` | `a_sprout_into_a_place_nothing_names_says_the_call_that_lists_them_and_it_does` | Said by the command to the person, of a place nothing names on their machine; the case runs it as that person, naming no socket, and a stand-in at the realm's own socket answers it. |
 | `sessions` | `a_session_with_no_node_socket_reads_the_realm_through_its_worker_socket` | |
 | `share _` | unrun G2E0EI | No case runs a plain share that lifts a person's stop. |
 | `share _ --to _ --wait` | `a_share_takes_the_writing_back_only_when_asked_by_name` | |
