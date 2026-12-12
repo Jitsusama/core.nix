@@ -170,13 +170,13 @@ fn a_record_standing_unlisted_that_gives_no_id_leaves_its_pause_owed_on_this_mac
         mycelium: None,
         ..plan()
     };
-    // With no id, and as what is no record's fields at all: each is
-    // its file's stop to a listing, which finds no resume in it.
+    // With no id, and with one that is no string: each is its file's
+    // stop to a listing, which finds no resume in it. What is no
+    // record's fields at all is no stop's, as one torn is, listed or
+    // not (`unlisted.rs`).
     let ways: [(&str, Spoils); 2] = [
         ("owed-no-id-alone", nameless),
-        ("owed-no-fields-alone", |state| {
-            fs::write(state.join(RECORD), "[]").expect("a record of no fields");
-        }),
+        ("owed-numbered-alone", numbered),
     ];
     for (name, spoil) in ways {
         let (state, mut here) = (scratch(name), machine());
