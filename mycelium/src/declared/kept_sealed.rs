@@ -57,18 +57,16 @@ fn sealed_of<'kept, F>(
     keeper: &'kept mut Keeper<Raw>,
     file: &Path,
     declarers: &[u32],
-    _reads: F,
-    _within: Duration,
+    reads: F,
+    within: Duration,
     now: Instant,
 ) -> Result<&'kept Raw, String>
 where
     F: Fn(&Path) -> Raw + Clone + Send + 'static,
 {
-    // As its readers did before this seam: the seal is walked by the
-    // thread that asks, and the file is waited on however long it
-    // takes.
-    super::sealed(file, declarers)?;
-    asked(keeper, file, Raw::of, Duration::MAX, now).ok_or_else(|| UNANSWERED.to_owned())
+    let raw = asked(keeper, file, reads, within, now).ok_or(UNANSWERED)?;
+    raw.sealed(declarers)?;
+    Ok(raw)
 }
 
 #[cfg(test)]

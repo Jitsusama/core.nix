@@ -194,7 +194,14 @@ pub fn asked(file: &Path, name: &str, declarers: &[u32], machine: &str) -> Resul
 /// ([`TELLS`]). A file that has given the node no answer yet is mended by
 /// its disk answering, and any other by the configuration that lays it.
 fn untaken(file: &Path, why: &str, machine: &str) -> String {
-    let mends = format!("{machine}'s configuration, which lays that file");
+    let mends = if why == crate::declared::UNANSWERED {
+        format!(
+            "the disk that file lies on answering {machine}'s node, which has read nothing \
+             of it since it started"
+        )
+    } else {
+        format!("{machine}'s configuration, which lays that file")
+    };
     format!(
         "what {} declares can't name an act: {why}. What mends it is {mends}, and that is \
          for whoever keeps {machine} to bring about. No ask runs an act there until then: \

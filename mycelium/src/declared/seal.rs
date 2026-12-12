@@ -1,7 +1,8 @@
 //! Whether a file is sealed: whether no account but those trusted to
 //! declare it can change what its path names. The path's walk, which
 //! waits on a disk, hands each entry it passes to its judge, which
-//! doesn't.
+//! doesn't, so a walk made once on a thread that may be given up on
+//! is kept and judged for whoever asks of it after.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -48,6 +49,18 @@ impl Step {
         !self.link && self.mode & 0o022 != 0 && !sticky
     }
 
+    /// Whether it lets no other than its owner write it, saying so
+    /// where it does.
+    fn closed(&self) -> Result<(), String> {
+        if self.open() {
+            return Err(format!(
+                "{} may be written by others than its owner",
+                self.entry.display()
+            ));
+        }
+        Ok(())
+    }
+
     /// Whether it belongs to one of `declarers` and lets no other
     /// write it.
     fn trusted(&self, declarers: &[u32]) -> Result<(), String> {
@@ -58,13 +71,43 @@ impl Step {
                 self.uid
             ));
         }
-        if self.open() {
-            return Err(format!(
-                "{} may be written by others than its owner",
-                self.entry.display()
-            ));
-        }
-        Ok(())
+        self.closed()
+    }
+}
+
+/// One walk of a file's path, kept so it is judged without its disk.
+pub(super) struct Walk {
+    /// Each entry it passed that is asked who may change it, in the
+    /// walk's order.
+    steps: Vec<Step>,
+    /// Why it ended before the path did, where it did: at an entry
+    /// it couldn't look at, or at one others than its owner may
+    /// write, which is the last of `steps` and refuses there first.
+    ended: Option<String>,
+}
+
+impl Walk {
+    /// Walks `file`'s path as [`sealed`] does, for no accounts yet. It
+    /// ends at an entry others than its owner may write, which seals
+    /// nothing for anyone; past one that only some accounts would
+    /// trust it goes on, looking at what the path names and reading
+    /// no file.
+    pub(super) fn of(file: &Path) -> Self {
+        let mut steps = Vec::new();
+        let ended = walked(file, |step| {
+            let closed = step.closed();
+            steps.push(step);
+            closed
+        })
+        .err();
+        Self { steps, ended }
+    }
+
+    /// Whether no account but `declarers` could change what the file
+    /// named as it was walked, as [`sealed`] says it.
+    pub(super) fn sealed(&self, declarers: &[u32]) -> Result<(), String> {
+        (self.steps.iter()).try_for_each(|step| step.trusted(declarers))?;
+        self.ended.clone().map_or(Ok(()), Err)
     }
 }
 

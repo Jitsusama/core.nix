@@ -30,7 +30,7 @@ mod seal;
 
 pub use keeper::kept;
 use kept_sealed::kept_sealed;
-pub(crate) use kept_sealed::text_sealed;
+pub(crate) use kept_sealed::{UNANSWERED, text_sealed};
 pub(crate) use seal::{sealed, trusted};
 
 /// Whether a machine is kept: never software's to drain or stop. Said
@@ -1413,7 +1413,8 @@ const SHARED_TREE: &str = "--shared-tree";
 ///
 /// # Errors
 ///
-/// When the file isn't sealed so, declares no words for `kind`, names a
+/// When the file isn't sealed so or has given this process no answer
+/// yet ([`UNANSWERED`]), declares no words for `kind`, names a
 /// program outside the store, doesn't end with `--`, or says
 /// `--shared-tree`.
 pub fn launcher(file: &Path, kind: Kind, declarers: &[u32]) -> Result<Vec<String>, String> {
