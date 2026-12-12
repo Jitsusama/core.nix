@@ -126,17 +126,23 @@ or launchd, and [`home.nix`][2] the account's.
   `sized_unkept` on its `survey` line in the journal, none said as 0,
   each entry whose stamp moved between the survey kept and the
   beginning of that guard's last: a part of what the wait costs, which
-  leaves out a size walked again for its age and takes in what a
-  survey a stop cut short never reached. A file of
+  leaves out a size walked again for its age and takes in what that
+  guard never sized, a build in use then, scratch too young to offer
+  or what a survey a stop cut short never reached. A file of
   another version, or one that can't be read, starts it empty. A size
   walked more than six hours ago is walked again, oldest first, a tenth
   of the record or a minute of walking per survey at most, which is what
   counts a change deeper than the stamp reads. The last whole survey,
   which only `disk-guard plan` reads, is kept where it lasts until the
   next boot and takes no write to the disk, in the folder under `/run`
-  each guard keeps its status in, and beside the memory on a Mac, which
-  has none, or where that folder refuses the write. An account's lasts
-  while the account has a session or lingers.
+  an account's guard keeps its status in, and beside the memory on a
+  Mac, which has none, or where that folder refuses the write: the
+  guard says so once while it stands, the one the folder took before
+  goes, and no write that fails leaves a part of itself behind. What a
+  writer killed mid-write left is cleared as a guard starts. An
+  account's lasts while the account has a session or lingers. The
+  machine's guard keeps none, since no plan reads it, and clears those
+  a guard before it kept beside its memory and its status.
   A plan reads the later of that and one beside the memory, as a guard
   from before leaves after a rollback, and surveys for itself where
   neither is there, as after a boot. A guard whose `--state` is named by

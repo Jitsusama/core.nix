@@ -45,14 +45,13 @@ pub(super) fn daemon(
 ) -> Result<(), Failure> {
     // Before any thread starts, so every thread blocks them too.
     let mut wait = stopping(STOPS).map_err(failed)?;
-    let (default_config, default_state, name) = match scope {
-        Scope::User => (&env.config, &env.state, "user"),
-        Scope::System => (&env.system_config, &env.system_state, "system"),
+    let (default_config, name) = match scope {
+        Scope::User => (&env.config, "user"),
+        Scope::System => (&env.system_config, "system"),
     };
     let config_path = config.unwrap_or_else(|| default_config.clone());
     let config = config_of(&config_path, scope, name)?;
-    let boot = env.boot_of(scope, state.as_deref());
-    let state = state.unwrap_or_else(|| default_state.clone());
+    let (state, boot) = env.kept_by(scope, state);
     make_state(&state, scope).map_err(|error| {
         Failure::new(
             Exit::Failed,
@@ -110,6 +109,18 @@ pub(super) fn daemon(
     // Written before the first survey, so nothing the configuration keeps
     // is ever offered, and under the daemon's hold on its state.
     crate::keeps::declare(&places.state, &config.keep, super::wall()).map_err(failed)?;
+    // What a guard killed part way through a write left is nobody's now.
+    for folder in std::iter::once(&places.state).chain(&places.boot) {
+        crate::state::forget_part_written(folder);
+    }
+    if scope == Scope::System {
+        // The machine's guard keeps no survey, which no plan reads, so
+        // what a guard before it kept goes: from beside its memory, and
+        // from beside its status, where one was kept for the boot and
+        // held in memory until the next.
+        let beside_status = places.status.as_deref().and_then(Path::parent);
+        crate::surveyed::forget(std::iter::once(places.state.as_path()).chain(beside_status));
+    }
     let mut guard = Guard::new(config, &places).map_err(failed)?;
     guard.beat_always().map_err(failed)?;
     // A stop waits, blocked, until a step ends, and a survey's walks once
