@@ -23,7 +23,7 @@ use std::time::Instant;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::{Does, Mode, Modes, Pressed, Seek, caret, parts};
+use super::{Does, Mode, Modes, Move, Pressed, Seek, Step, caret, parts};
 
 /// What a command does once it's run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -155,6 +155,24 @@ pub(super) const IN: &str = "++in=";
 fn numbered(after: &str) -> Option<u32> {
     let digits = !after.is_empty() && after.bytes().all(|byte| byte.is_ascii_digit());
     after.parse().ok().filter(|_| digits)
+}
+
+/// Where a line that is a number alone, or `$` alone, goes: to the
+/// line of that number or to the last, as `:7` and `:$` do in his
+/// editor, which is where a count before `G`, and `G` alone, go;
+/// and over a list to its row, as those keys do there. Nought is
+/// the first, as his editor takes it, and a number past any there
+/// could be is one past the last, which is the last.
+fn lined(line: &str, over: bool) -> Option<Does> {
+    let digits = !line.is_empty() && line.bytes().all(|byte| byte.is_ascii_digit());
+    let number = digits.then(|| line.parse().unwrap_or(u32::MAX).max(1));
+    match (number, over) {
+        (Some(number), true) => Some(Does::Choose(Step::Row(number))),
+        (Some(number), false) => Some(Does::Scroll(Move::Line(number))),
+        (None, true) if line == "$" => Some(Does::Choose(Step::By(i32::MAX))),
+        (None, false) if line == "$" => Some(Does::Scroll(Move::Bottom)),
+        (None, _) => None,
+    }
 }
 
 /// The zone the words of new work open with, where they do: two
@@ -588,6 +606,9 @@ impl Modes {
         // Held, it would wipe what's said next and give the cell the
         // keys, or open the cell chosen in the list.
         self.asked = Some((KeyCode::Enter, now, Pressed::Once));
+        if let Some(goes) = lined(line, over) {
+            return vec![goes];
+        }
         match runs {
             _ if line.is_empty() => vec![],
             None => {
@@ -1019,6 +1040,54 @@ mod tests {
             pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
             assert_eq!(ran(&mut modes, line), [floats], ":{line} over a list");
             assert_eq!(modes.mode, Mode::Listed(String::new()), ":{line}");
+        }
+    }
+
+    /// Neovim's own word on a line that is a number alone, or `$`
+    /// alone: a line is the keys typed, the keys of Normal that
+    /// leave its cursor on the same line and column from the same
+    /// place, and `same`, read from Neovim 0.12.6 with no
+    /// configuration over thirty lines, one of them shorter.
+    const LINED: &str = include_str!("lined.neovim.txt");
+
+    #[test]
+    fn a_number_alone_goes_to_its_line_as_a_count_before_g_does_and_a_dollar_to_the_last() {
+        for said in LINED.lines() {
+            let mut parts = said.split('\t');
+            let (typed, keys) = (parts.next(), parts.next());
+            assert_eq!(parts.next(), Some("same"), "{said}");
+            let line = typed.and_then(|typed| typed.strip_prefix(':')?.strip_suffix("<CR>"));
+            let line = line.expect("a line and Return").replace("<Space>", " ");
+            let keys = keys.expect("keys").chars().filter(|key| *key != ' ');
+            let keys: Vec<_> = keys.map(letter).collect();
+            let by_keys = pressed(&mut normal(), &keys);
+            assert_eq!(by_keys.len(), 1, "what {said} does by its keys");
+            assert_eq!(ran(&mut normal(), &line), by_keys, "what :{line} does");
+            // Over a list it is the row of that number, as it is by
+            // those keys there, and the list stays.
+            let mut modes = listing();
+            let by_keys = pressed(&mut listing(), &keys);
+            assert_eq!(
+                ran(&mut modes, &line),
+                by_keys,
+                "what :{line} does over a list"
+            );
+            assert_eq!(modes.mode, Mode::Listed(String::new()), ":{line}");
+        }
+        assert_eq!(LINED.lines().count(), 11, "the lines read");
+        // A number longer than any line's is the last, and a line
+        // that is more than a number is no command still.
+        let last = [Does::Scroll(Move::Line(u32::MAX))];
+        assert_eq!(
+            ran(&mut normal(), "99999999999"),
+            last,
+            "what :99999999999 does"
+        );
+        for line in ["7x", "+3"] {
+            let mut modes = normal();
+            assert_eq!(ran(&mut modes, line), [], "what :{line} does");
+            let unknown = format!("E492: Not an editor command: {line}");
+            assert_eq!(noted(&modes), [unknown.as_str()], "what :{line} says");
         }
     }
 
