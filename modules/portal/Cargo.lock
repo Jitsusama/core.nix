@@ -349,6 +349,7 @@ name = "portal"
 version = "0.1.0"
 dependencies = [
  "alacritty_terminal",
+ "base64",
  "crossterm",
  "daemon-serve",
  "libc",
