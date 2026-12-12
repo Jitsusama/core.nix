@@ -2,7 +2,8 @@
   the code page, served by the local sites' server beside a stand-in repos daemon and node, reads
   live in headless Chromium: its outline drawn, a row for each active repository and one for
   those at rest, a repository in leaf once a tree is written and one going, each row opened in
-  place under itself by a press or a key and stepped out of a level at a time, a row the find
+  place under itself by a press or a key and stepped out of a level at a time, minus letting go
+  of a name and then going up to the sites' home by the way home that says its key, a row the find
   hides among them, one pressed again as it folds away open again whole, and so one two levels
   down pressed again as it and the row holding it fold away, each press read to have landed
   mid-fold, one way down open at a time, the address following what is open and a reload or a
