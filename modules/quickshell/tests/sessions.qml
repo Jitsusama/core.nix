@@ -814,12 +814,28 @@ ShellRoot {
             heldBack?.mark === kept?.mark && heldBack?.known === kept?.known
                 && !("whole" in (heldBack ?? { whole: "" })),
             JSON.stringify(heldBack));
+        // One kept with no sum under the name it stands under, as
+        // before the daemon served sums, takes the sum its record
+        // says once it says one (WantsLeft.js's summedBy). Driven
+        // here through the records as they move, the one road by
+        // which it is taken: held by the cases of that file alone,
+        // nothing showed the shell kept what was taken (a council,
+        // 2026-12-12).
+        Sessions.wantsLeave({ OUTRCH: { known: kept?.known, kind: "approval", visited: false,
+            at: putAt, mark: kept?.mark, whole: kept?.whole } });
+        retold(Object.assign({}, served, { sum: "" }));
+        const unsummed = Sessions.wantsLeft.OUTRCH?.sum;
+        retold(served);
+        expect("an ask kept with no sum takes none while the daemon serves the ask under "
+            + "its name none, and the daemon's sum of it once it serves one, kept as taken",
+            unsummed === undefined && Sessions.wantsLeft.OUTRCH?.sum === kept?.sum,
+            JSON.stringify([unsummed, Sessions.wantsLeft.OUTRCH]));
         // What he put off was an earlier ask of the kind, marked as given:
         // the one standing is that ask raised anew, another, or unknown.
         const earlier = mark => ({ OUTRCH: Object.assign({ known: "OUTRCH approval-0",
             kind: "approval", visited: false, at: putAt }, mark === null ? {} : { mark: mark }) });
         const stands = () => [Sessions.putOff.OUTRCH === true, "OUTRCH" in Sessions.rings,
-            Object.keys(Sessions.hushed)];
+            Object.keys(Sessions.hushed), Object.keys(Sessions.wantsAgain)];
         const heard = [kept?.mark ?? "", "0123456789abcdef", "", null].map(mark => {
             Sessions.wantsLeave(earlier(mark));
             return stands();
@@ -835,6 +851,9 @@ ShellRoot {
         // asked for, so asked for here it would be asked a third time
         // by its own name, which forgetting reads. Before that one it
         // could not be told from one shown (a council, 2026-12-12).
+        // Each row says the names asked for as it stands, so held is
+        // told from shown in place, wherever its row sits (a later
+        // council, the same day).
         const summed = kept?.sum ?? "";
         for (const [whole, sum] of [[kept?.whole ?? "", summed], ["0123456789abcdef", null],
             [kept?.whole ?? "", null], [kept?.whole ?? "", "0123456789abcdef"]]) {
@@ -856,16 +875,19 @@ ShellRoot {
         Sessions.wantsLeave({});
         expect("an ask raised anew as it was stays put off and rings for nothing; one that says "
             + "or offers other things, or follows one that offered none, rings and is put off "
-            + "no more; after one kept before marks were it stays put off; so it does after "
-            + "one kept with what it asked in whole, with the daemon's sum of it or none, "
-            + "and is put off no more after one that asked another thing in whole or that "
-            + "the daemon summed otherwise; and one that stood before the shell began is "
-            + "put off as any is",
+            + "no more; after one kept before marks were it stays put off, each asked for by "
+            + "no name; after one kept with what it asked in whole and the daemon's sum of "
+            + "it, it stays put off and is asked for by its name; it is put off no more "
+            + "after one that asked another thing in whole; after one kept with its whole "
+            + "and no sum it stays put off, asked for by no name; it is put off no more "
+            + "after one the daemon summed otherwise; and one that stood before the shell "
+            + "began is put off as any is",
             JSON.stringify(heard) === JSON.stringify([
-                [true, false, ["OUTRCH approval-1"]], [false, true, []], [false, true, []],
-                [true, false, ["OUTRCH approval-1"]], [true, false, ["OUTRCH approval-1"]],
-                [false, true, []], [true, false, ["OUTRCH approval-1"]], [false, true, []],
-                [true, false, ["STOOD9 question-0"]]]),
+                [true, false, ["OUTRCH approval-1"], []], [false, true, [], []],
+                [false, true, [], []], [true, false, ["OUTRCH approval-1"], []],
+                [true, false, ["OUTRCH approval-1"], ["OUTRCH approval-1"]],
+                [false, true, [], []], [true, false, ["OUTRCH approval-1"], []],
+                [false, true, [], []], [true, false, ["STOOD9 question-0"]]]),
             JSON.stringify(heard));
     }
 
@@ -2575,7 +2597,8 @@ ShellRoot {
             // and no eighth, then by its own again as its session came
             // back to it; and none that was only held
             // to be one (LIVE01's question twice, OUTRCH's look after
-            // an entry with no whole, STOOD9's question); then the
+            // an entry with no whole and after one with its whole and
+            // no sum, STOOD9's question); then the
             // question asked again as the daemon's records moved, and
             // no second for their moving twice.
             const byItself = one => one.split(" ")[0] === one.split(" ")[1];
