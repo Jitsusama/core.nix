@@ -390,10 +390,7 @@ pub(in crate::link) fn next_waiting(
 /// The frame at `at` in `queued`, taken; where it is facts, the newest
 /// waiting before the next share or handover in its place, the older
 /// left out ([`next_waiting`]).
-pub(in crate::link) fn taken_at(
-    queued: &mut VecDeque<io::Result<Frame>>,
-    at: usize,
-) -> Option<io::Result<Frame>> {
+fn taken_at(queued: &mut VecDeque<io::Result<Frame>>, at: usize) -> Option<io::Result<Frame>> {
     let next = queued.remove(at)?;
     if !matches!(next, Ok(Frame::Machine(_))) {
         return Some(next);

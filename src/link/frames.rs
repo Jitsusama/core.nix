@@ -6,4 +6,4 @@ pub(in crate::link) mod lines;
 pub(in crate::link) mod queued;
 pub(in crate::link) mod turns;
 pub(in crate::link) mod unread;
-pub(in crate::link) mod with_copies;
+mod with_copies;

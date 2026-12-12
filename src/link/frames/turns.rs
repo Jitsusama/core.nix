@@ -23,7 +23,7 @@ use crate::wire::Ran;
 /// holds, as often as those move. Every frame is named, and each
 /// kind of what a run or a lend brings, so one added later is
 /// weighed here.
-pub(in crate::link) fn awaited(frame: &Frame) -> bool {
+pub(super) fn awaited(frame: &Frame) -> bool {
     match frame {
         Frame::Ran { ran, .. } => match ran {
             Ran::Exited(_) | Ran::Failed(_) => true,
@@ -76,13 +76,13 @@ pub(in crate::link) fn awaited(frame: &Frame) -> bool {
 }
 
 /// Whether `frame` is a share, which a frame heard ahead passes.
-pub(in crate::link) const fn shares(frame: &Frame) -> bool {
+pub(super) const fn shares(frame: &Frame) -> bool {
     matches!(frame, Frame::Share(_))
 }
 
 /// Whether `frame` is a share or facts, which a frame heard ahead
 /// passes once the other end has said its machine.
-pub(in crate::link) const fn shares_and_facts(frame: &Frame) -> bool {
+pub(super) const fn shares_and_facts(frame: &Frame) -> bool {
     matches!(frame, Frame::Share(_) | Frame::Machine(_))
 }
 
@@ -218,7 +218,7 @@ pub(in crate::link) const fn heard_ahead(frame: &Frame) -> bool {
 /// it is left as it was, its case not weighed.
 ///
 /// [`hands`]: crate::link::hands
-pub(in crate::link) const fn passes_a_run(frame: &Frame) -> bool {
+pub(super) const fn passes_a_run(frame: &Frame) -> bool {
     jumps_shares(frame)
         || matches!(
             frame,
@@ -235,7 +235,7 @@ pub(in crate::link) const fn passes_a_run(frame: &Frame) -> bool {
 /// stops the run said right behind it, and until this was looked past
 /// every steer typed after that waited for the shares again (our
 /// council on #963).
-pub(in crate::link) const fn stands_with_a_run(frame: &Frame) -> bool {
+pub(super) const fn stands_with_a_run(frame: &Frame) -> bool {
     matches!(
         frame,
         Frame::Run { .. } | Frame::Unrun { .. } | Frame::Unlend { .. }
