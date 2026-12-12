@@ -284,7 +284,7 @@ function nextNeeding(): void {
 function way(key: string): void {
   if (outlined()) {
     outlining.walk.way(key);
-  } else {
+  } else if (!hung.hidden) {
     hung.querySelector<HTMLAnchorElement>(`.ways a[data-way="${key}"]`)?.click();
   }
 }
