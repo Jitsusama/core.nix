@@ -230,6 +230,7 @@ fn a_head_passes_on_its_own_logs_end_whatever_end_the_folder_keeps() {
     for (case, folders) in [("another", Some("rc=1\n")), ("none", None)] {
         let folder = folder(&format!("folders-end-{case}"));
         keep(&folder, &left("rc=0", &line(HEAD, "none")));
+        let shown = folder.display().to_string();
         if let Some(end) = folders {
             // What a later run of another head, ended 1, leaves in the
             // folder this head's run passed in.
@@ -241,11 +242,14 @@ fn a_head_passes_on_its_own_logs_end_whatever_end_the_folder_keeps() {
             Some(&folder),
             &no_copies,
         );
-        assert!(
-            said.as_ref()
-                .is_ok_and(|told| told.as_ref().is_some_and(|told| told.contains("passed at"))),
-            "a head whose own log ended 0 was refused where the folder's rc.txt held \
-             {folders:?}: {said:?}"
+        assert_eq!(
+            said,
+            Ok(Some(format!(
+                "the writers' gate passed at 19d3faf73563 ({shown}); its log doesn't say \
+                 which copy of the gate ran, so that it was main's is its writer's word"
+            ))),
+            "a head whose own log ended 0 wasn't told as passed where the folder's rc.txt \
+             held {folders:?}"
         );
         let _ = fs::remove_dir_all(&folder);
     }
@@ -300,11 +304,40 @@ fn a_folder_named_that_holds_no_pass_is_refused_with_what_is_wrong_in_it() {
     assert!(
         said.contains(&format!(
             "and the folder WRITERS_GATE_OUT names, {shown}, is no pass of it: it holds \
-             no gate-19d3faf7.log; run main's copy"
+             no gate-19d3faf7.log; the folder is there, and its rc.txt says no run's \
+             end; run main's copy"
         )),
         "an empty folder's refusal didn't name the folder and what it lacks: {said}"
     );
     let _ = fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_folder_with_no_log_of_the_heads_is_told_from_one_that_is_not_there() {
+    let folder = folder("no-log");
+    let files = change(&["mycelium/Cargo.toml"]);
+    // What a run of another head that ended 1 leaves beside no log of
+    // this head's.
+    fs::write(folder.join("rc.txt"), "rc=1\n").expect("the folder's end wasn't written");
+    let ended = judged(HEAD, &files, Some(&folder), &no_copies)
+        .expect_err("a folder with no log of the head's read as a pass");
+    assert!(
+        ended.contains(
+            "is no pass of it: it holds no gate-19d3faf7.log; the last run into that \
+             folder, whichever head's it was, ended rc=1; run main's copy"
+        ),
+        "a folder whose last run ended 1 wasn't told so beside the log it lacks: {ended}"
+    );
+    fs::remove_dir_all(&folder).expect("the case's folder wasn't removed");
+    let gone = judged(HEAD, &files, Some(&folder), &no_copies)
+        .expect_err("a folder that isn't there read as a pass");
+    assert!(
+        gone.contains(
+            "is no pass of it: it holds no gate-19d3faf7.log, and no folder is there; run \
+             main's copy"
+        ),
+        "a folder that isn't there wasn't told apart from one with no log: {gone}"
+    );
 }
 
 #[test]

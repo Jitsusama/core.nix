@@ -15,7 +15,9 @@
 //! whose last `rc=N` is that run's own end. A pass is held to all of
 //! it, and to nothing of the `rc.txt` beside it, which is the
 //! folder's last run's whatever its head. The gate writes a log only
-//! on a pass and clears what an earlier run left as it begins.
+//! on a pass and clears what an earlier run left as it begins, so a
+//! run that failed leaves no log: what `rc.txt` says is then told
+//! beside the refusal, as the folder's last run's end.
 //!
 //! Three things differ. The folder is not carried: it lies where the
 //! run named it, and `ready` is asked on the room that ran the gate.
@@ -51,7 +53,7 @@
 //! at checkout, and lands only by an owner's hand.
 //!
 //! Nothing signs the folder. It keeps a writer from forgetting the
-//! gate, not from writing the two files by hand.
+//! gate, not from writing the log by hand.
 
 use std::ffi::OsStr;
 use std::path::Path;
@@ -201,9 +203,9 @@ fn refusal(commit: &str, moved: &str, why: &str) -> String {
          on a cloud room, in a tree of this repository at the head with the harness's \
          packages installed in its harness folder (`pnpm install --frozen-lockfile` \
          there), run main's copy of the gate from that folder, `cd harness && \
-         {FOLDER}=FOLDER bash MAINTREE/{PROGRAM} {commit}`, MAINTREE a tree of this \
-         repository at origin's main and FOLDER a whole path that is this head's \
-         alone, and ask again on that same room as `{FOLDER}=FOLDER \
+         {FOLDER}=FOLDER bash MAINTREE/{PROGRAM} {commit}`, MAINTREE the whole path of \
+         a tree of this repository at origin's main and FOLDER a whole path that is \
+         this head's alone, and ask again on that same room as `{FOLDER}=FOLDER \
          merge-net ready {commit}`: the folder is read where it lies, and nothing is \
          carried",
         short(commit),
@@ -245,7 +247,8 @@ pub fn judged(
         ));
     };
     let shown = super::plainly(&folder.display().to_string());
-    match passed(commit, &left_in(folder, commit), stands) {
+    let left = left_in(folder, commit);
+    match passed(commit, &left, stands) {
         Ok(()) => Ok(Some(format!(
             "the harness's gate passed at {}, over a base whose {JUDGED}/ is main's still \
              ({shown}); that main's copy of the gate ran is its writer's word",
@@ -254,7 +257,10 @@ pub fn judged(
         Err(wrong) => Err(refusal(
             commit,
             moved,
-            &format!("the folder {FOLDER} names, {shown}, is no pass of it: {wrong}"),
+            &format!(
+                "the folder {FOLDER} names, {shown}, is no pass of it: {wrong}{}",
+                super::writers::without(folder, &left)
+            ),
         )),
     }
 }

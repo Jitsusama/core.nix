@@ -102,8 +102,10 @@ well: main's copy of `mycelium/scripts/writers-gate.sh`, run at the head
 with no tip on a machine lent for builds. `ready` reads the folder that run
 left, carried back to where it is asked and named there by
 `WRITERS_GATE_OUT`: its log naming the head whole with no tip laid over it
-and closed by `rc=0`. It reads nothing of the `rc.txt` beside the log, which
-is the folder's last run's, whatever its head. With the word
+and closed by `rc=0`. It judges by nothing of the `rc.txt` beside the log,
+which is the folder's last run's, whatever its head; where the folder holds
+no log of the head's, the refusal says whether the folder is there and how
+its last run ended. With the word
 unset, or naming a folder whose run was another head's, had a tip or didn't
 end 0, it refuses and says how to ask again. It reads no folder by default,
 since the gate's own default would be met only by a gate run beside a

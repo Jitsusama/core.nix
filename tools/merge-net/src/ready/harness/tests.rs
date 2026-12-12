@@ -304,8 +304,8 @@ fn a_head_with_no_folder_named_is_told_how_a_pass_is_made_and_read() {
         "`pnpm install --frozen-lockfile` there",
         "run main's copy of the gate from that folder, `cd harness && \
          HARNESS_GATE_OUT=FOLDER bash MAINTREE/harness/scripts/merge-gate.sh \
-         19d3faf735635eaed94dbe97c44b0450d4a92668`, MAINTREE a tree of this repository \
-         at origin's main",
+         19d3faf735635eaed94dbe97c44b0450d4a92668`, MAINTREE the whole path of a tree \
+         of this repository at origin's main",
         "ask again on that same room as `HARNESS_GATE_OUT=FOLDER merge-net ready \
          19d3faf735635eaed94dbe97c44b0450d4a92668`",
         "nothing is carried",
@@ -340,8 +340,17 @@ fn a_pass_in_the_folder_named_is_told_and_another_is_refused_with_what_is_wrong(
     );
     let bad = folder("failed", &left(HEAD, BASE, "none", "rc=3"));
     let refused = judged(HEAD, &files, Some(&bad), &|| Ok(()), &|_| Ok(()));
+    // What the gate leaves of a run that failed: its end, and no log.
+    let red = folder("red", &Left::default());
+    fs::write(red.join("rc.txt"), "rc=3\n").expect("the folder's end wasn't written");
+    let failed = judged(HEAD, &files, Some(&red), &|| Ok(()), &|_| Ok(()));
+    let empty = folder("empty", &Left::default());
+    let unsaid = judged(HEAD, &files, Some(&empty), &|| Ok(()), &|_| Ok(()));
+    fs::remove_dir_all(&empty).unwrap();
+    let gone = judged(HEAD, &files, Some(&empty), &|| Ok(()), &|_| Ok(()));
     fs::remove_dir_all(&good).unwrap();
     fs::remove_dir_all(&bad).unwrap();
+    fs::remove_dir_all(&red).unwrap();
     let told = told
         .expect("a pass in the folder named was refused")
         .expect("a pass that stands wasn't told");
@@ -354,7 +363,22 @@ fn a_pass_in_the_folder_named_is_told_and_another_is_refused_with_what_is_wrong(
         (stale, "is no pass of it: main moved"),
         (
             refused,
-            "is no pass of it: its log ends this head's own run with rc=3",
+            "is no pass of it: its log ends this head's own run with rc=3, not rc=0; on a cloud",
+        ),
+        (
+            failed,
+            "is no pass of it: it holds no gate-19d3faf7.log; the last run into that \
+             folder, whichever head's it was, ended rc=3; on a cloud",
+        ),
+        (
+            unsaid,
+            "is no pass of it: it holds no gate-19d3faf7.log; the folder is there, and \
+             its rc.txt says no run's end; on a cloud",
+        ),
+        (
+            gone,
+            "is no pass of it: it holds no gate-19d3faf7.log, and no folder is there; on \
+             a cloud",
         ),
     ] {
         assert!(

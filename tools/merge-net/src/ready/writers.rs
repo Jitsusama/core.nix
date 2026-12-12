@@ -16,7 +16,10 @@
 //! end. The gate writes `rc.txt` beside it, the same `rc=N`, but that
 //! file is the folder's, the last run's whatever its head: `ready`
 //! asked for it too until a folder two heads ran into was refused for
-//! the other head's end, and reads it no more. `ready` reads the folder
+//! the other head's end, and judges by it no more: where the head has
+//! no log, it is said beside the refusal as the folder's last run's
+//! end, so a run that failed is told from a folder mistyped. `ready`
+//! reads the folder
 //! that word names where it is asked, and no other. The gate's own
 //! default, a folder under the temporary one, would be met only by a
 //! gate run in place, which that road forbids.
@@ -34,7 +37,7 @@
 //!
 //! Nothing signs the folder, as nothing signs nix-offload's record of
 //! what passed. It keeps a writer from forgetting the gate, not from
-//! writing the two files by hand.
+//! writing the log by hand.
 
 use std::ffi::OsStr;
 use std::fs;
@@ -78,6 +81,30 @@ pub fn left_in(folder: &Path, commit: &str) -> Left {
         // pass, and the head is refused in words that say the folder
         // holds none.
         log: fs::read_to_string(log).ok(),
+    }
+}
+
+/// What more `folder` says where `left` holds no log of the head's,
+/// which alone tells nobody a folder mistyped from a run that wrote
+/// none: that no folder is there, or how the last run into it ended
+/// by its `rc.txt`, whichever head's that was. Nothing where the log
+/// is there.
+pub(super) fn without(folder: &Path, left: &Left) -> String {
+    if left.log.is_some() {
+        return String::new();
+    }
+    if !folder.is_dir() {
+        return ", and no folder is there".to_owned();
+    }
+    // A file that isn't there, or can't be read, says no run's end,
+    // which is what is then said of the folder.
+    let last = fs::read_to_string(folder.join("rc.txt")).unwrap_or_default();
+    match ended(&last) {
+        Some(end) => format!(
+            "; the last run into that folder, whichever head's it was, ended {}",
+            super::plainly(end)
+        ),
+        None => "; the folder is there, and its rc.txt says no run's end".to_owned(),
     }
 }
 
@@ -206,7 +233,8 @@ pub fn judged(
         ));
     };
     let shown = super::plainly(&folder.display().to_string());
-    match passed(commit, &left_in(folder, commit), &copies()) {
+    let left = left_in(folder, commit);
+    match passed(commit, &left, &copies()) {
         Ok(true) => Ok(Some(format!(
             "the writers' gate passed at {}, run as main's copy ({shown})",
             short(commit)
@@ -218,7 +246,10 @@ pub fn judged(
         ))),
         Err(wrong) => Err(refusal(
             commit,
-            &format!("the folder {FOLDER} names, {shown}, is no pass of it: {wrong}"),
+            &format!(
+                "the folder {FOLDER} names, {shown}, is no pass of it: {wrong}{}",
+                without(folder, &left)
+            ),
         )),
     }
 }

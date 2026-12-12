@@ -15,8 +15,7 @@
 //! round's head or at main's newest. A test failing at the round's base as
 //! well as its head goes on the list too, owned by the PR that last took
 //! it off the list. A run the builder never took
-//! (`nix-offload` exits 75, or 69 where its checks were named and no
-//! builder took their build), or whose builder couldn't fetch the commit's
+//! (`nix-offload` exits 75), or whose builder couldn't fetch the commit's
 //! source, is tried again later, and is no failure, and so is one stopped
 //! before it ended, for running too long or going silent: twice at a commit, and the test is left there with a
 //! finding, blaming no merge. A test that passed at a commit never runs
@@ -588,10 +587,7 @@ fn run_once(
             ));
             return None;
         }
-        // Until 12 December 2026 only 75 was read so, and a check whose
-        // build no builder took, ended 69, was counted as a failure, so
-        // two of them at a commit read as a test that fails for real.
-        if !untaken(code) {
+        if code != Some(UNSENT) {
             break (code, began.elapsed().as_secs(), wrote_from);
         }
         sends += 1;
@@ -661,8 +657,7 @@ fn confirmed_apart(world: &dyn World, state: &State, commit: &str, check: &str) 
     let lines: Vec<String> = crate::world::lines_of(&log).collect();
     // One no builder took, or that compared nothing, didn't fail: it's
     // left to a whole run, which rests it rather than telling the merge.
-    let failed = matches!(code, Some(code) if code != 0 && code != UNCOMPARED)
-        && !untaken(code)
+    let failed = matches!(code, Some(code) if code != 0 && code != UNSENT && code != UNCOMPARED)
         && !subtests::none_selected(&lines)
         && !subtests::unbuildable(&lines);
     if !failed {
@@ -4940,33 +4935,6 @@ mod tests {
         let world = Stand::default().exits("h", "vm-b", &[UNSENT]);
         assert_eq!(attempt(&world, &state, "h", "vm-b"), Outcome::Unsent);
         assert_eq!(state.runs("h", "vm-b"), vec![]);
-    }
-
-    #[test]
-    fn a_run_whose_build_no_builder_took_is_sent_again_and_is_no_failure() {
-        let state = state("unreached");
-        let world = Stand::default().exits("h", "vm-a", &[UNREACHED, UNSENT, 0]);
-        assert_eq!(
-            attempt(&world, &state, "h", "vm-a"),
-            Outcome::Passed,
-            "a check whose build no builder took at first didn't pass once one did"
-        );
-        assert_eq!(
-            state.runs("h", "vm-a"),
-            vec![Ran::Passed],
-            "a build no builder took was kept as a run of the check's"
-        );
-        let world = Stand::default().exits("h", "vm-b", &[UNREACHED]);
-        assert_eq!(
-            attempt(&world, &state, "h", "vm-b"),
-            Outcome::Unsent,
-            "a check whose build no builder ever took was said to have failed"
-        );
-        assert_eq!(
-            state.runs("h", "vm-b"),
-            vec![],
-            "a build no builder ever took was kept as a run of the check's"
-        );
     }
 
     #[test]
