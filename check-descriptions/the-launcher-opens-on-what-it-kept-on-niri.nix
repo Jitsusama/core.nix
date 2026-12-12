@@ -1,7 +1,12 @@
 ''
   on niri, an opening draws home as the closed launcher left it, each row saying what it said and
   no row made before its frame; a viewer's command line opens with no source's rows made at
-  all; left with a word typed, home is kept all the same, and its rows
+  all, and said before home is kept it leaves home kept; after a command of its fails, the
+  colon that asks for the line again wakes no source, any other key only lets the launcher
+  go, counted as no key and stepping nowhere, what the command said is gone from the next
+  opening and the viewer's next line, and a place's chord there opens the place afresh, its
+  sources following and its keys its own; left with a word typed, home is kept all the same,
+  and its rows
   stand where they stood once it settles; moved down as it opens, the cursor stays on that row;
   no frame from the first to the settled one empties a row and fills it again or puts a shown
   value back as being read; keys typed the moment it holds them are all found; and chords said
