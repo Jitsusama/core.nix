@@ -192,15 +192,24 @@ pub fn built(
 /// Build each of `names` alone, so a failure is known for the check it
 /// was, `ALONE_AT_ONCE` beside each other, and say how each ended in the
 /// order named. A build that can't be run ends it once those beside it
-/// have, so no later one is sent for a run that has already failed.
+/// have, so no later one is sent for a run that has already failed, and
+/// none is sent after one that never began.
 fn each_alone<'a>(
     flake: &str,
     system: &str,
     names: &[&'a str],
     kept: &Kept,
 ) -> Result<Vec<Alone<'a>>, String> {
-    let mut ended = Vec::new();
+    let mut ended: Vec<Alone<'a>> = Vec::new();
+    let never = |(_, one): &Alone| matches!(one, Err(Unbuilt::Unbegun { .. }));
     for some in names.chunks(ALONE_AT_ONCE) {
+        // Nowhere had room for one of the last, so none of these is
+        // sent to wait as long for the same word.
+        if ended.iter().any(never) {
+            let unsent = |name: &&'a str| (*name, Err(Unbuilt::unsent()));
+            ended.extend(some.iter().map(unsent));
+            continue;
+        }
         let these = std::thread::scope(|scope| {
             let started: Vec<_> = some
                 .iter()
@@ -431,11 +440,13 @@ fn build(flake: &str, system: &str, targets: &[&str], kept: &Kept) -> Result<Sen
             read: &read,
         };
         match lost.again(&first.errors) {
-            Some(again) => {
-                let second = nix::build(&again.words, true)?;
-                failed.extend(second.failed);
-                again.ended(second.passed, &second.errors, &second.named)
-            }
+            Some(again) => match nix::build(&again.words, true) {
+                Ok(second) => {
+                    failed.extend(second.failed);
+                    again.ended(second.passed, &second.errors, &second.named)
+                }
+                Err(unbuilt) => again.unbegun(unbuilt)?,
+            },
             None => compared::failed(&read),
         }
     };

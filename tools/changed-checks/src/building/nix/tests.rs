@@ -35,7 +35,9 @@ fn a_build_nix_ended_passed_or_failed() {
 #[test]
 fn a_build_that_never_began_ends_the_run_to_be_asked_again() {
     let failure = unbegun(85, Duration::from_secs(3600));
-    assert_eq!(failure.code(), Exit::TryAgain.code());
+    // Never 75, which a run's sender reads as a run nowhere took.
+    assert_eq!(failure.code(), Exit::Unavailable.code());
+    assert_eq!(failure.code(), 69);
     let said = failure.to_string();
     assert!(
         said.contains("the build of 85 checks never began in 3600 s"),

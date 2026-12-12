@@ -11,6 +11,13 @@
 //! began. So that end is told apart from Nix's own, and the run ends
 //! saying a build never began, to be asked again, with nothing said of
 //! how a check came out.
+//!
+//! The run itself ends 69, `Exit::Unavailable`'s number, and never 75:
+//! a run is most often sent through nix-offload, and there and in
+//! `sent.rs` a run that ends 75 is one nowhere took, of which nothing
+//! ran, to be run on this machine. This one was taken and evaluated, and
+//! 69 is what nix-offload itself ends with where checks were named and
+//! no builder took their build.
 
 use std::io;
 use std::process::{Command, ExitStatus, Stdio};
@@ -53,6 +60,15 @@ impl From<String> for Unbuilt {
 }
 
 impl Unbuilt {
+    /// A build of one check that was never asked for, since one before
+    /// it was turned away.
+    pub fn unsent() -> Self {
+        Self::Unbegun {
+            checks: 1,
+            waited: Duration::ZERO,
+        }
+    }
+
     /// Note in `run` a build that never began and give the failure the
     /// run ends on, or why the build broke.
     pub fn noted(self, run: &mut Run) -> Result<Failure, String> {
@@ -74,7 +90,7 @@ fn unbegun(checks: usize, waited: Duration) -> Failure {
         many => format!("{many} checks"),
     };
     Failure::new(
-        Exit::TryAgain,
+        Exit::Unavailable,
         format!(
             "the build of {of} never began in {} s, so no check of it passed or failed",
             waited.as_secs()

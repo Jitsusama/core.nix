@@ -21,7 +21,10 @@ pub enum Compared {
 impl Compared {
     /// How a comparison ended by its `build`, if it made one, which is
     /// noted in `run`: one whose checks all evaluate, where `whole`, and
-    /// otherwise one that built nothing. Or why the build broke.
+    /// otherwise one that built nothing. Or why the build broke. A
+    /// check that no longer evaluates is broken whatever a build begun
+    /// beside the evaluation came to, one that never began too: asking
+    /// again mends none of it.
     pub fn by(
         build: Result<Option<Built>, Unbuilt>,
         whole: bool,
@@ -29,7 +32,14 @@ impl Compared {
     ) -> Result<Self, String> {
         let build = match build {
             Ok(build) => build,
-            Err(unbuilt) => return unbuilt.noted(run).map(Self::Unbegun),
+            Err(unbuilt) => {
+                let never = unbuilt.noted(run)?;
+                return Ok(if whole {
+                    Self::Unbegun(never)
+                } else {
+                    Self::Broken
+                });
+            }
         };
         if let Some(build) = &build {
             run.built(build.checks, build.took, build.sent.passed);
@@ -63,3 +73,6 @@ impl Compared {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
