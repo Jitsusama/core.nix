@@ -30,7 +30,10 @@
 # and math is counted to its close and a select to its own, and the count
 # is given up, for the rest of the page, at what could leave one open
 # unseen: a tag inside the part of an svg or a math that holds HTML, a
-# template in a select, a frameset. Where text may be tags, and holds a <,
+# frameset, a template, since a col in one has a browser drop the tags
+# after it that open text, and a tag that moves the count from inside text
+# that may be no tag, which moves it in one reading alone. Where text may
+# be tags, and holds a <,
 # it is read as tags, each given a line, and its end as text must fall
 # between two of them, as a cdata section's must where it may be a bogus
 # comment. A tag, a comment or a declaration that runs past that end, or a
@@ -239,15 +242,29 @@ function closing(from,    letter) {
   return past(">", from)
 }
 
+# The count as it stands, to tell whether a tag moved it.
+function standing() {
+  return open["svg"] " " open["math"] " " held " " selecting
+}
+
+# Counts a tag, and gives the count up where the tag stands in text that
+# may be no tag and moved it: read as text it moved nothing, so the two
+# readings no longer agree on what is open.
+function counted(name, ending, slashed,    was) {
+  was = standing()
+  tallied(name, ending, slashed)
+  if (meet && was != standing()) lost = 1
+}
+
 # What a tag leaves open or closes in the tree, as far as its names say.
-function counted(name, ending, slashed) {
+function tallied(name, ending, slashed) {
   if (ending) {
     if ((name == "svg" || name == "math") && open[name] > 0) open[name]--
     if (name == "select") selecting = 0
     if (name == held) held = ""
     return
   }
-  if (held != "" || name == "frameset" || (selecting && name == "template")) lost = 1
+  if (held != "" || name == "frameset" || name == "template") lost = 1
   if (name == "select") selecting = 1
   if (slashed) return
   if (name == "svg" || name == "math") open[name]++
