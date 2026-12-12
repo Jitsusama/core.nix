@@ -175,13 +175,11 @@ PHONE, DESK = SIZES[0][0], SIZES[-1][0]
 # keeps every rule its entry doesn't name, and a rule put back is a way past the hold that
 # review alone catches.
 # Code left the list when it was redrawn as one outline, the first page to wear that look,
-# and the machines' page, mounted as system, when it was redrawn to the same.
-_DISK = frozenset({EXPLAINS, HEAD_TALL, EDGES})
+# and the machines' page, mounted as system, and the disk's when each was redrawn to the same.
 _FORAGE = frozenset({EXPLAINS, TWICE, HEAD_TALL, EDGES, BAND})
 AT_REST_STILL: dict[str, dict[int, frozenset[str]]] = {
     # The home: its title is centred, and at a desk's width starts where its rows do.
     "": {PHONE: frozenset({HEAD_TALL, EDGES}), DESK: frozenset({HEAD_TALL})},
-    "disk": {PHONE: _DISK, DESK: _DISK},
     "forage": {PHONE: _FORAGE, DESK: _FORAGE},
     "mycelium": {PHONE: frozenset({TWICE, HEAD_TALL}), DESK: frozenset({TWICE})},
     "network": {PHONE: frozenset({BOX}), DESK: frozenset({BOX})},
@@ -249,6 +247,43 @@ KEYS_EDGED = """() => {
   const solid = flash !== "" && flash !== "transparent" && Number(parts[3] ?? 1) > 0;
   return solid ? `a tap on the ? flashes ${flash} over it` : "";
 }"""
+# What a colour that paints nothing computes to, asked of the page that computes it.
+CLEAR = """() => {
+  const probe = document.createElement("span");
+  probe.style.backgroundColor = "transparent";
+  document.body.append(probe);
+  const clear = getComputedStyle(probe).backgroundColor;
+  probe.remove();
+  return clear;
+}"""
+# What moves on a page, for each page drawn as an outline to hold still where less motion is
+# asked for: everything on it that would take time to move or fade, as its styles compute.
+MOVING = """() => {
+  const moving = [];
+  for (const each of document.querySelectorAll("*")) {
+    for (const part of [null, "::before", "::after"]) {
+      const style = getComputedStyle(each, part);
+      const times = `${style.animationDuration}, ${style.transitionDuration}`
+        .split(",")
+        .map((time) => Number.parseFloat(time));
+      if (times.some((time) => time > 0)) {
+        moving.push(`${each.localName}.${each.className}${part ?? ""}`);
+      }
+    }
+  }
+  return moving;
+}"""
+# Counts every animation the page's script starts from now on, as an opening's or a shutting's
+# travel is: one started and already over would be missed by looking for it afterwards.
+TRAVELS_COUNTED = """() => {
+  globalThis.travelled = 0;
+  const animate = Element.prototype.animate;
+  Element.prototype.animate = function (...given) {
+    globalThis.travelled += 1;
+    return animate.apply(this, given);
+  };
+}"""
+TRAVELLED = "() => globalThis.travelled"
 # What each first visit cost in this run, said in its summary whether it passed or
 # not (pytest_terminal_summary), since a passing assert says nothing. Each line
 # names the test it came from, since two tests of one page visit the same path.

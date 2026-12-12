@@ -1,48 +1,60 @@
 // What a record may never put on the disk's page, tried over everything
-// the page draws of an account, every fold open: words as markup, something
-// that is no size reckoned with as one, a scale with nothing to divide by,
-// and a path or a folder's name, which the daemon leaves out and an older
-// one might tell. The sentence, the lede
-// and the stamps are read here as the words words.ts gives, which site.ts
-// escapes as it writes them: that they reach the page as words is the live
-// test's to hold, with a hostile class leading the lede.
+// the page draws of an account, every fold unfolded and each row opened in
+// turn: words as markup, something that is no size reckoned with as one, a
+// scale with nothing to divide by, and a path or a folder's name, which the
+// daemon leaves out and an older one might tell. What site.ts writes of its
+// own, the disks' row and what stands for a disk not told, is the live
+// test's to hold, with a hostile mount among the disks.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { caveatOf, linesOf, logOf, notesOf, rowOf, storesOf, sumOf } from "../draw.ts";
+import { caveatOf, outline } from "../draw.ts";
 import { holdOf } from "../hold.ts";
 import type { Account } from "../model.ts";
-import { headline, lede, stamps } from "../words.ts";
+import { MORE, WITHIN } from "../outline.ts";
 import { GIB, laced, read, theDay, told } from "./day.ts";
-import { NOW, row, withDrive, written } from "./drawn.ts";
+import { NOW, withDrive, written } from "./drawn.ts";
 
 /**
  * Markup a record's hostile words would make, were they drawn as markup: a tag, or an
  * attribute of their own once their double quote had closed the one they were written
- * in. Every attribute the page writes a record's word into is double-quoted, a crate's
- * data-key among them, so that is the quote that would break out of one.
+ * in. Every attribute the page writes a record's word into is double-quoted, a row's
+ * data-id and a crate's data-key among them, so that is the quote that would break out
+ * of one.
  */
 const MARKUP = /<b>|<img|onmouseover="x"/u;
 
 /** Words that are markup, and a quote that would break out of an attribute. */
 const HOSTILE = 'Mend the <b>Hull</b> & "oars" onmouseover="x" \' <img src=x>';
 
-/** Everything the page draws of `account`, every fold's words among it. */
+/** The room a desk's window gives the hull, and a phone's. */
+const ROOMS = [
+  { wide: 575, rem: 16 },
+  { wide: 254, rem: 15 },
+];
+
+/** Everything the page draws of `account`: each row opened in turn, at both widths. */
 function everything(account: Account): string {
+  const unfolded = new Set([WITHIN, MORE]);
+  const opened = ["hold", "store", "drive", ...account.cargo.map((row) => row.key)];
   return [
-    ...account.cargo.map((each) => rowOf(each, account, true)),
-    sumOf(account, NOW),
-    linesOf(account),
-    caveatOf(account),
-    notesOf(account),
-    logOf(account, NOW),
-    storesOf(account.store, NOW),
-    holdOf(account, 960, null),
-    holdOf(account, 358, null),
-    JSON.stringify(headline(account)),
-    lede(account, NOW),
-    stamps(account, NOW),
+    ...ROOMS.flatMap((room) =>
+      opened.map((id) => outline(account, { path: [id], unfolded }, { now: NOW, room })),
+    ),
+    caveatOf(account, NOW),
   ].join("\n");
+}
+
+/** What the row keyed `id` opens on, in `account`'s outline. */
+function inside(account: Account, id: string): string {
+  const [room] = ROOMS;
+  const drawn = outline(
+    account,
+    { path: [id], unfolded: new Set([WITHIN, MORE]) },
+    { now: NOW, room: room ?? { wide: 0, rem: 0 } },
+  );
+  const from = drawn.indexOf('<div class="in" role="group">');
+  return drawn.slice(from, drawn.indexOf('<div class="node', from));
 }
 
 it("every word a record gave is drawn as words, never as markup", () => {
@@ -72,18 +84,21 @@ it("every word a record gave is drawn as words, never as markup", () => {
       lines: [{ name: HOSTILE, bytes: GIB }],
     }),
   );
-  assert.equal(row(account, HOSTILE).over > 0, true, "the hostile class should be over");
+  const hostile = account.cargo.find((each) => each.name === HOSTILE);
+  assert.equal((hostile?.over ?? 0) > 0, true, "the hostile class should be over");
   assert.ok(
-    holdOf(account, 960, null).includes('data-key="class:Mend the &lt;b&gt;Hull&lt;/b&gt; &amp; '),
+    holdOf(account, { wide: 4000, rem: 16 }).includes(
+      'data-key="class:Mend the &lt;b&gt;Hull&lt;/b&gt; &amp; ',
+    ),
     "and a crate, which keeps its name in an attribute, where its quote comes next",
   );
   assert.ok(!MARKUP.test(everything(account)), "no word of a record should be drawn as markup");
   for (const [where, said] of [
-    ["its row", rowOf(row(account, HOSTILE), account, true)],
-    ["the lines", linesOf(account)],
-    ["the log", logOf(account, NOW)],
-    ["the stores", storesOf(account.store, NOW)],
-    ["the swap files' row", rowOf(row(account, "swap files"), account, true)],
+    ["its row", inside(account, hostile?.key ?? "")],
+    ["the hold's lines", inside(account, "hold")],
+    ["the drive", inside(account, "drive")],
+    ["the store", inside(account, "class:Nix store")],
+    ["the swap files' row", inside(account, "class:swap files")],
   ] as const) {
     assert.ok(
       said.includes("Mend the &lt;b&gt;Hull&lt;/b&gt;"),
@@ -138,8 +153,8 @@ it("a record that divides nothing while its classes are counted draws no NaN", (
     const drawn = everything(account);
     assert.ok(!drawn.includes("NaN"), "nothing should be drawn at no number");
     assert.ok(
-      !holdOf(account, 960, null).includes('class="crate'),
-      "and no crate stowed to a scale that has nothing to divide by",
+      !holdOf(account, { wide: 960, rem: 16 }).includes('data-key="class:'),
+      "and no class's crate stowed to a scale that has nothing to divide by",
     );
   }
 });
@@ -152,12 +167,12 @@ it("a path or a folder's name an older daemon tells is drawn nowhere", () => {
       "no path and no folder's name should be drawn, whichever fold is open",
     );
     assert.ok(
-      notesOf(account).startsWith("The count had one note"),
+      inside(account, "hold").includes("The count had one note"),
       "the notes should still be said, as how many they are",
     );
   }
   assert.ok(
-    caveatOf(read(told({ ...laced(), budgets: null }))).startsWith(
+    caveatOf(read(told({ ...laced(), budgets: null })), NOW).startsWith(
       "What this machine holds the disk to couldn't be read",
     ),
     "and budgets that went unread should still be said so",

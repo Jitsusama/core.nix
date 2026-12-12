@@ -1,257 +1,266 @@
-// The disk's page under its hold, as the markup it draws: the manifest's
-// rows, the sum under them, the disk's own lines, and what stands over the
-// rows or under the folds of a disk not judged, not counted or with notes,
-// for the day in day.ts and for what a disk may lack. The log and the
-// stores are log.test.ts's, and what may never reach the page
-// strays.test.ts's.
+// The outline as markup: the hold first, the rows past a line, the fold
+// and the drive last; a row's drawing, name, phrase and figure, what is
+// past a line in gold after its diamond; the fold opened to rows at the
+// same level and the second fold after nine; one row opened under itself
+// with nothing in the markup of where the cursor is; what stands under the
+// outline of a disk not judged, not counted, or with classes told no name;
+// and the disks as places to go, each mount isolated.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { caveatOf, linesOf, notesOf, rowOf, sumOf } from "../draw.ts";
-import { at, GIB, nameless, read, since, theDay, told } from "./day.ts";
-import { MIB, NOW, row, words } from "./drawn.ts";
+import { caveatOf, outline, placesOf } from "../draw.ts";
+import type { Account } from "../model.ts";
+import { DRIVE, HOLD, MORE, STORE, WITHIN } from "../outline.ts";
+import { nameless, read, theDay, told } from "./day.ts";
+import { NOW, words } from "./drawn.ts";
 
-/** Words that would promise a disk a count to come. */
-const PROMISED = /yet|by night|until/u;
+const CONTEXT = { now: NOW, room: { wide: 575, rem: 16 } };
 
-it("a row says its name, what it holds, what it may hold and how it stands", () => {
-  const account = read();
-  assert.ok(
-    words(rowOf(row(account, "rest of home"), account, false)).startsWith(
-      "rest of home 91.2 GiB may hold 12.0 over by 79.2",
-    ),
-    "a row past its line should say by how much, in words",
+/** What a row's markup opens with, up to the end of its first tag. */
+const OPENING_TAG = /^[^>]*>/u;
+/** The hold's line: its drawing, its name, its phrase and its figure, in that order. */
+const HOLD_LINE =
+  /<span class="sap"><svg class="drawn"[^>]*>.*?<\/svg><\/span><span class="name">The hold<\/span><span class="says">69\.2% full · 7\.6 GiB under your line<\/span><span class="when">659\.4 GiB<\/span>/u;
+/** A row's own tag. */
+const ROW_TAG = /<div class="node [^>]*>/gu;
+/** How a row's tag ends: its level, whether it is open, and no cursor. */
+const UNMARKED = / aria-level="1" aria-expanded="(true|false)" aria-selected="false">$/u;
+/** The row of rest of home, open deepest, with what it holds under its line. */
+const OPENED =
+  /<div class="node cargo open deepest" role="treeitem" data-id="class:rest of home"[^>]*aria-expanded="true"[^>]*><button .*?<\/button><div class="in" role="group"><p class="kid worth">/u;
+
+/** The outline of `account` with `path` opened and `unfolded` unfolded. */
+function drawn(
+  account: Account,
+  path: readonly string[] = [],
+  unfolded: readonly string[] = [],
+): string {
+  return outline(account, { path, unfolded: new Set(unfolded) }, CONTEXT);
+}
+
+/** Each row of `markup`, in order: the id it's named by, and its classes. */
+function rows(markup: string): readonly (readonly [id: string, classes: string])[] {
+  return [...markup.matchAll(/<div class="node ([^"]*)" role="treeitem" data-id="([^"]*)"/gu)].map(
+    ([, classes = "", id = ""]) => [id, classes],
   );
-  assert.ok(
-    words(rowOf(row(account, "Nix store"), account, false)).startsWith(
-      "Nix store 67.7 GiB may hold 72.0 within, 4.3 to spare",
-    ),
-    "a row within its line should say what it has to spare",
-  );
-  assert.ok(
-    words(rowOf(row(account, "the filesystem's own"), account, false)).startsWith(
-      "the filesystem's own 51.3 GiB no line set",
-    ),
-    "a row held to nothing should say so, with no gauge",
+}
+
+/** The line of the row named `id` in `markup`, as the words a reader sees. */
+function lineOf(markup: string, id: string): string {
+  const from = markup.indexOf(`data-id="${id}"`);
+  return words(markup.slice(from, markup.indexOf("</button>", from)).replace(OPENING_TAG, ""));
+}
+
+it("the outline is the hold, then each row past a line, then the fold, and the drive last", () => {
+  assert.deepEqual(
+    rows(drawn(read())).map(([id]) => id),
+    [
+      HOLD,
+      "class:rest of home",
+      "class:cargo&#39;s builds",
+      "class:the yard&#39;s git store",
+      "class:quests&#39; scratch",
+      "class:the yard&#39;s trees",
+      WITHIN,
+      DRIVE,
+    ],
   );
 });
 
-it("a row's state is its mark's shape and its gauge as well as its words", () => {
-  const account = read();
-  const over = rowOf(row(account, "rest of home"), account, false);
-  assert.ok(over.includes("mk-over"), "a row past its line hangs the mark that stands through it");
-  assert.ok(over.includes('class="break"'), "a gauge run far past its line is cut with a break");
-  const within = rowOf(row(account, "Nix store"), account, false);
-  assert.ok(within.includes("mk-within"), "a row within its line hangs the mark under it");
-  assert.ok(!within.includes('class="past"'), "a row within its line draws nothing past it");
-  const unheld = rowOf(row(account, "the filesystem's own"), account, false);
-  assert.ok(!unheld.includes("its-line"), "a row held to nothing draws no line");
+it("a row is its drawing, its name, one phrase and one figure", () => {
+  const markup = drawn(read());
+  assert.equal(lineOf(markup, HOLD), "The hold 69.2% full · 7.6 GiB under your line 659.4 GiB");
+  assert.equal(lineOf(markup, "class:rest of home"), "rest of home over by 79.2 91.2 GiB");
+  assert.equal(
+    lineOf(markup, "class:the yard&#39;s trees"),
+    "the yard's trees one folder is past its own line 7.6 GiB",
+  );
+  assert.equal(
+    lineOf(markup, WITHIN),
+    "Within their lines 14 classes, the largest swap files 344.7 GiB",
+  );
+  assert.equal(lineOf(markup, DRIVE), "The drive 1.7 TiB a day · 11 in 100 of its life 63.3 TiB");
+  assert.match(markup, HOLD_LINE, "in that order, the drawing first");
 });
 
-it("a row opens on what its class is for, who makes it, what it shares and how its folders stand", () => {
-  const account = read();
-  const trees = words(rowOf(row(account, "the yard's trees"), account, true));
-  for (const said of [
-    "For A checkout of the yard cut from its git store.",
-    "Made by The yard's sessions, a tree for a piece of work.",
-    "Shares 3.9 GiB more that something outside it holds too, counted as no class's own.",
-    "Folders 11 counted apart. The five largest hold 1.3 · 0.9 · 0.9 · 0.8 · 0.8 GiB.",
-    "Each may hold 1.0 GiB: one is past it, at 1.3 GiB.",
-  ]) {
-    assert.ok(trees.includes(said), `the trees' row should say "${said}", not ${trees}`);
+it("what is past a line is gold after its diamond, and nothing else is", () => {
+  const markup = drawn(read(), [], [WITHIN]);
+  const gold = [...markup.matchAll(/<span class="asks"><svg class="dia".*?<\/svg>(.*?)<\/span>/gu)];
+  assert.deepEqual(
+    gold.map(([, said]) => said),
+    [
+      "over by 79.2",
+      "over by 33.3",
+      "over by 8.3",
+      "over by 7.3",
+      "one folder is past its own line",
+    ],
+    "the five rows past a line, and no row inside its own",
+  );
+});
+
+it("every row is pressed whole, by a button that draws nothing of where the cursor is", () => {
+  const markup = drawn(read(), [HOLD]);
+  for (const row of markup.match(ROW_TAG) ?? []) {
+    assert.match(row, UNMARKED);
   }
+  assert.equal(
+    [...markup.matchAll(/<button type="button" class="line" tabindex="-1">/gu)].length,
+    rows(markup).length,
+  );
+  assert.ok(!markup.includes("here"), "the cursor is the page's to mark");
+});
+
+it("the fold opens to rows at the same level, nine listed and the rest behind a second fold", () => {
+  const shut = rows(drawn(read()));
+  const open = rows(drawn(read(), [], [WITHIN]));
+  assert.equal(open.length, shut.length + 10, "nine rows and the second fold");
+  const inside = open.slice(7, 17);
+  assert.deepEqual(
+    inside.map(([, classes]) => classes),
+    [...Array.from({ length: 9 }, () => "cargo resting"), "fold more resting"],
+    "each a size smaller, at the fold's own level",
+  );
+  assert.equal(open[6]?.[1], "fold group open", "and the fold says it is open");
+  assert.equal(open.at(-1)?.[0], DRIVE, "the drive is still last");
+  const markup = drawn(read(), [], [WITHIN]);
+  assert.equal(lineOf(markup, "class:swap files"), "swap files at its line 128.0 GiB");
+  assert.equal(lineOf(markup, "class:Nix store"), "Nix store 4.3 to spare 67.7 GiB");
+  assert.equal(lineOf(markup, "own"), "the filesystem's own no line set 51.3 GiB");
+  assert.equal(lineOf(markup, MORE), "and 8 more, each under 4 GiB");
+  const all = rows(drawn(read(), [], [WITHIN, MORE]));
+  assert.equal(all.length, shut.length + 17, "the second fold gives way to the rows it stood for");
+  assert.ok(!all.some(([id]) => id === MORE));
+});
+
+it("a row on the open path holds what it opens on under itself, and is the one open deepest", () => {
+  const markup = drawn(read(), ["class:rest of home"]);
+  assert.match(markup, OPENED);
+  assert.equal([...markup.matchAll(/role="group"/gu)].length, 1, "one row is open at a time");
+  assert.ok(drawn(read(), [HOLD]).includes('<div class="plate">'), "the hold opens on the hull");
+  assert.ok(drawn(read(), [DRIVE]).includes("Written a day"), "and the drive on its days");
   assert.ok(
-    rowOf(row(account, "the yard's trees"), account, true).includes("<details open>"),
-    "a row drawn again keeps its fold open",
+    drawn(read(), ["class:Nix store"], [WITHIN]).includes("No root keeps"),
+    "and the Nix store, inside the fold, on what keeps it",
   );
 });
 
-it("the swap files' row says the most swap in use over the days kept", () => {
-  const account = read();
-  const swap = words(rowOf(row(account, "swap files"), account, true));
+it("a class's name is drawn as words wherever it is written", () => {
+  const hostile = 'Mend the <b>Hull</b> & "oars"';
+  const classes = (theDay()["classes"] as { name: string }[]).map((each) =>
+    each.name === "rest of home" ? { ...each, name: hostile } : each,
+  );
+  const budgets = (theDay()["budgets"] as { class: string | null }[]).map((held) =>
+    held.class === "rest of home" ? { ...held, class: hostile } : held,
+  );
+  const markup = drawn(read(told({ classes, budgets })));
   assert.ok(
-    swap.includes(
-      "Fullest Over the 7 days kept, the most in use was 71.4 GiB (8 Dec) and the most written to the disk 26.3 GiB (8 Dec).",
+    markup.includes('data-id="class:Mend the &lt;b&gt;Hull&lt;/b&gt; &amp; &quot;oars&quot;"'),
+    "its id closes no attribute",
+  );
+  assert.ok(
+    markup.includes(
+      '<span translate="no">Mend the &lt;b&gt;Hull&lt;/b&gt; &amp; &quot;oars&quot;</span>',
     ),
-    `the swap files' row should say swap's most, not ${swap}`,
   );
+  assert.ok(!markup.includes("<b>"));
 });
 
-it("the filesystem's own row says what its chunks store and hold empty", () => {
-  const account = read();
-  const own = words(rowOf(row(account, "the filesystem's own"), account, true));
-  assert.ok(
-    own.includes("Metadata 27.4 GiB stored, and 23.9 GiB its chunks hold empty"),
-    `the filesystem's row should say its metadata, not ${own}`,
+it("a disk with no day of its drive's writes has no row for the drive, and says why under the outline", () => {
+  const account = read(told({ written: [] }));
+  assert.ok(!rows(drawn(account)).some(([id]) => id === DRIVE));
+  assert.equal(
+    caveatOf(account, NOW),
+    "The guard keeps each day's writes here once it has run a day.",
   );
-  assert.ok(own.includes("System 32.0 MiB of chunks."), "and its system chunks");
+  assert.equal(caveatOf(read(), NOW), "", "the day, counted, judged and named, has nothing to add");
 });
 
-it("the sum says what's in the hold and what's open make the disk", () => {
-  assert.equal(
-    words(sumOf(read(), NOW)),
-    "659.4 GiB in the hold and 293.5 GiB open make the disk's 952.9 GiB.",
-    "the manifest should close on the disk's own sum",
+it("what keeps the Nix store is a row of its own where no class opens on it", () => {
+  const classes = (theDay()["classes"] as { name: string }[]).filter(
+    (each) => each.name !== "Nix store",
   );
-  assert.equal(
-    words(sumOf(read(told(since(14 * GIB))), NOW)),
-    "673.4 GiB in the hold and 279.5 GiB open make the disk's 952.9 GiB.",
-    "what was written since the count is a row of its own, so the sum needs no more words",
+  const markup = drawn(read(told({ classes })), [STORE]);
+  assert.deepEqual(
+    rows(markup)
+      .map(([id]) => id)
+      .slice(-2),
+    [STORE, DRIVE],
+    "after the fold and before the drive",
   );
+  assert.equal(lineOf(markup, STORE), "The Nix store 81,204 paths, unpacked 121.3 GiB");
+  assert.ok(markup.includes("No root keeps"));
 });
 
-it("the sum says what has gone since the count, once the rows hold more than the disk does", () => {
-  const counted = { counted_at: at("2026-12-10T06:32") };
-  const cleared = read(told({ ...since(-100 * GIB), ...counted }));
-  assert.equal(
-    words(sumOf(cleared, NOW)),
-    "559.4 GiB in the hold and 393.5 GiB open make the disk's 952.9 GiB. " +
-      "The classes were counted at 06:32, and 100.0 GiB has gone since: " +
-      "the rows above still hold it, until the next count.",
-    "the sum should say why the rows over it come to more than is in the hold",
-  );
-  assert.ok(
-    words(sumOf(cleared, NOW + 86_400)).includes("were counted yesterday at 06:32"),
-    "the count's moment is said against now, so a day on it is yesterday's",
-  );
-  const dust = read(told({ ...since(-10 * MIB), ...counted }));
-  assert.ok(
-    !sumOf(dust, NOW).includes("gone since"),
-    "ten MiB gone is under what the page's tenths can say, so nothing is said of it",
-  );
-});
-
-it("a line's share is its share of what the lines sum to, as the command has it", () => {
-  const lines = [
-    { name: "data stored", bytes: 300 * GIB },
-    { name: "unallocated", bytes: 100 * GIB },
-  ];
-  const said = words(linesOf(read(told({ lines }))));
-  assert.ok(
-    said.includes("data stored 300.0 GiB 75.0%") && said.includes("unallocated 100.0 GiB 25.0%"),
-    `lines that sum to less than the disk's size should still share a hundred, not ${said}`,
-  );
-});
-
-it("a line the disk's use is at, to a tenth, is said as at it", () => {
-  const line = read().line?.may ?? 0;
-  const said = words(linesOf(read(told({ used_bytes: line + 10 * MIB }))));
-  assert.ok(
-    said.includes("Your line 667.0 GiB, 70% of the disk. The disk is at it."),
-    `ten MiB past the line should read as at it, not ${said}`,
-  );
-});
-
-it("the disk's own lines are listed with their shares, then the two lines its use is held to", () => {
-  const said = words(linesOf(read()));
-  assert.ok(
-    said.includes("data stored 608.1 GiB 63.8%"),
-    `the first line should be the data, not ${said}`,
-  );
-  assert.ok(
-    said.includes("Your line 667.0 GiB, 70% of the disk. The disk is under it by 7.6 GiB."),
-    "Joel's line should say how far under it the disk is",
-  );
-  assert.ok(
-    said.includes(
-      "The guard's budget 233.0 GiB, 24.5% of the disk. The disk is past it by 426.4 GiB. " +
-        "Past it on each of the 30 days its use is kept for, the oldest 11 Nov.",
-    ),
-    "the guard's budget should say how far past it the disk is, and since when",
-  );
-});
-
-it("what stands over the rows says a disk not judged or not counted, and nothing otherwise", () => {
-  assert.equal(caveatOf(read()), "", "a disk counted and judged needs no word over its rows");
-  assert.equal(
-    caveatOf(read(told({ counted_at: null }))),
-    "The guard hasn't counted this disk's classes yet. " +
-      "It counts a Btrfs disk by night, once its machine declares classes.",
-    "a Btrfs disk never counted says so, and when it will be",
+it("a disk not yet counted stands as its rows, behind no fold, with the caveat under them", () => {
+  // The guard reads what keeps the store with its count, so a disk never counted has none.
+  const account = read(told({ classes: [], budgets: [], counted_at: null, store: null }));
+  assert.deepEqual(
+    rows(drawn(account)).map(([id, classes]) => [id, classes]),
+    [
+      [HOLD, "hold"],
+      ["own", "cargo resting"],
+      ["between", "cargo resting"],
+      ["uncounted", "cargo resting"],
+      [DRIVE, "drive"],
+    ],
   );
   assert.equal(
-    words(caveatOf(read(told({ budgets: null, budgets_unread: true })))),
-    "What this machine holds the disk to couldn't be read, so nothing here is judged against it. " +
-      "disk-guard account in a terminal says why.",
-    "budgets that went unread say so in one sentence, and where why is said",
+    caveatOf(account, NOW),
+    "The guard hasn't counted this disk's classes yet. It counts a Btrfs disk by night, once its machine declares classes.",
   );
-});
-
-it("classes told with no name are said once over the rows, with the budgets told with no class", () => {
-  const one = read(told(nameless(["rest of home"])));
-  assert.equal(
-    words(caveatOf(one)),
-    "One class is told with no name, because its name holds a slash, and one budget with it, " +
-      "so it is judged against no line. disk-guard account in a terminal names it.",
-    "a class told with no name is said so, with the budget on it and where its name is said",
-  );
-  assert.ok(
-    words(rowOf(row(one, "a class not named"), one, false)).startsWith(
-      "a class not named 91.2 GiB no line told",
-    ),
-    "and its row says what it holds, and that no line is told for it",
-  );
-  assert.equal(
-    words(caveatOf(read(told(nameless(["rest of home", "the yard's trees"]))))),
-    "Two classes are told with no name, because their names hold a slash, and three budgets " +
-      "with them, so they are judged against no line. disk-guard account in a terminal names them.",
-    "two are counted, with the budget on each and the one on a folder of the second",
-  );
-  const unheld = { ...nameless(["rest of home"]), budgets: null, budgets_unread: true };
-  assert.equal(
-    words(caveatOf(read(told(unheld)))),
-    "What this machine holds the disk to couldn't be read, so nothing here is judged against it. " +
-      "disk-guard account in a terminal says why. One class is told with no name, because its " +
-      "name holds a slash. disk-guard account in a terminal names it.",
-    "with no budget told it says the class alone, after what stands over every row",
-  );
-  const classes = (nameless(["rest of home"])["classes"] as { name: string | null }[]).map(
-    (each) => (each.name === null ? { ...each, own_bytes: null } : each),
-  );
-  assert.equal(
-    words(caveatOf(read(told({ ...nameless(["rest of home"]), classes })))),
-    "One budget is told with no class, because the class's name holds a slash. " +
-      "disk-guard account in a terminal names it.",
-    "a budget whose class is no row, having no size, is still said",
-  );
-});
-
-it("a disk off Btrfs is told no count is to come, over its rows and in its one row", () => {
-  const day = theDay();
-  const account = read(
+  const off = read(
     told({
       btrfs: null,
-      divided_bytes: day["used_bytes"],
-      counted_at: null,
+      divided_bytes: theDay()["used_bytes"],
       classes: [],
+      budgets: [],
+      counted_at: null,
       shared_between_classes_bytes: 0,
-      uncounted_bytes: day["used_bytes"],
+      uncounted_bytes: theDay()["used_bytes"],
     }),
   );
-  const said = [
-    caveatOf(account),
-    ...account.cargo.map((each) => words(rowOf(each, account, true))),
-  ].join(" ");
-  assert.ok(
-    said.startsWith(
-      "The guard counts the classes of a Btrfs disk, and this disk isn't one, " +
-        "so its use isn't divided by class. not counted 659.4 GiB",
-    ),
-    `a disk off Btrfs should say why it has no classes, not ${said}`,
+  assert.equal(
+    caveatOf(off, NOW),
+    "The guard counts the classes of a Btrfs disk, and this disk isn't one, so its use isn't divided by class.",
+    "a disk off Btrfs is promised no count",
   );
-  assert.ok(!PROMISED.test(said), "and promise no count");
+  assert.equal(lineOf(drawn(off), "uncounted"), "not counted no line set 659.4 GiB");
 });
 
-it("the count's notes are said as how many they are, and where they are said", () => {
-  assert.equal(notesOf(read()), "", "a count with no notes says nothing of them");
+it("a disk whose budgets went unread, or with classes told no name, says so once under the outline", () => {
   assert.equal(
-    words(notesOf(read(told({ count_notes: 1 })))),
-    "The count had one note on what this machine declares. disk-guard account in a terminal says it.",
-    "one note is said as one",
+    caveatOf(read(told({ budgets: null, budgets_unread: true })), NOW),
+    "What this machine holds the disk to couldn't be read, so nothing here is judged against it. <code>disk-guard account</code> in a terminal says why.",
+  );
+  const unnamed = read(told(nameless(["rest of home", "the yard's trees"])));
+  assert.equal(
+    caveatOf(unnamed, NOW),
+    "Two classes are told with no name, because their names hold a slash, and three budgets with them, so they are judged against no line. <code>disk-guard account</code> in a terminal names them.",
+  );
+  const markup = drawn(unnamed, [], [WITHIN]);
+  assert.equal(lineOf(markup, "class:#1"), "a class not named no line told 91.2 GiB");
+});
+
+it("the disks are places to go: each mount isolated, how full it is, and its digit after", () => {
+  const root = read();
+  const home = read(
+    told({ key: "disk-account:/home", used_bytes: 1, free_bytes: 3, size_bytes: 4 }),
   );
   assert.equal(
-    words(notesOf(read(told({ count_notes: 3 })))),
-    "The count had three notes on what this machine declares. disk-guard account in a terminal says them.",
-    "and three as three",
+    placesOf([root, home], home),
+    '<a href="#disk=%2F"><bdi><code>/</code></bdi> <span class="figure">69.2%</span> <kbd>1</kbd></a>' +
+      '<a href="#disk=%2Fhome" aria-current="page"><bdi><code>/home</code></bdi> <span class="figure">25.0%</span> <kbd>2</kbd></a>',
+    "the one shown is marked as where the reader is, and no other",
+  );
+  assert.ok(!placesOf([root, home], undefined).includes("aria-current"), "none shown, none marked");
+  // A mount is its owner's words: a volume's label may hold markup, or letters that run
+  // the other way, so each is escaped and isolated where it is said.
+  const label = read(told({ key: 'disk-account:/run/media/<b>"\u05D0' }));
+  const place = placesOf([label], label);
+  assert.ok(place.includes("<bdi><code>/run/media/&lt;b&gt;&quot;\u05D0</code></bdi>"));
+  assert.ok(
+    place.includes('href="#disk=%2Frun%2Fmedia%2F%3Cb%3E%22%D7%90"'),
+    "its address is encoded",
   );
 });
