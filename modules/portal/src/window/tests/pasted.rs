@@ -237,7 +237,7 @@ fn a_picture_the_clipboard_held_is_sent_to_the_cell_s_machine_and_its_path_paste
     };
     // It is sent for the session of the cell he pressed over,
     // to the machine the node names on one line, and the row
-    // under the bar says it is on its way.
+    // under the bar says it is on its way and to which.
     held_for(&mut opened, "GATE01", Ok(picture()));
     let asked: Vec<crossing::Ask> = opened.sent.try_iter().collect();
     let sent = crossing::Ask {
@@ -248,8 +248,9 @@ fn a_picture_the_clipboard_held_is_sent_to_the_cell_s_machine_and_its_path_paste
         bytes: bytes.clone(),
     };
     assert_eq!(asked, [sent]);
-    notes(&opened, &["sending the picture"]);
-    assert_eq!(under(&opened).trim(), "sending the picture", "the row");
+    let sending = "sending the picture to kestrel";
+    notes(&opened, &[sending]);
+    assert_eq!(under(&opened).trim(), sending, "the row");
     // The path it lies at there is typed as pi's paste types
     // one, and the row says no more that it is on its way.
     let lies = "/tmp/pi-pasted/s1/pi-clipboard-0c9d8b2e.png";

@@ -61,8 +61,10 @@ const EMPTY: &str = "E353: Nothing in register +";
 /// one through ssh, or on no Wayland desktop (clipboard.rs).
 const UNREAD: &str = "the portal reads no clipboard where it runs";
 
-/// What it says while a picture is on its way to a cell's machine.
-const SENDING: &str = "sending the picture";
+/// What it says while a picture is on its way to a cell's machine,
+/// before that machine's name: which one takes a picture of his is
+/// his to see, and a cell's name doesn't say it.
+const SENDING: &str = "sending the picture to";
 
 /// Why a picture goes nowhere for a cell that runs beside the
 /// portal, or whose record names no machine: pi's own paste reads
@@ -204,8 +206,9 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Sends a picture the clipboard held on its way to the machine
-    /// of the cell shown, to lie in its session's folder there.
-    fn sends(&mut self, ends: &'static str, bytes: Vec<u8>) -> Result<(), String> {
+    /// of the cell shown, to lie in its session's folder there, and
+    /// gives what the row says meanwhile, which names that machine.
+    fn sends(&mut self, ends: &'static str, bytes: Vec<u8>) -> Result<String, String> {
         // A cell beside the portal takes the key as pi's own paste
         // the next time it is pressed, and so does any cell once
         // the node has said which machine is its own.
@@ -215,6 +218,7 @@ impl<Out: Write> Window<Out> {
             Runs::Unsaid => return Err(format!("{UNSAID}; {}", crossing::AGAIN)),
             Runs::Unlisted => return Err(format!("{UNLISTED}; {}", crossing::UNMENDED)),
         };
+        let said = format!("{SENDING} {machine}");
         let ask = crossing::Ask {
             address: self.cell.address.clone(),
             session: self.cell.session.clone(),
@@ -223,7 +227,8 @@ impl<Out: Write> Window<Out> {
             bytes,
         };
         let sent = self.clipboard.sends.send(ask);
-        sent.map_err(|_| "the thread that sends a picture has gone; :restart starts it".to_owned())
+        let gone = |_| "the thread that sends a picture has gone; :restart starts it".to_owned();
+        sent.map(|()| said).map_err(gone)
     }
 
     /// Hands the cell what the clipboard held when he pressed
@@ -238,21 +243,21 @@ impl<Out: Write> Window<Out> {
     /// isn't typed into. Each is said after «nothing pasted».
     pub(super) fn pasted(&mut self, read: Read) {
         let moved = read.address != self.cell.address || self.reads_a_record();
-        let sending = Some(vec![SENDING.to_owned()]);
         let why = match read.held {
             _ if moved => format!("{} is no longer the cell shown", read.address),
             Ok(Held::Words(words)) => {
                 let typed = keys::typed(&Event::Paste(words), self.joined.mode());
                 self.joined.write(typed.unwrap_or_default());
                 // A picture's path has come: it is on its way no more.
-                if self.modes.note == sending {
+                let note = self.modes.note.as_deref();
+                if matches!(note, Some([said]) if said.starts_with(SENDING)) {
                     self.modes.note = None;
                 }
                 return;
             }
             Ok(Held::Picture { ends, bytes }) => match self.sends(ends, bytes) {
-                Ok(()) => {
-                    self.modes.note = sending;
+                Ok(said) => {
+                    self.modes.note = Some(vec![said]);
                     return;
                 }
                 Err(why) => why,
