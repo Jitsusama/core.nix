@@ -209,7 +209,8 @@
   # A switch leaves the shell running and its companion hands it over onto the
   # new files once the launcher has been shut 30 s, or at its bound however
   # busy the launcher is, restarting it only if the handover refuses, and
-  # leaves a shell already on its files, or one stopped, be
+  # leaves a shell already on its files, or one stopped, be; an asking that
+  # ends badly with the handover done or still going restarts nothing
   # (modules/quickshell/tests/takes-new-files.sh).
   the-shell-takes-a-switchs-files-at-idle =
     pkgs.runCommandLocal "the-shell-takes-a-switchs-files-at-idle" { }
