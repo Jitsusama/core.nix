@@ -562,7 +562,8 @@ NO_LOOK = "no look has come from the node"
 # file can and is longer than one piece of a crossing; where its file is
 # written on that cell's machine, under its session's id, as the path typed
 # at the cell's prompt says it; the rights it is left with, his account's
-# alone; and what the journal is told as one is sent.
+# alone; and what the journal is told as one is sent, which names the
+# machine the stand-in node says that cell is on.
 AFAR = "GATE01"
 ITS_FAR = "\u03c0 - Gate on a Room, Run in the Sandbox It Builds - core.nix"
 PICTURE = b"\x89PNG\r\n\x1a\n" + bytes(range(256)) * 400
@@ -572,7 +573,7 @@ PICTURE = b"\x89PNG\r\n\x1a\n" + bytes(range(256)) * 400
 # hold; the walk holds that the path typed leads to the picture.
 PASTED = re.compile(rf"(?:/[\w.-]+)+/pi-pasted/id-{AFAR}/pi-clipboard-[0-9a-f-]{{36}}\.png")
 OWN = 0o600
-SENDING = "\nPORTAL_SAID=sending the picture\n"
+SENDING = "\nPORTAL_SAID=sending the picture to wren\n"
 # What the portal's line names the mode by while the keys are the cell's,
 # and the word that heads the finder's list.
 CELL = "INS"
@@ -2693,7 +2694,7 @@ def a_picture_pasted_afar(desk: Desk, pictures: Path, said: list[str], title: st
         sys.exit(f"{file} was left with rights {rights} among {beside}, not alone and his own")
     held(
         lambda: any(SENDING in entry for entry in said),
-        "the journal wasn't told a picture was being sent",
+        "the journal wasn't told a picture was being sent, or to which machine",
     )
     held(lambda: opens(CELL), "a picture pasted had taken the keys from the far cell")
     shot(pictures, "35-a-picture-pasted-afar")
