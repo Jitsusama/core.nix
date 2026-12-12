@@ -7,8 +7,10 @@
 # in a fence of code where it lies, and joins back byte for byte; a
 # link to an anchor no page holds, a page the list doesn't name and a
 # page it names that isn't there are each said; and a cut into a folder
-# that holds pages, or of a page whose heading has no blank line before
-# it, is refused.
+# that holds pages, of a page whose heading has no blank line before
+# it, or of two headings or two parts that name one page, is refused,
+# the last before a file is laid; and two headings named alike under
+# two parts cut again are each a page.
 #
 #   protocol-pages-test.sh SCRIPT CRATE
 set -euo pipefail
@@ -211,6 +213,63 @@ elif [[ ${said} == *"line 27 opens a page with no blank line before it"* ]]; the
   echo "PASS a page opened with no blank line before it is refused, naming its line"
 else
   fail "a page opened with no blank line before it is refused as: ${said}"
+fi
+
+# Two headings that name one page, a part between them: refused before
+# a file is laid, so the page mended is cut into the same folder.
+{
+  cat "${made}/one.md"
+  printf '\n### Other Part\n\nBetween the two.\n'
+  printf '\n### Next Part?\n\nNamed as the first is.\n'
+} > "${made}/twice.md"
+want='line 48, "### Next Part?", opens protocol/coming-next/next-part.md, '
+want+='which line 40, "### Next Part", opened'
+if said=$(bash "${pages}" cut "${made}/twice.md" "${made}/twice" 2>&1); then
+  fail "two headings that name one page were cut, the later over the earlier"
+elif [[ ${said} == *"${want}"* ]]; then
+  echo "PASS two headings that name one page are refused, naming both lines and headings"
+else
+  fail "two headings that name one page are refused as: ${said}"
+fi
+laid=$(find "${made}/twice" -type f 2> /dev/null | wc -l)
+if [[ ${laid} -eq 0 ]]; then
+  echo "PASS a cut refused for a page named twice lays no file"
+else
+  fail "a cut refused for a page named twice laid ${laid} files"
+fi
+if said=$(bash "${pages}" cut "${made}/one.md" "${made}/twice" 2>&1); then
+  echo "PASS the page mended is cut into the folder its refused cut was asked into"
+else
+  fail "the page mended, cut into the folder its refused cut was asked into: ${said}"
+fi
+
+# Two parts that name one page.
+{
+  cat "${made}/one.md"
+  printf '\n## First part!\n\nNamed as the first is.\n'
+} > "${made}/again.md"
+want='line 44, "## First part!", opens protocol/first-part.md, '
+want+='which line 5, "## First Part", opened'
+if said=$(bash "${pages}" cut "${made}/again.md" "${made}/again" 2>&1); then
+  fail "two parts that name one page were cut, the later over the earlier"
+elif [[ ${said} == *"${want}"* ]]; then
+  echo "PASS two parts that name one page are refused, naming both lines and headings"
+else
+  fail "two parts that name one page are refused as: ${said}"
+fi
+
+# Two headings named alike under two parts cut again name two pages.
+{
+  cat "${made}/one.md"
+  printf '\n### Near Part\n\nOf what is not built.\n'
+} > "${made}/alike.md"
+if ! said=$(bash "${pages}" cut "${made}/alike.md" "${made}/alike" 2>&1); then
+  fail "two headings named alike under two parts are refused as: ${said}"
+elif grep -qF "Of what is not built." "${made}/alike/protocol/coming-next/near-part.md" \
+  && grep -qF "Of [the far part]" "${made}/alike/protocol/the-socket/near-part.md"; then
+  echo "PASS two headings named alike under two parts cut again are each a page"
+else
+  fail "two headings named alike under two parts cut again are not each a page"
 fi
 
 exit "${failed}"
