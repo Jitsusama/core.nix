@@ -9,7 +9,11 @@
 # without saying which: an act is given the shell to go to one, and says
 # `into`, the place's name, so the launcher steps into it with the card up
 # rather than shut it and open the place whole (Piece.qml's actions), and
-# never `stays`, which reads as a setting. Where its run names the place
+# never `stays`, which reads as a setting. One act is given the shell and
+# goes nowhere: an act that stays, in a piece that asks whose Return it
+# was (launcher/Sprouting.js's fromJoel), is handed the launcher for that
+# asking alone, as the press that says him back is, and is held to
+# naming no place in its run. Where its run names the place
 # itself, it's the one `into` says. An act is whatever braces hold a `run`
 # that takes anything, its fields read in any order and past the braces of
 # a chord or a name between them; a run that goes there by a function of
@@ -53,7 +57,11 @@ done
 # judged then if a run in it took anything; the place a run goes into is
 # its act's wherever in the run's own braces it's named.
 for file in "$1"/[A-Z]*.qml; do
-  awk -v name="$(basename "$file")" '
+  asks=0
+  if grep -qF 'Sprouting.fromJoel(' "$file"; then
+    asks=1
+  fi
+  awk -v name="$(basename "$file")" -v asks="$asks" '
     BEGIN {
       said = "\\{|\\}|into:[ \t]*\"[^\"]*\"|stays[ \t]*:[^,{}]*|stays[ \t]*([,}]|$)"
       said = said "|run:[ \t]*(function[ \t]*[A-Za-z0-9_]*[ \t]*)?\\(\\)|run\\(\\)|run[ \t]*[:(]"
@@ -78,7 +86,10 @@ for file in "$1"/[A-Z]*.qml; do
           other[depth] = ""
         } else if (token == "}") {
           miss = ""
-          if (into[depth] == "") {
+          nowhere = stays[depth] && asks == 1 && went[depth] == "" && other[depth] == ""
+          if (into[depth] == "" && nowhere) {
+            miss = ""
+          } else if (into[depth] == "") {
             miss = "says no into, the name of the place it goes to"
           } else if (stays[depth]) {
             miss = "says stays, which reads as a setting, where it goes into " into[depth]
