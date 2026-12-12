@@ -23,7 +23,7 @@
 //! last read and the merge itself, which only the forge's own merge
 //! could close.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -39,6 +39,45 @@ thread_local! {
     /// The main the ask on this thread weighs its head against, and the
     /// main it was found moved to before a yes, where it was.
     static WEIGHED: RefCell<Option<(String, Option<String>)>> = const { RefCell::new(None) };
+    /// Whether the weighing in hand on this thread ended on a no that
+    /// learnt nothing of its head ([`unjudged`]).
+    static UNJUDGED: Cell<bool> = const { Cell::new(false) };
+    /// What GitHub was read to hold on the head of the ask in hand on
+    /// this thread, once it was read ([`forewarn`]).
+    static STOOD: RefCell<Option<super::stamped::Stood>> = const { RefCell::new(None) };
+}
+
+/// `answer`, given back as it is, of a weighing that says no yes and
+/// learnt nothing of its head: its build was stopped, nix said
+/// nothing of its VM tests, its main or its draft couldn't be read
+/// again, no run of it is kept on this machine, or the ask was
+/// handed to another merge-net, which tells its own no. Such a no
+/// is written over no yes (`stamped.rs`): the head's next ask, which
+/// may learn of it, answers for it.
+pub fn unjudged<T>(answer: T) -> T {
+    UNJUDGED.set(true);
+    answer
+}
+
+/// A no that learnt nothing of its head ([`unjudged`]).
+pub fn unlearnt() -> ExitCode {
+    unjudged(ExitCode::FAILURE)
+}
+
+/// Reads what GitHub holds on the head at `commit` and says a yes
+/// found there, or why none could be read, once in an ask: called
+/// before the head is weighed by the merge-net that weighs it, so
+/// one that hands its ask on reads and says nothing, and what is
+/// said comes before the answer.
+pub fn forewarn(commit: &str) {
+    if STOOD.with_borrow(Option::is_some) {
+        return;
+    }
+    let stood = super::stamped::yes_stands(commit);
+    if let Some(line) = super::stamped::forewarned(commit, &stood) {
+        eprintln!("merge-net: {line}");
+    }
+    STOOD.set(Some(stood));
 }
 
 /// How many times main is fetched where a fetch beside this one held
@@ -97,7 +136,10 @@ fn mains_head_in(repo: &Path) -> Result<String, String> {
 }
 
 /// What `weigh` answers of `commit` against origin's main, its yes said
-/// through [`yes`], so only where main still stood. The commit is named
+/// through [`yes`], so only where main still stood. A no that judged
+/// the head is written over the yes GitHub holds on it, where
+/// [`forewarn`] found one and main, read again, doesn't hold the
+/// head (`stamped.rs`). The commit is named
 /// once: `HEAD`, asked of a tree that commits meanwhile, would have a
 /// later round weigh another head. The run `ready` started at it,
 /// where it goes, is waited for first (`turn.rs`), before the head is
@@ -110,9 +152,18 @@ pub fn asked(
     let commit = git(&["rev-parse", "--verify", &format!("{commit}^{{commit}}")])?;
     super::partial::fetched(Path::new("."), &commit);
     after(super::turn::here(&commit, &|| held(&commit)), &|| {
-        asked_with(&|main| weigh(&commit, main), &mains_head, &|line| {
-            eprintln!("merge-net: {line}");
-        })
+        let say = |line: &str| eprintln!("merge-net: {line}");
+        STOOD.set(None);
+        let refused = |main: &str| {
+            let yes = STOOD.with_borrow(|stood| *stood == Some(super::stamped::Stood::Yes));
+            let holds = |now: &str| git(&["merge-base", "--is-ancestor", &commit, now]).is_ok();
+            let write = || super::stamped::refused(&commit, Some(main));
+            let left = super::stamped::left_standing(&commit, yes, &mains_head, &holds, &write);
+            if let Some(line) = left {
+                say(&line);
+            }
+        };
+        asked_with(&|main| weigh(&commit, main), &mains_head, &say, &refused)
     })
 }
 
@@ -149,17 +200,28 @@ fn after(
     }
 }
 
-/// [`asked`], reading main with `now` and saying its own lines with `say`.
+/// [`asked`], reading main with `now` and saying its own lines with
+/// `say`; `refused` is told the main a no was said at: a weighing
+/// that answered and said no yes, at a main that didn't move under
+/// it. One that couldn't be learnt, that said it learnt nothing of
+/// the head ([`unjudged`]), or that every round's main moved under,
+/// is no judgement of the head and is told to nobody.
 fn asked_with(
     weigh: &dyn Fn(&str) -> Result<ExitCode, String>,
     now: &dyn Fn() -> Result<String, String>,
     say: &dyn Fn(&str),
+    refused: &dyn Fn(&str),
 ) -> Result<ExitCode, String> {
     let mut main = now()?;
     for round in 1..=ROUNDS {
         WEIGHED.set(Some((main.clone(), None)));
+        UNJUDGED.set(false);
         let answer = weigh(&main);
+        let judged = !UNJUDGED.take();
         let Some(moved) = WEIGHED.take().and_then(|(_, moved)| moved) else {
+            if judged && answer.as_ref().is_ok_and(|code| *code != ExitCode::SUCCESS) {
+                refused(&main);
+            }
             return answer;
         };
         let (from, to) = (short(&main), short(&moved));
@@ -184,9 +246,22 @@ fn asked_with(
 /// where it moved, nothing is said and the ask weighs again. A yes said
 /// outside an ask, as a case says one, reads nothing.
 pub fn yes(say: &dyn Fn() -> ExitCode) -> ExitCode {
-    yes_with(&mains_head, say).unwrap_or_else(|why| {
-        eprintln!("merge-net: no yes is said, as origin's main couldn't be read again: {why}");
-        ExitCode::FAILURE
+    yes_or_unread(&mains_head, say, &|line| eprintln!("merge-net: {line}"))
+}
+
+/// [`yes`], reading main with `now` and saying with `tell` why no yes
+/// is said where main couldn't be read again: a no that learnt
+/// nothing of the head, which had passed.
+fn yes_or_unread(
+    now: &dyn Fn() -> Result<String, String>,
+    say: &dyn Fn() -> ExitCode,
+    tell: &dyn Fn(&str),
+) -> ExitCode {
+    yes_with(now, say).unwrap_or_else(|why| {
+        tell(&format!(
+            "no yes is said, as origin's main couldn't be read again: {why}"
+        ));
+        unlearnt()
     })
 }
 
@@ -405,6 +480,11 @@ mod tests {
         reads: usize,
     }
 
+    thread_local! {
+        /// The mains the newest [`ask`] on this thread told a no at.
+        static REFUSED: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    }
+
     /// What an ask comes to where main reads as each of `mains` in turn,
     /// the last from then on, and the head would be answered yes at the
     /// mains `passes` says.
@@ -415,6 +495,7 @@ mod tests {
             RefCell::new(Vec::new()),
             RefCell::new(Vec::new()),
         );
+        REFUSED.set(Vec::new());
         let now = || {
             let at = (*reads.borrow()).min(mains.len() - 1);
             *reads.borrow_mut() += 1;
@@ -436,6 +517,7 @@ mod tests {
             },
             &now,
             &|line| said.borrow_mut().push(line.to_owned()),
+            &|main| REFUSED.with_borrow_mut(|told| told.push(main.to_owned())),
         );
         Came {
             answer,
@@ -463,6 +545,11 @@ mod tests {
             },
             "a main that stood still wasn't answered by one weighing, one read more and no word"
         );
+        assert_eq!(
+            REFUSED.take(),
+            names(&[]),
+            "a yes was told as a no, which would write over it at GitHub"
+        );
     }
 
     #[test]
@@ -477,6 +564,12 @@ mod tests {
                 reads: 1,
             },
             "a no was weighed again, spoken of, or had main read after it"
+        );
+        assert_eq!(
+            REFUSED.take(),
+            names(&["aaaa"]),
+            "a no wasn't told once, at the main it was said at, for the yes GitHub may \
+             hold on its head"
         );
     }
 
@@ -511,6 +604,11 @@ mod tests {
             (Ok(ExitCode::FAILURE), names(&["aaaa", "bbbb"]), vec![], 1),
             "a head that fails at the main that is was passed on what it was at the main before"
         );
+        assert_eq!(
+            REFUSED.take(),
+            names(&["bbbb"]),
+            "the no wasn't told once, at the main that is and not the one the yes was unsaid at"
+        );
     }
 
     #[test]
@@ -528,6 +626,11 @@ mod tests {
             "the last line doesn't say main kept moving and to ask again: {:?}",
             came.said
         );
+        assert_eq!(
+            REFUSED.take(),
+            names(&[]),
+            "a main that kept moving was told as a no said of the head, which judged nothing"
+        );
     }
 
     #[test]
@@ -537,6 +640,65 @@ mod tests {
             (came.answer, came.weighed.len(), came.yeses),
             (Err("origin doesn't answer".to_owned()), 1, vec![]),
             "a yes was said with main unread after it"
+        );
+        assert_eq!(
+            REFUSED.take(),
+            names(&[]),
+            "an ask that couldn't be learnt was told as a no said of the head"
+        );
+    }
+
+    // As `ready` asks it: a yes whose main can't be read again is a
+    // no, and one that learnt nothing of a head that had passed.
+    #[test]
+    fn a_no_that_learnt_nothing_of_the_head_is_told_to_nobody() {
+        let (told, said) = (RefCell::new(Vec::new()), RefCell::new(Vec::new()));
+        let tell = |main: &str| told.borrow_mut().push(main.to_owned());
+        let reads = Cell::new(0);
+        let now = || {
+            reads.set(reads.get() + 1);
+            if reads.get() == 1 {
+                Ok("aaaa".to_owned())
+            } else {
+                Err("origin doesn't answer".to_owned())
+            }
+        };
+        let unread = asked_with(
+            &|_| {
+                Ok(yes_or_unread(&now, &|| ExitCode::SUCCESS, &|line| {
+                    said.borrow_mut().push(line.to_owned());
+                }))
+            },
+            &now,
+            &|_| {},
+            &tell,
+        );
+        assert_eq!(
+            (unread, told.take(), said.take()),
+            (
+                Ok(ExitCode::FAILURE),
+                vec![],
+                vec![
+                    "no yes is said, as origin's main couldn't be read again: origin doesn't \
+                     answer"
+                        .to_owned()
+                ]
+            ),
+            "a yes whose main couldn't be read again wasn't a no said with why, or was \
+             told as a no said of the head, which would write over its yes at GitHub"
+        );
+        let still = || Ok("aaaa".to_owned());
+        let stopped = asked_with(&|_| Ok(unjudged(ExitCode::FAILURE)), &still, &|_| {}, &tell);
+        let judged = asked_with(&|_| Ok(ExitCode::FAILURE), &still, &|_| {}, &tell);
+        assert_eq!(
+            (stopped, judged, told.take()),
+            (
+                Ok(ExitCode::FAILURE),
+                Ok(ExitCode::FAILURE),
+                names(&["aaaa"])
+            ),
+            "a no that learnt nothing of the head was told, or it kept the no of the \
+             ask after it, which judged its head, from being told"
         );
     }
 

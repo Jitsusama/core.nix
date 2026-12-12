@@ -310,8 +310,15 @@ in
   # whose process is dying. A stop is given systemd's own time, a minute
   # and a half unless the machine says another, and then kills the
   # script where it waits for a step of packing's to die: the word of
-  # a short night is kept or forgotten before that wait, and what the
-  # night cost then goes unsaid. The weights put it behind other work wherever
+  # a short night is kept or forgotten before that wait, which says
+  # itself as it begins, and what the night cost then goes unsaid. The
+  # wait lasts as long as the step, since timeout is run to stay until
+  # the step is gone. So do the script's two waits by night, for a step
+  # 06:00 ended and for one ended as someone came: neither is bounded
+  # by the minute timeout gives a step before it kills it, and neither
+  # says anything while it stands, so a unit seen starting past 06:00
+  # with no line since its step began waits for the kernel to let the
+  # step go. The weights put it behind other work wherever
   # io.cost or the processor's shares hold; an NVMe disk's own scheduler
   # honours no I/O class. What a step says is kept in the unit's runtime
   # folder, in memory, since a disk short of room may take no new file.
