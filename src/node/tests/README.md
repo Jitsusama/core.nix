@@ -668,6 +668,10 @@ areas sharing one would hide one from a reader:
   watch that proves it, whatever session of another program was
   present first; none where two sessions say they run in its hold;
   and the watch's own over one the start's answer came with.
+- `sprout_quested.rs`: the quest a sprout names at the node's own
+  socket. One that is no quest's id refused before anything is
+  judged or held, by the code a launcher knows, ending on the call
+  that lists the quests held in the node's own realm.
 - `business.rs`: what a node says it has on each machine it links
   itself. How many sessions it holds there, none whose end was heard;
   how many parked ones, said apart, so their room is none with

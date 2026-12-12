@@ -514,9 +514,10 @@ async fn a_quest_that_is_no_id_is_refused_naming_its_key_and_the_shape_that_work
             format!(
                 "{quest:?} isn't a quest's id, so nothing was started: the key quest takes \
                  one to 40 letters, digits and dashes with no dash first, as a quest's id \
-                 is written"
+                 is written: `mycelium --realm work hyphae list` lists them"
             ),
-            "{quest:?} is refused in one line, naming the key and the shape that works"
+            "{quest:?} is refused in one line, naming the key, the shape that works and \
+             the call that lists them in the room's realm"
         );
     }
     assert!(

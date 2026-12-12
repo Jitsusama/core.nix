@@ -3,6 +3,16 @@
 The tests of `../../sprout.rs` kept out of that file, one file to an
 area, each a module of its `tests` that shares its helpers:
 
-- `quest.rs`: a sprout that names no quest. Its session is told to
-  make one, word for word as it ever was, from a seed of the first
-  shape, and its start says nothing of a quest.
+- `quest.rs`: a sprout that names the quest its session works, and
+  one that names none. One that names none has its session make a
+  quest, word for word as it ever was, from a seed of the first
+  shape, and its start says nothing of a quest. One that names a
+  quest tells its session to load it and make none, a refused load
+  said to the cell it came from or in its own session; seeds it in
+  a shape of its own that names the quest and hashes as the first
+  does; hands its start on with the quest in its command alone;
+  keeps it where a rule moves the sprout with its zone; and is
+  refused where the word is no quest's id, by the code a launcher
+  knows, showing no more than its first 80 letters. A word that
+  holds backticks is said back with each as its code point, by that
+  refusal and by the one of a cell that is none.

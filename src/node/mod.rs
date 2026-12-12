@@ -28325,6 +28325,8 @@ mod tests {
     mod shown_ahead;
     // And the address a sprout's answer says its session is present as.
     mod sprout_present_as;
+    // And the quest a sprout names, held to a quest's id.
+    mod sprout_quested;
     // And what a node says it has on each machine it links itself.
     mod business;
     // And which networks it says it was started to guard.

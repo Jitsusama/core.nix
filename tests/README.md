@@ -351,7 +351,9 @@ reader.
   exchange and its clones printing only through `said!`, no test
   under `src` reading the source, or `PROTOCOL.md`, and a hang-up
   notice repeating what `holds` says of a hold its node did not answer,
-  and each call the sources name with its row in `calls.md`.
+  each call the sources name with its row in `calls.md`, and the one
+  sentence that has a sprouted session load a quest written once, in
+  the sprout's own source.
   A test that reads the source alone lives here, since the checks a
   merge waits for run this file and no test of the library's
 - `spellings.rs`: each old spelling of a command, and each silent alias
@@ -401,8 +403,18 @@ reader.
   folder of that name; and a repository named as a tree spells it
   asked of the node as it was said, its asker told that it is asked
   to begin with none only where no checkout here fetches from it
-- `sprouted_quest.rs`: `mycelium sprout` naming no quest saying no
-  such key to the node's own socket or to a worker socket
+- `sprouted_quest.rs`: `mycelium sprout --quest`, which names the
+  quest a sprouted session works. Said to the node's own socket and
+  to a worker socket, below its hold and on a room beside, and by a
+  sprout naming none to neither; one that is no quest's id refused by
+  the command before either is asked, saying no more than its first
+  80 letters and ending on the call that lists quests, which is run
+  as lettered, as the one a socket's refusal ends on is; a node from
+  before the word asked once, the command ending on the call that
+  node takes, run as lettered too, and printing the same as a
+  failure with `-o json`; and one from before what was typed too
+  asked once more for that alone at its own socket, and once at a
+  worker's
 - `sprouted_typed.rs`: `mycelium sprout --typed` asked of a node's
   own socket. What its asker says was typed sent with the sprout;
   what is no JSON, or none a harness says, left out and said so, the
