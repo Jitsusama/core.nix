@@ -154,10 +154,26 @@ pub fn read_roomed(socket: &Path, realm: &str, within: Duration) -> io::Result<(
     // The socket is told by whichever node started this process, so a
     // read asked of another realm would draw that node's cells under a
     // name they aren't of.
-    let its = cells["realm"].as_str().unwrap_or("none it names");
+    // Either refusal ends with what asks it: the realm it is of, or
+    // that no call does and who is told.
+    // The realm a socket says is its answerer's word and is said back
+    // as the realm to ask under, so one that isn't a realm's name, as this
+    // program holds one it is asked by (letters, digits, `-` and `_`,
+    // opening with no `-`), is read as none.
+    let named = |its: &&str| {
+        let plain = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_';
+        !its.is_empty() && !its.starts_with('-') && its.bytes().all(plain)
+    };
+    let Some(its) = cells["realm"].as_str().filter(named) else {
+        return Err(io::Error::other(format!(
+            "the worker socket here names no realm, so it isn't read as {realm}'s. No call reads \
+             it from here and it isn't the person's to mend: tell your orchestrator, as a finding"
+        )));
+    };
     if its != realm {
         return Err(io::Error::other(format!(
-            "the worker socket here is of the realm {its}, not {realm}"
+            "the worker socket here is of the realm {its}, not {realm}: ask the same again \
+             under the realm {its}"
         )));
     }
     let mut sessions = Sessions::default();

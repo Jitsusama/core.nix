@@ -21,6 +21,7 @@
 //! here with what it is read from, beside the model that holds them.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -34,6 +35,7 @@ mod named;
 mod shape;
 mod shown;
 mod subjects;
+mod unpicked;
 pub mod woven;
 
 pub use doubled::Doubles;
@@ -45,6 +47,7 @@ pub use made::{
 };
 pub use shown::{cell, cells, network, overview};
 pub use subjects::Subjects;
+pub use unpicked::read_asked;
 
 /// The machines' own network's name.
 pub const MACHINES: &str = "machines";
@@ -139,6 +142,10 @@ pub struct Mycelium {
     /// view of thousands finds each one at once.
     #[serde(skip)]
     places: Places,
+    /// The socket its node was asked at, where its asker named one
+    /// that isn't the realm's own ([`Mycelium::asked_at`]).
+    #[serde(skip)]
+    asked_at: Option<PathBuf>,
 }
 
 /// Where each network and each cell of a mycelium is, by its name.
@@ -761,17 +768,6 @@ impl Cell {
 
 /// How a session may stand, by the words its counts go by, worst first.
 pub const STANDINGS: [&str; 5] = ["needs-you", "stuck", "moving", "quiet", "dormant"];
-
-/// That `asked` could be any of `many`, each by its `name`, held to one
-/// line, since a cell's name is a peer's text.
-fn several<T>(asked: &str, many: &[&T], name: impl Fn(&T) -> &str) -> String {
-    let names: Vec<String> = many
-        .iter()
-        .map(|each| swarm::unmarked(name(each)))
-        .collect();
-    let names: Vec<&str> = names.iter().map(String::as_str).collect();
-    format!("{asked} could be {}", swarm::either(&names))
-}
 
 /// A session's `presence` with only what the networks read of it, so a
 /// node making a session's record for them copies little of it.

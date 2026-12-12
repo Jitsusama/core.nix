@@ -327,6 +327,7 @@ impl Mycelium {
             networks,
             cells,
             events,
+            asked_at: None,
         }
     }
 

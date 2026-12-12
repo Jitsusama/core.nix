@@ -2,7 +2,7 @@
 //! a word a person types goes by, and what is said where none or
 //! several do. Beside them, each network and cell as a line of JSON.
 
-use super::{Cell, Mycelium, Network, Value, json, placed, several, swarm};
+use super::{Cell, Mycelium, Network, Value, json, placed, swarm};
 
 impl Mycelium {
     /// Each network, then each cell, a JSON value each, as `-o json`
@@ -38,20 +38,33 @@ impl Mycelium {
     ///
     /// When no network, or more than one, goes by what was asked.
     pub fn named_network(&self, asked: &str) -> Result<&Network, String> {
-        let mesh_spelt = asked.trim_start_matches('#').replace('/', ".");
-        if mesh_spelt != asked {
-            match swarm::picked(&self.networks, &mesh_spelt, false, Network::naming) {
-                swarm::Picked::One(one) => return Ok(one),
-                swarm::Picked::Several(many) => {
-                    return Err(several(asked, &many, |each| &each.name));
-                }
-                swarm::Picked::None => {}
-            }
+        match self.networks_going_by(asked).as_slice() {
+            [] => Err(self.no_network_named(asked)),
+            [one] => Ok(one),
+            many => Err(self.several_networks(asked, many)),
         }
-        match swarm::picked(&self.networks, asked, false, Network::naming) {
-            swarm::Picked::One(one) => Ok(one),
-            swarm::Picked::None => Err(format!("no network is named {asked}")),
-            swarm::Picked::Several(many) => Err(several(asked, &many, |each| &each.name)),
+    }
+
+    /// Each network `asked` goes by, as [`Mycelium::named_network`]
+    /// judges it: by how the mesh spells a group where that names any,
+    /// else as it was typed.
+    pub(super) fn networks_going_by(&self, asked: &str) -> Vec<&Network> {
+        let picked =
+            |asked: &str| match swarm::picked(&self.networks, asked, false, Network::naming) {
+                swarm::Picked::One(one) => vec![one],
+                swarm::Picked::None => Vec::new(),
+                swarm::Picked::Several(many) => many,
+            };
+        let mesh_spelt = asked.trim_start_matches('#').replace('/', ".");
+        let by_mesh = if mesh_spelt == asked {
+            Vec::new()
+        } else {
+            picked(&mesh_spelt)
+        };
+        if by_mesh.is_empty() {
+            picked(asked)
+        } else {
+            by_mesh
         }
     }
 
@@ -72,6 +85,16 @@ impl Mycelium {
     ///
     /// When no cell, or more than one, goes by what was asked.
     pub fn named_cell(&self, asked: &str) -> Result<&Cell, String> {
+        match self.cells_going_by(asked).as_slice() {
+            [] => Err(self.no_cell_named(asked)),
+            [one] => Ok(one),
+            many => Err(self.several_cells(asked, many)),
+        }
+    }
+
+    /// Each cell `asked` goes by, once, as [`Mycelium::named_cell`]
+    /// judges it.
+    pub(super) fn cells_going_by(&self, asked: &str) -> Vec<&Cell> {
         let named = (self.cells.iter()).any(|cell| cell.name.eq_ignore_ascii_case(asked));
         let mut found = match swarm::picked(&self.cells, asked, false, Cell::naming) {
             swarm::Picked::One(one) => vec![one],
@@ -84,10 +107,6 @@ impl Mycelium {
                 found.push(cell);
             }
         }
-        match found.as_slice() {
-            [] => Err(format!("no cell is named {asked}")),
-            [one] => Ok(one),
-            many => Err(several(asked, many, |each| &each.name)),
-        }
+        found
     }
 }
