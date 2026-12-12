@@ -330,6 +330,7 @@ impl Holdings {
     pub(in crate::node) fn let_go_ended<S: Store>(&self, shared: &Shared<S>) {
         self.take_up_kept(shared, None);
         self.tell_held_back(shared);
+        self.settle_ends(shared);
         let standing: Vec<(u64, i32, Option<String>)> = (self.lock().connections.iter())
             .filter(|(_, connection)| connection.stands)
             .map(|(id, connection)| (*id, connection.pid, connection.wake.clone()))
@@ -666,6 +667,7 @@ impl<S: Store> Present<'_, S> {
                 Some(session)
             });
         let Some(session) = stood else {
+            self.ends_as_said("its connection closed, and its presence stands for no hold");
             // A hold found parked already, its holder's word of the
             // park here before the hang-up, is a close seen all the
             // same: one kept for it is waited on once woken, and one
@@ -745,6 +747,7 @@ impl<S: Store> Present<'_, S> {
             // The start made again came up as another session: whoever
             // leads the one that stood is told before it goes.
             if !same {
+                stood.ends_as_said("another session presents in the hold it ran in");
                 stood.tell(&Became::Another(session), &mut None);
             }
             if let Some(was) = stood.let_go() {

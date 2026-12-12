@@ -71,6 +71,8 @@ struct Connection {
     wake: Option<String>,
     stands: bool,
     closed: Option<unsaid::Closed>,
+    /// The end its session said, held and not written ([`restarts`]).
+    ended: Option<restarts::Ended>,
 }
 
 impl Holdings {
@@ -454,6 +456,9 @@ impl<S: Store> Present<'_, S> {
             body["groups"] = serde_json::json!(holding.groups);
         }
         let session = holding.session.clone();
+        if self.holds_end(wake.as_deref(), &session, &body) {
+            return Ok(Said::Present);
+        }
         let was = self.holdings.hold(self.id, holding)?;
         if let Err(error) = self.shared.store.put_own_presence(&session, &body) {
             let anothers = crate::store::anothers(&error);
@@ -580,6 +585,7 @@ mod leases;
 mod lend;
 mod own;
 mod reads;
+mod restarts;
 pub(super) mod rouse;
 mod run;
 mod sensed;
