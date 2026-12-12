@@ -230,6 +230,14 @@ struct Stood {
     /// meanwhile went from where it found him, and they're looked
     /// for no more.
     sought: Option<(i32, usize)>,
+    /// His line, how far back what's shown was and when the cell
+    /// cleared its lines, where a talk drawn again had his rows
+    /// nowhere near the line its top counts him to: they're looked
+    /// for near that line, which is counted from the talk's end,
+    /// at each look until the wait has run out. A key pressed
+    /// meanwhile went from where the count put him, and they're
+    /// looked for no more.
+    ended: Option<(i32, usize, Instant)>,
 }
 
 impl Stood {
@@ -253,6 +261,7 @@ impl Stood {
             cleared: None,
             found: None,
             sought: None,
+            ended: None,
         }
     }
 
@@ -891,9 +900,40 @@ impl Joined {
     /// of a talk drawn again has put him on others: asked the once,
     /// as the count puts him. A selection's end and a search being
     /// typed are left to the count, which they're counted by too.
-    fn finds(&self, screen: &mut Term<Listener>, was: Stood) {
+    /// Whether they were found.
+    fn finds(&self, screen: &mut Term<Listener>, was: Stood) -> bool {
         let put = screen.vi_mode_cursor.point.line.0;
-        self.finds_near(screen, was, put);
+        self.finds_near(screen, was, put)
+    }
+
+    /// Looks once more for the rows a talk drawn again had nowhere
+    /// near the line its top counts him to, near the line he was on
+    /// counted from its end, and says where that leaves him: on
+    /// them, or as he `was` with them still sought or the wait run
+    /// out. Lines added above what he reads leave it as far from the
+    /// talk's end as it was, which no count from its top finds: a
+    /// session's record gains all the talk before the part he was
+    /// shown at once, and he was left that many rows up, on other
+    /// words (Joel, 2026-12-12: "start with newest first at the
+    /// bottom of the page and then newer records should go to the
+    /// top offscreen where you can scroll up to, like a normal
+    /// terminal window"). The talk's end isn't there until it's all
+    /// drawn, so they're looked for at each look.
+    fn finds_from_end(
+        &self,
+        screen: &mut Term<Listener>,
+        was: Stood,
+        seen: Stood,
+        now: Instant,
+    ) -> Result<Stood, Stood> {
+        let waited = |cleared| now.saturating_duration_since(cleared) < REDRAWN;
+        let Some((line, back, _)) = was.ended.filter(|ended| !seen.other && waited(ended.2)) else {
+            return Err(Stood { ended: None, ..was });
+        };
+        if self.finds_near(screen, Stood { back, line, ..seen }, line) {
+            return Ok(Stood::on(screen, &self.bare));
+        }
+        Err(was)
     }
 
     /// Puts him on the rows that read as his did and are nearest
@@ -1144,6 +1184,13 @@ impl Joined {
         if seen.off < was.off {
             self.bare.set(0);
         }
+        let was = match self.finds_from_end(screen, was, seen, now) {
+            Ok(found) => {
+                *stood = Some(found);
+                return false;
+            }
+            Err(was) => was,
+        };
         // A view that's back, which the screen itself has held still;
         // one on the cell's newest it holds no more than the cursor.
         // And a screen taken in place of the cell's own is drawn over
@@ -1186,10 +1233,17 @@ impl Joined {
             // keeps nothing a view could be back by, and a look goes
             // by its rows alone. It's kept true all the same, so the
             // first thing that does read it is told the row he's on.
-            *stood = Some(if grown || other {
+            let on = if grown || other {
                 Stood::on(screen, &self.bare)
             } else {
                 seen
+            };
+            // Rows still looked for from the talk's end are looked
+            // for at the next look too: the view the count left him
+            // is one the screen holds, and each look comes here.
+            *stood = Some(Stood {
+                ended: was.ended,
+                ..on
             });
             return false;
         }
@@ -1257,10 +1311,19 @@ impl Joined {
             let fewer = seen.back < was.back || seen.off < was.off;
             let taken = seen.down() != was.down();
             let anew = emptied || was.cleared.is_some() || fewer || taken;
-            if anew && was.off > 0 {
-                self.finds(screen, was);
-            }
-            *stood = Some(Stood::on(screen, &self.bare));
+            // Where no rows near the count read as his, the talk has
+            // far more lines above them, or far fewer: they're as
+            // far from its end as they were, and looked for there,
+            // now and at each look after, the end being there only
+            // once all of it is drawn.
+            let ended = if anew && was.off > 0 {
+                let found = self.finds(screen, was) || self.finds_near(screen, was, was.line);
+                (!found).then_some((was.line, was.back, cleared))
+            } else {
+                was.ended
+            };
+            let on = Stood::on(screen, &self.bare);
+            *stood = Some(Stood { ended, ..on });
             return false;
         }
         *stood = Some(Stood {
@@ -4284,6 +4347,78 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_talk_drawn_again_under_far_more_lines_leaves_the_cursor_on_what_he_read() {
+        // A session's record is its newest talk at once and is drawn
+        // again whole under all the talk before it: forty lines more
+        // above him are within what the count from the top is looked
+        // round, three thousand aren't, and thirty thousand are more
+        // than the screen keeps. His rows are as far from the talk's
+        // end as they were. From a view that's back, and from one of
+        // the cell's newest.
+        let stands = [(8, ((3, 2), "line 23"), 5), (2, ((3, 3), "line 29"), 0)];
+        for more in [40, 3000, 30000] {
+            for (up, (at, reads), back) in stands {
+                let script = format!("{CHANGES_ABOVE} {more} 1 30");
+                let (joined, _, _) = shown(&script, "end");
+                joined.stand(true);
+                joined.go(Motion::Up, up);
+                let was = ((at, reads.to_owned()), back);
+                assert_eq!((stood(&joined), joined.back()), was);
+                told_until(&joined, "again");
+                let cleared = Instant::now();
+                for after in [Duration::ZERO, REDRAWN] {
+                    joined.keep(cleared + after);
+                    assert_eq!(
+                        (stood(&joined), joined.back()),
+                        was,
+                        "{more} more, {up} up, {after:?} after"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_talk_drawn_again_longer_over_him_and_under_leaves_the_cursor_on_what_he_read() {
+        // Three thousand lines more above him and ten more under, in
+        // the one drawing: his rows are ten further from the talk's
+        // end, which is near enough the line he was on to be found.
+        let stands = [(8, ((3, 2), "line 23"), 15), (2, ((3, 3), "line 29"), 10)];
+        for (up, (at, reads), back) in stands {
+            let (joined, _, _) = shown(&format!("{CHANGES_ABOVE} 3000 1 40"), "end");
+            joined.stand(true);
+            joined.go(Motion::Up, up);
+            told_until(&joined, "again");
+            joined.keep(Instant::now());
+            let on = ((at, reads.to_owned()), back);
+            assert_eq!((stood(&joined), joined.back()), on, "{up} up");
+        }
+    }
+
+    #[test]
+    fn a_talk_drawn_again_that_says_his_lines_once_more_under_them_leaves_him_on_his_own() {
+        // The same thirty lines said again under the first: the
+        // second saying of his is as far from the talk's end as his
+        // were, and the count from its top is on his own, which is
+        // looked round first.
+        let script = "stty -echo; lines() { i=1; while [ $i -le 30 ]; do echo line $i; \
+                      i=$((i+1)); done; }; lines; printf end; read -r go; \
+                      printf '\\033[2J\\033[H\\033[3J'; lines; lines; printf again; sleep 30";
+        let (joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, 8);
+        let was = (stood(&joined), joined.back());
+        assert_eq!(was, (((3, 2), "line 23".into()), 5));
+        told_until(&joined, "again");
+        joined.keep(Instant::now());
+        assert_eq!(
+            (stood(&joined), joined.back()),
+            (((3, 2), "line 23".into()), 35),
+            "he was put on the lines said again"
+        );
     }
 
     /// A cell that draws thirty lines and, told to, clears its screen
