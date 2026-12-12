@@ -1,6 +1,7 @@
 // The same cells as one outline, for the keys, a screen reader and a phone:
 // a row for each cell that needs him or is stuck; a row for each machine or
-// builder in trouble, or that another page's link names; the rest folded by
+// builder in trouble, or that another page's link names, saying only what
+// is wrong, its figures kept for when it is open; the rest folded by
 // how they stand, each fold opening to rows at the same level, the busiest
 // first, twelve and then one more fold for the rest; and, last, two closed
 // rows the map itself never draws: the realm's balance and what the cells
@@ -16,7 +17,9 @@ import {
   heldFlags,
   loadWords,
   type MachineFacts,
+  machineFacts,
   machineHealth,
+  machineTrouble,
   type Share,
   shareWords,
 } from "./health.ts";
@@ -209,6 +212,9 @@ function folds(web: Web, shown: Shown): Line[] {
   });
 }
 
+/** What a machine's row says where nothing of it wants tending. */
+const WELL = "well";
+
 /** The machines of `now` as the facts their health is judged by. */
 function machinesOf(now: Now): MachineFacts[] {
   return now.machines.filter(
@@ -233,13 +239,16 @@ function machineLines(now: Now, web: Web, shown: Shown): Line[] {
       const cells = cellMarks(web)
         .filter((mark) => mark.cell.machine === machine.name)
         .sort(worstFirst);
-      const health = machineHealth(machine, now.at, [plural(cells.length, "cell")]);
+      // Its row says how many cells it holds and why it wants tending, in the foot's own
+      // words, and no more: the sentence of figures its health is waits for the row to open.
+      const why = machineTrouble(machine);
       return line(id, "machine", machine.name, {
         code: true,
-        says: health.words,
-        tone: health.v === 2 ? "alert" : "",
+        says: `${plural(cells.length, "cell")}; ${why.length > 0 ? why.join("; ") : WELL}`,
+        tone: machineHealth(machine, now.at).v === 2 ? "alert" : "",
         open,
         kids: open ? listed(cells, id, now.at, { shown, holder: `${id}/` }) : [],
+        facts: machineFacts(machine, now.at),
       });
     });
   const builders = now.builders

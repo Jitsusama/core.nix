@@ -5,14 +5,14 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
+import type { Flag, MachineFacts } from "../health.ts";
 import {
   contextWords,
-  type Flag,
   flagNames,
   flagWords,
   heldFlags,
   loadWords,
-  type MachineFacts,
+  machineFacts,
   machineHealth,
   machineTrouble,
   shareWords,
@@ -84,8 +84,8 @@ it("tends a machine that isn't ready, runs short, is nearly out of charge or dis
       { v: 2, words: "on battery, 0%" },
       { v: 2, words: "on battery, 19%" },
       { v: 0, words: "on battery, 20%" },
-      { v: 2, words: "9 GiB of 100 GiB disk free, nearly full" },
-      { v: 2, words: "2 GiB of 100 GiB disk free, critically full" },
+      { v: 2, words: "9\u00a0GiB of 100\u00a0GiB disk free, nearly full" },
+      { v: 2, words: "2\u00a0GiB of 100\u00a0GiB disk free, critically full" },
     ],
     "a machine on the mains should say nothing of its charge, and under 20% on battery tend",
   );
@@ -133,11 +133,11 @@ it("watches a machine under pressure or near its lease's end, and says a filling
     [
       { v: 1, words: "cpu 90%, memory 10%, io 0%" },
       { v: 1, words: "cpu 10%, memory 85%, io 3%" },
-      { v: 0, words: "50 GiB of 100 GiB disk free, filling" },
-      { v: 1, words: "20 min left, until 10:20" },
-      { v: 0, words: "2 h left, until 12:00" },
-      { v: 1, words: "29 min left, until 10:29" },
-      { v: 0, words: "30 min left, until 10:30" },
+      { v: 0, words: "50\u00a0GiB of 100\u00a0GiB disk free, filling" },
+      { v: 1, words: "20\u00a0min left, until 10:20" },
+      { v: 0, words: "2\u00a0h left, until 12:00" },
+      { v: 1, words: "29\u00a0min left, until 10:29" },
+      { v: 0, words: "30\u00a0min left, until 10:30" },
       { v: 1, words: "its time is up" },
     ],
     "a filling disk or a lease with half an hour or more left should be well, one past watched",
@@ -160,10 +160,34 @@ it("says what leads first, then each fact in its order", () => {
     {
       v: 2,
       words:
-        "3 cells; draining; cpu 20%, memory 30%, io 1%; memory short; 8 GiB memory free; " +
-        "120 GiB of 200 GiB disk free; on battery, 50%; 2 h left, until 12:00",
+        "3 cells; draining; cpu 20%, memory 30%, io 1%; memory short; 8\u00a0GiB memory free; " +
+        "120\u00a0GiB of 200\u00a0GiB disk free; on battery, 50%; 2\u00a0h left, until 12:00",
     },
     "the lead should come first and each fact after it",
+  );
+});
+
+// A machine's row in the outline says only why it wants tending; the rest is its facts,
+// shown once it is open, each one a thing a line may break before and never inside.
+it("says a machine's facts each alone, in their order, and none of one that says nothing", () => {
+  const x = machine({
+    state: "unreachable",
+    pressure: { cpu: 0, memory: 0, io: 0 },
+    available: 366 * GIB,
+    disk: 492 * GIB,
+    disk_free: 310 * GIB,
+  });
+  assert.deepEqual(machineFacts(x, AT), [
+    "unreachable",
+    "cpu 0%, memory 0%, io 0%",
+    "366\u00a0GiB memory free",
+    "310\u00a0GiB of 492\u00a0GiB disk free",
+  ]);
+  assert.deepEqual(machineFacts(machine(), AT), [], "a machine saying nothing has none");
+  assert.equal(
+    machineHealth(x, AT, ["1 cell"]).words,
+    ["1 cell", ...machineFacts(x, AT)].join("; "),
+    "its health is those facts after what leads",
   );
 });
 
@@ -171,7 +195,7 @@ it("says a machine's nothing left as none, not as nothing said", () => {
   const x = machine({ available: 0, disk: 100 * GIB, disk_free: 0 });
   assert.deepEqual(
     machineHealth(x, AT),
-    { v: 0, words: "0 GiB memory free; 0 GiB of 100 GiB disk free" },
+    { v: 0, words: "0\u00a0GiB memory free; 0\u00a0GiB of 100\u00a0GiB disk free" },
     "no memory or disk free should still be said",
   );
 });

@@ -32,6 +32,9 @@ const SPRIG =
   '<path d="M1 7h12" stroke-width="1.6" stroke-linecap="round" fill="none"/>' +
   '<path d="M13 7c2-4 5-6 8-6-1 4-4 6-8 6zM13 7c2 4 5 6 8 6-1-4-4-6-8-6z" stroke="none"/>';
 
+/** How far over the foot's line an opened cell's outline ends at the lowest, in px. */
+const FOOT_GAP = 12;
+
 /** What the map is called, to a screen reader, once it holds a mark. */
 const MAP_NAME = "Your cells, each set where its talk puts it";
 
@@ -163,13 +166,27 @@ class Stage {
     panel.setAttribute("aria-label", named);
     panel.hidden = false;
     panel.style.maxBlockSize = "";
-    const hang = hangOf(scene.frame, panel.offsetHeight);
+    // It is as wide as its window gives it, set before it is measured, since how tall its
+    // words stand depends on it; and it keeps clear of the foot's line as that stands now.
+    const foot = this.#footRoom(scene.frame.height);
+    panel.style.inlineSize = `${hangOf(scene.frame).wide}px`;
+    const hang = hangOf(scene.frame, panel.offsetHeight, foot);
     panel.style.left = `${hang.x}px`;
     panel.style.top = `${hang.y}px`;
     // One taller than the window has room for scrolls inside itself.
-    panel.style.maxBlockSize = `${scene.frame.height - 56 - hang.y}px`;
+    panel.style.maxBlockSize = `${scene.frame.height - hang.foot - hang.y}px`;
     panel.scrollTop = scrolled;
     return hang;
+  }
+
+  /**
+   * How much of a window `height` tall the foot's line takes as it stands, with the gap an
+   * outline keeps over it: a narrow window wraps the line to a second and a third, so its
+   * room is measured where an outline is hung, never taken as one line's.
+   */
+  #footRoom(height: number): number {
+    const foot = this.#parts.hung.ownerDocument.querySelector(".foot");
+    return foot === null ? 0 : height - foot.getBoundingClientRect().top + FOOT_GAP;
   }
 
   /**
