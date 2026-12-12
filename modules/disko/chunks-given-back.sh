@@ -305,10 +305,20 @@ fi
 # leave it by hand. A second signal that comes in the wait ends the
 # wait and nothing else, and one that comes before it ends nothing:
 # left to end bash, it would end it part way through these words.
-# Where an interrupt came before the wait, bash was seen to let no
-# interrupt after it end the wait, which a stop's signal or a hang-up
-# then did. All in the trap's own words, since a function a trap
-# names is taken by its lint (shellcheck) for one never called.
+# A wait so cut short is said beside what was written, the step
+# writing on past the figure. The line and the wait are for a step
+# that runs as the night ends, asked of bash before the step is
+# signalled: a night that started no btrfs, or whose step is gone
+# already, waits for nothing and says nothing of a wait. An
+# interrupt ends the night by words of its own, set before these:
+# bash itself heeds one only where the program it runs died of it
+# too, as at a terminal, and one sent to the night alone was seen to
+# end nothing, the wait neither. After a stop's signal or a hang-up
+# ended the night, though, an interrupt was seen to end the wait in
+# four runs of five and not in the fifth, as bash stood when the
+# first came; a second of those two ended it every time. All in the
+# trap's own words, since a function a trap names is taken by its
+# lint (shellcheck) for one never called.
 gib=$((1024 * 1024 * 1024))
 heard=""
 unseen=0
@@ -319,6 +329,8 @@ free=""
 ended=0
 lost=""
 short=0
+under_way=""
+hurried=0
 state=${CHUNKS_GIVEN_BACK_STATE:-}
 mounts=${CHUNKS_GIVEN_BACK_MOUNTS:-/proc/self/mountinfo}
 blocks=${CHUNKS_GIVEN_BACK_BLOCKS:-/sys/class/block}
@@ -336,7 +348,9 @@ stream=$(stat -Lc %d:%i "/proc/$$/fd/2" 2>/dev/null || true)
 if [ -n "$stream" ] && [ "$stream" = "${JOURNAL_STREAM:-}" ]; then
   priority="<3>"
 fi
+trap 'exit 130' INT
 trap 'trap : TERM INT HUP
+  under_way=$(jobs -pr 2>/dev/null) || under_way=""
   kill -TERM %% 2>/dev/null || true
   if [ -n "$floor" ] && [ -n "$free" ] && [ "$free" -lt "$floor" ]; then
     short=1
@@ -357,11 +371,11 @@ trap 'trap : TERM INT HUP
       lost="${priority}the word of an earlier night couldn'\''t be removed from $state/short"
   fi
   rm -f "$heard"
-  if [ "$stepping" -eq 1 ]; then
+  if [ "$stepping" -eq 1 ] && [ -n "$under_way" ]; then
     echo "the night was ended with a step of packing under way, and waits for the step" \
       "to die so that what it writes until then is counted; signalled again, it" \
       "waits no longer" >&2 || true
-    wait 2>/dev/null || true
+    wait 2>/dev/null || hurried=1
   fi
   say_under || true
   say_written || true
@@ -498,7 +512,7 @@ step_ends() {
 # night ended with a step under way. Packing that ran no step cost
 # nothing, and says nothing.
 say_written() {
-  local bytes less chunks
+  local bytes less chunks cut=""
   # A night ended with a step under way read nothing of the chunks
   # after it, so what they take then goes unsaid; the step's writes
   # up to here are counted.
@@ -527,9 +541,12 @@ say_written() {
     return
   fi
   bytes=$((wrote * 512))
+  if [ "$hurried" -eq 1 ]; then
+    cut="; the wait for the last step was cut short, so what it wrote after that isn't counted"
+  fi
   echo "$chunks, and the device under $mount was written" \
     "$((bytes / gib)).$((bytes * 10 / gib % 10)) GiB during its steps, by the packing" \
-    "and by whatever else wrote"
+    "and by whatever else wrote$cut"
 }
 
 # Reads into bytes what Btrfs says of the line named, from its usage in
@@ -806,6 +823,19 @@ balance_step() {
     sleep 2
   done
   wait "$step" || status=$?
+  # A step ended for someone that takes over a minute to die of the
+  # signal is one timeout says timed out, 124, as it says of 06:00:
+  # in the foreground it keeps a status only for a step its own kill
+  # ended, and one fated to die of the first signal dies of that
+  # (read in coreutils' timeout.c; no kernel was made to hold a
+  # step). Before 06:00 by the clock it was ended for them, and is
+  # said so and run again once they have gone.
+  if [ "$yielded" -eq 1 ] && [ "$status" -eq 124 ]; then
+    read_clock
+    if [ "$left" -gt 0 ]; then
+      status=143
+    fi
+  fi
   said=$(<"$heard")
   if [ -n "$said" ]; then
     printf '%s\n' "$said"

@@ -14,15 +14,19 @@
 # says it cost, are chunks-given-back-packing-check.sh's.
 # It starts no step while someone is at the machine, asking each half
 # minute until they go or 06:00 comes; and a step under way as someone
-# comes is ended and run again once they have gone. One case runs its
-# step under the real timeout, the program the signal passes through on
-# a machine, and one ends the script itself with a step under way.
+# comes is ended and run again once they have gone, one that outlives
+# the signal by timeout's minute too, however timeout says it ended,
+# while 06:00 hasn't come. One case runs its step under the real
+# timeout, the program the signal passes through on a machine, and
+# one ends the script itself with a step under way.
 set -euo pipefail
 
-# The stand-ins are handed in by their store path; shellcheck reads
-# them from here.
+# The stand-ins, and what a case expects of a run after them, are
+# handed in by their store paths; shellcheck reads them from here.
 # shellcheck source=SCRIPTDIR/chunks-given-back-stand-ins.sh
 source "$2" "$1"
+# shellcheck source=SCRIPTDIR/chunks-given-back-expects.sh
+source "$3"
 
 disk 950 50
 give
@@ -453,6 +457,22 @@ CLOCK=05:59:00 give
 expect "0 " 0 "a step killed a minute after someone came is the last of a night they stay"
 expect_said "balancing data chunks up to 0% full was ended as someone came to the machine" \
   "a step killed a minute after someone came is said as ended for them"
+
+# One that dies of the signal only after that minute is one timeout
+# says timed out, as it says of 06:00. Before 06:00 it was ended for
+# someone all the same, and is run again once they have gone; from
+# 06:00 on, the night is over either way.
+disk 950 20 "0 comes-outlived" "0 30"
+give
+expect "0 0 " 0 "a step that outlived the signal by a minute is run again once they have gone"
+expect_said "balancing data chunks up to 0% full was ended as someone came to the machine" \
+  "a step that outlived the signal by a minute is said as ended for them"
+expect_unsaid "was ended at 06:00" "a step that outlived the signal by a minute ends no night"
+disk 950 20 "0 comes-outlived 06:00:30" "0 30"
+give
+expect "0 " 0 "a step that outlived the signal past 06:00 is the night's last"
+expect_said "balancing data chunks up to 0% full was ended at 06:00" \
+  "a step that outlived the signal past 06:00 is said as ended at 06:00"
 
 # Ended, a step may have moved chunks enough already.
 disk 950 20 "0 1"

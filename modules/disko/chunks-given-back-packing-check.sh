@@ -13,10 +13,12 @@
 # other can't be had.
 set -euo pipefail
 
-# The stand-ins are handed in by their store path; shellcheck reads
-# them from here.
+# The stand-ins, and what a case expects of a run after them, are
+# handed in by their store paths; shellcheck reads them from here.
 # shellcheck source=SCRIPTDIR/chunks-given-back-stand-ins.sh
 source "$2" "$1"
+# shellcheck source=SCRIPTDIR/chunks-given-back-expects.sh
+source "$3"
 
 # A locale whose letters reach past the plain ones, where bash finds
 # one: glibc's own, which a machine the unit runs on holds, or the
@@ -256,6 +258,7 @@ give
 expect "" 1 "packing with nowhere to keep a step's words runs no step and fails"
 expect_unsaid "was written" "packing whose first step never started says no cost"
 expect_unsaid "a copy" "packing whose first step never started says nothing of the chunks"
+expect_unsaid "waits for the step" "packing whose first step never started waits for no step"
 
 disk 950 0 "0 50" "m10 20"
 metadata 48 22
@@ -343,15 +346,20 @@ expect_said_once "and waits for the step to die so that what it writes until the
 # A step the signal ends may write on until it dies: the night waits
 # for it, so what it wrote to its end is counted. Under the real
 # timeout, which the script's signal passes through on a machine and
-# which is what the script waits for there.
+# which is what the script waits for there. The step is held until
+# the night is seen to wait, so no night that didn't wait reads the
+# same by being slow.
 disk 950 50 "m10 lasts"
 metadata 48 22
 : >"$work/writes-on"
 : >"$work/real-timeout"
+echo forgotten >"$work/dies-slowly"
 give_ended
+expect_released "a night ended with a step that writes on waits for it under the real timeout"
 expect "m10 " 143 "a night ended with a step that writes on as it dies ends by the signal"
 expect_said "under / was written 2.1 GiB during its steps" \
   "a night ended with a step that writes on as it dies counts what it wrote to its end"
+expect_unsaid "was cut short" "a night that waited its step out says no wait was cut short"
 
 # The word of a night before is forgotten while the step is still
 # dying, since a unit killed in the wait for it does nothing more.
@@ -371,16 +379,23 @@ expect_kept "" "a night ended with a step slow to die keeps no word of the night
 expect_said "under / was written 2.1 GiB during its steps" \
   "a night ended with a step slow to die counts what it wrote to its end"
 
-# Signalled again as it waits, by a stop's signal or a hang-up, the
-# night waits no longer and says what was written by then, with the
-# step still dying. The wait once said is how the case knows the
-# trap is past where a second signal would end bash. Killed there,
-# as a unit is whose time to stop is up, it says no more, having
-# forgotten the word and taken away what the step said already.
-# An interrupt isn't tried: where one came before the wait, bash was
-# seen to let none after it end the wait, and a case that sent the
-# first only later would lean on the time.
-for again in TERM HUP KILL; do
+# Signalled again as it waits, by a stop's signal, a hang-up or an
+# interrupt, the night waits no longer and says what was written by
+# then, with the step still dying, and that the wait was cut short.
+# The wait once said is how the case knows the trap is past where a
+# second signal would end bash. Killed there, as a unit is whose
+# time to stop is up, it says no more, having forgotten the word and
+# taken away what the step said already. Ended by an interrupt, as
+# a hand at a terminal ends it, the night does the same and ends as
+# one interrupted does. An interrupt after a stop's signal isn't
+# tried: bash was seen to let it end the wait in four runs of five,
+# and a case that passes four times in five proves nothing.
+for signals in "TERM TERM" "TERM HUP" "TERM KILL" "INT INT" "INT TERM" "INT HUP"; do
+  read -r first again <<<"$signals"
+  ends=143
+  if [ "$first" = INT ]; then
+    ends=130
+  fi
   disk 950 0 "0 0xmost"
   give
   expect_kept '{"ended":864010800,"free":0,"floor":10737418240}' \
@@ -389,17 +404,19 @@ for again in TERM HUP KILL; do
   metadata 48 22
   : >"$work/writes-on"
   echo "hurried $again" >"$work/dies-slowly"
-  give_ended
-  expect_released "a night signalled again ($again) as it waits ends before the step dies"
-  expect_kept "" "a night signalled again ($again) as it waits keeps no word of the night before"
+  ENDED_BY=$first give_ended
+  expect_released "a night signalled again ($signals) as it waits ends before the step dies"
+  expect_kept "" "a night signalled again ($signals) as it waits keeps no word of the night before"
   if [ "$again" = KILL ]; then
     expect "m10 " 137 "a night killed as it waits ends by the kill"
     expect_unsaid "during its steps" "a night killed as it waits says nothing of what was written"
     continue
   fi
-  expect "m10 " 143 "a night signalled again ($again) as it waits ends by the first signal"
+  expect "m10 " "$ends" "a night signalled again ($signals) as it waits ends by the first signal"
   expect_said "under / was written 1.0 GiB during its steps" \
-    "a night signalled again ($again) as it waits for a step says what was written by then"
+    "a night signalled again ($signals) as it waits for a step says what was written by then"
+  expect_said_once "the wait for the last step was cut short, so what it wrote after that" \
+    "a night signalled again ($signals) as it waits says the figure is short"
 done
 
 # The mount's device is found however a hand names the mount, as

@@ -21,7 +21,8 @@
 # and a step can be held, which puts the mark up and runs until the
 # script's signal ends it, noting that it did. The check sets what
 # each case's disk holds (disk, metadata, someone, hold), runs the
-# script (give) and says what it expects of the run.
+# script (give) and says what it expects of the run, in the words of
+# chunks-given-back-expects.sh.
 
 # Root writes and looks where the mode says nobody may, so a night
 # with nowhere to keep a step's words, one whose word of a short night
@@ -276,12 +277,14 @@ comes-fails)
   lasts 0 comes
   exit 1
   ;;
-comes-killed)
+comes-killed | comes-outlived)
   # Someone comes, and the step outlives the signal by the minute
-  # timeout gives it, and ends as timeout says one it killed did.
+  # timeout gives it, and ends as timeout says one it killed did, or
+  # as timeout says one that died of the signal only after its kill.
   echo 2 >"$work/stays"
   lasts 0 comes
-  exit 137
+  [ "\$gives" = comes-outlived ] || exit 137
+  exit 124
   ;;
 lasts)
   # Runs until it is ended, with nobody at the machine.
@@ -443,9 +446,11 @@ chmod +x "$work/bin/btrfs" "$work/bin/date" "$work/bin/timeout" "$work/bin/sleep
 # "dies" (killed by something else as it runs), "comes+" and GiB
 # (given as someone comes to the machine a minute), "comes-fails"
 # (failing by itself as they come), "comes-killed" (killed a minute
-# after the signal), "lasts" (running until it is ended, with nobody
-# there) or "stays+" and GiB (given after half a second, unless a
-# signal ends it), and the clock after it, if the step moves it. GiB
+# after the signal), "comes-outlived" (dead of the signal after that
+# minute, which timeout says as timed out), "lasts" (running until
+# it is ended, with nobody there) or "stays+" and GiB (given after
+# half a second, unless a signal ends it), and the clock after it,
+# if the step moves it. GiB
 # may be followed by "x" and the chunks the step says it moved: a
 # number, "most" for as many as it may, or "unsaid" for a step that
 # says none; one, left out. A step named on several lines takes them
@@ -491,7 +496,7 @@ disk() {
     fi
     after=${after:--}
     case "$gives" in
-    fails | fails-full | ends | killed | killed-by-day | dies | comes-fails | comes-killed | lasts)
+    fails | fails-full | ends | killed | killed-by-day | dies | comes-[a-z]* | lasts)
       echo "$step $gives $moves $after" >>"$work/gives"
       ;;
     ends+*) echo "$step ends+$((${gives#ends+} * gib)) $moves $after" >>"$work/gives" ;;
@@ -623,21 +628,25 @@ give() {
 }
 
 # Runs the script by night as give does, and ends it by the signal a
-# unit stopped sends once its first step is under way, noting how it
-# ended. Both waits ask twenty times a second, a minute at most: the
+# unit stopped sends, or the one ENDED_BY names, once its first step
+# is under way, noting how it ended. An interrupt is the script's to
+# take, where a shell starts what it doesn't wait for deaf to one.
+# Both waits ask twenty times a second, a minute at most: the
 # step's start and its noted end each come in their own time. A step
 # slow to die is let go by what its case names: "left", once the
 # script has ended; "forgotten", once the word of the night before
 # is gone and the wait is said, with the script still there; and
 # "hurried", once the script has ended after those and a second
 # signal, the one named after it, sent until it ends since one
-# before its wait ends none. Let go late, it is noted so.
+# before its wait ends none. Let go late, it is noted so, and a
+# script that stayed through them all is killed, to fail its case
+# and hang nothing.
 give_ended() {
   local script status=0 asked=0 slow="" again="" running
   echo 03:00:00 >"$work/clock"
   echo 0 >"$work/shift"
-  env -u JOURNAL_STREAM CHUNKS_GIVEN_BACK_STATE="$work/state" "${as_given[@]}" \
-    >"$work/out" 2>"$work/err" &
+  env -u JOURNAL_STREAM --default-signal=INT CHUNKS_GIVEN_BACK_STATE="$work/state" \
+    "${as_given[@]}" >"$work/out" 2>"$work/err" &
   script=$!
   until [ -e "$work/begun" ]; do
     asked=$((asked + 1))
@@ -647,7 +656,7 @@ give_ended() {
     fi
     "$real_sleep" 0.05
   done
-  kill -TERM "$script"
+  kill "-${ENDED_BY:-TERM}" "$script"
   { read -r slow again <"$work/dies-slowly"; } 2>/dev/null || true
   if [ "$slow" = forgotten ] || [ "$slow" = hurried ]; then
     asked=0
@@ -672,6 +681,7 @@ give_ended() {
       asked=$((asked + 1))
       if [ "$asked" -gt 600 ]; then
         echo "the script stayed" >>"$work/unreleased"
+        kill -KILL "$script" 2>/dev/null || true
         break
       fi
       "$real_sleep" 0.05
@@ -687,114 +697,4 @@ give_ended() {
   done
   echo "$status" >"$work/status"
   expect_nothing_kept
-}
-
-expect() {
-  local steps status
-  steps=$(tr '\n' ' ' <"$work/steps")
-  status=$(cat "$work/status")
-  if [ "$steps" != "$1" ] || [ "$status" != "$2" ]; then
-    echo "$3, but the steps run were '$steps' and it ended $status, not '$1' and $2"
-    cat "$work/err"
-    exit 1
-  fi
-}
-
-# A step slow to die was let go by its case, in the case's time.
-expect_released() {
-  local late
-  if [ -e "$work/unreleased" ]; then
-    late=$(tr '\n' ' ' <"$work/unreleased")
-    echo "$1, but the step was let go late: $late"
-    cat "$work/out" "$work/err"
-    exit 1
-  fi
-}
-
-# The word a night that ended short keeps in the folder its unit
-# names, or nothing where none is kept, and no other file beside it.
-expect_kept() {
-  local kept="" beside=""
-  if [ -f "$work/state/short" ]; then
-    kept=$(cat "$work/state/short")
-  fi
-  if [ -d "$work/state" ]; then
-    beside=$(ls -A "$work/state")
-  fi
-  if [ "$kept" != "$1" ] || [ "${beside:-short}" != short ]; then
-    echo "$2, but the folder held '$beside' and its word was '$kept', not '$1'"
-    cat "$work/err"
-    exit 1
-  fi
-}
-
-expect_said() {
-  if ! grep -qF "$1" "$work/out" "$work/err"; then
-    echo "$2, but it didn't say '$1'"
-    cat "$work/out" "$work/err"
-    exit 1
-  fi
-}
-
-# The steps the script's signal ended, and none that ran on past it.
-expect_ended() {
-  local ended
-  ended=$(tr '\n' ' ' <"$work/ended")
-  if [ "$ended" != "$1" ] || [ -e "$work/outlived" ]; then
-    echo "$2, but the steps ended were '$ended', not '$1', or one ran on unended"
-    cat "$work/out" "$work/err"
-    exit 1
-  fi
-}
-
-# The script said WORDS a number of TIMES.
-expect_said_times() {
-  local times
-  times=$(cat "$work/out" "$work/err" | grep -cF "$2" || true)
-  if [ "$times" != "$1" ]; then
-    echo "$3, but it said '$2' $times times, not $1"
-    cat "$work/out" "$work/err"
-    exit 1
-  fi
-}
-
-expect_said_once() {
-  expect_said_times 1 "$@"
-}
-
-# The chunks each step was let move at the most.
-expect_limits() {
-  local limits
-  limits=$(tr '\n' ' ' <"$work/limits")
-  if [ "$limits" != "$1" ]; then
-    echo "$2, but the steps' most chunks were '$limits', not '$1'"
-    exit 1
-  fi
-}
-
-# The rests of ten seconds the script took.
-expect_rests() {
-  local rests
-  rests=$(wc -l <"$work/rests")
-  if [ "$rests" != "$1" ]; then
-    echo "$2, but it rested $rests times, not $1"
-    exit 1
-  fi
-}
-
-expect_deadlines() {
-  local deadlines
-  deadlines=$(tr '\n' ' ' <"$work/deadlines")
-  if [ "$deadlines" != "$1" ]; then
-    echo "$2, but the steps' deadlines were '$deadlines', not '$1'"
-    exit 1
-  fi
-}
-
-expect_unsaid() {
-  if grep -qF "$1" "$work/out" "$work/err"; then
-    echo "$2, but it said '$1'"
-    cat "$work/out" "$work/err"
-    exit 1
-  fi
 }
