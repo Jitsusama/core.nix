@@ -313,13 +313,8 @@ fn judged_in_repo(
             // it is named so that the line says what no round read.
             Unread::Told(told) => {
                 let rounds = asked.take().unwrap_or_default();
-                Unread::Told(match under::read_below(repo, commit, main, &rounds) {
-                    Some(read) => format!(
-                        "{told}; a round did read {}, a commit under it, in full, so what \
-                         no round read is what {} adds over that",
-                        short(&read),
-                        short(commit)
-                    ),
+                Unread::Told(match under::told_below(repo, commit, main, &rounds) {
+                    Some(below) => format!("{told}; {below}"),
                     None => told,
                 })
             }

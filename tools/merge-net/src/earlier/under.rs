@@ -51,7 +51,7 @@ fn read_whole(
 /// isn't told no round read its change where one read all but its last
 /// commits. On 12 December six writers each said that line read wrong
 /// in a landing, a round having read a commit under the head.
-pub(super) fn read_below(
+fn read_below(
     repo: &Path,
     commit: &str,
     main: &str,
@@ -64,6 +64,34 @@ pub(super) fn read_below(
     own.lines()
         .find(|under| read_whole(rounds, under, &mut whole))
         .map(str::to_owned)
+}
+
+/// What a head that merges on its gate unread is told of the round
+/// [`read_below`] finds under it; nothing where there is none. Where a
+/// round read the head itself from partway up its branch, which the
+/// line before this says with its base, what the head adds over the
+/// commit read in full is not what no round read, so that isn't said:
+/// which commits the two leave unread between them is the writer's to
+/// see from the ids.
+pub(super) fn told_below(
+    repo: &Path,
+    commit: &str,
+    main: &str,
+    rounds: &HashSet<seen::Read>,
+) -> Option<String> {
+    let read = read_below(repo, commit, main, rounds)?;
+    let below = format!(
+        "a round did read {}, a commit under it, in full",
+        short(&read)
+    );
+    Some(if rounds.iter().any(|round| round.commit == commit) {
+        below
+    } else {
+        format!(
+            "{below}, so what no round read is what {} adds over that",
+            short(commit)
+        )
+    })
 }
 
 /// The newest commit under `commit`, off `main`, in the repo at `repo`,

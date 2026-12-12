@@ -56,7 +56,26 @@ fn an_unread_head_of_ours_is_told_the_newest_commit_under_it_a_round_read() {
     let partway = taken_by(&repo, &head, &[round(&second, Some(&first))]);
     let aside = taken_by(&repo, &head, &[round(&"0".repeat(40), None)]);
     let none = taken_by(&repo, &head, &[]);
+    // One that read the head itself from the second commit read what
+    // the head adds over the first, so that isn't said to be unread.
+    let both = taken_by(
+        &repo,
+        &head,
+        &[round(&first, None), round(&head, Some(&second))],
+    );
     fs::remove_dir_all(&repo).unwrap();
+    let both = both.map(Option::unwrap_or_default);
+    assert!(
+        both.as_ref().is_ok_and(|said| said.contains(&format!(
+            "(read from: {}), so it doesn't stand for the commits under it; a round did \
+             read {}, a commit under it, in full; it merges on its green gate",
+            short(&second),
+            short(&first)
+        ))),
+        "a head a round read from partway up, over a commit read in full, wasn't told both, \
+         or was told that what it adds over the one read in full is what no round read: \
+         {both:?}"
+    );
     assert_eq!(
         oldest,
         Ok(Some(told_below(&first, &head))),
