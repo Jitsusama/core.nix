@@ -802,6 +802,7 @@ fn joined<'a>(words: impl Iterator<Item = &'a str>) -> String {
 
 #[cfg(test)]
 mod tests {
+    mod unanswered;
     use serde_json::json;
 
     use super::*;
