@@ -39,7 +39,7 @@ use std::time::Instant;
 use alacritty_terminal::index::Point;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::{Does, Jump, Modes, Motion, Object, Of, controlled, moving, named, not_here};
+use super::{Does, Jump, Modes, Motion, Object, Of, Put, controlled, moving, named, not_here};
 use crate::language;
 
 /// What `y` takes from Normal.
@@ -113,14 +113,18 @@ impl Modes {
         if let Some(mark @ ('\'' | '`')) = way
             && let Some(to) = Jump::after(mark, key.code).filter(|_| plain)
         {
-            if self.operator != 'y' {
-                self.changes_nothing();
-                return Some(vec![]);
-            }
-            self.flash = Some(now + language::yank_flash());
-            return Some(vec![Does::YanksTo(to)]);
+            return Some(self.copied(Does::YanksTo(to), now));
         }
         let times = before.unwrap_or(1).saturating_mul(count.unwrap_or(1));
+        // His editor's H, M and L name a row of the view after `y`
+        // too, so many from its first or from its last: the lines
+        // to it, which the cell knows and no key here does.
+        if way.is_none()
+            && let KeyCode::Char(row) = key.code
+            && let Some(at) = Put::of(row).filter(|_| plain)
+        {
+            return Some(self.copied(Does::YanksOnto(at, times), now));
+        }
         // After a count his editor's G and gg go to the line it
         // names, and so both copy to that line.
         let counted = before.or(count).is_some();
@@ -192,12 +196,19 @@ impl Modes {
             self.note = Some(not_here(&format!("{waiting} {pressed}")));
             return Some(vec![]);
         };
+        Some(self.copied(Does::Yanks(taken, times), now))
+    }
+
+    /// What an operator does once its keys are all in: `y` copies,
+    /// and what it took is lit a moment; any other would change
+    /// the screen, and says what his editor says of that.
+    fn copied(&mut self, copies: Does, now: Instant) -> Vec<Does> {
         if self.operator != 'y' {
             self.changes_nothing();
-            return Some(vec![]);
+            return vec![];
         }
         self.flash = Some(now + language::yank_flash());
-        Some(vec![Does::Yanks(taken, times)])
+        vec![copies]
     }
 
     /// Has a `y` wait for its next key, and says nothing of the keys
@@ -374,6 +385,62 @@ mod tests {
         let does = row.map(|row| row[1].as_str());
         let said = "Copy from the cursor to the last line's last letter";
         assert_eq!(does, Some(said), "what the key map says of it");
+    }
+
+    #[test]
+    fn y_before_h_m_or_l_copies_to_a_row_of_the_view_and_the_key_map_lists_each() {
+        let listed = crate::chords::every();
+        let rows = [
+            (
+                'H',
+                Put::Top,
+                "Copy the lines from the view's first row to the cursor's",
+            ),
+            (
+                'M',
+                Put::Middle,
+                "Copy the lines between the cursor's and the view's middle row",
+            ),
+            (
+                'L',
+                Put::Bottom,
+                "Copy the lines from the cursor's to the view's last row",
+            ),
+        ];
+        for (row, at, said) in rows {
+            let mut modes = normal();
+            let did = pressed(&mut modes, &typed(&format!("y{row}")));
+            assert_eq!(did, [Does::YanksOnto(at, 1)], "y {row}");
+            assert!(modes.flashes(), "what y {row} copied isn't lit");
+            assert_eq!(noted(&modes), [""; 0], "y {row} said something");
+            // A count before the y and one after it name the row.
+            let did = pressed(&mut modes, &typed(&format!("2y3{row}")));
+            assert_eq!(did, [Does::YanksOnto(at, 6)], "2y3 {row}");
+            let chord = format!("y {row}");
+            let does = listed.iter().find(|listed| listed[0] == chord);
+            let does = does.map(|listed| listed[1].as_str());
+            assert_eq!(does, Some(said), "what the key map says of y {row}");
+            // Under an operator that would change the screen it
+            // copies nothing, and says what his editor says.
+            let mut modes = normal();
+            let did = pressed(&mut modes, &typed(&format!("d{row}")));
+            assert_eq!(did, [], "d {row} did something");
+            let said = "E21: Cannot make changes, 'modifiable' is off";
+            assert_eq!(noted(&modes), [said], "what d {row} said");
+            // And after a key that waits for one more it's no row.
+            let mut modes = normal();
+            let did = pressed(&mut modes, &typed(&format!("yg{row}")));
+            assert_eq!(did, [], "y g {row} did something");
+            let said = format!("y g {row} not here");
+            assert_eq!(noted(&modes), [said.as_str()], "what y g {row} said");
+            // Nor is it one with Ctrl held.
+            let mut modes = normal();
+            pressed(&mut modes, &typed("y"));
+            let did = pressed(&mut modes, &[key(KeyCode::Char(row), CONTROL)]);
+            assert_eq!(did, [], "y Ctrl+{row} did something");
+            let said = format!("y Ctrl+{row} not here");
+            assert_eq!(noted(&modes), [said.as_str()], "what y Ctrl+{row} said");
+        }
     }
 
     #[test]

@@ -174,7 +174,10 @@ its change too, and both ids said both ways: the same then, only a line
 beside the change moved, and the head is told its gate stands only where
 each owner of the file has read what the merge changes in it and says
 yes again by the merge's tree, the line that moved being none the
-change reads or is read by; apart, or with no id, it is remade. It is
+change reads or is read by; apart, or with no id, it is remade. A head
+that lays the first Rust under `mycelium/` to hold both an `include`
+macro and the name `README.md` is told so with its road, since once it
+is main no folder's note is read by its own lines alone. It is
 read the same from any folder of the checkout. The line refuses nothing
 and reads no run, nor the gate it says stands: the runs it names
 are the writer's, on a machine lent for builds, and a head that holds a

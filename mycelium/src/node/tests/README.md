@@ -1045,6 +1045,15 @@ areas sharing one would hide one from a reader:
   where the word alone kept it from a machine its refusal names each
   such machine, what mends that and who is told, and names none that
   lacks more than the word.
+- `never_answered.rs`: a look the node takes at its sessions'
+  processes that never answers. An ask that waits on one is refused
+  once it was waited for, saying which machine's look gave no answer
+  and for how long; with all eight places kept by looks given up on,
+  the next ask is refused at once and says so; the log says the
+  first given up on and that every place is kept, each once; an ask
+  is answered by a look of its own again once they answer, which
+  the log says once; and the look at fences takes no second place
+  while its last has not answered.
 - `nobody_attends.rs`: a start that says nobody attends its session.
   The book keeps the word of any relay; the node says it itself of a
   sprout or a start asked from a hold it keeps so, a gate's start and
