@@ -3107,12 +3107,12 @@ impl Places {
     /// README of a `shared` quest that hasn't arrived yet may name it, as
     /// a quest's README may land before its parent's.
     fn may_name_above(&self, quest: &str, id: &str, shared: &BTreeSet<String>) -> bool {
-        let ledgers = self.ledgers();
         let mut at = quest.to_owned();
         for _ in 0..MOST_NESTED {
             // A record waiting for another machine's copy is none of the
-            // shared quest's, so it counts as not arrived.
-            let waiting = ledgers.read(&at).is_ok_and(|ledger| ledger.aside);
+            // shared quest's, so it counts as not arrived, as does one
+            // whose ledger can't be read ([`Self::waits_aside`]).
+            let waiting = self.waits_aside(&at);
             let readme = self.record(&at).join("README.md");
             let read = (!waiting)
                 .then(|| readme_at(&readme).ok().flatten())

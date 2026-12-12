@@ -2,10 +2,11 @@
 //! ledger say.
 
 use std::fs;
+use std::io;
 
 #[cfg(test)]
 use super::ENDED_READ;
-use super::{Places, has_ended, readme_at};
+use super::{Places, has_ended, is_quest, readme_at};
 
 impl Places {
     /// Whether quest `id` has ended on this machine: its README says it
@@ -22,7 +23,7 @@ impl Places {
     /// nothing. A README is a session's to lay and this is asked at
     /// every look, some with the quest's ledger held, so it is read
     /// by one open that waits on no pipe, judged by what was opened
-    /// and no further than its first [`README_MOST`] bytes
+    /// and no further than its first [`super::README_MOST`] bytes
     /// ([`readme_at`]): one that is no plain file, or that holds
     /// more than was read with its front matter not whole in what
     /// was read, can't be read.
@@ -49,8 +50,17 @@ impl Places {
     }
 
     /// Whether quest `id`'s record waits to move aside for the other
-    /// end's copy, so its README says nothing of the shared quest.
+    /// end's copy, so its README says nothing of the shared quest. A
+    /// quest's ledger that is there and can't be read counts as one
+    /// whose record waits, whatever failed its read but its absence:
+    /// whether it waits isn't known, and a README taken to say
+    /// nothing ends no quest, where one read as the shared quest's
+    /// could end a quest that is live. An id that is no quest's has
+    /// no ledger, so nothing waits under it.
     pub(super) fn waits_aside(&self, id: &str) -> bool {
-        self.ledgers().read(id).is_ok_and(|ledger| ledger.aside)
+        match self.ledgers().read(id) {
+            Ok(ledger) => ledger.aside,
+            Err(error) => is_quest(id) && error.kind() != io::ErrorKind::NotFound,
+        }
     }
 }
