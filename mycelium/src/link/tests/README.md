@@ -106,6 +106,15 @@ grow no further:
   never by its value, and tells the other end what it could read
   beside it; all a node says of a session that is no words at all is
   said the same way and holds back no presence.
+- `refused_ids.rs`: what a line says of a word a worker said that
+  this machine refuses, or holds until its sender stands, where its
+  id is none the mesh writes: the id cut and said to be cut where
+  that leaves some of it out, and whole with its length where it
+  leaves none, each line read whole but for why a reading or a put
+  failed, amid or after one, and the milliseconds a wait took, to
+  those that say what became of it as its link ended, and a signer's
+  name at length cut too. An id a node writes under its own name, no longer
+  than a refusal quotes, is said whole and bare.
 - `stops_kept.rs`: a stop's record asked kept or dropped. An end hands
   it to its node only for the machine that made this one, over a key a
   hand pinned, and each way it ends is told by a word of its own.
