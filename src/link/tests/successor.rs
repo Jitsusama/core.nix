@@ -11,7 +11,8 @@
 //! older link standing, unmarked, where the newer one can't be made
 //! or never says hello, and making another; to going on with the
 //! newer link, no drop marked at the node, where the older ends of
-//! itself as the newer is made; to saying in its log, of a link not
+//! itself as the newer is made, and to hearing that end where the
+//! newer then never stands; to saying in its log, of a link not
 //! handed on, what may still end it; to never dialling a second
 //! time a way nothing ends by age; and hold the moment each way's
 //! link moves to the way's name.
@@ -276,6 +277,30 @@ async fn a_link_that_ends_of_itself_as_its_successor_is_made_marks_no_drop_at_it
         skiff.presences()
     );
     still_kept(&keeping, "once its link ended with a successor being made");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_successor_that_never_stands_leaves_its_node_the_end_of_the_link_before_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let way = Piped::to(&Memory::default(), &[Goes::Answered, Goes::Silent]);
+    let (skiff, _kestrel, keeping) = kept(&way, dir.path()).await;
+
+    way.dialled(2).await;
+    // The older link's tunnel dies under it as the newer is made,
+    // and the newer's far end never says hello.
+    way.first_far().abort();
+    let ended = keeping.await.expect("skiff's keeping of the way");
+
+    assert!(
+        !matches!(&ended, Err(error) if never_stood(error)),
+        "skiff's keeping of a way whose link stood ten hours ended as one whose link never \
+         stood, which its node dials again as a machine never up: {ended:?}"
+    );
+    assert_eq!(
+        skiff.endings("kestrel", 0),
+        1,
+        "skiff counted other than one drop of a link that ended with no successor to stand"
+    );
 }
 
 #[tokio::test(start_paused = true)]
