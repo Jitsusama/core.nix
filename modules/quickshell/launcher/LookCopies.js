@@ -170,10 +170,13 @@ function whySaid(code) {
 // whole sentences, which would speak to a session in the machine's voice (HBZALA, the
 // same day). Only an ending that is the file's own (OWN_FAULT) tells its session to lay
 // another: any other is a fault of his machine, which no look of its mends. One whose
-// bytes may be other than its look named (65) is told first what most often makes them
-// so: a look names its file's bytes as it was raised, and a session that wrote its plan
-// again after pointing him at it left a look that opened nowhere, at every press, until
-// it happened to raise it anew (Joel's press at 17:25Z on 2026-12-12, a 5 KB file).
+// bytes may be other than its look named (65) is told the sum its look names and what
+// each answer of summing its file means, since that ending is three the copier's code
+// doesn't tell apart: a file written after its look was laid, which no later press opens
+// (a session wrote its plan again after pointing him at it, and his press in the portal
+// at 17:25Z on 2026-12-12 opened nothing, a 5 KB file); one past 5 MiB; and an older copy
+// here, which the quest's share brings. Asked whether it wrote the file, a session
+// answers from memory, and one of two that say a quest's look may not be the writer.
 function unopenedTold(title, named, code) {
     const plain = String(named?.path ?? "").split("/").every(step => SAID_STEP.test(step));
     const file = `${plain ? named.path : "its file"} of ${named?.quest ?? "its quest"}`;
@@ -194,10 +197,20 @@ function unopenedTold(title, named, code) {
         return `${opened}${whySaid(code)}. ${stands} That is his machine's to mend and `
             + `nothing of your look's: ${tell} what this line says.`;
     }
-    const written = code === SUMMED_OTHER ? "If you wrote the file again after you raised the "
-        + "look, point him at it again, so the look names the bytes that stand now. Else, if "
-        : "If ";
-    return `${opened}${whySaid(code)}. ${stands} ${written}it opens at none of his presses, lay a `
+    if (code === SUMMED_OTHER) {
+        const sum = SUM.test(String(named?.sum ?? "")) ? `sha256 ${named.sum}`
+            : "a sha256 of its file as it was laid";
+        return `${opened}${whySaid(code)}. ${stands} The look names ${sum}. Where `
+            + "`sha256sum` of the file on your machine gives another, the file was written "
+            + "after the look was laid, and no press opens it: once it reads as he should "
+            + "read it, lay the look again, so the look names the bytes that stand now. "
+            + "Where it gives the same and the file is past 5 MiB, no press opens it "
+            + "either: lay a look of a smaller file. Where it gives the same and the file "
+            + "is smaller, his machine holds an older copy, which the quest's share brings "
+            + `by itself, and a later press opens it; if none does, ${tell} what this line `
+            + "says.";
+    }
+    return `${opened}${whySaid(code)}. ${stands} If it opens at none of his presses, lay a `
         + "look of a file that can be copied there, plain, through no link, 5 MiB at most "
         + `and of the bytes the look names; if that can't be, ${tell} what this line says.`;
 }
