@@ -21,6 +21,7 @@ fn a_slip_over_a_cell_is_said_in_neovim_s_own_letters() {
         ("b 9", ":b<Space>9<CR>"),
         ("b zebra", ":b<Space>zebra<CR>"),
         ("bd zebra", ":bd<Space>zebra<CR>"),
+        ("bd 9", ":bd<Space>9<CR>"),
     ];
     for (line, keys) in lines {
         runs(&mut among, line);
@@ -38,6 +39,10 @@ fn a_slip_over_a_cell_is_said_in_neovim_s_own_letters() {
         opened.press(KeyCode::Char('^'), KeyModifiers::CONTROL);
         assert_eq!(under(&opened), neovim(keys), "{keys}");
     }
+    // `#` after `:e` with no buffer before, which his editor says
+    // otherwise than it says that key.
+    runs(&mut opened, "e#");
+    assert_eq!(under(&opened), neovim(":e#<CR>"), ":e#");
     // A mark not set, nothing sought before, and a pattern the
     // cell holds nowhere.
     for keys in ["'a", "y'a", "n"] {
@@ -47,7 +52,7 @@ fn a_slip_over_a_cell_is_said_in_neovim_s_own_letters() {
     opened.type_in("/zz");
     opened.press(KeyCode::Enter, KeyModifiers::NONE);
     assert_eq!(under(&opened), neovim("/zz<CR>"), "/zz");
-    assert_eq!(REFUSALS.lines().count(), 16, "a line no case reads");
+    assert_eq!(REFUSALS.lines().count(), 18, "a line no case reads");
 }
 
 #[test]

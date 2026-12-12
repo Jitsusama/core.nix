@@ -8,6 +8,8 @@
 :b<Space>9<CR>	E86: Buffer 9 does not exist
 :b<Space>zebra<CR>	E94: No matching buffer for zebra
 :bd<Space>zebra<CR>	E94: No matching buffer for zebra
+:bd<Space>9<CR>	E516: No buffers were deleted
+:e#<CR>	E194: No alternate file name to substitute for '#'
 'a	E20: Mark not set
 y'a	E20: Mark not set
 n	E35: No previous regular expression
