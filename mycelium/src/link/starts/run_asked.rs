@@ -4,6 +4,7 @@
 use tokio::sync::mpsc;
 
 use super::{ANSWERED_WITHIN, Asked, Asks};
+use crate::run::fed::Pieces;
 use crate::wire::{Ran, Run};
 
 impl Asks {
@@ -12,7 +13,19 @@ impl Asks {
     /// the tools it would rather have, as a start does. A machine kept
     /// as one whose node knows no run ([`Self::runless`]) is sent none
     /// until its wait ends, and its asker is answered so here.
-    pub async fn run(&self, machine: &str, mut run: Run) -> Result<mpsc::Receiver<Ran>, String> {
+    pub async fn run(&self, machine: &str, run: Run) -> Result<mpsc::Receiver<Ran>, String> {
+        self.run_fed(machine, run, None).await
+    }
+
+    /// Asks `machine` to run `run` as [`Self::run`] does, with `fed`,
+    /// its asker's input, where it is fed: the link says each piece
+    /// to the other end as that end takes it.
+    pub async fn run_fed(
+        &self,
+        machine: &str,
+        mut run: Run,
+        fed: Option<Pieces>,
+    ) -> Result<mpsc::Receiver<Ran>, String> {
         if self.is_runless(machine) {
             return Err(format!(
                 "{machine}'s node was too old to run a command when last asked; none is \
@@ -23,7 +36,7 @@ impl Asks {
         }
         run.work = run.work.asked_there();
         let (ran, said) = mpsc::channel(crate::run::BACKLOG);
-        self.send(machine, Asked::Run(run, ran), Some(ANSWERED_WITHIN))
+        self.send(machine, Asked::Run(run, ran, fed), Some(ANSWERED_WITHIN))
             .await??;
         Ok(said)
     }

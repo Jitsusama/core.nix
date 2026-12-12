@@ -25209,7 +25209,7 @@ impl<S: Store> Shared<S> {
         if let Some(person) = asked.asked_by {
             started["asked_by"] = serde_json::json!(person);
         }
-        let (input, taken) = run_asked::noted(fed, (&machine, &self.machine), &mut started)?;
+        let (input, taken) = run_asked::noted(fed, &mut started);
         // An agent's fence grants the work trees its session holds, and
         // the scratch of the quest it works, so the run is told the
         // session the kernel and pi's records prove asks, never one its
@@ -25275,7 +25275,7 @@ impl<S: Store> Shared<S> {
             // was counted; this stands behind that.
             return Err(begins_nowhere(&from, Some("it runs here or nowhere")));
         } else {
-            self.asks.run(&machine, asked).await?
+            run_asked::afar(&self.asks, (&machine, &self.machine), asked, input).await?
         };
         run::journal(&self.runs.journal, &started);
         let said = if bounds {

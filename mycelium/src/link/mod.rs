@@ -4261,8 +4261,8 @@ impl<S: Store> End<S> {
             Frame::Taken { ask } => self.runs.taken(ask),
             // Dropping it stops it.
             Frame::Unrun { ask } => drop(self.runs.here.remove(&ask)),
-            // A stand-in: no run is fed over a link yet.
-            Frame::Feed { .. } | Frame::FeedTaken { .. } => {}
+            Frame::Feed { ask, feed } => self.fed_here(ask, feed),
+            Frame::FeedTaken { ask } => self.runs.feed_taken(ask),
             Frame::Entries { ask, asked } => self.entries_here(ask, asked),
             Frame::Unentries { ask } => self.runs.entering.let_go(ask),
             Frame::Lend { ask, lend } => self.lend_here(ask, lend),
@@ -20662,7 +20662,7 @@ mod tests {
                 "by": {"Agent": "fence"}
             }))
             .expect("a run as a node says it");
-            Asked::Run(Run { asked_by, ..said }, ran)
+            Asked::Run(Run { asked_by, ..said }, ran, None)
         };
         let older = Hello {
             plain_runs: false,
@@ -33813,6 +33813,7 @@ mod tests {
             RunningHere {
                 window: window.clone(),
                 _stop: stop,
+                fed: None,
             },
         );
         tokio::spawn(hand_lent(7, answers, saying, (window, stopped)));

@@ -313,7 +313,7 @@ impl Carried {
             Asked::Lend(lend, answers) => {
                 return (Self::Lend(lend), Some(Askers::Lent(answers)));
             }
-            Asked::Run(run, said) => return (Self::Run(run), Some(Askers::Ran(said))),
+            Asked::Run(run, said, _) => return (Self::Run(run), Some(Askers::Ran(said))),
             Asked::Entries(entries, said) => {
                 return (Self::Entries(entries), Some(Askers::Entered(said)));
             }
@@ -405,7 +405,7 @@ impl Carried {
             }
             Self::Run(run) => {
                 let (sending, said) = mpsc::channel(crate::run::BACKLOG);
-                return (Asked::Run(run, sending), Some(Pieces::Ran(said)));
+                return (Asked::Run(run, sending, None), Some(Pieces::Ran(said)));
             }
             Self::Entries(entries) => {
                 let (sending, said) = mpsc::channel(crate::run::BACKLOG);
@@ -783,7 +783,8 @@ struct Handing<'a> {
 
 impl Handing<'_> {
     /// Hands the link `ask` under the next number, or answers it here
-    /// where the link is too old to read it.
+    /// where the link is too old to read it, or it is a run that is
+    /// fed, whose input no such link carries yet.
     async fn hand(&mut self, ask: Ask, writing: &mut (impl AsyncWrite + Unpin)) -> io::Result<()> {
         let Ask {
             asked,
@@ -792,6 +793,12 @@ impl Handing<'_> {
             ..
         } = ask;
         let machine = self.machine;
+        if matches!(asked, Asked::Run(_, _, Some(_))) {
+            // Its node names both machines to its asker, who may
+            // have given up waiting.
+            let _ = answer.send(Err(crate::run::fed::DIALLED_IN.to_owned()));
+            return Ok(());
+        }
         let (asked, askers) = match self.said.reads(Carried::of(asked), machine) {
             Ok(read) => read,
             Err(why) => {
@@ -3795,7 +3802,7 @@ mod tests {
     /// what it says goes, once the link heard that it runs.
     async fn run_asked(asked: &mut mpsc::UnboundedReceiver<Ask>) -> (Run, mpsc::Sender<Ran>) {
         let Some(Ask {
-            asked: Asked::Run(run, ran),
+            asked: Asked::Run(run, ran, None),
             answer,
             ..
         }) = tokio::time::timeout(PATIENCE, asked.recv())
