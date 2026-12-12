@@ -32,7 +32,7 @@
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-use super::{Frame, Hello};
+use crate::link::{Frame, Hello};
 use crate::store::Store;
 use crate::wire::{Reply, Response};
 
@@ -85,13 +85,13 @@ pub fn says_its_name(store: &impl Store, name: &str) -> bool {
 /// name, letter for letter, is let in by the one link `by_its_key`
 /// says came in by a key whose line says its machine keeps copies,
 /// a hand's line and never a way's
-/// ([`super::Membership::keeps_copies`]), and is refused over every
+/// ([`Membership::keeps_copies`]), and is refused over every
 /// other way; and a far end let in by such a key that says any
 /// other name is refused too, so a line of the file of keys that
 /// gives the word to another name makes no plain link of it. The
 /// name by such a key is let in only where that key is pinned to
 /// it, which `keyed_to` says beside `by_its_key`, whether the
-/// key's line has the word ([`super::Membership::keyed_to`]): a
+/// key's line has the word ([`Membership::keyed_to`]): a
 /// key pinned to another name is refused the name here, ahead of
 /// the refusal that would keep why under the name, and so is one
 /// that names no machine it is pinned to, which no membership
@@ -101,7 +101,10 @@ pub fn says_its_name(store: &impl Store, name: &str) -> bool {
 /// a machine held off among them, which reads its hold by them. A
 /// node told of no such machine asks nothing here, and a link's
 /// started-with word alone changes nothing.
-pub(super) fn its_own_way_alone(
+///
+/// [`Membership::keeps_copies`]: crate::link::membership::Membership::keeps_copies
+/// [`Membership::keyed_to`]: crate::link::membership::Membership::keyed_to
+pub(in crate::link) fn its_own_way_alone(
     store: &impl Store,
     said: &str,
     (by_its_key, keyed_to): (bool, Option<&str>),
@@ -171,7 +174,7 @@ pub(super) fn its_own_way_alone(
 /// Whether a record is kept of what a link's far end says of its
 /// machine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Record {
+pub(in crate::link) enum Record {
     /// As of any machine that links.
     Kept,
     /// None: it is the machine this node is told keeps copies and
@@ -190,7 +193,7 @@ pub(super) enum Record {
 /// line's. The node hands every machine its store holds to
 /// placement and to carries, so a record kept as ready would have
 /// work placed on a machine that takes none.
-pub(super) fn dials_in_as(store: &impl Store, by_its_key: bool, said: &str) -> Record {
+pub(in crate::link) fn dials_in_as(store: &impl Store, by_its_key: bool, said: &str) -> Record {
     if by_its_key && store.copies_dials_in().is_some_and(|told| told == said) {
         Record::LeftOut
     } else {
@@ -206,7 +209,7 @@ pub(super) fn dials_in_as(store: &impl Store, by_its_key: bool, said: &str) -> R
 /// letter for letter. One that can't be taken away is said and
 /// left, and this link writes it back as ready no more: the link
 /// is worth more than the record.
-pub(super) fn record_left_taken_away(store: &impl Store, name: &str) {
+pub(in crate::link) fn record_left_taken_away(store: &impl Store, name: &str) {
     match store.remove_machine(name) {
         Ok(false) => {}
         Ok(true) => said!(
@@ -234,7 +237,7 @@ pub(super) fn record_left_taken_away(store: &impl Store, name: &str) {
 /// under the name letter for letter, as a record is: the far end
 /// has said that name so, by the dial or the key held to it,
 /// before this is asked.
-pub(super) fn sessions_left_let_go(store: &impl Store, name: &str, side: Side) {
+pub(in crate::link) fn sessions_left_let_go(store: &impl Store, name: &str, side: Side) {
     let kept = || {
         (store.presences().iter())
             .filter(|one| one.elsewhere.as_deref() == Some(name))
@@ -266,7 +269,7 @@ pub(super) fn sessions_left_let_go(store: &impl Store, name: &str, side: Side) {
 
 /// What the log says once as such a link is let in
 /// ([`dials_in_as`]).
-pub(super) fn kept_out_said(name: &str) -> String {
+pub(in crate::link) fn kept_out_said(name: &str) -> String {
     format!(
         "{name} is linked as the machine this node is told keeps copies of the quests \
          shared with this machine, let in by a key whose line says so: no record of it \
@@ -286,7 +289,7 @@ pub(super) fn kept_out_said(name: &str) -> String {
 /// is the one word of its hello that would change what this end
 /// keeps or tells; what else it says it carries opens only asks
 /// this end does not send it and frames this end lets go.
-pub(super) fn made_nobody(other: Hello, record: Record) -> Hello {
+pub(in crate::link) fn made_nobody(other: Hello, record: Record) -> Hello {
     if !(record == Record::LeftOut && other.releases) {
         return other;
     }
@@ -342,7 +345,7 @@ pub(super) const REFUSAL_MOST: usize = 200;
 /// to open or to end as one this machine's node reads for more
 /// than its words (a promise that nothing started, a machine
 /// asked nothing) reads as neither.
-pub(super) fn refusal_said(other: &str, why: &str) -> String {
+pub(in crate::link) fn refusal_said(other: &str, why: &str) -> String {
     let mut said = String::new();
     let mut kept = 0;
     let mut whole = true;
@@ -393,7 +396,7 @@ pub enum Side {
 impl Side {
     /// The end `dialled` by the held dial, the end whose `record`
     /// is left out, or neither: a link of any other machine.
-    pub(super) const fn of(dialled: bool, record: Record) -> Option<Self> {
+    pub(in crate::link) const fn of(dialled: bool, record: Record) -> Option<Self> {
         match (dialled, record) {
             (true, _) => Some(Self::Dialled),
             (false, Record::LeftOut) => Some(Self::DialledIn),
@@ -446,7 +449,7 @@ pub enum Way {
 /// view where it is asked, and takes its answer, which is held
 /// to an ask this end sent and to a quest's record or a refusal
 /// where it is heard.
-pub(super) const fn crosses(frame: &Frame, side: Side, way: Way) -> bool {
+pub(in crate::link) const fn crosses(frame: &Frame, side: Side, way: Way) -> bool {
     match frame {
         Frame::Hello(_) | Frame::Machine(_) => true,
         Frame::Share(_) => matches!(side, Side::Dialled),
@@ -494,7 +497,7 @@ pub(super) const fn crosses(frame: &Frame, side: Side, way: Way) -> bool {
 /// What one link's log said of the frames the machine that keeps
 /// copies said that aren't taken.
 #[derive(Debug, Default)]
-pub(super) struct Untaken {
+pub(in crate::link) struct Untaken {
     /// That machine, as its link names it, once a frame of its was
     /// let go.
     other: String,

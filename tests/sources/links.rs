@@ -165,9 +165,10 @@ fn every_kind_of_frame_is_named_where_a_link_of_copies_asks_what_crosses_it() {
         kinds.len() > 30 && kinds.contains(&"Hello") && kinds.contains(&"Carries"),
         "the link's kinds are read: {kinds:?}"
     );
-    let copies = std::fs::read_to_string(src().join("link/copies.rs")).expect("the rule");
+    let copies = std::fs::read_to_string(src().join("link/frames/copies.rs")).expect("the rule");
     let code = before_its_tests(&copies);
-    let opening = "pub(super) const fn crosses(frame: &Frame, side: Side, way: Way) -> bool {";
+    let opening =
+        "pub(in crate::link) const fn crosses(frame: &Frame, side: Side, way: Way) -> bool {";
     let asked = code.find(opening).map(|from| &code[from..]);
     let body = asked
         .and_then(|rest| rest.find("\n}\n").map(|to| &rest[..to]))
