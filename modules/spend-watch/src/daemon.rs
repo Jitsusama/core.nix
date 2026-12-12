@@ -25,8 +25,8 @@ use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
-use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// What wakes the loop.
@@ -35,7 +35,8 @@ enum Wake {
     Ended(String),
     Moved,
     /// The folders the watch heard written in, `/` when it may have missed
-    /// some.
+    /// some. Only inotify hears where, so only Linux has it.
+    #[cfg(target_os = "linux")]
     Touched(Vec<PathBuf>),
     Asked(String, Sender<String>),
     Tick,
@@ -217,7 +218,7 @@ pub(crate) fn taken(state: &Path) -> Result<Option<std::fs::File>, String> {
 #[cfg(target_os = "linux")]
 struct Watches {
     fd: std::os::fd::OwnedFd,
-    watched: Mutex<std::collections::HashMap<i32, PathBuf>>,
+    watched: std::sync::Mutex<std::collections::HashMap<i32, PathBuf>>,
     /// Whether the watch still reads what it's told, so a watch fallen
     /// back to polling takes no more folders nothing will hear.
     heard: std::sync::atomic::AtomicBool,
@@ -231,7 +232,7 @@ impl Watches {
     fn new(fd: std::os::fd::OwnedFd) -> Watches {
         Watches {
             fd,
-            watched: Mutex::default(),
+            watched: std::sync::Mutex::default(),
             heard: std::sync::atomic::AtomicBool::new(true),
             refusal_said: std::sync::atomic::AtomicBool::new(false),
         }
@@ -322,14 +323,15 @@ impl Watches {
     }
 }
 
-/// Where inotify can't be had there is nothing to share.
+/// Where inotify can't be had there is nothing to share, and so no
+/// value of this: `watch` hands none back.
 #[cfg(not(target_os = "linux"))]
-struct Watches;
+enum Watches {}
 
 #[cfg(not(target_os = "linux"))]
 impl Watches {
     fn follow(&self, _paths: impl IntoIterator<Item = PathBuf>) -> Vec<PathBuf> {
-        Vec::new()
+        match *self {}
     }
 }
 
@@ -1550,6 +1552,7 @@ fn take(
             walks.touched(Path::new("/"));
             true
         }
+        #[cfg(target_os = "linux")]
         Wake::Touched(folders) => {
             for folder in &folders {
                 walks.touched(folder);
@@ -1831,10 +1834,11 @@ mod tests {
         );
     }
 
-    // A poll's change can't say where, so it walks every settled folder
-    // again; a heard one walks only the folder it was heard in.
+    // A heard write walks only the folder it was heard in again, and an
+    // overflow, which may have missed some, every settled one.
+    #[cfg(target_os = "linux")]
     #[test]
-    fn a_poll_s_change_unsettles_every_folder_and_a_heard_one_its_own() {
+    fn a_heard_write_unsettles_its_own_folder_and_an_overflow_every_one() {
         let history = History::memory();
         let mut refresh = Refresh {
             waiting: Vec::new(),
@@ -1859,7 +1863,19 @@ mod tests {
             walks.settled_tops().is_empty(),
             "an overflow left a run settled"
         );
-        let mut walks = Walks::settled_at(pattern, &["/r/a", "/r/b"]);
+    }
+
+    // A poll's change can't say where, so it walks every settled folder
+    // again.
+    #[test]
+    fn a_poll_s_change_unsettles_every_folder() {
+        let history = History::memory();
+        let mut refresh = Refresh {
+            waiting: Vec::new(),
+            owed: Vec::new(),
+            until: Instant::now(),
+        };
+        let mut walks = Walks::settled_at("/r/*/s/*.jsonl", &["/r/a", "/r/b"]);
         assert!(
             take(
                 Wake::Moved,
