@@ -245,10 +245,13 @@ impl Uses {
     /// When a build was last used: its newest open, when it was written if
     /// later, and never before its `deps` was watched, since an open before
     /// then went unseen. Nothing when nobody watches it, nor when the
-    /// folder this guard marked there [`Uses::lost_its_mark`].
+    /// folder this guard marked there [`Uses::lost_its_mark`], nor
+    /// when it is watched since what is no number: kept, that folder
+    /// is written as forgotten, and folded in here it would lose to
+    /// every date, so the build would be dated by opens with no floor.
     pub fn last_used(&self, build: &Build) -> Option<f64> {
         let since = *self.watched.get(&build.deps)?;
-        if self.lost_its_mark(&build.deps) {
+        if !since.is_finite() || self.lost_its_mark(&build.deps) {
             return None;
         }
         let opened = build.files.iter().filter_map(|file| self.opened.get(file));
