@@ -877,6 +877,9 @@ ShellRoot {
         const laid = stands();
         const far = Sessions.things({ address: "live01", here: false, attach: null })
             .map(one => one.known);
+        // All it asks that he hasn't put off, what rings for nothing with it: what For
+        // You gives a place (standingHere), where the bell reads what rings alone.
+        const allLaid = Sessions.standingHere(live).map(one => one.known);
         Sessions.putOffWant("live01", look.known);
         // The daemon's hour for it over, the look he put off is asked of
         // the daemon again as any ask he put off is, though it stands
@@ -885,6 +888,7 @@ ShellRoot {
         told([Object.assign({}, look, { putOff: true, rings: false })]);
         told([look]);
         const putOff = stands();
+        const allOff = Sessions.standingHere(live).map(one => one.known);
         Sessions.wantsLeave({});
         Sessions.putOffWant("live01", Sessions.wantKnown("LIVE01"));
         told([look, stuck]);
@@ -911,6 +915,16 @@ ShellRoot {
         told([look, stuck, newer]);
         const besideOff = [Sessions.putOff.LIVE01 === true, Sessions.everyAsked("live01")
             .filter(one => one.known === newer.known).map(one => one.putOff)];
+        // One the daemon says is put off that no record of his here holds, as in a shell
+        // begun again without it, is not told. Nor, where he can't act on the session
+        // from here, is any but the thing whose answers the daemon serves, though all
+        // of it still stands (asksStanding), which keeps a look to read his meanwhile.
+        Sessions.wantsLeave({});
+        told([Object.assign({}, look, { putOff: true, rings: false }), stuck]);
+        const daemonOff = Sessions.standingHere(live).map(one => one.known);
+        told([look, stuck]);
+        const farAll = [Sessions.standingHere({ address: "live01", here: false, attach: null })
+            .map(one => one.known), Sessions.asksStanding.LIVE01.map(one => one.known)];
         Sessions.wantsLeave({});
         told(null);
         Sessions.rung = rungWas;
@@ -920,6 +934,17 @@ ShellRoot {
                 [["LIVE01 question-1", true], [look.known, true], [stuck.known, false]],
                 [[look.known, "approval"], ["LIVE01 question-1", "question"]]]),
             JSON.stringify(bothOff));
+        expect("all a session asks that he hasn't put off is told, what rings for nothing "
+            + "with it, and one he put off is not",
+            JSON.stringify([allLaid, allOff]) === JSON.stringify([
+                ["LIVE01 question-1", look.known, stuck.known], ["LIVE01 question-1"]]),
+            JSON.stringify([allLaid, allOff]));
+        expect("one the daemon alone says is put off is not told, and where he can't act on "
+            + "its session from here only the thing with answers served is, all still standing",
+            JSON.stringify([daemonOff, farAll]) === JSON.stringify([
+                ["LIVE01 question-1", stuck.known],
+                [[look.known], ["LIVE01 question-1", look.known, stuck.known]]]),
+            JSON.stringify([daemonOff, farAll]));
         expect("a newer ask of a kind he put off is none he put off while the one put off "
             + "stands beside it under its own name, and its session stays put off by its first",
             JSON.stringify(besideOff) === "[true,[false]]", JSON.stringify(besideOff));

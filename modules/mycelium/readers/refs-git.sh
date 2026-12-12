@@ -25,6 +25,9 @@
 # git asks no one for a sign-in it lacks: a round runs with no terminal
 # and no person to answer, and a prompt on the desktop from a timer would
 # be a stranger's, so a repository that wants one is a read that fails.
+# That holds of ssh too, which runs in batch mode and is handed no agent,
+# since an agent may ask for a PIN or a touch on the desktop itself: an
+# ssh repository is read by a key that needs neither, or not at all.
 #
 # Usage: refs-git read URL
 #
@@ -33,6 +36,8 @@
 set -Eeuo pipefail
 trap 'exit 75' ERR
 export GIT_TERMINAL_PROMPT=0 GIT_ASKPASS='' SSH_ASKPASS='' SSH_ASKPASS_REQUIRE=never
+export GIT_SSH_COMMAND='ssh -o BatchMode=yes'
+unset SSH_AUTH_SOCK
 
 case "${1:-}" in
 -h | --help)

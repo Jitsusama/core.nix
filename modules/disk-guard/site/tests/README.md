@@ -78,103 +78,88 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
   largest first; the rows summing to what the disk has in use straight
   after a count and once more is written by day, and what has gone since
   the count reckoned once more is cleared; a class told with no name as
-  a row all the same, its bytes in the sums, judged against no line and
-  never said as unread, with each budget told with no class counted, and
-  only a class that says no size unread; each class against what it may
-  hold, and at its line within what a tenth of a GiB can say or a
+  a row all the same, judged against no line and never said as unread,
+  and only a class that says no size unread; each class against what it
+  may hold, and at its line within what a tenth of a GiB can say or a
   twentieth of the line, whichever is less, as a folder is; a folder
   past its line counted and never named; a path or a folder's name an
   older daemon tells read into no account; a disk off Btrfs, which waits
   for no count, and one not yet counted; budgets that went unread, and a
   yes to that left stale; the count's notes as how many; a record it
-  can't read said, one whose mount opens on no slash, or is empty, read
-  into no account however whole it is, one whose mount ends on a slash
-  read into an account whose own address names another mount, one
-  whose mount the address refuses, for a tab, a joiner of no width, a
-  line separator or its length, read into an account whose own address
-  names none, and a
-  disk whose record read into no account told
-  from one no record names; two disks with `/` first; and each drive
-  kept under its name.
+  can't read said, one whose mount opens on no slash read into no
+  account, one whose mount ends on a slash or that the address refuses
+  read into an account whose own address names another mount or none;
+  two disks with `/` first; and each drive kept under its name.
 - `daemon.test.ts` tries the record the daemon's own suite has it
-  serve: read
-  whole, with nothing unread, each class a row, the rows summing to the
-  disk's use and each figure where the record says it; each part of the
-  page it feeds drawn from it, the sentence, the lede, a class's row and
-  the filesystem's own, the sum, the disk's lines, the count's notes,
-  the log, the stores, the hold and the stamps; the same account read
-  from it once trimmed to the fields the feed passes, which the build
-  hands in as `DISK_KINDS`, so a field the page reads however its code
-  spells the read is one the feed passes; that again of the record with
-  its use, what is divided and what none has counted other than the
-  page reckons where none is said, and of it with the budgets unread,
-  since as served it says what the page falls back to; each field the
-  feed passes as one whose loss alone changes what the page reads of
-  one of those three, so none can be dropped unseen; and the day in its
-  shape, naming each field it has, in the shape it has it, and no other.
+  serve: read whole, with nothing unread, each class a row, the rows
+  summing to the disk's use and each figure where the record says it;
+  each part of the page it feeds drawn from it, the hold's row, a
+  class's row opened, the filesystem's own, the hold opened, the drive,
+  the store and the hull; the same account read from it once trimmed to
+  the fields the feed passes, which the build hands in as `DISK_KINDS`;
+  each field the feed passes as one whose loss alone changes what the
+  page reads, so none can be dropped unseen; and the day in its shape,
+  naming each field it has, in the shape it has it, and no other.
 - `words.test.ts` tries the words: sizes as the guard's own command
-  writes them, with no comma and a tie to the even digit; a moment by
-  the clock or with its day; the sentence and each of its turns; the
-  lede against Joel's line, and at it; the lede counting classes alone
-  as classes, with a row beside them past its line said by its own name,
-  alone and after them; a disk off Btrfs promised no count; a count that
-  missed a night; the two stamps; a row's state as a word with by how
-  much, or at its line, in MiB where its line is far under a GiB, and
-  as told no line where its class is told no name; names listed as a
-  sentence lists them; and what is said of a daemon never heard, by the
-  server's reason: that none runs
-  on this machine, only where that reason is the server's own line for a
-  socket that isn't there, or that one isn't answering, as for a
-  daemon's refusal that merely holds those words; and that page's standing line,
-  which says why without the socket's path and never how anything stood,
-  and nothing twice where the kit gives the reason for a watch that
-  gave none.
+  writes them, with no comma and a tie to the even digit; a moment as a
+  value, by the clock or with its day; a count with how many nights old
+  it is; a row's state as a word with by how much, or at its line, in
+  MiB where its line is far under a GiB, and as told no line where its
+  class is told no name; since when a line has been passed; names listed
+  as a sentence lists them; and what is said of a daemon never heard, by
+  the server's reason, with no socket's path.
 - `address.test.ts` tries what the page's address names: a disk by its
   mount from the root, and no disk by other words, by a name longer
   than a path can be or by one holding a control, a mark of format or a
-  line break; words from the root that a link chose naming one all the
-  same, since the rule bounds an address and refuses it nothing; a
-  name ending on a variation selector or on a space named as written;
-  a name's trailing slashes dropped and the root's own kept; the
-  disk asked for once the address changes, a name of no disk the page
-  holds an account of going where the address holds no fragment and
-  staying through the skip link's, a disk whose account it holds
-  staying through both; and a
-  mount the address names said back whole to 64 characters and cut past
-  them, never inside one.
-- `hold.test.ts` tries the hold: each crate's area its share of the disk,
-  the cargo standing to where the disk's use is and never over the water
-  once more has gone than the count knows, the filesystem's own across
-  the keel, the drawing wide and narrow, a name drawn as a crate's words
-  where it fits, never as markup and never closing the attribute its key
-  is kept in, the cursor's crate marked, and each figure where it stands
-  clear: the line's over the line or under it, the guard's budget giving
-  way to the water's, no word over the hull's rail however full the disk
-  or high the line, with what's in the hold said under the swell and the
-  line's figure under the line or the swell where they would stand
-  there, what's open only where there's room, and what has
-  gone since the count under the line, over it, over what's open or
-  nowhere, as the water, the line and a narrow hold's own words leave
-  room.
-- `draw.test.ts` tries the markup under the hold: a row's words, mark and
-  gauge, what it opens on, the sum and what has gone since the count,
-  the disk's own lines by their share of their sum, a line the disk is
-  at, what stands over the rows of a disk not judged or not counted, or
-  with classes told no name, said once with the budgets told no class, a
-  disk off Btrfs promised no count, and the count's notes as how many.
-- `log.test.ts` tries the log and the stores: the log for one drive, for
-  two by name and for a drive there on only some days, its wear from one
-  day, swap-out said once and of the machine, a day after today left
-  unsaid, and each kind of root by what it's for or by its name.
+  line break; a name's trailing slashes dropped and the root's own kept;
+  the disk asked for once the address changes; and a mount the address
+  names said back whole to 64 characters and cut past them.
+- `outline.test.ts` tries what the outline lists: the rows past a line
+  with the furthest first and one with only a folder past its line after
+  them; the rows inside their lines behind one fold, the largest first,
+  nine listed and the rest behind a second, a row on the open path never
+  folded away; rows with no class among them standing behind no fold;
+  what the hold says of a disk under, at and past your line, or held to
+  none; what the drive says, of one drive and of several; and what keeps
+  the Nix store as a row of its own only where no class is the store's.
+- `marks.test.ts` tries the marks: a crate's size by what its class
+  holds, its tick at its line, gold over the tick and cream under it,
+  and no gold within its line; the hull as full as the disk is, its ring
+  at your line; the small crate filled as far as its line; the drive's
+  slots; and a load, a share and bars to one scale.
+- `hold.test.ts` tries the hold drawn large: each crate's area its share
+  of the disk, the largest along the keel, the cargo standing where the
+  disk's use is and never over the water once more has gone than the
+  count knows, a crate named only where its name fits the room the hull
+  has, a name drawn as words and never as markup, your line dashed where
+  it was set, and no word over the hull's rail however full the disk or
+  high the line.
+- `inside.test.ts` tries what each row opens on: the hold on what is
+  open, your line and how Btrfs counts it, with its facts and its way
+  out; a class on its meter, its folders as bars and a size with no
+  name, who makes it and its facts; the Nix store on each kind of root,
+  by fewer words where the page has them, with what no root keeps first
+  and every meter to one scale; the swap files on their fullest days;
+  the rows that are no class on what they are; and the drive on its days
+  as bars, its rated life and what was swapped, said once for two drives.
+- `drive.test.ts` tries the drives' days reckoned: one drive's mean a
+  day and its fullest day, its wear from one day, two drives by name and
+  one there on only some days, what the machine swapped out said once,
+  and a day after today left unsaid.
+- `draw.test.ts` tries the outline as markup: its rows in order, a row's
+  drawing, name, phrase and figure, what is past a line gold after its
+  diamond, each row pressed whole with nothing of the cursor in it, the
+  fold opened to rows at its own level, one row open under itself, and
+  what stands under the outline of a disk with no day of writes kept,
+  not judged, not counted, or with classes told no name.
 - `strays.test.ts` tries what may never reach the page, over everything
-  it draws of an account with every fold open: a record's words as
-  markup, a double quote of theirs closing an attribute among it,
-  something that is no size reckoned with as one, a record that divides
-  nothing while its classes are counted, which stows no crate and draws
-  nothing at no number, and a path or a folder's name an older daemon
-  tells.
-- `drawn.ts` is no test: it gives those three what they share, a row by
-  its name, the day's log of its drives and markup read as words.
+  it draws of an account with every fold unfolded and each row opened in
+  turn: a record's words as markup, a double quote of theirs closing an
+  attribute among it, something that is no size reckoned with as one, a
+  record that divides nothing while its classes are counted, and a path
+  or a folder's name an older daemon tells.
+- `drawn.ts` is no test: it gives those what they share, a row by its
+  name, the day's log of its drives and markup read as words.
 - `day.ts` is no test: it gives those tests the day in
   `disk-account.json`, read as the daemon tells it or as an account, and
   moves it on to a day more was written or cleared on since the count.
@@ -192,84 +177,37 @@ Each of those needs no browser and no daemon.
 
 - `disk-reads-live-test.py` proves the built page reads live through the
   sites' server in Chromium, beside a stand-in daemon holding that day:
-  the disk's use and a class's count moving while the reader's row keeps
-  its place, and its fold and the keys where the reading draws that row
-  afresh, what is written since the count and what is cleared since it,
-  the moments said again as the clock moves with nothing told and
-  nothing shifting, a window narrowed with the hold drawn again for the
-  room left and the page no wider than it, a disk whose record goes, the
-  daemon and the server
-  going, a daemon never reached, said as none running on this machine
-  where its socket isn't there, with no reading promised, and as not
-  answering, with why and no path, where its socket refuses, each at
-  both widths and held to the skill's shift probe as it arrives, then
-  live and as it opens once a daemon answers there with no disk to tell
-  yet, with the account drawn once it tells one and as it opens again
-  once that disk goes, the page of a machine that runs none
-  keeping what it said while the sites' server is away and back, never
-  as how it stood, the server back while the daemon is gone said over
-  the account with why and no socket's path, with nothing under the
-  standing line moved as it went stale and then broken, nor at 320
-  and 344 px as it went stale in three lines, and the glyph level with
-  its words' first line, a record
-  it can't read
-  with the disk
-  shown named beside it, a disk named where it stands in place of the
-  root's, a line of the feed the page couldn't take said until the
-  records come whole again, a path or a folder's name an older daemon
-  tells drawn nowhere, with each field the feed declares sent and none
-  it holds back or leaves undeclared, a record's words kept as words
-  wherever the page writes them, a record keyed by those words on no
-  slash, or by no mount, said unread and offered as no place, the keys,
-  from
-  either end where no row is stepped to, and a tap on j, k, a, g or G in
-  the list of keys, with no digit offered to one, a second disk told
-  after the page is drawn moving nothing, its row lying wholly under the
-  head's standing line and over the hold's first ink at both widths in
-  both looks, held there to the skill's probes and page checks with a
-  press on the eyebrow's link arriving, nine disks staying on that one
-  line, which scrolls within itself and brings the place of the disk
-  shown into it, a middle disk's to the row's middle, the first's to
-  its start and that of one that went and is told again in once more,
-  while a reading of the disk shown leaves the row where the reader
-  panned it, the row asking for no scrollbar and none taking room in
-  it, Tab from the eighth place bringing the ninth, panned half into
-  the row and held to be so, wholly into it
-  with its ring inside its box, a press at a point in the part that
-  shows of a place the row cuts showing its disk with the row unmoved
-  as the click lands, at both widths under the same probes, a
-  place wider than a
-  phone's row brought to its start with its digit in view, where its
-  disk is shown and where Shift+Tab reaches it from the place after it
-  with the row at its end, the row's
-  foot
-  still over the hold's first ink at a desk's width, with four disks and
-  with nine, once the disk shown is 95% and then 99.5% full with its
-  line at 97%, and where each of the drawing's two figures stands
-  highest and is still written over, the water's at 88.79% full and
-  the line's with the line there, a second disk
-  kept through an address that names none, an address whose words open
-  on no slash naming no disk and drawn nowhere, as the page opens and
-  once it is open on a second disk, where a name holding an override of
-  direction, a line break or a space of no width names none either, nor
-  one longer than a path can be, a name from the root that no disk has
-  said back all the same, isolated and cut at 64 characters, with the
-  account off the page until the link to a disk that is told is
-  followed, which is the decision left and held as one, such a name
-  forgotten, with the first disk shown, once Back or an empty fragment
-  leaves the address none, and kept through the skip link's, a second
-  disk shown by its digit still the one shown and marked after Back to
-  the plain address, and said by name with no account once it goes
-  under that address, a disk
-  asked for whose record can't be read said as unread and never as
-  untold, and forgotten with the first disk shown once Back leaves
-  the address no fragment, a disk asked for and no longer told, said
-  as how it
-  stood while the daemon and then the sites' server are away, its
-  budget, and the web-design skill's page checks
-  (`disk-site-reads-live`). The sites' server hands the page
-  no line it can't read, so for that one case the test stands between
-  the two in the browser and sends the page a line of its own.
+  the outline in its order with nothing in the head but what the page is
+  for; each of the drawing's six states at a desk's width, a phone's and
+  320 px, a mark on the first line of its words and every figure at one
+  edge; what each row opens on; the fold and the second fold; the keys,
+  the list of keys and a tap in it; the pointer; every row but the open
+  one stepping back with its words still read; nothing travelling where
+  less motion is asked for; the disk's use and a class's count moving
+  while the reader's row stays open under the cursor; what is written
+  since the count and what is cleared since it; the moments said again
+  as the clock moves with nothing told and nothing shifting; a window
+  narrowed with the crates named again for the room left; a disk whose
+  record goes; the daemon and the server going, and the server back
+  while the daemon is gone said with why and no socket's path; a daemon
+  never reached, said as none running on this machine where its socket
+  isn't there and as not answering where its socket refuses, each at
+  both widths under the skill's probes, then live once a daemon answers
+  there; a record it can't read with the disk shown named beside it; a
+  line of the feed the page couldn't take; a path or a folder's name an
+  older daemon tells drawn nowhere, with each field the feed declares
+  sent and none it holds back; a record's words kept as words, each
+  mount said back isolated; a second disk as a place to go, one told
+  later moving nothing, its row between the head and the outline
+  covering no word and no ink; nine disks on that one line, which
+  scrolls within itself; a place wider than a phone's row; the hull's
+  rail clear of words however full the disk or high your line; every
+  case of the address, held as it was before the page was one outline;
+  its budget; and the web-design skill's probes and page checks, fed,
+  unfed and with a disk unread (`disk-site-reads-live`). The sites'
+  server hands the page no line it can't read, so for that one case the
+  test stands between the two in the browser and sends the page a line
+  of its own.
 
 No test here runs the page against the daemon itself: that record is
 what ties the two.

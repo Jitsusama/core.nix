@@ -90,7 +90,9 @@ in
         the URL git reads it from, as the account's own git signs in to
         it; a URL holding a password or token is refused, since the
         reader writes its URLs to its journal and the store shows them to
-        every account, and git asks nobody for a sign-in it lacks. Naming
+        every account, and git asks nobody for a sign-in it lacks, nor is
+        ssh handed the account's agent, so an ssh URL is read by a key
+        that asks for no passphrase, PIN or touch. Naming
         one says the `refs` source to the node and reads it
         for cells; which cells may sense it is `senses`' to say, so a
         unit of it is opened there too. None by default, and with none
