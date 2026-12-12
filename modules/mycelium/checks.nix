@@ -821,8 +821,9 @@ onLinux {
   # where a take pointed it at one, counting a start on trial and
   # pointing a second back before anything starts, as mycelium's
   # PROTOCOL.md asks of a unit, and one given no key starts as its
-  # unit's own whatever the link names (starts-its-link.sh). The script the home realm's unit runs is held to
-  # each case in tests/starts-its-link.sh, with stand-in builds.
+  # unit's own whatever the link names (starts-its-link.sh). The script
+  # the home realm's unit runs is held to each case in
+  # tests/starts-its-link.sh, with stand-in builds.
   mycelium-node-starts-its-link = pkgs.runCommandLocal "mycelium-node-starts-its-link" { } ''
     bash ${./tests/starts-its-link.sh} ${lib.head (lib.splitString " " linuxNode)}
     touch "$out"

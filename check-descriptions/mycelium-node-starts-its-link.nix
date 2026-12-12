@@ -1,7 +1,8 @@
 ''
   a Linux node's start script runs the build its own link names, or its unit's own where the link
   names none or a build that's gone, or where the unit gives no key, saying then in one line that
-  the build the link names stands unused and how it is removed and settling no trial, counts a first start on a build on trial and points a second
+  the link is set aside, that a start given a key again goes by it and what to remove to stay
+  back, and settling no trial, counts a first start on a build on trial and points a second
   back to what was there, or to its own build where nothing was, clears a count or an onward word
   left with no trial and says so, says no byte that a link names but plain text, takes no link for
   a count and never counts a start through one, starts the node uncounted where it couldn't

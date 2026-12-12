@@ -861,11 +861,12 @@ in
         starts as the build its own link names, and one given none
         starts as its unit's own build whatever its link names; it is
         given the key at its next start, since no switch restarts it.
-        To go back from a take and stay back, set this to null, switch
-        and start the node again: its journal then says the build it
-        took stands unused and which files in the node's state folder
-        to remove, the roots of the taken build and the one before it
-        last, as the script's help says. A Mac's node
+        To go back from a take, set this to null, switch and start the
+        node again: it starts as its own build while it is given no
+        key. Its link stays, and a start given a key again goes by it,
+        so to stay back remove first the files its journal then names
+        in the node's state folder, the roots of the taken build and
+        the one before it last, as the script's help says. A Mac's node
         reads none of this yet, so it is left unset there. A node
         judges each take by the revision its own build says and lets a
         taken build go for a newer own one, and the build core holds

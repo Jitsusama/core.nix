@@ -656,8 +656,13 @@ help=$("$starts" --help)
 [[ $help == "starts-its-link "* ]] || fail "its help opened: ${help%%$'\n'*}"
 # Going back by hand takes the word away too, where it would else
 # stand until the next start with no trial.
-[[ $help == *"links/mycelium.onward"* ]] ||
-	fail "its help names no word to remove in going back by hand"
+for file in mycelium.was mycelium.started mycelium.linked mycelium.onward, \
+	mycelium.onward-to mycelium.unproved mycelium.pointed-back mycelium.taken mycelium.before; do
+	[[ $help == *"$file"* ]] ||
+		fail "its help names no $file to remove in going back by hand"
+done
+[[ $help == *"a start given a key again goes by it"* ]] ||
+	fail "its help doesn't say a key given again starts what the link names"
 [ ! -e "$work/ran" ] || fail "asking for its help started a node"
 
 # A stand-in build named $1 that answers `node --help` with $2, as a
@@ -718,12 +723,12 @@ ran=$(marked)
 
 # The pair as the last two words, as a further realm's node is told
 # it, and as the only words after the node's own.
-for before in "--realm here node" "node"; do
+for told in "--realm here node" "node"; do
 	fresh
 	ln -s "$store/$hash-older" "$links/mycelium"
-	read -ra first <<<"$before"
+	read -ra first <<<"$told"
 	"$starts" "$work/state" "$own" "$takes" -- "${first[@]}" --here-mark /a/mark 2>/dev/null
-	[ "$(<"$work/ran")" = "older $before" ] ||
+	[ "$(<"$work/ran")" = "older $told" ] ||
 		fail "a linked build from before the word, told it last, ran: $(<"$work/ran")"
 done
 
@@ -801,8 +806,11 @@ ln -s "$store/$hash-guards" "$links/mycelium"
 	fail "a linked build that lists --guards ran: $(<"$work/ran")"
 
 # A node given no key takes no build, so it starts as its own whatever
-# its link names, and the journal is told once that the build the link
-# names stands unused and how it is removed. Nothing there is moved.
+# its link names, and the journal is told once that the link is set
+# aside, that a start given a key again goes by it, and each file to
+# remove to stay back, the node's own list when it lets a link go
+# (mycelium's src/take/pointed.rs) and the roots last. Nothing there
+# is moved.
 fresh
 ln -s "$taken" "$links/mycelium"
 ln -s "$taken" "$links/mycelium.taken"
@@ -811,10 +819,8 @@ said=$("$starts" "$work/state" "$own" "" -- --realm here node 2>&1 >/dev/null) |
 ran=$(cat "$work/ran")
 [ "$ran" = "own --realm here node counted=1 own=$own key= also=" ] ||
 	fail "a node given no key whose link names a build ran: $ran"
-[[ $said == *"gives this node no key, so it takes no build and starts as its own; links/mycelium names $taken, which stands unused: to remove it, remove links/mycelium, "* ]] ||
-	fail "a taken build left unused by a node given no key went unsaid: $said"
-[[ $said == *"and then links/mycelium.taken and links/mycelium.before, its roots"* ]] ||
-	fail "the journal didn't say the roots go last: $said"
+[[ $said == *"gives this node no key, so it takes no build and starts as its own, setting aside links/mycelium, which names $taken; a start given a key again goes by that link, so to stay back remove first, from $links: mycelium, then mycelium.was, mycelium.started, mycelium.linked, mycelium.onward, mycelium.onward-to, mycelium.unproved and mycelium.pointed-back, and last mycelium.taken and mycelium.before, its roots"$'\n'* ]] ||
+	fail "a taken build set aside by a node given no key wasn't said whole: $said"
 lines=$(grep -c . <<<"$said")
 [ "$lines" = 2 ] ||
 	fail "a node given no key said more than its one line and what it starts: $said"
@@ -829,19 +835,39 @@ fresh
 ln -s "$gone" "$links/mycelium"
 said=$("$starts" "$work/state" "$own" "" -- node 2>&1 >/dev/null) ||
 	fail "a node given no key whose link names no build started no node"
-[[ $said == *"links/mycelium names $gone, which stands unused"* ]] ||
+[[ $said == *"setting aside links/mycelium, which names $gone; "* ]] ||
 	fail "a link naming no build, left by a node given no key, went unsaid: $said"
+
+# A link that names the unit's own build is nothing to stay back from:
+# only what it starts is said.
+fresh
+ln -s "$own" "$links/mycelium"
+said=$("$starts" "$work/state" "$own" "" -- node 2>&1 >/dev/null) ||
+	fail "a node given no key whose link names its own build started no node"
+[ "$said" = "starts-its-link: starts $own/bin/mycelium" ] ||
+	fail "a node given no key whose link names its own build said: $said"
 
 # A trial left beside the link, on its first start or its second, is
 # the node's to settle: this counts nothing and points nothing back,
 # and tells the node no count, so the node, which isn't the build on
-# trial, points the link back itself.
+# trial, points the link back itself. A count the service manager's
+# environment names is no count told either.
+[ -x "$before/bin/mycelium" ] ||
+	fail "the build before, which the trial's record names, is no build here: $before"
 for second in 0 1; do
 	fresh
 	ln -s "$taken" "$links/mycelium"
 	ln -s "$before" "$links/mycelium.was"
 	if [ "$second" = 1 ]; then : >"$links/mycelium.started"; fi
-	ran=$(start "" 2>/dev/null)
+	ran=$(MYCELIUM_START_COUNTED=1 start "" 2>"$work/said")
+	[[ $(<"$work/said") == *"setting aside links/mycelium, which names $taken; "* ]] ||
+		fail "a trial's link set aside went unsaid (second start: $second): $(<"$work/said")"
+	lines=$(grep -c . "$work/said" || true)
+	[ "$lines" = 2 ] ||
+		fail "more was said of a trial left than its link and what starts: $(<"$work/said")"
+	was=$(readlink "$links/mycelium.was" || true)
+	[ "$was" = "$before" ] ||
+		fail "a node given no key had its trial's record moved to $was (second start: $second)"
 	[[ $ran == "own "*" counted=unset "* ]] ||
 		fail "a node given no key with a trial left (second start: $second) ran: $ran"
 	now=$(readlink "$links/mycelium" || true)
@@ -852,6 +878,9 @@ for second in 0 1; do
 	if [ "$second" = 0 ]; then
 		[ ! -e "$links/mycelium.started" ] ||
 			fail "a node given no key had a start counted on a trial that isn't its build's"
+	else
+		[ -f "$links/mycelium.started" ] ||
+			fail "a node given no key had its trial's count taken away"
 	fi
 	[ ! -L "$links/mycelium.pointed-back" ] ||
 		fail "a node given no key was said to be pointed back (second start: $second)"
@@ -862,10 +891,19 @@ done
 fresh
 ln -s "$taken" "$links/mycelium"
 : >"$links/mycelium.started"
-ran=$(start "" 2>/dev/null)
+ran=$(start "" 2>"$work/said")
 [[ $ran == "own "* ]] || fail "a node given no key with a count left over ran: $ran"
+[[ $(<"$work/said") == *"left with no trial"*"is taken away"* ]] ||
+	fail "a count swept where the node is given no key went unsaid: $(<"$work/said")"
 [ ! -e "$links/mycelium.started" ] ||
 	fail "a count left with no trial stayed where the node is given no key"
+
+# Keys beside no first key are no key: the link's build isn't started.
+fresh
+ln -s "$taken" "$links/mycelium"
+ran=$(start " cache-2:key=" 2>/dev/null)
+[[ $ran == "own "*" key= also=" ]] ||
+	fail "a node given keys beside no first, whose link names a build, ran: $ran"
 
 # No link and no key: only what it starts is said.
 fresh

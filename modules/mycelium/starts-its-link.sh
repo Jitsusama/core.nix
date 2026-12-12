@@ -8,8 +8,10 @@
 # its own build whatever its link names. Before this it started the
 # link's build all the same, so a machine whose keys were unset to go
 # back from a take went on starting the build it took until a hand
-# removed the link. A link such a unit leaves is said at each start,
-# with how it is removed. A trial left beside it is neither counted nor
+# removed the link. A link such a unit leaves is set aside and never
+# moved here, so a start given a key again goes by it: each start says
+# so, with what to remove to stay back, unless the link names the
+# unit's own build. A trial left beside it is neither counted nor
 # pointed back here: the node this starts isn't the build on trial, so
 # it points the link back and lets the trial's record go itself
 # (mycelium's src/take/started.rs).
@@ -79,15 +81,17 @@ starts-its-link  start a node as the build its link names
   on trial that starts twice is pointed back first. A
   linked build is told no late word, as --here-mark,
   that its node help doesn't list. The node's unit
-  runs it. To go back from a take and stay back,
-  unset the take keys, switch and start the node
-  again: it starts as OWN from then on. The build it
-  took stands unused until links/mycelium,
-  links/mycelium.was, links/mycelium.started,
-  links/mycelium.onward and
-  links/mycelium.pointed-back are removed, and then
-  links/mycelium.taken and links/mycelium.before, the
-  roots of the taken build and the one before it.
+  runs it. To go back from a take, unset the take
+  keys, switch and start the node again: it starts
+  as OWN while it is given no key. The link stays,
+  and a start given a key again goes by it, so to
+  stay back remove first, from links in STATE:
+  mycelium, then mycelium.was, mycelium.started,
+  mycelium.linked, mycelium.onward,
+  mycelium.onward-to, mycelium.unproved and
+  mycelium.pointed-back, and last mycelium.taken
+  and mycelium.before, the roots of the taken build
+  and the one before it.
 
 USAGE
   starts-its-link STATE OWN KEYS -- WORDS...
@@ -316,11 +320,14 @@ program=$own/bin/mycelium
 named=$(names "$link")
 judge_build "$named"
 if [ -z "$key" ]; then
-	# One line, whatever the link names: it is what a hand going back
-	# reads to know the build it took is no longer started, and what is
-	# left of it.
-	if [ -n "$named" ]; then
-		say "the unit gives this node no key, so it takes no build and starts as its own; links/mycelium names $named, which stands unused: to remove it, remove links/mycelium, links/mycelium.was, links/mycelium.started, links/mycelium.onward and links/mycelium.pointed-back, and then links/mycelium.taken and links/mycelium.before, its roots"
+	# One line, whatever else the link names: it is what a hand going
+	# back reads to know the build it took is no longer started, that a
+	# key given again would start it, and what the node itself removes
+	# when it lets a link go (mycelium's src/take/pointed.rs) with what
+	# this script leaves beside it. A link naming the unit's own build
+	# is nothing to stay back from, and is left unsaid.
+	if [ -n "$named" ] && [ "$named" != "$own" ]; then
+		say "the unit gives this node no key, so it takes no build and starts as its own, setting aside links/mycelium, which names $named; a start given a key again goes by that link, so to stay back remove first, from $links: mycelium, then mycelium.was, mycelium.started, mycelium.linked, mycelium.onward, mycelium.onward-to, mycelium.unproved and mycelium.pointed-back, and last mycelium.taken and mycelium.before, its roots"
 	fi
 elif [ -n "$run_back" ]; then
 	program=$run_back
@@ -393,7 +400,11 @@ if [ "$program" != "$own/bin/mycelium" ] && [ "$holds_late" = 1 ]; then
 	fi
 fi
 
+# Unset where nothing was counted, so a count the service manager's
+# environment names tells no node its start was.
 if [ "$counted" = 1 ]; then
 	export MYCELIUM_START_COUNTED=1
+else
+	unset MYCELIUM_START_COUNTED
 fi
 exec "$program" "$@"
