@@ -424,8 +424,22 @@ def test_a_question_mark_drawn_as_a_keycap_is_no_key_help(desk: Page) -> None:
 def test_a_question_mark_larger_than_a_quiet_mark_is_named(desk: Page) -> None:
     found = probed(desk, composed(), style=".help { width: 120px; height: 60px; }")
     assert found == [
-        'the "?" control is 120 by 60 px: a quiet mark, 48 px each way at most, with no words'
+        (
+            'the "?" control is 120 by 60 px: a quiet mark, 48 px each way at most, or its key '
+            "beside the one word Keys, 48 px high at most"
+        )
     ]
+
+
+def test_the_word_keys_beside_its_key_runs_as_wide_as_it_is_set(desk: Page) -> None:
+    """The head accepted on 11 December 2026 says "Keys" beside the key: wide, and one line."""
+    worded = '<button type="button" class="help">Keys <kbd>?</kbd></button>'
+    body = composed().replace(CONTROL, worded)
+    assert worded in body
+    assert probed(desk, body, style=".help { width: 120px; height: 44px; }") == []
+    found = probed(desk, body, style=".help { width: 120px; height: 60px; }")
+    assert len(found) == 1, found
+    assert found[0].startswith('the "?" control is 120 by 60 px'), found
 
 
 def test_an_interfaces_places_are_what_it_works_by(desk: Page) -> None:
@@ -441,6 +455,13 @@ def test_an_interfaces_places_are_what_it_works_by(desk: Page) -> None:
     rows = '<ul role="listbox"><li role="option">The first row, as wide as its list.</li></ul>'
     body = f"{places}<header><h1>38 open, <em>6 moving.</em></h1>{waters}</header>"
     body += f'<main id="main">{rows}</main>'
+    assert probed(desk, body, kind=' data-kind="interface"') == []
+
+
+def test_an_outlines_rows_are_an_interfaces_own_words(desk: Page) -> None:
+    """An outline opened in place is rows by their role alone, with no list round them."""
+    rows = '<div role="tree"><div role="treeitem">core, three changes asking.</div></div>'
+    body = f'<header><h1>Code</h1></header><main id="main">{rows}</main>'
     assert probed(desk, body, kind=' data-kind="interface"') == []
 
 

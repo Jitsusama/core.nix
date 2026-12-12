@@ -249,6 +249,14 @@ nothing until a page moves its head into one; check that move with
 against this head once the page leaves its waiting list in
 `modules/local-sites/heads.nix`, and says what to change.
 
+This head is the one he turned down on 11 December 2026, "literally every
+localhost page has a shit header", and the one he then took for the Code
+page has no strip, no eyebrow and no standing line (`interface.md`, The
+Look He Accepted). `rest.js` names what each live page still shows of the
+old one, and `live_page.py`'s `AT_REST_STILL` lists it page by page, a
+rule coming off a page's entry in the change that redraws the page. Build
+a new page's head to the look he took, not to this one.
+
 An interface (`data-kind="interface"` on the root) starts the same parts on
 its gutter's edge rather than the centre, unless it's composed on one centre
 axis, as the home and murmurs are: its head then says `data-axis="centre"`.

@@ -14,8 +14,9 @@
 //   words it is a line of two keycaps or more that each name a key the
 //   Keys list names, so a page says a tool's keys where it explains them,
 //   "?" among them. A keycap drawn on a control is that control's own key.
-// - One quiet control shows "?", and pressing it opens the Keys list, so a
-//   reader with no keyboard reaches it too.
+// - One quiet control shows "?", alone or as a key drawn beside one word
+//   ("Keys"), and pressing it opens the Keys list, so a reader with no
+//   keyboard reaches it too.
 // - The switch between the looks is in that list, and not on the page.
 // - The list closes when asked, so the page is left as a reader found it.
 //
@@ -80,8 +81,13 @@
     return missing;
   }
   const acting = "button, a[href], [role='button']";
+  // As first.js has it: "?" and nothing more, or its key beside one word.
+  const besideKey = (control) =>
+    control.querySelector("kbd")?.textContent.trim() === "?"
+      ? control.textContent.split(/\s+/gu).filter((word) => word !== "" && word !== "?").length
+      : Number.NaN;
   const controls = [...page.querySelectorAll(acting)].filter(
-    (control) => shown(control) && control.textContent.trim() === "?",
+    (control) => shown(control) && (control.textContent.trim() === "?" || besideKey(control) <= 1),
   );
   // The page's own words start at its main part, past any head inside it,
   // as first.js has it: a head, a nav and a foot hold what frames the page.
