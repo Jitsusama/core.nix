@@ -1,7 +1,8 @@
 // Whether this desktop marks Joel away from it (Sessions.qml's markedAway),
 // and since when. While the mark stands the want bell and the knock make
 // no sound, his safe word's knock apart where the machine sets a knock's
-// sound at all, and only a word that he's back takes it off: one said at
+// sound at all and sets the word's sender no level (`knocks` below),
+// and only a word that he's back takes it off: one said at
 // night held every sound through the next day at the desk, with nothing
 // on the screen to say so. It's a mode, so it never holds unseen: its
 // mark stands in the margin, and Now's row says since when.
@@ -36,18 +37,52 @@ Piece {
     // Whether a knock has a sound to make here. The machine may set none
     // (`sounds.addressed`), and then his safe word knocks no more than a
     // message does (Knocks.qml), so the note may promise him no knock.
+    // The shell is given "" where the machine sets none. What isn't read
+    // is a level the machine sets the safe word's sender
+    // (`notices.senders.<name>.level`): the notices daemon keeps the knock
+    // back by it as it keeps the sender's cards, always under a card and,
+    // at a card, while notices are held. The shell isn't told who sends
+    // the word, and no machine here sets it a level, so on one that did
+    // the note would promise a knock that isn't made (a council,
+    // 2026-12-12).
     readonly property bool knocks: (Options.sounds.addressed ?? "") !== ""
-    // The time its line is read at, and whether its clock runs, which it
-    // does while the piece is lit and only then: shown so a case holds
-    // both (tests/marked-away.qml).
+    // What its clock last read, the start of a minute, and whether the
+    // clock runs, which it does while the piece is lit and only then:
+    // shown so a case holds both (tests/marked-away.qml).
     readonly property real readAt: clock.date.getTime()
     readonly property bool ticking: clock.enabled
     // Its side and its drawer's fact (AwayMark.js), made again as the
-    // minute turns while it's lit, so "yesterday" is said from midnight.
-    readonly property var line: AwayMark.line(Sessions.markedSince, readAt,
-        Object.assign(AwayMark.words(said), {
+    // minute turns while it's lit, so "yesterday" is said from midnight,
+    // and as the mark changes. Each is read against the clock's minute or
+    // the time as it is made, whichever is later: a mark said before a
+    // late tick, or in the minute after the machine wakes, was otherwise
+    // further ahead of the clock's old reading than a mark may be, and
+    // said only "on" (a council, 2026-12-12). A mark that already stood
+    // through a sleep is still read against the old minute until the
+    // clock next ticks, so for up to a minute after a wake last night's
+    // may read as today's: whether Quickshell's clock reads anew on waking
+    // went unread.
+    readonly property var line: AwayMark.line(Sessions.markedSince,
+        Math.max(readAt, Date.now()), Object.assign(AwayMark.words(said), {
             date: (date, format) => Qt.formatDate(date, format)
         }))
+    // Why the mark's day can't be said, none where it can or no mark
+    // stands, and what of that the journal was last told. It is told once
+    // the event that changed it is over, and only what then stands: the
+    // mark and its time are made again one after the other, so inside the
+    // event a mark may stand for a moment with the last one's time, or
+    // none.
+    readonly property string undated: active
+        ? AwayMark.undated(Sessions.markedSince, Math.max(readAt, Date.now())) : ""
+    property string undatedTold: ""
+    function undatedSettled() {
+        if (undated === undatedTold)
+            return;
+        undatedTold = undated;
+        if (undated !== "")
+            console.warn(`launcher: Marked Away can't say since when: ${undated}`);
+    }
+    onUndatedChanged: Qt.callLater(piece.undatedSettled)
 
     // The machine's door for the press: what says he is back (`says`)
     // and what only looks whether that is there to run (`there`), each a

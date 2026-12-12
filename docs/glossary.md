@@ -397,7 +397,7 @@ screens themselves are the machine's, in Machine.
 | arrival line | one line at the top of the screen, where the launcher stands, showing the notice that waits on Joel as it comes, without taking the keys | | `NoticeLine.qml` |
 | notice kind | what a notice is about, as its program files it, said in its drawer's eyebrow: message, mail, device, network, status or transfer, with failed or bounced after it when it went wrong | | `notices:kind`, the notification's `category` hint |
 | Do Not Disturb | the setting that holds notices back while it's on, and on by itself while the screen may be shared | dnd, quiet | `session:quiet` |
-| Marked Away | the piece lit while this desktop's away mark says Joel is away from it, which holds the want bell and the knock, his safe word's knock apart | | `on:away` |
+| Marked Away | the piece lit while this desktop's away mark says Joel is away from it, which holds the want bell and the knock, his safe word's knock apart where the machine sets a knock's sound and sets the word's sender no level | | `on:away` |
 | dictation | what Joel says, typed where the focus is, while he holds Super+D or after Return on its row | | `modules/dictation`, `Dictated.qml` |
 | question | what the desktop asks Joel: a centred box for a password or a yes, or the file chooser's which file, or where to save | | `Polkit.qml`, `Askpass.qml`, the file chooser's `said` |
 | mark | one drawn symbol, such as each one in the margin | glyph, icon | `glyphs.nix` |

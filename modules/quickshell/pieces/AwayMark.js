@@ -3,18 +3,25 @@
 .pragma library
 .import "../When.js" as When
 
-// How far ahead of now a mark's time may read and still be one: a minute,
-// the grain of the piece's own clock, which reads now as its minute's
-// start (MarkedAway.qml), so a mark written inside the minute reads up to
-// a minute ahead of it. Past it the time is a wrong clock's, and "since
-// tomorrow" is true of nothing.
+// How far ahead of now a mark's time may read and still be one: a
+// minute. The piece reads its line against its clock's minute or the time
+// as the line is made, whichever is later (MarkedAway.qml), so a mark is
+// ahead only by two clocks read a moment apart, and the minute is slack
+// over that. Past it the time is a wrong clock's, and "since tomorrow" is
+// true of nothing.
 const AHEAD = 60000;
 
-// The piece's own words, said where the vocabulary gives none.
+// The piece's own words, said where the vocabulary gives none: what the
+// mark holds among them, since a vocabulary a machine sets whole, written
+// before a word was, left the row saying nothing of it (a council,
+// 2026-12-12).
 const OWN = {
     on: "on",
     since: "since {when}",
     yesterday: "yesterday",
+    holds: "no bell rings and no message knocks, but for your safe word",
+    soundless: "no bell rings, and this machine has no knock sound set, so not even your "
+        + "safe word knocks",
     asking: "saying you're back",
     told: "said back, waiting for this machine's node to say so",
     refused: "still on: the press didn't take it off"
@@ -78,13 +85,37 @@ function pressed(code, said) {
 // and the kind of what the last became, or none): that it is being
 // asked, then what it became, since that is what changed under his hand,
 // and otherwise what the mark holds, or that it holds no knock where the
-// machine sets no knock's sound (`knocks`).
+// machine sets no knock's sound (`knocks`), each in the piece's own words
+// where the vocabulary gives none.
 function note(press, said, knocks) {
     const word = press?.asking === true ? "asking" : NOTED[press?.kind ?? ""];
     if (typeof word === "string") {
         return own(said, word);
     }
-    return String((knocks ? said?.holds : said?.soundless) ?? "");
+    return own(said, knocks ? "holds" : "soundless");
+}
+
+// A time as the journal says one: its moment in UTC, or the value itself
+// where it is past any date.
+function stamped(time) {
+    const at = new Date(time);
+    return Number.isNaN(at.getTime()) ? String(time) : at.toISOString();
+}
+
+// Why a mark's day can't be said, none where it can (`line` below then
+// says only that the mark is on): for the journal, since "on" alone looks
+// the same whatever left it so and each has its own cure (a council,
+// 2026-12-12). A mark that bears no time is one the node sent none for,
+// or one the shell refused (SessionLines.js's markedSince).
+function undated(since, now) {
+    if (!Number.isFinite(now)) {
+        return "this shell's clock gave no time to read the mark's against";
+    }
+    if (since > now + AHEAD) {
+        return `the mark's time, ${stamped(since)}, is more than a minute ahead of this clock's`;
+    }
+    return since > 0 ? ""
+        : "the mark bears no time the shell takes: none, no number, or one from before 2020";
 }
 
 // What the piece says at its side and what its drawer's fact does, for a

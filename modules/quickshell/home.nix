@@ -1132,8 +1132,11 @@ in
       are held, nor while a call is on, nor while Joel is away, his screen
       is locked or his keys have been still an hour, as the want bell is
       held. Someone stopping his agents with his safe word knocks through
-      every one of those, a call too. Null makes none, his safe word's
-      among them, and the Marked Away row then says so.
+      every one of those, a call too, unless the machine sets its sender
+      a level (`notices.senders.<name>.level`): under a card its notices
+      never knock, and at a card not while notices are held. Null makes
+      none, his safe word's among them, and the Marked Away row then says
+      so; a level set its sender the row doesn't read.
     '';
   };
 
