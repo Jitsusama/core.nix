@@ -10,4 +10,6 @@ pub(in crate::link) mod patch;
 pub(in crate::link) mod returns;
 pub(in crate::link) mod started;
 
+// `left_out.rs` names these two through `super`, as it did where the
+// link's own file stood above it.
 use crate::link::{set_aside, stubs};
