@@ -157,6 +157,34 @@ fn a_finished_quests_listing_spends_no_build_in_a_tree_a_live_session_works_in()
     }
 }
 
+// A tree keeps its build as it resolves, which is how the build's
+// checkout is named: a quest's README, or a broker's record, that
+// spells the folder of trees through a link named no tree a build
+// lay in, and the build went as one nobody works in.
+#[test]
+fn a_tree_spelled_through_a_link_keeps_its_build_for_a_session_or_a_holder() {
+    for works in [Works::Quest, Works::Holder] {
+        let home = Home::new();
+        let built = built(&home, works, 3.0);
+        std::os::unix::fs::symlink(home.root.join("trees"), home.root.join("linked")).unwrap();
+        let spelled = home.root.join("linked/app");
+        if matches!(works, Works::Quest) {
+            listing(&home.root.join("quests"), QUEST, &spelled, false);
+        } else {
+            let record = home.root.join("cut/app.json");
+            let named = fs::read_to_string(&record).unwrap();
+            file(&record, &named.replace("/trees/app\"", "/linked/app\""));
+        }
+        let mut guard = home.guard(full(&home, false));
+        guard.step(&tick(), &CALM).unwrap();
+        assert!(
+            built.exists(),
+            "a build three hours unused went on a nearly full disk, {works:?} at work in \
+             its tree, which is spelled through a link"
+        );
+    }
+}
+
 /// A source of `config`'s kind, as the text `source` says it.
 fn source(name: &str, source: &str) -> (String, Source) {
     let mut parsed = crate::survey::config(&format!(r#""{name}": {{ {source} }}"#));
