@@ -414,13 +414,18 @@ pub fn crashes(json: &str) -> BTreeMap<String, u32> {
 /// which has to fail (`holders::red`). A part of its name that's only
 /// digits, a scope's pid, is put as `*`, so the agents' many work scopes
 /// are one name. Nor is the account's manager one when its stop ran out
-/// of time: it is given five seconds so a restart is quick, and systemd
-/// says a manager still stopping its units then as failed by `timeout`.
+/// of time as its boot ended: it is given five seconds so a restart is
+/// quick, and systemd says a manager still stopping its units then as
+/// failed by `timeout`. The message doesn't say a stop from a start, so
+/// only a timeout within [`AT_ITS_END`] of the last entry of a boot in
+/// `ended` is taken for that limit; one at any other time, or in the
+/// boot still running, is counted.
 #[must_use]
 pub fn failed_units(
     json_lines: &str,
     runs: &holders::Runs,
     held: &dyn Fn(&str) -> bool,
+    ended: &Boots,
 ) -> BTreeMap<String, u32> {
     #[derive(Deserialize)]
     struct Entry {
@@ -434,15 +439,24 @@ pub fn failed_units(
         user_invocation: Option<String>,
         #[serde(rename = "UNIT_RESULT")]
         result: Option<String>,
+        #[serde(rename = "_BOOT_ID")]
+        boot: Option<String>,
+        #[serde(rename = "__REALTIME_TIMESTAMP")]
+        at: Option<String>,
     }
     let mut named = BTreeMap::new();
     for line in json_lines.lines() {
         let Ok(entry) = serde_json::from_str::<Entry>(line) else {
             continue;
         };
-        let stopped_in_time = entry.result.as_deref() != Some("timeout");
+        let last = entry.boot.as_ref().and_then(|boot| ended.get(boot));
+        let at = entry.at.as_ref().and_then(|at| at.parse::<i64>().ok());
+        let limit = entry.result.as_deref() == Some("timeout")
+            && last
+                .zip(at)
+                .is_some_and(|(last, at)| at <= *last && last - at <= AT_ITS_END);
         let manager = |unit: &String| unit.starts_with("user@") && unit.ends_with(".service");
-        let unit = entry.unit.filter(|unit| stopped_in_time || !manager(unit));
+        let unit = entry.unit.filter(|unit| !(limit && manager(unit)));
         let Some(unit) = entry.user_unit.or(unit) else {
             continue;
         };
@@ -455,6 +469,39 @@ pub fn failed_units(
         *named.entry(without_pids(&unit)).or_insert(0) += 1;
     }
     named
+}
+
+/// Each boot that has ended, by its id, with when its last entry was
+/// written, in microseconds since 1970.
+pub type Boots = BTreeMap<String, i64>;
+
+/// How long before its boot's last entry the account's manager may time
+/// out and be taken for its stop limit, in microseconds: five minutes.
+/// On 10 December the boot's last entry came 0.65 s after it.
+const AT_ITS_END: i64 = 300_000_000;
+
+/// The boots that have ended, from `journalctl --list-boots -o json`:
+/// each but the one `running`, which /proc names with dashes the
+/// journal's ids don't hold. None where the list doesn't parse or the
+/// running boot isn't known, so no timeout is then taken for a boot's
+/// end.
+#[must_use]
+pub fn boots_ended(json: &str, running: &str) -> Boots {
+    #[derive(Deserialize)]
+    struct Boot {
+        boot_id: String,
+        last_entry: i64,
+    }
+    let running = running.trim().replace('-', "");
+    if running.is_empty() {
+        return Boots::new();
+    }
+    serde_json::from_str::<Vec<Boot>>(json)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|boot| boot.boot_id != running)
+        .map(|boot| (boot.boot_id, boot.last_entry))
+        .collect()
 }
 
 /// A unit's name with each part that is a number said as `*`, so the
