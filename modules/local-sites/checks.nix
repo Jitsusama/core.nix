@@ -637,23 +637,26 @@ import ./ask-checks.nix args
     pkgs.callPackage ./package.nix { }
   );
 
-  # The machines' page as one not yet redrawn (stripSource), laid out as a
-  # folder that stands alone, loads nothing from outside it and opens with
-  # no strip; a site that still loads
-  # something from outside fails its build, saying which file and address;
-  # and a link to another site stays
-  # (tests/a-live-site-stands-alone-as-a-folder.sh). Its web kit is the
-  # Linux workstation's, so it builds only here too.
+  # The machines' page, laid out as a folder that stands alone, loads
+  # nothing from outside it and leads nowhere out of it: as it ships,
+  # redrawn, with no way home on its mark's line, and as one not yet redrawn
+  # (stripSource), with no strip. A site that still loads something from
+  # outside fails its build, saying which file and address; and a link to
+  # another site stays (tests/a-live-site-stands-alone-as-a-folder.sh). Its
+  # web kit is the Linux workstation's, so it builds only here too.
   a-live-site-stands-alone-as-a-folder =
     let
       # Built on the real web kit, as a folder that leaves would be, so the
       # one it carries in is the theme's own.
-      site = sites.localSite {
-        name = "system";
-        src = stripSource;
-        inherit webKit;
-        tint = "person";
-      };
+      onTheKit =
+        src:
+        sites.localSite {
+          name = "system";
+          inherit src webKit;
+          tint = "person";
+        };
+      site = onTheKit stripSource;
+      redrawn = onTheKit ../system/site;
     in
     pkgs.runCommandLocal "a-live-site-stands-alone-as-a-folder" { } ''
       ${lib.getExe pkgs.bash} ${./tests/a-live-site-stands-alone-as-a-folder.sh} ${
@@ -666,6 +669,10 @@ import ./ask-checks.nix args
           "${site}"
           "${sites.kit}/kit"
           "${site.webKit}"
+          "${sites.standalone {
+            name = "system";
+            site = redrawn;
+          }}"
         ]
       }
       touch $out
