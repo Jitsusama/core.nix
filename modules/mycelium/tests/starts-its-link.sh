@@ -758,4 +758,27 @@ ln -s "$store/$hash-silent" "$links/mycelium"
 [[ $(<"$work/said") != *"takes"* ]] ||
 	fail "a linked build given no late word was asked what it takes: $(<"$work/said")"
 
+# The networks a node guards are a late word too, said once for each: a
+# linked build from before the word is told none of them, the rest as
+# given, and the journal is told of each; one whose help lists the word
+# is told each, in order.
+listing guards '      --guards <NETWORK>
+  -h, --help'
+fresh
+ln -s "$store/$hash-older" "$links/mycelium"
+"$starts" "$work/state" "$own" "" -- --realm here node --guards moor --eases --guards a.net_2 \
+	2>"$work/said"
+[ "$(<"$work/ran")" = "older --realm here node --eases" ] ||
+	fail "a linked build from before --guards ran: $(<"$work/ran")"
+for network in moor a.net_2; do
+	[[ $(<"$work/said") == *"takes no --guards, so it isn't told --guards $network"* ]] ||
+		fail "a network left unsaid went unsaid in the journal: $(<"$work/said")"
+done
+fresh
+ln -s "$store/$hash-guards" "$links/mycelium"
+"$starts" "$work/state" "$own" "" -- --realm here node --guards moor --guards a.net_2 \
+	2>"$work/said"
+[ "$(<"$work/ran")" = "guards --realm here node --guards moor --guards a.net_2" ] ||
+	fail "a linked build that lists --guards ran: $(<"$work/ran")"
+
 echo "starts-its-link: every case held"

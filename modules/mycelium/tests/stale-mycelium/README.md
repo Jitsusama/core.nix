@@ -31,6 +31,13 @@ with neither of the two files:
   told all the same while the switch warns, and `guards` so too, for the
   networks a node built from it isn't told it guards.
 
+And one for a source a machine that names networks is refused with:
+
+- `holds-no-network/`: a `main.rs` that names `guards` only in a comment
+  and by a longer name, and a `guarded.rs` whose one network it once
+  always guarded stands only in a comment, so `checks.nix` shows a
+  machine naming a network its node would not guard is refused.
+
 And one that names a flag whatever core's lock does, so a check of a
 node told by it holds on either side of the lock taking the flag:
 

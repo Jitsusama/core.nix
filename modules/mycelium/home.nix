@@ -791,8 +791,8 @@ in
         everything else here from. Where it is set, a node's own build
         and what the switch reads of a node's source come from it: the
         guards a node carries by, the mark of the person's being here,
-        its taints' file and its two readers, each told only where that
-        source names its flag. Every other word a node is told is the
+        its taints' file, the networks it guards and its two readers,
+        each told only where that source names its flag. Every other word a node is told is the
         one core's module writes, held to core's own lock alone, so a
         build from before such a word ends as it starts: name a build
         that knows them. The command, each program that asks a node,
@@ -1023,7 +1023,7 @@ in
     { inherit (secretAsks) assertions; }
     { inherit (here) warnings; }
     { inherit (taints) warnings; }
-    { inherit (guards) warnings; }
+    { inherit (guards) assertions warnings; }
     { inherit (senses) assertions; }
     { inherit (readers) assertions warnings; }
     # The reader runs as a systemd unit, so it reads on Linux alone, where

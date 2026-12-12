@@ -314,8 +314,12 @@ export MYCELIUM_OWN_BUILD="$own" MYCELIUM_TAKE_KEY="$key" MYCELIUM_TAKE_KEY_ALSO
 
 # The words a build from before them would end on, each given with one
 # value. A word the node gains later joins them, for as long as a link
-# may name a build from before it.
-late=(--here-mark)
+# may name a build from before it. --guards is said once for each
+# network, each time with its one value, and each pair is judged by
+# itself: a build from before the word guards the one network it names
+# itself whatever it is told, so leaving the word unsaid opens nothing
+# there, where telling it would end the node at every start.
+late=(--here-mark --guards)
 holds_late=0
 for word in "$@"; do
 	for one in "${late[@]}"; do
