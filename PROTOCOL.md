@@ -11438,16 +11438,28 @@ at the minute it is told is let for every one; or in the words of a
 session's own carry, where the asker's start counts toward that
 session. The command says it as any refused look, `QUEST's sessions
 can't start on tern now: ADDRESS was closed and run again here by 3
-failed carries begun within the hour, ...`. So a command that orders
-several sessions of a quest, one of them at its count, tells none of
-them. Each order is still asked as it is made: a third failed carry
-that comes back between the look and an order is seen by that order
-alone, and those ordered before it are then told and carried without
-it, the command failing as one told in part does. Until 12 December
-2026 only a session's own carry was asked it, and an order or a
-program's ask was paced by nothing; the look was asked nothing, so
-one session at its count left a quest's others carried without it
-whenever it was ordered after them. A carry that fails with nothing started closes
+failed carries begun within the hour, ...`. So the command that
+carries a quest, which asks the look before it orders, tells none of
+the quest's sessions where one of them is at its count. The node
+holds nothing between the look and the orders, and each order is
+still asked as it is made. Where a third failed carry comes back
+between the two, or the machine's clock is set back across the
+minute a wait ends, an order is refused that the look let by: those
+ordered before it are told and carried without it, and the command
+fails as one told in part does. It then asks the look again, of
+those it told that the node doesn't carry on, and that look is asked
+the count as the first was. A client that orders with no look, or
+asks one not said `ordered`, is held by each order alone. The look
+proves no orchestration: any agent that
+asks one said `ordered` is told, of a session it names that is at
+its count, the address it goes by here and the minute its wait ends,
+where an order says them only once the node proved its asker
+orchestrates that session's quest. Until 12 December 2026 only a
+session's own carry was asked it, and an order or a program's ask
+was paced by nothing. Between an order being asked it and the look
+being asked it too, one session at its count left a quest's others
+carried without it whenever it was ordered after them. A carry that
+fails with nothing started closes
 its session, and the session comes back by a start no limit on new
 work counts or by its own holder, so until this was asked nothing
 bounded how often an agent could have that done to one session. A
