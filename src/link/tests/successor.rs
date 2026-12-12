@@ -17,11 +17,13 @@
 //! newer took over, where the newer then never stands; to saying
 //! in its log, of a link not handed on, what may still end it; to
 //! dialling a link something began to cross as its dial's turn came
-//! no later than twenty minutes past when it fell due; to saying in
-//! its log that a link is being handed on with something crossing
-//! it only once its way's dial answered; to never dialling a second
-//! time a way nothing ends by age; and hold the moment each way's
-//! link moves to the way's name.
+//! no later than twenty minutes past when it fell due; to waiting
+//! those twenty minutes on a link something crosses before its way
+//! is dialled a second time, and no longer than something crosses
+//! it; to saying in its log that a link is being handed on with
+//! something crossing it only once its way's dial answered; to
+//! never dialling a second time a way nothing ends by age; and hold
+//! the moment each way's link moves to the way's name.
 
 use std::collections::BTreeSet;
 use std::sync::Mutex;
@@ -529,6 +531,65 @@ async fn a_link_not_handed_on_is_said_to_stand_unless_its_successor_asked_for_it
         "what skiff's log says of its link once a successor's dial was refused"
     );
     still_kept(&keeping, "once a successor's dial was refused");
+}
+
+// What crosses a link as it lets go is dropped with it, so one
+// with something crossing it is given twenty minutes past when it
+// fell due for that to end.
+#[tokio::test(start_paused = true)]
+async fn a_link_something_crosses_is_waited_on_twenty_minutes_before_its_way_is_dialled_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let way = Piped::to(&Memory::default(), &[Goes::Silent, Goes::Silent]);
+    let began = tokio::time::Instant::now();
+    let (busy, _ask, answer) = kept_busy(&way, dir.path(), Refusals::default()).await;
+
+    way.dialled(2).await;
+    let old = began.elapsed();
+    let waited = SUCCEEDED_AT + successor::spread(&way.describe()) + IDLE_WITHIN;
+    assert!(
+        (waited..=waited + PATIENCE).contains(&old),
+        "the way of a link with a start unanswered was dialled a second time {old:?} after \
+         its link began, not in the {PATIENCE:?} that follow the {waited:?} its name gives \
+         and the {IDLE_WITHIN:?} such a link is waited on"
+    );
+    assert!(
+        !answer.is_finished(),
+        "the start was answered or dropped before a newer link stood, so nothing crossed \
+         the link as its way was dialled"
+    );
+    still_kept(&busy.keeping, "as its way was dialled a second time");
+}
+
+// The twenty minutes are the most such a link is waited on, not
+// how long: its tunnel's end is no further off for the wait.
+#[tokio::test(start_paused = true)]
+async fn a_link_waited_on_is_dialled_again_as_soon_as_nothing_crosses_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let way = Piped::to(&Memory::default(), &[Goes::Silent, Goes::Silent]);
+    let began = tokio::time::Instant::now();
+    let (mut busy, ask, _answer) = kept_busy(&way, dir.path(), Refusals::default()).await;
+
+    // Five minutes past when the link fell due, the start still
+    // unanswered: its way was dialled once.
+    let due = SUCCEEDED_AT + successor::spread(&way.describe());
+    tokio::time::sleep_until(began + due + IDLE_WITHIN / 4).await;
+    assert_eq!(
+        *way.dialled.borrow(),
+        1,
+        "the way of a link with a start unanswered was dialled again inside the \
+         {IDLE_WITHIN:?} such a link is waited on"
+    );
+    busy.refuses(ask).await;
+    let answer = tokio::time::Instant::now();
+    way.dialled(2).await;
+
+    let after = answer.elapsed();
+    assert!(
+        after <= PATIENCE,
+        "the way was dialled a second time {after:?} after the last thing crossing its \
+         link was answered, not within {PATIENCE:?}"
+    );
+    still_kept(&busy.keeping, "as its way was dialled a second time");
 }
 
 // The log said a link «is handed on with something crossing it
