@@ -8,7 +8,11 @@ import { HELP_KEYS } from "./keys.ts";
 /** How soon a second g must follow the first to go to the top, as in less and vim. */
 const TWICE_MS = 600;
 
-/** The place `by` on from `at`, held to the `count` places there are. */
+/**
+ * The place `by` on from `at`, held to the `count` places there are. An endless `by` lands on
+ * an end, as an outline's G and g ask: a place and infinity make infinity, which is held to
+ * the last place or the first as any step past them is.
+ */
 function stepped(at: number, by: number, count: number): number {
   return Math.max(0, Math.min(count - 1, at + by));
 }

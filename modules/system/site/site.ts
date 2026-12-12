@@ -7,7 +7,6 @@
 
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
 import { type Actions, listen } from "../../local-sites/kit/keys.ts";
-import type { Marking } from "../../local-sites/kit/outline.ts";
 import { Held } from "../../local-sites/kit/records.ts";
 import { clockTime, said, tell } from "../../local-sites/kit/status.ts";
 import { themeSwitch } from "../../local-sites/kit/theme.ts";
@@ -54,7 +53,7 @@ let system: System | undefined;
 let listed: Listed | undefined;
 // The row the reader is on and the rows opened in place are the walk's, the kit's, as every
 // outline's are: the machines' hands it their drawing and what the address follows.
-const walk = new Walk(tree, { redraw: drawOutline, follows });
+const walk = new Walk(tree, { draw: drawRows, follows });
 /** The machine the address asks for, until the outline has opened for it. */
 let asked: string | undefined;
 // When the page began waiting for the machine asked for, so the wait for records that never
@@ -111,21 +110,15 @@ function note(words: string): void {
 }
 
 /**
- * Draws the outline as it stands and tells the walk, which marks the cursor on it as `moved`
- * says.
+ * Writes the rows as they stand, for the walk, which shuts what a row that's gone held open,
+ * has the address follow and marks the cursor. False where nothing is read yet.
  */
-function drawOutline(moved: Marking): void {
+function drawRows(): boolean {
   if (system === undefined) {
-    return;
+    return false;
   }
   write(tree, outline(system, walk.path, Date.now()));
-  // A row that's gone takes what it held open with it, so the row holding it is the one open
-  // deepest again, its ways out drawn and the address its own.
-  if (walk.shutGone()) {
-    write(tree, outline(system, walk.path, Date.now()));
-    follows();
-  }
-  walk.drawn(moved);
+  return true;
 }
 
 function draw(): void {
@@ -140,7 +133,7 @@ function draw(): void {
   }
   listed = listedOf(system);
   document.title = tabOf(worthOf(listed, acrossOf(system)));
-  drawOutline({ arriving: false, scroll: false });
+  walk.redraw({ arriving: false, scroll: false });
   landAsked();
   show();
 }
@@ -206,7 +199,7 @@ function landAsked(overdue = Date.now() - askedSince >= PATIENCE): void {
   }
   walk.path = landing.path ?? [];
   walk.putOn(landing.row);
-  drawOutline({ arriving: false, scroll: true });
+  walk.redraw({ arriving: false, scroll: true });
   follows();
 }
 
