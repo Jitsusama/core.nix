@@ -320,6 +320,56 @@ async fn a_node_asked_of_its_sessions_says_each_ones_return_without_its_own_sent
     assert!(told.contains("1024"), "{told}");
 }
 
+// A refusal that says only what is wrong leaves its reader to find
+// what works (the person, 11 December 2026: «we need this entire
+// system to be way less fragile»). More sessions than one ask names
+// were refused by the two counts alone. The refusal ends by the ask
+// that works, as it is sent.
+#[tokio::test]
+async fn more_sessions_than_one_ask_names_are_refused_by_the_ask_that_works() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let many: Vec<String> = (0..=1024).map(|n| format!("s-{n}")).collect();
+    let asks: Request =
+        serde_json::from_value(json!({"Returns": many})).expect("an ask this node reads");
+    let told = skiff
+        .answer(asks)
+        .expect_err("more than it answers in one ask");
+    assert!(
+        told.starts_with("1025 sessions were asked of, and one ask names 1024 at most: "),
+        "it says both counts, as before: {told}"
+    );
+    assert!(
+        told.ends_with(r#"each as `{"Returns": ["SESSION"]}`"#),
+        "and ends by the ask that works: {told}"
+    );
+}
+
+// A row that says a return failed said why and not who brings the
+// session back, where the row beside it of a session two lines keep
+// ends by that. Its why ends the same way: a hand begins it.
+#[tokio::test]
+async fn a_session_refused_for_good_says_in_its_why_that_a_hand_begins_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "f1", ("s.no.id", "LANE01"), &none);
+    ended_here(&skiff, "s.no.id", "LANE01");
+    skiff.settle_carries();
+    asked(dir.path(), "f1").await;
+    let says = returning(&skiff, "s.no.id", "failed").await;
+    let why = says["why"].as_str().unwrap_or_default();
+    assert!(
+        why.contains("it isn't asked again until this machine restarts"),
+        "its why says it isn't asked again, as before: {says}"
+    );
+    assert!(
+        why.ends_with(": a hand begins it"),
+        "its why ends by who brings it back: {says}"
+    );
+    assert!(reads_cold(&says["why"], "f1"), "and reads cold: {says}");
+}
+
 // On 11 December 2026 a shell that brings its person's sessions back
 // could not tell, of a session a boot ended, whether its node would
 // begin it: it waited 75 seconds on a node that gave no answer,
