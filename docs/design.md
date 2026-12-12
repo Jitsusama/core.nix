@@ -2444,7 +2444,9 @@ works the same way everywhere.
   words, 2026-12-10: "otherwise, let the bell ring"). The bell rings
   for each thing a session asks him, never once for the session: a look
   laid while its question stands rings by itself, and the notice says
-  the thing rung for. Three wants
+  the thing rung for. Each is put off by itself too: what else its
+  session asks still rings, and what he put off there before stays put
+  off. Three wants
   never ring whoever is there: one he put off, one
   he can't act on from here, and one that stood before the shell
   began, which the seconds of a switch can make of a new one. A reply to

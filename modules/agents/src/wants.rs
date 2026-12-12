@@ -81,7 +81,9 @@ impl Wants {
     /// Who the want `{ "ask": "not-now", "address", "known" }` names is
     /// (`known`), refused where it names no ask Joel saw, where its session
     /// wants nothing, or where it asks other than the `known` he saw, which
-    /// still needs him; None for any other ask.
+    /// still needs him; None for any other ask. Each thing a session asks
+    /// him is put off by itself, so the name is that of its first want or
+    /// of one served beside it (`also`).
     pub fn put_off(&self, said: &Value) -> Option<Result<String, String>> {
         if said["ask"] != "not-now" {
             return None;
@@ -96,21 +98,23 @@ impl Wants {
             return Some(Err("not-now names no ask Joel saw".to_owned()));
         };
         let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let known = held
-            .iter()
-            .find(|one| {
-                one["address"]
-                    .as_str()
-                    .is_some_and(|own| capitals(own) == address)
-            })
-            .and_then(|one| one["known"].as_str())
-            .map(str::to_owned);
-        Some(match (known, seen) {
-            (None, _) => Err(format!("{address} wants nothing of Joel to put off")),
-            (Some(known), seen) if known != seen => Err(format!(
+        let Some(record) = held.iter().find(|one| {
+            one["address"]
+                .as_str()
+                .is_some_and(|own| capitals(own) == address)
+        }) else {
+            return Some(Err(format!("{address} wants nothing of Joel to put off")));
+        };
+        let beside = record["also"].as_array().into_iter().flatten();
+        let asked = std::iter::once(record)
+            .chain(beside)
+            .any(|one| one["known"].as_str() == Some(seen));
+        Some(if asked {
+            Ok(seen.to_owned())
+        } else {
+            Err(format!(
                 "{address} asks something new, which still needs Joel"
-            )),
-            (Some(known), _) => Ok(known),
+            ))
         })
     }
 }
@@ -1335,6 +1339,26 @@ mod tests {
                 Some(Err(_))
             ),
             "a newer ask than the one he saw still needs him"
+        );
+        let question = json!({"id": "question-1", "kind": "question", "said": "which tide?"});
+        let look = json!({"id": "approval-2", "kind": "approval", "said": "Look: the chart",
+            "ask": {"choices": [{"value": "Keep It"}]}});
+        let all = [standing(&question, true), standing(&look, true)];
+        let both = Wants::default();
+        let _ = both.hold(served(&[asking_all("BUOY", &question, &all)]).iter(), 0);
+        assert_eq!(
+            ["BUOY question-1", "BUOY approval-2", "BUOY approval-3"].map(|known| {
+                both.put_off(&json!({"ask": "not-now", "address": "BUOY", "known": known}))
+            }),
+            [
+                Some(Ok("BUOY question-1".to_owned())),
+                Some(Ok("BUOY approval-2".to_owned())),
+                Some(Err(
+                    "BUOY asks something new, which still needs Joel".to_owned()
+                )),
+            ],
+            "each thing a session asks him is put off by itself, its first or one beside \
+             it, and one it doesn't ask is refused as ever"
         );
         assert!(
             matches!(held.put_off(&json!({"ask": "not-now"})), Some(Err(_))),
