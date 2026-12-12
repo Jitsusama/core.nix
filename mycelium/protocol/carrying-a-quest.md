@@ -2645,11 +2645,21 @@ no such order and is told whole, the path and the fault with it;
 after it the telling says that the node asks again by itself at
 its first look after it can read that path and finds no stop
 there, that making the path one that machine's node can read
-mends it, and that no call of mycelium's does. Until 12 December
+mends it, which is for whoever keeps that machine to do, and that
+no call of mycelium's does; and it ends by telling a session that
+meets it to tell its orchestrator, as a finding. Until 12 December
 2026 that refusal was told bare, and read as a session closed for
 good.
-Where the limits said no minute the node can keep, it says that
-the node asks no more. One the stop or the limits refuse again as
+The limits' refusal and the minute they have room are one reading
+of the node's book of starts. Where no minute reaches the telling,
+or one that is no time, the start is owed from the whole minute at
+or after its refusal, kept and told as any the limits pace, and the
+next look asks it. Until 13 December 2026 the two were read apart, so a
+start that failed between them left room, the refusal stood with
+no minute, and the session was told that its node asks no more
+and was kept as owed nothing: closed for good, though the limits
+would have let it at once.
+One the stop or the limits refuse again as
 it is asked is kept as owed again, until the stop is let go or
 with the minute the limits say then, and told to nobody twice.
 Until 12 December 2026 a bring-back the limits paced was told as

@@ -908,24 +908,40 @@ impl Starts {
     ///
     /// Why it is refused.
     pub fn admit(&self, asked: Kept) -> Result<Admitted, String> {
+        self.admit_or_when(asked).map_err(|(why, _)| why)
+    }
+
+    /// [`Self::admit`], a refusal answered with when the limits that
+    /// made it would let the start, in milliseconds since the epoch,
+    /// where it is they that refuse it: both are one reading, under
+    /// the taking of the book's lock that judged the start. Read by
+    /// a second taking ([`Self::room`]), a start kept as failed
+    /// between the two left room, and the refusal stood with no time
+    /// beside it.
+    ///
+    /// # Errors
+    ///
+    /// Why it is refused, and when the limits would let it.
+    pub fn admit_or_when(&self, asked: Kept) -> Result<Admitted, (String, Option<i64>)> {
         let mut asked = bounded(asked);
-        let refused = {
+        let (why, room) = {
             let mut book = self.lock();
-            let refused = Self::coming_back(&book, &asked).or_else(|| {
+            let coming_back = Self::coming_back(&book, &asked).map(|why| (why, None));
+            let refused = coming_back.or_else(|| {
                 Self::once_an_hour(&book, &mut asked);
-                self.refusal(&book, &asked, asked.at).map(|(why, _)| why)
+                self.refusal(&book, &asked, asked.at)
             });
-            if refused.is_none() {
+            let Some(refused) = refused else {
                 let id = book.next;
                 book.next += 1;
                 book.going.push((id, asked.clone()));
                 return Ok(Admitted { id, asked });
-            }
+            };
             refused
         };
-        asked.refused.clone_from(&refused);
+        asked.refused = Some(why.clone());
         self.keep_line(&mut self.lock(), asked);
-        Err(refused.unwrap_or_default())
+        Err((why, room))
     }
 
     /// Which of `asked` would be refused first as [`Self::admit`] judges

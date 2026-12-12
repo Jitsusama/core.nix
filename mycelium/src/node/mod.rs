@@ -23335,16 +23335,15 @@ impl<S: Store> Shared<S> {
             tokio::time::sleep(Duration::from_millis(wait)).await;
             asked.at = jiff::Timestamp::now().as_millisecond();
         }
-        let back = (self.brings_back.as_deref()).map(|back| (back, asked.clone()));
-        (self.starts.admit(asked)).inspect_err(|refused| {
-            unbegun_as_admitted(starts, refused);
-            if let Some((back, asked)) = &back
-                && paced_for_an_agent(refused)
-                && let Some(room) = self.starts.room(asked)
-            {
-                // Set once: this clone asks the one start.
+        let back = self.brings_back.as_deref();
+        (self.starts.admit_or_when(asked)).map_err(|(refused, room)| {
+            unbegun_as_admitted(starts, &refused);
+            if let (Some(back), Some(room)) = (back, room) {
+                // Set once: this clone asks the one start. The time is
+                // the limits' own, read as they refused it.
                 let _ = back.paced.set(room);
             }
+            refused
         })
     }
 
