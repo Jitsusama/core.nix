@@ -249,13 +249,19 @@ function awayMark(records, machine) {
     return away === undefined ? null : away.here_mark;
 }
 
+// The first moment a mark's time may be: 1 January 2020, UTC, in
+// milliseconds, before any mark was written. A time carried in seconds,
+// or a file's time set back to nought and a little, reads below it.
+const MARKED_FROM = 1577836800000;
+
 // When he was marked away, in milliseconds: when the mark's word was
 // said, which its file's time is set to and the node carries as
 // `written`. 0 where nothing marks him away, or the mark bears no time
-// that is one, so what says since when says nothing rather than 1970.
+// that is one, so what says since when says nothing rather than a day
+// in 1970 (a council, 2026-12-12).
 function markedSince(records, machine) {
     const written = awayMark(records, machine)?.written;
-    return Number.isFinite(written) && written > 0 ? written : 0;
+    return Number.isFinite(written) && written >= MARKED_FROM ? written : 0;
 }
 
 // What becomes of a want's bell: "rung"; "held" while he's marked away,

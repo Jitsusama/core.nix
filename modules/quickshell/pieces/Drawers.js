@@ -190,16 +190,19 @@ function recording(length, what, told) {
     };
 }
 
-// Marked away: since when, then what the mark holds, as its words. What
-// it holds is why it's said at all: the bell and the knock make no
-// sound while it stands, and its line has room only for since when. A
-// mark that bears no time says what it holds alone.
+// Marked away: the whole day it has stood since, which the row's side has
+// no room for, then how the mark comes off, as its words. What it holds
+// is the row's note, which Now says under these once, so it isn't said
+// here again (a council, 2026-12-12). Where the node that says the mark
+// isn't answering (`state.unheard`) that comes first: the mark is as last
+// read and may have come off since. A mark that bears no time has no fact.
 function away(state, told) {
     const { named, said, tells } = told;
     return {
         eyebrow: said.eyebrow,
         facts: drawn([fact(named, "on:away:since", state.since)]),
-        body: tells.silent
+        body: [state.unheard ? tells.unheard : "", tells.off]
+            .filter(one => typeof one === "string" && one !== "").join(" ")
     };
 }
 
