@@ -242,6 +242,18 @@ How this repository keeps Joel's repository standard:
   ways then, the head keeps its road, and otherwise it is remade. The
   landing line says the trees' ids, the mains and what `ready` said
   of the note.
+  Where a code file's id moves over the merge with no conflict and
+  its id made with `--unified=0` is the same both ways, lines around
+  the change moved and none of the change's own. The gate and step
+  two then stand where each owner of that file has read the merge's
+  hunk and says yes again by the merge's tree, the writer's own read
+  where the file is its own, and the run on that tree is as above
+  for a code file main moved. It is a remake where a moved line is
+  one the change's own lines read or are read by, as a condition, a
+  signature, a `match` head or a type the added lines name, and a
+  doubt is a remake. `merge-net ready` reads no hunk and hears no
+  yes: those are people's. The landing line says both ids both ways
+  and quotes the lines that moved.
   Each commit of a head bears the one address main's commits do,
   author's and committer's alike. The writers' gate holds a head to
   that before its first step, and the landing line says what
