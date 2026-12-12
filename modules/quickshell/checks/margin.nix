@@ -131,7 +131,8 @@
         property bool markedAway: false
         property real markedSince: 0
       '';
-      source = singleton "PiSource.qml" ''property var markKind: ({ state: "answering" })'';
+      source = singleton "PiSource.qml" "property var markKind: null";
+      options = singleton "Options.qml" ''property var sounds: ({ addressed: "knock.oga" })'';
     in
     # Kept in Nix because each line copies a file Nix gives it beside the
     # cases, or sets what Quickshell runs with.
@@ -148,6 +149,7 @@
       cp ${../../../tests/lib/Expect.js} Expect.js
       cp ${sessions} Sessions.qml
       cp ${source} PiSource.qml
+      cp ${options} Options.qml
       cp ${(account graphical).xdg.configFile."quickshell/Theme.qml".source} Theme.qml
       export HOME=$TMPDIR XDG_RUNTIME_DIR=$PWD/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}

@@ -31,6 +31,9 @@ Piece {
         date: (date, format) => Qt.formatDate(date, format)
     })
 
+    // Whether its clock runs. A stub until the fix beside its cases.
+    readonly property bool ticking: false
+
     active: Sessions.markedAway
     value: line.value
     title: Words.name("on:away")

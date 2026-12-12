@@ -385,7 +385,10 @@ ShellRoot {
         };
         // Each mark bears a time of its own, a minute after the last, so
         // since when is seen to be the standing mark's and no earlier one's.
-        let stamp = Date.now();
+        // They count on from ten minutes back, so each is a time behind
+        // now: ahead of it they were times the Marked Away piece refuses
+        // (a council, 2026-12-12).
+        let stamp = Date.now() - 600000;
         const marked = (word, told) => {
             stamp += 60000;
             const mark = { mark: word, written: stamp };

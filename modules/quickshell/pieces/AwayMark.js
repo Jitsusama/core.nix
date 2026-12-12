@@ -8,6 +8,11 @@
 // time is a wrong clock's, and "since tomorrow" is true of nothing.
 const AHEAD = 60000;
 
+// The words a line is said in. A stub until the fix beside its cases.
+function words(said) {
+    return said ?? {};
+}
+
 // What the piece says at its side and what its drawer's fact does, for a
 // mark written at `since`, read at `now`, both in milliseconds. The side
 // says the moment as the launcher says one (When.js's moment), so a mark a
