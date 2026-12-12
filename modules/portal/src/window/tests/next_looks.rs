@@ -1,0 +1,361 @@
+//! The look of the cell he comes to: told seen, said, and opened by its pair.
+
+use super::*;
+
+/// What was handed to the desktop's opener since last asked.
+fn opened_for_him(opened: &Opened) -> Vec<String> {
+    opened.browsed.try_iter().map(|open| open.target).collect()
+}
+
+/// A window his opener serves, and a time for its keys.
+fn on_a_desk() -> (Opened, Instant) {
+    let mut opened = opened_in(ONCE, (80, 15));
+    opened.until("ready");
+    opened.gives();
+    opened.window.opener = Some("opens-it");
+    (opened, Instant::now() + Duration::from_secs(60))
+}
+
+#[test]
+fn next_tells_the_look_it_comes_to_that_he_saw_it_and_g_x_opens_what_it_points_at() {
+    let (mut opened, mut at) = on_a_desk();
+    let seen = json!([{"value": "seen"}]);
+    // The mirror needs him: next shows it, and asks the node what
+    // its sessions point him at, which no list is open to ask.
+    let _ = opened.gathers();
+    opened.struck_at(KeyCode::Char('n'), KeyModifiers::ALT, at);
+    assert_eq!(opened.asked(), ["join MIRROR"]);
+    opened.hears_joined("MIRROR", "echo at MIRROR; sleep 30");
+    opened.until("at MIRROR");
+    assert_eq!(opened.gathers(), 1, "what it points at wasn't asked");
+    // Its look asks only to be seen and he came to it: its
+    // session is told he saw it. A key that only goes on opens
+    // nothing, and the line says the pair that does.
+    let its_look = looks_at_the_plan(&[("session:s2", &seen)]);
+    opened.window.hear(its_look).expect("it hears");
+    let none = "a key that goes on opened a page";
+    assert_eq!(opened_for_him(&opened), [""; 0], "{none}");
+    let answer = answer::Answer {
+        address: "MIRROR".to_owned(),
+        names: answer::Names::Want("look@2026-12-08T11:00:00.000Z".to_owned()),
+        raised: Some(2),
+        picked: None,
+    };
+    let by = "The Mirror Builds".to_owned();
+    let told: Vec<Tell> = opened.lowered.try_iter().collect();
+    assert_eq!(told, [Tell { answer, by }], "its session wasn't told");
+    let opens = format!("g x opens {PLAN}");
+    notes(&opened, &["Look: A look", &opens]);
+    // What the node says again tells nothing more: he came once.
+    let its_look = looks_at_the_plan(&[("session:s2", &seen)]);
+    opened.window.hear(its_look).expect("it hears");
+    assert_eq!(
+        opened.lowered.try_iter().count(),
+        0,
+        "one coming, told twice"
+    );
+    // How telling it went is said, and the pair still.
+    let (by, went) = ("The Mirror Builds".to_owned(), Ok(()));
+    let lowered = answer::Lowered {
+        by,
+        went,
+        picked: None,
+    };
+    let heard = Told::Opened(Pointed::Seen(lowered));
+    opened.window.hear(heard).expect("it hears");
+    notes(&opened, &["The Mirror Builds is told you saw it", &opens]);
+    // His `g x` hands the page to the opener, as Return on its
+    // row would; its session, told already, is told no more.
+    at += Duration::from_secs(60);
+    opened.struck_at(KeyCode::Char('g'), KeyModifiers::NONE, at);
+    opened.struck_at(KeyCode::Char('x'), KeyModifiers::NONE, at);
+    assert_eq!(opened_for_him(&opened), [PLAN], "g x opened something else");
+    notes(&opened, &[&format!("opening {PLAN}")]);
+    let ended = opener::Opened {
+        target: PLAN.to_owned(),
+        went: Ok(()),
+    };
+    let heard = Told::Opened(Pointed::Page(ended));
+    opened.window.hear(heard).expect("it hears");
+    assert_eq!(opened.lowered.try_iter().count(), 0, "told twice he saw it");
+    // In a cell next came to for no look, the pair says so and
+    // what lists every cell's.
+    at += Duration::from_secs(60);
+    opened.struck_at(KeyCode::Char('^'), KeyModifiers::CONTROL, at);
+    opened.hears_joined("GATE01", "echo at GATE01; sleep 30");
+    opened.until("at GATE01");
+    opened.struck_at(KeyCode::Char('g'), KeyModifiers::NONE, at);
+    opened.struck_at(KeyCode::Char('x'), KeyModifiers::NONE, at);
+    notes(&opened, &["no look to open here", ":Looks lists them"]);
+    assert_eq!(opened_for_him(&opened), [""; 0], "another cell's opened");
+}
+
+#[test]
+fn next_tells_no_look_that_asks_nor_another_cell_s_nor_one_he_went_on_from() {
+    let chord = (KeyCode::Char('n'), KeyModifiers::ALT);
+    let (mut opened, mut at) = on_a_desk();
+    let (mirror, gate) = ("session:s2", "session:s1");
+    let seen = json!([{"value": "seen"}]);
+    let told = |opened: &Opened| opened.lowered.try_iter().count();
+    // A look that offers him a choice is his to answer, and one
+    // another cell points him at is read there: next tells
+    // neither, and the pair opens the one this cell asks of.
+    opened.struck_at(chord.0, chord.1, at);
+    opened.hears_joined("MIRROR", "echo at MIRROR; sleep 30");
+    opened.until("at MIRROR");
+    let picks = json!([{"value": "keep"}, {"value": "drop"}]);
+    let others = looks_at_the_plan(&[(mirror, &picks), (gate, &seen)]);
+    opened.window.hear(others).expect("it hears");
+    assert_eq!(
+        told(&opened),
+        0,
+        "a look that asks, or another cell's, was told"
+    );
+    at += Duration::from_secs(60);
+    opened.struck_at(KeyCode::Char('g'), KeyModifiers::NONE, at);
+    opened.struck_at(KeyCode::Char('x'), KeyModifiers::NONE, at);
+    assert_eq!(opened_for_him(&opened), [PLAN], "its own that asks");
+    // Going back to the cell before is a road to it as next is,
+    // and asks the node what that cell points him at.
+    let _ = opened.gathers();
+    at += Duration::from_secs(60);
+    opened.struck_at(KeyCode::Char('^'), KeyModifiers::CONTROL, at);
+    assert_eq!(opened.asked(), ["join MIRROR", "join GATE01"]);
+    opened.hears_joined("GATE01", "echo at GATE01; sleep 30");
+    opened.until("at GATE01");
+    let unasked = "going back asked nothing of what its cell points at";
+    assert_eq!(opened.gathers(), 1, "{unasked}");
+    // Once he has gone on by the time the node answers, the cell
+    // he left is told nothing: the one he went on to is the one
+    // he is in, and its look is the one he came to.
+    at += Duration::from_secs(60);
+    opened.struck_at(chord.0, chord.1, at);
+    opened.hears_joined("MIRROR", "echo at MIRROR again; sleep 30");
+    opened.until("at MIRROR again");
+    at += Duration::from_secs(60);
+    opened.struck_at(KeyCode::Char('^'), KeyModifiers::CONTROL, at);
+    opened.hears_joined("GATE01", "echo at GATE01 last; sleep 30");
+    opened.until("at GATE01 last");
+    let late = looks_at_the_plan(&[(mirror, &seen), (gate, &seen)]);
+    opened.window.hear(late).expect("it hears");
+    let whom: Vec<String> = opened.lowered.try_iter().map(to).collect();
+    assert_eq!(whom, ["GATE01"], "the cell he left, or not the one shown");
+    assert_eq!(opened_for_him(&opened), [""; 0], "and something opened");
+}
+
+// Joel came to a cell whose look was a picture with three
+// choices and pressed `g x`, which opened nothing (12 December
+// 2026; the day before: "i also want to mmmake sure that I can
+// ultimately engage with things whether through the luancher,
+// the portal or otherwise"). A look that asks is his to answer
+// and is told nothing; what it points at opens by the same
+// pair, and the line says so and what answers it.
+#[test]
+fn a_look_that_asks_is_said_as_he_comes_to_its_cell_and_g_x_opens_it_and_tells_nobody() {
+    let (mut opened, mut at) = on_a_desk();
+    let told = |opened: &Opened| opened.lowered.try_iter().count();
+    opened.struck_at(KeyCode::Char('n'), KeyModifiers::ALT, at);
+    opened.hears_joined("MIRROR", "echo at MIRROR; sleep 30");
+    opened.until("at MIRROR");
+    let picks = json!([{"value": "keep"}, {"value": "drop"}]);
+    let asks = looks_at_the_plan(&[("session:s2", &picks)]);
+    opened.window.hear(asks).expect("it hears");
+    let opens = format!("g x opens {PLAN} · :Looks answers it");
+    notes(&opened, &["Look: A look", &opens]);
+    assert_eq!(told(&opened), 0, "a look that asks was told he saw it");
+    assert_eq!(opened_for_him(&opened), [""; 0], "coming to it opened it");
+    at += Duration::from_secs(60);
+    opened.struck_at(KeyCode::Char('g'), KeyModifiers::NONE, at);
+    opened.struck_at(KeyCode::Char('x'), KeyModifiers::NONE, at);
+    assert_eq!(opened_for_him(&opened), [PLAN], "g x opened nothing");
+    // Opened, it still waits on his answer: nobody is told.
+    let ended = Pointed::Page(opener::Opened {
+        target: PLAN.to_owned(),
+        went: Ok(()),
+    });
+    opened.window.hear(Told::Opened(ended)).expect("it hears");
+    assert_eq!(
+        told(&opened),
+        0,
+        "opening a look that asks told its session"
+    );
+    // One another cell asks of him is said and opened in its own.
+    at += Duration::from_secs(60);
+    opened.struck_at(KeyCode::Char('^'), KeyModifiers::CONTROL, at);
+    opened.hears_joined("GATE01", "echo at GATE01; sleep 30");
+    opened.until("at GATE01");
+    let others = looks_at_the_plan(&[("session:s2", &picks)]);
+    opened.window.hear(others).expect("it hears");
+    let said = opened.window.modes.note.clone().unwrap_or_default();
+    let named = said.iter().any(|line| line.starts_with("Look:"));
+    assert!(!named, "another cell's look is said here: {said:?}");
+    at += Duration::from_secs(60);
+    opened.struck_at(KeyCode::Char('g'), KeyModifiers::NONE, at);
+    opened.struck_at(KeyCode::Char('x'), KeyModifiers::NONE, at);
+    notes(&opened, &["no look to open here", ":Looks lists them"]);
+    assert_eq!(opened_for_him(&opened), [""; 0], "another cell's opened");
+}
+
+// WCJQSG as his steward, 12 December 2026: where a cell holds
+// more looks than one, the newest he hasn't answered is the
+// one said and opened, whatever it asks.
+#[test]
+fn the_newest_look_a_cell_waits_on_is_the_one_said_and_opened_whatever_it_asks() {
+    let (mut opened, mut at) = on_a_desk();
+    opened.struck_at(KeyCode::Char('n'), KeyModifiers::ALT, at);
+    opened.hears_joined("MIRROR", "echo at MIRROR; sleep 30");
+    opened.until("at MIRROR");
+    let look = |id: &str, minute: u8, choices: Value| {
+        json!({"id": id, "title": format!("The {id}"), "kind": "page",
+        "target": format!("https://tern.example/{id}"), "state": "waiting",
+        "asks": choices != json!([]), "choices": choices, "raised": 2,
+        "at": format!("2026-12-08T11:{minute:02}:00Z")})
+    };
+    let picks = json!([{"label": "Keep It"}, {"label": "Roll It Back"}]);
+    let looks = [look("plan", 20, json!([])), look("map", 30, picks)];
+    let session = json!({"key": "session:s2", "presence": {"looks": looks}});
+    let heard = Told::Reach(Answered::Lines(Some(vec![session])));
+    opened.window.hear(heard).expect("it hears");
+    let opens = "g x opens https://tern.example/map · :Looks answers it";
+    notes(&opened, &["Look: The map", opens]);
+    let told = opened.lowered.try_iter().count();
+    assert_eq!(told, 0, "the older, behind one that asks, was told");
+    at += Duration::from_secs(60);
+    opened.struck_at(KeyCode::Char('g'), KeyModifiers::NONE, at);
+    opened.struck_at(KeyCode::Char('x'), KeyModifiers::NONE, at);
+    let map = "https://tern.example/map";
+    assert_eq!(opened_for_him(&opened), [map], "not the newest");
+}
+
+// WCJQSG as his steward, 12 December 2026, on Joel's words of
+// the day before, which name no key ("i visit this, 20 times,
+// and it doesn't go away"): every road he goes to a cell by
+// tells its look he saw it, as the key to the next does, so
+// which key clears one is nothing he has to remember.
+#[test]
+fn every_road_he_goes_to_a_cell_by_tells_its_look_he_saw_it_once() {
+    let (mut opened, _) = on_a_desk();
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    let seen = json!([{"value": "seen"}]);
+    let (mirror, gate) = ("session:s2", "session:s1");
+    let told = |opened: &Opened| opened.lowered.try_iter().map(to).collect::<Vec<_>>();
+    let opens = format!("g x opens {PLAN}");
+    // The cell the window opened on was no going of his.
+    assert_eq!(opened.gathers(), 0, "its start asked of a look");
+    // A cell he names.
+    runs(&mut opened, "e MIRROR");
+    asked_for_and_shown(&mut opened, "MIRROR");
+    assert_eq!(opened.gathers(), 1, ":e asked nothing of its cell's look");
+    let its_look = looks_at_the_plan(&[(mirror, &seen), (gate, &seen)]);
+    opened.window.hear(its_look).expect("it hears");
+    assert_eq!(told(&opened), ["MIRROR"], "by :e");
+    notes(&opened, &["Look: A look", &opens]);
+    // The cell he was in before.
+    opened.press(KeyCode::Char('^'), KeyModifiers::CONTROL);
+    asked_for_and_shown(&mut opened, "GATE01");
+    assert_eq!(opened.gathers(), 1, "going back asked nothing");
+    let its_look = looks_at_the_plan(&[(mirror, &seen), (gate, &seen)]);
+    opened.window.hear(its_look).expect("it hears");
+    assert_eq!(told(&opened), ["GATE01"], "by going back");
+    notes(&opened, &["Look: A look", &opens]);
+    // A buffer by its number, where the node still lists the
+    // look its session was told of: one look is told once, and
+    // `g x` opens it still.
+    runs(&mut opened, "b 2");
+    asked_for_and_shown(&mut opened, "MIRROR");
+    assert_eq!(opened.gathers(), 1, ":b asked nothing of its cell's look");
+    let its_look = looks_at_the_plan(&[(mirror, &seen), (gate, &seen)]);
+    opened.window.hear(its_look).expect("it hears");
+    assert_eq!(told(&opened), [""; 0], "one look, told twice");
+    opened.type_in("gx");
+    assert_eq!(opened_for_him(&opened), [PLAN], "g x opened nothing");
+    // The buffer after it.
+    runs(&mut opened, "bn");
+    asked_for_and_shown(&mut opened, "GATE01");
+    assert_eq!(opened.gathers(), 1, ":bn asked nothing of its cell's look");
+    // A look whose session couldn't be told stays the node's to
+    // list, and his next coming to its cell tells it again.
+    let lowered = answer::Lowered {
+        by: "The Mirror Builds".to_owned(),
+        went: Err("the node isn't answering".to_owned()),
+        picked: None,
+    };
+    let heard = Told::Opened(Pointed::Seen(lowered));
+    opened.window.hear(heard).expect("it hears");
+    runs(&mut opened, "bp");
+    asked_for_and_shown(&mut opened, "MIRROR");
+    let its_look = looks_at_the_plan(&[(mirror, &seen), (gate, &seen)]);
+    opened.window.hear(its_look).expect("it hears");
+    assert_eq!(told(&opened), ["MIRROR"], "an untold look, left untold");
+}
+
+// A buffer shown because the session before it ended is no
+// road he went by: he pressed nothing, so nothing is asked and
+// no look is told he saw it.
+#[test]
+fn a_buffer_shown_where_a_session_ended_asks_nothing_of_its_look() {
+    let mut opened = on_rooms_that_end_with(0);
+    let _ = opened.gathers();
+    opened.window.joined.write(b"\n".to_vec());
+    opened.until("opening Gate on a Room");
+    opened.hears_joined("GATE01", "echo the gate again; sleep 30");
+    opened.until("the gate again");
+    assert_eq!(opened.gathers(), 0, "a session's end asked for a look");
+}
+
+#[test]
+fn next_tells_a_look_read_in_the_cell_it_comes_to_that_he_saw_it() {
+    let (mut opened, at) = on_a_desk();
+    opened.struck_at(KeyCode::Char('n'), KeyModifiers::ALT, at);
+    opened.hears_joined("MIRROR", "echo at MIRROR; sleep 30");
+    opened.until("at MIRROR");
+    // Its look is at its own window, which nothing here opens:
+    // it is read in the cell next has just shown, so its session
+    // is told at once, as Return on its row tells it.
+    let look = json!({"id": "of-s2", "at": "2026-12-08T11:00:00Z", "title": "Its window",
+        "kind": "terminal", "target": "s2", "state": "waiting"});
+    let says = json!({"key": "session:s2", "presence": {"looks": [look]}});
+    let heard = Told::Reach(Answered::Lines(Some(vec![says])));
+    opened.window.hear(heard).expect("it hears");
+    assert_eq!(
+        opened.browsed.try_iter().count(),
+        0,
+        "its window was opened"
+    );
+    let told: Vec<Tell> = opened.lowered.try_iter().collect();
+    let whom = |tell: &Tell| (tell.answer.address.clone(), tell.by.clone());
+    let mirror = ("MIRROR".to_owned(), "The Mirror Builds".to_owned());
+    assert_eq!(
+        told.iter().map(whom).collect::<Vec<_>>(),
+        [mirror],
+        "untold"
+    );
+    // Nothing here opens it, so no pair is kept to.
+    opened.struck_at(KeyCode::Char('g'), KeyModifiers::NONE, at);
+    opened.struck_at(KeyCode::Char('x'), KeyModifiers::NONE, at);
+    notes(&opened, &["no look to open here", ":Looks lists them"]);
+}
+
+// The line said "g x opens it" of every look next came for:
+// of a page it named no address before he pressed, and where
+// no opener serves the window it said the pair opens what the
+// pair only says.
+#[test]
+fn next_says_of_a_look_no_opener_serves_that_g_x_says_where_it_is() {
+    let (mut opened, mut at) = on_a_desk();
+    opened.window.opener = None;
+    let seen = json!([{"value": "seen"}]);
+    opened.struck_at(KeyCode::Char('n'), KeyModifiers::ALT, at);
+    opened.hears_joined("MIRROR", "echo at MIRROR; sleep 30");
+    opened.until("at MIRROR");
+    let its_look = looks_at_the_plan(&[("session:s2", &seen)]);
+    opened.window.hear(its_look).expect("it hears");
+    assert_eq!(opened.lowered.try_iter().count(), 1, "its session untold");
+    notes(&opened, &["Look: A look", "g x says where it is"]);
+    // The pair says the address whole, and hands it to nothing.
+    at += Duration::from_secs(60);
+    opened.struck_at(KeyCode::Char('g'), KeyModifiers::NONE, at);
+    opened.struck_at(KeyCode::Char('x'), KeyModifiers::NONE, at);
+    notes(&opened, &[PLAN]);
+    assert_eq!(opened_for_him(&opened), [""; 0], "with no opener");
+}

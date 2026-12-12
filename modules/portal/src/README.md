@@ -16,4 +16,6 @@ Many entries because each module is one part of the one window, and
 `window.rs` joins nearly every one of them: grouping them into folders by
 kind would split the loop from the parts it reads at each turn, and a key's
 meaning from the screen it acts on. A part that grows parts of its own takes
-a folder, as `modes/` and `window/` have.
+a folder, as `modes/` and `window/` have. The cases that open a whole
+window sit in `window/tests/`, a file for each thing they hold it to, and
+what more than one of those files reads a window by is in `window/tests.rs`.
