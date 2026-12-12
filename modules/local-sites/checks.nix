@@ -700,7 +700,7 @@ import ./ask-checks.nix args
             name = "system";
             inherit site;
           }}"
-          ./standalone.sh
+          sites.standaloneScript
           "${site}"
           "${sites.kit}/kit"
           "${site.webKit}"
