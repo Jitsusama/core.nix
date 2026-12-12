@@ -460,8 +460,8 @@ impl Shown {
             // When he typed a thing stands on the box it is said of,
             // and apart from a note over it, which is muted as it is.
             let dated = above.is_some_and(|above| above.kind == Kind::When);
-            let dates = line.kind == Kind::When;
-            let apart = |above: &Line| Set::of(above.kind) != Set::of(line.kind) || opens || dates;
+            let when = line.kind == Kind::When;
+            let apart = |above: &Line| Set::of(above.kind) != Set::of(line.kind) || opens || when;
             let apart = !dated && above.is_some_and(apart);
             if apart {
                 queue!(out, Print("\r\n"))?;
