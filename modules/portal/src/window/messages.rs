@@ -155,8 +155,7 @@ impl<Out: Write> Window<Out> {
     /// Keeps what the row under the bar says in the frame drawn
     /// now. What it says of a page shown while it has no news is
     /// no note of anything that happened, and isn't kept. The cell
-    /// is named as the bar names it, by its address where it has
-    /// no name.
+    /// is said by its name, or by its address where it has none.
     pub(super) fn tells(&mut self) {
         let note = self.modes.note.as_deref();
         let news = note.filter(|note| self.record_says() != Some(note));
