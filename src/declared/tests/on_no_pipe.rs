@@ -1,6 +1,8 @@
 //! A machine's declaring is read from a plain file alone, and what
-//! stands in its place otherwise is never waited on.
+//! stands in its place otherwise is never waited on. A file that
+//! isn't there says nothing, and one a link leads to is read.
 
+use std::fs;
 use std::process::Command;
 use std::sync::mpsc;
 use std::time::Duration;
@@ -52,4 +54,39 @@ fn a_pipe_where_a_machines_declaring_is_read_declares_nothing_and_is_never_waite
         file.display()
     );
     assert_eq!(said, [told], "and the log says what stands there");
+}
+
+// Our council 000073: the read's one arm tells a file that isn't
+// there from one that can't be read by the error's kind, and no case
+// held that the first says nothing. A node reads this each minute,
+// so a machine that declares nothing would log at each.
+#[test]
+fn a_declaring_that_isnt_there_declares_nothing_and_says_no_line() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let before = crate::lines::said().len();
+    let declared = read(&folder.path().join("declared.json"));
+    assert!(declared.is_none(), "nothing there declares nothing");
+    assert_eq!(
+        crate::lines::said()[before..],
+        [] as [String; 0],
+        "and the log says nothing of it"
+    );
+}
+
+// Our council 000073: a machine's configuration lays its declaring
+// as a link to a file kept elsewhere, and the read now judges what
+// it opened, so a link is read past to the plain file it leads to.
+#[test]
+fn a_declaring_a_link_leads_to_is_read_as_the_file_it_leads_to() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let kept = folder.path().join("kept.json");
+    fs::write(
+        &kept,
+        r#"{"reach": ["internet"], "outlives": [], "costs_money": false, "taints": []}"#,
+    )
+    .expect("the declaring is written");
+    let file = folder.path().join("declared.json");
+    std::os::unix::fs::symlink(&kept, &file).expect("a link leads to it");
+    let declared = read(&file).expect("a link to a plain file is read");
+    assert_eq!(declared.reach, ["internet"], "as the file it leads to says");
 }

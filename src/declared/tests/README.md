@@ -4,5 +4,6 @@ Cases of `../../declared.rs` kept apart from its own `mod tests` for
 its length, each a module of it:
 
 - `on_no_pipe.rs`: a machine's declaring is read from a plain file
-  alone, and a pipe laid in its place declares nothing and is never
-  waited on.
+  alone: a pipe laid in its place declares nothing and is never waited
+  on, a file that isn't there says nothing, and one a link leads to is
+  read.
