@@ -195,25 +195,30 @@ impl Unread {
     }
 
     /// The line the guard's log wants of the entries READMEs list
-    /// that are no trees to clear by, each named once in a daemon's
+    /// that are no trees to clear by, each said once in a daemon's
     /// life: a concluded quest whose builds never go looked the same
     /// as one with none, and nothing told its README to mend. A line
-    /// names a few, and those it counts wait for a later look's
-    /// line: counted as said, only the first of many was ever named
-    /// anywhere. It asks for no hand, since a quest may list a
-    /// folder it never built in.
+    /// names a few and counts the rest, which no later line names:
+    /// quests worked on other machines list trees that aren't on
+    /// this one, some 190 lines of them in one home's READMEs on
+    /// 12 December, and named three a look those were a line a
+    /// minute for up to an hour after every start. It asks for no
+    /// hand, since a quest may list a folder it never built in.
     pub(super) fn refused_anew(&mut self) -> Option<String> {
         let (said, found) = &mut self.refused;
         let found = std::mem::take(found);
-        let mut anew = found.into_iter().filter(|tree| !said.contains(tree));
-        let few: Vec<PathBuf> = anew.by_ref().take(REFUSED_A_LINE).collect();
-        let more = match anew.count() {
+        let anew: Vec<PathBuf> = found
+            .into_iter()
+            .filter(|tree| !said.contains(tree))
+            .collect();
+        let few = anew.iter().take(REFUSED_A_LINE);
+        let names: Vec<String> = few.map(|tree| crate::quoted(tree)).collect();
+        names.first()?;
+        let more = match anew.len() - names.len() {
             0 => String::new(),
-            others => format!(", and {others} more that later lines name"),
+            others => format!(", and {others} more"),
         };
-        few.first()?;
-        let names: Vec<String> = few.iter().map(|tree| crate::quoted(tree)).collect();
-        said.extend(few);
+        said.extend(anew);
         Some(format!(
             "disk-guard: a quest lists {}{more}, no tree to clear by: an entry that lies in \
              no folder walked for builds, or holds one, clears no build as its quest's, and \
@@ -483,15 +488,12 @@ mod tests {
             None,
             "said again once they went unfound"
         );
-        // A line names a few, and each look's line the next few.
+        // A line names a few and counts the rest, said with them.
         let many = ["/a", "/c", "/d", "/e", "/f", "/g", "/h"];
         let first = anew(&many).expect("five unsaid");
-        let few = "lists \"/d\", \"/e\", \"/f\", and 2 more that later lines name, no tree";
+        let few = "lists \"/d\", \"/e\", \"/f\", and 2 more, no tree";
         assert!(first.contains(few), "{first}");
-        let rest = anew(&many).expect("two unsaid");
-        let last = "lists \"/g\", \"/h\", no tree";
-        assert!(rest.contains(last), "those a line counted: {rest}");
-        assert_eq!(anew(&many), None, "each named");
+        assert_eq!(anew(&many), None, "those a line counted had another");
     }
 
     // The line of what a pass left for sessions is said as the count

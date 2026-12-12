@@ -273,9 +273,10 @@ or launchd, and [`home.nix`][2] the account's.
   text a session wrote, and one entry under a mount that hangs would
   stop the guard's step. A tree that is gone leads where what is
   left of its way does. An entry that names
-  no such tree is named in the daemon's log once in its life, a few
-  to a line, in lines that want no hand, since a quest may list a
-  folder it never built in. A README can name any one folder inside
+  no such tree is said in the daemon's log once in its life, in a
+  line that names the first three and counts the rest and wants no
+  hand, since a quest may list a folder it never built in, or a tree
+  of another machine. A README can name any one folder inside
   a walked folder,
   a git top or not, and a build is spent by the nearest listed tree
   that holds its checkout: one a live session works in, as near or
