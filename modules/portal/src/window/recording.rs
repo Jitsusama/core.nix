@@ -507,16 +507,6 @@ impl<Out: Write> Window<Out> {
         Some(shown.says.as_slice())
     }
 
-    /// What the bar opens with while the record of another session
-    /// is shown: that session's name, since its words are what he
-    /// reads and the cell under is one he can't see. Over the cell's
-    /// own record the bar goes on naming the cell, whose session it
-    /// is, by the name the node says now.
-    pub(super) fn record_names(&self) -> Option<&str> {
-        let shown = self.recorded.shown.as_ref()?;
-        (shown.whose == Whose::Another).then_some(shown.name.as_str())
-    }
-
     /// How what's shown stands, as the bar's counts are told it. A
     /// cell shown says how it stands on its own screen, so the bar
     /// leaves it out of those that need him; a record says how no

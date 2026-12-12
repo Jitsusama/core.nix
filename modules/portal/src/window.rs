@@ -991,7 +991,6 @@ impl<Out: Write> Window<Out> {
     fn says<'a>(&'a self, mode: line::Mode<'a>, beside: Option<&'a [String]>) -> Says<'a> {
         Says {
             mode,
-            named: self.record_names().unwrap_or(&self.cell.name),
             standing: self.shown_stands(),
             // A note on the line names the chord to Normal in its own
             // words where it says one, and twice is once too many.
@@ -1807,11 +1806,11 @@ mod tests {
         Told::Reach(Answered::Words(Box::new(cell), Err(refused)))
     }
 
-    /// The three capitals the line names Normal by, after the cell.
+    /// The three capitals the line names Normal by, which open it.
     const NORMAL: &str = "NOR";
 
-    /// Whether a line reads as Normal's: it names that mode after the
-    /// cell. Under the finder's list it reads so too.
+    /// Whether a line reads as Normal's: it opens with that mode.
+    /// Under the finder's list it reads so too.
     fn names_normal(line: &str) -> bool {
         at_left(line).starts_with(NORMAL)
     }
@@ -1825,25 +1824,15 @@ mod tests {
         opened.window.modes.mode == Mode::Normal && line.is_some_and(|line| names_normal(line))
     }
 
-    /// A line's two sides after the cell's name, which opens it and
-    /// which two squares of nothing end, as the line's own cases part
-    /// them. A window with no room for the name is read by its whole
-    /// row instead, and a name holding two squares together would be
-    /// parted at them: no case names a cell so.
-    fn named(line: &str) -> (&str, &str) {
-        let (_, rest) = line.trim_end().split_once("  ").unwrap_or_default();
-        parted(rest.trim_start())
-    }
-
-    /// What a line says at its left after the cell's name: a mode
-    /// where it names one, and how far back the cell is scrolled.
+    /// What a line says at its left: a mode where it names one, and
+    /// how far back the cell is scrolled.
     fn at_left(line: &str) -> &str {
-        named(line).0
+        parted(line).0
     }
 
     /// What a line says at its right.
     fn at_right(line: &str) -> &str {
-        named(line).1
+        parted(line).1
     }
 
     /// What the row under the line says, the window's last: a note
@@ -1878,9 +1867,8 @@ mod tests {
     }
 
     /// Holds the window to the cell at `address`, with the keys the
-    /// window's and no note said over it. The line names the cell by
-    /// what it works on, which two cells may share, so the window is
-    /// asked which it joined.
+    /// window's and no note said over it. The line names no cell, so
+    /// the window is asked which it joined.
     fn shows_in_normal(opened: &Opened, address: &str) {
         let line = &opened.rows()[13];
         assert!(in_normal(opened), "{line:?} doesn't name Normal");
@@ -2207,7 +2195,7 @@ mod tests {
         assert_eq!(rows[12], "", "no row of the cell shows over the line");
         assert_eq!(
             rows[13],
-            format!("Gate on a Room{}W 1 needs you", " ".repeat(33)),
+            format!("{}W 1 needs you", " ".repeat(47)),
             "the line names a mode under the finder, or moved"
         );
         assert_eq!(
@@ -4792,8 +4780,8 @@ mod tests {
             "the cell now shown isn't as the node holds it"
         );
         assert_eq!(
-            rows[13], "The Mirror Builds  NOR",
-            "the line said more than the cell with no cell needing him"
+            rows[13], "NOR",
+            "the line said more than the mode with no cell needing him"
         );
         // Return still held from choosing it is nobody's, by the
         // clock of the keys and not of how long the cell took: it's
@@ -6349,8 +6337,6 @@ mod tests {
         opened.type_in("~/src/reef");
         let rows = opened.rows();
         assert_eq!(
-            // What's asked leaves the cell's name no room at this
-            // width, so the mode opens the row.
             (parted(&rows[13]).0, rows[14].as_str()),
             ("CMD", "in: ~/src/reef"),
             "the line over the place typed: {rows:?}"
@@ -7490,8 +7476,7 @@ mod tests {
         })
     }
 
-    /// The row over the window's line that holds `name`, or nothing:
-    /// the line names the cell shown, whatever is listed over it.
+    /// The row over the window's line that holds `name`, or nothing.
     fn row_of(opened: &Opened, name: &str) -> String {
         let rows = opened.rows();
         let over = &rows[..rows.len().saturating_sub(2)];
@@ -8682,32 +8667,30 @@ mod tests {
         let mut opened = opened("stty size; sleep 30");
         let (rows, _) = opened.until("7 60");
         assert_eq!(rows[0], "7 60", "the cell wasn't given all but two rows");
-        // It opens with the keys the window's, and the line names the
-        // cell and then Normal in the three capitals of every mode.
-        assert_eq!(
-            rows[7],
-            format!("Gate on a Room  NOR{}W 1 needs you", " ".repeat(28))
-        );
+        // It opens with the keys the window's, and the line opens
+        // with Normal in the three capitals of every mode.
+        assert_eq!(rows[7], format!("NOR{}W 1 needs you", " ".repeat(44)));
         opened.gives();
         assert_eq!(
             opened.rows()[7],
-            format!("Gate on a Room  INS{}W 1 needs you", " ".repeat(28))
+            format!("INS{}W 1 needs you", " ".repeat(44))
         );
     }
 
     #[test]
-    fn the_line_opens_with_the_cell_s_name_as_the_node_says_it_anew() {
+    fn a_cell_named_anew_is_known_by_that_name_and_the_line_names_no_cell() {
         // The name is the node's record of the cell, taken again at
-        // each thing the node says: a session named anew is named so
-        // on the line of a window still open on it.
+        // each thing the node says: a session named anew is known so
+        // to a window still open on it, whose line never names it.
         let mut opened = opened("echo ready; sleep 30");
         opened.until("ready");
         let renamed = json!({"key": "cell:GATE01", "title": "π - Gate Rebuilt - core.nix"});
         let heard = Told::Node(Heard::Answer(json!({"changed": [renamed]})));
         opened.window.hear(heard).expect("it hears");
+        assert_eq!(opened.window.cell.name, "Gate Rebuilt", "the old name");
         assert_eq!(
             opened.rows()[7],
-            format!("Gate Rebuilt  NOR{}W 1 needs you", " ".repeat(30))
+            format!("NOR{}W 1 needs you", " ".repeat(44))
         );
     }
 
@@ -8743,14 +8726,11 @@ mod tests {
         opened.waits(&[]);
         // The line says how many more need him whoever has the keys.
         let (rows, _) = opened.until("1 more needs you");
-        assert_eq!(
-            rows[7],
-            format!("Gate on a Room  INS{}W 1 more needs you", " ".repeat(23))
-        );
+        assert_eq!(rows[7], format!("INS{}W 1 more needs you", " ".repeat(39)));
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         assert_eq!(
             opened.rows()[7],
-            format!("Gate on a Room  NOR{}W 1 more needs you", " ".repeat(23))
+            format!("NOR{}W 1 more needs you", " ".repeat(39))
         );
         opened
             .window
@@ -8768,11 +8748,7 @@ mod tests {
             .hear(Told::Node(Heard::Answer(whole)))
             .expect("it hears");
         assert_eq!(opened.window.cell.standing, Standing::Quiet);
-        assert_eq!(
-            opened.rows()[7],
-            "Gate on a Room  NOR",
-            "a count last heard is still said"
-        );
+        assert_eq!(opened.rows()[7], "NOR", "a count last heard is still said");
     }
 
     #[test]
@@ -8791,7 +8767,7 @@ mod tests {
         assert_eq!(opened.window.cell.standing, Standing::Unsaid);
         assert_eq!(
             opened.window.frame().row_text(7),
-            format!("Gate on a Room  INS{}W 1 needs you", " ".repeat(28)),
+            format!("INS{}W 1 needs you", " ".repeat(44)),
             "the cell that went is still counted, or the one elsewhere isn't"
         );
     }
@@ -9507,7 +9483,7 @@ mod tests {
         let line = opened.rows()[7].clone();
         assert_eq!(
             line,
-            format!("Gate on a Room  NOR{}W 1 needs you", " ".repeat(68)),
+            format!("NOR{}W 1 needs you", " ".repeat(84)),
             "the line says a wait in Normal"
         );
         opened.press(KeyCode::Char('i'), KeyModifiers::NONE);
@@ -10490,7 +10466,7 @@ mod tests {
         assert_eq!((frame.columns, frame.rows), (50, 7));
         assert_eq!(
             frame.row_text(5),
-            format!("Gate on a Room  INS{}W 1 needs you", " ".repeat(18))
+            format!("INS{}W 1 needs you", " ".repeat(34))
         );
         assert_eq!(frame.row_text(6), "", "the row under the line");
     }
@@ -13339,17 +13315,12 @@ mod tests {
         opened.type_in("gg");
         assert_eq!(opened.window.modes.note, None, "a note is said still");
         let rows = opened.rows();
-        let named = rows[13].starts_with("Gate on a Room  ");
         let said = rows[14] == "record of Gate on a Room \u{b7} :q goes back";
-        assert!(
-            names_normal(&rows[13]) && named && said,
-            "{:?}",
-            &rows[13..]
-        );
+        assert!(names_normal(&rows[13]) && said, "{:?}", &rows[13..]);
         // What closes the window closes the record, as it closes a
         // finder, and the cell is there as it was left. Its name
-        // isn't said over it: the line named it all the while, and
-        // the moment it stood as the window opened is over.
+        // isn't said over it: he went to no other cell, and the
+        // moment it stood as the window opened is over.
         opened.window.named = None;
         opened.type_in(":q");
         let closed = opened.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -13527,15 +13498,6 @@ mod tests {
         assert_eq!(counts(&opened), "W 1 more needs you");
     }
 
-    /// What the bar opens with: the name two squares of nothing end,
-    /// or the row's end where the bar says nothing after it.
-    fn bar_names(opened: &Opened) -> String {
-        let rows = opened.rows();
-        let bar = rows.len().checked_sub(2).and_then(|at| rows.get(at));
-        let named = bar.and_then(|bar| bar.split("  ").next());
-        named.unwrap_or_default().trim_end().to_owned()
-    }
-
     /// What the line says of the record shown while it says nothing
     /// else, its parts as one.
     fn record_said(opened: &Opened) -> String {
@@ -13567,12 +13529,12 @@ mod tests {
         let gate = rows.iter().any(|row| row.contains("at GATE01"));
         assert!(!gate, "the cell is shown with the record: {rows:?}");
         assert_eq!(opened.window.cell.address, "GATE01", "the cell under");
-        // The bar opens with the session he reads, not the cell
-        // under it, and the row under says whose record it is.
+        // The row under the bar says whose record it is: the
+        // session he reads, not the cell under it. The bar names
+        // neither.
         let record = "record of Gate on a Room \u{b7} :q goes back";
         let mirrors = "record of The Mirror Builds \u{b7} :q goes back";
         assert_eq!(record_said(&opened), mirrors);
-        assert_eq!(bar_names(&opened), "The Mirror Builds");
         // His Escape is for what he reads, and the cell under isn't
         // it: nothing is sent, and the line says so and why. Then
         // it says what the record is again.
@@ -13605,7 +13567,6 @@ mod tests {
             runs(&mut opened, own);
             opened.until("all said in s1");
             assert_eq!(record_said(&opened), record, ":{own}");
-            assert_eq!(bar_names(&opened), "Gate on a Room", ":{own}");
         }
         let rest = opened
             .window
@@ -13635,14 +13596,12 @@ mod tests {
         opened.until("all said in s2");
         let mirrors = "record of The Mirror Builds \u{b7} :q goes back";
         assert_eq!(record_said(&opened), mirrors);
-        assert_eq!(bar_names(&opened), "The Mirror Builds");
-        // Another session is what he read and what the line named,
-        // so the cell he is back in is named over its screen.
+        // Another session is what he read, so the cell he is back
+        // in is named over its screen.
         opened.window.named = None;
         runs(&mut opened, "q");
         opened.until("at GATE01");
         assert_eq!(opened.window.record_says(), None, ":q kept the record");
-        assert_eq!(bar_names(&opened), "Gate on a Room", "the cell again");
         assert!(opened.window.named.is_some(), "the cell wasn't named");
         // A record nobody gave is said by the name of the session
         // asked for, never the cell's under it.
@@ -13689,7 +13648,6 @@ mod tests {
         }
         assert_eq!(record_said(&opened), "messages \u{b7} :q goes back");
         said_in_normal(&opened, ":q goes back");
-        assert_eq!(bar_names(&opened), "Gate on a Room", "the cell still");
         opened.window.draw().expect("it draws");
         // Nothing typed over the page goes to the cell under it,
         // and the line says so: an Escape would cancel what pi does
@@ -13709,7 +13667,7 @@ mod tests {
         opened.until("--notes of 12");
         opened.until("Gate on a Room: nothing cancelled");
         // What closes the window closes the page, and the cell is
-        // there unnamed: the line named it all the while.
+        // there unnamed: he went to no other.
         opened.window.named = None;
         runs(&mut opened, "q");
         let (rows, ended) = opened.until("the gate");
