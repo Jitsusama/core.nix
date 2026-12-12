@@ -16,7 +16,7 @@ use crate::carry::ordered;
 
 /// Lays in `dir` the line an earlier boot left of the hold `id`,
 /// which held `session`, before any node reads it there.
-fn kept_before(dir: &Path, id: &str, session: &str) {
+pub(super) fn kept_before(dir: &Path, id: &str, session: &str) {
     let folder = dir.join("comes-back");
     fs::DirBuilder::new()
         .recursive(true)
@@ -32,7 +32,7 @@ fn kept_before(dir: &Path, id: &str, session: &str) {
 /// Has skiff's store hold `session`, addressed `address`, as one
 /// that ended here, by the presence its pi last wrote, as a boot
 /// leaves it; and has its node judge its sessions.
-fn ended_here(skiff: &Shared<Memory>, session: &str, address: &str) {
+pub(super) fn ended_here(skiff: &Shared<Memory>, session: &str, address: &str) {
     let ended = json!({"session": session, "addresses": [address], "groups": [],
                        "busy": false, "at": jiff::Timestamp::now().to_string()});
     skiff.store.start_here(session, ended, false);
@@ -41,7 +41,7 @@ fn ended_here(skiff: &Shared<Memory>, session: &str, address: &str) {
 
 /// The row skiff's node holds of `session`, as one that lists its
 /// sessions reads it.
-fn row(skiff: &Shared<Memory>, session: &str) -> Value {
+pub(super) fn row(skiff: &Shared<Memory>, session: &str) -> Value {
     let sessions = skiff.lock().state.sessions();
     let one = sessions.iter().find(|one| easing::id(one) == session);
     let all: Vec<&str> = sessions.iter().map(|one| one.id.as_str()).collect();
@@ -493,7 +493,7 @@ async fn a_fenced_session_on_a_node_that_begins_none_says_the_fence_first() {
 /// earlier boot left of the hold `id`, which held `session`, saying
 /// of the fence it ran in what `ran` says, or nothing where that is
 /// null.
-fn kept_ran(dir: &Path, id: &str, session: &str, ran: &Value) {
+pub(super) fn kept_ran(dir: &Path, id: &str, session: &str, ran: &Value) {
     kept_before(dir, id, session);
     let file = dir.join("comes-back").join(format!("{id}.json"));
     let mut line: Value =
@@ -627,37 +627,37 @@ async fn a_session_two_lines_keep_says_a_hand_begins_it_until_a_hold_resumes_it(
     left_by_a_boot(&skiff, dir.path(), "g1", ("s-twin", "LANE01"), &none);
     ended_here(&skiff, "s-twin", "LANE01");
     let says = row(&skiff, "s-twin")["returning"].clone();
-    assert!(
-        says["state"] == "waits" && says["begins"] == "hand" && says["cause"] == "kept-twice",
-        "a hand begins it, since two lines keep it, before any look: {says}"
-    );
+    assert_eq!(says["state"], "waits", "it waits, before any look: {says}");
+    assert_eq!(says["begins"], "hand", "a hand begins it: {says}");
+    assert_eq!(says["cause"], "kept-twice", "two lines keep it: {says}");
     assert_eq!(says["ran"], "none", "with the fence it ran in: {says}");
     let why = says["why"].as_str().unwrap_or_default();
     assert!(
-        why.ends_with(": a hand begins it") && reads_cold(&says["why"], "g1"),
-        "and its why ends by who brings it back, naming no hold: {says}"
+        why.ends_with(": a hand begins it"),
+        "its why ends by who brings it back: {says}"
     );
+    assert!(reads_cold(&says["why"], "g1"), "and names no hold: {says}");
     for was in ["g1", "g2"] {
         let told = told_of(&skiff, was);
-        assert!(
-            told["state"] == "waits" && told["begins"] == "hand" && told["cause"] == "kept-twice",
-            "each line is told as a hand's to begin: {told}"
-        );
+        assert_eq!(told["state"], "waits", "the line of {was} waits: {told}");
+        assert_eq!(told["begins"], "hand", "a hand's to begin: {told}");
+        assert_eq!(told["cause"], "kept-twice", "since two keep it: {told}");
     }
     let resumes = json!({"command": ["pi", "--session", "s-twin"]});
     comes_back::holds(dir.path(), "h3", &resumes);
     skiff.read_sessions();
     let says = row(&skiff, "s-twin")["returning"].clone();
-    assert!(
-        says["hold"] == "h3" && says["begins"] == "hand",
-        "the hold a hand began it in is named while it still waits: {says}"
-    );
+    assert_eq!(says["hold"], "h3", "the hold a hand began it in: {says}");
+    assert_eq!(says["state"], "waits", "named while it still waits: {says}");
+    assert_eq!(says["begins"], "hand", "and still a hand's: {says}");
     skiff.settle_carries();
     let says = returning(&skiff, "s-twin", "let-go").await;
-    assert!(
-        says["begins"].is_null() && says["cause"].is_null(),
-        "let go, it is nobody's to begin: {says}"
+    assert_eq!(
+        says["begins"],
+        Value::Null,
+        "let go, nobody begins it: {says}"
     );
+    assert_eq!(says["cause"], Value::Null, "so no cause is said: {says}");
     for was in ["g1", "g2"] {
         let line = dir.path().join("comes-back").join(format!("{was}.json"));
         tokio::time::timeout(PATIENCE, async {
@@ -676,24 +676,34 @@ async fn a_session_two_lines_keep_says_a_hand_begins_it_until_a_hold_resumes_it(
 // the fence of whichever line was read last, and with the row now
 // a hand's to act on that could begin a strictly fenced session in
 // none. The row says the strictest, whichever way round the lines
-// lie, and `holds kept` still tells each line's own.
+// lie, and `holds kept` still tells each line's own. A fence that
+// is neither the loosest nor the strictest is weighed between
+// them, and a line that says none counts as strict.
 #[tokio::test]
 async fn a_session_two_lines_keep_says_the_strictest_fence_either_ran_in() {
-    for (first, second) in [("none", "strict"), ("strict", "none")] {
+    let pairs = [
+        (json!("none"), json!("strict"), "strict"),
+        (json!("strict"), json!("none"), "strict"),
+        (json!("none"), json!("fence"), "fence"),
+        (json!("fence"), json!("strict"), "strict"),
+        (Value::Null, json!("none"), "strict"),
+    ];
+    for (first, second, strictest) in &pairs {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        kept_ran(dir.path(), "g1", "s-twin", &json!(first));
-        kept_ran(dir.path(), "g2", "s-twin", &json!(second));
+        kept_ran(dir.path(), "g1", "s-twin", first);
+        kept_ran(dir.path(), "g2", "s-twin", second);
         let skiff = booted(dir.path());
         ended_here(&skiff, "s-twin", "LANE01");
         let says = row(&skiff, "s-twin")["returning"].clone();
         assert_eq!(
-            says["ran"], "strict",
-            "one line says {first} and the other {second}, so the row says strict: {says}"
+            says["ran"], *strictest,
+            "one line says {first} and the other {second}: {says}"
         );
         for (was, ran) in [("g1", first), ("g2", second)] {
             let told = told_of(&skiff, was);
+            let own = if ran.is_null() { &json!("strict") } else { ran };
             assert_eq!(
-                told["ran"], ran,
+                told["ran"], *own,
                 "the line of {was} is told as its own: {told}"
             );
         }
@@ -713,15 +723,12 @@ async fn a_session_whose_newer_line_took_the_older_over_is_still_its_nodes_to_be
     let newer = json!({"since": "2026-12-09T06:00:00Z", "ran": "none", "took": "o1"});
     left_by_a_boot(&skiff, dir.path(), "n1", ("s-one", "LANE01"), &newer);
     let says = row(&skiff, "s-one")["returning"].clone();
-    assert!(
-        says["state"] == "waits" && says["begins"] == "node" && says["cause"].is_null(),
-        "its node begins it by the newer line: {says}"
-    );
+    assert_eq!(says["state"], "waits", "it waits: {says}");
+    assert_eq!(says["begins"], "node", "its node begins it: {says}");
+    assert_eq!(says["cause"], Value::Null, "by the newer line: {says}");
     for was in ["o1", "n1"] {
         let told = told_of(&skiff, was);
-        assert!(
-            told["begins"] == "node" && told["cause"].is_null(),
-            "and each line is told so: {told}"
-        );
+        assert_eq!(told["begins"], "node", "the line of {was} says so: {told}");
+        assert_eq!(told["cause"], Value::Null, "with no cause: {told}");
     }
 }
