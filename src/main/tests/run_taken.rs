@@ -1,9 +1,8 @@
 //! The cases of a run asked until a machine takes it: one a machine's
 //! queue turned away asked of another, with every need it had and
-//! each machine passed; the runs asked once; what a first refusal for
-//! cores taken now, or memory held now, ends with; and an asking no
-//! node could be sent. A module of the command's cases, whose
-//! imports they share.
+//! each machine passed; the runs asked once; and what a first refusal
+//! for cores taken now, or memory held now, ends with. A module of
+//! the command's cases, whose imports they share.
 
 use super::*;
 
@@ -29,7 +28,7 @@ fn ended(machine: &str, code: u8) -> Went {
     }
 }
 
-fn working(needs: &[&str]) -> Work {
+pub(super) fn working(needs: &[&str]) -> Work {
     Work {
         needs: needs
             .iter()
@@ -88,7 +87,7 @@ fn a_run_asked_again_keeps_every_need_it_had_and_each_machine_passed() {
             needs(&["other=wren", "cores=12", "other=tern", "other=skiff"]),
         ],
         "each asking passes every machine that turned it away, beside what its \
-         asker said, and never the last one alone"
+             asker said, and never the last one alone"
     );
     // A machine it would only rather have is no machine named.
     let rather = Work {
@@ -161,10 +160,10 @@ fn a_run_every_machine_turned_away_ends_75_naming_each() {
         said.last().map(String::as_str),
         Some(
             "turned away by tern, skiff; asked again, the node answered: no machine \
-             takes it: osprey lacks 12 cores free"
+                 takes it: osprey lacks 12 cores free"
         ),
         "each machine that turned it away, and the node's own words for the rest, \
-         which may be of no machine at all"
+             which may be of no machine at all"
     );
     let (code, asked, said) = taken(working(&["cores=12"]), &[refused]);
     assert_eq!((code, asked.len()), (255, 1));
@@ -221,7 +220,7 @@ fn a_run_turned_away_whose_next_asking_goes_unanswered_still_ends_75() {
         said.last().map(String::as_str),
         Some(
             "turned away by tern; asked again, the node didn't answer: no node answers \
-             at work.sock"
+                 at work.sock"
         ),
         "the machine that turned it away, and why nothing came of asking again"
     );
@@ -251,24 +250,7 @@ fn a_run_turned_away_whose_next_asking_goes_unanswered_still_ends_75() {
         broke.map_err(|error| error.kind()),
         Err(io::ErrorKind::BrokenPipe),
         "a failure once the node was asked may be of a run a machine has, so it \
-         fails as it did and never reads as turned away"
-    );
-}
-
-#[test]
-fn an_asking_no_node_could_be_sent_is_said_unanswered() {
-    use super::super::run_once;
-
-    let nowhere = Path::new("/no-such-folder/of-mycelium/node.sock");
-    let run = mycelium::run::asked(working(&["cores=12"]), None, vec!["true".to_owned()]);
-    let went = run_once(nowhere, &run).expect("no node to ask is no failure of a run");
-    let Went::Unanswered { kind, why } = went else {
-        panic!("{went:?} has a machine or a refusal, with no node asked");
-    };
-    assert_eq!(kind, io::ErrorKind::NotFound, "{why}");
-    assert!(
-        why.starts_with("no node answers at /no-such-folder/of-mycelium/node.sock"),
-        "{why}"
+             fails as it did and never reads as turned away"
     );
 }
 
@@ -285,7 +267,7 @@ fn a_run_is_asked_once_where_nothing_sent_it_to_free_cores() {
             (code, asked.len(), said.len()),
             (ends, 1, 0),
             "{needs:?}: a run that names no cores, or its own machine, or that ended \
-             any other way, ends as it ended"
+                 any other way, ends as it ended"
         );
     }
 }

@@ -14423,6 +14423,24 @@ mod tests {
     mod run_taken;
 
     #[test]
+    fn an_asking_no_node_could_be_sent_is_said_unanswered() {
+        use super::run_once;
+
+        let nowhere = Path::new("/no-such-folder/of-mycelium/node.sock");
+        let work = run_taken::working(&["cores=12"]);
+        let run = mycelium::run::asked(work, None, vec!["true".to_owned()]);
+        let went = run_once(nowhere, &run).expect("no node to ask is no failure of a run");
+        let Went::Unanswered { kind, why } = went else {
+            panic!("{went:?} has a machine or a refusal, with no node asked");
+        };
+        assert_eq!(kind, io::ErrorKind::NotFound, "{why}");
+        assert!(
+            why.starts_with("no node answers at /no-such-folder/of-mycelium/node.sock"),
+            "{why}"
+        );
+    }
+
+    #[test]
     fn other_is_a_need_naming_the_machine_to_pass_over() {
         assert_eq!(need("other=tern"), Ok(Need::Other("tern".to_owned())));
         assert!(
