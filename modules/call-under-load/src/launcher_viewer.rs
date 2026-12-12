@@ -3,7 +3,9 @@
 //! the launcher: which lines are such an opening's, told by its frame's
 //! line, and what each is counted as, apart from his chord's. Held to
 //! no bar, it still shows a hang of the shell's: one a second or more
-//! until it could be used is timed by the hour as his chord's is.
+//! until it could be used is counted by the hour in a figure of its
+//! own, with its time where its line gave one, and in none of his
+//! chord's.
 
 use super::{Ended, HUNG, LONGEST, Read, Said, USABLE_WITHIN, cut};
 

@@ -255,6 +255,10 @@ impl<Out: Write> Window<Out> {
     pub(super) fn recording(&mut self, does: Vec<Does>) -> Vec<Does> {
         let mut rest = Vec::with_capacity(does.len());
         for does in does {
+            // Ctrl+V is sent on like any key, or taken (`pasting`).
+            let Some(does) = self.pasting(does) else {
+                continue;
+            };
             match does {
                 Does::Record(of) => self.records(of),
                 Does::Messages { clear } => self.messages(clear),

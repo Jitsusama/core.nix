@@ -85,9 +85,10 @@ again (`tools/merge-net/src/ready/stands.rs`).
 A yes is also written on the head at GitHub, as the commit status
 `merge-net/ready`, given twenty seconds, and the yes stands where that write
 fails. No rule asks for the status. It stays written after main moves or a
-later ask refuses the head, and an asker inside the harness's fence writes
-none, its GitHub door refusing the call
-(`tools/merge-net/src/ready/stamped.rs`).
+later ask refuses the head. An asker inside the harness's fence writes it
+through its GitHub door, which carries that one status
+(`tools/merge-net/src/ready/stamped.rs`,
+`modules/pi/github-door/src/judge.rs`).
 
 ## A Head Behind Main
 

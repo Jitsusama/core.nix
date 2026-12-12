@@ -9,6 +9,8 @@
   for the one it does; a machine in no realm is warned that it runs no node; a machine that
   names the mycelium its nodes start as is judged by that source; a node built from the locked
   mycelium is told exactly where that source holds the line, and where it doesn't its switch
-  is warned or refused, one of the two; and a name that is no plain word
-  throughout, or opens with a dash, is refused
+  is warned or refused, one of the two, that source holding the network it guards by itself in
+  one line of code, which the module warns of by name when it is named alone and refuses
+  another beside it by the other's name; and a name that is no plain word throughout, or opens
+  with a dash, is refused
 ''

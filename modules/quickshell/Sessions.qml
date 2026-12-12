@@ -1758,23 +1758,26 @@ Singleton {
     // otherwise is held to that name alone. What the one standing says
     // and offers is kept with it as a mark, so an ask its session raises
     // after that offers other answers is known for a new one
-    // (WantsLeft.js's another).
+    // (WantsLeft.js's another). Each thing a session asks is put off by
+    // itself, the first it asks or one standing beside that, and what
+    // else he put off there stays put off.
     function putOffWant(address, known) {
         // Asked just now, so not again until the daemon has said it's put
         // off: held before the ask is kept, which looks for what to ask,
         // and before it's asked, which says at once where nothing heard.
         if (String(known ?? "") !== "")
             wantsAgain = Object.assign({}, wantsAgain,
-                { [String(address).toUpperCase()]: String(known) });
+                { [String(known)]: String(address).toUpperCase() });
         wantsAsk(String(address), String(known ?? ""));
-        const stands = wantRecords[String(address).toUpperCase()];
-        const named = String(stands?.known ?? "") === String(known ?? "") ? stands : null;
+        const named = everyAsked(address)
+            .find(one => String(one.known ?? "") === String(known ?? "")) ?? null;
         wantsLeave(WantsLeft.left(wantsLeft, address, { known: known,
             wants: named?.wants ?? "", said: named?.said, answers: named?.answers },
             wantsClock()));
     }
     // The asks he put off that the daemon was asked to put off and hasn't
-    // yet said are, a name by address: once its hour for one is over it
+    // yet said are, each name with its session's address: once its hour
+    // for one is over it
     // says so, and is asked again, so Agents' own row for that ask stays
     // as quiet as For You is (WantsLeft.js's again says why). Looked for
     // as the daemon's records move and as the asks put off do, though
@@ -1886,6 +1889,19 @@ Singleton {
             wantsLeftFile.setText(JSON.stringify(root.wantsLeft));
         }
     }
+    // Everything the session at `address` asks him, as the daemon serves
+    // it: the first it asks, then what stands beside that, whether or not
+    // each rings. Each says whether it's put off (`putOff`), by the
+    // daemon's hour or as one he put off whose ask still stands, so what
+    // lists them shows each by itself (For You's rows).
+    function everyAsked(address) {
+        const record = wantRecords[String(address).toUpperCase()];
+        if (record === undefined)
+            return [];
+        return WantsLeft.everyAsked(record).map(one => Object.assign({}, one, {
+            putOff: one.putOff === true
+                || WantsLeft.isLeft(wantsLeft, record.address, one, record) }));
+    }
     // Who the daemon says the want of the session at `address` is, or "".
     function wantKnown(address) {
         return String(wantRecords[String(address).toUpperCase()]?.known ?? "");
@@ -1907,12 +1923,12 @@ Singleton {
     }
     // The addresses whose wants are put off, in capitals: those the daemon
     // says are, for their hour, and those Joel put off whose ask still
-    // stands as he saw it (wantsLeft).
+    // stands as he saw it (wantsLeft). A session is put off by the first
+    // it asks, read as everyAsked reads each, so the two can't differ.
     readonly property var putOff: {
         const by = {};
         for (const address of Object.keys(wantRecords)) {
-            const one = wantRecords[address];
-            if (one.putOff === true || WantsLeft.isLeft(wantsLeft, address, one))
+            if (everyAsked(address)[0].putOff)
                 by[address] = true;
         }
         return by;
@@ -6505,6 +6521,10 @@ Singleton {
     // the day).
     readonly property real began: Date.now()
     property var told: ({})
+    // The newest raising heard of each want, so an ask that comes up from
+    // beneath one heard before it rings for nothing (SessionLines'
+    // wantBeneath).
+    property var raisings: ({})
     // The newest want the bell rang for, by its key, while it stands and
     // Joel hasn't gone to its window.
     property string rung: ""
@@ -6614,8 +6634,15 @@ Singleton {
                 if (told[known])
                     continue;
                 told[known] = true;
+                const beneath = SessionLines.wantBeneath(raisings, session.address, thing);
+                raisings = SessionLines.wantHeard(raisings, session.address, thing);
                 if (Date.parse(thing.since ?? "") < began)
                     continue;
+                if (beneath) {
+                    console.info(SessionLines.wantBellUnrung(session.address, thing.wants,
+                        wordsShown, "beneath"));
+                    continue;
+                }
                 // He's looking at it: in its own window, or in a portal that
                 // shows its cell, which a session of a room has no other way
                 // to be looked at here (Joel, 2026-12-10: "cloud machines and

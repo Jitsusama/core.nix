@@ -1,7 +1,9 @@
 .pragma library
 
 // The asks Joel put off with Not Now, as Sessions.qml keeps them through
-// the shell's restarts: one for each session, by its address in capitals.
+// the shell's restarts, by their session's address in capitals: one
+// there as itself, and where he put off more than one thing a session
+// asks, a list of them, the last put off last.
 // Each says the name of the ask he put off, as the agents daemon names one
 // (who asks, and its own id or its kind and when it began: its `known`),
 // its kind, when he put it off, and whether he has been to that session
@@ -40,10 +42,22 @@
 // shell from before this reads none of the new shape, so a switch back
 // shows each ask put off again, and its next put-off writes the file
 // without them.
+//
+// Each thing a session asks is put off by itself (the daemon serves what
+// stands beside the first, `also`): held one to a session, putting off
+// a look laid beside a question let the question go, and a second ask of
+// the kind put off read as the one put off while that one still stood
+// there under its own name. So a kind stands for the ask put off only
+// while nothing its session asks bears the name he put off: with that
+// one standing, it is the one, and whatever else is asked is another.
 
 // How many are remembered at most, the newest kept, so the file they are
 // kept in never grows without end as sessions come and go.
 const KEPT = 500;
+// And how many of one session's, the newest kept: more things than a
+// session asks him at once, so none he put off is forgotten while it
+// stands.
+const KEPT_EACH = 8;
 
 // How long after he put an ask off one of its kind raised anew is still
 // that ask, in milliseconds: twelve hours, judged by when the ask was
@@ -90,6 +104,23 @@ function entryOf(kept) {
     return isMark(kept.mark) ? Object.assign(entry, { mark: kept.mark }) : entry;
 }
 
+// Those kept for one session, read: one, a list of them, or none.
+function entriesOf(kept) {
+    return (Array.isArray(kept) ? kept : [kept]).map(entryOf).filter(entry => entry !== null);
+}
+
+// Those as they're kept: one as itself, as it always was, so a shell
+// from before lists read it still, and more as a list.
+function keptAs(entries) {
+    return entries.length === 1 ? entries[0] : entries;
+}
+
+// Each thing the daemon's want record for a session says it asks him,
+// none where it serves no record.
+function askedBy(record) {
+    return record === undefined || record === null ? [] : everyAsked(record);
+}
+
 // Whether `ask` offers answers and is marked otherwise than the one put
 // off was: a new ask, whatever its kind.
 function another(entry, ask) {
@@ -111,9 +142,23 @@ function same(entry, ask) {
         && Date.parse(String(ask?.since ?? "")) < entry.at + OUT_FOR && !another(entry, ask);
 }
 
-// Whether Joel put off the ask the session at `address` stands on.
-function isLeft(was, address, ask) {
-    return same(entryOf(was?.[String(address).toUpperCase()]), ask);
+// The same, among everything its session asks now (`all`): with the one
+// he put off standing there under its own name, only that one is it.
+function sameAmong(entry, ask, all) {
+    if (!same(entry, ask)) {
+        return false;
+    }
+    return entry.known === String(ask.known)
+        || !all.some(one => String(one?.known ?? "") === entry.known);
+}
+
+// Whether Joel put off `ask`, a thing the session at `address` asks him;
+// `record` is the daemon's want record of that session, for what else it
+// asks, where the caller has it.
+function isLeft(was, address, ask, record) {
+    const all = askedBy(record);
+    return entriesOf(was?.[String(address).toUpperCase()])
+        .some(entry => sameAmong(entry, ask, all));
 }
 
 // Each thing a session asks him, as the daemon's want record says them:
@@ -132,7 +177,7 @@ function everyAsked(record) {
 // ask he put off there.
 function parted(record, was, off) {
     return everyAsked(record).filter(one => one?.rings === true
-        && isLeft(was, record?.address, one) === off);
+        && isLeft(was, record?.address, one, record) === off);
 }
 
 // What a session asks him that rings: each thing by itself, never the
@@ -151,7 +196,8 @@ function hushed(record, was) {
 }
 
 // The asks put off with one more, put off at `at`, in milliseconds, the
-// last put off kept last; one with no name leaves them as they were.
+// last put off kept last, beside what else he put off of its session's;
+// one with no name leaves them as they were.
 function left(was, address, ask, at) {
     const known = String(ask?.known ?? "");
     const where = String(address).toUpperCase();
@@ -163,49 +209,68 @@ function left(was, address, ask, at) {
     for (const each of others.slice(-KEPT)) {
         next[each] = was[each];
     }
-    next[where] = { known, kind: String(ask?.wants ?? ""), visited: false, at,
-        mark: markOf(ask) };
+    const beside = entriesOf(was?.[where]).filter(entry => entry.known !== known);
+    next[where] = keptAs(beside.slice(1 - KEPT_EACH).concat([{ known,
+        kind: String(ask?.wants ?? ""), visited: false, at, mark: markOf(ask) }]));
     return next;
 }
 
 // Those that still stand, given the daemon's want records by address: one
-// whose session now asks something else is let go; one whose session says
+// that nothing its session now asks is, is let go; one whose session says
 // no want now is kept, since one starting again says its ask as it was.
+// Any thing asked that is it by name or by kind keeps it: where its
+// name stands there the name keeps it, so what else is asked needn't
+// be weighed as it is for which ask is the one put off (sameAmong).
 function standing(was, records) {
     const next = {};
     for (const at of Object.keys(was ?? {})) {
         const now = records?.[at];
-        if (now === undefined || same(entryOf(was[at]), now)) {
+        const all = askedBy(now);
+        const entries = entriesOf(was[at]);
+        const stand = entries.filter(entry => now === undefined
+            || all.some(one => same(entry, one)));
+        if (stand.length === entries.length && stand.length > 0) {
             next[at] = was[at];
+        } else if (stand.length > 0) {
+            next[at] = keptAs(stand);
         }
     }
     return next;
 }
 
-// The same once Joel has been to the session at `address`, `ask` what it
-// stands on then, if anything: the one put off is from then that name
-// alone, so what stands stays out and the next it raises needs him.
-// Where he was there until `at`, in milliseconds, an ask begun after is
-// none he saw, and the name he put off is kept. One been to already, or
-// a session with none put off, changes nothing, and `was` itself is given
-// back.
-function visited(was, address, ask, at) {
+// The same once Joel has been to the session at `address`, `record` what
+// the daemon says it asks then, if anything: each one put off is from
+// then the name of what stands for it alone, so what stands stays out
+// and the next it raises needs him. Where he was there until `at`, in
+// milliseconds, an ask begun after is none he saw, and the name he put
+// off is kept. One been to already, or a session with none put off,
+// changes nothing, and `was` itself is given back.
+function visited(was, address, record, at) {
     const where = String(address).toUpperCase();
-    const entry = entryOf(was?.[where]);
-    if (entry === null || entry.visited) {
+    const entries = entriesOf(was?.[where]);
+    if (entries.every(entry => entry.visited)) {
         return was ?? {};
     }
-    const seen = same(entry, ask) && !(Date.parse(String(ask?.since ?? "")) > at);
+    const all = askedBy(record);
+    const been = entry => {
+        if (entry.visited) {
+            return entry;
+        }
+        const stood = all.find(one => sameAmong(entry, one, all)
+            && !(Date.parse(String(one?.since ?? "")) > at));
+        const known = stood === undefined ? entry.known : String(stood.known);
+        return { known, kind: entry.kind, visited: true, at: entry.at };
+    };
     const next = Object.assign({}, was);
-    const known = seen ? String(ask.known) : entry.known;
-    next[where] = { known, kind: entry.kind, visited: true, at: entry.at };
+    next[where] = keptAs(entries.map(been));
     return next;
 }
 
-// The addresses whose ask is put off and whose session he hasn't been to
+// The addresses with an ask put off whose session he hasn't been to
 // since, for what watches where he goes to ask of those alone.
 function unvisited(was) {
-    return Object.keys(was ?? {}).filter(at => entryOf(was[at])?.visited === false);
+    return Object.keys(was ?? {})
+        .filter(at => entriesOf(was[at]).some(entry => !entry.visited));
 }
 
 // What to ask the agents daemon now. It holds an ask put off for an hour
@@ -222,30 +287,30 @@ function unvisited(was) {
 // place that says what is so.
 //
 // `was` the asks he put off; `records` the daemon's want records by
-// address; `asked` the names asked for and not yet said put off, by
-// address. Gives `ask`, each { address, known } to ask not-now of, and
-// `asked` as it stands after: one the daemon says is put off, or whose
-// session asks something else or nothing, is forgotten, so its next
+// address; `renewed` the names asked for and not yet said put off, each
+// with its session's address. Gives `ask`, each { address, known } to
+// ask not-now of, and `asked` as it stands after: one the daemon says is
+// put off, or that its session asks no longer, is forgotten, so its next
 // letting go is asked of anew, and one the daemon refuses is asked once.
-function again(was, records, asked) {
+function again(was, records, renewed) {
     const next = {};
     const ask = [];
     for (const address of Object.keys(was ?? {})) {
-        const entry = entryOf(was[address]);
-        const known = entry === null || entry.visited ? "" : entry.known;
-        const one = records?.[address];
-        const stands = one !== undefined && known !== "" && String(one.known ?? "") === known;
-        if (stands && one.putOff !== true) {
-            next[address] = known;
-            if (asked?.[address] !== known) {
-                ask.push({ address, known });
+        const all = askedBy(records?.[address]);
+        for (const entry of entriesOf(was[address]).filter(each => !each.visited)) {
+            const one = all.find(each => String(each?.known ?? "") === entry.known);
+            if (one !== undefined && one.putOff !== true) {
+                next[entry.known] = address;
+                if (renewed?.[entry.known] !== address) {
+                    ask.push({ address, known: entry.known });
+                }
             }
         }
     }
     return { ask, asked: next };
 }
 
-// The names asked for without the one of `address` where it is `known`:
+// The names asked for without `known` where it is of `address`:
 // an ask the daemon wasn't there to hear, as it isn't while it starts
 // again at each switch, was asked of nothing, so it is held as asked no
 // longer and is asked again once the daemon next says anything. Held as
@@ -255,9 +320,9 @@ function again(was, records, asked) {
 function unheard(asked, address, known) {
     const upper = String(address ?? "").toUpperCase();
     const next = {};
-    for (const at of Object.keys(asked ?? {})) {
-        if (at !== upper || asked[at] !== String(known ?? "")) {
-            next[at] = asked[at];
+    for (const name of Object.keys(asked ?? {})) {
+        if (name !== String(known ?? "") || asked[name] !== upper) {
+            next[name] = asked[name];
         }
     }
     return next;
@@ -276,9 +341,9 @@ function read(text) {
     const held = parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)
         ? parsed : {};
     for (const at of Object.keys(held)) {
-        const entry = entryOf(held[at]);
-        if (entry !== null && at !== "__proto__") {
-            next[at] = typeof held[at] === "string" ? held[at] : entry;
+        const entries = entriesOf(held[at]);
+        if (entries.length > 0 && at !== "__proto__") {
+            next[at] = typeof held[at] === "string" ? held[at] : keptAs(entries);
         }
     }
     return next;

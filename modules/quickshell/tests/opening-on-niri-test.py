@@ -1101,6 +1101,35 @@ def test_a_chord_over_what_a_failed_command_said_opens_its_place_afresh(shell: S
     )
 
 
+@pytest.mark.parametrize("door", ["ipc", "socket"])
+def test_a_place_told_open_over_a_viewers_launcher_still_stands_told(
+    shell: Shell, door: str
+) -> None:
+    """A place told open from outside over a viewer's launcher still stands told as it opens.
+
+    The launcher's socket and its IPC are any process of the account's to write, so each marks
+    the place it opens as told, and Passwords reads the mark to list as nobody, so his
+    manager never asks him for what another process opened. The viewer's launcher shuts
+    before the place opens, and the shut forgot the mark the door had set just before it: the
+    place opened as if a chord of his own had asked (a council, 2026-12-12). Each door is
+    run, the socket as a chord's launcher-say writes it.
+    """
+    failed_on_a_viewers_line(shell)
+    if door == "ipc":
+        shell.as_account(shell.ipc("collection", "emoji"))
+    else:
+        told("collection emoji")
+    shell.launcher_until(lambda shown: shown["open"] and shown["held"])
+    stepped = shell.showing()
+    assert str(stepped["held"][:1]).lower() == "['emoji']", (
+        f"the {door} opened in {stepped['held']}"
+    )
+    assert stepped["toldInto"] == "emoji", (
+        f"a place told open by the {door} over a viewer's launcher stood as told "
+        f"{stepped['toldInto']!r}, so it opened as his own"
+    )
+
+
 def test_help_on_a_viewers_line_opens_shortcuts_with_its_sources_following(shell: Shell) -> None:
     """`:help` on a viewer's line opens Shortcuts, and the sources follow that opening.
 
