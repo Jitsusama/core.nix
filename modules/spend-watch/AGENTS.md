@@ -355,7 +355,13 @@ feed speaks.
   keeps those sums in memory and rereads only the hours `hour_moves` says
   moved since its last pass. The machine drops them from its cache within
   30 seconds, so every pass used to read them back off the disk: about 60 MB a pass
-  on 2026-11-24, 1.3 to 3.6 MB a second. Finding the
+  on 2026-11-24, 1.3 to 3.6 MB a second. A name those sums and a pass's
+  pieces bear (a session, a model, a quest, a budget) is held once by
+  whichever keeps it and pointed at (`src/name.rs`), and a window's turns
+  are laid out once: with each row holding text of its own, and the turns
+  held twice while they were labelled, a test's process on a Mac stood at
+  372 MB after one pass over 263,634 hour rows and 618 MB after three on
+  2026-12-12, where it now stands at 210 MB and 248 MB. Finding the
   logs is the other cost: on 2026-11-22 the reviewers' pattern read 36,295
   folders for 1,283 logs, 42 seconds a walk on a busy disk and about 4 MB
   a second all day, almost all of it councils finished weeks before. So a
