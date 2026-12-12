@@ -6043,12 +6043,14 @@ onLinux {
           # The store file, built as the machine's own: the budget with no
           # key is written with none.
           holding = "${machine.pkgs.writeText "mycelium-lend.json" (builtins.toJSON lending)}";
-          # The lender's main file with the seven its code left for
-          # at 4e38c2d1, mycelium's 1628th main (`refactor(lend):
-          # take a lend's answering out`), read as one in this order,
-          # as the link's files are below: a run is held whole
-          # wherever of the eight it stands, and a count is of all
-          # eight. Which of them a line stands in is not held, but
+          # The lender's main file with the ten its code left for:
+          # seven at 4e38c2d1, mycelium's 1628th main (`refactor(lend):
+          # take a lend's answering out`), and three more, what a
+          # lender is handed and holds of it, by its 1682nd. They are
+          # read as one in this order, as the link's files are below:
+          # a run is held whole wherever of the eleven it stands, and
+          # a count is of all eleven. Which of them a line stands in
+          # is not held, but
           # for the lines that mount each and bring its names to the
           # main file, read whole in `besides`, and for `pub(super)`,
           # which the main file alone (`mainAlone`) says nowhere.
@@ -6057,11 +6059,14 @@ onLinux {
             "answering.rs"
             "cuts.rs"
             "day.rs"
+            "handed.rs"
+            "held.rs"
+            "past.rs"
             "refusal.rs"
             "relay.rs"
             "written.rs"
           ];
-          mainFile = "mod.rs with the seven files its code left for";
+          mainFile = "mod.rs with the ten files its code left for";
           source = lib.concatMapStringsSep "\n" (
             file: builtins.readFile "${self.inputs.mycelium}/src/lend/lender/${file}"
           ) ([ "mod.rs" ] ++ lenderMoved);
@@ -6169,17 +6174,16 @@ onLinux {
           # it has no file. Both functions are read whole, each from its
           # first line to its last, so neither takes another file nor
           # falls back on another lend. What `handed_written` and `held`
-          # do for a lender with no file is not read. The run starts at
-          # the last line of the function above, so nothing stands
-          # between that function's end and the first of these.
+          # do for a lender with no file is not read. The run goes on
+          # to the line that closes the lender's `impl` in written.rs,
+          # so no third function stands after these two; that none
+          # stands before them there is not read, since the line that
+          # opens it is one of many alike.
           sourced = [
-            "        file.map(|file| Arc::new(Self::from_file(file, declarers.to_vec()).feeding(feeds)))"
-            "    }"
-            ""
             "    /// What may be lent, as the file says now. Why it isn't taken goes to"
             "    /// this machine's log alone, since the asker is another machine's"
             "    /// agent, and says where it doesn't parse but never what it found."
-            "    fn written(&self) -> Result<Written, Refusal> {"
+            "    pub(super) fn written(&self) -> Result<Written, Refusal> {"
             "        let Source::File(file, _) = &self.source else {"
             "            let Some(hands) = self.held() else {"
             "                return Err(refused_elsewhere("
@@ -6208,27 +6212,29 @@ onLinux {
             "    /// found, so it may be said beyond the log. Only a plain file is"
             "    /// read, so a pipe put in its place can't hold the node's health. A"
             "    /// lender handed its lend reads no file, and says so."
-            "    fn read(&self) -> Result<Written, String> {"
+            "    pub(super) fn read(&self) -> Result<Written, String> {"
             "        let Source::File(file, declarers) = &self.source else {"
             "            return Err(\"this machine lends what it is handed, and reads no file\".to_owned());"
             "        };"
             "        lend_of(file, declarers).map(|(_, written)| written)"
             "    }"
+            "}"
           ];
           # A machine the lender's cuts cut off is refused, and handed
           # nothing, before its lend is asked: the function both ask,
-          # read whole, standing under the two above with one empty line
-          # between. How a folder's cuts are read is not read.
+          # read whole and on to the line that closes the lender's
+          # `impl` in cuts.rs. How a folder's cuts are read is not read.
           cuts = [
             "    /// Why `machine` is cut off, as the cuts say now, where it is: cuts"
             "    /// that can't be read say so, and cut every machine off, since a"
             "    /// lend can't be told apart from one meant to have ended; why goes"
             "    /// to this machine's log."
-            "    fn cut_off_why(&self, machine: &str) -> Option<String> {"
+            "    pub(super) fn cut_off_why(&self, machine: &str) -> Option<String> {"
             "        std::iter::once(&self.folder)"
             "            .chain(&self.cut_beside)"
             "            .find_map(|folder| cut_off_in(folder, machine))"
             "    }"
+            "}"
           ];
           # The file those functions read is the one the lender was made
           # with: the one place a lender is made of a file holds it as it
@@ -6305,15 +6311,18 @@ onLinux {
             "    spend_watch_allows,"
             "};"
           ];
-          # The lender's type, from the struct above it to the field that
+          # The lender's type, from the enum above it to the field that
           # holds its source: no attribute stands over it, so none derives
           # a way to make one that names no source.
           typed = [
-            "struct HandedBy {"
-            "    /// Its name, for the log."
-            "    machine: String,"
-            "    /// Whether a link reaches it now."
-            "    reached: Box<dyn Fn() -> bool + Send + Sync>,"
+            "/// Where a lender reads what may be lent."
+            "enum Source {"
+            "    /// A sealed file, read again at every lend, and the accounts that"
+            "    /// may seal it."
+            "    File(PathBuf, Vec<u32>),"
+            "    /// What the machine that made this one handed it last, if it handed"
+            "    /// anything yet, which it hands again as it changes."
+            "    Handed(Mutex<Option<Held>>),"
             "}"
             ""
             "/// This machine's lend: what may be lent, and where it keeps its counts"
@@ -6323,7 +6332,8 @@ onLinux {
             "    source: Source,"
           ];
           parses =
-            runsIn mainFile lines (sourced ++ [ "" ] ++ cuts)
+            runsIn mainFile lines sourced
+            && runsIn mainFile lines cuts
             && runsIn mainFile lines made
             && runsIn mainFile lines handedMade
             && runsIn mainFile lines handedIn
@@ -7012,7 +7022,7 @@ onLinux {
             # none over it but another's: the main file's lines that
             # mount its files, bring names from them and hand names
             # out of the folder, one run read whole. So a file of the
-            # eight left unmounted, or mounted for a test or a target
+            # eleven left unmounted, or mounted for a test or a target
             # alone, its lines still read here, is a line astray; and
             # the lender's answers leave the folder by one line.
             && runsIn mainFile lines [
@@ -7022,11 +7032,14 @@ onLinux {
               "mod day;"
               "mod drain;"
               "pub mod feeds;"
+              "mod handed;"
               "mod health;"
+              "mod held;"
               "mod kept;"
               "mod looked;"
               "mod named;"
               "mod noted;"
+              "mod past;"
               "mod plain_file;"
               "mod refusal;"
               "mod relay;"
@@ -7041,23 +7054,22 @@ onLinux {
               "use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};"
               "use std::path::{Path, PathBuf};"
               "use std::sync::{Arc, Mutex, OnceLock};"
-              "use std::time::{Duration, Instant};"
+              "use std::time::Duration;"
               ""
               "use serde::Deserialize;"
               ""
               "use crate::lend::{Hands, Key};"
               ""
-              "use answering::spelt;"
-              "use cuts::{cut_off_in, cuts};"
-              "use day::{kept, kept_from_beside, within_its_day};"
+              "use cuts::cuts;"
+              "use day::Limits;"
               "use drain::Lends;"
-              "use named::{Vm, Whom};"
-              "use refusal::{"
-              "    LENDS_NOTHING_TO, LENT_BY_NONE, Refusal, faulted, name_only_said, refused, refused_elsewhere,"
-              "};"
+              "use handed::HandedBy;"
+              "use held::Held;"
+              "use named::Whom;"
+              "use refusal::{LENDS_NOTHING_TO, LENT_BY_NONE, Refusal, name_only_said, refused};"
               "use relay::{key, printed};"
-              "use spend::{Meter, spend_watch_allows, usd};"
-              "use written::{handed_written, lend_of, text_of, unparsed, unparsed_as};"
+              "use spend::{Meter, spend_watch_allows};"
+              "use written::{Written, lend_of, text_of, unparsed, unparsed_as};"
               ""
               "pub use answering::{answer_beside, answer_handed, answer_named};"
               "pub use cuts::{Cut, cut, uncut};"
@@ -8778,7 +8790,7 @@ onLinux {
           # comment over it, as the one above, so a third that does
           # is a call more than the lines counted below.
           answersBeside = [
-            "/// one part in [`BESIDE_PART`] of what it may make or spend."
+            "/// one part in [`super::BESIDE_PART`] of what it may make or spend."
             "#[must_use]"
             "pub fn answer_beside("
             "    lender: &Arc<Lender>,"
@@ -8853,14 +8865,15 @@ onLinux {
           # lend.nix's words and home.nix's assertion say is the one
           # these lines hold. Each clause says what it missed.
           says =
-            runsIn mainFile lines [ "use named::{Vm, Whom};" ]
+            runsIn mainFile lines [ "use named::Whom;" ]
+            && runsIn mainFile lines [ "use super::named::Vm;" ]
             && runsIn mainFile lines [ "use super::named::{Named, Whom};" ]
             && runsIn mainFile lines [
               "/// prefix or a name ([`Written::of`])."
               "#[derive(Debug)]"
-              "struct Written {"
+              "pub(super) struct Written {"
               "    /// The machines lent to."
-              "    vms: Vec<Vm>,"
+              "    pub(super) vms: Vec<Vm>,"
             ]
             && runsIn "named.rs" saying stated
             && runsIn "named.rs" saying asked
@@ -10347,9 +10360,9 @@ onLinux {
             && linkRuns [
               "pub(super) mod asked_back;"
               "pub(super) mod asking;"
-              "pub(super) mod builds;"
+              "mod builds;"
               "pub(super) mod carries;"
-              "pub(super) mod ends;"
+              "mod ends;"
               "pub(super) mod lends;"
               "pub(super) mod quests;"
               "pub(super) mod running;"
@@ -11062,15 +11075,17 @@ onLinux {
             # four names are plain words other code says, and a use
             # of one as a value is not read. `answering` is said
             # once more in a refusal's words and, since 376b1744 gave
-            # the answers a file of that name, in the three lines of
-            # the main file that mount it, bring a name from it and
-            # hand the three answers out of the folder, read whole in
-            # `besides`; and once in each of two beside, as a state's
-            # word. That line which hands the three out says each of
+            # the answers a file of that name, in the two lines of
+            # the main file that mount it and hand the three answers
+            # out of the folder, read whole in `besides`, and in the
+            # three by which handed.rs, held.rs and past.rs each bring
+            # `spelt` from it, as the main file did in one line before
+            # their code left it; and once in each of two beside, as a
+            # state's word. That line which hands the three out says each of
             # them once more.
             {
               name = "answering";
-              main = 9;
+              main = 11;
               beside = {
                 "feeds.rs" = 1;
                 "health.rs" = 1;
