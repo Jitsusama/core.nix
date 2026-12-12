@@ -2,9 +2,10 @@
   {
     "at": 1797018657,
     "commit": "7e3143067ef85f27d7420da1d216f20406faa3f8",
-    "due": "2026-12-13",
+    "due": "2026-12-16",
+    "due_why": "Its owner since 12 Dec is G9XNTT, the session that keeps this list: the net listed it on 11 Dec under no cell's name and none has taken it. #9840, where the net met it, locks another repository's main and isn't read as its cause. The net's machine read its kept results on 12 Dec, 19:11 to 19:12 UTC: 35 runs since 9 Dec 00:00 UTC, one of them red, the run that listed it, at 7e3143067ef8 on 11 Dec 19:37 UTC, the listed subtest failing on 'AssertionError: the foregro', its words cut there in that read; ten at exit 0 in a row since, each with its log kept. Its cause is not read. It comes off once thirty net runs in a row after that red exit 0, twenty to go: at 1 in 35, thirty pass by luck about two times in five, so the count is no proof, and a second red before the thirty keeps it on until a cause is named here. The net keeps a log three days, so the keeper asks the net's machine for that run's failing lines before 14 Dec 19:37 UTC and writes them here. The due is three days on, when the keeper says the cause or the count. While it stands, a failure in this subtest alone blocks nothing, so nothing in a VM fails a change that keeps the foreground from waking on time while heavy work starts. Moved from 2026-12-13, the day the net gave it.",
     "owner_pr": 9840,
-    "owner_session": "orchestrator",
+    "owner_session": "G9XNTT",
     "reason": "failed, then passed, at 7e3143067ef8",
     "subtests": [
       "test_heavy_starts_at_once_come_in_as_there_is_room_and_the_foreground_wakes_on_time"
