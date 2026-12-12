@@ -165,6 +165,8 @@ pub use spares::Trees;
 pub(crate) mod standing;
 mod start_unread;
 use start_unread::start_taken;
+mod start_refused;
+use start_refused::{refused_as_admitted, stopped_for_an_agent, unbegun_as_admitted};
 mod starts;
 mod starts_of;
 mod stops;
@@ -2307,42 +2309,6 @@ fn before_its_wait(why: &str) -> &str {
 // kept as a guard, should a hold ever be asked within the relay.
 fn held_there_already(why: &str, machine: &str, named: &[String]) -> bool {
     held_here_already(relayed_why(why, machine).unwrap_or(why), machine, named)
-}
-
-/// Whether `why`, a refusal of an agent's start a relay was taken as
-/// ([`relayed_why`]), was raised as it was admitted, before anything
-/// began: the person's stop, whether it stands unknown, or the limits
-/// pacing agents. Of what another machine answered only a relay's is
-/// read so, as no other start answered past room is admitted as an
-/// agent's; this node's own refusal of a carry's start is read so as
-/// it is raised ([`CarryStarts::refused_unbegun`]).
-fn refused_as_admitted(why: &str) -> bool {
-    why.starts_with(starts::UNTOLD_FOR_AN_AGENT)
-        || why.ends_with(starts::STOPPED_FOR_AN_AGENT)
-        || why.ends_with(starts::PACED_FOR_AN_AGENT)
-}
-
-/// Counts `refused`, this node's own refusal of a start, among
-/// `starts`, those of a carry this node carries on, where there is
-/// one: refused here as it was admitted
-/// ([`refused_as_admitted`]), the start was placed nowhere and said
-/// to no machine, so it began nowhere ([`CarryStarts`]). Its caller
-/// hands it none for a start asked again under a name an earlier
-/// ask went out by ([`Shared::admitted`]).
-fn unbegun_as_admitted(starts: Option<&CarryStarts>, refused: &str) {
-    if let Some(starts) = starts
-        && refused_as_admitted(refused)
-    {
-        starts.refused_unbegun();
-    }
-}
-
-/// Whether `why`, this node's own refusal of an agent's start, was
-/// raised by the person's stop of agents' starts, or because whether
-/// it stands can't be told: the start is good again once the stop is
-/// let go, as one the limits pace is not known to be.
-fn stopped_for_an_agent(why: &str) -> bool {
-    why.starts_with(starts::UNTOLD_FOR_AN_AGENT) || why.ends_with(starts::STOPPED_FOR_AN_AGENT)
 }
 
 /// Whether `answered`, `machine`'s answer to a start past room naming
