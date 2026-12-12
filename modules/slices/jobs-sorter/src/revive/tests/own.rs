@@ -254,11 +254,11 @@ fn floored(service: &Path, loosely: bool) {
 fn a_short_answer_leaves_the_jobs_slices_cache_alone_whichever_way_it_is_asked_next() {
     // Whether the jobs slice is asked as a group first, and by its own
     // count after the floors over it move, or the other way round;
-    // and what the second ask's line says before why its cache is
-    // left alone.
+    // and what the first ask's line and the second's say before what
+    // became of its cache.
     let held =
         format!(", {HELD}, which leaves idle cache to be asked of the jobs slice by its own count");
-    for (as_a_group_first, led) in [(true, held.as_str()), (false, "")] {
+    for (as_a_group_first, began_so, led) in [(true, "", held.as_str()), (false, &held, "")] {
         let own = service("one-clock");
         loose(&own.0.join("jobs.slice"), 8 * WHOLE);
         // The kernel gives less of every ask for cache alone.
@@ -277,7 +277,17 @@ fn a_short_answer_leaves_the_jobs_slices_cache_alone_whichever_way_it_is_asked_n
             assert!(reviver.step(&laptop(23_044, 1), at), "asked {seconds} s in");
             reviver.said.last().unwrap().clone()
         };
-        ask(0, as_a_group_first);
+        let first = ask(0, as_a_group_first);
+        assert_eq!(
+            first,
+            format!(
+                "kswapd gave up reclaiming, 285 MiB short of its high marks{began_so}, and \
+                 the jobs slice gave back less than 570 MiB of idle cache in 0.0 s, so the \
+                 jobs slice gave back 570 MiB off cache and programs alike to bring it back."
+            ),
+            "the ask that got the short answer says it once, and nothing of a time alone \
+             that began at that very answer (as a group first: {as_a_group_first})"
+        );
         // The floors over the jobs slice have moved by each look
         // that follows, until its cache is asked for again.
         let second = ask(1, !as_a_group_first);
@@ -324,4 +334,45 @@ fn a_short_answer_leaves_the_jobs_slices_cache_alone_whichever_way_it_is_asked_n
              alone (as a group first: {as_a_group_first}): {last}"
         );
     }
+}
+
+#[test]
+fn idle_cache_from_a_group_and_from_the_jobs_slices_own_count_holds_the_plain_part_between_them() {
+    let own = service("held-between");
+    floors(&own.0, WHOLE, "0", &(WHOLE - 100 * MIB).to_string());
+    loose(&own.0.join("agents.slice"), 8 * WHOLE);
+    kept(&own.0.join("jobs.slice"), 100 * MIB);
+    let (mut reviver, heard) = asking(&own.0, &[], meets());
+    let began = Instant::now();
+    let at = |seconds| began + Duration::from_secs(seconds);
+    assert!(reviver.step(&short_by(90), at(0)), "asked at once");
+    assert!(!reviver.step(&laptop(461_199, 0), at(1)), "cleared: no ask");
+    assert!(
+        reviver.step(&short_by(90), at(4)),
+        "a give-up 3 s after the last came back is asked of at once"
+    );
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [
+            cache("agents.slice", 100 * MIB),
+            cache("jobs.slice", 80 * MIB),
+            cache("agents.slice", 100 * MIB),
+            cache("jobs.slice", 100 * MIB),
+        ],
+        "the gibibyte of a give-up come straight back is asked of idle cache, the group's \
+         above its floors and then the jobs slice's by its own count, and nothing comes \
+         off programs once the two have given what the shortfall is sized to"
+    );
+    assert_eq!(
+        reviver.said[2],
+        format!(
+            "kswapd gave up reclaiming again 3 s after it came back with agents.slice asked \
+             for 100 MiB and the jobs slice for 80 MiB in all, 90 MiB short of its high \
+             marks, {HELD}, so agents.slice gave back 100 MiB of idle cache above its floors \
+             and the jobs slice 100 MiB of idle cache by its own count to bring it back, \
+             and the jobs slice was asked for nothing off cache and programs alike, 180 MiB \
+             being what a shortfall of 90 MiB is sized to."
+        ),
+        "the line says what each gave of idle cache, and who was asked for nothing more"
+    );
 }
