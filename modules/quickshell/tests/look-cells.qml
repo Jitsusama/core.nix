@@ -434,6 +434,16 @@ QtObject {
                 .map(one => one.id), LookWants.unseen(both, heldTwo).addresses,
                 LookWants.unseen(both, {}) === both],
             [[other.id], ["F8BA0979", "OTHER001"], true]);
+        // One its session raised beside what it leads with (ForYouAsks.js's ledByLook) is a
+        // look the same and says so, and its session still asks what it leads with.
+        const ledRoom = Object.assign({}, raised("2026-11-08T14:00:00.000Z"),
+            { address: "LED00001", besides: true });
+        const withLed = LookWants.looks([room, ledRoom]);
+        expect("a look raised beside what its session leads with is a look, said so, and "
+            + "takes its session from among those asking no more than none would",
+            [withLed.reading.map(one => [one.cell, one.besides]), withLed.addresses,
+                LookWants.asking([room, ledRoom]).map(one => one.address)],
+            [[["F8BA0979", false], ["LED00001", true]], ["F8BA0979"], ["LED00001"]]);
         expect("a look is read as it's heard now, by its id, or as it was where it's heard no"
             + " longer",
             [LookWants.heardAs(LookWants.looks([far]), seen).unreached,

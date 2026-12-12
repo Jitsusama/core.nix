@@ -53,7 +53,39 @@ Singleton {
     // A session whose want is a look, as a cloud room's session raises one, counts as the look
     // it is, once, and not at all while it asks nothing back, as a look from a file
     // (launcher/LookWants.js); read here, since Now sets only the looks from files.
-    readonly property var wantLooks: LookWants.looks(Sessions.wanting)
+    // So does a look a session raised beside what it leads with, which rang for nothing and
+    // stood in no list: its session as led by that look (ForYouAsks.js's ledByLook), where
+    // the look reads as one and still stands, not put off. One that asks him something
+    // stands only while he can act on it from here; one that only shows him something is
+    // his to read though its machine is out of reach, as one a session leads with is
+    // (Sessions.qml's shownBeyondReach), so a link that drops takes it from no list.
+    readonly property var wantLooks: LookWants.looks(Sessions.wanting.concat(ledBeside))
+    readonly property var ledBeside: Sessions.running.concat(Sessions.parked).map(ledBy)
+        .filter(one => one !== null)
+    function ledBy(session) {
+        const led = ForYouAsks.ledByLook(session);
+        const look = led === null ? null : LookWants.look(led);
+        return look !== null && askedBeside(led, look.shows) !== undefined ? led : null;
+    }
+    // The thing the daemon serves for the look `led` is led by, among what its session asks
+    // that he hasn't put off: all of it where `shown`, else what he can act on from here.
+    function askedBeside(led, shown) {
+        const asked = shown ? Sessions.asksStanding[String(led.address).toUpperCase()] ?? []
+            : Sessions.standingHere(led);
+        return asked.find(one => ForYouAsks.sameAsk(led.presence.wants, one));
+    }
+    // The daemon's name for the ask the look `one` raised beside a first came in, which its
+    // Put It Off names: put off by its session's own name, the first went in its place.
+    function knownBeside(one) {
+        const led = ledBeside.find(each => each.address === one.want.address);
+        return String((led ? askedBeside(led, one.shows) : undefined)?.known ?? "");
+    }
+    // What a session asks him beside its first that has a row of its own: each thing but
+    // the look that stands among his looks so (ForYouAsks.js's beside).
+    function besideOf(session) {
+        return ForYouAsks.beside(Sessions.standingHere(session), session.presence,
+            ledBy(session)?.presence.wants ?? null);
+    }
     // Run as the notices' history is set while an opening listens, it says
     // what it took, so a stall keeping a line from notices names it
     // (Hearing.js's telling).
@@ -79,7 +111,6 @@ Singleton {
     // and For You's own row said nothing waits while a question of its own did.
     // Counted with the rest before what he took out is taken off, which counts them.
     readonly property int beside: Sessions.running.concat(Sessions.parked)
-        .reduce((sum, session) => sum + ForYouAsks.beside(Sessions.things(session),
-            session.presence).length, 0)
+        .reduce((sum, session) => sum + besideOf(session).length, 0)
     readonly property int count: Holding.count(holds, out, beside)
 }
