@@ -167,6 +167,15 @@ expect_said "CHUNKS_GIVEN_BACK_PACKED_OVER was \$'caf\\303\\251 8', not" \
 CHUNKS_GIVEN_BACK_PACKED_OVER="0123456789012345678901234567890123456789 and so on" give
 expect_said "OVER was '0123456789012345678901234567890123456789' and 10 bytes more, not" \
   "packing over a long value says its first 40 bytes and how many more there were"
+CHUNKS_GIVEN_BACK_PACKED_OVER="0123456789012345678901234567890123456789" give
+expect_said "OVER was '0123456789012345678901234567890123456789', not" \
+  "packing over a value of 40 bytes says it whole"
+CHUNKS_GIVEN_BACK_PACKED_OVER="01234567890123456789012345678901234567890" give
+expect_said "OVER was '0123456789012345678901234567890123456789' and 1 byte more, not" \
+  "packing over a value of 41 bytes says the one byte more"
+LC_ALL=$wide CHUNKS_GIVEN_BACK_PACKED_OVER="012345678901234567890123456789012345678$letter 8" give
+expect_said "OVER was \$'012345678901234567890123456789012345678\\303' and 3 bytes more, not" \
+  "packing over a long value is cut by the byte, inside a wide letter too"
 
 # One number named alone is refused beside the other's as it stands
 # unnamed, so the refusal says all four as it read them.
@@ -330,28 +339,71 @@ expect_said "under / was written 1.0 GiB during its steps" \
 expect_unsaid "a copy" "a night ended with a metadata step under way says no figure of the chunks"
 
 # A step the signal ends may write on until it dies: the night waits
-# for it, so what it wrote to its end is counted.
+# for it, so what it wrote to its end is counted. Under the real
+# timeout, which the script's signal passes through on a machine and
+# which is what the script waits for there.
 disk 950 50 "m10 lasts"
 metadata 48 22
 : >"$work/writes-on"
+: >"$work/real-timeout"
 give_ended
 expect "m10 " 143 "a night ended with a step that writes on as it dies ends by the signal"
 expect_said "under / was written 2.1 GiB during its steps" \
   "a night ended with a step that writes on as it dies counts what it wrote to its end"
 
+# The word of a night before is forgotten while the step is still
+# dying, since a unit killed in the wait for it does nothing more.
+disk 950 0 "0 0xmost"
+give
+KEPT=1 disk 950 50 "m10 lasts"
+metadata 48 22
+: >"$work/writes-on"
+echo forgotten >"$work/dies-slowly"
+give_ended
+expect_released "a night ended with a step slow to die forgets the earlier word before it dies"
+expect "m10 " 143 "a night ended with a step slow to die ends by the signal"
+expect_kept "" "a night ended with a step slow to die keeps no word of the night before"
+expect_said "under / was written 2.1 GiB during its steps" \
+  "a night ended with a step slow to die counts what it wrote to its end"
+
+# Signalled again as it waits, the night waits no longer and says
+# what was written by then, with the step still dying.
+disk 950 0 "0 0xmost"
+give
+KEPT=1 disk 950 50 "m10 lasts"
+metadata 48 22
+: >"$work/writes-on"
+echo hurried >"$work/dies-slowly"
+give_ended
+expect_released "a night signalled again as it waits for a step ends before the step dies"
+expect "m10 " 143 "a night signalled again as it waits for a step ends by the signal"
+expect_kept "" "a night signalled again as it waits for a step keeps no word of the night before"
+expect_said "under / was written 1.0 GiB during its steps" \
+  "a night signalled again as it waits for a step says what was written by then"
+
 # The mount's device is found however a hand names the mount, as
-# btrfs takes it: with a blank, a tab or a backslash in its name, which
-# the kernel writes in octal, by a folder under it, a slash after it or
+# btrfs takes it: with a blank, a tab, a line break or a backslash in
+# its name, which the kernel writes in octal, one before three digits
+# of the name's own too, by a folder under it, a slash after it or
 # a link to it, and under another mount, whose device isn't its own.
 # The table names each mount point resolved, as the kernel's does,
 # and its device's name in octal too. It holds a mount this one was
 # mounted over, the mounts around it after it, and one whose name
-# only starts as a folder's under it does.
+# only starts as a folder's under it does; the last name is tried
+# with the table in the kernel's own order as well, each mount after
+# the one it is mounted in.
 real=$(readlink -f "$work")
 mkdir -p "$work/mnt/a b/sub" "$work/mnt/a"$'\t'"b" "$work/mnt/a\\b"
+mkdir -p "$work/mnt/a"$'\n'"b" "$work/mnt/a\\040b"
 ln -s "a b" "$work/mnt/link"
 for named in "a b|a\\040b" "a b/sub|a\\040b" "a b/|a\\040b" "link|a\\040b" \
-  "a"$'\t'"b|a\\011b" "a\\b|a\\134b"; do
+  "a"$'\t'"b|a\\011b" "a\\b|a\\134b" "a"$'\n'"b|a\\012b" "a\\040b|a\\134040b" \
+  "a b/sub|a\\040b|kernel"; do
+  order=given
+  if [[ $named == *"|kernel" ]]; then
+    order=kernel
+    named=${named%|kernel}
+  fi
   disk 950 50 "m10 6" "m25 15"
   metadata 48 22
   ln -s ../dm-3 "$work/devices/mapper/my root"
@@ -361,10 +413,13 @@ for named in "a b|a\\040b" "a b/sub|a\\040b" "a b/|a\\040b" "link|a\\040b" \
     "33 29 8:2 / $real/mnt rw,relatime shared:3 - ext4 /dev/sda2 rw" \
     "45 41 8:2 / $real/mnt/${named#*|}/su rw shared:5 - ext4 /dev/sda2 rw" \
     >"$work/mounts"
+  if [ "$order" = kernel ]; then
+    sort -n -o "$work/mounts" "$work/mounts"
+  fi
   AT="$work/mnt/${named%|*}" give
-  expect "m10 m25 " 0 "a night on a mount named '${named%|*}' packs as any other"
+  expect "m10 m25 " 0 "a night on a mount named '${named%|*}' ($order) packs as any other"
   expect_said "was written 2.1 GiB during its steps" \
-    "a night on a mount named '${named%|*}' says what its own device was written"
+    "a night on a mount named '${named%|*}' ($order) says what its own device was written"
 done
 
 # A device whose sectors can't be read, named by no line, no device

@@ -242,6 +242,9 @@ misnamed() {
   fi
   if [ "${#value}" -gt 40 ]; then
     rest=" and $((${#value} - 40)) bytes more"
+    if [ "${#value}" -eq 41 ]; then
+      rest=" and 1 byte more"
+    fi
     value=${value:0:40}
   fi
   if [[ $value == *[![:print:]]* || $value == *"'"* || $value == *"\\"* ]]; then
@@ -283,12 +286,20 @@ fi
 # room does neither. A line opens with a priority only where standard
 # error is the journal's own stream, as JOURNAL_STREAM names it by
 # device and inode: a night run by hand from a unit's terminal inherits
-# the name and not the stream. A step under way is ended and waited
-# for before anything is said, so what the device was written is read
-# once the step writes no more: it may write on until it dies, and
-# timeout kills, a minute on, one that outlives the signal. All in
-# the trap's own words, since a function a trap names is taken by its
-# lint, shellcheck, for one never called.
+# the name and not the stream. A step under way is ended first, and
+# the word is kept or forgotten next: it hangs on nothing a dying
+# step changes, and it must outlast a script killed in the wait that
+# follows. A step of packing's is then waited for before anything is
+# said, so what the device was written is read once the step writes
+# no more: it may write on until it dies. Nothing here bounds that.
+# The signal is fatal to btrfs, so the step dies where the kernel
+# next looks whether to cancel its balance, and a unit being stopped
+# is killed once systemd's time to stop it is up, with nothing said.
+# A data step is not waited for, since no count is read around one.
+# A second signal ends the wait and nothing else: left to end bash,
+# it would end it part way through these words. All in the trap's
+# own words, since a function a trap names is taken by its lint
+# (shellcheck) for one never called.
 gib=$((1024 * 1024 * 1024))
 heard=""
 unseen=0
@@ -298,6 +309,7 @@ floor=""
 free=""
 ended=0
 lost=""
+short=0
 state=${CHUNKS_GIVEN_BACK_STATE:-}
 mounts=${CHUNKS_GIVEN_BACK_MOUNTS:-/proc/self/mountinfo}
 blocks=${CHUNKS_GIVEN_BACK_BLOCKS:-/sys/class/block}
@@ -315,12 +327,10 @@ stream=$(stat -Lc %d:%i "/proc/$$/fd/2" 2>/dev/null || true)
 if [ -n "$stream" ] && [ "$stream" = "${JOURNAL_STREAM:-}" ]; then
   priority="<3>"
 fi
-trap 'kill -TERM %% 2>/dev/null || true
-  wait 2>/dev/null || true
-  rm -f "$heard"
-  say_under || true
-  say_written || true
+trap 'trap : TERM INT HUP
+  kill -TERM %% 2>/dev/null || true
   if [ -n "$floor" ] && [ -n "$free" ] && [ "$free" -lt "$floor" ]; then
+    short=1
     if [ -n "$state" ]; then
       ended=$(date +%s) || ended=0
       [[ $ended =~ ^[0-9]+$ ]] || ended=0
@@ -333,15 +343,22 @@ trap 'kill -TERM %% 2>/dev/null || true
         lost="${priority}that couldn'\''t be kept in $state/short, so only these words hold it"
       fi
     fi
+  elif [ -n "$floor" ] && [ -n "$free" ] && [ -n "$state" ]; then
+    rm -f "$state/short" 2>/dev/null ||
+      lost="${priority}the word of an earlier night couldn'\''t be removed from $state/short"
+  fi
+  if [ "$stepping" -eq 1 ]; then
+    wait 2>/dev/null || true
+  fi
+  rm -f "$heard"
+  say_under || true
+  say_written || true
+  if [ "$short" -eq 1 ]; then
     echo "$priority$((free / gib)).$((free * 10 / gib % 10)) GiB was in no chunk" \
       "when the night last read it, under the $((floor / gib)).$((floor * 10 / gib % 10)) GiB" \
       "that can'\''t wait: the disk is short of room in no chunk" >&2 || true
-    [ -z "$lost" ] || echo "$lost" >&2 || true
-  elif [ -n "$floor" ] && [ -n "$free" ] && [ -n "$state" ]; then
-    rm -f "$state/short" 2>/dev/null ||
-      echo "${priority}the word of an earlier night couldn'\''t be removed from" \
-        "$state/short" >&2 || true
   fi
+  [ -z "$lost" ] || echo "$lost" >&2 || true
   if [ "$unseen" -eq 1 ]; then
     echo "$unseen_said" >&2 || true
     exit 1
@@ -373,7 +390,11 @@ say_under() {
 # mount is found as btrfs takes it: a link to it, a folder under it or
 # a slash after it resolved first, and the mount point the deepest one
 # that holds it, each read as the kernel writes it, with a blank, a
-# tab, a line break or a backslash as three octal digits. It reaches
+# tab, a line break or a backslash as three octal digits, read once:
+# a backslash a name holds is never taken for another's start. The
+# deepest is so by its name alone, so a mount hidden under a later
+# one on a shallower point would be taken for the one a path under
+# it resolves in; the unit names /, which only / holds. It reaches
 # awk in the environment, since a value awk is given by -v has its
 # backslashes read as escapes.
 read_written() {

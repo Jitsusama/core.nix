@@ -175,6 +175,21 @@ lasts() {
     echo "\$step" >>"$work/outlived"
     exit 0
   fi
+  # Where a case says so, the step is slow to die: signalled, it
+  # stays until the case lets it go, and notes itself as never let go
+  # where half a minute passes first, so a script that waits for a
+  # step it shouldn't fails its case and hangs nothing.
+  if [ -e "$work/dies-slowly" ]; then
+    asked=0
+    until [ -e "$work/let-die" ]; do
+      asked=\$((asked + 1))
+      if [ "\$asked" -gt 600 ]; then
+        echo "\$step" >>"$work/unreleased"
+        break
+      fi
+      "$real_sleep" 0.05
+    done
+  fi
   # Where a case says so, the step writes as much again once it is
   # signalled, a moment on, as one that ends the chunk it was moving
   # does, and only then is noted as ended.
@@ -452,9 +467,11 @@ disk() {
   rm -f "$work/overrun" "$work/misplaced" "$work/garbles" "$work/took"
   rm -f "$work/step-garbles" "$work/frees" "$work/came-again" "$work/goes-unread"
   rm -f "$work/step-breaks" "$work/writes-on"
+  rm -f "$work/dies-slowly" "$work/let-die" "$work/unreleased"
   rm -rf "$work/run" "$work/kept" "$work/tmp"
   mkdir -p "$work/run/1000" "$work/kept" "$work/tmp"
   echo 0 >"$work/stays"
+  echo / >"$work/at"
   : >"$work/ended"
   echo $(($1 * gib)) >"$work/size"
   echo $(($2 * gib)) >"$work/free"
@@ -545,7 +562,6 @@ system() {
 # The script as a machine's unit runs it, with the folder a step's
 # words are kept in a folder of the check's own, and another where a
 # temporary file falls on a machine's disk.
-echo / >"$work/at"
 as_given=(
   env CHUNKS_GIVEN_BACK_RUNTIME="$work/run" RUNTIME_DIRECTORY="$work/kept"
   CHUNKS_GIVEN_BACK_MOUNTS="$work/mounts" CHUNKS_GIVEN_BACK_BLOCKS="$work/blocks"
@@ -611,9 +627,14 @@ give() {
 # Runs the script by night as give does, and ends it by the signal a
 # unit stopped sends once its first step is under way, noting how it
 # ended. Both waits ask twenty times a second, a minute at most: the
-# step's start and its noted end each come in their own time.
+# step's start and its noted end each come in their own time. A step
+# slow to die is let go by what its case names: "left", once the
+# script has ended; "forgotten", once the word of the night before
+# is gone, with the script still there; and "hurried", once the
+# script has ended after that and a second signal, sent until it ends
+# since one before its wait ends none. Let go late, it is noted so.
 give_ended() {
-  local script status=0 asked=0
+  local script status=0 asked=0 slow="" running
   echo 03:00:00 >"$work/clock"
   echo 0 >"$work/shift"
   env -u JOURNAL_STREAM CHUNKS_GIVEN_BACK_STATE="$work/state" "${as_given[@]}" \
@@ -628,7 +649,37 @@ give_ended() {
     "$real_sleep" 0.05
   done
   kill -TERM "$script"
+  slow=$(cat "$work/dies-slowly" 2>/dev/null) || true
+  if [ "$slow" = forgotten ] || [ "$slow" = hurried ]; then
+    asked=0
+    until [ ! -e "$work/state/short" ]; do
+      asked=$((asked + 1))
+      if [ "$asked" -gt 600 ]; then
+        echo "the word stayed" >>"$work/unreleased"
+        break
+      fi
+      "$real_sleep" 0.05
+    done
+  fi
+  if [ "$slow" = hurried ]; then
+    asked=0
+    while :; do
+      running=$(jobs -pr)
+      if [ -z "$running" ]; then
+        break
+      fi
+      kill -TERM "$script" 2>/dev/null || true
+      asked=$((asked + 1))
+      if [ "$asked" -gt 600 ]; then
+        echo "the script stayed" >>"$work/unreleased"
+        break
+      fi
+      "$real_sleep" 0.05
+    done
+  fi
+  [ "$slow" != forgotten ] || : >"$work/let-die"
   wait "$script" || status=$?
+  : >"$work/let-die"
   asked=0
   until [ -s "$work/ended" ] || [ "$asked" -gt 1200 ]; do
     asked=$((asked + 1))
@@ -645,6 +696,17 @@ expect() {
   if [ "$steps" != "$1" ] || [ "$status" != "$2" ]; then
     echo "$3, but the steps run were '$steps' and it ended $status, not '$1' and $2"
     cat "$work/err"
+    exit 1
+  fi
+}
+
+# A step slow to die was let go by its case, in the case's time.
+expect_released() {
+  local late
+  if [ -e "$work/unreleased" ]; then
+    late=$(tr '\n' ' ' <"$work/unreleased")
+    echo "$1, but the step was let go late: $late"
+    cat "$work/out" "$work/err"
     exit 1
   fi
 }
