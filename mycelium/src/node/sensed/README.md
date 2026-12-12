@@ -1,0 +1,30 @@
+# The Tray: What Each Cell Is Told of What It Senses
+
+`mod.rs` holds the tray itself: what each change was last said to hold,
+each sense's record, the one count records are numbered by, and who may
+read a cell's records. Each module beside it keeps one part apart:
+
+- `found.rs`: a receptor's saying taken in. Each line of a unit some
+  sense or room is of is kept, and every sense that takes a move is
+  told.
+- `record.rs`: one sense's record, taken or refused, and what its cell
+  was last told of each unit beneath it.
+- `answer.rs`: what a reader is answered of a cell's records, and how
+  many of its own it was kept from.
+- `wait.rs`: an ask held open until a record of the cell's own moves.
+- `moved.rs`: what moved of a cell's records after a count, read by the
+  node to wake a parked cell.
+- `source.rs`: how each source is read, the node's own `changes` or
+  one the machine's table of senses says.
+- `rest.rs`: the one file what changes hold rests in.
+- `again.rs`: what rested of a node before, until its sense is said
+  again or has waited long enough.
+- `aside.rs`: records set aside while no cell holds their sense.
+- `rekeyed.rs`: records found under a key no sense stands at now.
+- `rooms.rs`: what a room is told of the units its own cells sense.
+- `lanes.rs`: the tray on a room, where a reader running as the lanes'
+  account says what it found, and every record is marked as their word.
+- `tied.rs`: the ties a find makes, from a receptor to each cell it
+  feeds.
+
+Its tests are `tests.rs`, and the cases in `tests/`.

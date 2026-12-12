@@ -57,11 +57,6 @@
       url = "github:Jitsusama/neovim.pi";
       flake = false;
     };
-    # The node that carries the harness mesh between a realm's machines.
-    mycelium = {
-      url = "github:Jitsusama/mycelium";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     # The ErgoDox's firmware: ZSA's QMK, the firmware24 branch its layout was
     # made for, and the two of its submodules a board with an AVR chip builds
     # with, at the commits that branch records for them. The three move
@@ -92,7 +87,6 @@
       disko,
       wallpapers,
       neovim-pi,
-      mycelium,
       spicetify-nix,
       qmk,
       lufa,
@@ -141,6 +135,12 @@
         x86_64-linux = stick;
         aarch64-linux = appleSiliconStick;
       };
+
+      # The node that carries the harness mesh between a realm's machines,
+      # as this repository holds it under mycelium/, in the shape a flake
+      # given as an input has: its folder, and its builds, which say no
+      # commit (mycelium/nix/outputs.nix says why).
+      mycelium = import ./mycelium/nix/outputs.nix { inherit nixpkgs; };
 
       # Every check by its name, with the file that gives it, of which the
       # checks are one output and their files, for changed-checks, another.
@@ -590,6 +590,23 @@
             makeBinaryWrapper ${pkgs.lib.getExe guide} $out/bin/guide --add-flags "host ${image} --install ${payload}"
           '';
 
+      # The mycelium this repository holds, for core's checks and for a
+      # repository built on core, in the shape a flake given as an input
+      # has: `"${core.lib.mycelium}/src/main.rs"` is a file of its source,
+      # `core.lib.mycelium.packages.${system}.default` its command.
+      lib.mycelium = mycelium;
+
+      # That mycelium as the build of this commit of core, for a machine
+      # to name for its nodes (`jitsusama.mycelium.nodeFrom`) from a core
+      # it pins for them alone: each command says the commit's time and
+      # name, which a take reads, and is the very build core's checks ran.
+      # Named from the core a machine builds on, its nodes would start
+      # again at every pin of core.
+      lib.myceliumNamed = mycelium.named {
+        revision = self.lastModified;
+        commit = self.rev or null;
+      };
+
       # How a repository built on core holds its Rust to clippy as core does:
       # `(core.lib.clippy pkgs).passes { name = ...; package = ...; }` is a
       # check that the package passes, with its lints and core's settings.
@@ -846,6 +863,9 @@
               GUIDE_VM_TESTS_QEMU = "${(import ./tests/vm/guide/canokeys.nix { inherit pkgs; }).qemu}";
             };
         });
+        # The crate's own shell (mycelium/nix/outputs.nix), which its
+        # gate asks cargo in: `nix develop .#mycelium`, from mycelium/.
+        mycelium = self.lib.mycelium.devShells.${pkgs.stdenv.hostPlatform.system};
       });
 
       # The tools other machines run for a checkout: changed-checks, which

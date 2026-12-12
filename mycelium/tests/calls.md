@@ -1,0 +1,47 @@
+# Calls the Sources Name
+
+Each call the code under `src` names in backticks, as `mycelium …` in
+what it says, has a row here by its shape: the words after `mycelium`,
+each filled word struck to `_` and every flag kept. Beside it stands
+the case that runs that call from where its words are said and reads it
+answered, or `unrun` and the keeper who owes that case.
+`each_call_a_source_names_is_run_by_a_case_or_owed_by_its_keeper`, in
+`sources/calls.rs`, holds this table to the sources: a call with no row, a
+row of a call no source names, a case no test declares, and a count of
+`unrun` rows other than the one pinned there, which only falls.
+
+| Shape | Run by | Note |
+| --- | --- | --- |
+| `--realm _ cells --all` | `every_cell_of_thirty_one_is_listed_by_its_address_where_all_are_asked` | |
+| `--realm _ holds kept` | `holds_kept_prints_a_line_for_each_session_the_node_keeps` | Said where its node can't read its boot's id, which no case lays. |
+| `--realm _ hyphae list` | `a_quest_that_is_no_id_is_refused_by_the_command_before_either_socket_is_asked` | Said by a node's socket, in that node's realm; run as a room's session told a worker socket, which a stand-in answers. |
+| `--realm _ networks --all` | `a_name_nothing_goes_by_names_the_call_that_lists_every_one_and_it_does` | Said with `--socket` and the socket after the realm where its asker named one other than the realm's own, and run so too, as `--realm _ cells --all` is by the same case. |
+| `--realm _ sensed --cell _` | `a_read_of_what_a_cell_senses_is_answered_where_its_realm_is_named` | A hold told no realm, with no node's socket at its place, reads with neither form. |
+| `--realm _ sprout -- _` | `a_sprout_below_naming_its_words_alone_asks_the_worker_socket_once_for_a_lane_in_no_folder` | Said by the worker socket to a session below its own hold, which asks it as that case does. |
+| `--realm _ stays _` | `stays_asks_this_machines_node_to_lay_a_rooms_mark_and_lift_lifts_it` | Said by a room's mark, and by the room to an asker at its own socket, for the machine that made it. |
+| `--realm _ stays _ --lift` | `stays_asks_this_machines_node_to_lay_a_rooms_mark_and_lift_lifts_it` | As the row above. |
+| `act _ --on _` | `an_act_is_asked_by_name_of_the_node_and_ends_as_it_ended` | |
+| `attach _` | `a_join_of_a_hold_that_counts_nothing_is_counted_until_it_is_killed` | |
+| `attach _ --on _` | `a_join_tells_the_node_here_its_window_for_as_long_as_it_joins` | |
+| `balance --follow` | unrun DU4LUY | No case runs it. |
+| `carry _ --to _` | unrun VTE40Q | Said to the person's own login; its one case runs it from a room's session. |
+| `cells` | `cells_refused_the_realm_are_read_of_this_machine_alone` | |
+| `holds` | `a_rooms_seat_lists_the_hold_it_runs_in` | |
+| `holds _ end` | `a_seats_end_of_a_hold_asks_the_worker_socket_to_end_what_its_cell_sprouted_beside` | Run from a cell's seat; said to the person's login too. |
+| `holds self end` | `a_hold_told_a_worker_socket_asks_it_to_end_the_hold_it_runs_in_and_names_none` | Said to a cell told a worker socket; from one told none, `a_hold_told_no_worker_socket_ends_itself_by_its_node_as_the_hold_it_was_named` runs it. |
+| `hyphae list` | `a_quest_that_is_no_id_is_refused_by_the_command_before_either_socket_is_asked` | Said by the command; run as a room's session told a worker socket, which a stand-in answers. |
+| `machines` | `a_session_with_no_node_socket_reads_the_realm_through_its_worker_socket` | |
+| `node --guards _` | `a_node_started_to_guard_networks_says_them_at_its_socket_and_in_its_journal` | Said to whoever starts a node; the case starts one with the word three times and reads its networks answered. |
+| `node --take-key` | `a_node_given_its_flag_again_takes_mycelium_by_each_key_and_says_which` | |
+| `places` | unrun WT3NC4 | No case runs it. |
+| `sessions` | `a_session_with_no_node_socket_reads_the_realm_through_its_worker_socket` | |
+| `share _` | unrun G2E0EI | No case runs a plain share that lifts a person's stop. |
+| `share _ --to _ --wait` | `a_share_takes_the_writing_back_only_when_asked_by_name` | |
+| `share _ --to _ --wait --read` | `a_share_takes_the_writing_back_only_when_asked_by_name` | |
+| `share _ --to _ --wait --seat` | `a_share_seats_a_machine_and_says_the_gift_as_it_stands` | Its case runs it with `--within 1` beside. |
+| `sprout -- _` | `a_node_from_before_a_sprout_named_its_quest_is_asked_once_and_the_command_says_what_works` | Run as a room's session told a worker socket, which a stand-in from before the key answers. |
+| `ssh --acts` | `the_acts_are_listed_with_no_realm_said` | |
+| `ssh --from` | unrun 20JEF4 | No case runs it and reads it answered. |
+| `stands _` | `a_rooms_session_asks_the_worker_socket_it_was_told_by_the_same_line` | |
+| `starts resume` | unrun EBA482F1 | Its one case names a room; said, it names none. |
+| `unshare _ --from _` | `an_unshare_takes_a_quest_back_from_one_machine_or_stops_its_share` | |
