@@ -1,6 +1,6 @@
 //! What each group was asked for at one of the reviver's asks, or over
-//! a give-up, and the words a line says it in. `src/revive.rs` says
-//! what is counted and why.
+//! a give-up, and the words a line says it in, with the line of the
+//! groups never asked. `src/revive.rs` says what is counted and why.
 
 use super::asks::Gave;
 use super::mib;
@@ -13,6 +13,18 @@ pub(super) fn joined(parts: &[String], last: &str) -> String {
         [one] => one.clone(),
         [rest @ .., end] => format!("{} {last} {end}", rest.join(", ")),
     }
+}
+
+/// The line that says the groups named `never` are never asked for
+/// their idle cache, where any is.
+pub(super) fn unasked(never: &[String]) -> Option<String> {
+    (!never.is_empty()).then(|| {
+        format!(
+            "No idle cache is asked of {} when kswapd gives up: the sorter is told never to \
+             ask them, and their share is left to the kernel's own reclaim.",
+            joined(never, "or")
+        )
+    })
 }
 
 /// What each group was asked for, in bytes.

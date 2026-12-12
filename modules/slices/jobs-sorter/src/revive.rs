@@ -294,7 +294,7 @@ mod asks;
 mod each;
 mod floors;
 
-use asked::{Asked, joined};
+use asked::{Asked, unasked};
 pub use asks::Tell;
 use asks::{Gave, Held, Slice};
 use std::ffi::{c_int, c_long};
@@ -759,18 +759,6 @@ impl Reviver {
         gave_up.count(&self.slice.ask(ask, held, now, true, &why, &mut self.said));
         true
     }
-}
-
-/// The line that says the groups named `never` are never asked for
-/// their idle cache, where any is.
-fn unasked(never: &[String]) -> Option<String> {
-    (!never.is_empty()).then(|| {
-        format!(
-            "No idle cache is asked of {} when kswapd gives up: the sorter is told never to \
-             ask them, and their share is left to the kernel's own reclaim.",
-            joined(never, "or")
-        )
-    })
 }
 
 /// The reviver the sorter runs for the cgroup at `jobs`: one that asks
