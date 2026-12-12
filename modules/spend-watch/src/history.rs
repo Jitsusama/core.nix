@@ -30,14 +30,35 @@ const WAL_LIMIT: i64 = 32 * 1024 * 1024;
 const OTHERS_HOLD_SESSION: &str =
     "SELECT EXISTS (SELECT 1 FROM files WHERE session = ?1 AND path != ?2)";
 
-/// Says, in the transaction that forgets a log's turns, that they are out
-/// of the hours until the logs are read whole again, so no old turn is
-/// let go meanwhile and the floor can't rise past one of them (`aged`).
-fn owed(forget: &Connection) -> Result<(), String> {
+/// Keeps, in the transaction that forgets a session's turns and before
+/// they go, how far down they are owed back: the floor as it stands, or
+/// the session's oldest turn where that is older, as one that came back
+/// in under an earlier forgetting is. Its turns then come back in down
+/// to there as its log is read again, however far the floor has risen
+/// meanwhile (`aged`). A session owed already keeps what it was first
+/// owed down to.
+fn owed(forget: &Connection, session: &str) -> Result<(), String> {
+    let floor: Option<String> = forget
+        .query_row(
+            "SELECT value FROM meta WHERE key = ?1",
+            [crate::aged::FLOOR],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(sql)?;
+    let floor = floor.and_then(|floor| floor.parse::<f64>().ok());
+    let oldest: Option<f64> = forget
+        .query_row(
+            "SELECT MIN(at) FROM turns WHERE session = ?1",
+            [session],
+            |row| row.get(0),
+        )
+        .map_err(sql)?;
+    let down_to = floor.unwrap_or(0.0).min(oldest.unwrap_or(f64::INFINITY));
     forget
         .execute(
-            "INSERT OR REPLACE INTO meta VALUES (?1, '1')",
-            [crate::aged::OWED],
+            "INSERT OR IGNORE INTO meta VALUES (?1 || ?2, ?3)",
+            params![crate::aged::OWED, session, down_to.to_string()],
         )
         .map(|_| ())
         .map_err(sql)
@@ -1051,6 +1072,7 @@ impl History {
                 })
                 .map_err(sql)?;
             if !others {
+                owed(&forget, &session)?;
                 for table in ["turns", "refusals", "unresolved"] {
                     forget
                         .execute(
@@ -1059,7 +1081,6 @@ impl History {
                         )
                         .map_err(sql)?;
                 }
-                owed(&forget)?;
             }
         }
         forget
@@ -1105,7 +1126,6 @@ impl History {
                 )
                 .map_err(sql)?;
         }
-        owed(&forget)?;
         forget.commit().map_err(sql)
     }
 
