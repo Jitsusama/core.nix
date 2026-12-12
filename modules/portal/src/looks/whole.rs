@@ -130,14 +130,40 @@ impl Folders {
 /// What is said of a copy that took too long.
 const LATE: &str = "its copy took too long and was ended";
 
+/// What is said of a file `look-whole` wouldn't copy for either of
+/// the two reasons it ends alike for, where it said neither.
+const EITHER: &str = "it is past 5 MiB, or its bytes aren't the ones the look named";
+
+/// Which of the two reasons `look-whole` ends alike for it met, by
+/// what it `said` of the one beside how it ended: a file too big
+/// is his to do nothing about, and one of other bytes is either
+/// written again since its look was raised, whose session raises
+/// it anew, or not shared here yet, which comes by itself. He
+/// pressed `g x` on a look whose file had been written again
+/// (2026-12-12) and the line said both, so told him neither. No
+/// word of what it said reaches the line: it only chooses between
+/// words kept here, and where it said neither both are said, as
+/// before.
+fn unsummed(said: &[u8]) -> &'static str {
+    let said = String::from_utf8_lossy(said);
+    if said.contains("is past 5 MiB") {
+        "it is past 5 MiB, the most a look's file may be"
+    } else if said.contains("bytes aren't the ones") {
+        "its bytes here aren't the look's: written again since, or not shared yet"
+    } else {
+        EITHER
+    }
+}
+
 /// Why `look-whole` left a file uncopied, by how it ended (its
 /// help) or how `timeout` ended for it, in the words his
-/// launcher's journal says.
-fn uncopied(ended: Option<i32>) -> String {
+/// launcher's journal says, and `said` telling apart the two it
+/// ends alike for.
+fn uncopied(ended: Option<i32>, said: &[u8]) -> String {
     let why = match ended {
         Some(66) => "it isn't in the quest's folder here yet",
         Some(77) => "a part of its path is a link, or it is no plain file",
-        Some(65) => "it is past 5 MiB, or its bytes aren't the ones the look named",
+        Some(65) => unsummed(said),
         Some(1) => "its copy couldn't be written",
         Some(64) => "the copier was asked wrongly",
         Some(124) => LATE,
@@ -197,13 +223,14 @@ fn copied(
     copier
         .args([&whole.quest, &whole.path, &whole.sum])
         .arg(&copy);
-    let ended = match shell::answered(copier, within) {
-        Ok(said) => said.status.code(),
+    let said = match shell::answered(copier, within) {
+        Ok(said) => said,
         Err(Unanswered::Late) => return Err(LATE.to_owned()),
         Err(Unanswered::Unrun(why)) => return Err(format!("the copier couldn't be run: {why}")),
     };
+    let ended = said.status.code();
     if ended != Some(0) {
-        return Err(uncopied(ended));
+        return Err(uncopied(ended, &said.stderr));
     }
     let copy = copy.to_string_lossy().into_owned();
     let held = here::holds(&copy);
@@ -415,6 +442,26 @@ mod tests {
             (
                 "exit 65",
                 "it is past 5 MiB, or its bytes aren't the ones the look named",
+            ),
+            // Which of the two it was is told by what the copier
+            // said, in its own two lines, and by nothing else it
+            // says or however else it ends.
+            (
+                "echo 'look-whole: the file is past 5 MiB, the most a look' >&2; exit 65",
+                "it is past 5 MiB, the most a look's file may be",
+            ),
+            (
+                "printf 'look-whole: the file%s\\n  this same call works' \
+                 \"'s bytes aren't the ones its look named\" >&2; exit 65",
+                "its bytes here aren't the look's: written again since, or not shared yet",
+            ),
+            (
+                "echo 'look-whole: the copy is odd' >&2; exit 65",
+                "it is past 5 MiB, or its bytes aren't the ones the look named",
+            ),
+            (
+                "echo 'the file is past 5 MiB' >&2; exit 1",
+                "its copy couldn't be written",
             ),
             ("exit 1", "its copy couldn't be written"),
             ("exit 64", "the copier was asked wrongly"),
