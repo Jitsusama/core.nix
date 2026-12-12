@@ -11,7 +11,7 @@ use pineapple::pause::carry::{AGAIN_MS, Carrier, Gift, unreached};
 use pineapple::pause::{self, Plan};
 use serde_json::{Value, json};
 
-use super::super::carry::{gave, heard, keep};
+use super::super::carry::{gave, gave_in, heard, keep};
 use super::super::{Machine, asked_with, json, machine, plan, resumed, scratch};
 use super::every::{ALL, keeps_at};
 use super::{NAME, look, naming, runs_on};
@@ -547,8 +547,8 @@ fn a_machine_listed_in_a_realm_is_asked_later_in_that_realm() {
         ),
         (
             vec![
-                gave(ALL, "mac", Gift::Stop),
-                gave(ALL, "builder", Gift::Stop)
+                gave_in(ALL, "mac", "work", Gift::Stop),
+                gave_in(ALL, "builder", "personal", Gift::Stop)
             ],
             1,
             Some((&json!("personal"), &json!(true)))

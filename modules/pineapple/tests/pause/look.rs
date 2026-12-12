@@ -8,7 +8,7 @@ use std::os::unix::fs::symlink;
 use std::path::Path;
 
 use pineapple::pause::Plan;
-use pineapple::pause::carry::{AGAIN_MOST_MS, Carrier, Looking, WAITS};
+use pineapple::pause::carry::{AGAIN_MOST_MS, AGAIN_MS, Carrier, Looking, WAITS};
 use serde_json::{Value, json};
 
 use super::again::{C1, C2, asleep_an_hour, resumes_owed};
@@ -508,6 +508,55 @@ fn a_machine_let_go_unasked_at_a_resume_is_told_once_in_the_journal() {
         ),
         "a room no link carried the stop to is asked no resume of it, and the \
          journal says so once, the only word anywhere that it was let go"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machine_asked_in_a_realm_is_journalled_with_that_realm() {
+    let state = scratch("look-in-realm");
+    let realms = Plan {
+        machines: Vec::new(),
+        realms: vec!["work".to_owned(), "personal".to_owned()],
+        ..plan()
+    };
+    let mut here = machine();
+    let (mut looking, _) = Looking::kept(&state, 0);
+    keep(&state, C1, &heard("slack:C1:1.000000"));
+
+    let given = look_under(&realms, &mut looking, &state, 1_000, &mut here);
+    here.unreached = Some("--realm personal --need machine=builder");
+    resumed(&state, 2_000);
+    let failed = look_under(&realms, &mut looking, &state, 3_000, &mut here);
+    here.unreached = None;
+    fs::remove_file(state.join("stops").join(format!("{C1}.json"))).expect("kept no longer");
+    let ended = look_under(&realms, &mut looking, &state, 3_000 + AGAIN_MS, &mut here);
+
+    assert_eq!(
+        given,
+        [
+            format!("gave mac (in work) the stop {C1}"),
+            format!("gave builder (in personal) the stop {C1}")
+        ],
+        "each give says the realm its machine was asked in, a name being one \
+         realm's own"
+    );
+    assert!(
+        failed.len() == 2
+            && failed[0] == format!("gave mac (in work) the resume of {C1}")
+            && failed[1].starts_with(&format!(
+                "<4>couldn't give builder (in personal) the resume of {C1}, tried again"
+            )),
+        "and so does one that failed, so the same name failing in one realm isn't \
+         read as the machine that took it in the other: {failed:?}"
+    );
+    assert_eq!(
+        ended,
+        [
+            format!("gave mac (in work) the end of {C1}"),
+            format!("gave builder (in personal) the end of {C1}")
+        ],
+        "as does the end of a stop kept here no longer"
     );
     let _ = fs::remove_dir_all(&state);
 }

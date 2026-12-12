@@ -425,6 +425,7 @@ pub(super) fn unnoted(name: &str, gift: Gift, error: &io::Error) -> Carried {
     Carried {
         name: name.to_owned(),
         machine: String::new(),
+        realm: None,
         gift,
         failed: Some(format!(
             "couldn't note what was given under the state folder's {CARRIED}/, so it is \

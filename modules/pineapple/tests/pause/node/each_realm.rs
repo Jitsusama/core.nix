@@ -10,7 +10,7 @@ use pineapple::pause::carry::{AGAIN_MOST_MS, AGAIN_MS, Carrier, Gift, unreached}
 use pineapple::pause::{self, Plan};
 use serde_json::Value;
 
-use super::super::carry::gave;
+use super::super::carry::{gave, gave_in};
 use super::super::{Machine, asked_with, json, machine, plan, resumed, scratch};
 use super::every::ALL;
 use super::later::{holding, pressed, pressed_alone, record};
@@ -48,14 +48,14 @@ fn a_machine_that_holds_the_stop_in_one_realm_is_asked_in_its_other_past_the_hou
 
     let first = look(&mut carrier, &realms, &state, 1_000, &mut here);
 
-    let told: Vec<&str> = first
+    let told: Vec<(Option<&str>, &str)> = first
         .iter()
-        .filter_map(|one| one.failed.as_deref())
+        .filter_map(|one| Some((one.realm.as_deref(), one.failed.as_deref()?)))
         .collect();
     assert_eq!(
         (
             told.len(),
-            told[0].starts_with("in personal: couldn't stop there"),
+            told[0].0 == Some("personal") && told[0].1.starts_with("couldn't stop there"),
             unreached(&state, ALL),
             holding(&state).contains(&"builder".to_owned()),
         ),
@@ -116,7 +116,7 @@ fn a_machine_that_holds_the_stop_in_one_realm_is_asked_in_its_other_past_the_hou
             unreached(&state, ALL)
         ),
         (
-            vec![gave(ALL, "builder", Gift::Stop)],
+            vec![gave_in(ALL, "builder", "personal", Gift::Stop)],
             Some((true, true)),
             Vec::<String>::new()
         ),

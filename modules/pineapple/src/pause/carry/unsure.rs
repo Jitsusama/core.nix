@@ -12,7 +12,7 @@ use super::look::BROKE;
 /// What the journal is told, once, of the machine `one` asked the
 /// stop kept under `name` whose records left it unsure, once the
 /// machine had answered, that a resume undoes it, and `why`: the
-/// realm it was asked in, as a failed give says it, and, ahead of
+/// realm it was asked in, as a give says it, and, ahead of
 /// the machine's own words of how it failed, that it answered that
 /// it holds the stop or that the ask `failed`. An ask fares one way
 /// or the other (`Took::recorded`), and nothing else tells which
@@ -24,11 +24,6 @@ use super::look::BROKE;
 /// both records, so it asks no machine of the stop while they read
 /// so. What the carrier itself gives then is its own to tell.
 pub(super) fn told(name: &str, one: &Reached, failed: Option<&str>, why: &Unsure) -> String {
-    let realm = one
-        .realm
-        .as_deref()
-        .map(|realm| format!(" in {}", one_line(realm, " ")))
-        .unwrap_or_default();
     let (fared, how) = match failed {
         None => ("which it answered that it holds", String::new()),
         Some(said) => (
@@ -54,9 +49,9 @@ pub(super) fn told(name: &str, one: &Reached, failed: Option<&str>, why: &Unsure
         ),
     };
     format!(
-        "<4>asked {}{realm} the stop {}, {fared}, and couldn't note that: {unsure}, and the \
+        "<4>asked {} the stop {}, {fared}, and couldn't note that: {unsure}, and the \
          press's road asks no machine of the stop while that is so{how}",
-        one_line(&one.machine, " "),
+        one.named(),
         one_line(name, " ")
     )
 }
@@ -93,7 +88,7 @@ mod tests {
         for (failed, fared, how) in rows {
             assert_eq!(
                 told("stop\nall-1", &one, failed, &why),
-                format!("<4>asked room 1 in work 2 the stop stop all-1, {fared}, {unread}{how}"),
+                format!("<4>asked room 1 (in work 2) the stop stop all-1, {fared}, {unread}{how}"),
                 "the realm it was asked in and how the ask fared are told ahead of \
                  anything the machine said, and how it failed last, on the one line, \
                  with the record that went unread by its path and why, each made \
