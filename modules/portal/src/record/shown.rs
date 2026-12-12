@@ -774,6 +774,45 @@ mod tests {
     }
 
     #[test]
+    fn what_was_said_in_his_place_folds_with_what_it_follows_and_names_no_answer() {
+        let made = json!({"type": "toolCall", "name": "bash", "arguments": {"command": "make"}});
+        let call = json!({"type": "message", "id": "e5",
+            "message": {"role": "assistant", "content": [made]}});
+        let entries = [
+            typed("e1", "Run the gate"),
+            typed("e2", "[Automated message, no human input: one]"),
+            typed("e3", "[Automated message, no human input: two]"),
+            replied("e4", "I ran it."),
+            call,
+            typed("e6", "[Automated message, no human input: three]"),
+            replied("e7", "It passed."),
+            typed("e8", "Thanks"),
+            replied("e9", "Welcome."),
+        ];
+        let mut shown = Shown::default();
+        shown.to(Some(20));
+        let read = written(&mut shown, &page(&entries), &INKS);
+        // The window parts a screen by its rows' grounds: a heard
+        // line on the plain ground would read as an answer, and
+        // name the part of the page that is the answer after it.
+        let screen = crate::written::screen(&read);
+        let parts = crate::outline::of(&screen);
+        let said: Vec<(&str, usize)> = parts
+            .iter()
+            .map(|part| (part.says.as_str(), part.boxes.len()))
+            .collect();
+        let folded = [
+            ("+-- 6 lines: Run the gate", 2),
+            ("I ran it.", 0),
+            ("+-- 3 lines: bash make", 2),
+            ("It passed.", 0),
+            ("+-- 3 lines: Thanks", 1),
+            ("Welcome.", 0),
+        ];
+        assert_eq!(said, folded, "each part and the boxes it folds");
+    }
+
+    #[test]
     fn a_line_wider_than_the_terminal_is_rows_broken_at_its_words_inside_both_edges() {
         let entries = [
             typed("e1", "Run the whole gate now"),
