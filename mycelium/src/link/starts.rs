@@ -25,6 +25,7 @@ use crate::lend::{Lend, Lent};
 use crate::link::at_rest::AtRest;
 use crate::link::dial::{Dial, Ssh};
 use crate::placement::Need;
+use crate::run::fed::Pieces;
 use crate::share::exchange::Places;
 use crate::steer::Steer;
 use crate::take::{Kind, RESTARTING, Take, Taken};
@@ -238,8 +239,9 @@ pub(super) enum Asked {
     /// proved by its own health and passes on.
     Passed(Take),
     /// Run a command there, handing what it says to the sender as it
-    /// comes; answered once the run is asked of the other end.
-    Run(Run, mpsc::Sender<Ran>),
+    /// comes; answered once the run is asked of the other end. One
+    /// that is fed comes with its input, a piece at a time.
+    Run(Run, mpsc::Sender<Ran>, Option<Pieces>),
     /// Borrow a model call from that machine, handing each piece of its
     /// answer to the sender as it comes; answered once the lend is asked
     /// of the other end. Dropping the receiver lets the lend go.
@@ -1775,7 +1777,7 @@ impl Asks {
         let machine = machine.to_owned();
         tokio::spawn(async move {
             while let Some(Ask { asked, answer, .. }) = asked.recv().await {
-                let Asked::Run(run, _) = asked else {
+                let Asked::Run(run, ..) = asked else {
                     let _ = answer.send(Err("only a run is taken here".to_owned()));
                     continue;
                 };
@@ -2359,7 +2361,7 @@ mod tests {
         });
         match came {
             Asked::Start(start) => start.work,
-            Asked::Run(run, _) => run.work,
+            Asked::Run(run, ..) => run.work,
             _ => panic!("neither a start nor a run was asked"),
         }
     }

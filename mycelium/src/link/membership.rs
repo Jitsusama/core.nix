@@ -604,7 +604,7 @@ impl Membership for Realm {
             lends: true,
             parks: true,
             plain_runs: true,
-            feeds: false,
+            feeds: true,
             hands: true,
             patches: true,
             takes: true,
