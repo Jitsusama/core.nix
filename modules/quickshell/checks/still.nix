@@ -39,7 +39,9 @@
   # through a switch's restart; with him here from then where someone is;
   # as the last said where it said here; and with no stillness seen where
   # there was no line or a torn one
-  # (modules/quickshell/tests/still-starts-as-it-ended-on-niri.sh). The
+  # (modules/quickshell/tests/still-starts-as-it-ended-on-niri.sh). Each
+  # line is read once, as the shell says how its look ended, which it
+  # says only after writing the line. The
   # notices' own away is an hour off, as nobody types here but the check.
   a-shell-starts-still-where-the-last-ended-so-on-niri =
     let

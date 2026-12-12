@@ -41,30 +41,30 @@ started() {
   says "Configuration Loaded"
 }
 
-# Fails unless the line the shell wrote comes to match: `reads <pattern>
-# <of what start>`. The shell says a thing in its journal and writes its
-# line after (Still.qml's take), so as `says` returns the line may still
-# be the one the check laid for it, which no pattern here matches. Read
-# once, a start that had said the right thing failed at a gate where the
-# write came a moment later, the line it printed being the one it asked
-# for (2026-12-12). The line is given as long to say a thing as the shell
-# is, and looked at each tenth of a second, as `says` looks at the log.
+# Fails unless the line the shell wrote matches: `reads <pattern> <of what
+# start>`. It is read once, after `says`: the shell writes its line and
+# then says the thing in its journal (Still.qml's take), so a thing said
+# is a line written. The line there before a look ends is no line the
+# check laid but the shell's own, written as it started with the lock's
+# word and all, which the two starts with nobody marked would match: a
+# read that waited for a match passed on it there whatever the look
+# wrote after, and mended only the start with someone marked (a council,
+# 2026-12-12).
 reads() {
-  local tries
-  for tries in $(seq "$saying"); do
-    grep -qE "$1" "$line" 2> /dev/null && return 0
-    sleep 0.1
-  done
-  echo "quickshell-still doesn't say $1 for $2, in $((tries / 10)) s:" >&2
-  cat "$line" >&2 || true
-  cat "$said" >&2
-  exit 1
+  if ! grep -qE "$1" "$line"; then
+    echo "quickshell-still doesn't say $1 for $2:" >&2
+    cat "$line" >&2 || true
+    cat "$said" >&2
+    exit 1
+  fi
 }
 
 # Fails unless the shell last said the hour so: `hour <gone|not gone> <of what start>`.
+# A log with no word of the hour is said as that: unguarded, the grep that
+# found none ended the script there, with neither the sentence nor the log.
 hour() {
   local last
-  last=$(grep -F "still check: the hour is" "$said" | tail -n 1)
+  last=$(grep -F "still check: the hour is" "$said" | tail -n 1 || true)
   if [ "${last##*the hour is }" != "$1" ]; then
     echo "The shell last said '${last:-nothing of the hour}' rather than '$1' for $2:" >&2
     cat "$said" >&2
