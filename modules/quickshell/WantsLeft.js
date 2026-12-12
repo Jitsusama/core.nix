@@ -52,8 +52,10 @@
 // them (a later council that day). The daemon serves a sum of all an
 // ask says (`sum`, its wants/summed.rs), kept beside the marks, and
 // where the one put off and the one standing both say one it alone
-// tells them apart. One kept before sums were, or standing beside an
-// ask a daemon from before them serves, is held by its marks as it was.
+// tells them apart. One kept with none, as before sums were, is held
+// by its marks until its own name is served with one, which it takes
+// (summedBy); beside an ask served with none, as a want that says
+// nothing is, it is held by its marks as it was.
 //
 // One kept before marks were says none, and hides every ask of its kind
 // as it did, as does one he has been to, which is held to a name. One
@@ -201,7 +203,7 @@ function same(entry, ask) {
 
 // Whether `ask` is shown to be the one put off, where `same` may only
 // hold it to be: by its name, or by the daemon's sum of all each says.
-// One that says no sum, or stands for one kept before sums were, is
+// One that says no sum, or stands for one kept with none (summedBy), is
 // held by its kind or its marks alone: enough to keep the bell quiet,
 // since Agents' row says what is so, and too little to quiet that row
 // as well.
@@ -323,11 +325,14 @@ function standing(was, records) {
 // `all`, where it was kept with none and he hasn't been there since:
 // put off before the daemon served sums, the ask raised anew was only
 // held to be it, and Agents' row stood in alert with For You quiet (a
-// council, 2026-12-12). The name is the very ask he put off.
+// council, 2026-12-12). Not from one that weighs otherwise by the
+// marks kept: a name is kept through every ask of its kind where a
+// harness counts no raising, and that ask's sum quieted it after.
 function summedBy(entry, all) {
     const stood = entry.visited || isSum(entry.sum) ? undefined
         : all.find(one => String(one?.known ?? "") === entry.known);
-    return isSum(stood?.sum) ? Object.assign({}, entry, { sum: stood.sum }) : entry;
+    return isSum(stood?.sum) && !another(entry, stood)
+        ? Object.assign({}, entry, { sum: stood.sum }) : entry;
 }
 
 // The same once Joel has been to the session at `address`, `record` what
