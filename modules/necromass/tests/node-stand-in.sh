@@ -1,0 +1,52 @@
+#!/bin/sh
+# Stands in for the node's command in gather-test.py: it answers `machines`
+# and `sessions` with the files the test wrote under $STAND_IN, and runs
+# what `run --need machine=<name> --` is given as that machine's login, in
+# the folder the test made for it, $STAND_IN/far/<name>, or ends 75 where
+# the test made none, as the node does for a machine out of reach. A run
+# whose command is past the 8,192 bytes the node carries is refused in the
+# node's words, as its worker socket refuses one asked from a hold. Each
+# other run is written to $STAND_IN/ran, so a test can see what was asked
+# of whom, and the script it was sent to $STAND_IN/sent.
+# Where the test left `<what>.says` in a machine's folder, that is answered
+# in place of running anything: what a machine that isn't to be trusted says.
+# Where it left `complaint` there, the run fails saying that, as a run does
+# whose last words were the machine's.
+set -eu
+: "${STAND_IN:?the test says where its realm is}"
+
+case "$1" in
+  machines | sessions)
+    cat "$STAND_IN/$1.json"
+    ;;
+  run)
+    machine="${3#machine=}"
+    # Past `run --need machine=<name> --` and `sh -c <script> far`.
+    shift 4
+    asked="$5"
+    command="$*"
+    if [ "${#command}" -gt 8192 ]; then
+      most="a run's command may be 8192 bytes at most, its words joined by spaces"
+      echo "mycelium: $most, so nothing was asked" >&2
+      exit 255
+    fi
+    echo "$machine $asked" >> "$STAND_IN/ran"
+    printf '%s' "$3" > "$STAND_IN/sent"
+    if [ ! -d "$STAND_IN/far/$machine" ]; then
+      echo "mycelium: no machine $machine is in reach" >&2
+      exit 75
+    fi
+    if [ -e "$STAND_IN/far/$machine/complaint" ]; then
+      cat "$STAND_IN/far/$machine/complaint" >&2
+      exit 75
+    fi
+    if [ -e "$STAND_IN/far/$machine/$asked.says" ]; then
+      cat "$STAND_IN/far/$machine/$asked.says"
+      exit 0
+    fi
+    HOME="$STAND_IN/far/$machine" XDG_STATE_HOME='' exec "$@"
+    ;;
+  *)
+    exit 64
+    ;;
+esac

@@ -315,7 +315,13 @@
 # own mount table and its count of a block device's sectors show the
 # nightly balance's unit finding the device under its mount and saying
 # what the night wrote there, which every check beside it handed the
-# script as stand-ins.
+# script as stand-ins,
+# and suppressions raised by 2 on 12 December to the 566 counted, for the
+# necromass gatherer running the two programs its unit names to it, the
+# node's command and necromass, by their store paths and with words it
+# wrote or checked: the lint is against running what was typed, which no
+# program that runs another passes, said once where a run is waited out
+# and once where its answer is read as it comes.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -331,12 +337,12 @@
 {
   held = {
     duplicated-lines = 10682;
-    suppressions = 564;
+    suppressions = 566;
     vm-test-lines = 48580;
   };
   setOn = {
     duplicated-lines = "2026-12-12";
-    suppressions = "2026-11-30";
+    suppressions = "2026-12-12";
     vm-test-lines = "2026-12-12";
   };
 }
