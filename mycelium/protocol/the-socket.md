@@ -92,7 +92,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Joined": {"on", "held"?, "host"?, "conversation"?, "window"}}` | `"Joined"`, then held open while the join runs, from the person's own login |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "starts_of", "entries"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "starts_of", "entries", "feeds"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -459,6 +459,28 @@ the run go. The node keeps eight pieces waiting to go on, and lets
 go the run of a link that writes one more while it does, too; its
 asker hears that the run was let go before it ended, as the asker
 of a run still going hears once the connection ends. A link says
+`feeds` as it connects too, since one older can't read a run's
+input, and to one that doesn't the node answers a run that is fed
+itself, which its asker reads as `the link <machine> dialled to
+<here> was made by a build older than --input, so nothing was started
+and none of its input was sent: no call of mycelium's feeds a run on
+<machine> until that link is made again by a newer build:` and who
+to tell. To one that does, the node hands a fed run as any other,
+its `"fed"` as it came, and its input after it: the link writes
+`{"fed": ask}` each time it takes one more piece, first once its
+end took the run to ask, its `reply` an `Ok`, and again as each
+piece leaves it for that end, and the node writes
+`{"feed": ask, "piece": piece}`, `piece` a `{"Piece": base64}` or
+`"End"` as at the socket, only against that word, the first too.
+So one piece at most waits in the link's process, ahead of the
+other machine's word that it takes one; where that machine's node
+refuses the run, that piece reached the link's process and none
+crossed the link. A `feed` written with no `fed` before it has the
+link let the run go, its asker told that a piece came out of turn,
+and one for a run that ended or was let go is dropped. No clock
+bounds the wait for a `fed`: the run's end, its asker's hang-up or
+the connection's ends it. A node from before the word hands a link
+no fed run, so no link writes it a `fed`. A link says
 `takes` as it connects too, since one older can't read a `Take`,
 and to one that doesn't the node answers a take itself as
 `<machine>'s link here is too old to carry a take`. It says `stood`
@@ -8757,9 +8779,10 @@ The command run is the whole one, never the kept one.
 code, or 255 when it couldn't run.
 
 `mycelium run --input` feeds the command its asker's standard input,
-on the machine whose node it asks or on one that node dialled, the
-input crossing the link a piece at a time (Links, the `Run` frame). A
-machine reached only by a link it dialled itself is fed none yet.
+on the machine whose node it asks or on one a link joins that node
+to, whichever of the two dialled, the input crossing the link a
+piece at a time (Links, the `Run` frame; where the other machine
+dialled, The Socket, `Carry`, too).
 `mycelium run` reads that input whole before it asks anything, to
 16777216 bytes at most (16 MiB), and refuses a longer one with
 nothing asked. Its `Run` then says `"fed": {"command", "bytes"}`,
@@ -8795,8 +8818,9 @@ says more bytes than a run is fed. One it places on another machine
 it asks of the link that reaches it, the `"command"` empty again
 beside `"fed"` as it came, and hands the link each piece as the far
 end takes one; where that link's far end is older than `feeds`, or
-the machine is reached only by a link it dialled, the node answers
-that nothing was started and none of the input sent. The record's
+the machine dialled the link and the link's process on this machine
+is from before a run's input, the node answers that nothing was
+started and none of the input sent. The record's
 first line then says `"input"`, the bytes its ask said, and its last
 `"input"`, the bytes that reached the command's step where it ran
 here and the bytes handed to the link where it ran there, whose own

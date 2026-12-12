@@ -33,7 +33,8 @@ folder for each thing asked.
   holds of a run it feeds and says a piece of only against the other
   end's word that it takes one, what the end asked hands its node of
   each piece without waiting on it, and how a piece out of turn stops
-  its run.
+  its run. The node's end of a link the other machine dialled says
+  a run's pieces by the same saying (`../carried/feeds.rs`).
 - `lends.rs`: a lend one machine asks of another. What this end
   lends and through whom, what it was handed to lend from, the
   answering of a lend asked of this machine, and why an end is asked

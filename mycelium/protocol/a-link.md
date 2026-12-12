@@ -1799,9 +1799,11 @@ The lines are:
     wait for a `FeedTaken`: the run's end or the link's ends it, and
     a link that drops hangs up on the far node with no end said, so
     the command there is stopped having read none. A run a room
-    beside the end asked asks is refused where it is fed, and so is
-    one asked of a machine over a link that machine dialled, which
-    carries none yet: each before anything starts. Where a run's
+    beside the end asked asks is refused where it is fed, before
+    anything starts. One asked of a machine over a link that machine
+    dialled is fed as any other: the asking machine's node hands
+    its input to that link's process beside it a piece at a time
+    (The Socket, `Carry`), which says each as above. Where a run's
     `Failed` opens with the other machine's name and says its node
     knows no such request, as a node older than its link's end
     answers, the asking node keeps it for ten minutes, or until a
