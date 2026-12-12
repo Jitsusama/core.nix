@@ -8,7 +8,8 @@ draws them as one outline.
   summary's order, what it says of what isn't told or read, the word that
   says a machine is lent, none where its entry can't say and its cost
   where no such word is told, the most cells it declares it holds, the
-  launcher's link held to the machine whose record carries it, a machine
+  launcher's link held to the name its row is drawn with, in the shape
+  the daemon links, a machine
   counted once whatever its record leaves out, no builder counted among
   the machines, and when the page may first draw.
 - `sides.test.ts` tries what the page reads of a machine's looks list and
@@ -19,20 +20,23 @@ draws them as one outline.
   idle, out of reach or stopped, by the word its node passes, its cells
   and whether it is reached; the eight at hand drawn whole and the rest
   folded, every one not told from the cloud's among them; each row
-  standing by its name through a reading, and the row the reader has open
-  or is on left where they have it; the rows in order and none for one
-  with nothing in it; a heap's squares; and which of the idle and of
-  those out of reach are named.
+  standing by its name through a reading, at hand and in each part of the
+  cloud, and the row the reader has open or is on left where they have
+  it, whole, folded or in its part, but one stopped; the rows in order
+  and none for one with nothing in it; a heap's squares; and which of the
+  idle and of those out of reach are named, any the reader holds among
+  them.
 - `readings.test.ts` tries what the outline reads of one machine: its
   readings on one scale and the one a look names, each look's own tone,
   the last six digits a cloud machine goes by and the part their names
   share, and when those out of reach were heard, by day, across days of
   23 and 25 hours.
 - `marks.test.ts` tries the drawings: a heap's squares on a flat ground,
-  one standing for several past what a heap holds, the ground filled as
-  far as its cells, a machine's screen with the bar nearest full the
-  brightest and each saying itself, a meter, dots and bars, and a reading
-  not read drawn hollow.
+  one standing for several past what a heap holds, the ground just under
+  the heap and filled as far as its cells, a machine's screen with the
+  bar nearest full the brightest and each saying itself, in words made
+  safe for markup, a meter, dots and bars, and a reading not read drawn
+  hollow.
 - `machine.test.ts` tries the words one machine is said in: its phrase,
   the room it has left or what asks in its tone, how far one on battery
   is charged, each reading with what is free as its figure, its cells
@@ -40,10 +44,13 @@ draws them as one outline.
   reach and what it still carries, its pairs, and a time by its day,
   across days of 23 and 25 hours.
 - `room.test.ts` tries the room a machine has left as it is drawn and
-  said together: a row at rest, a part of the cloud on its ground, a
-  room's processor in cores, a radio's signal as a meter, and a laptop
-  and a cloud room opening to the same lines and drawn row for row
-  alike.
+  said together: a row at rest, a part of the cloud on its ground, the
+  ground counted over its machines in reach and none drawn where their
+  cells weren't read, a room's processor in cores, its fullest reading
+  said in words inside its part only where it is filling, a radio's
+  signal as a meter, a cloud room given no network line where the
+  network wasn't read, and a laptop and a cloud room opening to the same
+  lines and drawn row for row alike.
 - `rows.test.ts` tries the words of the rows for many machines: what asks
   among a part of the cloud's machines or those at hand folded past
   eight, each machine said once though it asks twice, one whose look has
@@ -57,7 +64,9 @@ draws them as one outline.
   counts.
 - `draw.test.ts` tries the outline's markup: a hundred machines as five
   rows until one opens, what each row opens to, the ways out on the row
-  open deepest, what stands where no machine can be drawn, where a
+  open deepest, a room the reader holds kept in its part, which says so
+  where it lists no other and says what asks in it, what stands where no
+  machine can be drawn, where a
   landing's note stands, and that nothing is said of what wasn't read
   but that it wasn't.
 - `worth.test.ts` tries that what is worth a look is said where it is
@@ -76,8 +85,9 @@ draws them as one outline.
 - `address.test.ts` tries the page's address for a machine: the name it
   asks for, the rows it opens and where the cursor lands for one at hand,
   one folded past the eight, one in each part of the cloud, one only
-  counted, one stopped and one the page doesn't have, as the records that
-  may name it stand, by the node's own name.
+  counted, one stopped, one the reader holds in the part that keeps it
+  and one the page doesn't have, as the records that may name it stand,
+  by the node's own name.
 - `page.test.ts` tries that the page preloads every module of its own
   that it reaches only through another, so its first draw comes whole.
 - `told.ts` is no test: it gives the tests a machine's record as the
@@ -88,9 +98,11 @@ draws them as one outline.
 - `reads-live-test.py` reads the page Nix builds in a headless browser,
   beside a stand-in daemon holding `system.json` or that scale: the
   outline as the records change, stop and come back, the rows and the
-  one open left where the reader has them, a machine's address opening
-  it, where its note stands and when it goes, focus and the pointer on
-  it, the room a machine has left at rest, the page at rest in each
+  one open left where the reader has them, at hand and in the cloud, a
+  reading set in place under a selection and a press, a machine's
+  address opening it, where its note stands, when it goes and when it
+  stays, focus and the pointer on it, the room a machine has left at
+  rest, the page at rest in each
   state it was drawn in at a phone's width and a desk's, and the
   web-design skill's page checks. It is
   `system-site-reads-live`.

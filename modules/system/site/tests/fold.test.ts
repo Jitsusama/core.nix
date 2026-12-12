@@ -1,6 +1,7 @@
 // The machines at hand folded into one row that opens: those past the eight drawn whole, and
 // every one its node's entry can't tell from the cloud's, however few, which the row says. A
-// fleet of more than eight is eight rows and that one, never a row a machine; opened, the
+// fleet of more than eight is eight rows and that one, never a row a machine, on a ground of
+// the cells its machines in reach hold of those they could; opened, the
 // fold names each machine in reach and each out of reach that asks, and counts the rest,
 // saying of cells that weren't read only that they weren't; and a machine in it opens to what
 // any machine holds.
@@ -29,11 +30,21 @@ it("draws more than eight at hand as eight rows and one fold", () => {
   assert.match(
     read(drawn),
     pattern(
-      String.raw`More at hand 99 machines · 6 out of reach still hold cells 30 cells Across them`,
+      String.raw`More at hand 99 machines · 6 out of reach still hold cells 19 of the 800 cells ` +
+        String.raw`those in reach hold at most 30 cells Across them`,
     ),
   );
   const fold = drawn.slice(drawn.indexOf('data-id="more"'), drawn.indexOf('data-id="across"'));
   assert.equal(all(fold, String.raw`(<rect class)`).length, 99, "a square a machine folded");
+  // The 40 in reach hold 19 cells of the 20 each declares; the 11 stranded are no part of it.
+  assert.match(
+    fold,
+    pattern(
+      String.raw`<title>19 of the 800 cells those in reach hold at most</title>.*` +
+        String.raw`<path class="held" d="M1 [\d.]+h1\.85"/>`,
+    ),
+    "the fold's ground counted cells stranded out of reach against the most of those in reach",
+  );
   assert.equal(all(drawn, String.raw`(role="group")`).length, 0, "a shut row drew what it holds");
   assert.ok(drawn.length < 30_000, `107 machines at rest drew ${drawn.length} letters of markup`);
 });
