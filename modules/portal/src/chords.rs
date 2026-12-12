@@ -1307,6 +1307,33 @@ mod tests {
         assert_eq!(as_one, 31, "the runs Neovim takes as one");
     }
 
+    #[test]
+    fn a_key_neovim_takes_as_letters_is_listed_as_its_letters_are() {
+        // A count's figure is no key of a chord, and a Delete only
+        // takes one back.
+        let chord = |run: &str| {
+            let keys = run.split(' ');
+            let keys = keys.filter(|key| !matches!(key.parse::<u32>(), Ok(1..)));
+            keys.collect::<Vec<_>>().join(" ")
+        };
+        let listed = chords();
+        let does = |chord: &str| {
+            let said = |key: &&Listed| key.chord == chord && key.when.is_empty();
+            listed.iter().find(said).map(|key| key.does.clone())
+        };
+        let mut held = 0;
+        for line in BESIDE.lines().filter(|line| !line.contains("Delete")) {
+            let said: Vec<&str> = line.split('\t').collect();
+            // Only where the key map lists the letters is the key
+            // held to their sentence.
+            if let Some(as_letters) = does(&chord(said[1])) {
+                assert_eq!(does(&chord(said[0])), Some(as_letters), "{line}");
+                held += 1;
+            }
+        }
+        assert_eq!(held, 17, "the runs whose letters the key map lists");
+    }
+
     /// Neovim's own word on a key that would change a buffer it
     /// can't change, a terminal's: a line is the run of keys, a
     /// tab, and the message it then held, which is none where the
