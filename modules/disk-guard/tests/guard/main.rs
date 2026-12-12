@@ -28,6 +28,8 @@ mod counting_held;
 #[cfg(target_os = "linux")]
 mod counting_kinds;
 mod counting_said;
+#[cfg(target_os = "linux")]
+mod counting_says;
 mod counting_times;
 #[cfg(target_os = "linux")]
 mod daemon;

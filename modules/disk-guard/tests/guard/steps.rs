@@ -13,11 +13,36 @@ use std::sync::{Mutex, PoisonError};
 /// since another's writes of the same size would move its free space too.
 static WRITES_A_SHARE: Mutex<()> = Mutex::new(());
 
+/// A scenario's hold on the disk it moves between bands by writing,
+/// from this suite's other scenarios and from any other run of the
+/// suite on the machine.
+pub(crate) struct Share {
+    _among_runs: std::fs::File,
+    _in_this_run: std::sync::MutexGuard<'static, ()>,
+}
+
 /// Holds the disk for a scenario that moves it between bands by writing.
-pub(crate) fn writes_a_share() -> std::sync::MutexGuard<'static, ()> {
-    WRITES_A_SHARE
+/// The lock among this run's scenarios isn't enough: on 12 December two
+/// runs of the suite on one machine each moved the other's free space,
+/// and two scenarios failed that passed alone. So it also waits for a
+/// lock on a file on the disk, which the kernel lets go with a run that
+/// died. The file is opened to read where it is there, since another
+/// account's run may have made it, and made where it isn't.
+pub(crate) fn writes_a_share() -> Share {
+    let in_this_run = WRITES_A_SHARE
         .lock()
-        .unwrap_or_else(PoisonError::into_inner)
+        .unwrap_or_else(PoisonError::into_inner);
+    let lock = "/dev/shm/disk-guard-scenarios-write-a-share.lock";
+    let made = || {
+        let mut new = std::fs::File::options();
+        new.create(true).truncate(false).write(true).open(lock)
+    };
+    let among_runs = std::fs::File::open(lock).or_else(|_| made()).unwrap();
+    rustix::fs::flock(&among_runs, rustix::fs::FlockOperation::LockExclusive).unwrap();
+    Share {
+        _among_runs: among_runs,
+        _in_this_run: in_this_run,
+    }
 }
 
 /// A place for a scenario whose free space it moves by writing: a tmpfs,
