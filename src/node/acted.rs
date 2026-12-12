@@ -123,7 +123,7 @@ impl<S: Store> Shared<S> {
         &self,
         mut asked: Run,
     ) -> Result<(String, mpsc::Receiver<Ran>), String> {
-        let Some(Acting { name, asker: cell }) = asked.act.clone() else {
+        let Some(Acting { name, asker: cell }) = asked.act.as_deref().cloned() else {
             return Err("this run is no act: it says none".to_owned());
         };
         if !asked.command.is_empty() {
@@ -200,10 +200,10 @@ impl<S: Store> Shared<S> {
             }
             .run();
             sent.by = Some(by);
-            sent.act = Some(Acting {
+            sent.act = Some(Box::new(Acting {
                 name: name.clone(),
                 asker: cell.clone(),
-            });
+            }));
             // Counted as handed on before its machine answers, as a
             // run is, so a room it is on its way to isn't let go.
             let handed = self.demand.running_on(&on);

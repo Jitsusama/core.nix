@@ -2158,8 +2158,9 @@ pub struct Run {
     /// refuses before anything runs: an act asked of an older machine
     /// runs nothing. A node that knows the word refuses a run saying
     /// it beside any command, whole.
+    /// Boxed, so a frame that carries a run is no larger for the word.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub act: Option<Acting>,
+    pub act: Option<Box<Acting>>,
 }
 
 /// What is asked of a node's book of starts.

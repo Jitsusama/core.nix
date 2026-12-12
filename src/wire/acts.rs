@@ -36,10 +36,10 @@ impl Act {
             fence: None,
         };
         Run {
-            act: Some(Acting {
+            act: Some(Box::new(Acting {
                 name: self.name,
                 asker: None,
-            }),
+            })),
             ..crate::run::asked(work, None, Vec::new())
         }
     }
