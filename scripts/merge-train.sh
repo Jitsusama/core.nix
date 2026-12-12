@@ -302,16 +302,57 @@ merged() {
   esac
 }
 
+# Why this checkout may not write the merge of head `$2` onto `$1`,
+# as `amiss`, or nothing where it may. A merge is made under the one
+# address its head's own commits bear, author's and committer's
+# alike, so main's merges bear the address of the heads they land:
+# on 11 and 12 December 2026 two landings, run where the machine's
+# own git names another address, put their merges on main under it.
+# No address is said, only the call that reads one.
+amiss=""
+addressed() {
+  local bears author committer writes
+  amiss=""
+  bears=$(git log --no-show-signature --format='%ae%n%ce' "$1..$2" | sort -u)
+  if [[ ${bears} == *$'\n'* ]]; then
+    amiss="the commits of ${2:0:12} bear more than one address, author's"
+    amiss+=" and committer's together, and a head lands under one. \`git log"
+    amiss+=" --format='%h %ae %ce' ${1:0:12}..${2:0:12}\` names each:"
+    amiss+=" write its commits again under one"
+    return 0
+  fi
+  # An address git can't say is one it can't write: the merge's own
+  # making says so, in git's words.
+  author=$(git var GIT_AUTHOR_IDENT 2> /dev/null) || return 0
+  committer=$(git var GIT_COMMITTER_IDENT 2> /dev/null) || return 0
+  author=${author%>*}
+  committer=${committer%>*}
+  writes=$(printf '%s\n' "${author##*<}" "${committer##*<}" | sort -u)
+  [[ ${writes} != "${bears}" ]] || return 0
+  amiss="this checkout would write the merge of ${2:0:12} under another"
+  amiss+=" address than its own commits bear. Run this again with"
+  amiss+=" GIT_AUTHOR_NAME, GIT_AUTHOR_EMAIL, GIT_COMMITTER_NAME and"
+  amiss+=" GIT_COMMITTER_EMAIL exported in its command, each as the head's"
+  amiss+=" commits bear it: \`git log -1 --format='%an <%ae>' $2\` says them"
+}
+
 # The merge of rider `sha` onto `tip`, holding `tree` and dated `stamp`,
 # made as whatever follows asks of git, as -S does to sign it. Its words
 # are the rider's subject, read without what git would say of the
 # rider's own signature where the checkout has it shown
 # (log.showSignature), which until 4 December 2026 became part of them.
-# A merge git can't make, as where its signer fails, ends the train
-# saying so, before anything is pushed.
+# A merge git can't make, as where its signer fails, or one this
+# checkout would write under another address than its head's, ends
+# the train saying so, before anything is pushed.
 merge_of() {
   local tree=$1 tip=$2 sha=$3 stamp=$4 code=0 how=make
   shift 4
+  addressed "${tip}" "${sha}"
+  [[ -z ${amiss} ]] || {
+    echo "merge-train: no merge of ${sha:0:12} is made and nothing is" \
+      "pushed: ${amiss}." >&2
+    exit 1
+  }
   [[ " $* " != *" -S "* ]] || how=sign
   local -a trailer=()
   # Each merge ends with the trailer the one making the train names, as
@@ -1182,6 +1223,12 @@ rides_with() {
         if [[ -z ${tree} ]]; then
           why="${head:0:12}, a head of its, doesn't merge clean after"
           why+=" those before it"
+          break
+        fi
+        addressed "${try}" "${head}"
+        if [[ -n ${amiss} ]]; then
+          why="${head:0:12}, a head of its, bears more than one address"
+          why+=" or another than this checkout writes"
           break
         fi
         try=$(merge_of "${tree}" "${try}" "${head}" "${now}")
