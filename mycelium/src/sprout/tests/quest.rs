@@ -210,6 +210,10 @@ fn a_sprout_naming_a_quest_hands_its_start_on_with_the_quest_in_its_command_alon
     );
 }
 
+// A seed is counted by its words and its link, so the same work
+// asked twice is one seed whichever shape says it: the shape that
+// names a quest hashes as the first does, with nothing of its
+// quest, and a shape there is none of has no hash.
 #[test]
 fn a_seed_of_the_shape_that_names_a_quest_hashes_as_the_first_shape_does() {
     let seeded = |seed: &str| seed_hash(&command("hello", Some(seed)));
@@ -227,6 +231,10 @@ fn a_seed_of_the_shape_that_names_a_quest_hashes_as_the_first_shape_does() {
     );
 }
 
+// A word that is no quest's id is refused whole, by the code a
+// launcher knows and in the name of the key that said it, and is
+// shown by no more than its first eighty letters: an asker may say
+// megabytes, and the refusal is answered whole and may be kept.
 #[test]
 fn a_quest_that_is_no_id_is_refused_by_its_key_showing_no_more_than_its_first_letters() {
     let takes = "isn't a quest's id, so nothing was started: the key quest takes one to 40 \
@@ -241,9 +249,14 @@ fn a_quest_that_is_no_id_is_refused_by_its_key_showing_no_more_than_its_first_le
     ] {
         let refused = started_naming(&["tidy"], None, quest).expect_err("no quest's id");
         assert_eq!(
-            (refused.code, refused.why),
-            (Code::NotACell, format!("{shown:?} {takes}")),
-            "{quest:?} is refused whole, by the code a launcher knows"
+            refused.code,
+            Code::NotACell,
+            "{quest:?} is refused by the code a launcher knows"
+        );
+        assert_eq!(
+            refused.why,
+            format!("{shown:?} {takes}"),
+            "{quest:?} is refused in these words whole"
         );
     }
 }
@@ -295,14 +308,23 @@ fn a_sprout_naming_a_quest_that_a_rule_moves_with_its_zone_names_it_still() {
     let loads =
         format!("Work them in quest {QUEST}: load it now, with quest load {QUEST}, and make none.");
     assert!(
-        told.contains(&loads) && !told.contains("quest create"),
+        told.contains(&loads),
         "the command it is moved with tells its session to load the quest: {told}"
+    );
+    assert!(
+        !told.contains("quest create"),
+        "and tells it to make none: {told}"
     );
     let seed = seed_given(&moved.start).expect("a seed");
     assert_eq!(
-        (&seed["v"], &seed["quest"]),
-        (&serde_json::json!(2), &serde_json::json!(QUEST)),
-        "and seeds it in the shape that names it: {seed}"
+        seed["v"],
+        serde_json::json!(2),
+        "and seeds it in the second shape: {seed}"
+    );
+    assert_eq!(
+        seed["quest"],
+        serde_json::json!(QUEST),
+        "which names its quest: {seed}"
     );
 }
 
