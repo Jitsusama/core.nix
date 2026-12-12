@@ -1777,9 +1777,9 @@ fn waited_before(store: &impl Store, machine: &str) -> waiting::Waiting {
     // the oldest then go, said, as when too many wait on one link.
     let let_go: Vec<String> = (store.take_waited(machine, None).into_iter())
         .filter_map(|(came, id, body)| waiting.hold(came, id, body))
-        .map(|id| cut(&id))
+        .map(|id| id_said(&id))
         .collect();
-    let ids: Vec<String> = waiting.ids().iter().map(|id| cut(id)).collect();
+    let ids: Vec<String> = waiting.ids().iter().map(|id| id_said(id)).collect();
     if !ids.is_empty() {
         said!(
             "the link with {machine} takes up {} of its messages that waited for a presence \
@@ -1914,15 +1914,23 @@ fn cut(word: &str) -> String {
     word.chars().take(WORD_SHOWN).collect()
 }
 
-/// A waiting message's `id` as a line says it: whole where the mesh
-/// could have written it ([`quoted`]), so a search finds each line of
-/// its story, and otherwise cut as any word another end says is, and
-/// said to be cut, so two that begin alike aren't read as one.
+/// An `id` as a line of the log says it, a message's, a session's or
+/// a hold's, whoever wrote it: whole and bare where a mesh or a
+/// node could have written it ([`mesh_shaped`]), so a search finds
+/// each line of its story, and otherwise cut as any word another end
+/// says is, with how long it was after it. Where the cut left some of
+/// it out that is said as a cut, so two that begin alike aren't read
+/// as one; where all of it is there its length alone is said, so the
+/// line still shows an id no mesh wrote and where it stops.
 fn id_said(id: &str) -> String {
-    if quoted(id) {
-        id.to_owned()
+    if mesh_shaped(id) {
+        return id.to_owned();
+    }
+    let shown = cut(id);
+    if shown.len() == id.len() {
+        format!("{shown} ({} bytes)", id.len())
     } else {
-        format!("{} (cut from {} bytes)", cut(id), id.len())
+        format!("{shown} (cut from {} bytes)", id.len())
     }
 }
 
@@ -3889,7 +3897,10 @@ impl<S: Store> End<S> {
     /// reads at its next turn. One held already is answered as held
     /// and never put: a put would lay it, and wake for it, were the
     /// line let go, or moved to its day's folder, between the look
-    /// and the put. One sent before anything this link could bring
+    /// and the put. One whose id no store keeps a record under is
+    /// refused here, in this machine's words: the store's own quote
+    /// the id whole, and the line that says a word refused says its
+    /// id as any line does ([`id_said`]). One sent before anything this link could bring
     /// ([`Self::brings_none_so_old`]) is filed in its day's folder
     /// and is no line this frame kept either: nobody is woken for
     /// it, the log counts it ([`Self::say_filed`]), and the name it
@@ -3911,6 +3922,12 @@ impl<S: Store> End<S> {
                 return false;
             }
             "only this machine's node speaks under its name, and this machine holds no such line"
+        } else if store::folders::safe(id).is_err() {
+            // Said here and not left to the store, whose refusal of
+            // a name quotes it whole, as long as the worker chose.
+            // Another of the store's refusals may still name the
+            // record's file below, which a file's name bounds.
+            "its id is not a mesh name: use letters, digits, -, _ and @"
         } else {
             let filed = self.brings_none_so_old(id);
             let kept = if filed {
@@ -3928,10 +3945,11 @@ impl<S: Store> End<S> {
                 self.late.kept(id, now());
                 self.wake_parked(id, body).await;
             }
-            self.kept(id, kept.map(drop));
+            self.kept(&id_said(id), kept.map(drop));
             return new && !filed;
         };
-        self.kept(id, Err(io::Error::new(io::ErrorKind::InvalidData, refused)));
+        let refused = io::Error::new(io::ErrorKind::InvalidData, refused);
+        self.kept(&id_said(id), Err(refused));
         false
     }
 
@@ -4637,7 +4655,7 @@ impl<S: Store> End<S> {
         body: &Value,
         presences: &[store::Presence],
     ) -> Option<Untaken> {
-        let other = &self.other;
+        let (other, shown) = (&self.other, id_said(id));
         if let Some(held) = self.store.message(id) {
             let (whose, own) = (kept_as(&held), said_on(&held) == Some(other.as_str()));
             // Read before the mark is struck: a word this machine heard
@@ -4657,13 +4675,14 @@ impl<S: Store> End<S> {
             let cant = "which a worker can't write over";
             return Some(if said_back(&held, body, here) {
                 Untaken::SaidBack(format!(
-                    "{other} said {id} back as it was told it, kept here as {whose}, {cant}"
+                    "{other} said {shown} back as it was told it, kept here as {whose}, {cant}"
                 ))
             } else if own {
-                Untaken::Dropped(format!("{other} said {id} again, {cant}"))
+                Untaken::Dropped(format!("{other} said {shown} again, {cant}"))
             } else {
-                let line =
-                    format!("{other} said {id} again in other words, kept here as {whose}, {cant}");
+                let line = format!(
+                    "{other} said {shown} again in other words, kept here as {whose}, {cant}"
+                );
                 if bare_of_its_label(&held, body) {
                     Untaken::OtherWords(line)
                 } else {
@@ -4673,12 +4692,12 @@ impl<S: Store> End<S> {
         }
         if let Some(steers) = mesh::steers(body, |earlier| self.store.message(earlier)) {
             return Some(Untaken::Dropped(format!(
-                "{other} said {id}, {steers}, which a worker can't say here"
+                "{other} said {shown}, {steers}, which a worker can't say here"
             )));
         }
         let Some(from) = body.get("from").and_then(Value::as_str) else {
             return Some(Untaken::Dropped(format!(
-                "{other} said {id} from no session, which a worker can't"
+                "{other} said {shown} from no session, which a worker can't"
             )));
         };
         // What the worker's own node refuses its sessions, judged
@@ -4686,18 +4705,19 @@ impl<S: Store> End<S> {
         // what it says it is.
         if let Some((target, why)) = mesh::goes_beyond_a_worker(body) {
             return Some(Untaken::Dropped(format!(
-                "{other} said {id} to {}, {why}",
+                "{other} said {shown} to {}, {why}",
                 cut(&target)
             )));
         }
         if mesh::withdraws_anothers(body) {
             return Some(Untaken::Dropped(format!(
-                "{other} said {id} as {from}, withdrawing a message {from} didn't say, \
-                 which a worker can't"
+                "{other} said {shown} as {signer}, withdrawing a message {signer} didn't say, \
+                 which a worker can't",
+                signer = cut(from)
             )));
         }
         if let Err(why) = mesh::omni(body.get("omni")) {
-            return Some(Untaken::Dropped(format!("{other} said {id}, but {why}")));
+            return Some(Untaken::Dropped(format!("{other} said {shown}, but {why}")));
         }
         if self.said_by_its_node(id, from) {
             return None;
@@ -4709,9 +4729,10 @@ impl<S: Store> End<S> {
                 format!(", each other only once for the name, since {why}")
             });
             let why = format!(
-                "{} said {id} as {from}, which a session living elsewhere answers to, so a \
+                "{} said {shown} as {}, which a session living elsewhere answers to, so a \
                  worker can't; {told} of its sessions' addresses were told of it{how}",
-                self.other
+                self.other,
+                cut(from)
             );
             return Some(Untaken::Dropped(why));
         }
@@ -4730,7 +4751,7 @@ impl<S: Store> End<S> {
                  gone from it within the week answered to, so it is taken as that \
                  session's last words, as each more it signs so over this link is, unsaid",
                 self.other,
-                id_said(id),
+                shown,
                 cut(from)
             );
         }
@@ -4856,7 +4877,7 @@ impl<S: Store> End<S> {
             return Vec::new();
         }
         let came: Vec<tokio::time::Instant> = waited.iter().map(|(came, _, _)| *came).collect();
-        let ids: Vec<String> = waited.iter().map(|(_, id, _)| cut(id)).collect();
+        let ids: Vec<String> = waited.iter().map(|(_, id, _)| id_said(id)).collect();
         said!(
             "the link with {} ended with {} of its messages waiting for a presence, which \
              this node keeps while it runs, for its next link, until {} s from when each \
@@ -4886,8 +4907,9 @@ impl<S: Store> End<S> {
                 "{}",
                 refusal_said(
                     &format!(
-                        "{} said {let_go}, which waited for its sender's presence behind {} more",
+                        "{} said {}, which waited for its sender's presence behind {} more",
                         self.other,
+                        id_said(&let_go),
                         waiting::MOST
                     ),
                     "so it isn't taken"
@@ -4974,9 +4996,10 @@ impl<S: Store> End<S> {
             match self.message_refused(&id, &body, &reading.presences) {
                 None => {
                     said!(
-                        "{} said {id}, which waited {} ms for its sender's presence, \
+                        "{} said {}, which waited {} ms for its sender's presence, \
                          which stands now",
                         self.other,
+                        id_said(&id),
                         now.saturating_duration_since(came).as_millis()
                     );
                     // What waited is kept without the path it was
@@ -4988,9 +5011,10 @@ impl<S: Store> End<S> {
                 // when it was said again and taken while a reading failed:
                 // said, since each that waited says how its wait ended.
                 Some(Untaken::Held) => said!(
-                    "{} said {id}, which waited {} ms for its sender's presence and is \
+                    "{} said {}, which waited {} ms for its sender's presence and is \
                      held already in these words, so it waits no more",
                     self.other,
+                    id_said(&id),
                     now.saturating_duration_since(came).as_millis()
                 ),
                 // Each that waited says how its wait ended, one said
@@ -7465,7 +7489,8 @@ impl<S: Store> End<S> {
 /// a reading that isn't there.
 fn unread_presences(other: &str, what: &str, error: &io::Error) -> Refused {
     Refused::Dropped(format!(
-        "{other} said {what}, which a worker can't while the presences held go unread: {error}"
+        "{other} said {}, which a worker can't while the presences held go unread: {error}",
+        id_said(what)
     ))
 }
 
@@ -7807,6 +7832,18 @@ const ID_MOST: usize = 96;
 /// id and kept as told.
 fn quoted(id: &str) -> bool {
     id.len() <= ID_MOST && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+}
+
+/// Whether a mesh or a node could have written the id `id`, which a
+/// line of the log then says whole and bare ([`id_said`]): one a
+/// store keeps a record under ([`store::folders::safe`]), as those a
+/// session's mesh writes are ([`quoted`]) and those a node writes
+/// under its own name, which hold `@` and `_` besides, and no longer
+/// than a refusal quotes ([`ID_MOST`]). A node's own id is within
+/// that while its machine's name and the digits of its process's
+/// number are 63 bytes or fewer together.
+fn mesh_shaped(id: &str) -> bool {
+    id.len() <= ID_MOST && store::folders::safe(id).is_ok()
 }
 
 /// Whether `presence` lists `name` among its addresses, its session's
