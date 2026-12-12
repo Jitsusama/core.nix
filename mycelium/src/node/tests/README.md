@@ -568,6 +568,10 @@ areas sharing one would hide one from a reader:
   wait ends last, a session's own in its own carry's words, and a
   look nobody ordered, the person's, or one of sessions below their
   count is answered as with nothing counted.
+  `came_back_paced/told.rs` holds which sessions that look passes
+  over: one the node told a carry since the carries it noted of it
+  began, and none whose told carry itself came back, while a new
+  order of either is asked the count.
   `came_back_paced/unnoted.rs` holds what a session's own carry is
   answered after its own holder took it back from a third failed
   carry and before its node saw it run and noted the return: it is

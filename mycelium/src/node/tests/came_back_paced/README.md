@@ -1,9 +1,9 @@
 # The Paced Carries' Tests, Kept Apart
 
 The tests of `../came_back_paced.rs` kept apart from it, each a
-module of it: two hold the count on the roads past a session's own
-carry, and one holds what a session's own carry is answered before a
-return is noted.
+module of it: three hold the count on the roads past a session's
+own carry, and one holds what a session's own carry is answered
+before a return is noted.
 
 - `asked.rs`: an agent's order of a session at its count, and the
   carry a program on a room's maker asks of a seat at its count. Two
@@ -25,6 +25,18 @@ return is noted.
   are each answered word for word as with nothing counted. No case
   here runs the command: that a refused look tells no session is
   held by `src/carry/mod.rs`'s own cases.
+- `told.rs`: the look ahead of an order, of a session the node
+  already told a carry. One the node told since the carries it noted
+  of it began is passed over, the look answered word for word as
+  before its third return was noted, and a new order of it waits.
+  One whose told carry came back is asked the count: noted from a
+  later time, from the instant it was told, or, told second in a
+  carry of several, from that carry's first telling. Tellings of
+  another quest, orderer or machine are another carry, a telling of
+  another session passes nobody over, and a look of sessions below
+  their count is answered while an order holds the node's record of
+  whom it told. One case has the node told a real order; the rest
+  lay that record as the node keeps it.
 - `unnoted.rs`: a session's own carry asked after its own holder
   took it back from a third failed carry and before its node saw it
   run here again, which is when the node notes the return. Asked

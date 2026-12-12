@@ -11450,8 +11450,18 @@ between the two, or the machine's clock is set back across the
 minute a wait ends, an order is refused that the look let by: those
 ordered before it are told and carried without it, and the command
 fails as one told in part does. It then asks the look again, of
-those it told that the node doesn't carry on, and that look is asked
-the count as the first was. A client that orders with no look, or
+those it told that the node doesn't carry on. That look is asked the
+count as the first was, but for a session the node told a carry that
+began after the newest failed carry it noted of that session: its
+order was asked the count and let, so the look passes it over, and
+a return noted since, of a carry begun before, refuses none of those
+told. A carry begins, for this, at the earliest telling the node
+still keeps of the same quest, by the same orderer, to the same
+machine, and a telling is kept until an order made ten minutes or
+more after it. So a command run again while its first run's tellings
+are kept is asked the count of each session as before. Only the look
+passes a session over: a new order of it is asked the count, and
+waits. A client that orders with no look, or
 asks one not said `ordered`, is held by each order alone. The look
 proves no orchestration: any agent that
 asks one said `ordered` is told, of a session it names that is at
@@ -11471,8 +11481,15 @@ node carried it on as an agent's and brought the session back: it
 saw the session run here again inside the wait it gives it, or
 started it itself. Where it did neither, as where a hold still named
 the session as that wait ended, the carry is counted for nothing,
-whenever the session runs after. The person's carry is counted for
-nothing, and the node's own carry to ease its machine is counted,
+whenever the session runs after. A return is noted only once the
+node has seen its session run, and it looks for one every half
+second, judges the sessions anew before it believes what it saw, and
+brings back the sessions of one failed carry one after another. So
+an agent's carry of a session, asked after its own holder took it
+back from a third failed carry and before the node noted that
+return, is let past the count, once a return. The person's carry is
+counted for nothing, and the node's own carry to ease its machine is
+counted,
 since it asks as an agent. The node's look to ease its machine is
 asked nothing here and is held by its own count, which passes over a
 session it chose within the day ([A Machine Easing
@@ -15647,10 +15664,12 @@ would wait longer than a minute from when the one before it would have
 gone. With `ordered`, an agent's start that is word for word a carry's
 arrival is weighed uncounted, as the carry line its order keeps would
 free it; that line is kept only after the ask, and the start itself is
-still held to it. With `ordered`, an agent's look is refused first
-where a session whose arrival it names ran on this node again after
-three failed carries of an agent's begun within the hour, as an order
-of that session would be (Carrying a Quest). At most 128 starts are
+still held to it. With `ordered`, an agent's look is refused, before
+any start is weighed, where a session whose arrival it names ran on
+this node again after three failed carries of an agent's begun within
+the hour, as an order of that session would be, unless the node told
+that session a carry since the last of those began (Carrying a
+Quest). At most 128 starts are
 weighed in one ask. It weighs
 the realm's machines alone, never a machine made from an offer. It
 holds no room either: the carry's starts follow it by as long as its
