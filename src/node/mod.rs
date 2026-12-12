@@ -28108,6 +28108,8 @@ mod tests {
     mod asks_carry;
     // And what a node does of a carry it carried on that failed.
     mod carry_failed;
+    // And an agent's carry of a session its carries closed too often.
+    mod came_back_paced;
     // And the build a node says it runs.
     mod built;
     // And a node that hears a machine say it is cordoned.

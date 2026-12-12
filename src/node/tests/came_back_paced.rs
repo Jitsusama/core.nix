@@ -1,0 +1,178 @@
+//! An agent's next carry of a session that ran here again after its
+//! most failed carries this hour.
+//!
+//! A carry that fails with nothing started closes its session, and
+//! the session comes back where it was: by a start of its node's
+//! that no limit on new work counts, or by its own holder with no
+//! start at all. Nothing counted how often an agent could have that
+//! done to one session. These hold the count at the node's level, by
+//! a session's own carry, the one road of an agent's that a node
+//! here can be asked on without an orderer proved: each road back
+//! counted, the wait said to the minute and which carry it is
+//! counted from, and the person's carries counted for nothing.
+//!
+//! The handover is emptied before each carry laid here, so each
+//! stands as the first did: what a harness leaves there between two
+//! carries of one session is nothing these cases hold.
+
+use super::carry_failed::{QUEST, carried_on, carry_fails, given_and_held, joined, word_left};
+use super::stop_let_go::eases;
+use super::*;
+
+/// Skiff as `carried` leaves it, HARBOR's session closed for a
+/// carry, with its record of carries emptied: a node brings a
+/// session back only from the newest carry it keeps of it, and each
+/// carry laid here began before that one.
+fn keeping_no_carry(
+    (skiff, session, _): (Shared<Memory>, Session, jiff::Timestamp),
+) -> (Shared<Memory>, Session) {
+    fs::write(&skiff.carries, "").expect("its record is emptied");
+    (skiff, session)
+}
+
+/// Why each carry laid here failed.
+const WHY: &str = "pi-carry failed: the snapshot was refused";
+
+/// Has skiff carry on what it does next as `by` asked it.
+fn vouches(skiff: &mut Shared<Memory>, by: By) {
+    skiff.vouched = Some(Arc::new(Vouched {
+        by,
+        charged: None,
+        unfenced: None,
+        sprouted_from: None,
+    }));
+}
+
+/// Has HARBOR's session leave for a carry to tern that KESTRL
+/// ordered `minutes` ago, kept on skiff's record after those there:
+/// its handover emptied, its done file written now, and its session
+/// closed, its presence gone with it. When that carry began.
+fn leaves_for_a_carry(skiff: &Shared<Memory>, minutes: i64) -> jiff::Timestamp {
+    let scratch = skiff.scratch.as_ref().expect("it shares a scratch");
+    let handover = through::handover(scratch, QUEST, &skiff.hostname);
+    fs::remove_dir_all(&handover).expect("its handover is emptied");
+    fs::create_dir_all(&handover).expect("its handover");
+    let began = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(minutes);
+    let carry = json!({"at": began.to_string(), "by": "KESTRL", "session": "s-harbour",
+                       "address": "HARBOR", "quest": QUEST, "from": "skiff", "to": "tern",
+                       "why": "skiff is short of memory", "fence": "none"});
+    ordered::keep(&skiff.carries, &carry).expect("the carry is kept");
+    let done = json!({"session": "s-harbour", "at": jiff::Timestamp::now().to_string()});
+    fs::write(handover.join("s-harbour.done.json"), done.to_string()).expect("it left");
+    let ended = json!({"session": "s-harbour", "addresses": ["HARBOR"], "fence": "none"});
+    skiff.store.start_here("s-harbour", ended, false);
+    skiff.read_sessions();
+    began
+}
+
+/// Has HARBOR's session leave for a carry begun `minutes` ago
+/// ([`leaves_for_a_carry`]), that carry fail at its push, and the
+/// session's own holder take it back once the word stands, as the
+/// harness's join does while a hold of it stands ([`joined`]). When
+/// that carry began.
+async fn comes_back_from_a_carry(
+    skiff: &Shared<Memory>,
+    session: &Session,
+    minutes: i64,
+) -> jiff::Timestamp {
+    let began = leaves_for_a_carry(skiff, minutes);
+    let failing = carry_fails(skiff, (session, began), "KESTRL", ("push", WHY));
+    tokio::pin!(failing);
+    tokio::time::timeout(PATIENCE, async {
+        loop {
+            tokio::select! {
+                () = &mut failing => panic!("it ended before the word was seen"),
+                () = tokio::time::sleep(Duration::from_millis(10)) => {}
+            }
+            if word_left(skiff, "s-harbour").is_some() {
+                break;
+            }
+        }
+    })
+    .await
+    .expect("the word is left");
+    present(skiff, "s-harbour", "HARBOR");
+    tokio::time::timeout(PATIENCE, failing)
+        .await
+        .expect("it ends once the session runs here again");
+    began
+}
+
+/// An agent, as skiff's node judges one that asks from a fence.
+const AGENT: By = By::Agent(crate::declared::Kind::Strict);
+
+/// What skiff's node answers the session `id`, standing there by
+/// `address`, asking as `by` its own carry to heron, a machine skiff
+/// knows nothing of: nothing is carried whatever it answers.
+async fn asks_its_own(
+    skiff: &Shared<Memory>,
+    (id, address): (&str, &str),
+    by: By,
+) -> Result<(), String> {
+    let sessions = skiff.lock().state.sessions();
+    let target = (sessions.iter())
+        .find(|one| easing::id(one) == id)
+        .expect("the session stands here");
+    let scratch = skiff.scratch.clone().expect("it shares a scratch");
+    let places = Arc::new(Places {
+        quests: scratch.with_file_name("quests"),
+        home: scratch.with_file_name("home"),
+        state: scratch.with_file_name("state"),
+        scratch,
+    });
+    let vouched = Vouched {
+        by,
+        charged: Some(id.to_owned()),
+        unfenced: None,
+        sprouted_from: None,
+    };
+    let said = json!({"act": ordered::ACT, "to": "heron", "why": "skiff is short of memory"});
+    skiff
+        .carry_its_own(
+            (&sessions, target, None),
+            (address, &said),
+            (places, QUEST.to_owned(), false),
+            (vouched, None),
+            &mut Owing::default(),
+        )
+        .await
+}
+
+/// What HARBOR's session asking its own carry is answered.
+async fn harbor_asks(skiff: &Shared<Memory>, by: By) -> Result<(), String> {
+    asks_its_own(skiff, ("s-harbour", "HARBOR"), by).await
+}
+
+/// What the carry the session `id` asks of itself is refused with
+/// here once it is let past the count: the node asks next who owns
+/// the session, which nothing here proves.
+fn let_past(id: &str) -> Result<(), String> {
+    Err(format!(
+        "who owns {id} can't be proved here, so the fence it runs in can't be told"
+    ))
+}
+
+// Our council on the first cut of this bound (000309, 11 December
+// 2026): it noted every carry, the person's among them, so the
+// person's own carries could make an agent wait. This holds that
+// they are noted by nothing, and that a carry the node judged
+// nobody for is no agent's.
+#[tokio::test]
+async fn the_persons_carries_closing_a_session_pace_no_agents_carry_of_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, session) = keeping_no_carry(carried_on(dir.path(), "KESTRL"));
+    let _join = joined(dir.path(), "5e551011");
+    vouches(&mut skiff, By::Person);
+    for minutes in [50, 45, 40, 35] {
+        comes_back_from_a_carry(&skiff, &session, minutes).await;
+    }
+    skiff.vouched = None;
+    for minutes in [30, 25, 20] {
+        comes_back_from_a_carry(&skiff, &session, minutes).await;
+    }
+    assert_eq!(
+        harbor_asks(&skiff, AGENT).await,
+        let_past("s-harbour"),
+        "an agent's carry of it is let past the count"
+    );
+}
