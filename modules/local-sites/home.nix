@@ -430,12 +430,12 @@ in
       mycelium = {
         name = "Your mycelium, now";
         what = lib.concatStrings [
-          "A live map of every session and machine at work for you, each hanging "
-          "from the networks it has joined, moving the moment one changes."
+          "A live map of every cell at work for you, each set where its talk puts "
+          "it, with a line for each pair that talks and each making."
         ];
         asks = "Keep it open a while; say what you'd want to see that it doesn't show.";
         # Each cell's address on the map, which every other site links a
-        # cell to: opened there, its drawer is open. The map reads a cell's
+        # cell to: opened there, the map goes in to it. The map reads a cell's
         # whole link there too, mycelium:cell/<ADDRESS>@<machine>, as its
         # address alone.
         homes = [
@@ -498,26 +498,20 @@ in
       # cell at the other end, the need's own words, escaped, and since
       # when. The map reads, of each forage, only its cell and who started
       # it, from its lineage, though every page is passed what the forage
-      # page reads. It reads its networks and cells whole, as `mycelium networks` draws them; of
-      # each machine only what the map draws; of each message only who
-      # sent it, how and where, never its words, and only the latest 20,
-      # all the map keeps (LATEST_MESSAGES in the map's model.ts), where
-      # the node held 12,179 that took 14 s to send; the balance service's
-      # latest reading whole, for each machine's share of the work; and of
-      # what waits on the mesh, each question waiting and hold standing,
-      # who sent it, where and since when, and whom or until when it
-      # waits, never its words either. Of each tie between two cells, when
-      # they last talked, how much each said and of what kinds, and how
-      # strong it stood then, never where it went. Of each feeding, which
-      # receptor fed which cell something, when and of what kind, which
-      # the node keeps under `source`, never the change itself; `source`
-      # passes whole, holding today only that word. Of each builder the
-      # machine sends its builds to, the map reads how it stands and what
-      # it builds, never its host: its `said`
-      # is the node's reason, which names the way it's reached (a jump
-      # host, a proxy) but never an address. Of each network of ties the
-      # node weaves from those ties, its name, its cells and which of them
-      # bridge it to others, all the map draws of it.
+      # page reads. It reads its cells whole, as `mycelium networks` draws
+      # them; of each machine only what its foot and its outline say; and
+      # the balance service's latest reading whole, for each machine's
+      # share of the work. Of each tie between two cells, when they last
+      # talked, how much each said this hour and today, and how strong it
+      # stood then, never what was said, of what kind or where it went. Of
+      # each feeding, which receptor fed which cell and when, never the
+      # change itself or what kind it was. Of each builder the machine
+      # sends its builds to, the map reads how it stands and what it
+      # builds, never its host: its `said` is the node's reason, which
+      # names the way it's reached (a jump host, a proxy) but never an
+      # address. The map draws its cells by their talk alone, so no page
+      # reads a message, a question waiting, a hold or a network any more,
+      # and none of those is passed.
       node = {
         socket = "mycelium/${realm}.sock";
         kinds = {
@@ -533,7 +527,6 @@ in
             "serves"
             "relies"
           ];
-          network = { };
           cell = { };
           machine.fields = [
             "name"
@@ -551,15 +544,6 @@ in
             "declared"
             "measured_at"
           ];
-          message = {
-            fields = [
-              "at"
-              "from"
-              "intent"
-              "groups"
-            ];
-            latest = 20;
-          };
           balance = { };
           builder.fields = [
             "name"
@@ -569,33 +553,16 @@ in
             "lent"
             "said"
           ];
-          unanswered.fields = [
-            "id"
-            "from"
-            "intent"
-            "groups"
-            "since"
-            "re"
-            "waiting_on"
-            "until"
-          ];
           tie.fields = [
             "heard"
             "hour"
             "today"
-            "intents"
             "strength"
           ];
           fed.fields = [
             "receptor"
             "cell"
             "at"
-            "source"
-          ];
-          woven.fields = [
-            "name"
-            "cells"
-            "bridges"
           ];
         };
       };
