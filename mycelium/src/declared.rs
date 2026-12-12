@@ -25,6 +25,7 @@ use crate::placement::Need;
 
 #[cfg(test)]
 mod keeper;
+mod raw;
 
 /// Whether a machine is kept: never software's to drain or stop. Said
 /// as `true`; nothing is said of one that isn't.
@@ -1377,57 +1378,10 @@ fn pass_over(what: &'static str, word: &serde_json::Value, reads: &str) {
 /// a pipe in its place is never waited on (`crate::plain_file::read`).
 #[must_use]
 pub fn read(file: &Path) -> Option<Declared> {
-    let text = crate::plain_file::read(file)
-        .inspect_err(|error| {
-            if error.kind() != io::ErrorKind::NotFound {
-                said!("what {} declares can't be read: {error}", file.display());
-            }
-        })
-        .ok()?;
-    let mut declared: Declared = whole(|| serde_json::from_slice(&text))
-        .inspect_err(|why| {
-            said!("what {} declares isn't read: {why}", file.display());
-        })
-        .ok()?;
-    // The file beside it stands over its own word, so whoever lays
-    // the program it speaks of says it anew with nothing else touched:
-    // one that stands and says no line leaves no older word standing.
-    let beside = file.with_file_name(CARRY_TAKES);
-    let takes = takes_fault_kept(|kept| {
-        let takes = carry_takes_beside(&beside);
-        let now = tokio::time::Instant::now();
-        if let Some(told) = takes_fault_told(kept, &beside, takes.as_ref(), now) {
-            said!("{told}");
-        }
-        takes
-    });
-    if let Some(takes) = takes {
-        declared.carry_takes = takes.ok();
-    }
-    for line in declared
-        .kept_lively
-        .iter()
-        .flat_map(|lively| &lively.misshapen)
-    {
-        said!("{}: {line}", file.display());
-    }
-    let unread = |said: serde_json::Value| {
-        let kept = said.get("kept");
-        kept.is_some_and(|kept| !kept.is_boolean() && !kept.is_null())
-    };
-    if serde_json::from_slice(&text).is_ok_and(unread) {
-        said!(
-            "{}: `kept` isn't said as true or false, so the machine is kept",
-            file.display()
-        );
-    }
-    if declared.kept == Kept::Yes && declared.within.is_some() {
-        said!(
-            "{}: `kept` keeps nothing of a machine that runs within another: say it of its host",
-            file.display()
-        );
-    }
-    Some(declared)
+    // Its disk is waited on before the lock is, so a file that never
+    // answers holds no reader who only wants what the log was last told.
+    let raw = raw::Raw::of(file);
+    takes_fault_kept(|fault| raw.declared(file, fault))
 }
 
 /// Where Nix keeps what it builds, which only Nix writes.
