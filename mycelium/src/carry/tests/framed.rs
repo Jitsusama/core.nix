@@ -111,8 +111,8 @@ fn a_find_whose_starts_the_node_refused_is_answered_with_why_once() {
 
 // The node is too old to know the look, so it couldn't say. The
 // find's own line opens on the quest, which the answer leaves out,
-// and what is left still says whose word is missing and of which
-// machine.
+// and what is left still says whose node's word is missing, by its
+// machine's name, and of which machine.
 #[test]
 fn a_find_the_node_could_not_judge_is_answered_with_who_could_not_say_once() {
     let why = refused(|request| {
@@ -122,9 +122,10 @@ fn a_find_the_node_could_not_judge_is_answered_with_who_could_not_say_once() {
     assert_eq!(
         why,
         format!(
-            "{QUEST} wasn't carried to wren: its find failed: this machine's node couldn't \
-             say whether wren would start its sessions: it runs a mycelium too old to know \
-             the ask, so restart it on the new build and carry again"
-        )
+            "{QUEST} wasn't carried to wren: its find failed: skiff's node couldn't say \
+             whether wren would start its sessions: it runs a mycelium too old to know the \
+             ask, so restart it on the new build and carry again"
+        ),
+        "the answer names the machine whose node couldn't say"
     );
 }
