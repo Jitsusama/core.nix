@@ -53,6 +53,7 @@ mod ascii;
 mod band;
 mod brackets;
 pub mod buffers;
+pub mod called;
 pub mod cell;
 pub mod cells;
 pub mod chords;

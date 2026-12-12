@@ -258,6 +258,12 @@ const KITTY: &str = "kitty";
 const A_SESSION_S: [&str; 3] = ["PI_BASH_CALL", "SUBAGENT_SUPERVISOR", "SUBAGENT_RUN_ID"];
 
 fn started(term: &str, named: &[&str], node: StandIn, home: Folder) -> Running {
+    started_as(PORTAL, term, named, node, home)
+}
+
+/// Runs it so by the file `program`, which is the portal built here
+/// or a link to it under its other name.
+fn started_as(program: &str, term: &str, named: &[&str], node: StandIn, home: Folder) -> Running {
     let runtime = home.0.join("run");
     let tools = home.0.join("bin");
     let path = std::env::var("PATH").expect("a path to find a shell on");
@@ -305,7 +311,7 @@ fn started(term: &str, named: &[&str], node: StandIn, home: Folder) -> Running {
         &format!("KITTY_LISTEN_ON=unix:{}", runtime.join(KITTY).display()),
         "KITTY_WINDOW_ID=7",
         &format!("TERM={term}"),
-        PORTAL,
+        program,
     ]
     .into_iter()
     .chain(named.iter().copied())
@@ -1806,6 +1812,94 @@ fn the_leader_s_verbs_float_once_it_has_waited_and_one_of_them_closes_the_window
     });
     running.type_in("w");
     assert_eq!(running.ended(), Some(0));
+}
+
+/// The portal built here under its other name: a link to it in a
+/// folder of `home` that no path names, by its whole path.
+fn ostiole(home: &Folder) -> String {
+    let named = home.0.join("named");
+    std::fs::create_dir(&named).expect("a folder for the link");
+    let link = named.join("ostiole");
+    std::os::unix::fs::symlink(PORTAL, &link).expect("a link to the portal");
+    link.display().to_string()
+}
+
+#[test]
+fn started_as_ostiole_its_help_and_each_refusal_before_a_window_say_ostiole() {
+    let home = Folder::new();
+    let ostiole = ostiole(&home);
+    let typed = |words: &[&str], set: Option<(&str, &str)>| {
+        let mut run = Command::new(&ostiole);
+        run.args(words).env("NO_COLOR", "1").stdin(Stdio::null());
+        for carried in A_SESSION_S {
+            run.env_remove(carried);
+        }
+        let ran = run.envs(set).output().expect("the portal runs");
+        let said = [ran.stdout, ran.stderr].concat();
+        String::from_utf8_lossy(&said).into_owned()
+    };
+    for (words, set, says) in [
+        (&["--help"][..], None, "ostiole U30BT9"),
+        (&["--help"][..], None, "ostiole gate keys"),
+        // The codes it ends with are said only as the table is.
+        (&["--help", "--json"][..], None, "ostiole itself broke"),
+        (&[][..], None, "ostiole draws on a terminal"),
+        (&["--sideways", "gate"][..], None, "ostiole"),
+        (&["gate", "--realm"][..], None, "ostiole --help"),
+        (
+            &[][..],
+            Some((A_SESSION_S[0], "1")),
+            "ostiole chooses no cell",
+        ),
+    ] {
+        let said = typed(words, set);
+        assert!(said.contains(says), "{words:?} said: {said}");
+        // He never reads a name he didn't type.
+        assert!(!said.contains("portal"), "{words:?} said: {said}");
+    }
+}
+
+#[test]
+fn started_as_ostiole_it_starts_ostiole_again_and_a_window_s_end_says_ostiole() {
+    let cells = json!([cell(
+        "GATE01",
+        "\u{3c0} - Gate on a Room - core.nix",
+        "moving"
+    )]);
+    // The join's parent is the portal, so the cell here is what
+    // sends it the signal, once it has read a line.
+    let script = "echo joined as $$; read -r go; kill -TERM $PPID; sleep 300";
+    let session = json!({"key": "session:id-GATE01", "held": "h1", "here": true,
+        "attach": ["sh", "-c", script]});
+    let (node, home) = at_home(cells, session, None);
+    let ostiole = ostiole(&home);
+    // What his login finds by each name: each keeps that it was
+    // run, and the one found as `ostiole` runs the link again.
+    let found =
+        |name: &str| format!("#!/bin/sh\necho {name} >> \"$HOME/again\"\nexec {ostiole} \"$@\"\n");
+    for name in ["portal", "ostiole"] {
+        stands_in(&home, name, &found(name));
+    }
+    let socket = node.socket.display().to_string();
+    let line = ["--socket", &socket, "gate"];
+    let running = started_as(&ostiole, "xterm-kitty", &line, node, home);
+    let joined = |rows: &[String]| rows[0].starts_with("joined as ");
+    let first = running.until("the cell over the line", joined);
+    running.type_in(":restart");
+    running.until("the command typed", |rows| rows[24] == ":restart");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    running.until("the one started in its place", |rows| {
+        joined(rows) && rows[0] != first[0]
+    });
+    let again = std::fs::read_to_string(running.home.0.join("again")).unwrap_or_default();
+    assert_eq!(again, "ostiole\n", "the name it was found again by");
+    // An end that names a line to type names it as he typed it.
+    running.press(KeyCode::Char('i'), KeyModifiers::NONE);
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(running.ended(), Some(130), "a signal's end");
+    let said = running.rows().join("\n");
+    assert!(said.contains("ostiole GATE01"), "its end said: {said}");
+    assert!(!said.contains("portal GATE01"), "its end said: {said}");
 }
 
 /// Runs the portal with no terminal, and gives its code and what it said.

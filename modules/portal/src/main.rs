@@ -48,6 +48,7 @@ use std::time::{Duration, Instant};
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use crossterm::terminal;
 use portal::again;
+use portal::called::called;
 use portal::cells::{self, Order, Standing};
 use portal::coming;
 use portal::finder;
@@ -78,16 +79,18 @@ const A_SESSION_S: [&str; 3] = ["PI_BASH_CALL", "SUBAGENT_SUPERVISOR", "SUBAGENT
 /// cell it has just opened (modes.rs says why that long).
 const UNREAD: Duration = Duration::from_millis(500);
 
-/// What `portal --help` says.
+/// What `portal --help` says, of the program by the name it was
+/// started by (called.rs).
 fn help() -> Help {
-    Help::new("portal", "opens one cell of the mycelium in this terminal")
+    let name = called();
+    Help::new(name, "opens one cell of the mycelium in this terminal")
         .example(
-            "portal",
+            name,
             "the first cell that needs you, else the one you were in last",
         )
-        .example("portal U30BT9", "the cell of that address")
+        .example(&format!("{name} U30BT9"), "the cell of that address")
         .example(
-            "portal gate room",
+            &format!("{name} gate keys"),
             "the one cell whose name holds both words",
         )
         .argument(
@@ -119,7 +122,7 @@ fn help() -> Help {
             Exit::Unavailable,
             "the node, or the cell's machine, isn't answering",
         )
-        .exit(Exit::Bug, "portal itself broke, and said where")
+        .exit(Exit::Bug, &format!("{name} itself broke, and said where"))
         .exit(Exit::Refused, "the node wouldn't say the cell's session")
         .exit(Exit::Config, "nothing says which realm's node to ask")
         .exit(Exit::Interrupted, "a signal stopped it; the cell runs on")
@@ -193,7 +196,8 @@ fn asked(args: &[String]) -> Result<Asked, Failure> {
     let mut args = args.iter();
     let valued = |option: &str, value: Option<&String>| {
         value.cloned().ok_or_else(|| {
-            Failure::new(Exit::Usage, format!("{option} takes a value")).try_this("portal --help")
+            Failure::new(Exit::Usage, format!("{option} takes a value"))
+                .try_this(format!("{} --help", called()))
         })
     };
     while let Some(arg) = args.next() {
@@ -204,7 +208,7 @@ fn asked(args: &[String]) -> Result<Asked, Failure> {
             "--socket" => socket = Some(valued(arg, args.next())?),
             "--" => words.extend(args.by_ref().cloned()),
             option if option.starts_with('-') && option.len() > 1 => {
-                return Err(flags::no_option("portal", option, &OPTIONS));
+                return Err(flags::no_option(called(), option, &OPTIONS));
             }
             _ => words.push(arg.clone()),
         }
@@ -241,7 +245,7 @@ fn his_to_choose(asked: &Asked, carries: impl Fn(&str) -> bool) -> Result<(), Fa
     let why = format!("it names no cell, and its own choice is where Joel was last: {mark} is set");
     Err(Failure::new(
         Exit::Usage,
-        "portal chooses no cell for a pi session's command",
+        format!("{} chooses no cell for a pi session's command", called()),
     )
     .because(why)
     .try_this("mycelium cells"))
@@ -288,7 +292,8 @@ fn open(
     told: &Receiver<Told>,
 ) -> Result<bool, Failure> {
     if !(context.environment.stdin && context.environment.stdout) {
-        return Err(Failure::new(Exit::Usage, "portal draws on a terminal")
+        let what = format!("{} draws on a terminal", called());
+        return Err(Failure::new(Exit::Usage, what)
             .because("its window is the terminal it's typed in, and this isn't one")
             .try_this("mycelium cells"));
     }
@@ -473,7 +478,10 @@ fn held_until_return((tell, told): Heard) {
 /// that is no failure but that Joel didn't ask for gives a line to say,
 /// so a window that goes by itself never goes without a word.
 fn ended_as(ended: Ended, address: &str) -> Result<Option<String>, Failure> {
+    // The line that opens the cell again, by the name he typed.
+    let name = called();
     let cell = shell_word(address);
+    let again = format!("{name} {cell}");
     match ended {
         Ended::Left | Ended::Again | Ended::Renewed { .. } => Ok(None),
         Ended::Went { code: Some(0), .. } => Ok(Some(format!(
@@ -490,17 +498,17 @@ fn ended_as(ended: Ended, address: &str) -> Result<Option<String>, Failure> {
             format!("a signal stopped the window on {address}"),
         )
         .because("the cell runs on: its holder keeps it")
-        .try_this(format!("portal {cell}"))),
+        .try_this(again)),
         Ended::Lost => Err(Failure::new(
             Exit::Failed,
             format!("the terminal {address} was open in can no longer be read"),
         )
         .because("the cell runs on: its holder keeps it")
-        .try_this(format!("portal {cell}"))),
+        .try_this(again)),
         Ended::Broke => Err(
-            Failure::new(Exit::Bug, format!("portal broke with {address} open"))
+            Failure::new(Exit::Bug, format!("{name} broke with {address} open"))
                 .because("one of its threads panicked, and said where as it did")
-                .try_this(format!("portal {cell}")),
+                .try_this(again),
         ),
         Ended::Went { code: Some(69), .. } => Err(Failure::new(
             Exit::Unavailable,

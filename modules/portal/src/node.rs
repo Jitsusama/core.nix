@@ -32,6 +32,7 @@ use daemon_serve::watch::{Held, Watch, spoken};
 use serde_json::{Value, json};
 use terminal_kit::{Exit, Failure};
 
+use crate::called::called;
 use crate::cells;
 use crate::looks::Answer;
 use crate::looks::answer::Names;
@@ -107,7 +108,7 @@ impl Named {
         let unnamed = |what: &str| {
             Failure::new(Exit::Config, what)
                 .because("the node's socket is the realm's, under the runtime folder")
-                .try_this("portal --realm REALM CELL")
+                .try_this(format!("{} --realm REALM CELL", called()))
         };
         let realm = realm.ok_or_else(|| unnamed("nothing says which realm this is"))?;
         if !plain(&realm) {
@@ -119,7 +120,7 @@ impl Named {
                     "the node's socket is under it, and neither AGENTS_RUNTIME_DIR nor \
                      XDG_RUNTIME_DIR names a folder, nor does getconf name a Mac's cache folder",
                 )
-                .try_this("portal --socket PATH CELL")
+                .try_this(format!("{} --socket PATH CELL", called()))
         })?;
         Ok(Node {
             socket: runtime.join("mycelium").join(format!("{realm}.sock")),
@@ -769,6 +770,22 @@ mod tests {
             said.contains("XDG_RUNTIME_DIR") && said.contains("portal --socket PATH CELL"),
             "the failure sends him to name a realm he has named: {said}"
         );
+    }
+
+    #[test]
+    fn a_line_to_type_names_the_program_as_it_was_started() {
+        let then = |named: Named| {
+            let refused = crate::called::started_by("ostiole", || named.node());
+            refused.expect_err("nothing names its node").then
+        };
+        let folderless = Named {
+            realm: Some("work".to_owned()),
+            ..Named::default()
+        };
+        let socket = Some("ostiole --socket PATH CELL".to_owned());
+        assert_eq!(then(folderless), socket, "with no runtime folder");
+        let realm = Some("ostiole --realm REALM CELL".to_owned());
+        assert_eq!(then(Named::default()), realm, "with no realm");
     }
 
     #[test]
