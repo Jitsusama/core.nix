@@ -6,26 +6,19 @@
 
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
 import { type Actions, listen } from "../../local-sites/kit/keys.ts";
+import { type Marking, rowOf, rowsOf } from "../../local-sites/kit/outline.ts";
 import { Held } from "../../local-sites/kit/records.ts";
 import { tell } from "../../local-sites/kit/status.ts";
 import { themeSwitch } from "../../local-sites/kit/theme.ts";
+import { Walk } from "../../local-sites/kit/walk.ts";
 import { addressed, forgotten, landing, opening } from "./address.ts";
 import { outline } from "./draw.ts";
 import { footOf, tabOf, worst } from "./head.ts";
-import { type Feed, type Grove, groveOf, KINDS, stepped } from "./model.ts";
+import { type Feed, type Grove, groveOf, KINDS } from "./model.ts";
 import { UNHEARD, watchMycelium } from "./mycelium.ts";
 import { AT_REST, partsOf } from "./outline.ts";
-import {
-  copyFolder,
-  element,
-  holdersOf,
-  markRows,
-  pressListed,
-  rowOf,
-  rowsOf,
-  write,
-} from "./page.ts";
-import { arrive, keepRoom, keepTime, leave, paced, strengths } from "./timing.ts";
+import { copyFolder, element, pressListed, write } from "./page.ts";
+import { keepRoom, keepTime, paced } from "./timing.ts";
 import { footed, USING } from "./using.ts";
 
 const tree = element("#outline", HTMLDivElement);
@@ -54,26 +47,18 @@ const repos = (): boolean => KINDS.every((kind) => arrived.has(kind));
 let mycelium = UNHEARD;
 
 let grove: Grove | undefined;
-// The rows opened in place, the outermost first: one way down, each row holding the next.
-let path: readonly string[] = [];
 // The folds opened: the repositories at rest, a repository's resting or gone trees.
 const unfolded = new Set<string>();
 let query = "";
-// The row the reader is on, whichever hand put them there.
-let cursor: string | null = null;
-// Whether a hand has put it anywhere yet: until one does it stands on the first row, whichever
-// row the feeds, answering in their own order, drew first.
-let put = false;
-
-/** Puts the cursor on the row named `id` by the reader's own hand, where it then stays. */
-function putOn(id: string): void {
-  cursor = id;
-  put = true;
-}
+// The row the reader is on and the rows opened in place are the walk's, the kit's, as every
+// outline's are, and it asks Code only what Code alone knows. Until a hand puts the cursor
+// anywhere it stands on the first row, whichever row the feeds, answering in their own order,
+// drew first.
+const walk = new Walk(tree, { redraw: drawOutline, unfold, follows, letGo });
 
 // A reload draws again only what the address says, so what it won't keeps no room.
 const roomDrawn = keepRoom(tree, () =>
-  forgotten(location.hash, grove, { query, path, unfolded }, Date.now()),
+  forgotten(location.hash, grove, { query, path: walk.path, unfolded }, Date.now()),
 );
 
 function sayWhen(): void {
@@ -86,28 +71,21 @@ function sayWhen(): void {
  * to the innermost open row still drawn, or the first, when its row is drawn no more or no
  * hand has put it anywhere.
  */
-function drawOutline(moved: { readonly arriving: boolean; readonly scroll: boolean }): void {
+function drawOutline(moved: Marking): void {
   if (grove === undefined) {
     return;
   }
   const { home, homes } = mycelium;
   const context = { now: Date.now(), home, homes };
-  write(tree, outline(grove, { path, unfolded, query }, context));
+  write(tree, outline(grove, { path: walk.path, unfolded, query }, context));
   // A row that's gone takes what it held open with it, so the row holding it is the one open
   // deepest again, its ways out drawn and the address its own. A name being found hides rows
   // that are still there, so nothing shuts for one.
-  const gone = query.trim() === "" ? path.findIndex((each) => rowOf(tree, each) === undefined) : -1;
-  if (gone !== -1) {
-    path = path.slice(0, gone);
-    write(tree, outline(grove, { path, unfolded, query }, context));
+  if (query.trim() === "" && walk.shutGone()) {
+    write(tree, outline(grove, { path: walk.path, unfolded, query }, context));
     follows();
   }
-  tree.classList.toggle("has-open", path.length > 0);
-  if (!put || rowOf(tree, cursor) === undefined) {
-    const still = path.toReversed().find((each) => rowOf(tree, each) !== undefined);
-    cursor = still ?? rowsOf(tree)[0]?.dataset["id"] ?? null;
-  }
-  markRows(tree, cursor, moved);
+  walk.drawn(moved);
 }
 
 function draw(): void {
@@ -173,13 +151,13 @@ function land(): void {
   }
   landed = hash;
   const opens = opening(at, grove, Date.now());
-  ({ path } = opens);
+  walk.path = opens.path;
   for (const each of opens.unfolded) {
     unfolded.add(each);
   }
-  const named = path.at(-1);
+  const named = walk.path.at(-1);
   if (named !== undefined) {
-    putOn(named);
+    walk.putOn(named);
   }
   drawOutline({ arriving: false, scroll: true });
 }
@@ -189,7 +167,7 @@ function follows(): void {
   if (grove === undefined) {
     return;
   }
-  const address = addressed(path, grove);
+  const address = addressed(walk.path, grove);
   if (location.hash !== address) {
     history.replaceState(null, "", address === "" ? location.pathname + location.search : address);
     landed = address;
@@ -198,96 +176,24 @@ function follows(): void {
 
 globalThis.addEventListener("hashchange", land);
 
-// ---- Opening and shutting. ----
+// ---- Folds, and the keys that are Code's own. ----
 
 /** Opens or shuts the fold named `id`, the rows it stands for drawn after it at its level. */
 function unfold(id: string): void {
   if (unfolded.has(id)) {
     unfolded.delete(id);
     // A repository at rest that's open goes with its fold, so nothing is open unseen.
-    if (id === AT_REST && rowOf(tree, path[0] ?? null)?.classList.contains("resting") === true) {
-      path = [];
+    if (
+      id === AT_REST &&
+      rowOf(tree, walk.path[0] ?? null)?.classList.contains("resting") === true
+    ) {
+      walk.path = [];
     }
   } else {
     unfolded.add(id);
   }
   drawOutline({ arriving: false, scroll: true });
   follows();
-}
-
-/**
- * Opens the row named `id` in place, or shuts it when it's the one open deepest; the cursor
- * goes to it. Opening sets the way down to the rows holding it and itself, so one thing is
- * open at each level and what was open beside it shuts.
- */
-function toggle(id: string): void {
-  const row = rowOf(tree, id);
-  if (row === undefined) {
-    return;
-  }
-  putOn(id);
-  if (row.classList.contains("fold")) {
-    unfold(id);
-    return;
-  }
-  const before = strengths(tree);
-  if (path.at(-1) === id) {
-    path = path.slice(0, -1);
-    follows();
-    leave(row, () => {
-      drawOutline({ arriving: false, scroll: false });
-      arrive(tree, null, before);
-    });
-    return;
-  }
-  path = [...holdersOf(row), id];
-  follows();
-  drawOutline({ arriving: false, scroll: true });
-  arrive(tree, id, before);
-}
-
-/** Shuts the row open deepest, the cursor going to it, so each press steps one level out. */
-function stepOut(): void {
-  const deepest = path.at(-1);
-  if (deepest === undefined) {
-    letGo();
-  } else {
-    toggle(deepest);
-  }
-}
-
-// ---- Keys. ----
-
-/** Steps the cursor by `by` through the rows drawn, in the order the eye reads them. */
-function step(by: number): void {
-  const ids = rowsOf(tree).map((each) => each.dataset["id"] ?? "");
-  const next = ids[stepped(cursor === null ? -1 : ids.indexOf(cursor), by, ids.length)];
-  if (next !== undefined) {
-    putOn(next);
-    markRows(tree, cursor, { arriving: true, scroll: true });
-  }
-}
-
-/** Opens the row the cursor is on, or shuts it, as a press on it does. */
-function press(): void {
-  if (cursor !== null) {
-    toggle(cursor);
-  }
-}
-
-/** Opens the row the cursor is on, when it's shut. */
-function open(): void {
-  const row = rowOf(tree, cursor);
-  if (cursor !== null && row?.getAttribute("aria-expanded") === "false") {
-    toggle(cursor);
-  }
-}
-
-/** Follows the way out wearing `key` on the row open deepest, when it has one. */
-function way(key: string): void {
-  tree
-    .querySelector<HTMLAnchorElement>(`.deepest > [role=group] > .ways a[data-way="${key}"]`)
-    ?.click();
 }
 
 /** The folder the row named `id` is kept in, when it's a thing with one. */
@@ -308,7 +214,7 @@ function folderOf(id: string | null): string | undefined {
 
 /** Copies the folder of the row the cursor is on, and says so at the foot. */
 function copy(): void {
-  const folder = folderOf(cursor);
+  const folder = folderOf(walk.cursor);
   if (folder === undefined) {
     asof.textContent = "The row you're on has no folder to copy.";
   } else {
@@ -331,24 +237,13 @@ function letGo(): void {
   showFinding();
 }
 
+// The keys that walk the outline are every outline's, the kit's; the rest are Code's own.
 const actions: Actions = {
-  j: () => step(1),
-  ArrowDown: () => step(1),
-  k: () => step(-1),
-  ArrowUp: () => step(-1),
-  g: () => step(Number.NEGATIVE_INFINITY),
-  Home: () => step(Number.NEGATIVE_INFINITY),
-  G: () => step(Number.POSITIVE_INFINITY),
-  End: () => step(Number.POSITIVE_INFINITY),
-  Enter: press,
-  ArrowRight: open,
-  "-": stepOut,
-  ArrowLeft: stepOut,
-  Escape: stepOut,
-  o: () => way("o"),
-  r: () => way("r"),
-  w: () => way("w"),
-  m: () => way("m"),
+  ...walk.keys(),
+  o: () => walk.way("o"),
+  r: () => walk.way("r"),
+  w: () => walk.way("w"),
+  m: () => walk.way("m"),
   y: copy,
   "/": () => {
     finding.hidden = false;
@@ -386,9 +281,9 @@ find.addEventListener("keydown", (event) => {
   // Return goes to the first repository found, which the keys then open.
   const first = rowsOf(tree)[0]?.dataset["id"];
   if (first !== undefined) {
-    putOn(first);
+    walk.putOn(first);
   }
-  markRows(tree, cursor, { arriving: true, scroll: true });
+  walk.mark({ arriving: true, scroll: true });
   showFinding();
 });
 
@@ -408,7 +303,7 @@ tree.addEventListener("click", (event) => {
   event.preventDefault();
   // The line pressed is drawn again, so the outline keeps focus for the keys.
   tree.focus({ preventScroll: true });
-  toggle(row.dataset["id"] ?? "");
+  walk.toggle(row.dataset["id"] ?? "");
 });
 
 // The pointer gives the cursor as a key does, once it has moved: a page scrolling under a
@@ -419,15 +314,15 @@ tree.addEventListener("pointermove", (event) => {
   pointedAt = { x: event.clientX, y: event.clientY };
   const id = lineOf(event.target)?.dataset["id"];
   // A pointer moved onto the row the cursor already stands on makes it the reader's too.
-  if (moved && id !== undefined && !(put && id === cursor)) {
-    putOn(id);
-    markRows(tree, cursor, { arriving: true, scroll: false });
+  if (moved && id !== undefined && !(walk.put && id === walk.cursor)) {
+    walk.putOn(id);
+    walk.mark({ arriving: true, scroll: false });
   }
 });
 
 // A key tapped in the list of keys acts as pressed; the outline takes the keys unless the act
 // gave them on, since the list of keys, closing, hands them back to what opened it.
-pressListed(keys, { ...actions, Return: press }, () => {
+pressListed(keys, { ...actions, Return: () => walk.press() }, () => {
   const on = document.activeElement;
   if (on === null || on === document.body || on.matches(".way-keys")) {
     tree.focus({ preventScroll: true });
