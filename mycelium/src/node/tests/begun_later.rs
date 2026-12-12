@@ -298,6 +298,43 @@ async fn a_return_no_machine_takes_now_is_asked_again_at_the_pace_its_line_keeps
     );
 }
 
+// What a line keeps of why nothing began, and the log says, is cut
+// to its opening with a count of the rest. Here the reason names
+// its room's record by a path longer than that opening.
+#[tokio::test]
+async fn a_long_reason_no_return_is_begun_is_said_by_its_opening_and_a_count() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = booted(dir.path());
+    let deep = dir.path().join("r".repeat(200));
+    fs::create_dir(&deep).expect("a folder with a long name");
+    let told = feels_its_room(&mut skiff, &deep);
+    let before = crate::lines::said().len();
+    let none = json!({"ran": "none"});
+    left_by_a_boot(&skiff, dir.path(), "u1", ("s-early", "EARL01"), &none);
+    assert!(
+        looks_and_begins_none(&skiff, dir.path()).await,
+        "none is begun while its room's record isn't there"
+    );
+    let whole = format!(
+        "its room's record doesn't say what a session there would lack, since {} isn't there: \
+         no queue keeps it yet, or this node was told the wrong file",
+        told.display()
+    );
+    // The most characters of a reason that are kept.
+    let most = 240;
+    let opening: String = whole.chars().take(most).collect();
+    let cut = format!(
+        "since this machine would run none now: {opening} (and {} more characters)",
+        whole.chars().count() - most
+    );
+    assert_eq!(
+        said_since(before, &cut),
+        1,
+        "the log says the reason's opening and how many characters more it ran to: {:?}",
+        &crate::lines::said()[before..]
+    );
+}
+
 // A room's record sits in a folder every boot empties, and nothing
 // orders its keeper's first write ahead of the node's first look. A
 // node told of a record that isn't there can't tell what a session
