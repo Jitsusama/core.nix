@@ -312,7 +312,7 @@ it("every part of the page the daemon's record feeds is drawn from it", () => {
         "No root keeps 2 paths 3 B",
         "Rollbacks 4 roots 10 B",
         "Running 2 roots 1 B",
-        "kept twice over 5 B",
+        "kept by more than one kind 5 B",
       ],
     ],
     [

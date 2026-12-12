@@ -543,8 +543,8 @@ def test_the_disk_is_drawn_live_as_one_outline_the_hold_first_and_the_drive_last
     the_cursor_is_on(page, HOLD, "the cursor didn't open on the first row")
     # No sentence of the head carries a figure: the hold's row says them.
     expect(page.locator(".page-head .purpose"), "the head's sentence moved").to_have_text(
-        "What fills this machine's disk, by what put it there, against the line you set for "
-        "each. Open the hold for the whole, and anything past its line for why."
+        "What fills this machine's disk, by what put it there, against the line set for each. "
+        "Open the hold for the whole, and anything past its line for why."
     )
 
 
@@ -569,7 +569,7 @@ STATES: dict[str, tuple[list[str], str, list[str]]] = {
     "the Nix store opened inside it": (
         [FOLD, NIX],
         NIX,
-        ["No root keeps", "6,512 paths", "Systems to boot into", "12 roots", "a sweep frees"],
+        ["No root keeps", "6,512 paths", "Systems to boot into", "12 roots", "a collection frees"],
     ),
     "the drive opened": (
         [DRIVE],
@@ -706,7 +706,12 @@ def test_the_hold_opens_on_the_whole_disk_to_one_scale_named_where_names_fit(
     a_moment = re.compile(r"^(yesterday, )?\d\d:\d\d$")
     assert a_moment.match(said["disk read"]), f"the disk was read {said['disk read']}"
     assert a_moment.match(said["classes counted"]), f"its classes were counted {said}"
-    assert said["the guard's budget"] == "233.0 GiB", f"the guard's budget was missaid: {said}"
+    assert said["the disk"] == "952.9 GiB", f"the disk's whole size was missaid: {said}"
+    budget = "233.0 GiB, over by 426.4 GiB"
+    assert said["the guard's budget"] == budget, f"the guard's budget was missaid: {said}"
+    expect(
+        inside.locator(".facts .past"), "what the disk is past the guard's budget by wasn't apart"
+    ).to_have_text("over by 426.4 GiB")
     assert said["data stored"] == "608.1 GiB", f"the disk's own lines were missaid: {said}"
     expect(inside.locator(".ways a"), "the hold's way out wasn't to your machines").to_have_text(
         "your machines m"
@@ -751,9 +756,10 @@ def test_a_class_opens_on_its_meter_its_folders_as_bars_and_its_facts_and_the_st
     expect(kinds, "the kinds of root weren't each a line").to_have_count(1 + told)
     expect(kinds.first, "what no root keeps wasn't said first").to_have_text("No root keeps")
     expect(
-        store.locator("> .kid").first, "what no root keeps wasn't the one worth a look"
-    ).to_have_class(re.compile(r"\bworth\b"))
-    assert facts(store)["a sweep frees"] == "9.8 GiB at most", f"the store's facts: {facts(store)}"
+        store.locator("> .kid.worth"), "a line of the store was gold with no line told for it"
+    ).to_have_count(0)
+    frees = facts(store)["a collection frees"]
+    assert frees == "9.8 GiB at most", f"the store's facts: {facts(store)}"
     drive = opened_to(page, DRIVE)
     days = a_line(drive, "Written a day")
     expect(days.locator("svg.strip rect"), "the drive's days weren't a bar each").to_have_count(10)

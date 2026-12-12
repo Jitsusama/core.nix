@@ -69,10 +69,15 @@ it("the hold opens on the hull, what is open, your line and how Btrfs counts it"
   assert.deepEqual(pairs(drawn).slice(0, 4), [
     ["disk read", "14:04"],
     ["classes counted", "yesterday, 23:32"],
-    ["the guard's budget", "233.0 GiB"],
-    ["data stored", "608.1 GiB"],
+    ["the disk", "952.9 GiB"],
+    ["the guard's budget", "233.0 GiB, over by 426.4 GiB"],
   ]);
-  assert.equal(pairs(drawn).length, 9, "then each of the disk's own six lines");
+  assert.ok(
+    drawn.includes('233.0 GiB, <span class="past">over by 426.4 GiB</span>'),
+    "what the disk is past the guard's budget by is gold, as anything past a line is",
+  );
+  assert.equal(pairs(drawn)[4]?.[0], "data stored");
+  assert.equal(pairs(drawn).length, 10, "then each of the disk's own six lines");
   assert.ok(
     drawn.endsWith(
       '<p class="ways"><i>open in</i> <a href="../system/" data-way="m">your machines <kbd>m</kbd></a></p>',
@@ -126,8 +131,19 @@ it("a disk off Btrfs has no row of how Btrfs counts it, and is promised no count
   assert.deepEqual(pairs(drawn), [
     ["disk read", "14:04"],
     ["classes", "not counted"],
-    ["the guard's budget", "233.0 GiB"],
+    ["the disk", "952.9 GiB"],
+    ["the guard's budget", "233.0 GiB, over by 426.4 GiB"],
   ]);
+  const roomy = (theDay()["budgets"] as { on: string; budget_bytes: number }[]).map((held) =>
+    held.on === "used" ? { ...held, budget_bytes: 700 * GIB } : held,
+  );
+  const within = holdInside(day({ budgets: roomy }), false, { now: NOW, room: ROOM });
+  assert.deepEqual(
+    pairs(within)[3],
+    ["the guard's budget", "700.0 GiB"],
+    "a disk within the guard's budget says the budget alone",
+  );
+  assert.ok(!within.includes('class="past"'), "and plain");
   assert.deepEqual(
     pairs(holdInside(day({ counted_at: null }), false, { now: NOW, room: ROOM }))[1],
     ["classes", "not yet counted"],
@@ -218,9 +234,10 @@ it("the Nix store opens on what keeps it: what no root keeps first, then each ki
     "the kinds by fewer words, the one keeping most alone first",
   );
   assert.ok(
-    drawn.startsWith('<p class="kid worth">'),
-    "what no root keeps is the one worth a look",
+    drawn.startsWith('<p class="kid"><span class="g"><svg class="mk"'),
+    "what no root keeps is plain: it is kept a day on purpose, and no line is told for it",
   );
+  assert.ok(!drawn.includes("worth"), "and nothing the store opens on is gold");
   assert.equal(said.get("No root keeps")?.[1], "9.8 GiB");
   assert.ok(said.get("No root keeps")?.[0].endsWith('<span class="quiet">6,512 paths</span>'));
   assert.equal(said.get("Systems to boot into")?.[1], "21.6 GiB");
@@ -232,8 +249,8 @@ it("the Nix store opens on what keeps it: what no root keeps first, then each ki
   assert.deepEqual(pairs(drawn), [
     ["unpacked", "121.3 GiB"],
     ["paths", "81,204"],
-    ["a sweep frees", "9.8 GiB at most"],
-    ["kept twice over", "55.7 GiB"],
+    ["a collection frees", "9.8 GiB at most"],
+    ["kept by more than one kind", "55.7 GiB"],
     ["read", "yesterday, 23:41"],
   ]);
 });
@@ -248,15 +265,11 @@ it("a kind of root is said by fewer words where the page has them, else as its m
   assert.equal(keeperSaid("", ""), "Roots their machine says nothing of");
 });
 
-it("a store no root of which is unkept draws that row plain, and one never read says so", () => {
+it("a store no root of which is unkept says nought of it, and one never read says so", () => {
   const store = { ...(theDay()["store"] as object), unrooted_bytes: 0, unrooted_paths: 0 };
   const kept = read(told({ store })).store;
   assert.ok(kept, "the store is read");
   const drawn = storeInside(kept, NOW);
-  assert.ok(
-    drawn.startsWith('<p class="kid"><span class="g"><svg class="mk"'),
-    "nothing to look at",
-  );
   assert.equal(lines(drawn).get("No root keeps")?.[1], "0 B");
   const unread = day({ store: null });
   assert.ok(
