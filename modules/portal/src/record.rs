@@ -58,6 +58,10 @@ pub use shown::{Inks, Shown};
 /// may be a script of a thousand lines, and its start says which.
 const CALL: usize = 200;
 
+/// What a tool that reads, writes or edits a file is told the file
+/// by.
+const PATH: &str = "path";
+
 /// What a page that starts later than the talk did says first.
 const MISSING: &str = "The talk before this is in a log that wasn't read here.";
 
@@ -385,12 +389,16 @@ fn said(kind: Kind, text: &str) -> Vec<(Kind, String)> {
 
 /// A call as one line: the tool's name, then each string it was
 /// called with, which is a command, a path or the words sent, and no
-/// number or switch beside them.
+/// number or switch beside them. The path it was called with is the
+/// first of them, as pi says a call: what a call wrote to a file is
+/// longer than the line, which then never said which file.
 fn called(call: &Value) -> String {
     let name = call["name"].as_str().unwrap_or_default();
+    let path = call["arguments"][PATH].as_str();
     let given = call["arguments"].as_object().into_iter().flatten();
+    let given = given.filter(|(key, _)| *key != PATH);
     let given = given.filter_map(|(_, value)| value.as_str());
-    let line: Vec<&str> = std::iter::once(name).chain(given).collect();
+    let line: Vec<&str> = std::iter::once(name).chain(path).chain(given).collect();
     one(&line.join(" "))
 }
 
@@ -672,6 +680,11 @@ mod tests {
                 "bash",
                 json!({"command": script, "background": false}),
             ),
+            call(
+                "e7",
+                "write",
+                json!({"content": "//! A new file.", "path": "/src/new.rs"}),
+            ),
         ];
         let read = page(&entries);
         let short = [
@@ -687,7 +700,9 @@ mod tests {
             .expect("the script's line");
         let starts = "bash cat > notes <<'EOF' a line of the notes a line";
         assert!(long.starts_with(starts), "a script's line: {long}");
-        assert_eq!(read.len(), 6, "a script of forty lines is one line");
+        assert_eq!(read.len(), 7, "a script of forty lines is one line");
+        let wrote = "Tool e7: write /src/new.rs //! A new file.";
+        assert_eq!(read[6], wrote, "the file ahead of what was written");
         assert!(long.chars().count() <= CALL, "a long call is cut: {long}");
         assert!(
             long.ends_with('\u{2026}'),
