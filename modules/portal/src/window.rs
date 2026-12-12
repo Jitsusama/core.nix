@@ -13331,7 +13331,9 @@ mod tests {
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         opened.type_in("gg");
         stays(&mut opened, lost, &mut at, "back up the cell's lines");
-        opened.type_in("G");
+        opened.type_in("G:res");
+        stays(&mut opened, lost, &mut at, "with a command half typed");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
         // The way out of a cell half pressed is a key that waits.
         opened.gives();
         opened.press(KeyCode::Char('\\'), KeyModifiers::CONTROL);
