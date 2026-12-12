@@ -1923,12 +1923,12 @@ Singleton {
     }
     // The addresses whose wants are put off, in capitals: those the daemon
     // says are, for their hour, and those Joel put off whose ask still
-    // stands as he saw it (wantsLeft).
+    // stands as he saw it (wantsLeft). A session is put off by the first
+    // it asks, read as everyAsked reads each, so the two can't differ.
     readonly property var putOff: {
         const by = {};
         for (const address of Object.keys(wantRecords)) {
-            const one = wantRecords[address];
-            if (one.putOff === true || WantsLeft.isLeft(wantsLeft, address, one, one))
+            if (everyAsked(address)[0].putOff)
                 by[address] = true;
         }
         return by;

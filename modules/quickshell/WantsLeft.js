@@ -218,6 +218,9 @@ function left(was, address, ask, at) {
 // Those that still stand, given the daemon's want records by address: one
 // that nothing its session now asks is, is let go; one whose session says
 // no want now is kept, since one starting again says its ask as it was.
+// Any thing asked that is it by name or by kind keeps it: where its
+// name stands there the name keeps it, so what else is asked needn't
+// be weighed as it is for which ask is the one put off (sameAmong).
 function standing(was, records) {
     const next = {};
     for (const at of Object.keys(was ?? {})) {
@@ -225,7 +228,7 @@ function standing(was, records) {
         const all = askedBy(now);
         const entries = entriesOf(was[at]);
         const stand = entries.filter(entry => now === undefined
-            || all.some(one => sameAmong(entry, one, all)));
+            || all.some(one => same(entry, one)));
         if (stand.length === entries.length && stand.length > 0) {
             next[at] = was[at];
         } else if (stand.length > 0) {
