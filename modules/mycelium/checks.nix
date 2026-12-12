@@ -5934,7 +5934,7 @@ onLinux {
   # until it names one.
   mycelium-refs-reader-reads-the-heads-named =
     holds "mycelium-refs-reader-reads-the-heads-named"
-      "A Linux machine naming a repository and opening it to its cells' senses doesn't say the refs source as a unit for each word with main its branch and a hex head, has no reader of its own state on a timer each minute at a second its identity sets, or one naming none says the source or has a reader, one opening none has a reader, a Mac has one, a word no table takes or a URL holding a password isn't refused, or a minute isn't the least between reads."
+      "A Linux machine naming a repository and opening it to its cells' senses doesn't say the refs source as a unit for each word with main its branch and a hex head, has no reader of its own state on a timer each minute at a second its identity sets, or one naming none says the source or has a reader, one opening none has a reader, a Mac has one, a word no table takes or a URL holding a password or token isn't refused, or an ssh user or a plain URL is, or a minute isn't the least between reads."
       (
         let
           inherit (refsReading.systemd.user) services timers;
@@ -5952,6 +5952,13 @@ onLinux {
               !check.assertion
               && lib.hasPrefix "jitsusama.mycelium.readers.refs.repositories names a word no table takes: ${word}. " check.message
             ) (named { readers.refs.repositories.${word} = "https://git.example/a.git"; }).assertions;
+          refusesSecret =
+            url:
+            lib.any (
+              check:
+              !check.assertion
+              && lib.hasPrefix "jitsusama.mycelium.readers.refs.repositories gives a URL holding a password or token for library:" check.message
+            ) (named { readers.refs.repositories.library = url; }).assertions;
           typeRefuses =
             refs:
             let
@@ -5986,21 +5993,15 @@ onLinux {
           (mac (both // library // { senses.open = [ "refs/library" ]; })).launchd.agents ? sense-reader-refs
         )
         && refusesWord "Library"
-        &&
-          lib.any
-            (
-              check:
-              !check.assertion
-              && lib.hasPrefix "jitsusama.mycelium.readers.refs.repositories gives a URL holding a password for library:" check.message
-            )
-            (named {
-              readers.refs.repositories.library = "https://someone:secret@git.example/library.git";
-            }).assertions
-        &&
-          lib.all (check: check.assertion)
-            (named {
-              readers.refs.repositories.library = "ssh://git@git.example/library.git";
-            }).assertions
+        && lib.all refusesSecret [
+          "https://someone:secret@git.example/library.git"
+          "https://TOKEN@git.example/library.git"
+          "http://someone@git.example/library.git"
+          "ssh://git:secret@git.example/library.git"
+        ]
+        && !refusesSecret "ssh://git@git.example/library.git"
+        && !refusesSecret "git@git.example:library.git"
+        && !refusesSecret "https://git.example/someone/library.git"
         && refusesWord "lib.rary"
         && !refusesWord "library-2"
         && typeRefuses { every = 59; }

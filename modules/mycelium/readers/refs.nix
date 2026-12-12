@@ -66,10 +66,14 @@ let
   # (default.nix), with one program a word.
   longest = 30 + 75 * lib.length realms + 65 * lib.length words;
   isWord = word: builtins.match "[a-z][a-z0-9-]{0,31}" word != null;
-  # A URL that holds a password in it, which the reader would write to
-  # its journal and the store would show every account.
+  # A URL that holds a secret in it, which the reader would write to
+  # its journal and the store would show every account: a password
+  # beside any user, or over the web any user at all, which is how a
+  # token is given. An ssh user, as git@, is a name and no secret.
   signedIn = lib.filterAttrs (
-    _: url: builtins.match "[a-z][a-z0-9+.-]*://[^/@]*:[^/@]*@.*" url != null
+    _: url:
+    builtins.match "[a-z][a-z0-9+.-]*://[^/@]*:[^/@]*@.*" url != null
+    || builtins.match "https?://[^/@]+@.*" url != null
   ) refs.repositories;
 in
 {
@@ -84,9 +88,10 @@ in
         The repositories whose main branch this machine's cells may
         sense, each by the word its units go by, `refs/WORD/main`, with
         the URL git reads it from, as the account's own git signs in to
-        it; a URL holding a password is refused, since the reader writes
-        its URLs to its journal and the store shows them to every account,
-        and git asks nobody for a sign-in it lacks. Naming one says the `refs` source to the node and reads it
+        it; a URL holding a password or token is refused, since the
+        reader writes its URLs to its journal and the store shows them to
+        every account, and git asks nobody for a sign-in it lacks. Naming
+        one says the `refs` source to the node and reads it
         for cells; which cells may sense it is `senses`' to say, so a
         unit of it is opened there too. None by default, and with none
         nothing is said or read.
@@ -148,7 +153,7 @@ in
     }
     {
       assertion = signedIn == { };
-      message = "jitsusama.mycelium.readers.refs.repositories gives a URL holding a password for ${lib.concatStringsSep ", " (lib.attrNames signedIn)}: the reader writes its URLs to its journal, so give the URL alone and sign in by git's own credential helper.";
+      message = "jitsusama.mycelium.readers.refs.repositories gives a URL holding a password or token for ${lib.concatStringsSep ", " (lib.attrNames signedIn)}: the reader writes its URLs to its journal, so give the URL alone and sign in by git's own credential helper.";
     }
   ];
 }
