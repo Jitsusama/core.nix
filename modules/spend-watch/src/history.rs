@@ -36,8 +36,9 @@ const OTHERS_HOLD_SESSION: &str =
 /// in under an earlier forgetting is. Its turns then come back in down
 /// to there as its log is read again, however far the floor has risen
 /// meanwhile (`aged`). A session owed already keeps what it was first
-/// owed down to.
-fn owed(forget: &Connection, session: &str) -> Result<(), String> {
+/// owed down to. The log forgotten is kept beside it, at `path`, since
+/// only that log read to its end has said them all again.
+fn owed(forget: &Connection, session: &str, path: &str) -> Result<(), String> {
     let floor: Option<String> = forget
         .query_row(
             "SELECT value FROM meta WHERE key = ?1",
@@ -55,13 +56,18 @@ fn owed(forget: &Connection, session: &str) -> Result<(), String> {
         )
         .map_err(sql)?;
     let down_to = floor.unwrap_or(0.0).min(oldest.unwrap_or(f64::INFINITY));
-    forget
-        .execute(
-            "INSERT OR IGNORE INTO meta VALUES (?1 || ?2, ?3)",
-            params![crate::aged::OWED, session, down_to.to_string()],
-        )
-        .map(|_| ())
-        .map_err(sql)
+    for (key, value) in [
+        (crate::aged::OWED, down_to.to_string()),
+        (crate::aged::OWED_LOG, path.to_owned()),
+    ] {
+        forget
+            .execute(
+                "INSERT OR IGNORE INTO meta VALUES (?1 || ?2, ?3)",
+                params![key, session, value],
+            )
+            .map_err(sql)?;
+    }
+    Ok(())
 }
 
 /// Each hour's turns summed by what the picture splits them by, kept as
@@ -1072,7 +1078,7 @@ impl History {
                 })
                 .map_err(sql)?;
             if !others {
-                owed(&forget, &session)?;
+                owed(&forget, &session, path)?;
                 for table in ["turns", "refusals", "unresolved"] {
                     forget
                         .execute(

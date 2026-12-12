@@ -362,7 +362,7 @@ fn a_forgotten_session_s_turns_come_back_under_a_floor_that_rose() {
         Ok(0),
         "a turn of a session still owed its turns was let go"
     );
-    returned(&history, "gone").expect("its log is said read to its end");
+    returned(&history, "gone", "gone.jsonl").expect("its log is said read to its end");
     assert_eq!(
         let_go(&history, NOW),
         Ok(1),
@@ -413,6 +413,46 @@ fn a_session_forgotten_twice_is_counted_once() {
     );
 }
 
+// What a session is owed is the floor as it stood, not everything: a
+// turn of its that went before the forgetting stays gone, or its hour
+// would hold it twice.
+#[test]
+fn a_forgotten_session_is_owed_nothing_from_before_the_floor_it_was_forgotten_at() {
+    let history = old_and_new();
+    gone_says_its_turn(&history);
+    assert_eq!(
+        let_go(&history, NOW),
+        Ok(4),
+        "the four turns past the days kept didn't all go"
+    );
+    gone_is_forgotten(&history);
+    gone_says_its_turn(&history);
+    let hours = hours(&history);
+    assert!(
+        !history.holds_turns("gone", NOW) && (hours - 63.0).abs() < 1e-9,
+        "the hours hold {hours}, not 63: a turn let go before its session was forgotten \
+         was counted again as its log was read"
+    );
+}
+
+// Forgotten a second time with the floor risen and its turns not yet
+// said again, a session keeps what it was first owed down to.
+#[test]
+fn a_session_forgotten_again_keeps_what_it_was_first_owed() {
+    let history = old_and_new();
+    gone_says_its_turn(&history);
+    gone_is_forgotten(&history);
+    let_go(&history, NOW).expect("old turns are let go");
+    gone_is_forgotten(&history);
+    gone_says_its_turn(&history);
+    let hours = hours(&history);
+    assert!(
+        (hours - 63.0).abs() < 1e-9,
+        "the hours hold {hours}, not the 63 every turn cost: forgotten again, a session \
+         was owed its turns only down to the floor as it then stood"
+    );
+}
+
 // A session read to its end holds turns from before the floor until
 // the next letting-go. Forgotten in between, it is owed those too.
 #[test]
@@ -422,7 +462,7 @@ fn a_session_forgotten_before_its_old_turns_went_is_owed_them_too() {
     gone_is_forgotten(&history);
     let_go(&history, NOW).expect("old turns are let go");
     gone_says_its_turn(&history);
-    returned(&history, "gone").expect("its log is said read to its end");
+    returned(&history, "gone", "gone.jsonl").expect("its log is said read to its end");
     gone_is_forgotten(&history);
     gone_says_its_turn(&history);
     let hours = hours(&history);

@@ -3,15 +3,15 @@
 # timer that make its rounds. It changes only when what a reader may be
 # told or how it runs does, apart from how the node is run.
 #
-# A reader is sense-reader (sense-reader/src/lib.rs): each round it asks
+# A reader is sense-reader (../sense-reader/src/lib.rs): each round it asks
 # every realm's node what its cells sense of the source, runs the programs
 # named here for each host that holds some of it, and hands each node what
 # they found, and then says to each how it stands as the source's
-# receptor (sense-reader/src/stand.rs), so the reader is a cell on
+# receptor (../sense-reader/src/stand.rs), so the reader is a cell on
 # mycelium's networks whose record says how many units are wanted of it.
 # A unit beside the rounds' says it off once they end for good, as a
 # machine stops opening changes or the account's units stop.
-# GitHub's program is built in (changes-github/src/lib.rs), wherever the
+# GitHub's program is built in (../changes-github/src/lib.rs), wherever the
 # machine has the broker it asks GitHub through.
 {
   config,
@@ -25,8 +25,18 @@
 let
   cfg = config.jitsusama.mycelium;
   inherit (cfg.readers) changes;
-  reader = pkgs.callPackage ./sense-reader/package.nix { };
-  github = pkgs.callPackage ./changes-github/package.nix { };
+  reader = pkgs.callPackage ../sense-reader/package.nix { };
+  # The units that make a reader's rounds, whatever it reads.
+  rounds = import ./rounds.nix {
+    inherit
+      lib
+      pkgs
+      reader
+      package
+      realms
+      ;
+  };
+  github = pkgs.callPackage ../changes-github/package.nix { };
   # Whether the machine opens any unit of `changes` to a cell: while it
   # opens none, no node takes a sense of one, so there is nothing to read
   # and no unit to run.
@@ -56,25 +66,8 @@ let
   # The longest a round can take: a node has 15 s to say what is wanted,
   # 30 s to take what was found and 30 s to take how the reader stands,
   # and a program a minute and a few seconds to be stopped
-  # (sense-reader/src/round.rs and run.rs).
+  # (../sense-reader/src/round.rs and run.rs).
   longest = 30 + 75 * lib.length realms + 65 * lib.length programs;
-  # The nodes the reader speaks to, and how often its rounds are made,
-  # which it is said the source's receptor by. A round says the wait
-  # with its own length added (sense-reader/src/stand.rs), since the
-  # timer counts from a round's end and a node marks a receptor failing
-  # once it is three such times late.
-  spoken = [
-    "--mycelium"
-    (lib.getExe package)
-  ]
-  ++ lib.concatMap (realm: [
-    "--realm"
-    realm
-  ]) realms
-  ++ [
-    "--every"
-    (toString changes.every)
-  ];
   # A host is a part of the units it holds, `changes/HOST/...`, which
   # mycelium takes as 1 to 100 letters, digits, `.`, `_` and `-`, not only
   # dots and not opening with `-`; the name a machine gives one is lowercase.
@@ -194,124 +187,28 @@ in
     "github.com".programs = lib.mkBefore [ (lib.getExe github) ];
   };
 
-  inherit sensed;
+  inherit sensed rounds;
 
   # The reader's rounds, on a machine whose cells may sense a change.
-  units = {
-    services.sense-reader-changes = {
-      Unit = {
-        Description = "Reads the changes under review this machine's cells sense";
-        # A round ends before the reader is said off: stopping the unit
-        # that says it stops this first, so no round in flight says the
-        # reader reading once it has been said gone.
-        PartOf = [ "sense-reader-changes-stands.service" ];
-        After = [ "sense-reader-changes-stands.service" ];
-      };
-      Service = {
-        Type = "oneshot";
-        ExecStart = lib.escapeShellArgs (
-          [
-            (lib.getExe reader)
-            "changes"
-            "--hosts"
-            "${told}"
-          ]
-          ++ spoken
-        );
-        # When each host was last read, and a folder a host for its
-        # programs' own marks, for the account alone.
-        StateDirectory = "sense-reader/changes";
-        StateDirectoryMode = "0700";
-        # A credential the account's store doesn't hold is skipped by
-        # systemd, and its host is then said unread by the reader.
-        LoadCredential = credentials;
-        TimeoutStartSec = "${toString longest}s";
-        # The owners the built-in program reads through gh, and the gh it
-        # asks, set only where a machine names some, so gh is asked
-        # nowhere else.
-        Environment = lib.optionals (changes.githubThroughGh != [ ]) [
-          "CHANGES_GITHUB_THROUGH_GH=${lib.concatStringsSep "," changes.githubThroughGh}"
-          "CHANGES_GITHUB_GH=${lib.getExe config.programs.gh.package}"
-        ];
-        # Where a machine names none, a word of either left in the user
-        # manager's own environment never reaches the reader.
-        UnsetEnvironment = lib.optionals (changes.githubThroughGh == [ ]) [
-          "CHANGES_GITHUB_THROUGH_GH"
-          "CHANGES_GITHUB_GH"
-        ];
-        # A node takes what was found only from the person's own login,
-        # outside every slice agents run in, so this is the account's
-        # daemons' slice. Its programs sign in as the person does, so
-        # nothing of the account is hidden from them.
-        Slice = "background.slice";
-      };
-    };
-    # The rounds are said by the account's manager, which outlives them,
-    # so a reader taken away would read as failing until the login ends.
-    # This stands while the reader does and, stopped as a switch takes
-    # the reader away or the account's units stop, says it off to each
-    # node by a process of its own, which a node reads as gone at once.
-    # The rounds and their timer are ordered after it and part of it, so
-    # systemd stops them first however the stop begins, and the off is
-    # the last word said. A switch that only changes it, as one moving
-    # the reader's or mycelium's store path does, keeps it standing: the
-    # reader isn't leaving, so nothing says it off, and what it says as
-    # it next stops is what the units then hold.
-    #
-    # None of that is run by a check, so where each was read: the stop
-    # of a unit a PartOf names is passed on, and After orders stops in
-    # reverse, in systemd.unit(5). sd-switch 0.6.4, the version the
-    # home-manager checks hold nixpkgs to, stops every running unit the
-    # new account has no file of before it has systemd read the units
-    # again (its lib.rs: exec_pre_reload, then exec_reload), so the stop
-    # runs the ExecStop systemd still holds though the file is gone. A
-    # switch to an account from before this unit stops it so, and the
-    # timer with it; the timer's file differs there and names no switch
-    # method, which sd-switch reads as stop and start
-    # (build_switch_plan), so it is started again after the reload and
-    # the rounds go on.
-    services.sense-reader-changes-stands = {
-      Unit = {
-        Description = "Says the changes reader off once its rounds end for good";
-        X-SwitchMethod = "keep-old";
-      };
-      Service = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-        ExecStart = "${pkgs.coreutils}/bin/true";
-        ExecStop = lib.escapeShellArgs (
-          [
-            (lib.getExe reader)
-            "changes"
-            "--off"
-          ]
-          ++ spoken
-        );
-        # A node has 30 s to take how the reader stands, 2 s more to be
-        # ended in and half a second its output is still listened to
-        # (sense-reader/src/round.rs and run.rs), each in turn, which
-        # the 30 s over covers for up to twelve realms.
-        TimeoutStopSec = "${toString (30 + 30 * lib.length realms)}s";
-        Slice = "background.slice";
-      };
-      Install.WantedBy = [ "default.target" ];
-    };
-    timers.sense-reader-changes = {
-      Unit = {
-        Description = "Reads the changes this machine's cells sense every ${toString changes.every} s";
-        PartOf = [ "sense-reader-changes-stands.service" ];
-        After = [ "sense-reader-changes-stands.service" ];
-      };
-      Timer = {
-        OnStartupSec = "1min";
-        # Counted from a round's end, failed or not, so a slow round is
-        # never followed at once by the next and a host due every round
-        # is never a moment early for one.
-        OnUnitInactiveSec = "${toString changes.every}s";
-        AccuracySec = "1s";
-      };
-      Install.WantedBy = [ "timers.target" ];
-    };
+  units = rounds {
+    source = "changes";
+    reads = "the changes under review";
+    readsShort = "the changes";
+    inherit told credentials longest;
+    inherit (changes) every;
+    # The owners the built-in program reads through gh, and the gh it
+    # asks, set only where a machine names some, so gh is asked
+    # nowhere else.
+    environment = lib.optionals (changes.githubThroughGh != [ ]) [
+      "CHANGES_GITHUB_THROUGH_GH=${lib.concatStringsSep "," changes.githubThroughGh}"
+      "CHANGES_GITHUB_GH=${lib.getExe config.programs.gh.package}"
+    ];
+    # Where a machine names none, a word of either left in the user
+    # manager's own environment never reaches the reader.
+    unsetEnvironment = lib.optionals (changes.githubThroughGh == [ ]) [
+      "CHANGES_GITHUB_THROUGH_GH"
+      "CHANGES_GITHUB_GH"
+    ];
   };
 
   # Warned of rather than refused: a machine may open a host's changes
