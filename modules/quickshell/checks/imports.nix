@@ -106,6 +106,7 @@
     "SessionWindows.js"
     "Viewers.js"
     "Waiting.js"
+    "WantRaisings.js"
     "WantsLeft.js"
     "launcher/Order.js"
     "launcher/Shows.js"
