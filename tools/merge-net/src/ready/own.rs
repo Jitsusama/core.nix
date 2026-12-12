@@ -347,7 +347,7 @@ mod tests {
         );
         std::fs::remove_dir_all(&repo).unwrap();
         assert!(
-            matches!(&road, Ok(Some(told)) if told.contains("has moved none of the 1 file it")),
+            matches!(&road, Ok(Some(told)) if told.contains("and with it none of the 1 file ")),
             "a head moving mycelium/ over the main it sits on wasn't told its road: {road:?}"
         );
         assert!(

@@ -6,9 +6,12 @@
 //! says what is still to run by which of the head's files main moved.
 //! None of them: nothing. Pages alone, `PROTOCOL.md`, a page under
 //! `protocol/` or `RETRIES.md`: the three programs that read the
-//! pages, and rumdl, on the merge's tree. Any other file: the
-//! library's tests whole and each test program the head adds or
-//! changes, on that tree. Each holds only where git merges the two
+//! pages, and rumdl, on the merge's tree, and the library's tests
+//! with them where the head touches the crate's code and no earlier
+//! merge's tree was run. Any other file: the library's tests whole
+//! and each test program the head adds or changes, on that tree. A
+//! run made on a merge's tree since main last moved one of the
+//! head's files is not asked again. Each holds only where git merges the two
 //! with no conflict and every shared file's change is the same over
 //! that merge as at the head, by `git patch-id --stable`; where it
 //! doesn't, the head is remade on main and gated again.
@@ -19,11 +22,16 @@
 //! landing line can quote them.
 //!
 //! This judges nothing. The runs it names are the writer's, made on a
-//! machine lent for builds, and `ready` reads none of them; a head
-//! told it is remade is refused by nothing here, only by the gate it
-//! owes at its new head. A head that holds a merge of main's is read
-//! from its base with main as any other is, and nothing more is known
-//! of it here.
+//! machine lent for builds, and `ready` reads none of them, nor the
+//! gate it says stands: what it says of a gate is of one that passed.
+//! A head told it is remade is refused by nothing here, only by the
+//! gate it owes at its new head. A head that holds a merge of main's
+//! is read from its base with main as any other is, and nothing more
+//! is known of it here.
+//!
+//! A git that couldn't make the merge, or gave no id for a file's
+//! change at the head, is no conflict and no moved id: the head is
+//! told its road wasn't read, and that it is its writer's to read.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -36,6 +44,17 @@ const JUDGED: &str = "mycelium/";
 /// How many of a head's shared files are named before the rest are
 /// counted.
 const NAMED: usize = 12;
+
+/// The shape of the diff an id is read from: the binding's own, the
+/// path taken from the folder, and nothing of the asker's colour,
+/// external diff or `textconv`, which a git set to none of them
+/// leaves out too.
+const ID_SHAPE: [&str; 4] = [
+    "--relative=mycelium",
+    "--no-color",
+    "--no-ext-diff",
+    "--no-textconv",
+];
 
 /// One file of a head's that main moved too.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -70,13 +89,16 @@ pub struct Under<'a> {
 
 /// What is still to run where main moved pages alone.
 const PAGES_RUN: &str = "`cargo test --test written --test sources --test pinned` and rumdl, main \
-     having moved pages alone; the landing line says both trees' ids, both mains and that the \
-     library's tests ran on the older";
+     having moved pages alone, and with them, where the head touches the crate's code and no \
+     earlier merge's tree was run, the library's tests whole and every test program the head \
+     adds or changes; the landing line says that tree's id and the main it was made with, \
+     and, where an earlier merge's tree was run, that tree's id, its main and that the \
+     library's tests ran on it";
 
 /// What is still to run where main moved a file that is no page.
-const CODE_RUN: &str = "the library's tests whole and every test program the head adds or \
-     changes, where it touches the crate's code; the landing line says that tree's id, the main \
-     it was made with and the counts, raw";
+const CODE_RUN: &str = "where the head touches the crate's code, the library's tests whole and \
+     every test program the head adds or changes, and where it touches none, nothing; the \
+     landing line says that tree's id, the main it was made with and the counts, raw";
 
 /// What a head that keeps no gate is told last.
 const REMADE: &str = "the head is remade on main and gated again";
@@ -124,21 +146,22 @@ pub fn told(under: &Under) -> String {
         moves,
         ..
     } = *under;
+    let head = short(under.head);
     let opens = format!(
-        "mycelium's road: since {}'s base, {}, main, {}, has moved",
-        short(under.head),
+        "mycelium's road: since {}, the base of {head}, main has moved to {} and with it",
         short(under.base),
         short(under.main)
     );
     let all = files(moves);
     if shared.is_empty() {
         return format!(
-            "{opens} none of the {all} it moves under {JUDGED}, so its gate and its second \
-             step stand and nothing is run again"
+            "{opens} none of the {all} {head} moves under {JUDGED}, so main's moves ask \
+             nothing more of it: a gate and a second step that passed stand, and nothing is \
+             run again"
         );
     }
     let moved = format!(
-        "{opens} {} of the {all} it moves under {JUDGED}",
+        "{opens} {} of the {all} {head} moves under {JUDGED}",
         shared.len()
     );
     let named = |file: &str| super::plainly(file);
@@ -174,9 +197,32 @@ pub fn told(under: &Under) -> String {
     };
     format!(
         "{moved}; git merges the two with no conflict as the tree {tree}, and each file's \
-         change reads the same over that merge as at the head ({ids}), so its gate and its \
-         second step stand; still to run, on that tree, on a machine lent for builds: {run}"
+         change reads the same over that merge as at the head ({ids}), so a gate and a \
+         second step that passed stand; still to run, on that tree, on a machine lent for \
+         builds, unless it ran on a merge's tree made since main last moved one of them: \
+         {run}"
     )
+}
+
+/// The tree git merges `commit` into `main` as in the repository at
+/// `repo`: none where the two conflict, which git says by leaving
+/// with 1. What git said where it couldn't make the merge at all,
+/// which is no conflict.
+fn merge_of(repo: &Path, main: &str, commit: &str) -> Result<Option<String>, String> {
+    let asked = ["merge-tree", "--write-tree", main, commit];
+    let failed = |why: &str| format!("git {} failed: {why}", asked.join(" "));
+    let ran = crate::gits::git()
+        .arg("-C")
+        .arg(repo)
+        .args(asked)
+        .output()
+        .map_err(|error| failed(&error.to_string()))?;
+    let said = String::from_utf8_lossy(&ran.stdout);
+    match (ran.status.code(), said.lines().next()) {
+        (Some(0), Some(tree)) if !tree.is_empty() => Ok(Some(tree.to_owned())),
+        (Some(1), _) => Ok(None),
+        _ => Err(failed(String::from_utf8_lossy(&ran.stderr).trim())),
+    }
 }
 
 /// [`told`] of `commit`, which moves `moves` under the folder, by
@@ -184,43 +230,49 @@ pub fn told(under: &Under) -> String {
 /// id as the folder's binding makes it, the path taken from the
 /// folder. What git failed at, where it did.
 fn read(repo: &Path, commit: &str, main: &str, moves: &[&str]) -> Result<String, String> {
+    // Git reads a path from the folder it runs in, and the folder's
+    // writers ask from inside it: there each id's diff would name no
+    // file. A repository with no checkout has no folder to be below.
+    let top = crate::git_at(repo, &["rev-parse", "--show-toplevel"]).ok();
+    let repo = top.as_deref().map_or(repo, Path::new);
     let git = |arguments: &[&str]| crate::git_at(repo, arguments);
     let main = git(&["rev-parse", "--verify", &format!("{main}^{{commit}}")])?;
     let base = git(&["merge-base", &main, commit])?;
     // Both names of a file main renamed are its moves: a head that
-    // moves either shares it.
-    let since = git(&[
-        "diff",
-        "--name-only",
-        "--no-renames",
-        &base,
-        &main,
-        "--",
-        JUDGED,
-    ])?;
-    let since: BTreeSet<&str> = since.lines().collect();
+    // moves either shares it. They're read as the head's own are, as
+    // the tree has them and with no path asked, so a name git would
+    // quote, or an ask below the top, shares what it shares.
+    let since: BTreeSet<String> = crate::touched_in(repo, &base, &main)?.into_iter().collect();
     let both: Vec<&str> = moves
         .iter()
         .copied()
-        .filter(|file| since.contains(file))
+        .filter(|&file| since.contains(file))
         .collect();
     let tree = if both.is_empty() {
         None
     } else {
-        crate::earlier::merged_tree(repo, &main, commit)
+        merge_of(repo, &main, commit)?
     };
-    let relative = format!("--relative={}", JUDGED.trim_end_matches('/'));
     let id = |from: &str, to: &str, file: &str| {
-        crate::gits::patch_of(repo, (from, to), &[&relative], "--stable", &[file])
+        let only = format!(":(literal){file}");
+        crate::gits::patch_of(repo, (from, to), &ID_SHAPE, "--stable", &[&only])
     };
-    let shared: Vec<Shared> = both
-        .iter()
-        .map(|&file| Shared {
+    let mut shared = Vec::with_capacity(both.len());
+    for &file in &both {
+        // The head moves the file, so its change there has an id: none
+        // is a diff git couldn't make, which is no moved id.
+        let at_head = id(&base, commit, file).ok_or_else(|| {
+            format!(
+                "git gave no id for the change {} makes to {file}",
+                short(commit)
+            )
+        })?;
+        shared.push(Shared {
             file: file.to_owned(),
-            at_head: id(&base, commit, file),
+            at_head: Some(at_head),
             merged: tree.as_deref().and_then(|tree| id(&main, tree, file)),
-        })
-        .collect();
+        });
+    }
     Ok(told(&Under {
         head: commit,
         main: &main,
