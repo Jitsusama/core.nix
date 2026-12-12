@@ -40,6 +40,7 @@ use crate::language;
 use crate::verbs;
 
 mod caret;
+mod changing;
 mod command;
 mod ending;
 mod history;
@@ -649,6 +650,9 @@ pub struct Modes {
     /// read only while it's the pair's first key (modes/yanking.rs),
     /// or the count typed before a register's mark while that waits.
     yank: yanking::Waiting,
+    /// The operator that waits with it: `y`, or one that would
+    /// change what it works on (modes/changing.rs).
+    operator: char,
     /// The register named after its mark, while a copy's key is
     /// waited for (modes/registered.rs).
     register: Option<char>,
@@ -689,6 +693,7 @@ impl Default for Modes {
             caret: caret::Caret::default(),
             flash: None,
             yank: (None, None),
+            operator: 'y',
             register: None,
             ending: None,
             escape: Escape::Window,
@@ -1459,10 +1464,10 @@ impl Modes {
                 self.note = Some(parts(&["q does nothing", ":q closes"]));
                 vec![]
             }
-            _ => {
+            _ => self.changing(first, key, now).unwrap_or_else(|| {
                 self.note = Some(self.not_here(&named(key)));
                 vec![]
-            }
+            }),
         }
     }
 
@@ -2735,9 +2740,9 @@ mod tests {
         assert_eq!(modes.note, None, "the note outlived the count it said");
         // A key's own note takes its place and says nothing of them.
         modes.stand_on_the_counts(&counts);
-        modes.take(&letter('x'), pi(), Instant::now());
+        modes.take(&letter('p'), pi(), Instant::now());
         modes.counted();
-        assert_eq!(noted(&modes)[..2], ["x not here", "i types"]);
+        assert_eq!(noted(&modes)[..2], ["p not here", "i types"]);
         // Nor does a note the window stands on the cell after it.
         let mut modes = normal();
         modes.stand_on_the_counts(&counts);
@@ -4247,8 +4252,8 @@ mod tests {
         let mut modes = normal();
         pressed(&mut modes, &[letter('q')]);
         assert_eq!(noted(&modes), ["q does nothing", ":q closes"]);
-        pressed(&mut modes, &[letter('x')]);
-        assert_eq!(noted(&modes), ["x not here", "i types", ":q closes"]);
+        pressed(&mut modes, &[letter('p')]);
+        assert_eq!(noted(&modes), ["p not here", "i types", ":q closes"]);
         pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
         assert_eq!(modes.note, None);
     }
