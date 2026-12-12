@@ -1,7 +1,7 @@
 // The geometry of the map's lines, each painted on one canvas: how a line is
-// knocked out round a name, so no name sits over one, and the lines as the
-// page says them to whoever checks it from outside, since a canvas has no
-// element for each. The painting itself is the drawing's; what it decides
+// knocked out round a name, so no name sits over one, where a straight run
+// of one passes through a box, and the lines as the page says them to
+// whoever checks it from outside, since a canvas has no element for each. The painting itself is the drawing's; what it decides
 // is here, where it can be tried without a canvas.
 
 /** A place, in CSS px of the window. */
@@ -12,6 +12,9 @@ export type Box = readonly [number, number, number, number];
 
 /** A bowed line: where it starts, its control point and where it ends. */
 export type Line = readonly [Point, Point, Point];
+
+/** A straight run of a line on screen: where it starts and where it ends, across and down. */
+export type Run = readonly [number, number, number, number];
 
 /** Px of room a line keeps from a name it is knocked out round. */
 export const KNOCK_PX = 3;
@@ -129,4 +132,94 @@ export const saidLines = (
     }
   }
   return out;
+};
+
+/**
+ * The stretch of `run` inside the box from (`left`, `top`) to (`right`,
+ * `foot`), as the shares of its length where it enters and leaves; nothing
+ * where it passes the box by. Exact, where points read along a line can
+ * miss a corner it clips.
+ */
+export const stretchIn = (
+  [x0, y0, x1, y1]: Run,
+  [left, top, right, foot]: Run,
+): readonly [number, number] | undefined => {
+  // Most runs lie nowhere near: one wholly to a side of the box is passed by at once.
+  if (
+    (x0 < left && x1 < left) ||
+    (x0 > right && x1 > right) ||
+    (y0 < top && y1 < top) ||
+    (y0 > foot && y1 > foot)
+  ) {
+    return undefined;
+  }
+  let [from, to] = [0, 1];
+  const sides = [
+    [x0, x1 - x0, left, right],
+    [y0, y1 - y0, top, foot],
+  ] as const;
+  for (const [start, by, least, most] of sides) {
+    if (by !== 0) {
+      const [one, other] = [(least - start) / by, (most - start) / by];
+      from = Math.max(from, Math.min(one, other));
+      to = Math.min(to, Math.max(one, other));
+    }
+  }
+  return from <= to ? [from, to] : undefined;
+};
+
+/** How wide a cell of a ground read coarsely is, in px: a little more than a line's room. */
+const CELL = 4;
+
+/**
+ * A ground `width` by `height` read coarsely: which cells of a grid over it
+ * one of `runs` touches, each with `room` round it. Answers whether a box, by its two
+ * corners, lies over a touched cell, in four readings however large the
+ * box, since the cells are summed across and down once. One over none may
+ * still be clipped: a run can cross a cell's corner between two of the
+ * points it is read at, so what this passes is still judged whole, and what
+ * it refuses, within a cell of something, is not.
+ */
+export const coarse = (
+  { width, height }: { readonly width: number; readonly height: number },
+  runs: readonly Run[],
+  room: number,
+): ((x0: number, y0: number, x1: number, y1: number) => boolean) => {
+  const [columns, rows] = [Math.ceil(width / CELL) + 1, Math.ceil(height / CELL) + 1];
+  // One more row and column than the grid, so a cell's sum is of all above and left of it.
+  const wide = columns + 1;
+  const sums = new Int32Array(wide * (rows + 1));
+  const cell = (at: number, most: number): number =>
+    Math.min(most - 1, Math.max(0, Math.floor(at / CELL)));
+  for (const run of runs) {
+    const [from, to] = stretchIn(run, [0, 0, width, height]) ?? [0, -1];
+    const [x0, y0, x1, y1] = run;
+    const steps = Math.ceil((Math.hypot(x1 - x0, y1 - y0) * (to - from)) / CELL);
+    for (let step = 0; step <= steps; step += 1) {
+      const along = from + ((to - from) * step) / Math.max(1, steps);
+      const [x, y] = [x0 + (x1 - x0) * along, y0 + (y1 - y0) * along];
+      for (let row = cell(y - room, rows); row <= cell(y + room, rows); row += 1) {
+        for (let column = cell(x - room, columns); column <= cell(x + room, columns); column += 1) {
+          sums[(row + 1) * wide + column + 1] = 1;
+        }
+      }
+    }
+  }
+  for (let row = 1; row <= rows; row += 1) {
+    for (let column = 1; column <= columns; column += 1) {
+      const at = row * wide + column;
+      sums[at] =
+        (sums[at] ?? 0) + (sums[at - 1] ?? 0) + (sums[at - wide] ?? 0) - (sums[at - wide - 1] ?? 0);
+    }
+  }
+  return (x0, y0, x1, y1) => {
+    const [top, left] = [cell(y0, rows) * wide, cell(x0, columns)];
+    const [foot, right] = [(cell(y1, rows) + 1) * wide, cell(x1, columns) + 1];
+    const touched =
+      (sums[foot + right] ?? 0) -
+      (sums[top + right] ?? 0) -
+      (sums[foot + left] ?? 0) +
+      (sums[top + left] ?? 0);
+    return touched > 0;
+  };
 };

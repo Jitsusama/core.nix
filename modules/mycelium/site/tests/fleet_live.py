@@ -116,7 +116,8 @@ LIST_READ = f"""() => {{{READS}
 # (`#opened`) or the block under a row of the list: its parts in order, how far anything in
 # it runs past its sides, its name's line where it has one, each row with its mark, what it
 # names and what it says, a plan's bars and count, a folder's two ends, each fact, each way
-# out, and round it the foot, the head's words and the map's names.
+# out, and round it the foot, the head's words, the map's names and the hair from a mark
+# to each name stood off it.
 BOX_READ = f"""(found) => {{{READS}
   const box = document.querySelector(found);
   const head = box.querySelector(":scope > .line");
@@ -173,9 +174,41 @@ BOX_READ = f"""(found) => {{{READS}
     headWords: boxOf(document.querySelector(".page-head .purpose")),
     names: [...document.querySelectorAll("#names text")].map((each) => (
       {{ words: wordsOf(each), box: boxOf(each) }})),
+    hairs: [...document.querySelectorAll("#names .hair")].map((each) => {{
+      const to = each.getScreenCTM();
+      const [x1, y1, x2, y2] = ["x1", "y1", "x2", "y2"].map((end) => each[end].baseVal.value);
+      return [to.a * x1 + to.e, to.d * y1 + to.f, to.a * x2 + to.e, to.d * y2 + to.f];
+    }}),
     rem: Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
   }};
 }}"""
+
+# A run of words as it is drawn, the foot's line or the head's sentence: the words of each
+# line it takes, read off where each letter stands, so a line is what the eye reads as one,
+# whatever wrapped it there.
+LINES_READ = """(found) => {
+  const range = document.createRange();
+  const lines = [];
+  const letters = document.createTreeWalker(document.querySelector(found), NodeFilter.SHOW_TEXT);
+  for (let text = letters.nextNode(); text !== null; text = letters.nextNode()) {
+    for (let at = 0; at < text.length; at += 1) {
+      range.setStart(text, at);
+      range.setEnd(text, at + 1);
+      const box = range.getClientRects()[0];
+      if (box !== undefined && box.width > 0) {
+        const middle = box.top + box.height / 2;
+        const line = lines.find((each) => Math.abs(each.middle - middle) < box.height / 2);
+        if (line === undefined) {
+          lines.push({ middle, words: text.data[at] });
+        } else {
+          line.words += text.data[at];
+        }
+      }
+    }
+  }
+  return lines.sort((one, other) => one.middle - other.middle)
+    .map((each) => each.words.replace(/\\s+/g, " ").trim());
+}"""
 
 # How near two measures must stand to be taken as one, in px.
 NEAR = 1
@@ -191,6 +224,29 @@ KID_REM = 2.25
 def tall(box: Box) -> float:
     """Give how tall `box` stands."""
     return box[3] - box[1]
+
+
+def crosses(start: list[float], end: list[float], box: Box) -> bool:
+    """Say whether the straight line from `start` to `end` passes through `box`."""
+    first, last = 0.0, 1.0
+    for at in (0, 1):
+        run, least, most = end[at] - start[at], box[at], box[at + 2]
+        if run == 0:
+            if not least <= start[at] <= most:
+                return False
+            continue
+        one, other = (least - start[at]) / run, (most - start[at]) / run
+        first, last = max(first, min(one, other)), min(last, max(one, other))
+    return first <= last
+
+
+def foot_faults(lines: list[str]) -> list[str]:
+    """Say each line of the foot that ends on the dot between two of its parts.
+
+    A dot stands before the part it leads, so a line that breaks starts on a whole part and
+    none ends on a mark with nothing after it.
+    """
+    return [f'a line of the foot ends on a dot: "{line}"' for line in lines if line.endswith("·")]
 
 
 def middle(box: Box) -> float:
@@ -377,7 +433,7 @@ def hung_faults(read: Reading, *, stacked: bool = False) -> list[str]:
 
     All that `box_faults` holds, and: its name inside it, on two lines at the most; what it
     says whole; it under the head's words and over the foot's, on neither; and no name of the
-    map under it.
+    map under it, nor the hair to one through it.
     """
     faults = box_faults(read, stacked=stacked)
     left, top, right, bottom = read["panel"]
@@ -405,5 +461,11 @@ def hung_faults(read: Reading, *, stacked: bool = False) -> list[str]:
         and each["box"][0] < right
         and each["box"][3] > top
         and each["box"][1] < bottom
+    ]
+    hairs: list[list[float]] = read["hairs"]
+    faults += [
+        f"the hair to a name of the map's runs through it, from {hair[:2]} to {hair[2:]}"
+        for hair in hairs
+        if crosses(hair[:2], hair[2:], read["panel"])
     ]
     return faults

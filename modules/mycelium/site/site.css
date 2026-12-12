@@ -66,7 +66,7 @@ kbd {
 }
 
 /* What is hidden stays hidden, whatever lays it out when it is shown. */
-:is(.asking, .asking .from, .web, .opened, .ol)[hidden] {
+:is(.asking, .asking .from, .web, .opened, .ol, .acts button)[hidden] {
   display: none;
 }
 
@@ -90,12 +90,12 @@ kbd {
   color: var(--voice);
 }
 
-/* The sentence's measure sets its two lines at a desk to end on a clause,
-   the first after "joins two that talk," and each ink's word with its own
-   phrase: at 31 rem the first broke inside that phrase, and past 34.2
-   "gold" is left at its end. */
+/* The sentence under the title breaks at its colon (index.html), and is as
+   wide as holds its second line, the key to the lines, whole: the look's
+   own measure for a sentence. Left to wrap, it broke inside "joins two that
+   talk" at 31 rem and left "gold" at a line's end past 34.2. */
 .page-head > .purpose {
-  max-inline-size: 34rem;
+  max-inline-size: 36rem;
 }
 
 /* The sentence is the key to the lines: its two words are set in their inks. */
@@ -159,12 +159,19 @@ kbd {
   }
 }
 
-/* ---- The map: the whole window is its ground. ---- */
+/* ---- The map: the whole window is its ground, and a finger's drag and
+   pinch on it are the map's own (gestures.ts), never the browser's. ---- */
 
 .web {
   position: absolute;
   inset: 0;
   -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+
+/* Closer than the whole web, the ground can be taken hold of and moved. */
+.web[data-closer] {
+  cursor: grab;
 }
 
 /* The ground thins out under the foot's line, so no mark runs behind its words. */
@@ -301,7 +308,8 @@ kbd {
   fill: var(--muted);
 }
 
-.lbl .asks {
+/* What follows a name: that it needs him, or, in the alert's ink, that it is stuck. */
+.lbl tspan {
   fill: var(--asks-words);
   font-style: italic;
   font-weight: 400;
@@ -309,8 +317,6 @@ kbd {
 
 .lbl .stuck {
   fill: var(--alert-words);
-  font-style: italic;
-  font-weight: 400;
 }
 
 /* What the keys are on: its name in the page's colour, the sprig before it. */
@@ -336,11 +342,17 @@ kbd {
   stroke-linecap: round;
 }
 
+/* The hair from a mark to its name, where the name stands off the web's
+   dense middle: as thin as the drawing sets it (stage.ts), in the quiet ink. */
+.hair {
+  stroke: var(--muted);
+}
+
 /* ---- A cell opened: the same outline as any other page's, hung from the
    cell. It is as wide as its window gives it (view.ts's wideOf, which the
    page sets it to), never as wide as its words, so nothing in it runs past
    its side; one taller than its room scrolls inside itself, up and down
-   only. ---- */
+   only. What it holds is rows.css's, its name's line first. ---- */
 
 .opened {
   position: absolute;
@@ -349,40 +361,6 @@ kbd {
   inline-size: min(var(--row-measure), calc(100% - 2 * var(--inset)));
   font-family: var(--serif);
   color: var(--text);
-}
-
-/* Its name's line: the name alone across the outline, then under it what
-   it says, with when at that line's end. */
-.opened > .line {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: var(--tie) var(--items);
-  margin: 0;
-  font: inherit;
-}
-
-/* A name longer than the outline is wide wraps inside it to a second line,
-   and one longer than two is cut there, at a word's end where it can be. */
-.opened .name {
-  grid-column: 1 / -1;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  font-size: 1.5rem;
-  font-weight: 520;
-  font-variation-settings:
-    "SOFT" 100,
-    "WONK" 1;
-  color: var(--tint);
-}
-
-/* What it says is whole here, in as many lines as it takes: this is the
-   step in where what a row cut is read. */
-.opened > .line .says {
-  overflow-wrap: anywhere;
 }
 
 /* ---- The foot: one small line, and the page's two acts as words. ---- */
@@ -445,6 +423,12 @@ kbd {
   position: absolute;
   z-index: -1;
   inset: calc((100% - var(--target)) / 2) 0;
+}
+
+/* A part that is pressed is kept whole, its dot with it, at every width:
+   a line breaks before the dot and never ends on one. */
+.foot .part:has(> :is(a, button)) {
+  white-space: nowrap;
 }
 
 .foot .needs {
@@ -521,16 +505,7 @@ kbd {
     overflow: hidden;
   }
 
-  /* The dot before a word that is pressed stays on its line. */
-  .foot .part:has(> :is(a, button)) {
-    white-space: nowrap;
-  }
-
   .lbl {
     font-size: 13px;
-  }
-
-  .opened .name {
-    font-size: 1.25rem;
   }
 }

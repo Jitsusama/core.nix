@@ -4,6 +4,8 @@
 // and Escape lets go of the name.
 
 import type { Layer } from "../../local-sites/kit/walk.ts";
+import { found } from "./outline.ts";
+import type { Web } from "./web.ts";
 
 /** What the find asks of the page. */
 interface FinderAsks {
@@ -50,6 +52,17 @@ class Finder {
   /** The name being found, or nothing. */
   get query(): string {
     return this.#query;
+  }
+
+  /** The marks of `web` named like what is being found, or none while nothing is. */
+  found(web: Web): Set<string> | null {
+    if (this.#query.trim() === "") {
+      return null;
+    }
+    const marks = [...web.marks.values()].filter(
+      (mark) => mark.cell !== null && found(mark.cell, this.#query),
+    );
+    return new Set(marks.map((mark) => mark.id));
   }
 
   /** Shows the line and takes the keys, what it holds selected. */

@@ -33,13 +33,20 @@ interface Spring {
 /**
  * The window the web is laid out in: its size, whether it is a phone's, and
  * where the head's words start and end, left, right and bottom, since no
- * mark may lie under them and what opens hangs from their left edge.
+ * mark may lie under them and what opens hangs from their left edge; and,
+ * where the page has measured it, how far right their ink reaches, short
+ * of the line they are set in.
  */
 interface Frame {
   readonly width: number;
   readonly height: number;
   readonly phone: boolean;
-  readonly words: { readonly left: number; readonly right: number; readonly bottom: number };
+  readonly words: {
+    readonly left: number;
+    readonly right: number;
+    readonly bottom: number;
+    readonly inked?: number;
+  };
 }
 
 /** A box, by two corners. */

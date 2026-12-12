@@ -25,9 +25,12 @@ that day, in the look he took for Code (the web-design skill's
 | `kept.ts`      | every place kept after: one that comes, one resized         |
 | `placing.ts`   | the laying run in slices, and the places the page keeps     |
 | `view.ts`      | the whole map, or in on one cell, and where its outline is  |
-| `glide.ts`     | the view going in to a cell and back out                    |
+| `zoom.ts`      | how near the web is seen: a view moved and held in bounds   |
+| `gestures.ts`  | the wheel, a pinch, a drag and a double press on the map    |
+| `glide.ts`     | the view going in to a cell, closer and back out            |
 | `scene.ts`     | what is drawn of the web as it stands, lines and names      |
-| `said.ts`      | which names are said, and each one's least-cost spot        |
+| `said.ts`      | which names are said, and where each stands clear           |
+| `spots.ts`     | the spots a name is tried at, by its mark and off it        |
 | `lines.ts`     | a line knocked out round a name, and the lines as said      |
 | `paint.ts`     | the lines painted on the canvas                             |
 | `stage.ts`     | the map written into the page: marks, names, what is open   |
@@ -43,7 +46,7 @@ that day, in the look he took for Code (the web-design skill's
 | `finder.ts`    | the find's line                                             |
 | `work.ts`      | new work's line, handing words to the launcher              |
 | `sprout.ts`    | the link new work hands the launcher, and what it offers    |
-| `page.ts`      | the page's parts, and the window the web is laid out in     |
+| `page.ts`      | the page's parts, its window, and each change to that       |
 | `reach.ts`     | whether the map reaches every cell, said when asked         |
 | `health.ts`    | how a machine stands, and the balance in words              |
 | `balance.ts`   | the balance service's latest reading                        |
@@ -102,9 +105,62 @@ thing that has stopped.
 - Rings: a cell that needs him, a cell that is stuck, and where the keys
   are.
 - Names only beside the cell the keys are on, each cell that needs him or
-  is stuck, and the eight busiest others; a phone names three. Each takes
-  the least-cost of 24 spots, and one with no clear spot is not said until
-  the keys are on its cell. Every line is knocked out round a name.
+  is stuck, and the eight busiest others; a phone names three. A name at
+  rest is cut at a word's end to 28 characters, three full stops after it;
+  the one the keys or the pointer are on is whole, to 64. Each is tried at
+  24 spots round its mark and takes the nearest where nothing lies: no
+  mark, no other name and no line plain to see, which is one whose width
+  times its brightness is half a px or more. One of the busiest with no
+  such spot is not said until the keys are on its cell, so the web's dense
+  middle keeps its lines. One that needs him is always said: with no
+  clear spot by its mark it stands at the nearest clear place off it, out
+  to the web's edge, on a hair of a leader back to its mark, and only
+  where even that fails does it lie by its mark over the least of the
+  web, which a phone, with no edge to stand it at, leaves unsaid. The
+  cursor's own is whole where the whole of it stands clear, by its mark or
+  off it on a hair, and else the longest cut of it that does; it may lie
+  over a mark that talks with no one, and the names that stand give way
+  to it. No name stands down where the ground thins out under the foot's
+  line. Every line is knocked out round a name.
+
+## Going Closer
+
+The map goes closer as every map does. The wheel goes closer about the
+pointer, and a trackpad's pinch, which a browser tells as a wheel with
+Control held; two fingers on a touch screen pinch about their middle; a
+drag moves the web; a double press on open ground goes a step closer
+there. Plus, and the same key unshifted, goes a step of one and a half
+times closer about the mark the keys are on, or the ground's middle where
+that mark is out of sight; 0 shows the whole web; and minus, once nothing
+is open and no name is being found, steps back out a step at a press,
+going up to the sites' home only by a press of its own from the whole web.
+A step by key glides as going in to a cell does, and is there at once
+where less motion is asked for; the wheel and a drag are drawn in the
+frame they are heard in.
+
+Only the view changes (`zoom.ts`): the web's places never move, and a
+turn of the wheel lays nothing out. A view is from the whole web to six
+times in. Closer, the web can be moved until a third of the window still
+holds part of it, and the nearer the whole the less far, so going out
+always ends on the whole web where it was laid. A mark grows with the
+root of the view, as an opened cell's own do; a line keeps its width and a
+name its size. The ground clears under the head's words, as it does while
+a cell is open, so the web never runs behind them: at a desk the corner
+the title's and the sentence's ink takes and the mark's line across the
+top, the rest of the head's band being open ground the web is seen in; on
+a phone the whole of the head. The arrows walk only the marks in sight.
+
+Closer, more is named: the busiest others tried are four times as many
+for each time closer, of those in sight, and from three times in every
+cell in sight is, each still only where its name stands clear. A name
+hides the same few px of a line however near the view, and the line runs
+as many times longer, so a line must be that many times plainer for a
+name to keep off it there. The view he has is kept while a cell is open,
+and stepping out of the cell comes back to it; it is not in the address
+and a reload shows the whole web. At the foot's right one quiet word says
+it can be done, "Closer" with its key, and once the view is in on
+anything, a cell or the web, "Whole" with its key in its place: a second
+word beside it would wrap a desk's foot to two lines.
 
 Opening a cell goes in to it and the cells it talks with, 1.9 times at a
 desk and 1.5 on a phone; the rest recedes, the ground clears under its
@@ -175,7 +231,10 @@ today are the last two rows of the outline, closed, each opening in place.
 Those two rows and that word are not in the drawing Joel said yes to: no
 other page says either yet, so they stay here until one does. The foot's
 line never cuts what it says at a desk: what one line can't hold wraps to
-a second and a third, inside the room the map leaves it.
+a second and a third, inside the room the map leaves it. It breaks before
+the dot that leads a part and never after it, the space after the dot
+being one no line breaks at and a part that is pressed kept whole, so a
+line starts on a part and none ends on a dot.
 
 ## The Outline
 
@@ -213,9 +272,10 @@ each still one line.
 ## What the Page Says to a Test
 
 - `#web` is the map, `data-map`, its `data-state` `settled` once a
-  drawing has come to rest and `gliding` while the view moves, and its
-  `data-marks` how many marks it drew. It is a listbox, and takes the
-  keys, once it holds a mark.
+  drawing has come to rest and `gliding` while the view moves, its
+  `data-marks` how many marks it drew, and its `data-closer` how many
+  times in the view he has is, to two places, absent at the whole web.
+  It is a listbox, and takes the keys, once it holds a mark.
 - Each mark is a `g[data-key="c:<address>"]` with `data-level="cell"`,
   an `option` named by what it is; `data-here` is on the one the keys
   rest on, and `data-within` on those of an opened cell's own the arrows
@@ -225,7 +285,9 @@ each still one line.
   line as a polyline of `{x, y}` in the viewport's CSS px, a line knocked
   out round a name said as two; `data-strokes` is how many it painted and
   `data-paint-ms` how long the last painting took.
-- Each name is a `text[data-name]`; the opened cell's outline is
+- Each name is a `text[data-name]`, and the hair to one stood off its
+  mark a `line.hair`; the foot's word for the view is `#near-way`; the
+  opened cell's outline is
   `#opened`, what it is for its `.for`, and a document's row the `.kid`
   holding a `.steps`, whose `.bars` draw a `.ticked` path of one closed
   shape a ticked bar and a second path of the rest, and whose `.count` is

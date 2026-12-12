@@ -180,8 +180,8 @@ def grown(cells: int, pairs: int) -> Kinds:
     return {**reading, "cell": sessions + senses, "tie": list(ties.values()), "fed": fed}
 
 
-# How many marks the map draws of the made-up fleet: its 131 sessions and one maker that ended.
-FLEET_MARKS = 132
+# How many marks the map draws of the made-up fleet: its 131 sessions.
+FLEET_MARKS = 131
 
 
 def moved_to(value: object, by: int) -> object:
@@ -215,6 +215,32 @@ def fleet() -> Kinds:
         kind: [cast("Record", moved_to(record, by)) for record in records]
         for kind, records in told["kinds"].items()
     }
+
+
+def fleet_names() -> dict[str, str]:
+    """Give what the page calls each cell of the fleet, by its address.
+
+    A cell of it is named by its window's title, less pi's letter and its folder.
+    """
+    return {
+        str(cell["name"]): str(cell["title"]).removeprefix("\u03c0 - ").removesuffix(" - harbour")
+        for cell in fleet()["cell"]
+    }
+
+
+def fleet_needs() -> set[str]:
+    """Give the cells of the fleet that need him, by their addresses."""
+    return {str(cell["name"]) for cell in fleet()["cell"] if cell["standing"] == "needs-you"}
+
+
+def fleet_strong() -> list[list[str]]:
+    """Give the two ends of each pair of the fleet strong enough that its line is a heavy one."""
+    strong: int = json.loads(Path(os.environ["FLEET"]).read_text())["strong"]
+    return [
+        str(tie["key"]).removeprefix("tie:").split("~")
+        for tie in fleet()["tie"]
+        if float(str(tie["strength"])) >= strong
+    ]
 
 
 def lines_of(kinds: Kinds) -> int:
