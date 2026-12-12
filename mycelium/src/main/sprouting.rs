@@ -1,5 +1,6 @@
-//! What `mycelium sprout` takes, and what it says of a node from
-//! before a sprout said nobody attends its session.
+//! What `mycelium sprout` takes, what of it a worker socket is
+//! named, and what it says of a node from before a sprout said
+//! nobody attends its session.
 
 use std::io;
 use std::path::PathBuf;
@@ -146,4 +147,49 @@ pub(super) fn below_before_unattended(ask: &serde_json::Value, answer: &serde_js
         && refused
             .and_then(|why| why.strip_prefix(NO_SUCH_ASK))
             .is_some_and(|why| why.starts_with(": unknown field `unattended`"))
+}
+
+/// What the sprout `asked` names beside its words and where it
+/// begins, as the worker socket takes each: the name it goes under,
+/// `once`, its model, what its machine must be and the cell it comes
+/// from, and the quest its session works, each only where it is
+/// named, so a node from before it took
+/// one refuses the ask naming the field rather than dropping it. And
+/// what its asker says the person typed, where `--typed` says it in
+/// JSON: any JSON goes, for the node to judge, and words that are
+/// none are left out and said, the lane asked all the same.
+pub(super) fn named_too(
+    asked: &Sprouting,
+    once: Option<&str>,
+) -> io::Result<serde_json::Map<String, serde_json::Value>> {
+    let mut more = serde_json::Map::new();
+    if let Some(once) = once {
+        more.insert("once".to_owned(), once.into());
+    }
+    if let Some(model) = &asked.model {
+        more.insert("model".to_owned(), model.as_str().into());
+    }
+    if !asked.needs.is_empty() {
+        more.insert("needs".to_owned(), serde_json::to_value(&asked.needs)?);
+    }
+    if let Some(from) = &asked.from {
+        more.insert("from".to_owned(), from.as_str().into());
+    }
+    if let Some(quest) = &asked.quest {
+        more.insert("quest".to_owned(), quest.as_str().into());
+    }
+    if asked.unattended {
+        more.insert("unattended".to_owned(), true.into());
+    }
+    match asked.typed.as_deref().map(serde_json::from_str) {
+        Some(Ok(typed)) => {
+            more.insert("typed".to_owned(), typed);
+        }
+        Some(Err(error)) => mycelium::lines::tell(&format!(
+            "mycelium sprout: --typed is left out, since it is no JSON ({error}): the lane is \
+             asked all the same and is told nothing of what was typed"
+        )),
+        None => {}
+    }
+    Ok(more)
 }
