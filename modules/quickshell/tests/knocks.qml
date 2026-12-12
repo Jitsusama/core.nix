@@ -36,14 +36,21 @@ ShellRoot {
         const played = 'exec "$2" --volume=0.4 "$3"';
         const knock = ["sh", "-c", `"$1" || ${played}`, "chime", "on-a-call", "play",
             "knock.oga"];
+        // When each was made is read against the clock as the cases
+        // began, never against a time gone by since.
+        const began = Date.now();
         Expect.same("a message to him knocks, unless the calls program says a call",
             chimed(true, false), [knock]);
+        Expect.same("when it knocked is kept, which is what makes a burst knock once",
+            Knocks.last >= began, true);
         Expect.same("held notices, his away mark, his locked screen and his keys an hour "
             + "still each hold it",
             [heldBy(on => { Quiet.on = on; }), heldBy(on => { Sessions.markedAway = on; }),
                 heldBy(on => { Sessions.behindTheLock = on; }),
                 heldBy(on => { Sessions.stillAnHour = on; })],
             [[], [], [], []]);
+        Expect.same("when one was held is kept as a knock's is, so a burst held is said once",
+            Knocks.last >= began, true);
         Sessions.behindTheLock = true;
         Expect.same("the safe word knocks at a locked screen, the calls program unasked",
             chimed(false, true), [["sh", "-c", played, "chime", "on-a-call", "play",
