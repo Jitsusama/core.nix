@@ -76,6 +76,17 @@ function keptNoLonger(addresses, shown) {
     return addressLines("sessions: kept so no longer, in reach again or its minute over: ",
         addresses, shown);
 }
+// A session with a thing asked beside its first that keeps its row so (Sessions.qml's
+// riddenBeside), said as that begins and as it ends: its first may ride nothing, a look
+// to read or one he put off, and then no line above says its row stood.
+function besideKept(addresses, shown) {
+    return addressLines("sessions: kept what it asks beside its first in what waits on Joel, "
+        + "its machine's link being made again: ", addresses, shown);
+}
+function besideKeptNoLonger(addresses, shown) {
+    return addressLines("sessions: kept what it asks beside its first so no longer, in reach "
+        + "again or its minute over: ", addresses, shown);
+}
 
 // What of a session's record's `env` it's started with again (Sessions's
 // startedWith): each name in `passed` whose value is a plain word, as

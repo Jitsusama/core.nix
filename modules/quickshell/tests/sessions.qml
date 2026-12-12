@@ -290,6 +290,44 @@ ShellRoot {
             Sessions.notReached(find("OUTRCH")) === 0 && !Sessions.riding
                 && !Sessions.wanting.some(session => session.address === "OUTRCH"),
             JSON.stringify([Sessions.notReached(find("OUTRCH")), Sessions.riding]));
+        // One whose first rides nothing, only showing him something, asks a question beside
+        // it and was marked later: thirty seconds after that mark the question rides, by
+        // the words that joined its session, so the lists are weighed each ten seconds for
+        // it alone and the journal is told; a minute after, neither. Its row stood past
+        // its minute until some session moved, with no line to say it had stood. Its mark
+        // is set on the session as the lists hold it: lists made again are other sessions,
+        // and the cases below know theirs by which they are.
+        const shwPresence = find("OUTSHW").presence;
+        const besideAt = markedAt + 100000;
+        shwPresence.unreachableSince = besideAt;
+        const shwServed = Sessions.wantRecords.OUTSHW;
+        const shwWant = shwServed ?? { key: "want:agents:OUTSHW", kind: "want",
+            address: "OUTSHW", wants: "approval", said: "Look: Read It", rings: false,
+            putOff: false, known: "OUTSHW approval-1" };
+        Sessions.wantsKind.said(JSON.stringify({ id: "all", changed: [Object.assign({}, shwWant,
+            { also: [{ known: "OUTSHW question-2", wants: "question", said: "Which?",
+                rings: false, putOff: false }] })] }));
+        Sessions.joinedBy.held = Object.assign({ OUTSHW: "mycelium attach s" }, joining);
+        const besideRides = () => [Sessions.riddenBeside, Sessions.riding,
+            Sessions.notReached(find("OUTSHW")),
+            Sessions.standingThrough(find("OUTSHW")).filter(one => one.beside === true)
+                .map(one => one.known)];
+        Sessions.redialClock = () => besideAt + 30000;
+        Sessions.redialTick();
+        const besideRode = besideRides();
+        Sessions.redialClock = () => besideAt + 61000;
+        Sessions.redialTick();
+        const besideLeft = besideRides();
+        Sessions.joinedBy.held = joining;
+        Sessions.wantsKind.said(JSON.stringify(shwServed === undefined
+            ? { id: "all", changed: [], gone: ["want:agents:OUTSHW"] }
+            : { id: "all", changed: [shwServed] }));
+        shwPresence.unreachableSince = markedAt;
+        expect("a thing asked beside a first that rides nothing is weighed each ten seconds "
+            + "while it rides, alone, and no longer",
+            JSON.stringify([besideRode, besideLeft]) === JSON.stringify([
+                ["OUTSHW", true, 0, ["OUTSHW question-2"]], ["", false, 0, []]]),
+            JSON.stringify([besideRode, besideLeft]));
         Sessions.redialClock = () => Date.now();
         Sessions.redialTick();
         // One of them only shows him something: his to read still, so For You is given it

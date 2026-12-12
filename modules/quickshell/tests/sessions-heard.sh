@@ -46,6 +46,12 @@ heard "a want kept in what waits on him as its machine's link is made again" 1 "
 heard "a want kept so, that one and no other" 1 "${kept}"
 heard "the same kept so no longer, once its minute was over" 1 \
   "sessions: kept so no longer, in reach again or its minute over: OUTRCH"
+beside="sessions: kept what it asks beside its first "
+heard "a thing asked beside a first kept as its machine's link is made again" 1 \
+  "${beside}in what waits on Joel, its machine's link being made again: OUTSHW"
+heard "the same kept so no longer, once its minute was over" 1 \
+  "${beside}so no longer, in reach again or its minute over: OUTSHW"
+heard "a thing beside a first kept so or no longer, those two and no other" 2 "${beside}"
 heard "one begun held by its hand-over's word" 1 \
   "sessions: reopening s-windowless without a window, since it was handed over to open none"
 heard "one begun held as the boot kept no window for it" 1 \
