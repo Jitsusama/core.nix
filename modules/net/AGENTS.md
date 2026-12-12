@@ -399,10 +399,16 @@ them with eero's golden record into the golden record. The reader's tests
 run it against a stand-in switch on a loopback port, which serves the
 contract's pages only once signed in. After a change that's
 meant to move it, `NET_BLESS=1 cargo test` writes it anew; read the
-diff before committing it. `cargo` runs from the dev shell:
+diff before committing it. The same run writes the made-up house the
+network page's tests read ([`site/tests/net.json`][house]) from its
+devices, links, sources and internet, each way out and concern worked out
+as a round does and the records split as `src/serve.rs` serves them, and
+net's tests hold the house to that, so the page is never tried on a
+record net couldn't tell. `cargo` runs from the dev shell:
 `direnv exec ../.. cargo test` here.
 
 [record]: tests/network.json
 [daemons]: ../../docs/daemons.md
 [serve]: src/serve.rs
 [contract]: contract/README.md
+[house]: site/tests/net.json

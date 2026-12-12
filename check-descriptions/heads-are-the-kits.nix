@@ -21,6 +21,7 @@
   is seen to; Home is the page the home is
   built from; the gate passes sites.md's own head and names each way a page strays from it;
   and a page named redrawn is held instead to the head that replaces it, its mark's line with
-  the way home and the keys, its title and one sentence, nothing in it live and its one status
-  at its foot, a page wearing either head under the other's name failing
+  the way home and the keys, and one find between them where the page finds by name, its title
+  and one sentence, nothing in it live and its one status at its foot, a page wearing either
+  head under the other's name failing
 ''
