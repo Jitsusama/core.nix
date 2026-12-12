@@ -1,15 +1,16 @@
 // What each row of the outline says before it's opened: a storey's count,
 // what is worth a look there and what it carries; a device's band, what is
-// asked of it and its one figure; the line in; those at rest; and the
-// devices a find matches. A row's words are few and its figure is one, so
-// the eye reads a column of each. How a row is named is here too, so the
-// walk, what is open and the address find it again in the next drawing.
-// Nothing here touches the page, so each case is proven in node.
+// asked of it and its one figure; the line in; and the devices a find
+// matches. A row's words are few and its figure is one, so the eye reads a
+// column of each. How a row is named is here too, so the walk, what is
+// open and the address find it again in the next drawing. Nothing here
+// touches the page, so each case is proven in node.
 
 import { flowing } from "./line.ts";
 import type { Device, Network } from "./model.ts";
+import { quiet } from "./standing.ts";
 import { carried, carriedBy, endAt, type House, linkBetween, type Storey, via } from "./storeys.ts";
-import { aged, ago, lasted, plural, rate } from "./words.ts";
+import { plural, rate } from "./words.ts";
 import { about, onDevice, onLine, onStorey, saidOf } from "./worth.ts";
 
 /** The name of a row: what kind of thing it is, then what tells it from the others of its kind. */
@@ -32,13 +33,9 @@ function deviceOf(id: string | undefined): string | undefined {
   return kind === "device" ? device : undefined;
 }
 
-/** The line in's row, the fold of those at rest, and the fold of the rest of them. */
+/** The line in's row. */
 const LINE_IN = idOf("line");
-const AT_REST = idOf("fold", "rest");
-const MORE_AT_REST = idOf("fold", "more");
 
-/** How many of those at rest are listed before the rest is folded. */
-const RESTING_LISTED = 9;
 /** From this much carried, both ways together, a device's window is lit whole. */
 const BUSY_MBPS = 5;
 /** The signals a mark's arcs step at: stronger than the first is three, then two, then one. */
@@ -56,6 +53,19 @@ interface Said {
   readonly figure: string;
 }
 
+/** The line in's row, which also says, aside, that the modem isn't answering. */
+interface LineSaid extends Said {
+  readonly aside: string;
+}
+
+/**
+ * What follows a figure eero counted: that it is now, while eero answers. Once it has stopped,
+ * what it last counted is drawn still, and isn't said as now.
+ */
+function nowOf(network: Network): string {
+  return quiet(network, "eero") === undefined ? " now" : "";
+}
+
 /** What is carried, as a row's figure says it: a rate, idle for none, nothing where uncounted. */
 function carriedSaid(mbps: number | undefined, after = ""): string {
   if (mbps === undefined) {
@@ -70,7 +80,7 @@ function wholeOf(concerns: readonly { readonly says: string }[]): string {
   return concerns.map((concern) => concern.says).join(" ");
 }
 
-/** A storey's row: how many devices, that it is the router, what is worth a look, what it carries. */
+/** A storey's row: how many devices, that it's the router, what's worth a look, what it carries. */
 function storeySaid(storey: Storey, network: Network, house: House): Said {
   const { point, devices } = storey;
   const concerns = onStorey(network, house, point.id);
@@ -80,16 +90,19 @@ function storeySaid(storey: Storey, network: Network, house: House): Said {
     says: [plural(devices.length, "device"), router, lost].filter(Boolean).join(" \u00b7 "),
     asks: saidOf(concerns, house),
     whole: wholeOf(concerns),
-    figure: carriedSaid(carriedBy(devices), " now"),
+    figure: carriedSaid(carriedBy(devices), nowOf(network)),
   };
 }
 
-/** How `device` hangs from what carries it: its band on Wi-Fi, by wire, or what it is. */
+/**
+ * How `device` hangs from what carries it: its band on Wi-Fi, by wire, or what it is. One
+ * heard on no link net can name says the band of its own radio, where it has one.
+ */
 function hangsBy(device: Device, network: Network): string {
   const up = via(network, device);
   const link = linkBetween(network, device.id, up);
   if (link === undefined) {
-    return device.roles.includes("switch") ? "switch" : "";
+    return device.roles.includes("switch") ? "switch" : (device.radios[0]?.name ?? "");
   }
   if (link.medium !== "wifi") {
     return "by wire";
@@ -108,50 +121,27 @@ function deviceSaid(device: Device, network: Network): Said {
   };
 }
 
-/** The line in's row: the provider, what is worth a look on the line, and what it carries. */
-function lineSaid(network: Network, house: House): Said {
+/** What the line in's figure says on a read where eero told speeds and counted none of them. */
+const UNCOUNTED = "not counted";
+
+/**
+ * The line in's row: the provider, that the modem isn't answering, what is worth a look on
+ * the line, and what the house carries. On most of its reads eero counts no device's speed,
+ * and every row then says no figure; that it wasn't counted is said here alone, once, on the
+ * row that says the house's.
+ */
+function lineSaid(network: Network, house: House): LineSaid {
   const concerns = onLine(network, house);
   const { down, up } = flowing(network);
   const both = down === undefined && up === undefined ? undefined : (down ?? 0) + (up ?? 0);
+  const told = network.devices.some((device) => device.speed !== undefined);
   return {
     says: network.internet?.provider ?? "the modem",
+    aside: quiet(network, "modem") === undefined ? "" : "the modem isn't answering",
     asks: saidOf(concerns, house),
     whole: wholeOf(concerns),
-    figure: carriedSaid(both, " now"),
+    figure: both === undefined && told ? UNCOUNTED : carriedSaid(both, nowOf(network)),
   };
-}
-
-/** The fold of those at rest: how many, and when the last of them was heard. */
-function restSaid(house: House, now: number): string {
-  const last = house.resting.map((device) => device.heardAt).find((at) => at !== undefined);
-  const heard = last === undefined ? "" : `, the last heard ${ago(last, now)}`;
-  return `${plural(house.resting.length, "device")}${heard}`;
-}
-
-/** The storey `device` was last heard on, by its point's name, where eero said and it stands. */
-function lastOn(device: Device, house: House): string | undefined {
-  const row = device.lastOn === undefined ? undefined : house.rowOf(device.lastOn);
-  return row === undefined ? undefined : house.storeys[row]?.point.name;
-}
-
-/** A device at rest: the storey it was last on, and how long since it was heard. */
-function restingSaid(device: Device, house: House, now: number): Said {
-  const on = lastOn(device, house);
-  const at = device.heardAt;
-  return {
-    says: on === undefined ? "" : `last on ${on}`,
-    asks: "",
-    whole: "",
-    figure: at === undefined ? "" : aged(at, now),
-  };
-}
-
-/** What the fold of the rest of those at rest says: how many more, and the longest away. */
-function moreSaid(house: House, now: number): string {
-  const rest = house.resting.slice(RESTING_LISTED);
-  const oldest = rest.map((device) => device.heardAt).findLast((at) => at !== undefined);
-  const away = oldest === undefined ? "" : `, the longest away ${lasted(now - oldest)}`;
-  return `and ${rest.length} more${away}`;
 }
 
 /** How a device is drawn in a storey's window: lit, lit whole where busy, hollow where faint. */
@@ -165,8 +155,8 @@ function litOf(device: Device, network: Network): Lit {
   return (carried(device) ?? 0) >= BUSY_MBPS ? "busy" : "lit";
 }
 
-/** How a device's own mark is drawn: how many of its three arcs, or a plug, or asleep. */
-type Signal = 0 | 1 | 2 | 3 | "wired" | "resting";
+/** How a device's own mark is drawn: how many of its three arcs, or a plug. */
+type Signal = 0 | 1 | 2 | 3 | "wired";
 
 /** How many arcs a signal of `dbm` lights, and the word for it. */
 function strengthOf(dbm: number): { readonly arcs: 1 | 2 | 3; readonly word: string } {
@@ -176,16 +166,17 @@ function strengthOf(dbm: number): { readonly arcs: 1 | 2 | 3; readonly word: str
   return dbm > FAINT_DBM ? { arcs: 2, word: "fair" } : { arcs: 1, word: "faint" };
 }
 
-/** `device`'s own mark: its signal's arcs on Wi-Fi, a plug on a wire, asleep at rest. */
-function signalOf(device: Device, network: Network, house: House): Signal {
-  if (house.resting.includes(device)) {
-    return "resting";
-  }
+/**
+ * `device`'s own mark: its signal's arcs on Wi-Fi, a plug on a wire. One with a radio that net
+ * put on no link is on Wi-Fi with no signal told, so no arc is lit.
+ */
+function signalOf(device: Device, network: Network): Signal {
   const link = linkBetween(network, device.id, via(network, device));
-  if (link?.medium !== "wifi") {
+  const wifi = link === undefined ? device.radios.length > 0 : link.medium === "wifi";
+  if (!wifi) {
     return "wired";
   }
-  return link.signalDbm === undefined ? 0 : strengthOf(link.signalDbm).arcs;
+  return link?.signalDbm === undefined ? 0 : strengthOf(link.signalDbm).arcs;
 }
 
 /** A device a find matched, and what it matched by when that isn't its name. */
@@ -194,9 +185,30 @@ interface Found {
   readonly by: string | undefined;
 }
 
-/** Every device a find looks through: those on a storey, then those at rest. */
+/** Every device a find looks through: those on a storey, top floor first. */
 function findable(house: House): readonly Device[] {
-  return [...house.storeys.flatMap((storey) => storey.devices), ...house.resting];
+  return house.storeys.flatMap((storey) => storey.devices);
+}
+
+/**
+ * Where `words` stand in `value` as it is written, from its first letter to past its last,
+ * whatever their case. A letter can lower to more letters than it is, so a place found in the
+ * lowered value is not its place in the one written: each stretch as long as the words, or
+ * shorter, is lowered by itself instead.
+ */
+function spanIn(value: string, words: string): readonly [number, number] | undefined {
+  const sought = words.trim().toLowerCase();
+  if (sought === "") {
+    return undefined;
+  }
+  for (let at = 0; at < value.length; at += 1) {
+    for (let long = Math.min(sought.length, value.length - at); long > 0; long -= 1) {
+      if (value.slice(at, at + long).toLowerCase() === sought) {
+        return [at, at + long];
+      }
+    }
+  }
+  return undefined;
 }
 
 /** The devices `query` finds, by name, address or maker, wherever they are. */
@@ -221,31 +233,26 @@ function foundSaid(found: number, house: House): string {
   return `${found} of ${plural(findable(house).length, "device")}`;
 }
 
-/** Where a found device is: its storey by name, or at rest. */
+/** Where a found device is: its storey, by its point's name. */
 function whereOf(device: Device, house: House): string {
   const row = house.rowOf(device.id);
-  return row === undefined ? "at rest" : (house.storeys[row]?.point.name ?? "");
+  return row === undefined ? "" : (house.storeys[row]?.point.name ?? "");
 }
 
-export type { Found, Lit, Said, Signal };
+export type { Found, LineSaid, Lit, Said, Signal };
 export {
-  AT_REST,
   deviceOf,
   deviceSaid,
   foundIn,
   foundSaid,
   idOf,
   LINE_IN,
-  lastOn,
   lineSaid,
   litOf,
-  MORE_AT_REST,
-  moreSaid,
+  nowOf,
   partsOf,
-  RESTING_LISTED,
-  restingSaid,
-  restSaid,
   signalOf,
+  spanIn,
   storeySaid,
   strengthOf,
   whereOf,

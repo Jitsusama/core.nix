@@ -2,9 +2,11 @@
 // src/serve.rs): a record a device, a link, a source and a concern, and
 // the internet's one. They are rebuilt here into one Network, in the shape
 // net's own record has, its fields named as the page's code names things,
-// so the drawing reads one thing, and only the fields the page draws. Nothing here touches the page, so every
-// case is proven in node, and a record the page couldn't read is said
-// rather than drawn as if it were whole.
+// so the drawing reads one thing, and only the fields the page draws. net
+// tells a field a source didn't give as null, which is read as none.
+// Nothing here touches the page, so every case is proven in node, and a
+// record the page couldn't read is said rather than drawn as if it were
+// whole.
 
 import type { Held, Record } from "../../local-sites/kit/records.ts";
 import { isObject, number, object, text, texts } from "../../local-sites/kit/records.ts";
@@ -25,7 +27,11 @@ interface Radio {
   readonly busyPct: number | undefined;
 }
 
-/** What a device carries each way now, as eero counts it. */
+/**
+ * What a device carries each way now, as eero counts it. On most of its
+ * reads eero gives neither way, and the speed is told all the same, since
+ * net keeps the hour's busiest beside it: counted neither way, not idle.
+ */
 interface Speed {
   readonly downMbps: number | undefined;
   readonly upMbps: number | undefined;
@@ -33,17 +39,19 @@ interface Speed {
 
 /** One of the modem's channels, as its status pages give it. */
 interface Channel {
-  readonly channel: number;
+  /** Its number, which a wide channel down has none of: net tells that one by where it sits. */
+  readonly channel: number | undefined;
   readonly kind: string;
+  readonly frequencyHz: number | undefined;
   readonly powerDbmv: number | undefined;
   readonly snrDb: number | undefined;
   readonly uncorrectable: number | undefined;
+  /** Down, whether the modem is locked to it; up, whether it's in use. One that isn't has none. */
+  readonly active: boolean;
 }
 
 /** The modem's own facts, beside its device's. */
 interface Modem {
-  /** Its address as its status pages give it, which may be no address a browser opens. */
-  readonly address: string | undefined;
   readonly downstream: readonly Channel[];
   readonly upstream: readonly Channel[];
 }
@@ -59,11 +67,8 @@ interface Device {
   readonly model: string | undefined;
   readonly upS: number | undefined;
   readonly readAt: number | undefined;
-  /** When eero first saw it and when it last heard it, in seconds since the epoch. */
+  /** When eero first saw it, in seconds since the epoch. */
   readonly joinedAt: number | undefined;
-  readonly heardAt: number | undefined;
-  /** The Wi-Fi point eero last heard it on, by net's id for the point. */
-  readonly lastOn: string | undefined;
   readonly path: Path | undefined;
   readonly radios: readonly Radio[];
   readonly speed: Speed | undefined;
@@ -91,6 +96,11 @@ interface Link {
 interface Source {
   readonly name: string;
   readonly state: string;
+  /** When it last answered, and since when it hasn't, in seconds since the epoch. */
+  readonly readAt: number | undefined;
+  readonly since: number | undefined;
+  /** Why it isn't answering, in net's own words. */
+  readonly reason: string | undefined;
 }
 
 /** The internet as eero last measured it. */
@@ -164,16 +174,17 @@ function speedOf(value: Fields | undefined): Speed | undefined {
 }
 
 function channelOf(value: Fields): Channel | undefined {
-  const channel = number(value, "channel");
   const kind = text(value, "kind");
-  return channel === undefined || kind === undefined
+  return kind === undefined
     ? undefined
     : {
-        channel,
+        channel: number(value, "channel"),
         kind,
+        frequencyHz: number(value, "frequency_hz"),
         powerDbmv: number(value, "power_dbmv"),
         snrDb: number(value, "snr_db"),
         uncorrectable: number(value, "uncorrectable"),
+        active: value["active"] !== false,
       };
 }
 
@@ -181,7 +192,6 @@ function modemOf(value: Fields | undefined): Modem | undefined {
   return value === undefined
     ? undefined
     : {
-        address: text(value, "address"),
         downstream: read(objects(value, "downstream"), channelOf),
         upstream: read(objects(value, "upstream"), channelOf),
       };
@@ -196,18 +206,11 @@ function moment(value: Fields, field: string): number | undefined {
 }
 
 /**
- * What eero alone says of a device, kept whole under the record's `detail`
- * (modules/net/src/sources/eero.rs): when it first saw it, when it last
- * heard it, and the node it was on then, named as net names an eero.
+ * When eero first saw a device, which eero alone says, kept whole under
+ * the record's `detail` (modules/net/src/sources/eero.rs).
  */
-function eeroOf(record: Record): Pick<Device, "joinedAt" | "heardAt" | "lastOn"> {
-  const eero = object(object(record, "detail") ?? {}, "eero") ?? {};
-  const node = text(eero, "node");
-  return {
-    joinedAt: moment(eero, "first_seen"),
-    heardAt: moment(eero, "last_active"),
-    lastOn: node === undefined ? undefined : `eero:${node}`,
-  };
+function joinedOf(record: Record): number | undefined {
+  return moment(object(object(record, "detail") ?? {}, "eero") ?? {}, "first_seen");
 }
 
 function deviceOf(record: Record): Device | undefined {
@@ -226,7 +229,7 @@ function deviceOf(record: Record): Device | undefined {
     model: text(record, "model"),
     upS: number(record, "up_s"),
     readAt: number(record, "read_at"),
-    ...eeroOf(record),
+    joinedAt: joinedOf(record),
     path: pathOf(object(record, "path")),
     radios: read(objects(record, "radios"), radioOf),
     speed: speedOf(object(record, "speed")),
@@ -261,7 +264,15 @@ function linkOf(record: Record): Link | undefined {
 function sourceOf(record: Record): Source | undefined {
   const name = text(record, "name");
   const state = text(record, "state");
-  return name === undefined || state === undefined ? undefined : { name, state };
+  return name === undefined || state === undefined
+    ? undefined
+    : {
+        name,
+        state,
+        readAt: number(record, "read_at"),
+        since: number(record, "since"),
+        reason: text(record, "reason"),
+      };
 }
 
 function internetOf(record: Record): Internet {

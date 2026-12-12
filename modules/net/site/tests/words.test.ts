@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test as it } from "node:test";
 import {
-  aged,
+  age,
+  ageless,
   ago,
   dbm,
   escaped,
@@ -63,6 +64,13 @@ it("a span says its largest unit alone", () => {
   ]);
 });
 
+it("a long span is said as a person would: in months from two of them, in years from two", () => {
+  assert.deepEqual(
+    [60, 61, 300, 400, 730, 731, 1096, 2200].map((days) => lasted(days * DAY)),
+    ["60 days", "2 months", "9 months", "13 months", "23 months", "2 years", "3 years", "6 years"],
+  );
+});
+
 it("a time just past is a moment ago, so its words move at most once a minute", () => {
   const now = 1_700_000_000;
   assert.deepEqual(
@@ -71,13 +79,35 @@ it("a time just past is a moment ago, so its words move at most once a minute", 
     ),
     ["a moment ago", "a moment ago", "a moment ago", "2 minutes ago", "2 hours ago", "12 days ago"],
   );
+  // As eero says when it first saw a device, which can be years back.
+  assert.equal(ago(now - 2200 * DAY, now), "6 years ago");
 });
 
-it("a row's age is its largest unit, in a letter", () => {
+it("an age holds its moment, so the page tells it again without drawing anything else", () => {
   const now = 1_700_000_000;
-  assert.deepEqual(
-    [now - 40 * 60, now - 3 * HOUR, now - 6 * DAY, now - 212 * DAY].map((at) => aged(at, now)),
-    ["40m", "3h", "6d", "212d"],
+  assert.equal(
+    age(now - 2 * HOUR, now),
+    `<span class="age" data-at="${now - 2 * HOUR}">2 hours ago</span>`,
+  );
+  assert.equal(
+    age(now - 900, now, "for"),
+    `<span class="age" data-at="${now - 900}" data-for>15 minutes</span>`,
+  );
+});
+
+it("two drawings that differ only in what their ages say are one drawing without them", () => {
+  const now = 1_700_000_000;
+  const drawn = (at: number): string => `<dd>${age(now - 60, at)}, by eero</dd><dd>12</dd>`;
+  assert.notEqual(drawn(now), drawn(now + 600), "ten minutes on, the age said the same");
+  assert.equal(ageless(drawn(now)), ageless(drawn(now + 600)));
+  assert.equal(
+    ageless(drawn(now)),
+    `<dd><span class="age" data-at="${now - 60}"></span>, by eero</dd><dd>12</dd>`,
+  );
+  assert.notEqual(
+    ageless(`<dd>${age(now - 60, now)}</dd>`),
+    ageless(`<dd>${age(now - 90, now)}</dd>`),
+    "two ages told from different moments read as one",
   );
 });
 

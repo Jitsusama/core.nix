@@ -12,7 +12,8 @@ on it.
 - **The house is the outline.** Each storey is a row, named for its Wi-Fi
   point, top floor first: the roof is on the top one and the ground lies
   at the top of a basement. Under the storeys is the line in, the modem
-  and the provider; last, the devices at rest.
+  and the provider. Every device drawn is heard now: net reads only the
+  devices that are on, so one that goes off leaves the house.
 - **A window is a device heard on that floor now**: lit, brighter when it
   carries 5 Mb/s or more, and hollow in gold when it is faintly heard.
 - **A gold diamond means something there is worth a look**, and the row
@@ -21,14 +22,15 @@ on it.
   modem channel losing far more data than the others. What counts is
   net's to say; the page only says where.
 - **Each row ends in one figure** at the page's far edge: what the floor's
-  devices carry now, both ways together, or what the house does.
+  devices carry now, both ways together, or what the house does. On most
+  of its reads eero counts no speed: the rows then say no figure, and the
+  line in says "not counted", once.
 - **The join between storeys is how one Wi-Fi point reaches the next**:
   whole for a wire, dashed for Wi-Fi.
 - **A floor opens in place.** First what is worth a look there, a busy
   radio with a meter of how busy; then its devices, each a signal mark
   (a plug on a wire), a name, its band and one figure; then what the
-  point reaches and how, its address, and how many devices at rest were
-  last heard on it.
+  point reaches and how, and its address.
 - **A device opens inside its floor to its trace**: a line of stops, the
   device, its Wi-Fi point, each storey after it, the modem, the provider.
   How each stop reaches the next is above the link, Wi-Fi dashed and a
@@ -38,14 +40,17 @@ on it.
   channel, when it was heard and when it joined, and for a machine
   mycelium runs on, its cells and the way to the mycelium map.
 - **The line in opens** to the channel losing data, if one is; down and up
-  as a strip of the modem's channels, a bar each by how clear it is down
-  and how strong up, the one losing data whole and gold and one with no
-  reading hollow; when the line was last tested and what it measured; and
-  the modem's address, how the router reaches it and when it was read.
-- **At rest is one row**, the devices net names that nothing carries now.
-  Opened, they are rows at the storeys' own level, the last heard first,
-  each saying where it was last heard and how long ago, as far as eero
-  said.
+  as a strip of the channels the modem is using, a bar each by how clear
+  it is down and how strong up, a wide channel's bar twice as wide, the
+  one losing data whole and gold and one with no reading hollow; when the
+  line was last tested and what it measured; and the modem's address, how
+  the router reaches it and when it was read.
+- **A source that stopped answering is said once, where you are looking.**
+  While eero doesn't answer, net keeps the devices it last told: a quiet
+  line under the house says it is as eero last read it, how long ago and
+  why, and no figure is said as now. While the modem's pages don't
+  answer, the line in says so, and opened, for how long and why. Any
+  other source is named at the foot with net's reason.
 - **Find** in the head turns into what is typed, and the outline becomes
   the devices that match by name, address or maker, wherever they are.
 - **Where the reader is:** the row's name in the page's colour and a sprig
@@ -56,7 +61,9 @@ Opening a device puts its name after the address's #, so the address
 opens the page on it, its floor opened and the device inside it:
 `#device=kitchen-printer` opens the printer. Where two devices share a
 name, it takes net's id instead, and a link by id opens the device too,
-as the launcher's do.
+as the launcher's do. An address naming a device that isn't there now,
+as one that is off isn't, or a name two devices share, says so once at
+the foot, and opens nothing later unasked.
 
 ## Keys
 
@@ -70,7 +77,7 @@ as the launcher's do.
 | /              | Find a device by name, address or maker                 |
 | Escape         | Step out, or let go of what was found                   |
 | m              | Open a machine on the mycelium map                      |
-| o              | Open the modem's own page, where it keeps one           |
+| o              | Open the modem's own page                               |
 | ? or F1        | List every key                                          |
 
 ## What the Data Holds

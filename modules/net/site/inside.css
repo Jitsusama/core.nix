@@ -51,6 +51,12 @@ a.kid {
   white-space: nowrap;
 }
 
+/* A row's figure stands in the last column whatever stands before it, so
+   one whose words are none, and so undrawn, still ends at the far edge. */
+.kid > .num {
+  grid-column: -2 / -1;
+}
+
 .kid.worth .num {
   color: var(--look);
 }

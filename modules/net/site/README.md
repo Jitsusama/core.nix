@@ -6,22 +6,31 @@ is built on the local sites' kit by [`site.nix`][site], which leaves this
 note behind.
 
 The page is the house as one outline, in the look accepted for Code: a
-storey a row, then the line in, then the devices at rest folded into one
-row, each row opened in place under itself. Where the reader is, what
-they have open and each step they take are the kit's walk (`walk.ts` and
-`outline.ts` there), as on Code, so the two behave alike: the page hands it
-its drawing, what a press on a fold does and what the address follows.
-What the kit has none of is the page's own, in `site.ts`: the outline
-written only where it differs, a press and the pointer on a row, the list
-of keys as one stop for Tab, and the find, whose rows the walk can't open
-or shut, so a press on one goes to where it is and a step out lets go of
-the name.
+storey a row, then the line in, each row opened in place under itself.
+Where the reader is, what they have open and each step they take are the
+kit's walk (`walk.ts` and `outline.ts` there), as on Code, so the two
+behave alike: the page hands it its drawing, whether rows may be hidden
+and what the address follows. What the kit has none of is the page's own,
+in `site.ts` and `page.ts`: the outline written only where a drawing
+differs and its ages told again in place, a press and the pointer on a
+row, the list of keys as one stop for Tab, and the find, whose rows the
+walk can't open or shut, so a press on one goes to where it is and a step
+out lets go of the name.
+
+It draws only what net tells. net reads eero's list of the devices on now
+and never the ones that are off, so every device drawn is heard now and
+none is drawn as at rest: one that goes off leaves the house, and an
+address naming it says once that it isn't there. A source that stops
+answering is said where the reader is looking, with net's own reason:
+eero's under the house it last read, the modem's on the line in, and
+any other's at the foot.
 
 | File          | What it holds                                                   |
 | ------------- | --------------------------------------------------------------- |
 | `site.ts`     | the page: its watches, its walk, its presses, keys and find     |
+| `page.ts`     | its parts: the outline written where it differs, ages, the keys |
 | `model.ts`    | net's records read back as the network they describe            |
-| `storeys.ts`  | the house: a storey a Wi-Fi point, those at rest, the joins     |
+| `storeys.ts`  | the house: a storey a Wi-Fi point, what it carries, the joins   |
 | `worth.ts`    | what is worth a look, and the row each thing is said on         |
 | `outline.ts`  | each row's few words and one figure, its name, what a find hits |
 | `trace.ts`    | a device's way out as stops, and how each reaches the next      |
@@ -29,8 +38,8 @@ the name.
 | `facts.ts`    | the pairs of a label and a value, and the ways out, under a row |
 | `draw.ts`     | the outline drawn, each row opened in place under itself        |
 | `marks.ts`    | the marks: a storey's windows, a signal, a meter, a strip       |
-| `where.ts`    | how an address names a device, and what landing on one opens    |
-| `standing.ts` | the one line at the foot, and what stands where nothing's drawn |
+| `where.ts`    | how an address names a device, what landing opens or says       |
+| `standing.ts` | the foot's line, a silent source's words, the empty place's     |
 | `hearing.ts`  | what net's watches couldn't read, for the foot                  |
 | `words.ts`    | how figures, times and names are said                           |
 | `mycelium.ts` | the mycelium node's cells and machines, as `beside.ts` watches  |

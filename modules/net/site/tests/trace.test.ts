@@ -46,7 +46,6 @@ it("a device by wire is traced from its own storey down, its wire with no rate e
 
 it("a device net gave no way out has no trace", () => {
   assert.equal(traced(IDS.wren), undefined);
-  assert.equal(traced(IDS.gull), undefined);
   const empty = changed(`device:${IDS.tern}`, (record) => ({ ...record, path: { through: [] } }));
   assert.equal(traced(IDS.tern, empty), undefined);
 });
@@ -86,4 +85,17 @@ it("a way out that stops short of the modem ends where net's does, with no provi
     told(traced(IDS.tern, short))?.map(([mark]) => mark),
     ["device", "floor"],
   );
+});
+
+it("while the modem's pages don't answer, a way out still ends on the modem and the provider", () => {
+  // net tells no modem then, but each way out still names it, by the router's cable to it.
+  const unanswered = records.filter((record) => record.key !== "device:modem");
+  assert.deepEqual(told(traced(IDS.tern, unanswered)), [
+    ["device", "tern", "wire", "wire", ""],
+    ["floor", "Main floor", "wire", "wire", "1 Gb/s"],
+    ["ground", "Basement", "wire", "wire", "1 Gb/s"],
+    // What leaves a modem net hasn't read isn't known to be a cable.
+    ["modem", "Modem", "", "wire", "940 Mb/s"],
+    ["world", "Example ISP", undefined, undefined, undefined],
+  ]);
 });

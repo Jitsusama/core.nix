@@ -28,6 +28,7 @@ const records: readonly Told[] = Object.values(kept.kinds).flat();
 
 /** The moment the house's times are told against, in seconds since the epoch. */
 const NOW = kept.now;
+const QUARTER_HOUR = 900;
 
 /** Each watch told `these` whole, each to its kind's, and the kinds told. */
 function told(these: readonly Told[] = records): {
@@ -79,6 +80,36 @@ function changed(
   return these.flatMap((record) => (record.key === key ? (change(record) ?? []) : [record]));
 }
 
+/**
+ * `these` on a read where eero counted no device's speed, as on most of its reads: net tells
+ * each speed all the same, both ways null, with the hour's busiest it keeps beside them.
+ */
+function uncounted(these: readonly Told[] = records): readonly Told[] {
+  return these.map((record) =>
+    record["speed"] === undefined
+      ? record
+      : { ...record, speed: { ...(record["speed"] as object), down_mbps: null, up_mbps: null } },
+  );
+}
+
+/**
+ * `these` with the source `name` told as not answering since a quarter of an hour, when it
+ * last did, for net's `reason`, or as `state` where that isn't unreachable.
+ */
+function silent(
+  name: string,
+  reason: string | null,
+  these: readonly Told[] = records,
+  state = "unreachable",
+): readonly Told[] {
+  const since = NOW - QUARTER_HOUR;
+  return changed(
+    `source:${name}`,
+    (record) => ({ ...record, state, read_at: since, since, reason }),
+    these,
+  );
+}
+
 /** The first of `these`, which the case's house holds. */
 function first<T>(these: readonly T[]): T {
   const [one] = these;
@@ -107,4 +138,4 @@ const IDS = {
 } as const;
 
 export type { Told };
-export { changed, first, IDS, NOW, networkFrom, reading, records, told };
+export { changed, first, IDS, NOW, networkFrom, reading, records, silent, told, uncounted };

@@ -1,8 +1,9 @@
 // The house the outline draws, read from the network: a storey for each
-// Wi-Fi point, top floor first, with the devices that hang from it; the
-// devices at rest, which hang from nothing now; and the joins between
-// storeys, how one point reaches the next. Nothing here touches the page,
-// so each case is proven in node.
+// Wi-Fi point, top floor first, with the devices that hang from it, and
+// the joins between storeys, how one point reaches the next. Every device
+// net tells is heard now: eero's list of those that are off never reaches
+// net, so none is drawn as at rest. Nothing here touches the page, so each
+// case is proven in node.
 
 import type { Device, End, Link, Network } from "./model.ts";
 import { rank, underGround } from "./words.ts";
@@ -14,7 +15,7 @@ type Medium = "wifi" | "wire";
 interface Storey {
   readonly point: Device;
   readonly devices: readonly Device[];
-  /** Where the ground is drawn on it: at its top where it is under it, at its foot under the house. */
+  /** Where the ground is drawn: at its top where it is under it, at its foot under the house. */
   readonly ground: "top" | "foot" | undefined;
 }
 
@@ -23,8 +24,6 @@ interface House {
   readonly byId: ReadonlyMap<string, Device>;
   /** The storeys, top floor first; the first wears the roof. */
   readonly storeys: readonly Storey[];
-  /** The devices heard on no storey now, the last heard first. */
-  readonly resting: readonly Device[];
   readonly gateway: Device | undefined;
   readonly modem: Device | undefined;
   /** Which storey the device or point `id` is on, by its place among the storeys. */
@@ -32,6 +31,13 @@ interface House {
 }
 
 const has = (device: Device, role: string): boolean => device.roles.includes(role);
+
+/**
+ * net's id for the modem (modules/net/src/sources/modem.rs). Each way out ends on it, and the
+ * router's cable names it, whether or not its pages answered, so it is known by this where net
+ * tells no modem.
+ */
+const MODEM = "modem";
 
 /** The link between `a` and `b`, in either order. */
 function linkBetween(network: Network, a: string, b: string | undefined): Link | undefined {
@@ -74,10 +80,15 @@ function via(network: Network, device: Device): string | undefined {
   return own.a.device === device.id ? own.b.device : own.a.device;
 }
 
-/** What `device` carries now, both ways together, or none where eero counts none. */
+/**
+ * What `device` carries now, both ways together, or none where eero counts none: no speed told,
+ * or one told with neither way, as on most of eero's reads. One way alone is that way's.
+ */
 function carried(device: Device): number | undefined {
-  const { speed } = device;
-  return speed === undefined ? undefined : (speed.downMbps ?? 0) + (speed.upMbps ?? 0);
+  const { downMbps, upMbps } = device.speed ?? {};
+  return downMbps === undefined && upMbps === undefined
+    ? undefined
+    : (downMbps ?? 0) + (upMbps ?? 0);
 }
 
 /** What `devices` carry now together, or none where none of them is counted. */
@@ -100,7 +111,7 @@ function groundsOf(points: readonly Device[]): readonly Storey["ground"][] {
   });
 }
 
-/** How `network` stands as a house: its storeys, those at rest, its gateway and its modem. */
+/** How `network` stands as a house: its storeys, its gateway and its modem. */
 function houseOf(network: Network): House {
   const byId = new Map(network.devices.map((device) => [device.id, device]));
   const points = network.devices
@@ -108,11 +119,13 @@ function houseOf(network: Network): House {
     .sort((one, other) => rank(one.name) - rank(other.name) || one.name.localeCompare(other.name));
   const gateway =
     network.devices.find((device) => has(device, "router")) ??
-    points.find((point) => via(network, point) === "modem") ??
+    points.find((point) => via(network, point) === MODEM) ??
     points[0];
   const modem = network.devices.find((device) => has(device, "modem"));
   // Up a device's way to the internet to the first point it reaches; past
-  // the modem, or lost, it counts as the gateway's.
+  // the modem, or lost, it counts as the gateway's: a switch read by its own
+  // page, or a client eero names no node for, hangs from nothing net can
+  // name, but it answers, so it stands with the router.
   const home = (device: Device): string | undefined => {
     let at: Device | undefined = device;
     for (let hop = 0; at !== undefined && hop < FARTHEST_HOPS; hop += 1) {
@@ -127,17 +140,9 @@ function houseOf(network: Network): House {
     }
     return gateway?.id;
   };
-  const hung = network.devices.filter((device) => !has(device, "access-point") && device !== modem);
-  // At rest is a client nothing carries now: no way out and no link of its
-  // own. A switch read by its own page hangs from nothing net can name
-  // either, but it answers, so it stands with the gateway.
-  const resting = hung
-    .filter((device) => has(device, "client") && via(network, device) === undefined)
-    .sort(
-      (one, other) =>
-        (other.heardAt ?? 0) - (one.heardAt ?? 0) || one.name.localeCompare(other.name),
-    );
-  const heard = hung.filter((device) => !resting.includes(device));
+  const heard = network.devices.filter(
+    (device) => !has(device, "access-point") && device !== modem,
+  );
   const grounds = groundsOf(points);
   const storeys = points.map((point, at) => ({
     point,
@@ -152,7 +157,7 @@ function houseOf(network: Network): House {
       rows.set(each.id, at);
     }
   });
-  return { byId, storeys, resting, gateway, modem, rowOf: (id) => rows.get(id) };
+  return { byId, storeys, gateway, modem, rowOf: (id) => rows.get(id) };
 }
 
 /** One point's way to the next point or the modem: the rows it runs between, and how. */
@@ -163,9 +168,9 @@ interface Span {
   readonly medium: Medium;
 }
 
-/** The row `id` stands on: its storey's, or the line in's for the modem. */
+/** The row `id` stands on: its storey's, or the line in's for the modem, read or not. */
 function rowAt(house: House, id: string): number | undefined {
-  return id === house.modem?.id ? house.storeys.length : house.rowOf(id);
+  return id === MODEM || id === house.modem?.id ? house.storeys.length : house.rowOf(id);
 }
 
 /**
@@ -201,7 +206,7 @@ function uplinks(network: Network, house: House): readonly (Span | undefined)[] 
   return house.storeys.map(({ point }) => {
     const through = point.path?.through ?? [];
     const next = through.findIndex(
-      (id) => id === house.modem?.id || house.byId.get(id)?.roles.includes("access-point") === true,
+      (id) => id === MODEM || house.byId.get(id)?.roles.includes("access-point") === true,
     );
     const steps = through.slice(0, next + 1);
     const spans = spansAlong(network, house, point.id, steps);
@@ -245,4 +250,4 @@ function litBy(network: Network, house: House, device: Device): ReadonlySet<numb
 }
 
 export type { House, Medium, Storey };
-export { carried, carriedBy, endAt, houseOf, joinsOf, linkBetween, litBy, mediumOf, via };
+export { carried, carriedBy, endAt, houseOf, joinsOf, linkBetween, litBy, MODEM, mediumOf, via };

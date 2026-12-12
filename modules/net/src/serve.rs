@@ -266,6 +266,80 @@ mod tests {
             .unwrap_or_else(|| panic!("no record is keyed {key}"))
     }
 
+    /// Each record of `kind` the page's made-up house holds, read back as
+    /// the model's own.
+    fn read_back<T: serde::de::DeserializeOwned>(house: &Value, kind: &str) -> Vec<T> {
+        house["kinds"][kind]
+            .as_array()
+            .unwrap_or_else(|| panic!("the house tells no {kind}"))
+            .iter()
+            .map(|record| {
+                serde_json::from_value(record.clone()).unwrap_or_else(|why| {
+                    panic!("the house's {} isn't one net tells: {why}", record["key"])
+                })
+            })
+            .collect()
+    }
+
+    /// The made-up house the network page's tests read
+    /// (site/tests/net.json) is one net would serve, record for record: its
+    /// devices, links, sources and internet read back as the model's own,
+    /// each device's way out and the concerns worked out from them as a
+    /// round works them out (src/room.rs), then split by kind as a round's
+    /// are. So the page is never tried on a record net couldn't tell: a
+    /// field it doesn't have, one left out that it always says, a way out
+    /// its links don't give, or a sentence it doesn't write. After a change
+    /// to the house's devices, links, sources or internet, or to what net
+    /// tells, `NET_BLESS=1 cargo test` writes the rest of the house anew;
+    /// read the diff before committing it. They're compared as values,
+    /// since the repository's formatter lays the file out its own way.
+    #[test]
+    fn the_pages_made_up_house_is_one_net_would_serve() {
+        let file = format!("{}/site/tests/net.json", env!("CARGO_MANIFEST_DIR"));
+        let text = std::fs::read_to_string(&file).expect("the page's house is there");
+        let mut house: Value = serde_json::from_str(&text).expect("the page's house is JSON");
+        let mut network = Network {
+            schema: crate::model::SCHEMA.into(),
+            collected_at: house["now"].as_u64().expect("the house says its now"),
+            sources: read_back(&house, "source"),
+            devices: read_back(&house, "device"),
+            links: read_back(&house, "link"),
+            internet: read_back(&house, "internet").into_iter().next(),
+            concerns: Vec::new(),
+        };
+        crate::room::work_out(&mut network);
+        let mut served: BTreeMap<String, Vec<Value>> = BTreeMap::new();
+        for record in records(&network) {
+            let kind = record["kind"].as_str().expect("a record says its kind");
+            served.entry(kind.to_owned()).or_default().push(record);
+        }
+        if std::env::var_os("NET_BLESS").is_some() {
+            house["kinds"] = json!(served);
+            let text = serde_json::to_string_pretty(&house).expect("it writes") + "\n";
+            std::fs::write(&file, text).expect("the page's house is written");
+        }
+        for (kind, told) in &served {
+            let kept = house["kinds"][kind].as_array().cloned().unwrap_or_default();
+            for (record, kept) in told.iter().zip(&kept) {
+                assert_eq!(
+                    record, kept,
+                    "the house's {} isn't as net would tell it; NET_BLESS=1 if that's meant",
+                    record["key"]
+                );
+            }
+            assert_eq!(
+                told.len(),
+                kept.len(),
+                "the house tells another count of {kind} than net would; NET_BLESS=1 if that's meant"
+            );
+        }
+        assert_eq!(
+            served.len(),
+            house["kinds"].as_object().map_or(0, Map::len),
+            "the house tells a kind net doesn't"
+        );
+    }
+
     #[test]
     fn every_device_is_a_record_keyed_by_its_id() {
         let network = network();

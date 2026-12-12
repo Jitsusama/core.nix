@@ -1,15 +1,18 @@
 // Your home network, now: net's records drawn as one outline, the house a
-// storey a row, then the line in, then the devices at rest folded into one
-// row, each row opened in place under itself, a storey to its devices and
-// a device to its trace out to the internet. It watches net's devices,
-// links, sources, internet and concerns over the sites' server, so the
-// house moves the moment net's does, and the one line at its foot says
-// whether what it shows is live and since when. Nothing under the reader
-// moves unless they moved it: what's open, what's unfolded and the cursor
-// stay put through every drawing. Where the reader is and what they have
-// open are the kit's walk's (walk.ts there), as on every page drawn as one
-// outline; what is here beside it is what only this page knows: its
-// drawing, its folds, its address and its find.
+// storey a row, then the line in, each row opened in place under itself, a
+// storey to its devices and a device to its trace out to the internet. It
+// watches net's devices, links, sources, internet and concerns over the
+// sites' server, so the house moves the moment net's does, and the one
+// line at its foot says whether what it shows is live and since when.
+// Nothing under the reader moves unless they moved it: what's open and the
+// cursor stay put through every drawing, through a net that starts again
+// and tells an empty house first, and through a device carried to another
+// floor, which is followed there. The outline is written only where a
+// record changed what it says, and its ages are told again in place.
+// Where the reader is and what they have open are the kit's walk's
+// (walk.ts there), as on every page drawn as one outline; what is here
+// beside it is what only this page knows: its drawing, its address and its
+// find.
 
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
 import { type Actions, listen } from "../../local-sites/kit/keys.ts";
@@ -24,25 +27,17 @@ import { outline } from "./draw.ts";
 import { Hearing, heeding } from "./hearing.ts";
 import { type KINDS, type Network, networkOf, type Watched } from "./model.ts";
 import { type Mycelium, myceliumOf } from "./mycelium.ts";
-import { AT_REST, deviceOf, MORE_AT_REST } from "./outline.ts";
-import { emptyOf, footOf, Standings } from "./standing.ts";
+import { deviceOf, foundIn, idOf } from "./outline.ts";
+import { agesAgain, element, oneStop, write } from "./page.ts";
+import { emptyOf, footOf, saidInside, Standings } from "./standing.ts";
 import { type House, houseOf } from "./storeys.ts";
-import { addressed, linkedTo, opening } from "./where.ts";
+import { addressed, askedOf, following, linkedTo, notThere, opening } from "./where.ts";
 import { escaped } from "./words.ts";
-
-/** The element `selector` finds, which the page's markup always holds. */
-function element<T extends Element>(selector: string, kind: new () => T): T {
-  const found = document.querySelector(selector);
-  if (!(found instanceof kind)) {
-    throw new Error(`the page has no ${selector}, which the network page draws into`);
-  }
-  return found;
-}
 
 const tree = element("#outline", HTMLDivElement);
 const asof = element("#asof", HTMLSpanElement);
 const findWay = element("#find-way", HTMLButtonElement);
-const finding = element("#finding", HTMLSpanElement);
+const findShown = element("#finding", HTMLSpanElement);
 const find = element("#find", HTMLInputElement);
 const findStop = element("#find-stop", HTMLButtonElement);
 const keys = element("#keys", HTMLDialogElement);
@@ -58,53 +53,44 @@ const hearing = new Hearing();
 let network: Network | undefined;
 let house: House | undefined;
 let mycelium: Mycelium = myceliumOf([], []);
-// The folds opened: those at rest, and the rest of them.
-const unfolded = new Set<string>();
 let query = "";
+// What the last landing from an address had to say, at the foot, until the reader moves.
+let landingNote = "";
 // The row the reader is on and the rows opened in place are the walk's, the kit's, as every
 // outline's are, and it asks the page only what the page alone knows: how its rows are
-// written, whether rows still there may be drawn no more, what a press on a fold does, and
-// what the address says of what is open.
-const walk = new Walk(tree, { draw: drawRows, hides, unfold, follows });
+// written, whether rows still there may be drawn no more, and what the address says of what
+// is open.
+const walk = new Walk(tree, { draw: drawRows, hides, follows });
 
-/** Says at the foot whether the house is live, where it was read from and what couldn't be. */
+/** Whether a name is being found: the find holds more than spaces, so the outline is its. */
+function seeking(): boolean {
+  return query.trim() !== "";
+}
+
+/**
+ * Says at the foot whether the house is live, where it was read from and what couldn't be,
+ * naming only a silent source whose reason the outline says, then what a landing had to say.
+ */
 function sayWhen(): void {
   const stands = standings.worst();
-  tell(asof, footOf(stands, network, hearing.problems()), stands?.state ?? "connecting");
+  const inside = network === undefined || house === undefined ? [] : saidInside(network, house);
+  const foot = footOf(stands, network, hearing.problems(), new Set(inside));
+  tell(asof, [foot, landingNote].filter(Boolean).join(" "), stands?.state ?? "connecting");
+}
+
+/** The sentence that stands in the outline's place while it draws no row, or none while it does. */
+function emptySaid(): string {
+  return emptyOf(standings.worst()?.state, network);
 }
 
 /** The outline as it stands, or the sentence that stands in its place while it draws no row. */
 function drawn(): string {
-  const empty = emptyOf(standings.worst()?.state, network);
+  const empty = emptySaid();
   if (network === undefined || house === undefined || empty !== "") {
     return empty === "" ? "" : `<p class="empty">${escaped(empty)}</p>`;
   }
   const now = Date.now() / MILLISECONDS;
-  return outline({ network, house, mycelium, now }, { path: walk.path, unfolded, query });
-}
-
-// What the outline was last written with, so the same markup is never written twice.
-let written: string | undefined;
-
-/**
- * Writes `html` as the outline, only where it differs from what stands there, so a record that
- * changes nothing drawn leaves the page as it stood. A way out that held focus holds it again
- * once drawn, found by the key it wears, since only the row open deepest draws its ways out;
- * where it is drawn no more the outline takes focus, so the keys stay with it.
- */
-function write(html: string): void {
-  if (html === written) {
-    return;
-  }
-  written = html;
-  const held = document.activeElement;
-  const inside = held instanceof HTMLAnchorElement && tree.contains(held);
-  const way = inside ? held.dataset["way"] : undefined;
-  tree.innerHTML = html;
-  if (way !== undefined) {
-    const again = tree.querySelector<HTMLElement>(`.ways a[data-way="${way}"]`);
-    (again ?? tree).focus({ preventScroll: true });
-  }
+  return outline({ network, house, mycelium, now }, { path: walk.path, query });
 }
 
 /**
@@ -112,7 +98,7 @@ function write(html: string): void {
  * held open, has the address follow and marks the cursor.
  */
 function drawRows(): boolean {
-  write(drawn());
+  write(tree, drawn());
   // A visit held unseen until the house drew (index.html's `waits`) is shown now that it
   // has, or that the page has said why it draws none.
   if (tree.childElementCount > 0) {
@@ -123,10 +109,12 @@ function drawRows(): boolean {
 
 /**
  * Whether a row drawn no more may still be there: a name being found hides rows of the
- * house, so nothing shuts for one, and nor does it before net has told of any.
+ * house, so nothing shuts for one; nor does it before net has told of any, or while the
+ * outline draws a sentence in place of its rows, as when net starts again and tells every
+ * kind empty until its first reading is done. What was open is open again once the house is.
  */
 function hides(): boolean {
-  return query.trim() !== "" || network === undefined;
+  return seeking() || network === undefined || emptySaid() !== "";
 }
 
 let drawing = 0;
@@ -135,8 +123,15 @@ function draw(): void {
   drawing = 0;
   network = networkOf(watched, told);
   house = network === undefined ? undefined : houseOf(network);
+  // A device open on one storey and heard on another next is followed there, so what the
+  // reader opened stays open; the window follows only where the cursor is on that device.
+  const was = walk.path;
+  if (house !== undefined) {
+    walk.path = following(was, house);
+  }
+  const carried = walk.path !== was && walk.cursor === was.at(-1);
   sayWhen();
-  walk.redraw({ arriving: false, scroll: false });
+  walk.redraw({ arriving: false, scroll: carried });
   land();
 }
 
@@ -149,6 +144,8 @@ function drawSoon(): void {
 
 // ---- Where the address lands, and where it follows what's open. ----
 
+// The address last landed on, whether or not it named a device that was there: each is
+// tried once, so a device that turns up later never opens under a reader who didn't ask.
 let landed = "";
 
 /** Opens what opening the device `id` opens, the cursor on it. */
@@ -157,28 +154,43 @@ function openTo(id: string): void {
   if (opens === undefined) {
     return;
   }
-  walk.path = opens.path;
-  for (const each of opens.unfolds) {
-    unfolded.add(each);
-  }
-  const named = walk.path.at(-1);
+  walk.path = opens;
+  const named = opens.at(-1);
   if (named !== undefined) {
     walk.putOn(named);
   }
   walk.redraw({ arriving: false, scroll: true });
 }
 
-/** Opens the device the address names: its storey, and the device inside it. */
-function land(): void {
-  if (network === undefined || location.hash === landed) {
-    return;
+/** Says `words` at the foot as what the last landing had to say, or takes them away. */
+function note(words: string): void {
+  if (words !== landingNote) {
+    landingNote = words;
+    sayWhen();
   }
-  const id = linkedTo(network, location.hash);
-  if (id === null) {
+}
+
+/**
+ * Opens the device the address names: its storey, and the device inside it, a name being
+ * found let go of so it is seen. An address naming a device that isn't there now says so
+ * once, at the foot, and is not tried again: net tells only the devices heard now, so a
+ * link to one that is off is the ordinary case. Until net has named a device nothing is
+ * landed on, since a net starting tells an empty house first.
+ */
+function land(): void {
+  if (network === undefined || network.devices.length === 0 || location.hash === landed) {
     return;
   }
   landed = location.hash;
-  openTo(id);
+  const asked = askedOf(landed);
+  const id = linkedTo(network, landed);
+  note(id === null && asked !== undefined ? notThere(asked, network) : "");
+  if (id !== null) {
+    if (seeking()) {
+      leaveFind();
+    }
+    openTo(id);
+  }
 }
 
 /** Says the device that's open in the address, so a reload or a link opens it again. */
@@ -193,15 +205,43 @@ function follows(): void {
   }
 }
 
-globalThis.addEventListener("hashchange", land);
+// A link followed while the page is open, as the launcher's and the map's are, lands too,
+// and is the reader asking, so an address tried before is tried again.
+globalThis.addEventListener("hashchange", () => {
+  landed = "";
+  land();
+});
+
+// The reader's own key or press puts away what the last landing said: it answered where they
+// came from, not where they are going.
+for (const act of ["keydown", "pointerdown"]) {
+  document.addEventListener(act, (event) => event.isTrusted && note(""), { capture: true });
+}
 
 // ---- Finding. ----
 
-/** Shows the find in the head's line, or the word that asks for it once it holds nothing. */
+// The row the cursor stood on when a name began to be found, which it goes back to when the
+// name is let go, since finding moves it to what was found.
+let stood: string | null = null;
+
+/**
+ * Shows the find in the head's line, or the word that asks for it once it holds no name. A
+ * find left holding only spaces holds none, so the spaces go with it.
+ */
 function showFinding(): void {
-  const asked = query !== "" || document.activeElement === find;
-  finding.hidden = !asked;
+  const asked = seeking() || document.activeElement === find;
+  if (!asked) {
+    forget();
+  }
+  findShown.hidden = !asked;
   findWay.hidden = asked;
+}
+
+/** Takes what the find holds away, drawing nothing. */
+function forget(): void {
+  query = "";
+  find.value = "";
+  roomFor(query);
 }
 
 /** Gives the find the room of the words it holds and no more, since it draws no box to fill. */
@@ -211,59 +251,67 @@ function roomFor(words: string): void {
 
 /** Turns the head's word into the find, ready to be typed in. */
 function startFinding(): void {
-  finding.hidden = false;
+  findShown.hidden = false;
   findWay.hidden = true;
   find.focus();
   find.select();
 }
 
-/** Lets go of a name being found, so the outline is the house again. */
+/**
+ * Lets go of a name being found, so the outline is the house again, the cursor back on the
+ * row it stood on before the find moved it.
+ */
 function letGo(): void {
-  if (query !== "") {
-    query = "";
-    find.value = "";
-    roomFor(query);
+  if (seeking()) {
+    forget();
+    if (stood !== null) {
+      walk.putOn(stood);
+    }
     walk.redraw({ arriving: false, scroll: true });
   }
+  stood = null;
   if (document.activeElement === find || document.activeElement === findStop) {
     tree.focus({ preventScroll: true });
   }
   showFinding();
 }
 
+/** Leaves the find for the house without drawing: its words gone, the keys the outline's. */
+function leaveFind(): void {
+  forget();
+  stood = null;
+  tree.focus({ preventScroll: true });
+  showFinding();
+}
+
 /** Goes to a device found, where it is in the house: its storey opened and it inside. */
 function goTo(id: string): void {
   const device = deviceOf(id);
-  query = "";
-  find.value = "";
-  roomFor(query);
-  tree.focus({ preventScroll: true });
-  showFinding();
+  leaveFind();
   if (device !== undefined) {
     openTo(device);
     follows();
   }
 }
 
-// ---- Opening and shutting. ----
-
-/** Opens or shuts the fold named `id`, the rows it stands for drawn after it at its level. */
-function unfold(id: string): void {
-  if (unfolded.has(id)) {
-    unfolded.delete(id);
-    // What a fold showed goes with it, the rest of those at rest and one of them that's open.
-    if (id === AT_REST) {
-      unfolded.delete(MORE_AT_REST);
-      if (rowOf(tree, walk.path[0] ?? null)?.classList.contains("resting") === true) {
-        walk.path = [];
-      }
-    }
-  } else {
-    unfolded.add(id);
+/**
+ * Takes what the find holds as the name being found, the cursor going to the first device
+ * found, so Return goes to it whatever row the reader was on, until an arrow moves it.
+ */
+function findFor(words: string): void {
+  if (!seeking()) {
+    stood = walk.cursor;
   }
-  walk.redraw({ arriving: false, scroll: true });
-  follows();
+  query = words;
+  roomFor(query);
+  const [first] = house === undefined ? [] : foundIn(house, query);
+  if (first !== undefined) {
+    walk.putOn(idOf("device", first.device.id));
+  }
+  walk.redraw({ arriving: false, scroll: false });
 }
+
+// ---- Opening and shutting. ----
 
 /** Whether the row named `id` is a device a find matched, drawn wherever it is in the house. */
 function isFound(id: string | null): boolean {
@@ -292,13 +340,15 @@ function pressHere(): void {
 
 /**
  * Steps out as the walk does, a level at a press. While a name is being found the rows open
- * under it aren't drawn for the walk to shut, so stepping out lets go of the name instead.
+ * under it aren't drawn for the walk to shut, so stepping out lets go of the name instead. A
+ * find holding only spaces finds none, and the house is what is drawn, so the step is the
+ * walk's.
  */
 function stepOut(): void {
-  if (query === "") {
-    walk.stepOut();
-  } else {
+  if (seeking()) {
     letGo();
+  } else {
+    walk.stepOut();
   }
 }
 
@@ -345,59 +395,22 @@ tree.addEventListener("click", (event) => {
   press(id);
 });
 
-// Where the pointer last was. A page scrolling under a still pointer tells of a move too, and
-// that gives no row the cursor: only a pointer that went somewhere does, as a key would.
-let pointer = "";
-tree.addEventListener("pointermove", (event) => {
+// Where the pointer last was, anywhere on the page. A page scrolling under a still pointer
+// tells of a move too, and that gives no row the cursor: only a pointer that went somewhere
+// does, as a key would. The first move told has nowhere to have come from, as one parked
+// over the outline since the page loaded has none, so it only says where the pointer is.
+let pointer: string | undefined;
+document.addEventListener("pointermove", (event) => {
   const at = `${event.clientX},${event.clientY}`;
-  const id = rowAt(event.target);
+  const moved = pointer !== undefined && at !== pointer;
+  pointer = at;
+  const id = tree.contains(event.target as Node | null) ? rowAt(event.target) : undefined;
   // Moved onto the row the cursor only stood on, the pointer makes it the reader's own.
-  if (at !== pointer && id !== undefined && !(walk.put && id === walk.cursor)) {
+  if (moved && id !== undefined && !(walk.put && id === walk.cursor)) {
     walk.putOn(id);
     walk.mark({ arriving: true, scroll: false });
   }
-  pointer = at;
 });
-
-/**
- * Makes the keys the list of keys offers to a tap one stop for Tab: the arrows, Home and End
- * move among them and Tab comes back to the one last left, so the list is passed in a press.
- */
-function oneStop(help: HTMLDialogElement): void {
-  const taps = [...help.querySelectorAll<HTMLElement>("dt [role=button]")];
-  const keep = (stop: HTMLElement | undefined): void => {
-    for (const tap of taps) {
-      tap.tabIndex = tap === stop ? 0 : -1;
-    }
-  };
-  keep(taps[0]);
-  help.addEventListener("focusin", (event) => {
-    const on = taps.find((tap) => tap === event.target);
-    if (on !== undefined) {
-      keep(on);
-    }
-  });
-  help.addEventListener("keydown", (event) => {
-    const at = taps.findIndex((tap) => tap === event.target);
-    const last = taps.length - 1;
-    // Past either end an arrow comes round to the other.
-    const steps: { readonly [key: string]: number } = {
-      ArrowDown: at === last ? 0 : at + 1,
-      ArrowRight: at === last ? 0 : at + 1,
-      ArrowUp: at === 0 ? last : at - 1,
-      ArrowLeft: at === 0 ? last : at - 1,
-      Home: 0,
-      End: last,
-    };
-    const to = Object.hasOwn(steps, event.key) ? steps[event.key] : undefined;
-    // A chord is the browser's or the reader's, as Alt with an arrow goes back a page.
-    const chord = event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
-    if (at !== -1 && to !== undefined && !chord) {
-      event.preventDefault();
-      taps[to]?.focus();
-    }
-  });
-}
 
 // A key tapped in the list of keys acts as pressed, the list closing first; the outline takes
 // the keys back unless the act gave them on, as the find's does.
@@ -411,17 +424,13 @@ oneStop(keys);
 
 findWay.addEventListener("click", startFinding);
 findStop.addEventListener("click", letGo);
-find.addEventListener("input", () => {
-  query = find.value;
-  roomFor(query);
-  walk.redraw({ arriving: false, scroll: false });
-});
+find.addEventListener("input", () => findFor(find.value));
 find.addEventListener("blur", showFinding);
 
 /** What each of the find's own keys does while it holds the keys. */
 const FIND_KEYS: { readonly [key: string]: () => void } = {
-  // Return goes to the device the cursor is on, the first found until an arrow moves it, and
-  // stays in the find where nothing was.
+  // Return goes to the device the cursor is on, which typing puts on the first found and an
+  // arrow moves, and stays in the find where nothing was.
   Enter: () => {
     if (isFound(walk.cursor)) {
       pressHere();
@@ -473,6 +482,6 @@ followMycelium((read) => {
   drawSoon();
 });
 
-// Ages are told against now, so they're told again each minute while nothing moves; a drawing
-// that says the same writes nothing.
-setInterval(drawSoon, MINUTE_MS);
+// Ages are told against now, so they're told again each minute, in place: nothing else of
+// the outline says the time, so nothing else is drawn for a minute passing.
+setInterval(() => agesAgain(tree), MINUTE_MS);

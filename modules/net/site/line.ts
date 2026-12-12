@@ -1,18 +1,23 @@
 // The line in, opened: the modem's channels as a strip of bars each way,
-// what the line carries now, and whether the modem keeps a page a browser
-// opens. A bar's height is the channel's own reading, how clear it is down
-// and how strong up, and the one net names as losing data stands whole; a
-// channel the modem gave no reading for keeps its place, hollow and at the
-// least height. Nothing here touches the page, so each is proven in node.
+// what the line carries now, and where a browser opens the modem's own
+// page. A bar is a channel the modem is using: its height is the channel's
+// own reading, how clear it is down and how strong up, the one net names
+// as losing data stands whole, and one in use that gave no reading keeps
+// its place, hollow and at the least height. A channel the modem has
+// switched off is no bar, since it is not a reading missed. Nothing here
+// touches the page, so each is proven in node.
 
 import type { Channel, Network } from "./model.ts";
 
 /** How a channel's bar is drawn: by its reading, whole where it loses data, hollow with none. */
 interface Bar {
-  readonly channel: number;
+  /** What a strip calls it: by its number, or by where it sits for a wide one, which has none. */
+  readonly named: string;
   readonly state: "read" | "losing" | "unread";
   /** How tall it stands, from the least a bar is drawn at to the whole strip. */
   readonly share: number;
+  /** Whether it is one of the wide channels, drawn twice as wide as a narrow one. */
+  readonly wide: boolean;
 }
 
 /** The wide channels DOCSIS 3.1 added, which sort after the narrow ones. */
@@ -29,55 +34,77 @@ const SCALES = {
   up: { low: 25, high: 55 },
 } as const;
 
-/**
- * Channels in number order, single-carrier first, since the modem lists
- * them in the order it locked on, and a drawn place keeps its position
- * between readings.
- */
-function ordered(list: readonly Channel[]): readonly Channel[] {
-  const wide = (channel: Channel): number => Number(WIDE.test(channel.kind));
-  return [...list].sort((x, y) => wide(x) - wide(y) || x.channel - y.channel);
+const MEGA = 1e6;
+
+/** A frequency in megahertz to a tenth, as net's own sentences say one (its model.rs). */
+function megahertz(hertz: number): string {
+  return (hertz / MEGA).toFixed(1);
 }
 
 /**
- * The bars of one way's `channels`: each by its reading, the ones among
- * `losing` whole. One with no reading is never losing, whatever net names,
- * since a bar that says nothing can't say that either.
+ * Channels in their places: the narrow ones by number, then the wide ones,
+ * which have none, by where they sit, since the modem lists them in the
+ * order it locked on and a drawn place keeps its position between readings.
+ */
+function ordered(list: readonly Channel[]): readonly Channel[] {
+  const wide = (channel: Channel): number => Number(WIDE.test(channel.kind));
+  const place = (channel: Channel): number =>
+    channel.channel ?? channel.frequencyHz ?? Number.MAX_SAFE_INTEGER;
+  return [...list].sort((x, y) => wide(x) - wide(y) || place(x) - place(y));
+}
+
+/** What a strip calls `channel`: its number, or where it sits for one with none. */
+function namedOf(channel: Channel): string {
+  if (channel.channel !== undefined) {
+    return `channel ${channel.channel}`;
+  }
+  return channel.frequencyHz === undefined
+    ? "a wide channel"
+    : `the channel at ${megahertz(channel.frequencyHz)} MHz`;
+}
+
+/**
+ * The bars of one way's `channels`, those the modem is using: each by its
+ * reading, the ones among `losing` whole. One with no reading is never
+ * losing, whatever net names, since a bar that says nothing can't say that
+ * either.
  */
 function stripOf(
   channels: readonly Channel[],
   way: "down" | "up",
-  losing: ReadonlySet<number> = new Set(),
+  losing: ReadonlySet<Channel> = new Set(),
 ): readonly Bar[] {
   const { low, high } = SCALES[way];
-  return ordered(channels).map((channel) => {
+  const used = ordered(channels.filter((channel) => channel.active));
+  return used.map((channel) => {
+    const bar = { named: namedOf(channel), wide: WIDE.test(channel.kind) };
     const reading = way === "down" ? channel.snrDb : channel.powerDbmv;
     if (reading === undefined) {
-      return { channel: channel.channel, state: "unread", share: LEAST };
+      return { ...bar, state: "unread", share: LEAST };
     }
-    if (losing.has(channel.channel)) {
-      return { channel: channel.channel, state: "losing", share: WHOLE };
+    if (losing.has(channel)) {
+      return { ...bar, state: "losing", share: WHOLE };
     }
     const within = Math.min(1, Math.max(0, (reading - low) / (high - low)));
-    return { channel: channel.channel, state: "read", share: LEAST + within * (MOST - LEAST) };
+    return { ...bar, state: "read", share: LEAST + within * (MOST - LEAST) };
   });
 }
 
 /** What a strip says to a reader who can't see it: how many channels, and which lose data. */
 function stripSaid(bars: readonly Bar[], way: "down" | "up"): string {
   const count = `${bars.length} ${bars.length === 1 ? "channel" : "channels"} ${way}`;
-  const losing = bars.filter((bar) => bar.state === "losing").map((bar) => bar.channel);
+  const losing = bars.filter((bar) => bar.state === "losing").map((bar) => bar.named);
   const unread = bars.filter((bar) => bar.state === "unread").length;
   return [
     count,
-    losing.length === 0 ? "" : `channel ${losing.join(", ")} losing data`,
+    losing.length === 0 ? "" : `${losing.join(", ")} losing data`,
     unread === 0 ? "" : `${unread} with no reading`,
   ]
     .filter(Boolean)
     .join(", ");
 }
 
-/** What the house carries each way now, as eero counts each device, or none where it counts none. */
+/** What the house carries each way now, as eero counts it, or none where it counts none. */
 function flowing(network: Network): {
   readonly down: number | undefined;
   readonly up: number | undefined;
@@ -97,25 +124,21 @@ const DOTTED = /^(?<a>\d{1,3})\.(?<b>\d{1,3})\.(?<c>\d{1,3})\.(?<d>\d{1,3})$/u;
 const BYTE_MOST = 255;
 
 /**
- * Where a browser opens the modem's own page, from the address the modem
- * gives, or nowhere when that is no address a browser opens: an address
- * with its mask, as a modem says its place on the provider's network, an
- * address of another kind, or words. A whole http address stands as it is.
+ * Where a browser opens the modem's own page: at `address`, the one net
+ * read the modem's pages at, which it tells as the modem's own in the
+ * house, or nowhere when that is not four numbers alone. The link is made
+ * here from those numbers and never taken whole from a record, so nothing
+ * a modem's pages say, as its place on its provider's network, can send a
+ * reader anywhere else.
  */
 function pageOf(address: string | undefined): string | undefined {
-  const said = address?.trim() ?? "";
-  const parts = DOTTED.exec(said)?.groups;
-  if (parts !== undefined) {
-    const bytes = Object.values(parts).map(Number);
-    return bytes.every((byte) => byte <= BYTE_MOST) ? `http://${bytes.join(".")}/` : undefined;
-  }
-  try {
-    const { protocol, href } = new URL(said);
-    return protocol === "http:" || protocol === "https:" ? href : undefined;
-  } catch {
+  const parts = DOTTED.exec(address?.trim() ?? "")?.groups;
+  if (parts === undefined) {
     return undefined;
   }
+  const bytes = Object.values(parts).map(Number);
+  return bytes.every((byte) => byte <= BYTE_MOST) ? `http://${bytes.join(".")}/` : undefined;
 }
 
 export type { Bar };
-export { flowing, pageOf, stripOf, stripSaid };
+export { flowing, megahertz, pageOf, stripOf, stripSaid };

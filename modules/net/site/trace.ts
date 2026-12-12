@@ -5,7 +5,7 @@
 // Nothing here touches the page, so each case is proven in node.
 
 import type { Device, Network } from "./model.ts";
-import { endAt, type House, linkBetween, type Medium, mediumOf } from "./storeys.ts";
+import { endAt, type House, linkBetween, MODEM, type Medium, mediumOf } from "./storeys.ts";
 import { linkSpeed, rate } from "./words.ts";
 
 /** What a stop is drawn as: the device, a storey by its place, a switch, the modem, the world. */
@@ -27,13 +27,13 @@ interface Stop {
   readonly hop: Hop | undefined;
 }
 
-/** What `device` is drawn as where it is a stop on another's way. */
-function markOf(device: Device | undefined, house: House): Mark {
+/** What the stop `id` is drawn as on another's way: `device`, where the house holds it. */
+function markOf(id: string, device: Device | undefined, house: House): Mark {
+  if (id === MODEM || (device !== undefined && device === house.modem)) {
+    return "modem";
+  }
   if (device === undefined) {
     return "floor";
-  }
-  if (device === house.modem) {
-    return "modem";
   }
   const row = house.rowOf(device.id);
   const storey = row === undefined ? undefined : house.storeys[row];
@@ -60,20 +60,28 @@ function hopOf(network: Network, from: string, to: string): Hop {
   };
 }
 
-/** The modem's hop out to its provider: the cable, at the speed the line was last measured at. */
-function lineOut(network: Network, modem: Device): Hop {
+/**
+ * The modem's hop out to its provider: the cable, at the speed the line was last measured at.
+ * A modem net hasn't read, as while its pages don't answer, isn't known to leave by one.
+ */
+function lineOut(network: Network, modem: Device | undefined): Hop {
   const measured = network.internet?.downMbps;
   return {
     medium: "wire",
-    by: modem.modem === undefined ? "" : "cable",
+    by: modem?.modem === undefined ? "" : "cable",
     rate: measured === undefined ? "" : rate(measured),
   };
 }
 
+/** What the modem is called where net tells none, as net names it once its pages answer. */
+const MODEM_NAMED = "Modem";
+
 /**
  * The stops of `device`'s way out, or none where net gave it no way. A
  * point's own band isn't said on its hop, since an eero names its radios
- * for their channels, which reads as a place rather than a band.
+ * for their channels, which reads as a place rather than a band. A way
+ * that ends on the modem goes on to the provider, whether or not net read
+ * the modem this time: the router's cable still reaches it.
  */
 function traceOf(device: Device, network: Network, house: House): readonly Stop[] | undefined {
   const through = device.path?.through ?? [];
@@ -87,19 +95,18 @@ function traceOf(device: Device, network: Network, house: House): readonly Stop[
     const hop = next === undefined ? undefined : hopOf(network, id, next);
     const plain = at === 0 || hop?.medium !== "wifi" ? hop : { ...hop, by: "Wi-Fi" };
     return {
-      mark: at === 0 ? "device" : markOf(here, house),
-      name: here?.name ?? id,
+      mark: at === 0 ? "device" : markOf(id, here, house),
+      name: here?.name ?? (id === MODEM ? MODEM_NAMED : id),
       hop: plain,
     };
   });
-  const last = house.byId.get(ids.at(-1) ?? "");
   const end = stops.at(-1);
-  if (last === undefined || last !== house.modem || end === undefined) {
+  if (end?.mark !== "modem") {
     return stops;
   }
   return [
     ...stops.slice(0, -1),
-    { ...end, hop: lineOut(network, last) },
+    { ...end, hop: lineOut(network, house.modem) },
     { mark: "world", name: network.internet?.provider ?? "The internet", hop: undefined },
   ];
 }

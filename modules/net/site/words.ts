@@ -15,6 +15,11 @@ const SIXTY = 60;
 const HOURS_A_DAY = 24;
 /** Under two days, hours say it; from two on, days do. */
 const HOURS_SAID = 48;
+/** A year's days and a month's, each the mean, which is near enough for a span said whole. */
+const DAYS_A_YEAR = 365.25;
+const DAYS_A_MONTH = DAYS_A_YEAR / 12;
+/** Under two months, days say it; under two years, months; from two on, years do. */
+const SAID_FROM = 2;
 /** Under two minutes, a moment says it. */
 const A_MOMENT_S = 120;
 
@@ -87,17 +92,29 @@ function linkSpeed(mbps: number): string {
   return near >= KILO && near % HUNDRED === 0 ? `${trim(near / KILO)} Gb/s` : `${trim(near)} Mb/s`;
 }
 
-/** A span of `s` seconds as its largest whole unit: its count, and the unit's one word. */
+/**
+ * A span of `s` seconds as its largest whole unit: its count, and the unit's one word. A long
+ * one is said as a person would, in months and then years, since eero first saw some devices
+ * years ago and thousands of days read as no age at all.
+ */
 function spanOf(s: number): readonly [number, string] {
   const minutes = Math.floor(Math.max(0, s) / SIXTY);
   if (minutes < SIXTY) {
     return [Math.max(1, minutes), "minute"];
   }
   const hours = Math.floor(minutes / SIXTY);
-  return hours < HOURS_SAID ? [hours, "hour"] : [Math.floor(hours / HOURS_A_DAY), "day"];
+  if (hours < HOURS_SAID) {
+    return [hours, "hour"];
+  }
+  const days = Math.floor(hours / HOURS_A_DAY);
+  const [months, years] = [Math.floor(days / DAYS_A_MONTH), Math.floor(days / DAYS_A_YEAR)];
+  if (months < SAID_FROM) {
+    return [days, "day"];
+  }
+  return years < SAID_FROM ? [months, "month"] : [years, "year"];
 }
 
-/** How long `s` seconds is, in the largest unit that says it: 12 days, 3 hours, 1 minute. */
+/** How long `s` seconds is, in the largest unit that says it: 3 years, 12 days, 1 minute. */
 function lasted(s: number): string {
   const [count, unit] = spanOf(s);
   return plural(count, unit);
@@ -113,10 +130,30 @@ function ago(at: number, now: number): string {
   return gap < A_MOMENT_S ? "a moment ago" : `${lasted(gap)} ago`;
 }
 
-/** How long before `now` the moment `at` was, as a row's one figure says it: 3h, 6d, 40m. */
-function aged(at: number, now: number): string {
-  const [count, unit] = spanOf(now - at);
-  return `${count}${unit.charAt(0)}`;
+/** What an age told from `at` says at `now`: how long ago, or, as `for`, how long since. */
+function ageSaid(at: number, now: number, form: "ago" | "for"): string {
+  return form === "for" ? lasted(now - at) : ago(at, now);
+}
+
+/**
+ * An age as markup that holds the moment it is told from, so the page tells it again each
+ * minute in place, drawing nothing else: how long ago `at` was, or, as `for`, how long it has
+ * been since. Its words are the page's own, so nothing in them needs making safe.
+ */
+function age(at: number, now: number, form: "ago" | "for" = "ago"): string {
+  const how = form === "for" ? " data-for" : "";
+  return `<span class="age" data-at="${at}"${how}>${ageSaid(at, now, form)}</span>`;
+}
+
+/** An age in a drawing: what holds its moment, then what it says. */
+const AGES = /(?<held><span class="age" data-at="\d+"(?: data-for)?>)[^<]*/gu;
+
+/**
+ * `drawing` with what each age says taken out, its moment left: two drawings alike but for
+ * the minute they were made in read the same, so one isn't written over the other.
+ */
+function ageless(drawing: string): string {
+  return drawing.replaceAll(AGES, "$<held>");
 }
 
 /** `words` joined as a list is said, the last with "and". */
@@ -168,7 +205,9 @@ function underGround(name: string): boolean {
 }
 
 export {
-  aged,
+  age,
+  ageless,
+  ageSaid,
   ago,
   dbm,
   escaped,

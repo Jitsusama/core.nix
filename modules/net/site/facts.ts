@@ -6,9 +6,10 @@
 import { pageOf } from "./line.ts";
 import type { Device, Network } from "./model.ts";
 import { homeOf, type Machine, type Mycelium } from "./mycelium.ts";
-import { lastOn, strengthOf } from "./outline.ts";
+import { strengthOf } from "./outline.ts";
+import { unansweredOf } from "./standing.ts";
 import { endAt, type House, linkBetween, mediumOf, via } from "./storeys.ts";
-import { ago, dbm, escaped, lasted, linkSpeed, plural, v4 } from "./words.ts";
+import { age, dbm, escaped, lasted, linkSpeed, plural, v4 } from "./words.ts";
 
 /** A label and its value, the value markup. */
 type Fact = readonly [label: string, value: string];
@@ -21,7 +22,7 @@ interface Way {
 }
 
 /** What each of net's sources is called where a fact says who read it. */
-const READ_BY: { readonly [source: string]: string } = { modem: "the modem's own pages" };
+const READ_BY: ReadonlyMap<string, string> = new Map([["modem", "the modem's own pages"]]);
 
 /** Words set in the mono face: an address. */
 function code(words: string): string {
@@ -73,7 +74,7 @@ function standingFacts(
 ): readonly (Fact | undefined)[] {
   const machine = machineOf(mycelium, device);
   return [
-    device.joinedAt === undefined ? undefined : ["joined", ago(device.joinedAt, now)],
+    device.joinedAt === undefined ? undefined : ["joined", age(device.joinedAt, now)],
     machine === undefined ? undefined : ["in the mycelium", escaped(cellsSaid(machine))],
   ];
 }
@@ -102,20 +103,7 @@ function deviceFacts(device: Device, traced: boolean, reading: Reading): string 
     signal === undefined ? undefined : ["signal", `${dbm(signal)} dBm, ${strengthOf(signal).word}`],
     addressFact(device),
     link?.channel === undefined ? undefined : ["channel", String(link.channel)],
-    device.readAt === undefined ? undefined : ["heard", `${ago(device.readAt, now)}${by}`],
-    ...standingFacts(device, mycelium, now),
-  ]);
-}
-
-/** The facts of a device at rest: where and when it was last heard, and what stands of it. */
-function restingFacts(device: Device, reading: Reading): string {
-  const { house, mycelium, now } = reading;
-  const on = lastOn(device, house);
-  const at = device.heardAt;
-  return facts([
-    on === undefined ? undefined : ["last on", `<span translate="no">${escaped(on)}</span>`],
-    at === undefined ? undefined : ["last heard", ago(at, now)],
-    addressFact(device),
+    device.readAt === undefined ? undefined : ["heard", `${age(device.readAt, now)}${by}`],
     ...standingFacts(device, mycelium, now),
   ]);
 }
@@ -130,10 +118,7 @@ function deviceWays(device: Device, mycelium: Mycelium): string {
   ]);
 }
 
-/**
- * The facts of a storey: what its point reaches and how, its address, and
- * how many devices at rest were last heard on it.
- */
+/** The facts of a storey: what its point reaches and how, and its address. */
 function storeyFacts(point: Device, reading: Reading): string {
   const { network, house } = reading;
   const up = via(network, point);
@@ -142,13 +127,11 @@ function storeyFacts(point: Device, reading: Reading): string {
   const channel = link?.channel === undefined ? "" : ` on channel ${link.channel}`;
   const how = mediumOf(link) === "wifi" ? `by Wi-Fi${channel}` : "by wire";
   const name = far === house.modem ? "the modem" : (far?.name ?? "");
-  const rested = house.resting.filter((device) => device.lastOn === point.id).length;
   return facts([
     far === undefined
       ? undefined
       : ["reaches", `<span translate="no">${escaped(name)}</span>, ${how}`],
     addressFact(point),
-    rested === 0 ? undefined : ["at rest", `${plural(rested, "more device")}`],
   ]);
 }
 
@@ -177,26 +160,49 @@ function readFact(modem: Device, now: number): Fact | undefined {
   if (modem.readAt === undefined) {
     return undefined;
   }
-  const by = READ_BY[modem.source ?? ""] ?? modem.source;
+  const by = READ_BY.get(modem.source ?? "") ?? modem.source;
   const from = by === undefined ? "" : `, from ${escaped(by)}`;
-  return ["read", `${ago(modem.readAt, now)}${from}`];
+  return ["read", `${age(modem.readAt, now)}${from}`];
 }
 
-/** The facts of the line in: the modem, how the router reaches it, and when it was read. */
+/**
+ * What the line in says of a modem whose pages don't answer, where its facts would stand:
+ * that it hasn't answered, for how long, and why, in net's own words. net tells no modem
+ * then, so nothing of it is drawn as it last stood.
+ */
+function unansweredFact({ network, now }: Reading): Fact | undefined {
+  const unanswered = unansweredOf(network, "modem");
+  if (unanswered === undefined) {
+    return undefined;
+  }
+  const { since, why } = unanswered;
+  const long = since === undefined ? "" : ` for ${age(since, now, "for")}`;
+  return ["the modem", `no answer${long}${escaped(why)}`];
+}
+
+/**
+ * The facts of the line in: the modem, how the router reaches it, and when it was read; or,
+ * while its pages don't answer, that they don't.
+ */
 function lineFacts(reading: Reading): string {
   const { modem } = reading.house;
   return modem === undefined
-    ? ""
+    ? facts([unansweredFact(reading)])
     : facts([modemFact(modem), routerFact(modem, reading), readFact(modem, reading.now)]);
 }
 
-/** The ways out of the line in: the modem's own page, where its address is one a browser opens. */
+/**
+ * The ways out of the line in: the modem's own page, at the address net read the modem's
+ * pages at, which it tells as the modem's own in the house. So the way is offered only while
+ * those pages answer there, and never from what they say of the modem's place on its
+ * provider's network, which no browser in the house opens.
+ */
 function lineWays(house: House): string {
-  const page = pageOf(house.modem?.modem?.address);
+  const page = house.modem === undefined ? undefined : pageOf(v4(house.modem));
   return ways([
     page === undefined ? undefined : { href: page, words: "the modem's page", key: "o" },
   ]);
 }
 
 export type { Reading };
-export { deviceFacts, deviceWays, lineFacts, lineWays, restingFacts, storeyFacts };
+export { deviceFacts, deviceWays, lineFacts, lineWays, storeyFacts };

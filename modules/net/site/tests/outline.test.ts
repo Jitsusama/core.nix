@@ -6,7 +6,6 @@ import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import type { Device } from "../model.ts";
 import {
-  AT_REST,
   deviceOf,
   deviceSaid,
   foundIn,
@@ -14,22 +13,25 @@ import {
   idOf,
   LINE_IN,
   lineSaid,
-  MORE_AT_REST,
   litOf,
-  moreSaid,
   partsOf,
-  restingSaid,
-  restSaid,
   signalOf,
+  spanIn,
   storeySaid,
   strengthOf,
   whereOf,
 } from "../outline.ts";
 import { type House, houseOf } from "../storeys.ts";
-import { changed, first, IDS, NOW, networkFrom, records, type Told } from "./house.ts";
-
-const HOUR = 3600;
-const DAY = 24 * HOUR;
+import {
+  changed,
+  first,
+  IDS,
+  networkFrom,
+  records,
+  silent,
+  type Told,
+  uncounted,
+} from "./house.ts";
 
 function read(these: readonly Told[] = records) {
   const network = networkFrom(these);
@@ -91,9 +93,8 @@ it("a row's name says which device it is, and names none for a row of another ki
   assert.equal(deviceOf(undefined), undefined, "no row read as a device");
 });
 
-it("the line in and the folds are named apart from every storey and device", () => {
-  assert.equal(new Set([LINE_IN, AT_REST, MORE_AT_REST]).size, 3);
-  assert.deepEqual(partsOf(MORE_AT_REST), ["fold", "more"]);
+it("the line in is named apart from every storey and device", () => {
+  assert.deepEqual(partsOf(LINE_IN), ["line"]);
 });
 
 it("a storey says how many devices it holds, what is worth a look, and what it carries", () => {
@@ -104,7 +105,7 @@ it("a storey says how many devices it holds, what is worth a look, and what it c
     says: "3 devices",
     asks: "its 2.4 GHz radio is busy",
     whole:
-      "Upstairs' 2.4 GHz radio is busy 55% of the time. Hall printer has a weak signal to Upstairs: \u221278 dBm, and from \u221270 down its speed falls.",
+      "Upstairs' 2.4 GHz radio, on channel 6, is busy 55% of the time. Hall printer has a weak signal to Upstairs: \u221278 dBm, and from \u221270 down its speed falls.",
     figure: "42.7 Mb/s now",
   });
   assert.deepEqual(storeySaid(main, network, house), {
@@ -116,19 +117,61 @@ it("a storey says how many devices it holds, what is worth a look, and what it c
   assert.equal(storeySaid(basement, network, house).says, "2 devices \u00b7 the router");
 });
 
+/** The house with every speed eero counted told as nothing moving either way. */
+function still(): readonly Told[] {
+  return records.map((record) =>
+    record["speed"] === undefined
+      ? record
+      : { ...record, speed: { ...(record["speed"] as object), down_mbps: 0, up_mbps: 0 } },
+  );
+}
+
 it("a storey whose devices carry nothing is idle, and one eero counts none of says no figure", () => {
-  const still = records.map((record) =>
-    record.kind === "device" && record["speed"] !== undefined
-      ? { ...record, speed: { down_mbps: 0, up_mbps: 0 } }
-      : record,
-  );
-  const quiet = read(still);
+  const quiet = read(still());
   assert.equal(storeySaid(first(quiet.house.storeys), quiet.network, quiet.house).figure, "idle");
-  const uncounted = read(records.map((record) => ({ ...record, speed: undefined })));
+  // On most reads eero gives neither way, and net tells each speed with both null.
+  const none = read(uncounted());
   assert.equal(
-    storeySaid(first(uncounted.house.storeys), uncounted.network, uncounted.house).figure,
+    storeySaid(first(none.house.storeys), none.network, none.house).figure,
     "",
+    "a storey eero counted nothing on said a figure",
   );
+  assert.equal(
+    deviceSaid(held(none.house, IDS.printer), none.network).figure,
+    "",
+    "a device eero counted neither way of said it was idle",
+  );
+});
+
+it("on a read where eero counted no speed, the line in alone says so, once", () => {
+  const none = read(uncounted());
+  assert.equal(lineSaid(none.network, none.house).figure, "not counted");
+  // A house no speed is told of at all, as one of Wi-Fi points alone, says nothing.
+  const untold = read(records.map((record) => ({ ...record, speed: undefined })));
+  assert.equal(lineSaid(untold.network, untold.house).figure, "");
+});
+
+it("what eero last counted isn't said as now once eero has stopped answering", () => {
+  const stale = read(silent("eero", "eero's record stopped being written at its last read"));
+  assert.equal(
+    storeySaid(first(stale.house.storeys), stale.network, stale.house).figure,
+    "42.7 Mb/s",
+  );
+  assert.equal(lineSaid(stale.network, stale.house).figure, "50.2 Mb/s");
+});
+
+it("while the modem's pages don't answer, the line in says so after its provider", () => {
+  // net tells no modem then, only that its source isn't answering.
+  const unanswered = silent("modem", "its system page didn't answer").filter(
+    (record) => record.key !== "device:modem" && !record.key.startsWith("concern:lost"),
+  );
+  const { network, house } = read(unanswered);
+  const said = lineSaid(network, house);
+  assert.deepEqual(
+    [said.says, said.aside, said.asks],
+    ["Example ISP", "the modem isn't answering", ""],
+  );
+  assert.equal(lineSaid(read().network, read().house).aside, "");
 });
 
 it("a Wi-Fi point that is down says so in its row's words: no way out known", () => {
@@ -155,46 +198,22 @@ it("a device says its band, what is asked of it, and the one figure of what it c
   assert.deepEqual([said(IDS.tern).says, said(IDS.tern).figure], ["by wire", "6.70 Mb/s"]);
   assert.deepEqual([said(IDS.tv).says, said(IDS.tv).figure], ["5 GHz", ""]);
   assert.deepEqual([said(IDS.closet).says, said(IDS.closet).figure], ["switch", ""]);
+  // Wren is heard on no link net can name, so its own radio says its band.
+  assert.deepEqual([said(IDS.wren).says, said(IDS.wren).figure], ["5 GHz", "800 kb/s"]);
 });
 
 it("the line in says its provider, what is worth a look on it, and what the house carries", () => {
   const { network, house } = read();
   assert.deepEqual(lineSaid(network, house), {
     says: "Example ISP",
+    aside: "",
     asks: "one channel is losing data",
     whole:
-      "The modem's downstream channel 16 has lost 878 pieces of data it couldn't repair since the modem started, against at most 12 on any other.",
+      "The modem's downstream channel 16 has lost 878 pieces of data it couldn't repair since the modem started, against at most 12 on any other; if that keeps climbing, Example ISP can check the line.",
     figure: "50.2 Mb/s now",
   });
   const unnamed = read(records.filter((record) => record.kind !== "internet"));
   assert.equal(lineSaid(unnamed.network, unnamed.house).says, "the modem");
-});
-
-it("those at rest say how many they are and when the last was heard", () => {
-  const { house } = read();
-  assert.equal(restSaid(house, NOW), "3 devices, the last heard 3 hours ago");
-});
-
-it("a device at rest says where it was last heard and how long ago, as far as eero said", () => {
-  const { house } = read();
-  const said = (id: string) => restingSaid(held(house, id), house, NOW);
-  assert.deepEqual([said(IDS.gull).says, said(IDS.gull).figure], ["last on Main floor", "3h"]);
-  assert.deepEqual([said(IDS.porch).says, said(IDS.porch).figure], ["last on Basement", "5h"]);
-  assert.deepEqual([said(IDS.tablet).says, said(IDS.tablet).figure], ["", ""]);
-});
-
-it("past the first nine at rest, the rest are counted with the longest away", () => {
-  const more = Array.from({ length: 10 }, (_unused, at) => ({
-    key: `device:rest:${at}`,
-    kind: "device",
-    id: `rest:${at}`,
-    name: `Lamp ${at}`,
-    roles: ["client"],
-    detail: { eero: { last_active: new Date((NOW - (at + 10) * DAY) * 1000).toISOString() } },
-  }));
-  const { house } = read([...records, ...more]);
-  assert.equal(house.resting.length, 13);
-  assert.equal(moreSaid(house, NOW), "and 4 more, the longest away 19 days");
 });
 
 it("a window is lit for a device heard, whole where it is busy, hollow where it is faint", () => {
@@ -226,17 +245,17 @@ it("a floor of fifteen devices has fifteen windows, each by how its device is he
   );
 });
 
-it("a device's own mark is its signal's arcs, a plug on a wire, or asleep at rest", () => {
+it("a device's own mark is its signal's arcs, or a plug on a wire", () => {
   const { network, house } = read();
-  const mark = (id: string) => signalOf(held(house, id), network, house);
-  assert.deepEqual([IDS.kestrel, IDS.tv, IDS.printer, IDS.tern, IDS.closet, IDS.gull].map(mark), [
+  const mark = (id: string) => signalOf(held(house, id), network);
+  assert.deepEqual([IDS.kestrel, IDS.tv, IDS.printer, IDS.tern, IDS.closet].map(mark), [
     3,
     2,
     1,
     "wired",
     "wired",
-    "resting",
   ]);
+  assert.equal(mark(IDS.wren), 0, "a client on Wi-Fi that net put on no link was drawn on a wire");
   assert.deepEqual(
     [-52, -60, -61, -70, -78].map((dbm) => strengthOf(dbm).word),
     ["strong", "fair", "fair", "faint", "faint"],
@@ -246,13 +265,13 @@ it("a device's own mark is its signal's arcs, a plug on a wire, or asleep at res
 it("a device on Wi-Fi that net gave no signal for lights no arc", () => {
   const unheard = changed(`link:${IDS.upstairs}|${IDS.kestrel}`, (record) => ({
     ...record,
-    signal_dbm: undefined,
+    signal_dbm: null,
   }));
   const { network, house } = read(unheard);
-  assert.equal(signalOf(held(house, IDS.kestrel), network, house), 0);
+  assert.equal(signalOf(held(house, IDS.kestrel), network), 0);
 });
 
-it("a find matches devices by name wherever they are, those at rest among them", () => {
+it("a find matches devices by name wherever they are", () => {
   const { house } = read();
   const found = (query: string) => foundIn(house, query).map(({ device, by }) => [device.name, by]);
   assert.deepEqual(found("t"), [
@@ -261,29 +280,35 @@ it("a find matches devices by name wherever they are, those at rest among them",
     ["<b>Den</b> TV", undefined],
     ["tern", undefined],
     ["Closet switch", undefined],
-    ["Porch light", undefined],
-    ["Spare tablet", undefined],
   ]);
   assert.deepEqual(found("  PRINT "), [["Hall printer", undefined]]);
   assert.deepEqual(found("upstairs"), [], "a storey is no device");
   assert.deepEqual(found(""), []);
+  assert.deepEqual(found("   "), [], "a find of spaces alone found something");
+});
+
+it("what a find matched is found in the name as written, whatever lowering does to it", () => {
+  assert.deepEqual(spanIn("Hall printer", "PRINT"), [5, 10]);
+  assert.equal(spanIn("Hall printer", "zzz"), undefined);
+  // A dotted capital I lowers to two letters, which moves every place after it by one.
+  const name = "\u0130stanbul TV";
+  const span = spanIn(name, "tv");
+  assert.ok(span, "a name holding a letter that lowers longer wasn't matched");
+  assert.equal(name.slice(...span), "TV");
 });
 
 it("a find matches by address or maker too, and says what it matched by", () => {
   const { house } = read();
   const found = (query: string) => foundIn(house, query).map(({ device, by }) => [device.name, by]);
   assert.deepEqual(found("4.61"), [["kestrel", "192.168.4.61"]]);
-  assert.deepEqual(found("example"), [
-    ["kestrel", "Example Computers"],
-    ["Porch light", "Example Lamps"],
-  ]);
-  assert.equal(foundSaid(2, house), "2 of 10 devices");
+  assert.deepEqual(found("example"), [["kestrel", "Example Computers"]]);
+  assert.equal(foundSaid(1, house), "1 of 7 devices");
 });
 
-it("a found device says where it is: its storey by name, or at rest", () => {
+it("a found device says where it is: its storey by name", () => {
   const { house } = read();
   assert.deepEqual(
-    [IDS.kestrel, IDS.wren, IDS.gull].map((id) => whereOf(held(house, id), house)),
-    ["Upstairs", "Basement", "at rest"],
+    [IDS.kestrel, IDS.wren].map((id) => whereOf(held(house, id), house)),
+    ["Upstairs", "Basement"],
   );
 });

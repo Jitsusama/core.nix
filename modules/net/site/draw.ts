@@ -1,11 +1,11 @@
-// The outline drawn: the house, a storey a row, then the line in, then
-// those at rest folded into one row; each row opened in place under
-// itself, a storey to what is worth a look there and its devices, a device
-// to its trace, the line in to its channels. While a name is being found
-// the outline is the devices that match, wherever they are. What each row
-// says is outline.ts's, the marks are marks.ts's and the facts under a
-// thing open facts.ts's. The cursor is never in the markup: the kit's walk
-// marks it on the rows drawn, so moving it draws nothing.
+// The outline drawn: the house, a storey a row, then the line in; each row
+// opened in place under itself, a storey to what is worth a look there and
+// its devices, a device to its trace, the line in to its channels. While a
+// name is being found the outline is the devices that match, wherever they
+// are. What each row says is outline.ts's, the marks are marks.ts's and
+// the facts under a thing open facts.ts's. The cursor is never in the
+// markup: the kit's walk marks it on the rows drawn, so moving it draws
+// nothing.
 
 import {
   deviceFacts,
@@ -13,26 +13,12 @@ import {
   lineFacts,
   lineWays,
   type Reading,
-  restingFacts,
   storeyFacts,
 } from "./facts.ts";
 import { flowing, stripOf, stripSaid } from "./line.ts";
-import {
-  ASLEEP,
-  CLOCK,
-  DOWN,
-  LOOK,
-  lineIn,
-  meter,
-  signal,
-  stop,
-  storey,
-  strip,
-  UP,
-} from "./marks.ts";
+import { CLOCK, DOWN, LOOK, lineIn, meter, signal, stop, storey, strip, UP } from "./marks.ts";
 import type { Channel, Device } from "./model.ts";
 import {
-  AT_REST,
   deviceOf,
   deviceSaid,
   type Found,
@@ -42,28 +28,24 @@ import {
   LINE_IN,
   lineSaid,
   litOf,
-  MORE_AT_REST,
-  moreSaid,
-  RESTING_LISTED,
-  restingSaid,
-  restSaid,
+  nowOf,
   type Said,
   signalOf,
+  spanIn,
   storeySaid,
   whereOf,
 } from "./outline.ts";
+import { staleOf } from "./standing.ts";
 import { joinsOf, litBy, type Storey } from "./storeys.ts";
 import { type Stop, traceOf } from "./trace.ts";
 import { addressOf } from "./where.ts";
-import { ago, escaped, rate } from "./words.ts";
+import { age, escaped, rate } from "./words.ts";
 import { type Look, lineLooks, losing, onLine, onStorey, storeyLooks } from "./worth.ts";
 
 /** What the reader has made of the outline, which a drawing shows. */
 interface Shown {
   /** The rows opened in place, the outermost first: each holds the next. */
   readonly path: readonly string[];
-  /** The folds opened: those at rest, and the rest of them. */
-  readonly unfolded: ReadonlySet<string>;
   /** What the find holds, which makes the outline the devices that match. */
   readonly query: string;
 }
@@ -81,25 +63,20 @@ interface Row {
   /** Where it's home, when it has an address a link can carry; else it's pressed, not followed. */
   readonly href?: string;
   readonly cells: string;
-  /**
-   * What it holds once open. A fold holds nothing and opens what follows
-   * it; a row found holds nothing either, and a press goes to where it is.
-   */
-  readonly inside?: (deepest: boolean) => string;
-  readonly folds?: boolean;
+  /** What it holds once open. A row found holds nothing, and a press goes to where it is. */
+  readonly inside?: () => string;
 }
 
 /**
  * One row of the outline as the kit's walk reads one: a treeitem named by
  * its data-id, its own line first, pressed whole, a link where the thing has
  * an address and a button where it hasn't, and under it a group of what it
- * holds when it's on the open path. A row that neither holds nor folds says
- * nothing of being open, so the right arrow leaves it be.
+ * holds when it's on the open path. A row that holds nothing says nothing
+ * of being open, so the right arrow leaves it be.
  */
-function node(row: Row, { path, unfolded }: Shown): string {
-  const folds = row.folds === true;
+function node(row: Row, { path }: Shown): string {
   const holds = row.inside !== undefined;
-  const open = (folds ? unfolded.has(row.id) : path.includes(row.id)) && (holds || folds);
+  const open = holds && path.includes(row.id);
   const deepest = holds && path.at(-1) === row.id;
   const top = row.level === 1;
   const pressed = `class="${top ? "line" : "kid"}"`;
@@ -109,10 +86,10 @@ function node(row: Row, { path, unfolded }: Shown): string {
       : `<a ${pressed} href="${escaped(row.href)}" tabindex="-1">${row.cells}</a>`;
   const held =
     open && row.inside !== undefined
-      ? `<div class="${top ? "in" : "deep"}" role="group">${row.inside(deepest)}</div>`
+      ? `<div class="${top ? "in" : "deep"}" role="group">${row.inside()}</div>`
       : "";
   const classes = `node ${row.classes}${open ? " open" : ""}${deepest ? " deepest" : ""}`;
-  const expanded = holds || folds ? ` aria-expanded="${open}"` : "";
+  const expanded = holds ? ` aria-expanded="${open}"` : "";
   return `<div class="${classes}" role="treeitem" data-id="${escaped(row.id)}" aria-level="${row.level}"${expanded} aria-selected="false">${line}${held}</div>`;
 }
 
@@ -155,23 +132,29 @@ function trace(stops: readonly Stop[]): string {
   return `<ol class="trace" aria-label="Its way out to the internet, hop by hop">${stops.map(hop).join("")}</ol>`;
 }
 
-/** A device heard on a storey: its mark, name, band and one figure, opened to its trace. */
+/**
+ * A device heard on a storey: its mark, name, band and one figure, opened to its trace, its
+ * facts and its ways out. A device holds no row, so the one open is the row open deepest,
+ * whose ways out the keys follow.
+ */
 function deviceNode(device: Device, drawing: Drawing): string {
   const { network, house, mycelium, shown } = drawing;
   const said = deviceSaid(device, network);
+  const mark = signal(signalOf(device, network));
+  const words = dotted([escaped(said.says), gold(said, false)]);
   return node(
     {
       id: idOf("device", device.id),
       level: 2,
       classes: "device",
       href: addressOf(network, device),
-      cells: `<span class="g">${signal(signalOf(device, network, house))}</span><span class="what" translate="no">${escaped(device.name)}</span><span class="says">${dotted([escaped(said.says), gold(said, false)])}</span><span class="num">${escaped(said.figure)}</span>`,
-      inside: (deepest) => {
+      cells: `<span class="g">${mark}</span><span class="what" translate="no">${escaped(device.name)}</span><span class="says">${words}</span><span class="num">${escaped(said.figure)}</span>`,
+      inside: () => {
         const stops = traceOf(device, network, house);
         return (
           (stops === undefined ? "" : trace(stops)) +
           deviceFacts(device, stops !== undefined, drawing) +
-          (deepest ? deviceWays(device, mycelium) : "")
+          deviceWays(device, mycelium)
         );
       },
     },
@@ -237,7 +220,7 @@ function wayRow(
   way: "down" | "up",
   channels: readonly Channel[],
   flow: number | undefined,
-  lost: ReadonlySet<number>,
+  lost: ReadonlySet<Channel>,
 ): string {
   if (channels.length === 0 && flow === undefined) {
     return "";
@@ -269,7 +252,7 @@ function testedRow(drawing: Drawing): string {
   return lineRow({
     mark: CLOCK,
     name: "Last tested",
-    says: escaped(ago(internet.measuredAt, drawing.now)),
+    says: age(internet.measuredAt, drawing.now),
     figure: [
       down === undefined ? "" : `${tested(down)} \u2193`,
       up === undefined ? "" : `${tested(up)} \u2191`,
@@ -303,29 +286,42 @@ function lineNode(drawing: Drawing): string {
       cells: lineCells(
         lineIn(worth),
         "The line in",
-        dotted([named(said.says), gold(said, true)]),
+        dotted([named(said.says), escaped(said.aside), gold(said, true)]),
         said.figure,
       ),
-      inside: (deepest) =>
+      inside: () =>
         lineLooks(network, house).map(lookRow).join("") +
         wayRow("down", channels?.downstream ?? [], flow.down, losing(network, house)) +
         wayRow("up", channels?.upstream ?? [], flow.up, new Set()) +
         testedRow(drawing) +
         lineFacts(drawing) +
-        (deepest ? lineWays(house) : ""),
+        lineWays(house),
     },
     shown,
   );
 }
 
-/** A device's name with what the find matched in it marked. */
-function marked(name: string, query: string): string {
-  const at = name.toLowerCase().indexOf(query.trim().toLowerCase());
-  if (at === -1 || query.trim() === "") {
-    return escaped(name);
+/**
+ * What stands under the house while eero isn't answering: one quiet line saying the house is
+ * as eero last read it, how long ago, and why in net's own words. Said once, where the reader
+ * is looking, since every storey above it is drawn from that reading, and the line in's
+ * provider and what the house carries with them.
+ */
+function staleLine({ network, house, now }: Drawing): string {
+  const stale = house.storeys.length === 0 ? undefined : staleOf(network);
+  if (stale === undefined) {
+    return "";
   }
-  const end = at + query.trim().length;
-  return `${escaped(name.slice(0, at))}<mark>${escaped(name.slice(at, end))}</mark>${escaped(name.slice(end))}`;
+  const when = stale.at === undefined ? "" : `, ${age(stale.at, now)}`;
+  return `<p class="fact more">${escaped(stale.lead)}${when}${escaped(stale.why)}</p>`;
+}
+
+/** A device's name, or what else of it a find matched, with what matched marked. */
+function marked(name: string, query: string): string {
+  const [at, end] = spanIn(name, query) ?? [];
+  return at === undefined
+    ? escaped(name)
+    : `${escaped(name.slice(0, at))}<mark>${escaped(name.slice(at, end))}</mark>${escaped(name.slice(end))}`;
 }
 
 /** What a device drawn at the outline's own level says: its name, its words and its figure. */
@@ -335,80 +331,23 @@ interface Small {
   readonly figure: string;
 }
 
-/** The cells of a device drawn at the outline's own level: at rest, or found. */
+/** The cells of a device found, drawn at the outline's own level under its own small mark. */
 function smallCells(device: Device, { name, says, figure }: Small, drawing: Drawing): string {
-  const { network, house } = drawing;
-  return `<span class="sap"><span class="napping">${signal(signalOf(device, network, house))}</span></span><span class="name" translate="no">${name}</span><span class="says">${says}</span><span class="when">${escaped(figure)}</span>`;
+  const mark = signal(signalOf(device, drawing.network));
+  return `<span class="sap">${mark}</span><span class="name" translate="no">${name}</span><span class="says">${says}</span><span class="when">${escaped(figure)}</span>`;
 }
 
-/** A device at rest, a row at the outline's own level, opened to where it was last heard. */
-function restingNode(device: Device, drawing: Drawing): string {
-  const { network, house, mycelium, now, shown } = drawing;
-  const said = restingSaid(device, house, now);
-  return node(
-    {
-      id: idOf("device", device.id),
-      level: 1,
-      classes: "floor resting",
-      href: addressOf(network, device),
-      cells: smallCells(
-        device,
-        { name: escaped(device.name), says: escaped(said.says), figure: said.figure },
-        drawing,
-      ),
-      inside: (deepest) =>
-        restingFacts(device, drawing) + (deepest ? deviceWays(device, mycelium) : ""),
-    },
-    shown,
-  );
-}
-
-/** Those at rest: one row folding them, and opened, the last heard first at its own level. */
-function restNodes(drawing: Drawing): string {
-  const { house, now, shown } = drawing;
-  if (house.resting.length === 0) {
-    return "";
-  }
-  const fold = node(
-    {
-      id: AT_REST,
-      level: 1,
-      classes: "floor fold group",
-      folds: true,
-      cells: `<span class="sap">${ASLEEP}</span><span class="name">At rest</span><span class="says">${escaped(restSaid(house, now))}</span><span class="when"></span>`,
-    },
-    shown,
-  );
-  if (!shown.unfolded.has(AT_REST)) {
-    return fold;
-  }
-  const whole = shown.unfolded.has(MORE_AT_REST) || house.resting.length <= RESTING_LISTED;
-  const listed = whole ? house.resting : house.resting.slice(0, RESTING_LISTED);
-  const more = whole
-    ? ""
-    : node(
-        {
-          id: MORE_AT_REST,
-          level: 1,
-          classes: "floor fold more",
-          folds: true,
-          cells: `<span class="sap"></span><span class="rest">${escaped(moreSaid(house, now))}</span>`,
-        },
-        shown,
-      );
-  return fold + listed.map((device) => restingNode(device, drawing)).join("") + more;
-}
-
-/** What a found row says: where the device is, what it says there, and what the find matched. */
+/**
+ * What a found row says: where the device is, what it says there, and what the find matched;
+ * and that it is heard now, while eero answers.
+ */
 function foundSays({ device, by }: Found, drawing: Drawing): { says: string; figure: string } {
-  const { network, house, now, shown } = drawing;
-  const resting = house.resting.includes(device);
-  const said = resting ? restingSaid(device, house, now) : deviceSaid(device, network);
-  const where = resting ? "at rest" : named(whereOf(device, house));
+  const { network, house, shown } = drawing;
+  const said = deviceSaid(device, network);
   const matched = by === undefined ? "" : `<span translate="no">${marked(by, shown.query)}</span>`;
   return {
-    says: dotted([where, escaped(said.says), gold(said, false), matched]),
-    figure: resting ? said.figure : "now",
+    says: dotted([named(whereOf(device, house)), escaped(said.says), gold(said, false), matched]),
+    figure: nowOf(network).trim(),
   };
 }
 
@@ -425,7 +364,7 @@ function foundNodes(drawing: Drawing): string {
       {
         id: idOf("device", each.device.id),
         level: 1,
-        classes: "floor resting found",
+        classes: "floor found",
         href: addressOf(network, each.device),
         cells: smallCells(
           each.device,
@@ -440,9 +379,10 @@ function foundNodes(drawing: Drawing): string {
 }
 
 /**
- * The outline: the storeys, the line in, then those at rest behind their
- * fold, or, while the find holds a name, every device like it; and nothing
- * where the house holds none, which the page says in its own words.
+ * The outline: the storeys, then the line in, then what is said of the
+ * house while eero isn't answering; or, while the find holds a name, every
+ * device like it; and nothing where the house holds none, which the page
+ * says in its own words.
  */
 function outline(reading: Reading, shown: Shown): string {
   const drawing: Drawing = { ...reading, shown };
@@ -452,7 +392,7 @@ function outline(reading: Reading, shown: Shown): string {
   return (
     reading.house.storeys.map((each, at) => storeyNode(each, at, drawing)).join("") +
     lineNode(drawing) +
-    restNodes(drawing)
+    staleLine(drawing)
   );
 }
 
