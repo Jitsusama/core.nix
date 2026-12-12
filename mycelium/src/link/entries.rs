@@ -15,13 +15,16 @@
 //! a link no key proved, and says so in its log, once for each
 //! reason as it changes.
 //!
-//! No more than [`AT_ONCE`] are answered over one link at a time;
-//! the next is refused, never held to wait. The end keeps no clock
-//! of its own over an answer: its node ends its reader at a bound of
-//! its own, and an ask is let go as the other end says so
-//! ([`super::Frame::Unentries`]) or the link ends. One whose asker
-//! takes nothing and lets go of nothing keeps its place for as long
-//! as the link stands, which costs that asker its own asks alone.
+//! No more than [`AT_ONCE`] are answered over one link at a time,
+//! and no more than [`FOLLOWS_AT_ONCE`] of those that follow, which
+//! take turns of their own since each holds one for as long as it
+//! is answered; the next of either is refused, never held to wait.
+//! The end keeps no clock of its own over an answer: its node ends
+//! its reader at a bound of its own, and an ask is let go as the
+//! other end says so ([`super::Frame::Unentries`]) or the link ends.
+//! One whose asker takes nothing and lets go of nothing keeps its
+//! place for as long as the link stands, which costs that asker its
+//! own asks alone.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -35,8 +38,17 @@ use super::{End, Frame, Refused};
 use crate::store::Store;
 use crate::wire::{Entered, Entries, EntriesFor, Reply, Request, Response};
 
-/// How many asks for entries one link has answered at once.
+/// How many asks for entries that don't follow one link has
+/// answered at once.
 pub(super) const AT_ONCE: usize = 2;
+
+/// How many asks that follow one link has answered at once, of
+/// their own and apart from [`AT_ONCE`]: counted with the rest, two
+/// pages left open on one machine's sessions had every read of that
+/// machine refused. It is as many as this machine's node answers of
+/// follows made over links in all, so an end refuses no follow its
+/// node would answer, and bounds an asker that keeps to no count.
+pub(super) const FOLLOWS_AT_ONCE: usize = crate::node::entries_bounds::FOLLOWS_AFAR_AT_ONCE;
 
 /// The most letters of a reader's bytes one frame carries: those of
 /// [`crate::run::PIECE`] bytes in base64, the most a node says in
@@ -48,13 +60,45 @@ pub(super) const PIECE_MOST: usize = crate::run::PIECE.div_ceil(3) * 4;
 #[derive(Default)]
 pub(super) struct Entering {
     /// Each ask being answered, by its number.
-    here: HashMap<u64, RunningHere>,
+    here: HashMap<u64, Answering>,
     /// Why the last ask refused before its node was asked was, as
     /// the log last said it.
     refused: Option<String>,
 }
 
+/// An ask for entries while it is answered.
+struct Answering {
+    /// What reads it, and how far ahead of its asker.
+    reading: RunningHere,
+    /// Whether it follows, and so holds a turn of the follows' own.
+    follows: bool,
+}
+
 impl Entering {
+    /// Why an ask that `follows` or doesn't is refused where as many
+    /// of its kind as one link has answered at once are being
+    /// answered, naming `here`; none where it has a turn.
+    fn busy(&self, follows: bool, here: &str) -> Option<String> {
+        let answered = self.here.values();
+        let at_once = answered.filter(|ask| ask.follows == follows).count();
+        if follows {
+            (at_once >= FOLLOWS_AT_ONCE).then(|| {
+                format!(
+                    "{here} answers {FOLLOWS_AT_ONCE} asks to follow a session's entries over \
+                     one link at once, the most: ask without following, and follow again once \
+                     one has ended"
+                )
+            })
+        } else {
+            (at_once >= AT_ONCE).then(|| {
+                format!(
+                    "{here} answers {AT_ONCE} asks for a session's entries over one link at \
+                     once, the most: ask again once one has ended"
+                )
+            })
+        }
+    }
+
     /// Whether no entries the other end asked for are being sent.
     pub(super) fn idle(&self) -> bool {
         self.here.is_empty()
@@ -65,7 +109,7 @@ impl Entering {
     /// end took, never past [`RUN_WINDOW`]: an end that says it took
     /// what it was never sent has no more sent ahead of it.
     pub(super) fn taken(&self, ask: u64) {
-        if let Some(reading) = self.here.get(&ask)
+        if let Some(Answering { reading, .. }) = self.here.get(&ask)
             && reading.window.available_permits() < RUN_WINDOW
         {
             reading.window.add_permits(1);
@@ -110,33 +154,28 @@ impl<S: Store> End<S> {
     /// the link drops. It is handed on only over a link its key
     /// proved, and said `made` where this machine's record names
     /// that machine as its maker; the node judges whom it answers.
-    /// While [`AT_ONCE`] are being answered the next is refused.
+    /// While [`AT_ONCE`] are being answered the next is refused, and
+    /// so is the next that follows while [`FOLLOWS_AT_ONCE`] of
+    /// those are ([`Entering::busy`]).
     pub(super) fn entries_here(&mut self, ask: u64, asked: Entries) {
         let here = self.here.clone();
-        let unhanded = if !self.proven {
-            Some(format!(
+        let node = if self.proven {
+            let unasked = || format!("{here} says no session's entries over this link");
+            self.node.clone().ok_or_else(unasked)
+        } else {
+            Err(format!(
                 "{here} says a session's entries only when asked over a link its key proved, \
                  which this one isn't"
             ))
-        } else if self.node.is_none() {
-            Some(format!("{here} says no session's entries over this link"))
-        } else {
-            None
         };
-        if let Some(why) = &unhanded {
+        if let Err(why) = &node {
             self.says_entries_refused(why);
         }
-        let busy = || {
-            format!(
-                "{here} answers {AT_ONCE} asks for a session's entries over one link at once, \
-                 the most: ask again once one has ended"
-            )
-        };
-        let full = self.runs.entering.here.len() >= AT_ONCE;
-        let node = match (unhanded, self.node.clone()) {
-            (None, Some(node)) if !full => node,
-            (why, _) => {
-                let why = why.unwrap_or_else(busy);
+        let follows = asked.follow;
+        let busy = self.runs.entering.busy(follows, &here);
+        let node = match node.and_then(|node| busy.map_or(Ok(node), Err)) {
+            Ok(node) => node,
+            Err(why) => {
                 // The link outlives this call, so its loop is there to send it.
                 let failed = RunSaid::Entered(ask, Entered::Failed(why));
                 let _ = self.runs.saying.send(failed);
@@ -153,10 +192,13 @@ impl<S: Store> End<S> {
         let (stop, stopped) = oneshot::channel();
         self.runs.entering.here.insert(
             ask,
-            RunningHere {
-                window: window.clone(),
-                _stop: stop,
-                fed: None,
+            Answering {
+                reading: RunningHere {
+                    window: window.clone(),
+                    _stop: stop,
+                    fed: None,
+                },
+                follows,
             },
         );
         let back = (ask, self.runs.saying.clone());
