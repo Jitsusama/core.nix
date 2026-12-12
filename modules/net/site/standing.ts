@@ -58,17 +58,21 @@ function whyOf(source: Source): string {
 }
 
 /**
- * The sources of `network` whose reason the outline says while it draws
- * what they feed: eero's under the house it read, and the modem's on the
- * line in. The foot only names those, so each reason is said once, where
- * the reader is looking.
+ * The sources of `network` whose reason the outline says as it stands:
+ * eero's, under the house it last read or in the house's place where it
+ * tells none, and the modem's on the line in, where one is drawn. The
+ * foot only names those, so each reason is said once, where the reader
+ * is looking. While a name is being found the outline is what matches
+ * alone and says no source's reason, so the foot says each.
  */
-function saidInside(network: Network, house: House): ReadonlySet<string> {
+function saidInside(network: Network, house: House, seeking = false): ReadonlySet<string> {
   const inside = new Set<string>();
-  if (house.storeys.length > 0) {
-    inside.add("eero");
+  if (seeking) {
+    return inside;
   }
-  if (house.modem !== undefined || network.internet !== undefined) {
+  inside.add("eero");
+  const line = house.modem !== undefined || network.internet !== undefined;
+  if (network.devices.length > 0 && line) {
     inside.add("modem");
   }
   return inside;
@@ -168,6 +172,22 @@ function unansweredOf(
   return source === undefined ? undefined : { since: source.since, why: whyOf(source) };
 }
 
+/** That no device of the house is drawn because eero isn't answering, and why, or nothing. */
+function unheardSaid(network: Network): string {
+  const eero = quiet(network, "eero");
+  return eero === undefined ? "" : `eero isn't answering, so no device is drawn${whyOf(eero)}.`;
+}
+
+/**
+ * What stands in the house's place, over the line in, while net tells no
+ * Wi-Fi point because eero isn't answering: as in the round before eero's
+ * daemon has written its record, the first after a login, when net tells
+ * the modem and the switch alone. Nothing of a house eero told.
+ */
+function unhousedOf(network: Network, house: House): string {
+  return house.storeys.length > 0 ? "" : unheardSaid(network);
+}
+
 /** What stands where the outline would be while net isn't answering and nothing is drawn. */
 const UNANSWERED = "Net isn't answering, so no device is drawn.";
 /** The same while the page can't reach the sites' server. */
@@ -196,10 +216,7 @@ function emptyOf(state: Standing["state"] | undefined, network: Network | undefi
   if (state !== "live" || network === undefined) {
     return "";
   }
-  const eero = quiet(network, "eero");
-  return eero === undefined
-    ? NAMELESS
-    : `eero isn't answering, so no device is drawn${whyOf(eero)}.`;
+  return unheardSaid(network) || NAMELESS;
 }
 
 export type { Stale };
@@ -214,4 +231,5 @@ export {
   UNANSWERED,
   UNREACHED,
   unansweredOf,
+  unhousedOf,
 };

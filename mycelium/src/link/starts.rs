@@ -25,6 +25,7 @@ use crate::lend::{Lend, Lent};
 use crate::link::at_rest::AtRest;
 use crate::link::dial::{Dial, Ssh};
 use crate::placement::Need;
+use crate::run::fed::Pieces;
 use crate::share::exchange::Places;
 use crate::steer::Steer;
 use crate::take::{Kind, RESTARTING, Take, Taken};
@@ -32,6 +33,8 @@ use crate::wire::{
     CarryAsked, Entered, Entries, Ran, Reply, Request, Response, Run, Secret, Start, Started, Stay,
     Unbegun, View,
 };
+
+mod run_asked;
 
 /// How long a run, a lend, a steer or a session's entries asked of
 /// another machine have to be answered.
@@ -236,8 +239,9 @@ pub(super) enum Asked {
     /// proved by its own health and passes on.
     Passed(Take),
     /// Run a command there, handing what it says to the sender as it
-    /// comes; answered once the run is asked of the other end.
-    Run(Run, mpsc::Sender<Ran>),
+    /// comes; answered once the run is asked of the other end. One
+    /// that is fed comes with its input, a piece at a time.
+    Run(Run, mpsc::Sender<Ran>, Option<Pieces>),
     /// Borrow a model call from that machine, handing each piece of its
     /// answer to the sender as it comes; answered once the lend is asked
     /// of the other end. Dropping the receiver lets the lend go.
@@ -764,27 +768,6 @@ impl Asks {
                 other => other,
             },
         )
-    }
-
-    /// Asks `machine` to run `run`, through the link reaching it, answering
-    /// what it says as it goes, or why it can't be asked. It goes without
-    /// the tools it would rather have, as a start does. A machine kept
-    /// as one whose node knows no run ([`Self::runless`]) is sent none
-    /// until its wait ends, and its asker is answered so here.
-    pub async fn run(&self, machine: &str, mut run: Run) -> Result<mpsc::Receiver<Ran>, String> {
-        if self.is_runless(machine) {
-            return Err(format!(
-                "{machine}'s node was too old to run a command when last asked; none is \
-                 sent it for ten minutes after that, unless a link this node keeps to it \
-                 says a different hello first, and its node started on a newer build \
-                 mends it"
-            ));
-        }
-        run.work = run.work.asked_there();
-        let (ran, said) = mpsc::channel(crate::run::BACKLOG);
-        self.send(machine, Asked::Run(run, ran), Some(ANSWERED_WITHIN))
-            .await??;
-        Ok(said)
     }
 
     /// Asks `machine` for the entries `asked` names, of a session it
@@ -1794,7 +1777,7 @@ impl Asks {
         let machine = machine.to_owned();
         tokio::spawn(async move {
             while let Some(Ask { asked, answer, .. }) = asked.recv().await {
-                let Asked::Run(run, _) = asked else {
+                let Asked::Run(run, ..) = asked else {
                     let _ = answer.send(Err("only a run is taken here".to_owned()));
                     continue;
                 };
@@ -2378,7 +2361,7 @@ mod tests {
         });
         match came {
             Asked::Start(start) => start.work,
-            Asked::Run(run, _) => run.work,
+            Asked::Run(run, ..) => run.work,
             _ => panic!("neither a start nor a run was asked"),
         }
     }

@@ -841,7 +841,7 @@ fn told_in_part<F: FnMut(&Value)>(
         None => {}
         Some(Err(Untaken::Refused(why))) => became.push(format!(
             "{}, told before it, carry their work into the handover and end, started \
-             nowhere, since they can't start on {to} now: {why}",
+             nowhere, since their starts on {to} would be refused now: {why}",
             names(&ours)
         )),
         Some(Err(Untaken::Unasked(why))) => became.push(format!(
@@ -2347,7 +2347,7 @@ fn find(
             proven: false,
         })
         .map_err(|untaken| match untaken {
-            Untaken::Refused(why) => format!("{quest}'s sessions can't start on {to} now: {why}"),
+            Untaken::Refused(why) => format!("{quest} isn't carried to {to} now: {why}"),
             Untaken::Unasked(why) => format!(
                 "{quest} isn't carried, since this machine's node couldn't say whether {to} \
                  would start its sessions: {why}"
@@ -6670,7 +6670,7 @@ mod tests {
         );
         assert_eq!(
             last_said(&lines),
-            format!("{QUEST}'s sessions can't start on tern now: {why}"),
+            format!("{QUEST} isn't carried to tern now: {why}"),
             "saying why"
         );
         assert!(
@@ -7048,7 +7048,7 @@ mod tests {
             said.contains(&format!("NAPS02 wasn't told: {STOPPED}"))
                 && said.contains("BUSY01")
                 && said.contains("handover")
-                && said.contains("started nowhere"),
+                && said.contains("nowhere, since their starts on tern would be refused now"),
             "its last line says which wasn't told, why, and that the one told \
              ends with its work in the handover, started nowhere: {said}"
         );

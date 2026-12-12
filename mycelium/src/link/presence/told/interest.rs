@@ -56,8 +56,10 @@ use crate::store::Reading;
 /// A worker's node reads `hosted` only of its own machine's sessions,
 /// to join a window to one, so none of this machine's. `strip` is the
 /// lines a session pins above its window, written at each standing
-/// call: nothing on a worker reads another machine's.
-pub const LAUNCHER: [&str; 9] = [
+/// call, and `footer` the status line it says in parts for a viewer
+/// to draw, which moves as its step does: nothing on a worker reads
+/// or draws another machine's.
+pub const LAUNCHER: [&str; 10] = [
     "trees",
     "usage",
     "hosted",
@@ -67,6 +69,7 @@ pub const LAUNCHER: [&str; 9] = [
     "repo",
     "paused",
     "strip",
+    "footer",
 ];
 
 /// Whether a session is paused, which a room's node counts a team's

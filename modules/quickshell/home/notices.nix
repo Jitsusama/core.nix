@@ -13,6 +13,7 @@
   "Signature.qml"
   "Notices.qml"
   "Knock.js"
+  "Knocks.qml"
   "Forward.js"
   "launcher/Notice.js"
   # The notices' asks of their daemon's search, which PastNotices.qml holds.

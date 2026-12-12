@@ -5442,7 +5442,6 @@ ShellRoot {
         Sessions.wanting = [movedB];
         const keptAt20 = now.wantingHeard === heardAt20;
         Sessions.ridesFor = { WANTB: 30 };
-        Sessions.wanting = [movedB];
         expect("the sessions wanting him are heard anew as a count turns ten, and at no other move",
             keptAt20 && now.wantingHeard !== heardAt20,
             JSON.stringify([keptAt20, now.wantingHeard === heardAt20]));
@@ -5737,6 +5736,36 @@ ShellRoot {
             .filter(one => one.want?.address === "WANTB").map(one => [one.id, one.besides]);
         const drawsLook = [besideKeys(), pageLooks(),
             forYou().some(row => row.key === "on:waiting:want:WANTB")];
+        // Its machine out of reach and no word of its session moved, it is heard out of
+        // reach all the same: read then, that he saw it is kept and nothing is sent, where
+        // heard as it stood in reach its "seen" went out to a machine no link reached.
+        const pageNear = Sessions.running;
+        Sessions.running = [Object.assign({}, pageNear[0], { reachable: false })];
+        const pageAway = now.looks.reading.concat(now.looks.waiting)
+            .find(one => one.want?.address === "WANTB") ?? null;
+        const pageSeen = now.looksSeenAway;
+        const pageKept = now.lookAnswers;
+        const pageSent = agents.answered.length;
+        // It rides nothing, whatever the thing the daemon serves for it would: it says
+        // out of reach, as a look to read that a session leads with does.
+        Sessions.through = { WANTB: [pushIt] };
+        Sessions.besideRides = { "WANTB approval@2": 20 };
+        const pageSide = pageAway === null ? ""
+            : now.lookSide(pageAway, Date.now(), now.forYouSaid(Date.now())).split(" \u00b7 ")[0];
+        Sessions.through = {};
+        Sessions.besideRides = {};
+        if (pageAway !== null)
+            now.answerLook(pageAway, { value: "seen", label: "Just See" });
+        const pageRead = [pageSide, pageAway?.unreached, agents.answered.length - pageSent,
+            Object.keys(now.looksSeenAway)];
+        // Its machine back and nothing else of its session moved, its session is told it
+        // was seen, once, by the look's own ask and title.
+        Sessions.running = pageNear;
+        const pageBack = agents.answered.slice(pageSent)
+            .map(one => [one.address, one.fields.want, one.fields.value, one.beside]);
+        agents.answered = agents.answered.slice(0, pageSent);
+        now.lookAnswers = pageKept;
+        now.looksSeenAway = pageSeen;
         Sessions.beside = {};
         const readsFar = pageLooks();
         Sessions.asksStanding = {};
@@ -5757,8 +5786,76 @@ ShellRoot {
         Sessions.through = { WANTB: [pushIt] };
         Sessions.besideRides = { "WANTB approval@2": 20 };
         const asksRide = besideKeys();
-        Sessions.through = {};
+        // It stands among his looks for that minute, though, as it did before the link
+        // dropped, saying for how long its machine hasn't been reached by the count of
+        // its own ask, which its first's answers say nothing of; an answer pressed then
+        // is sent nowhere and says why on the foot. Its ride over, it is no look.
+        const asksNear = Sessions.running;
+        Sessions.running = [Object.assign({}, asksNear[0], { reachable: false })];
+        Sessions.ridesFor = { WANTB: 40 };
+        const rideLook = now.looks.waiting.find(one => one.want?.address === "WANTB") ?? null;
+        const rideFoot = [theLauncher.said, theLauncher.saidLoose];
+        const rideFrom = agents.answered.length;
+        const rideKept = now.lookAnswers;
+        theLauncher.said = [];
+        if (rideLook !== null)
+            now.answerLook(rideLook, { value: "keep", label: "Keep It" });
+        const ridesLook = [pageLooks(), rideLook === null ? ""
+            : now.lookSide(rideLook, Date.now(), now.forYouSaid(Date.now())).split(" \u00b7 ")[0],
+            theLauncher.said, agents.answered.length - rideFrom,
+            now.lookAnswers === rideKept, besideKeys()];
+        now.lookAnswers = rideKept;
+        theLauncher.said = rideFoot[0];
+        theLauncher.saidLoose = rideFoot[1];
+        // For You counts it meanwhile, and its Put It Off names the ask it came in, never
+        // its session's first.
+        const rideCounts = ForYouHolds.holds.looks.map(one => one.id)
+            .filter(id => id.startsWith("want:WANTB:"));
+        Sessions.knowns = { WANTB: "WANTB question@1" };
+        const rideActs = rideLook === null ? [] : now.lookRow(rideLook, Date.now()).verbs();
+        const rideOffFrom = Sessions.putOffAsked.length;
+        rideActs[rideActs.length - 1]?.run();
+        const rideOff = [rideCounts, Sessions.putOffAsked.slice(rideOffFrom)];
+        Sessions.putOffAsked = Sessions.putOffAsked.slice(0, rideOffFrom);
+        Sessions.knowns = {};
+        // Its first lowered since, the look leads its session under the same id: a press
+        // on the row drawn while it stood beside says why on the foot all the same, its
+        // session found as the look is heard now.
+        const rideKeep = { value: "keep", label: "Keep It" };
+        const rideWanting = Sessions.wanting;
+        const rideRunning = Sessions.running;
+        Sessions.running = [];
+        Sessions.wanting = [Object.assign({}, rideRunning[0], { presence: Object.assign({},
+            rideRunning[0].presence, { wants: pageAsks, wanting: [pageAsks] }) })];
+        theLauncher.said = [];
+        if (rideLook !== null)
+            now.answerLook(rideLook, rideKeep);
+        const rideLeads = [theLauncher.said, agents.answered.length - rideFrom];
+        Sessions.wanting = rideWanting;
+        Sessions.running = rideRunning;
+        const ledAt20 = now.ledHeard;
+        // Its count turned with no session moved, it is heard anew, so what's made from
+        // the looks is made again.
+        Sessions.besideRides = { "WANTB approval@2": 30 };
+        const rideAgain = now.looks.waiting.find(one => one.want?.address === "WANTB") ?? null;
+        const rideTurned = [now.ledHeard !== ledAt20 && rideAgain !== null
+            && rideAgain !== rideLook, rideAgain === null ? ""
+            : now.lookSide(rideAgain, Date.now(), now.forYouSaid(Date.now()))
+                .split(" \u00b7 ")[0]];
+        // Its minute just over and the lists not yet weighed again, it stands still: a
+        // press then says the same, where it did nothing and said nothing.
         Sessions.besideRides = {};
+        theLauncher.said = [];
+        const rideLast = now.looks.waiting.find(one => one.want?.address === "WANTB") ?? null;
+        if (rideLast !== null)
+            now.answerLook(rideLast, rideKeep);
+        const rideEnds = [theLauncher.said, agents.answered.length - rideFrom];
+        theLauncher.said = rideFoot[0];
+        theLauncher.saidLoose = rideFoot[1];
+        Sessions.through = {};
+        Sessions.ridesFor = {};
+        const rideOver = pageLooks();
+        Sessions.running = asksNear;
         Sessions.beside = { WANTB: [pushIt] };
         const countsLook = ForYouHolds.holds.looks.map(one => one.id)
             .filter(id => id.startsWith("want:WANTB:"));
@@ -5794,6 +5891,24 @@ ShellRoot {
                 ["WANTB WANTB approval@2"], [["WANTB", `approval@${besideAt}`, "keep", "A Page"]]]);
         root.same("such a look out of his reach is no row in Agents while its machine's link "
             + "is made again", asksRide, []);
+        root.same("and stands among his looks for that minute, saying for how long by its own "
+            + "ask's count, answered nowhere and saying why, and no longer",
+            [ridesLook, rideTurned, rideOver], [[[[besideId, true]], "not reached 20 s",
+                [["Session B isn't reached just now \u00b7 try again in a moment", ""]],
+                0, true, []], [true, "not reached 30 s"], []]);
+        root.same("a press on its row drawn beside a first, the look leading since, and one as "
+            + "its minute ends before the lists are weighed again, each say why and send nothing",
+            [rideLeads, rideEnds], [[[["Session B isn't reached just now \u00b7 try again in a "
+                + "moment", ""]], 0], [[["Session B isn't reached just now \u00b7 try again in "
+                + "a moment", ""]], 0]]);
+        root.same("and is counted among what For You holds and put off by its own name "
+            + "meanwhile", rideOff, [[besideId], ["WANTB WANTB approval@2"]]);
+        root.same("a look to read raised beside a first, its machine out of reach and nothing "
+            + "of its session moved, says so, riding nothing, and is kept as seen when read, "
+            + "with nothing sent", pageRead,
+            ["out of reach", true, 0, [`want:WANTB:approval@${besideAt}`]]);
+        root.same("and its machine back, its session is told it was seen, once, by the look's "
+            + "own ask", pageBack, [["WANTB", `approval@${besideAt}`, "seen", "A Page"]]);
         Sessions.running = [];
         // Two asking stand together in Agents, never loose among the
         // to-dos (Joel, 2026-11-18 10:18), ahead of them, since each blocks

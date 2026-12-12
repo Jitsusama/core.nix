@@ -231,7 +231,7 @@ pub(in crate::link) async fn pull(
 /// way: left out, it was weighed by the links heard before and
 /// took off the row the whole word had just listed.
 ///
-/// [`patch::Heard::whole`]: crate::link::patch::Heard::whole
+/// [`patch::Heard::whole`]: crate::link::presence::told::patch::Heard::whole
 fn facts_passed(queued: &VecDeque<io::Result<Frame>>) -> Option<usize> {
     let at = taken_ahead(queued, shares_and_facts);
     let of_a_session = matches!(

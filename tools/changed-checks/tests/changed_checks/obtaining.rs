@@ -48,7 +48,7 @@ fn moved_since(named: &str) -> String {
 
 /// A stand-in whose changed check `a` Nix can't obtain from its file,
 /// so a build once more builds it from the flake.
-fn lost_a(test: &str) -> StandIn {
+pub(super) fn lost_a(test: &str) -> StandIn {
     let stand_in = kept_as_files(test, &[]);
     let changed = stand_in.path("a2.drv");
     fs::write(

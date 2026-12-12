@@ -178,12 +178,18 @@ impl Again {
                 0 => String::new(),
                 more => format!(" and {more} more"),
             };
-            // A fold held to its rounds says so: the root then stands
-            // for every place, which the next measure walks whole.
+            // A fold held to its rounds says so, and how many those
+            // are, its own count being one past them: the root then
+            // stands for every place, which the next measure walks
+            // whole.
             let capped = if folded.capped {
-                ", as many as a fold goes, so the root stands for what was left crowded"
+                format!(
+                    ", the {} a fold goes and one for the root, which stands for what they \
+                     left crowded",
+                    crate::holders::ROUNDS
+                )
             } else {
-                ""
+                String::new()
             };
             crate::tell(
                 log,
@@ -366,8 +372,8 @@ mod tests {
     }
 
     // A fold held to its rounds leaves the root standing for every
-    // place, and its line read as any other's but for a count one past
-    // a figure the reader had to know.
+    // place, and its line read as any other's but for a count one
+    // past a figure the reader had to know, and then as that figure.
     #[test]
     fn a_fold_held_to_its_rounds_says_that_is_why_the_root_stands() {
         let mut again = Again::default();
@@ -378,8 +384,8 @@ mod tests {
             again.took_to(&mut log, &entry(Path::new(&path)), 100.0);
         }
         let said = String::from_utf8_lossy(&log);
-        let named = "1 in this fold (rounds: 33, as many as a fold goes, so the root stands \
-                     for what was left crowded): \"/\"; 2 kept in all";
+        let named = "1 in this fold (rounds: 33, the 32 a fold goes and one for the root, \
+                     which stands for what they left crowded): \"/\"; 2 kept in all";
         assert!(
             said.lines().count() == 1 && said.contains(named),
             "the log doesn't say a fold was held to its rounds: {said}"

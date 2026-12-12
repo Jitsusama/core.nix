@@ -118,15 +118,30 @@ impl<S: Store> Shared<S> {
             let here = asking
                 .back_failed(&left, places, carry.at, failed, here)
                 .await;
-            // Paced again as it was asked: owed still, with the
-            // minute the limits say now, and told to nobody twice.
-            if let (Some(_), Some((_, Some(room)))) = (one.paced, here.held.first()) {
-                said!(
-                    "the session of the failed carry {} is paced still, so it is asked again \
-                     at the first look from {} on",
-                    carry.id.escape_debug(),
-                    room.strftime("%H:%MZ")
-                );
+            // One owed a start that the limits or the stop refuse
+            // again as it is asked is owed it still, with the minute
+            // the limits say now or until the stop is let go, and is
+            // told to nobody twice. The entry is found by the
+            // session's id, whatever else was done here.
+            let owed = (one.held || one.paced.is_some())
+                .then(|| here.held.iter().find(|(id, _)| id == carry.said("session")))
+                .flatten();
+            if let Some((_, until)) = owed {
+                match until {
+                    Some(room) => said!(
+                        "the session of the failed carry {} is paced{}, so it is asked again \
+                         at the first look from {} on",
+                        carry.id.escape_debug(),
+                        if one.paced.is_some() { " still" } else { "" },
+                        room.strftime("%H:%MZ")
+                    ),
+                    None => said!(
+                        "the session of the failed carry {} is held by the person's stop of \
+                         agents' starts, so it is asked again at the first look after the \
+                         stop is let go",
+                        carry.id.escape_debug()
+                    ),
+                }
                 self.keep_held(std::slice::from_ref(&carry.id), &here);
                 continue;
             }

@@ -234,7 +234,7 @@ function thingOf(held: Holds, key: string, unread: string[]): Thing | undefined 
     side: sided ?? sideOf((listed ?? []).map((look) => look.side)),
     looks: torn ? undefined : listed,
     address: text(record, "address"),
-    ties: tiesOf(record["ties"]),
+    ties: tiesOf(record["ties"], name),
   };
 }
 

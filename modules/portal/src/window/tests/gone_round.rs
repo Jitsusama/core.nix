@@ -50,6 +50,37 @@ fn bn_and_bp_go_round_the_buffers_by_number_and_keep_the_keys() {
 }
 
 #[test]
+fn a_count_before_bn_or_a_number_after_it_goes_that_many_buffers_round() {
+    // From the first of three, as Neovim 0.12.6 went from the
+    // second of five: a count before `:bn` or `:bp`, or a number
+    // after it, goes that many round, and so does one before the
+    // pair of keys.
+    let steps = [
+        ("2bn", "join NEARBY"),
+        ("bn 2", "join NEARBY"),
+        ("2bp", "join MIRROR"),
+        ("4bn", "join MIRROR"),
+    ];
+    for (line, asks) in steps {
+        let mut among = among_turns();
+        buffered(&mut among, &["MIRROR", "NEARBY"]);
+        runs(&mut among, line);
+        assert_eq!(among.asked(), [asks], "what :{line} asks");
+    }
+    let mut among = among_turns();
+    buffered(&mut among, &["MIRROR", "NEARBY"]);
+    among.type_in("2]b");
+    assert_eq!(among.asked(), ["join NEARBY"], "what 2 ] b asks");
+    // As many as come round to the one shown stay on it and say
+    // nothing, as his editor does.
+    let mut among = among_turns();
+    buffered(&mut among, &["MIRROR", "NEARBY"]);
+    runs(&mut among, "3bn");
+    assert_eq!(among.asked(), [""; 0], "what :3bn asks");
+    notes(&among, &[]);
+}
+
+#[test]
 fn bn_run_again_goes_on_past_a_buffer_that_can_t_be_opened() {
     let mut opened = opened_in("echo ready; sleep 30", (60, 15));
     opened.until("ready");

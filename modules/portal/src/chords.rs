@@ -537,6 +537,12 @@ mod tests {
         Some((vec![Does::Choose(step)], Mode::Listed(typed.to_owned())))
     }
 
+    /// One buffer on round the list, or one back, as the act with
+    /// no count before it goes.
+    fn along(back: bool) -> Outcome {
+        (vec![Does::Along { back, times: 1 }], Mode::Normal)
+    }
+
     /// What an act of the key language comes to in the portal, done
     /// from a mode: the one outcome every key that names the act has.
     fn meant(act: &str, from: &Mode) -> Outcome {
@@ -580,8 +586,8 @@ mod tests {
             "previous-row" if matches!(from, Mode::Command(_)) => wrote(LAST),
             // With nothing written yet there's nothing to put away.
             "menu-away" => (vec![], from.clone()),
-            "next-file" => (vec![Does::Along { back: false }], Mode::Normal),
-            "previous-file" => (vec![Does::Along { back: true }], Mode::Normal),
+            "next-file" => along(false),
+            "previous-file" => along(true),
             _ if TYPES.contains(&act) => (vec![Does::Scroll(Move::Bottom)], Mode::Cell),
             "close" | "run" => (vec![Does::Leave], Mode::Normal),
             "leave" if matches!(from, Mode::Search { .. }) => {

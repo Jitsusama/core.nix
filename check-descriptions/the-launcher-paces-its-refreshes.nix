@@ -26,7 +26,7 @@
   own work went on slowest first, and weighs the foot's room for Return's verbs again only once
   the words file or the face has changed; and a daemon's changes are timed from the first line
   its draw shows, and said a place a line, with where their time went as a key's is, a refresh
-  held for home's find said apart from the pace and held from when it was first due; and y's
+  held for a slice of its own said apart from the pace and held from when it was first due; and y's
   flash starts its time a turn after the frame that draws it, and only for the newest yank;
   and a closing makes again only the details of things whose stamp moved, and a source's
   answer leaves the details owed only where a place of its own couldn't be made before and
@@ -67,5 +67,8 @@
   no longer keeps, or keeps in part, said as that, and the launcher's source held to read
   them and say them for the stall its line names and the one it was usable only after; and
   in Quickshell itself a turn a handler held is said from the plugin's answer as it runs,
-  and again once the loop has ended and kept it
+  and again once the loop has ended and kept it; and a refresh due while a kept opening's
+  sources wake waits for a turn of its own, but for a key's or an act's own, one due once he
+  has typed and one with no turn coming, never two such turns running while sources still
+  wait, and the waking ends a wait after its last slice, a refresh held then made in that turn
 ''
