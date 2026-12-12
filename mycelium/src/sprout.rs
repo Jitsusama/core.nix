@@ -5593,4 +5593,5 @@ pub(crate) mod tests {
     // A sprout that names the quest its session works, and one that
     // names none, in a file of their own for this one's length.
     mod quest;
+    mod tolerated;
 }

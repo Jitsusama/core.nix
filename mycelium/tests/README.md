@@ -484,6 +484,16 @@ reader.
   one from before a sprout was its own to judge asked no start in
   the sprout's stead; and any other refusal, or that one of an ask
   that left the word out, said as the node said it
+- `sprouted_tolerating.rs`: `mycelium sprout --tolerate KEY`, which
+  says a taint of the machine a sprout starts on that its work
+  doesn't mind. Each key said to the node's own socket and to a
+  worker socket, below its hold and on a machine beside, and only
+  where its asker said one; a node from before the word asked once,
+  the command ending on what would mend it and who is told, and
+  printing the same as a failure with `-o json`; one from before a
+  sprout was its own to judge asked the start judged here, whose
+  work tolerates the same keys; and any other refusal, the one that
+  names the flag among them, said as the node said it
 - `ssh.rs`: what another machine's link key may run, as SSH runs it,
   a host its key asks for that isn't one, or a realm, or a word after
   `ssh`, its pinned line gets wrong, failing rather than asked wrongly

@@ -129,6 +129,12 @@ to an area, each a module of `tests.rs` that shares its helpers:
   each presence says of itself. One busy by its flag is counted as
   any that lives is, and one parked is passed over wherever it is
   listed and whatever its flag says.
+- `tolerated.rs`: what a sprout says it tolerates of the machine its
+  lane begins on. A machine beside that takes only work tolerating a
+  key refuses the sprout that says none, in words that end on the
+  flag, asked nothing; it takes the one that says the key, asked a
+  start whose work tolerates it; and a sprout that says every key no
+  toleration lifts is refused in the words of one that says none.
 - `typed.rs`: what a sprout's line keeps of its asking. How the
   asking hold stood, read from that hold's own record and kept only
   where it counts its terminals; what the asking session said the

@@ -517,6 +517,7 @@ mod no_repository;
 mod nobody_attends;
 mod own_runtime;
 mod shown;
+mod tolerated;
 mod typed;
 mod what_works;
 #[cfg(target_os = "linux")]
