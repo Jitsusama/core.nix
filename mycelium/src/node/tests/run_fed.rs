@@ -243,10 +243,8 @@ async fn said_of(
 
 /// The one line `said` holds, a run stopped for `why`.
 fn stopped_for(why: &str) -> Vec<Value> {
-    vec![json!({"Failed": format!(
-        "the run was stopped: {why}: a session that meets this tells its orchestrator, as a \
-         finding"
-    )})]
+    let tells = crate::acts::TELLS;
+    vec![json!({"Failed": format!("the run was stopped: {why}: {tells}")})]
 }
 
 // The second term: an end said before the count, bytes past it, and
@@ -378,31 +376,33 @@ async fn a_fed_run_that_names_an_act_a_second_command_or_too_many_bytes_starts_n
     let socket = dir.path().join("skiff").join("work.sock");
     let _running = alone(&Memory::default(), "skiff", &socket);
     asks_as_person(&socket);
+    let tells = crate::acts::TELLS;
     let fed = json!(fed_run_of("skiff", "cat", 4));
     let mut acts = fed.clone();
     acts["act"] = json!({"name": "says-so"});
     assert_eq!(
         refused(&socket, json!({"Run": acts})).await,
-        json!({"Err": "an act takes no input, so nothing was started: a session that meets this \
-                       tells its orchestrator, as a finding"}),
+        json!({"Err": format!("an act takes no input, so nothing was started: {tells}")}),
         "an act is fed nothing"
     );
     let mut two = fed.clone();
     two["command"] = json!(["true"]);
     assert_eq!(
         refused(&socket, json!({"Run": two})).await,
-        json!({"Err": "a run that is fed names one command, beside its input, and this names \
-                       another of its own too, so nothing was started: a session that meets \
-                       this tells its orchestrator, as a finding"}),
+        json!({"Err": format!(
+            "a run that is fed names one command, beside its input, and this names another \
+             of its own too, so nothing was started: {tells}"
+        )}),
         "a command beside the one it is fed for"
     );
     let mut many = fed.clone();
     many["fed"]["bytes"] = json!(16_777_217);
     assert_eq!(
         refused(&socket, json!({"Run": many})).await,
-        json!({"Err": "its input is 16777217 bytes, and a run is fed 16777216 at most, so \
-                       nothing was started: a session that meets this tells its \
-                       orchestrator, as a finding"}),
+        json!({"Err": format!(
+            "its input is 16777217 bytes, and a run is fed 16777216 at most, so nothing was \
+             started: {tells}"
+        )}),
         "more bytes than a run is fed"
     );
     let mut none = fed;
@@ -552,10 +552,9 @@ async fn an_asker_that_hangs_up_before_its_input_ended_stops_the_command_on_the_
     stop(nodes).await;
 }
 
-// A link that drops while a run is fed
-// stops the command on the other machine, which reads no end. The
-// link drops here as skiff's node stops, once the command said it
-// read what had crossed.
+// A link that drops while a run is fed stops the command on the
+// other machine, which reads no end. The link drops here as skiff's
+// node stops, once the command said it read what had crossed.
 #[tokio::test]
 async fn a_link_that_drops_while_a_run_is_fed_stops_the_command_which_reads_no_end() {
     let dir = tempfile::tempdir().expect("a temporary folder");
