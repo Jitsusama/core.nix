@@ -23100,9 +23100,11 @@ node's own says it. Words past that are refused saying how many
 bytes they were, and a folder named that isn't there, isn't a folder
 or isn't within its asker's tree is refused saying which; each such
 line ends on the call that works from where its asker stands,
-`mycelium --realm REALM sprout WORDS`, a sprout of its words alone,
-which begins in that tree. A hold whose own tree is gone is refused
-with no call named, since that one would find it gone too.
+`mycelium --realm REALM sprout -- WORDS`, a sprout of its words alone
+after two dashes, since a lane's words may open with one, which
+begins in that tree. A hold whose own tree is gone is refused saying
+that no call from there begins a lane while it is, since that one
+would find it gone too, and to tell its orchestrator, as a finding.
 Asked again under its name, the lane that began
 is answered and no second begins, here as on a room. A model named
 is the one its `pi` runs on, and the machine's own choice only where
