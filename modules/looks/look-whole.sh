@@ -90,7 +90,9 @@ said() {
     printf '%s\n' "look-whole: $1" "  $2" >&2
 }
 help="try  look-whole --help"
-tell="tell your orchestrator, as a finding"
+# Said of a session, never to the reader: the launcher asks this on his own press too, and
+# the line his journal then keeps must tell him to do nothing.
+tell="a session that meets this tells its orchestrator, as a finding"
 later="no call here brings it: the machine that made the quest shares it, and"
 later="$later this same call works once it has; if it never comes, $tell"
 never="that is refused on purpose, and no call copies through it: $tell"

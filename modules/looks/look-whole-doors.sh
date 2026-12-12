@@ -42,7 +42,8 @@ fail() {
 # through a link, on purpose; a DEST that takes a copy where one couldn't
 # be laid; and, wherever no call here works, who is told.
 ends_by() {
-    local name=$1 ends=$2 lines tell="tell your orchestrator, as a finding"
+    local name=$1 ends=$2 lines
+    local tell="a session that meets this tells its orchestrator, as a finding"
     mapfile -t lines < "$work/said"
     [ "${#lines[@]}" = 2 ] \
         || fail "$name: it said ${#lines[@]} lines of why, where two are wanted"
