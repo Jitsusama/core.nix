@@ -543,6 +543,7 @@ let
     notices = ./pieces/Waiting.qml;
     forYou = ./pieces/ForYou.qml;
     quiet = ./pieces/DoNotDisturb.qml;
+    markedAway = ./pieces/MarkedAway.qml;
     microphone = ./pieces/Microphone.qml;
     capslock = ./pieces/CapsLock.qml;
     layer = ./pieces/Layer.qml;
@@ -1881,6 +1882,17 @@ in
         label = "for you";
         tier = "when";
         mark = "forYou";
+      };
+      # While the desktop marks Joel away: the mark holds the bell and the
+      # knock, and nothing else on the screen says it stands
+      # (pieces/MarkedAway.qml). Beside For You's, since what it holds is
+      # the sound of what waits there.
+      markedAway = {
+        order = 56;
+        source = "markedAway";
+        label = "marked away";
+        tier = "when";
+        mark = "markedAway";
       };
       quiet = {
         order = 57;
