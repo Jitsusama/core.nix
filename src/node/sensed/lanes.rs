@@ -110,7 +110,9 @@ impl<S: Store> Shared<S> {
     /// which says nothing of the cell, and what it reads instead: the
     /// cell of the first presence standing here that the node stamped
     /// with that wake and that goes by an address
-    /// ([`crate::forage::is_address`]), by that address; one that goes
+    /// ([`crate::forage::is_address`]), by that address and this
+    /// node's realm, since a call naming none reaches only where the
+    /// asker's own environment names one; one that goes
     /// by its session's own id is passed over, since no call is said
     /// with letters a presence wrote.
     fn lane(&self, wake: &str, cell: &str) -> Result<Reader, String> {
@@ -128,8 +130,9 @@ impl<S: Store> Shared<S> {
         Err(match (shaped, held.is_empty()) {
             (Some(own), _) => format!(
                 "the hold that asks runs no cell that senses by that address: the same ask \
-                 naming a cell it runs, `mycelium sensed --cell {}`, reads what that cell senses",
-                own.address
+                 naming a cell it runs, `mycelium --realm {} sensed --cell {}`, reads what that \
+                 cell senses",
+                self.realm, own.address
             ),
             (None, false) => "the hold that asks runs no cell that senses by that address, and no \
                               cell it runs goes by an address a call can carry, so no call here \
