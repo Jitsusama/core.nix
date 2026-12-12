@@ -83,6 +83,16 @@ function unread(error) {
     return `notices: couldn't read the knock's clock (${why}), ${follows}`;
 }
 
+// Whether a moment is one, and the line for a clock that answered
+// none: not yet written, their cases first (tests/notice-line.qml).
+function timed() {
+    return false;
+}
+
+function timeless() {
+    return "";
+}
+
 // What becomes of a knock that is due: "knocked" where it sounds, else
 // the word for what holds it. `held` is the want bell's word for a sound
 // now (SessionLines.js's wantBell): "rung" where one is free to sound,

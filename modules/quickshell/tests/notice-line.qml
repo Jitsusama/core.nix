@@ -193,6 +193,26 @@ QtObject {
                 Knock.said("locked", false, "since his screen is locked")],
             ["notices: knocked for a message to Joel", "notices: knocked for Joel's safe word",
                 "notices: held the knock for a message to Joel, since his screen is locked"]);
+        // Only an Error with a message was ever thrown at it, so one
+        // that read `error.message` bare passed, and threw in its turn
+        // at a thrown nothing, out of the knock (a council, 2026-12-12).
+        // It says no sound was made, since a knock held makes none.
+        const unread = why => `notices: couldn't read the knock's clock (${why}), so this `
+            + "knock is taken as a burst's first";
+        Expect.same("a clock that went unread is said with why, whatever was thrown: its "
+            + "message, the thing itself, its name where the message is empty, and that "
+            + "nothing says why for nothing or what has no words, all on one line",
+            [Knock.unread(new Error("no clock")), Knock.unread("gone"),
+                Knock.unread(new Error("")), Knock.unread(undefined), Knock.unread(null),
+                Knock.unread(Object.create(null)), Knock.unread(new Error("a\nb \t c")),
+                Knock.timeless()],
+            [unread("no clock"), unread("gone"), unread("Error"), unread("nothing says why"),
+                unread("nothing says why"), unread("nothing says why"), unread("a b c"),
+                unread("it answered no time")]);
+        Expect.same("a moment is one only with a number on both clocks",
+            [at(1, 2), at(0, 0), at(NaN, 2), at(1, Infinity), at("1", 2), { ran: 1 }, undefined,
+                null, 5].map(one => Knock.timed(one)),
+            [true, true, false, false, false, false, false, false, false]);
 
         // A line waiting on its frame asks again for one niri dropped for
         // ten seconds from when it began asking, and then stops, as on a
