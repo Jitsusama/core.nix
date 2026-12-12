@@ -1427,6 +1427,19 @@ mod tests {
             "what is told of a want back a millisecond short of an hour after it was found \
              gone, and at the hour"
         );
+    }
+
+    /// What the line says where a want's time can't be said as a plain
+    /// wait: begun on a clock ahead of this one's, begun before this
+    /// daemon did, or saying none; and of a thing of no kind, and of a
+    /// record that is no want's.
+    #[test]
+    fn a_want_reaching_here_says_what_its_time_is_read_against() {
+        let question = json!({"kind": "question", "id": "question-1", "said": "Which one?",
+            "since": "2026-12-12T01:06:00.000Z"});
+        let began = clock::ms_of(&question["since"]).expect("a time");
+        let alone = served(&[asking("SKIFF", "running", &question)]);
+        let none: Vec<Value> = Vec::new();
         let later = |records: &[Value], now_ms: i64| {
             let held = Wants::default();
             let _ = held.hold(none.iter(), began - 5_000);
