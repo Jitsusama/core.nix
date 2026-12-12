@@ -97,9 +97,12 @@ async fn judged<S: Store>(
     let hold = own::asker_hold(&shared.held, client, &shared.processes)?;
     let no_room = || {
         format!(
-            "{} keeps no machine as having made it, so it is no room: a quest here is shared \
-             by `mycelium share` run as the node's own account",
-            shared.machine
+            "{machine} keeps no machine as having made it, so its node takes it for no \
+             room, and no ask through its worker socket shares a quest here: its node's own \
+             account shares one by name. That isn't the person's to do by hand: tell your \
+             orchestrator, as a finding, that {machine} keeps no machine as having made it, \
+             so its node takes no seat's share of a quest",
+            machine = shared.machine
         )
     };
     let places = shared.shares.as_ref().ok_or_else(no_room)?;

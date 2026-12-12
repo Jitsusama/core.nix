@@ -7731,7 +7731,8 @@ mark a hand is still writing tells nothing; where the gifts can't be
 held, as where another holds them still after five seconds, the log
 says so once a link, nobody is told at that `Holds`, and no quest's
 are tried again on that link before its next look begins. The finding
-names the word that gives the worker a seat. What the worker said it
+says in words the share that gives the worker a seat. What the worker
+said it
 changed is kept on the link, up to 10,000 files a quest, and heard as
 a `Holds` is once a look of the link, or a `Holds` heard on it, finds
 the worker given the quest to write, so those files are asked for then
@@ -24057,7 +24058,7 @@ it holds no quest of that id and fewer than 64 quests this room began
 stand there, which the room can't count, and never that that machine
 holds it. The node's log says each quest so shared, once. A share on a
 connection holding a presence is refused. Of a node from before it
-took one, the command says so, and what shares the quest meanwhile.
+took one, the command says so, and who to tell of the node's build.
 
 ### A Worker's Gate
 
@@ -25642,7 +25643,9 @@ waited for. It gives no machine the quest. Where it shares quests, a
 `to` given the quest here neither to write nor as a seat, as its
 gifts read then, is `refused` before any room is asked, since what a
 session wrote of the quest there wouldn't come here; the refusal
-names the `mycelium share` that gives a seat. `to` is dialled again
+names the `mycelium share` that gives a seat, as a person's to give,
+where the quest asked is a quest's id, and of a word that is none says
+who to tell. `to` is dialled again
 where its link was let rest, as by any carry that names it. The node
 then asks the room the seat runs on once, over its link, a `Carry`
 said with `asked` and `checked` false (A Link), and answers

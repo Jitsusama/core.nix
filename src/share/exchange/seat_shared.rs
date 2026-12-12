@@ -25,6 +25,23 @@ pub enum SeatShared {
 }
 
 impl SeatShared {
+    /// What a seat that asked its node to share a quest is told where
+    /// that node was started before it took such an ask and answered
+    /// `why`: that nothing is shared, the build that node wants, and
+    /// who to tell of it, since a seat starts no node. The word the
+    /// seat asked with is said back nowhere: nothing has judged it.
+    #[must_use]
+    pub fn untaken(why: &str) -> String {
+        format!(
+            "the node here was started before it took a seat's share of a quest through its \
+             worker socket, so nothing is shared, and no ask of a seat's shares a quest here \
+             until this room's node runs a build that does. Starting it on one isn't the \
+             person's to do by hand: tell your orchestrator, as a finding, that this room's \
+             node runs a build from before a seat's share of a quest ({why})",
+            why = crate::sprout::said_back(why)
+        )
+    }
+
     /// What the seat that asked is told of `quest`, where `maker`
     /// made this room: never that that machine holds it, which this
     /// one can't know, nor that every link carries it.
@@ -49,8 +66,10 @@ impl SeatShared {
             ),
             Self::Already { above: true, held } => format!(
                 "{quest} is shared here already as a quest above another, its README alone; \
-                 a seat's ask makes it no more, and `mycelium share {quest}` asked by the \
-                 node's account makes it whole; {}",
+                 a seat's ask makes it no more, and only a share of it by name asked as the \
+                 node's own account makes it whole, which isn't the person's to do by hand: \
+                 where it is wanted whole, tell your orchestrator, as a finding, that \
+                 {quest} is shared on this room only as a quest above another; {}",
                 holds(*held)
             ),
         }

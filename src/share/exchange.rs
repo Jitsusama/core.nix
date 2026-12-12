@@ -2849,7 +2849,8 @@ impl Places {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         if !is_quest(id) {
             return Ok(Err(format!(
-                "{id:?} is no quest's id, so nothing is shared"
+                "{} is no quest's id, so nothing is shared",
+                crate::sprout::said_back(id)
             )));
         }
         // Not followed: a link laid among the quests is no quest of
@@ -2857,7 +2858,11 @@ impl Places {
         let folder = fs::symlink_metadata(self.record(id)).is_ok_and(|held| held.is_dir());
         if !folder {
             return Ok(Err(format!(
-                "{id} is no folder of this room's quests, so its node shares nothing of it"
+                "{id} is no folder of this room's quests, so its node shares nothing of it. \
+                 A seat's share takes the id of a quest whose record is a folder here, never \
+                 a link or a file; where {id} is right and nothing is kept under it here, no \
+                 ask of a seat's shares it, nor is it the person's to do by hand: tell your \
+                 orchestrator, as a finding, that {id} has no record on this room"
             )));
         }
         let ledgers = self.ledgers();
@@ -2869,7 +2874,11 @@ impl Places {
         if ledgers.shares_surely(id)? {
             let ledger = ledgers.read(id)?;
             if let Err(waiting) = waits(id, &ledger) {
-                return Ok(Err(waiting.to_string()));
+                let from = awaited(&ledger);
+                return Ok(Err(format!(
+                    "{waiting}. Where none comes while {from} is linked, tell your \
+                     orchestrator, as a finding, that {id} here waits for {from}'s copy"
+                )));
             }
             let held = ledger.theirs.get(maker).map(|files| {
                 let kept = |file: &&State| file.hash.is_some();
@@ -2946,10 +2955,11 @@ impl Places {
         let scratch = self.scratch.join(id);
         match fs::symlink_metadata(&scratch) {
             Ok(held) if held.file_type().is_symlink() => {
-                return Err(format!(
-                    "its scratch folder is a link, which a seat's ask doesn't follow; \
-                     `mycelium share {id}` asked by the node's account does"
-                ));
+                return Err(
+                    "its scratch folder is a link, which a seat's ask doesn't follow: make \
+                     it a folder and ask again"
+                        .to_owned(),
+                );
             }
             Err(error) if error.kind() != io::ErrorKind::NotFound => {
                 return Err(format!("its scratch folder can't be looked at: {error}"));
@@ -2962,7 +2972,9 @@ impl Places {
         };
         if held.file_type().is_symlink() {
             return Err(
-                "its handover can't be: it is a link, which a seat's ask doesn't follow".to_owned(),
+                "its handover is a link, which a seat's ask doesn't follow: make it a folder, \
+                 or take it away, and ask again"
+                    .to_owned(),
             );
         }
         if !held.is_dir() {
@@ -4667,7 +4679,7 @@ const SIBLINGS_UNKEPT: &str = "siblings-unkept";
 /// given a quest: a machine's ([`may_be_machine`]) that is a mesh
 /// name too, as the hello of a link to it will say it, so no dot and
 /// nothing a path is made of.
-fn sibling_name(name: &str) -> bool {
+pub(crate) fn sibling_name(name: &str) -> bool {
     may_be_machine(name) && crate::store::folders::safe(name).is_ok()
 }
 
@@ -8659,7 +8671,7 @@ impl Exchange {
     ///
     /// Nothing more of what it wrote is taken or asked for by this,
     /// and nothing is given: the mark is this machine's to change,
-    /// and what is told names the word that changes it. The mark is
+    /// and what is told says in words the share that changes it. The mark is
     /// read once more holding this machine's gifts before anything
     /// is told, since a hand that gives the quest to write writes
     /// its mark in two steps, and read between them it says only to
@@ -8735,7 +8747,7 @@ impl Exchange {
                  of each day comes to {here} from it while it is given so, and nothing \
                  more is taken by this. Whether {other} should write {id} is the person's \
                  or the quest's owner's to say. Only where a session was meant to write it \
-                 there does `mycelium share {id} --to {other} --seat`, said on {here}, \
+                 there does a share of {id} to {other} as a seat, said on {here}, \
                  give that writing a way to {here}, which then asks {other} for the files \
                  it has said it changed."
             ),
@@ -10323,7 +10335,7 @@ impl Exchange {
             Some(format!(
                 "that names a secret, which a machine seated on the quest for a carry \
                  alone is never sent; one a person gives the seat, with `mycelium \
-                 share {} --to {} --seat`, is sent what they shared",
+                 share {} --to {} --wait --seat`, is sent what they shared",
                 crate::declared::controls_escaped(id),
                 self.other
             ))
@@ -16156,11 +16168,18 @@ fn waits(quest: &str, ledger: &Ledger) -> io::Result<()> {
     if !ledger.aside {
         return Ok(());
     }
-    let from = ledger.waits_for.as_deref().unwrap_or("another machine");
+    let from = awaited(ledger);
     Err(io::Error::other(format!(
-        "{quest} is shared from {from}, so the copy here moves aside as {from}'s comes; \
-         share or carry it from here once it has"
+        "{quest} is shared from {from}, so the copy here moves aside as {from}'s comes, and \
+         nothing shares or carries it from here until then: ask the same again once the \
+         first file of {from}'s copy of its record is written here"
     )))
+}
+
+/// The machine whose copy `ledger`'s record waits for, as a refusal
+/// names it.
+fn awaited(ledger: &Ledger) -> &str {
+    ledger.waits_for.as_deref().unwrap_or("another machine")
 }
 
 /// What the log said on one link of the quests the other end, a
