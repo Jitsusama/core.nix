@@ -167,6 +167,45 @@ fn store_read() -> String {
     serde_json::to_string(&store).unwrap()
 }
 
+/// What `said` says under `field` that its disk's use doesn't move: a
+/// budget less what the disk holds and how far past its line that is.
+/// Each file a step writes lands on the disk the account is of, so
+/// those two move at every step whatever the file says, and a file
+/// the account never read would pass by them.
+fn steady(said: &Value, field: &str) -> Value {
+    let mut said = said[field].clone();
+    if field == "budgets" {
+        for budget in said.as_array_mut().expect("the budgets are a list") {
+            for follows_use in ["bytes", "over_bytes"] {
+                assert!(
+                    budget
+                        .as_object_mut()
+                        .unwrap()
+                        .remove(follows_use)
+                        .is_some(),
+                    "a budget says no {follows_use}: {budget}"
+                );
+            }
+        }
+    }
+    said
+}
+
+/// Holds the days `said` says beside the budget on its disk's use to
+/// both guards': the oldest the account's kept, and the last within
+/// the budget the machine's.
+fn says_both_guards_days(said: &Value) {
+    let used = said["budgets"]
+        .as_array()
+        .and_then(|budgets| budgets.iter().find(|budget| budget["on"] == "used"))
+        .expect("the disk's use is held to a budget");
+    assert_eq!(
+        (&used["oldest_day_kept"], &used["last_within"]),
+        (&Value::from("2026-12-01"), &Value::from("2026-12-02")),
+        "the budget on the disk's use doesn't say the days its two guards kept: {used}"
+    );
+}
+
 #[test]
 fn each_file_the_account_reads_moves_a_field_of_its_answer() {
     let machine = Machine::new();
@@ -248,13 +287,14 @@ fn each_file_the_account_reads_moves_a_field_of_its_answer() {
         write_file(&file, &text);
         let now = account_answer(env, root).unwrap();
         assert_ne!(
-            now[field],
-            said[field],
+            steady(&now, field),
+            steady(&said, field),
             "{} came and the account's {field} says as it did",
             file.display()
         );
         said = now;
     }
+    says_both_guards_days(&said);
     assert_eq!(
         (&said["holders_measured_at"], &said["holders_owed_since"]),
         (&Value::from(DECEMBER_9), &Value::from(OWED)),

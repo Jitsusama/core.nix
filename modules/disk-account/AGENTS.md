@@ -165,14 +165,22 @@ every disk each time. A look reads the one figure from it.
   with a folder of its own for a disk, and set what the daemon reads:
   the time, what a disk holds at a glance and, where a case is of when
   a disk is read, the account itself. None waits on the wall but the one
-  proving the loop looks by itself. One more
+  proving the loop looks by itself. One
+  (`src/serve/tests/real.rs`) has the guard's own code read the disk
+  its folder is on, which every case of the suite writes to: a field
+  of the account that follows the disk's use is named in that case's
+  list and held to the record's other sizes, and any other is held to
+  what the command answers. It writes to its disk and reads again, so
+  a field that moved and isn't in the list fails on every run. One more
   ([`tests/starts.rs`][starts]) starts the program itself, since no
   case inside the crate reaches `serve::run`, and holds that it says
   its ready line on its error stream.
 - The guard's own suite holds that each of the nine files moves a field
   of the account
   (`modules/disk-guard/tests/guard/account_kept_files.rs`): add a file
-  the account reads to `cli::account_kept_files`, and to that case.
+  the account reads to `cli::account_kept_files`, and to that case. A
+  step there is held to what its file says and the disk's use can't
+  move, since the file's own write moves what the disk holds.
 
 [accounting]: ../disk-guard/src/cli/accounting.rs
 [daemons]: ../../docs/daemons.md
