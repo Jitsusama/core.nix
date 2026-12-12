@@ -110,22 +110,38 @@
   opening of a room's look its session raised another over is told so as an act's word is
   once the launcher is gone, never on the foot outright; a room's ask of its own window
   is a row under its title, its choice first, ending with Put It Off, which puts off the
-  ask it shows; a room's look naming its whole file has that copied out of its quest's
+  ask it shows; what a session asks beside its first is a row of its own under its
+  session's heading, saying that ask's line, its acts naming that ask alone and giving no
+  answers, kept while it says the same and let go once off his list, standing though its
+  first is off his list, counted as one in what needs him now, at For You's head and in
+  what For You holds and nowhere once taken out with Agents, said by its own kind of ask
+  where it leads home's line, a look its session lists among its looks, the ask it now
+  leads with, one of a session he can act on by answers alone and the first itself making
+  none, and a look listed nowhere keeping it; a room's look naming its whole file has that
+  copied out of its quest's
   folder by the script beside the shell's files, ended past its patience, nothing opened
   or answered until it ends, then opened and answered as seen, the words its want carried
   opening in its place where the file isn't here or can't be opened, which he's told at
   his next opening, a picture then opening nothing, answered nothing and said so on the
-  foot with which it was, its next Open asking the copy again and, none here still,
-  leading to its session and answering it as seen, and the one after opening the file
-  that has come, a second Open while a copy runs asking no second, one lowered while its copy ran
-  answered nothing, and a walk's opening of one answering nothing, telling his foot
+  foot with which it was, its session told once as the machine's own line that its file
+  opened nothing and stands unseen, ending by what brings it from where the session stands,
+  each with where it holds, or who is told, one his machine couldn't copy asking no other
+  look of it, a path holding more than names said as its file, its row ending with Put It
+  Off, its next Open asking the copy again and, none
+  here still, leading nowhere, answering nothing and telling its session nothing more, and
+  the one after opening the file that has come and answering it as seen, its session told
+  once for each way its copy ended and again where its line wasn't taken, a second Open
+  while a copy runs asking no second, one lowered while its copy ran
+  answered nothing and its session told nothing, and a walk's opening of one answering
+  nothing, telling his foot
   nothing and told itself that the file is being copied out, its
   drawer saying which opens and how its words begin; a file a session's presence says,
   naming its whole copy under that session's quest, has the copy copied out and opened the
   same way, its session told he saw it only once it has opened and only by his own Open,
   a walk's telling it nothing and its failed copy holding back no Open of his, his own
-  that finds no file opening nothing, his next asking again and leading to its session
-  where none is here still, and the one after opening the file that has come, its drawer
+  that finds no file opening nothing, saying nothing seen and telling its session once,
+  his next asking again and saying nothing more where none is here still, and the one
+  after opening the file that has come, its drawer
   saying its file opens; a look that asks nothing, or that takes no
   choice and no words of his, blocks no session and its side says none, read from a
   presence or the looks folder, where one that takes a choice or his words blocks the

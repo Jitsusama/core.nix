@@ -45,6 +45,7 @@ use daemon_serve::watch::Held;
 use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
 
+use crate::again::{self, Began};
 use crate::band::Band;
 use crate::buffers::Buffers;
 use crate::cell::{Joined, Size};
@@ -201,6 +202,10 @@ pub enum Ended {
     /// place, on the cell it showed ([`crate::again`]); the cell
     /// runs on.
     Again,
+    /// It asked the same of itself, a newer portal installed and
+    /// he away from it (focus.rs), the keys the cell's where he
+    /// left it `typing`; the cell runs on.
+    Renewed { typing: bool },
     /// A signal stopped it; the cell runs on.
     Stopped,
     /// Its terminal could no longer be read; the cell runs on.
@@ -645,11 +650,11 @@ impl<Out: Write> Window<Out> {
             Told::Terminal(Event::FocusGained, at) => Some(*at),
             _ => None,
         };
-        match &told {
-            Told::Terminal(Event::FocusLost, _) => self.focus.has = false,
-            Told::Terminal(Event::FocusGained, _) => self.focus.has = true,
-            _ => {}
-        }
+        let woke = match &told {
+            Told::Woke(at) => Some(*at),
+            _ => None,
+        };
+        self.hears_the_focus(&told);
         let (typed, by) = (self.types_to_the_cell(), typing::by(&told));
         let ended = self.heard(told);
         self.says_who_he_types_to(typed, by);
@@ -660,6 +665,14 @@ impl<Out: Write> Window<Out> {
         // the node refused it, its join failed or Escape left it.
         let ended = match ended {
             Ok(None) if self.opening.is_none() => Ok(self.gone.take().map(|(went, _)| went)),
+            ended => ended,
+        };
+        // A newer portal takes this one's place while he is away.
+        let ended = match ended {
+            Ok(None) if woke.is_some_and(|at| self.begins_again(at)) => {
+                let typing = self.types_to_the_cell();
+                Ok(Some(Ended::Renewed { typing }))
+            }
             ended => ended,
         };
         // Which cell the window is on is said looked at or not.
@@ -1364,6 +1377,20 @@ pub fn run(
     (shown, ended)
 }
 
+impl Ended {
+    /// Whether the window ended for a portal to be started in its
+    /// place, and then how that one is begun.
+    #[must_use]
+    pub fn starts_another(&self) -> Option<Began> {
+        match self {
+            Self::Again => Some(Began::Asked),
+            Self::Renewed { typing: false } => Some(Began::Standing),
+            Self::Renewed { typing: true } => Some(Began::Typing),
+            _ => None,
+        }
+    }
+}
+
 /// How a window ends that he asked to end: closed, or with the
 /// portal started again in its place.
 fn asked_to_end(does: &Does) -> Ended {
@@ -1382,6 +1409,10 @@ fn journalled(ended: &io::Result<Ended>) -> (Weight, String) {
     match ended {
         Ok(Ended::Left) => (Weight::Said, "he closed it".to_owned()),
         Ok(Ended::Again) => (Weight::Said, "he started it again".to_owned()),
+        Ok(Ended::Renewed { .. }) => {
+            let how = "it started again by itself, a newer one installed and he away";
+            (Weight::Said, how.to_owned())
+        }
         Ok(Ended::Stopped) => (Weight::Said, "a signal stopped it".to_owned()),
         Ok(Ended::Lost) => {
             let how = "its terminal could no longer be read";
@@ -1507,6 +1538,12 @@ fn hold(
     window.newer = Newer::among(std::env::var_os("PATH"));
     window.journal.opened(&window.cell);
     window.journal.sized(&window.cell, size, band.came());
+    let how = Began::read(std::env::var_os(again::AWAY).as_deref());
+    if how != Began::Asked {
+        let own = std::env::current_exe().ok();
+        let build = own.as_deref().and_then(again::build);
+        window.began_again(began, build, how == Began::Typing);
+    }
     stops(tell.clone())?;
     let _hooked = Hooked::set(tell.clone());
     let _terminal = Terminal::take()?;
@@ -12780,7 +12817,8 @@ mod tests {
         let left = Told::Terminal(Event::FocusLost, Instant::now());
         opened.window.hear(left).expect("it hears");
         assert_eq!(rows_named(&opened), [0u16; 0], "it's named as he leaves");
-        assert_eq!(opened.window.wakes(), None, "a window left is to be woken");
+        let counted = opened.window.counts_on();
+        assert_eq!(counted, None, "a window left counts on a name");
         // Coming back names the cell as coming to it did, from when
         // the window heard he was back and for the same moment.
         let back = Instant::now();
@@ -13189,9 +13227,10 @@ mod tests {
         journal::tests::gone(&folder);
     }
 
-    #[test]
-    fn a_newer_portal_installed_is_said_at_the_line_s_right_and_to_the_journal() {
-        let state = State::of("window-newer");
+    /// A folder of programs in `state` whose `portal` is a link to
+    /// the first of two builds, and what has it name the second,
+    /// as an update does.
+    fn two_builds(state: &State) -> (PathBuf, impl Fn()) {
         let (bin, store) = (state.0.join("bin"), state.0.join("store"));
         std::fs::create_dir_all(&bin).expect("a folder of programs");
         for build in ["one", "two"] {
@@ -13200,6 +13239,17 @@ mod tests {
         }
         let link = bin.join("portal");
         std::os::unix::fs::symlink(store.join("one/portal"), &link).expect("its link");
+        let updates = move || {
+            std::fs::remove_file(&link).expect("the link is taken");
+            std::os::unix::fs::symlink(store.join("two/portal"), &link).expect("its link");
+        };
+        (bin, updates)
+    }
+
+    #[test]
+    fn a_newer_portal_installed_is_said_at_the_line_s_right_and_to_the_journal() {
+        let state = State::of("window-newer");
+        let (bin, updates) = two_builds(&state);
         let mut opened = opened_in("echo the gate; sleep 30", (100, 15));
         opened.until("the gate");
         let (heard, journal, folder) = journal::tests::listening("newer");
@@ -13212,8 +13262,7 @@ mod tests {
         );
         // An update has `portal` name another file, and the next
         // thing the window hears has it read so.
-        std::fs::remove_file(&link).expect("the link is taken");
-        std::os::unix::fs::symlink(store.join("two/portal"), &link).expect("its link");
+        updates();
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         let said = bottom(&opened);
         assert!(said.ends_with("  newer portal: :restart"), "{said:?}");
@@ -13235,6 +13284,180 @@ mod tests {
         journal::tests::gone(&folder);
     }
 
+    /// Hears the terminal lose the focus at `at`.
+    fn left_at(opened: &mut Opened, at: Instant) {
+        let left = Told::Terminal(Event::FocusLost, at);
+        let ended = opened.window.hear(left).expect("it hears");
+        assert_eq!(ended, None, "losing the focus ended the window");
+    }
+
+    /// Wakes the window at `at`, and gives how that ended it.
+    fn woken_at(opened: &mut Opened, at: Instant) -> Option<Ended> {
+        opened.window.hear(Told::Woke(at)).expect("it hears")
+    }
+
+    /// Holds the window to staying a minute after `at`, away since
+    /// `lost`, and moves `at` there.
+    fn stays(opened: &mut Opened, lost: Instant, at: &mut Instant, by: &str) {
+        left_at(opened, lost);
+        *at += Duration::from_secs(60);
+        assert_eq!(woken_at(opened, *at), None, "it began again {by}");
+    }
+
+    #[test]
+    fn a_newer_portal_takes_this_one_s_place_once_he_is_away_with_nothing_to_miss() {
+        let state = State::of("window-renewed");
+        let (bin, updates) = two_builds(&state);
+        let mut opened = opened_in("seq 1 40; echo the gate; sleep 30", (100, 15));
+        opened.until("the gate");
+        opened.window.named = None;
+        let lost = Instant::now();
+        let mut at = lost + focus::AWAY;
+        // With the portal it opened with installed, it stays.
+        left_at(&mut opened, lost);
+        assert_eq!(opened.window.wakes(), Some(at), "no look");
+        assert_eq!(woken_at(&mut opened, at), None, "with none newer");
+        opened.window.newer = Newer::among(Some(bin.into_os_string()));
+        updates();
+        // Each thing of his it holds keeps it.
+        opened.type_in("5");
+        stays(&mut opened, lost, &mut at, "with a count typed");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("g");
+        stays(&mut opened, lost, &mut at, "with a pair's first key typed");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("\"+");
+        stays(&mut opened, lost, &mut at, "with a register named");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("gg");
+        stays(&mut opened, lost, &mut at, "back up the cell's lines");
+        opened.type_in("G:res");
+        stays(&mut opened, lost, &mut at, "with a command half typed");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // The way out of a cell half pressed is a key that waits.
+        opened.gives();
+        opened.press(KeyCode::Char('\\'), KeyModifiers::CONTROL);
+        stays(&mut opened, lost, &mut at, "with the way out half pressed");
+        opened.press(KeyCode::Char('n'), KeyModifiers::CONTROL);
+        assert!(!opened.window.types_to_the_cell(), "the keys stayed its");
+        opened.window.opening = Some("ROOMS1".to_owned());
+        stays(&mut opened, lost, &mut at, "with a cell asked for");
+        opened.window.opening = None;
+        opened.window.buffers.wants("GATE01", "GATE01");
+        stays(&mut opened, lost, &mut at, "with a buffer wanted");
+        opened.window.buffers.unwants();
+        opened.window.named = Some(at + focus::AWAY);
+        stays(&mut opened, lost, &mut at, "with the cell's name standing");
+        opened.window.named = None;
+        // A key of his says he is there, whatever the terminal said.
+        left_at(&mut opened, lost);
+        opened.press(KeyCode::Char('l'), KeyModifiers::NONE);
+        assert_eq!(opened.window.wakes(), None, "looked for at his key");
+        at += Duration::from_secs(60);
+        assert_eq!(woken_at(&mut opened, at), None, "it began again at his key");
+        // Away, and nothing held: the newer one takes its place.
+        left_at(&mut opened, at);
+        let early = at + focus::AWAY.saturating_sub(Duration::from_secs(1));
+        assert_eq!(woken_at(&mut opened, early), None, "before he was away");
+        let renewed = woken_at(&mut opened, at + focus::AWAY);
+        let standing = Ended::Renewed { typing: false };
+        assert_eq!(renewed, Some(standing), "it stayed, or gave the keys");
+    }
+
+    #[test]
+    fn a_window_left_typing_to_its_cell_goes_too_and_says_the_keys_were_the_cell_s() {
+        let state = State::of("window-renewed-typing");
+        let (bin, updates) = two_builds(&state);
+        let mut opened = opened_in("echo the gate; sleep 30", (100, 15));
+        opened.until("the gate");
+        opened.window.named = None;
+        opened.window.newer = Newer::among(Some(bin.into_os_string()));
+        updates();
+        opened.gives();
+        opened.type_in("half a thought");
+        let lost = Instant::now();
+        left_at(&mut opened, lost);
+        let early = lost + focus::AWAY.saturating_sub(Duration::from_secs(1));
+        assert_eq!(woken_at(&mut opened, early), None, "before he was away");
+        let renewed = woken_at(&mut opened, lost + focus::AWAY);
+        let typing = Ended::Renewed { typing: true };
+        assert_eq!(renewed, Some(typing), "it stayed, or took the keys");
+    }
+
+    #[test]
+    fn a_window_he_reads_a_record_in_stays_though_a_newer_portal_is_installed() {
+        let state = State::of("window-renewed-record");
+        let (bin, updates) = two_builds(&state);
+        let mut opened = recorded_by("echo the gate; sleep 30", "echo all said in $1; sleep 30");
+        records(&mut opened);
+        opened.window.named = None;
+        opened.window.newer = Newer::among(Some(bin.into_os_string()));
+        updates();
+        let lost = Instant::now();
+        let mut at = lost + focus::AWAY;
+        assert!(opened.window.reads_a_record(), "no record is read");
+        stays(&mut opened, lost, &mut at, "over a record");
+        // The record closed, the same look finds nothing held.
+        runs(&mut opened, "q");
+        back_at_the_gate(&mut opened, ":q");
+        opened.window.named = None;
+        left_at(&mut opened, lost);
+        let renewed = woken_at(&mut opened, at + Duration::from_secs(60));
+        let standing = Ended::Renewed { typing: false };
+        assert_eq!(renewed, Some(standing), "it stayed at the cell");
+    }
+
+    #[test]
+    fn a_window_that_took_another_s_place_says_so_and_is_without_the_focus() {
+        let mut opened = opened_in("echo the gate; sleep 30", (100, 15));
+        opened.until("the gate");
+        let began = Instant::now();
+        let (heard, journal, folder) = journal::tests::listening("began-again");
+        opened.window.journal = journal;
+        opened
+            .window
+            .began_again(began, Some("0a1b2c3d".to_owned()), false);
+        notes(
+            &opened,
+            &[
+                "the portal began again on a newer build",
+                "0a1b2c3d",
+                "marks, registers and jumps are new",
+            ],
+        );
+        assert_eq!(opened.window.wakes(), Some(began + focus::AWAY), "its look");
+        assert!(!opened.window.focus.has, "it took the focus");
+        assert!(!opened.window.types_to_the_cell(), "it gave the keys");
+        assert_eq!(journal::tests::next(&heard), None, "keys not given, said");
+        // One that took the place of a window left typing has the
+        // keys the cell's as that one had, and says the same.
+        opened.window.began_again(began, None, true);
+        assert!(opened.window.types_to_the_cell(), "the keys weren't given");
+        let unnamed = opened.window.modes.note.as_ref().map(Vec::len);
+        assert_eq!(unnamed, Some(2), "a build made up, or nothing said");
+        assert!(!opened.window.focus.has, "it took the focus with the keys");
+        let said = journal::tests::next(&heard).unwrap_or_default();
+        let whose = " he types to the cell, by the portal before it\n";
+        assert!(said.contains(whose), "the journal heard {said:?}");
+        journal::tests::gone(&folder);
+        // His next key is the cell's: nothing is taken as a command.
+        opened.type_in(":q");
+        assert!(opened.window.types_to_the_cell(), "a key was the window's");
+    }
+
+    #[test]
+    fn only_an_end_that_starts_another_portal_says_so_and_whether_of_itself() {
+        let began = |ended: Ended| ended.starts_another();
+        assert_eq!(began(Ended::Again), Some(Began::Asked), "at his word");
+        let standing = Ended::Renewed { typing: false };
+        assert_eq!(began(standing), Some(Began::Standing), "of itself");
+        let typing = Ended::Renewed { typing: true };
+        assert_eq!(began(typing), Some(Began::Typing), "of itself, typing");
+        for stays in [Ended::Left, Ended::Stopped, Ended::Lost] {
+            assert_eq!(stays.starts_another(), None, "{stays:?} started one");
+        }
+    }
+
     #[test]
     fn a_window_s_end_is_weighed_for_the_journal_by_whether_he_asked_for_it() {
         let went = |code, said: &str| {
@@ -13243,9 +13466,14 @@ mod tests {
                 said: said.to_owned(),
             })
         };
-        let ends: [(io::Result<Ended>, Weight, &str); 9] = [
+        let ends: [(io::Result<Ended>, Weight, &str); 10] = [
             (Ok(Ended::Left), Weight::Said, "he closed it"),
             (Ok(Ended::Again), Weight::Said, "he started it again"),
+            (
+                Ok(Ended::Renewed { typing: true }),
+                Weight::Said,
+                "it started again by itself, a newer one installed and he away",
+            ),
             (Ok(Ended::Stopped), Weight::Said, "a signal stopped it"),
             (
                 Ok(Ended::Lost),

@@ -316,8 +316,8 @@ code,
 }
 
 /* ---- Where the reader is: the row's name in the page's colour and the sprig in the margin,
-   whichever hand put them there. page.ts marks the row once it's drawn, so a drawing replays
-   nothing; the sprig comes in only when a key or the pointer moved it. ---- */
+   whichever hand put them there. The kit's outline.ts marks the row once it's drawn, so a
+   drawing replays nothing; the sprig comes in only when a key or the pointer moved it. ---- */
 
 .here > .line .name,
 .here > .kid .what {

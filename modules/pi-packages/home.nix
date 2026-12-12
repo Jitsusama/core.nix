@@ -90,6 +90,21 @@ let
     lib.all (part: part != "" && part != "." && part != "..") (
       lib.splitString "/" (lib.removeSuffix "/" path)
     );
+  # Whether `path` names a host and a path under it, as the program asks
+  # of a repository (src/config.rs, `Package::new`), which reads past
+  # every `.git` it ends with and counts no `.` or `..` left by that: a
+  # host alone would cost every package its update, since the program
+  # refuses the whole of its settings (tests/folder.rs holds it to the
+  # same spellings).
+  hostAndPath =
+    path:
+    let
+      bare = said: if lib.hasSuffix ".git" said then bare (lib.removeSuffix ".git" said) else said;
+      parts = builtins.filter (part: part != "" && part != "." && part != "..") (
+        lib.splitString "/" (bare (lib.removeSuffix "/" path))
+      );
+    in
+    builtins.length parts >= 2;
   # The names in `folders` whose repository or folder the program would
   # refuse, or fetch from somewhere other than was meant.
   misnamed = builtins.attrNames (
@@ -98,6 +113,7 @@ let
       lib.hasPrefix "git:" held.repository
       || lib.hasInfix "://" held.repository
       || !named held.repository
+      || !hostAndPath held.repository
       || !named held.folder
     ) cfg.folders
   );

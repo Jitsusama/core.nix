@@ -228,8 +228,9 @@ in
   # modules/quickshell/tests/places.qml holds Places.js, Reopening.js and
   # Viewers.js to it in Qt's own engine, GivingBack.js to which window is
   # Joel's as sessions join a walk, SessionLines.js to journal lines
-  # that keep outside words in them, and SessionReturns.js to who brings
-  # back each session a boot ended.
+  # that keep outside words in them, SessionReturns.js to who brings
+  # back each session a boot ended, and WantRaisings.js to which raising
+  # of its want an ask is.
   reopening-finds-each-screen =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -244,6 +245,7 @@ in
         "SessionReturns.js"
         "SessionStarts.js"
         "Viewers.js"
+        "WantRaisings.js"
       ]}
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}

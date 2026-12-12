@@ -7,7 +7,7 @@ note behind.
 
 | File          | What it holds                                                  |
 | ------------- | -------------------------------------------------------------- |
-| `site.ts`     | the page: its watches, its keys, the cursor and what is open   |
+| `site.ts`     | the page: its watches, its own keys, its folds and its find    |
 | `model.ts`    | the daemon's records and the mycelium's cells read as a grove  |
 | `outline.ts`  | which repositories are active, each one's phrase, a row's name |
 | `draw.ts`     | the outline drawn, each row opened in place under itself       |
@@ -23,12 +23,20 @@ note behind.
 | `mycelium.ts` | the cells at work, live from the node, and their homes         |
 | `homes.ts`    | where another site is home to a thing, by the sites' rows      |
 | `asking.ts`   | when the sites are asked again where the cells are home        |
-| `page.ts`     | the page's parts marked and copied from, given what to act on  |
-| `timing.ts`   | the page through time: arriving, ages, paced draws, the room   |
+| `page.ts`     | the page's parts found, written, pressed and copied from       |
+| `timing.ts`   | the page through time: ages, paced draws, the room it keeps    |
 | `index.html`  | the page, and `site.css` its styles                            |
 | `marks.css`   | the marks, alike wherever they're drawn                        |
 | `index.md`    | its Markdown twin, with `llms.txt` for a model                 |
 | `favicon.svg` | its mark, a tree on its ground                                 |
 | `tests/`      | each reading tried in Node, and the page tried live            |
 
+What any outline does is not Code's own but the kit's, which `site.ts`
+reads. [`outline.ts`][rows] finds a row and marks the one the cursor is on.
+[`walk.ts`][walk] holds the cursor and what is open, opens a row in place
+while the others step back, and says the keys that walk it; `site.ts` hands
+it Code's own drawing, its folds, its address and its find.
+
+[rows]: ../../local-sites/kit/outline.ts
 [site]: ../../local-sites/site.nix
+[walk]: ../../local-sites/kit/walk.ts

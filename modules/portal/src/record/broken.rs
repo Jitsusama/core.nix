@@ -16,8 +16,11 @@
 //! shortened in its middle, as a path is: a call is its tool and a
 //! path as often as not, and a row cut ahead of the path said
 //! `edit` or `bash cd` and no more, for a third of a long session's
-//! calls. Where no word is shortened the row ends as the kit cuts a
-//! name (`cut`), at a whole word and never after a small one.
+//! calls. A long word that words follow leaves them the row past
+//! its third: a command run in a tree begins `cd` and the tree's
+//! path, which fits a row and left none of it to say what was run.
+//! Where words are left out the row ends as the kit cuts a name
+//! (`cut`), at a whole word and never after a small one.
 
 use terminal_kit::layout::{cut, one_line, shortened};
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
@@ -29,44 +32,66 @@ const CUT: &str = "\u{2026}";
 /// file's name, and the mark of what was left out ahead of it.
 const LEAST: usize = 12;
 
-/// Two stretches left out of a path side by side. A call's line
-/// is kept to a length before its row is, so a path shortened for
-/// the one may be shortened again for the other, and one mark says
-/// both.
-const TWICE: &str = "/\u{2026}/\u{2026}/";
+/// The part of a row a word is sure of where words follow it: one
+/// in this many, and more only as far as they leave it.
+const SHARE: usize = 3;
 
 /// A line kept to one row of `cells` squares: its words as far as
 /// they fit, ended by the mark that some were left out. A word too
 /// long for what is left of the row is shortened in its middle to
 /// fill it, where enough is left to tell the word by, since a
-/// path's end names the thing. Where none is, the line is cut as
-/// the kit cuts a name, which keeps its first word whatever.
+/// path's end names the thing. One that words follow is shortened
+/// to its share of the row where they would else be left out, and
+/// the row goes on with them. Where a word neither fits nor can be
+/// told by what is left, the line is cut there as the kit cuts a
+/// name, which keeps its first word whatever.
 pub(super) fn fitted(line: &str, cells: usize) -> String {
     let line = one_line(line);
     if line.width() <= cells {
         return line.into_owned();
     }
+    let words: Vec<&str> = line.split(' ').filter(|word| !word.is_empty()).collect();
+    // What the words after the one in hand take, a gap before each.
+    let mut after: usize = words.iter().map(|word| word.width() + 1).sum();
     let mut kept = String::new();
-    let mut words = line.split(' ').filter(|word| !word.is_empty()).peekable();
-    while let Some(word) = words.next() {
+    let mut read = 0;
+    for word in &words {
+        after -= word.width() + 1;
         let gap = usize::from(!kept.is_empty());
         let left = cells.saturating_sub(kept.width() + gap + CUT.width());
-        if word.width() <= left {
-            kept.push_str(&" "[..gap]);
-            kept.push_str(word);
-            continue;
-        }
-        if kept.is_empty() || left < LEAST {
+        let spared = left.saturating_sub(after).max(cells / SHARE);
+        let room = if after == 0 { left } else { left.min(spared) };
+        if word.width() > room && (kept.is_empty() || room < LEAST) {
             break;
         }
-        kept.push(' ');
-        kept.push_str(&shortened(word, left).replace(TWICE, "/\u{2026}/"));
-        if words.peek().is_some() {
-            kept.push_str(CUT);
+        kept.push_str(&" "[..gap]);
+        if word.width() > room {
+            kept.push_str(&once(&shortened(word, room)));
+        } else {
+            kept.push_str(word);
         }
+        read += 1;
+    }
+    if read == words.len() {
         return kept;
     }
-    cut(&line, cells)
+    if kept.is_empty() {
+        return cut(&line, cells);
+    }
+    cut(&format!("{kept} {}", words[read..].join(" ")), cells)
+}
+
+/// A shortened word with one mark for all that was left out of it.
+/// A call's line is kept to a length before its row is, so a path
+/// shortened for the one may be shortened again for the other: what
+/// is between its first mark and its last is then left out with
+/// them, since a part stranded between two says nothing of where
+/// in the path it was.
+fn once(word: &str) -> String {
+    let (Some(first), Some(last)) = (word.find(CUT), word.rfind(CUT)) else {
+        return word.to_owned();
+    };
+    format!("{}{}", &word[..first], &word[last..])
 }
 
 /// One row of a line: how many squares it's set in by, and the
@@ -234,10 +259,19 @@ mod tests {
         let short = "read /home/kestrel/work/…/modules/portal/src/record/far.rs";
         assert_eq!(fitted(&read, 60), short, "shortened in its middle");
         assert_eq!(fitted(&read, 20), "read /home/…/far.rs", "to its name");
-        // The mark of what was left out ends it only where words were.
+        // One that words follow leaves them the row past its third.
         let then = format!("bash cd {path} && git fetch -q origin");
-        let both = "bash cd /home/…/modules/portal/src/record/far.rs…";
-        assert_eq!(fitted(&then, 50), both, "and the words after it left out");
+        let both = "bash cd /…/record/far.rs && git fetch -q origin";
+        assert_eq!(fitted(&then, 50), both, "and the words after it read");
+        let most = "bash cd /…/far.rs && git fetch -q…";
+        assert_eq!(fitted(&then, 39), most, "as far as they fit");
+        // It gives up no more than the words after it are short of.
+        let near = "bash cd /…/portal/src/record/far.rs && git fetch -q origin";
+        assert_eq!(fitted(&then, 60), near, "shortened by what they lack");
+        // A word within its share is whole, and the cut is at a word.
+        let short = "bash cd /srv/core && git fetch -q origin && git log -1";
+        let ended = "bash cd /srv/core && git fetch -q…";
+        assert_eq!(fitted(short, 40), ended, "no word of it shortened");
         // Too little is left of the row to tell the path by.
         assert_eq!(fitted(&then, 18), "bash cd…", "the word is left out");
         for cells in 1..=140 {
@@ -249,8 +283,11 @@ mod tests {
         assert_eq!(fitted(words, 24), "standing Merged…", "no small word");
         // A path shortened for a call's line and again for its row
         // says once that some of it was left out.
-        let once = "read /src/…/a/b/c/d/far.rs";
-        assert_eq!(fitted(once, 25), "read /…/a/b/c/d/far.rs", "one mark");
+        let twice = "read /src/…/a/b/c/d/far.rs";
+        assert_eq!(fitted(twice, 25), "read /…/a/b/c/d/far.rs", "one mark");
+        // And so does one with a part left between the two.
+        let apart = "read /s/…/b/a-rather-long-part/far.rs";
+        assert_eq!(fitted(apart, 21), "read /s/…/far.rs", "one mark");
     }
 
     #[test]

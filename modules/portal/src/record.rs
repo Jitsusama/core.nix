@@ -50,6 +50,7 @@ mod notes;
 mod reported;
 mod shown;
 mod told;
+mod when;
 
 pub use far::Far;
 pub use log::Log;
@@ -89,6 +90,8 @@ const WHOLE: &str = "This talk is still being read, oldest first: a machine it c
 pub enum Kind {
     /// Something Joel typed.
     Person,
+    /// When he typed it, over its words (`when`).
+    When,
     /// Something the model wrote.
     Model,
     /// A tool the model called: its name, and what it was called with.
@@ -266,7 +269,7 @@ impl Page {
 fn held(entry: &Value) -> Vec<(Kind, String)> {
     let message = &entry["message"];
     match (entry["type"].as_str(), message["role"].as_str()) {
-        (Some("message"), Some("user")) => typed(&message["content"]),
+        (Some("message"), Some("user")) => typed(message),
         (Some("message"), Some("assistant")) => answered(&message["content"]),
         (Some("message"), Some("toolResult")) if message["isError"] == true => failed(message),
         // What an extension said to the model is on his screen only
@@ -312,14 +315,18 @@ fn text(content: &Value) -> String {
 
 /// The lines of something typed to a session: Joel's own where it
 /// is, a skill's page pi put where he asked for it by name being the
-/// line he typed, and else what was said in his place.
-fn typed(content: &Value) -> Vec<(Kind, String)> {
-    let text = text(content);
+/// line he typed, and else what was said in his place. His own are
+/// under a line of when he typed them, where the log kept that.
+fn typed(message: &Value) -> Vec<(Kind, String)> {
+    let text = text(&message["content"]);
     if !wrote::own(&text) {
         return heard(&text);
     }
     let text = wrote::skill_typed(&text).unwrap_or(text);
-    said(Kind::Person, &text)
+    let his = said(Kind::Person, &text);
+    let at = message["timestamp"].as_i64().filter(|_| !his.is_empty());
+    let at = at.and_then(when::when).map(|at| (Kind::When, at));
+    at.into_iter().chain(his).collect()
 }
 
 /// Words as the one line of an entry, cut as a call is: a peer's
@@ -724,14 +731,15 @@ mod tests {
         let wrote = "Tool e7: write /src/new.rs //! A new file.";
         assert_eq!(read[6], wrote, "the file ahead of what was written");
         // A path longer than the line keeps its end, which names
-        // the file: left out whole, the line said `write`.
+        // the file: left out whole, the line said `write`. It gives
+        // up as much as what was written is short of.
         let deep = format!("/src{}/new.rs", "/deeper".repeat(40));
         let arguments = json!({"content": "//! A new file.", "path": deep});
         let read = page(&[call("e8", "write", arguments)]);
         let line = read[0].strip_prefix("Tool e8: ").expect("its line");
         assert!(line.chars().count() <= CALL, "cut all the same: {line}");
         let starts = line.starts_with("write /\u{2026}/deeper/");
-        let ends = line.ends_with("/deeper/new.rs\u{2026}");
+        let ends = line.ends_with("/deeper/new.rs //! A new file.");
         assert!(starts && ends, "a long path by its end: {line}");
         assert!(long.chars().count() <= CALL, "a long call is cut: {long}");
         assert!(

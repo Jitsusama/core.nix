@@ -52,6 +52,7 @@ import "Presented.js" as Presented
 import "SessionRow.js" as SessionRow
 import "Sprouting.js" as Sprouting
 import "TalkAnswers.js" as TalkAnswers
+import "../Waiting.js" as Waiting
 import "../pieces/Holding.js" as Holding
 
 Provider {
@@ -1465,8 +1466,7 @@ Provider {
             // out and opened instead, off the shell's own thread, and is answered as
             // that ends (wholeAsked): he asked for it opened, which it is being. Every
             // Open asks, one whose file wasn't here at his last too, since a quest's
-            // folder may come home seconds after a press (2026-12-12: three, and his
-            // next Open led to the session past the file).
+            // folder may come home seconds after a press (2026-12-12: three).
             if (one.whole) {
                 wholeAsked(one, copy, at);
                 return true;
@@ -1592,13 +1592,33 @@ Provider {
     // as a press that has shown nothing yet invites, rides the first's copy, so no two
     // copiers write one look's file at once.
     property var wholeGoing: ({})
-    // The wordless looks whose file couldn't be opened at his last Open, each by id to
-    // the sum it named: its next Open tries the file again and, finding none still,
-    // leads to its session (wholeEnded). One naming another sum since, or opened
-    // since, is as one never tried.
-    property var wholeShort: ({})
-    function wholeLeads(one) {
-        return one.text === "" && wholeShort[one.id] === one.whole.sum;
+    // The wordless looks whose session was told its file opened nothing at his Open
+    // (wholeEnded), each by id to every sum it named and way the copier ended that its
+    // session was told of: told once for each, not at every press, nor again where the
+    // copier ends now one way and now another. One opened since is as one never told,
+    // and one whose line the node didn't take is told at his next press.
+    property var wholeTold: ({})
+    // Tells the session of look `one`, as the machine's own line, that his Open of its
+    // whole file opened nothing (LookCopies.js's unopenedTold), and says for the journal
+    // whether it was told. It is no going there of his, and no word of his.
+    function unopenedTells(one, code) {
+        const said = `${one.whole.sum} ${code}`;
+        if ((wholeTold[one.id] ?? []).includes(said))
+            return "was told so before";
+        // One raised as a want is its session's own, at the address that raised it.
+        const address = one.want?.address ?? lookCell(one)?.address ?? null;
+        if (address === null)
+            return "isn't held here to be told";
+        wholeTold[one.id] = (wholeTold[one.id] ?? []).concat([said]);
+        Sessions.steerUnasked(address, { text: LookCopies.unopenedTold(one.title,
+            one.whole, code), from: "machine" }, put => {
+            if (put)
+                return;
+            wholeTold[one.id] = (wholeTold[one.id] ?? []).filter(each => each !== said);
+            console.warn(`Now: look ${Presented.quoted(one.id)}'s session wasn't told its `
+                + "file opened nothing, its line not taken, so his next press tells it");
+        });
+        return "is being told so";
     }
     // Runs `command` and tells `then` how it ended, -1 where it couldn't be run at
     // all, its own words of why journalled. The cases put their own in its place.
@@ -1654,7 +1674,7 @@ Provider {
             return;
         wholeGoing[one.id] = true;
         const whole = LookCopies.wholeCopied(one, copy.name, readerProgram);
-        const to = { copy, at, whole, his, short: wholeLeads(one),
+        const to = { copy, at, whole, his,
             dest: `${Quickshell.env("XDG_RUNTIME_DIR")}/${whole.name}` };
         copiesWhole(["timeout", String(wholePatience), wholeCopier, questsFolder,
             one.whole.quest, one.whole.path, one.whole.sum, to.dest], code => {
@@ -1669,32 +1689,30 @@ Provider {
     // journal says why the whole didn't, and he's told at his next opening that only
     // its start opened, where its drawer said the whole would; and with no words, as
     // a picture has none, nothing opens, which he's told with why, only a file not
-    // found said as not here yet, and his next Open that finds none still leads to its
-    // session (`to.short`), so no ending leaves a look he can't clear. Opened either
-    // way, one asking nothing
-    // back is answered as seen, where the press was his. A walk's copy that fails holds
-    // nothing against his own next Open: he was told nothing of it, so that Open would
-    // have led to the session, and told it he saw a file that never opened (#9754's round).
+    // found said as not here yet; the look stays on his list, answered nothing, and its
+    // session is told once that it opened nothing and what brings it (unopenedTells),
+    // where the press was his. It never leads to its session in the file's place: his
+    // second press did, and answered the look as seen, so on 2026-12-12 a session was
+    // told he saw a picture that had opened nowhere. d takes such a row off his list:
+    // Clear It on one kept as a file, Put It Off on one raised as a want (lookRow).
+    // Opened either way, one asking nothing back is answered as seen, where the
+    // press was his. A walk's copy that fails tells its session nothing: no press of
+    // his found the file missing. Nor is one told whose look left his list, or was
+    // raised anew, while its copy ran: what it would be told stands no longer.
     function wholeEnded(one, to, code) {
         const fell = LookCopies.fellTo(code, one.text !== "");
-        const leads = fell === "none" && to.his;
-        const led = leads && to.short;
-        const next = led ? ", and it led to its session, his last Open having found none too"
-            : ", and his next Open tries it again, leading to its session if none is here";
+        const gone = ", and it stands on his list no longer as he pressed it, so its "
+            + "session is told nothing";
+        const tells = () => standsAsRead(one)
+            ? `, it stays on his list unseen, and its session ${unopenedTells(one, code)}` : gone;
+        const stays = fell === "none" && to.his ? tells() : "";
         if (fell !== "whole")
             console.warn(`Now: look ${Presented.quoted(one.id)}'s whole file wasn't opened, `
                 + `since ${LookCopies.whySaid(code)}, so `
                 + (fell === "start" ? "the words its want carried open in its place"
-                    : `nothing opened${leads ? next : ""}`));
-        if (leads)
-            wholeShort[one.id] = one.whole.sum;
-        else if (fell === "whole")
-            delete wholeShort[one.id];
-        if (led) {
-            if (goToCell(one))
-                lookSeenOpened(one);
-            return;
-        }
+                    : `nothing opened${stays}`));
+        if (fell === "whole")
+            delete wholeTold[one.id];
         if (fell === "none" || (fell === "start" && !lookCopied(one, to.at))) {
             // Told only where the press was his: a walk from outside has ended by now,
             // and a word told then would open his launcher for a press he never made.
@@ -1721,6 +1739,13 @@ Provider {
         const seen = to.his ? LookWants.openAnswers(one) : null;
         if (seen !== null)
             answerLook(one, { value: seen, label: one.offers[0].label }, true);
+    }
+
+    // Whether look `one` stands on his list still, reading as it did when its row was
+    // made (LookWants.js's saysOf): one lowered, or raised anew under its id, doesn't.
+    function standsAsRead(one) {
+        const now = looks.waiting.concat(looks.reading ?? []).find(each => each.id === one.id);
+        return now !== undefined && LookWants.saysOf(now) === LookWants.saysOf(one);
     }
 
     // Writes the copy of a room's file that carried look `one` opens to `at`, in the
@@ -2578,6 +2603,9 @@ Provider {
         // One raised as a want has no file to clear: it goes as its session lowers it.
         // One of those that asks ends with Put It Off, as what its session asks does: its
         // want rings still, and a row in what needs him is one he can take out (wantPutOff).
+        // So does one with no words that names a whole file, a picture: its Open may open
+        // nothing and then answers nothing (wholeEnded), and before it ended so its row
+        // had no ending at all where its file never came.
         // Nor has one a presence says that waits on a choice or his words (LookStands.js).
         }, when))], provider.cellActs(one),
             waits && one.want === undefined && LookStands.clears(one) ? [thing(Object.assign({
@@ -2589,7 +2617,8 @@ Provider {
             stays: true,
             run: () => provider.settleLook(one, "cleared", waitingSaid("clearedHow", {}))
         }, Words.ending("verb:on:look:clear")))] : [],
-            waits && one.want !== undefined && one.asks ? [putOffWant(one.want.address,
+            waits && one.want !== undefined && (one.asks || one.whole && one.text === "")
+                ? [putOffWant(one.want.address,
                 `on:look:${one.id}`, Sessions.wantKnown(one.want.address))] : []);
         const row = member(Object.assign({
             thing: true,
@@ -3118,6 +3147,34 @@ Provider {
     function wantingNow(session) {
         return Sessions.wanting.find(one => one.address === session.address) ?? session;
     }
+    // Each thing a session asks him beside what it leads with that he can act on from
+    // here and hasn't put off (Sessions.things), but a look (ForYouAsks.js's beside), with
+    // its session: a row of its own in For You, under its session's first where that
+    // stands there too. The same list while none says another thing, as wantingHeard is,
+    // since the sessions move every few seconds. Read from every session that runs or is
+    // parked, not from those wanting him: one whose first ask he put off, or only shows
+    // him something, is in neither list and may still ask this. Only from one he can
+    // act on by more than the daemon's answers, these rows giving none yet, and so not
+    // while its machine is out of reach: the row goes and comes back with its link.
+    readonly property var besideKept: ({ said: null, held: [] })
+    readonly property var besideAsks: besideAlike(besideKept,
+        Sessions.running.concat(Sessions.parked))
+    function besideAlike(kept, sessions) {
+        const all = sessions.reduce((rows, session) => rows.concat(
+            ForYouAsks.beside(Sessions.things(session), session.presence,
+                Waiting.reachable(session, null)).map(one => ({ session, one }))), []);
+        const said = all.map(each => [each.session.address, each.session.title, each.one.known,
+            each.one.since, each.one.said].join(" ")).join("\n");
+        if (said !== kept.said) {
+            kept.said = said;
+            kept.held = all;
+        }
+        return kept.held;
+    }
+    function besideNow(session) {
+        return Sessions.running.concat(Sessions.parked)
+            .find(one => one.address === session.address) ?? session;
+    }
     // What the launcher's other sources give For You, each its own row
     // made as its figures change (ForYou.js's given), as Passwords gives
     // its one to-do for what its last check found: read once as each
@@ -3390,23 +3447,42 @@ Provider {
             () => madeWantRow(made, session, asked, resting, answers));
     }
     readonly property var wantsKept: keeper()
+    // What a session asks him beside its first (besideAsks), as a row of its own: Agents'
+    // row for its session, saying that ask's line, under a key of its own (ForYouAsks.js's
+    // besideKey), so the cursor and a put-off find it and never the first. Inside it is
+    // Deal With It, which names that ask, Talk, Go To and Put It Off, which puts off that
+    // ask alone. It offers no answers yet: the daemon takes an answer only to the want a
+    // session leads with, so one given here would be refused.
+    function besideRow(made, session, one) {
+        const asked = String(one.said || session.title);
+        const resting = Sessions.parkedAs(session.address);
+        const key = ForYouAsks.besideKey(session.address, one);
+        wantsNow[session.address] = session;
+        return keptAlike(besidesKept, key, [made, asked, resting, session.title, one.known],
+            () => madeWantRow(made, session, asked, resting, null, { key, known: one.known,
+                note: asked }));
+    }
+    readonly property var besidesKept: keeper()
     // Each session wanting Joel as For You last read it, which a kept
     // row's acts go to: Go To finds its window, its kitty and where it
     // runs from the session, which can move while its row reads the same
     // (Y2YBTS, 2026-11-10). Plain, so holding it notifies nothing.
     readonly property var wantsNow: ({})
 
-    function madeWantRow(made, madeFrom, asked, resting, answers) {
-        const seconds = Sessions.notReached(madeFrom);
+    // `beside`, where given, is a thing asked beside the session's first (besideRow): its
+    // own key, the name Put It Off puts off, and its line as the row's note; it rides no
+    // redial and takes no answers here.
+    function madeWantRow(made, madeFrom, asked, resting, answers, beside) {
+        const seconds = beside ? 0 : Sessions.notReached(madeFrom);
         if (seconds > 0)
             return notReachedRow(made, madeFrom, seconds);
         if (answers !== null)
             return answerRow(made, madeFrom, asked, resting, answers);
-        const key = `on:waiting:want:${madeFrom.address}`;
+        const key = beside?.key ?? `on:waiting:want:${madeFrom.address}`;
         const address = madeFrom.address;
         // The ask this row shows, which Put It Off names (wantRow remakes
         // the row when it changes).
-        const known = Sessions.wantKnown(address);
+        const known = beside?.known ?? Sessions.wantKnown(address);
         const session = () => provider.wantsNow[address] ?? madeFrom;
         const named = id => ({
             verb: Words.verb(`verb:on:waiting:${id}`),
@@ -3447,7 +3523,7 @@ Provider {
             verbs: inside,
             targets: inside,
             run: () => provider.launcher?.enter(row)
-        }));
+        }, beside ? { note: beside.note } : {}));
         return row;
     }
 
@@ -3705,7 +3781,21 @@ Provider {
                 const row = agents ? agents.made(now) : null;
                 return row ? provider.wantRow(row, now) : null;
             }
-        })).concat(WaitingOnYou.now.map(each => ({
+        })).concat((provider.source("agents") ? besideAsks : []).map(each => ({
+            // What its session asks beside its first, a row as that one is, and the
+            // kind of ask it is, which home's line says where it leads (homeItems).
+            kind: "agent",
+            wants: each.one.wants,
+            is: ForYouAsks.wantNamed(each.session.address, each.one.wants, each.one.since),
+            thing: { kind: "todo", blocks: 1, since: each.one.since || null },
+            cell: () => each.session,
+            make: () => {
+                const agents = provider.source("agents");
+                const now = provider.besideNow(each.session);
+                const row = agents ? agents.made(now) : null;
+                return row ? provider.besideRow(row, now, each.one) : null;
+            }
+        })), WaitingOnYou.now.map(each => ({
             kind: "do",
             // Named with what it says, as each look and notice below: one
             // he took out with its row is back once that changes
@@ -4341,7 +4431,7 @@ Provider {
         const now = Date.now();
         heldLetGo();
         const bands = bandsAt(now);
-        const keeps = [itemsKept, wantsKept, kindsKept, cellsKept];
+        const keeps = [itemsKept, wantsKept, besidesKept, kindsKept, cellsKept];
         keeps.forEach(keeping => keepingBegun(keeping));
         for (const identity of Object.keys(itemsNow))
             delete itemsNow[identity];
@@ -5286,7 +5376,8 @@ Provider {
         const asker = led?.item.kind === "agent" ? led.item.cell() : null;
         const lead = led?.item.toDo ?? null;
         const title = critical !== "" ? critical
-            : asker ? `${asker.title} ${Sessions.wanted(asker.presence?.wants?.kind)}`
+            : asker ? `${asker.title} ${Sessions.wanted(led.item.wants
+                ?? asker.presence?.wants?.kind)}`
             : lead ? lead.title : led?.item.make(clock)?.name ?? "";
         if (title === "") {
             return [];

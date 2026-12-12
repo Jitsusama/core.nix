@@ -1,11 +1,18 @@
 # shellcheck shell=bash
-# shellcheck disable=SC2310 # exempted is a test, read in a condition.
+# shellcheck disable=SC2310 # exempted and from_a_crate are tests, read in a condition.
 # Fails on a doc naming a file or folder that isn't there: a relative link or
 # reference definition in any markdown file, read from the file's own folder,
 # or a backticked path from one of the tree's top folders, read from the root
-# or the file's folder. A mention that names something deliberately absent (an
-# example, a path in another project's tree) is listed in the exemptions file
-# as `file path`, and a stale exemption fails too, so the list only shrinks.
+# or the file's folder, or the top of a crate it lies in: a crate's docs say
+# its paths from the crate's own top, and of a workspace's member from the
+# workspace's too. What follows a `#` is a place on a page and no part of the
+# path that is looked for. Which of those places the doc meant isn't known, so
+# a path gone from one passes while another holds one of that name. A mention
+# that names something deliberately absent (an example, a path in another
+# project's tree) is listed in the exemptions file as `file path`, the path as
+# the doc writes it, and a stale exemption fails too, so the list only shrinks.
+# A made-up tree shows each of these read and refused
+# (docs-name-what-exists-test.sh).
 # usage: docs-name-what-exists.sh <tree> <exemptions, one `file path` a line>
 set -euo pipefail
 
@@ -35,6 +42,21 @@ exempted() {
   named+=("$1 $2")
 }
 
+# Whether the path given second lies at the top of a crate the folder
+# given first lies in: any folder from it up to the root that holds a
+# Cargo.toml, so a doc in a workspace's member is read from the member's
+# top and from the workspace's.
+from_a_crate() {
+  local above=$1
+  while [ "$above" != . ]; do
+    if [ -e "$above/Cargo.toml" ] && [ -e "$above/$2" ]; then
+      return 0
+    fi
+    above=$(dirname "$above")
+  done
+  return 1
+}
+
 docs=$(find . -name '*.md' -not -path './.git/*' | sort)
 while IFS= read -r file; do
   [ -n "$file" ] || continue
@@ -54,7 +76,12 @@ while IFS= read -r file; do
   while IFS= read -r path; do
     [ -n "$path" ] || continue
     path=${path%/}
-    [ -e "$path" ] || [ -e "$dir/$path" ] || exempted "$file" "$path" || missing+=("$file: \`$path\`")
+    # Looked for without the place on its page, and exempted and named
+    # with it, as the doc writes it.
+    there=${path%%#*}
+    there=${there%/}
+    [ -e "$there" ] || [ -e "$dir/$there" ] || from_a_crate "$dir" "$there" ||
+      exempted "$file" "$path" || missing+=("$file: \`$path\`")
   done < <(
     # The backticks are markdown's, matched as they're written.
     # shellcheck disable=SC2016

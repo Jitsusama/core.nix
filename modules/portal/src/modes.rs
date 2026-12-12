@@ -1088,6 +1088,13 @@ impl Modes {
         matches!(self.pair, Some((' ' | ']' | '[', _)))
     }
 
+    /// Whether a key of his waits for the next: a count, a pair's
+    /// first key, which a register's mark and its name are too, or
+    /// Ctrl+\ held back over a cell.
+    pub fn waits(&self) -> bool {
+        self.count.is_some() || self.pair.is_some() || !self.held.is_empty()
+    }
+
     /// How far into the line being typed its caret stands, which is
     /// the line's end until a key moves it (modes/caret.rs).
     pub fn caret(&self) -> usize {
