@@ -23,6 +23,9 @@
 //! One act of a name runs on a machine at a time ([`Going`]): twenty
 //! cells that meet one deaf watcher must not end it twenty times.
 //! Nothing is queued and nothing is asked again, here or anywhere.
+//! Where its machine declares how far apart an act's runs are held
+//! (`apart_s`), the next of its name waits that long past the last's
+//! end as well, as `acts/apart.rs` counts it.
 
 mod apart;
 
@@ -60,6 +63,15 @@ pub const NAMES_A_COMMAND: &str = "an act runs the words its machine declares an
                                    this ask names a command too, so nothing is run; ask the \
                                    act by its name alone, as `mycelium act NAME --on MACHINE`";
 
+/// How a refusal of the act `name` on `machine` that an ask later mends
+/// ends: the ask that works, lettered with the act's own name and its
+/// machine's, since exactly that was asked and the name passed for one
+/// ([`named`]). Each such refusal reads it from here, so the call is
+/// written once.
+fn asked_as(name: &str, machine: &str) -> String {
+    format!("as `mycelium act {name} --on {machine}`")
+}
+
 /// Whether `name` is one an act goes by: one to [`NAME_MOST`] small
 /// letters, digits and dashes. It is said in refusals and kept in
 /// records, so it holds nothing that breaks a line.
@@ -88,10 +100,10 @@ pub struct Act {
     /// What it does, in a line, for whoever lists the acts.
     #[serde(default)]
     pub does: Option<String>,
-    /// How many seconds its runs are held apart, where it names any.
-    /// A stand-in for the cases that read it: no row's key is read
-    /// into it yet.
-    #[serde(skip)]
+    /// How many seconds its runs are held apart, where it names any:
+    /// a whole number above none. A row that says the key in any
+    /// other shape is no act ([`declared`]).
+    #[serde(default, deserialize_with = "apart::declared")]
     pub apart_s: Option<NonZeroU32>,
 }
 
@@ -104,13 +116,18 @@ struct Said {
 }
 
 /// The acts the configuration at `file` declares, by name: its `acts`,
-/// each `{"runs": [words], "does": "a line"}`. They are taken only
+/// each `{"runs": [words], "does": "a line", "apart_s": seconds}`, the
+/// last two left out where it names none. They are taken only
 /// from a file no account but `declarers` can change, as a fence's
 /// launcher is ([`crate::declared::launcher`]), and no program they
 /// name is looked at. A row whose name is
-/// none ([`named`]), that isn't in this shape or that runs no words is
+/// none ([`named`]), that isn't in this shape, as one whose `apart_s`
+/// is no whole number above none, or that runs no words is
 /// left out, never the others; a file that says no `acts`, or isn't
-/// JSON, declares none. A pipe in the file's place is never waited on.
+/// JSON, declares none. A row left out for its `apart_s` is said on
+/// the node's log with what the key held, at each read, so whoever
+/// declared it reads the cause on that machine and not only an act
+/// that is missing. A pipe in the file's place is never waited on.
 ///
 /// # Errors
 ///
@@ -126,7 +143,16 @@ pub fn declared(file: &Path, declarers: &[u32]) -> Result<BTreeMap<String, Act>,
     Ok(said
         .into_iter()
         .filter(|(name, _)| named(name))
-        .filter_map(|(name, row)| Some((name, serde_json::from_value::<Act>(row).ok()?)))
+        .filter_map(|(name, row)| {
+            if let Some(held) = apart::unread(&row) {
+                said!(
+                    "the act {name} isn't read, so it's left out: its `apart_s` holds {held}, \
+                     and the seconds its runs are held apart are a whole number from 1 to \
+                     4294967295, or the key is left out"
+                );
+            }
+            Some((name, serde_json::from_value::<Act>(row).ok()?))
+        })
         .filter(|(_, act)| !act.runs.is_empty())
         .collect())
 }
@@ -200,24 +226,36 @@ fn undeclared(machine: &str, name: &str, all: &BTreeMap<String, Act>) -> String 
 
 /// The acts running on this machine now, each by its name with who
 /// asked it: what holds a machine to one act of a name at a time.
+/// With them, when each last ended here, which holds apart the runs
+/// of an act whose machine declares that (`apart_s`).
 #[derive(Debug, Default)]
-pub struct Going(Mutex<BTreeMap<String, String>>);
+pub struct Going(Mutex<Kept>);
+
+/// What [`Going`] keeps under its one lock, so an act is taken as
+/// running and judged by when its last ended in one step.
+#[derive(Debug, Default)]
+struct Kept {
+    /// Who asked each act running now, by its name.
+    asked_by: BTreeMap<String, String>,
+    /// When this node started and when each act last ended.
+    ends: apart::Ends,
+}
 
 impl Going {
     /// Takes the act `name` as running here on `machine`, asked by
     /// `asker`, as a refusal says who asked: a cell's address, or the
-    /// person. It runs until what this answers is dropped. `apart` is
-    /// the seconds its machine declares its runs are held apart, a
-    /// stand-in for the cases that name them: nothing holds to them
-    /// yet.
+    /// person. It runs until what this answers is dropped, and its
+    /// end is kept then. `apart` is the seconds its machine declares
+    /// its runs are held apart, where it names any.
     ///
     /// # Errors
     ///
     /// When an act of that name runs here now, saying who asked that
-    /// one and the ask that works, lettered with this act's own name
-    /// and this machine's, since exactly that was asked and the name
-    /// passed for one ([`named`]): it is never queued and never begun
-    /// twice.
+    /// one, or when fewer seconds than `apart` have passed since its
+    /// last ended here, or since this node started where it has run
+    /// none, saying which it counts from, when that was and the
+    /// second to ask it again at. Each ends with the ask that works
+    /// ([`asked_as`]): it is never queued and never begun twice.
     pub fn begin(
         self: &Arc<Self>,
         name: &str,
@@ -226,14 +264,32 @@ impl Going {
         apart: Option<NonZeroU32>,
     ) -> Result<Held, String> {
         let mut going = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let _ = apart;
-        if let Some(first) = going.get(name) {
+        if let Some(first) = going.asked_by.get(name) {
+            // «Once that one ends» alone would send an act held apart
+            // straight into the refusal below, and no second can be
+            // said of an end that hasn't come. The run going may mend
+            // what this ask met, so it is told to look again first:
+            // told only when to ask, each cell refused would ask.
+            let then = apart.map_or_else(
+                || "so ask it again once that one ends".to_owned(),
+                |apart| {
+                    format!(
+                        "and that run may mend what this ask is for, so look again once \
+                         it ends; where it still stands it runs no sooner than {apart} s \
+                         after that end, and an ask before then is told the second"
+                    )
+                },
+            );
             return Err(format!(
-                "{machine} runs {name} now, asked by {first}: nothing is queued, so ask it \
-                 again once that one ends, as `mycelium act {name} --on {machine}`"
+                "{machine} runs {name} now, asked by {first}: nothing is queued, {then}, {}",
+                asked_as(name, machine)
             ));
         }
-        going.insert(name.to_owned(), asker.to_owned());
+        let now = jiff::Timestamp::now();
+        if let Some(why) = apart.and_then(|apart| going.ends.refuses(machine, name, apart, now)) {
+            return Err(why);
+        }
+        going.asked_by.insert(name.to_owned(), asker.to_owned());
         Ok(Held {
             going: Arc::clone(self),
             name: name.to_owned(),
@@ -241,7 +297,8 @@ impl Going {
     }
 }
 
-/// An act taken as running ([`Going::begin`]), until this is dropped.
+/// An act taken as running ([`Going::begin`]), until this is dropped,
+/// which is kept as when the act ended.
 #[derive(Debug)]
 pub struct Held {
     going: Arc<Going>,
@@ -251,7 +308,8 @@ pub struct Held {
 impl Drop for Held {
     fn drop(&mut self) {
         let mut going = self.going.0.lock().unwrap_or_else(PoisonError::into_inner);
-        going.remove(&self.name);
+        going.asked_by.remove(&self.name);
+        going.ends.ended(&self.name, jiff::Timestamp::now());
     }
 }
 

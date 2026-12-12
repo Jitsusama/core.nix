@@ -1,29 +1,154 @@
 //! How far apart the runs of an act are held, where its machine
-//! declares that (`apart_s`). A stand-in for the cases below, which
-//! are laid before the code they hold to: nothing here counts yet.
+//! declares that (`apart_s`). An act may end what every cell of its
+//! machine leans on, as one that ends a watcher of files so the
+//! system starts it anew does: twenty cells that meet it deaf must
+//! not end it twenty times one after another. [`super::Going`] holds
+//! a machine to one act of a name at a time; this holds the next of
+//! that name off until the seconds its machine declares have passed
+//! since the last ended.
+//!
+//! It is counted from the end of the last run of the act this node
+//! began, however that run ended, one whose program never started
+//! among them. A node keeps nothing of this on disk, so one started
+//! again counts each act as ended at its own start: it can't know how
+//! lately the node before it ran one. Nothing is queued: an ask
+//! inside the seconds is refused, in words that say the second to
+//! ask it again at, and an ask at that second runs. Every cell
+//! refused in one wait is told the same second, and the run they
+//! were refused for may have mended what each met, so a refusal
+//! counted from a run says to look again first and to ask only where
+//! the fault still stands: told the second alone, one of them would
+//! run the act again each time the seconds were up.
+//!
+//! What it doesn't hold: a run ends, for this, when the node's own
+//! command for it ended or its asker let go, and what that command
+//! started as another account runs on unwaited for; a run still going
+//! when its node stopped is unknown to the node after it; and each
+//! realm's node on a machine keeps its own, so two of them hold an
+//! act apart each for what it began.
+//!
+//! All of it is whole seconds of the machine's clock, each time kept
+//! being the first whole second not before it, so the second a
+//! refusal says is never sooner than the seconds declared. A clock
+//! set back would hold an act for as long as it was set back by, so
+//! a time kept that the clock hasn't reached is taken as the clock's
+//! own: no act is held longer than its seconds from any ask.
 
+use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 
 use jiff::Timestamp;
+use serde::{Deserialize, Deserializer};
 
-/// When this node started and when each act it began last ended:
-/// what an act held apart is counted from.
+/// The seconds an act's row declares its runs are held apart
+/// (`apart_s`), where it says the key: a whole number from one to
+/// the most 32 bits hold. A row that leaves the key out names none,
+/// which serde's `default` gives without asking this.
+///
+/// # Errors
+///
+/// When what the key holds is anything else: nothing, none, a
+/// number with a part, one below one, words. Its row is then no act
+/// ([`super::declared`]), as one whose `runs` are in no shape is,
+/// and never an act held by nothing.
+pub(super) fn declared<'de, D: Deserializer<'de>>(said: D) -> Result<Option<NonZeroU32>, D::Error> {
+    NonZeroU32::deserialize(said).map(Some)
+}
+
+/// What a row's `apart_s` holds where that is no whole number of
+/// seconds from one to the most 32 bits hold, in at most
+/// [`HELD_MOST`] letters, for the line the node's log keeps of a row
+/// left unread for it: whoever declared it reads the cause on that
+/// machine, not only an act that is missing. None where the row
+/// leaves the key out or holds such a number.
+pub(super) fn unread(row: &serde_json::Value) -> Option<String> {
+    let held = row.get("apart_s")?;
+    if NonZeroU32::deserialize(held).is_ok() {
+        return None;
+    }
+    let said = held.to_string();
+    Some(if said.chars().count() > HELD_MOST {
+        let opening: String = said.chars().take(HELD_MOST).collect();
+        format!("{opening}...")
+    } else {
+        said
+    })
+}
+
+/// The most letters said of what an `apart_s` in no shape held.
+const HELD_MOST: usize = 64;
+
+/// The first whole second of the clock not before `at`.
+fn whole(at: Timestamp) -> i64 {
+    let second = at.as_second();
+    if at.as_nanosecond() > i128::from(second) * 1_000_000_000 {
+        second.saturating_add(1)
+    } else {
+        second
+    }
+}
+
+/// The whole `second` of the clock as a refusal says it at `now`: its
+/// time of day with its Z, and its day too where that is not the day
+/// `now` is in, so a second past midnight isn't read as one gone by,
+/// and its year where that is not `now`'s, since an act may be held
+/// apart for longer than a year.
+fn said(second: i64, now: Timestamp) -> String {
+    let Ok(at) = Timestamp::from_second(second) else {
+        return format!("second {second} of its clock");
+    };
+    let same = |form: &str| at.strftime(form).to_string() == now.strftime(form).to_string();
+    if same("%Y-%m-%d") {
+        at.strftime("%H:%M:%SZ").to_string()
+    } else if same("%Y") {
+        at.strftime("%H:%M:%SZ on %-d %b").to_string()
+    } else {
+        at.strftime("%H:%M:%SZ on %-d %b %Y").to_string()
+    }
+}
+
+/// When this node started and when each act it began last ended, in
+/// whole seconds of the machine's clock: what an act held apart is
+/// counted from.
 #[derive(Debug)]
-pub(super) struct Ends;
+pub(super) struct Ends {
+    /// When the node started: what an act it has run none of counts
+    /// from.
+    started: i64,
+    /// When the last run of each act this node began ended, by name.
+    ended: BTreeMap<String, i64>,
+}
+
+impl Default for Ends {
+    /// A node's own, made as the node starts.
+    fn default() -> Self {
+        Self::since(Timestamp::now())
+    }
+}
 
 impl Ends {
     /// Those of a node started at `started`, which has run no act.
     pub(super) fn since(started: Timestamp) -> Self {
-        todo!("what a node started at {started} keeps")
+        Self {
+            started: whole(started),
+            ended: BTreeMap::new(),
+        }
     }
 
     /// Keeps that a run of the act `name` ended at `at`.
     pub(super) fn ended(&mut self, name: &str, at: Timestamp) {
-        todo!("the end of {name} at {at}, kept")
+        self.ended.insert(name.to_owned(), whole(at));
     }
 
     /// What refuses the act `name` on `machine` at `now`, where its
-    /// runs are held `apart` seconds apart and fewer have passed.
+    /// runs are held `apart` seconds apart and fewer have passed
+    /// since its last ended, or since this node started where it has
+    /// run none: the act's name, the seconds, which of the two it
+    /// counts from and when that was, then the second to ask it
+    /// again at and the ask that works ([`super::asked_as`]); one
+    /// counted from a run says first that the run may have mended
+    /// what the ask was for. None once the seconds have passed, the
+    /// second said among them.
     pub(super) fn refuses(
         &mut self,
         machine: &str,
@@ -31,7 +156,37 @@ impl Ends {
         apart: NonZeroU32,
         now: Timestamp,
     ) -> Option<String> {
-        todo!("what refuses {name} on {machine} at {now}, held {apart} s apart")
+        let reached = whole(now);
+        let (last, counted, then) = if let Some(ended) = self.ended.get_mut(name) {
+            *ended = (*ended).min(reached);
+            (
+                *ended,
+                format!("which was at {}", said(*ended, now)),
+                "and that run may have mended what this ask was for, so look again first \
+                 and, where it still stands, ask it again at",
+            )
+        } else {
+            self.started = self.started.min(reached);
+            let started = said(self.started, now);
+            (
+                self.started,
+                format!(
+                    "and its node, which has run none since it started at {started}, \
+                     counts from that start"
+                ),
+                "so ask it again at",
+            )
+        };
+        let again = last.saturating_add(i64::from(apart.get()));
+        if now.as_second() >= again {
+            return None;
+        }
+        Some(format!(
+            "{machine} runs {name} no sooner than {apart} s after its last run there \
+             ended, {counted}: nothing is queued, {then} {}, {}",
+            said(again, now),
+            super::asked_as(name, machine)
+        ))
     }
 }
 
