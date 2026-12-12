@@ -24,7 +24,8 @@
 // How many names or wants of asks no record asks now are kept, the
 // newest of them: a presence replaced by rename leaves its folder for
 // a moment, so what is kept of an ask outlasts its record, and not for
-// the shell's life (wantsKept).
+// the shell's life (wantsKept). Names, not asks: an ask that
+// counts a raising is told by two, so about half as many asks.
 const KEPT = 256;
 
 // How many names of one ask he put off its line is said for, where
@@ -84,6 +85,19 @@ function wantUncounted(address, thing) {
 function wantBeneath(heard, address, thing) {
     const raised = thing?.answers?.raised;
     return Number.isFinite(raised) && heard?.[wantOf(address, thing)]?.belled > raised;
+}
+
+// Whether a thing asked went by the bell itself before: the highest
+// raising of its want that did is its own (wantBelled). Asked beside
+// the names told, which are let go while another ask of its want
+// stands over it: the daemon serves the topmost alone, so the one
+// beneath read as gone, and come up again past the names kept, under
+// an ask that never went by the bell, it rang a second time (a
+// council, 2026-12-12). The want's raisings are kept while any ask of
+// it stands.
+function wantWent(heard, address, thing) {
+    const raised = thing?.answers?.raised;
+    return Number.isFinite(raised) && heard?.[wantOf(address, thing)]?.belled === raised;
 }
 
 // Whether a thing asked was raised over one heard here: the first
@@ -181,16 +195,18 @@ function wantNames(address, thing) {
 // kept whatever its age, since an ask let go while it stood would
 // ring again, and is put last: so the oldest is what stood longest
 // ago, and an ask whose record left for a moment is the newest of
-// what is gone, the last to be let go. With nothing asked at all
-// nothing is let go: the daemon serves no record while it doesn't
-// answer, as each time it starts again, and every ask standing read
-// as gone at once, so past the most names of them the oldest were let
-// go and rang again as the records came back (a reading of this,
-// 2026-12-12). What is kept grows only by asks that stand, so the
-// bound holds through it.
+// what is gone, the last to be let go. That carries a daemon started
+// again whose first answers hold some sessions' wants and not yet
+// others': what stood is the newest of the gone. With nothing asked
+// at all nothing is let go, which carries the one answer that rule
+// can't, a whole one with no want in it, where more names stood than
+// are kept of the gone (a reading of this, 2026-12-12). While the
+// daemon doesn't answer the shell keeps what it held, and nothing is
+// weighed. What is kept grows only by what stands, so the bound holds
+// through it.
 function wantsKept(kept, standing, most = KEPT) {
     if (standing.length === 0) {
-        return Object.assign({}, kept);
+        return kept ?? {};
     }
     const stands = Object.create(null);
     for (const name of standing) {
@@ -206,11 +222,32 @@ function wantsKept(kept, standing, most = KEPT) {
     return next;
 }
 
+// What the count of the put-off lines said for the names of one ask
+// he put off, known as `held`, is kept under, beside the names: a
+// name no ask has, since none holds a line break.
+function wantCount(held) {
+    return `\n${held}`;
+}
+
+// What is kept of the put-off lines said (wantHushed), as wantsKept
+// keeps it, with the count of each ask still put off standing too;
+// `held` is those asks' names. No record names a count, so it read as
+// gone from its making and was let go under the very names it
+// counted, and the line began again for eight more (a council,
+// 2026-12-12). It stands as long as the ask it counts for is put off.
+function wantLinesKept(kept, standing, held, most = KEPT) {
+    return wantsKept(kept,
+        standing.length === 0 ? [] : standing.concat(held.map(wantCount)), most);
+}
+
 // Whether the line for an ask he put off is said for `thing` (`says`),
 // a thing of its session's record with its address, and what is kept
 // of the lines said once it is (`kept`). `said` is what was kept
 // before, `held` the name of the ask he put off that this one is held
-// to be (WantsLeft.js's leftAs), and `rang` whether the bell told it.
+// to be (WantsLeft.js's leftAs), and `rang` whether the bell told it
+// or it is one no line is said for, having stood before the shell
+// began: asked after, that one spent a name of the few and left no
+// line (a council, 2026-12-12).
 // Said once by its name and its raising, and never for one that rang
 // and was put off after. One that counts no raising and stands under
 // another name than the ask he put off says it for a few names of
@@ -225,7 +262,7 @@ function wantHushed(said, thing, held, rang) {
     for (const name of names) {
         kept[name] = true;
     }
-    const anew = raising === "" && held !== "" && held !== known ? `\n${held}` : "";
+    const anew = raising === "" && held !== "" && held !== known ? wantCount(held) : "";
     if (was || anew === "") {
         return { kept, says: !was };
     }

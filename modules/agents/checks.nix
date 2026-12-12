@@ -55,7 +55,7 @@ onLinux {
           shell = ../quickshell/Waiting.js;
         };
       standIn = name: ./tests/secret-ask-kinds + "/${name}";
-      locked = against "${self.inputs.mycelium}/src/node/secret_asks.rs";
+      locked = against "${self.lib.mycelium}/src/node/secret_asks.rs";
       # The stand-ins that agree, with one of them changed for each case.
       stood =
         changed:

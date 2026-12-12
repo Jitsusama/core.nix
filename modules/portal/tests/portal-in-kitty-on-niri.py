@@ -137,6 +137,18 @@ by its deadline:
 - after Escape there, I, then A, then g and i each give that cell the keys
   as i did, Escape taking them back between, which takes every key his
   editor begins typing with on a line beginning it here;
+- after Insert there the keys are that cell's as after i, and Escape takes
+  them back; after g twice, Page Down turns a page on, two rows short of
+  the view as Ctrl+F's is, and Page Up turns it back to the oldest line;
+  after End, and then y and Home, the clipboard holds the oldest line but
+  its last letter, and after y and End that line whole, which takes kitty
+  telling the keys beside the arrows and the portal reading each as the
+  letter his editor reads it as; after w, g and a the row under the line
+  says the letter under the cursor and its number in his editor's words;
+  and after w, y and e the clipboard holds that line's second word, and
+  after p and G the cell's screen holds that word between the marks a
+  paste in brackets opens and ends with, which takes the portal reading
+  the desktop's clipboard and handing the cell what it held as a paste;
 - after Escape, [ and b the window is titled by the cell over that
   one in the finder's list, the one whose turn was the next newer, which
   takes the cells he goes round being in the list's order: by their names
@@ -536,6 +548,21 @@ CELL = "INS"
 FINDER = "Cells"
 # The other keys his editor begins typing with on a line, each as it is typed.
 TYPES = ("I", "A", "gi", "gI")
+# The key beside the arrows his editor begins typing with, as i does; the
+# one that turns a page on, as Ctrl+F does; and the two that go to a line's
+# end and to its start, as $ and 0 do.
+INSERT = ("-k", "Insert")
+PAGE_DOWN = ("-k", "Next")
+TO_THE_END = ("-k", "End")
+TO_THE_START = ("-k", "Home")
+# What the row under the line says after g and a of the oldest line's first
+# letter, its number: his editor's own words for it.
+ITS_LETTER = "<1>  49,  Hex 31,  Octal 061"
+# That line's second word, which y and e copy, and what the cell's screen
+# holds once p puts it: the word between the marks a paste in brackets
+# opens and ends with, each escape said as the terminal echoes one.
+ITS_WORD = "the"
+PUT = "^[[200~the^[[201~"
 # Every mode the portal's line names. Under the finder it names none.
 NAMES = (NORMAL, TYPING, CELL, LETTERS, LINES)
 # The list a level out names the list of what needs Joel by this, and in
@@ -1110,6 +1137,7 @@ def typed_into(desk: Desk, pictures: Path, socket: Path, cells: tuple[str, str])
     press("-k", "Escape")
     held(lambda: opens(NORMAL), "Escape hadn't taken the keys from the chosen cell")
     by_each_key_that_types(desk)
+    by_the_keys_beside_the_arrows(desk, pictures)
     among_buffers(desk, pictures, title, left)
     narrowed(pictures)
     desk.closed()
@@ -1494,6 +1522,64 @@ def by_each_key_that_types(desk: Desk) -> None:
         held(lambda: opens(CELL), f"{keys} hadn't given the chosen cell the keys")
         press("-k", "Escape")
         held(lambda: opens(NORMAL), f"Escape hadn't taken the keys back after {keys}")
+
+
+def by_the_keys_beside_the_arrows(desk: Desk, pictures: Path) -> None:
+    """Press the keys beside the arrows, each held to the letter his editor reads it as.
+
+    Then say the letter under the cursor by g and a, and put a word copied into the
+    cell by p.
+    """
+    held, opens = desk.held, desk.opens
+
+    def rows() -> list[str]:
+        return [row.strip() for row in screen(desk.listening).splitlines()[:-1]]
+
+    def oldest() -> bool:
+        return rows()[:1] == [OLDEST]
+
+    press(*INSERT)
+    held(lambda: opens(CELL), "Insert hadn't given the chosen cell the keys")
+    press("-k", "Escape")
+    held(lambda: opens(NORMAL), "Escape hadn't taken the keys back after Insert")
+    press("gg")
+    held(oldest, "g twice hadn't brought the chosen cell's view to its oldest line")
+    # A page on is two rows short of the view, as Ctrl+F's is: the oldest
+    # line first, the page begins on the line two short of the view's rows.
+    press(*PAGE_DOWN)
+    held(
+        lambda: rows()[0].startswith(f"{len(rows()) - 1}  "),
+        "Page Down hadn't turned a page, two rows short",
+    )
+    press(*PAGE_UP)
+    held(oldest, "Page Up hadn't turned the page back to the oldest line")
+    shot(pictures, "29ab-page-down-page-up")
+    press("gg", *TO_THE_END, "y", *TO_THE_START)
+    held(
+        lambda: copied() == [OLDEST.removesuffix(" 1")],
+        "End, then y and Home, hadn't copied the oldest line but its last letter",
+    )
+    press("y", *TO_THE_END)
+    held(lambda: copied() == [OLDEST], "y and End hadn't copied the oldest line to its end")
+    press("wga")
+    held(
+        lambda: under(desk.listening) == ITS_LETTER,
+        "w, g and a hadn't said the letter under the cursor and its number",
+    )
+    shot(pictures, "29ac-g-a")
+    press("wye")
+    held(lambda: clipboard() == ITS_WORD, "w, y and e hadn't copied the line's second word")
+    # What p puts is typed where the cell's cursor is, under the view, which
+    # stays on what he reads: G then shows it. A row the cell's terminal
+    # broke it over is read as one.
+    press("p")
+    press("G")
+    held(
+        lambda: PUT in screen(desk.listening).replace("\n", ""),
+        "p hadn't put the word copied into the cell as a paste",
+    )
+    held(lambda: opens(NORMAL), "p had taken the keys from the window")
+    shot(pictures, "29ad-p")
 
 
 def by_the_wheel(desk: Desk, pictures: Path) -> None:

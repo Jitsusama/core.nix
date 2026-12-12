@@ -6648,8 +6648,14 @@ Singleton {
         void reopenKind.revision;
         const by = {};
         for (const one of Object.values(reopenKind.held)) {
+            // Each with the name of the ask he put off it is held to
+            // be, worked out here from the record in hand: asked again
+            // where the line is said, of what another binding had made
+            // of the same answer, it could be weighed against the
+            // record before (a council, 2026-12-12).
             for (const thing of one.kind === "want" ? WantsLeft.hushed(one, wantsLeft) : [])
-                by[String(thing.known ?? "")] = thing;
+                by[String(thing.known ?? "")] = { thing: thing,
+                    held: WantsLeft.leftAs(wantsLeft, one.address, thing, one) };
         }
         return by;
     }
@@ -6661,19 +6667,21 @@ Singleton {
             // already said it again (a council, 2026-12-12). And for
             // a few names of the ask he put off, where it counts no
             // raising (WantRaisings.js's wantHushed).
-            const one = hushed[known];
+            const one = hushed[known].thing;
             const raising = WantRaisings.wantTold(one.address, one);
             const rang = told[known] === true || (raising !== "" && told[raising] === true);
-            const held = WantsLeft.leftAs(wantsLeft, one.address, one,
-                wants[String(one.address).toUpperCase()]);
-            const line = WantRaisings.wantHushed(unrung, one, held, rang);
-            unrung = line.kept;
             // One that stood before the shell began would have rung for
             // nothing, but not one raised over an ask heard here, as
             // the bell has it (below): asked of its want's stamp
-            // alone, that one made no sound and left no line.
-            if (line.says && (!(Date.parse(one.since ?? "") < began)
-                || WantRaisings.wantOver(raisings, one.address, one)))
+            // alone, that one made no sound and left no line. Asked
+            // before the line is counted, so no name of the few is
+            // spent on a line never said.
+            const stood = Date.parse(one.since ?? "") < began
+                && !WantRaisings.wantOver(raisings, one.address, one);
+            const line = WantRaisings.wantHushed(unrung, one, hushed[known].held,
+                rang || stood);
+            unrung = line.kept;
+            if (line.says)
                 console.info(SessionLines.wantBellUnrung(one.address, one.wants, wordsShown,
                     "put off"));
         }
@@ -6698,10 +6706,14 @@ Singleton {
             }
         }
         // What is kept of asks no record asks now is let go, the oldest
-        // first, past the newest few; what one asks now is kept.
+        // first, past the newest few; what one asks now is kept, and
+        // the count of the lines said for each ask still put off.
+        let held = [];
+        for (const kept of Object.values(wantsLeft))
+            held = held.concat(WantsLeft.entriesOf(kept).map(entry => entry.known));
         raisings = WantRaisings.wantsKept(heard, standing);
         told = WantRaisings.wantsKept(told, standing);
-        unrung = WantRaisings.wantsKept(unrung, standing);
+        unrung = WantRaisings.wantLinesKept(unrung, standing, held);
     }
     // Whether Joel can act on a session's want from here (Waiting.js's reachable): one he
     // can't neither waits on him nor rings.
@@ -6747,10 +6759,14 @@ Singleton {
                 const raising = WantRaisings.wantTold(session.address, thing);
                 const beneath = WantRaisings.wantBeneath(raisings, session.address, thing);
                 const over = WantRaisings.wantOver(raisings, session.address, thing);
+                // Whether it went by the bell itself before, where its
+                // names were let go while another ask of its want stood
+                // over it (WantRaisings.js's wantWent).
+                const went = WantRaisings.wantWent(raisings, session.address, thing);
                 // Gone by the bell, whatever comes of it below: what
                 // comes up from beneath this one is asked of that.
                 raisings = WantRaisings.wantBelled(raisings, session.address, thing);
-                const was = told[known] || (raising !== "" && told[raising]);
+                const was = told[known] || (raising !== "" && told[raising]) || went;
                 told[known] = true;
                 if (raising !== "")
                     told[raising] = true;

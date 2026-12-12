@@ -14,13 +14,17 @@ fn a_slip_over_a_cell_is_said_in_neovim_s_own_letters() {
         let said = REFUSALS.lines().find_map(of);
         said.unwrap_or_else(|| panic!("no line of the file is of {keys}"))
     };
-    // A buffer no number has, and one no name answers.
+    // A buffer no number has, one no name answers, and a number
+    // that is none, which is said the same of going and of deleting.
     let mut among = among_turns();
     buffered(&mut among, &["MIRROR", "NEARBY"]);
     let lines = [
         ("b 9", ":b<Space>9<CR>"),
         ("b zebra", ":b<Space>zebra<CR>"),
         ("bd zebra", ":bd<Space>zebra<CR>"),
+        ("bd 9", ":bd<Space>9<CR>"),
+        ("b 0", ":b<Space>0<CR>"),
+        ("bd 0", ":bd<Space>0<CR>"),
     ];
     for (line, keys) in lines {
         runs(&mut among, line);
@@ -38,6 +42,10 @@ fn a_slip_over_a_cell_is_said_in_neovim_s_own_letters() {
         opened.press(KeyCode::Char('^'), KeyModifiers::CONTROL);
         assert_eq!(under(&opened), neovim(keys), "{keys}");
     }
+    // `#` after `:e` with no buffer before, which his editor says
+    // otherwise than it says that key.
+    runs(&mut opened, "e#");
+    assert_eq!(under(&opened), neovim(":e#<CR>"), ":e#");
     // A mark not set, nothing sought before, and a pattern the
     // cell holds nowhere.
     for keys in ["'a", "y'a", "n"] {
@@ -47,7 +55,7 @@ fn a_slip_over_a_cell_is_said_in_neovim_s_own_letters() {
     opened.type_in("/zz");
     opened.press(KeyCode::Enter, KeyModifiers::NONE);
     assert_eq!(under(&opened), neovim("/zz<CR>"), "/zz");
-    assert_eq!(REFUSALS.lines().count(), 16, "a line no case reads");
+    assert_eq!(REFUSALS.lines().count(), 20, "a line no case reads");
 }
 
 #[test]

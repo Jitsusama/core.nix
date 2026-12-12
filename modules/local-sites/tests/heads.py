@@ -37,7 +37,8 @@ hears of a parsed page, read together: a rule moves when what's drawn does.
 
 A page redrawn opens with the head that replaces it (`REDRAWN_PARTS`, the kit's
 quiet-head.css says why, and is the sheet such a page links): its mark's line
-holding the two ways out of the page as words, home and the list of keys, then
+holding the ways out of the page as words, home and the list of keys, with a
+find between them on a page that finds by name, then
 the title and one sentence saying what
 the page is for, with nothing in the head live; when it was read is its foot's,
 the one polite status, after the head. Such a page is named in `--redrawn`: one
@@ -732,33 +733,43 @@ def part_faults(part: Element) -> list[str]:
 
 # What a redrawn head's ways out are, for a person to write them so.
 WAYS = (
-    "its mark's line must hold the two ways out of the page and no other control: one"
-    ' <a class="way-home" href="../"> saying where home is, then one <button class="way-keys">'
-    ' showing "Keys ?", its "?" a <kbd>, that opens the list of keys itself, by commandfor'
-    ' and command="show-modal"'
+    "its mark's line must hold the ways out of the page and no other control: one"
+    ' <a class="way-home" href="../"> saying where home is, then, on a page that finds its'
+    ' things by name, one <button class="way-find"> showing "Find /", its "/" a <kbd>, then'
+    ' one <button class="way-keys"> showing "Keys ?", its "?" a <kbd>, that opens the list of'
+    ' keys itself, by commandfor and command="show-modal"'
 )
 
 
+def shows_its_key(control: Element, word: str, key: str) -> bool:
+    """Say whether `control` shows `word` and then `key`, the key drawn as its one <kbd>."""
+    caps = [element.words().strip(SPACE) for element in control.within() if element.tag == "kbd"]
+    return control.words().split() == [word, key] and caps == [key]
+
+
 def ways_faults(line: Element) -> list[str]:
-    """Say what a redrawn head's line of ways out must change: home, then the list of keys."""
+    """Say what a redrawn head's line of ways out must change: home, a find or none, the keys.
+
+    The find is a word on the line that turns into what is typed, as the
+    network page's drawing has it, so a page that finds by name writes it
+    between the two every page holds, and nothing else joins them.
+    """
     controls = [
         element
         for element in line.within()
         if element.tag in {"a", "button", "input", "select", "summary"} and element.heard()
     ]
-    if [named(control) for control in controls] != [
-        said(("a", "way-home")),
-        said(("button", "way-keys")),
-    ]:
+    home_then_keys = [said(("a", "way-home")), said(("button", "way-keys"))]
+    with_a_find = [home_then_keys[0], said(("button", "way-find")), home_then_keys[1]]
+    if [named(control) for control in controls] not in (home_then_keys, with_a_find):
         return [WAYS]
-    home, keys = controls
+    home, *finds, keys = controls
     opens = keys.attributes.get("commandfor", "").strip(SPACE)
     command = keys.attributes.get("command", "").strip(SPACE).lower()
     by_itself = opens and command == "show-modal"
-    caps = [element.words().strip(SPACE) for element in keys.within() if element.tag == "kbd"]
-    shows = keys.words().split() == ["Keys", "?"] and caps == ["?"]
     goes_home = home.attributes.get("href") == "../" and home.words().strip(SPACE)
-    if not (goes_home and shows and by_itself):
+    found = all(shows_its_key(find, "Find", "/") for find in finds)
+    if not (goes_home and found and shows_its_key(keys, "Keys", "?") and by_itself):
         return [WAYS]
     return []
 

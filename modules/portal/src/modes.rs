@@ -485,6 +485,9 @@ pub enum Does {
     /// The cell shown before this one is opened, as an editor goes to
     /// its alternate buffer.
     Back,
+    /// The cell shown before this one is opened by `:e#`, which with
+    /// none before says what his editor says of `#` after `:e`.
+    Alternate,
     /// The next cell that needs Joel is opened.
     Next,
     /// The buffer after the one shown is opened, by their numbers, or

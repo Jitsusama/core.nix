@@ -2,9 +2,11 @@
 // src/serve.rs): a record a device, a link, a source and a concern, and
 // the internet's one. They are rebuilt here into one Network, in the shape
 // net's own record has, its fields named as the page's code names things,
-// so the drawing reads one thing. Nothing here touches the page, so every
-// case is proven in node, and a record the page couldn't read is said
-// rather than drawn as if it were whole.
+// so the drawing reads one thing, and only the fields the page draws. net
+// tells a field a source didn't give as null, which is read as none.
+// Nothing here touches the page, so every case is proven in node, and a
+// record the page couldn't read is said rather than drawn as if it were
+// whole.
 
 import type { Held, Record } from "../../local-sites/kit/records.ts";
 import { isObject, number, object, text, texts } from "../../local-sites/kit/records.ts";
@@ -14,74 +16,44 @@ interface Fields {
   readonly [field: string]: unknown;
 }
 
-/** The narrowest room on a device's way to the internet, one way. */
-interface Narrowest {
-  /** The device nearer the device, at the narrow link's one end. */
-  readonly a: string;
-  /** The far end, or none when the internet itself is the narrowest. */
-  readonly b: string | undefined;
-  readonly roomMbps: number;
-  /** How many links on the way give no speed, so it could be narrower. */
-  readonly unmeasured: number;
-}
-
-/** A device's way to the internet: each hop after it, and the narrowest. */
+/** A device's way to the internet: each hop after it, as far as the modem. */
 interface Path {
   readonly through: readonly string[];
-  readonly down: Narrowest | undefined;
-  readonly up: Narrowest | undefined;
 }
 
 /** One of an eero's radios, as eero reads it. */
 interface Radio {
   readonly name: string;
-  readonly channel: number | undefined;
-  readonly widthMhz: number | undefined;
   readonly busyPct: number | undefined;
-  /** The most it was busy in the last day, and when. */
-  readonly busiestPct: number | undefined;
-  readonly busiestAt: number | undefined;
 }
 
-/** One port of a switch, or of the modem. */
-interface Port {
-  readonly name: string;
-  readonly kind: string | undefined;
-  readonly link: string | undefined;
-  readonly speedMbps: number | undefined;
-  readonly duplex: string | undefined;
-}
-
-/** What a device carries each way, now and at its busiest in eero's hour. */
+/**
+ * What a device carries each way now, as eero counts it. On most of its
+ * reads eero gives neither way, and the speed is told all the same, since
+ * net keeps the hour's busiest beside it: counted neither way, not idle.
+ */
 interface Speed {
   readonly downMbps: number | undefined;
   readonly upMbps: number | undefined;
-  readonly busiestDownMbps: number | undefined;
-  readonly busiestDownAt: number | undefined;
-  readonly busiestUpMbps: number | undefined;
-  readonly busiestUpAt: number | undefined;
 }
 
 /** One of the modem's channels, as its status pages give it. */
 interface Channel {
-  readonly channel: number;
+  /** Its number, which a wide channel down has none of: net tells that one by where it sits. */
+  readonly channel: number | undefined;
   readonly kind: string;
-  readonly active: boolean;
+  readonly frequencyHz: number | undefined;
   readonly powerDbmv: number | undefined;
   readonly snrDb: number | undefined;
   readonly uncorrectable: number | undefined;
-  readonly lostLately: number | undefined;
+  /** Down, whether the modem is locked to it; up, whether it's in use. One that isn't has none. */
+  readonly active: boolean;
 }
 
 /** The modem's own facts, beside its device's. */
 interface Modem {
-  readonly docsis: string | undefined;
-  readonly networkAccess: string | undefined;
-  readonly address: string | undefined;
   readonly downstream: readonly Channel[];
   readonly upstream: readonly Channel[];
-  /** How long "lately" spans, once net keeps a day of readings. */
-  readonly latelyS: number | undefined;
 }
 
 /** One device on the network, by net's id for it. */
@@ -90,18 +62,15 @@ interface Device {
   readonly name: string;
   readonly roles: readonly string[];
   readonly addresses: readonly string[];
-  readonly macs: readonly string[];
   readonly source: string | undefined;
   readonly vendor: string | undefined;
   readonly model: string | undefined;
-  readonly hardware: string | undefined;
-  readonly firmware: string | undefined;
-  readonly serial: string | undefined;
   readonly upS: number | undefined;
   readonly readAt: number | undefined;
+  /** When eero first saw it, in seconds since the epoch. */
+  readonly joinedAt: number | undefined;
   readonly path: Path | undefined;
   readonly radios: readonly Radio[];
-  readonly ports: readonly Port[];
   readonly speed: Speed | undefined;
   readonly modem: Modem | undefined;
 }
@@ -118,44 +87,28 @@ interface Link {
   readonly a: End;
   readonly b: End;
   readonly medium: string;
-  readonly source: string | undefined;
   readonly channel: number | undefined;
   readonly speedMbps: number | undefined;
   readonly signalDbm: number | undefined;
-  /** How many devices' routes to the internet cross it, as net counts them. */
-  readonly crossings: number;
 }
 
 /** One place net reads, and how it stands. */
 interface Source {
   readonly name: string;
-  readonly what: string | undefined;
   readonly state: string;
+  /** When it last answered, and since when it hasn't, in seconds since the epoch. */
   readonly readAt: number | undefined;
+  readonly since: number | undefined;
+  /** Why it isn't answering, in net's own words. */
   readonly reason: string | undefined;
 }
 
-/** One hour of what the internet carried. */
-interface Hour {
-  readonly downMbps: number;
-  readonly upMbps: number;
-}
-
-/** What the internet carried over the hours net keeps. */
-interface Carried {
-  readonly hours: readonly Hour[];
-  readonly downBytes: number;
-  readonly upBytes: number;
-}
-
-/** The internet as eero last measured it, and what it carried lately. */
+/** The internet as eero last measured it. */
 interface Internet {
   readonly provider: string | undefined;
   readonly downMbps: number | undefined;
   readonly upMbps: number | undefined;
   readonly measuredAt: number | undefined;
-  readonly source: string | undefined;
-  readonly carried: Carried | undefined;
 }
 
 /** Something net names worth a look, in its own words. */
@@ -176,8 +129,6 @@ interface Network {
   readonly sources: readonly Source[];
   readonly internet: Internet | undefined;
   readonly concerns: readonly Concern[];
-  /** The newest time any source was read, in seconds since the epoch. */
-  readonly readAt: number | undefined;
   /** What the records held that couldn't be read, for the page to say. */
   readonly unread: readonly string[];
 }
@@ -207,78 +158,33 @@ function read<T>(values: readonly Fields[], reader: (value: Fields) => T | undef
   });
 }
 
-function narrowest(value: Fields | undefined): Narrowest | undefined {
-  const a = value === undefined ? undefined : text(value, "a");
-  const room = value === undefined ? undefined : number(value, "room_mbps");
-  if (value === undefined || a === undefined || room === undefined) {
-    return undefined;
-  }
-  return { a, b: text(value, "b"), roomMbps: room, unmeasured: number(value, "unmeasured") ?? 0 };
-}
-
 function pathOf(value: Fields | undefined): Path | undefined {
-  return value === undefined
-    ? undefined
-    : {
-        through: texts(value, "through") ?? [],
-        down: narrowest(object(value, "down")),
-        up: narrowest(object(value, "up")),
-      };
+  return value === undefined ? undefined : { through: texts(value, "through") ?? [] };
 }
 
 function radioOf(value: Fields): Radio | undefined {
   const name = text(value, "name");
-  return name === undefined
-    ? undefined
-    : {
-        name,
-        channel: number(value, "channel"),
-        widthMhz: number(value, "width_mhz"),
-        busyPct: number(value, "busy_pct"),
-        busiestPct: number(value, "busiest_pct"),
-        busiestAt: number(value, "busiest_at"),
-      };
-}
-
-function portOf(value: Fields): Port | undefined {
-  const name = text(value, "name");
-  return name === undefined
-    ? undefined
-    : {
-        name,
-        kind: text(value, "kind"),
-        link: text(value, "link"),
-        speedMbps: number(value, "speed_mbps"),
-        duplex: text(value, "duplex"),
-      };
+  return name === undefined ? undefined : { name, busyPct: number(value, "busy_pct") };
 }
 
 function speedOf(value: Fields | undefined): Speed | undefined {
   return value === undefined
     ? undefined
-    : {
-        downMbps: number(value, "down_mbps"),
-        upMbps: number(value, "up_mbps"),
-        busiestDownMbps: number(value, "busiest_down_mbps"),
-        busiestDownAt: number(value, "busiest_down_at"),
-        busiestUpMbps: number(value, "busiest_up_mbps"),
-        busiestUpAt: number(value, "busiest_up_at"),
-      };
+    : { downMbps: number(value, "down_mbps"), upMbps: number(value, "up_mbps") };
 }
 
 function channelOf(value: Fields): Channel | undefined {
-  const channel = number(value, "channel");
   const kind = text(value, "kind");
-  return channel === undefined || kind === undefined
+  return kind === undefined
     ? undefined
     : {
-        channel,
+        channel: number(value, "channel"),
         kind,
-        active: value["active"] !== false,
+        frequencyHz: number(value, "frequency_hz"),
         powerDbmv: number(value, "power_dbmv"),
         snrDb: number(value, "snr_db"),
         uncorrectable: number(value, "uncorrectable"),
-        lostLately: number(value, "lost_lately"),
+        active: value["active"] !== false,
       };
 }
 
@@ -286,13 +192,25 @@ function modemOf(value: Fields | undefined): Modem | undefined {
   return value === undefined
     ? undefined
     : {
-        docsis: text(value, "docsis"),
-        networkAccess: text(value, "network_access"),
-        address: text(value, "address"),
         downstream: read(objects(value, "downstream"), channelOf),
         upstream: read(objects(value, "upstream"), channelOf),
-        latelyS: number(value, "lately_s"),
       };
+}
+
+const MILLISECONDS = 1000;
+
+/** The moment `field` of `value` names, as eero writes one, in seconds since the epoch. */
+function moment(value: Fields, field: string): number | undefined {
+  const at = Date.parse(text(value, field) ?? "");
+  return Number.isFinite(at) ? Math.floor(at / MILLISECONDS) : undefined;
+}
+
+/**
+ * When eero first saw a device, which eero alone says, kept whole under
+ * the record's `detail` (modules/net/src/sources/eero.rs).
+ */
+function joinedOf(record: Record): number | undefined {
+  return moment(object(object(record, "detail") ?? {}, "eero") ?? {}, "first_seen");
 }
 
 function deviceOf(record: Record): Device | undefined {
@@ -306,18 +224,14 @@ function deviceOf(record: Record): Device | undefined {
     name,
     roles: texts(record, "roles") ?? [],
     addresses: texts(record, "addresses") ?? [],
-    macs: texts(record, "macs") ?? [],
     source: text(record, "source"),
     vendor: text(record, "vendor"),
     model: text(record, "model"),
-    hardware: text(record, "hardware"),
-    firmware: text(record, "firmware"),
-    serial: text(record, "serial"),
     upS: number(record, "up_s"),
     readAt: number(record, "read_at"),
+    joinedAt: joinedOf(record),
     path: pathOf(object(record, "path")),
     radios: read(objects(record, "radios"), radioOf),
-    ports: read(objects(record, "ports"), portOf),
     speed: speedOf(object(record, "speed")),
     modem: modemOf(object(record, "modem")),
   };
@@ -341,11 +255,9 @@ function linkOf(record: Record): Link | undefined {
     a,
     b,
     medium,
-    source: text(record, "source"),
     channel: number(record, "channel"),
     speedMbps: number(record, "speed_mbps"),
     signalDbm: number(record, "signal_dbm"),
-    crossings: number(record, "crossings") ?? 0,
   };
 }
 
@@ -357,24 +269,10 @@ function sourceOf(record: Record): Source | undefined {
     : {
         name,
         state,
-        what: text(record, "what"),
         readAt: number(record, "read_at"),
+        since: number(record, "since"),
         reason: text(record, "reason"),
       };
-}
-
-function hourOf(value: Fields): Hour | undefined {
-  const down = number(value, "down_mbps");
-  const up = number(value, "up_mbps");
-  return down === undefined || up === undefined ? undefined : { downMbps: down, upMbps: up };
-}
-
-function carriedOf(value: Fields | undefined): Carried | undefined {
-  const down = value === undefined ? undefined : number(value, "down_bytes");
-  const up = value === undefined ? undefined : number(value, "up_bytes");
-  return value === undefined || down === undefined || up === undefined
-    ? undefined
-    : { hours: read(objects(value, "hours"), hourOf), downBytes: down, upBytes: up };
 }
 
 function internetOf(record: Record): Internet {
@@ -383,8 +281,6 @@ function internetOf(record: Record): Internet {
     downMbps: number(record, "down_mbps"),
     upMbps: number(record, "up_mbps"),
     measuredAt: number(record, "measured_at"),
-    source: text(record, "source"),
-    carried: carriedOf(object(record, "carried")),
   };
 }
 
@@ -427,9 +323,6 @@ function networkOf(watched: Watched, told: ReadonlySet<string>): Network | undef
   const devices = each(watched.device, deviceOf, "device");
   const sources = each(watched.source, sourceOf, "source");
   const [internet] = watched.internet.all();
-  const times = [...devices, ...sources].flatMap((one) =>
-    one.readAt === undefined ? [] : [one.readAt],
-  );
   return {
     devices,
     links: each(watched.link, linkOf, "link"),
@@ -440,39 +333,9 @@ function networkOf(watched: Watched, told: ReadonlySet<string>): Network | undef
     concerns: each(watched.concern, concernOf, "concern").sort(
       (one, other) => one.rank - other.rank,
     ),
-    readAt: times.length > 0 ? Math.max(...times) : undefined,
     unread,
   };
 }
 
-/**
- * What net names worth a look about the device `id`, as either end. The
- * internet's own ceiling isn't one: the page says it under The Internet, so
- * a device's count and its panel's list agree.
- */
-function worthALook(network: Network, id: string): readonly Concern[] {
-  return network.concerns.filter(
-    (concern) => concern.kind !== "ceiling" && (concern.device === id || concern.other === id),
-  );
-}
-
-export type {
-  Carried,
-  Channel,
-  Concern,
-  Device,
-  End,
-  Hour,
-  Internet,
-  Link,
-  Modem,
-  Narrowest,
-  Network,
-  Path,
-  Port,
-  Radio,
-  Source,
-  Speed,
-  Watched,
-};
-export { KINDS, networkOf, worthALook };
+export type { Channel, Concern, Device, End, Link, Network, Source, Watched };
+export { KINDS, networkOf };

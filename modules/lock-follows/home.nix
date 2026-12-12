@@ -10,8 +10,9 @@
 # with none, one opened ready stood until a hand merged it. `merge =
 # false` leaves each to a hand, `ready = false` puts a person back
 # before each lands, and closing one by hand declines only its rev.
-# Cadence's mycelium-to-lock measure bars the wait at an hour, and a
-# bump by hand waits on someone noticing.
+# A bump by hand waits on someone noticing. It follows none unless the
+# account names one: mycelium, the one it followed by default, has been
+# a folder of core since its move here and no input.
 #
 # It works in a clone of its own under the account's state folder, and
 # runs git, gh and nix as the account does, with the account's settings,
@@ -63,10 +64,11 @@ in
     inputs = lib.mkOption {
       description = ''
         The flake inputs to follow, each by its name in flake.nix. Every
-        other input is left as main locks it.
+        other input is left as main locks it. With none named, as by
+        default, nothing runs.
       '';
       type = lib.types.listOf lib.types.str;
-      default = [ "mycelium" ];
+      default = [ ];
     };
     branchPrefix = lib.mkOption {
       description = ''
@@ -123,15 +125,10 @@ in
     };
   };
 
-  config = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
-    # With none named, every run would only be asked wrongly.
-    assertions = [
-      {
-        assertion = cfg.inputs != [ ];
-        message = "jitsusama.lock-follows.inputs names no input, so every run of lock-follows would be asked wrongly. Name at least one, or don't import lock-follows.";
-      }
-    ];
-
+  # With none named, every run would only be asked wrongly, so none is
+  # made: an account that followed mycelium alone by default keeps
+  # building across its move into core and follows nothing after it.
+  config = lib.mkIf (pkgs.stdenv.hostPlatform.isLinux && cfg.inputs != [ ]) {
     home.packages = [ program ];
 
     systemd.user.services.lock-follows = {
