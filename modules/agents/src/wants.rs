@@ -1979,11 +1979,38 @@ mod tests {
             (said, long),
             (
                 [line("\"SKIFF question-1\""), None, None],
-                line(&format!("{:?} cut from 1000 characters", "L".repeat(48)))
+                line(&format!("{:?} cut from 1000 characters", "L".repeat(96)))
             ),
             "what the journal is told of a want put off with a sum that is no sum, one \
              with a sum and one with none said, and of one under a name of a thousand \
              letters with a sum that is no sum"
+        );
+    }
+
+    /// A name is cut past the longest the daemon makes itself, between
+    /// characters, and counted in characters. Cut at forty-eight, an
+    /// ask that offers answers lost the mark that tells one raising
+    /// from the next, its name being forty-nine and more, so two left
+    /// out read as the same name twice; and every long name a case
+    /// read was of one-byte letters, so a cut or a count made by bytes
+    /// passed them all, the first of which stops the daemon at each
+    /// start on a name of longer letters (a council, 2026-12-12). The
+    /// cut is made before the escape, so no escape is cut in two.
+    #[test]
+    fn a_name_is_cut_between_characters_past_the_longest_the_daemon_makes() {
+        let longest = "ABCDEFGHIJKL approval@2026-12-12T01:26:11.000Z asks:0123456789abcdef";
+        let whole = "é".repeat(96);
+        let past = format!("\n{whole}");
+        assert_eq!(
+            [named(longest), named(&whole), named(&past)],
+            [
+                format!("\"{longest}\""),
+                format!("\"{whole}\""),
+                format!("\"\\n{}\" cut from 97 characters", "é".repeat(95))
+            ],
+            "how a line says a name: the longest the daemon makes, an address of twelve \
+             letters with an id and an asks mark; one of ninety-six two-byte letters; \
+             and one of ninety-seven characters, its first a line's end"
         );
     }
 
@@ -1994,9 +2021,11 @@ mod tests {
     /// however many were left out, the file being one anyone may
     /// write, each name as Rust escapes it and cut where it is long: a
     /// name said whole was a line as long as its writer chose, at every
-    /// start. One whose hour is over by its own time is not said, since
+    /// start. One whose hour is over by its own time is not named, since
     /// read whole it would ask again all the same (a later council,
-    /// that day).
+    /// that day), and is counted after the names, so the line accounts
+    /// for every entry the file holds and the reading left out (a third
+    /// council, that day).
     #[test]
     fn what_a_reading_leaves_out_is_said_in_one_line() {
         let path = std::env::temp_dir()
@@ -2005,7 +2034,7 @@ mod tests {
         fs::create_dir_all(path.parent().expect("its folder")).expect("made");
         let until = u64::try_from(PUT_OFF_FOR_MS).unwrap_or(0);
         let long: Value = [("L".repeat(1_000), json!("soon"))].into_iter().collect();
-        let over = json!({"A q": {"until": 5, "sum": "its words"}, "B q": {"until": 5},
+        let over = json!({"A q": {"until": 4, "sum": "its words"}, "B q": {"until": 5},
             "C q": {"until": 6, "sum": "its words"}});
         let reads = [
             (
@@ -2024,13 +2053,13 @@ mod tests {
             let (read, said) = PutOff::read_noting(&path, now_ms);
             (read.0.len(), said)
         });
-        let mut unread = ["{", ""].map(|text| {
+        let mut unread = Vec::from(["{", ""].map(|text| {
             fs::write(&path, text).expect("written");
             PutOff::read_noting(&path, 0)
-        });
+        }));
         fs::remove_file(&path).expect("taken away");
         fs::create_dir_all(&path).expect("a folder in the file's place");
-        unread[1] = PutOff::read_noting(&path, 0);
+        unread.push(PutOff::read_noting(&path, 0));
         let _ = fs::remove_dir_all(path.parent().expect("its folder"));
         let gone = PutOff::read_noting(&path, 0);
         let file = path.display();
@@ -2042,7 +2071,8 @@ mod tests {
             )]
         };
         let cant = format!("agents: can't read the wants put off, {file}, so none is held: ");
-        let cut = format!("{:?} cut from 1000 characters", "L".repeat(48));
+        let cut = format!("{:?} cut from 1000 characters", "L".repeat(96));
+        let spent = "\"C q\", beside 2 whose hour was already over";
         assert_eq!(
             (&reads[..], gone),
             (
@@ -2054,7 +2084,7 @@ mod tests {
                     (1, left("1", "\"B q\"")),
                     (1, Vec::new()),
                     (0, left("1", &cut)),
-                    (0, left("1", "\"C q\"")),
+                    (0, left("1", spent)),
                     (0, vec![format!("{cant}it holds no table of names")])
                 ][..],
                 (PutOff::default(), Vec::new())
@@ -2062,9 +2092,10 @@ mod tests {
             "how many each reading kept and what it said: a file with four entries that \
              are no entry, said in one line with the first three by name, a quote, a \
              line's end and an escape in them escaped; one with one; one that is whole; \
-             one whose name is a thousand letters, cut; one with two whose hour is over \
-             and one whose is not, which alone is said; and one that is a list; and \
-             what no file reads as"
+             one whose name is a thousand letters, cut; one with one whose hour is long \
+             over, one whose hour ends as it is read and one whose is not, which alone \
+             is named, the two counted after it; and one that is a list; and what no \
+             file reads as"
         );
         let said: Vec<bool> = unread
             .iter()
@@ -2078,9 +2109,10 @@ mod tests {
             .collect();
         assert_eq!(
             said,
-            [true, true],
+            [true, true, true],
             "whether each keeps none and says so in one line with why: a file that is no \
-             JSON, and a folder where the file should be, which can't be opened: {unread:?}"
+             JSON, one of no bytes, as a write cut short leaves, and a folder where the \
+             file should be, which can't be opened: {unread:?}"
         );
     }
 
