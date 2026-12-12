@@ -7,6 +7,8 @@
 //! null too: `a_footer_past_a_bound_costs_its_cell_nothing_else` is the
 //! one that holds the key is not there at all.
 
+use std::collections::BTreeSet;
+
 use serde_json::{Value, json};
 
 use super::*;
@@ -151,6 +153,59 @@ fn a_rank_is_a_whole_number_from_0_to_255() {
     for rank in other.into_iter().chain([Value::Null]) {
         assert_eq!(said_of(&ranked(rank.clone())), Value::Null, "ranked {rank}");
     }
+}
+
+#[test]
+fn a_part_says_how_much_it_wants_the_person_or_nothing_of_it() {
+    let toned = |tone: Value| json!({"text": "verify 3", "rank": 100, "tone": tone});
+    for tone in ["warning", "alert"] {
+        let footer = json!({
+            "drawn": false,
+            "left": [part("opus", 110)],
+            "right": [toned(json!(tone)), part("main", 80)],
+        });
+        assert_eq!(
+            said_of(&footer),
+            footer,
+            "a part that says {tone}, among parts that say none"
+        );
+    }
+    // A part that says none is written out as it always was, with no
+    // `tone` key at all, beside one that says it as much as alone.
+    let mixed = said_of(&with_left(&[part("opus", 110), toned(json!("alert"))]));
+    let quiet = mixed["left"][0].as_object().expect("a part");
+    let keys: BTreeSet<&str> = quiet.keys().map(String::as_str).collect();
+    assert_eq!(
+        keys,
+        BTreeSet::from(["rank", "text"]),
+        "the keys a part that says no tone is written with"
+    );
+    // The two it may say are the whole of the word: one that wants
+    // nobody says no tone, and says none by leaving the key out.
+    let other = [
+        json!("quiet"),
+        json!("error"),
+        json!("Warning"),
+        json!("alert "),
+        json!(""),
+        json!(1),
+        json!(true),
+        json!(["alert"]),
+        Value::Null,
+    ];
+    for tone in other {
+        assert_eq!(
+            said_of(&with_left(&[part("opus", 110), toned(tone.clone())])),
+            Value::Null,
+            "a part whose tone is {tone}"
+        );
+    }
+    let beside = json!({"text": "verify 3", "rank": 100, "tone": "alert", "ink": "red"});
+    assert_eq!(
+        said_of(&with_left(&[beside])),
+        Value::Null,
+        "a key beside a toned part's three"
+    );
 }
 
 #[test]
