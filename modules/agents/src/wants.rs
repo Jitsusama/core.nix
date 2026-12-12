@@ -404,8 +404,15 @@ fn entry(kept: &Value, now_ms: u128) -> Option<(u128, String)> {
     Some((until, sum.to_owned()))
 }
 
-/// How many characters of a name from the put-off file a line says.
-const NAME_AT_MOST: usize = 48;
+/// How many characters of a name from the put-off file a line takes,
+/// each then said as Rust escapes it, ten letters for one at the most.
+/// Past the longest ordinary name the daemon makes (`known`): an
+/// address of twelve letters, an id of thirty-three and an `asks:`
+/// mark of twenty-one, sixty-eight with their spaces. At forty-eight
+/// the daemon's own names were cut, and in the mark that tells one
+/// raising from the next (a council, 2026-12-12). A name made from a
+/// want's own line may still pass it, and is cut before its mark.
+const NAME_AT_MOST: usize = 96;
 
 /// A name from the put-off file as a journal line says it: as Rust
 /// escapes it, since the file is one anyone under his user may write
@@ -437,12 +444,18 @@ fn over(kept: &Value, now_ms: u128) -> bool {
 
 /// The journal's one line for the entries named `names` that a reading
 /// of `path` left out, none where it left none. It names three at
-/// most, each as `named` says it.
-fn left_out(path: &Path, names: &[&str]) -> Option<String> {
+/// most, each as `named` says it, and counts after them the `spent`
+/// it left out whose hour was already over (`over`): unsaid, the line
+/// read as the whole account and counted one where the file held
+/// three that are no entry (a council, 2026-12-12). Those alone are
+/// no news and make no line.
+fn left_out(path: &Path, names: &[&str], spent: usize) -> Option<String> {
     let first: Vec<String> = names.iter().take(3).map(|name| named(name)).collect();
-    let more = match names.len().saturating_sub(first.len()) {
-        0 => String::new(),
-        more => format!(" and {more} more"),
+    let more = match (names.len().saturating_sub(first.len()), spent) {
+        (0, 0) => String::new(),
+        (0, spent) => format!(", beside {spent} whose hour was already over"),
+        (more, 0) => format!(" and {more} more"),
+        (more, spent) => format!(" and {more} more, beside {spent} whose hour was already over"),
     };
     (!names.is_empty()).then(|| {
         format!(
@@ -491,7 +504,11 @@ impl PutOff {
     /// file, as on a first start. Said nowhere, a want he put off that
     /// stood again after a switch explained itself to nobody (a
     /// council, 2026-12-12). An entry left out whose own time is over
-    /// is not among those said (`over`).
+    /// is not among those named (`over`), only counted after them. The
+    /// attribute stops a call whose whole answer is dropped and no
+    /// more: what keeps the daemon's start from the silent reader is
+    /// `read` being the cases' alone, and a start that takes these
+    /// lines and says none is stopped by nothing, no case running it.
     #[must_use = "its lines are the journal's"]
     pub fn read_noting(path: &Path, now_ms: u128) -> (Self, Vec<String>) {
         let by = match tabled(path) {
@@ -503,18 +520,21 @@ impl PutOff {
                 return (Self::default(), vec![format!("agents: {cant}: {why}")]);
             }
         };
-        let mut left = Vec::new();
+        let (mut left, mut spent) = (Vec::new(), 0);
         let kept = by
             .iter()
             .filter_map(|(known, kept)| {
                 let entry = entry(kept, now_ms);
-                if entry.is_none() && !over(kept, now_ms) {
-                    left.push(known.as_str());
+                match (entry.is_none(), over(kept, now_ms)) {
+                    (true, false) => left.push(known.as_str()),
+                    (true, true) => spent += 1,
+                    (false, _) => {}
                 }
                 Some((known.clone(), entry?))
             })
             .collect();
-        (Self(kept), left_out(path, &left).into_iter().collect())
+        let said = left_out(path, &left, spent).into_iter().collect();
+        (Self(kept), said)
     }
 
     /// Writes what's put off to `path` whole, renamed into place: each
@@ -549,7 +569,10 @@ impl PutOff {
     /// want holds every ask under that name, the reading `entry`
     /// refuses for the same sum, and taken in silence the day a sum is
     /// shaped otherwise than `is_sum` takes, every Not Now would quiet
-    /// a name with nothing to show it (a council, 2026-12-12).
+    /// a name with nothing to show it (a council, 2026-12-12). Its line
+    /// must be used, so the press can't stop saying it with the build
+    /// still passing; no case reads what the press prints.
+    #[must_use = "its line is the journal's"]
     pub fn put(&mut self, known: &str, sum: &str, now_ms: u128) -> Option<String> {
         self.0.retain(|_, (until, _)| *until > now_ms);
         // A sum that is no sum as one is written is kept as none: kept
@@ -1529,7 +1552,7 @@ mod tests {
             "what else it asks him isn't served beside its first, each as its first is, \
              in the order its presence lists them, and nothing that isn't his to answer"
         );
-        put_off.put(
+        let _ = put_off.put(
             "SKIFF approval@2026-12-12T01:26:11.000Z raised:7",
             "",
             1_000,
@@ -1621,7 +1644,7 @@ mod tests {
             "who a want that offers no answers is, reworded or not: its id alone"
         );
         let mut put_off = PutOff::default();
-        put_off.put(&who(&look), "", 1_000);
+        let _ = put_off.put(&who(&look), "", 1_000);
         let said = |want: &Value, put_off: &PutOff| {
             let wants = served_at(&[asking("SKIFF", "running", want)], put_off, 2_000);
             (wants[0]["putOff"].clone(), wants[0]["rings"].clone())
@@ -1631,7 +1654,7 @@ mod tests {
             [(json!(true), json!(false)), (json!(false), json!(true))],
             "whether the ask he put off and the one raised over it say so and ring"
         );
-        put_off.put(&who(&call), "", 1_000);
+        let _ = put_off.put(&who(&call), "", 1_000);
         assert_eq!(
             [said(&call, &put_off), said(&again, &put_off)],
             [(json!(true), json!(false)), (json!(false), json!(true))],
@@ -1810,7 +1833,7 @@ mod tests {
             asking("SKIFF", "running", &json!({"kind": "question"})),
         ];
         let mut put_off = PutOff::default();
-        put_off.put("KQL3KB approval 2026-11-16T08:32:01.765Z", "", 1_000);
+        let _ = put_off.put("KQL3KB approval 2026-11-16T08:32:01.765Z", "", 1_000);
         let said = |now_ms| -> Vec<(Value, Value)> {
             served_at(&sessions, &put_off, now_ms)
                 .iter()
@@ -1875,7 +1898,7 @@ mod tests {
             )
         };
         let mut put_off = PutOff::default();
-        put_off.put(known, sum, 1_000);
+        let _ = put_off.put(known, sum, 1_000);
         assert_eq!(
             ["Which tide?", "Which boat?", ""].map(|words| said(&question(words), &put_off)),
             [
@@ -1888,7 +1911,7 @@ mod tests {
              and one there that says nothing"
         );
         let mut unsummed = PutOff::default();
-        unsummed.put(known, "", 1_000);
+        let _ = unsummed.put(known, "", 1_000);
         assert_eq!(
             said(&question("Which boat?"), &unsummed),
             (true, true, false, true),
@@ -1897,7 +1920,7 @@ mod tests {
         let path = std::env::temp_dir()
             .join(format!("agents-put-off-summed-{}", std::process::id()))
             .join(PUT_OFF_FILE);
-        put_off.put("BUOY approval-1", "", 1_000);
+        let _ = put_off.put("BUOY approval-1", "", 1_000);
         put_off.write(&path).expect("kept");
         let until = u64::try_from(1_000 + PUT_OFF_FOR_MS).unwrap_or(0);
         assert_eq!(
@@ -2128,8 +2151,8 @@ mod tests {
     fn an_ask_is_summed_only_under_a_name_kept_with_a_sum() {
         let sum = "00000000000000a1";
         let mut put_off = PutOff::default();
-        put_off.put("SKIFF question-1", sum, 1_000);
-        put_off.put("BUOY approval-1", "", 1_000);
+        let _ = put_off.put("SKIFF question-1", sum, 1_000);
+        let _ = put_off.put("BUOY approval-1", "", 1_000);
         let summed = std::cell::Cell::new(0);
         let held = |known: &str, now_ms: u128| {
             let before = summed.get();
@@ -2177,9 +2200,9 @@ mod tests {
             (holds, summed.get())
         };
         let mut other = PutOff::default();
-        other.put("BUOY approval-1", sum, 1_000);
+        let _ = other.put("BUOY approval-1", sum, 1_000);
         let mut kept = PutOff::default();
-        kept.put(known, sum, 1_000);
+        let _ = kept.put(known, sum, 1_000);
         assert_eq!(
             [&PutOff::default(), &other, &kept].map(asked),
             [(false, 0), (false, 0), (true, 1)],
@@ -2192,8 +2215,8 @@ mod tests {
     #[test]
     fn what_is_put_off_is_kept_waited_for_and_let_go_once_over() {
         let mut put_off = PutOff::default();
-        put_off.put("SKIFF question-1", "", 0);
-        put_off.put("BUOY approval-1", "", 600_000);
+        let _ = put_off.put("SKIFF question-1", "", 0);
+        let _ = put_off.put("BUOY approval-1", "", 600_000);
         assert_eq!(
             put_off.wait(PUT_OFF_FOR_MS - 10_000),
             Some(Duration::from_secs(10)),
@@ -2209,7 +2232,7 @@ mod tests {
             None,
             "and none once all are over"
         );
-        put_off.put("KELP approval-2", "", PUT_OFF_FOR_MS);
+        let _ = put_off.put("KELP approval-2", "", PUT_OFF_FOR_MS);
         assert!(
             !put_off.0.contains_key("SKIFF question-1"),
             "one whose hour is over is let go as another is put off"
@@ -3417,7 +3440,7 @@ mod tests {
             };
             let first = served(&[raised(PAYLOAD)]);
             let mut put_off = PutOff::default();
-            put_off.put(first[0]["known"].as_str().expect("who it is"), "", 1_000);
+            let _ = put_off.put(first[0]["known"].as_str().expect("who it is"), "", 1_000);
             let said = |session: &Value| {
                 let wants = served_at(std::slice::from_ref(session), &put_off, 2_000);
                 (
