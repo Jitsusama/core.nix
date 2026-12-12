@@ -252,6 +252,8 @@ addressed() {
   local bears author committer writes
   amiss=""
   bears=$(git log --no-show-signature --format='%ae%n%ce' "$1..$2" | sort -u)
+  # A head `$1` holds brings no commit, so no address to hold it to.
+  [[ -n ${bears} ]] || return 0
   if [[ ${bears} == *$'\n'* ]]; then
     amiss="the commits of ${2:0:12} bear more than one address, author's"
     amiss+=" and committer's together, and a head lands under one. \`git log"
