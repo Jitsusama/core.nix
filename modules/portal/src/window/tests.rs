@@ -182,6 +182,9 @@ fn window_on(opens: Opens, size: (u16, u16)) -> Opened {
     window.clipboard.with = None;
     let (sends, sent) = mpsc::channel();
     window.clipboard.sends = sends;
+    // Nor has its node said which machine it runs on, until a
+    // test says which.
+    window.clipboard.here = crossing::here::Here::default();
     let (lowers, lowered) = mpsc::channel();
     window.lowers = lowers;
     window.clock = || NOW;
