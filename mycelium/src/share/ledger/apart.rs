@@ -184,13 +184,14 @@ pub(super) fn joined(
 ///
 /// When a read fails, as `once` says; and when the ledger was written
 /// under every one of them, saying so: nothing is kept as read of it,
-/// and the next read of it is made as any is. Only a build that
-/// writes a ledger naming a file brings that about, five times inside
-/// five reads. Four callers take any read that fails as an answer and
-/// would then say it of a sound ledger: `node::spares` says the quest
-/// isn't shared with its asker, `node::shared_here` fails the ask it
-/// serves, and `written_by_worker` and `keeps_changed` in
-/// `share::exchange` drop what a worker said it wrote.
+/// and the next read of it is made as any is. It takes a ledger that
+/// names a file, written five times inside five reads, and no build
+/// writes such a ledger. Callers that take a read that fails as an
+/// answer would then say it of a sound ledger, among them:
+/// `node::spares` says the quest isn't shared with its asker,
+/// `node::shared_here` fails the ask it serves, and
+/// `written_by_worker` and `keeps_changed` in `share::exchange` drop
+/// what a worker said it wrote.
 pub(super) fn read_standing<T>(
     path: &Path,
     mut once: impl FnMut() -> io::Result<ControlFlow<T>>,

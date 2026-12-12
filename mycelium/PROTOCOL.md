@@ -7046,19 +7046,18 @@ shared while its ledger,
 `~/.local/state/mycelium/shared/<QUEST>.json`, says so; the ledger keeps
 each file's version, counted per machine, and its content's hash.
 Two of its parts, the journey a merge is taken against and each
-deletion forgotten, may stand in a file beside it, which a build to
-come is to write only as they change. A ledger so written names that
-file by its key `apart`, `1` or `2`, for `<QUEST>.apart1` or
-`<QUEST>.apart2`, and its two parts are wholly what the file holds;
-a ledger with no such key is whole, and no file beside it is opened.
-This build writes none: it reads a ledger so written, writes the
-ledger whole with no such key, taking no file away, and takes both
-files away once the ledger is gone at a stop or an end. Its read of a
-ledger fails, saying which, where the ledger names a file that is
-gone, can't be read, is no object of those two parts or holds any
-other key, or names any but 1 or 2: read without them it would take
-a deleted file's
-stale copy as new. A read of a ledger that names a file, finding the
+deletion forgotten, may stand in a file beside it. A ledger so
+written names that file by its key `apart`, `1` or `2`, for
+`<QUEST>.apart1` or `<QUEST>.apart2`, and its two parts are wholly
+what the file holds; a ledger with no such key is whole, and no file
+beside it is opened. This build writes none: it reads a ledger so
+written, writes the ledger whole with no such key, taking no file
+away, and takes both files away once the ledger is gone at a stop or
+an end. Its read of a ledger fails, saying which, where the ledger
+names a file that is gone, can't be read, is no object of those two
+parts or holds any other key, or names any but 1 or 2: read without
+them it would take a deleted file's stale copy as new. A read of a
+ledger that names a file, finding the
 ledger written again once that file is read, is made again, four
 times at most; written under each, it fails that read alone, saying
 so, and the next is made as any is. A stop's mark holds the ledger
