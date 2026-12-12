@@ -13306,8 +13306,9 @@ onLinux {
         # by talk has since cut to what it draws: neither is
         # there now), and `opened_on` of
         # modules/pain-points/src/hear/route.rs. `madeOf` of
-        # modules/mycelium/site/lineage.ts and `bookedOf` of
-        # modules/mycelium/forage/joins.ts read
+        # modules/mycelium/site/lineage.ts and `bookedOf` of the
+        # page of what each cell is for, as it stood then (its
+        # joins.ts, gone with the page), read
         # `started_by_from` beside it. Twenty files of core
         # outside its tests and this one say `started_by`; those
         # five were read, in those runs alone. What

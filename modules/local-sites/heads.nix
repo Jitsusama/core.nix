@@ -21,7 +21,6 @@ let
   pages = {
     Code = ../repos/site/index.html;
     Disk = ../disk-guard/site/index.html;
-    Forage = ../mycelium/forage/index.html;
     Home = import ./home-source.nix + "/index.html";
     Machines = ../system/site/index.html;
     Map = ../mycelium/site/index.html;
@@ -128,7 +127,7 @@ let
     ];
     "a derivation built from a source" = [
       pages
-      { x.src = ../mycelium/forage; }
+      { x.src = ../net/site; }
       unsourcedFault
     ];
     "a localSite built from its folder as a string" = [
@@ -160,7 +159,7 @@ let
       pages
       {
         x.localSitePages = [
-          pages.Forage
+          pages.Network
           ./nowhere/cell.html
         ];
       }

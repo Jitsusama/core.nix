@@ -64,9 +64,8 @@ What holds it together:
   with theirs: `theme.css`, which the home reads as it is written, the
   home's own `strip.css` and `home.css`, which home.py copies, and the
   pages' few HTML comments, the strip's markers among them.
-- **A live page with a reads-live test holds a budget**: today all six,
-  the system page, the map, Code, the network, forage and the disk's
-  page. The
+- **A live page with a reads-live test holds a budget**: today all five,
+  the system page, the map, Code, the network and the disk's page. The
   test runs in headless Chromium through the real
   server beside a stand-in daemon. It holds a first visit to a number of
   files, kilobytes and elements, and a second to every file answered
@@ -99,7 +98,7 @@ What holds it together:
 ## Adding a Live Page
 
 1. **Write it** two folders below `modules/`, as `modules/system/site/`
-   or `modules/mycelium/forage/`, so its imports of
+   or `modules/disk-guard/site/`, so its imports of
    `../../local-sites/kit/` resolve in the tree as they do in the build.
    It's served one folder deep, at `/<name>/` for the name it's mounted
    under, which needn't be its folder's, where the same address lands on
@@ -126,7 +125,7 @@ What holds it together:
    declared, since a watch is shared only within one feed; and its row
    under `jitsusama.local-sites.rows`, which the home lists in place of any
    row `sites.json` has at its path. Put it behind what its daemon needs
-   (forage behind a mycelium realm, Code behind repository roots), so a
+   (the map behind a mycelium realm, Code behind repository roots), so a
    machine without the daemon neither mounts nor lists it. A page whose
    daemon a machine may lack, as the network page and the disk's are
    mounted wherever the sites are imported, says it isn't live and why,
@@ -146,7 +145,7 @@ What holds it together:
    [`live-checks.nix`][live-checks], a reads-live test kept in the site's
    own `tests/`, on [`tests/live_page.py`][livepage] beside a stand-in for
    its daemon. Pass
-   it the feed's declared kinds, as the map and forage pass `NODE_KINDS`,
+   it the feed's declared kinds, as the map passes `NODE_KINDS`,
    so the server trims as it will here and a field the feed drops fails
    the test; the system page's test still writes its own and isn't the
    one to copy for this. It holds the web-design skill's page checks and
