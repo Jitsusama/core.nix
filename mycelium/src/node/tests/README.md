@@ -31,7 +31,9 @@ areas sharing one would hide one from a reader:
   what it means. Each refusal ends with the ask that works or who
   is told, and leaves a line in the node's log.
   `acted/refused.rs` holds the older node's refusal and the line
-  each refusal leaves.
+  each refusal leaves, and `acted/held_apart.rs` an act whose
+  machine declares how far apart its runs are held, refused when
+  asked sooner.
 - `run_fed.rs`: a run fed its asker's input at a node's socket. Its
   ask names the command beside how many bytes follow, and the lines
   after carry them and say they ended. More than four mebibytes go
@@ -157,6 +159,10 @@ areas sharing one would hide one from a reader:
   often its node started on it since, the sessions it held before and
   holds now, whether each came through, and the build it went back
   from; null for whatever no take of that build left a record of.
+- `nix_stood_in.rs`: stand-ins for nix beside a node's socket, for
+  the tests of what a node takes. The store they fetch into, and a
+  build of it the node runs, which says a revision, as a node's must
+  for it to take any.
 - `told_idle.rs`: what a node told of idle lanes, kept past its own
   life. A node started again over the same folder tells no cell of a
   stretch it told before, and still tells one that began since. A

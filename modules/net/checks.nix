@@ -21,16 +21,34 @@
   # round before eero has written is what that round tells otherwise
   # (src/serve.rs). Run here and not as net's package builds, by the one
   # test the package leaves unrun, so a change to the page's house alone
-  # builds this and no new net (package.nix).
+  # builds this and no new net (package.nix). The test is asked for by its
+  # whole name, so another left unrun for a reason of its own isn't run
+  # here. cargo passes where no test has that name, as once it is renamed
+  # or cut, so what the tests print is kept and read: unless that one test
+  # passed, this fails. It is read once the tests are done rather than in a
+  # postCheck, which the hook runs before what it printed is all kept.
   the-network-pages-house-is-one-net-serves =
-    (pkgs.callPackage ./package.nix { house = true; }).overrideAttrs
-      {
-        pname = "the-network-pages-house-is-one-net-serves";
-        checkFlags = [ "--ignored" ];
-        installPhase = ''
-          touch $out
-        '';
-      };
+    let
+      test = "serve::tests::the_pages_made_up_house_is_one_net_would_serve";
+    in
+    (pkgs.callPackage ./package.nix { house = true; }).overrideAttrs {
+      pname = "the-network-pages-house-is-one-net-serves";
+      checkFlags = [
+        "--ignored"
+        "--exact"
+        test
+      ];
+      checkPhase = ''
+        cargoCheckHook | tee "$NIX_BUILD_TOP/tests-ran"
+        if [ "$(grep -cxF "test ${test} ... ok" "$NIX_BUILD_TOP/tests-ran")" != 1 ]; then
+          echo "no test named ${test} passed: the house was held to nothing" >&2
+          exit 1
+        fi
+      '';
+      installPhase = ''
+        touch $out
+      '';
+    };
   # clippy finds nothing in net, its tests included.
   net-passes-clippy = passesClippy "net-passes-clippy" (pkgs.callPackage ./package.nix { });
 }

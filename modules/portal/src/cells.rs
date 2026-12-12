@@ -15,6 +15,8 @@ use terminal_kit::failure::shell_word;
 use terminal_kit::layout::one_line;
 use terminal_kit::{Exit, Failure};
 
+use crate::called::called;
+
 /// How a cell stands, in the node's own words (mycelium's PROTOCOL.md,
 /// the `cell` kind).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -425,7 +427,7 @@ pub fn found(held: &Held, asked: &str) -> Result<Cell, Failure> {
     Err(
         Failure::new(Exit::Usage, format!("{count} cells answer to {asked}"))
             .because(names.join(", "))
-            .try_this(format!("portal {}", shell_word(&first.address))),
+            .try_this(format!("{} {}", called(), shell_word(&first.address))),
     )
 }
 
@@ -695,6 +697,10 @@ pub(crate) mod tests {
                 && said.contains("portal ROOMS1"),
             "the failure doesn't name what matched: {said}"
         );
+        // The line to type names the program as it was started.
+        let other = crate::called::started_by("ostiole", || found(&some(), "rooms"));
+        let then = other.expect_err("two cells hold the word").then;
+        assert_eq!(then.as_deref(), Some("ostiole ROOMS1"), "the line to type");
     }
 
     #[test]

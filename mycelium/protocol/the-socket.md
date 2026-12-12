@@ -3661,30 +3661,48 @@ at, since its record says parked while it waits for its turn, and it
 starts by itself. A start that
 isn't placed, or doesn't start, is an error saying why. One that
 names its machine is told that machine's reasons and no other
-machine's, such as `nowhere: kestrel is out of reach`. Where each of
-them is a taint the work could tolerate, they end with the flags
-that ask again, as `: ask again with --tolerate stepping` of a
-machine that declares a taint keyed `stepping`. A taint beside any other
-reason follows it in the same words with no flag, since asked again
-with one the work is refused again. What a machine's room says a
-session there would lack is one of those other reasons, said as it
-was: no flag is told for it, since a start that tolerates the lack
-fails in its first minute, and the refusal ends
+machine's, and its refusal ends on what its asker does next. Where
+each reason is a taint the work could tolerate, it ends with the
+flags that ask again, as `: ask again with --tolerate stepping` of a
+machine that declares a taint keyed `stepping`; a taint a machine
+declares under a key that opens `lacks-` is told the same way. A
+taint beside any other reason follows it in the same words with no
+flag, since asked again with one the work is refused again. Where a
+reason is one no flag lifts, as a machine out of reach, full or
+without what the work needs, or a taint no toleration lifts, the
+refusal ends by saying so and what is taken meanwhile, as
+`nowhere: kestrel is out of reach; no flag asks past that, and work
+that names no machine goes wherever one takes it`. What a machine
+says a session there would lack is said as it was: no flag is told
+for it, since a start that tolerates the lack fails in its first
+minute, and the refusal ends
 `; what its room lacks is for whoever keeps kestrel to mend, and a
 start that names no machine goes wherever one takes it: a session
 that meets this tells its orchestrator, as a finding`. No flag is
 told either for a battery so low its machine is let sleep, or a
 disk critically full, since a session told one would land where its
-work is put to sleep or fails to write, nor for a taint whose key
-is more than letters, digits and hyphens or opens with a hyphen,
-which after the flag would read as more of the call than a key:
-each is said as it was. Where no
+work is put to sleep or fails to write; a toleration does lift
+those, so where they alone refuse the refusal says nothing of flags
+and ends `; work that names no machine goes wherever one takes it`.
+Nor is one told for a taint whose key is more than letters, digits
+and hyphens or opens with a hyphen, which after the flag would read
+as more of the call than a key: its refusal ends
+`; the key it refuses by isn't one plain word, which is for whoever
+keeps kestrel to mend, and work that names no machine goes wherever
+one takes it: a session that meets this tells its orchestrator, as a
+finding`. Where no
 machine is the one named it is told ``nowhere: the realm knows no machine "kestrel";
 `mycelium machines` lists each one it knows``. One that names no
 machine, or two, is told every machine's reasons, such as
-`nowhere: skiff lacks system macos; tern is out of reach`. Where a
-start's refusal says more after its machines' reasons, as that no
-provider offers a machine, the flags or the call still end it. A run
+`nowhere: skiff lacks system macos; tern is out of reach`, with no
+ending. A start that names its machine asks no provider what it
+offers, since no offer is of a machine by its name, so its refusal
+says nothing of providers; a machine of that name kept stopped is
+still started again, and a start told to say it may cost for that
+ends there, with nothing after of flags. One that may wait for its
+machine while it is out of reach is refused in the same reasons and
+ending after `nowhere now, though a machine out of reach would do:`.
+A run
 refused for its machines' reasons is told them the same way, and so
 is a start a machine it was sent to doesn't take. An agent's start is
 held to its own
@@ -7287,9 +7305,17 @@ its revision, its commit's time in whole seconds, as the file
 times are signed by nothing; a build from a tree with no commit to
 time says 0, which is none. One that says none, or a revision older
 than the one the build the node runs says, is refused; one as new is
-taken, whichever commit either came of. Where the node runs no build
-that says one, as an image's own mycelium from before the floor may,
-any that says one is taken. One that says a revision more than a day
+taken, whichever commit either came of. A node that can't say the
+revision it runs, since the program it is lies in no build of its
+store or its build says none, takes no build of mycelium and fetches
+none: it can't tell a take forward from one back. It refuses by its
+machine's name, saying what it runs and that a switch which names a
+build for its nodes that says its commit mends it, as does making a
+cloud machine anew from an image that holds one, and that no call of
+mycelium's does. A take of the build it runs by its link already is
+still answered. Until 12 December 2026 such a node took any build
+that said a revision, as an image's own mycelium from before the
+floor did. One that says a revision more than a day
 past the machine's own clock is refused too: once taken it would be
 the floor, and no build made before then could be taken after it.
 Then, and only of a build the floor passed, the node runs the build's
@@ -7514,7 +7540,12 @@ there names a build to go back to; it says so as `let go`, and ends
 badly, to be started as its unit's own. Once the link is gone it
 says so whatever else couldn't be removed, which it logs. Where the
 two say the same
-revision, or either says none, the link stays. A node told no build
+revision, or either says none, the link stays, and where the unit's
+own is another build than the one the link names the node says so in
+its log at each start: that it runs the build a take pointed its
+link at and not its unit's own, naming both, and which it was, that
+its unit's own says no revision, that the taken build says none, or
+the two revisions. A node told no build
 of its unit's keeps its link until a hand removes it.
 
 `taken` is `{"kind", "path", "ended", "why"?, "at"}`: `ended` is
@@ -8843,8 +8874,10 @@ A named act is a fixed command a machine declares by a name, run
 there for whoever asks the name: what a cell on one machine needs
 done on another that no account's run may do, as what only root may.
 A machine declares its acts in `acts` of `declared.json`,
-`{"<name>": {"runs": [words], "does": "a line"}}`, a name being one
-to 64 small letters, digits and dashes. The node takes them only
+`{"<name>": {"runs": [words], "does": "a line", "apart_s":
+seconds}}`, a name being one to 64 small letters, digits and dashes,
+`does` and `apart_s` each left out where the machine names none. The
+node takes them only
 from a declaration sealed as for `runs`, read again at every ask,
 and only where the first of an act's words is a whole path. It
 looks at no program they name, in the Nix store or out of it: the
@@ -8856,7 +8889,13 @@ its machine's configuration's fault, and no node looks for it:
 whoever may write there has words of theirs run as the node's own
 account, which holds more than a fenced asker's does. A
 row whose name is none, that isn't in that shape or that runs no
-words is left out, and the others stand. How an act's words reach
+words is left out, and the others stand; so is one whose `apart_s`
+is anything but a whole number from 1 to 4294967295, which is never
+read as an act held apart by nothing, and which the node's log says
+at each read, as ``the act <name> isn't read, so it's left out: its
+`apart_s` holds <what it held>, and the seconds its runs are held
+apart are a whole number from 1 to 4294967295, or the key is left
+out``, what it held cut at 64 letters. How an act's words reach
 root is theirs to hold, as the machine's configuration writes them
 and bounds them: the node knows no such road and runs the words
 exactly.
@@ -8871,7 +8910,8 @@ the link that proves that machine, and it is answered and kept as a
 run. What a node sends on is made of the name, the machine and who
 it judged asks, and of nothing else a run said beside its act. The
 declaration is the grant: whoever a run is taken from may ask any
-act a machine declares, in any fence, as often as it likes, and
+act a machine declares, in any fence, as often as it likes but for
+the seconds a machine holds an act's runs apart (below), and
 reads all the act writes. `asker` is the address of the cell
 asking, as the node asked proved its session by the kernel and pi's
 records, never by what the asking command names; where it proves
@@ -8905,6 +8945,59 @@ refused, never queued, as ``<machine> runs <name> now, asked by
 act's own name and its machine's, the asker a cell's address, `the
 person`, or `an agent no session was proved for`. Nothing asks an act
 again, here or on the way: an act refused or failed ran at most once.
+
+An act whose row says `apart_s` has its runs held that many seconds
+apart on its machine, for a command that costs something each time
+it runs, as one that ends a program so the system starts it anew:
+asked inside its seconds by twenty cells that each meet the same
+fault, it runs once. Each of the twenty is told the same second, and
+an ask at that second runs, so a refusal counted from a run says that
+the run may have mended what the ask was for, to look again first and
+to ask only where the fault still stands: told the second alone,
+cells that obeyed it would run the act once every `apart_s` for as
+long as they did.
+The seconds are counted from the end of the last run of that act the
+node began, however it ended. A run whose program didn't start
+counts as ended, since that is what paces an act that can't start. A
+run ends, for the node, when the command it ran for the act ended or
+when its asker let go of it, which stops that command: what the
+command started as another account, as root where it reaches it, runs
+on unwaited for, so the seconds can be up sooner after that has ended.
+A node keeps none of this on disk, so one started again counts
+each such act as ended at its own start, since it can't know how
+lately the node before it ran one; a run still going when its node
+stopped is unknown to the node after it. Each node keeps its own, so
+on a machine that joins two realms, which runs a node for each, an act
+is held apart, and to one at a time, by each node for what that node
+began. All of it is whole seconds of the
+machine's clock, a time kept being the first whole second not before
+it; a time kept that the clock hasn't reached, as after the clock was
+set back, is taken as the clock's own, so no act is held longer than
+its seconds from any ask. An ask made sooner is refused, never
+queued, and an ask at the second its refusal says runs. Where the
+node ran one, as ``<machine> runs <name> no sooner than <seconds> s
+after its last run there ended, which was at <HH:MM:SS>Z: nothing is
+queued, and that run may have mended what this ask was for, so look
+again first and, where it still stands, ask it again at <HH:MM:SS>Z,
+as `mycelium act <name> --on <machine>` ``; where it has run none
+since it started, as ``<machine> runs <name> no sooner than <seconds>
+s after its last run there ended, and its node, which has run none
+since it started at <HH:MM:SS>Z, counts from that start: nothing is
+queued, so ask it again at <HH:MM:SS>Z, as `mycelium act <name> --on
+<machine>` ``.
+Each time is UTC, and one in another day than the ask's says it, as
+`00:59:30Z on 13 Dec`, and one in another year its year too, as
+`00:59:30Z on 1 Jan 2027`. A second ask while one of its name runs can be
+told no second, since that one hasn't ended: it is told that the run
+going may mend what it met, and that it waits past that end, as
+``<machine> runs <name> now, asked by <asker>: nothing is queued, and
+that run may mend what this ask is for, so look again once it ends;
+where it still stands it runs no sooner than <seconds> s after that
+end, and an ask before then is told the second, as `mycelium act
+<name> --on <machine>` ``. The
+seconds are the machine's to declare and the
+node's to keep: a node from before `apart_s` reads past the word and
+holds nothing apart.
 
 It is refused, with nothing run, and each refusal ends with the ask
 that works from where its asker stands or, where no ask does, says

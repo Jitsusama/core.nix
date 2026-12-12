@@ -83,9 +83,10 @@ function wholeOf(concerns: readonly { readonly says: string }[]): string {
 
 /**
  * A storey's row: how many devices, that it's the router, what's worth a look, and what it
- * carries, said as now while the page is `live`.
+ * carries, said as now while the page is `live`, which each caller says: none says now by
+ * leaving it out.
  */
-function storeySaid(storey: Storey, network: Network, house: House, live = true): Said {
+function storeySaid(storey: Storey, network: Network, house: House, live: boolean): Said {
   const { point, devices } = storey;
   const concerns = onStorey(network, house, point.id);
   const lost = point.path === undefined ? "no way out known" : "";
@@ -132,9 +133,10 @@ const UNCOUNTED = "not counted";
  * The line in's row: the provider, that the modem isn't answering, what is worth a look on
  * the line, and what the house carries. On most of its reads eero counts no device's speed,
  * and every row then says no figure; that it wasn't counted is said here alone, once, on the
- * row that says the house's. What it carries is said as now while the page is `live`.
+ * row that says the house's. What it carries is said as now while the page is `live`, which
+ * each caller says.
  */
-function lineSaid(network: Network, house: House, live = true): LineSaid {
+function lineSaid(network: Network, house: House, live: boolean): LineSaid {
   const concerns = onLine(network, house);
   const { down, up } = flowing(network);
   const both = down === undefined && up === undefined ? undefined : (down ?? 0) + (up ?? 0);

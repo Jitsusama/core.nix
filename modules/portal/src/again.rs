@@ -42,6 +42,7 @@ use terminal_kit::failure::shell_word;
 use terminal_kit::flags::{Colour, Shared};
 use terminal_kit::{Exit, Failure};
 
+use crate::called::called;
 use crate::newer;
 use crate::node::Named;
 
@@ -184,9 +185,10 @@ pub fn start(
     began: Began,
 ) -> Failure {
     let refused = |why: String| {
-        Failure::new(Exit::Failed, "portal couldn't be started again")
+        let name = called();
+        Failure::new(Exit::Failed, format!("{name} couldn't be started again"))
             .because(why)
-            .try_this(format!("portal {}", shell_word(address)))
+            .try_this(format!("{name} {}", shell_word(address)))
     };
     let Some(program) = program else {
         return refused("nothing says where its program is".to_owned());
@@ -349,5 +351,20 @@ mod tests {
             unknown.why.as_deref(),
             Some("nothing says where its program is")
         );
+    }
+
+    #[test]
+    fn one_that_can_t_be_started_again_is_said_by_the_name_it_was_started_by() {
+        let said = |name| {
+            let refused =
+                crate::called::started_by(name, || start(None, Vec::new(), "GATE01", Began::Asked));
+            (refused.what, refused.then.unwrap_or_default())
+        };
+        let (what, then) = said("ostiole");
+        assert_eq!(what, "ostiole couldn't be started again", "what failed");
+        assert_eq!(then, "ostiole GATE01", "the line to type");
+        let (what, then) = said("portal");
+        assert_eq!(what, "portal couldn't be started again", "what failed");
+        assert_eq!(then, "portal GATE01", "the line to type");
     }
 }

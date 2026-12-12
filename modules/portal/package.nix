@@ -1,6 +1,7 @@
 # portal, built from this directory's crate, and portal-record beside
 # it, which the window runs to write a session's record as a page and
-# finds by being beside it. Its tests run as it builds:
+# finds by being beside it. It is installed as ostiole too, a link to
+# the one program. Its tests run as it builds:
 # the command itself on a pseudo-terminal, against a node standing in and
 # a cell that is a shell. It follows the node's cells through the serving
 # side every daemon shares (../daemon-serve) and takes its shape from the
@@ -66,6 +67,11 @@ rustPlatform.buildRustPackage {
   # reads a Mac's pseudo-terminal otherwise can't stop an account's
   # switch there; said as unfinished until a Mac has run them.
   doCheck = stdenv.hostPlatform.isLinux;
+  # Its other name, the one program: started by it, it says that name
+  # wherever it spells a line to type (src/called.rs).
+  postInstall = ''
+    ln -s portal $out/bin/ostiole
+  '';
   meta = {
     description = "Opens one cell of the mycelium in the terminal it's typed in";
     license = lib.licenses.mit;

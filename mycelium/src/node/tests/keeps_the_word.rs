@@ -215,9 +215,9 @@ async fn the_arrival_of_a_carry_nobody_attends_is_asked_of_no_machine_that_hasnt
         ..crate::carry::arriving("QEST-20261107-HARBOR", "skiff", "tern", &one, None)
     };
     let whole = format!(
-        "nowhere: tern hasn't said its node keeps a start as one nobody attends; and no \
-         provider offers a machine. Only the word that nobody attends it kept this start from \
-         tern: tern hasn't said {MENDS}"
+        "nowhere: tern hasn't said its node keeps a start as one nobody attends; no flag \
+         asks past that, and work that names no machine goes wherever one takes it. Only the \
+         word that nobody attends it kept this start from tern: tern hasn't said {MENDS}"
     );
     assert_eq!(
         refused_for_the_word(arrival, &[], &[]).await,

@@ -39,7 +39,9 @@ eero's daemon has written its record tells otherwise, as the first after
 a login can be: the keys gone, eero's devices, every link and the
 internet, and the records told another way, eero's source with the
 daemon's own reason. `house.ts` and the live test make that minute's
-house from it. One of net's own tests holds all of it to the daemon
+house from it, `house.ts` refusing a record told under a key the house
+holds none of, which it would leave out and the live test tell. One of
+net's own tests holds all of it to the daemon
 (`serve.rs`), with what each source always tells of a device: a role's
 own block with its role, and eero as each Wi-Fi point's maker. What a
 source keeps whole under `detail` isn't held: the house tells it of the

@@ -11,8 +11,9 @@
 // where a record changed what it says, and its ages are told again in place.
 // Where the reader is and what they have open are the kit's walk's
 // (walk.ts there), as on every page drawn as one outline; what is here
-// beside it is what only this page knows: its drawing, its address and its
-// find.
+// beside it is what only this page knows: its drawing and its find. Where
+// its address lands, and what waits for a house not yet told, are
+// arrival.ts's.
 
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
 import { type Actions, listen } from "../../local-sites/kit/keys.ts";
@@ -22,17 +23,17 @@ import { tell } from "../../local-sites/kit/status.ts";
 import { closing, pressable } from "../../local-sites/kit/steps.ts";
 import { themeSwitch } from "../../local-sites/kit/theme.ts";
 import { minus, Walk } from "../../local-sites/kit/walk.ts";
+import { Arrival } from "./arrival.ts";
 import { followMycelium } from "./beside.ts";
-import { outline } from "./draw.ts";
+import { placed } from "./draw.ts";
 import { Hearing, heeding } from "./hearing.ts";
 import { type KINDS, type Network, networkOf, type Watched } from "./model.ts";
 import { type Mycelium, myceliumOf } from "./mycelium.ts";
 import { deviceOf, foundIn, idOf } from "./outline.ts";
-import { acted, agesAgain, element, oneStop, pointed, pressed, write } from "./page.ts";
-import { emptyOf, footOf, saidInside, Standings } from "./standing.ts";
+import { agesAgain, element, oneStop, pointed, pressed, write } from "./page.ts";
+import { finding, footOf, saidInside, Standings } from "./standing.ts";
 import { type House, houseOf } from "./storeys.ts";
-import { addressed, following, landingOn, opening } from "./where.ts";
-import { escaped } from "./words.ts";
+import { following, opening } from "./where.ts";
 
 const tree = element("#outline", HTMLDivElement);
 const asof = element("#asof", HTMLSpanElement);
@@ -54,13 +55,28 @@ let network: Network | undefined;
 let house: House | undefined;
 let mycelium: Mycelium = myceliumOf([], []);
 let query = "";
-// What the last landing from an address had to say, at the foot, until the reader moves.
-let landingNote = "";
 // The row the reader is on and the rows opened in place are the walk's, the kit's, as every
 // outline's are, and it asks the page only what the page alone knows: how its rows are
 // written, whether rows still there may be drawn no more, and what the address says of what
 // is open.
-const walk = new Walk(tree, { draw: drawRows, hides, follows });
+const walk = new Walk(tree, { draw: drawRows, hides, follows: () => arrival.follows() });
+// Where the address lands, what it says of what is open, and what waits while net tells no
+// house, the cursor's row and an address not yet landed on, are the arrival's (arrival.ts).
+const arrival = new Arrival({
+  walk,
+  read: lastRead,
+  leaveFind: () => {
+    if (seeking()) {
+      leaveFind();
+    }
+  },
+  say: sayWhen,
+});
+
+/** The network and its house as last read, or neither until net has told every kind. */
+function lastRead(): { readonly network: Network; readonly house: House } | undefined {
+  return network === undefined || house === undefined ? undefined : { network, house };
+}
 
 /** Whether a name is being found: the find holds more than spaces, so the outline is its. */
 function seeking(): boolean {
@@ -74,26 +90,22 @@ function seeking(): boolean {
  */
 function sayWhen(): void {
   const stands = standings.worst();
-  const inside =
-    network === undefined || house === undefined
-      ? undefined
-      : saidInside(network, house, seeking());
+  const held = lastRead();
+  // The outline says no source's reason while it is the rows a find matched, and its own
+  // while a sentence stands in its place, whatever the find holds.
+  const found = finding(stands?.state, network, query);
+  const inside = held === undefined ? undefined : saidInside(held.network, held.house, found);
   const foot = footOf(stands, network, hearing.problems(), inside);
-  const landing = stands?.state === "live" ? landingNote : "";
+  const landing = stands?.state === "live" ? arrival.says : "";
   tell(asof, [foot, landing].filter(Boolean).join(" "), stands?.state ?? "connecting");
 }
 
 /** The outline as it stands, or the sentence that stands in its place while it draws no row. */
 function drawn(): string {
-  const stands = standings.worst()?.state;
-  const empty = emptyOf(stands, network);
-  if (network === undefined || house === undefined || empty !== "") {
-    return empty === "" ? "" : `<p class="empty">${escaped(empty)}</p>`;
-  }
-  const now = Date.now() / MILLISECONDS;
-  // Nothing is said as now that wasn't read now: not while net is away or the server gone.
-  const live = stands === "live";
-  return outline({ network, house, mycelium, now, live }, { path: walk.path, query });
+  const held = lastRead();
+  const reading =
+    held === undefined ? undefined : { ...held, mycelium, now: Date.now() / MILLISECONDS };
+  return placed(standings.worst()?.state, reading, { path: walk.path, query });
 }
 
 /**
@@ -112,11 +124,6 @@ function drawRows(): boolean {
   return true;
 }
 
-/** Whether the mesh has told the house: a storey, which only a Wi-Fi point of eero's makes. */
-function housed(): boolean {
-  return house !== undefined && house.storeys.length > 0;
-}
-
 /**
  * Whether a row drawn no more may still be there: a name being found hides rows of the
  * house, so nothing shuts for one; nor does it until the mesh has told the house, as when
@@ -125,21 +132,7 @@ function housed(): boolean {
  * and the switch alone. What was open is open again once the house is told.
  */
 function hides(): boolean {
-  return seeking() || !housed();
-}
-
-// The row the reader put the cursor on, kept while no house is told and the walk has no such
-// row to stand on: it goes back there with the house, unless they pressed a key meanwhile.
-let waits: string | null = null;
-
-/** Keeps the cursor's row while no house is told, and puts the cursor back on it after. */
-function keepCursor(): void {
-  if (!housed()) {
-    waits ??= walk.put ? walk.cursor : null;
-  } else if (waits !== null) {
-    walk.putOn(waits);
-    waits = null;
-  }
+  return seeking() || !arrival.housed;
 }
 
 let drawing = 0;
@@ -155,9 +148,9 @@ function draw(): void {
     walk.path = following(was, house);
   }
   const carried = walk.path !== was && walk.cursor === was.at(-1);
-  keepCursor();
+  arrival.keepCursor();
   walk.redraw({ arriving: false, scroll: carried });
-  land();
+  arrival.land();
 }
 
 /** Draws once in the next frame, however many watches moved before it. */
@@ -166,90 +159,6 @@ function drawSoon(): void {
     drawing = requestAnimationFrame(draw);
   }
 }
-
-// ---- Where the address lands, and where it follows what's open. ----
-
-// The address last landed on, whether or not it named a device that was there: each is
-// tried once, so a device that turns up later never opens under a reader who didn't ask.
-let landed = "";
-
-/** Opens the rows `opens`, the cursor on the innermost of them. */
-function openTo(opens: readonly string[] | undefined): void {
-  const named = opens?.at(-1);
-  if (opens === undefined || named === undefined) {
-    return;
-  }
-  walk.path = opens;
-  walk.putOn(named);
-  walk.redraw({ arriving: false, scroll: true });
-}
-
-/** Says `words` at the foot as what the last landing had to say, or takes them away. */
-function note(words: string): void {
-  if (words !== landingNote) {
-    landingNote = words;
-    sayWhen();
-  }
-}
-
-/**
- * Opens the device the address names: its storey, and the device inside it, a name being
- * found let go of so it is seen. An address naming a device that isn't there now says so at
- * the foot and is not tried again: net tells only the devices heard now, so a link to one
- * that is off is the ordinary case. What it said is weighed again at each drawing, and goes
- * once it isn't so, the device still not opened. Nothing is landed on while that can't be
- * known, before the mesh has told the house (where.ts).
- */
-function land(): void {
-  const lands =
-    network === undefined || house === undefined
-      ? undefined
-      : landingOn(location.hash, network, house);
-  if (lands === undefined) {
-    return;
-  }
-  if (location.hash === landed) {
-    if (landingNote !== "") {
-      note(lands.says);
-    }
-    return;
-  }
-  landed = location.hash;
-  note(lands.says);
-  if (lands.opens !== undefined) {
-    if (seeking()) {
-      leaveFind();
-    }
-    openTo(lands.opens);
-  }
-}
-
-/** Says the device that's open in the address, so a reload or a link opens it again. */
-function follows(): void {
-  if (network === undefined) {
-    return;
-  }
-  const address = addressed(walk.path, network);
-  if (location.hash !== address) {
-    history.replaceState(null, "", address === "" ? location.pathname + location.search : address);
-    landed = address;
-  }
-}
-
-// A link followed while the page is open, as the launcher's and the map's are, lands too,
-// and is the reader asking, so an address tried before is tried again.
-globalThis.addEventListener("hashchange", () => {
-  landed = "";
-  land();
-});
-
-// The reader's own key or press puts away what the last landing said: it answered where they
-// came from, not where they are going. And the row their cursor waits to go back to is theirs
-// no more.
-acted(() => {
-  waits = null;
-  note("");
-});
 
 // ---- Finding. ----
 
@@ -322,8 +231,8 @@ function goTo(id: string): void {
   const device = deviceOf(id);
   leaveFind();
   if (device !== undefined && house !== undefined) {
-    openTo(opening(device, house));
-    follows();
+    arrival.openTo(opening(device, house));
+    arrival.follows();
   }
 }
 
@@ -416,10 +325,11 @@ listen({
 });
 
 pressed(tree, press);
-// Moved onto the row the cursor only stood on, the pointer makes it the reader's own.
+// Moved onto the row the cursor only stood on, the pointer makes it the reader's own, as it
+// does the row the cursor stands on while the one it was put on waits for the house.
 pointed(tree, (id) => {
+  arrival.cursorMoved();
   if (!(walk.put && id === walk.cursor)) {
-    waits = null;
     walk.putOn(id);
     walk.mark({ arriving: true, scroll: false });
   }

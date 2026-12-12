@@ -111,12 +111,13 @@ async fn only_another_build_of_the_revision_it_runs_is_kept_from_the_room_that_p
     assert_eq!(said["ended"], "restarting");
     assert_eq!(tern.linked(), Some(same));
 
-    // A node that can't tell which build it runs holds one to no
-    // revision, passed on or not.
+    // A node that can't tell which build it runs takes none, passed
+    // on or not.
     let (mut tern, _, same) = running_beside("2000\n");
     tern.given.runs = tern.dir.path().join("elsewhere/bin/mycelium");
-    let said = passed_here(&tern.given, &mycelium_at(&same))
-        .await
-        .expect("it is taken");
-    assert_eq!(said["ended"], "restarting");
+    assert_eq!(
+        passed_here(&tern.given, &mycelium_at(&same)).await,
+        Err(floor::refused_unsaid(floor::RUNS_NO_BUILD, &same)),
+        "it is told whole why it takes none"
+    );
 }

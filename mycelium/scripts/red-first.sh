@@ -837,71 +837,71 @@ named() {
 # attribute or with its file's end inside it was never named.
 #
 # Between a test attribute and its function's line stand more
-# attributes, `/* */` comments, on a line or over many and one
-# within another, and the words a function opens with, laid on
-# lines of their own: each such line is a line of the test, and
-# the reading goes on under it. A function's line inside such a
-# comment is the comment's, and one after a comment on its own
-# line is the function's. Any other line ends the reading there,
-# and what is under it is no test of that side; a comment left
-# open ends at the next test attribute, as a string's lines may
-# open one that nothing shuts. Until the change
-# after the one of 11 December 2026 that cased a name one side
-# holds twice, a comment's line or such a word's ended it as
-# well: a test under one was no test of the side holding the
-# line, so a `test` commit that asked less of it, laying the line
-# or finding it there, was said to change no test that stood, and
-# it never ran on main's code.
+# attributes, `/* */` comments, on a line or over many and one within
+# another, and the words a function opens with, laid on lines of their
+# own: each such line is a line of the test, and the reading goes on
+# under it. A function's line inside such a comment is the comment's,
+# and one after a comment on its own line is the function's. Any other
+# line ends the reading there, and what is under it is no test of that
+# side; a comment left open ends at the next test attribute, as a
+# string's lines may open one that nothing shuts. Until the change after
+# the one of 11 December 2026 that cased a name one side holds twice, a
+# comment's line or such a word's ended it as well: a test under one was
+# no test of the side holding the line, so a `test` commit that asked
+# less of it, laying the line or finding it there, was said to change no
+# test that stood, and it never ran on main's code.
 #
-# Asked as `stood_by texts` it says none of that. It says each test
-# only one side of a file holds, a line each: the file, `-` where
-# BASE alone holds it there and `+` where the head alone does, its
-# name, and its lines from its test attribute to its end as one
-# word, every blank out and a comma before what closes a bracket
-# out too, since rustfmt lays a line again, and drops such a comma,
-# where the margin moves. A line that holds `//` keeps its end,
-# told as a byte no source holds: what follows a comment on its
-# line is the comment's, so a line joined onto one is a line the
-# test lost, and with every line's end out the two read alike.
-# What stands between two double quotes on
-# one line is kept as written, since a blank a string holds is the
-# test's own: the quotes are paired as they come, with no reading
-# of Rust, so a quote in a character's or a raw string's keeps the
-# wrong half of a line as written, on both sides alike; a line's
-# end or a tab kept so is told as a byte no source holds, since a
-# line of this is one test and a tab parts its fields. A string a
-# backslash carries over a line's end is kept as Rust reads it, less
-# the backslash, the line's end and the blanks the next line opens
-# with, so one set in anew as its test moves reads the same; where
-# the line holds `//` those blanks stay, behind its end's byte, and
-# a string straight after an `r` or a `#`, which may be raw and so
-# hold all three as its own, is kept as written. A file
-# whose tests are read less surely says none, and a name a side
-# holds twice there is said once, its tests' lines one after
-# another.
+# Asked as `stood_by texts` it says none of that. It says each test only
+# one side of a file holds, a line each: the file, `-` where BASE alone
+# holds it there and `+` where the head alone does, its name, and its
+# lines from its test attribute to its end as one word, every blank out
+# and a comma before what closes a bracket out too, since rustfmt lays a
+# line again, and drops such a comma, where the margin moves. A line
+# that holds `//` keeps its end, told as a byte no source holds: what
+# follows a comment on its line is the comment's, so a line joined onto
+# one is a line the test lost, and with every line's end out the two
+# read alike. What stands between two double quotes on one line is kept
+# as written, since a blank a string holds is the test's own: the quotes
+# are paired as they come, with no reading of Rust, so a quote in a
+# character's or a raw string's keeps the wrong half of a line as
+# written, on both sides alike; a line's end or a tab kept so is told as
+# a byte no source holds, since a line of this is one test and a tab
+# parts its fields. A string a backslash carries over a line's end loses
+# the blanks the next line opens with, as it does where Rust reads it,
+# so one set in anew as its test moves reads the same. It keeps the
+# backslash and the line's end, so it never reads as the string written
+# over lines with no backslash, which is read as code is, every blank
+# out. Where the carrying line holds `//` those blanks stay, behind its
+# end's byte, and a string straight after an `r` or a `#`, which may be
+# raw and so hold them as its own, is kept as written, each line's end
+# in it told twice, so it never reads as a plain string carried at the
+# same words. A raw string that holds a line's end with no backslash
+# before it is no string here and is read as code is, and in one that
+# holds a quote each piece between two quotes is read as a string of its
+# own, the first as written and each later one as a plain string is. A
+# file whose tests are read less surely says none, and a name a side
+# holds twice there is said once, its tests' lines one after another.
 #
-# The attributes that stand straight over a test attribute, with
-# nothing between them and it but empty lines and comments, `//`
-# and `/* */` alike, on a line, over lines or opened on an
-# attribute's own line, are the test's lines too, each as far as
-# its brackets run, and the `/* */` comments' lines with them:
-# `#[ignore]`, `#[should_panic]` and `#[cfg(...)]` may be laid
-# there, and a test that gains or loses one is another test
-# asked. An attribute is one all the same where a `/* */` comment
-# stands before it on its line, or shuts there with no `//` before
-# the mark, and a line that opens with one, or stands in one laid
-# over lines, is read whole and never from past a mark.
-# The first reading of them, raw lines and raw brackets, is run
-# beside this one, each run the lines since its reading last met
-# one that is no attribute's, and a test's words are kept twice,
-# once under each reading's run, each whole by itself: a test is
-# in the same words only where both keepings are, on BASE's side
-# as on the head's, so the two together let by nothing either
-# refuses. This reading's brackets are counted on its lines less
-# their comments and the strings a line holds whole, never below
-# none, and anew in each file. A file a side of which holds one of
-# the three bytes a test's words are told with is read less surely
-# and says none: written into a comment, the byte a line's end is
+# The attributes that stand straight over a test attribute, with nothing
+# between them and it but empty lines and comments, `//` and `/* */`
+# alike, on a line, over lines or opened on an attribute's own line, are
+# the test's lines too, each as far as its brackets run, and the `/* */`
+# comments' lines with them: `#[ignore]`, `#[should_panic]` and
+# `#[cfg(...)]` may be laid there, and a test that gains or loses one is
+# another test asked. An attribute is one all the same where a `/* */`
+# comment stands before it on its line, or shuts there with no `//`
+# before the mark, and a line that opens with one, or stands in one laid
+# over lines, is read whole and never from past a mark. The first
+# reading of them, raw lines and raw brackets, is run beside this one,
+# each run the lines since its reading last met one that is no
+# attribute's, and a test's words are kept twice, once under each
+# reading's run, each whole by itself: a test is in the same words only
+# where both keepings are, on BASE's side as on the head's, so the two
+# together let by nothing either refuses. This reading's brackets are
+# counted on its lines less their comments and the strings a line holds
+# whole, never below none, and anew in each file. A file a side of which
+# holds one of the three bytes a test's words are told with is read less
+# surely and says none: written into a comment, the byte a line's end is
 # kept as would stand for one.
 stood_by() {
   awk -v texts="${1:-}" '
@@ -923,7 +923,8 @@ stood_by() {
     out = ""
     while (match(words, /"([^"\\\n]|\\.)*"/)) {
       kept = substr(words, RSTART, RLENGTH)
-      if (RSTART < 2 || substr(words, RSTART - 1, 1) !~ /[r#]/) gsub(/\\\n[ \t\r]*/, "", kept)
+      if (RSTART > 1 && substr(words, RSTART - 1, 1) ~ /[r#]/) gsub(/\n/, "\n\n", kept)
+      else gsub(/\n[ \t\r]+/, "\n", kept)
       gsub(/\n/, "\034", kept)
       gsub(/\t/, "\035", kept)
       out = out bare(substr(words, 1, RSTART - 1)) kept
@@ -960,11 +961,10 @@ stood_by() {
     held[s, named[s]] = held[s, named[s]] line "\n"
     held[s "0", named[s]] = held[s "0", named[s]] line "\n"
   }
-  # A line under a test attribute less the `/* */` comments it
-  # opens or stands in, each within another counted, and less what
-  # follows a `//` outside them: what of it a function could open
-  # with. How deep a side stands in such a comment is kept in
-  # `veil` from line to line.
+  # A line under a test attribute less the `/* */` comments it opens or
+  # stands in, each within another counted, and less what follows a `//`
+  # outside them: what of it a function could open with. How deep a side
+  # stands in such a comment is kept in `veil` from line to line.
   function bared(s, line,    out) {
     out = ""
     while (line != "") {

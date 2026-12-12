@@ -62,12 +62,12 @@ function whyOf(source: Source): string {
  * eero's, under the house it last read or in the house's place where it
  * tells none, and the modem's on the line in, where one is drawn. The
  * foot only names those, so each reason is said once, where the reader
- * is looking. While a name is being found the outline is what matches
- * alone and says no source's reason, so the foot says each.
+ * is looking. While the outline is `found`, the rows a find matched and
+ * no more (`finding`), it says no source's reason, so the foot says each.
  */
-function saidInside(network: Network, house: House, seeking = false): ReadonlySet<string> {
+function saidInside(network: Network, house: House, found = false): ReadonlySet<string> {
   const inside = new Set<string>();
-  if (seeking) {
+  if (found) {
     return inside;
   }
   inside.add("eero");
@@ -219,9 +219,23 @@ function emptyOf(state: Standing["state"] | undefined, network: Network | undefi
   return unheardSaid(network) || NAMELESS;
 }
 
+/**
+ * Whether the outline is the rows a find matched: `query` holds a name, and
+ * no sentence stands in the outline's place, which is said whatever the
+ * find holds and gives its own reason.
+ */
+function finding(
+  state: Standing["state"] | undefined,
+  network: Network | undefined,
+  query: string,
+): boolean {
+  return network !== undefined && query.trim() !== "" && emptyOf(state, network) === "";
+}
+
 export type { Stale };
 export {
   emptyOf,
+  finding,
   footOf,
   NAMELESS,
   quiet,

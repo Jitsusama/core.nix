@@ -18,6 +18,13 @@
 //! Over a cell on this machine, or in a portal that can read no
 //! clipboard, the key stays the cell's, as every other key is.
 //!
+//! A cell is on another machine where its own record, as the
+//! node's watch of its cells says it, names a machine that isn't
+//! the one the node runs on (crossing/here.rs). That watch is all
+//! a window holds of the node: it holds no session's record, whose
+//! `here` said this once and was never there to read, so the key
+//! did nothing over every cell (Joel's portal, 2026-12-12).
+//!
 //! His editor's `p` in Normal goes the same road over any cell,
 //! here or on another machine: in a terminal's buffer it types the
 //! register into what runs there, and his register is the
@@ -31,16 +38,15 @@ use std::io::Write;
 use std::sync::mpsc::Sender;
 
 use crossterm::event::Event;
-use serde_json::Value;
 use terminal_kit::layout::one_line;
 
 use super::{Told, Window};
 use crate::clipboard::{self, Held, Read};
 use crate::crossing;
+use crate::crossing::here::Known;
 use crate::keys;
 use crate::modes::Does;
 use crate::reach::Reach;
-use crate::shell;
 
 /// What the row under the bar says a paste came to where it put
 /// nothing in the cell, before why.
@@ -58,6 +64,32 @@ const UNREAD: &str = "the portal reads no clipboard where it runs";
 /// What it says while a picture is on its way to a cell's machine.
 const SENDING: &str = "sending the picture";
 
+/// Why a picture goes nowhere for a cell that runs beside the
+/// portal, or whose record names no machine: pi's own paste reads
+/// the clipboard there, at the key this is said with.
+const BESIDE: &str = "the node names no other machine this cell runs on";
+
+/// Why one goes nowhere before the node has said which machine it
+/// runs on: no cell is yet told from one on another.
+const UNSAID: &str = "the node hasn't said yet which machine this one is";
+
+/// Why none ever goes where the node refuses to list its machines,
+/// as one from before it kept them does.
+const UNLISTED: &str = "the node doesn't say which machine this one is";
+
+/// Where the session of the cell shown runs, as far as the node
+/// has said.
+enum Runs {
+    /// On another machine than the node's, by its name on one line.
+    Afar(String),
+    /// On the node's own, or on none its record names.
+    Beside,
+    /// Nowhere known: the node hasn't said which machine is its own.
+    Unsaid,
+    /// Nowhere known, and the node won't say.
+    Unlisted,
+}
+
 /// How a window reads the clipboard of the desktop it runs on.
 pub(super) struct Clipboard {
     /// The program that reads it, or none where this portal runs
@@ -69,14 +101,17 @@ pub(super) struct Clipboard {
     /// Where a picture read is sent to be carried to its cell's
     /// machine, on a thread that waits on the node's runs.
     pub(super) sends: Sender<crossing::Ask>,
+    /// The machine the window's node runs on, once it has said.
+    pub(super) here: crossing::here::Here,
 }
 
 impl Clipboard {
     /// The clipboard here, read on a thread that has the window
     /// told what each read held, and a thread that carries a
     /// picture by runs asked of the node `reach` names and tells
-    /// the window where it lies as a read of its own. A window that
-    /// has closed hears nothing more.
+    /// the window where it lies as a read of its own, and that node
+    /// asked which machine it runs on. A window that has closed
+    /// hears nothing more.
     pub(super) fn telling(tell: &Sender<Told>, reach: &Reach) -> Self {
         let pasted = |tell: Sender<Told>| {
             move |read| {
@@ -88,19 +123,30 @@ impl Clipboard {
             with: clipboard::here(|name| std::env::var(name).ok()),
             asks: clipboard::reading(pasted(tell.clone())),
             sends: crossing::sending(reach.clone(), runs, pasted(tell.clone())),
+            here: crossing::here::Here::asked(reach.node.clone(), crossing::here::AGAIN),
         }
     }
 }
 
 impl<Out: Write> Window<Out> {
-    /// The machine the session of the cell shown runs on, where the
-    /// node says that is another than this one: its name on one
-    /// line, or nothing where its record names none.
-    fn runs_afar(&self) -> Option<String> {
-        let session = self.held.get(&format!("session:{}", self.cell.session))?;
-        let machine = session.get("machine").and_then(Value::as_str);
+    /// Where the session of the cell shown runs: the machine its
+    /// cell's record names, held against the node's own. The cell
+    /// shown is read from that record at each word of the node's,
+    /// so the record is its session's.
+    fn runs(&self) -> Runs {
+        let here = match self.clipboard.here.known() {
+            Known::Named(here) => here,
+            Known::Unsaid => return Runs::Unsaid,
+            Known::Unlisted => return Runs::Unlisted,
+        };
+        let record = self.held.get(&format!("cell:{}", self.cell.address));
+        let machine = record.and_then(|cell| cell.get("machine")?.as_str());
         let machine = one_line(machine.unwrap_or_default()).trim().to_owned();
-        shell::elsewhere(session).then_some(machine)
+        if machine.is_empty() || machine == here {
+            Runs::Beside
+        } else {
+            Runs::Afar(machine)
+        }
     }
 
     /// Takes Ctrl+V from a cell on another machine, where this
@@ -114,7 +160,7 @@ impl<Out: Write> Window<Out> {
             return Some(does);
         };
         let reads = self.clipboard.with;
-        let Some(with) = reads.filter(|_| self.runs_afar().is_some()) else {
+        let Some(with) = reads.filter(|_| matches!(self.runs(), Runs::Afar(_))) else {
             return Some(Does::Send(sent));
         };
         if pressed {
@@ -160,11 +206,15 @@ impl<Out: Write> Window<Out> {
     /// Sends a picture the clipboard held on its way to the machine
     /// of the cell shown, to lie in its session's folder there.
     fn sends(&mut self, ends: &'static str, bytes: Vec<u8>) -> Result<(), String> {
-        let machine = self.runs_afar().filter(|machine| !machine.is_empty());
-        // A cell the node has since said runs here takes the key
-        // as pi's own paste the next time it is pressed.
-        let here = "the node names no other machine this cell runs on";
-        let machine = machine.ok_or_else(|| format!("{here}; {}", crossing::AGAIN))?;
+        // A cell beside the portal takes the key as pi's own paste
+        // the next time it is pressed, and so does any cell once
+        // the node has said which machine is its own.
+        let machine = match self.runs() {
+            Runs::Afar(machine) => machine,
+            Runs::Beside => return Err(format!("{BESIDE}; {}", crossing::AGAIN)),
+            Runs::Unsaid => return Err(format!("{UNSAID}; {}", crossing::AGAIN)),
+            Runs::Unlisted => return Err(format!("{UNLISTED}; {}", crossing::UNMENDED)),
+        };
         let ask = crossing::Ask {
             address: self.cell.address.clone(),
             session: self.cell.session.clone(),
