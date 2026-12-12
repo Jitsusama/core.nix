@@ -323,7 +323,8 @@ let
     mycelium-as-shipped = package;
 
     # clippy finds nothing, tests included, at the lints Cargo.toml sets,
-    # and the command's own tests pass, those in src/main.rs. The tests
+    # and the command's own tests pass, those in src/main.rs and under
+    # src/main/. The tests
     # joined it on 8 December 2026: a verb landed whose first help line
     # was four characters past what `every_command_says_one_plain_line_
     # and_an_example_that_parses` allows, its writer's run of the
