@@ -177,9 +177,13 @@ function arrive(
 
 /** A block folding away, for whoever draws the outline before it has. */
 interface Folding {
-  /** Lets the block fold on and does nothing once it has: a drawing that needs no wait came. */
+  /**
+   * Lets the block fold on and does nothing once it has: a drawing that needs no wait came,
+   * or the row holding it folds away round it. It may still be undone. Left so, the block
+   * stays folded to nothing for as long as its element lives.
+   */
   readonly forget: () => void;
-  /** Stands the block back whole and does nothing more: its row is open again. */
+  /** Stands the block back whole and does nothing more, forgotten or not: its row is open. */
   readonly undo: () => void;
 }
 
