@@ -122,12 +122,17 @@ feed speaks.
   away while it still waits on its parent keeps the parent's turns. A
   fork of this machine's whose header names as its parent a snapshot
   taken for it (`.fork-` and its own id, a file gone once the fork was
-  made) waits on nothing where the snapshot is named in the folder the
-  fork's own log lies in: the log the snapshot was taken of is read
+  made) waits on nothing where the folder the snapshot is named in is
+  a folder on this machine: the log the snapshot was taken of is read
   here, so the fork counts its own turns alone, and so does a log of it
-  brought back from another machine. One whose snapshot is named in
-  another folder was carried in, and waits; a brought fork of a session
-  only elsewhere waits too.
+  brought back from another machine. One whose snapshot is named in a
+  folder this machine doesn't have was carried in, and waits for good,
+  counted for what it copied; a brought fork of a session only
+  elsewhere waits too. Two machines that both have the folder, as one
+  person's two machines of one system do by default, can't be told
+  apart: a fork carried between them reads as made there. A fork made
+  here whose snapshot's folder was gone when its log was first read
+  reads as carried in for as long as the folder stays gone.
 - **Budgets.** pi's logs name one provider for everything a proxy
   carries, whether it spends Joel's own key or a team's token, so each
   turn's budget is worked out: the budget claiming its provider, since

@@ -11,21 +11,28 @@
 //!
 //! One parent is no session's log at all: a snapshot taken for the fork
 //! itself, named `.fork-` and the fork's own id, and gone once the fork
-//! was made of it. No log ever lands at that name. Where the snapshot is
-//! named in the folder this machine's own log of the fork lies in, the
-//! fork was made here: the snapshot was taken of a log here, which is
-//! read as any is, so what the fork copied is counted there and the fork
-//! is taken as carried. Home's history held fourteen such forks of
-//! 1 December 2026, waiting eleven days on, every turn each had copied
-//! held under another session too. A log of the same session brought
-//! back from a machine it went on at takes what this machine's own log
-//! decided, so what it copied isn't counted again. A fork whose snapshot
-//! is named in another folder was made elsewhere and carried in: the log
-//! it was taken of was never read here, so it waits as any copy does and
-//! loses nothing. Two machines that keep their sessions under one path
-//! can't be told apart this way: a fork carried from one to the other
-//! reads as made there, and what was spent before it is lost; none is
-//! known.
+//! was made of it. No log ever lands at that name. Where the folder the
+//! snapshot is named in is a folder on this machine, the fork was made
+//! here: the snapshot was taken of a log here, which is read as any is,
+//! so what the fork copied is counted there and the fork is taken as
+//! carried. Whoever makes a fork writes that folder resolved, so it is
+//! looked for as written, whatever links lie on the way to the sessions
+//! and wherever the fork's own log is filed, which is by where the fork
+//! started and not by where its source lay. Home's history held fourteen
+//! such forks of 1 December 2026, waiting eleven days on, every turn
+//! each had copied held under another session too. A log of the same
+//! session brought back from a machine it went on at takes what this
+//! machine's own log decided, so what it copied isn't counted again. A
+//! fork whose snapshot is named in a folder this machine doesn't have
+//! was made elsewhere and carried in: the log it was taken of was never
+//! read here, so it waits as any copy does and loses nothing. It waits
+//! for good, its source's log brought here or not, since a snapshot's
+//! name says nothing of the session it was taken of. Two machines that
+//! both have the folder can't be told apart this way, as one person's
+//! two machines of one system are by default: a fork carried from one
+//! to the other reads as made there, and what was spent before it is
+//! lost; none is known. A fork made here whose source's folder was since
+//! cleared away reads as carried in, and waits.
 
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -37,17 +44,17 @@ use std::path::{Path, PathBuf};
 /// in the same project folder under the same name. `counted` says whether
 /// what it copied is known to be counted already: the history holds any
 /// of the parent's turns from before the fork, or the parent is a
-/// snapshot taken for the fork on this machine (`taken_beside`).
+/// snapshot taken for the fork on this machine (`taken_here`).
 pub fn carried(header: &Value, brought: Option<&Path>, counted: bool) -> bool {
     parent(header).is_some_and(|parent| counted || here(Path::new(parent), brought).is_file())
 }
 
 /// Whether the parent a header names is a snapshot taken for the fork
-/// itself, in the folder one of `logs` lies in: a file named `.fork-` and
-/// the id the header says is its own, beside a log this machine wrote for
-/// that session. A snapshot named for another fork is a log that isn't
-/// here, and one named in another folder was taken on another machine.
-pub fn taken_beside<'a>(header: &Value, logs: impl IntoIterator<Item = &'a Path>) -> bool {
+/// itself, in a folder this machine has: a file named `.fork-` and the
+/// id the header says is its own. A snapshot named for another fork is a
+/// log that isn't here, and one named in a folder that isn't here was
+/// taken on another machine.
+pub fn taken_here(header: &Value) -> bool {
     let own = header.get("id").and_then(Value::as_str).unwrap_or("");
     let Some(snapshot) = parent(header).map(Path::new) else {
         return false;
@@ -58,8 +65,7 @@ pub fn taken_beside<'a>(header: &Value, logs: impl IntoIterator<Item = &'a Path>
             .and_then(|stem| stem.to_str())
             .and_then(|stem| stem.strip_prefix(".fork-"))
             == Some(own);
-    let folder = snapshot.parent();
-    named_for_it && folder.is_some() && logs.into_iter().any(|log| log.parent() == folder)
+    named_for_it && snapshot.parent().is_some_and(Path::is_dir)
 }
 
 /// The session a header names as its parent, by its log's name: pi names

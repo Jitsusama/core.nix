@@ -641,22 +641,18 @@ fn counted_under(
 }
 
 /// The snapshot a header names as its parent, when it was taken for the
-/// fork on this machine: beside the log itself, for one of this
-/// machine's own, or, for a brought log of a session this machine has
-/// its own log of, beside any log the history has read for that session.
-/// A brought log of a session only elsewhere names a snapshot this
-/// machine never took.
+/// fork on this machine: in a folder this machine has, for a log of this
+/// machine's own, or for a brought log of a session this machine has its
+/// own log of. A brought log of a session only elsewhere names a
+/// snapshot this machine never took, whatever folders this one has.
 fn snapshot_here(history: &History, found: &Found, header: &serde_json::Value) -> Option<String> {
-    use crate::logs::copies::taken_beside;
     let text = |key: &str| header.get(key).and_then(serde_json::Value::as_str);
-    let here = if found.brought.is_none() {
-        taken_beside(header, [found.path.as_path()])
-    } else {
-        let session = text("id").unwrap_or("");
-        history.this_machines_start(session).is_some()
-            && taken_beside(header, history.logs_of(session).iter().map(Path::new))
-    };
-    here.then(|| text("parentSession").map(str::to_owned))
+    let ours = found.brought.is_none()
+        || history
+            .this_machines_start(text("id").unwrap_or(""))
+            .is_some();
+    (ours && crate::logs::copies::taken_here(header))
+        .then(|| text("parentSession").map(str::to_owned))
         .flatten()
 }
 

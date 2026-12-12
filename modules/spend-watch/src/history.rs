@@ -1120,17 +1120,6 @@ impl History {
             .ok()
     }
 
-    /// Where each log read for a session lies, this machine's own and
-    /// brought ones alike; none where they can't be read.
-    pub fn logs_of(&self, id: &str) -> Vec<String> {
-        let Ok(mut held) = self.db.prepare("SELECT path FROM files WHERE session = ?1") else {
-            return Vec::new();
-        };
-        held.query_map([id], |row| row.get(0))
-            .map(|paths| paths.flatten().collect())
-            .unwrap_or_default()
-    }
-
     /// Forgets what a session was counted for before `until`, for a copy
     /// pi carried it into that was read whole before its parent was
     /// known: those turns are its parent's, counted under the parent.

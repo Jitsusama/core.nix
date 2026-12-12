@@ -117,6 +117,23 @@ fn a_brought_fork_of_a_snapshot_keeps_what_it_copied() {
     );
 }
 
+/// A folder no machine these cases run on has: where another machine
+/// took a snapshot.
+const ELSEWHERE: &str = "/home/elsewhere/sessions/project";
+
+/// What is held once this machine's own logs under `mine`, and after
+/// them teal's brought ones under `teal` where any are given, were each
+/// read three times over.
+fn held_once_read(history: &History, mine: &Path, teal: Option<&Path>) -> (i64, f64, i64) {
+    for _ in 0..3 {
+        scan(history, &own(mine), Reading::default()).unwrap();
+        if let Some(teal) = teal {
+            scan(history, &brought_from_teal(teal), Reading::default()).unwrap();
+        }
+    }
+    held(history)
+}
+
 // A fork carried in from another machine lies among this machine's own
 // logs, and its header still names the snapshot where that machine took
 // it. The log it was taken of was never read here, so what the fork
@@ -125,28 +142,63 @@ fn a_brought_fork_of_a_snapshot_keeps_what_it_copied() {
 fn a_fork_whose_snapshot_was_taken_elsewhere_keeps_what_it_copied() {
     let dir = tempfile::tempdir().unwrap();
     let project = dir.path().join("project");
-    let elsewhere = Path::new("/home/elsewhere/sessions/project");
-    write_fork(&project, &snapshot_for(elsewhere, "s2"), &[]);
-    let history = History::memory();
-    for _ in 0..3 {
-        scan(&history, &own(dir.path()), Reading::default()).unwrap();
-    }
+    write_fork(&project, &snapshot_for(Path::new(ELSEWHERE), "s2"), &[]);
     assert_eq!(
-        held(&history),
+        held_once_read(&History::memory(), dir.path(), None),
         (2, 1.0, 2),
-        "a fork of this machine's whose snapshot was taken in another folder than its \
-         own log's doesn't hold both its turns, a dollar in the hours and its session \
-         owed them: what it copied, counted nowhere else, was dropped"
+        "a fork of this machine's whose snapshot was taken in a folder this machine \
+         doesn't have doesn't hold both its turns, a dollar in the hours and its \
+         session owed them: what it copied, counted nowhere else, was dropped"
     );
 }
 
-/// This machine's own logs under `dir`: s1's, and s2's, a fork of a
-/// snapshot taken for it beside them. Teal's brought logs under `dir`
-/// hold a copy of that fork, its header as this machine wrote it.
-fn made_here_and_brought_back(dir: &Path) -> (PathBuf, PathBuf) {
+// A fork's log is filed by where the fork started, and its snapshot was
+// taken beside the log it was taken of, so the two may lie in different
+// folders of one machine. It was made here all the same.
+#[test]
+fn a_fork_filed_in_another_folder_than_its_snapshot_counts_what_it_copied_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = with_parent(dir.path());
+    let started = dir.path().join("started-in-another");
+    write_fork(&started, &snapshot_for(&project, "s2"), &[]);
+    assert_eq!(
+        held_once_read(&History::memory(), dir.path(), None),
+        (2, 1.0, 0),
+        "a fork made here, filed in another folder than the one its snapshot was taken \
+         in, doesn't hold 2 turns, a dollar in the hours and no session owed: it was \
+         read as carried in, and what it copied counted twice"
+    );
+}
+
+// Whoever makes a fork writes its snapshot's folder resolved, and this
+// machine may find its logs through a link, so the two paths may share
+// no letters. The folder is looked for as written, never held against
+// the path the log was found by.
+#[test]
+fn a_fork_found_through_a_link_counts_what_it_copied_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let mine = dir.path().join("mine");
+    let project = with_parent(&mine).canonicalize().unwrap();
+    write_fork(&project, &snapshot_for(&project, "s2"), &[]);
+    let linked = dir.path().join("linked");
+    std::os::unix::fs::symlink(&mine, &linked).unwrap();
+    assert_eq!(
+        held_once_read(&History::memory(), &linked, None),
+        (2, 1.0, 0),
+        "a fork made here, its logs found through a link, doesn't hold 2 turns, a dollar \
+         in the hours and no session owed: it was read as carried in, and what it \
+         copied counted twice"
+    );
+}
+
+/// This machine's own logs, in the first folder given back, and teal's
+/// brought ones, in the second, both under `dir` and each holding s2's
+/// log: a fork of a snapshot taken for it in `taken_in`, or where none
+/// is given in this machine's own project folder, which holds s1's log.
+fn fork_here_and_brought(dir: &Path, taken_in: Option<&Path>) -> (PathBuf, PathBuf) {
     let (mine, teal) = (dir.join("mine"), dir.join("teal"));
     let project = with_parent(&mine);
-    let snapshot = snapshot_for(&project, "s2");
+    let snapshot = snapshot_for(taken_in.unwrap_or(&project), "s2");
     write_fork(&project, &snapshot, &[]);
     write_fork(&teal.join("project"), &snapshot, &[]);
     (mine, teal)
@@ -159,20 +211,15 @@ fn brought_from_teal(teal: &Path) -> Vec<Found> {
 }
 
 // A fork made here may be brought back from a machine it went on at. The
-// brought log is the same session's, and this machine's own log of it
-// lies where the snapshot was taken, so what it copied is counted here
-// already and the brought log counts none of it again.
+// brought log is the same session's, which this machine has its own log
+// of, and its snapshot was taken in a folder here, so what it copied is
+// counted here already and the brought log counts none of it again.
 #[test]
 fn a_brought_log_of_a_fork_made_here_counts_what_it_copied_once() {
     let dir = tempfile::tempdir().unwrap();
-    let (mine, teal) = made_here_and_brought_back(dir.path());
-    let history = History::memory();
-    for _ in 0..3 {
-        scan(&history, &own(&mine), Reading::default()).unwrap();
-        scan(&history, &brought_from_teal(&teal), Reading::default()).unwrap();
-    }
+    let (mine, teal) = fork_here_and_brought(dir.path(), None);
     assert_eq!(
-        held(&history),
+        held_once_read(&History::memory(), &mine, Some(&teal)),
         (2, 1.0, 0),
         "a fork made here and brought back doesn't hold 2 turns, a dollar in the hours \
          and no session owed: the brought log counted what it copied again, or waits on \
@@ -185,7 +232,7 @@ fn a_brought_log_of_a_fork_made_here_counts_what_it_copied_once() {
 #[test]
 fn a_brought_log_read_before_the_fork_s_own_gives_back_what_it_copied() {
     let dir = tempfile::tempdir().unwrap();
-    let (mine, teal) = made_here_and_brought_back(dir.path());
+    let (mine, teal) = fork_here_and_brought(dir.path(), None);
     let history = History::memory();
     scan(&history, &brought_from_teal(&teal), Reading::default()).unwrap();
     assert_eq!(
@@ -193,15 +240,32 @@ fn a_brought_log_read_before_the_fork_s_own_gives_back_what_it_copied() {
         (2, 1.0, 2),
         "a brought fork read before this machine's own log of it doesn't wait, read whole"
     );
-    for _ in 0..3 {
-        scan(&history, &own(&mine), Reading::default()).unwrap();
-        scan(&history, &brought_from_teal(&teal), Reading::default()).unwrap();
-    }
     assert_eq!(
-        held(&history),
+        held_once_read(&history, &mine, Some(&teal)),
         (2, 1.0, 0),
         "a brought fork that waited doesn't hold 2 turns, a dollar in the hours and no \
          session owed once this machine's own log of it was read"
+    );
+}
+
+// A fork carried in, which this machine now has its own log of, may be
+// brought from the machine that made it too. Neither log's snapshot was
+// taken here, so both wait, and the session keeps what it copied: that
+// this machine has a log of the session doesn't make the fork its own.
+// The brought log is read first, so it is looked at again once this
+// machine has its own, which is when it would give back what it copied.
+#[test]
+fn a_brought_log_of_a_fork_carried_in_keeps_what_it_copied() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mine, teal) = fork_here_and_brought(dir.path(), Some(Path::new(ELSEWHERE)));
+    let history = History::memory();
+    scan(&history, &brought_from_teal(&teal), Reading::default()).unwrap();
+    assert_eq!(
+        held_once_read(&history, &mine, Some(&teal)),
+        (3, 1.5, 2),
+        "a fork carried in and brought too doesn't hold s1's turn and both its own, a \
+         dollar and a half in the hours and its session owed them: the brought log \
+         took what it copied for counted here"
     );
 }
 
@@ -209,11 +273,12 @@ fn a_brought_log_read_before_the_fork_s_own_gives_back_what_it_copied() {
 // whatever the parent it names is called and wherever that lies.
 #[test]
 fn a_header_without_an_id_names_no_snapshot_taken_for_it() {
+    let dir = tempfile::tempdir().unwrap();
     let header = serde_json::json!({
-        "type": "session", "parentSession": "/sessions/project/.fork-.jsonl",
+        "type": "session", "parentSession": dir.path().join(".fork-.jsonl"),
     });
     assert!(
-        !crate::logs::copies::taken_beside(&header, [Path::new("/sessions/project/2026_s2.jsonl")]),
+        !crate::logs::copies::taken_here(&header),
         "a header with no id of its own was taken as a fork of a snapshot taken for it"
     );
 }
