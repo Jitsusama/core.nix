@@ -1,5 +1,9 @@
 //! The history: everything read, kept for good in SQLite, and rebuildable
-//! from its sources, so it needs no backup: each feed is told what's kept
+//! from its sources, so it needs no backup. One thing is not kept for
+//! good: a turn older than nine weeks is let go, its hour keeping what it
+//! cost (`aged`), and where pi's logs of that time have been cleared
+//! away, the hours are the only record of that spend and no source builds
+//! them again. Each feed is told what's kept
 //! of its bill as it starts (`feed::kept_line`), so one built afresh is
 //! told it again. A shape that only grows is brought up to date where it
 //! stands, which costs no backfill; one that doesn't read is set aside and
@@ -25,6 +29,19 @@ const WAL_LIMIT: i64 = 32 * 1024 * 1024;
 /// very text so the two can't drift apart.
 const OTHERS_HOLD_SESSION: &str =
     "SELECT EXISTS (SELECT 1 FROM files WHERE session = ?1 AND path != ?2)";
+
+/// Says, in the transaction that forgets a log's turns, that they are out
+/// of the hours until the logs are read whole again, so no old turn is
+/// let go meanwhile and the floor can't rise past one of them (`aged`).
+fn owed(forget: &Connection) -> Result<(), String> {
+    forget
+        .execute(
+            "INSERT OR REPLACE INTO meta VALUES (?1, '1')",
+            [crate::aged::OWED],
+        )
+        .map(|_| ())
+        .map_err(sql)
+}
 
 /// Each hour's turns summed by what the picture splits them by, kept as
 /// they're added and forgotten. Every pass reads every hour, and summing
@@ -1042,6 +1059,7 @@ impl History {
                         )
                         .map_err(sql)?;
                 }
+                owed(&forget)?;
             }
         }
         forget
@@ -1087,6 +1105,7 @@ impl History {
                 )
                 .map_err(sql)?;
         }
+        owed(&forget)?;
         forget.commit().map_err(sql)
     }
 
@@ -1146,6 +1165,8 @@ impl History {
                     .map_err(sql)?;
             }
             Event::Turn(turn) => {
+                // A turn from before the floor is passed over by the
+                // history itself, as one held already is (`aged`).
                 self.db
                     .execute(
                         "INSERT OR IGNORE INTO turns VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9,

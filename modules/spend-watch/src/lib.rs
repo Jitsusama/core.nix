@@ -27,6 +27,7 @@
 //! the clock) is plain functions over plain data, tested without them.
 
 pub mod acts;
+pub mod aged;
 pub mod backtest;
 pub mod budgets;
 pub mod caps;

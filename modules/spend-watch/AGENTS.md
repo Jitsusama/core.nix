@@ -209,6 +209,23 @@ feed speaks.
   its network comes; then a note, or a warning when only a sign-in mends
   it. It clears on the first pass that finds it back. The history keeps
   since when each source has been as it is, so a restart doesn't reset it.
+- **Old turns.** A turn older than 63 days is let go as the watch reads
+  the logs, at most 10,000 a pass and only once a day's worth has aged,
+  so the history stops growing with the months (`src/aged.rs`). Its hour
+  keeps what it cost, and its minute's spend is kept for the backtest, so
+  no figure gets cheaper with age; only what reads a turn itself (the
+  burn, yesterday's notice, a span's unfinished hour) reads the weeks
+  kept. The history keeps the time it let go up to and itself refuses a
+  turn from before it, by a trigger, so a log read again never counts
+  one twice, by this spend-watch or one from before a system was taken
+  back; a log first met with turns that old adds nothing for them.
+  Nothing is let go in a pass that couldn't read a log, nor after a log
+  was forgotten until every log is read whole, since a forgotten log's
+  turns are out of the hours until it reads; and the days are counted
+  back from the newest turn held where the clock reads later, so a clock
+  read ahead lets nothing go. The file doesn't shrink by this: its freed
+  pages are written over, and only a `VACUUM` with the watch stopped
+  gives them back to the disk.
 - **History.** A shape that only grows is brought up to date where it
   stands, by the daemon as it starts, in minutes on a large one; a
   command reading it meanwhile is told to try again, and with no daemon
