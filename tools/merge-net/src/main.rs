@@ -303,10 +303,7 @@ fn ready(commit: &str, main: &str) -> Result<ExitCode, String> {
         return Ok(ExitCode::FAILURE);
     }
     if let Some(said) = ready::built::older_than(main) {
-        // The merge-net handed to weighs the head, and tells its own no.
-        return Ok(ready::stands::unjudged(ready::handed::on(
-            commit, main, &said,
-        )));
+        return Ok(ready::handed::on(commit, main, &said));
     }
     ready::stands::forewarn(commit);
     let on_main = |base: &str| holds(base, main);
@@ -582,11 +579,7 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
             };
             let unweighed = match ready::overlap::weighs_here(&here) {
                 Ok(built) => return Ok(ready::weighed::merges(&here, &stands, &files, built)),
-                // nix said nothing of the VM tests, so nothing was
-                // learnt of the head: its yes at GitHub is left.
-                Err(why) if why.ends_the_ask() => {
-                    return Ok(ready::stands::unjudged(ExitCode::FAILURE));
-                }
+                Err(why) if why.ends_the_ask() => return Ok(ready::stands::unlearnt()),
                 Err(why) => why.cause.name(),
             };
             ready::stale::settle(

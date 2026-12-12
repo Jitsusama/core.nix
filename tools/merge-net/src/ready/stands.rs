@@ -59,6 +59,11 @@ pub fn unjudged<T>(answer: T) -> T {
     answer
 }
 
+/// A no that learnt nothing of its head ([`unjudged`]).
+pub fn unlearnt() -> ExitCode {
+    unjudged(ExitCode::FAILURE)
+}
+
 /// Reads what GitHub holds on the head at `commit` and says a yes
 /// found there, or why none could be read, once in an ask: called
 /// before the head is weighed by the merge-net that weighs it, so
@@ -73,42 +78,6 @@ pub fn forewarn(commit: &str) {
         eprintln!("merge-net: {line}");
     }
     STOOD.set(Some(stood));
-}
-
-/// What is said after a no said of the head at `head`, where the yes
-/// GitHub held on it, as `yes` says it did, was left standing all
-/// the same as far as the ask knows, and why; a write that gave no
-/// answer in time is one GitHub may have taken. Nothing is said
-/// where none stood, where origin's main, read by `now`, `holds` the
-/// head, whose yes was true, or where `write` wrote the no over it,
-/// which the ask said it would before it weighed.
-fn left_standing(
-    head: &str,
-    yes: bool,
-    now: &dyn Fn() -> Result<String, String>,
-    holds: &dyn Fn(&str) -> bool,
-    write: &dyn Fn() -> Result<(), String>,
-) -> Option<String> {
-    if !yes {
-        return None;
-    }
-    let left = |why: &str| {
-        format!(
-            "the yes GitHub held on {} is left there as far as this ask knows, though \
-             it refused the head, since {why}; where it stands, a rule on main that asks \
-             for that status would let the merge by",
-            short(head)
-        )
-    };
-    match now() {
-        Err(why) => Some(left(&format!(
-            "origin's main couldn't be read again to tell whether it holds the head: {why}"
-        ))),
-        Ok(main) if holds(&main) => None,
-        Ok(_) => write()
-            .err()
-            .map(|why| left(&format!("the no couldn't be written: {why}"))),
-    }
 }
 
 /// How many times main is fetched where a fetch beside this one held
@@ -189,7 +158,8 @@ pub fn asked(
             let yes = STOOD.with_borrow(|stood| *stood == Some(super::stamped::Stood::Yes));
             let holds = |now: &str| git(&["merge-base", "--is-ancestor", &commit, now]).is_ok();
             let write = || super::stamped::refused(&commit, Some(main));
-            if let Some(line) = left_standing(&commit, yes, &mains_head, &holds, &write) {
+            let left = super::stamped::left_standing(&commit, yes, &mains_head, &holds, &write);
+            if let Some(line) = left {
                 say(&line);
             }
         };
@@ -291,7 +261,7 @@ fn yes_or_unread(
         tell(&format!(
             "no yes is said, as origin's main couldn't be read again: {why}"
         ));
-        unjudged(ExitCode::FAILURE)
+        unlearnt()
     })
 }
 
@@ -729,79 +699,6 @@ mod tests {
             ),
             "a no that learnt nothing of the head was told, or it kept the no of the \
              ask after it, which judged its head, from being told"
-        );
-    }
-
-    /// What is said after a no of a head GitHub held a yes on or not,
-    /// as `yes` says, where
-    /// main reads as `main`, holds the head or not as `merged` says,
-    /// and the write goes as `wrote`; with how often main was read
-    /// and the no written.
-    fn after_a_no(
-        yes: bool,
-        main: Result<&str, &str>,
-        merged: bool,
-        wrote: Result<(), &str>,
-    ) -> (Option<String>, usize, usize) {
-        let (reads, writes) = (Cell::new(0), Cell::new(0));
-        let said = left_standing(
-            "0123456789abcdef",
-            yes,
-            &|| {
-                reads.set(reads.get() + 1);
-                main.map(str::to_owned).map_err(str::to_owned)
-            },
-            &|now| merged && now == "bbbb",
-            &|| {
-                writes.set(writes.get() + 1);
-                wrote.map_err(str::to_owned)
-            },
-        );
-        (said, reads.get(), writes.get())
-    }
-
-    #[test]
-    fn a_no_is_written_over_a_yes_github_holds_on_a_head_main_doesnt_hold() {
-        assert_eq!(
-            after_a_no(true, Ok("bbbb"), false, Ok(())),
-            (None, 1, 1),
-            "a no said of a head GitHub holds a yes on wasn't written once, with main \
-             read once more, or was spoken of after the refusal"
-        );
-        assert_eq!(
-            [
-                after_a_no(false, Ok("bbbb"), false, Ok(())),
-                after_a_no(true, Ok("bbbb"), true, Ok(())),
-            ],
-            [(None, 0, 0), (None, 1, 0)],
-            "a no was written on a head GitHub holds no yes on, or on one origin's \
-             main, read again, holds, whose yes was true"
-        );
-    }
-
-    #[test]
-    fn a_yes_left_standing_after_a_no_is_said_with_why() {
-        let (said, reads, writes) = after_a_no(true, Err("origin doesn't answer"), false, Ok(()));
-        assert!(
-            (reads, writes) == (1, 0)
-                && said.as_deref().is_some_and(|said| {
-                    said.starts_with("the yes GitHub held on 0123456789ab is left there")
-                        && said.contains("as far as this ask knows")
-                        && said.contains("couldn't be read again")
-                        && said.contains(": origin doesn't answer; where it stands, a rule")
-                }),
-            "a no was written with main unread, which may hold the head, or the yes \
-             left wasn't said with why: {said:?}"
-        );
-        let (said, _, writes) = after_a_no(true, Ok("bbbb"), false, Err("gh api: HTTP 403"));
-        assert!(
-            writes == 1
-                && said.as_deref().is_some_and(|said| {
-                    said.contains("the no couldn't be written: gh api: HTTP 403;")
-                        && said.ends_with("would let the merge by")
-                }),
-            "a no GitHub refused wasn't said with why and what a rule would make of \
-             the yes left: {said:?}"
         );
     }
 
