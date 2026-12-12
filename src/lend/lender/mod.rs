@@ -37,7 +37,6 @@ mod looked;
 mod named;
 mod noted;
 mod past;
-mod plain_file;
 mod refusal;
 mod relay;
 mod spend;

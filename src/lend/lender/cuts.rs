@@ -6,9 +6,11 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
+use crate::plain_file;
+
 use super::refusal::{CUT_OFF, CUTS_UNREAD};
 use super::written::unparsed_as;
-use super::{EVERY, Lender, lock_file, plain_file, write_whole};
+use super::{EVERY, Lender, lock_file, write_whole};
 
 /// The machines a lend is cut off from.
 pub enum Cut {

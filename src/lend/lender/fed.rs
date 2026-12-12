@@ -254,7 +254,7 @@ pub enum Ended {
 /// reaches out of its folder.
 fn record_of(folder: &Path) -> Result<Record, String> {
     let file = folder.join(RECORD);
-    let mut record: Record = match super::plain_file::read(&file) {
+    let mut record: Record = match crate::plain_file::read(&file) {
         Ok(text) => serde_json::from_slice(&text)
             .map_err(|error| format!("{} can't be read: {error}", file.display()))?,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Record::new(),
@@ -497,7 +497,7 @@ fn taken_away(file: &Path) -> Result<bool, String> {
 fn written_one(folder: &Path, group: u32, one: &Fed) -> Result<bool, String> {
     let file = folder.join(&one.name);
     let held = fs::metadata(&file).is_ok_and(|held| held.gid() == group)
-        && super::plain_file::read(&file).is_ok_and(|held| held == one.token.0.as_bytes());
+        && crate::plain_file::read(&file).is_ok_and(|held| held == one.token.0.as_bytes());
     if held {
         return Ok(false);
     }

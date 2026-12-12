@@ -35,8 +35,6 @@ What the lender reads and keeps:
 
 - `written.rs`: the sealed lend file read, and what a lender was handed
   read as a lend.
-- `plain_file.rs`: reading the files a lend turns on so that nothing
-  standing in a file's place holds the reader.
 - `kept.rs`: what a lender was handed, kept through its node's start.
 
 A lend handed to this machine by the one that made it:

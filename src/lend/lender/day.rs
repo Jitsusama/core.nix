@@ -8,9 +8,11 @@ use std::io;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use crate::plain_file;
+
 use super::refusal::{Refusal, faulted, refused};
 use super::spend::dollars;
-use super::{BESIDE_PART, Lender, Spending, lock_file, plain_file, write_whole};
+use super::{BESIDE_PART, Lender, Spending, lock_file, write_whole};
 
 /// Counts one more request in `machine`'s `tally` of the day, and what
 /// it reserves, or refuses it where that would pass its `limits`.

@@ -1,7 +1,8 @@
-//! Reading the files a lend turns on, its lend, its cuts, the day's tally
-//! and spend-watch's word, so what stands in a file's place can't hold
-//! the reader: a pipe opened to read waits for a writer, and the lend is
-//! read at every ask and every `health`.
+//! Reading a file whole so what stands in its place can't hold the
+//! reader: a pipe opened to read waits for a writer. The files a lend
+//! turns on are read so, its lend, its cuts, the day's tally and
+//! spend-watch's word, since the lend is read at every ask and every
+//! `health`.
 
 use std::fs;
 use std::io::{self, Read as _};
@@ -14,7 +15,7 @@ use rustix::fs::{Mode, OFlags};
 /// put in its place between judging and reading is read. Anything but a
 /// plain file is refused as [`io::ErrorKind::InvalidData`]; one that isn't
 /// there is [`io::ErrorKind::NotFound`].
-pub(super) fn read(file: &Path) -> io::Result<Vec<u8>> {
+pub(crate) fn read(file: &Path) -> io::Result<Vec<u8>> {
     let flags = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC;
     let mut opened = fs::File::from(rustix::fs::open(file, flags, Mode::empty())?);
     if !opened.metadata()?.is_file() {
