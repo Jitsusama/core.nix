@@ -448,6 +448,12 @@ with its tests and checks: [`feeds/claude/`][3] speaks for a Claude plan,
 its five hours and its week, and the module gives it to a machine as
 `claudePlanFeed`.
 
+`examples/` holds the measures run by hand and by nothing else, each a
+Cargo example the tests' build and clippy compile: `picture_memory.rs`
+takes again what a picture of a long history holds in memory, as Pace
+says above. They are part of what the package builds from, so an edit
+to one starts the watcher again at the update that carries it.
+
 [1]: home.nix
 [2]: contract/README.md
 [3]: feeds/claude/README.md
