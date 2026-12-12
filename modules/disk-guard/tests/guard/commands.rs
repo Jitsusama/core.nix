@@ -200,12 +200,12 @@ fn a_stopped_command_that_wont_end_is_killed_after_its_grace() {
     let trapped = dir.path().join("trapped");
     // Asked once it ignores the ask: asked a tenth of a second after
     // its start, a shell a loaded builder had not yet run died of the
-    // ask, and the case passed with no kill. It never ends by itself,
-    // so only the kill brings the guard back.
-    let script = format!(
-        "trap '' TERM; : > {}; while :; do sleep 600; done",
-        trapped.display()
-    );
+    // ask, and the case passed with no kill. It outlasts the job's
+    // hour, so only the kill brings the guard back as stopped, and it
+    // is gone an hour after that where a run was ended with it left:
+    // in a group of its own and deaf to the ask, one that looped for
+    // ever stayed until someone killed it by hand.
+    let script = format!("trap '' TERM; : > {}; exec sleep 7200", trapped.display());
     let mut job = job(&["sh", "-c", &script]);
     job.timeout = Duration::from_hours(1);
     let grace = Duration::from_millis(300);
@@ -222,8 +222,8 @@ fn a_stopped_command_that_wont_end_is_killed_after_its_grace() {
         "the shell ended before it ignored the ask"
     );
     assert!(matches!(ran, Ran::Stopped), "{ran:?}");
-    // No less on any builder: the grace is counted from an ask the
-    // guard saw after this one was timed.
+    // No less on any builder: the guard counts the grace from its
+    // ask, which it sends after it saw this one, timed before it.
     assert!(took >= grace, "killed {took:?} on, before its grace");
 }
 

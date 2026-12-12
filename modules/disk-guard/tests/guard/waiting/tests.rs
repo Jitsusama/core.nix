@@ -111,6 +111,17 @@ fn a_wait_is_taken_as_hung_a_tenth_as_soon_once_another_of_its_run_was() {
         hung(HUNG, false, "a word that never comes"),
         "the first, at its whole patience"
     );
+    // One under way as the first was taken, with as much given: the
+    // run is red, and a wait begun before the verdict keeps it no
+    // longer than one begun after.
+    let failed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        next.goes_on(unmet);
+    }));
+    assert_eq!(
+        said(failed),
+        hung(HUNG, true, "a word that never comes"),
+        "one under way as the first was taken, at a tenth from its next look"
+    );
     // Begun now, with as much given already as hung the first.
     let (later, last) = (
         Waited::judged_by(FIRST, &OWN),
@@ -181,7 +192,7 @@ fn a_wait_is_taken_as_hung_by_what_a_thread_that_works_was_given() {
     let said = said(failed);
     let passed = began.elapsed();
     assert!(
-        said.starts_with("taken as hung: the suite's working thread has been given 0.0")
+        said.starts_with("taken as hung: the suite's working thread has been given ")
             && said.ends_with("and there still wasn't what never comes"),
         "{said}"
     );
@@ -191,15 +202,20 @@ fn a_wait_is_taken_as_hung_by_what_a_thread_that_works_was_given() {
     );
 }
 
+// With a patience of nothing this passed whatever its looks counted:
+// it holds the whole patience, all of it given since the wait began.
 #[test]
-#[should_panic(expected = "and there still wasn't an answer")]
+#[should_panic(
+    expected = "taken as hung: the suite's working thread has been given 120.0 s of processor \
+                time since the wait began, and there still wasn't an answer"
+)]
 fn a_wait_on_a_sender_that_says_nothing_is_taken_as_hung_as_any_other() {
     static OWN: Working = Working::new(true);
     let (says, hears) = std::sync::mpsc::channel::<u8>();
-    // As one whose patience is all spent as it begins.
-    let mut spent = Waited::judged_by(FIRST, &OWN);
-    spent.patience = Duration::ZERO;
-    heard_through(spent, "an answer", &hears, &mut std::io::sink());
+    let spent = Waited::judged_by(FIRST, &OWN);
+    OWN.given.store(kept(HUNG), Ordering::Relaxed);
+    // To the build's log: looks at fault that never fail say so there.
+    heard_through(spent, "an answer", &hears, &mut std::io::stderr());
     drop(says);
 }
 
@@ -273,11 +289,16 @@ fn a_wait_on_a_sender_says_what_it_still_waits_for_as_one_that_pauses_does() {
         says.send(7).unwrap();
         word
     });
+    let below = line!() + 1;
     let sent = heard_through(waited, "a seven", &hears, &mut Heard(logs));
     assert_eq!(sent, 7, "what was sent");
     let word = sender.join().unwrap();
+    // The place is the case's own line, which each helper from the
+    // case down to the look hands on: one that didn't named a line of
+    // the helpers' file for every wait in a build's log.
     assert!(
-        word.starts_with("disk-guard's suite still waits for a seven, in waiting::"),
+        word.starts_with("disk-guard's suite still waits for a seven, in waiting::")
+            && word.contains(&format!(" at {}:{below}: ", file!())),
         "{word}"
     );
 }
@@ -287,9 +308,11 @@ fn a_wait_on_a_sender_says_what_it_still_waits_for_as_one_that_pauses_does() {
 // to be taken as hung by where its start didn't wake it; no case
 // told either, and the one over the thread passed on any other
 // case's wait. So this holds a thread of its own, through waits the
-// suite's thread judges: a fault in it fails here by name.
+// suite's thread judges: a fault in it fails here by name. That the
+// thread rests once it is told to, no case shows: only time tells a
+// thread that sleeps from one that spins, and no case turns on time.
 #[test]
-fn a_working_thread_works_while_a_wait_is_under_way_and_sleeps_while_none_is() {
+fn a_working_thread_works_for_a_wait_is_told_to_rest_at_its_end_and_wakes_for_the_next() {
     static OWN: Working = Working::new(false);
     let waited = Waited::judged_by(FIRST, &OWN);
     let first = OWN.given();
@@ -299,10 +322,10 @@ fn a_working_thread_works_while_a_wait_is_under_way_and_sleeps_while_none_is() {
     );
     let slept = OWN.slept.load(Ordering::Relaxed);
     drop(waited);
-    until("that thread to sleep once no wait is under way", || {
+    until("that thread to find no wait under way", || {
         OWN.slept.load(Ordering::Relaxed) > slept
     });
-    // Asleep, it says no more of what it was given until it is woken.
+    // At rest, it says no more of what it was given until it is woken.
     let stood = OWN.given();
     let _again = Waited::judged_by(FIRST, &OWN);
     until("that thread to work again for the next wait", || {
@@ -338,7 +361,14 @@ fn a_side_that_fails_tells_the_one_beside_it_that_it_left() {
     for waiter_fails in [true, false] {
         let told = AtomicBool::new(false);
         let fails = |_: &AtomicBool| panic!("a side that failed");
+        let case = std::thread::current().name().map(str::to_owned);
         let hears = |left: &AtomicBool| {
+            // On the waiter's thread too, which a wait's word names.
+            assert_eq!(
+                std::thread::current().name().map(str::to_owned),
+                case,
+                "a side bears another name than its case's, the waiter failing ({waiter_fails})"
+            );
             until("the side beside it to have left", || {
                 left.load(Ordering::Relaxed)
             });

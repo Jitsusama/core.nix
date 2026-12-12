@@ -2937,16 +2937,19 @@ else.
   processor time since the wait began, saying what never came. That is
   two minutes on a quiet machine, up to a look's pause more, and as long
   as the same work takes on a busy one. Once one wait of a run is taken
-  as hung, each later one is at a tenth of that: a fault that hangs one
-  wait most often hangs every case that waits on the same. The thread
+  as hung, every other is at a tenth of that from its next look, one
+  under way then as one begun after: a fault that hangs one wait most
+  often hangs every case that waits on the same. The thread
   has to work: one that slept between its turns kept its pace while
   working threads starved, and failed a healthy wait on a loaded builder
   on 2026-12-11. Beside work at ordinary priority the thread is given
   nearly nothing, so there the suite never fails a hung wait: from a
   ten-second pause a wait says in the build's log what it still waits
   for, which case waits and where, at gaps that double, and once a gap
-  passes the hour a builder lets a build be silent, the builder ends it
-  with that word in its log. A wait the disk holds up is measured by
+  passes the hour that `changed-checks` and `nix-offload` let a build
+  be silent, the build is ended with that word in its log; a build
+  run by hand with no such limit goes on. A wait the disk holds up is
+  measured by
   none of that; the scenarios' check runs on a disk in memory. A wait
   that tells a kill from a child ending by itself keeps its time, since
   there the time is what is told, and where a signal can tell the two

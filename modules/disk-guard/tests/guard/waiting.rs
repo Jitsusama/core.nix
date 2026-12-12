@@ -30,11 +30,13 @@
 //! priority the working thread is given nearly nothing, so there a
 //! hung wait is never failed by this file. It says in the build's log
 //! what it still waits for, at gaps that double, and once a gap has
-//! passed the hour a builder lets a build be silent the builder ends
-//! it, the wait's last word in its log. On a host that gives the
+//! passed the hour this repository's checks let a build be silent,
+//! the build is ended, the wait's last word in its log; a build run
+//! by hand with no such limit goes on. On a host that gives the
 //! thread its share, the first wait taken as hung costs its two
-//! minutes and every wait after it a tenth of that: a fault that
-//! hangs one wait most often hangs each case that waits on the same.
+//! minutes and every other a tenth of that from its next look, one
+//! under way then as one begun after: a fault that hangs one wait
+//! most often hangs each case that waits on the same.
 
 use std::io::Write;
 use std::panic::Location;
@@ -434,11 +436,19 @@ pub(crate) fn beside<T>(
     works: impl FnOnce(&AtomicBool) -> T,
 ) -> T {
     let (waited, worked) = (AtomicBool::new(false), AtomicBool::new(false));
+    // Under the case's name, which a wait's word says: a waiter on a
+    // thread with none said nothing of which case it waited for.
+    let named = std::thread::Builder::new();
+    let named = match std::thread::current().name() {
+        Some(case) => named.name(case.to_owned()),
+        None => named,
+    };
     std::thread::scope(|scope| {
-        scope.spawn(|| {
+        let started = named.spawn_scoped(scope, || {
             let _waited = SetOnLeaving(&waited);
             waits(&worked);
         });
+        started.expect("a thread for the waiter to wait on");
         let _worked = SetOnLeaving(&worked);
         works(&waited)
     })
