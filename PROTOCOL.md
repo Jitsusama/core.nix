@@ -12111,7 +12111,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
 | `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach"}}` |
 | `{"Takes": {"starts", "ordered", "proven"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
-| `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "model", "typed"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
+| `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "model", "typed", "quest"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Guarded": {}}` | `{"Guarded": [network]}`, the networks the node was started to guard, in the order given, an empty list where it was given none |
@@ -16798,7 +16798,9 @@ counts a start drops whatever `asked` a client or a worker's session
 handed it and says its own. It says none where the start was relayed
 to it, where an agent's start has no cell, where its command has no
 such word or more than one, where that word's value is no JSON object
-whose `v` is 1, or where `words` or `link` is said and isn't text. The
+whose `v` is 1 or 2 (the seed of a sprout that names its quest, hashed
+as the first is and holding nothing of that quest), or where `words`
+or `link` is said and isn't text. The
 node a start is relayed to keeps it on its line as `"asked"` only of a
 start it takes as its maker's: relayed by the machine its `made-by`
 names, over a link whose key proved that machine. It holds that for
@@ -17524,7 +17526,38 @@ says of a worker's node from before it. Words after `--typed` that
 are no JSON, or are JSON none a harness says, the command leaves out
 before anything is asked, saying `mycelium sprout: --typed is left
 out, since WHY: the lane is asked all the same and is told nothing
-of what was typed`. The person's sprout
+of what was typed`. `quest` is the quest its session works, by that
+quest's id (`mycelium sprout --quest`), as a worker's sprout names
+one and on its terms (The Worker Socket): the node shares no quest
+and judges nothing of whose it is. The session is told `Work them in
+quest ID: load it now, with quest load ID, and make none. If that
+load is refused, say so to FROM in the refusal's own words and do
+nothing more.` in place of the words that have it make a quest and
+tie it, and after it only how it speaks to the person; `FROM` is the
+cell the sprout says it came from, and where it names none the
+session is told `say so in this session, in the refusal's own words,
+and do nothing more`. Of a link the work is `that link`. Both
+sockets say the sentence by one function, so it is written once. Its
+seed is then of a shape of its own (below). The node first asked
+writes that command, and nothing of the quest goes beside it: a
+`"Start"` has no such key, so a node it is handed on to, and a link
+it crosses, need no word of it. A word that is no quest's id is
+refused `not_a_cell`, in the worker socket's words for it, which say
+no more of the word than its first 80 letters. A node from before
+`quest` refuses a sprout that says it, as any field it doesn't know,
+and begins nothing; `mycelium sprout --quest` then asks nothing
+more, since the same ask without the quest starts a session that
+makes a quest of its own where one was named, and ends ``the node
+here is older than --quest, so nothing was started: `mycelium sprout
+-- WORDS`, with no --quest, starts a lane that makes a quest of its
+own``, at a worker socket as at the
+node's own; with `-o json` it prints that as `{"Err": WORDS}`, as a
+socket answers a failure. A node from before `typed` too names that
+key first at its own socket: the command asks once more without
+`typed`, as above, and the refusal for `quest` is its answer. The
+command holds the word to a quest's id itself, before either socket
+is asked, saying `--quest takes` where a socket says `the key quest
+takes`. The person's sprout
 needing `cloud`, which names no fence, declares the agent fence,
 `{"kind": "fence", "from": "spawn"}`. A room takes the start
 relayed to it as an agent's, and
@@ -17599,7 +17632,9 @@ Beside its first words the
 session is given `QUEST_WORKFLOW_SPROUT`, the same work as data, a
 JSON object such as
 `{"v": 1, "link": "https://...", "from": "HARBOR", "id": "sprout-..."}`:
-`v` the number 1; exactly one of `link`, a string, for a link alone,
+`v` the number 1, or 2 where the sprout names the quest its session
+works, with `quest`, a string, that quest's id, which its harness
+loads, making none; exactly one of `link`, a string, for a link alone,
 or `words`, a string, for words; `from`, a string, only where
 `from` is an address, so its harness makes and ties the quest itself;
 and `id`, a string of at most 64 letters, digits, dots, dashes and
@@ -17620,7 +17655,12 @@ same trust the first words give it, naming a cell the asker could name there.
 The seed, its id with it, is left out where the link or words run
 past 4000 UTF-16 units, the most a session reads, and the first words
 alone stand, so a session of it started again can't tell it made its
-quest. Where the first words are told more than the work, as a rule's
+quest. The quest a sprout names is never a key more in `v` 1: a
+harness from before the second shape makes a quest from any seed of
+the first, whatever more it says, and drops a seed whose `v` it
+doesn't know whole, so of a `v` 2 seed its first words alone stand
+and no quest is made where one was named. Where the first words are
+told more than the work, as a rule's
 zone or the folder it begins in instead, the seed's `told`, a string,
 holds the same sentences, since a harness writes a seeded session's
 first words from the seed: it says them after the work, and one from
@@ -17749,7 +17789,10 @@ none begin as words do.
 What the judging refuses is answered `{"Refused": {"code", "why"}}`,
 as a crossing's refusal is, `why` saying it in words and `code` one of
 `no_work` (`say what the work is: a link or words`), `not_a_cell`
-(`"<from>" isn't a cell: give its address or its quest's id`),
+(`"<from>" isn't a cell: give its address or its quest's id`, a
+backtick in `<from>` said as its code point, `\u{60}`, as one in a
+quest's word is; or, of a `quest` that is no quest's id, the words
+above),
 `not_here` (`<folder> isn't a folder here`), `needs_folder` (named
 home: `a session begun in a home folder has none of its repository's
 skills: name the repository's folder`),
@@ -23092,12 +23135,26 @@ tool's to say, there, when the lane asks it; the node judges nothing
 of whose quest it is, the asker's own named as any other; and the
 start counts toward the asking session and that session's quest, as
 one naming none does. An id that isn't one to 40 letters, digits and
-dashes with no dash first is refused before anything starts, `"ID"
+dashes with no dash first is refused before anything starts, ``"ID"
 isn't a quest's id, so nothing was started: the key quest takes one
 to 40 letters, digits and dashes with no dash first, as a quest's id
-is written`. A node from before it took the key refuses a sprout
+is written: `mycelium --realm REALM hyphae list` lists them``, `ID`
+no more than the first 80 letters of what was said and `REALM` the
+node's own, so the call it ends on lists the quests that node holds
+as its asker runs it. A backtick among those letters is said as its
+code point, `\u{60}`, so the refusal holds no backticks but those of
+that call, and a word that holds a call in backticks sets none ahead
+of it. The node's own socket refuses it in the same
+words, by the code `not_a_cell`; `mycelium sprout --quest` refuses
+it before it asks either, saying `--quest takes` for `the key quest
+takes` and the call with no realm, its asker's own being the one it
+typed in.
+A node from before it took the key refuses a sprout
 that says it, as it does any key it doesn't know, and begins
-nothing. It may say `typed`, what the person typed to its session that
+nothing. A sprout at the node's own socket names its quest on these
+terms too (`"Sprout"`), and `mycelium sprout --quest` says the key to
+whichever socket it asks. It may say `typed`, what the person typed
+to its session that
 the lane comes of, as a start's `asked` carries it (`"Start"`): that
 session's word alone, which the node keeps beside its own reading of
 the asking hold and judges nothing by. One that isn't its shape is
