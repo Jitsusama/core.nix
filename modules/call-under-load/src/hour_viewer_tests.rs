@@ -60,9 +60,48 @@ fn a_journal_not_read_whole_reads_no_viewers_hang_as_unread_and_a_hang_as_one() 
         VIEWER_HANGS,
     );
     assert_eq!(
+        (one.now, one.behind.last().map(String::as_str)),
+        (
+            Some(1.0),
+            Some("the shell's journal wasn't read whole: journalctl ended with code 1: no")
+        ),
+        "a hang read from a journal not read whole wasn't counted, or was said with no \
+         word that more may have gone unread"
+    );
+}
+
+// One of a viewer's lines the reader couldn't read may have been a
+// hang: an hour that shows none beside one can't say there were none.
+#[test]
+fn a_viewers_line_that_didnt_read_leaves_no_hang_unread_and_one_counted() {
+    let unread = Opened {
+        viewer_unread: 1,
+        ..Opened::default()
+    };
+    let none = figure_of(&unread, VIEWER_HANGS);
+    assert_eq!(
+        (none.now, none.behind.last().map(String::as_str)),
+        (
+            None,
+            Some(
+                "1 more of a viewer's lines gave no time the hour could read, and are \
+                 counted in «launcher lines the hour couldn't time»"
+            )
+        ),
+        "an hour where a viewer's line didn't read said no viewer's opening hung, or \
+         didn't say the line"
+    );
+    let one = figure_of(
+        &Opened {
+            viewer: vec![1000.0],
+            ..unread
+        },
+        VIEWER_HANGS,
+    );
+    assert_eq!(
         one.now,
         Some(1.0),
-        "a hang read from a journal not read whole wasn't counted"
+        "a hang read beside a viewer's line that didn't read wasn't counted"
     );
 }
 
