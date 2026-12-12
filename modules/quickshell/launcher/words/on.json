@@ -334,6 +334,7 @@
         "holds": "no bell rings and no message knocks, but for your safe word",
         "on": "on",
         "since": "since {when}",
+        "soundless": "no bell rings, and this machine has no knock sound set, so not even your safe word knocks",
         "yesterday": "yesterday"
       },
       "tells": {
