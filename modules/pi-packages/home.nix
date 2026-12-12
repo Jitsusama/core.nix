@@ -83,29 +83,10 @@ let
   strays = builtins.filter (source: !builtins.elem source gitPackages) (
     builtins.attrNames cfg.folders
   );
-  # Whether `path` is names alone, as the program asks of a folder
-  # (src/config.rs, `named_folders`).
-  named =
-    path:
-    lib.all (part: part != "" && part != "." && part != "..") (
-      lib.splitString "/" (lib.removeSuffix "/" path)
-    );
-  # Whether `path` names a host and a path under it, as the program asks
-  # of a repository (src/config.rs, `Package::new`), which reads past
-  # every `.git` it ends with and counts no `.` or `..` left by that: a
-  # host alone would cost every package its update, since the program
-  # refuses the whole of its settings. Both are held to the one list of
-  # spellings (tests/repositories.json), read by tests/folder.rs and by
-  # checks.nix.
-  hostAndPath =
-    path:
-    let
-      bare = said: if lib.hasSuffix ".git" said then bare (lib.removeSuffix ".git" said) else said;
-      parts = builtins.filter (part: part != "" && part != "." && part != "..") (
-        lib.splitString "/" (bare (lib.removeSuffix "/" path))
-      );
-    in
-    builtins.length parts >= 2;
+  # What a name here must be for the program to take it, held to the one
+  # list of spellings the program's own test reads (checks.nix,
+  # `a-source-names-its-repository`).
+  names = import ./names.nix { inherit lib; };
   # The names in `folders` whose repository or folder the program would
   # refuse, or fetch from somewhere other than was meant.
   misnamed = builtins.attrNames (
@@ -113,22 +94,15 @@ let
       _: held:
       lib.hasPrefix "git:" held.repository
       || lib.hasInfix "://" held.repository
-      || !named held.repository
-      || !hostAndPath held.repository
-      || !named held.folder
+      || !names.placed held.repository
+      || !names.named held.folder
     ) cfg.folders
   );
   # The `git:` sources the program refuses: one that names no host and a
   # path under it, as `folders`' repositories are, or isn't names alone,
   # since a package is kept under its source as it is said (`installed`,
   # and src/config.rs, `Package::kept_at`).
-  unplaced = builtins.filter (
-    source:
-    let
-      key = lib.removePrefix "git:" source;
-    in
-    !named key || !hostAndPath key
-  ) gitPackages;
+  unplaced = builtins.filter (source: !names.placed (lib.removePrefix "git:" source)) gitPackages;
   # Where each package's pis say what they loaded (src/loaded.rs).
   loadedDirs = map (source: "${cfg.root}/${lib.removePrefix "git:" source}/loaded") gitPackages;
   # Where pnpm keeps what the versions install, what it read of the
@@ -262,7 +236,9 @@ in
           The agent harness as pi's settings name it. Every module that
           loads, runs or reads the harness takes it from here, so a move of
           the harness to another repository turns this line, or its entry
-          in `folders` where it keeps its name, and no module's own.
+          in `folders` where it keeps its name, and no module's own, but
+          for cadence's, whose program reads the harness's mirror at a
+          path it was built with.
         '';
         type = lib.types.str;
         default = "git:github.com/Jitsusama/agentic-harness.pi";
@@ -302,7 +278,7 @@ in
         # The program refuses these as it starts, which would stop every
         # package's update and not this one's alone.
         assertion = unplaced == [ ];
-        message = "jitsusama.pi-packages.sources names ${lib.concatStringsSep ", " unplaced}, which is no host and a path of names under it.";
+        message = "jitsusama.pi-packages.sources names ${lib.concatStringsSep ", " unplaced}. Say a git package as git:, a host and a path of plain names under it, as git:example.org/someone/package is; the harness's is said in jitsusama.pi-packages.harness.source.";
       }
       {
         # As above: one refused stops every package's update.

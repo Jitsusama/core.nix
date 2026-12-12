@@ -562,9 +562,9 @@ fn a_place_outside_the_root_is_refused() {
 #[test]
 fn a_repository_that_names_no_host_and_path_is_refused() {
     // The module refuses the same spellings as an account is built
-    // (home.nix, `hostAndPath`): one the program alone refused would
-    // cost every package its update, since it refuses the whole of its
-    // settings. Both read the one list, so neither can take a spelling
+    // (names.nix): one the program alone refused would cost every
+    // package its update, since it refuses the whole of its settings.
+    // Both are held to the one list, so neither takes a spelling in it
     // the other refuses (checks.nix, `a-source-names-its-repository`).
     // The module tells a package by its source: fetched from it, and
     // kept under it, so a source is refused where either is.

@@ -210,15 +210,30 @@ pub fn fetch(
         // as a move on every run, and stop an update whose fetch failed.
         // It is read from the mirror's own settings alone (`--local`),
         // so a url an account's settings give a remote of that name is
-        // never taken for the mirror's, and git's refusal to open the
-        // mirror is said in git's words. A url that names the same host
+        // never taken for the mirror's. A url that names the same host
         // and path another way is the same repository, not a move.
-        let last = run(
-            &config.git,
-            &["config", "--local", "--get", "remote.origin.url"],
-            &mirror,
-            env,
-        )
+        //
+        // git is told the mirror is the repository (`GIT_DIR`) and
+        // never left to find one: a mirror that is no repository, as
+        // one emptied by hand is, would otherwise be read, fetched
+        // into and set as whatever repository holds the folders above
+        // it. Told so, git refuses in its own words.
+        let told: Vec<(String, String)> = env
+            .iter()
+            .cloned()
+            .chain([("GIT_DIR".to_owned(), mirror.to_string_lossy().into_owned())])
+            .collect();
+        let in_mirror = |args: &[&str]| run(&config.git, args, &mirror, &told);
+        // A mirror that names no origin answers nothing (`--default`),
+        // which is told from git failing to read it.
+        let last = in_mirror(&[
+            "config",
+            "--local",
+            "--default",
+            "",
+            "--get",
+            "remote.origin.url",
+        ])
         .map_err(|why| {
             format!(
                 "{} could not be asked where it was last fetched from, \
@@ -226,26 +241,25 @@ pub fn fetch(
                 mirror.display()
             )
         })?;
-        let moved = repository(&last) != repository(&package.url);
-        let fetched = run(
-            &config.git,
-            &["fetch", "--quiet", "--prune", &package.url, EVERY_REF],
-            &mirror,
-            env,
-        );
+        // One that names none is held as a moved one is: what it holds
+        // is trusted for nothing until the package's repository has
+        // been fetched into it, which sets it its origin again, so it
+        // mends by the next update that reaches the repository.
+        let moved = last.is_empty() || repository(&last) != repository(&package.url);
+        let fetched = in_mirror(&["fetch", "--quiet", "--prune", &package.url, EVERY_REF]);
         match fetched {
             Ok(_) if last != package.url => {
-                run(
-                    &config.git,
-                    &["remote", "set-url", "origin", &package.url],
-                    &mirror,
-                    env,
-                )?;
+                in_mirror(&["config", "--local", "remote.origin.url", &package.url])?;
             }
             Ok(_) => {}
             Err(why) if moved => {
+                let holds = if last.is_empty() {
+                    "the mirror names no repository it was fetched from".to_owned()
+                } else {
+                    format!("the mirror still holds {last}")
+                };
                 return Err(format!(
-                    "{} has not been fetched yet, and the mirror still holds {last}, \
+                    "{} has not been fetched yet, and {holds}, \
                      so nothing was built: {why}",
                     package.url
                 ));
