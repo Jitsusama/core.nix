@@ -2183,6 +2183,10 @@ in
               // charger.
               readonly property bool lidSleeps: ${lib.boolToString lidSleeps}
               readonly property var margin: ${object config.jitsusama.quickshell.margin}
+              // What a press on the Marked Away row runs to say Joel is
+              // back, and what looks for it first: none as yet, its cases
+              // coming first.
+              readonly property var backDoor: ({ says: [], there: [] })
               // What copies out the whole file a look from another machine
               // names (modules/looks), the one the account's path holds.
               readonly property string lookWhole: ${

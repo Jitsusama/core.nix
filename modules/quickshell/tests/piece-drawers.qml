@@ -4,7 +4,8 @@
 // beside this file and runs `qml -platform offscreen piece-drawers.qml`
 // over what the disk guards, Notices, lag-watch, niri, the recorder,
 // Quiet and the mark of away say, shaped as each piece hands it over, and
-// holds what the Marked Away piece says at its side (pieces/AwayMark.js).
+// holds what the Marked Away piece says at its side, and of a press on
+// its row (pieces/AwayMark.js).
 import QtQuick
 import "pieces/AwayMark.js" as AwayMark
 import "pieces/Drawers.js" as Drawers
@@ -349,6 +350,84 @@ QtObject {
             ]);
     }
 
+    // A press on the row says he is back (pieces/MarkedAway.qml). What it
+    // became is read from the door's exit alone, and its line is the last
+    // the door said, held to one line; the note says a press being asked
+    // and what one became before what the mark holds, since that is what
+    // changed under his hand; and the drawer says the door's own line
+    // where it refused, which names the other way back.
+    function awayPress() {
+        const pressed = (code, said) => {
+            const one = AwayMark.pressed(code, said);
+            return `${one.kind} | ${one.line}`;
+        };
+        expect("what a press became is read from the door's exit, and its line is the last "
+            + "the door said, without the program's name, on one line and cut",
+            [pressed(0, "pi-here: marked here at 2026\n"),
+                pressed(1, "say-back: couldn't mark\npi-here: nothing was marked\n\n"),
+                pressed(3, "pi-here: this is a cloud machine"),
+                pressed(2, "pi-here: back takes nothing"),
+                pressed(64, "say-back needs the door's path\n  try  say-back --help"),
+                pressed(127, ""), pressed(1, undefined), pressed(1, "pi-here: a\tb\u0007c"),
+                pressed("constructor", "x"),
+                pressed(1, `pi-here: ${"x".repeat(600)}`).length], [
+                "back | marked here at 2026", "refused | nothing was marked",
+                "never | this is a cloud machine", "fault | back takes nothing",
+                "fault | try  say-back --help", "fault | ", "refused | ", "refused | a b c",
+                "fault | x", 490
+            ]);
+        const words = {
+            holds: "holds", soundless: "soundless", asking: "asking", told: "told",
+            refused: "refused"
+        };
+        const note = (press, knocks, said) => AwayMark.note(press, said ?? words, knocks);
+        const became = kind => ({ asking: false, kind });
+        expect("the row's note says a press being asked, then what it became, and otherwise "
+            + "what the mark holds, in the piece's own words where the vocabulary gives none",
+            [note(null, true), note(null, false), note({ asking: true, kind: "refused" }, true),
+                note(became("back"), true), note(became("refused"), true),
+                note(became("never"), false), note(became("fault"), true),
+                note(became(""), true), note({ asking: true, kind: "" }, true, {}),
+                note(became("back"), true, {}), note(became("fault"), true, { refused: "" }),
+                note(null, true, {})], [
+                "holds", "soundless", "asking", "told", "refused", "refused", "refused", "holds",
+                "saying you're back", "said back, waiting for this machine's node to say so",
+                "still on: the press didn't take it off", ""
+            ]);
+        awayPressDrawn();
+    }
+
+    function awayPressDrawn() {
+        const told = {
+            named,
+            said: { eyebrow: "on this desktop \u00b7 marked away" },
+            tells: {
+                off: "Tell a session.", unheard: "The node is quiet.",
+                press: "Say You're Back takes it off.", fault: "The launcher asked wrongly."
+            }
+        };
+        const body = state => Drawers.away(Object.assign({ since: "", unheard: false }, state),
+            told).body;
+        expect("a mark whose press is offered says the press takes it off, and one with none "
+            + "the usual way",
+            [body({ offered: true }), body({ offered: false }), body({})],
+            ["Say You're Back takes it off.", "Tell a session.", "Tell a session."]);
+        const refused = { kind: "refused", line: "nothing was marked: nobody is there" };
+        expect("a press refused says the door's line as a sentence where how it comes off "
+            + "stood, after the node's; a door that said nothing leaves the usual way; a "
+            + "fault says it is the launcher's, then the usual way; and a press that said he "
+            + "is back says no way more",
+            [body({ offered: true, press: refused }),
+                body({ unheard: true, press: { kind: "never", line: "this is a cloud machine." } }),
+                body({ offered: true, press: { kind: "refused", line: "" } }),
+                body({ offered: true, press: { kind: "fault", line: "Node.js v22" } }),
+                body({ offered: false, press: { kind: "back", line: "marked here" } })], [
+                "Nothing was marked: nobody is there.",
+                "The node is quiet. This is a cloud machine.", "Tell a session.",
+                "The launcher asked wrongly. Tell a session.", ""
+            ]);
+    }
+
     function run() {
         disks();
         waiting();
@@ -358,6 +437,7 @@ QtObject {
         quieted();
         markedAway();
         awayLines();
+        awayPress();
 
         // Said as warnings, since Qt keeps ordinary logging quiet.
         for (const failure of failures)

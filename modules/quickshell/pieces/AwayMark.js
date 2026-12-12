@@ -26,6 +26,16 @@ function words(said) {
     return { on: one("on"), since: one("since"), yesterday: one("yesterday") };
 }
 
+// What a press on the row became, and what the row's note says through
+// one: not yet written, their cases first (tests/piece-drawers.qml).
+function pressed() {
+    return { kind: "", line: "" };
+}
+
+function note(_press, said, knocks) {
+    return String((knocks ? said.holds : said.soundless) ?? "");
+}
+
 // What the piece says at its side and what its drawer's fact does, for a
 // mark written at `since`, read at `now`, both in milliseconds. The side
 // says the moment as the launcher says one (When.js's moment), so a mark a

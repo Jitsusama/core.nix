@@ -135,7 +135,10 @@
         property real markedSince: 0
       '';
       source = singleton "PiSource.qml" "property var markKind: null";
-      options = singleton "Options.qml" ''property var sounds: ({ addressed: "knock.oga" })'';
+      options = singleton "Options.qml" ''
+        property var sounds: ({ addressed: "knock.oga" })
+        property var backDoor: ({ says: [], there: [] })
+      '';
     in
     # Kept in Nix because each line copies a file Nix gives it beside the
     # cases, or sets what Quickshell runs with.
@@ -157,9 +160,21 @@
       export HOME=$TMPDIR XDG_RUNTIME_DIR=$PWD/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
-      timeout 60 ${qs} -p shell.qml
+      ${lib.getExe pkgs.bash} ${../tests/marked-away-said.sh} ${qs}
       touch $out
     '';
+
+  # What a press on the Marked Away row runs writes the desktop's mark of
+  # someone at the keys before it asks the harness's door, passes on what
+  # the door says and exits with, and runs no door that isn't there, as
+  # modules/quickshell/tests/say-back-marks-first.sh holds ../say-back.sh
+  # to, with a node stood in.
+  a-press-marks-the-desk-before-it-asks =
+    pkgs.runCommandLocal "a-press-marks-the-desk-before-it-asks" { }
+      ''
+        ${lib.getExe pkgs.bash} ${../tests/say-back-marks-first.sh} ${../say-back.sh}
+        touch $out
+      '';
 
   # Now's Home Network piece says what ails the home network, worst first, and
   # nothing while eero is out of reach, as

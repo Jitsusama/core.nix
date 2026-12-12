@@ -42,6 +42,23 @@ Piece {
             date: (date, format) => Qt.formatDate(date, format)
         }))
 
+    // The press that says he is back: not yet written, its cases first
+    // (tests/marked-away.qml), so a look finds no door and a press does
+    // nothing.
+    property bool asking: false
+    property var press: null
+    property int looked: 0
+    function look() {
+        if ((Options.backDoor?.there ?? []).length > 0)
+            looked += 1;
+    }
+    function say() {
+    }
+    onActiveChanged: {
+        if (active)
+            look();
+    }
+
     active: Sessions.markedAway
     value: line.value
     title: Words.name("on:away")
