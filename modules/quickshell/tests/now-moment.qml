@@ -5543,6 +5543,22 @@ ShellRoot {
                 ["WANTB WANTB approval@2"], "Push it?\n\nTo main."]);
         agents.answered = agents.answered.slice(0, answersFrom);
         theLauncher.said = answersFoot;
+        // One he reaches by its answers alone, its machine with no window here, has that
+        // row too, where it had none while the row gave no answers; and its whole question
+        // said anew under the same name, its row is made again.
+        Sessions.running = [Object.assign({}, movedB, { here: false, window: null })];
+        Sessions.beside = { WANTB: [Object.assign({}, pushIt, { answers: pushAnswers })] };
+        const farRow = forYou().find(row => row.key === besideKey);
+        Sessions.beside = { WANTB: [Object.assign({}, pushIt,
+            { answers: pushAnswers, whole: "Push it?\n\nNow." })] };
+        const farAnew = forYou().find(row => row.key === besideKey);
+        root.same("a session reached by its answers alone has the row with its answers, made "
+            + "again as its whole question is said anew",
+            [actsOf(farRow ?? { verbs: () => [] }).slice(0, 2), farAnew !== farRow,
+                farAnew?.drawer().body],
+            [["verb:on:waiting:answer:0", "verb:on:waiting:answer:1"], true,
+                "Push it?\n\nNow."]);
+        Sessions.running = [movedB];
         Sessions.beside = { WANTB: [pushIt] };
         Sessions.putOffAsked = [];
         Sessions.knowns = {};
@@ -5624,6 +5640,12 @@ ShellRoot {
         Sessions.running = [Object.assign({}, movedB, { presence: Object.assign({},
             movedB.presence, drawing, { looks: [{ target: "/quests/q/other.png" }] }) })];
         const laysUnlisted = besideKeys();
+        // Answers served of such a look are not given from its row, which opens nothing:
+        // one given there would say he saw what he was never shown.
+        Sessions.beside = { WANTB: [Object.assign({}, pushIt, { answers: pushAnswers })] };
+        const unlistedActs = actsOf(forYou().find(row => row.key === besideKey)
+            ?? { verbs: () => [] });
+        Sessions.beside = { WANTB: [pushIt] };
         // The one its presence leads with by now is its first's row, the daemon's record
         // trailing the presence for a moment.
         Sessions.running = [Object.assign({}, movedB, { presence: Object.assign({},
@@ -5639,6 +5661,8 @@ ShellRoot {
             JSON.stringify([laysLook, leadsNow, itsFirst, noneBeside, laysUnlisted])
                 === JSON.stringify([[], [], [], [], [besideKey]]),
             JSON.stringify([laysLook, leadsNow, itsFirst, noneBeside, laysUnlisted]));
+        root.same("a look listed nowhere keeps its row with none of its answers", unlistedActs,
+            ["verb:on:waiting:deal", "verb:on:waiting:go", "verb:on:waiting:notNow"]);
         Sessions.running = [];
         // Two asking stand together in Agents, never loose among the
         // to-dos (Joel, 2026-11-18 10:18), ahead of them, since each blocks

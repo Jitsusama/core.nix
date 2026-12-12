@@ -42,7 +42,6 @@
   "Finding.js" = [ "LineEditing.js" ];
   "ForYouHolds.qml" = [
     "Hearing.js"
-    "Waiting.js"
     "launcher/ForYouAsks.js"
     "launcher/LookWants.js"
     "pieces/Holding.js"

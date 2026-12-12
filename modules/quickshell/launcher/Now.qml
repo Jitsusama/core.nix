@@ -3463,7 +3463,8 @@ Provider {
             : Object.assign({}, one.answers, { says: TalkAnswers.asksOf(one) });
         wantsNow[session.address] = session;
         return keptAlike(besidesKept, key,
-            [made, asked, resting, session.title, one.known, JSON.stringify(answers)],
+            [made, asked, resting, session.title, one.known, JSON.stringify(answers),
+                one.whole],
             () => madeWantRow(made, session, asked, resting, answers, { key, known: one.known,
                 note: asked, whole: TalkAnswers.whole(one) }));
     }

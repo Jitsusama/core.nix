@@ -3748,11 +3748,9 @@ Provider {
         // (TalkAnswers.refusedKept), and the journal says it happened, never what he said.
         // Its line there says why in words of its own, short and true whatever the session
         // asks later, where the foot's whole sentence said twice that it wasn't sent.
-        const asksNow = TalkAnswers.asksOf(ForYouAsks.answersTo(wantOf(to),
-            chose.answers.want));
-        const says = chose.answers.says ?? asksNow;
-        const asked = { list: answeredTo[to], want: chose.answers.want, nowMs: Date.now(),
-            says: says, drawn: chose.answers, asksNow: asksNow };
+        const held = ForYouAsks.heldTo(wantOf(to), chose.answers, TalkAnswers.asksOf);
+        const says = held.says;
+        const asked = Object.assign({ list: answeredTo[to], nowMs: Date.now() }, held);
         const fromJoel = Sprouting.fromJoel(launcher);
         const refusals = Words.of("verb:agent:talk").said ?? {};
         const refused = TalkAnswers.answerRefused(fromJoel, asked, refusals,
