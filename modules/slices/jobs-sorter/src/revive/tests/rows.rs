@@ -356,3 +356,43 @@ fn a_floor_taken_from_doubles_a_groups_time_alone_whatever_began_the_row_up_to_t
         );
     }
 }
+
+#[test]
+fn a_short_answer_of_the_jobs_slice_as_a_group_across_a_floor_taken_from_is_said_once_after() {
+    let own = service("short-across-a-floor");
+    loose(&own.0.join("jobs.slice"), 8 * WHOLE);
+    // The kernel answers the ask of the jobs slice as a group
+    // short, having taken from under a floor in it, which it
+    // counts.
+    let answer = of_cache(|jobs, _, _| {
+        fs::write(jobs.join("memory.events"), events(1))?;
+        short()
+    });
+    let (mut reviver, heard) = asking(&own.0, &[], answer);
+    let lines = asked_at(&mut reviver, Instant::now(), &[0, 1]);
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [cache("jobs.slice", ASKED), plain(ASKED), plain(REST)],
+        "the jobs slice's cache was asked for, as a group or by its own count, a second \
+         after it answered short as a group: that leaves it alone both ways for a \
+         minute, whatever its count of floors taken from said across the answer"
+    );
+    assert_eq!(
+        lines,
+        [
+            "kswapd gave up reclaiming, 285 MiB short of its high marks, and the jobs slice \
+             gave back less than 570 MiB of idle cache in 0.0 s, a floor in it taken from, \
+             so the jobs slice gave back 570 MiB off cache and programs alike to bring it \
+             back.",
+            "kswapd gave up reclaiming and stayed so 1 s after the jobs slice was asked for \
+             570 MiB, and the jobs slice's idle cache gave less 1 s ago and is left alone \
+             for 60 s from then, so the jobs slice gave back 453 MiB off cache and programs \
+             alike to bring it back.",
+        ],
+        "the ask after the jobs slice's short answer as a group, across which a floor in \
+         it was taken from, said two things of the one row: that a floor in it was taken \
+         from and it is asked for none above its floors, and that its idle cache gave \
+         less and is left alone. A short answer leaves its cache alone both ways, which \
+         the line says once, in the words its own count has for it"
+    );
+}
