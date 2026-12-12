@@ -179,11 +179,12 @@ fn booked_as(dir: &Path, held: &str) -> Value {
     newest.unwrap_or_else(|| panic!("the book keeps a start held as {held}: {book}"))
 }
 
-/// The line skiff's book keeps of a sprout asked from the hold
-/// [`HELD`], whose own start the book keeps as `line`: asked as a
-/// worker socket's sprout is, by the node, vouching for that hold,
-/// and held for real until it answers that no session of it showed.
-async fn sprouted_from_a_hold_booked_as(line: &Value) -> Value {
+/// The line skiff's book keeps of the sprout `asked` makes of its
+/// folder, asked from the hold [`HELD`], whose own start the book
+/// keeps as `line`: asked as a worker socket's sprout is, by the
+/// node, vouching for that hold, and held for real until it answers
+/// that no session of it showed.
+async fn sprouted_from_a_hold_booked_as(line: &Value, asked: fn(&Path) -> Sprout) -> Value {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut skiff = forking_skiff(dir.path(), &[], By::Person);
     booked_here(&skiff, line);
@@ -193,7 +194,7 @@ async fn sprouted_from_a_hold_booked_as(line: &Value) -> Value {
         unfenced: None,
         sprouted_from: Some(HELD.to_owned()),
     }));
-    let sprouting = skiff.sprouted_within(sprout_on_skiff(dir.path()), Duration::from_millis(20));
+    let sprouting = skiff.sprouted_within(asked(dir.path()), Duration::from_millis(20));
     tokio::pin!(sprouting);
     let given = holder_given(dir.path(), &mut sprouting).await;
     let held = given_after(&given, "--id").to_owned();
@@ -215,7 +216,7 @@ async fn sprouted_from_a_hold_booked_as(line: &Value) -> Value {
 // book keeps so, whatever the ask said or left out.
 #[tokio::test]
 async fn a_sprout_asked_from_a_hold_nobody_attends_is_booked_so_though_it_says_nothing() {
-    let booked = sprouted_from_a_hold_booked_as(&asked_just_now(true)).await;
+    let booked = sprouted_from_a_hold_booked_as(&asked_just_now(true), sprout_on_skiff).await;
     assert_eq!(
         booked["unattended"],
         json!(true),
@@ -227,7 +228,7 @@ async fn a_sprout_asked_from_a_hold_nobody_attends_is_booked_so_though_it_says_n
 // such word: the node says it only of a hold it keeps so.
 #[tokio::test]
 async fn a_sprout_asked_from_a_hold_somebody_attends_is_booked_with_no_such_word() {
-    let booked = sprouted_from_a_hold_booked_as(&asked_just_now(false)).await;
+    let booked = sprouted_from_a_hold_booked_as(&asked_just_now(false), sprout_on_skiff).await;
     assert_eq!(
         booked.get("unattended"),
         None,

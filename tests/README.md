@@ -378,6 +378,12 @@ reader.
 - `sprout/`: a home kept in git with a checkout in it, a node standing
   in that answers each ask in turn, and `mycelium sprout` as a worker's
   session asks it, that `sprouted.rs` and `sprouted_named.rs` share
+- `sprout_before/`: what the tests of a sprout asked of a node from
+  before one of its words share. What a node answers a sprout that
+  began at either socket, the one ask a node standing in kept, a node
+  that reads a sprout as an older one read it and refuses any key it
+  doesn't know in serde's own words, and the command's answer read
+  as the JSON it printed
 - `sprouted.rs`: `mycelium sprout` refusing a home folder named
   before it asks its node, and asked from one with no place named
   saying it begins with none and asking, and by a link no checkout
