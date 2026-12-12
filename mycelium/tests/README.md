@@ -24,8 +24,9 @@ reader.
   however it is said, a group with none of its commands
   showing its help and ending 64, help, the version and bare
   `mycelium` 0, the help of `--may-wait` saying what it does for a
-  placing, a run and a start, and a run's own failure still 1 with
-  its line, marked where stderr is the journal's
+  placing, a run and a start and that of `--need` naming the machine
+  as what says and uses its cores and memory, and a run's own failure
+  still 1 with its line, marked where stderr is the journal's
 - `authored.rs`: `mycelium receptors say github` keeping the login
   said to have written a change, a say of what is no login ending 64
   with the items as they stood, a change standing from when it was
