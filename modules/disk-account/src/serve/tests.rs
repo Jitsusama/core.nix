@@ -62,9 +62,18 @@ struct Set {
     writes: Option<PathBuf>,
     /// The mounts the kernel lists.
     mounts: Vec<PathBuf>,
-    /// Since when health said a whole read was under way, asked as the
-    /// last one read a disk.
-    mid_read: Option<Value>,
+    /// Where a case keeps the kernel's own list, read as the daemon
+    /// reads it in place of `mounts`.
+    own_list: Option<Env>,
+    /// How many times the list of mounts was read.
+    listed: usize,
+    /// The socket a case has health asked at as a disk is glanced at
+    /// and as it's read whole, and since when each said its disks were
+    /// being read.
+    asks_health: Option<PathBuf>,
+    mid: Vec<Value>,
+    /// Whether a whole read unwinds.
+    panics: bool,
     /// How many disks were read whole.
     reads: usize,
     /// The daemon the case serves, once it does, and how often it read
@@ -85,7 +94,11 @@ impl Set {
             fails: false,
             writes: None,
             mounts: Vec::new(),
-            mid_read: None,
+            own_list: None,
+            listed: 0,
+            asks_health: None,
+            mid: Vec::new(),
+            panics: false,
             reads: 0,
             holder: Weak::new(),
             unheld: 0,
@@ -105,6 +118,23 @@ struct Served {
     said: String,
 }
 
+/// A mount's line as the kernel lists it: where it is comes fifth, a
+/// backslash and a space in it written as the kernel writes them.
+fn listing(disk: &Path) -> String {
+    let place = disk.display().to_string();
+    let place = place.replace('\\', "\\134").replace(' ', "\\040");
+    format!("1 1 0:1 / {place} rw - tmpfs tmpfs rw\n")
+}
+
+/// Asks health at the case's socket, where the case has that asked, and
+/// keeps since when it says the disks are being read.
+fn mid(set: &mut Set) {
+    if let Some(socket) = &set.asks_health {
+        let health = Client::connect(socket).ask(&json!({"id": 1, "ask": "health"}));
+        set.mid.push(health["reading_since"].clone());
+    }
+}
+
 /// What a case's daemon reads by: `set`, and the guard's own code where
 /// it sets none.
 fn reads(set: &Arc<Mutex<Set>>) -> Reads {
@@ -115,9 +145,8 @@ fn reads(set: &Arc<Mutex<Set>>) -> Reads {
             let answer = {
                 let mut set = locked(&whole);
                 set.reads += 1;
-                if let Some(holder) = set.holder.upgrade() {
-                    set.mid_read = Some(holder.health()["reading_since"].clone());
-                }
+                mid(&mut set);
+                assert!(!set.panics, "the case has the read unwind");
                 if set.fails {
                     return Err(io::Error::other("/hidden/kept.json: the case has it fail"));
                 }
@@ -131,16 +160,21 @@ fn reads(set: &Arc<Mutex<Set>>) -> Reads {
                 _ => cli::account_answer(env, disk),
             }
         }),
-        used: Box::new(move |disk| match locked(&used).used {
-            Some(held) if disk.exists() => Ok(held),
-            _ => cli::used_at_a_glance(disk),
+        used: Box::new(move |disk| {
+            let mut set = locked(&used);
+            mid(&mut set);
+            match set.used {
+                Some(held) if disk.exists() => Ok(held),
+                _ => cli::used_at_a_glance(disk),
+            }
         }),
-        // A line a mount, as the kernel lists them: where it is comes
-        // fifth.
         mounts: Box::new(move || {
-            let line =
-                |disk: &PathBuf| format!("1 1 0:1 / {} rw - tmpfs tmpfs rw\n", disk.display());
-            Ok(locked(&mounts).mounts.iter().map(line).collect())
+            let mut set = locked(&mounts);
+            set.listed += 1;
+            match &set.own_list {
+                Some(env) => (Reads::own(env).mounts)(),
+                None => Ok(set.mounts.iter().map(|disk| listing(disk)).collect()),
+            }
         }),
         clock: Box::new(move || {
             let mut set = locked(&clock);

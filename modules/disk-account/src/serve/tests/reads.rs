@@ -1,24 +1,32 @@
-//! When an ask brings a whole read and what a read says of a disk that
-//! is no mount now, and what health says of a read under way.
-
-use std::sync::atomic::{AtomicUsize, Ordering};
+//! When an ask brings a whole read, what a read says of a disk that is
+//! no mount now or whose mount can't be checked, and what health says
+//! of a read under way.
 
 use super::*;
 
 // Daemon-serve hands the daemon every get, list and watch beginning,
-// whatever it names. A client that asks again for a key the daemon
-// doesn't serve, as one trying a mount that went would, had every
-// served disk read whole at each ask, and was answered with nothing.
+// whatever it names. A client that asks again for a key the daemon was
+// never started with had every served disk read whole at each ask, and
+// was answered with nothing. Two disks are served, so an ask of the
+// second alone shows each is asked after, not the first or all.
 #[test]
 fn an_ask_that_names_no_disk_it_serves_reads_none_whole() {
-    let served = Served::saying(&[], &json!({"used_bytes": 1}));
-    let here = served.root.path().display().to_string();
+    let served = Served::saying(&["more"], &json!({"used_bytes": 1}));
+    let more = served.root.path().join("more");
+    std::fs::create_dir(&more).expect("the second disk is there");
+    let (here, there) = (served.root.path().display(), more.display());
+    let (here, there) = (here.to_string(), there.to_string());
+    let of_more = format!("disk-account:{there}");
     let mut client = served.client();
     let elsewhere = [
         json!({"id": 1, "ask": "get", "keys": ["disk-account:/else"]}),
         json!({"id": 2, "ask": "list", "kind": "disk-account", "place": "/else"}),
-        json!({"id": 3, "ask": "watch", "keys": [format!("{}/else", served.key())]}),
-        json!({"id": 4, "ask": "watch", "kind": "disk-account", "place": "/else"}),
+        json!({"id": 3, "ask": "list", "kind": []}),
+        json!({"id": 3, "ask": "list", "kind": [], "place": &there}),
+        json!({"id": 4, "ask": "watch", "keys": [format!("{of_more}/else")]}),
+        json!({"id": 5, "ask": "watch", "kind": "disk-account", "place": "/else"}),
+        // A key wins over a place where the ask is answered.
+        json!({"id": 6, "ask": "watch", "keys": ["disk-account:/else"], "place": &there}),
     ];
     for ask in &elsewhere {
         let answer = client.ask(ask);
@@ -28,25 +36,74 @@ fn an_ask_that_names_no_disk_it_serves_reads_none_whole() {
             "{ask} names no disk it serves, and was answered {answer} or read one whole"
         );
     }
-    // Each ask that names the disk reads it, a second apart so none
-    // stands for the next.
-    let of_it = [
-        json!({"id": 5, "ask": "get", "keys": [served.key()]}),
-        json!({"id": 6, "ask": "list"}),
-        json!({"id": 7, "ask": "list", "kind": "disk-account", "place": &here}),
-        json!({"id": 8, "ask": "watch", "keys": [served.key(), "disk-account:/else"]}),
-        json!({"id": 9, "ask": "watch", "kind": "disk-account"}),
+    // Each ask that names a disk reads both, a second apart so no read
+    // stands for the next, and is answered with what it names.
+    let of_them = [
+        (json!({"id": 7, "ask": "get", "keys": [&of_more]}), 1),
+        (json!({"id": 8, "ask": "list"}), 2),
+        (
+            json!({"id": 9, "ask": "list", "kind": "disk-account", "place": &there}),
+            1,
+        ),
+        (
+            json!({"id": 10, "ask": "watch", "keys": [served.key(), "disk-account:/else"]}),
+            1,
+        ),
+        (
+            json!({"id": 11, "ask": "watch", "keys": [&of_more], "place": "/else"}),
+            1,
+        ),
+        (
+            json!({"id": 12, "ask": "watch", "kind": "disk-account", "place": &here}),
+            1,
+        ),
+        (json!({"id": 13, "ask": "watch", "kind": "disk-account"}), 2),
     ];
-    for (asked, ask) in of_it.iter().enumerate() {
+    for (asked, (ask, records)) in of_them.iter().enumerate() {
         served.at(200.0 + 2.0 * f64::from(u8::try_from(asked).expect("a few asks")));
         let answer = client.ask(ask);
         assert_eq!(
             (answer["records"].as_array().map(Vec::len), served.reads()),
-            (Some(1), asked + 1),
-            "{ask} names the disk it serves, and wasn't answered its record from a whole \
-             read: {answer}"
+            (Some(*records), 2 * (asked + 1)),
+            "{ask} names a disk it serves, and wasn't answered from a whole read of \
+             both: {answer}"
         );
     }
+}
+
+// Whether a watch is open is asked of each disk it serves: the daemon
+// of two looked for a watch of its second by key or by place as it
+// does for its first.
+#[test]
+fn a_watch_of_its_second_disk_by_key_or_by_place_is_a_watch() {
+    let served = Served::saying(&["more"], &json!({"used_bytes": 1}));
+    let more = served.root.path().join("more");
+    std::fs::create_dir(&more).expect("the second disk is there");
+    let seen = || {
+        let woken = served.wakes.recv_timeout(Duration::from_secs(10));
+        (woken, served.holder.watched())
+    };
+    let mut by_key = served.client();
+    let of_more = format!("disk-account:{}", more.display());
+    by_key.ask(&json!({"id": 7, "ask": "watch", "keys": [of_more]}));
+    assert_eq!(
+        seen(),
+        (Ok(()), true),
+        "a watch of the second disk's key isn't seen as one"
+    );
+    by_key.ask(&json!({"id": 7, "ask": "unwatch"}));
+    assert_eq!(
+        seen(),
+        (Ok(()), false),
+        "a watch of the second disk's key that ended is still seen as one"
+    );
+    let mut by_place = served.client();
+    by_place.ask(&json!({"id": 8, "ask": "watch", "kind": "disk-account", "place": more}));
+    assert_eq!(
+        seen(),
+        (Ok(()), true),
+        "a watch of the second disk's place isn't seen as one"
+    );
 }
 
 // A mount named by hand and unmounted since is still a folder, of the
@@ -87,73 +144,136 @@ fn a_disk_that_is_no_mount_now_has_no_record_until_it_is_mounted_again() {
     );
 }
 
-// A read stuck on a disk that went holds every ask behind it, and
-// health then said what a daemon nobody asks says: an old `read_at`.
+// The daemon's own reads take the list where the kernel keeps it, once
+// for a glance and once for a whole read however many disks it serves.
+// One that won't read says so, where it said each disk was no mount,
+// and a mount elsewhere whose name is no text leaves the list read:
+// any account that may mount a folder of its own could name one so.
 #[test]
-fn health_says_since_when_a_whole_read_is_under_way_and_nothing_once_it_ended() {
-    let served = Served::saying(&[], &json!({"used_bytes": 1}));
-    assert_eq!(
-        served.health()["reading_since"],
-        json!(null),
-        "a daemon that read nothing says a read is under way"
+fn a_list_of_mounts_that_wont_read_is_said_as_that_and_one_naming_no_text_is_read() {
+    let served = Served::saying(&["more"], &json!({"used_bytes": 1}));
+    let here = served.root.path().to_owned();
+    let more = here.join("more");
+    std::fs::create_dir(&more).expect("the second disk is there");
+    served.set(|set| set.own_list = Some(served.env.clone()));
+    let sources = || {
+        let said = served.health()["sources"].clone();
+        let of = |disk: &Path| said[disk.display().to_string()].clone();
+        [of(&here), of(&more)]
+    };
+    assert!(
+        served.listed().is_empty(),
+        "with no list of mounts to read, a disk named by hand has a record"
     );
-    served.at(130.0);
-    served.listed();
+    let unlisted = "mount couldn't be checked (os error 2)";
+    let unchecked = json!({"state": "not answering", "reason": unlisted});
     assert_eq!(
-        locked(&served.set).mid_read,
-        Some(json!(130.0)),
-        "health asked as the disk was read didn't say since when"
+        (sources(), locked(&served.set).listed),
+        ([unchecked.clone(), unchecked], 2),
+        "a list that isn't there should be said of each disk, by its kind and the \
+         kernel's number, and read once for the glance and once for the whole read"
     );
-    let health = served.health();
+    let list = served.env.processes.join("self/mountinfo");
+    std::fs::create_dir_all(served.env.processes.join("self")).expect("the list has a folder");
+    let mut lines = [listing(&here), listing(&more)].concat().into_bytes();
+    lines.extend_from_slice(b"1 1 0:1 / /mnt/\xff rw - tmpfs tmpfs rw\n");
+    std::fs::write(&list, lines).expect("the kernel lists the mounts");
+    assert!(
+        served.looked(160.0),
+        "disks the list came to name weren't read at the next look"
+    );
+    let answering = json!({"state": "answering", "reason": ""});
     assert_eq!(
-        (&health["reading_since"], &health["read_at"]),
-        (&json!(null), &json!(130.0)),
-        "a read that ended is still said as under way: {health}"
+        sources(),
+        [answering.clone(), answering.clone()],
+        "a mount elsewhere whose name is no text had the list say nothing"
+    );
+    std::fs::write(&list, listing(&here)).expect("the kernel lists the one");
+    assert!(
+        served.looked(220.0),
+        "a disk the list no longer names wasn't seen at the next look"
+    );
+    assert_eq!(
+        sources(),
+        [
+            answering,
+            json!({"state": "not answering", "reason": "is no mount now"})
+        ],
+        "a folder of a mount the kernel lists is served as a mount"
     );
 }
 
-// The daemon's own reads take the list where the kernel keeps it, and
-// the root, a mount wherever it is, asks for none: the unit's daemon,
-// which names no disk, reads no list.
+// The root is a mount wherever it is, so the unit's daemon, which names
+// no disk, reads no list at a read or a look, and a list that won't
+// read takes no record from a daemon that serves the root beside a
+// mount named by hand.
 #[test]
-fn a_mount_named_by_hand_is_one_while_the_kernel_lists_it_and_the_root_always() {
-    let root = tempfile::tempdir().expect("the case has a folder");
-    let env = places(root.path());
-    let more = root.path().join("more");
-    let asked = Arc::new(AtomicUsize::new(0));
-    let (own, counted) = (Reads::own(&env).mounts, Arc::clone(&asked));
-    let counting = Reads {
-        mounts: Box::new(move || {
-            counted.fetch_add(1, Ordering::SeqCst);
-            own()
-        }),
-        ..reads(&Set::of_a_disk())
-    };
-    let (_shared, holder, _wakes) = serving(env.clone(), vec![more.clone()], counting);
+fn a_daemon_of_the_root_alone_reads_no_list_of_mounts() {
+    let folder = tempfile::tempdir().expect("the case has a folder");
+    let set = Set::of_a_disk();
+    locked(&set).answer = Some(json!({"used_bytes": 1}));
+    let root = vec![PathBuf::from("/")];
+    let (_shared, holder, _wakes) = serving(places(folder.path()), root, reads(&set));
+    holder.read();
+    let looked = holder.look();
+    let set = locked(&set);
     assert_eq!(
-        (
-            holder.mounted_still(Path::new("/")),
-            asked.load(Ordering::SeqCst)
-        ),
-        (true, 0),
-        "the root should be a mount with no list asked for"
+        (set.reads, looked, set.listed),
+        (1, false, 0),
+        "it should read the root whole once, see nothing moved, and ask for no list"
+    );
+    let unread = Err(io::Error::other("the case's list won't read"));
+    assert!(
+        matches!(still(&unread, Path::new("/")), Ok(true)),
+        "the root is no mount where the list won't read"
+    );
+}
+
+// A read stuck on a disk that went holds every ask behind it, and
+// health then said what a daemon nobody asks says: an old `read_at`.
+// The glance's `statvfs` is the first thing to wait on such a disk.
+#[test]
+fn health_says_since_when_its_disks_are_being_read_and_nothing_once_they_were() {
+    let served = Served::saying(&[], &json!({"used_bytes": 1}));
+    let unsaid = || served.health().get("reading_since") == Some(&Value::Null);
+    assert!(
+        unsaid(),
+        "a daemon that read nothing should say the field, as none"
+    );
+    served.set(|set| set.asks_health = Some(served.socket.clone()));
+    served.at(130.0);
+    served.listed();
+    assert_eq!(
+        locked(&served.set).mid,
+        [json!(130.0), json!(130.0)],
+        "health asked as the disk was glanced at, then as it was read whole, didn't say \
+         since when"
+    );
+    let health = served.health();
+    assert_eq!(
+        (health.get("reading_since"), &health["read_at"]),
+        (Some(&Value::Null), &json!(130.0)),
+        "a read that ended is still said as under way: {health}"
+    );
+    assert!(
+        !served.looked(190.0),
+        "a look that saw nothing move read whole"
     );
     assert_eq!(
-        (holder.mounted_still(&more), asked.load(Ordering::SeqCst)),
-        (false, 1),
-        "with no list to read, a mount named by hand should be none, asked once"
+        (locked(&served.set).mid.last(), unsaid()),
+        (Some(&json!(190.0)), true),
+        "a look should be said as a read while it glances, and not once it ended"
     );
-    let list = env.processes.join("self/mountinfo");
-    std::fs::create_dir_all(env.processes.join("self")).expect("the list has a folder");
-    let listing = |disk: &Path| format!("1 1 0:1 / {} rw - tmpfs tmpfs rw\n", disk.display());
-    std::fs::write(&list, listing(&more)).expect("the kernel lists the mount");
+    served.set(|set| set.fails = true);
+    served.at(250.0);
+    served.listed();
+    assert!(unsaid(), "a read that failed is still said as under way");
+    served.set(|set| set.panics = true);
+    served.at(310.0);
+    let holder = Arc::clone(&served.holder);
+    let unwound = std::thread::spawn(move || holder.read()).join();
     assert!(
-        holder.mounted_still(&more),
-        "a mount the kernel lists isn't seen as one"
-    );
-    std::fs::write(&list, listing(root.path())).expect("the kernel lists another");
-    assert!(
-        !holder.mounted_still(&more),
-        "a folder of a mount the kernel lists is seen as a mount"
+        unwound.is_err() && unsaid(),
+        "a read that unwound, {unwound:?}, is still said as under way"
     );
 }

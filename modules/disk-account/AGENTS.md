@@ -82,13 +82,19 @@ nothing and clears nothing.
   from the next whole read on, and health says it `is no mount now`:
   its folder is then of the disk beneath, which a read there would say
   under this one's key. Mounted again, it's read at the next look.
+  Where the list itself won't read, each such disk has no record
+  either, and health says its `mount couldn't be checked`, with the
+  kernel's number. A mount that is still listed and hidden by one over
+  its parent is read as the folder now at its path: nothing checks for
+  that yet.
 - **Health:** daemon-serve's own fields, `sources` keyed by each disk's
   path (`answering`, or `not answering` with the kind of failure and
   the kernel's number for it; a disk that won't read has no record that
   round), with `read_at`, `reading_since`, `looked_at`, `watched` and
-  `disks`. `reading_since` is when the whole read under way began, and
-  null while none is: asks wait on a read, so one stuck on a disk that
-  went shows here as a read minutes old. `watched`
+  `disks`. `reading_since` is when the read of its disks under way
+  began, a look's glance at them or a whole read, and null while none
+  is: asks wait on a read, so one stuck on a disk that went shows here
+  as a read minutes old. `watched`
   is of the disks it serves: a watch of another disk's key is none. The
   guard's own words for a failure may name a file or a folder, so they
   go to the daemon's log and never to health. A kept file that won't
@@ -97,7 +103,7 @@ nothing and clears nothing.
 - **Its log:** `disk-account: ready in N ms` once it accepts asks on
   its socket, which systemd hands it or it binds by hand. That is all
   a start takes, since it reads no disk until asked; the first get,
-  list or watch after it still waits on a whole read, which no line
+  list or watch of a disk it serves still waits on a whole read, which no line
   times. The machine's health times each restart to that line; a
   daemon that says none is timed only to its start.
 
@@ -110,8 +116,9 @@ It reads as much as it's asked ([`src/serve.rs`][serve]):
   most once a second however many ask. An ask that names none of its
   disks, by key or by place, reads nothing.
 - While a watch of a disk it serves is open it looks once a minute: one
-  `statvfs` a disk, the kernel's list of mounts for each disk that
-  isn't `/`, its list of swap files, and the time, size
+  `statvfs` a disk, the kernel's list of mounts where it serves a disk
+  that isn't `/` (once a look, and once more a whole read), its list of
+  swap files, and the time, size
   and identity of the nine files the answer reads (what the guards
   kept, the account's own guard's config, and the machine's declared
   classes, a link into a store where every file is dated the same),
