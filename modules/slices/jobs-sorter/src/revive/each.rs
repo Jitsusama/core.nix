@@ -16,7 +16,7 @@ use super::rows::{Floor, Row};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// The most groups asked at one ask. The module declares six slices
 /// right under the user's service that may be asked
@@ -80,6 +80,9 @@ pub(super) struct Each {
     /// a group at this ask is taken off, where it gave any: no more
     /// of its cache is asked for by its own count at this ask.
     pub(super) left: Option<u64>,
+    /// How long the look at the groups took, from the moment the ask
+    /// began to the first write, or to its end where it made none.
+    pub(super) looked: Duration,
 }
 
 impl Each {
@@ -87,14 +90,14 @@ impl Each {
     /// with the `leads` of what befell it and where it `stopped`
     /// short of the bytes by another thing than the groups' own
     /// figures, of so many groups `askable` and so many of those
-    /// with `little` to ask for, and what is `left` of the jobs
-    /// slice's own count.
+    /// with `little` to ask for, what is `left` of the jobs slice's
+    /// own count, and how long the groups were `looked` at.
     fn ended(
         asked: Vec<Of>,
         mut leads: Vec<String>,
         stopped: Option<String>,
         (askable, little): (usize, usize),
-        left: Option<u64>,
+        (left, looked): (Option<u64>, Duration),
     ) -> Each {
         match stopped {
             // The floors over the groups left nothing to ask any of
@@ -118,6 +121,7 @@ impl Each {
             leads,
             askable: askable > 0,
             left,
+            looked,
         }
     }
 }
@@ -137,11 +141,20 @@ fn nothing(held: &str) -> String {
     format!("{held}, which leaves idle cache to be asked of the jobs slice by its own count")
 }
 
-/// The kernel as an ask reaches it: what it is told through, and the
-/// clock its answer is timed by.
+/// The kernel as an ask reaches it: what it is told through, the
+/// clock its answer is timed by, and when the ask began by that
+/// clock.
 pub(super) struct Through<'a> {
     pub(super) tell: &'a mut Tell,
     pub(super) clock: &'a mut Clock,
+    pub(super) began: Instant,
+}
+
+impl Through<'_> {
+    /// How long ago the ask began.
+    fn since(&mut self) -> Duration {
+        (self.clock)().saturating_duration_since(self.began)
+    }
 }
 
 /// What a group made of an ask.
@@ -561,9 +574,11 @@ impl Groups {
                 leads,
                 askable: true,
                 left: None,
+                looked: through.since(),
             });
         }
         let Weighed { groups, alone } = self.weighed(under, bytes, now, said);
+        let looked = through.since();
         // How many groups may be asked, now or once left alone no
         // more, and how many are left unasked for want of a mebibyte.
         let mut askable = groups.len() + alone.len();
@@ -659,6 +674,6 @@ impl Groups {
             });
         }
         let counts = (askable, little);
-        Ok(Each::ended(asked, leads, stopped, counts, left))
+        Ok(Each::ended(asked, leads, stopped, counts, (left, looked)))
     }
 }

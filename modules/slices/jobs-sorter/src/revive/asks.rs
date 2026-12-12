@@ -15,7 +15,7 @@ use crate::leftovers;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// What the kernel is told through a cgroup's `memory.reclaim`: the
 /// file and the words written to it.
@@ -39,6 +39,10 @@ pub fn idle(stat: &str) -> Result<u64, String> {
         .saturating_sub(figure("file_dirty")?)
         .saturating_sub(figure("file_writeback")?))
 }
+
+/// How long the look at the groups, or the writes after it, may take
+/// before an ask's line says how long it took.
+const SLOW: Duration = Duration::from_millis(100);
 
 /// What a shortfall holds the plain part of an ask to.
 #[derive(Clone, Copy)]
@@ -92,6 +96,10 @@ struct First {
     short: u64,
     /// Each group under the user's service that was asked.
     groups: Vec<Of>,
+    /// When the ask began, by the slice's clock, and how long the
+    /// look at the groups took from then, where groups were looked
+    /// at.
+    timed: Option<(Instant, Duration)>,
 }
 
 impl First {
@@ -103,6 +111,7 @@ impl First {
             own: 0,
             short: 0,
             groups: Vec::new(),
+            timed: None,
         }
     }
 
@@ -335,12 +344,13 @@ impl Slice {
             None if first.own > 0 => bytes,
             _ => cache,
         };
+        let took = self.took(&first);
         let (led, gave) = (first.led(), first.gave(of_cache));
         said.push(match held {
-            None => format!("{why}{led}, so {gave} to bring it back."),
+            None => format!("{why}{led}{took}, so {gave} to bring it back."),
             Some(held) => format!(
-                "{why}{led}, so {gave} to bring it back, and {}was asked for nothing off \
-                 cache and programs alike{}.",
+                "{why}{led}{took}, so {gave} to bring it back, and {}was asked for nothing \
+                 off cache and programs alike{}.",
                 first.spared(),
                 held.said()
             ),
@@ -375,15 +385,18 @@ impl Slice {
         // ask's own short answer, which its line has said.
         let stood = self.left_alone.as_ref().map(|row| row.then);
         if let Some(mut groups) = self.groups.take() {
+            let began = (self.clock)();
             let through = Through {
                 tell: &mut self.tell,
                 clock: &mut self.clock,
+                began,
             };
             groups.lend(self.left_alone.take());
             let each = groups.ask(bytes, now, through, said);
             self.left_alone = groups.back();
             match each {
                 Ok(each) => {
+                    let timed = Some((began, each.looked));
                     // Where no group may be asked, each has said why
                     // once as it was found; the groups are looked at
                     // again at the next ask.
@@ -391,7 +404,10 @@ impl Slice {
                         groups.once.none(said);
                     }
                     left = each.left;
-                    first = First::of(each);
+                    first = First {
+                        timed,
+                        ..First::of(each)
+                    };
                     self.groups = Some(groups);
                 }
                 // What can't be listed for want of leave can't be
@@ -519,6 +535,31 @@ impl Slice {
         }
     }
 
+    /// How long the look at the groups took before this ask's first
+    /// write, and how long its writes after that, with the reads
+    /// around each, up to now: for the ask's line, from the comma
+    /// on, each where it was over [`SLOW`], and nothing where no
+    /// group was looked at. A line says the seconds of a short
+    /// answer besides; these are of the walk and of answers met too,
+    /// which the next look waits on all the same.
+    fn took(&mut self, first: &First) -> String {
+        let Some((began, looked)) = first.timed else {
+            return String::new();
+        };
+        let since = (self.clock)().saturating_duration_since(began);
+        let asks = since.saturating_sub(looked);
+        let (looked, asks) = (looked.as_secs_f64(), asks.as_secs_f64());
+        let slow = SLOW.as_secs_f64();
+        match (looked > slow, asks > slow) {
+            (true, true) => {
+                format!(", and the look at the groups took {looked:.1} s and the asks {asks:.1} s")
+            }
+            (true, false) => format!(", and the look at the groups took {looked:.1} s"),
+            (false, true) => format!(", and the asks took {asks:.1} s"),
+            (false, false) => String::new(),
+        }
+    }
+
     /// Asks the jobs slice, and no other group, for `bytes` back the
     /// plain way, which the kernel shares between cache and programs,
     /// so that no ask takes a page of a program outside the slice.
@@ -536,17 +577,20 @@ impl Slice {
         // A reclaim that falls short of the ask says so, having still
         // given back what it could, which is what clears the give-up.
         let told = (self.tell)(&self.cgroup.join("memory.reclaim"), &bytes.to_string());
+        let took = self.took(&first);
         let size = mib(bytes);
         let held = held.map(Held::said).unwrap_or_default();
         // Why the ask wasn't for cache first, and what the cache gave.
         let (led, then, cache) = (first.led(), first.then(), first.cache());
-        said.push(match (cache > 0, led.is_empty(), &told) {
-            (false, true, Ok(())) => {
-                format!("{why}, so the jobs slice gave back {size} MiB to bring it back{held}.")
-            }
-            (false, true, Err(error)) => {
-                format!("{why}, and the jobs slice gave back less than {size} MiB{held}: {error}")
-            }
+        let plain = led.is_empty();
+        let led = led + &took;
+        said.push(match (cache > 0, plain, &told) {
+            (false, true, Ok(())) => format!(
+                "{why}{led}, so the jobs slice gave back {size} MiB to bring it back{held}."
+            ),
+            (false, true, Err(error)) => format!(
+                "{why}{led}, and the jobs slice gave back less than {size} MiB{held}: {error}"
+            ),
             (false, false, Ok(())) => format!(
                 "{why}{led}, so the jobs slice gave back {size} MiB off cache and programs \
                  alike to bring it back{held}."

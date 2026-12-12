@@ -11,8 +11,9 @@ use crate::tests::own_dir;
 use std::sync::Arc;
 
 /// A reviver on a kernel of 4 KiB pages asking of the jobs slice at
-/// `jobs`, and of the groups beside it where there are any, with
-/// what the kernel is told, which is of that slice and no other.
+/// `jobs`, and of the groups beside it where there are any, on a
+/// clock that stands still, with what the kernel is told, which is
+/// of that slice and no other.
 fn of_jobs_alone(jobs: &Path) -> (Reviver, Heard) {
     let heard = Heard::default();
     let told = Arc::clone(&heard);
@@ -26,7 +27,10 @@ fn of_jobs_alone(jobs: &Path) -> (Reviver, Heard) {
         told.lock().unwrap().push(heard);
         Ok(())
     });
-    (Reviver::telling(jobs, Some(4096), tell).wide(), heard)
+    let mut reviver = Reviver::telling(jobs, Some(4096), tell).wide();
+    let stood = Instant::now();
+    reviver.slice.clock = Box::new(move || stood);
+    (reviver, heard)
 }
 
 /// The lines of a give-up's first two asks, a second apart, where the

@@ -201,7 +201,12 @@
 //! `WIDEST` groups in all: what lies past that counts as kept by a
 //! floor, as what lies past `DEEPEST` does, so the group the walk
 //! stops in is asked for none at that ask, and one it doesn't reach
-//! isn't asked. That is said once, where it happens.
+//! isn't asked. That is said once, where it happens. How long a walk
+//! takes on a machine isn't known, so an ask's line says how long
+//! the look at the groups took before its first write, and how long
+//! its writes after that, the plain one among them, each where it
+//! was over a tenth of a second: a walk that takes seconds is seen
+//! in the journal, where the lines timed only a short answer.
 //!
 //! The kernel's own count is the test of the floors inside a group:
 //! its `memory.events` counts each time a soft floor in it is taken

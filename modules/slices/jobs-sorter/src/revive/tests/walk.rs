@@ -135,3 +135,56 @@ fn a_group_past_those_that_cover_the_ask_is_left_though_it_holds_the_most() {
          groups before the first write"
     );
 }
+
+#[test]
+fn an_asks_line_says_how_long_the_look_at_the_groups_and_the_asks_took_where_either_was_slow() {
+    // The clock is read as an ask begins, as the look at the groups
+    // ends, before and after each ask for cache alone, and as the
+    // last write is answered. What it says at each of those reads,
+    // in milliseconds from the first, what agents.slice holds of
+    // idle cache in MiB, and what the line says of the time.
+    let rows: [([u64; 5], u64, &str); 5] = [
+        (
+            [0, 300, 300, 300, 300],
+            8192,
+            ", and the look at the groups took 0.3 s",
+        ),
+        ([0, 0, 0, 500, 500], 8192, ", and the asks took 0.5 s"),
+        (
+            [0, 300, 300, 1500, 1500],
+            8192,
+            ", and the look at the groups took 0.3 s and the asks 1.2 s",
+        ),
+        ([0, 100, 100, 200, 200], 8192, ""),
+        ([0, 0, 0, 0, 400], 100, ", and the asks took 0.4 s"),
+    ];
+    for (reads, idle, took) in rows {
+        let own = service("slow");
+        loose(&own.0.join("agents.slice"), idle * MIB);
+        let (mut reviver, _) = asking(&own.0, &[], meets());
+        let began = Instant::now();
+        let mut reads = reads.into_iter();
+        reviver.slice.clock = Box::new(move || {
+            let read = reads.next().expect("the clock is read five times an ask");
+            began + Duration::from_millis(read)
+        });
+        assert!(reviver.step(&laptop(23_044, 1), began), "asked at once");
+        let gave = match idle {
+            100 => {
+                "agents.slice gave back 100 MiB of idle cache above its floors and the jobs \
+                 slice 470 MiB more off cache and programs alike"
+            }
+            _ => "agents.slice gave back 570 MiB of idle cache above its floors",
+        };
+        assert_eq!(
+            reviver.said,
+            [format!(
+                "kswapd gave up reclaiming, 285 MiB short of its high marks{took}, so {gave} \
+                 to bring it back."
+            )],
+            "the ask's line says how long the look at the groups took before the first \
+             write, and how long the writes after it, each where it was over a tenth of a \
+             second and neither where it was not, so a slow walk is seen in the journal"
+        );
+    }
+}

@@ -332,9 +332,9 @@ fn a_groups_time_alone_counts_from_its_answer_which_its_line_says_the_seconds_of
         [
             "kswapd gave up reclaiming, 285 MiB short of its high marks, and agents.slice gave \
              back less than 300 MiB of idle cache in 7.5 s, and a floor in background.slice \
-             was taken from as it gave, which leaves its idle cache alone for 60 s, so \
-             background.slice gave back 200 MiB of idle cache and the jobs slice 370 MiB \
-             more off cache and programs alike to bring it back.",
+             was taken from as it gave, which leaves its idle cache alone for 60 s, and the \
+             asks took 15.1 s, so background.slice gave back 200 MiB of idle cache and the \
+             jobs slice 370 MiB more off cache and programs alike to bring it back.",
             "kswapd gave up reclaiming again 55 s after it came back with background.slice \
              asked for 200 MiB and the jobs slice for 370 MiB in all, 285 MiB short of its \
              high marks, and agents.slice's idle cache gave less 58 s ago and is left alone \
@@ -345,8 +345,9 @@ fn a_groups_time_alone_counts_from_its_answer_which_its_line_says_the_seconds_of
              570 MiB off cache and programs alike to bring it back, 570 MiB being what a \
              shortfall of 285 MiB is sized to.",
         ],
-        "the short answer's line says the seconds the kernel took over it, and each \
-         group's time alone is said from the look and the time its own write took"
+        "the short answer's line says the seconds the kernel took over it and over both \
+         asks between them, and each group's time alone is said from the look and the \
+         time its own write took"
     );
 }
 

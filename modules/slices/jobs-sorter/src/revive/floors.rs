@@ -27,12 +27,13 @@ pub(super) const DEEPEST: usize = 8;
 /// piece of work in the jobs' a scope of its own, so a few hundred
 /// is an ordinary tree and this leaves it whole, where tens of
 /// thousands would hold every ask back. How long a walk of that
-/// many takes on a machine isn't known. What the walk doesn't reach
-/// counts as kept by a floor, as what lies past [`DEEPEST`] does:
-/// the group it stops in, and each group over that one, is asked for
-/// none of its idle cache at that ask, and a group it never reaches
-/// is not asked. So a group is asked for less by this, never for
-/// more.
+/// many takes on a machine isn't known: each ask's line says how
+/// long its own took, where that was over a tenth of a second. What
+/// the walk doesn't reach counts as kept by a floor, as what lies
+/// past [`DEEPEST`] does: the group it stops in, and each group over
+/// that one, is asked for none of its idle cache at that ask, and a
+/// group it never reaches is not asked. So a group is asked for less
+/// by this, never for more.
 pub(super) const WIDEST: usize = 512;
 
 /// Linux's «no such device»: what a file of a cgroup removed since
