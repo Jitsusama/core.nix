@@ -439,6 +439,11 @@ fn each_kind_is_named_as_its_line_says_it() {
             session: "a".to_owned(),
         },
         Frame::Taken { ask: 1 },
+        Frame::Feed {
+            ask: 1,
+            feed: crate::run::fed::Feed::End,
+        },
+        Frame::FeedTaken { ask: 1 },
     ];
     for frame in frames {
         let line = serde_json::to_value(&frame).expect("a frame writes");
