@@ -30,6 +30,19 @@ const WAL_LIMIT: i64 = 32 * 1024 * 1024;
 const OTHERS_HOLD_SESSION: &str =
     "SELECT EXISTS (SELECT 1 FROM files WHERE session = ?1 AND path != ?2)";
 
+/// Says, in the transaction that forgets a log's turns, that they are out
+/// of the hours until the logs are read whole again, so no old turn is
+/// let go meanwhile and the floor can't rise past one of them (`aged`).
+fn owed(forget: &Connection) -> Result<(), String> {
+    forget
+        .execute(
+            "INSERT OR REPLACE INTO meta VALUES (?1, '1')",
+            [crate::aged::OWED],
+        )
+        .map(|_| ())
+        .map_err(sql)
+}
+
 /// Each hour's turns summed by what the picture splits them by, kept as
 /// they're added and forgotten. Every pass reads every hour, and summing
 /// the turns again each time cost most of a pass once they were counted
@@ -1046,6 +1059,7 @@ impl History {
                         )
                         .map_err(sql)?;
                 }
+                owed(&forget)?;
             }
         }
         forget
@@ -1091,6 +1105,7 @@ impl History {
                 )
                 .map_err(sql)?;
         }
+        owed(&forget)?;
         forget.commit().map_err(sql)
     }
 
@@ -1150,15 +1165,13 @@ impl History {
                     .map_err(sql)?;
             }
             Event::Turn(turn) => {
-                // No turn from before the floor is taken: its hour holds
-                // what it cost already, where it was ever counted (`aged`).
+                // A turn from before the floor is passed over by the
+                // history itself, as one held already is (`aged`).
                 self.db
                     .execute(
-                        "INSERT OR IGNORE INTO turns SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9,
+                        "INSERT OR IGNORE INTO turns VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9,
                          ?10, ?11,
-                         ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20
-                         WHERE ?2 >= COALESCE((SELECT CAST(value AS REAL) FROM meta
-                             WHERE key = 'turns_floor'), ?2)",
+                         ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)",
                         params![
                             turn.session,
                             turn.at,
