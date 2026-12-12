@@ -23,6 +23,7 @@ use crate::wire::Request;
 
 mod apart;
 mod given_up;
+mod guarded;
 mod here_mark;
 mod needs;
 mod refused;
