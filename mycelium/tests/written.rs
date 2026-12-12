@@ -493,7 +493,7 @@ fn what_is_written_of_a_room_says_the_flag_would_tell_one_and_what_weighs_a_rela
     for written in [
         "This flag is the first of them, and tells no room while none is started with it;",
         "every relay but its maker's is taken as an agent's ([A Link](a-link.md#a-link)).",
-        "on a room as it runs that end is believed no more than a session.",
+        "on a worker machine as it runs that end is believed no more than a session.",
         "A node that does hold them so writes each hand it takes whole to",
         "where another machine than its maker relays it.",
     ] {
