@@ -1062,11 +1062,9 @@ pub fn run(config: &Config) -> Result<(), String> {
     tick(wake.clone());
     harness(&history, config);
     start.ended("setup");
-    let mut walks = Walks::default();
-    let reading = (&history, config, watches.as_deref());
-    let mut start = Some(walked(reading, &mut walks, start, |line| {
-        eprintln!("{line}");
-    }));
+    let journal = |line: &str| eprintln!("{line}");
+    let (mut walks, start) = walked(&history, config, watches.as_deref(), start, journal);
+    let mut start = Some(start);
     let mut writer = Writer::new();
     let mut desk = Buses::default();
     let mut kept = crate::picture::Kept::default();
@@ -1288,17 +1286,20 @@ fn journalled(steps: &Steps, start: Option<&Steps>) -> Duration {
 /// has ended and before any pass. A log that can't be read is said and
 /// passed over, never a reason to stop, since the loop tries again each
 /// pass; so a walk that read nothing ends the step and is told as one
-/// that did.
+/// that did. It answers where the walk left each log, for the passes
+/// after it to read on from, and the start's steps.
 fn walked(
-    (history, config, watches): (&History, &Config, Option<&Watches>),
-    walks: &mut Walks,
+    history: &History,
+    config: &Config,
+    watches: Option<&Watches>,
     mut start: Steps,
     journal: impl FnOnce(&str),
-) -> Steps {
-    read_logs(history, config, walks, watches, time::now());
+) -> (Walks, Steps) {
+    let mut walks = Walks::default();
+    read_logs(history, config, &mut walks, watches, time::now());
     start.ended("walk");
     journal(&start_line(&start));
-    start
+    (walks, start)
 }
 
 /// What the journal is told of a start once its walk of the logs has
