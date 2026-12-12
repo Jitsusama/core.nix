@@ -181,14 +181,11 @@ QtObject {
             Expect.same("one put stays in its place, a newer one said since kept first",
                 Answers.kept([later, one], put), [later, put]);
             const three = [3, 2, 1].map(n => Answers.said(`${n}`, at + n * 1000, "q@2"));
-            const nine = [9, 8, 7, 6, 5, 4, 3, 2, 1]
-                .map(n => Answers.said(`${n}`, at + n * 1000, "q@2"));
-            Expect.same("only the newest nine are kept, one to each thing it may ask at once",
-                Answers.kept(nine, later).map(kept => kept.words),
-                ["No", "9", "8", "7", "6", "5", "4", "3", "2"]);
+            Expect.same("only the newest three are kept",
+                Answers.kept(three, later).map(kept => kept.words), ["No", "3", "2"]);
             Expect.same("one dropped never comes back once put",
-                Answers.kept(nine, Answers.put(Answers.said("0", at, "q@2"), true, "")),
-                nine);
+                Answers.kept(three, Answers.put(Answers.said("0", at, "q@2"), true, "")),
+                three);
             const shownAt = at + 20 * 60 * 1000;
             // Read inside the quarter hour, so the other is let go for its want alone.
             Expect.same("while it asks, only answers to what it asks show",
@@ -369,46 +366,77 @@ QtObject {
                     goes(twoAsks, pushDrew, putOn(pushDrew)),
                     Asks.heldTo(twoAsks, { want: "approval@2" }, Answers.asksOf).says],
                 [null, null, null, "moved", "moved", "already", Answers.asksOf(pushAsk)]);
-            // Such an answer is kept saying what it was to, so its session's Talk, which
+            // Such an answer is kept with the line its row drew, so its session's Talk, which
             // draws the first's question alone, shows it under that for a quarter hour, his
-            // words and then the ask's line: it showed nothing of one that went, and one
-            // that didn't as not delivered under the first's question. One to the first says
-            // none, as before, and so does one to a thing whose line the daemon held back.
+            // words and then what they were to: it showed nothing of one that went, and one
+            // that didn't as not delivered under the first's question. The line is what he
+            // was shown, whatever its session asks by his press, its first line, cut short;
+            // one to the first says none, as before, and so does one whose row drew none.
             const heldPush = Asks.heldTo(twoAsks, pushDrew, Answers.asksOf);
-            const heldFirst = Asks.heldTo(twoAsks, firstDrew, Answers.asksOf);
-            const pushed = Answers.saidTo({ label: "Push", typed: "Push", answers: pushDrew },
-                heldPush, at);
-            const deleted = Answers.saidTo({ label: "Delete", typed: "Delete",
-                answers: firstDrew }, heldFirst, at);
-            const unlined = Answers.saidTo({ label: "Push", typed: "Push", answers: pushDrew },
-                Asks.heldTo(Object.assign({}, twoAsks, { also: [Object.assign({}, pushAsk,
-                    { said: "" })] }), pushDrew, Answers.asksOf), at);
+            const onRow = line => ({ label: "Push", typed: "push", answers: pushDrew,
+                beside: line });
+            const pushed = Answers.saidTo(onRow("Push it?"), heldPush, at);
+            const deleted = Answers.saidTo({ label: "Delete", typed: "delete",
+                answers: firstDrew }, Asks.heldTo(twoAsks, firstDrew, Answers.asksOf), at);
+            const goneBy = Asks.heldTo(Object.assign({}, twoAsks, { also: [] }), pushDrew,
+                Answers.asksOf);
             const lineOf = each => Answers.shown(each, false, words, dayOf).line;
-            Expect.same("an answer to a thing beside the first is kept with that thing's line, "
-                + "and reads as his words and what they were to; one to the first, and one "
-                + "to a thing with no line served, reads as his words alone",
-                [[heldPush.beside, heldFirst.beside], [pushed.beside, pushed.says, pushed.want],
-                    deleted.beside, [lineOf(pushed), lineOf(deleted), lineOf(unlined)]],
-                [["Push it?", null], ["Push it?", Answers.asksOf(pushAsk), "approval@2"],
-                    undefined, ["Push \u00b7 to: Push it?", "Delete", "Push"]]);
+            Expect.same("an answer to a thing beside the first is kept with the line its row "
+                + "drew, its first line cut short, the thing gone by his press or not, and "
+                + "with what he typed; one to the first, and one whose row drew none, says none",
+                [[pushed.beside, pushed.says, pushed.want, pushed.typed],
+                    Answers.saidTo(onRow(" Push it?\nTo main. "), goneBy, at).beside,
+                    Answers.saidTo(onRow("b".repeat(200)), heldPush, at).beside.length,
+                    [deleted.beside, deleted.typed],
+                    Answers.saidTo(onRow(" \n"), heldPush, at).beside],
+                [["Push it?", Answers.asksOf(pushAsk), "approval@2", "push"], "Push it?", 80,
+                    [undefined, "delete"], undefined]);
+            const bracedBoth = Answers.saidTo({ label: "say {asked}", typed: "say {asked}",
+                answers: pushDrew, beside: "what {words}?" }, heldPush, at);
+            Expect.same("it reads as his words and then what they were to, each laid where the "
+                + "words name it and nowhere in the other; one to the first as his words alone",
+                [lineOf(pushed), lineOf(deleted), lineOf(bracedBoth)],
+                ["Push \u00b7 to: Push it?", "Delete", "say {asked} \u00b7 to: what {words}?"]);
             const quarter = at + Answers.SHOWN_AFTER_MS;
             const wentPush = Answers.put(pushed, true, "");
             const lostPush = Answers.put(pushed, false, "its want has gone");
             Expect.same("it shows under the first's question, and under one he can't answer "
-                + "here, for a quarter hour and no longer; and not delivered, its words are "
-                + "never taken from his field as stale, nor marked let go",
+                + "here, for a quarter hour and no longer, and past that only as an answer to "
+                + "what its session asks by then; not delivered, its words are never taken "
+                + "from his field as stale, nor marked let go",
                 [Answers.standing([wentPush], "question@1", quarter - 1).length,
                     Answers.standing([wentPush], null, quarter - 1).length,
                     Answers.standing([wentPush], "question@1", quarter).length,
+                    Answers.standing([wentPush], "approval@2", quarter,
+                        Answers.asksOf(pushAsk)).length,
                     Answers.stale([lostPush], "question@1"),
                     Answers.letGo([lostPush], "question@1")[0].letGo,
                     Answers.stale([Answers.put(deleted, false, "no")], "approval@2")],
-                [1, 1, 0, [], undefined, ["Delete"]]);
+                [1, 1, 0, 1, [], undefined, ["delete"]]);
+            // Refused as moved, the thing gone by his press, it is kept not delivered with
+            // that line still: read off what its session asks by then, it had none, and
+            // showed under the first's question as an answer to that.
+            const unsentPush = Answers.refusedKept(pushed, true,
+                Object.assign({ list: [], nowMs: at + 1000 }, goneBy), "it asked else");
+            Expect.same("one refused as its thing went is kept saying what it was to",
+                [unsentPush.map(each => [each.stage, each.beside]), lineOf(unsentPush[0])],
+                [[["failed", "Push it?"]], "Push \u00b7 to: Push it?"]);
+            // The words of one the node hadn't put, taken since, go back to his field to be
+            // taken from it (turned's back): never one given on a row beside, which his
+            // field kept nothing of, or the same words kept there for the first went.
+            const talked = each => Object.assign({}, Answers.put(each, false, "no"),
+                { talk: "answer-1-1" });
+            const tookIt = [{ id: "answer-1-1", stage: "taken", why: "" }];
+            const backOf = each => Receipts.turned([talked(each)],
+                Receipts.receipted([talked(each)], tookIt, "x"), tookIt, "SKIFF")[0].back;
+            Expect.same("words to take back from his field are never those of an answer "
+                + "given on a row beside the first", [backOf(pushed), backOf(deleted)],
+                ["", "delete"]);
             // Each press of a stale row is refused again: one is kept a session, the newest,
             // so a run of them never pushes out the answers that hold a second Return.
             const earlier = stamp => Object.assign({}, putTo,
                 { at: new Date(at - stamp).toISOString() });
-            const full = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => earlier(n * 1000));
+            const full = [earlier(1000), earlier(2000), earlier(3000)];
             const again = Object.assign({}, pressed, { at: new Date(at + 900).toISOString() });
             const twice = Answers.refusedKept(again, true,
                 Object.assign({}, movedTo, { list: unsent }), "it asked else");
@@ -421,8 +449,8 @@ QtObject {
                 [twice.map(each => [each.stage, each.at]),
                     crowded.map(each => [each.stage, each.at])],
                 [[["failed", again.at], ["answered", putTo.at]],
-                    [["failed", again.at]].concat(full.slice(0, 8)
-                        .map(each => ["answered", each.at]))]);
+                    [["failed", again.at], ["answered", full[0].at],
+                        ["answered", full[1].at]]]);
             const late = at + 500 + Answers.SHOWN_AFTER_MS;
             Expect.same("a kept refusal shows a quarter hour and no longer, the ask it was"
                 + " pressed for standing again or not",

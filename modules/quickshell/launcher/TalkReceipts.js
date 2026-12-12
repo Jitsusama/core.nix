@@ -58,7 +58,7 @@ function turned(before, now, receipts, to) {
             + " delivered";
     };
     const backOf = (one, was) => (one.untaken !== true && was === "failed"
-        ? String(one.typed ?? one.words) : "");
+        && one.beside === undefined ? String(one.typed ?? one.words) : "");
     return (now ?? []).map((one, at) => ({ one, was: (before ?? [])[at] }))
         .filter(each => each.one !== each.was)
         .map(each => ({ one: each.one, was: each.was?.stage ?? "" }))

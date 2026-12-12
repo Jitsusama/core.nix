@@ -229,14 +229,10 @@ function answersTo(record, want) {
 // held to, of what its session asks as the daemon serves it (`record`): the
 // want it names, what the thing so named says now (`asksNow`, by `asksOf`,
 // TalkAnswers.js's, handed in since this file imports nothing), what it was
-// drawn saying, and where it says none, what that thing says now. And, where
-// that thing is one beside its session's first, its line (`beside`), so the
-// answer kept says what it was to; null for the first.
+// drawn saying, and where it says none, what that thing says now.
 function heldTo(record, drawn, asksOf) {
-    const thing = answersTo(record, drawn?.want);
-    const asksNow = asksOf(thing);
-    const line = thing === null || thing === record ? null : String(thing.said ?? "").trim();
-    return { want: drawn?.want, says: drawn?.says ?? asksNow, drawn, asksNow, beside: line };
+    const asksNow = asksOf(answersTo(record, drawn?.want));
+    return { want: drawn?.want, says: drawn?.says ?? asksNow, drawn, asksNow };
 }
 
 // The key such a row stands under: its session's, then the kind of ask and

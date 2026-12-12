@@ -11,12 +11,11 @@
 .import "Raised.js" as Raised
 
 // How long an answer still shows once its session asks nothing, a quarter hour, so a Talk
-// opened later doesn't lead with an answer long done; and how many are kept for a session:
-// one to each thing it may ask him at once, its first and the eight the agents daemon
-// serves beside it (wants.rs's ALSO_AT_MOST). Three dropped his answer to its first once
-// he had answered three things beside it, and a second Return to the first then went.
+// opened later doesn't lead with an answer long done; and how many are kept for a session.
 const SHOWN_AFTER_MS = 900000;
-const KEPT = 9;
+const KEPT = 3;
+// How much of a thing's line an answer to it keeps: a session's words, of any length.
+const BESIDE_KEPT = 80;
 // How long an answer may stand sent, or not known to have arrived, before a second Return is
 // let go again: the agents daemon gives the node 5 seconds (acts.rs's PATIENCE), each answer
 // on a thread of its own (main.rs's slow), so one still sent after this never heard back, and
@@ -186,12 +185,15 @@ function said(text, at, want, typed) {
 
 // His answer `chose` (its label, what he typed and the answers it was drawn from) said at
 // `at`, kept as answering what `held` (ForYouAsks.js's heldTo) says its ask says, and, where
-// that ask stands beside its session's first, with that ask's line (`beside`): given on its
-// row in For You, its Talk showed nothing of it while it went, and showed it as not
-// delivered under the first's question where it didn't.
+// its row says it's to a thing asked beside its session's first (`chose.beside`, the line
+// the row drew, so what he was shown and never what the session asks by his press), with
+// that line's first line, cut to BESIDE_KEPT: given on its row in For You, its Talk showed
+// nothing of it while it went, and showed it as not delivered under the first's question
+// where it didn't. A row that drew no line says none.
 function saidTo(chose, held, at) {
+    const line = String(chose.beside ?? "").split("\n")[0].trim().slice(0, BESIDE_KEPT);
     return Object.assign(said(chose.label, at, chose.answers.want, chose.typed),
-        { says: held.says }, typeof held.beside === "string" ? { beside: held.beside } : {});
+        { says: held.says }, line === "" ? {} : { beside: line });
 }
 
 // The answer `now` laid in the place of `was`, with what its session said came of `was`
@@ -438,10 +440,12 @@ function put(one, went, why, unsaid) {
 // until the node puts it; then, breathing, working while the session `working` works on, else
 // answered; or not delivered, and why; or not known to have arrived. One to a thing asked
 // beside its session's first says what it was to after his words (`words.answeredTo`),
-// where that thing had a line the daemon serves.
+// each laid where the words name it and nowhere in the other.
 function shown(one, working, words, dayOf) {
     const line = one.beside && words.answeredTo
-        ? filled(words.answeredTo, { words: one.words, asked: one.beside }) : one.words;
+        ? String(words.answeredTo).split("{asked}")
+            .map(part => part.split("{words}").join(one.words)).join(one.beside)
+        : one.words;
     const told = { line, answers: [], waiting: "", stands: "", by: "",
         side: sideOf(one.at, dayOf) };
     if (one.stage === "failed") {
