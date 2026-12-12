@@ -39,6 +39,7 @@ use tokio::net::UnixStream;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::{AbortHandle, JoinSet};
 
+pub(super) use self::again::Left;
 use self::again::{ASKED_AGAIN_AFTER, Refused, asked_again_after, refused};
 use super::starts::{Ask, Asked, Asks, Homing, Reaching};
 use crate::lend::{BACKLOG, Hands, Lend, Lent};
@@ -1022,9 +1023,9 @@ fn running_on<T: Crossed>(
     handing
 }
 
-/// A link's asking of its node, until it is dropped, and what it
-/// last knew of whether a node is there.
-pub(super) struct Carrying(tokio::task::JoinHandle<()>, watch::Receiver<Node>);
+/// A link's asking of its node, until it is dropped, what it last
+/// knew of whether a node is there, and its end's word that it left.
+pub(super) struct Carrying(tokio::task::JoinHandle<()>, watch::Receiver<Node>, Left);
 
 impl Carrying {
     /// What this asking last knew of the node ([`Node`]), which a
@@ -1032,6 +1033,12 @@ impl Carrying {
     /// ([`super::node_away::Away`]).
     pub(super) fn node(&self) -> watch::Receiver<Node> {
         self.1.clone()
+    }
+
+    /// Where this asking's end says it let its machine's claim go,
+    /// from when the node is asked no more ([`Left`]).
+    pub(super) fn left(&self) -> Left {
+        self.2.clone()
     }
 }
 
@@ -1044,7 +1051,9 @@ impl Drop for Carrying {
 /// What this machine's node at `node` asks of `machine`, for a link
 /// `machine` dialled: asked of the node over its socket for as long as
 /// what this answers is held, and asked again whenever the node can't be
-/// reached, as while it restarts. `copies` is whether this end was
+/// reached, as while it restarts, until its end says it left
+/// ([`Left`]): it is asked no more from then, and nothing is said of
+/// how an asking in hand ended. `copies` is whether this end was
 /// started with the word that `machine` keeps copies of the quests
 /// shared with it, said to the node each time it is asked. The last it answers hears once the node
 /// first takes the asks, or the first asking fails: a node that can't be
@@ -1078,6 +1087,8 @@ pub(super) fn from_node(
     let (taken, first_taken) = oneshot::channel();
     let (took, taking) = watch::channel(Node::default());
     let machine = machine.to_owned();
+    let left = Left::default();
+    let leaving = left.clone();
     let task = tokio::spawn(async move {
         let mut said = None;
         let mut taken = (Some(taken), took);
@@ -1090,6 +1101,9 @@ pub(super) fn from_node(
             if let Some(first) = taken.0.take() {
                 let _ = first.send(());
             }
+            // An end that left is no end of the node's any more, so
+            // how this asking ended says nothing of the node.
+            leaving.or_rests().await;
             wait = asked_again_after(wait, &carried);
             if !refused(&carried) {
                 // The node hung up or none answered: away from now,
@@ -1115,9 +1129,10 @@ pub(super) fn from_node(
                 }
             }
             tokio::time::sleep(wait).await;
+            leaving.or_rests().await;
         }
     });
-    (asked, Carrying(task, taking), first_taken)
+    (asked, Carrying(task, taking, left), first_taken)
 }
 
 /// Tells the log, where it wasn't told since a node last answered,

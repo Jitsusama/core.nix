@@ -1,11 +1,45 @@
 //! When a link asks its node again to carry its asks, having asked
-//! it once: half a second on where no node took the asking, since
-//! such a node is restarting, and slower each time where a node
-//! refused it, since it answers the same until what it refused
-//! changes.
+//! it once: half a second on where no node holds the asking, be it
+//! away, silent or one that carried and hung up, since until it
+//! asks again the node reaches its machine through no link and a
+//! try costs nothing, and slower each time where a node refused it,
+//! since it answers the same until what it refused changes. And it
+//! begins no asking once its end let its machine's claim go
+//! ([`Left`]).
 
 use std::io;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
+
+/// Whether the end an asking is for let its machine's claim go. A
+/// node that proves an end by the claim it holds refuses such an
+/// end, which would say so in the log of the machine that dialled
+/// it at every hand-on, of a link that only moved. A node that
+/// reads no claim of a process, as a Mac's, judges an asking by
+/// whose process asks: where it judges such an end the person's,
+/// as one an ssh login ran is, or where no person works, it would
+/// take the asking in the place of the newer end's. So such an end
+/// begins no asking more; one in hand as it leaves runs to its end,
+/// and nothing is said of how it ended.
+#[derive(Debug, Clone, Default)]
+pub(in crate::link) struct Left(Arc<AtomicBool>);
+
+impl Left {
+    /// Says the end let its claim go.
+    pub(in crate::link) fn leaves(&self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+
+    /// Returns at once while the end holds its claim, and never
+    /// once it let it go: its asking rests there, holding what it
+    /// held, until it is dropped with its end.
+    pub(super) async fn or_rests(&self) {
+        if self.0.load(Ordering::Relaxed) {
+            std::future::pending::<()>().await;
+        }
+    }
+}
 
 /// How long a link waits before asking its node again once it can't reach
 /// it, as while the node restarts: short, since until it asks again the
