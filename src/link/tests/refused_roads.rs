@@ -311,6 +311,52 @@ async fn an_ask_that_says_no_cell_made_it_of_an_end_too_old_for_it_is_told_why_a
     );
 }
 
+// A run says an agent asks it wherever its node couldn't tell who
+// did, and the person's own run is sent to a room as an agent's
+// with who asked beside it, so neither says a cell made it.
+#[tokio::test]
+async fn a_run_of_an_end_too_old_for_it_is_told_why_alone_whoever_it_says_asks() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let older = Hello {
+        runs: false,
+        ..realm("tern").hello()
+    };
+    let (_lines, _far_writing, asks) = skiff_asking_tern(dir.path(), older).await;
+    let plainly = "run the person's command without its home's profile and tools";
+    let said = [
+        (
+            Some(By::Agent(Kind::Strict)),
+            None,
+            "a strictly fenced agent",
+            "run commands",
+        ),
+        (
+            Some(By::Agent(Kind::Fence)),
+            None,
+            "a fenced agent",
+            "run commands",
+        ),
+        (
+            Some(By::Agent(Kind::Strict)),
+            Some(By::Person),
+            "an agent, for the person who typed it",
+            plainly,
+        ),
+    ];
+    for (by, asked_by, whose, cannot) in said {
+        let run = Run {
+            by,
+            asked_by,
+            ..run_said(json!({}))
+        };
+        assert_eq!(
+            asks.run("tern", run).await.map(|_| ()),
+            Err(too_old_to(cannot)),
+            "a run that says {whose} asks it is told to tell an orchestrator as well"
+        );
+    }
+}
+
 // What this machine's node reads whole, or by its last words, stays
 // as it was: a node tells a build from before an ask from an ask
 // unanswered by these words, and says what follows in its own.
