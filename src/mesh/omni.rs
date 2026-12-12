@@ -61,8 +61,8 @@ pub fn omni(said: Option<&Value>) -> Result<Option<&Value>, OmniRefused> {
 
 /// Why a worker's message's `omni` is refused ([`omni`]), said as the
 /// home end of a link writes it in its log. Which of these it is
-/// says whose the mending is, and so how the refusal ends where a
-/// session is told it ([`omni_said`]).
+/// says how the refusal ends where a session is told it
+/// ([`omni_said`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OmniRefused {
     /// It is something other than an object.
@@ -118,19 +118,21 @@ const LONG_FOR_A_SESSION: &str = "One within the bound isn't refused so. Where w
      orchestrator, as a finding";
 
 /// How the refusal of one that nests past its bound ends as its
-/// session is told it. How deep a record nests is its harness's
-/// making and nothing its session said, so the session is told of
-/// nothing to do itself, where saying less would be refused the same:
-/// what isn't refused so, and that it is a finding for whoever
-/// orchestrates it.
-const DEEP_FOR_A_SESSION: &str = "One that nests no deeper than the bound isn't refused so; how \
-     deep an omni nests is its harness's making, and mending that is neither the session's \
-     nor the person's: tell your orchestrator, as a finding";
+/// session is told it. A node reads nothing in an `omni`, so it
+/// can't tell whose making the nesting is: the session is told what
+/// isn't refused so, that giving it flatter is its to do where what
+/// it gave nests it so, and whom to tell where its harness does. It
+/// isn't told to say less, since one of fewer bytes that nests as
+/// deep is refused the same.
+const DEEP_FOR_A_SESSION: &str = "One that nests no deeper than the bound isn't refused so. \
+     Where what the session itself gave nests it so, giving that flatter is the session's to \
+     do; where its harness nests it so, mending that is neither the session's nor the \
+     person's: tell your orchestrator, as a finding";
 
 /// As [`omni`], refusing in the words a worker's own session is told:
 /// why, then how a refusal for that ends, so each says what isn't
-/// refused so and whom to tell, and the one a session's own words may
-/// have caused says what the session does. The ending is chosen by
+/// refused so and whom to tell, and the two a session's own words may
+/// have caused say what the session does. The ending is chosen by
 /// what refused it, never by what was said, so a refusal [`omni`]
 /// gains has no ending until one is written for it. The home end of a
 /// link says [`omni`]'s own words in its log, where no session reads
