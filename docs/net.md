@@ -109,6 +109,19 @@ default would be met only by a gate run beside a writer's seat. Where the
 log says which copy of the gate ran, that is held to main's; nothing signs
 the folder (`tools/merge-net/src/ready/writers.rs`).
 
+Each commit a head brings past main bears, as author and as committer, the
+address most of main's last 200 commits that are not merges bear, or `ready`
+refuses the head: this repository is public, GitHub merges a head's commits
+as they are written, and no check of the tree reads them. Main's address is
+read at each ask and written nowhere, and the refusal says none: it names
+the call that lists each commit's, the four names to export and the call
+that writes each commit again under them, since a rebase or an amend alone
+keeps the author's. A head rewritten so keeps its tree, and so the pass
+changed-checks gave it; its VM tests and its writers' gate, held to a
+commit's own name, are owed again. Where main holds fewer than 20 such commits, or no one address stands
+in more than half of their fields, `ready` refuses on no guess
+(`tools/merge-net/src/ready/address.rs`).
+
 ## A Head Behind Main
 
 A head behind origin's main merges as it stands where
