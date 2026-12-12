@@ -19,7 +19,7 @@ use crate::wire::Draft;
 
 mod omni;
 
-pub use omni::omni;
+pub use omni::{OMNI_FOR_A_SESSION, OMNI_PAST_FOR_A_SESSION, omni, omni_said};
 
 /// The mesh's names for its machine-wide group. What is said there, such as
 /// a hold before a reboot, means nothing on another machine.

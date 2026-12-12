@@ -62,6 +62,50 @@ pub fn omni(said: Option<&Value>) -> Result<Option<&Value>, String> {
     }
 }
 
+/// How the refusal of a worker's message for an `omni` that is no
+/// object ends as its session is told it: a message that says none
+/// isn't refused for one, and where its harness writes it, mending it
+/// is neither the session's nor the person's, so it is a finding for
+/// whoever orchestrates the session. It names no command: which send
+/// of a harness's leaves an `omni` out is that harness's to say.
+pub const OMNI_FOR_A_SESSION: &str = "A message that says no omni isn't refused so; where its harness \
+     writes the omni and not the session, mending that is neither the session's nor the \
+     person's: tell your orchestrator, as a finding";
+
+/// How the refusal of one past a bound ends as its session is told
+/// it. A harness builds an `omni` from what its session said, as a
+/// question's record holds its title and choices, so one past a bound
+/// may be the session's own doing: it is told that one within the
+/// bound is taken, that saying less is its to do where its own words
+/// made it so, and whom to tell where its harness did. It says
+/// nothing of a message with no `omni`, which beside a bound reads as
+/// leave to send the text without the record it counts on.
+pub const OMNI_PAST_FOR_A_SESSION: &str = "One within the bound isn't refused so. Where what the \
+     session itself said made it so, saying that in less is the session's to do; where its \
+     harness made it so, mending that is neither the session's nor the person's: tell your \
+     orchestrator, as a finding";
+
+/// As [`omni`], refusing in the words a worker's own session is told:
+/// why, then [`OMNI_PAST_FOR_A_SESSION`] of an object, which only a
+/// bound refuses, and [`OMNI_FOR_A_SESSION`] of anything else, so the
+/// refusal ends by saying what is taken and whom to tell. The home
+/// end of a link says [`omni`]'s own words in its log, where no
+/// session reads them.
+///
+/// # Errors
+///
+/// What [`omni`] refuses, ended so.
+pub fn omni_said(said: Option<&Value>) -> Result<Option<&Value>, String> {
+    omni(said).map_err(|why| {
+        let ends = if said.is_some_and(Value::is_object) {
+            OMNI_PAST_FOR_A_SESSION
+        } else {
+            OMNI_FOR_A_SESSION
+        };
+        format!("{why}. {ends}")
+    })
+}
+
 /// How many bytes a node writes `value` in, counted without writing it
 /// anywhere: the home end of a worker's link counts what another
 /// machine sent, of any size a line may be, and one too large is the

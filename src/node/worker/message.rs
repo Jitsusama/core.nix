@@ -21,8 +21,10 @@ pub(super) use crate::store::folders::id_parts;
 /// peer by address or a group, never the machine's; no intent but
 /// news, a question or a finding; and what it withdraws one of its own.
 /// Its `omni` is kept beside them where it is one a worker may say
-/// ([`mesh::omni`]), and one that isn't refuses the message rather
-/// than send it short of what its text counts on. Anything else in it
+/// ([`mesh::omni_said`]), and one that isn't refuses the message rather
+/// than send it short of what its text counts on, in words that end
+/// by saying what is taken and, by what refused it, what the session
+/// does or whom it tells. Anything else in it
 /// is let go. Its process is `pid`, the
 /// connection's as this machine's kernel names it, not the one its id
 /// gives: a fenced session runs in a process namespace of its own, where
@@ -111,7 +113,7 @@ pub(super) fn rebuilt(
         }
         body["invite"] = json!(invite);
     }
-    if let Some(omni) = mesh::omni(message.get("omni"))? {
+    if let Some(omni) = mesh::omni_said(message.get("omni"))? {
         body["omni"] = omni.clone();
     }
     Ok((id.to_owned(), body))
