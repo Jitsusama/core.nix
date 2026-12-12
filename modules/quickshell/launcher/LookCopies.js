@@ -32,7 +32,8 @@ const LETTERS_SHOWN = 480;
 const NOT_HERE = 66;
 // How look-whole ends where the file itself can't be copied: a link or no plain file
 // (77), past 5 MiB or of other bytes than its look named (65).
-const OWN_FAULT = [65, 77];
+const SUMMED_OTHER = 65;
+const OWN_FAULT = [SUMMED_OTHER, 77];
 // A step of a path that a line said as the machine's may hold whole.
 const SAID_STEP = /^[\w.-]+$/u;
 // A page of this machine's own sites (modules/local-sites/home.nix's host and port, which
@@ -168,7 +169,14 @@ function whySaid(code) {
 // underscores, else as "its file": whole's rule lets a step hold backticks, spaces and
 // whole sentences, which would speak to a session in the machine's voice (HBZALA, the
 // same day). Only an ending that is the file's own (OWN_FAULT) tells its session to lay
-// another: any other is a fault of his machine, which no look of its mends.
+// another: any other is a fault of his machine, which no look of its mends. One whose
+// bytes may be other than its look named (65) is told the sum its look names and what
+// each answer of summing its file means, since that ending is three the copier's code
+// doesn't tell apart: a file written after its look was laid, which no later press opens
+// (a session wrote its plan again after pointing him at it, and his press in the portal
+// at 17:25Z on 2026-12-12 opened nothing, a 5 KB file); one past 5 MiB; and an older copy
+// here, which the quest's share brings. Asked whether it wrote the file, a session
+// answers from memory, and one of two that say a quest's look may not be the writer.
 function unopenedTold(title, named, code) {
     const plain = String(named?.path ?? "").split("/").every(step => SAID_STEP.test(step));
     const file = `${plain ? named.path : "its file"} of ${named?.quest ?? "its quest"}`;
@@ -180,14 +188,27 @@ function unopenedTold(title, named, code) {
     if (code === NOT_HERE) {
         return `${opened}${file} isn't on his machine. ${stands} It may have been on its way, `
             + "and then that press opens it with nothing done. Where the file is yours "
-            + "alone to read, `chmod 644` it; where the quest was never shared from this room, "
-            + `\`mycelium share ${named?.quest ?? "QUEST"}\` shares it where this room's node and `
-            + `program are new enough; else ${tell} that ${file} did not reach the machine he `
-            + "pressed on.";
+            + "alone to read, `chmod 644` it; where the quest was never shared from your "
+            + `machine, \`mycelium share ${named?.quest ?? "QUEST"}\` shares it where your `
+            + `machine's node and program are new enough; else ${tell} that ${file} did not `
+            + "reach the machine he pressed on.";
     }
     if (!OWN_FAULT.includes(code)) {
         return `${opened}${whySaid(code)}. ${stands} That is his machine's to mend and `
             + `nothing of your look's: ${tell} what this line says.`;
+    }
+    if (code === SUMMED_OTHER) {
+        const sum = SUM.test(String(named?.sum ?? "")) ? `sha256 ${named.sum}`
+            : "a sha256 of its file as it was laid";
+        return `${opened}${whySaid(code)}. ${stands} The look names ${sum}. Where `
+            + "`sha256sum` of the file on your machine gives another, the file was written "
+            + "after the look was laid, and no press opens it: once it reads as he should "
+            + "read it, lay the look again, so the look names the bytes that stand now. "
+            + "Where it gives the same and the file is past 5 MiB, no press opens it "
+            + "either: lay a look of a smaller file. Where it gives the same and the file "
+            + "is smaller, his machine holds an older copy, which the quest's share brings "
+            + `by itself, and a later press opens it; if none does, ${tell} what this line `
+            + "says.";
     }
     return `${opened}${whySaid(code)}. ${stands} If it opens at none of his presses, lay a `
         + "look of a file that can be copied there, plain, through no link, 5 MiB at most "
