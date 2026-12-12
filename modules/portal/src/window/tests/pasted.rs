@@ -390,3 +390,20 @@ fn a_picture_put_over_a_cell_on_this_machine_hands_the_cell_its_own_ctrl_v() {
     assert_eq!(opened.sent.try_iter().count(), 0, "a picture was sent");
     assert_eq!(opened.window.modes.mode, Mode::Normal, "a put left normal");
 }
+
+#[test]
+fn a_cell_on_this_machine_that_asked_for_kitty_s_keys_is_handed_ctrl_v_in_them() {
+    // It asks to be told keys apart, as pi does, then says the
+    // seven bytes it reads after the escape's own.
+    let script = "stty -echo; printf '\\033[>1u'; printf asked; IFS= read -r -s -n 8 key; \
+        printf ' got%s' \"${key#?}\"; sleep 30";
+    let mut opened = opened(script);
+    opened.until("asked");
+    runs_afar_from_a_desk(&mut opened);
+    the_gate_runs_on(&mut opened, "wren");
+    let (ends, bytes) = ("png", b"\x89PNG\r\n\x1a\n".to_vec());
+    let picture = clipboard::Held::Picture { ends, bytes };
+    held_for(&mut opened, "GATE01", Ok(picture));
+    let (rows, _) = opened.until("got");
+    assert_eq!(rows[0], "asked got[118;5u", "Ctrl+V wasn't spelt apart");
+}
