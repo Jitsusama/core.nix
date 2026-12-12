@@ -145,5 +145,9 @@
   after them, landed on before it is stepped into so that Return doubled answers nothing,
   a walk ending on its row stepping into nothing and told why, the row an act with its own
   mark still, where a look asking nothing, or one whose every choice is held back, still
-  opens at Return
+  opens at Return; and a session's ask whose machine isn't reached keeps its row under its
+  own key, saying for how long, held still with why said and no run, its answers though
+  served offered by none, Put It Off alone to act by, the list heard anew as the count
+  turns ten and at no other move; and its look says the count at its side, a choice
+  pressed on it saying on the foot to try again in a moment and sending nothing
 ''
