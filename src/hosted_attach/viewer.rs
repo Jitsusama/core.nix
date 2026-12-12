@@ -28,9 +28,9 @@ pub const NAME_LONGEST: usize = 32;
 /// whichever way it does: the whole shape, and the variable it is read
 /// from, so whoever wrote the viewer mends the list in one reading.
 pub const REFUSED: &str = "MYCELIUM_VIEWER_FEATURES is no list of a viewer's features: it takes \
-                           8 names at most with a comma between, each 1 to 32 ASCII lowercase \
-                           letters, digits and dashes, and none of edit, suspend and direct, \
-                           which attach says for itself";
+                           8 names at most with a comma between, none said twice, each 1 to \
+                           32 ASCII lowercase letters, digits and dashes, and none of edit, \
+                           suspend and direct, which attach says for itself";
 
 /// The features a viewer named in `said`, what [`VARIABLE`] holds: its
 /// names as given, in the order given, or none where it is unset or
@@ -49,7 +49,11 @@ pub fn named(said: Option<&OsStr>) -> io::Result<Vec<String>> {
     // One name past the most is enough to see a list is too long, so
     // no more of a long one is kept than that.
     let names: Vec<&str> = list.split(',').take(NAMES_MOST + 1).collect();
-    if names.len() > NAMES_MOST || !names.iter().all(|name| shaped(name)) {
+    // A name said twice would reach a host as two of one feature, left
+    // to it to read as one or as an error. A list holds so few names
+    // that each is read against those before it.
+    let twice = || (1..names.len()).any(|at| names[..at].contains(&names[at]));
+    if names.len() > NAMES_MOST || !names.iter().all(|name| shaped(name)) || twice() {
         return Err(refused());
     }
     Ok(names.into_iter().map(str::to_owned).collect())
