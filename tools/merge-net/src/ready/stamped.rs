@@ -17,12 +17,21 @@
 //! other (`modules/pi/github-door/src/judge.rs`), so the words
 //! sent here are the ones that door must let by.
 //!
+//! A later ask that refuses the same head writes a no over the yes
+//! GitHub holds ([`refused`]), so a rule isn't met by a head `ready`
+//! has since refused. It reads first and writes only over a yes, so
+//! a head never said yes to gains no mark for being refused.
+//!
 //! What the status doesn't say:
 //!
-//! - That the yes still holds. A main that moved after it, or a
-//!   later ask that refused the same head, leaves it written, so a
-//!   rule is met by a head `ready` has since refused. The merge asks
-//!   `ready` again first.
+//! - That the yes still holds. A main that moved after it leaves it
+//!   written, as does a refusal whose no couldn't be written or that
+//!   was said where no status is sent from. The merge asks `ready`
+//!   again first.
+//! - That a no was a judgement of the head. An ask on a machine that
+//!   holds no pass of the head refuses it for that, and writes over a
+//!   yes a machine that held one said. Asking again where the pass is
+//!   kept writes the yes back.
 //! - That `ready` wrote it. GitHub takes it from any login that may
 //!   push, so whoever can ask `ready` can write it with no ask.
 //! - What was weighed. A yes that built nothing at the merge, as a
@@ -39,24 +48,49 @@ pub const CONTEXT: &str = "merge-net/ready";
 /// end, which `stands.rs` keeps short.
 const WITHIN: u32 = 20;
 
-/// What `gh` is asked, to write the yes on the commit `full` of the
-/// repository `slug`: `read` is where main stood when it was said,
-/// where the ask read one.
-fn stamp(slug: &str, full: &str, read: Option<&str>) -> Vec<String> {
+/// What `gh` is asked, to write `answer`, a yes or a no, on the
+/// commit `full` of the repository `slug`: `read` is where main
+/// stood when it was said, where the ask read one.
+fn mark(slug: &str, full: &str, answer: bool, read: Option<&str>) -> Vec<String> {
     let main = read.map_or_else(String::new, |main| {
         format!(", with main at {}", short(main))
     });
+    let (state, said) = if answer {
+        ("success", "ready said yes to")
+    } else {
+        ("failure", "ready has since said no to")
+    };
     [
         "api",
         "--method",
         "POST",
         &format!("repos/{slug}/statuses/{full}"),
         "-f",
-        "state=success",
+        &format!("state={state}"),
         "-f",
         &format!("context={CONTEXT}"),
         "-f",
-        &format!("description=ready said yes to {}{main}", short(full)),
+        &format!("description={said} {}{main}", short(full)),
+    ]
+    .map(str::to_owned)
+    .to_vec()
+}
+
+/// [`mark`], of a yes.
+fn stamp(slug: &str, full: &str, read: Option<&str>) -> Vec<String> {
+    mark(slug, full, true, read)
+}
+
+/// What `gh` is asked, to read what GitHub holds under [`CONTEXT`] on
+/// the commit `full` of the repository `slug`: the state of the
+/// newest such status, GitHub listing the newest first, or nothing
+/// where the first page of the commit's statuses holds none.
+fn standing(slug: &str, full: &str) -> Vec<String> {
+    [
+        "api",
+        &format!("repos/{slug}/commits/{full}/statuses"),
+        "--jq",
+        &format!("[.[] | select(.context == \"{CONTEXT}\")][0].state // \"\""),
     ]
     .map(str::to_owned)
     .to_vec()
@@ -107,6 +141,58 @@ fn written_by(
         gh(&asked).map(drop)
     });
     said(head, wrote)
+}
+
+/// [`refused`], from a checkout whose origin is `origin` by a
+/// merge-net that watches `watched`, GitHub asked by `gh`.
+fn refused_by(
+    origin: Result<String, String>,
+    watched: &str,
+    (head, read): (&str, Option<&str>),
+    gh: &dyn Fn(&[&str]) -> Result<String, String>,
+) -> Option<String> {
+    let slug = origin.ok()?;
+    if elsewhere(&slug, watched).is_some() {
+        return None;
+    }
+    let ask = |asked: Vec<String>| {
+        let asked: Vec<&str> = asked.iter().map(String::as_str).collect();
+        gh(&asked)
+    };
+    let short = short(head);
+    match ask(standing(&slug, head)) {
+        Ok(state) if state == "success" => Some(match ask(mark(&slug, head, false, read)) {
+            Ok(_) => format!(
+                "the yes written on {short} as the commit status {CONTEXT} is written \
+                 over as a no, since this ask refused the head"
+            ),
+            Err(why) => format!(
+                "the yes written on {short} as the commit status {CONTEXT} still stands \
+                 there, though this ask refused the head, since the no couldn't be \
+                 written: {why}; a rule on main that asks for that status would let the \
+                 merge by"
+            ),
+        }),
+        Ok(_) => None,
+        Err(why) => Some(format!(
+            "whether a yes stands written on {short} as the commit status {CONTEXT} \
+             couldn't be read: {why}; one that does still stands there, though this ask \
+             refused the head"
+        )),
+    }
+}
+
+/// Write a no over the yes GitHub holds on the commit `head`, by its
+/// whole name, which an ask that read the main `read` has now
+/// refused, and say how that went: nothing where GitHub holds no yes
+/// there, so a head never said yes to is left unmarked, and nothing
+/// from a checkout no status is sent from, which wrote no yes.
+pub fn refused(head: &str, read: Option<&str>) -> Option<String> {
+    let watched =
+        std::env::var("MERGE_NET_REPOSITORY").unwrap_or_else(|_| crate::REPOSITORY.to_owned());
+    refused_by(pulls::origin(), &watched, (head, read), &|asked| {
+        pulls::gh_within(WITHIN, asked)
+    })
 }
 
 /// Write the yes on the commit `head`, by its whole name, at GitHub,
@@ -217,6 +303,111 @@ mod tests {
             asked.len() == 1 && said.contains(": gh api: HTTP 403; the yes stands"),
             "a write GitHub refused wasn't asked once, or was said without why: {said}"
         );
+    }
+
+    /// What `refused_by` says of [`HEAD`] with [`MAIN`] read, from a
+    /// checkout whose origin is `origin` by a merge-net watching
+    /// [`WATCHED`], and each call `gh` was asked, which answers each
+    /// of `answers` in turn.
+    fn refused_of(
+        origin: Result<&str, &str>,
+        watched: &str,
+        answers: &[Result<&str, &str>],
+    ) -> (Option<String>, Vec<Vec<String>>) {
+        let asked = RefCell::new(Vec::new());
+        let said = refused_by(
+            origin.map(str::to_owned).map_err(str::to_owned),
+            watched,
+            (HEAD, Some(MAIN)),
+            &|call| {
+                let at = asked.borrow().len();
+                asked
+                    .borrow_mut()
+                    .push(call.iter().map(|&word| word.to_owned()).collect());
+                answers[at].map(str::to_owned).map_err(str::to_owned)
+            },
+        );
+        (said, asked.into_inner())
+    }
+
+    #[test]
+    fn a_no_is_written_over_a_yes_github_holds_and_over_nothing_else() {
+        let (said, asked) = refused_of(Ok("owner/name"), WATCHED, &[Ok("success"), Ok("")]);
+        assert_eq!(
+            asked,
+            [
+                standing("owner/name", HEAD),
+                mark("owner/name", HEAD, false, Some(MAIN))
+            ],
+            "a refused head GitHub holds a yes on wasn't read once and then written \
+             over once, as a no with the main read"
+        );
+        assert_eq!(
+            mark("owner/name", HEAD, false, Some(MAIN))[5..],
+            [
+                "state=failure",
+                "-f",
+                "context=merge-net/ready",
+                "-f",
+                "description=ready has since said no to 0123456789ab, with main at fedcba987654",
+            ],
+            "a no wasn't asked to be written as a failure under the name the yes has, \
+             saying its head and main"
+        );
+        assert!(
+            said.as_deref()
+                .is_some_and(|said| said.starts_with("the yes written on 0123456789ab")
+                    && said.contains("is written over as a no")),
+            "a yes written over wasn't said so, by its head: {said:?}"
+        );
+        for held in ["failure", "pending", ""] {
+            let (said, asked) = refused_of(Ok("owner/name"), WATCHED, &[Ok(held)]);
+            assert_eq!(
+                (said, asked),
+                (None, vec![standing("owner/name", HEAD)]),
+                "a refused head GitHub holds {held:?} on was written on or spoken of, \
+                 or wasn't read once"
+            );
+        }
+    }
+
+    #[test]
+    fn a_no_that_cant_be_read_or_written_says_the_yes_may_stand_and_none_is_asked_elsewhere() {
+        let (said, asked) = refused_of(Ok("owner/name"), WATCHED, &[Err("gh api: HTTP 502")]);
+        assert!(
+            asked.len() == 1
+                && said.as_deref().is_some_and(|said| said
+                    .contains("couldn't be read: gh api: HTTP 502; one that does still stands")),
+            "a status that couldn't be read was written on, or wasn't said with why and \
+             that a yes there still stands: {said:?}"
+        );
+        let (said, asked) = refused_of(
+            Ok("owner/name"),
+            WATCHED,
+            &[Ok("success"), Err("gh api: HTTP 403")],
+        );
+        assert!(
+            asked.len() == 2
+                && said
+                    .as_deref()
+                    .is_some_and(|said| said.contains("still stands there")
+                        && said.contains("couldn't be written: gh api: HTTP 403; a rule on main")
+                        && said.ends_with("would let the merge by")),
+            "a no GitHub refused wasn't said with why, that the yes still stands and \
+             what a rule would make of it: {said:?}"
+        );
+        for (origin, watched) in [
+            (Ok("fork/name"), WATCHED),
+            (Ok("folder/origin"), "/tmp/folder/origin"),
+            (Err("no origin"), WATCHED),
+        ] {
+            assert_eq!(
+                refused_of(origin, watched, &[]),
+                (None, vec![]),
+                "a refusal of origin {origin:?} with {watched} watched asked GitHub or \
+                 spoke of a yes no such checkout writes"
+            );
+        }
     }
 
     #[test]

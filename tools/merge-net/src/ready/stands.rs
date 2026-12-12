@@ -97,7 +97,9 @@ fn mains_head_in(repo: &Path) -> Result<String, String> {
 }
 
 /// What `weigh` answers of `commit` against origin's main, its yes said
-/// through [`yes`], so only where main still stood. The commit is named
+/// through [`yes`], so only where main still stood. A no said of a
+/// head that main doesn't hold is written over the yes GitHub holds
+/// on it, where it holds one (`stamped.rs`). The commit is named
 /// once: `HEAD`, asked of a tree that commits meanwhile, would have a
 /// later round weigh another head. The run `ready` started at it,
 /// where it goes, is waited for first (`turn.rs`), before the head is
@@ -110,9 +112,16 @@ pub fn asked(
     let commit = git(&["rev-parse", "--verify", &format!("{commit}^{{commit}}")])?;
     super::partial::fetched(Path::new("."), &commit);
     after(super::turn::here(&commit, &|| held(&commit)), &|| {
-        asked_with(&|main| weigh(&commit, main), &mains_head, &|line| {
-            eprintln!("merge-net: {line}");
-        })
+        let say = |line: &str| eprintln!("merge-net: {line}");
+        let refused = |main: &str| {
+            // A head main holds is refused as merged: its yes was true.
+            if git(&["merge-base", "--is-ancestor", &commit, main]).is_err()
+                && let Some(line) = super::stamped::refused(&commit, Some(main))
+            {
+                say(&line);
+            }
+        };
+        asked_with(&|main| weigh(&commit, main), &mains_head, &say, &refused)
     })
 }
 
@@ -149,17 +158,25 @@ fn after(
     }
 }
 
-/// [`asked`], reading main with `now` and saying its own lines with `say`.
+/// [`asked`], reading main with `now` and saying its own lines with
+/// `say`; `refused` is told the main a no was said at: a weighing
+/// that answered and said no yes, at a main that didn't move under
+/// it. One that couldn't be learnt, or that every round's main moved
+/// under, is no judgement of the head and is told to nobody.
 fn asked_with(
     weigh: &dyn Fn(&str) -> Result<ExitCode, String>,
     now: &dyn Fn() -> Result<String, String>,
     say: &dyn Fn(&str),
+    refused: &dyn Fn(&str),
 ) -> Result<ExitCode, String> {
     let mut main = now()?;
     for round in 1..=ROUNDS {
         WEIGHED.set(Some((main.clone(), None)));
         let answer = weigh(&main);
         let Some(moved) = WEIGHED.take().and_then(|(_, moved)| moved) else {
+            if answer.as_ref().is_ok_and(|code| *code != ExitCode::SUCCESS) {
+                refused(&main);
+            }
             return answer;
         };
         let (from, to) = (short(&main), short(&moved));
@@ -405,6 +422,11 @@ mod tests {
         reads: usize,
     }
 
+    thread_local! {
+        /// The mains the newest [`ask`] on this thread told a no at.
+        static REFUSED: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    }
+
     /// What an ask comes to where main reads as each of `mains` in turn,
     /// the last from then on, and the head would be answered yes at the
     /// mains `passes` says.
@@ -415,6 +437,7 @@ mod tests {
             RefCell::new(Vec::new()),
             RefCell::new(Vec::new()),
         );
+        REFUSED.set(Vec::new());
         let now = || {
             let at = (*reads.borrow()).min(mains.len() - 1);
             *reads.borrow_mut() += 1;
@@ -436,6 +459,7 @@ mod tests {
             },
             &now,
             &|line| said.borrow_mut().push(line.to_owned()),
+            &|main| REFUSED.with_borrow_mut(|told| told.push(main.to_owned())),
         );
         Came {
             answer,
@@ -463,6 +487,11 @@ mod tests {
             },
             "a main that stood still wasn't answered by one weighing, one read more and no word"
         );
+        assert_eq!(
+            REFUSED.take(),
+            names(&[]),
+            "a yes was told as a no, which would write over it at GitHub"
+        );
     }
 
     #[test]
@@ -477,6 +506,12 @@ mod tests {
                 reads: 1,
             },
             "a no was weighed again, spoken of, or had main read after it"
+        );
+        assert_eq!(
+            REFUSED.take(),
+            names(&["aaaa"]),
+            "a no wasn't told once, at the main it was said at, for the yes GitHub may \
+             hold on its head"
         );
     }
 
@@ -511,6 +546,11 @@ mod tests {
             (Ok(ExitCode::FAILURE), names(&["aaaa", "bbbb"]), vec![], 1),
             "a head that fails at the main that is was passed on what it was at the main before"
         );
+        assert_eq!(
+            REFUSED.take(),
+            names(&["bbbb"]),
+            "the no wasn't told once, at the main that is and not the one the yes was unsaid at"
+        );
     }
 
     #[test]
@@ -528,6 +568,11 @@ mod tests {
             "the last line doesn't say main kept moving and to ask again: {:?}",
             came.said
         );
+        assert_eq!(
+            REFUSED.take(),
+            names(&[]),
+            "a main that kept moving was told as a no said of the head, which judged nothing"
+        );
     }
 
     #[test]
@@ -537,6 +582,11 @@ mod tests {
             (came.answer, came.weighed.len(), came.yeses),
             (Err("origin doesn't answer".to_owned()), 1, vec![]),
             "a yes was said with main unread after it"
+        );
+        assert_eq!(
+            REFUSED.take(),
+            names(&[]),
+            "an ask that couldn't be learnt was told as a no said of the head"
         );
     }
 
