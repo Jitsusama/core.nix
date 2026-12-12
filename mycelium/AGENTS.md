@@ -99,7 +99,7 @@ How this repository keeps Joel's repository standard:
   runs the command's own tests, those in `src/main.rs` and under
   `src/main/`, those of
   `tests/sources/`, which read the source alone, and those of
-  `tests/written.rs`, which read `PROTOCOL.md` against what the
+  `tests/written.rs`, which read the protocol's pages against what the
   crate makes public, and no other test, so a red there is clippy's
   or those tests', and its last lines say which. Another,
   `mycelium-type-checks-for-a-mac`, type-checks the crate for a Mac
@@ -179,15 +179,17 @@ How this repository keeps Joel's repository standard:
   `merge-net needs`, asked of a merge-net built from main, since an
   older one answers from an older list, and each VM test it names,
   run whole. Fourth, `WRITERS_GATE_OUT=FOLDER merge-net ready HEAD`,
-  FOLDER the one the writers' gate left its `rc.txt` and its log in,
-  HEAD the head's full sha: ready refuses a head under `mycelium/`
-  unless that folder holds `rc=0` and a log of that very head run
-  with no tip, builds its whole-tree checks at what the head lands
-  as and writes the status `merge-net/ready` on the head. Fifth, the
-  host's own merge of the pull, once that status is on the head. The
-  landing line still says the room the gate ran on, the minutes it
-  began and ended, what its `rc.txt` holds and the line of its log
-  that opens `head`, both raw.
+  FOLDER the one the writers' gate left its log in, HEAD the head's
+  full sha: ready refuses a head under `mycelium/` unless that folder
+  holds the log of that very head, `gate-HEAD8.log`, run with no tip
+  and closed by `rc=0`. The `rc.txt` beside it is the folder's last
+  run's, whatever its head, and judges nothing: ready says it only
+  where the head has no log. Ready then builds its whole-tree checks
+  at what the head lands as and writes the status `merge-net/ready`
+  on the head. Fifth, the host's own merge of the pull, once that
+  status is on the head. The landing line still says the room the
+  gate ran on, the minutes it began and ended, and from that log the
+  line that opens `head` and its last `rc=N`, both raw.
   No tip is made of a head, and none is made again where main moves
   under it: `merge-net ready` judges the head at what it lands as, and
   the four checks left for main are built at the main it lands as.
@@ -216,8 +218,9 @@ How this repository keeps Joel's repository standard:
   the head is remade on main and gated again. Where main moves once
   more before the merge, the ids are remade once more, and the run
   is asked again only where main moved a file the head touches.
-  Where the only files of the head main moved are `PROTOCOL.md` or
-  `RETRIES.md`, that run is the three programs that read the pages,
+  Where the only files of the head main moved are `PROTOCOL.md`, a
+  page under `protocol/` or `RETRIES.md`, that run is the three
+  programs that read the pages,
   `cargo test --test written --test sources --test pinned`, and
   rumdl, on the newest merge's tree; the landing line then says both
   trees' ids, both mains and that the library's tests ran on the
@@ -292,8 +295,8 @@ How this repository keeps Joel's repository standard:
 - **Tests:** unit tests beside the code they prove, with the fakes in
   `src/store/memory.rs`; tests of the command as its own process go in
   `tests/`. A test that reads the source alone lives in
-  `tests/sources/`, and one that reads `PROTOCOL.md` against the
-  crate in `tests/written.rs`: every merge's checks run both.
+  `tests/sources/`, and one that reads the protocol's pages against
+  the crate in `tests/written.rs`: every merge's checks run both.
   A change lands its tests in `test` commits before its fix,
   and `scripts/red-first.sh origin/main HEAD`, run in the dev shell on a
   lent builder, shows each added test fails on main's code alone, or
