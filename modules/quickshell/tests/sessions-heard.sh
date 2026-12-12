@@ -162,13 +162,19 @@ heard "no bell rung as his keys' window shows a call that then has one come up b
   "sessions: rang no want bell for LIVE01 (approval), since the window with his keys shows it"
 heard "no bell rung for an ask he put off, said under its own name and eight after" 9 \
   "sessions: rang no want bell for OUTRCH (approval), since he put its ask off"
+# The eighth of those says it is the last, so lines that stopped are
+# told from asks that did.
+heard "the last line said for an ask he put off says so, once" 1 \
+  "since he put its ask off, the last line said for that ask"
 heard "no bell rung for an ask come up from beneath one gone by the bell, said each time" 3 \
   "sessions: rang no want bell for LIVE01 (approval), since an ask raised after it was heard first"
 # One of LIVE01's that rang, put off after and named anew says no such
 # line, and one put off before it could ring says it once and not again
 # under its next name: the line is asked of by the raising. And one of
 # a want older than the shell, raised over an ask heard here and held
-# as put off, says it, as it would have rung.
+# as put off, says it, as it would have rung. One that rang, put off
+# after, says none as it comes up with its names let go: it went by
+# the bell, which is asked beside the names.
 heard "no bell rung for two asks of another session he put off, each once" 2 \
   "sessions: rang no want bell for LIVE01 (approval), since he put its ask off"
 heard "a bell not rung, the seventeen above and no other" 17 "sessions: rang no want bell for "

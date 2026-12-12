@@ -329,12 +329,15 @@ function wantBellHeld(address, kind, shown, bell) {
 // own word for it.
 const UNRUNG = {
     "put off": "since he put its ask off",
+    "put off, last": "since he put its ask off, the last line said for that ask",
     shown: "since the window with his keys shows it",
     beneath: "since an ask raised after it was heard first",
 };
 
 // The want bell not rung for a session whose want the daemon says rings,
-// said as one rung is, with why: he put its ask off (`why` "put off"),
+// said as one rung is, with why: he put its ask off (`why` "put off",
+// and "put off, last" for the last of the few lines said for one ask,
+// WantRaisings.js's wantHushed),
 // the window with his keys shows it ("shown"), or it came up from
 // beneath an ask heard before it ("beneath", WantRaisings.js). Without it a
 // want that asked for him and made no sound left no line, and a bell
