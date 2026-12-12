@@ -104,6 +104,10 @@ let
   inherit (pkgs.stdenv.hostPlatform) isDarwin isLinux;
   linking = cfg.links != [ ] || cfg.vias != [ ] || cfg.providers != [ ];
   serving = cfg.realm != null;
+  # Whether `made` is a date: seconds since 1970 from 2020 on. A tree
+  # with edits says 0 or 1, and a build named at such a count says no
+  # revision.
+  counts = made: builtins.isInt made && made >= 1577836800;
   agentsKey = config.systemd.user.sockets ? agent-signing;
   callIsOnPackage = pkgs.callPackage ../calls/package.nix { };
   # The probe names a-call-is-on where the system links the account's
@@ -188,7 +192,6 @@ let
   # none counts no file is laid and the node says none.
   kitMade =
     let
-      counts = made: builtins.isInt made && made >= 1577836800;
       named = if cfg.nodeFrom == null then null else cfg.nodeFrom.lastModified or null;
       nodeMade = if counts named && counts coreMade then lib.min named coreMade else null;
       dated = lib.filter counts [
@@ -860,8 +863,8 @@ in
         reads none of this yet, so it is left unset there. A node
         judges each take by the revision its own build says and lets a
         taken build go for a newer own one, and the build core holds
-        says none, so a key is refused unless `nodeFrom` names a build
-        that says its commit.
+        says none, so where a node is given a key it is refused unless
+        `nodeFrom` names a build that says its commit and its date.
       '';
     };
     takeKeysAlso = lib.mkOption {
@@ -1127,11 +1130,15 @@ in
         {
           # A node judges each take by the revision its own build says,
           # and lets a taken build go for a newer own one. Core's own
-          # build says none, as does any source with no date, so such
-          # a node would take any signed build however old and keep
-          # starting it over what a switch brings.
-          assertion = cfg.takeKey != null -> cfg.nodeFrom != null && cfg.nodeFrom ? lastModified;
-          message = "jitsusama.mycelium.takeKey is set where jitsusama.mycelium.nodeFrom names no build that says its commit: such a node takes any signed build however old and keeps starting it over what a switch brings, so set jitsusama.mycelium.nodeFrom to a core pinned for the nodes (inputs.core-for-nodes.lib.myceliumNamed), or leave takeKey unset.";
+          # build says none, as does any source with no date or one
+          # that is no date, so such a node would take any signed
+          # build however old and keep starting it over what a switch
+          # brings. Asked only where a node is given the key: a Mac's
+          # is handed none, and an account in no realm runs no node.
+          assertion =
+            (isLinux && serving && cfg.takeKey != null)
+            -> cfg.nodeFrom != null && counts (cfg.nodeFrom.lastModified or null);
+          message = "jitsusama.mycelium.takeKey is set where jitsusama.mycelium.nodeFrom names no build that says its commit: such a node takes any signed build however old and keeps starting it over what a switch brings, so set jitsusama.mycelium.nodeFrom to a core pinned for the nodes at a commit (inputs.core-for-nodes.lib.myceliumNamed).";
         }
         {
           assertion = linking -> cfg.realm != null;
