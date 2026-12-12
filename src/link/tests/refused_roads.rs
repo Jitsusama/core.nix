@@ -1,0 +1,108 @@
+//! What a refusal ends by where this end starts nothing for a worker
+//! and where the other end is too old for an ask: how the same ask is
+//! asked so that it is answered, or that no ask of its asker's does
+//! it and whom its asker tells.
+//!
+//! The owner's seat's order, 11 December 2026 (ce089263): a refusal
+//! that says only what was wrong leaves whoever asked to guess what
+//! works, and a session that guesses asks again and again. Each of
+//! these said why and stopped there.
+
+use super::*;
+
+/// What skiff says ahead of why it starts nothing for tern.
+const STARTS_NONE: &str = "skiff starts nothing for a worker but a gate or lend it answers: ";
+
+/// A commit as a gate names one.
+const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
+
+/// A gate's start of the quest skiff gave tern, with `more` said of
+/// it beside its command.
+fn gate_saying(more: Value) -> Start {
+    let mut start = json!({
+        "work": {},
+        "command": ["nix-offload", "answer", "QEST-20261124-SKIFF1", COMMIT],
+    });
+    let (Some(said), Value::Object(more)) = (start.as_object_mut(), more) else {
+        panic!("a start and what else is said of it are objects");
+    };
+    said.extend(more);
+    serde_json::from_value(start).expect("a start")
+}
+
+#[tokio::test]
+async fn a_gate_refused_for_how_it_was_asked_says_how_the_same_gate_is_asked_again() {
+    let quest = "QEST-20261124-SKIFF1";
+    let shaped = "ask it again with a quest's id and then forty lowercase hex digits, and \
+                  nothing after them";
+    let asked = vec![
+        gate_saying(json!({"command": ["nix-offload", "answer", quest]})),
+        gate_saying(json!({"command": ["nix-offload", "answer", "skiff", COMMIT]})),
+        gate_saying(json!({"command": ["nix-offload", "answer", quest, "0123"]})),
+        gate_saying(json!({"folder": "work"})),
+    ];
+    let said = [
+        format!(
+            "a gate takes a quest and a commit, a lend a quest and an id (arguments): {shaped}"
+        ),
+        format!("that names no quest (quest): {shaped}"),
+        format!("a commit or a lend's id is forty lowercase hex digits (commit): {shaped}"),
+        "a gate runs in no folder of the asker's (folder): ask it again naming no folder"
+            .to_owned(),
+    ];
+    let refused: Vec<Reply> = said
+        .iter()
+        .map(|why| Err(format!("{STARTS_NONE}{why}")))
+        .collect();
+    assert_eq!(
+        starts_of_tern(Some("tern\n"), asked).await,
+        refused,
+        "a gate asked in a shape skiff doesn't answer is refused in words that end short of \
+         how the same gate is asked so that it does"
+    );
+}
+
+#[tokio::test]
+async fn a_gate_of_a_quest_not_given_says_that_no_ask_does_it_and_whom_its_asker_tells() {
+    let ungiven = gate_start("QEST-20261124-TERN22", COMMIT);
+    assert_eq!(
+        starts_of_tern(Some("tern\n"), vec![ungiven]).await,
+        vec![Err(format!(
+            "{STARTS_NONE}that quest wasn't given to it here (not-given): {NO_WORKERS}tern \
+             asked skiff a gate or a lend of a quest it wasn't given"
+        ))],
+        "a gate of a quest skiff never gave tern is refused in words that leave tern's \
+         session to ask again, or to ask the person"
+    );
+}
+
+#[tokio::test]
+async fn an_ask_of_an_end_too_old_for_it_says_that_no_ask_does_it_and_whom_its_asker_tells() {
+    let tells = "no ask of a cell's lifts that, and that isn't the person's to do by hand: tell \
+                 your orchestrator, as a finding, naming tern";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let older = Hello {
+        steers: false,
+        updates: false,
+        stood: false,
+        ..realm("tern").hello()
+    };
+    let (_lines, _far_writing, asks) = skiff_asking_tern(dir.path(), older).await;
+    let steer = steer::Steer {
+        address: "20KSI7".to_owned(),
+        body: serde_json::Map::new(),
+        checked: false,
+    };
+    let said = [
+        (asks.steer("tern", steer).await, "carry steers"),
+        (asks.update("tern").await, "be asked to update"),
+        (asks.stood("tern").await, "say how its take went"),
+    ];
+    for (reply, cannot) in said {
+        assert_eq!(
+            reply,
+            Err(format!("tern's mycelium is too old to {cannot}: {tells}")),
+            "an asker told only that tern is too old to {cannot} is left to ask it again"
+        );
+    }
+}

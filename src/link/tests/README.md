@@ -133,3 +133,7 @@ grow no further:
   a hold, the node keeps that it was asked, so what the hold
   sprouted ends with it; refused over a link no key proved, it
   keeps nothing.
+- `refused_roads.rs`: what a refusal ends by where this end starts
+  nothing for a worker and where the other end is too old for an
+  ask. How the same gate is asked so that it is answered, and that
+  no ask of its asker's does it and whom its asker tells.

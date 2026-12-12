@@ -9850,6 +9850,7 @@ mod tests {
     mod other_words_narrowed;
     mod other_words_paced;
     mod person_ends;
+    mod refused_roads;
     mod returns_asked;
     mod returns_said;
     mod returns_unread;
@@ -34323,11 +34324,11 @@ mod tests {
 
         assert_eq!(
             starts_of_tern(Some("wren\n"), vec![given()]).await,
-            vec![Err(
-                "skiff starts nothing for a worker but a gate or lend it answers: this machine \
-                 answers no such ask for it (unlisted)"
-                    .to_owned()
-            )],
+            vec![Err(format!(
+                "skiff starts nothing for a worker but a gate or lend it answers: this \
+                     machine answers no such ask for it (unlisted): {NO_WORKERS}tern asked \
+                     skiff for a start"
+            ))],
             "a worker the list doesn't name is refused"
         );
         assert_eq!(
@@ -34361,20 +34362,20 @@ mod tests {
         let home = || arrival("tern", "skiff", "01b2");
         assert_eq!(
             starts_of_tern(Some("tern\n"), vec![home()]).await,
-            vec![Err(
-                "skiff starts nothing for a worker but a gate or lend it answers: it may ask \
-                 only `nix-offload answer` or `nix-offload lend` (program)"
-                    .to_owned()
-            )],
+            vec![Err(format!(
+                "skiff starts nothing for a worker but a gate or lend it answers: it may \
+                     ask only `nix-offload answer` or `nix-offload lend` (program): \
+                     {NO_WORKERS}tern asked skiff for a start"
+            ))],
             "a worker whose gates skiff answers is refused it as no gate"
         );
         assert_eq!(
             starts_of_tern(Some("wren\n"), vec![home()]).await,
-            vec![Err(
-                "skiff starts nothing for a worker but a gate or lend it answers: this machine \
-                 answers no such ask for it (unlisted)"
-                    .to_owned()
-            )],
+            vec![Err(format!(
+                "skiff starts nothing for a worker but a gate or lend it answers: this \
+                     machine answers no such ask for it (unlisted): {NO_WORKERS}tern asked \
+                     skiff for a start"
+            ))],
             "as is one the list doesn't name"
         );
         assert_eq!(
@@ -43467,11 +43468,11 @@ mod tests {
         );
         assert_eq!(
             ran,
-            Some(Ran::Failed(
+            Some(Ran::Failed(format!(
                 "skiff runs nothing for tern: nothing proved it is tern, neither the key \
-                 this link came in by nor this node's dial of a line of its SSH file"
-                    .to_owned()
-            )),
+                 this link came in by nor this node's dial of a line of its SSH file: \
+                 {NO_ROOMS}skiff holds nothing that proves tern"
+            ))),
             "nor run anything there"
         );
         until(&skiff, |store| {
@@ -43920,7 +43921,10 @@ mod tests {
             (3, refused("updates nothing for")),
             (
                 4,
-                Err("skiff runs nothing for tern: it names no quest".to_owned()),
+                Err(format!(
+                    "skiff runs nothing for tern: it names no quest: {NO_ROOMS}tern asked \
+                     skiff a run under no quest"
+                )),
             ),
             (5, refused("carries nothing for")),
             (6, refused("ends nothing for")),
@@ -44334,6 +44338,14 @@ mod tests {
         );
     }
 
+    /// How a refusal ends where no ask of a worker's does what was
+    /// asked, and where none of a room's does, each ahead of what its
+    /// asker tells.
+    const NO_WORKERS: &str = "no ask of a worker's lifts that, and that isn't the person's to do \
+                              by hand: tell your orchestrator, as a finding, that ";
+    const NO_ROOMS: &str = "no ask of a room's lifts that, and that isn't the person's to do by \
+                            hand: tell your orchestrator, as a finding, that ";
+
     /// A quest kestrel, which made skiff, said tern was given too.
     const GIVEN: &str = "QEST-20261124-GIVEN1";
 
@@ -44641,47 +44653,59 @@ mod tests {
         preferring.work.prefers.push(crate::placement::Need::Cloud);
         let mut tolerating = packed(Some(GIVEN));
         tolerating.work.tolerates.push("disk-filling".to_owned());
+        let persons = "it is the person's, or one they asked, and only an agent's runs for a room \
+                       beside this one: ask it from the machine that made skiff, whose runs it \
+                       takes";
+        let needs = "it needs more of a machine than that it is skiff: ask it again needing \
+                     nothing else of one";
+        let prefers = "it prefers or tolerates something of a machine: ask it again preferring \
+                       and tolerating nothing";
+        let unnamed = format!("it names no quest: {NO_ROOMS}tern asked skiff a run under no quest");
+        let no_id = format!(
+            "the quest it names is no quest's id: {NO_ROOMS}tern asked skiff a run under what \
+             is no quest's id"
+        );
+        let ungiven = format!(
+            "skiff keeps no word of the machine that made it that tern was given \
+             QEST-20261124-OTHER1: {NO_ROOMS}skiff keeps no word that tern was given \
+             QEST-20261124-OTHER1"
+        );
         let cases = vec![
             (
                 Run {
                     by: Some(By::Person),
                     ..packed(Some(GIVEN))
                 },
-                "it is the person's, or one they asked, and only an agent's runs for a room \
-                 beside this one",
+                persons,
             ),
             (
                 Run {
                     asked_by: Some(By::Person),
                     ..packed(Some(GIVEN))
                 },
-                "it is the person's, or one they asked, and only an agent's runs for a room \
-                 beside this one",
+                persons,
             ),
             (
                 needing(crate::placement::Need::Machine("wren".to_owned())),
-                "it needs more of a machine than that it is skiff",
+                needs,
             ),
             (
                 needing(crate::placement::Need::System("linux".to_owned())),
-                "it needs more of a machine than that it is skiff",
+                needs,
             ),
-            (preferring, "it prefers or tolerates something of a machine"),
-            (tolerating, "it prefers or tolerates something of a machine"),
+            (preferring, prefers),
+            (tolerating, prefers),
             (
                 Run {
                     folder: Some(PathBuf::from("work")),
                     ..packed(Some(GIVEN))
                 },
-                "it names a folder to run in",
+                "it names a folder to run in: ask it again naming none, and it runs where this \
+                 machine's node puts it",
             ),
-            (packed(None), "it names no quest"),
-            (packed(Some("skiff")), "the quest it names is no quest's id"),
-            (
-                packed(Some("QEST-20261124-OTHER1")),
-                "skiff keeps no word of the machine that made it that tern was given \
-                 QEST-20261124-OTHER1",
-            ),
+            (packed(None), unnamed.as_str()),
+            (packed(Some("skiff")), no_id.as_str()),
+            (packed(Some("QEST-20261124-OTHER1")), ungiven.as_str()),
         ];
         let (mut runs, whys): (Vec<Run>, Vec<&str>) = cases.into_iter().unzip();
         // The last is let, so all refused ahead of it were weighed.
@@ -44702,13 +44726,26 @@ mod tests {
 
     #[tokio::test]
     async fn a_sibling_room_is_run_nothing_where_nothing_proved_it_or_no_word_of_its_quest_reads() {
-        let unproven = "nothing proved it is tern, neither the key this link came in by nor \
-                        this node's dial of a line of its SSH file";
-        let ungiven = "skiff keeps no word of the machine that made it that tern was given \
-                       QEST-20261124-GIVEN1";
-        let unread = "skiff can't read what the machine that made it said tern was given";
-        let unshared = "this link shares no quests, so skiff keeps no word of what tern was given";
-        for (word, reached, why) in [
+        // Each with what its asker tells.
+        let unproven = (
+            "nothing proved it is tern, neither the key this link came in by nor this node's \
+             dial of a line of its SSH file",
+            "skiff holds nothing that proves tern",
+        );
+        let ungiven = (
+            "skiff keeps no word of the machine that made it that tern was given \
+             QEST-20261124-GIVEN1",
+            "skiff keeps no word that tern was given QEST-20261124-GIVEN1",
+        );
+        let unread = (
+            "skiff can't read what the machine that made it said tern was given",
+            "skiff can't read what tern was given",
+        );
+        let unshared = (
+            "this link shares no quests, so skiff keeps no word of what tern was given",
+            "skiff shares no quests over its link with tern",
+        );
+        for (word, reached, (why, told)) in [
             (Word::Given, Reached::Unproven, unproven),
             (Word::Ungiven, Reached::ByKey, ungiven),
             (Word::Faulted, Reached::ByLine, unread),
@@ -44727,7 +44764,9 @@ mod tests {
                 runs_asked_of_skiff(word, reached, vec![packed(Some(GIVEN))]).await;
             assert_eq!(
                 failed,
-                [format!("skiff runs nothing for tern: {why}")],
+                [format!(
+                    "skiff runs nothing for tern: {why}: {NO_ROOMS}{told}"
+                )],
                 "{word:?}, {reached:?}"
             );
             assert!(
@@ -44764,8 +44803,10 @@ mod tests {
     async fn a_sibling_rooms_run_that_misses_two_conditions_is_refused_naming_the_first_weighed() {
         use crate::placement::Need;
         let persons = "it is the person's, or one they asked, and only an agent's runs for a \
-                       room beside this one";
-        let needs = "it needs more of a machine than that it is skiff";
+                       room beside this one: ask it from the machine that made skiff, whose \
+                       runs it takes";
+        let needs = "it needs more of a machine than that it is skiff: ask it again needing \
+                     nothing else of one";
         let mut persons_and_needs = Run {
             by: Some(By::Person),
             ..packed(Some(GIVEN))
@@ -44798,9 +44839,14 @@ mod tests {
             (needs_and_prefers, needs),
             (
                 prefers_and_folder,
-                "it prefers or tolerates something of a machine",
+                "it prefers or tolerates something of a machine: ask it again preferring and \
+                 tolerating nothing",
             ),
-            (folder_and_no_quest, "it names a folder to run in"),
+            (
+                folder_and_no_quest,
+                "it names a folder to run in: ask it again naming none, and it runs where \
+                 this machine's node puts it",
+            ),
             (persons_and_ungiven, persons),
         ];
         let (mut runs, whys): (Vec<Run>, Vec<&str>) = cases.into_iter().unzip();
@@ -44941,8 +44987,11 @@ mod tests {
     // failed.
     #[tokio::test]
     async fn a_sibling_room_is_let_no_run_where_its_word_of_its_maker_or_the_record_fails() {
-        let ungiven = "skiff runs nothing for tern: skiff keeps no word of the machine that \
-                       made it that tern was given QEST-20261124-GIVEN1";
+        let ungiven = format!(
+            "skiff runs nothing for tern: skiff keeps no word of the machine that made it that \
+             tern was given QEST-20261124-GIVEN1: {NO_ROOMS}skiff keeps no word that tern was \
+             given QEST-20261124-GIVEN1"
+        );
         let kestrel = Some("kestrel");
         let cases: [(Word, &[Option<&str>], &str); 5] = [
             (
@@ -44972,7 +45021,7 @@ mod tests {
             let runs = vec![packed(Some(GIVEN))];
             let (failed, handed) =
                 runs_asked_by_a_room_saying(word, Reached::ByKey, makers, runs).await;
-            assert_eq!(failed, [ungiven], "{word:?}, {makers:?}");
+            assert_eq!(failed, [ungiven.as_str()], "{word:?}, {makers:?}");
             assert!(
                 handed.is_empty(),
                 "{word:?}, {makers:?}: its node is asked nothing: {handed:?}"
@@ -45045,10 +45094,11 @@ mod tests {
                 .await;
         assert_eq!(
             failed,
-            [
+            [format!(
                 "skiff runs nothing for tern: skiff keeps no word of the machine that made it \
-              that tern was given QEST-20261124-GIVEN1"
-            ]
+                 that tern was given QEST-20261124-GIVEN1: {NO_ROOMS}skiff keeps no word that \
+                 tern was given QEST-20261124-GIVEN1"
+            )]
         );
         assert!(handed.is_empty(), "its node is asked nothing: {handed:?}");
         let logged = format!(
@@ -45626,11 +45676,11 @@ mod tests {
             a_start_asked_of_a_room(member("skiff"), dialled_by_a_line, (true, true)).await;
         assert_eq!(
             reply,
-            Err(
-                "skiff starts nothing for a worker but a gate or lend it answers: this machine \
-                 answers no such ask for it (unlisted)"
-                    .to_owned()
-            ),
+            Err(format!(
+                "skiff starts nothing for a worker but a gate or lend it answers: this \
+                     machine answers no such ask for it (unlisted): {NO_WORKERS}tern asked \
+                     skiff for a start"
+            )),
             "an end answering gates answers a sibling it dialled by them"
         );
         assert!(relayed.is_none(), "and hands its node nothing");
@@ -48440,8 +48490,11 @@ mod tests {
                 asks.senses("tern", "threads", Vec::new(), 0, BTreeMap::new())
             )
             .await,
-            Ok(Err(too_old.to_owned())),
-            "the first ask over the link whose asker waits is told why"
+            Ok(Err(format!(
+                "{too_old}: no ask of a cell's lifts that, and that isn't the person's to do by \
+                 hand: tell your orchestrator, as a finding, naming tern"
+            ))),
+            "the first ask over the link whose asker waits is told why and whom to tell"
         );
         // The next is held, asked of another source so it waits no
         // turn: a steer said after it is the next ask tern hears, and
@@ -50267,11 +50320,11 @@ mod tests {
         let (reply, handed) = start_asked_back(gated, home()).await;
         assert_eq!(
             reply,
-            Err(
-                "skiff starts nothing for a worker but a gate or lend it answers: it may ask \
-                 only `nix-offload answer` or `nix-offload lend` (program)"
-                    .to_owned()
-            ),
+            Err(format!(
+                "skiff starts nothing for a worker but a gate or lend it answers: it may \
+                     ask only `nix-offload answer` or `nix-offload lend` (program): \
+                     {NO_WORKERS}tern asked skiff for a start"
+            )),
             "and where skiff answers tern's gates it is refused as no gate"
         );
         assert!(handed.is_empty(), "its node handed nothing: {handed:?}");
