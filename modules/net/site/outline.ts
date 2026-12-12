@@ -59,11 +59,12 @@ interface LineSaid extends Said {
 }
 
 /**
- * What follows a figure eero counted: that it is now, while eero answers. Once it has stopped,
- * what it last counted is drawn still, and isn't said as now.
+ * What follows a figure eero counted: that it is now, while eero answers and the page is
+ * `live`. Once eero has stopped, net itself has, or the sites' server is gone, what was last
+ * counted is drawn still, and isn't said as now.
  */
-function nowOf(network: Network): string {
-  return quiet(network, "eero") === undefined ? " now" : "";
+function nowOf(network: Network, live: boolean): string {
+  return live && quiet(network, "eero") === undefined ? " now" : "";
 }
 
 /** What is carried, as a row's figure says it: a rate, idle for none, nothing where uncounted. */
@@ -80,8 +81,11 @@ function wholeOf(concerns: readonly { readonly says: string }[]): string {
   return concerns.map((concern) => concern.says).join(" ");
 }
 
-/** A storey's row: how many devices, that it's the router, what's worth a look, what it carries. */
-function storeySaid(storey: Storey, network: Network, house: House): Said {
+/**
+ * A storey's row: how many devices, that it's the router, what's worth a look, and what it
+ * carries, said as now while the page is `live`.
+ */
+function storeySaid(storey: Storey, network: Network, house: House, live = true): Said {
   const { point, devices } = storey;
   const concerns = onStorey(network, house, point.id);
   const lost = point.path === undefined ? "no way out known" : "";
@@ -90,7 +94,7 @@ function storeySaid(storey: Storey, network: Network, house: House): Said {
     says: [plural(devices.length, "device"), router, lost].filter(Boolean).join(" \u00b7 "),
     asks: saidOf(concerns, house),
     whole: wholeOf(concerns),
-    figure: carriedSaid(carriedBy(devices), nowOf(network)),
+    figure: carriedSaid(carriedBy(devices), nowOf(network, live)),
   };
 }
 
@@ -128,9 +132,9 @@ const UNCOUNTED = "not counted";
  * The line in's row: the provider, that the modem isn't answering, what is worth a look on
  * the line, and what the house carries. On most of its reads eero counts no device's speed,
  * and every row then says no figure; that it wasn't counted is said here alone, once, on the
- * row that says the house's.
+ * row that says the house's. What it carries is said as now while the page is `live`.
  */
-function lineSaid(network: Network, house: House): LineSaid {
+function lineSaid(network: Network, house: House, live = true): LineSaid {
   const concerns = onLine(network, house);
   const { down, up } = flowing(network);
   const both = down === undefined && up === undefined ? undefined : (down ?? 0) + (up ?? 0);
@@ -140,7 +144,7 @@ function lineSaid(network: Network, house: House): LineSaid {
     aside: quiet(network, "modem") === undefined ? "" : "the modem isn't answering",
     asks: saidOf(concerns, house),
     whole: wholeOf(concerns),
-    figure: both === undefined && told ? UNCOUNTED : carriedSaid(both, nowOf(network)),
+    figure: both === undefined && told ? UNCOUNTED : carriedSaid(both, nowOf(network, live)),
   };
 }
 

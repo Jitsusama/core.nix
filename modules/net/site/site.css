@@ -264,6 +264,12 @@ kbd {
   margin: var(--tie) 0;
 }
 
+/* A sentence standing where rows would, in the outline's place or the
+   house's, runs the outline's whole measure, not one column of a row's. */
+.ol > .empty {
+  grid-column: 1 / -1;
+}
+
 /* What a find matched, underlined in the tint rather than filled. */
 mark {
   background: none;
@@ -327,10 +333,11 @@ mark {
    drawing to 45%, since a word faded by opacity falls under the contrast
    every word here keeps. The row the reader is on keeps its name's ink. A
    device found stands in front of whatever is open under the find, so it
-   steps back for nothing. ---- */
+   steps back for nothing; nor does a row for one open but undrawn, as
+   while the house isn't told: only an open row drawn sends the rest back. ---- */
 
-.ol.has-open > .node:not(.open, .found) > .line :is(.says, .asks, .when),
-.ol.has-open > .node:not(.open, .found, .here) > .line .name,
+.ol:has(> .open) > .node:not(.open, .found) > .line :is(.says, .asks, .when),
+.ol:has(> .open) > .node:not(.open, .found, .here) > .line .name,
 .in:has(> .node.open) > .node:not(.open) > .kid :is(.says, .asks, .num),
 .in:has(> .node.open) > .node:not(.open, .here) > .kid .what,
 .in:has(> .node.open) > .kid :is(.what, .says, .num),
@@ -338,7 +345,7 @@ mark {
   color: var(--muted);
 }
 
-.ol.has-open > .node:not(.open, .found) > .line :is(.sap, .dia),
+.ol:has(> .open) > .node:not(.open, .found) > .line :is(.sap, .dia),
 .in:has(> .node.open) > .node:not(.open) > .kid .g,
 .in:has(> .node.open) > .kid :is(.g, .meter, .chan) {
   opacity: 0.45;
