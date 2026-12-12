@@ -93,8 +93,12 @@ heard "a bell's line saying no kind for a want whose record says one" 0 \
 # one want: the first heard, one raised after it, one that says no count
 # of its raising, and the same call asked anew under a later raising.
 # And two raised over a want that began before the shell did, the ask
-# beneath one of them served as put off.
-heard "the want bell rung for two calls held, a yes marked an answer, a look and six piled" 10 \
+# beneath one of them served as put off. Then three more: one beneath
+# an ask that was only heard and went, one raised over an old ask that
+# offers no answers, and one raised over an old ask its record led
+# with, put off. And one new ask more, which is then put off and named
+# anew for nothing.
+heard "the want bell rung for two calls held, a yes marked an answer, a look and ten piled" 14 \
   "sessions: rang the want bell for LIVE01 (approval)"
 heard "the want bell held for an ask for his yes marked an answer, him marked away" 1 \
   "sessions: held the want bell for LIVE01 (approval), since his desktop marks him away"
@@ -117,25 +121,43 @@ heard "a sound held by an hour of still keys, the four above and no other" 4 \
   ", since his desktop's keys have been still"
 # A want the daemon says rings that rang for nothing here says why, so a
 # bell that failed can be told from one kept quiet: twice where the window
-# with his keys showed it, its own and a portal on its cell, and once for
-# an ask he put off, however often its session raised it anew after that.
-# And twice for an ask that came up from beneath one heard before it,
-# the second beneath one told again under a later raising.
+# with his keys showed it, its own and a portal on its cell, and for an
+# ask he put off once under each name the daemon served it by: its own,
+# however often that was put off and stood again, and each of the nine
+# its session then named it anew by, every one a bell that would have
+# rung. And twice for an ask that came up from beneath one that went by the
+# bell before it, the second beneath the same call asked anew under a
+# later raising, which rang; never for one beneath an ask that was only
+# heard, nor a second time for one of the two named anew.
 heard "no bell rung as the window with his keys shows the want, said each time" 2 \
   "sessions: rang no want bell for LIVE01 (question), since the window with his keys shows it"
-heard "no bell rung for an ask he put off, said once" 1 \
+heard "no bell rung for an ask he put off, said once under each of its ten names" 10 \
   "sessions: rang no want bell for OUTRCH (approval), since he put its ask off"
 heard "no bell rung for an ask come up from beneath one heard before it, said each time" 2 \
   "sessions: rang no want bell for LIVE01 (approval), since an ask raised after it was heard first"
-heard "a bell not rung, the five above and no other" 5 "sessions: rang no want bell for "
+# One of LIVE01's that rang, put off after and named anew says no such
+# line, and one put off before it could ring says it once and not again
+# under its next name: the line is asked of by the raising.
+heard "no bell rung for an ask of another session he put off, once through its renaming" 1 \
+  "sessions: rang no want bell for LIVE01 (approval), since he put its ask off"
+heard "a bell not rung, the fifteen above and no other" 15 "sessions: rang no want bell for "
 # What the shell asks the daemon by itself says which it is: an ask he
 # put off, asked again as the daemon's hour for it ends, or one under
 # another name that is shown to be that ask raised anew. Said alike,
-# the line told him he had put off a name he never saw. And a not-now
-# the daemon won't do is said, by its code where it says one.
+# the line told him he had put off a name he never saw. The one shown
+# so is asked for under its name, under seven names more and no eighth,
+# and under its own again once its session came back to it. And a
+# not-now the daemon won't do is said, by its code where it says one.
 again="sessions: asking the agents daemon to put off "
-heard "an ask shown to be one he put off raised anew, asked of the daemon by itself" 1 \
+heard "an ask shown to be one he put off raised anew, asked of the daemon by itself" 9 \
   "${again}an ask of OUTRCH raised anew, the same in whole as the one he put off there"
+# His own ask said again is said as his, and the two lines are all the
+# shell says of asking by itself: said alike either way, every case
+# above passed (a council, 2026-12-12).
+heard "his own ask asked of the daemon again, said as his" 3 \
+  "${again}again the ask he put off of LIVE01"
+heard "an ask asked of the daemon by the shell itself, the twelve above and no other" 12 \
+  "${again}"
 heard "a not-now the daemon wouldn't do, said with its code" 1 \
   "sessions: the agents daemon wouldn't put off an ask of LIVE01 (not-an-ask), so"
 heard "a not-now the daemon wouldn't do that says no code, said so" 1 \
@@ -167,9 +189,9 @@ heard "the last of a file's lines saying it is the last" 1 \
 heard "a portal's file not believed, once for each kind of reason and no more" 16 \
   "sessions: the portal's file "
 heard "a cell a portal's line named that wasn't believed, never" 0 "LıVE01"
-# Under the twenty-one bells and the one answer that sounded, and under none held.
-heard "what had the keys, under each sound that sounded and no other" 22 "sessions: as it rang "
-heard "no window having the keys as it rang" 19 "sessions: as it rang no window had the keys"
+# Under the twenty-five bells and the one answer that sounded, and under none held.
+heard "what had the keys, under each sound that sounded and no other" 26 "sessions: as it rang "
+heard "no window having the keys as it rang" 23 "sessions: as it rang no window had the keys"
 rang="sessions: as it rang window 90 had the keys, its portal's file kitty-900 "
 heard "a portal showing another cell as it rang, the cell said" 1 "${rang}showing OUTRCH"
 heard "a portal's line not believed as it rang, and why" 1 \
