@@ -164,3 +164,33 @@ fn what_a_worker_holds_of_a_quest_whose_ledger_cant_be_read_is_kept_unheard() {
     let said = said_since(before, "hearing what");
     assert!(said.is_empty(), "with no hearing tried: {said:?}");
 }
+
+// No ledger is kept under an id that is no quest's, and the read of
+// one refuses the id before it looks: that is no ledger that is
+// there and can't be read, and a README under such an id is read as
+// it was.
+#[test]
+fn an_id_that_is_no_quests_has_no_ledger_to_wait_on() {
+    let skiff = Machine::new("skiff");
+    let record = skiff.places.quests.join("notes");
+    fs::create_dir_all(&record).expect("the folder made");
+    fs::write(record.join("README.md"), ENDED).expect("its README written");
+    let read = skiff.places.ledgers().read("notes");
+    let kind = read.map(|_| ()).expect_err("no read").kind();
+    assert_eq!(kind, io::ErrorKind::InvalidInput, "the id is refused");
+    assert!(skiff.places.ended("notes"), "and its README's end is read");
+}
+
+// A look of a quest holds or reads its ledger before it acts on the
+// quest, so it fails there by the read's own kind, whichever way the
+// README beside the ledger was taken.
+#[test]
+fn a_look_of_a_quest_whose_ledger_cant_be_read_fails_at_the_ledger() {
+    let skiff = Machine::new("skiff");
+    let kestrel = Machine::new("kestrel");
+    skiff.write("README.md", ENDED);
+    let mut near = skiff.exchange(&kestrel);
+    lay_unread(&skiff, QUEST, Unread::Text);
+    let failed = near.look().map(|_| ()).expect_err("the look fails");
+    assert_eq!(failed.kind(), io::ErrorKind::InvalidData, "{failed}");
+}
