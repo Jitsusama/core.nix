@@ -20,12 +20,7 @@ rec {
   # account `home`. node follows the link as it loads a script, so a running
   # host keeps the version it started with through an update, and the next
   # start takes the new one.
-  scripts =
-    home:
-    let
-      inherit (home.jitsusama.pi-packages) root;
-    in
-    "${root}/github.com/Jitsusama/agentic-harness.pi/current/scripts";
+  scripts = home: "${home.jitsusama.pi-packages.harness.install}/current/scripts";
 
   # The harness's host program. It is the .mjs rather than pi-host.ts, which
   # it runs: node strips a TypeScript entry of its types before any of its

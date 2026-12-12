@@ -31,112 +31,117 @@ let
   sites = config.jitsusama.local-sites or { };
   mapped = (sites.mounts or { }) ? mycelium;
 in
-lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
-  systemd.user.services.agents = {
-    Unit = {
-      Description = "Makes Agents' rows ready for the launcher";
-      X-SwitchMethod = "restart";
-      # Its socket is systemd's, handed to it as it starts.
-      Requires = [ "agents.socket" ];
-      After = [ "agents.socket" ];
-    };
-    Service = {
-      ExecStart = lib.escapeShellArgs (
-        [
-          # Run by its name, so ps reads agents rather than a store path
-          # (docs/daemons.md, Shown).
-          "@${lib.getExe package}"
-          "agents"
-          "--vocabulary"
-          "${(import ../quickshell/launcher/words.nix).file}"
-        ]
-        ++ lib.optionals (realm != null) [
-          "--node"
-          "%t/mycelium/${realm}.sock"
-        ]
-        # The realm's map as local-sites serves it, which each session's
-        # Map act opens its place on, at the address local-sites says it
-        # serves. Told only where the map is served, so no row offers a
-        # link that leads nowhere.
-        ++ lib.optionals mapped [
-          "--map"
-          "${sites.address}mycelium/"
-        ]
-        ++ [
-          "--to-do"
-          "%t/daemons/to-do.sock"
-          "--windows"
-          "%t/daemons/windows.sock"
-          "--spend"
-          "%t/spend-watch/collection.json"
-          "--orchestrators"
-          "${config.xdg.stateHome}/pi/agentic-harness.pi/quest-workflow/orchestrators.json"
-          "--restore"
-          "${config.xdg.stateHome}/pi/restore.json"
-          "--kept"
-          "${config.xdg.stateHome}/agents/reopen.json"
-          "--landed"
-          "${config.xdg.stateHome}/agents/landed.json"
-          # The harness's steer folders, whose inboxes keep each session's
-          # talks, where the daemon says Joel read an answer.
-          "--steer"
-          "${config.xdg.stateHome}/pi/agentic-harness.pi/steer"
-          # What of core runs, as update-to-main last followed it, and the
-          # bare clone cadence fetches each tick, whose history says what
-          # that core merged and where it pins mycelium: a landing of core's
-          # or mycelium's waits for the switch that brings it before To Try
-          # holds it. Where either isn't there, as with no cadence, nothing
-          # waits.
-          "--switched"
-          "/run/update-to-main/last.json"
-          "--clone"
-          "${config.xdg.stateHome}/cadence/core.git"
-          # Where pi-packages installs the harness, its commit and a mirror
-          # of its history, so a landing of the harness's waits until it's
-          # installed.
-          "--harness"
-          "${config.xdg.dataHome}/pi-packages/github.com/Jitsusama/agentic-harness.pi"
-          # The integration's record of switches, a line each saying when
-          # and the core it ran, so a landing of core's says since when the
-          # machine has had it. Where it isn't there, no landing says.
-          "--switches"
-          "${config.xdg.stateHome}/integration/switches.jsonl"
-          # Where Quickshell keeps each shell's own state, in which the
-          # launcher kept the landings Joel read before the daemon did.
-          "--shells"
-          "${config.xdg.stateHome}/quickshell/by-shell"
-          "--socket"
-          "%t/daemons/agents.sock"
-        ]
-      );
-      # git, to read what core and the harness merged from their clones;
-      # systemctl, to ask which process is the shell's main one before a
-      # sprout is taken from it (src/asker.rs).
-      Environment = [
-        "PATH=${
-          lib.makeBinPath [
-            pkgs.git
-            pkgs.systemd
-          ]
-        }"
-      ];
-      Restart = "always";
-      RestartSec = 5;
-      Slice = "background.slice";
-    };
-    Install.WantedBy = [ "default.target" ];
-  };
+{
+  # pi-packages says where the harness is installed.
+  imports = [ ../pi-packages/home.nix ];
 
-  # Its socket, held by systemd whether or not the daemon runs, so the
-  # shell asking while it starts, or starts again, waits on it rather than
-  # finding no socket.
-  systemd.user.sockets.agents = {
-    Unit.Description = "Where the launcher asks for Agents' rows";
-    Socket = {
-      ListenStream = "%t/daemons/agents.sock";
-      SocketMode = "0600";
-      DirectoryMode = "0700";
+  config = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+    systemd.user.services.agents = {
+      Unit = {
+        Description = "Makes Agents' rows ready for the launcher";
+        X-SwitchMethod = "restart";
+        # Its socket is systemd's, handed to it as it starts.
+        Requires = [ "agents.socket" ];
+        After = [ "agents.socket" ];
+      };
+      Service = {
+        ExecStart = lib.escapeShellArgs (
+          [
+            # Run by its name, so ps reads agents rather than a store path
+            # (docs/daemons.md, Shown).
+            "@${lib.getExe package}"
+            "agents"
+            "--vocabulary"
+            "${(import ../quickshell/launcher/words.nix).file}"
+          ]
+          ++ lib.optionals (realm != null) [
+            "--node"
+            "%t/mycelium/${realm}.sock"
+          ]
+          # The realm's map as local-sites serves it, which each session's
+          # Map act opens its place on, at the address local-sites says it
+          # serves. Told only where the map is served, so no row offers a
+          # link that leads nowhere.
+          ++ lib.optionals mapped [
+            "--map"
+            "${sites.address}mycelium/"
+          ]
+          ++ [
+            "--to-do"
+            "%t/daemons/to-do.sock"
+            "--windows"
+            "%t/daemons/windows.sock"
+            "--spend"
+            "%t/spend-watch/collection.json"
+            "--orchestrators"
+            "${config.xdg.stateHome}/pi/agentic-harness.pi/quest-workflow/orchestrators.json"
+            "--restore"
+            "${config.xdg.stateHome}/pi/restore.json"
+            "--kept"
+            "${config.xdg.stateHome}/agents/reopen.json"
+            "--landed"
+            "${config.xdg.stateHome}/agents/landed.json"
+            # The harness's steer folders, whose inboxes keep each session's
+            # talks, where the daemon says Joel read an answer.
+            "--steer"
+            "${config.xdg.stateHome}/pi/agentic-harness.pi/steer"
+            # What of core runs, as update-to-main last followed it, and the
+            # bare clone cadence fetches each tick, whose history says what
+            # that core merged and where it pins mycelium: a landing of core's
+            # or mycelium's waits for the switch that brings it before To Try
+            # holds it. Where either isn't there, as with no cadence, nothing
+            # waits.
+            "--switched"
+            "/run/update-to-main/last.json"
+            "--clone"
+            "${config.xdg.stateHome}/cadence/core.git"
+            # Where pi-packages installs the harness, its commit and a mirror
+            # of its history, so a landing of the harness's waits until it's
+            # installed.
+            "--harness"
+            config.jitsusama.pi-packages.harness.install
+            # The integration's record of switches, a line each saying when
+            # and the core it ran, so a landing of core's says since when the
+            # machine has had it. Where it isn't there, no landing says.
+            "--switches"
+            "${config.xdg.stateHome}/integration/switches.jsonl"
+            # Where Quickshell keeps each shell's own state, in which the
+            # launcher kept the landings Joel read before the daemon did.
+            "--shells"
+            "${config.xdg.stateHome}/quickshell/by-shell"
+            "--socket"
+            "%t/daemons/agents.sock"
+          ]
+        );
+        # git, to read what core and the harness merged from their clones;
+        # systemctl, to ask which process is the shell's main one before a
+        # sprout is taken from it (src/asker.rs).
+        Environment = [
+          "PATH=${
+            lib.makeBinPath [
+              pkgs.git
+              pkgs.systemd
+            ]
+          }"
+        ];
+        Restart = "always";
+        RestartSec = 5;
+        Slice = "background.slice";
+      };
+      Install.WantedBy = [ "default.target" ];
     };
-    Install.WantedBy = [ "sockets.target" ];
+
+    # Its socket, held by systemd whether or not the daemon runs, so the
+    # shell asking while it starts, or starts again, waits on it rather than
+    # finding no socket.
+    systemd.user.sockets.agents = {
+      Unit.Description = "Where the launcher asks for Agents' rows";
+      Socket = {
+        ListenStream = "%t/daemons/agents.sock";
+        SocketMode = "0600";
+        DirectoryMode = "0700";
+      };
+      Install.WantedBy = [ "sockets.target" ];
+    };
   };
 }

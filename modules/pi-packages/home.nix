@@ -149,6 +149,27 @@ in
       default = pkgs.nodejs;
       defaultText = lib.literalExpression "pkgs.nodejs";
     };
+    harness = {
+      source = lib.mkOption {
+        description = ''
+          The agent harness as pi's settings name it. Every module that
+          loads, runs or reads the harness takes it from here, so a move of
+          the harness to another repository turns this line and no other.
+        '';
+        type = lib.types.str;
+        default = "git:github.com/Jitsusama/agentic-harness.pi";
+      };
+      install = lib.mkOption {
+        description = ''
+          Where the harness is installed: the folder holding its mirror, its
+          versions and its `current` and `loaded` links.
+        '';
+        type = lib.types.str;
+        readOnly = true;
+        default = "${cfg.root}/${lib.removePrefix "git:" cfg.harness.source}";
+        defaultText = lib.literalExpression ''"''${config.jitsusama.pi-packages.root}/github.com/Jitsusama/agentic-harness.pi"'';
+      };
+    };
     links = lib.mkOption {
       description = "The sources pi is given: each `git:` one as its current link.";
       type = lib.types.listOf lib.types.str;
