@@ -684,15 +684,21 @@ fn that_no_group_may_be_asked_is_said_only_where_every_group_was_read_and_none_m
             "with one group gone at its write and the other unreadable by its own, the \
              jobs slice's own cache is asked for before anything goes the plain way"
         );
-        let none = "No group under the user's service may be";
+        // Before the first ask's own line, and over both asks.
+        let none = |line: &&String| line.starts_with("No group under the user's service may be");
+        let at_the_first = said.iter().take_while(|line| !line.starts_with("kswapd"));
+        let said_so = [
+            at_the_first.filter(none).count(),
+            said.iter().filter(none).count(),
+        ];
         assert_eq!(
-            said.iter().any(|line| line.starts_with(none)),
-            !is_a_group,
+            said_so,
+            [usize::from(!is_a_group); 2],
             "that no group may be asked is said, once and for as long as the sorter runs, \
-             where every group there is was read and each fell out of the asking at its \
-             own write, and not where a group beside them may still be asked (the jobs \
-             slice a group: {is_a_group}), which the walk reads whatever the groups before \
-             it by name hold: {said:?}"
+             at the ask where every group there is was read and each fell out of the \
+             asking at its own write, and not where a group beside them may still be \
+             asked (the jobs slice a group: {is_a_group}), which the walk reads whatever \
+             the groups before it by name hold: {said:?}"
         );
     }
 }
