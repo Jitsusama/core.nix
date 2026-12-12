@@ -631,10 +631,10 @@ pub enum Request {
     Present,
     /// A join from this machine's word that the session it joins on `on`,
     /// held there as `held` or hosted there by `host` as `conversation`,
-    /// runs in `window` here, kept for as long as the connection stays
-    /// open: until it closes, the node lists that session in that window,
-    /// unless a later join's word stands in the same one. Taken only from
-    /// the person's own login, and said nothing more.
+    /// runs in `window` here, kept while the connection stays open: the
+    /// node lists a session elsewhere in that window unless a later
+    /// join's stands in it, and counts the joins of one hosted here.
+    /// Taken only from the person's own login, and said nothing more.
     Joined {
         /// The machine the joined session runs on.
         on: String,
