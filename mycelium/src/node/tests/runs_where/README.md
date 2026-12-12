@@ -11,13 +11,15 @@ where that file's own are of the folder, each a module of it:
   and the run asked again as they say is taken; they end with none
   where another reason would refuse it still; and where no machine
   is the one named, it is told that the realm knows none of that
-  name and the call that lists those it knows, which a start told
-  more after its reasons still ends with. A start ends with its
-  flags whichever road refuses it: a reopening, which no provider
-  is asked for, one relayed to its machine or falling back on it,
-  and one weighed ahead. A refusal no toleration lifts is said as
-  it was with no flag, and so are a battery too low, a disk
-  critically full, a taint whose key isn't one plain word, and
-  what a machine's room says a session there would lack, whose
-  refusal ends on who mends it. A run that names two machines is
-  told every machine's reasons.
+  name and the call that lists those it knows. A start that names
+  its machine asks no provider what it offers, and ends with its
+  flags whichever road refuses it: a reopening, one relayed to its
+  machine or falling back on it, and one weighed ahead. A refusal
+  no flag asks past ends saying so and what is taken meanwhile, as
+  one that may wait does on each road, though not after a start is
+  told to say it may cost; a battery too low and a disk critically
+  full end on what is taken meanwhile alone; a taint whose key
+  isn't one plain word, and what a machine says a session there
+  would lack, end on who mends it; and a taint a machine declares
+  under a key that opens as a lack's does is told as any taint is.
+  A run that names two machines is told every machine's reasons.

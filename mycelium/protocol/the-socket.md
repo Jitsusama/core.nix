@@ -3661,30 +3661,48 @@ at, since its record says parked while it waits for its turn, and it
 starts by itself. A start that
 isn't placed, or doesn't start, is an error saying why. One that
 names its machine is told that machine's reasons and no other
-machine's, such as `nowhere: kestrel is out of reach`. Where each of
-them is a taint the work could tolerate, they end with the flags
-that ask again, as `: ask again with --tolerate stepping` of a
-machine that declares a taint keyed `stepping`. A taint beside any other
-reason follows it in the same words with no flag, since asked again
-with one the work is refused again. What a machine's room says a
-session there would lack is one of those other reasons, said as it
-was: no flag is told for it, since a start that tolerates the lack
-fails in its first minute, and the refusal ends
+machine's, and its refusal ends on what its asker does next. Where
+each reason is a taint the work could tolerate, it ends with the
+flags that ask again, as `: ask again with --tolerate stepping` of a
+machine that declares a taint keyed `stepping`; a taint a machine
+declares under a key that opens `lacks-` is told the same way. A
+taint beside any other reason follows it in the same words with no
+flag, since asked again with one the work is refused again. Where a
+reason is one no flag lifts, as a machine out of reach, full or
+without what the work needs, or a taint no toleration lifts, the
+refusal ends by saying so and what is taken meanwhile, as
+`nowhere: kestrel is out of reach; no flag asks past that, and work
+that names no machine goes wherever one takes it`. What a machine
+says a session there would lack is said as it was: no flag is told
+for it, since a start that tolerates the lack fails in its first
+minute, and the refusal ends
 `; what its room lacks is for whoever keeps kestrel to mend, and a
 start that names no machine goes wherever one takes it: a session
 that meets this tells its orchestrator, as a finding`. No flag is
 told either for a battery so low its machine is let sleep, or a
 disk critically full, since a session told one would land where its
-work is put to sleep or fails to write, nor for a taint whose key
-is more than letters, digits and hyphens or opens with a hyphen,
-which after the flag would read as more of the call than a key:
-each is said as it was. Where no
+work is put to sleep or fails to write; a toleration does lift
+those, so where they alone refuse the refusal says nothing of flags
+and ends `; work that names no machine goes wherever one takes it`.
+Nor is one told for a taint whose key is more than letters, digits
+and hyphens or opens with a hyphen, which after the flag would read
+as more of the call than a key: its refusal ends
+`; the key it refuses by isn't one plain word, which is for whoever
+keeps kestrel to mend, and work that names no machine goes wherever
+one takes it: a session that meets this tells its orchestrator, as a
+finding`. Where no
 machine is the one named it is told ``nowhere: the realm knows no machine "kestrel";
 `mycelium machines` lists each one it knows``. One that names no
 machine, or two, is told every machine's reasons, such as
-`nowhere: skiff lacks system macos; tern is out of reach`. Where a
-start's refusal says more after its machines' reasons, as that no
-provider offers a machine, the flags or the call still end it. A run
+`nowhere: skiff lacks system macos; tern is out of reach`, with no
+ending. A start that names its machine asks no provider what it
+offers, since no offer is of a machine by its name, so its refusal
+says nothing of providers; a machine of that name kept stopped is
+still started again, and a start told to say it may cost for that
+ends there, with nothing after of flags. One that may wait for its
+machine while it is out of reach is refused in the same reasons and
+ending after `nowhere now, though a machine out of reach would do:`.
+A run
 refused for its machines' reasons is told them the same way, and so
 is a start a machine it was sent to doesn't take. An agent's start is
 held to its own
@@ -7287,9 +7305,17 @@ its revision, its commit's time in whole seconds, as the file
 times are signed by nothing; a build from a tree with no commit to
 time says 0, which is none. One that says none, or a revision older
 than the one the build the node runs says, is refused; one as new is
-taken, whichever commit either came of. Where the node runs no build
-that says one, as an image's own mycelium from before the floor may,
-any that says one is taken. One that says a revision more than a day
+taken, whichever commit either came of. A node that can't say the
+revision it runs, since the program it is lies in no build of its
+store or its build says none, takes no build of mycelium and fetches
+none: it can't tell a take forward from one back. It refuses by its
+machine's name, saying what it runs and that a switch which names a
+build for its nodes that says its commit mends it, as does making a
+cloud machine anew from an image that holds one, and that no call of
+mycelium's does. A take of the build it runs by its link already is
+still answered. Until 12 December 2026 such a node took any build
+that said a revision, as an image's own mycelium from before the
+floor did. One that says a revision more than a day
 past the machine's own clock is refused too: once taken it would be
 the floor, and no build made before then could be taken after it.
 Then, and only of a build the floor passed, the node runs the build's
@@ -7514,7 +7540,12 @@ there names a build to go back to; it says so as `let go`, and ends
 badly, to be started as its unit's own. Once the link is gone it
 says so whatever else couldn't be removed, which it logs. Where the
 two say the same
-revision, or either says none, the link stays. A node told no build
+revision, or either says none, the link stays, and where the unit's
+own is another build than the one the link names the node says so in
+its log at each start: that it runs the build a take pointed its
+link at and not its unit's own, naming both, and which it was, that
+its unit's own says no revision, that the taken build says none, or
+the two revisions. A node told no build
 of its unit's keeps its link until a hand removes it.
 
 `taken` is `{"kind", "path", "ended", "why"?, "at"}`: `ended` is

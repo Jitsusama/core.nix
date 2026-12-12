@@ -46,7 +46,9 @@
 //! ([`OWN_BUILD`]), and a node that runs the build its link names and
 //! finds its unit's own says a newer revision takes the link away, with
 //! any trial there, and ends, so it is started as its unit's own. A
-//! build as new, or one whose revision can't be read, leaves the link.
+//! build as new, or one whose revision can't be read, leaves the link,
+//! and the node says at each start that it runs the build taken, not
+//! its unit's own, and which of the two it was.
 //!
 //! Either way how the take ended is kept as the machine's `taken` fact.
 //! A link that can't be pointed back, or whose build was the build
@@ -184,17 +186,21 @@ pub fn started(given: &Given) -> Started {
 /// Lets the link of a node given `given` go, with any trial there,
 /// where the node runs the build it names and its unit's own build
 /// says a newer revision: how that is kept, or none where the link
-/// stays, as it does where either says none.
+/// stays, as it does where either says none, which the node then says
+/// with why ([`stays_said`]).
 fn let_go(given: &Given) -> Option<Taken> {
     let own = given.own.as_deref()?;
     let path = pointed::named(&given.links)?;
     if !is_build(&given.runs, &path) {
         return None;
     }
-    let (newer, ran) = (super::revision_of(own)?, super::revision_of(&path)?);
-    if newer <= ran {
-        return None;
-    }
+    let (newer, ran) = match (super::revision_of(own), super::revision_of(&path)) {
+        (Some(newer), Some(ran)) if newer > ran => (newer, ran),
+        revisions => {
+            stays_said(&path, own, revisions);
+            return None;
+        }
+    };
     let left = match pointed::let_go(&given.links) {
         Ok(left) => left,
         Err(error) => {
@@ -230,6 +236,39 @@ fn let_go(given: &Given) -> Option<Taken> {
     let taken = Taken::now(&take, LET_GO, Some(why));
     keep(&given.kept, &taken);
     Some(taken)
+}
+
+/// Says that this node runs the build at `path`, which its link names,
+/// where its unit's own, `own`, is another, and why the link stays, by
+/// the `revisions` the unit's own and the taken build say.
+///
+/// What it gives: one line at each start, so whoever reads the log of a
+/// node that runs another build than its unit holds sees which it
+/// runs, that a take chose it, and the one reason the unit's own
+/// doesn't take its place.
+fn stays_said(path: &Path, own: &Path, (newer, ran): (Option<u64>, Option<u64>)) {
+    let same = |one: &Path, other: &Path| {
+        matches!(
+            (std::fs::canonicalize(one), std::fs::canonicalize(other)),
+            (Ok(one), Ok(other)) if one == other
+        )
+    };
+    if same(path, own) {
+        return;
+    }
+    let why = match (newer, ran) {
+        (None, _) => "its unit's own says no revision, so nothing says it is the newer".to_owned(),
+        (_, None) => "the taken build says no revision".to_owned(),
+        (Some(newer), Some(ran)) => {
+            format!("its unit's own is revision {newer}, no newer than the taken build's {ran}")
+        }
+    };
+    said!(
+        "mycelium: this node runs {}, the build a take pointed its link at, not its unit's \
+         own, {}: {why}",
+        path.display(),
+        own.display()
+    );
 }
 
 /// Proves the build `was` names by `health`, this node's own, answered

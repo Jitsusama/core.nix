@@ -24912,7 +24912,7 @@ impl<S: Store> Shared<S> {
         (asked, by): (&Run, By),
     ) -> String {
         let why = if nowhere.away {
-            nowhere_now(&asked.work, &nowhere.misses)
+            nowhere_now(&placement::said_to(&asked.work, &nowhere.misses))
         } else {
             self.run_refused(asked, by, &nowhere.misses)
         };
@@ -26879,13 +26879,10 @@ fn said_first(first: &str, recast: Option<Recast>, why: String) -> String {
     format!("{first}{}", sent_as(recast, why))
 }
 
-/// Why work that `misses` say only a machine out of reach would take
-/// starts nowhere now.
-fn nowhere_now(work: &Work, misses: &[Miss]) -> String {
-    format!(
-        "nowhere now, though a machine out of reach would do: {}",
-        placement::reasons_to(work, misses)
-    )
+/// Why work that only a machine out of reach would take starts nowhere
+/// now, `said` being what its asker is told of each machine.
+fn nowhere_now(said: &str) -> String {
+    format!("nowhere now, though a machine out of reach would do: {said}")
 }
 
 /// Who asked `run` where its `by` isn't them: `judged`, who this node
@@ -27999,6 +27996,9 @@ mod tests {
     mod apart;
     // And a named act asked of a node, of its machine or another.
     mod acted;
+    // And the stand-ins for nix a node's takes are asked of.
+    mod nix_stood_in;
+    use nix_stood_in::stand_in_nix;
     // And a run fed its asker's input at a node's socket.
     mod run_fed;
     // And what a node does as its machine's own addresses move.
@@ -29161,6 +29161,7 @@ mod tests {
         let beside = |name: &str| socket.with_file_name(name);
         let restarted = beside("restarted");
         crate::take::Given {
+            machine: "skiff".to_owned(),
             store: beside("store"),
             realise: beside("nix-store"),
             verify: beside("nix"),
@@ -49112,23 +49113,6 @@ exec sleep 30 >/dev/null 2>&1
         stop(nodes).await;
     }
 
-    /// Stand-ins for nix beside the node on `socket`, in a folder that is
-    /// already there: its `nix-store` fetches every path, and its `nix`
-    /// finds every path signed but one naming `unsigned`, refused in
-    /// words of its own, and describes each as no content-addressed one,
-    /// its hash `sha256-AAAA`. Its store is made beside them.
-    fn stand_in_nix(socket: &Path) -> PathBuf {
-        crate::stand_in::program(&socket.with_file_name("nix-store"), "#!/bin/sh\n");
-        crate::stand_in::program(
-            &socket.with_file_name("nix"),
-            "#!/bin/sh\ncase \"$*\" in *unsigned*) echo \"error: path '$6' is untrusted\" >&2; \
-             exit 1;; path-info*) echo '[{\"narHash\":\"sha256-AAAA\"}]';; esac\n",
-        );
-        let store = socket.with_file_name("store");
-        fs::create_dir(&store).expect("its store is made");
-        store
-    }
-
     /// A stand-in for the harness's unit beside the node on `socket`, for
     /// as long as what it answers is kept: each ask written among its
     /// asks is read and taken away, and its profile moved to the path
@@ -61126,6 +61110,10 @@ exec sleep 30 >/dev/null 2>&1
             .expect_err("no machine takes it")
     }
 
+    /// How work naming one machine is refused last where no toleration lifts a reason.
+    const NO_FLAG: &str =
+        "; no flag asks past that, and work that names no machine goes wherever one takes it";
+
     // The words open the refusal as the node says it, since their asker
     // reads them there and nowhere else. Tern is the machine the test
     // runs on, so what it says of its own cores is no part of these.
@@ -61141,17 +61129,14 @@ exec sleep 30 >/dev/null 2>&1
             run.work.needs.push(cores_free(asked));
             refused_by(&tern, run).await
         };
-        let why = refused(7).await;
-        let rest = why.strip_prefix(CORES_TAKEN_NOW).unwrap_or_default();
-        assert_eq!(
-            rest, "nowhere: osprey lacks 7 cores free",
-            "the words first, then the refusal as it was: {why}"
-        );
-        let why = refused(9).await;
-        assert_eq!(
-            why, "nowhere: osprey lacks 9 cores free",
-            "a run osprey never has the cores for is refused as it was"
-        );
+        for (cores, first) in [(7, CORES_TAKEN_NOW), (9, "")] {
+            let whole = format!("{first}nowhere: osprey lacks {cores} cores free{NO_FLAG}");
+            assert_eq!(
+                refused(cores).await,
+                whole,
+                "the words first where its cores are only taken now, then the refusal whole"
+            );
+        }
     }
 
     // Our council's round: a run that may wait for a machine out of
@@ -61225,7 +61210,7 @@ exec sleep 30 >/dev/null 2>&1
         assert!(
             why.starts_with(CORES_TAKEN_NOW)
                 && why.contains("the person's run naming a room made for agents is sent there")
-                && why.ends_with("osprey lacks 7 cores free"),
+                && why.ends_with(&format!("osprey lacks 7 cores free{NO_FLAG}")),
             "a refusal recast opens with the words all the same: {why}"
         );
         let days: Vec<PathBuf> = fs::read_dir(&kept)
@@ -73865,8 +73850,9 @@ esac
     // reach. It goes on as it stands, as any start does, and a
     // refusal after says it waited. The provider here writes each
     // thing it is asked, so the test sees none asked what it offers
-    // while the start waits, which is how a make begins, and one
-    // asked once the time is out. The clock is stilled and moved past
+    // while the start waits, which is how a make begins; that it went
+    // on is the log's word, since a start naming its machine asks no
+    // provider. The clock is stilled and moved past
     // the room's time, so no stall lets the time run out early.
     #[tokio::test]
     async fn a_start_beside_a_wait_that_ran_out_goes_on_as_it_stands() {
@@ -73918,7 +73904,7 @@ esac
         let both = tokio::time::timeout(PATIENCE, async { tokio::join!(&mut first, &mut second) });
         let (first, second) = both.await.expect("neither waits past the room's time");
         let first = first.expect_err("a room never fed takes no start");
-        let second = second.expect_err("its provider offers nothing, so it is refused");
+        let second = second.expect_err("osprey takes no start as it stands, so it is refused");
         assert!(
             first.contains("its room was given 600s to be handed what it lacks"),
             "the start osprey linked for is told the time its room was given: {first}"
@@ -73931,11 +73917,11 @@ esac
             "the start that waited beside it says so last, after its refusal, and is \
              refused nothing for it: {second}"
         );
-        assert_eq!(
-            asked_for_offers(&said),
-            1,
-            "it went on once, as any start that may cost does: its provider was asked \
-             what it offers, and the start osprey linked for asked none"
+        assert!(
+            told("linked for goes on as it stands") && asked_for_offers(&said) == 0,
+            "it went on as it stands, and naming its machine asked no provider what it \
+             offers: {:?}",
+            crate::lines::said()
         );
     }
 
