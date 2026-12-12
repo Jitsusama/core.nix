@@ -1,6 +1,7 @@
 //! A join run from a terminal here as the loop drives it: what
-//! [`Over`] answers each thing [`Joining`] asks, and the sessions
-//! its node lists for it ([`listed_by`]).
+//! [`Over`] answers each thing [`Joining`] asks, the sessions its
+//! node lists for it ([`listed_by`]), and how far it takes the words
+//! its node says reach its session ([`Takes`]).
 
 use std::io;
 use std::os::unix::process::ExitStatusExt;
@@ -11,12 +12,13 @@ use std::sync::atomic::AtomicBool;
 use tokio::sync::oneshot;
 
 use super::hung::{hangs_up, hung_up, terminal_has_hung_up, terminal_hung_up};
+use super::keys::typed;
 use super::listed::{led_on, reached_now};
 use super::over::{Over, Stopped, no_words, started};
-use super::told::Takes;
+use super::terminal::{keys_come_as_typed, sets_unasked, terminal_put_back};
 use super::{
     ASKED_WITHIN, DROPPED, HUNG_UP, Hearing, INTERRUPTED, Joining, Led, Lost, RESET, Still, Target,
-    keys_come_as_typed, sets_unasked, still, terminal_put_back, typed, unstarted_line,
+    still,
 };
 use crate::client::Client;
 use crate::hold;
@@ -26,6 +28,34 @@ use crate::wire::{Request, Response};
 /// What a join says as a try begins that runs other words than the
 /// last did, this machine's node having said them since.
 const BY_THE_NODES_WORDS: &str = "Joining by the node's words of now.";
+
+/// What a join says where the node's words of now name `program`,
+/// which can't be started here for `error`.
+fn unstarted_line(program: &str, error: &io::Error) -> String {
+    format!("{program} can't be started here ({error}), so this join runs the words it ran last.")
+}
+
+/// How far a join takes the words that what answers at its node's
+/// socket says reach its session from here. Either way it takes them
+/// only of a connection whose far end the system says runs as the
+/// join's own account ([`Over::account`]): what a folder's path
+/// says of a socket says nothing of what is connected to there, and
+/// another account could else name a program run as this one
+/// (our council 000103 of 9 December 2026).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Takes {
+    /// At each try, from the first that follows words other than
+    /// those it ran last, and where its session moved to another
+    /// machine.
+    AtEachTry,
+    /// Only where its session moved to another machine. Every try
+    /// at the machine it joins runs the words it was given, as a
+    /// join through a room does: the way to the room may stand where
+    /// no link of the node's own reaches the session's machine, and
+    /// the node says no words once that link goes, so a way swapped
+    /// for them would leave the window on words that reach nothing.
+    WhereItMoved,
+}
 
 impl Joining for Over {
     async fn join(&mut self) -> io::Result<i32> {

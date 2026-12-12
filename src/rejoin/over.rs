@@ -1,7 +1,7 @@
 //! A join run from a terminal here ([`Over`]): the words it runs,
-//! what it asks this machine's node of its session, the window it
-//! waits for where it is a hold's own program, and the keys it
-//! hears at a window that stays.
+//! the window it waits for where it is a hold's own program, how it
+//! follows its session where this machine's node says it moved, and
+//! how it outwaits a carry that took its session away.
 
 use std::io;
 use std::path::PathBuf;
@@ -9,14 +9,15 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
+use super::carries::{Carried, carried, carried_line, carried_no_more, listed_nowhere};
+use super::driven::Takes;
 use super::hung::{hung_up, terminal_hung_up};
 use super::listed::{Leaves, Moved, Seat, keeps_none_yet, leaves, said_already};
-use super::told::{Takes, Told};
+use super::terminal::keys_come_as_typed;
+use super::told::Told;
+use super::waited::{came, heard_or};
 use super::windows::{Elsewhere, Windows, joins_line, keeps, spread, waits_line};
-use super::{
-    ACTS, Carried, HUNG_UP, Joining, Target, Waits, came, carried, carried_line, carried_no_more,
-    heard_or, keys_come_as_typed, listed_nowhere,
-};
+use super::{ACTS, HUNG_UP, Joining, Target, Waits};
 use crate::hold;
 
 /// A join run from this terminal by `words`, asking the node at `node`
