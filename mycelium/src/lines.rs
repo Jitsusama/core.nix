@@ -154,6 +154,14 @@ pub fn said() -> Vec<String> {
     SAID.with_borrow(Clone::clone)
 }
 
+/// The lines said on this thread so far that hold `words`, in order,
+/// kept here for each test that asks what the log said of something.
+#[cfg(test)]
+pub fn said_holding(words: &str) -> Vec<String> {
+    let said = said().into_iter();
+    said.filter(|line| line.contains(words)).collect()
+}
+
 /// Each write the log took on this thread so far, in order: what was
 /// told ([`tell`]) as well as what was said.
 #[cfg(test)]

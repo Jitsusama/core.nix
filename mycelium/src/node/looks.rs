@@ -1,0 +1,333 @@
+//! The looks a node takes at its sessions' processes, each held to
+//! a bound.
+//!
+//! Who owns a session, which fence it shows and which hold it runs
+//! in are read off the machine's processes and the folder of its
+//! sessions' logs, on a thread of the node's own for work that
+//! blocks. Such a read may never end: of a process the kernel won't
+//! tell of, or of a folder on a disk that stopped answering. Waited
+//! on with no bound, one such look held its ask for good, and each
+//! ask after it kept one more thread.
+//!
+//! So each look goes by [`Looks`]. An ask waits [`ANSWERS_WITHIN`]
+//! for its look, a place for it and its answer both, and is then
+//! refused saying so. No more than [`AT_ONCE`] looks are out at
+//! once, and a look given up on keeps its place among them until it
+//! answers, since nothing ends a thread at its read. Once every
+//! place is kept by a look given up on, one begun would only wait
+//! behind them, so an ask is refused at once. The log says the
+//! first look given up on, that every place is so kept, and, at the
+//! first look begun once none is out, that all have answered.
+//! Nothing here asks a look again: whoever was refused does.
+
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+use tokio::time::Instant;
+
+use super::{Shared, asker};
+use crate::acts::TELLS;
+use crate::store::Store;
+
+/// The most looks out at once: a machine whose looks stopped
+/// answering loses this many threads to them and no more. Chosen,
+/// with nothing measured of how many asks a node is asked at once:
+/// a look that answers gives its place back as it does, so asks
+/// past this many wait behind looks that are answering.
+const AT_ONCE: usize = 8;
+
+/// The longest an ask waits for its look: a place among
+/// [`AT_ONCE`], and the look's answer. Chosen, with no slow disk
+/// measured: long past a look that answers at all, and short
+/// enough that whoever asked is still there to read why. Longer
+/// under test, where a machine kept busy by the tests beside it
+/// must fail no look that would answer.
+const ANSWERS_WITHIN: Duration = Duration::from_secs(if cfg!(test) { 120 } else { 10 });
+
+/// How often at most the machine's processes are looked through for the
+/// fences its sessions show, as their presences change: each look reads
+/// below each pi where the kernel tells a process's children, and every
+/// process's status where it doesn't, and presences change many times a
+/// second.
+const FENCES_SEEN_EVERY: Duration = Duration::from_secs(2);
+
+/// What the log is told of a look given up on, after how it was.
+const KEEPS: &str = "it keeps its thread until it answers, as each look given up on does";
+
+/// A look out: what it was asked for, and whether its ask gave up
+/// on it.
+struct Out {
+    what: String,
+    left: bool,
+}
+
+/// The looks out, and what the log was told of them.
+#[derive(Default)]
+struct Kept {
+    /// The number the next look goes by.
+    next: u64,
+    out: BTreeMap<u64, Out>,
+    /// Whether the log was told of a look given up on, and not yet
+    /// that all have answered.
+    said: bool,
+}
+
+impl Kept {
+    /// How many looks given up on are still out.
+    fn left(&self) -> usize {
+        self.out.values().filter(|out| out.left).count()
+    }
+}
+
+/// The looks one node takes at its sessions' processes.
+pub(super) struct Looks {
+    /// The machine whose node takes them, for its words.
+    machine: String,
+    /// A place for each look out, kept until its thread ends.
+    places: Arc<Semaphore>,
+    kept: Arc<Mutex<Kept>>,
+}
+
+/// A look's place, given back as its thread ends, however it ends.
+struct Place {
+    kept: Arc<Mutex<Kept>>,
+    id: u64,
+    _among: Option<OwnedSemaphorePermit>,
+}
+
+impl Drop for Place {
+    fn drop(&mut self) {
+        locked(&self.kept).out.remove(&self.id);
+    }
+}
+
+/// An ask waiting on its look until `by`. One that stops waiting
+/// while its look is out has given up on it: past its bound, or
+/// sooner where the ask itself was let go, as one whose asker hung
+/// up is.
+struct Waiting<'a> {
+    looks: &'a Looks,
+    id: u64,
+    by: Instant,
+}
+
+impl Drop for Waiting<'_> {
+    fn drop(&mut self) {
+        self.looks.given_up_on(self.id, Instant::now() >= self.by);
+    }
+}
+
+/// What `kept` holds, whatever a thread that held it did.
+fn locked(kept: &Mutex<Kept>) -> MutexGuard<'_, Kept> {
+    kept.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Looks {
+    /// The looks of the node on `machine`, none out.
+    pub(super) fn on(machine: &str) -> Self {
+        Self {
+            machine: machine.to_owned(),
+            places: Arc::new(Semaphore::new(AT_ONCE)),
+            kept: Arc::default(),
+        }
+    }
+
+    /// What `look` answers, asked for `what`, on a thread of its
+    /// own, by the bounds this module says.
+    ///
+    /// # Errors
+    ///
+    /// What `look` refused with; and that `what` couldn't be told,
+    /// with why and when asking again works, where the look gave no
+    /// answer within [`ANSWERS_WITHIN`], found no place within it,
+    /// or was not begun since every place is kept by a look given
+    /// up on.
+    pub(super) async fn answered<T, L>(&self, what: &str, look: L) -> Result<T, String>
+    where
+        T: Send + 'static,
+        L: FnOnce() -> Result<T, String> + Send + 'static,
+    {
+        let by = Instant::now() + ANSWERS_WITHIN;
+        self.may_begin(what)?;
+        let place = Arc::clone(&self.places).acquire_owned();
+        let Ok(place) = tokio::time::timeout_at(by, place).await else {
+            return Err(refusal(what, &self.none_free()));
+        };
+        let id = self.begun(what);
+        let place = Place {
+            kept: Arc::clone(&self.kept),
+            id,
+            _among: place.ok(),
+        };
+        let looking = tokio::task::spawn_blocking(move || {
+            let _place = place;
+            look()
+        });
+        let _waiting = Waiting {
+            looks: self,
+            id,
+            by,
+        };
+        match tokio::time::timeout_at(by, looking).await {
+            Ok(Ok(answered)) => answered,
+            Ok(Err(ended)) => Err(format!("{what} couldn't be told: {ended}")),
+            Err(_) => Err(refusal(what, &self.unanswered())),
+        }
+    }
+
+    /// Whether a look asked for `what` was given up on and has not
+    /// answered: for an asker that takes its look again and again,
+    /// which by beginning none while this stands keeps one place at
+    /// the most.
+    pub(super) fn still_out(&self, what: &str) -> bool {
+        let kept = locked(&self.kept);
+        kept.out.values().any(|out| out.left && out.what == what)
+    }
+
+    /// Refuses a look for `what` while every place is kept by a
+    /// look given up on. Tells the log, at the first look asked
+    /// once none given up on is out, that all have answered.
+    fn may_begin(&self, what: &str) -> Result<(), String> {
+        let machine = &self.machine;
+        let mut kept = locked(&self.kept);
+        let left = kept.left();
+        if left == 0 && kept.said {
+            kept.said = false;
+            said!("{machine}'s looks given up on have all answered");
+        }
+        if left < AT_ONCE {
+            return Ok(());
+        }
+        let why = format!(
+            "none of the {AT_ONCE} looks {machine} takes at once at its sessions' processes \
+             has answered, each given up on, so it begins no more until one does"
+        );
+        Err(refusal(what, &why))
+    }
+
+    /// Keeps a look for `what` as out, and answers the number it
+    /// goes by.
+    fn begun(&self, what: &str) -> u64 {
+        let mut kept = locked(&self.kept);
+        let id = kept.next;
+        kept.next += 1;
+        let (what, left) = (what.to_owned(), false);
+        kept.out.insert(id, Out { what, left });
+        id
+    }
+
+    /// Keeps the look `id`, where it is still out, as given up on:
+    /// `past` its bound, or sooner by an ask let go. Tells the log
+    /// of the first so kept since all answered, and each time every
+    /// place is so kept.
+    fn given_up_on(&self, id: u64, past: bool) {
+        let machine = &self.machine;
+        let mut kept = locked(&self.kept);
+        let Some(out) = kept.out.get_mut(&id).filter(|out| !out.left) else {
+            return;
+        };
+        out.left = true;
+        let what = out.what.clone();
+        if !kept.said {
+            let how = if past {
+                format!("gave no answer within {} s", ANSWERS_WITHIN.as_secs())
+            } else {
+                "had not answered when its ask was let go".to_owned()
+            };
+            said!(
+                "{machine}'s look at its sessions' processes, asked for {what}, {how} and is \
+                 waited for no longer: {KEEPS}, {AT_ONCE} at the most, and the log says once \
+                 all have answered"
+            );
+            kept.said = true;
+        }
+        if kept.left() == AT_ONCE {
+            said!(
+                "{machine} gave up on all {AT_ONCE} looks it takes at once at its sessions' \
+                 processes: an ask that needs one is refused at once until one answers"
+            );
+        }
+    }
+
+    /// Why an ask's own look is waited for no longer.
+    fn unanswered(&self) -> String {
+        format!(
+            "the look {} takes at its sessions' processes gave no answer within {} s and is \
+             waited for no longer",
+            self.machine,
+            ANSWERS_WITHIN.as_secs()
+        )
+    }
+
+    /// Why an ask's look was never begun, though places may come
+    /// free: none came to it, the bound long, whether no look
+    /// answered or each place a look gave back went to an ask ahead.
+    fn none_free(&self) -> String {
+        format!(
+            "{} had {AT_ONCE} looks at its sessions' processes out, its most at once, and no \
+             place among them came to this ask within {} s",
+            self.machine,
+            ANSWERS_WITHIN.as_secs()
+        )
+    }
+}
+
+/// The refusal of a look asked for `what`, for `why`: when asking
+/// again works, that no call brings it about, and what a session
+/// that meets it does.
+fn refusal(what: &str, why: &str) -> String {
+    format!(
+        "{what} couldn't be told: {why}; asking again works once such a look answers, which \
+         no call of a session's brings about: {TELLS}"
+    )
+}
+
+impl<S: Store> Shared<S> {
+    /// Keeps the strictest fence each session here shows, looking again
+    /// as their presences change, at most every [`FENCES_SEEN_EVERY`], so
+    /// a fence shown only while a command runs, or switched on after a
+    /// session began, still counts when it is carried. Tells the sessions'
+    /// watches when one rose. Each look goes by the node's bounds
+    /// ([`Looks::answered`]): one that gives no answer is waited for
+    /// no longer, the fences seen before it stand, and no second is
+    /// begun until it answers ([`Looks::still_out`]), so this keeps
+    /// one place at the most and leaves the rest to the asks.
+    pub(super) async fn see_fences(self) {
+        // What each look is asked for, as the log names it.
+        const SEEN: &str = "the fences its sessions show";
+        let mut told = self.said.sessions.subscribe();
+        // The gathering's own, so a session either look raises is said
+        // once between them.
+        let began = Arc::clone(&self.sensing.began);
+        loop {
+            let looked = Instant::now();
+            let (claims, processes, hosts, logs, began) = (
+                self.claims(),
+                self.processes.clone(),
+                self.hosts.clone(),
+                self.logs.clone(),
+                Arc::clone(&began),
+            );
+            let look = move || {
+                Ok(asker::shown_fences(
+                    &claims, &processes, &hosts, &logs, &began,
+                ))
+            };
+            let shown = if self.looks.still_out(SEEN) {
+                None
+            } else {
+                self.looks.answered(SEEN, look).await.ok()
+            };
+            if self.fences.raise(&shown.unwrap_or_default()) {
+                self.said.sessions_said();
+                told.mark_unchanged();
+            }
+            if told.changed().await.is_err() {
+                return;
+            }
+            tokio::time::sleep_until(looked + FENCES_SEEN_EVERY).await;
+        }
+    }
+}

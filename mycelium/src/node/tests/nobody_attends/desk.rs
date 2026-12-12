@@ -110,7 +110,7 @@ async fn a_desks_session_the_person_carries_keeps_no_word_where_somebody_attends
 /// When a process started, as the kernel never tells it: the pipe
 /// laid where it was told, and the hold on that pipe that keeps the
 /// look that came to read it waiting.
-struct NeverTold {
+pub(in crate::node::tests) struct NeverTold {
     at: PathBuf,
     _held: fs::File,
 }
@@ -138,7 +138,7 @@ const LOOKS_WITHIN: Duration = Duration::from_secs(30);
 /// `socket` tells `what` of s-harbour's pi, and answers where it
 /// lies: a look that comes to open it waits there for as long as
 /// nothing holds its other end.
-fn laid_as_a_pipe(socket: &Path, what: &str) -> PathBuf {
+pub(in crate::node::tests) fn laid_as_a_pipe(socket: &Path, what: &str) -> PathBuf {
     let at = procs_of(socket).join(P7003.to_string()).join(what);
     fs::remove_file(&at).expect("the file it was told by is taken away");
     let made = std::process::Command::new("mkfifo")
@@ -158,7 +158,7 @@ fn laid_as_a_pipe(socket: &Path, what: &str) -> PathBuf {
 /// machine's own clock, the node's being held still. Where no look
 /// came, the pipe's name is taken away with both its ends held, so
 /// one that comes later finds no file, and the case fails saying so.
-async fn held_under_a_look(at: PathBuf) -> NeverTold {
+pub(in crate::node::tests) async fn held_under_a_look(at: PathBuf) -> NeverTold {
     use rustix::fs::{Mode, OFlags};
     let ends = std::time::Instant::now() + LOOKS_WITHIN;
     loop {
