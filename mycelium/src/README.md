@@ -1,0 +1,116 @@
+# The Crate's Sources: Where Things Are
+
+One crate, one program. `lib.rs` names every module below and `main.rs`
+is the `mycelium` command over them. Each file's opening comment says
+what it holds; each folder that needs more than that has a `README.md`
+of its own. This page says only which subject an entry belongs to, so a
+reader finds the file before reading any.
+
+## The Node and Its Socket
+
+- `node/`: the node, one per machine and realm, and all it serves.
+- `wire.rs`, `wire/`: the requests and replies of the node's local
+  socket.
+- `state.rs`: what a node holds in memory for its clients.
+- `record.rs`: messages and sessions as clients read them.
+- `client.rs`, `client/`: one ask of a node's socket, or a watch.
+- `daemon/`: the daemon interface the launcher and pi speak.
+- `served/`: files the node serves as kinds of that interface.
+- `lines.rs`: the lines a node says in its log, through `said!`.
+- `place.rs`, `place/`: where a node keeps things on its machine.
+- `stop.rs`, `open_files.rs`, `install.rs`: a process's own stop, its
+  limit on open files, and whether it still runs the installed build.
+- `main.rs`, `main/`: the command, and `lib.rs`: the crate's modules.
+
+## What a Machine Is
+
+- `facts.rs`, `facts/`: what a node measures of its machine.
+- `declared.rs`, `declared/`: what the machine's configuration says of
+  it.
+- `guarded.rs`: the networks a node guards, as its judges are handed
+  them.
+- `busy.rs`, `disk.rs`, `room.rs`, `within.rs`, `reach.rs`,
+  `own_health.rs`: one measured fact each.
+- `awake.rs`, `handover.rs`: a machine kept awake, and one leaving.
+- `machines.rs`: the realm's machines drawn for a person.
+- `builders/`: the builders a machine sends Nix builds to.
+- `offer.rs`, `made.rs`: machines a provider offers, and those made.
+- `flow.rs`: the one-way roads between realms.
+
+## Where Work Goes
+
+- `placement.rs`, `placement/`: which machine work should go to.
+- `placements.rs`, `hindsight.rs`, `hindsight/`, `replay.rs`: the log
+  of placements, and how well they chose.
+- `balance/`: how evenly the machines carry the work.
+- `places.rs`: where work can begin on a machine, by name.
+- `sprout.rs`, `sprout/`: one act that starts a cell on a piece of work.
+- `run.rs`, `run/`: a command run on a machine for someone waiting
+  on it.
+- `acts.rs`: the commands a machine declares by name, run by that name.
+- `timings.rs`: how long each act on a session took.
+
+## Sessions
+
+- `hold/`: a session's program held past the terminal it began in.
+- `hosted_attach/`: a terminal joining a conversation a pi host holds.
+- `rejoin.rs`, `rejoin/`: a session elsewhere joined, and joined
+  again.
+- `viewed.rs`: a join of a pi host's conversation told to its node.
+- `carry/`: a quest and its sessions carried to another machine.
+- `fork.rs`, `wake.rs`: a session forked, and a parked one woken.
+- `steer.rs`, `words.rs`: what the person says to a session.
+- `starts_of.rs`, `stop_kept.rs`: agents' starts and the person's
+  stops on a room.
+- `claims.rs`: which trees cut for sessions are still claimed.
+
+## Between Machines
+
+- `link/`: two machines' stores kept as one, over any byte stream.
+- `ssh.rs`: what another machine's link key may run here.
+- `gate/`: the one program a worker may have this machine run.
+- `lend/`: a model call one machine lends another.
+- `hidden.rs`: a secret handed on and never said.
+
+## What Is Kept and Shared
+
+- `store/`: messages, presence and leases on a machine.
+- `mesh.rs`, `mesh/`: the harness mesh's records read as the node's.
+- `share/`: a quest's record and scratch, the same on every machine.
+- `hyphae.rs`, `forage.rs`: quests, and each cell's purpose, as read.
+- `web.rs`, `murmur/`: a quest's web, and what cells murmured into it.
+- `watching.rs`: a watch of folders that hears only changes.
+- `plain_file.rs`: a file read whole, so that no pipe standing in its
+  place holds the reader.
+
+## Networks and What Waits
+
+- `networks/`: cells and the networks they join.
+- `group.rs`, `listed.rs`: groups, their routes, and which a worker's
+  session may hear and say to.
+- `unanswered.rs`: each question and hold still waiting.
+- `swarm/`, `health.rs`: the teams and the links, read in a terminal.
+
+## Sensing
+
+- `sense/`: what a cell asks to be told of an outside source.
+- `receptor.rs`, `stimuli.rs`, `feed.rs`: the cells that bring a
+  source in, what they say, and the one cell each change is fed to.
+
+## The Builds a Machine Runs
+
+- `take/`: a machine taking a signed build when asked.
+- `follow/`: a machine following the builds signed for it.
+- `update.rs`: a machine updating itself to its configuration's main.
+
+## For Tests Alone
+
+- `stand_in.rs`: programs the tests stand in for, put in place whole,
+  and a folder short enough for the sockets a test binds beneath it.
+
+## Where a New File Goes
+
+Beside the files of its subject above, named for the one thing it
+holds. A subject with several files of one concern gets a folder, and
+that folder a `README.md` once its files' opening comments no longer
+say enough. A new entry here joins this page in the same commit.

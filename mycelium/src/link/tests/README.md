@@ -1,0 +1,177 @@
+# The Link's Tests, by Area
+
+The link's tests past those in `../mod.rs`, one file to an area, each
+a module of its `tests` that shares its helpers, so that file's tests
+grow no further:
+
+- `copies_alone.rs`: a link with the machine that keeps copies of the
+  quests this machine shares. Nothing crosses it either way but a
+  hello, what an end says of its machine and what it says of a quest.
+- `copies_in.rs`: the machine that keeps copies where it dials this
+  machine. A node told its name lets that name in by the one link
+  whose key's line says it keeps copies, and keeps no record of it.
+- `copies_in_alone.rs`: what crosses the link of that machine where
+  it dials this one. This end says its hello, its machine and a
+  quest's open view it asks, and takes that machine's hello, what it
+  says of its machine and its answer to such an ask.
+- `copies_in_answers.rs`: what that machine answers and says over
+  that link. A refusal is said on as its own words, cut and escaped;
+  an answer to no ask out and a word of a quest's file are let go.
+- `copies_named.rs`: the name a node is told the machine that keeps
+  copies says, held by the store. A link by any way but that machine's
+  own dial whose far end says the name is refused, with nothing kept
+  or moved under it.
+- `dialled.rs`: how an end starts on a link another machine dialled,
+  apart from its node, a helper of the tests that start one so.
+- `entries.rs`: a session's entries asked over a link. An end says in
+  its hello that it answers them, hands an ask its key proved to its
+  own node for the machine at the other end, and says back what that
+  node's reader says, no more than a window past what its asker took
+  and two asks at once. An end no key proved, a worker, and a node
+  that answers amiss are each refused or failed in this end's words.
+- `guards_again.rs`: what a dialled end keeps of the networks its node
+  guards. It asks as it is made and again each time a node answers
+  its asking, one that refuses it among them, so a node that comes
+  back guarding another is read, and the machine it next hears is
+  judged by that. An ask that reads none
+  leaves the answer it held, and the end then asks once more at each
+  keep of its link, one ask at a time, until one reads an answer. It
+  says in its log when an ask reads none and when one after reads an
+  answer.
+- `here_mark.rs`: whether the person is at a machine, as it says with
+  its machine. It is kept only of the machine that made this one, over
+  a link a key proved, with when this end heard it. A word its node
+  did not answer takes none back, and one said again moves only that.
+- `holds_before.rs`: the holds a far session stood in before, and how
+  bringing it back stands, as its end says them beside its presence.
+  They are kept as the frame says them and never as the body does:
+  each hold an id a hold could have, eight at most, only of a session
+  held by such an id; a return without its node's own sentence or
+  who begins it, why and in what fence it ran, its
+  reason the one line of 160 bytes a row reads, without the blanks
+  at its ends, those at its head gone before it is cut, and none
+  where no letter of it is left. A word this
+  build
+  can't read costs that word and never the presence or the patch, a
+  patch says them as a presence does, and a worker's word of them is
+  kept.
+- `judged_alike.rs`: the addresses a link reads of a session's
+  presence. What it answers to and what its presence lists are the
+  ones it is judged by: of more than 64 the first, its own and the
+  newest, as a worker's refusal and a cell's finder read them.
+- `makers.rs`: what these tests make over and over, kept once: a
+  start that says nothing, which a case writes over, in this file's
+  tests and in those of the files beside `../mod.rs`.
+- `nobody_attends.rs`: a start that says nobody attends its session,
+  asked over a link. It crosses, saying so, only to an end whose
+  hello says its node keeps the word; the asker of any other is
+  refused in words that say what mends it and end on who is told, a
+  reopening too, and a cell's start is told who is told once; a
+  start that says nothing is asked of an older end as before.
+- `node_away.rs`: a start asked while this machine's node is away, as
+  it is while a take restarts it. It is held until the node is back,
+  no longer than its asker waits, eight at once, and handed on once.
+- `nodes_own.rs`: what a worker's own node says under its machine's
+  name, as how a carry it took on ended. It is kept as it comes where
+  something held the worker to its name before it said one, and
+  under no other node's name.
+- `returns_asked.rs`: when an end asks its node of its held
+  sessions' returns, and of which: again half a minute on and no
+  sooner, at once where another hold comes to keep one, never asked
+  about first past the 1024 one ask names, and a node it can't ask
+  told of once. It holds the keeper of what a node said by itself,
+  with no link run.
+- `returns_said.rs`: what a machine's node says of a held session's
+  return after a boot, and of the holds it stood in before, said by
+  its end of a link. The end asks its node by the session's id, apart
+  from its loop, and both words cross beside the presence; a word the
+  node moves or takes back crosses by the next minute's keep, and what
+  it last said stands while it can't say. A node older than the ask
+  holds back no presence.
+- `returns_unread.rs`: a word a node says of a held session's return
+  in a shape its end can't read, as a newer node may. The end says it
+  once while its link stands, by the word's key and the session and
+  never by its value, and tells the other end what it could read
+  beside it; all a node says of a session that is no words at all is
+  said the same way and holds back no presence.
+- `stops_kept.rs`: a stop's record asked kept or dropped. An end hands
+  it to its node only for the machine that made this one, over a key a
+  hand pinned, and each way it ends is told by a word of its own.
+- `other_words_paced.rs`: a worker that says other words under many ids
+  kept here as another's. The first few in a while are said whole,
+  each with its id, and those past them are counted.
+- `other_words_narrowed.rs`: which of them are counted, the kept word
+  bare of its label alone, and the count said by the clock while the
+  link stands.
+- `room_starter.rs`: who a lent machine's node may name as the starter
+  of a hold of its own. Its word is kept of an address this machine's
+  rows show on that machine alone or nowhere, and what isn't kept is
+  said once a link.
+- `weighed.rs`: an arrival weighed before its carry. A room's end
+  answers the room beside whether it would let a carried session's
+  arrival, by the judging the arrival itself meets, makes no mark,
+  hands its node nothing and starts nothing, refuses any other start
+  unweighed, and says a few refusals a link in its log.
+- `stands.rs`: how sessions stand on this machine, asked over its
+  link. An end hands the ask to its own node as any asker's at its
+  socket, only for an end something proved and only where it names no
+  more than a node answers of, and says each refusal once a link in
+  its log.
+- `started_keys.rs`: a start's answer that says keys this end doesn't
+  know, an address among them, read off the link whole.
+- `starts_of.rs`: a room's starts asked stopped, resumed or listed
+  over its link. An end hands the ask to its node only for the machine
+  that made this one, over a key a hand pinned, as it hands on a stop's
+  record, and says each refusal in its log.
+- `starts_read.rs`: when a start's line was read off the link, kept
+  until the link's loop hears it. One read past the most kept takes
+  the place of the one read longest ago.
+- `successor.rs`: a link its node keeps, handed on to a newer one once
+  it is ten hours old, with no drop marked at either machine. A newer
+  one that can't be made, or says nothing, leaves the older standing
+  and another is made; an older link that ends of itself as the newer
+  is made marks no drop at its node, and where the newer then never
+  stands its node hears the older's end, the log saying why the newer
+  didn't; so does the node of an older link another link took over
+  meanwhile. A link something began to cross as its dial's turn came
+  is dialled no later than twenty minutes past when it fell due; one
+  something crosses is waited on those twenty minutes before its way
+  is dialled again, and no longer than something crosses it. The log
+  says a link is being handed on with something crossing it only once
+  its way's dial answered, and where the newer one then never stands;
+  a dial that failed is made again a whole wait on, whatever crosses
+  the link. The log says what may still end a link not
+  handed on; a way's name alone says when its link moves, and the link
+  of a way nothing ends by age is never handed on.
+- `taken_over.rs`: what a link a newer one takes over leaves of its
+  machine. It lays no mark of a drop at either machine; a newer link
+  that ends before it stands lays them, and so does an older one whose
+  newer link asked too long ago to be waiting yet.
+- `twice_kept.rs`: what the node keeps of a link's word of those it
+  holds twice, the least to the bound and a count of the rest, least
+  first by machine; and that a word kept before its while counts its
+  while anew.
+- `twice_said.rs`: a far machine's living word of a session this
+  machine holds, living or parked here. One refused past the while a
+  link waits on a moving word is said to the node, as a set, as it
+  changes.
+- `ways_counted.rs`: which machine a way is counted to among those
+  that may yet bring a link dialled out of its rest: by the name the
+  way itself gives, by the kept one only until then and for its
+  machine alone, and by the kept one never as a rest is forgotten.
+- `catch_up_left.rs`: what the wait under a catch-up's cases refuses,
+  more lines than go and a line left that went, each by its red's
+  words; and that a catch-up leaves a line under an address one
+  session long out of reach holds though another that answers to it
+  ended.
+- `person_ends.rs`: the person's end of a hold held here, asked over
+  a link its key proved. Asked under a name that is a path it ends
+  nothing and takes away nothing beside the held sessions. Asked of
+  a hold, the node keeps that it was asked, so what the hold
+  sprouted ends with it; refused over a link no key proved, it
+  keeps nothing.
+- `refused_roads.rs`: what a refusal ends by where this end starts
+  nothing for a worker and where the other end is too old for an
+  ask. How the same gate is asked so that it is answered, that no
+  ask of its asker's does it and whom its asker tells, and the words
+  this machine's node reads, which gain none.

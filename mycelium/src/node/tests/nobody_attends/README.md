@@ -1,0 +1,23 @@
+# The Unattended Word's Tests, Where One Word Could Go
+
+The tests of `../nobody_attends.rs` that hold places in the code
+where a hand took one word away and no case of the library failed,
+each a module of it:
+
+- `kept.rs`: six such places, each case naming its fault by number.
+  A line laid as a hold resumes a session a boot ended says nobody
+  attends it where the book keeps that hold's start so, though the
+  old line said nothing (11); the line made again once that session
+  stands there keeps the word the line before said, the book naming
+  no start of that hold (13); an arrival home that says the word is
+  taken as the person's as one that says nothing is (19); a carry's
+  line that says `false` of the word brings its session back as one
+  somebody attends (27); the log says a start was marked by the hold
+  it was asked from only where the node marked it (30); and a seat
+  that says a host holds it leaves as one nobody attends where the
+  hold its node's record seats it in is kept so (31). Beside them,
+  the person's carry of a seat: its line says nothing of who attends
+  the session where somebody attends its hold, and keeps the word
+  where the book keeps that hold's start as one nobody attends.
+  The same two of a session in a hold of its own, which its node
+  reads off the session's own process and no record of seats.
