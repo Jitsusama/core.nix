@@ -3118,6 +3118,32 @@ Provider {
     function wantingNow(session) {
         return Sessions.wanting.find(one => one.address === session.address) ?? session;
     }
+    // Each thing a session asks him beside what it leads with that he can act on from
+    // here and hasn't put off (Sessions.things), but a look (ForYouAsks.js's beside), with
+    // its session: a row of its own in For You, under its session's first where that
+    // stands there too. The same list while none says another thing, as wantingHeard is,
+    // since the sessions move every few seconds. Read from every session that runs or is
+    // parked, not from those wanting him: one whose first ask he put off, or only shows
+    // him something, is in neither list and may still ask this.
+    readonly property var besideKept: ({ said: null, held: [] })
+    readonly property var besideAsks: besideAlike(besideKept,
+        Sessions.running.concat(Sessions.parked))
+    function besideAlike(kept, sessions) {
+        const all = sessions.reduce((rows, session) => rows.concat(
+            ForYouAsks.beside(Sessions.things(session), session.presence)
+                .map(one => ({ session, one }))), []);
+        const said = all.map(each => [each.session.address, each.session.title, each.one.known,
+            each.one.said].join(" ")).join("\n");
+        if (said !== kept.said) {
+            kept.said = said;
+            kept.held = all;
+        }
+        return kept.held;
+    }
+    function besideNow(session) {
+        return Sessions.running.concat(Sessions.parked)
+            .find(one => one.address === session.address) ?? session;
+    }
     // What the launcher's other sources give For You, each its own row
     // made as its figures change (ForYou.js's given), as Passwords gives
     // its one to-do for what its last check found: read once as each
@@ -3390,23 +3416,42 @@ Provider {
             () => madeWantRow(made, session, asked, resting, answers));
     }
     readonly property var wantsKept: keeper()
+    // What a session asks him beside its first (besideAsks), as a row of its own: Agents'
+    // row for its session, saying that ask's line, under a key of its own (ForYouAsks.js's
+    // besideKey), so the cursor and a put-off find it and never the first. Inside it is
+    // Deal With It, which names that ask, Talk, Go To and Put It Off, which puts off that
+    // ask alone. It offers no answers yet: the daemon takes an answer only to the want a
+    // session leads with, so one given here would be refused.
+    function besideRow(made, session, one) {
+        const asked = String(one.said || session.title);
+        const resting = Sessions.parkedAs(session.address);
+        const key = ForYouAsks.besideKey(session.address, one);
+        wantsNow[session.address] = session;
+        return keptAlike(besidesKept, key, [made, asked, resting, session.title, one.known],
+            () => madeWantRow(made, session, asked, resting, null, { key, known: one.known,
+                note: asked }));
+    }
+    readonly property var besidesKept: keeper()
     // Each session wanting Joel as For You last read it, which a kept
     // row's acts go to: Go To finds its window, its kitty and where it
     // runs from the session, which can move while its row reads the same
     // (Y2YBTS, 2026-11-10). Plain, so holding it notifies nothing.
     readonly property var wantsNow: ({})
 
-    function madeWantRow(made, madeFrom, asked, resting, answers) {
-        const seconds = Sessions.notReached(madeFrom);
+    // `beside`, where given, is a thing asked beside the session's first (besideRow): its
+    // own key, the name Put It Off puts off, and its line as the row's note; it rides no
+    // redial and takes no answers here.
+    function madeWantRow(made, madeFrom, asked, resting, answers, beside) {
+        const seconds = beside ? 0 : Sessions.notReached(madeFrom);
         if (seconds > 0)
             return notReachedRow(made, madeFrom, seconds);
         if (answers !== null)
             return answerRow(made, madeFrom, asked, resting, answers);
-        const key = `on:waiting:want:${madeFrom.address}`;
+        const key = beside?.key ?? `on:waiting:want:${madeFrom.address}`;
         const address = madeFrom.address;
         // The ask this row shows, which Put It Off names (wantRow remakes
         // the row when it changes).
-        const known = Sessions.wantKnown(address);
+        const known = beside?.known ?? Sessions.wantKnown(address);
         const session = () => provider.wantsNow[address] ?? madeFrom;
         const named = id => ({
             verb: Words.verb(`verb:on:waiting:${id}`),
@@ -3447,7 +3492,7 @@ Provider {
             verbs: inside,
             targets: inside,
             run: () => provider.launcher?.enter(row)
-        }));
+        }, beside ? { note: beside.note } : {}));
         return row;
     }
 
@@ -3705,7 +3750,19 @@ Provider {
                 const row = agents ? agents.made(now) : null;
                 return row ? provider.wantRow(row, now) : null;
             }
-        })).concat(WaitingOnYou.now.map(each => ({
+        })).concat((provider.source("agents") ? besideAsks : []).map(each => ({
+            // What its session asks beside its first, a row as that one is.
+            kind: "agent",
+            is: ForYouAsks.wantNamed(each.session.address, each.one.wants, each.one.since),
+            thing: { kind: "todo", blocks: 1, since: each.one.since || null },
+            cell: () => each.session,
+            make: () => {
+                const agents = provider.source("agents");
+                const now = provider.besideNow(each.session);
+                const row = agents ? agents.made(now) : null;
+                return row ? provider.besideRow(row, now, each.one) : null;
+            }
+        })), WaitingOnYou.now.map(each => ({
             kind: "do",
             // Named with what it says, as each look and notice below: one
             // he took out with its row is back once that changes

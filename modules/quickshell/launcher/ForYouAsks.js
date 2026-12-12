@@ -143,6 +143,32 @@ function wantNamed(address, kind, since) {
     return [`${WANT}${String(address).toUpperCase()}`, kind ?? "", since ?? ""].join(":");
 }
 
+// Those of the things a session asks him beside what it leads with (`things`,
+// Sessions.qml's, each one the agents daemon serves in its want record's
+// `also`, marked `beside`) that For You lists as rows of their own: every
+// one but a thing that lays a look, which stands there as that look's row
+// already (LookStands.js). A look is told by the want it came in, as the
+// session's `presence` lists everything standing (`wanting`), found by its
+// kind and since when. A session that asked a question while a look of its
+// own stood first rang for the question and listed it nowhere, and so did
+// one whose first ask he had put off (Y2YBTS's council on the bell,
+// 2026-12-12).
+function beside(things, presence) {
+    const standing = Array.isArray(presence?.wanting) ? presence.wanting : [];
+    const lays = one => standing.some(want => String(want?.kind ?? "") === String(one.wants ?? "")
+        && String(want?.since ?? "") === String(one.since ?? "")
+        && typeof want?.ask?.look === "object" && want.ask.look !== null);
+    return (Array.isArray(things) ? things : [])
+        .filter(one => one?.beside === true && String(one.known ?? "") !== "" && !lays(one));
+}
+
+// The key such a row stands under: its session's, then the kind of ask and
+// since when, as a look's id says its want, so two from one session never
+// share one and neither shares the first's.
+function besideKey(address, one) {
+    return `on:waiting:want:${address}:${one.wants ?? ""}@${one.since ?? ""}`;
+}
+
 // A name as it's kept once he cleared it at `at`, in milliseconds: an
 // ask's says when, anything else's is itself, and so is an ask's where
 // no time is said.

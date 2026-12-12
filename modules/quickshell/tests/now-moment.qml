@@ -5354,6 +5354,76 @@ ShellRoot {
             JSON.stringify(Sessions.putOffAsked));
         Sessions.putOffAsked = [];
         Sessions.knowns = {};
+        // What a session asks beside its first is a row of its own under its session's
+        // heading, saying that ask's line, and its acts name that ask alone: a session
+        // that asked a question while another ask of its own stood rang for it and
+        // listed it nowhere (Y2YBTS's council on the bell, 2026-12-12).
+        const besideAt = "2026-12-12T04:00:00.000Z";
+        const besideKey = `on:waiting:want:WANTB:approval@${besideAt}`;
+        const pushIt = { beside: true, known: "WANTB approval@2", wants: "approval",
+            since: besideAt, said: "Push it?", rings: true };
+        Sessions.running = [movedB];
+        Sessions.beside = { WANTB: [pushIt] };
+        const withBeside = forYou();
+        const besideRow = withBeside.find(row => row.key === besideKey);
+        const cellAt = key => withBeside.findIndex(row => row.key === key);
+        expect("what a session asks beside its first is a row of its own under its heading",
+            besideRow !== undefined && besideRow.note === "Push it?"
+                && cellAt("on:heading:cell:WANTB") >= 0
+                && cellAt("on:heading:cell:WANTB") < cellAt("on:waiting:want:WANTB")
+                && cellAt(besideKey) > cellAt("on:heading:cell:WANTB")
+                && withBeside.filter(row => row.key.startsWith("on:heading:cell:")).length === 1,
+            JSON.stringify([withBeside.map(row => row.key), besideRow?.note]));
+        expect("it offers Deal With It, Go To and Put It Off, and no answers",
+            JSON.stringify(actsOf(besideRow ?? { verbs: () => [] }).map(key =>
+                key.replace(/:on:waiting:want:.*$/u, "")))
+                === JSON.stringify(["verb:on:waiting:deal", "verb:on:waiting:go",
+                    "verb:on:waiting:notNow"]),
+            JSON.stringify(actsOf(besideRow ?? { verbs: () => [] })));
+        const besideSteers = Sessions.steered.length;
+        besideRow?.verbs().find(act => act.key.startsWith("verb:on:waiting:deal:")).run();
+        besideRow?.verbs().find(act => act.key.startsWith("verb:on:waiting:notNow:")).run();
+        const besideDid = [Sessions.steered.slice(besideSteers).map(one =>
+            [one.address, String(one.fields.text).includes("Push it?")]), Sessions.putOffAsked];
+        expect("its Deal With It names that ask, and its Put It Off puts off that ask alone",
+            JSON.stringify(besideDid) === '[[["WANTB",true]],["WANTB WANTB approval@2"]]',
+            JSON.stringify(besideDid));
+        Sessions.steered = Sessions.steered.slice(0, besideSteers);
+        Sessions.putOffAsked = [];
+        Sessions.wentTo = null;
+        // Said again as it was, its row is the one kept; saying another line, made again.
+        Sessions.beside = { WANTB: [Object.assign({}, pushIt)] };
+        const besideAgain = forYou().find(row => row.key === besideKey);
+        Sessions.beside = { WANTB: [Object.assign({}, pushIt, { said: "Push it now?" })] };
+        const besideAnew = forYou().find(row => row.key === besideKey);
+        expect("said again as it was its row is kept, and saying another line it is made again",
+            besideAgain === besideRow && besideAnew !== besideRow
+                && besideAnew?.note === "Push it now?",
+            JSON.stringify([besideAgain === besideRow, besideAnew?.note]));
+        // Its first ask put off, or one that only shows him something, its session is
+        // among those wanting him no longer, and what it asks beside stands all the same.
+        Sessions.beside = { WANTB: [pushIt] };
+        const wantedThen = Sessions.wanting;
+        Sessions.wanting = [];
+        const alone = forYou().map(row => row.key).filter(key => key.includes("WANTB"));
+        expect("its first ask off his list, what it asks beside it stands there still",
+            JSON.stringify(alone) === JSON.stringify(["on:heading:cell:WANTB", besideKey]),
+            JSON.stringify(alone));
+        Sessions.wanting = wantedThen;
+        // A look laid beside is its own row among the looks, so none is made of it here.
+        Sessions.running = [Object.assign({}, movedB, { presence: Object.assign({},
+            movedB.presence, { wanting: [{ kind: "approval", since: besideAt,
+                ask: { look: { title: "A Drawing" } } }] }) })];
+        const laysLook = forYou().map(row => row.key).filter(key => key.includes("@"));
+        Sessions.running = [movedB];
+        Sessions.beside = { WANTB: [Object.assign({}, pushIt, { beside: false })] };
+        const itsFirst = forYou().map(row => row.key).filter(key => key.includes("@"));
+        Sessions.beside = {};
+        const noneBeside = forYou().map(row => row.key).filter(key => key.includes("@"));
+        expect("a look laid beside, the first ask itself and nothing beside make no such row",
+            JSON.stringify([laysLook, itsFirst, noneBeside]) === "[[],[],[]]",
+            JSON.stringify([laysLook, itsFirst, noneBeside]));
+        Sessions.running = [];
         // Two asking stand together in Agents, never loose among the
         // to-dos (Joel, 2026-11-18 10:18), ahead of them, since each blocks
         // its session, in the hue of what it holds and counting them, as one

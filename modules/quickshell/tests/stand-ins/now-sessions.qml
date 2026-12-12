@@ -15,7 +15,8 @@
 // and each Put It Off asked is kept as its session's address and the
 // ask it names, which the case sets by address (knowns); the sessions
 // whose put-off ask he hasn't been to since are the case's
-// (wantsUnvisited), and each told been to is kept with until when (seen).
+// (wantsUnvisited), and each told been to is kept with until when (seen);
+// and what each session asks beside its first is the case's (beside).
 pragma Singleton
 import Quickshell
 import QtQuick
@@ -31,6 +32,12 @@ Singleton {
     property var ridesFor: ({})
     function notReached(session) {
         return Number(ridesFor[String(session?.address ?? "")] ?? 0);
+    }
+    // What each session asks him beside its first that rings and he can act on, by address,
+    // as Sessions.qml's things says them; the case sets it.
+    property var beside: ({})
+    function things(session) {
+        return beside[String(session?.address ?? "")] ?? [];
     }
     property var toReopen: []
     property var lastBoot: []
