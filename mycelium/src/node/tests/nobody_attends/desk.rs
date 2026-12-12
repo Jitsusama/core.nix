@@ -322,6 +322,29 @@ async fn a_desks_session_saying_a_host_holds_it_leaves_with_the_word_of_the_hold
     );
 }
 
+// That proof holds the carried session's own claim to its log: a
+// process that holds no log of the session open isn't proved to
+// own it, whatever else backs its claim, and the line is read as
+// the session's presence names it, here of no hold.
+#[tokio::test]
+async fn a_desks_session_whose_process_holds_no_log_of_it_is_read_by_its_presence() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (desk, _let_go) = a_desk(dir.path(), a_host_holds_it, None).await;
+    let log = procs_of(&dir.path().join("work.sock"))
+        .join(P7003.to_string())
+        .join("fd")
+        .join("3");
+    fs::remove_file(log).expect("its process holds its log no longer");
+    booked_here(&desk, &asked_just_now(true));
+    let line = Box::pin(persons_carry_kept(dir.path(), &desk)).await;
+    assert_eq!(
+        line.get("unattended"),
+        None,
+        "the line of the person's carry of a session whose process holds no log of it keeps \
+         a word its presence names no hold for: {line}"
+    );
+}
+
 // And one that said it was parked by the wake file of the hold
 // beside its own, which the book names no start of, left by that
 // hold's word: as one somebody attends.

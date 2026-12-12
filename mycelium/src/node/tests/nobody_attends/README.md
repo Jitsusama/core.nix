@@ -35,3 +35,5 @@ each a module of it:
   One that says a pi host holds it, or that the wake file of the
   hold beside its own parked it, leaves with the word, and the
   starter, of the hold its own process runs in.
+  One whose process holds no log of it is not proved to own it,
+  and is read as its presence names it.
