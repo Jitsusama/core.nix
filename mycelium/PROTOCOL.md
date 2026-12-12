@@ -11445,8 +11445,11 @@ began; the node's own look is held by a count of its own, below.
 Each is refused before the session is told and with no carry kept,
 in words of its own. The count is read at each judging, and an ask
 is judged again once the room beside was asked what the first
-judging owed it, so no room is asked for a session at its count
-unless its third such carry came back while that room was asked. The
+judging owed it. So where an agent asks, a room is asked only for a
+session the first judging found below its count, and the second
+refuses it for its count only where the return that brought it there
+was noted between the two, or the machine's clock was set back
+across the minute a wait ends. The
 session's own carry: `ADDRESS was closed and run again here by 3
 failed carries begun within the hour, so an agent's carry of it
 waits until HH:MMZ: ask it again then. Nothing asked from here lifts
@@ -11474,9 +11477,10 @@ failed carries begun within the hour, ...`. So the command that
 carries a quest, which asks the look before it orders, tells none of
 the quest's sessions where one of them is at its count. The node
 holds nothing between the look and the orders, and each order is
-still asked as it is made. Where a third failed carry comes back
-between the two, or the machine's clock is set back across the
-minute a wait ends, an order is refused that the look let by: those
+still asked as it is made. Where the return of a third failed carry
+is noted between the two, or the machine's clock is set back across
+the minute a wait ends, an order is refused that the look let by:
+those
 ordered before it are told and carried without it, and the command
 fails as one told in part does. It then asks the look again, of
 those it told that the node doesn't carry on, and that look is asked
@@ -11500,8 +11504,17 @@ node carried it on as an agent's and brought the session back: it
 saw the session run here again inside the wait it gives it, or
 started it itself. Where it did neither, as where a hold still named
 the session as that wait ended, the carry is counted for nothing,
-whenever the session runs after. The person's carry is counted for
-nothing, and the node's own carry to ease its machine is counted,
+whenever the session runs after. The return of a session its own
+holder took back is noted only once the node has seen that session
+run: it looks for it every half second, judges the sessions anew
+before it believes what it saw, and brings back the sessions of one
+failed carry one after another. One the node starts itself is noted
+once that start is answered. So an agent's carry of a session, asked
+after its own holder took it back from a third failed carry and
+before the node noted that return, is let past the count, and where
+the node never notes that return the failed carry is counted for
+nothing. The person's carry is counted
+for nothing, and the node's own carry to ease its machine is counted,
 since it asks as an agent. The node's look to ease its machine is
 asked nothing here and is held by its own count, which passes over a
 session it chose within the day ([A Machine Easing
@@ -15683,11 +15696,11 @@ would wait longer than a minute from when the one before it would have
 gone. With `ordered`, an agent's start that is word for word a carry's
 arrival is weighed uncounted, as the carry line its order keeps would
 free it; that line is kept only after the ask, and the start itself is
-still held to it. With `ordered`, an agent's look is refused first
-where a session whose arrival it names ran on this node again after
-three failed carries of an agent's begun within the hour, as an order
-of that session would be (Carrying a Quest). At most 128 starts are
-weighed in one ask. It weighs
+still held to it. With `ordered`, an agent's look is refused, before
+any start is weighed, where a session whose arrival it names ran on
+this node again after three failed carries of an agent's begun within
+the hour, as an order of that session would be (Carrying a Quest).
+At most 128 starts are weighed in one ask. It weighs
 the realm's machines alone, never a machine made from an offer. It
 holds no room either: the carry's starts follow it by as long as its
 sessions take to end, up to 15 minutes, and other starts in that time
