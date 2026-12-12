@@ -311,19 +311,7 @@ button.kid {
   font-style: normal;
 }
 
-/* Three readings a machine, in three columns under one line of heads. */
-.tri {
-  display: inline-grid;
-  grid-template-columns: repeat(3, 5rem);
-  column-gap: 0.75rem;
-  align-items: center;
-}
-
-.tri .meter {
-  inline-size: 100%;
-  margin: 0;
-}
-
+/* The one line of heads over a machine's three columns (marks.css). */
 .kid.heads {
   padding-block: 0;
 }
@@ -516,6 +504,10 @@ button.kid {
 
   .tri {
     grid-template-columns: repeat(3, minmax(0, 4.6rem));
+  }
+
+  .short {
+    display: none;
   }
 
   .here > .line::before,

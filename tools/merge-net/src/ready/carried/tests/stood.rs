@@ -285,7 +285,13 @@ fn a_lock_main_moved_by_an_input_let_through_holds_only_that_inputs_tests() {
     let unread = held(&repo, ("no-such", of.1, of.2), &named, (&["vm-a"], "said"));
     let whole = held(&repo, of, &named, (&["vm-a"], "said"));
     fs::remove_dir_all(&repo).unwrap();
-    let areas = crate::rules::areas();
+    // No input is let through now, so the list is the one built in with
+    // the line mycelium's lock had while it was one.
+    let areas = crate::rules::parse(&format!(
+        "{}\nmycelium's lock: lock:mycelium => vm-desktop-moves-keep-their-window\n",
+        crate::rules::built_in()
+    ))
+    .expect("the list built in reads with one line more");
     let inputs = let_through.clone().unwrap_or_default();
     assert_eq!(
         let_through,

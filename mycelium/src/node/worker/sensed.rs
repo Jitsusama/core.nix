@@ -1,0 +1,318 @@
+//! What cells sense, as a room asks it through the worker socket,
+//! where nothing but the node opens the node's own: a reader says what
+//! it found of a source, and a lane reads what its own cell was told,
+//! at once or waiting for it to move.
+//!
+//! Each is answered as the node's own socket answers it, so the one
+//! client speaks to either. What keeps all three shut everywhere else
+//! is the node's own start line ([`Worker::senses`](super::Worker)),
+//! as it keeps the cover shut ([`super::wanted`]): a home node, whose
+//! worker socket an agent in a fence reaches, takes no word of what a
+//! change holds and says no cell's tray, whatever is said on it.
+//!
+//! What a reader says is the lanes' account's word, any lane's, and
+//! the tray marks it so ([`Shared::lanes_found`]). A lane reads as the
+//! session of the hold the kernel names its process in, whatever fence
+//! that hold was started in, and never by what it says of itself
+//! beyond the address ([`Shared::lane_sensed`]). A read it is refused
+//! is said on the node's log by that hold, with no word of the ask
+//! and with what no answer says: whether a cell that senses here goes
+//! by the address asked ([`refused`]). A wait it is refused is said
+//! there too, and why, by its hold or with why no hold is named.
+//!
+//! What a lane's own cell may sense is judged by a fence too, and no
+//! look at this machine's processes tells a lane's: it runs as another
+//! account, in a process namespace of its own, and its presence is
+//! said here with no owner. So the node tells it by the hold it took
+//! the lane's presence in ([`Shared::seats_fenced`]).
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use serde::Deserialize;
+use serde_json::Value;
+use tokio::io::{BufReader, Lines};
+use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
+
+use super::super::{Shared, started_at, write};
+use super::{Asked, own, reads};
+use crate::declared::Kind;
+use crate::sense::{MOST_SAYINGS, WORKER_SOCKET_SHUT};
+use crate::store::Store;
+use crate::wire::{Reply, Response};
+
+/// What a reader found of a source, a line a unit.
+#[derive(Debug, Deserialize)]
+pub(super) struct Found {
+    /// The source, as a unit opens with it.
+    source: String,
+    /// What each unit holds.
+    lines: Vec<Value>,
+}
+
+/// A read of what the cell at an address was told.
+#[derive(Debug, Deserialize)]
+pub(super) struct Read {
+    /// The cell's address.
+    cell: String,
+    /// The count the asker has read up to, or none for all.
+    #[serde(default)]
+    after: u64,
+    /// How long a wait is held for a record to move, in seconds.
+    within: Option<u32>,
+}
+
+/// Answers `first`, an ask of what cells sense, for the process
+/// `asker` names, where the node's start line `opens` it, and each
+/// saying of what was found after it on `lines`; a wait ends as its
+/// asker hangs up.
+pub(super) async fn keep<S: Store>(
+    first: Asked,
+    shared: &Shared<S>,
+    opens: bool,
+    asker: reads::Asker,
+    mut lines: Lines<BufReader<OwnedReadHalf>>,
+    mut writing: OwnedWriteHalf,
+) {
+    // Judged first, so nothing a worker says is weighed where the node
+    // was never started to answer.
+    if !opens {
+        let _ = write(&mut writing, &Reply::Err(WORKER_SOCKET_SHUT.to_owned())).await;
+        return;
+    }
+    let (read, within) = match first {
+        Asked::Found(found) => return found_on(found, shared, lines, writing).await,
+        Asked::Sensed(read) => (read, None),
+        Asked::SensedWithin(read) if read.within.is_some() => {
+            let within = read.within;
+            (read, within)
+        }
+        Asked::SensedWithin(_) => {
+            let unbounded = "a wait says how long it waits, in `within`";
+            // By its hold, or with why none is named, as a read is.
+            match hold_of(shared, asker) {
+                Ok((hold, _)) => refused(Some(&hold), &format!("{WAIT}: {unbounded}")),
+                Err((hold, why)) => {
+                    refused(hold.as_deref(), &format!("{WAIT}: {unbounded}; {why}"));
+                }
+            }
+            let _ = write(&mut writing, &Reply::Err(unbounded.to_owned())).await;
+            return;
+        }
+        _ => {
+            let other = "not an ask of what cells sense";
+            let _ = write(&mut writing, &Reply::Err(other.to_owned())).await;
+            return;
+        }
+    };
+    let reply = match hold_of(shared, asker) {
+        Ok((hold, wake)) => {
+            // An asker that hangs up leaves its wait. What can be
+            // answered at once is answered first, so one that closed
+            // its side once it had asked is no hang-up.
+            let reply = tokio::select! {
+                biased;
+                reply = shared.lane_sensed(&wake, &read.cell, read.after, within) => reply,
+                _ = lines.next_line() => return,
+            };
+            match &reply {
+                Ok(Response::Sensed(_)) => {
+                    reads::told(format!("{hold}, held here, read what its cell senses"));
+                }
+                // Why is the same whichever it is, so the asker learns
+                // nothing of the cell; the log says which.
+                Ok(Response::Unheld(_)) if shared.senses_here_as(&read.cell) => {
+                    refused(
+                        Some(&hold),
+                        "what a cell here senses that it isn't known to run",
+                    );
+                }
+                Ok(Response::Unheld(_)) => {
+                    refused(
+                        Some(&hold),
+                        "what a cell senses by an address no cell here senses by",
+                    );
+                }
+                // Only a wait is refused so, and why is the tray's own
+                // word: a session holds so many open and no more. No
+                // other error ends a lane's read, and none may hold a
+                // word of the ask ([`Shared::lane_sensed`]).
+                Err(why) => refused(Some(&hold), &format!("{WAIT}: {why}")),
+                _ => {}
+            }
+            reply
+        }
+        Err((hold, why)) => {
+            refused(hold.as_deref(), &format!("what a cell senses: {why}"));
+            Ok(Response::Unheld(why))
+        }
+    };
+    let _ = write(&mut writing, &reply).await;
+}
+
+/// What a wait refused is said as having been refused ([`refused`]).
+const WAIT: &str = "a wait for what a cell senses";
+
+/// Says on the node's log that a read of a cell's tray, or a wait on
+/// it, was refused, `what` and why in the node's own words, by the
+/// `hold` the kernel names its asker in, or as the worker account's
+/// where the node names no one hold for it. The address and the count
+/// asked are the asker's own text, so the line holds neither: what it
+/// says is the node's word alone, a few lines a hold at the most, each
+/// left unsaid for a minute once said, for as long as that is
+/// remembered ([`reads::told`]).
+fn refused(hold: Option<&str>, what: &str) {
+    reads::told(match hold {
+        Some(hold) => format!("{hold}, held here, was refused {what}"),
+        None => format!("a process of the worker's account was refused {what}"),
+    });
+}
+
+/// Takes what a reader `found`, and each saying after it on `lines`,
+/// answering each, up to [`MOST_SAYINGS`] a connection; one more, or
+/// anything else asked after it, is refused and the connection ends.
+async fn found_on<S: Store>(
+    found: Found,
+    shared: &Shared<S>,
+    mut lines: Lines<BufReader<OwnedReadHalf>>,
+    mut writing: OwnedWriteHalf,
+) {
+    let mut next = Some(found);
+    for _ in 0..MOST_SAYINGS {
+        let Some(found) = next.take() else {
+            return;
+        };
+        reads::told("the worker's account said what a receptor found".to_owned());
+        let reply = shared.lanes_found(found.source, found.lines).await;
+        if write(&mut writing, &reply).await.is_err() {
+            return;
+        }
+        let Ok(Some(line)) = lines.next_line().await else {
+            return;
+        };
+        if let Ok(Asked::Found(more)) = serde_json::from_str(&line) {
+            next = Some(more);
+        } else {
+            let other = "only what was found follows what was found";
+            let _ = write(&mut writing, &Reply::Err(other.to_owned())).await;
+        }
+    }
+    if next.is_some() {
+        let full = format!("a connection says what was found in at most {MOST_SAYINGS} sayings");
+        let _ = write(&mut writing, &Reply::Err(full)).await;
+    }
+}
+
+impl<S: Store> Shared<S> {
+    /// The fence each of `sessions` runs in as the hold it is seated
+    /// in tells it, for what its cell may sense: the fence this node
+    /// itself said it started that hold in, or strict where the node
+    /// has said so of the hold since ([`reads::latch`]). Asked for the
+    /// sessions no look at this machine's processes told and one
+    /// standing presence alone names, and only
+    /// where this node's sessions run as an account of their own: a
+    /// session that runs as the node's account could write what says
+    /// its hold's fence, so there a hold tells nothing.
+    ///
+    /// A session is a hold's seat by the node's own record, as a
+    /// seat that asks its own carry is proved ([`super::carry`]): the
+    /// node took its presence through the worker socket from a
+    /// process the kernel named in that hold, whatever hold the
+    /// presence names, or took up again by its own mark a presence
+    /// it kept for that hold while it was parked. The word is read
+    /// at each asking and never kept as a fence the session was seen
+    /// in, so it loosens nothing a look or a carry is held to.
+    ///
+    /// One it can't tell is left out, so its cell is judged as one
+    /// the look left out is, and the log says why, though not a line
+    /// it said within the minute and still remembers
+    /// ([`reads::told`]): no connection holds its presence from a
+    /// process in a hold; the node says no fence of the hold; or
+    /// what says it isn't the node's word alone. A presence a node
+    /// before this one kept is the first of these while that node
+    /// still reads as running, and none of them after: it reads as
+    /// of a process that ended until a process in the hold presents
+    /// it once more, and no sense of it is gathered till then.
+    pub(in crate::node) fn seats_fenced<'a>(
+        &self,
+        sessions: impl IntoIterator<Item = &'a str>,
+    ) -> BTreeMap<String, Kind> {
+        if !self.starts_apart {
+            return BTreeMap::new();
+        }
+        let presented = self.lanes.presented();
+        (sessions.into_iter())
+            .filter_map(|session| {
+                let wake = presented.get(session).map(String::as_str);
+                match seat_fenced(self, session, wake) {
+                    Ok(kind) => Some((session.to_owned(), kind)),
+                    Err(why) => {
+                        reads::told(why);
+                        None
+                    }
+                }
+            })
+            .collect()
+    }
+}
+
+/// The fence this node says it started the hold in whose `wake` it
+/// took `session`'s presence in, or why none is told
+/// ([`Shared::seats_fenced`]). The hold is the one whose wake, as
+/// this node names it, is `wake` letter for letter.
+fn seat_fenced<S>(shared: &Shared<S>, session: &str, wake: Option<&str>) -> Result<Kind, String> {
+    let seat = session.escape_debug();
+    let hold = wake.and_then(|wake| {
+        let hold = Path::new(wake).file_stem()?.to_str()?;
+        (crate::hold::wake(&shared.held, hold).to_str() == Some(wake)).then_some(hold)
+    });
+    let Some(hold) = hold else {
+        return Err(format!(
+            "{seat}'s presence is held through the worker socket by no process this node found \
+             in a hold of its own, so no hold tells the fence it runs in"
+        ));
+    };
+    match reads::nodes_word(shared, hold) {
+        Ok(Some(kind)) => Ok(kind),
+        Ok(None) => Err(format!(
+            "this node says no fence of {hold}, so the fence its seat {seat} runs in can't be \
+             told"
+        )),
+        Err(why) => Err(format!(
+            "what says {hold}'s fence isn't this node's word alone: {why}"
+        )),
+    }
+}
+
+/// The one hold here the process `asker` names runs in, and its wake
+/// as the node stamps it on that hold's presence; or why it reads no
+/// cell's tray: it runs in none, or can't be told from a process that
+/// took its number since it connected, as one whose start was never
+/// read can't be either, which the socket's other reads refuse too
+/// ([`reads`]). Why comes with the hold only where the process is
+/// known to be the one that connected, so no line names a hold for a
+/// process that may have taken another's number.
+fn hold_of<S: Store>(
+    shared: &Shared<S>,
+    asker: reads::Asker,
+) -> Result<(String, String), (Option<String>, String)> {
+    let (pid, started) = asker;
+    let unnamed = |why: &str| (None, why.to_owned());
+    let hold = own::hold_of(&shared.held, pid, &shared.processes).map_err(|why| unnamed(&why))?;
+    let Some(began) = started else {
+        return Err(unnamed(
+            "when the process that asked started can't be read here, so it can't be told from \
+             one that took its number since",
+        ));
+    };
+    if started_at(Some(pid), &shared.processes) != Some(began) {
+        return Err(unnamed(
+            "the process that asked can't be told from one that took its number since",
+        ));
+    }
+    let wake = crate::hold::wake(&shared.held, &hold);
+    match wake.to_str() {
+        Some(wake) => Ok((hold, wake.to_owned())),
+        None => Err((Some(hold), "its hold's wake can't be said".to_owned())),
+    }
+}

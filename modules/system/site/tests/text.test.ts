@@ -13,9 +13,9 @@ import {
   CLOUD,
   cloudTold,
   fleetTold,
-  lentUntold,
   machineTold,
   NEARLY_FULL,
+  own,
   partTold,
   pattern,
   systemTold,
@@ -26,7 +26,11 @@ const NOW = new Date(2026, 11, 12, 2, 47).getTime();
 /** Markup a record might carry in any of its words: a tag, and a quote of each kind. */
 const SLY = `<b data-x="1" onclick='x'>`;
 
-/** The fields left as told: a record's key and kind, and the words the page reads a state by. */
+/**
+ * The fields left as told: a record's key and kind, and the words the page reads a state by.
+ * A key and an update's step reach the page as written too, so one machine of the odd carries
+ * markup in each (`SLY_KEY`, finch).
+ */
 const AS_TOLD = new Set(["key", "kind", "part", "health", "things", "update_step"]);
 
 /** The fields the page reads only where they open as it expects, so their markup comes last. */
@@ -59,8 +63,13 @@ const WHY = { update_step: "refused", update_why: "the room is short", updated_a
 const PLACE = { device: "mac:0a", by: "5 GHz", point: "Hall", bars: 4, room_mbps: 180 };
 const KEPT = { cells: "as read at 00:19", network: "as read at 00:20", code: "as read at 00:21" };
 
+/** A key no daemon would mint, which the page takes as it comes and writes as a row's id. */
+const SLY_KEY = `machine:${SLY}`;
+
 /** One machine of each kind the outline draws apart, beside the drawing's fleet. */
 const ODD = [
+  { ...machineTold("heron"), key: SLY_KEY },
+  machineTold("finch", { figures: { update_step: SLY, updated_at: "soon" } }),
   machineTold("osprey", {
     health: "bad",
     side: [NEARLY_FULL.side, "code failing"],
@@ -118,6 +127,8 @@ const STATES: readonly (readonly string[])[] = [
   [ACROSS],
   [MORE],
   [MORE, `machine:${CLOUD}700031`],
+  [SLY_KEY],
+  ["machine:finch"],
 ];
 
 it("makes any words safe to stand in markup, as text or an attribute's value", () => {
@@ -125,11 +136,13 @@ it("makes any words safe to stand in markup, as text or an attribute's value", (
 });
 
 it("a record's words reach the page as text, never as markup, in every state it draws", () => {
-  const systems = [slySystem(fleetTold()), slySystem(fleetTold().map(lentUntold))];
+  // The drawing's fleet, and the same all Joel's own, which draws the fold.
+  const systems = [slySystem(fleetTold()), slySystem(fleetTold().map(own))];
   let said = 0;
   for (const system of systems) {
     for (const path of STATES) {
-      const drawn = outline(system, path, NOW, { under: path.at(-1) ?? ACROSS, words: SLY });
+      const noted = { under: path.at(-1) ?? ACROSS, words: SLY };
+      const drawn = outline(system, path, NOW, { noted });
       for (const raw of ["<b ", 'data-x="', "onclick='"]) {
         assert.ok(
           !drawn.includes(raw),
@@ -141,6 +154,17 @@ it("a record's words reach the page as text, never as markup, in every state it 
     }
   }
   assert.ok(said > 1000, `only ${said} of the records' words were drawn at all, so few were tried`);
+  const keyed = outline(systems[0] ?? slySystem([]), [SLY_KEY], NOW);
+  assert.match(
+    keyed,
+    pattern(String.raw`data-id="machine:&#60;b data-x=&#34;1&#34; onclick=&#39;x&#39;&#62;"`),
+    "the machine whose key carries markup wasn't drawn, so its key was never tried",
+  );
+  assert.match(
+    outline(systems[0] ?? slySystem([]), ["machine:finch"], NOW),
+    pattern(String.raw`an unknown time, &#60;b data-x=`),
+    "the update's step that carries markup wasn't said, so it was never tried",
+  );
   const empty = outline(systemTold([], { says: `${SLY}no machine` }), [], NOW);
   assert.doesNotMatch(empty, pattern(String.raw`<b `), "the part's own why reached it as markup");
   assert.match(empty, pattern(String.raw`&#60;b data-x=`));

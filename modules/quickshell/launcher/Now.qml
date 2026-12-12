@@ -3155,13 +3155,15 @@ Provider {
         return Sessions.wanting.find(one => one.address === session.address) ?? session;
     }
     // Each thing a session asks him beside what it leads with that he can act on from
-    // here and hasn't put off (Sessions.standingHere), but a look (ForYouAsks.js's beside), with
+    // here and hasn't put off (Sessions.standingThrough), but a look (ForYouAsks.js's beside), with
     // its session: a row of its own in For You, under its session's first where that
     // stands there too. The same list while none says another thing, as wantingHeard is,
     // since the sessions move every few seconds. Read from every session that runs or is
     // parked, not from those wanting him: one whose first ask he put off, or only shows
     // him something, is in neither list and may still ask this, whether it rings or not.
-    // Not while its machine is out of reach: the row goes and comes back with its link.
+    // While its machine's link is being made again it keeps its row for a minute, held
+    // still and saying for how long (ForYouHolds.besideOf's seconds), as its first's does;
+    // the list is said anew as that count turns, so a held For You makes its row again.
     readonly property var besideKept: ({ said: null, held: [] })
     readonly property var besideAsks: besideAlike(besideKept,
         Sessions.running.concat(Sessions.parked))
@@ -3169,7 +3171,7 @@ Provider {
         const all = sessions.reduce((rows, session) => rows.concat(
             ForYouHolds.besideOf(session).map(one => ({ session, one }))), []);
         const said = all.map(each => [each.session.address, each.session.title, each.one.known,
-            each.one.since, each.one.said, each.one.whole,
+            each.one.since, each.one.said, each.one.whole, each.one.seconds,
             JSON.stringify(each.one.answers ?? null)].join(" ")).join("\n");
         if (said !== kept.said) {
             kept.said = said;
@@ -3467,12 +3469,13 @@ Provider {
         const key = ForYouAsks.besideKey(session.address, one);
         const answers = (one.answers ?? null) === null ? null
             : Object.assign({}, one.answers, { says: TalkAnswers.asksOf(one) });
+        const seconds = Number(one.seconds ?? 0);
         wantsNow[session.address] = session;
         return keptAlike(besidesKept, key,
             [made, asked, resting, session.title, one.known, JSON.stringify(answers),
-                one.whole],
+                one.whole, seconds],
             () => madeWantRow(made, session, asked, resting, answers, { key, known: one.known,
-                note: asked, whole: TalkAnswers.whole(one) }));
+                note: asked, whole: TalkAnswers.whole(one), seconds }));
     }
     readonly property var besidesKept: keeper()
     // Each session wanting Joel as For You last read it, which a kept
@@ -3482,12 +3485,12 @@ Provider {
     readonly property var wantsNow: ({})
 
     // `beside`, where given, is a thing asked beside the session's first (besideRow): its
-    // own key, the name Put It Off puts off, its line as the row's note and its whole
-    // question; it rides no redial.
+    // own key, the name Put It Off puts off, its line as the row's note, its whole
+    // question and for how many seconds it rides its machine's redial.
     function madeWantRow(made, madeFrom, asked, resting, answers, beside) {
-        const seconds = beside ? 0 : Sessions.notReached(madeFrom);
+        const seconds = beside ? beside.seconds : Sessions.notReached(madeFrom);
         if (seconds > 0)
-            return notReachedRow(made, madeFrom, seconds);
+            return notReachedRow(made, madeFrom, seconds, beside);
         if (answers !== null)
             return answerRow(made, madeFrom, asked, resting, answers, beside);
         const key = beside?.key ?? `on:waiting:want:${madeFrom.address}`;
@@ -3548,16 +3551,19 @@ Provider {
     // says why on the foot, and a walk from outside is refused with the
     // same words. Put It Off, which is kept here, still takes it. The row
     // with its answers is made again the moment its machine is back
-    // (wantRow).
-    function notReachedRow(made, madeFrom, seconds) {
-        const key = `on:waiting:want:${madeFrom.address}`;
+    // (wantRow). One asked beside its session's first (`beside`) keeps its own key and
+    // the name its Put It Off puts off, and says its ask's line before the count, which
+    // alone tells its row from its first's.
+    function notReachedRow(made, madeFrom, seconds, beside) {
+        const key = beside?.key ?? `on:waiting:want:${madeFrom.address}`;
         const address = madeFrom.address;
-        const known = Sessions.wantKnown(address);
+        const known = beside?.known ?? Sessions.wantKnown(address);
         const said = Words.of("on:waiting").said ?? {};
         return member(Object.assign({}, made, SessionRow.unwaited(made), {
             key: key,
             forYou: { kind: "agent", source: "sessions" },
-            note: filledIn(said.notReached ?? "", { seconds }),
+            note: [beside?.note ?? "", filledIn(said.notReached ?? "", { seconds })]
+                .filter(part => part !== "").join(" \u00b7 "),
             operands: () => [putOffWant(address, key, known)],
             // Not gone, whatever Agents' row says of one out of reach: a
             // gone row's Return does nothing and says nothing.

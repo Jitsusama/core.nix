@@ -329,6 +329,11 @@
 # wrote or checked: the lint is against running what was typed, which no
 # program that runs another passes, said once where a run is waited out
 # and once where its answer is read as it comes.
+# On 12 December mycelium's tree joined core's under mycelium/, by
+# Joel's word of 11 December for a shared core, and brought its own counts,
+# which no change of core's made: repeated lines rose to the 23563
+# counted with it, and suppressions to the 615, each the tree's as it
+# joined, so each only falls from there as mycelium's code is cleaned.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -343,8 +348,8 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 10682;
-    suppressions = 566;
+    duplicated-lines = 23563;
+    suppressions = 615;
     vm-test-lines = 48648;
   };
   setOn = {

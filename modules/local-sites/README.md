@@ -45,9 +45,9 @@ its readers keep its rows. The system page
 daemon; where each repository and tree is home on it changes with the
 disk, so the repos daemon writes its `homes.json` into the documents each
 time a reading changes them, and a mount without its own `homes.json`
-answers with the documents' one under its name. The forage page
-([`modules/mycelium/forage`][forage]), served at `/forage/`, sits
-beside the mycelium module it reads, since `/mycelium/` is the map's.
+answers with the documents' one under its name. What each cell is for
+and how far its plans have come, which a page of its own at `/forage/`
+once drew, is said by the map's opened cell.
 The disk's page
 ([`modules/disk-guard/site`][disk]), served at `/disk/`, accounts for every
 gigabyte on a disk, fed by the disk-account daemon. It is declared on
@@ -64,8 +64,10 @@ carries no strip of its own; one that does fails its build. The home
 writes the same strip into the documents it may change, so both read
 alike. A page redrawn to the head that ends the bar across its top (the
 kit's `quiet-head.css` says why; Code is the first, the machines' page the
-next and the disk's the third) draws its own way home on its mark's line,
-and the build writes no strip over it.
+next, the disk's the third, the network's
+([`modules/net/site`][network]) the fourth and the mycelium map the fifth)
+draws its own way home on its mark's line, and the build writes no strip
+over it.
 
 A live site can also be laid out as one folder that stands alone, for a
 host that serves a folder as it is: `site.nix`'s `standalone` puts its
@@ -126,7 +128,6 @@ head that replaces it where the page is named redrawn.
 [disk-fields]: ./disk-fields.nix
 [disk-nix]: ./disk.nix
 [daemons]: ../../docs/daemons.md
-[forage]: ../mycelium/forage
 [map]: ../mycelium/site
 [home]: ./home
 [kept]: ./kept-comments.sh
@@ -134,6 +135,7 @@ head that replaces it where the page is named redrawn.
 [kit]: ./kit
 [main]: ./src/main.rs
 [module]: ./home.nix
+[network]: ../net/site
 [package]: ./package.nix
 [rows-homes]: ./rows-homes.nix
 [site]: ./site.nix

@@ -8,17 +8,8 @@
 
 import { asksSaid, cellsSaid, daySaid, few, many, NOT_READ, type Phrase, size } from "./machine.ts";
 import { capital, numbered, type Part, type System, type Thing, thingsOf } from "./model.ts";
-import {
-  asking,
-  cellsOn,
-  type Heard,
-  type Listed,
-  STOPPED_NAMED,
-  type Tone,
-  tailOf,
-  toneOf,
-  worse,
-} from "./outline.ts";
+import { asking, type Listed, STOPPED_NAMED } from "./outline.ts";
+import { cellsOn, type Heard, type Tone, tailOf, toneOf, worse } from "./readings.ts";
 import { type Figures, lost } from "./ties.ts";
 
 /** The note a part carries when read from its owner's last answer (the daemon's kept.rs). */
@@ -91,16 +82,19 @@ function idlePhrase(machines: readonly Thing[]): Phrase {
 
 /**
  * What asks among machines some of which are out of reach: how many of those still hold cells,
- * said as `where` places them, then what else any of them carries, since the tab counts both.
+ * said as `where` places them, then what any other carries, since the tab counts both. Each
+ * machine is said once, as the tab counts it: one that holds cells and carries a look too is
+ * among those that hold cells, and its look is said on its own row, its tone kept here.
  */
 function leftAndAsks(machines: readonly Thing[], where: string): Pick<Phrase, "asks" | "tone"> {
-  const stranded = machines.filter((each) => lost(each.ties) && (cellsOn(each) ?? 0) > 0).length;
+  const holds = (each: Thing): boolean => lost(each.ties) && (cellsOn(each) ?? 0) > 0;
+  const stranded = machines.filter(holds).length;
   const hold =
     stranded === 1 ? `one ${where}still holds cells` : `${few(stranded)} ${where}still hold cells`;
-  const carried = asksAmong(machines);
+  const carried = asksAmong(machines.filter((each) => !holds(each)));
   return {
     asks: [stranded === 0 ? "" : hold, carried.asks].filter(Boolean).join(" · "),
-    tone: worse(stranded === 0 ? "well" : "look", carried.tone),
+    tone: worse(stranded === 0 ? "well" : "look", asksAmong(machines).tone),
   };
 }
 
@@ -170,9 +164,32 @@ function cellsAmong(machines: readonly Thing[]): number {
   return machines.reduce((sum, each) => sum + (cellsOn(each) ?? 0), 0);
 }
 
-/** A machine's name as a sentence says it: a cloud machine's by its last digits. */
+/**
+ * The most cells the machines of a row could hold between them, where every one declares its
+ * most; none where any doesn't, since that one takes any number and the row has no most.
+ */
+function mostAmong(machines: readonly Thing[]): number | undefined {
+  const mosts = machines.map((each) => each.ties.figures.cellsAtMost);
+  return mosts.length === 0 || mosts.includes(undefined)
+    ? undefined
+    : mosts.reduce<number>((sum, most) => sum + (most ?? 0), 0);
+}
+
+/**
+ * The cells a row's machines hold against the `most` they could, in words: "79 of the 300 they
+ * hold at most", as its ground draws them.
+ */
+function againstSaid(held: number, most: number): string {
+  const count = held === 0 ? "none" : held.toLocaleString("en-CA");
+  return `${count} of the ${most.toLocaleString("en-CA")} they hold at most`;
+}
+
+/**
+ * A machine's name as a sentence says it: whole where its node's entry says it is Joel's own,
+ * and by its last digits otherwise, as the cloud's go.
+ */
 function nameSaid(thing: Thing): string {
-  if (thing.ties.figures.lent !== true) {
+  if (thing.ties.figures.lent === false) {
     return thing.name;
   }
   const tail = tailOf(thing.name);
@@ -418,6 +435,7 @@ export type { Across, StoppedSaid };
 export {
   acrossOf,
   acrossPhrase,
+  againstSaid,
   awayPhrase,
   cellsAmong,
   daysSaid,
@@ -426,6 +444,7 @@ export {
   idlePhrase,
   machinesKept,
   morePhrase,
+  mostAmong,
   nameSaid,
   restSaid,
   stoppedAsks,

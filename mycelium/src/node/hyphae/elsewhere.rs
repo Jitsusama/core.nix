@@ -1,0 +1,88 @@
+//! The quests a node read from another machine: which machine each
+//! was read from, and its record as that machine answered it.
+//!
+//! A room's node holds the quests its room was given. One it asked
+//! the machine it hangs from for, or a machine beside it, it knows
+//! only by having read it, so this is all its list can say of a quest
+//! it doesn't hold, and from which machine. It is kept in memory
+//! alone, so it is gone as the node stops, and it is bounded: the
+//! last [`MOST`] quests read, the one read longest ago going first,
+//! and no record longer than [`LONGEST`], which is not remembered at
+//! all. The machine is the name this node's link knows it by, never a
+//! word the record carries.
+
+use std::collections::BTreeMap;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use serde_json::{Value, json};
+
+/// The most quests remembered as read from another machine.
+pub(in crate::node) const MOST: usize = 64;
+
+/// The longest record remembered, in bytes as it is written. An
+/// index's own record of a quest is a few hundred bytes, and about
+/// 14 KiB where it names the most documents an index lists, 128 by
+/// 64 letters each; one past this was written by a machine that
+/// means this one no good, and the list says nothing of it.
+pub(in crate::node) const LONGEST: usize = 16 * 1024;
+
+/// One quest's record as another machine answered it.
+struct Read {
+    /// The machine that answered, as this node's link names it.
+    from: String,
+    /// Its record of the quest.
+    record: Value,
+    /// How many reads were remembered before this one, so the one
+    /// read longest ago is known.
+    turn: u64,
+}
+
+/// The quests read from another machine, by id.
+#[derive(Default)]
+pub(in crate::node) struct Elsewhere(Mutex<(u64, BTreeMap<String, Read>)>);
+
+impl Elsewhere {
+    /// Remembers that `from` answered `record` for the quest `quest`,
+    /// in place of what was remembered of that quest. A record past
+    /// [`LONGEST`] is not remembered, and what was remembered of its
+    /// quest is forgotten, since it is no longer what was last read.
+    pub(in crate::node) fn read(&self, quest: &str, from: &str, record: &Value) {
+        let mut kept = self.kept();
+        if record.to_string().len() > LONGEST {
+            kept.1.remove(quest);
+            return;
+        }
+        kept.0 += 1;
+        let read = Read {
+            from: from.to_owned(),
+            record: record.clone(),
+            turn: kept.0,
+        };
+        kept.1.insert(quest.to_owned(), read);
+        while kept.1.len() > MOST {
+            let oldest = kept.1.iter().min_by_key(|(_, read)| read.turn);
+            let Some(oldest) = oldest.map(|(quest, _)| quest.clone()) else {
+                break;
+            };
+            kept.1.remove(&oldest);
+        }
+    }
+
+    /// Each quest remembered that `held` doesn't say this node's own
+    /// index holds now, in the order of their ids: `{"from",
+    /// "record"}`. One the index holds is forgotten, since the list
+    /// says it as this node's own from then on.
+    pub(in crate::node) fn listed(&self, held: impl Fn(&str) -> bool) -> Vec<Value> {
+        let mut kept = self.kept();
+        kept.1.retain(|quest, _| !held(quest));
+        kept.1
+            .values()
+            .map(|read| json!({"from": read.from, "record": read.record}))
+            .collect()
+    }
+
+    /// What is remembered, whatever a thread that held it came to.
+    fn kept(&self) -> MutexGuard<'_, (u64, BTreeMap<String, Read>)> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}

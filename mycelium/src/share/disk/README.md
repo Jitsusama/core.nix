@@ -1,0 +1,4 @@
+# The Disk's Files Apart
+
+What `../disk.rs` keeps in files of their own: its tests past those in
+its own `tests`, under `tests/`.

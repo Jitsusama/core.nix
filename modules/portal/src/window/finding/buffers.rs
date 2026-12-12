@@ -774,7 +774,7 @@ impl<Out: Write> Window<Out> {
         if let Some(number) = figure(said) {
             let address = self.buffers.numbered(number).map(str::to_owned);
             if address.is_none() {
-                self.notes(&[&format!("E86: Buffer {number} does not exist")]);
+                self.notes(&["E516: No buffers were deleted"]);
             }
             return address;
         }

@@ -76,7 +76,7 @@ it("opens the cloud at work to a row a machine under one line of heads", () => {
     "a cloud machine goes by its last six digits",
   );
   assert.equal(
-    all(drawn, String.raw`(class="trouble")`).length,
+    all(drawn, String.raw`(class="trouble(?: near)?")`).length,
     1 + 1,
     "one reading in its look's tone",
   );
@@ -88,7 +88,7 @@ it("opens the cloud at work to a row a machine under one line of heads", () => {
   );
   assert.match(
     drawn,
-    pattern(String.raw`class="sr">processor busy 10%, memory in use 10%, disk full 96%<`),
+    pattern(String.raw`class="sr">processor 10% busy, memory 10% in use, disk 96% full<`),
   );
   assert.doesNotMatch(
     drawn,
@@ -380,7 +380,7 @@ it("says the parts across the machines aren't read yet where their records haven
 
 it("stands a landing's note under the line of the row it landed on, unheard there", () => {
   const words = "tern is out of reach & holds no cells.";
-  const noted = outline(FLEET, [AWAY], NOW, { under: AWAY, words });
+  const noted = outline(FLEET, [AWAY], NOW, { noted: { under: AWAY, words } });
   assert.match(
     noted,
     pattern(
@@ -388,7 +388,7 @@ it("stands a landing's note under the line of the row it landed on, unheard ther
     ),
   );
   assert.equal(all(noted, String.raw`(class="empty landed")`).length, 1);
-  const nowhere = outline(FLEET, [], NOW, { under: "machine:heron", words });
+  const nowhere = outline(FLEET, [], NOW, { noted: { under: "machine:heron", words } });
   assert.ok(
     nowhere.startsWith('<p class="empty landed" aria-hidden="true">'),
     "a note for a row that isn't drawn didn't stand at the outline's top",

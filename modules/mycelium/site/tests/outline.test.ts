@@ -1,428 +1,286 @@
-// The network as a tree: what hangs from what and in which order, the top
-// with machines shown and without, the rows an open set of branches shows,
-// and where each of the tree's keys goes from a row, edges included. The
-// orders and steps are written out whole rather than read from outline.ts.
+// The same cells as an outline: a row for each that needs him or is stuck,
+// a row for a machine or builder in trouble or that a link names, the rest
+// folded by how they stand, and, last, two closed rows the map never draws:
+// the realm's balance and what was spent today, each opening in place in the
+// words the page has always said them in.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { EVERY_TREE_ACT } from "../keys.ts";
-import {
-  EVERY_TREE_STEP,
-  hasKids,
-  kidsOf,
-  openedTo,
-  type Row,
-  rootsOf,
-  rowsOf,
-  rowWords,
-  upOf,
-  walked,
-} from "../outline.ts";
-import type { Builder, Cell, Network, Reading } from "../words.ts";
+import type { Now } from "../model.ts";
+import { BALANCE, flat, found, type Line, outlineOf, type Shown, SPEND } from "../outline.ts";
+import { webOf } from "../web.ts";
+import { cell } from "./cell.ts";
+import { realm } from "./realm.ts";
 
-/** A cell, quiet with nothing waiting, but for what `more` says. */
-const cell = (address: string, more: Partial<Cell> = {}): Cell => ({
-  address,
-  short: address,
-  standing: "quiet",
-  owes: [],
-  holds: [],
-  machine: "kestrel",
+const drawn = realm();
+const web = webOf(drawn.now);
+assert.ok(web);
+
+/** What the reader has made of the outline: nothing, but for what `more` says. */
+const shown = (more: Partial<Shown> = {}): Shown => ({
+  path: [],
+  unfolded: new Set(),
+  query: "",
+  named: null,
   ...more,
 });
 
-// Kestrel carries three networks, as the map gives every network a machine:
-// Harbour, with two branches the reading holds out of name order, Cistern,
-// whose key sorts after Harbour's, and the sessions in no network. Bay's
-// address sorts after Eddy's, so a sort by address shows. Osprey carries
-// nothing.
-const tide = cell("TIDE", { short: "Bay", standing: "quiet" });
-const gale = cell("GALE", { short: "Gale", standing: "asks" });
-const eddy = cell("EDDY", { short: "Eddy", standing: "quiet", usage: { cost_today: 2 } });
-const reed = cell("REED", { short: "Reed", standing: "stuck" });
-const lone = cell("LONE", { short: "Lone" });
-const nets: Network = {
-  key: "quest.nets",
-  name: "Nets",
-  within: "quest.harbour",
-  machine: "kestrel",
-  children: [],
-  cells: [reed],
-};
-const locks: Network = {
-  key: "quest.locks",
-  name: "Locks",
-  within: "quest.harbour",
-  machine: "kestrel",
-  children: [],
-  cells: [],
-};
-const harbour: Network = {
-  key: "quest.harbour",
-  name: "Harbour",
-  within: null,
-  machine: "kestrel",
-  children: [nets, locks],
-  cells: [tide, gale, eddy],
-};
-const cistern: Network = {
-  key: "quest.weir",
-  name: "Cistern",
-  within: null,
-  machine: "kestrel",
-  children: [],
-  cells: [],
-};
-const gathered: Network = {
-  key: "#machine.kestrel",
-  name: "Sessions on kestrel",
-  within: null,
-  machine: "kestrel",
-  children: [],
-  cells: [lone],
-};
-const homes: [Cell, Network][] = [
-  [tide, harbour],
-  [gale, harbour],
-  [eddy, harbour],
-  [reed, nets],
-];
-const cells = [tide, gale, eddy, reed, lone];
-/** A lent builder, which hangs from nothing and holds nothing. */
-const heron: Builder = {
-  name: "heron",
-  state: "running",
-  systems: ["x86_64-linux"],
-  jobs: 16,
-  lent: true,
-  said: null,
-};
-const now: Reading = {
-  hubs: new Map([harbour, nets, locks, cistern, gathered].map((h) => [h.key, h])),
-  byAddress: new Map([
-    ...homes.map(([s, hub]): [string, Cell] => [s.address, { ...s, hub }]),
-    ["LONE", { ...lone, hub: null, loose: gathered }],
-  ]),
-  machines: [
-    { name: "kestrel", state: "ready" },
-    { name: "osprey", state: "ready" },
-  ],
-  cells,
-};
-const hanging = {
-  kids: (key: string) => kidsOf(now, key),
-  any: (key: string) => hasKids(now, key),
+/** The outline of the realm with `more`, as `made` of it. */
+const outline = (made: Partial<Shown> = {}, more: Partial<Now> = {}): Line[] => {
+  const now = { ...drawn.now, ...more };
+  const read = webOf(now);
+  assert.ok(read);
+  return outlineOf(now, read, shown(made));
 };
 
-/** A row's mark: - open, + closed, . nothing to open. */
-const mark = (open: boolean | null): string => {
-  if (open === null) {
-    return ".";
-  }
-  return open ? "-" : "+";
-};
+const ids = (lines: readonly Line[]): string[] => lines.map((each) => each.id);
 
-/** Each row's mark, key and place, indented two spaces a level. */
-const drawn = (shown: readonly Row[]): string[] =>
-  shown.flatMap((r) => [
-    `${"  ".repeat(r.level - 1)}${mark(r.open)} ${r.key} ${r.at}/${r.of}`,
-    ...drawn(r.kids),
+/** What the rows that count say, whatever the realm's counts come to. */
+const MORE_CELLS = /^And \d+ more cells$/u;
+const MORE_NAMED = /^And \d+ more cells named like it$/u;
+const READ_AT = /^as the balance service read it at \d\d:\d\d$/u;
+
+it("opens on what needs him, then what is stuck, then the rest folded, then the two closed rows", () => {
+  const lines = outline();
+  assert.deepEqual(ids(lines), [
+    // Each kind the busiest first: the realm names them in that order.
+    ...drawn.asks.map((id) => `c:${id}`),
+    ...drawn.stuck.map((id) => `c:${id}`),
+    "f:moving",
+    "f:quiet",
+    "f:receptor",
+    BALANCE,
+    SPEND,
   ]);
-
-it("lists networks by name, and a network's branches before its cells, worst first", () => {
+  const [first] = lines;
   assert.deepEqual(
-    kidsOf(now, "m:kestrel"),
-    ["h:quest.weir", "h:quest.harbour", "h:#machine.kestrel"],
-    "networks by name, no branch among them",
+    [first?.name, first?.says, first?.tone, first?.when, first?.open],
+    ["Mend The Sails", "asks to merge the sail patch", "asks", "14m", false],
   );
-  assert.deepEqual(
-    kidsOf(now, "h:quest.harbour"),
-    ["h:quest.locks", "h:quest.nets", "c:GALE", "c:TIDE", "c:EDDY"],
-    "the branches by name, then the cell that asks, then the quiet by name",
-  );
-  assert.deepEqual(kidsOf(now, "m:osprey"), [], "a machine carrying nothing");
-  assert.deepEqual(kidsOf(now, "c:TIDE"), [], "nothing hangs from a cell");
-  assert.deepEqual(kidsOf(now, "h:gone"), [], "nor from a network gone");
+  assert.equal(lines[3]?.tone, "alert", "a stuck cell's words tell of trouble");
 });
 
-it("knows what has anything under it", () => {
-  assert.equal(hasKids(now, "h:quest.harbour"), true, "a network with cells");
-  assert.equal(hasKids(now, "h:quest.weir"), false, "a network with none");
-  assert.equal(hasKids(now, "m:kestrel"), true, "a machine carrying networks");
-  assert.equal(hasKids(now, "m:osprey"), false, "a machine carrying none");
-  assert.equal(hasKids(now, "c:TIDE"), false, "a cell");
-  assert.equal(hasKids(now, "h:gone"), false, "a network gone");
-});
-
-it("says what each thing hangs from, reaching machines only while they're shown", () => {
-  assert.equal(upOf(now, "c:REED", true), "h:quest.nets", "a cell its network");
-  assert.equal(
-    upOf(now, "c:LONE", true),
-    "h:#machine.kestrel",
-    "a cell in no network where it gathers",
-  );
-  assert.equal(upOf(now, "h:quest.nets", false), "h:quest.harbour", "a branch its network");
-  assert.equal(
-    upOf(now, "h:quest.harbour", true),
-    "m:kestrel",
-    "a network its machine while shown",
-  );
-  assert.equal(upOf(now, "h:quest.harbour", false), null, "nothing while machines are hidden");
-  assert.equal(
-    upOf(now, "h:#machine.kestrel", true),
-    "m:kestrel",
-    "sessions in no network on their machine",
-  );
-  assert.equal(upOf(now, "m:kestrel", true), null, "a machine is the top");
-  assert.equal(upOf(now, "c:GONE", true), null, "a cell gone hangs from nothing");
-  assert.equal(upOf(now, "h:gone", true), null, "a network gone hangs from nothing");
+it("says how many cells each fold stands for, and lists none until it is opened", () => {
+  const folds = outline().filter((each) => each.kind === "fold");
+  const counts = folds.map((each) => Number.parseInt(each.says, 10));
   assert.deepEqual(
-    openedTo("c:REED", (key) => upOf(now, key, true)),
-    ["h:quest.nets", "h:quest.harbour", "m:kestrel"],
-    "everything above, nearest first",
-  );
-  assert.deepEqual(
-    openedTo("m:kestrel", (key) => upOf(now, key, true)),
-    [],
-    "nothing above the top",
-  );
-});
-
-it("tops the tree with the machines while shown, else every network that is no branch", () => {
-  assert.deepEqual(rootsOf(now, true), ["m:kestrel", "m:osprey"], "the machines");
-  assert.deepEqual(
-    rootsOf(now, false),
-    ["h:quest.harbour", "h:quest.weir", "h:#machine.kestrel"],
-    "networks as the reading holds them",
-  );
-  assert.deepEqual(
-    rootsOf({ ...now, machines: [] }, true),
-    ["h:quest.harbour", "h:quest.weir", "h:#machine.kestrel"],
-    "networks where no machine is known",
-  );
-  assert.deepEqual(
-    rootsOf({ ...now, builders: [heron] }, true),
-    ["m:kestrel", "m:osprey", "b:heron"],
-    "the builders after the machines",
-  );
-  assert.deepEqual(
-    rootsOf({ ...now, builders: [heron] }, false),
-    ["h:quest.harbour", "h:quest.weir", "h:#machine.kestrel"],
-    "and hidden with them",
-  );
-  assert.deepEqual(
-    rootsOf({ ...now, machines: [], builders: [heron] }, true),
-    ["h:quest.harbour", "h:quest.weir", "h:#machine.kestrel", "b:heron"],
-    "the builders after the networks where no machine is known, as the map still draws them",
-  );
-});
-
-// Laid out by who made whom and who talks with whom, a machine places
-// nothing, so the tree hangs nothing from one either: shown, the machines
-// are rows of their own after the cells, as they stand beside the map.
-it("hangs nothing from a machine where the machines stand aside", () => {
-  const aside: Reading = { ...now, aside: true, builders: [heron] };
-  assert.equal(upOf(aside, "h:quest.harbour", true), null, "a network is a top, machines shown");
-  assert.equal(upOf(aside, "h:quest.nets", true), "h:quest.harbour", "a branch still its network");
-  assert.deepEqual(kidsOf(aside, "m:kestrel"), [], "a machine holds nothing");
-  assert.equal(hasKids(aside, "m:kestrel"), false);
-  assert.deepEqual(
-    rootsOf(aside, true),
-    ["h:quest.harbour", "h:quest.weir", "h:#machine.kestrel", "m:kestrel", "m:osprey", "b:heron"],
-    "the networks, then the machines and builders shown",
-  );
-  assert.deepEqual(
-    rootsOf(aside, false),
-    ["h:quest.harbour", "h:quest.weir", "h:#machine.kestrel"],
-    "and only the networks while they're hidden",
-  );
-  assert.deepEqual(
-    openedTo("c:REED", (key) => upOf(aside, key, true)),
-    ["h:quest.nets", "h:quest.harbour"],
-    "so finding a cell opens no machine",
-  );
-});
-
-it("shows only the rows of open branches, each with its level and place", () => {
-  assert.deepEqual(
-    drawn(rowsOf(rootsOf(now, true), new Set(["m:kestrel"]), hanging)),
+    folds.map((each) => [each.name, each.open, each.kids.length]),
     [
-      "- m:kestrel 1/2",
-      "  . h:quest.weir 1/3",
-      "  + h:quest.harbour 2/3",
-      "  + h:#machine.kestrel 3/3",
-      ". m:osprey 2/2",
+      ["At work", false, 0],
+      ["Waiting", false, 0],
+      ["Receptors", false, 0],
     ],
-    "the machine open, its networks closed",
   );
+  assert.equal(counts[0] + counts[1] + 5, 243, "every cell is in a fold or needs him or is stuck");
+  assert.equal(folds[2]?.says, "4 cells");
+});
+
+it("opens a fold to rows at its own level, the busiest first, twelve and then the rest", () => {
+  const lines = outline({ unfolded: new Set(["f:moving"]) });
+  const at = ids(lines).indexOf("f:moving");
+  const rows = lines.slice(at + 1, at + 14);
+  assert.ok(rows.slice(0, 12).every((each) => each.kind === "cell" && each.small));
   assert.deepEqual(
-    drawn(
-      rowsOf(
-        rootsOf(now, false),
-        new Set(["h:quest.harbour", "h:quest.nets", "m:kestrel"]),
-        hanging,
-      ),
-    ),
+    [rows[12]?.id, rows[12]?.kind, rows[12]?.open],
+    ["more:f:moving", "fold", false],
+  );
+  assert.match(rows[12]?.name ?? "", MORE_CELLS);
+  assert.equal(lines[at + 14]?.id, "f:quiet", "the fold after it follows the one more row");
+});
+
+it("keeps the row for the rest where it is once opened, the rest after it at its level", () => {
+  const shut = outline({ unfolded: new Set(["f:moving"]) });
+  const all = outline({ unfolded: new Set(["f:moving", "more:f:moving"]) });
+  const at = ids(all).indexOf("f:moving");
+  const more = all[at + 13];
+  assert.deepEqual(
+    [more?.id, more?.kind, more?.open, more?.name],
+    ["more:f:moving", "fold", true, shut[at + 13]?.name],
+    "the row stays the thirteenth, saying what it did, so the cursor that opened it stays on it",
+  );
+  const until = ids(all).indexOf("f:quiet");
+  const held = Number.parseInt(all[at]?.says ?? "", 10);
+  assert.equal(until - at - 2, held, "every one of the fold's cells, and the one row among them");
+  assert.ok(
+    all.slice(at + 14, until).every((each) => each.kind === "cell" && each.small),
+    "the rest follow it at the fold's own level",
+  );
+});
+
+it("draws a machine only while it is in trouble or a link names it, opened to its cells", () => {
+  assert.equal(
+    outline().some((each) => each.kind === "machine"),
+    false,
+  );
+  const troubled = {
+    machines: [
+      { name: "kestrel", state: "ready" },
+      { name: "osprey", state: "off" },
+    ],
+  };
+  const [row] = outline({}, troubled).filter((each) => each.kind === "machine");
+  assert.deepEqual(
+    [row?.id, row?.name, row?.code, row?.says, row?.tone, row?.open],
+    ["m:osprey", "osprey", true, "81 cells; off", "alert", false],
+  );
+  const named = outline({ named: "m:kestrel", path: ["m:kestrel"] });
+  const kestrel = named.find((each) => each.id === "m:kestrel");
+  assert.deepEqual([kestrel?.says, kestrel?.tone, kestrel?.open], ["166 cells", "", true]);
+  assert.equal(kestrel?.kids.length, 13, "twelve of its cells, and one more row for the rest");
+  assert.ok(kestrel?.kids[0]?.id.startsWith("m:kestrel/c:"), "its cells' rows are its own");
+  assert.equal(kestrel?.kids[0]?.tone, "asks", "the worst first");
+});
+
+it("draws a builder only while it didn't answer or a link names it, saying how it stands", () => {
+  const builders = [
+    { name: "tern", state: "not answering", systems: [], jobs: 16, lent: true, said: "timed out" },
+    { name: "gull", state: "answering", systems: [], jobs: 2, lent: false, said: null },
+  ];
+  const rows = outline({ named: "b:gull" }, { builders }).filter((each) => each.kind === "builder");
+  assert.deepEqual(
+    rows.map((each) => [each.id, each.says, each.tone, each.facts]),
     [
-      "- h:quest.harbour 1/3",
-      "  . h:quest.locks 1/5",
-      "  - h:quest.nets 2/5",
-      "    . c:REED 1/1",
-      "  . c:GALE 3/5",
-      "  . c:TIDE 4/5",
-      "  . c:EDDY 5/5",
-      ". h:quest.weir 2/3",
-      "+ h:#machine.kestrel 3/3",
+      [
+        "b:tern",
+        "a builder, lent, not answering, 16 builds at once",
+        "alert",
+        ["It didn't answer when last reached: timed out."],
+      ],
+      [
+        "b:gull",
+        "a builder, answering, 2 builds at once",
+        "",
+        ["It answered when last reached, so it takes builds."],
+      ],
     ],
-    "a branch open inside its network; a closed one shows nothing under it",
-  );
-  assert.deepEqual(
-    drawn(rowsOf(["h:quest.weir"], new Set(["h:quest.weir"]), hanging)),
-    [". h:quest.weir 1/1"],
-    "opening what has nothing under it opens nothing",
   );
 });
 
-it("shows each row's name and the words under it, a machine's name set apart", () => {
+it("ends on the balance, closed: not read where no service reads it", () => {
+  const row = outline().at(-2);
   assert.deepEqual(
-    rowWords(now, "c:GALE"),
-    { name: "Gale", fact: "needs you", mono: false },
-    "a cell",
-  );
-  assert.deepEqual(
-    rowWords(now, "h:quest.harbour"),
-    {
-      name: "Harbour",
-      fact: "3 cells: 1 needs you, 2 quiet, $2.00 today at list prices with its branches",
-      mono: false,
-    },
-    "a network",
-  );
-  assert.deepEqual(
-    rowWords(now, "m:kestrel"),
-    { name: "kestrel", fact: "ready, 5 cells, $2.00 today at list prices", mono: true },
-    "a machine",
-  );
-  assert.deepEqual(
-    rowWords({ ...now, builders: [heron] }, "b:heron"),
-    { name: "heron", fact: "lent, running, 16 builds at once", mono: true },
-    "a builder, its name set apart as a machine's is",
-  );
-  assert.deepEqual(
-    rowWords(now, "b:heron"),
-    { name: "heron", fact: "", mono: true },
-    "a builder the reading no longer holds",
-  );
-  assert.deepEqual(
-    rowWords(now, "c:GONE"),
-    { name: "GONE", fact: "", mono: false },
-    "a cell gone by its address",
-  );
-  assert.deepEqual(
-    rowWords(now, "h:gone"),
-    { name: "gone", fact: "", mono: false },
-    "a network gone by its key",
+    [row?.id, row?.name, row?.says, row?.open, row?.kids, row?.facts],
+    [
+      BALANCE,
+      "Balance",
+      "not read",
+      false,
+      [],
+      ["The balance service has given no reading in the last three minutes."],
+    ],
   );
 });
 
-// Kestrel open with Harbour open in it and Nets closed: the rows read
-// kestrel, Cistern, Harbour, Locks, Nets, Gale, Bay, Eddy, Sessions on kestrel,
-// then osprey.
-const rows = rowsOf(rootsOf(now, true), new Set(["m:kestrel", "h:quest.harbour"]), hanging);
+const share = (load: number, more: object = {}) => ({
+  busy: 40,
+  idle: 120,
+  busy_per_core: 2.5,
+  load,
+  over: false,
+  room: true,
+  ...more,
+});
+const machines = [
+  { name: "kestrel", state: "ready", share: share(0.4) },
+  {
+    name: "osprey",
+    state: "ready",
+    share: share(1.1, { busy: 30, idle: 53, busy_per_core: 5, over: true, room: false }),
+  },
+];
+const balance = { measures: "", at: "2026-12-12T00:11:00Z", imbalance: 0.4, held: [] as unknown[] };
 
-it("walks down and up the rows as they read, stopping at either end", () => {
+it("says the balance even, or what it holds wrong, in the words mycelium balance says it in", () => {
+  const even = outline({}, { machines, balance }).at(-2);
+  assert.deepEqual([even?.says, even?.tone], ["even", ""]);
+  const held = { ...balance, held: [{ flag: "hot_while_cool", hot: "osprey", cool: "kestrel" }] };
+  const uneven = outline({}, { machines, balance: held }).at(-2);
   assert.deepEqual(
-    walked("next", rows, "h:quest.harbour"),
-    { step: "focus", key: "h:quest.locks" },
-    "into what it shows",
-  );
-  assert.deepEqual(
-    walked("next", rows, "c:EDDY"),
-    { step: "focus", key: "h:#machine.kestrel" },
-    "out past a branch's last row",
-  );
-  assert.deepEqual(
-    walked("prev", rows, "m:osprey"),
-    { step: "focus", key: "h:#machine.kestrel" },
-    "back up to the row above",
-  );
-  assert.deepEqual(
-    walked("prev", rows, "h:#machine.kestrel"),
-    { step: "focus", key: "c:EDDY" },
-    "back up into a branch",
-  );
-  assert.deepEqual(
-    walked("prev", rows, "h:quest.weir"),
-    { step: "focus", key: "m:kestrel" },
-    "up to what holds it",
-  );
-  assert.equal(walked("next", rows, "m:osprey"), null, "nothing past the last row");
-  assert.equal(walked("prev", rows, "m:kestrel"), null, "nothing before the first");
-  assert.deepEqual(
-    walked("first", rows, "c:EDDY"),
-    { step: "focus", key: "m:kestrel" },
-    "the first row",
-  );
-  assert.deepEqual(
-    walked("last", rows, "c:EDDY"),
-    { step: "focus", key: "m:osprey" },
-    "the last row",
+    [uneven?.says, uneven?.tone],
+    ["osprey is over while kestrel has room, so new work should go to kestrel", "alert"],
   );
 });
 
-it("opens or steps into a branch going in, and closes or steps out of one going out", () => {
+it("opens the balance in place to each machine's share of the work", () => {
+  const held = { ...balance, held: [{ flag: "hot_while_cool", hot: "osprey", cool: "kestrel" }] };
+  const row = outline({ path: [BALANCE] }, { machines, balance: held }).at(-2);
+  assert.equal(row?.open, true);
   assert.deepEqual(
-    walked("in", rows, "h:quest.nets"),
-    { step: "expand", key: "h:quest.nets" },
-    "a closed branch opens",
+    row?.kids.map((each) => [each.id, each.kind, each.name, each.code, each.says, each.open]),
+    [
+      [
+        "balance/m:kestrel",
+        "share",
+        "kestrel",
+        true,
+        "40% loaded, with room for more; 40 cells busy and 120 idle, 2.5 busy a core; osprey is over while this has room, so new work should come here",
+        null,
+      ],
+      [
+        "balance/m:osprey",
+        "share",
+        "osprey",
+        true,
+        "110% loaded, over its limits; 30 cells busy and 53 idle, 5 busy a core; it is over while kestrel has room, so new work should go to kestrel",
+        null,
+      ],
+    ],
   );
-  assert.deepEqual(
-    walked("in", rows, "h:quest.harbour"),
-    { step: "focus", key: "h:quest.locks" },
-    "an open one steps in",
-  );
-  assert.equal(walked("in", rows, "c:GALE"), null, "nothing to go into in a cell");
-  assert.equal(walked("in", rows, "h:quest.locks"), null, "nor in a network with nothing under it");
-  assert.deepEqual(
-    walked("out", rows, "h:quest.harbour"),
-    { step: "collapse", key: "h:quest.harbour" },
-    "an open one closes",
-  );
-  assert.deepEqual(
-    walked("out", rows, "c:GALE"),
-    { step: "focus", key: "h:quest.harbour" },
-    "a cell steps out to its network, not to the row above it",
-  );
-  assert.deepEqual(
-    walked("out", rows, "h:quest.nets"),
-    { step: "focus", key: "h:quest.harbour" },
-    "a closed branch steps out",
-  );
-  assert.equal(walked("out", rows, "m:osprey"), null, "nothing above the top");
+  assert.equal(row?.facts[0], "loads kestrel 40%, osprey 110%");
+  assert.match(row?.facts[1] ?? "", READ_AT);
 });
 
-it("opens what it's on, and goes nowhere from a row the tree no longer shows", () => {
+it("ends on what was spent today, closed, the sessions' own sum at list prices", () => {
+  const row = outline().at(-1);
   assert.deepEqual(
-    walked("open", rows, "c:GALE"),
-    { step: "open", key: "c:GALE" },
-    "Return opens the cell",
+    [row?.id, row?.name, row?.says, row?.open, row?.kids],
+    [SPEND, "Spent today", "$292 at list prices", false, []],
   );
-  assert.deepEqual(
-    walked("open", rows, "m:osprey"),
-    { step: "open", key: "m:osprey" },
-    "and a machine",
-  );
-  assert.equal(walked("next", rows, "c:REED"), null, "a row under a closed branch isn't shown");
+  const unsaid = outline({}, { cells: [{ name: "A", type: "session" }], ties: [] }).at(-1);
+  assert.equal(unsaid?.says, "not said", "cells that say nothing of their spend say no sum");
 });
 
-it("takes every act a tree key can ask somewhere from some row", () => {
-  const steps = new Set<string>(EVERY_TREE_STEP);
-  const from = ["m:kestrel", "h:quest.harbour", "h:quest.nets", "c:GALE", "m:osprey"];
-  for (const act of EVERY_TREE_ACT) {
-    const taken = from.map((r) => walked(act, rows, r)).filter((step) => step !== null);
-    assert.ok(taken.length > 0, `${act} went nowhere from any of ${from.join(", ")}`);
-    for (const step of taken) {
-      assert.ok(steps.has(step.step), `${act} came to ${JSON.stringify(step)}`);
-    }
-  }
+it("opens what was spent in place to the ten that spent most, each opening as a cell does", () => {
+  const row = outline({ path: [SPEND] }).at(-1);
+  assert.equal(row?.kids.length, 10);
+  const [first] = row?.kids ?? [];
+  assert.deepEqual(
+    [
+      first?.kind,
+      first?.says,
+      first?.tone,
+      first?.when,
+      first?.open,
+      first?.id.startsWith("spend/c:"),
+    ],
+    ["cell", "$1.20, 12 turns", "", "", false, true],
+  );
+  assert.deepEqual(row?.facts, [
+    "233 more cells spent $280 at list prices between them.",
+    "Since midnight, at the list price of each call, as the sessions count it; the bill may differ.",
+  ]);
+  const inside = outline({ path: [SPEND, first?.id ?? ""] }).at(-1);
+  assert.equal(inside?.kids[0]?.open, true, "a cell inside it opens in place");
+});
+
+it("narrows to the cells named like what is being found, the worst first", () => {
+  const lines = outline({ query: " the s" });
+  assert.ok(lines.length >= 4 && lines.every((each) => each.kind === "cell"));
+  assert.equal(lines[0]?.name, "Mend The Sails");
+  assert.ok(lines.every((each) => each.name.toLowerCase().includes("the s")));
+  assert.equal(outline({ query: "c00041" })[0]?.name, "Mend The Sails", "or by its address whole");
+  const many = outline({ query: "hand" });
+  assert.equal(many.length, 41, "forty, and a line counting the rest");
+  assert.match(many.at(-1)?.name ?? "", MORE_NAMED);
+  assert.equal(found(cell("TERN02", { short: "Mend The Sails" }), "TERN"), false);
+});
+
+it("reads the rows as the eye does, each with those it holds after it", () => {
+  const lines = outline({ path: [SPEND] });
+  assert.deepEqual(
+    flat(lines)
+      .slice(-11)
+      .map((each) => each.id)[0],
+    SPEND,
+  );
 });

@@ -224,6 +224,18 @@ fn the_finder_s_list_is_moved_through_by_vim_s_keys_once_escape_stops_the_typing
     assert_eq!(opened.asked(), ["look MIRROR"]);
     opened.type_in("2gg");
     assert_eq!(opened.asked(), ["look GATE01"]);
+    // A row by its number on the command line, and the last by
+    // `$`, as a line is gone to in his editor; the list stays.
+    runs(&mut opened, "1");
+    assert_eq!(opened.asked(), ["look MIRROR"], ":1 over the list");
+    runs(&mut opened, "$");
+    assert_eq!(opened.asked(), ["look GATE01"], ":$ over the list");
+    // A sign is a row back or on, and with a number that many,
+    // no further than the list's end.
+    runs(&mut opened, "-");
+    assert_eq!(opened.asked(), ["look MIRROR"], ":- over the list");
+    runs(&mut opened, "+3");
+    assert_eq!(opened.asked(), ["look GATE01"], ":+3 over the list");
     opened.press(KeyCode::Char('u'), KeyModifiers::CONTROL);
     assert_eq!(opened.asked(), ["look MIRROR"]);
     opened.press(KeyCode::Char('d'), KeyModifiers::CONTROL);

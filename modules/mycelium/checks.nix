@@ -31,6 +31,9 @@ let
       "two"
     ];
   };
+  # Whether a commit dates this tree. One it doesn't names its own
+  # build at no date, so its kit says none and a key refuses it.
+  coreDated = builtins.isInt (self.lastModified or null) && self.lastModified >= 1700000000;
   # Each word a unit can say of itself by which systemd has another
   # unit's stop or start stop it, or stops it once nothing wants it
   # (systemd.unit(5)); `RequiresMountsFor` is among them, requiring
@@ -66,7 +69,7 @@ let
   keyLines = map builtins.unsafeDiscardStringContext keyed.config.users.users.someone.openssh.authorizedKeys.keys;
   # The package the lines pin, by its store path alone, which naming builds
   # nothing.
-  lockedFor = system: self.inputs.mycelium.packages.${system}.default;
+  lockedFor = system: self.lib.mycelium.packages.${system}.default;
   keyedFor = lockedFor keyed.pkgs.stdenv.hostPlatform.system;
   # Where a node reads its realm's vias, less the realm's name.
   viasAt = "/home/someone/.config/mycelium/vias";
@@ -188,7 +191,7 @@ let
   # command line is only read as text.
   standIn =
     name:
-    self.inputs.mycelium
+    self.lib.mycelium
     // {
       outPath = ./tests/stale-mycelium + "/${name}";
       rev = "stand-in-${name}";
@@ -196,7 +199,7 @@ let
   # The lines of FILE in the locked mycelium's source, and what the items
   # in them hold, read failing closed, so a check pins core's words to the
   # types the lock reads them into.
-  lockedLines = file: lib.splitString "\n" (builtins.readFile "${self.inputs.mycelium}/src/${file}");
+  lockedLines = file: lib.splitString "\n" (builtins.readFile "${self.lib.mycelium}/src/${file}");
   rust = import ./rust-items.nix { inherit lib; };
   # The stand-ins lacking a guard, by what the switch must say of each
   # file a guard is looked for in: that it has no line matching the
@@ -1080,428 +1083,14 @@ onLinux {
         && lib.any (package: (package.pname or "") == "mycelium") apart.home.packages
       );
 
-  # mycelium's package runs no tests: its gate's own check runs them, on the
-  # nixpkgs mycelium's lock names, and builds the package beside them for
-  # the builders' cache. Core makes mycelium follow core's nixpkgs, so the
-  # nixpkgs mycelium is built on here must be the one its lock names: where
-  # they part, core ships a mycelium its gate never built on that toolchain,
-  # and builds it rather than fetching it. Read from mycelium's own lock,
-  # which the follows leaves unread, against the nixpkgs core hands mycelium,
-  # which must be core's own: a mycelium handed another, as a dropped follows
-  # does, would match its own lock while lacking every fix core's carries.
-  # Core's lock asks for mycelium's main, never a branch, a commit or another
-  # owner's repository, and locks a commit by mycelium's own name, which core
-  # must evaluate rather than an override's. Whether that commit is on main
-  # can't be seen as core evaluates: GitHub serves a commit from any of the
-  # repository's forks by its name, so that rests on core's lock being
-  # written by nix flake update mycelium and read in review. The package
-  # must ask for no tests, as it builds or after it installs, on any system
-  # mycelium builds for: wherever no cache holds it, as on every system but
-  # x86_64-linux, core builds it, and its tests' timing bars fail on busy
-  # builders (mycelium's gate refuses tests as it builds). It reads the
-  # flags of mycelium's own package, a bare rustPlatform.buildRustPackage,
-  # not of what one might wrap. It covers core's lock alone, not a machine
-  # that follows mycelium's main through update-to-main. Stand-ins prove what
-  # is read from core's inputs and both locks, and that each fault alone,
-  # and none, decides as it should.
-  mycelium-is-tested-on-core-s-nixpkgs =
-    let
-      # The revision of the nixpkgs a lock's root names, or null where it
-      # names none or a follow.
-      gatedOn =
-        lock:
-        let
-          named = lock.nodes.root.inputs.nixpkgs or null;
-        in
-        if builtins.isString named then lock.nodes.${named}.locked.rev or null else null;
-      # The node a lock's root names mycelium, or none.
-      myceliumOf =
-        lock:
-        let
-          named = lock.nodes.root.inputs.mycelium or null;
-        in
-        if builtins.isString named then lock.nodes.${named} else { };
-      # Whether a lock's root asks for mycelium's own main, and locks a
-      # commit by its name.
-      onMain =
-        lock:
-        let
-          node = myceliumOf lock;
-          original = node.original or { };
-          locked = node.locked or { };
-          where = removeAttrs locked [
-            "rev"
-            "narHash"
-            "lastModified"
-          ];
-        in
-        removeAttrs original [ "ref" ] == main
-        && original.ref or "main" == "main"
-        && where == main
-        && locked ? rev;
-      main = {
-        owner = "Jitsusama";
-        repo = "mycelium";
-        type = "github";
-      };
-      untested =
-        package:
-        (package.overrideAttrs {
-          doCheck = false;
-          doInstallCheck = false;
-        }).drvPath == package.drvPath;
-      # A revision, failing this check alone, as a throw does, where an input
-      # has none, such as a nixpkgs taken from a path.
-      revOf =
-        what: input:
-        input.rev or (throw (
-          "mycelium-is-tested-on-core-s-nixpkgs: ${what} has no revision, so nothing says which"
-          + " nixpkgs it is: lock it from git"
-        ));
-      # What the check decides on, from core's inputs and the two locks.
-      read =
-        {
-          inputs,
-          coreLock,
-          myceliumLock,
-        }:
-        let
-          # Each system's package of mycelium.
-          built = lib.attrValues inputs.mycelium.packages;
-        in
-        {
-          core = revOf "core's nixpkgs" inputs.nixpkgs;
-          handed = revOf "the nixpkgs core hands mycelium" inputs.mycelium.inputs.nixpkgs;
-          gated = gatedOn myceliumLock;
-          fromMain = onMain coreLock;
-          # The commit core evaluates, and the one its lock names.
-          evaluated = inputs.mycelium.rev or null;
-          locked = (myceliumOf coreLock).locked.rev or null;
-          testless = lib.all (outputs: untested outputs.default) built;
-        };
-      # A root input that follows another's, as a lock writes it.
-      followed = [
-        "other"
-        "nixpkgs"
-      ];
-      unread = "a nixpkgs it can't read (none, a follow or no revision)";
-      gate = r: if r.gated == null then unread else r.gated;
-      parted =
-        r:
-        lib.concatStringsSep " " [
-          "Core builds its locked mycelium on nixpkgs ${r.handed}, but mycelium's lock, and so"
-          "its gate, names ${gate r}: core would ship a build its gate never made, and build it"
-          "rather than fetch it. Where this branch moves core's nixpkgs, lock a mycelium whose"
-          "lock takes ${r.core} through its gate. Where mycelium's lock names a newer nixpkgs,"
-          "another branch may be moving core's: take mycelium on that branch, or keep the"
-          "mycelium core's main locks, rather than move mycelium's lock back. Where no branch"
-          "moves core's, mycelium moved its own: move its lock back to ${r.core} (the"
-          "take-new-inputs skill, step 2)."
-        ];
-      unfollowed =
-        r:
-        lib.concatStringsSep " " [
-          "Core hands its locked mycelium nixpkgs ${r.handed}, not core's own ${r.core}, so core"
-          "would ship a mycelium without the fixes core's nixpkgs carries: make mycelium's"
-          "nixpkgs follow core's, as inputs.nixpkgs.follows = \"nixpkgs\" in flake.nix does,"
-          "and lock again."
-        ];
-      unmained = lib.concatStringsSep " " [
-        "Core's lock doesn't ask for mycelium's main, or doesn't lock a commit by mycelium's"
-        "own name, so core would ship a commit that may never have passed mycelium's gate:"
-        "name github:Jitsusama/mycelium in flake.nix with no branch or commit, and lock it"
-        "with nix flake update mycelium."
-      ];
-      commitOf = rev: if rev == null then "no commit" else rev;
-      overridden =
-        r:
-        lib.concatStringsSep " " [
-          "Core evaluates mycelium at ${commitOf r.evaluated}, not the ${commitOf r.locked} its"
-          "lock file names, so what was read is not what core's lock ships. An override of the"
-          "input gives that, as does a lock left stale where Nix can't write it, as with"
-          "--no-write-lock-file: evaluate core without the override, or lock again with nix"
-          "flake update mycelium."
-        ];
-      runsTests = lib.concatStringsSep " " [
-        "Core's locked mycelium runs its tests as it builds or installs on some system, so"
-        "wherever no cache holds it, core builds it and those tests' timing bars fail on busy"
-        "builders: set doCheck and doInstallCheck off in mycelium's package, leaving its tests"
-        "to the gate's own check."
-      ];
-      # What is wrong with what was read: nothing, where it may ship.
-      faults =
-        r:
-        lib.optional (r.handed != r.core) (unfollowed r)
-        # A gate on core's own nixpkgs is mended by the follows alone.
-        ++ lib.optional (r.gated != r.handed && r.gated != r.core) (parted r)
-        ++ lib.optional (!r.fromMain) unmained
-        # A lock naming no commit is unmained's alone.
-        ++ lib.optional (r.locked != null && r.evaluated != r.locked) (overridden r)
-        ++ lib.optional (!r.testless) runsTests;
-      found = faults (read {
-        inherit (self) inputs;
-        coreLock = lib.importJSON "${self}/flake.lock";
-        myceliumLock = lib.importJSON "${self.inputs.mycelium}/flake.lock";
-      });
-      # Four revisions, one for each thing read, so a reading that takes one
-      # for another is refused: core's nixpkgs, the one core hands mycelium,
-      # the one mycelium's lock names and mycelium's own commit, which a
-      # stand-in moves the evaluated mycelium off, so the evaluated and locked
-      # commits part.
-      own = "1111111111111111111111111111111111111111";
-      other = "0000000000000000000000000000000000000000";
-      third = "2222222222222222222222222222222222222222";
-      commit = "3333333333333333333333333333333333333333";
-      # A mycelium lock naming nixpkgs on the third revision, beside a node
-      # named nixpkgs on core's that the root doesn't name.
-      elsewhere = {
-        nodes = {
-          root.inputs.nixpkgs = "nixpkgs_2";
-          nixpkgs.locked.rev = own;
-          nixpkgs_2.locked.rev = third;
-        };
-      };
-      # A core lock whose root asks for mycelium as original says and locks
-      # it as locked says, beside a node named mycelium on main that the
-      # root doesn't name.
-      locking =
-        {
-          original ? main,
-          locked ? main // {
-            rev = commit;
-          },
-        }:
-        {
-          nodes = {
-            root.inputs.mycelium = "mycelium_2";
-            # A node the root doesn't name, on another commit.
-            mycelium = {
-              original = main;
-              locked = main // {
-                rev = other;
-              };
-            };
-            mycelium_2 = { inherit original locked; };
-          };
-        };
-      # A core lock asking for mycelium as original says.
-      asking = original: locking { inherit original; };
-      quiet = pkgs.hello.overrideAttrs {
-        doCheck = false;
-        doInstallCheck = false;
-      };
-      tested = pkgs.hello.overrideAttrs {
-        doCheck = true;
-        doInstallCheck = false;
-      };
-      # Core's inputs as a stand-in: its nixpkgs on its own revision, and a
-      # mycelium on its own commit handed another, building for each system
-      # packages names.
-      inputsWith = packages: {
-        nixpkgs.rev = own;
-        mycelium = {
-          rev = commit;
-          inputs.nixpkgs.rev = other;
-          packages = lib.mapAttrs (_: default: { inherit default; }) packages;
-        };
-      };
-    in
-    assert lib.assertMsg (
-      gatedOn elsewhere == third
-    ) "mycelium-is-tested-on-core-s-nixpkgs: the reading didn't follow the root's nixpkgs";
-    assert lib.assertMsg (
-      onMain (locking { })
-      && onMain (asking (main // { ref = "main"; }))
-      && !onMain (asking (main // { ref = "next"; }))
-      && !onMain (asking (main // { rev = other; }))
-      && !onMain (asking (main // { owner = "kestrel"; }))
-      && !onMain (locking {
-        locked = main // {
-          owner = "kestrel";
-          rev = commit;
-        };
-      })
-      # A lock naming no commit.
-      && !onMain (locking {
-        locked = main;
-      })
-      && !onMain { nodes.root.inputs = { }; }
-    ) "mycelium-is-tested-on-core-s-nixpkgs: the reading of mycelium's main didn't hold";
-    assert lib.assertMsg (
-      read {
-        inputs = inputsWith {
-          skiff = quiet;
-          tern = tested;
-        };
-        coreLock = asking (main // { ref = "next"; });
-        myceliumLock = elsewhere;
-      } == {
-        core = own;
-        handed = other;
-        gated = third;
-        fromMain = false;
-        evaluated = commit;
-        locked = commit;
-        testless = false;
-      }
-      # A mycelium on a commit the lock doesn't name, as an override gives,
-      # and on none, as a path gives.
-      && (
-        let
-          standing = inputsWith { };
-          evaluating =
-            rev:
-            read {
-              inputs = standing // {
-                mycelium = removeAttrs standing.mycelium [ "rev" ] // rev;
-              };
-              coreLock = locking { };
-              myceliumLock = elsewhere;
-            };
-          moved = evaluating { rev = other; };
-        in
-        moved.evaluated == other && moved.locked == commit && (evaluating { }).evaluated == null
-      )
-      # The tested system first, so a reading of the last alone is refused.
-      && !(read {
-        inputs = inputsWith {
-          skiff = tested;
-          tern = quiet;
-        };
-        coreLock = locking { };
-        myceliumLock = elsewhere;
-      }).testless
-      && (
-        let
-          shipped = read {
-            inputs = inputsWith {
-              skiff = quiet;
-              tern = quiet;
-            };
-            coreLock = locking { };
-            myceliumLock = elsewhere;
-          };
-        in
-        shipped.testless && shipped.fromMain && shipped.evaluated == shipped.locked
-      )
-      && !(builtins.tryEval
-        (read {
-          inputs = inputsWith { } // {
-            nixpkgs = { };
-          };
-          coreLock = locking { };
-          myceliumLock = elsewhere;
-        }).core
-      ).success
-      && !(builtins.tryEval
-        (read {
-          inputs =
-            let
-              standing = inputsWith { };
-            in
-            standing
-            // {
-              mycelium = standing.mycelium // {
-                inputs.nixpkgs = { };
-              };
-            };
-          coreLock = locking { };
-          myceliumLock = elsewhere;
-        }).handed
-      ).success
-    ) "mycelium-is-tested-on-core-s-nixpkgs: what was read from core's inputs wasn't theirs";
-    assert lib.assertMsg (
-      gatedOn { nodes.root.inputs = { }; } == null
-      && gatedOn { nodes.root.inputs.nixpkgs = followed; } == null
-    ) "mycelium-is-tested-on-core-s-nixpkgs: a lock naming no nixpkgs node didn't read as none";
-    assert lib.assertMsg (
-      # Each flag alone, since hello runs its tests unasked.
-      !untested tested
-      && !untested (
-        pkgs.hello.overrideAttrs {
-          doCheck = false;
-          doInstallCheck = true;
-        }
-      )
-      && untested quiet
-    ) "mycelium-is-tested-on-core-s-nixpkgs: the tests-off reading didn't part a tested build";
-    assert lib.assertMsg (
-      let
-        shipping = {
-          core = own;
-          handed = own;
-          gated = own;
-          fromMain = true;
-          evaluated = commit;
-          locked = commit;
-          testless = true;
-        };
-        overriding = shipping // {
-          evaluated = other;
-        };
-        uncommitted = shipping // {
-          evaluated = null;
-        };
-        # A dropped follows hands mycelium the nixpkgs its own lock names.
-        unfollowing = shipping // {
-          handed = other;
-          gated = other;
-        };
-        parting = shipping // {
-          gated = other;
-        };
-        # Handed another nixpkgs while mycelium's lock keeps core's.
-        misfollowing = shipping // {
-          handed = other;
-        };
-        unreadAndTested = shipping // {
-          gated = null;
-          testless = false;
-        };
-      in
-      faults shipping == [ ]
-      && faults unfollowing == [ (unfollowed unfollowing) ]
-      && faults parting == [ (parted parting) ]
-      && faults misfollowing == [ (unfollowed misfollowing) ]
-      && faults (shipping // { fromMain = false; }) == [ unmained ]
-      && faults overriding == [ (overridden overriding) ]
-      && faults uncommitted == [ (overridden uncommitted) ]
-      # A follow names no commit in the lock, while the input has one.
-      &&
-        faults (
-          shipping
-          // {
-            fromMain = false;
-            locked = null;
-          }
-        ) == [ unmained ]
-      # A path names no commit in the lock nor the input.
-      &&
-        faults (
-          shipping
-          // {
-            fromMain = false;
-            evaluated = null;
-            locked = null;
-          }
-        ) == [ unmained ]
-      && faults (shipping // { testless = false; }) == [ runsTests ]
-      &&
-        faults unreadAndTested == [
-          (parted unreadAndTested)
-          runsTests
-        ]
-    ) "mycelium-is-tested-on-core-s-nixpkgs: a stand-in's faults weren't those it has";
-    holds "mycelium-is-tested-on-core-s-nixpkgs" (lib.concatStringsSep " " found) (found == [ ]);
-
   # Core's own lock keeps carry-guards.nix's guards, so a lock moving to
   # a mycelium that wrote either line in a form the patterns don't accept
   # fails here, naming what it lacks, rather than every machine on core's
   # lock quietly ceasing to carry.
   mycelium-carry-guards-match-its-lock =
     holds "mycelium-carry-guards-match-its-lock"
-      "Core's locked mycelium doesn't keep carry-guards.nix's guards, so every machine on core's lock would stop carrying: change the patterns there to the lines it has, or lock a mycelium with them. What the switch would say: ${missing self.inputs.mycelium}"
-      (keepsTheLed self.inputs.mycelium);
+      "Core's locked mycelium doesn't keep carry-guards.nix's guards, so every machine on core's lock would stop carrying: change the patterns there to the lines it has, or lock a mycelium with them. What the switch would say: ${missing self.lib.mycelium}"
+      (keepsTheLed self.lib.mycelium);
 
   # A Reopen reads three things of mycelium's as text
   # (modules/quickshell/SessionStarts.js): the two phrases its node
@@ -1535,7 +1124,7 @@ onLinux {
           after != [ ] && lib.all (piece: lib.hasSuffix ".escape_debug()" (first piece)) after
         ) "led";
       shell = builtins.readFile ../quickshell/SessionStarts.js;
-      said = map (one: one.said) (lacking (locked self.inputs.mycelium ++ read));
+      said = map (one: one.said) (lacking (locked self.lib.mycelium ++ read));
       locked =
         source:
         let
@@ -1676,7 +1265,7 @@ onLinux {
         source:
         source
         // {
-          packages = lib.mapAttrs (_: _: { default = named; }) self.inputs.mycelium.packages;
+          packages = lib.mapAttrs (_: _: { default = named; }) self.lib.mycelium.packages;
         };
       # A build as a start names it: its store path as a word of its own.
       word = build: " ${builtins.unsafeDiscardStringContext (toString build)} ";
@@ -1696,7 +1285,7 @@ onLinux {
       apart = linux (easing // read // { nodeFrom = from (standIn "without"); });
       apartStart = toString apart.systemd.user.services.mycelium.Service.ExecStart;
       macApart =
-        (mac (links // { nodeFrom = from self.inputs.mycelium; }))
+        (mac (links // { nodeFrom = from self.lib.mycelium; }))
         .launchd.agents.mycelium.config.ProgramArguments;
     in
     holds "mycelium-a-node-may-be-named"
@@ -2475,7 +2064,7 @@ onLinux {
             in
             lib.optional (lib.length parts > 2) (builtins.unsafeDiscardStringContext (lib.elemAt parts 1))
           ) alwaysLines;
-          ofLocked = aloneOf "here" self.inputs.mycelium;
+          ofLocked = aloneOf "here" self.lib.mycelium;
           # A machine whose nodes start as a source that parts from
           # core's on the word, whichever way core's lock stands.
           apart = linux (
@@ -2663,7 +2252,7 @@ onLinux {
         && map (lib.hasInfix "(stand-in-flagless)") (warns lacking) == [ true ]
         && warns (flagless lent) == [ ]
         && lib.elem "    eases_onto_file: Option<PathBuf>," (lockedLines "main.rs")
-        && lib.elem "        let only = named.unwrap_or_default();" (lockedLines "node/mod.rs")
+        && lib.elem "        let only = named.unwrap_or_default();" (lockedLines "node/eases_onto.rs")
         && taken file
         && !(lib.any taken [
           "%h/eases-onto"
@@ -3510,7 +3099,7 @@ onLinux {
       flags = lib.unique (map (one: one.flag) flagged);
       valued = map (one: one.flag) (lib.filter (one: one.valued) flagged);
       bare = map (one: one.flag) (lib.filter (one: !one.valued) flagged);
-      locked = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      locked = self.lib.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
       mycelium = lib.getExe locked;
     in
     # Kept in Nix because its flags and node come from this evaluation,
@@ -3540,6 +3129,10 @@ onLinux {
   # folder, a further realm's its own, the build it holds, the take key
   # the account sets, or none, and the store a build it starts must be
   # an entry of, so the service manager's environment can't name another.
+  # A key is refused where the node's own build would say no revision:
+  # core's own build says none, and a node judges each take by its own,
+  # so it would take any signed build however old and never let a
+  # taken one go for what a switch brings.
   mycelium-unit-gives-its-node-its-link-and-key =
     let
       wordsOf = node: lib.splitString " " node;
@@ -3567,7 +3160,50 @@ onLinux {
         takeKey = "cache-1:key=";
         takeKeysAlso = [ "cache-2:key=" ];
       };
-      locked = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      # A key asks a build that says its commit: refused with none named
+      # for the nodes and with core's own named, which says none, and
+      # taken with one a core names by its commit, or with no key.
+      refusesKey =
+        given:
+        lib.any (
+          check: !check.assertion && lib.hasPrefix "jitsusama.mycelium.takeKey is set" check.message
+        ) (linux (links // given)).assertions;
+      keyAlone = refusesKey { takeKey = "cache-1:key="; };
+      keyUnnamed = refusesKey {
+        takeKey = "cache-1:key=";
+        nodeFrom = self.lib.mycelium;
+      };
+      keyNamed = refusesKey {
+        takeKey = "cache-1:key=";
+        nodeFrom = self.lib.myceliumNamed;
+      };
+      noKey = refusesKey { };
+      # The date is read, not only found: a node named at a count that
+      # is no date says no revision either, and one that is, is taken.
+      keyUndated = refusesKey {
+        takeKey = "cache-1:key=";
+        nodeFrom = self.lib.mycelium // {
+          lastModified = 0;
+        };
+      };
+      keyDated = refusesKey {
+        takeKey = "cache-1:key=";
+        nodeFrom = self.lib.mycelium // {
+          lastModified = 1700000000;
+        };
+      };
+      # Where no node is given the key, nothing is refused: a Mac's
+      # node is handed none, and an account in no realm runs no node.
+      refusesKeyOf =
+        account:
+        lib.any (
+          check: !check.assertion && lib.hasPrefix "jitsusama.mycelium.takeKey is set" check.message
+        ) account.assertions;
+      keyOnAMac = refusesKeyOf (mac (links // { takeKey = "cache-1:key="; }));
+      keyInNoRealm = refusesKeyOf (linux {
+        takeKey = "cache-1:key=";
+      });
+      locked = self.lib.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
       # Each start opens with the script, then the node's state folder,
       # its own build and its key, and roots that build: its string
       # context still names the locked build's derivation.
@@ -3584,7 +3220,7 @@ onLinux {
         && builtins.getContext node ? ${builtins.unsafeDiscardStringContext locked.drvPath};
     in
     holds "mycelium-unit-gives-its-node-its-link-and-key"
-      "A Linux node's unit gave its start script another state folder, build, take key or store than its own, no longer roots its own build, or took keys beside no first key."
+      "A Linux node's unit gave its start script another state folder, build, take key or store than its own, no longer roots its own build, took keys beside no first key, or took a key where its own build says no commit."
       (
         lib.elem "STARTS_ITS_LINK_STORE=${builtins.storeDir}" (linux links)
         .systemd.user.services.mycelium.Service.Environment
@@ -3594,6 +3230,15 @@ onLinux {
         && lib.hasInfix " 'cache-1:key= cache-2:key= cache-3:key=' -- " alsoKeyed
         && alsoAlone
         && !alsoBeside
+        && keyAlone
+        && keyUnnamed
+        # Core's named build says a commit only where one dates the tree.
+        && keyNamed == !coreDated
+        && !noKey
+        && keyUndated
+        && !keyDated
+        && !keyOnAMac
+        && !keyInNoRealm
       );
 
   # A take key is one key as nix writes it, NAME:KEY, so a key with a
@@ -3662,7 +3307,7 @@ onLinux {
   # says them; a pi tool is taken by its name, since the harness isn't an
   # input. Where a surface lists its acts in a file, an act there the table
   # doesn't name fails, so one a surface gains is seen; the launcher's
-  # session row and the map's cell drawer are read. So it can't pass by reading nothing,
+  # session row and the map's ways out of a cell are read. So it can't pass by reading nothing,
   # each way of straying is shown to fail first, beside a clean act that
   # passes, so each fails on its own fault alone. It proves
   # each act's words are where the table says, not that the code offers or
@@ -3687,7 +3332,7 @@ onLinux {
         # The strays' own files, named here so they don't rest on the table;
         # nowhere.ts is never there, so the gone stray goes through kept.
         ++ [
-          "modules/mycelium/site/view.js"
+          "modules/mycelium/site/opened.ts"
           "modules/mycelium/site/nowhere.ts"
           "modules/quickshell/launcher/words/agents.json"
         ]
@@ -3700,7 +3345,7 @@ onLinux {
         root = ../..;
         fileset = lib.fileset.unions (map kept named);
       };
-      locked = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      locked = self.lib.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
       check = "${lib.getExe pkgs.python3} ${./surfaces/stays-even.py}";
       # An act on each surface, with what one of them says in place of the
       # rest, as a table of one act gives it. Only the wayless act leaves
@@ -3722,8 +3367,8 @@ onLinux {
           [act.session.has]
           tool = "mesh_read"
           [act.map.has]
-          file = "modules/mycelium/site/view.js"
-          holds = "It Asks You"
+          file = "modules/mycelium/site/opened.ts"
+          holds = "its window"
           ${says}
         '';
       # A help that wraps inside the phrase its act holds, as mycelium's
@@ -3882,10 +3527,10 @@ onLinux {
             [act.cli]
             waived = "no window to raise"
             [act.launcher.has]
-            file = "modules/mycelium/site/view.js"
+            file = "modules/mycelium/site/opened.ts"
             holds = "Never Said Anywhere"
           '';
-          says = ''go on the launcher: modules/mycelium/site/view.js doesn't hold "Never'';
+          says = ''go on the launcher: modules/mycelium/site/opened.ts doesn't hold "Never'';
         }
         {
           table = act "not-helped" ''
@@ -4206,7 +3851,7 @@ onLinux {
           # of that name.
           shares =
             system: kit:
-            lib.elem self.inputs.mycelium.packages.${system}.default kit
+            lib.elem self.lib.mycelium.packages.${system}.default kit
             && lib.all (tool: lib.elem tool (names kit)) [
               "jq"
               "ripgrep"
@@ -4268,17 +3913,20 @@ onLinux {
     '';
 
   # A kit says when the sources its programs are built from were made,
-  # for work that weighs kits to be placed by: the later of the date of
-  # the mycelium its node is built from and the one its machine says of
-  # its own inputs, as the one line of a plain file `made` at its root,
-  # which is how mycelium's node reads it. A count from before 2020
+  # for work that weighs kits to be placed by: the later of the one its
+  # machine says of its own inputs and the date of the mycelium it
+  # names for its nodes, held to core's own where a node is named
+  # ahead of core, as the one line of a plain file `made` at its root,
+  # which is how mycelium's node reads it. The mycelium core holds,
+  # which the kit's command is built from, says no date, and one it
+  # is handed is never said. A count from before 2020
   # began is no date, as an input with edits says 0 or 1, and a kit
   # with none that counts lays no file. Built for this system's
   # machine, since a kit is read where it stands. A count no seconds
   # of this age could be, as one in milliseconds is, is refused as the
   # machine is read, never laid for a kit to outrank every other by.
   # That the node reads the file is held by lines of the locked
-  # mycelium's src/facts.rs, not by a run: `made_at` opens `made` at a
+  # mycelium's src/facts/kit.rs, not by a run: `made_at` opens `made` at a
   # kit's root, takes its first line and wants digits alone, and one
   # line fills a kit's `made` from it. A lock whose file lacks one of
   # the five stops here, for its reader to be read again.
@@ -4287,37 +3935,80 @@ onLinux {
       inherit (pkgs.stdenv.hostPlatform) isDarwin;
       bare = if isDarwin then bareDarwin else bareNixos;
       role = if isDarwin then self.darwinModules.workstation else self.nixosModules.workstation;
-      # The kit of the home realm's node built from the mycelium
-      # `input`, whose machine says `said` of its own inputs.
-      kitFrom =
-        input: said:
+      # The kit of the home realm's node on a machine whose core was
+      # made at `core`, which names for its nodes a mycelium made at
+      # `named`, null for none named, and says `said` of its own
+      # inputs. The mycelium core holds is handed a date, which no kit
+      # may say: the kit's command is built from it and it says none.
+      kitOf =
+        core: named: said:
         let
-          home = account (machineFrom bare role input (links // { kitSourcesMade = said; }));
+          home = account (bare [
+            role
+            {
+              home-manager.users.someone = {
+                disabledModules = [ (toString ./home.nix) ];
+                imports = [
+                  (lib.modules.importApply ./home.nix {
+                    mycelium = self.lib.mycelium // {
+                      lastModified = 1900000000;
+                    };
+                    coreMade = core;
+                  })
+                ];
+                jitsusama.mycelium = links // {
+                  kitSourcesMade = said;
+                  nodeFrom = if named == null then null else self.lib.mycelium // { lastModified = named; };
+                };
+              };
+            }
+          ]);
         in
+        kitIn home;
+      # The kit a node's start names, its last word.
+      kitIn =
+        home:
         lib.last (
           if isDarwin then
             home.launchd.agents.mycelium.config.ProgramArguments
           else
             lib.splitString " " (toString home.systemd.user.services.mycelium.Service.ExecStart)
         );
-      # That kit where the mycelium was made at `dated`, null for one
-      # that says no date. The last case below takes the lock's own
-      # mycelium untouched, so the kit core ships says the lock's date.
-      kitOf =
-        dated:
-        kitFrom (
-          if dated == null then
-            removeAttrs self.inputs.mycelium [ "lastModified" ]
-          else
-            self.inputs.mycelium // { lastModified = dated; }
-        );
-      refused = !(builtins.tryEval (kitOf null 1800000000000)).success;
-      reads = lib.all (line: lib.elem line (lockedLines "facts.rs")) [
+      # The kit of a machine built by core's own module, as the flake
+      # hands it core's date, naming a node made before core was: it
+      # says the node's date where this core says its own, and none
+      # where it doesn't, as a tree no commit dates.
+      kitHere = kitIn (
+        (if isDarwin then mac else linux) (
+          links
+          // {
+            nodeFrom = self.lib.mycelium // {
+              lastModified = 1700000000;
+            };
+          }
+        )
+      );
+      refused = !(builtins.tryEval (kitOf 1900000000 null 1800000000000)).success;
+      reads = lib.all (line: lib.elem line (lockedLines "facts/kit.rs")) [
         "    fn made_at(root: &Path) -> Option<i64> {"
         "        let file = root.join(\"made\");"
         "        let line = said.split('\\n').next()?;"
         "            || !line.bytes().all(|byte| byte.is_ascii_digit())"
         "        made: Kit::made_at(&path),"
+      ];
+      # Each kit beside the date it must say, `none` where it lays no
+      # file: core's date, its named node's, what the machine says.
+      cases = lib.concatStringsSep " " [
+        "${kitOf 1900000000 1700000000 null} 1700000000"
+        "${kitOf 1900000000 1700000000 1800000000} 1800000000"
+        "${kitOf 1900000000 1800000000 1700000000} 1800000000"
+        "${kitOf 1700000000 1800000000 null} 1700000000"
+        "${kitOf 1900000000 1 null} none"
+        "${kitOf null 1700000000 null} none"
+        "${kitOf 1900000000 null 1577836799} none"
+        "${kitOf 1900000000 null 1577836800} 1577836800"
+        "${kitOf 1900000000 null null} none"
+        "${kitHere} ${if coreDated then "1700000000" else "none"}"
       ];
     in
     pkgs.runCommandLocal "mycelium-kit-says-when-its-sources-were-made"
@@ -4328,14 +4019,7 @@ onLinux {
         lockedReaderStands = lib.boolToString reads;
       }
       ''
-        bash ${./tests/kit-says-when-made.sh} \
-          ${kitOf 1700000000 null} 1700000000 \
-          ${kitOf 1700000000 1800000000} 1800000000 \
-          ${kitOf 1800000000 1700000000} 1800000000 \
-          ${kitOf 1 null} none \
-          ${kitOf null 1577836799} none \
-          ${kitOf null 1577836800} 1577836800 \
-          ${kitFrom self.inputs.mycelium null} ${toString self.inputs.mycelium.lastModified}
+        bash ${./tests/kit-says-when-made.sh} ${cases}
         touch "$out"
       '';
 
@@ -4848,9 +4532,10 @@ onLinux {
         ]
         # Every kind the type takes, no more and no fewer, each holding what
         # the declaration writes of it, cloud nothing, and each taken. A
-        # lock may also have cores, memory and other after them, which
-        # only a run asks and a declaration's rule is refused naming, so
-        # they're refused here too.
+        # source may also have cores, memory and other after them, and
+        # keeps_unattended after those, which only a start asks and a
+        # declaration's rule is refused naming, so they're refused here
+        # too.
         && need.serde or null == [ "#[serde(rename_all = \"snake_case\")]" ]
         && lib.elem (lib.drop 8 (need.variants or [ ])) [
           [ ]
@@ -4868,10 +4553,29 @@ onLinux {
               holds = "String";
             }
           ]
+          [
+            {
+              name = "cores";
+              holds = "std::num::NonZeroU32";
+            }
+            {
+              name = "memory";
+              holds = "std::num::NonZeroU32";
+            }
+            {
+              name = "other";
+              holds = "String";
+            }
+            {
+              name = "keeps_unattended";
+              holds = null;
+            }
+          ]
         ]
         && !taken { needs = [ "cores=2" ]; }
         && !taken { needs = [ "memory=2" ]; }
         && !taken { needs = [ "other=box-1" ]; }
+        && !taken { needs = [ "keeps_unattended" ]; }
         &&
           lib.take 8 (need.variants or [ ]) == [
             {
@@ -4995,7 +4699,18 @@ onLinux {
         && readEnum derived "    #[serde(skip)]\n    Cloud," == null
         && readEnum derived "    Cloud { at: String }," == null
         && readEnum derived "    Cloud(String, String)," == null
-        && readEnum derived "    CloudRoom," == null
+        && readEnum derived "    cloudRoom," == null
+        &&
+          (readEnum derived "    CloudRoom,").variants or null == [
+            {
+              name = "reach";
+              holds = "String";
+            }
+            {
+              name = "cloud_room";
+              holds = null;
+            }
+          ]
         &&
           (readEnum derived "    Cores(std::num::NonZeroU32),").variants or null == [
             {
@@ -6370,7 +6085,7 @@ onLinux {
           # evaluator's stack.
           inSeconds =
             let
-              main = builtins.readFile "${self.inputs.mycelium}/src/main.rs";
+              main = builtins.readFile "${self.lib.mycelium}/src/main.rs";
               mainLines = lib.splitString "\n" main;
               taken = line: lib.trim line == "lends_drain_within: u64,";
               at = lib.lists.findFirstIndex taken null mainLines;
@@ -6482,6 +6197,20 @@ onLinux {
           # (`parses`); `Vm` and `Written` of written.rs (`says`); and
           # the three lines that bring a word's spelling, each in its
           # own file.
+          # Whether the lender's, the link's and the share's lines are
+          # asked for one by one (`joins`, `parses`, `says`,
+          # `reaches`). A reader read them at the lock 9239eae0, and
+          # each list below stands as read there. From the day
+          # mycelium's source is this tree's own it moves with each
+          # head, and a list read at one lock holds no later source:
+          # the first head to move a line of the link would stop here
+          # for a line nobody read again, and a list mended by copying
+          # what the tree says is no reading. So the four stand
+          # unasked from that day, and leave this file by 14 December
+          # 2026, by when what they held is in mycelium's own tests or
+          # is let go. What reads a struct or an enum by its shape is
+          # asked as before.
+          readAtTheLock = false;
           lenderMoved = [
             "allowed.rs"
             "answering.rs"
@@ -6496,31 +6225,23 @@ onLinux {
           ];
           mainFile = "mod.rs with the ten files its code left for";
           source = lib.concatMapStringsSep "\n" (
-            file: builtins.readFile "${self.inputs.mycelium}/src/lend/lender/${file}"
+            file: builtins.readFile "${self.lib.mycelium}/src/lend/lender/${file}"
           ) ([ "mod.rs" ] ++ lenderMoved);
           lines = lib.splitString "\n" source;
-          mainAlone = lib.splitString "\n" (
-            builtins.readFile "${self.inputs.mycelium}/src/lend/lender/mod.rs"
-          );
+          mainAlone = lib.splitString "\n" (builtins.readFile "${self.lib.mycelium}/src/lend/lender/mod.rs");
           # The lender's file that says whom a lend is for, which holds
           # the struct each lend is read as.
-          saying = lib.splitString "\n" (
-            builtins.readFile "${self.inputs.mycelium}/src/lend/lender/named.rs"
-          );
+          saying = lib.splitString "\n" (builtins.readFile "${self.lib.mycelium}/src/lend/lender/named.rs");
           # The lender's file that looks once at what a machine is handed.
-          looking = lib.splitString "\n" (
-            builtins.readFile "${self.inputs.mycelium}/src/lend/lender/looked.rs"
-          );
+          looking = lib.splitString "\n" (builtins.readFile "${self.lib.mycelium}/src/lend/lender/looked.rs");
           # The lender's file that reads what may be lent, and the one
           # that keeps its cuts: each holds one `impl` of the lender's,
           # read whole in that file alone, where the line that opens it
           # stands once.
           writing = lib.splitString "\n" (
-            builtins.readFile "${self.inputs.mycelium}/src/lend/lender/written.rs"
+            builtins.readFile "${self.lib.mycelium}/src/lend/lender/written.rs"
           );
-          cutting = lib.splitString "\n" (
-            builtins.readFile "${self.inputs.mycelium}/src/lend/lender/cuts.rs"
-          );
+          cutting = lib.splitString "\n" (builtins.readFile "${self.lib.mycelium}/src/lend/lender/cuts.rs");
           reads = readsIn lines;
           # Whether LINES hold the first of WANTED, and the rest in order
           # within SIZE lines after it.
@@ -7255,7 +6976,7 @@ onLinux {
           # alone says the word, in the one line of `unkept`, read whole,
           # that reads the lends; its tests say it freely, so it is
           # counted above them, where `shippedScan` shows they begin.
-          lenderFolder = "${self.inputs.mycelium}/src/lend/lender";
+          lenderFolder = "${self.lib.mycelium}/src/lend/lender";
           besideCounts = {
             "drain.rs" = 0;
             "feeds.rs" = 0;
@@ -9206,7 +8927,7 @@ onLinux {
           # repository's top, with its lines.
           linkFiles =
             let
-              folder = "${self.inputs.mycelium}/src/link";
+              folder = "${self.lib.mycelium}/src/link";
             in
             map (file: {
               file = "src/link${lib.removePrefix folder file}";
@@ -12366,8 +12087,7 @@ onLinux {
         && inSeconds
         && lib.any refusesOnMac onMac.assertions
         && after onMac.launchd.agents.mycelium.config.ProgramArguments == null
-        && joins
-        && parses
+        && (!readAtTheLock || joins && parses && says && reaches)
         && scan plainVm "Vm" == plainFields
         && lib.all (lines: scan lines "Vm" == plainFields) endedVms
         && lib.all (refusedFor (lines: structScan lines "Vm")) unread
@@ -12375,8 +12095,6 @@ onLinux {
           scan (map (line: if line == "struct Vm {" then "pub(super) struct Vm {" else line) plainVm) "Vm"
           == plainFields
         && named "Said" == lib.attrNames lending
-        && says
-        && reaches
         # Core writes every field of a lend but `name`: it lends by prefix.
         && named "VmSaid" == lib.sort lib.lessThan (lib.attrNames vm ++ [ "name" ])
         && named "Budget" == lib.attrNames lending.budgets.models
@@ -12582,7 +12300,7 @@ onLinux {
       "The sources a machine's stimuli table may name aren't the ones the locked mycelium's receptors read, as its Source::name names them."
       (
         let
-          lines = lib.splitString "\n" (builtins.readFile "${self.inputs.mycelium}/src/receptor.rs");
+          lines = lib.splitString "\n" (builtins.readFile "${self.lib.mycelium}/src/receptor.rs");
           named = lib.concatMap (
             line:
             let
@@ -13301,13 +13019,14 @@ onLinux {
         # another. These of core read a row's `started_by` and
         # weigh nothing of where the node read it:
         # `started_under` of modules/cadence/src/fan_out/led.rs,
-        # `startedOf` of modules/mycelium/site/lineage.ts,
-        # `ownerOf` of modules/mycelium/site/reach.ts, which
-        # picks whom to tell of a session the map can't name or
-        # group, and `opened_on` of
+        # `startedOf` and `ownerOf` of the mycelium map as it
+        # stood then (its lineage.ts and reach.ts, which the map
+        # by talk has since cut to what it draws: neither is
+        # there now), and `opened_on` of
         # modules/pain-points/src/hear/route.rs. `madeOf` of
-        # that lineage.ts and `bookedOf` of
-        # modules/mycelium/forage/joins.ts read
+        # modules/mycelium/site/lineage.ts and `bookedOf` of the
+        # page of what each cell is for, as it stood then (its
+        # joins.ts, gone with the page), read
         # `started_by_from` beside it. Twenty files of core
         # outside its tests and this one say `started_by`; those
         # five were read, in those runs alone. What
@@ -17154,7 +16873,7 @@ onLinux {
           letBeAt = [ soonAt ];
         }
       ];
-      lockedRev = self.inputs.mycelium.rev or null;
+      lockedRev = self.lib.mycelium.rev or null;
       ahead = aheadAt lockedRev;
       listOf = name: acts: pkgs.writeText name (lib.concatLines acts);
       # Stand-ins the self-tests read, whatever the lists above hold: two
@@ -17164,7 +16883,7 @@ onLinux {
         "frame Taken"
         "frame Soon"
       ];
-      locked = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      locked = self.lib.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
       mycelium = lib.getExe locked;
     in
     assert lib.assertMsg (

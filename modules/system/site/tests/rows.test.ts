@@ -14,9 +14,11 @@ import {
   holdingSaid,
   idlePhrase,
   morePhrase,
+  mostAmong,
   stoppedAsks,
   stoppedSaid,
   workPhrase,
+  worthOf,
 } from "../rows.ts";
 import {
   cloudFigures,
@@ -155,9 +157,70 @@ it("says how many at hand are folded past the eight, and what asks among them", 
   });
   assert.equal(
     morePhrase(listedOf(systemTold(many.map(lentUntold))).more).said,
-    "4 machines, not yet told from the cloud's",
+    "11 machines, not yet told from the cloud's",
     "machines the daemon doesn't tell from the cloud's were said to be at hand, no more",
   );
+  const mixed = [...many.slice(0, -1), fine("gull", { ...gone, figures: { lent: null } })];
+  assert.equal(
+    morePhrase(listedOf(systemTold(mixed)).more).said,
+    "4 machines, one not yet told from the cloud's",
+    "one not told among those folded was said as his own with the rest",
+  );
+});
+
+it("says each machine once on its row, as the tab counts it, though it asks twice", () => {
+  const gone = { reached: false, health: "bad", side: ["out of reach", NEARLY_FULL.side] };
+  const both = cloudTold("000001", { ...gone, cells: [1, 0] });
+  const away = listedOf(systemTold([both])).away;
+  assert.deepEqual(
+    awayPhrase(away),
+    { said: "1 machine", asks: "one still holds cells", tone: "trouble" },
+    "one machine with cells left and a disk nearly full was said as two on its row",
+  );
+  assert.equal(worthOf(listedOf(systemTold([both])), []), 1);
+  const two = [both, cloudTold("000002", gone)];
+  assert.equal(
+    awayPhrase(listedOf(systemTold(two)).away).asks,
+    "one still holds cells · one disk nearly full",
+    "a look on another machine went unsaid beside the one that holds cells",
+  );
+  assert.equal(worthOf(listedOf(systemTold(two)), []), 2);
+});
+
+it("counts among those that ask a machine whose look is neither worth a look nor trouble", () => {
+  const torn = cloudTold("000001", {
+    cells: [1, 0],
+    health: "not read",
+    side: ["booted 2 hours ago after a firmware error"],
+  });
+  const { work } = listedOf(systemTold([torn]));
+  assert.deepEqual(
+    workPhrase(work),
+    { said: "1 machine", asks: "one worth a look", tone: "look" },
+    "the tab counted a look its row didn't say, for want of a tone that asks",
+  );
+  assert.equal(worthOf(listedOf(systemTold([torn])), []), 1);
+});
+
+it("sums the most cells a row's machines could hold only where every one declares its most", () => {
+  const room = (digits: string, most: number | null) =>
+    cloudTold(digits, { figures: { ...cloudFigures(), cells_at_most: most } });
+  const all = listedOf(systemTold([room("000001", 8), room("000002", 12)])).idle;
+  assert.equal(mostAmong(all), 20);
+  const some = listedOf(systemTold([room("000001", 8), room("000002", null)])).idle;
+  assert.equal(mostAmong(some), undefined, "a machine that takes any number was given a most");
+  assert.equal(mostAmong([]), undefined, "no machines could hold none");
+});
+
+it("says a machine not told his own by its last digits, as the cloud's go", () => {
+  const stopped = (figures: object) =>
+    listedOf(systemTold([cloudTold("300042", { reached: false, stopped: true, figures })])).stopped;
+  assert.equal(stoppedSaid(stopped({ lent: null })).names, "\u2026300042");
+  assert.equal(stoppedSaid(stopped({ lent: false })).names, "nest-cloud-k4t9wq-1796300042");
+  const plain = listedOf(
+    systemTold([machineTold("wren", { reached: false, stopped: true, figures: { lent: null } })]),
+  ).stopped;
+  assert.equal(stoppedSaid(plain).names, "wren", "a name with no digits to go by was cut");
 });
 
 it("names those stopped on purpose in one sentence, nine by name and the rest counted", () => {

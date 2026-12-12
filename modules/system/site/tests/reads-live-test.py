@@ -16,22 +16,25 @@ where it says and taken by its key; keep focus on a way out through a drawing,
 and the keys with it; give the cursor to the row the pointer moves onto; open
 for a machine's address, for one drawn, one in a part of the cloud, one only
 counted, one stopped and one the page doesn't have, say what such a landing
-has to say inside the window, beside the cursor, through a scroll and until
-a key or a press, wait for one still coming and stop waiting at the reader's
-move or its patience, and never leave the address naming a machine that isn't
-open; follow a machine that turns, one that goes out of reach with what it
+has to say inside the window, beside the cursor, seen as it is heard, through
+a scroll and until a key or a press on a row, which still grows or folds, or
+until a reading makes it untrue; wait for one still coming, stop waiting at
+the reader's move on the drawn page or its patience, say that at the foot
+where it moves no row, and never leave the address naming a machine that isn't
+open; leave the rows and the one open where the reader has them through a
+reading; follow a machine that turns, one that goes out of reach with what it
 still carries, one that goes, a builder on its own watch and a part read from
 a kept answer;
 say broken when the daemon stops and live again when it's back, and stale when
 the server goes; hold still as it draws; be shown at a reader's first key,
 press or Tab while it waits, the press only showing it, and at its cap when
 nothing draws; keep to its budget; at the scale it was drawn at, draw only the
-rows that are open, hold each of the drawing's six states, the line naming
+rows that are open, say at rest the room a machine has left and stand a part of
+the cloud on the cells it could hold, hold each of the drawing's six states, the line naming
 those stopped and a machine named before its record to the skill's rules at
 rest and its words to their contrast at a phone's width and a desk's, with
 every mark on the first line of its words and every figure ending at one edge;
-draw that fleet as eight rows and one fold, held to the same, against a daemon
-that doesn't tell the cloud's machines apart; stand to the drawing's measures;
+hold the fold of more than eight at hand to the same; stand to the drawing's measures;
 grow a row open and fold it shut, and move nothing where less motion is asked
 for; bring the cursor's sprig in only where a key moved it; keep a long name
 inside its row; and pass the web-design skill's page checks at both widths in
@@ -90,21 +93,24 @@ RETRY_MS = 35000
 # A clock time, which moves each minute, and so never in a live region a reader hears.
 CLOCK = re.compile(r"\d\d:\d\d")
 # What a first visit to the page may cost, drawn from system.json's two machines at hand and
-# the parts across them, as measured on 12 December 2026 once the page was one outline walked
-# by the kit and said what it read: 30 files, 474.3 KB (485,673 bytes) and 180 elements, where
-# the page before it, of bridges and boxes, was held to 26 files, 462 KB and 420 elements, and
-# the outline as the walk first ordered it to 468 KB. The 6,702 bytes more than that are the
-# page's own modules: the fold of those at hand past eight, what one out of reach or stopped
-# still carries, cells and parts said not read, and a landing's note in the outline. The files
-# are the page, three faces, the theme's two sheets, the kit's two and the page's two, eight of the
-# kit's modules, the page's eleven and the sprig. Four of them are what every outline reads
-# of the kit, and the reason the count rose from 26: its outline.ts and walk.ts, the steps.ts
-# the walk steps by, and the sprig the head and the cursor are masked with, a file since a
-# site carried off as a folder loads no data: address. The kilobytes are those files' bodies,
-# 332 of them the three faces, with under one of room. The elements are the list of
-# keys and its switch, the document's head, the page's head, the outline's three rows with
-# their drawings and the foot's two parts, the one seen and the one heard, with two of room.
-BUDGET = Budget(files=30, kilobytes=475, elements=182)
+# the parts across them, as measured on 12 December 2026 once a machine's row said and drew the
+# room it has left: 31 files, 480.4 KB (491,935 bytes) and 195 elements, where the outline
+# that said what it read was held to 30 files, 475 KB and 182 elements, and the page before
+# it, of bridges and boxes, to 26 files, 462 KB and 420 elements. The file more is
+# readings.ts, split from outline.ts as that grew past what one file holds. The 6,262 bytes
+# more are the page's own modules and sheets: the room a machine has left in words, each bar
+# and meter saying itself, a part's ground, a processor in cores, a radio's signal, one
+# opening for every machine, a row left where the reader has it and a note weighed at each
+# reading. The files are the page, three faces, the theme's two sheets, the kit's two and the
+# page's two, eight of the kit's modules, the page's twelve and the sprig. Four of them are
+# what every outline reads of the kit: its outline.ts and walk.ts, the steps.ts the walk
+# steps by, and the sprig the head and the cursor are masked with, a file since a site
+# carried off as a folder loads no data: address. The kilobytes are those files' bodies, 332
+# of them the three faces, with under one of room. The elements are the list of keys and its
+# switch, the document's head, the page's head, the outline's three rows with their drawings,
+# each of a machine's three bars in a group with its words and what is heard of them, and
+# the foot's two parts, the one seen and the one heard, with none of room.
+BUDGET = Budget(files=31, kilobytes=481, elements=195)
 # How far the page may shift unasked: a tenth of the web's "good" bound, which a font
 # swapping in stays under, and a row arriving doesn't.
 STILL = 0.01
@@ -159,23 +165,27 @@ CLOUD = "nest-cloud-k4t9wq-1796"
 # The cloud's machines at work at that scale, as the drawing has them: the last six digits
 # of each one's name, the cells it holds, and how busy its processor, how full its memory
 # and how full its disk are. The first has a disk nearly full, which the daemon judges bad.
+# A processor is told to the core, as the daemon tells one of more than ten.
 AT_WORK = [
-    ("417287", 6, 0.1, 0.1, 0.96),
-    ("531904", 15, 0.4, 0.2, 0.71),
-    ("602118", 12, 0.2, 0.14, 0.62),
-    ("588340", 9, 0.1, 0.13, 0.55),
-    ("611672", 7, 0.1, 0.11, 0.48),
-    ("574026", 7, 0.1, 0.1, 0.8),
-    ("620455", 6, 0.1, 0.08, 0.33),
-    ("498213", 4, 0.1, 0.08, 0.44),
-    ("633901", 3, 0.1, 0.07, 0.29),
-    ("641187", 3, 0.1, 0.06, 0.31),
-    ("655730", 2, 0.1, 0.06, 0.26),
-    ("659264", 2, 0.1, 0.05, 0.23),
-    ("668019", 1, 0.0, 0.05, 0.4),
-    ("671552", 1, 0.0, 0.05, 0.18),
+    ("417287", 6, 0.07, 0.1, 0.96),
+    ("531904", 15, 0.41, 0.2, 0.71),
+    ("602118", 12, 0.22, 0.14, 0.62),
+    ("588340", 9, 0.13, 0.13, 0.55),
+    ("611672", 7, 0.09, 0.11, 0.48),
+    ("574026", 7, 0.11, 0.1, 0.8),
+    ("620455", 6, 0.08, 0.08, 0.33),
+    ("498213", 4, 0.05, 0.08, 0.44),
+    ("633901", 3, 0.04, 0.07, 0.29),
+    ("641187", 3, 0.04, 0.06, 0.31),
+    ("655730", 2, 0.03, 0.06, 0.26),
+    ("659264", 2, 0.02, 0.05, 0.23),
+    ("668019", 1, 0.01, 0.05, 0.4),
+    ("671552", 1, 0.01, 0.05, 0.18),
     ("674806", 1, 0.0, 0.05, 0.08),
 ]
+# The most cells each of the cloud's machines declares it holds, so a part of the cloud is
+# drawn against the cells it could hold: 79 of 300 at work, and none of 640 idle.
+CELLS_AT_MOST = 20
 NEARLY_FULL = f"{CLOUD}417287"
 # The six out of reach that still hold cells: each one's digits, its cells and how many days
 # ago it was last heard. And how many machines were last heard each day, today last, those
@@ -202,9 +212,11 @@ AT_REST = ["machine:kestrel", WORK, IDLE, AWAY, STOPPED, ACROSS]
 # What the daemon tells of a cloud machine it can't reach: what it declared of itself, kept, and
 # that it is lent, which the page sets the cloud's machines apart by.
 LOST_FIGURES: dict[str, object] = {"costs_money": True, "lent": True}
-# The most elements the page may draw at rest at that scale: 301 as measured, 106 of them a
-# square a machine, where the page before it drew 420 for two machines.
-AT_REST_AT_SCALE = 310
+# The most elements the page may draw at rest at that scale: 316 as measured, 106 of them a
+# square a machine, where the page before it drew 420 for two machines. Fifteen more than
+# the outline first drew: the three bars of the machine at hand, each saying itself, what is
+# heard of them, and the ground under two parts of the cloud with its words.
+AT_REST_AT_SCALE = 320
 
 
 def cloud_machine(digits: str, **ties: object) -> Record:
@@ -242,7 +254,8 @@ def cloud_figures(cores: int, memory: int, used: tuple[float, float, float]) -> 
         "system": "linux",
         "os": "NixOS 26.11 (Zokor)",
         "cores": cores,
-        "cpu_busy": busy,
+        "cpu_busy": round(busy * cores) / cores,
+        "cells_at_most": CELLS_AT_MOST,
         "memory": memory * GIGABYTE,
         "memory_available": round(memory * (1 - held)) * GIGABYTE,
         "disk": disk,
@@ -347,19 +360,18 @@ def fleet() -> Kinds:
     return {**small, "part": parts, "machine": machines}
 
 
-def lent_untold(kinds: Kinds) -> Kinds:
-    """Give `kinds` as a daemon that hasn't restarted since the page learned `lent` tells them.
+def all_his_own(kinds: Kinds) -> Kinds:
+    """Give `kinds` with every machine one of Joel's own, so more than eight are at hand.
 
-    Every machine's record as it was, with no such word among its figures, so the page can't
-    tell the cloud's machines from those at hand.
+    Every machine's record as it was, its node's entry saying it isn't lent and costs nothing,
+    so the fleet is 107 machines at hand: eight rows and the fold.
     """
     machines: list[Record] = []
     for each in kinds["machine"]:
         ties = each["ties"]
         assert isinstance(ties, dict), f"a machine of the fleet has no ties: {each!r}"
-        figures = ties.get("figures") or {}
-        kept = {name: said for name, said in figures.items() if name != "lent"}
-        machines.append({**each, "ties": {**ties, "figures": kept}})
+        figures = {**(ties.get("figures") or {}), "lent": False, "costs_money": False}
+        machines.append({**each, "ties": {**ties, "figures": figures}})
     return {**kinds, "machine": machines}
 
 
@@ -502,7 +514,7 @@ def fragment(page: Page) -> str:
 
 
 def machine_called(name: str) -> Record:
-    """Make a fine machine's record, as the daemon would send one for `name`."""
+    """Make a fine machine's record, as the daemon would send one of Joel's own for `name`."""
     return {
         "key": f"machine:{name}",
         "kind": "machine",
@@ -511,6 +523,7 @@ def machine_called(name: str) -> Record:
         "health": "good",
         "says": "is fine",
         "side": [],
+        "ties": {"figures": {"lent": False}},
     }
 
 
@@ -639,8 +652,12 @@ def test_a_machine_at_hand_opens_to_its_readings_and_its_ways_out(system_page: P
     )
     figures = held_by(kestrel).locator(":scope > p.kid .num")
     expect(figures, "each line's figure wasn't at its far edge").to_have_text(
-        ["90%", "20 GB free", "135 GB free", "80%", "9", "180 Mb/s", "40 trees"]
+        ["2 free", "20 GB free", "135 GB free", "80%", "9", "180 Mb/s", "40 trees"]
     )
+    said = held_by(kestrel).locator(":scope > p.kid .quiet").first
+    expect(said, "its processor wasn't said at its own scale, in cores").to_have_text("of 16 cores")
+    signal = held_by(kestrel).locator(":scope > p.kid", has_text="Network").locator(".meter")
+    expect(signal, "its radio's signal wasn't drawn as a meter like the others").to_have_count(1)
     worth = held_by(kestrel).locator(":scope > .worth")
     expect(worth, "what is worth a look wasn't said on the row it belongs to").to_contain_text(
         "booted 3 hours ago after a firmware error"
@@ -663,10 +680,17 @@ def test_a_machine_at_hand_opens_to_its_readings_and_its_ways_out(system_page: P
     wanted = [[key, KESTREL_WAYS[key]] for key in WAY_KEYS if key in KESTREL_WAYS]
     assert taken == wanted, f"the keys {WAY_KEYS} on kestrel took {taken}, not {wanted}"
     assert system_page.url == address, f"a way out's key left the page for {system_page.url}"
-    # Another machine's code is read on itself, and its disk is not this page's to lead to.
-    pressed_open(machine(system_page, "osprey"), "osprey")
+    # Another machine's code is read on itself, so it has no line of it here, and its disk is
+    # not this page's to lead to. A wire has no signal to draw.
+    osprey = pressed_open(machine(system_page, "osprey"), "osprey")
     others = [each.get_attribute("data-way") for each in ways.all()]
     assert others == ["l", "m", "n"], f"osprey, read from kestrel, offered the ways {others}"
+    expect(
+        held_by(osprey).locator(":scope > p.kid .what"),
+        "osprey's lines weren't what its record holds",
+    ).to_have_text(["Processor", "Memory", "Disk", "Cells", "Network"])
+    wire = held_by(osprey).locator(":scope > p.kid", has_text="Network").locator(".meter")
+    expect(wire, "a machine on a wire drew a signal").to_have_count(0)
 
 
 def test_the_parts_across_the_machines_open_to_a_line_each(system_page: Page) -> None:
@@ -725,6 +749,17 @@ def test_a_machines_address_opens_it_in_the_outline(
         foot = page.locator("#asof")
         nobody = "No machine here is called heron."
         expect(foot, "an address for no machine here didn't say so").to_contain_text(nobody)
+        # Heard at the foot, where it takes no room, and seen in the outline, under the line
+        # of the row the cursor is on, since the reader's own act asked.
+        seen = page.locator("#outline .landed")
+        expect(seen, "a sighted reader was told nothing of a landing with no row").to_have_text(
+            nobody
+        )
+        expect(
+            seen, "the note of a landing with no row stands outside the window"
+        ).to_be_in_viewport()
+        under = line(osprey).evaluate("(line) => line.nextElementSibling.textContent")
+        assert under == nobody, f"the note doesn't stand under the cursor's line, which has {under}"
         expect(osprey, "an address for no machine here shut what was open").to_have_class(OPEN)
         # Answered, the address says what is open again, so it never names a machine that
         # isn't, and following the same one again is a change the page hears.
@@ -757,6 +792,17 @@ def test_a_machines_address_opens_it_in_the_outline(
         ).to_have_class(OPEN, timeout=PACE_MS)
     finally:
         opened.close()
+
+
+# What the page says of a machine it waited its patience for, and where each row of the outline
+# stands in the page, by its name: its line's top, to the pixel.
+OVERDUE = "No machine read here yet is called finch; the machines may not all be read."
+ROWS_STAND = """() => Object.fromEntries(
+  [...document.querySelectorAll("#outline [role=treeitem]")].map((row) => [
+    row.dataset.id,
+    Math.round(row.firstElementChild.getBoundingClientRect().top + scrollY),
+  ]),
+)"""
 
 
 def test_an_address_for_a_machine_still_coming_lands_when_it_comes(
@@ -806,11 +852,23 @@ def test_a_wait_ends_on_the_readers_move_or_its_patience(
     named_by_the_part(daemon, "wren", "finch")
     awaits_one(system_page)
     heard(system_page, "#machine=finch")
+    stood = system_page.evaluate(ROWS_STAND)
     foot = system_page.locator("#asof")
     expect(foot, "a wait past its patience said nothing").to_contain_text(
-        "No machine read here yet is called finch; the machines may not all be read.",
-        timeout=2 * PACE_MS,
+        OVERDUE, timeout=2 * PACE_MS
     )
+    # It came on a timer, with no act of the reader's, so it stands where it moves nothing: at
+    # the foot, seen there as it is heard, and no row of the outline under it.
+    seen = system_page.locator("#landed")
+    expect(seen, "the note that came on a timer is heard and never seen").not_to_have_class(
+        re.compile(r"\bsr\b")
+    )
+    expect(seen, "the note that came on a timer stands outside the window").to_be_in_viewport()
+    expect(
+        system_page.locator("#outline .landed"), "a timer wrote a paragraph into the outline"
+    ).to_have_count(0)
+    stands = system_page.evaluate(ROWS_STAND)
+    assert stands == stood, f"the wait running out moved the rows from {stood} to {stands}"
     daemon.tell("machine", changed=[machine_called("finch")])
     expect(
         machine(system_page, "finch"), "a machine that came past the patience didn't open"
@@ -818,19 +876,64 @@ def test_a_wait_ends_on_the_readers_move_or_its_patience(
     expect(foot, "the late note outlived its machine").not_to_contain_text("finch")
 
 
-def test_an_ask_the_reader_ends_before_the_page_draws_leaves_the_address_bare(
+def test_a_note_goes_once_a_reading_makes_it_untrue(system_page: Page, daemon: StandIn) -> None:
+    """A note the reader scrolled past is taken away by the record that makes it untrue."""
+    named_by_the_part(daemon, "finch")
+    awaits_one(system_page)
+    heard(system_page, "#machine=finch")
+    foot = system_page.locator("#asof")
+    expect(foot, "a wait past its patience said nothing").to_contain_text(
+        OVERDUE, timeout=2 * PACE_MS
+    )
+    # A scroll ends the ask and leaves the note, so only a reading can take it away now.
+    system_page.mouse.move(700, 450)
+    system_page.mouse.wheel(0, 120)
+    expect(system_page, "the reader's scroll left the address waiting").to_have_url(
+        re.compile(r"/system/$")
+    )
+    expect(foot, "a scroll took the note away").to_contain_text(OVERDUE)
+    daemon.tell("machine", changed=[machine_called("finch")])
+    finch = machine(system_page, "finch")
+    expect(finch, "finch's record never came").to_be_visible(timeout=PACE_MS)
+    expect(finch, "an ask the reader ended still opened").not_to_have_class(OPEN)
+    expect(
+        foot, "the page still says no machine is called finch, beside finch's row"
+    ).not_to_contain_text("finch")
+    # One that names no machine here goes when a machine by that name is read.
+    heard(system_page, "#machine=heron")
+    nobody = "No machine here is called heron."
+    drawn = system_page.locator("#outline .landed")
+    expect(drawn, "an address for no machine here didn't say so").to_have_text(nobody)
+    system_page.mouse.wheel(0, 120)
+    daemon.tell("machine", changed=[machine_called("heron")])
+    named_by_the_part(daemon, "finch", "heron")
+    expect(machine(system_page, "heron"), "heron's record never came").to_be_visible(
+        timeout=PACE_MS
+    )
+    expect(
+        drawn, "the page still says no machine is called heron, beside heron's row"
+    ).to_have_count(0)
+    expect(foot, "and it is still heard at the foot").not_to_contain_text("heron")
+
+
+def test_a_move_before_the_page_draws_keeps_the_ask_and_the_address(
     browser: Browser, system_served: Served
 ) -> None:
-    """A reader's move before the first drawing ends the ask, and the address stops naming it."""
+    """A reader's move before the first drawing takes nothing from them, so the ask stands."""
     root, _ = system_served
     ready = readied(CAP_HELD, silent=True)
     opened = Opened(browser, f"{root}system/#machine=osprey", SIZES[-1], "dark", before=ready)
 
     def reading(page: Page) -> None:
-        # Its feeds silent, the page has drawn nothing when the reader's key ends the ask.
+        # Its feeds silent, the page has drawn nothing when the reader's key shows it: there
+        # is nothing under them for a late record to take, and the address is all that says
+        # which machine they came for.
         page.keyboard.press("j")
-        expect(page, "the address kept naming a machine the page will no longer open").to_have_url(
-            f"{root}system/"
+        page.mouse.wheel(0, 120)
+        expect(page.locator("html"), "the key never showed the page").not_to_have_class(WAITS)
+        said = fragment(page)
+        assert said == "#machine=osprey", (
+            f"a key before the page drew wiped the machine asked for from the address: {said!r}"
         )
 
     opened.first(reading)
@@ -938,9 +1041,80 @@ def test_a_scroll_leaves_a_landings_note_and_a_key_or_a_press_puts_it_away(
     heard(system_page, "#machine=kestrel")
     heard(system_page, "#machine=wren")
     expect(drawn, "the address followed again didn't say its note again").to_have_text(note)
+    # A press on the note's own words, as to select the name in it, is no press on a row.
+    drawn.click()
+    system_page.locator(".purpose").click()
+    expect(drawn, "a press that is on no row took the note away").to_have_text(note)
     pressed_open(machine(system_page, "osprey"), "osprey")
     expect(drawn, "a press left the note standing in the outline").to_have_count(0)
     expect(foot, "a press left the note at the foot").not_to_contain_text("wren is")
+
+
+# Keeps, for each press, what the page did in answer before the press was over: each drawing
+# of the outline and each travel it started, in order. A drawing after a travel replaces what
+# was travelling, so the row stands whole or gone at once.
+PRESSES_KEPT = """() => {
+  const did = [];
+  globalThis.pressed = [];
+  const animate = Element.prototype.animate;
+  Element.prototype.animate = function (...given) {
+    did.push("travel");
+    return animate.apply(this, given);
+  };
+  const inner = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+  Object.defineProperty(Element.prototype, "innerHTML", {
+    ...inner,
+    set(markup) {
+      if (this.id === "outline") {
+        did.push("drawn");
+      }
+      inner.set.call(this, markup);
+    },
+  });
+  // The window hears a press last, after the page's own listeners have answered it; what the
+  // page did before the press began is no part of its answer.
+  addEventListener("pointerdown", () => did.splice(0), true);
+  addEventListener("click", () => globalThis.pressed.push(did.splice(0).join(" ")));
+}"""
+# A press's answer that ends on a travel still going: none, or one drawing, and then travels.
+TRAVELS_ON = re.compile(r"^(drawn )?travel( travel)*$")
+
+
+def test_a_press_with_a_note_standing_still_grows_and_folds_its_row(
+    browser: Browser, fleet_served: tuple[Served, StandIn]
+) -> None:
+    """A press on a row with a note standing draws the outline once, so the row still travels."""
+    (root, _), _ = fleet_served
+    quiet = f"{CLOUD}900000"
+    opened = Opened(browser, f"{root}system/#machine={quiet}", SIZES[-1], "dark")
+    page = opened.page
+    try:
+        opened.first(reads_whole)
+        away = row(page, AWAY)
+        note = page.locator("#outline .landed")
+        expect(note, "one only counted didn't say so under its row").to_have_count(1)
+        settled(page)
+        page.evaluate(PRESSES_KEPT)
+        # Shutting the row the note stands under: it folds away, and the note goes with it.
+        line(away).click()
+        did = page.evaluate("() => globalThis.pressed.at(-1)")
+        assert TRAVELS_ON.match(did), (
+            f"a row shut with a note standing was drawn again under its own fold: {did!r}"
+        )
+        expect(away, "a press with a note standing didn't shut its row").not_to_have_class(OPEN)
+        expect(note, "a press on a row left the note standing").to_have_count(0)
+        settled(page)
+        heard(page, f"#machine={quiet}")
+        expect(note, "the address followed again didn't say its note again").to_have_count(1)
+        settled(page)
+        pressed_open(row(page, WORK), "the cloud at work")
+        did = page.evaluate("() => globalThis.pressed.at(-1)")
+        assert TRAVELS_ON.match(did), (
+            f"a row opened with a note standing was drawn again under its own growing: {did!r}"
+        )
+        expect(note, "a press on another row left the note standing").to_have_count(0)
+    finally:
+        opened.close()
 
 
 def test_focus_on_a_way_out_stays_through_a_drawing_and_keeps_the_keys_its_own(
@@ -1067,7 +1241,7 @@ def test_a_machine_at_hand_out_of_reach_says_so_and_when_it_was_heard(
             "cells": {"busy": 1, "idle": 0, "ended": 0},
             "network": None,
             "code": None,
-            "figures": None,
+            "figures": {"lent": False},
             "acts": None,
         },
     }
@@ -1116,6 +1290,54 @@ def test_a_machine_stopped_on_purpose_is_named_in_one_quiet_line(
     pressed_open(row(system_page, STOPPED), "the line naming those stopped")
     way = held_by(row(system_page, STOPPED)).locator(".ways a[data-way=m]")
     expect(way, "the line didn't lead to the map").to_have_attribute("href", "../mycelium/")
+
+
+def test_a_reading_leaves_the_rows_and_the_one_open_where_the_reader_has_them(
+    system_page: Page, daemon: StandIn
+) -> None:
+    """A reading that tells the machines in another order, or folds one away, moves none.
+
+    Ten are at hand: kestrel, osprey, seven terns and gull, which is out of reach, so the
+    eight drawn whole end on tern5 and the fold holds gull and tern6.
+    """
+    terns = [f"tern{each}" for each in range(7)]
+    lost = {"reached": False, "heard_at": "2026-11-16T11:00:00Z", "figures": {"lent": False}}
+    gull: Record = machine_called("gull") | {"health": "bad", "side": ["out of reach"]}
+    daemon.tell("machine", changed=[*map(machine_called, terns), gull | {"ties": lost}])
+    named_by_the_part(daemon, "gull", *terns)
+    whole = ["kestrel", "osprey", *terns[:6]]
+    rows = system_page.locator("#outline > [role=treeitem]")
+    order = [*(f"machine:{name}" for name in whole), "more", ACROSS]
+    expect(row(system_page, "more"), "the fold never came").to_be_visible(timeout=PACE_MS)
+    named = [each.get_attribute("data-id") for each in rows.all()]
+    assert named == order, f"ten at hand weren't this machine, the rest by name and a fold: {named}"
+    tern5 = pressed_open(machine(system_page, "tern5"), "the eighth row")
+    settled(system_page)
+    # As the daemon tells them once tern4 turns: the worst first, then by name.
+    turned: Record = {"key": "machine:tern4", "health": "watch", "side": ["on battery at 9%"]}
+    daemon.tell("machine", changed=[turned])
+    rest = [name for name in ["kestrel", "osprey", *terns] if name != "tern4"]
+    things = [*(f"machine:{name}" for name in ["tern4", "gull", *rest]), "builder:heron"]
+    daemon.tell("part", changed=[{"key": "part:machines", "things": things}])
+    titled(system_page, "Your Machines: 5 worth a look")
+    named = [each.get_attribute("data-id") for each in rows.all()]
+    assert named == order, f"a machine whose health turned moved the rows under it: {named}"
+    # gull comes back in reach, and by name it stands ahead of every tern, so tern5 would fold.
+    daemon.tell("machine", changed=[machine_called("gull")])
+    expect(
+        system_page.locator('#outline > [role=treeitem][data-id="machine:gull"]'),
+        "gull never came back to a row of its own",
+    ).to_be_visible(timeout=PACE_MS)
+    expect(tern5, "the row the reader has open was folded away under them").to_have_class(OPEN)
+    expect(
+        system_page.locator('#outline > [role=treeitem][data-id="machine:tern5"]'),
+        "the row the reader has open left the first level",
+    ).to_have_count(1)
+    expect(cursor(system_page), "the cursor was sent off the row it was on").to_have_attribute(
+        "data-id", "machine:tern5"
+    )
+    said = fragment(system_page)
+    assert said == "#machine=tern5", f"the address stopped naming the machine open: {said!r}"
 
 
 def test_a_builder_comes_on_its_own_watch(system_page: Page, daemon: StandIn) -> None:
@@ -1408,6 +1630,71 @@ def test_at_the_scale_it_was_drawn_at_a_row_draws_its_machines_only_once_open(
         opened.close()
 
 
+def test_at_rest_a_machine_says_the_room_it_has_left_and_a_part_its_cells_against_its_most(
+    browser: Browser, fleet_served: tuple[Served, StandIn]
+) -> None:
+    """At rest a machine says which of its three is nearest full, and a part stands on its ground.
+
+    Opened, a cloud room says its processor at its own scale, in cores, and its cells against
+    the most it declares it holds.
+    """
+    (root, _), _ = fleet_served
+    opened = Opened(browser, f"{root}system/", SIZES[-1], "dark")
+    page = opened.page
+    try:
+        opened.first(reads_whole)
+        kestrel = line(machine(page, "kestrel"))
+        expect(kestrel.locator(".says"), "kestrel didn't say the room it has left").to_have_text(
+            "this machine · disk 64% full"
+        )
+        bright = kestrel.locator(".storey .near")
+        expect(bright, "the bar nearest full wasn't the one drawn brightest").to_have_count(1)
+        expect(
+            bright.locator("xpath=preceding-sibling::*[local-name()='title']"),
+            "the brightest bar wasn't the one its row's words name",
+        ).to_have_text("disk 64% full")
+        held = {
+            name: (
+                line(row(page, name)).locator(".when").inner_text(),
+                row(page, name).locator(".storey :is(.ground, .held)").count(),
+                row(page, name).locator(".sap .sr").text_content() if name != AWAY else "",
+            )
+            for name in (WORK, IDLE, AWAY)
+        }
+        most = CELLS_AT_MOST * len(AT_WORK), CELLS_AT_MOST * IDLE_COUNT
+        wanted_held = {
+            WORK: ("79 cells", 2, f"79 of the {most[0]} they hold at most"),
+            IDLE: ("", 1, f"none of the {most[1]} they hold at most"),
+            AWAY: ("11 cells", 0, ""),
+        }
+        assert held == wanted_held, f"a part's cells against those it could hold: {held}"
+        expect(
+            row(page, WORK).locator(".storey title"),
+            "the ground doesn't say what it shows where the pointer rests on it",
+        ).to_have_text(wanted_held[WORK][2])
+        work = pressed_open(row(page, WORK), "the cloud at work")
+        expect(
+            held_by(work).locator(".facts"), "what its ground draws wasn't said in words"
+        ).to_contain_text(f"cells79 of the {most[0]} they hold at most")
+        first = line(machine(page, NEARLY_FULL))
+        expect(
+            first.locator(".short"), "at a desk its row didn't say the room it has left"
+        ).to_have_text("disk 96% full")
+        expect(first.locator(".short"), "the words stand outside their line").to_be_visible()
+        settled(page)
+        full = pressed_open(machine(page, NEARLY_FULL), "the machine with a disk nearly full")
+        expect(
+            held_by(full).locator(":scope > p.kid").first,
+            "a room's processor wasn't said at its own scale: seven of 96 cores busy",
+        ).to_have_text("Processorof 96 cores89 free")
+        expect(
+            held_by(full).locator(":scope > p.kid", has_text="Cells").locator(".num"),
+            "its cells weren't said against the most it declares it holds",
+        ).to_have_text(f"6 of {CELLS_AT_MOST}")
+    finally:
+        opened.close()
+
+
 def test_an_address_opens_a_cloud_machine_inside_its_part_of_the_cloud(
     browser: Browser, fleet_served: tuple[Served, StandIn]
 ) -> None:
@@ -1441,48 +1728,27 @@ def test_an_address_opens_a_cloud_machine_inside_its_part_of_the_cloud(
         opened.close()
 
 
-# How many of the fleet are in reach, the machine at hand among them, and how many at hand are
-# drawn whole before the rest are folded into one row.
-IN_REACH = 1 + len(AT_WORK) + IDLE_COUNT
-HAND_WHOLE = 8
+# The row folding the machines at hand past the eight drawn whole, as outline.ts names it.
 MORE = "more"
 
 
 @pytest.mark.parametrize("look", LOOKS)
 @pytest.mark.parametrize("size", SIZES)
-def test_machines_the_daemon_does_not_tell_apart_are_eight_rows_and_one_fold(
+def test_more_than_eight_at_hand_fold_into_one_row_held_to_the_looks_rules(
     browser: Browser, tmp_path: Path, size: tuple[int, int], look: str
 ) -> None:
-    """Against a daemon that tells no `lent` yet, the fleet is eight rows and a fold that opens.
+    """A fleet all Joel's own is rows and a fold that opens, held to the look's rules.
 
-    Never a row a machine: the fold names those in reach and those out of reach that ask,
-    counts the rest, and is held to the look's rules as every other row is.
+    What the fold counts and names is tried in Node (fold.test.ts); what only a browser shows
+    is tried here: its words' contrast, its marks and figures on one edge, no row past the
+    window, and a machine in it opening as any machine does.
     """
-    with served_with(tmp_path, lent_untold(fleet())) as ((root, _), _):
+    with served_with(tmp_path, all_his_own(fleet())) as ((root, _), _):
         opened = Opened(browser, f"{root}system/", size, look)
         page = opened.page
         try:
-            opened.first(reads_whole)
-            rows = page.locator(DRAWN)
-            expect(rows, "107 machines not told apart weren't eight rows and a fold").to_have_count(
-                HAND_WHOLE + len([MORE, STOPPED, ACROSS])
-            )
-            fold = row(page, MORE)
-            folded = len(fleet()["machine"]) - 1 - HAND_WHOLE
-            expect(line(fold).locator(".says"), "the fold didn't say what it folds").to_have_text(
-                f"{folded} machines, not yet told from the cloud's · "
-                f"{len(STRANDED)} out of reach still hold cells"
-            )
-            expect(fold.locator(".storey rect"), "a square a machine folded").to_have_count(folded)
-            pressed_open(fold, "the fold")
-            named = held_by(fold).locator(":scope > [role=treeitem]")
-            expect(named, "the fold didn't name those in reach and the six").to_have_count(
-                IN_REACH - HAND_WHOLE + len(STRANDED)
-            )
-            rest = sum(HEARD_A_DAY) - len(STRANDED)
-            expect(held_by(fold).locator(".more"), "the rest weren't counted").to_have_text(
-                f"and {rest} more out of reach, holding nothing"
-            )
+            opened.first(lambda page: reads_whole(page, MORE))
+            pressed_open(row(page, MORE), "the fold")
             settled(page)
             for probe in ("rest.js", "words.js", "floor.js"):
                 found = opened.probed(probe)
@@ -1494,8 +1760,8 @@ def test_machines_the_daemon_does_not_tell_apart_are_eight_rows_and_one_fold(
             last_idle = machine(page, f"{CLOUD}7{IDLE_COUNT - 1:05d}")
             pressed_open(last_idle, "a machine in the fold")
             expect(
-                held_by(last_idle).locator(".what"), "it didn't open as a machine at hand does"
-            ).to_contain_text(["Processor", "Memory", "Disk", "Cells", "Network", "Code"])
+                held_by(last_idle).locator(".what"), "it didn't open as any machine does"
+            ).to_contain_text(["Processor", "Memory", "Disk", "Cells", "Network"])
         finally:
             opened.close()
 

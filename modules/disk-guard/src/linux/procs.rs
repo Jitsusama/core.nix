@@ -71,24 +71,16 @@ fn hand(process: &Path) -> crate::held::Hand {
 /// seconds and systemd gives the guard five: what it was judging for is
 /// then kept or put back, as anything whose use can't be judged is.
 pub fn processes(proc: &Path) -> io::Result<Vec<crate::activity::Process>> {
-    let mut all = Vec::new();
+    // The listing lets its descriptor go before any process is read:
+    // held across them, it took the last one a stat wanted, and a
+    // kernel thread or a zombie whose stat then wouldn't open was
+    // unreadable for the scan's life, which nobody vouches for.
+    let mut pids = Vec::new();
     for entry in fs::read_dir(proc)? {
-        let entry = entry?;
-        if crate::commands::stop_waiting() {
-            return Err(io::Error::new(io::ErrorKind::Interrupted, "stopping"));
-        }
-        let Some(pid) = entry
-            .file_name()
-            .to_str()
-            .and_then(|name| name.parse().ok())
-        else {
-            continue;
-        };
-        if let Some(process) = process(&entry.path(), pid) {
-            all.push(process);
-        }
+        let name = entry?.file_name();
+        pids.extend(name.to_str().and_then(|name| name.parse::<u32>().ok()));
     }
-    Ok(all)
+    named(proc, &pids)
 }
 
 /// The processes among `pids` that `/proc` shows, read as `processes`

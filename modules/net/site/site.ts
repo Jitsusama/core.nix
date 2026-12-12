@@ -1,462 +1,462 @@
-// Your home network, now: net's records drawn as floors, each eero's box
-// with its radios and the devices on it, and the gateway's floor with the
-// switch, the modem and the internet. It watches net's devices, links,
-// sources, internet and concerns over the sites' server, so the map moves
-// the moment net's does, and the head's standing line says whether what it
-// shows is live and since when.
+// Your home network, now: net's records drawn as one outline, the house a
+// storey a row, then the line in, each row opened in place under itself, a
+// storey to its devices and a device to its trace out to the internet. It
+// watches net's devices, links, sources, internet and concerns over the
+// sites' server, so the house moves the moment net's does, and the one
+// line at its foot says whether what it shows is live and since when.
+// Nothing under the reader moves unless they moved it: what's open and the
+// cursor stay put through every drawing, through a net that starts again
+// and tells an empty house first, and through a device carried to another
+// floor, which is followed there. The outline is written only where a
+// record changed what it says, and its ages are told again in place.
+// Where the reader is and what they have open are the kit's walk's
+// (walk.ts there), as on every page drawn as one outline; what is here
+// beside it is what only this page knows: its drawing, its address and its
+// find.
 
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
-import { hasOwnKeys, listen } from "../../local-sites/kit/keys.ts";
+import { type Actions, listen } from "../../local-sites/kit/keys.ts";
+import { rowOf } from "../../local-sites/kit/outline.ts";
 import type { Held } from "../../local-sites/kit/records.ts";
-import { said, tell } from "../../local-sites/kit/status.ts";
+import { tell } from "../../local-sites/kit/status.ts";
+import { closing, pressable } from "../../local-sites/kit/steps.ts";
 import { themeSwitch } from "../../local-sites/kit/theme.ts";
+import { Walk } from "../../local-sites/kit/walk.ts";
 import { followMycelium } from "./beside.ts";
-import { details } from "./device.ts";
-import { type Child, element, h } from "./elements.ts";
-import { ACROSS_LEAST } from "./grid.ts";
-import { type Drawn, drawMap } from "./map.ts";
+import { outline } from "./draw.ts";
 import { Hearing, heeding } from "./hearing.ts";
-import { KINDS, type Network, networkOf, type Watched } from "./model.ts";
+import { type KINDS, type Network, networkOf, type Watched } from "./model.ts";
 import { type Mycelium, myceliumOf } from "./mycelium.ts";
-import { type Context, found, overview, sayStandsNow, Standings, toldOf } from "./panel.ts";
-import { type Shape, study } from "./shape.ts";
-import { el } from "./svg.ts";
-import { drawTree, heedTree, markOpened } from "./tree.ts";
-import { MapView } from "./view.ts";
-import { fragment, linkedTo, whereWords } from "./where.ts";
+import { deviceOf, foundIn, idOf } from "./outline.ts";
+import { agesAgain, element, oneStop, write } from "./page.ts";
+import { emptyOf, footOf, saidInside, Standings } from "./standing.ts";
+import { type House, houseOf } from "./storeys.ts";
+import { addressed, askedOf, following, linkedTo, notThere, opening } from "./where.ts";
+import { escaped } from "./words.ts";
 
-const view = element("#map-view", HTMLElement);
-const draw = element("#map-draw", SVGSVGElement);
-const panel = element("#panel", HTMLElement);
-const body = element("#panel-body", HTMLDivElement);
-const tree = element("#tree", HTMLDivElement);
-const find = element("#find", HTMLInputElement);
-const where = element("#where", HTMLParagraphElement);
-const lede = element("#lede", HTMLParagraphElement);
+const tree = element("#outline", HTMLDivElement);
 const asof = element("#asof", HTMLSpanElement);
+const findWay = element("#find-way", HTMLButtonElement);
+const findShown = element("#finding", HTMLSpanElement);
+const find = element("#find", HTMLInputElement);
+const findStop = element("#find-stop", HTMLButtonElement);
 const keys = element("#keys", HTMLDialogElement);
 
-/** The ring round the device the keys are on, outside its box. */
-const RING = { out: 4, round: 8 } as const;
-const MAP_ITEM = ".n-item";
-const FOUND_ROW = "#found .row";
+const MILLISECONDS = 1000;
+/** How often the page tells its ages again while no record moves. */
+const MINUTE_MS = 60_000;
 
-// The map's view takes the keys, as a desktop's map does, though no role
-// ARIA names is a map's; so it's made focusable here rather than in the
-// markup, and says what it is by its name and the line it describes it by.
-view.tabIndex = 0;
-
-const map = new MapView(view, draw);
 const told = new Set<string>();
 const standings = new Standings();
-const hearing = new Hearing(KINDS);
+const hearing = new Hearing();
 
 let network: Network | undefined;
-let shape: Shape | undefined;
-let drawn: Drawn | undefined;
+let house: House | undefined;
 let mycelium: Mycelium = myceliumOf([], []);
-let opened: string | null = null;
-let fitted = false;
-let linked = false;
-let saidNothing = false;
+let query = "";
+// What the last landing from an address had to say, at the foot, until the reader moves.
+let landingNote = "";
+// The row the reader is on and the rows opened in place are the walk's, the kit's, as every
+// outline's are, and it asks the page only what the page alone knows: how its rows are
+// written, whether rows still there may be drawn no more, and what the address says of what
+// is open.
+const walk = new Walk(tree, { draw: drawRows, hides, follows });
 
-const now = (): number => Date.now() / 1000;
-
-/** Says whether the map is live, and what couldn't be read. */
-function sayWhen(): void {
-  const stands = standings.worst();
-  const problems = [...(network?.unread ?? []), ...hearing.problems()];
-  const trouble = problems.length > 0 ? ` Couldn't read: ${problems.join("; ")}.` : "";
-  tell(
-    asof,
-    `${stands === undefined ? "" : said(stands)}${trouble}`,
-    stands?.state ?? "connecting",
-  );
-}
-
-function context(): Context | undefined {
-  if (network === undefined || shape === undefined) {
-    return undefined;
-  }
-  return {
-    network,
-    shape,
-    now: now(),
-    mycelium,
-    open: (id) => open(id, { focusPanel: true }),
-    letGo,
-    unheard: hearing.now().unheard,
-    told: toldOf(standings.worst()?.state, hearing.now()),
-  };
-}
-
-function sayWhere(id: string): void {
-  if (network !== undefined && shape !== undefined) {
-    where.textContent = whereWords(network, shape, id) ?? "";
-  }
-}
-
-// ---- Drawing. ----
-
-let drawing = 0;
-
-/** Draws once in the next frame, however many watches moved before it. */
-function drawSoon(): void {
-  if (drawing === 0) {
-    drawing = requestAnimationFrame(render);
-  }
+/** Whether a name is being found: the find holds more than spaces, so the outline is its. */
+function seeking(): boolean {
+  return query.trim() !== "";
 }
 
 /**
- * The first drawing fits the room it has, and a house too big for the room
- * opens where something is worth a look rather than on its top corner;
- * after that the reader's zoom stays, so a new record never moves the map
- * under them. A drawing the other way fits afresh, keeping the device the
- * keys are on in view rather than jumping back to that first concern.
+ * Says at the foot whether the house is live, where it was read from and what couldn't be,
+ * naming only a silent source whose reason the outline says, then what a landing had to say.
  */
-function fitFirst(at: Network, flipped: boolean): void {
-  if (fitted && !flipped) {
-    return;
-  }
-  fitted = true;
-  // A fit sets the zoom, which brings the device the keys are on into view,
-  // so a drawing the other way keeps it in sight with no step of its own.
-  map.fit();
-  const worth = flipped
-    ? undefined
-    : at.concerns.find((concern) => concern.kind !== "ceiling" && drawn?.at.has(concern.device));
-  if (map.overflows && worth !== undefined) {
-    map.bringIntoView(worth.device);
-  }
+function sayWhen(): void {
+  const stands = standings.worst();
+  const inside = network === undefined || house === undefined ? [] : saidInside(network, house);
+  const foot = footOf(stands, network, hearing.problems(), new Set(inside));
+  tell(asof, [foot, landingNote].filter(Boolean).join(" "), stands?.state ?? "connecting");
 }
 
-// Where the room is too narrow for an eero with devices beside it, as on a
-// phone, each floor stacks; a window narrowing past that, or widening back,
-// draws the other way. What was drawn is the measure, so a redraw between
-// resizes counts, and render fits afresh whichever drew it the other way.
-map.onResize(() => {
-  if (drawn !== undefined && map.narrowerThan(ACROSS_LEAST) !== drawn.stacked) {
-    drawSoon();
-  }
-});
-
-/** The page opens with the map holding the keys, so arrows walk it at once. */
-function landFirst(): void {
-  if (linked) {
-    return;
-  }
-  linked = true;
-  followLink();
-  if (document.activeElement === null || document.activeElement === document.body) {
-    view.focus({ preventScroll: true });
-  }
+/** The sentence that stands in the outline's place while it draws no row, or none while it does. */
+function emptySaid(): string {
+  return emptyOf(standings.worst()?.state, network);
 }
 
-function render(): void {
-  drawing = 0;
-  network = networkOf(watched, told);
-  sayWhen();
-  if (network === undefined) {
-    sayStandsNow(lede, standings.worst()?.state, undefined, hearing.now());
-    return;
+/** The outline as it stands, or the sentence that stands in its place while it draws no row. */
+function drawn(): string {
+  const empty = emptySaid();
+  if (network === undefined || house === undefined || empty !== "") {
+    return empty === "" ? "" : `<p class="empty">${escaped(empty)}</p>`;
   }
-  shape = study(network);
-  sayStandsNow(lede, standings.worst()?.state, context(), hearing.now());
-  const stacked = map.narrowerThan(ACROSS_LEAST);
-  const flipped = drawn !== undefined && drawn.stacked !== stacked;
-  drawn = drawMap(draw, network, shape, { now: now(), stacked });
-  map.shows(drawn);
-  fitFirst(network, flipped);
-  if (opened !== null && !shape.byId.has(opened)) {
-    opened = null;
-  }
-  drawTree(tree, network, shape);
-  paint();
-  if (document.activeElement === find && find.value !== "") {
-    showFound();
-  } else {
-    showPanel();
-  }
-  landFirst();
+  const now = Date.now() / MILLISECONDS;
+  return outline({ network, house, mycelium, now }, { path: walk.path, query });
 }
 
-/** The devices on the way from the opened one to the internet. */
-function onTheWay(): ReadonlySet<string> {
-  if (opened === null) {
-    return new Set();
-  }
-  return new Set([opened, ...(shape?.byId.get(opened)?.path?.through ?? [])]);
-}
-
-/** What's open and where the keys are, drawn over the map without moving it. */
-function paint(): void {
-  if (shape === undefined || drawn === undefined) {
-    return;
-  }
-  const way = onTheWay();
-  draw.classList.toggle("focused", opened !== null);
-  for (const [id, box] of drawn.at) {
-    box.g.classList.toggle("opened", id === opened);
-    box.g.classList.toggle("on-way", id !== opened && way.has(id));
-    box.g.toggleAttribute("data-here", id === map.cursor);
-  }
-  const modem = shape.modem?.id;
-  for (const line of draw.querySelectorAll<SVGElement>(".n-link")) {
-    const { from, to } = line.dataset;
-    const between = from !== undefined && to !== undefined && way.has(from) && way.has(to);
-    const internet = line.dataset["way"] === "internet" && modem !== undefined && way.has(modem);
-    line.classList.toggle("lit", opened !== null && (between || internet));
-  }
-  drawn.marks.replaceChildren();
-  const box = map.cursor === null ? undefined : drawn.at.get(map.cursor);
-  if (box !== undefined) {
-    const ring = {
-      x: box.x - RING.out,
-      y: box.y - RING.out,
-      width: box.w + 2 * RING.out,
-      height: box.h + 2 * RING.out,
-      rx: RING.round,
-    };
-    el("rect", { ...ring, class: "p-halo" }, drawn.marks);
-    el("rect", { ...ring, class: "p-ring" }, drawn.marks);
-  }
-  markOpened(tree, opened);
-}
-
-// ---- Walking, opening and letting go. ----
-
-function walk(dx: number, dy: number): void {
-  const step = map.walk(dx, dy);
-  if (step === null) {
-    return;
-  }
-  if ("nothing" in step) {
-    // A trailing space that comes and goes makes a repeat heard too.
-    saidNothing = !saidNothing;
-    const name = (map.cursor === null ? undefined : shape?.byId.get(map.cursor)?.name) ?? "here";
-    where.textContent = `Nothing ${step.nothing} ${name}${saidNothing ? "\u00a0" : ""}`;
-    return;
-  }
-  paint();
-  map.bringIntoView(step.to);
-  sayWhere(step.to);
-}
-
-/** Names the opened device in the address, so it can be passed on. */
-function address(id: string | null): void {
-  const name =
-    id === null || network === undefined || shape === undefined
-      ? null
-      : fragment(network, shape, id);
-  if (decodeURIComponent(location.hash.slice(1)) === (name === null ? "" : `device=${name}`)) {
-    return;
-  }
-  const to =
-    name === null ? location.pathname + location.search : `#device=${encodeURIComponent(name)}`;
-  history.replaceState(null, "", to);
-}
-
-function open(id: string | null, { focusPanel = false } = {}): void {
-  opened = id;
-  address(id);
-  if (id !== null) {
-    map.land(id);
-  }
-  find.value = "";
-  paint();
-  showPanel();
-  if (id !== null) {
-    map.bringIntoView(id);
-    sayWhere(id);
-  }
-  if (focusPanel) {
-    body.focus({ preventScroll: true });
-  }
-}
-
-function followLink(): void {
-  if (network === undefined || shape === undefined) {
-    return;
-  }
-  const id = linkedTo(network, shape, location.hash);
-  if (id !== null && id !== opened) {
-    open(id);
-  }
-}
-
-addEventListener("hashchange", followLink);
-
-function stepOut(): void {
-  const from = opened ?? map.cursor;
-  const device = from === null ? undefined : shape?.byId.get(from);
-  const up = device === undefined ? undefined : shape?.via(device);
-  if (up !== undefined && shape?.byId.has(up) === true) {
-    open(up);
-  }
-}
-
-function letGo(): void {
-  opened = null;
-  address(null);
-  paint();
-  showPanel();
-  view.focus({ preventScroll: true });
-}
-
-// ---- The panel. ----
-
-/** A panel child as the nodes `replaceChildren` takes. */
-function node(child: Child | readonly Child[]): (Node | string)[] {
-  if (child instanceof Node || typeof child === "string") {
-    return [child];
-  }
-  if (Array.isArray(child)) {
-    return child.flatMap(node);
-  }
-  return typeof child === "number" ? [String(child)] : [];
-}
-
-function showPanel(): void {
-  const at = context();
-  const device = opened === null ? undefined : shape?.byId.get(opened);
-  panel.classList.toggle("open", device !== undefined);
-  if (at === undefined) {
-    body.replaceChildren(h("p", { class: "hint" }, "Reaching net."));
-    return;
-  }
-  body.replaceChildren(...node(device === undefined ? overview(at) : details(at, device)));
-}
-
-function showFound(): void {
-  const at = context();
-  if (find.value.trim() === "" || at === undefined) {
-    showPanel();
-    return;
-  }
-  panel.classList.add("open");
-  body.replaceChildren(...node(found(at, find.value)));
-}
-
-/** What each of the search's keys does. */
-const FIND_KEYS: { readonly [key: string]: () => void } = {
-  Enter: () => {
-    const first = body.querySelector<HTMLElement>(FOUND_ROW);
-    if (first?.dataset["id"] !== undefined) {
-      open(first.dataset["id"], { focusPanel: true });
-    }
-  },
-  ArrowDown: () => body.querySelector<HTMLElement>(FOUND_ROW)?.focus(),
-  Escape: () => {
-    find.value = "";
-    showPanel();
-    view.focus({ preventScroll: true });
-  },
-};
-
-find.addEventListener("input", showFound);
-find.addEventListener("keydown", (event) => {
-  if (Object.hasOwn(FIND_KEYS, event.key)) {
-    FIND_KEYS[event.key]?.();
-    event.preventDefault();
-  }
-});
-
-heedTree(tree, (id) => open(id));
-
-// ---- The map's pointer and keys. ----
-
-draw.addEventListener("click", (event) => {
-  const item = event.target instanceof Element ? event.target.closest(MAP_ITEM) : null;
-  if (item instanceof SVGElement && item.dataset["id"] !== undefined) {
-    open(item.dataset["id"]);
-    view.focus({ preventScroll: true });
-  } else if (opened !== null) {
-    letGo();
-  }
-});
-
-/** The step each arrow or letter walks on the map. */
-const STEPS: { readonly [key: string]: readonly [number, number] } = {
-  ArrowLeft: [-1, 0],
-  h: [-1, 0],
-  ArrowRight: [1, 0],
-  l: [1, 0],
-  ArrowUp: [0, -1],
-  k: [0, -1],
-  ArrowDown: [0, 1],
-  j: [0, 1],
-};
-
-/** What one of the map's own keys does, answering whether it was the map's. */
-function mapKey(event: KeyboardEvent): boolean {
-  const step = STEPS[event.key];
-  if (step !== undefined && event.shiftKey && event.key.startsWith("Arrow")) {
-    map.nudge(step[0], step[1]);
-  } else if (step !== undefined) {
-    walk(step[0], step[1]);
-  } else if (event.key === "Enter" && map.cursor !== null) {
-    open(map.cursor);
-  } else {
-    return false;
+/**
+ * Writes the outline's rows as they stand, for the walk, which shuts what a row that's gone
+ * held open, has the address follow and marks the cursor.
+ */
+function drawRows(): boolean {
+  write(tree, drawn());
+  // A visit held unseen until the house drew (index.html's `waits`) is shown now that it
+  // has, or that the page has said why it draws none.
+  if (tree.childElementCount > 0) {
+    document.documentElement.classList.remove("waits");
   }
   return true;
 }
 
-// The map's own keys answer only while it holds focus, as the tree's do;
-// with Shift an arrow moves the map rather than walking it.
-view.addEventListener("keydown", (event) => {
-  const modified = event.altKey || event.ctrlKey || event.metaKey;
-  if (!(modified || event.target !== view || keys.open) && mapKey(event)) {
-    event.preventDefault();
-    event.stopPropagation();
+/**
+ * Whether a row drawn no more may still be there: a name being found hides rows of the
+ * house, so nothing shuts for one; nor does it before net has told of any, or while the
+ * outline draws a sentence in place of its rows, as when net starts again and tells every
+ * kind empty until its first reading is done. What was open is open again once the house is.
+ */
+function hides(): boolean {
+  return seeking() || network === undefined || emptySaid() !== "";
+}
+
+let drawing = 0;
+
+function draw(): void {
+  drawing = 0;
+  network = networkOf(watched, told);
+  house = network === undefined ? undefined : houseOf(network);
+  // A device open on one storey and heard on another next is followed there, so what the
+  // reader opened stays open; the window follows only where the cursor is on that device.
+  const was = walk.path;
+  if (house !== undefined) {
+    walk.path = following(was, house);
   }
+  const carried = walk.path !== was && walk.cursor === was.at(-1);
+  sayWhen();
+  walk.redraw({ arriving: false, scroll: carried });
+  land();
+}
+
+/** Draws once in the next frame, however many watches moved before it. */
+function drawSoon(): void {
+  if (drawing === 0) {
+    drawing = requestAnimationFrame(draw);
+  }
+}
+
+// ---- Where the address lands, and where it follows what's open. ----
+
+// The address last landed on, whether or not it named a device that was there: each is
+// tried once, so a device that turns up later never opens under a reader who didn't ask.
+let landed = "";
+
+/** Opens what opening the device `id` opens, the cursor on it. */
+function openTo(id: string): void {
+  const opens = house === undefined ? undefined : opening(id, house);
+  if (opens === undefined) {
+    return;
+  }
+  walk.path = opens;
+  const named = opens.at(-1);
+  if (named !== undefined) {
+    walk.putOn(named);
+  }
+  walk.redraw({ arriving: false, scroll: true });
+}
+
+/** Says `words` at the foot as what the last landing had to say, or takes them away. */
+function note(words: string): void {
+  if (words !== landingNote) {
+    landingNote = words;
+    sayWhen();
+  }
+}
+
+/**
+ * Opens the device the address names: its storey, and the device inside it, a name being
+ * found let go of so it is seen. An address naming a device that isn't there now says so
+ * once, at the foot, and is not tried again: net tells only the devices heard now, so a
+ * link to one that is off is the ordinary case. Until net has named a device nothing is
+ * landed on, since a net starting tells an empty house first.
+ */
+function land(): void {
+  if (network === undefined || network.devices.length === 0 || location.hash === landed) {
+    return;
+  }
+  landed = location.hash;
+  const asked = askedOf(landed);
+  const id = linkedTo(network, landed);
+  note(id === null && asked !== undefined ? notThere(asked, network) : "");
+  if (id !== null) {
+    if (seeking()) {
+      leaveFind();
+    }
+    openTo(id);
+  }
+}
+
+/** Says the device that's open in the address, so a reload or a link opens it again. */
+function follows(): void {
+  if (network === undefined) {
+    return;
+  }
+  const address = addressed(walk.path, network);
+  if (location.hash !== address) {
+    history.replaceState(null, "", address === "" ? location.pathname + location.search : address);
+    landed = address;
+  }
+}
+
+// A link followed while the page is open, as the launcher's and the map's are, lands too,
+// and is the reader asking, so an address tried before is tried again.
+globalThis.addEventListener("hashchange", () => {
+  landed = "";
+  land();
 });
 
-view.addEventListener("focus", () => {
-  if (map.cursor === null && drawn !== undefined) {
-    walk(0, 0);
-  } else if (map.cursor !== null) {
-    sayWhere(map.cursor);
+// The reader's own key or press puts away what the last landing said: it answered where they
+// came from, not where they are going.
+for (const act of ["keydown", "pointerdown"]) {
+  document.addEventListener(act, (event) => event.isTrusted && note(""), { capture: true });
+}
+
+// ---- Finding. ----
+
+// The row the cursor stood on when a name began to be found, which it goes back to when the
+// name is let go, since finding moves it to what was found.
+let stood: string | null = null;
+
+/**
+ * Shows the find in the head's line, or the word that asks for it once it holds no name. A
+ * find left holding only spaces holds none, so the spaces go with it.
+ */
+function showFinding(): void {
+  const asked = seeking() || document.activeElement === find;
+  if (!asked) {
+    forget();
   }
-});
+  findShown.hidden = !asked;
+  findWay.hidden = asked;
+}
+
+/** Takes what the find holds away, drawing nothing. */
+function forget(): void {
+  query = "";
+  find.value = "";
+  roomFor(query);
+}
+
+/** Gives the find the room of the words it holds and no more, since it draws no box to fill. */
+function roomFor(words: string): void {
+  find.size = Math.max(1, words.length);
+}
+
+/** Turns the head's word into the find, ready to be typed in. */
+function startFinding(): void {
+  findShown.hidden = false;
+  findWay.hidden = true;
+  find.focus();
+  find.select();
+}
+
+/**
+ * Lets go of a name being found, so the outline is the house again, the cursor back on the
+ * row it stood on before the find moved it.
+ */
+function letGo(): void {
+  if (seeking()) {
+    forget();
+    if (stood !== null) {
+      walk.putOn(stood);
+    }
+    walk.redraw({ arriving: false, scroll: true });
+  }
+  stood = null;
+  if (document.activeElement === find || document.activeElement === findStop) {
+    tree.focus({ preventScroll: true });
+  }
+  showFinding();
+}
+
+/** Leaves the find for the house without drawing: its words gone, the keys the outline's. */
+function leaveFind(): void {
+  forget();
+  stood = null;
+  tree.focus({ preventScroll: true });
+  showFinding();
+}
+
+/** Goes to a device found, where it is in the house: its storey opened and it inside. */
+function goTo(id: string): void {
+  const device = deviceOf(id);
+  leaveFind();
+  if (device !== undefined) {
+    openTo(device);
+    follows();
+  }
+}
+
+/**
+ * Takes what the find holds as the name being found, the cursor going to the first device
+ * found, so Return goes to it whatever row the reader was on, until an arrow moves it.
+ */
+function findFor(words: string): void {
+  if (!seeking()) {
+    stood = walk.cursor;
+  }
+  query = words;
+  roomFor(query);
+  const [first] = house === undefined ? [] : foundIn(house, query);
+  if (first !== undefined) {
+    walk.putOn(idOf("device", first.device.id));
+  }
+  walk.redraw({ arriving: false, scroll: false });
+}
+
+// ---- Opening and shutting. ----
+
+/** Whether the row named `id` is a device a find matched, drawn wherever it is in the house. */
+function isFound(id: string | null): boolean {
+  return rowOf(tree, id)?.classList.contains("found") === true;
+}
+
+/**
+ * A press on the row named `id`: the walk's, which opens it in place or shuts it, but for a
+ * row found, which holds nothing to open, so the press goes to where it is in the house.
+ */
+function press(id: string): void {
+  if (isFound(id)) {
+    walk.putOn(id);
+    goTo(id);
+  } else {
+    walk.toggle(id);
+  }
+}
+
+/** Return on the row the cursor is on, which is a press on it. */
+function pressHere(): void {
+  if (walk.cursor !== null) {
+    press(walk.cursor);
+  }
+}
+
+/**
+ * Steps out as the walk does, a level at a press. While a name is being found the rows open
+ * under it aren't drawn for the walk to shut, so stepping out lets go of the name instead. A
+ * find holding only spaces finds none, and the house is what is drawn, so the step is the
+ * walk's.
+ */
+function stepOut(): void {
+  if (seeking()) {
+    letGo();
+  } else {
+    walk.stepOut();
+  }
+}
+
+// ---- Keys, presses and the pointer. ----
+
+// The keys that walk the outline are every outline's, the kit's. The page's own beside them
+// are its ways out and its find, and the three that step out and Return, which are the walk's
+// but for a name being found.
+const actions: Actions = {
+  ...walk.keys(),
+  Enter: pressHere,
+  "-": stepOut,
+  ArrowLeft: stepOut,
+  Escape: stepOut,
+  m: () => walk.way("m"),
+  o: () => walk.way("o"),
+  "/": startFinding,
+};
 
 listen({
   help: keys,
-  actions: {
-    "/": () => find.focus(),
-    i: () => map.step(1),
-    "+": () => map.step(1),
-    "=": () => map.step(1),
-    o: () => map.step(-1),
-    "0": () => map.fit(),
-    Escape: () => {
-      if (opened === null) {
-        return false;
-      }
-      letGo();
-      return true;
-    },
-    "-": stepOut,
-  },
-  answersAt: (target) => !hasOwnKeys(target),
+  actions,
+  // A row's own line is where the cursor is, so the keys answer on it; a way out of a row and
+  // the head's controls are pressed by keys of their own.
+  answersAt: (target) =>
+    target.closest("a, button, select, summary")?.matches("#outline :is(.line, .kid)") ?? true,
 });
 
-map.heedButtons(document.querySelectorAll<HTMLElement>("[data-zoom]"));
+/** The row whose own line `target` is on or in, by its name, and none for what a row holds. */
+function rowAt(target: EventTarget | null): string | undefined {
+  const line = target instanceof Element ? target.closest(".line, .kid") : null;
+  return line?.parentElement?.dataset["id"];
+}
+
+tree.addEventListener("click", (event) => {
+  const id = rowAt(event.target);
+  // A press with a key held is the browser's own, which opens a device's address in a tab.
+  if (id === undefined || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+    return;
+  }
+  event.preventDefault();
+  // The line pressed is drawn again, so the outline takes focus and the keys stay with it.
+  tree.focus({ preventScroll: true });
+  press(id);
+});
+
+// Where the pointer last was, anywhere on the page. A page scrolling under a still pointer
+// tells of a move too, and that gives no row the cursor: only a pointer that went somewhere
+// does, as a key would. The first move told has nowhere to have come from, as one parked
+// over the outline since the page loaded has none, so it only says where the pointer is.
+let pointer: string | undefined;
+document.addEventListener("pointermove", (event) => {
+  const at = `${event.clientX},${event.clientY}`;
+  const moved = pointer !== undefined && at !== pointer;
+  pointer = at;
+  const id = tree.contains(event.target as Node | null) ? rowAt(event.target) : undefined;
+  // Moved onto the row the cursor only stood on, the pointer makes it the reader's own.
+  if (moved && id !== undefined && !(walk.put && id === walk.cursor)) {
+    walk.putOn(id);
+    walk.mark({ arriving: true, scroll: false });
+  }
+});
+
+// A key tapped in the list of keys acts as pressed, the list closing first; the outline takes
+// the keys back unless the act gave them on, as the find's does.
+pressable("#keys dt kbd", closing(keys, { ...actions, Return: pressHere }), () => {
+  const on = document.activeElement;
+  if (on === null || on === document.body || on.matches(".way-keys")) {
+    tree.focus({ preventScroll: true });
+  }
+});
+oneStop(keys);
+
+findWay.addEventListener("click", startFinding);
+findStop.addEventListener("click", letGo);
+find.addEventListener("input", () => findFor(find.value));
+find.addEventListener("blur", showFinding);
+
+/** What each of the find's own keys does while it holds the keys. */
+const FIND_KEYS: { readonly [key: string]: () => void } = {
+  // Return goes to the device the cursor is on, which typing puts on the first found and an
+  // arrow moves, and stays in the find where nothing was.
+  Enter: () => {
+    if (isFound(walk.cursor)) {
+      pressHere();
+    }
+  },
+  Escape: letGo,
+  ArrowDown: () => walk.step(1),
+  ArrowUp: () => walk.step(-1),
+};
+
+find.addEventListener("keydown", (event) => {
+  const act = Object.hasOwn(FIND_KEYS, event.key) ? FIND_KEYS[event.key] : undefined;
+  if (act !== undefined) {
+    event.preventDefault();
+    act();
+  }
+});
 
 themeSwitch();
 
 // ---- What's watched. ----
 
-/**
- * Says how net's feeds stand, in the head and in Worth a Look, which says
- * what the lede does, live or as net last told it; a search's finds stay.
- */
+/** Says how net's feeds stand: at the foot, and in the outline's place while it draws no row. */
 function sayStands(): void {
   sayWhen();
-  sayStandsNow(lede, standings.worst()?.state, context(), hearing.now());
-  if (drawn !== undefined && (document.activeElement !== find || find.value === "")) {
-    showPanel();
-  }
+  drawSoon();
 }
 
 function watch(kind: (typeof KINDS)[number]): Held {
@@ -479,14 +479,9 @@ const watched: Watched = {
 
 followMycelium((read) => {
   mycelium = read;
-  if (opened !== null && document.activeElement !== find) {
-    showPanel();
-  }
+  drawSoon();
 });
-document.fonts.ready
-  .then(() => {
-    if (network !== undefined) {
-      render();
-    }
-  })
-  .catch(() => undefined);
+
+// Ages are told against now, so they're told again each minute, in place: nothing else of
+// the outline says the time, so nothing else is drawn for a minute passing.
+setInterval(() => agesAgain(tree), MINUTE_MS);
