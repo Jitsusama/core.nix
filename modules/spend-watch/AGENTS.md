@@ -361,7 +361,11 @@ feed speaks.
   are laid out once: with each row holding text of its own, and the turns
   held twice while they were labelled, a test's process on a Mac stood at
   372 MB after one pass over 263,634 hour rows and 618 MB after three on
-  2026-12-12, where it now stands at 210 MB and 248 MB. Finding the
+  2026-12-12, where it now stands at 210 MB and 248 MB, and between 248
+  and 255 MB through eight. `cargo run --release --example picture_memory`
+  takes those figures again (`examples/picture_memory.rs`); no gate runs
+  it, and why the third pass adds about 40 MB that later ones don't isn't
+  known. Finding the
   logs is the other cost: on 2026-11-22 the reviewers' pattern read 36,295
   folders for 1,283 logs, 42 seconds a walk on a busy disk and about 4 MB
   a second all day, almost all of it councils finished weeks before. So a

@@ -1389,7 +1389,8 @@ mod tests {
         );
     }
 
-    fn store(history: &History, line: &serde_json::Value) {
+    /// A line a feed gives, kept as the proxy's.
+    pub(super) fn store(history: &History, line: &serde_json::Value) {
         let record = crate::feed::parse(&line.to_string()).unwrap();
         crate::feed::store(history, "proxy", &record, NOW).unwrap();
     }
