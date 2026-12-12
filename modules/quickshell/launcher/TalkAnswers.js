@@ -173,6 +173,25 @@ function question(now, name, words, dayOf) {
         side: sideOf(want?.since, dayOf) };
 }
 
+// What the session asks beside its first (the agents daemon's `also`, wants.rs), each in
+// question's shape, to stand under it: its Talk drew the first alone, so a thing asked
+// beside was said there only once he had answered it. Who asks, muted, with since when;
+// what it asks, whole where it says more than its line; and what it takes with where
+// that's answered (`words.takesBeside`), since his Return here answers the first alone.
+// One that says nothing of what it asks stands on its row only; none while it asks nothing.
+function alsoAsked(now, name, words, dayOf) {
+    const things = now?.asking === true && Array.isArray(now.want?.also) ? now.want.also : [];
+    return things.map(one => {
+        const what = whole(one) || String(one?.said ?? "").trim();
+        const answers = asked(one, true);
+        return what === "" ? null : { line: filled(words.alsoAsks, { name: String(name ?? "") }),
+            answers: [what], waiting: "", stands: "", by: "",
+            takes: answers === null ? ""
+                : filled(words.takesBeside, { takes: takes(answers, words) }),
+            side: sideOf(one?.since, dayOf) };
+    }).filter(one => one !== null);
+}
+
 // An answer said in this shell to the want `want`: his words, when, and how it stands:
 // "sent" until the node says whether it put it in the session's inbox, then "answered", or
 // "failed" with why, or "unheard" where nothing said whether it went. `typed`, what he typed

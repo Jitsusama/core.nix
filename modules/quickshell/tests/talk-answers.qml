@@ -22,7 +22,8 @@ QtObject {
             const words = { asks: "{name} asks you", choices: "{choices}, or your own words",
                 only: "{choices}", sent: "sent", unsent: "not delivered", answered: "answered",
                 working: "working on it", unheard: "not known whether it arrived",
-                answeredTo: "{words} \u00b7 to: {asked}" };
+                answeredTo: "{words} \u00b7 to: {asked}", alsoAsks: "{name} also asks",
+                takesBeside: "{takes} \u00b7 answered on its row in For You" };
             // As the agents daemon serves a want (modules/agents/src/wants.rs), for the
             // session Joel was asked by from the realm's map on 24 November.
             const asked = "2. The signing pause: yes, no or partly? The commits stay unsigned "
@@ -432,6 +433,23 @@ QtObject {
             Expect.same("words to take back from his field are never those of an answer "
                 + "given on a row beside the first", [backOf(pushed), backOf(deleted)],
                 ["", "delete"]);
+            // Its Talk drew the first's question alone, so a thing asked beside was said there
+            // only once he had answered it: each now stands under the first as a question of
+            // its own, saying where it's answered, since his Return there answers the first.
+            const shipAsk = { said: "Ship it?", whole: "\nShip it?\n\nTo the fleet.\n", since };
+            const unsaidAsk = { said: "  ", answers: pushAsk.answers };
+            const alsoOf = (record, asking) => Answers.alsoAsked({ want: record, asking },
+                "Skiff", words, dayOf);
+            const alsoLine = (what, takes, side) => ({ line: "Skiff also asks", answers: [what],
+                waiting: "", stands: "", by: "", takes, side });
+            Expect.same("each thing a session asks beside its first stands in its Talk as a "
+                + "question of its own: who asks, what it asks, whole where it says more, since "
+                + "when, and what it takes with where that's answered; one saying nothing of "
+                + "what it asks, a session asking nothing and one asking its first alone draw none",
+                [alsoOf(Object.assign({}, twoAsks, { also: [pushAsk, shipAsk, unsaidAsk] }), true),
+                    alsoOf(twoAsks, false), alsoOf({ said: "Delete the branch?" }, true)],
+                [[alsoLine("Push it?", "Push \u00b7 answered on its row in For You", ""),
+                    alsoLine("Ship it?\n\nTo the fleet.", "", "13:09")], [], []]);
             // Each press of a stale row is refused again: one is kept a session, the newest,
             // so a run of them never pushes out the answers that hold a second Return.
             const earlier = stamp => Object.assign({}, putTo,
