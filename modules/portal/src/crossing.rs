@@ -19,15 +19,16 @@
 //! time. The last joins them, writes the file, and says its
 //! SHA-256; the path is given only where that is the sum of what
 //! was sent, and the file is removed where it isn't. A piece is
-//! [`PIECE`] bytes of text since the runs are asked at the socket
-//! of the node this portal reads its cells from, his own machine's,
-//! which holds a command to no length: what bounds it is the longest
-//! one argument the far machine's kernel takes, 131,072 bytes.
+//! [`PIECE`] bytes of text and a run carries one: the far end's
+//! fence joins a run's whole command into one string and holds
+//! that to 126,976 bytes.
 //!
 //! One carrier does all of it ([`carried`]), so the day the node
 //! carries a run's input the pieces give way to one run and nothing
 //! else moves. It is asked once and never again by itself, and is
-//! given [`WHOLE`] for all of it. What the far end says is shown on
+//! given a time that follows the picture's size ([`given`]), since
+//! what bounds a crossing is how much his link carries in a second
+//! and not how many runs it is. What the far end says is shown on
 //! one line, with what the terminal keeps left out. Why a picture
 //! didn't cross is said in few words and names no machine, since
 //! the row it is said on leaves out a why it has no room for; what
@@ -39,24 +40,22 @@
 //! That machine needs `find`, `base64` and `sha256sum` on the path
 //! his login shell gives a run.
 
-use std::process::{Command, Output};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use terminal_kit::layout::one_line;
-
 use crate::clipboard::{Held, Read};
 use crate::reach::Reach;
-use crate::shell::{self, Unanswered};
 
+mod runs;
+mod scripts;
 mod sum;
 mod text;
 
-/// The node's own command, as Joel's machines have it on their path.
-const MYCELIUM: &str = "mycelium";
+pub use runs::{Runs, Unrun, ran};
+use scripts::{FIRST, LAST, PIECES, REMOVES};
 
 /// The folder on a session's machine that holds a folder for each
 /// session's pasted pictures, as the harness names it.
@@ -66,82 +65,27 @@ const TOP: &str = "/tmp/pi-pasted";
 const FOLDER: &str = "/tmp";
 
 /// How much base64 text one run carries as one argument: under the
-/// longest argument Linux takes (131,072 bytes) with room for the
-/// script it is handed beside, and a whole count of base64's fours.
+/// 126,976 bytes the far end's fence holds a run's whole command
+/// to, with room for the script and the values it is handed beside
+/// and for the fence's own words (9,839 bytes when it was read),
+/// and a whole count of base64's fours.
 const PIECE: usize = 96 * 1024;
 
 /// How many pieces are on their way at once.
 const AT_ONCE: usize = 8;
 
-/// How long a picture has to cross, all its runs together.
-const WHOLE: Duration = Duration::from_secs(15);
+/// How long the smallest picture has to cross, all its runs
+/// together: one of a single piece took three and a half seconds
+/// from his home on 2026-12-12.
+const LEAST: Duration = Duration::from_secs(10);
+
+/// How many pieces a crossing is given each further second for:
+/// half of the six a second his home's link carried that day, when
+/// 68 pieces, a picture of 5 MiB, took 14 seconds in all.
+const A_SECOND: usize = 3;
 
 /// How long the run that removes what a failed crossing left has.
 const CLEARS: Duration = Duration::from_secs(5);
-
-/// The most read of what one run says: a name, or a sum.
-const SAYS: usize = 64 * 1024;
-
-/// Makes the session's folder under the top one, each his account's
-/// alone, and a folder for the pieces, and says the name the picture
-/// goes by. `$1` is the top folder and `$2` the session's. What it
-/// makes it sets to his alone by name, since a folder made where
-/// its parent hands down rights of its own is made with those.
-const FIRST: &str = r#"set -eu
-umask 077
-for folder in "$1" "$1/$2"; do
-  if [ ! -L "$folder" ] && [ ! -e "$folder" ]; then
-    mkdir "$folder"
-    chmod 700 "$folder"
-  fi
-  if [ -L "$folder" ] || [ ! -d "$folder" ] || [ ! -O "$folder" ]; then
-    echo "$folder is a link, or isn't this account's" >&2
-    exit 77
-  fi
-  if [ -n "$(find "$folder" -prune \( -perm -020 -o -perm -002 \))" ]; then
-    echo "$folder can be written by others" >&2
-    exit 77
-  fi
-done
-id=$(cat /proc/sys/kernel/random/uuid 2>/dev/null || uuidgen)
-mkdir "$1/$2/.parts-$id"
-chmod 700 "$1/$2/.parts-$id"
-echo "$id"
-"#;
-
-/// Writes one piece, `$5`, as the file `$4` among the pieces of the
-/// picture `$3`, and never over one that is there.
-const PIECES: &str = r#"set -eu
-umask 077
-set -C
-printf %s "$5" > "$1/$2/.parts-$3/$4"
-"#;
-
-/// Joins the `$4` pieces of the picture `$3` in their order, writes
-/// what they spell as its file, never over one that is there, takes
-/// the pieces away, and says the file's sum. `$5` is how a file of
-/// its kind ends. The pieces are joined in a pipe and never in a
-/// file among them: a program of his account there can plant a
-/// link at any name in that folder, and an append follows one. A
-/// piece that can't be read is told by the sum, not by the loop.
-const LAST: &str = r#"set -eu
-umask 077
-set -C
-parts=$1/$2/.parts-$3
-file=$1/$2/pi-clipboard-$3.$5
-at=0
-while [ "$at" -lt "$4" ]; do
-  cat "$parts/$at"
-  at=$((at + 1))
-done | base64 -d > "$file"
-chmod 600 "$file"
-rm -r "$parts"
-sha256sum < "$file"
-"#;
-
-/// Removes the pieces of the picture `$3` and its file.
-const REMOVES: &str = r#"rm -rf "$1/$2/.parts-$3" "$1/$2/pi-clipboard-$3.$4"
-"#;
 
 /// How a why ends, after a `; `, so that none leaves him to guess
 /// what to press: the key that sends the picture once more, where
@@ -169,67 +113,6 @@ pub struct Ask {
     pub bytes: Vec<u8>,
 }
 
-/// Why a run gave nothing.
-#[derive(Debug, PartialEq, Eq)]
-pub enum Unrun {
-    /// It hadn't ended in the time it had.
-    Late,
-    /// It gave no word of its own to pass on, and why in this
-    /// program's, ended as a why is: the node's command couldn't be
-    /// run here, or its run ended badly and said nothing.
-    Here(String),
-    /// It ended badly, and what it said of why, on one line:
-    /// another's words, the node's or the far shell's.
-    Said(String),
-}
-
-/// What runs the node's command with the words after its name,
-/// given so long, and gives what it printed.
-pub type Runs = Box<dyn Fn(&[String], Duration) -> Result<String, Unrun> + Send + Sync>;
-
-/// Runs the node's own command.
-///
-/// # Errors
-///
-/// Why it printed nothing to read: it couldn't be run, hadn't ended
-/// `within` its time, or ended badly.
-pub fn ran(words: &[String], within: Duration) -> Result<String, Unrun> {
-    let mut node = Command::new(MYCELIUM);
-    node.args(words);
-    said(shell::bounded(node, within, SAYS))
-}
-
-/// What a run printed where it ended well, and why not otherwise:
-/// the first line it said of why, as the line may show it.
-fn said(ended: Result<Output, Unanswered>) -> Result<String, Unrun> {
-    let ended = match ended {
-        Ok(ended) => ended,
-        Err(Unanswered::Late) => return Err(Unrun::Late),
-        Err(Unanswered::Unrun(why)) => {
-            let why = format!("{MYCELIUM} couldn't be run: {why}; {UNMENDED}");
-            return Err(Unrun::Here(why));
-        }
-    };
-    if ended.status.success() {
-        return Ok(String::from_utf8_lossy(&ended.stdout).into_owned());
-    }
-    let erred = String::from_utf8_lossy(&ended.stderr);
-    let lines = erred.lines().map(|line| one_line(line).trim().to_owned());
-    let why = lines.into_iter().find(|line| !line.is_empty());
-    // A run that said nothing may have ended for a reason that is
-    // gone by the next, so the key is named rather than given up on.
-    Err(why.map_or_else(
-        || {
-            let code = ended.status.code();
-            Unrun::Here(code.map_or_else(
-                || format!("its run was ended by a signal; {AGAIN}"),
-                |code| format!("its run ended with {code} and said nothing of why; {AGAIN}"),
-            ))
-        },
-        Unrun::Said,
-    ))
-}
-
 /// Starts the thread that carries each picture sent it, in the
 /// order sent, by runs asked of the node a window's cells are read
 /// from, and says what each came to as a read of the clipboard for
@@ -239,12 +122,14 @@ pub fn sending(reach: Reach, runs: Runs, heard: impl Fn(Read) + Send + 'static) 
     let (said, all) = mpsc::channel::<Ask>();
     thread::spawn(move || {
         for ask in all {
+            let given = given(ask.bytes.len());
             let road = Road {
                 runs: &runs,
                 reach: &reach,
                 machine: &ask.machine,
                 top: TOP,
-                until: Instant::now() + WHOLE,
+                given,
+                until: Instant::now() + given,
             };
             let held = carried(&road, &ask.session, ask.ends, &ask.bytes).map(Held::Words);
             let address = ask.address;
@@ -254,13 +139,25 @@ pub fn sending(reach: Reach, runs: Runs, heard: impl Fn(Read) + Send + 'static) 
     said
 }
 
+/// How long a picture of so many bytes has to cross, all its runs
+/// together: [`LEAST`], and a second for each [`A_SECOND`] pieces
+/// it goes as, so one his whole screen makes is given its time and
+/// a small one that isn't taken is given up on as soon as before.
+fn given(bytes: usize) -> Duration {
+    let pieces = bytes.div_ceil(PIECE / 4 * 3);
+    let more = u64::try_from(pieces.div_ceil(A_SECOND)).unwrap_or(u64::MAX);
+    LEAST.saturating_add(Duration::from_secs(more))
+}
+
 /// The road one picture takes: who runs each step, on which machine
-/// of which node, under which folder there, and by when.
+/// of which node, under which folder there, how long it was given
+/// and so by when.
 struct Road<'a> {
     runs: &'a Runs,
     reach: &'a Reach,
     machine: &'a str,
     top: &'a str,
+    given: Duration,
     until: Instant,
 }
 
@@ -333,10 +230,11 @@ impl Road<'_> {
     }
 }
 
-/// Why a picture isn't on its cell's machine, for the line.
-fn unsent(why: Unrun) -> String {
+/// Why a picture isn't on its cell's machine, for the line, `given`
+/// being how long it had to cross.
+fn unsent(why: Unrun, given: Duration) -> String {
     match why {
-        Unrun::Late => format!("the picture wasn't taken in {} s; {AGAIN}", WHOLE.as_secs()),
+        Unrun::Late => format!("the picture wasn't taken in {} s; {AGAIN}", given.as_secs()),
         Unrun::Here(why) => why,
         // Another's words are quoted, so a call they name isn't
         // read as one of this program's; and a machine that said
@@ -372,7 +270,7 @@ fn carried(road: &Road, session: &str, ends: &str, bytes: &[u8]) -> Result<Strin
         return Err(format!("{why}; {UNMENDED}"));
     }
     let named = road.run(FIRST, &[road.top, session]);
-    let named = named.map_err(unsent)?;
+    let named = named.map_err(|why| unsent(why, road.given))?;
     let id = named.trim();
     if !minted(id) {
         let why = "its machine named the picture by no uuid";
@@ -384,7 +282,7 @@ fn carried(road: &Road, session: &str, ends: &str, bytes: &[u8]) -> Result<Strin
         Ok(false) => Err(format!("{LEFT}; {AGAIN}")),
         Err(why) => {
             road.cleared(session, id, ends);
-            Err(unsent(why))
+            Err(unsent(why, road.given))
         }
     }
 }
@@ -394,12 +292,15 @@ mod tests {
     use std::fs;
     use std::os::unix::fs::{PermissionsExt, symlink};
     use std::path::Path;
+    use std::process::Command;
     use std::sync::Arc;
 
     use test_pace::Timed;
 
+    use super::runs::{SAYS, said};
     use super::*;
     use crate::node::Node;
+    use crate::shell;
     use crate::wrote::Folder;
 
     /// Each run's words, as the node's command would be handed them.
@@ -439,6 +340,7 @@ mod tests {
             reach,
             machine: "kestrel",
             top: top.to_str().expect("a path in words"),
+            given: within,
             until: Instant::now() + within,
         }
     }
@@ -697,13 +599,14 @@ mod tests {
         // Every run sleeps in the script's place.
         let runs = here(&asked, |run| run[2] = "sleep 30".to_owned());
         let node = unnamed();
-        let road = road(&runs, &node, &top, Duration::from_millis(300));
+        let road = road(&runs, &node, &top, Duration::from_secs(1));
         // Each run has what is left of the road's time, which a
-        // run given a whole crossing's would outlast.
-        let started = Timed::start().short_of(WHOLE);
+        // run given the least a crossing is would outlast; and the
+        // time said is the road's own.
+        let started = Timed::start().short_of(LEAST);
         assert_eq!(
             carried(&road, "s1", "png", &picture(100)),
-            Err("the picture wasn't taken in 15 s; Ctrl+V sends it again".to_owned())
+            Err("the picture wasn't taken in 1 s; Ctrl+V sends it again".to_owned())
         );
         let soon = Duration::from_secs(5);
         assert!(
@@ -715,6 +618,66 @@ mod tests {
             asked.lock().expect("the words").len(),
             1,
             "it was asked again"
+        );
+    }
+
+    #[test]
+    fn a_picture_is_given_longer_to_cross_the_more_pieces_it_goes_as() {
+        let secs = |bytes: usize| given(bytes).as_secs();
+        let piece = PIECE / 4 * 3;
+        // Nothing, one byte and three whole pieces: the least, and
+        // one second more.
+        assert_eq!(
+            (secs(0), secs(1), secs(piece * 3)),
+            (10, 11, 11),
+            "a small one"
+        );
+        assert_eq!(secs(piece * 3 + 1), 12, "a byte into a fourth piece");
+        // The 4,999,717 bytes that took 14.18 s from his home, and
+        // the most a clipboard is read to: under two minutes, so
+        // his keys are his own again in a time he can wait out.
+        assert_eq!(secs(4_999_717), 33, "one his whole screen makes");
+        assert_eq!(secs(crate::clipboard::MOST), 86, "the most that is read");
+        // The time is the road's from its first run on.
+        let late = unsent(Unrun::Late, given(4_999_717));
+        let said = "the picture wasn't taken in 33 s; Ctrl+V sends it again";
+        assert_eq!(late, said, "what a late one says");
+    }
+
+    #[test]
+    fn a_picture_sent_has_the_time_its_size_is_given_from_its_first_run() {
+        // A far end that is never there: each run is late, and
+        // how long it was given is kept.
+        let had = Arc::new(Mutex::new(Vec::new()));
+        let kept = Arc::clone(&had);
+        let runs: Runs = Box::new(move |_, within| {
+            kept.lock().expect("the times").push(within);
+            Err(Unrun::Late)
+        });
+        let (says, said) = mpsc::channel();
+        let heard = move |read| says.send(read).expect("a reader");
+        let sends = sending(unnamed(), runs, heard);
+        let ask = Ask {
+            address: "GATE01".to_owned(),
+            session: "s1".to_owned(),
+            machine: "kestrel".to_owned(),
+            ends: "png",
+            bytes: vec![0; 4_999_717],
+        };
+        sends.send(ask).expect("the thread");
+        let late = "the picture wasn't taken in 33 s; Ctrl+V sends it again";
+        let read = Read {
+            address: "GATE01".to_owned(),
+            held: Err(late.to_owned()),
+        };
+        assert_eq!(said.recv_timeout(SOON), Ok(read), "what it came to");
+        // Well past the least a crossing is given, however long
+        // a busy host took to start the thread.
+        let had = had.lock().expect("the times");
+        let (least, most) = (Duration::from_secs(20), Duration::from_secs(33));
+        assert!(
+            matches!(had[..], [first] if first > least && first <= most),
+            "its runs were given {had:?}"
         );
     }
 
@@ -751,38 +714,5 @@ mod tests {
             Err(named.to_owned())
         );
         assert_eq!(asked.lock().expect("the words").len(), 1, "the runs made");
-    }
-
-    #[test]
-    fn a_run_that_ends_badly_says_its_first_line_of_why_on_one_line() {
-        let run = |script: &str, within: Duration| {
-            let mut shell = Command::new("sh");
-            shell.args(["-c", script]);
-            said(shell::bounded(shell, within, SAYS))
-        };
-        assert_eq!(run("echo one; echo two", SOON), Ok("one\ntwo\n".to_owned()));
-        let why = run(
-            "echo; printf 'no \\033[31mroom\\tleft\\nmore\\n' >&2; exit 3",
-            SOON,
-        );
-        assert_eq!(why, Err(Unrun::Said("no [31mroom left".to_owned())));
-        // One that said nothing is worded here, and names the key.
-        let silent = "its run ended with 3 and said nothing of why; Ctrl+V sends it again";
-        assert_eq!(run("exit 3", SOON), Err(Unrun::Here(silent.to_owned())));
-        let signalled = "its run was ended by a signal; Ctrl+V sends it again";
-        assert_eq!(
-            run("kill -9 $$", SOON),
-            Err(Unrun::Here(signalled.to_owned()))
-        );
-        let late = run("sleep 30", Duration::from_millis(100));
-        assert_eq!(late, Err(Unrun::Late));
-        let mut none = Command::new("/nowhere/mycelium");
-        none.arg("run");
-        let unrun = said(shell::bounded(none, SOON, SAYS)).expect_err("it ran");
-        assert!(
-            matches!(&unrun, Unrun::Here(why) if why.starts_with("mycelium couldn't be run: ")
-                && why.ends_with("; nothing you do here mends it")),
-            "{unrun:?}"
-        );
     }
 }
