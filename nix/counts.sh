@@ -304,6 +304,9 @@ FNR == 1 {
 }
 {
   lines = FNR
+  if (lengths) {
+    next
+  }
   if (FNR <= 40 && opens_sentence($0, "Long because")) {
     said = 1
   }
@@ -315,9 +318,14 @@ END {
   ended()
 }
 AWK
+# Asked which long files grew, only the lengths are read: reading each
+# line for what it says of length or of a linter took the gate about
+# seven seconds of this tree, on each tip a train is made of.
+lengths=0
+if [[ ${naming} == grown ]]; then lengths=1; fi
 measured=""
 if ((${#code[@]} > 0)); then
-  measured="$(awk "${characters}
+  measured="$(awk -v lengths="${lengths}" "${characters}
 ${measure}" "${code[@]}")"
 fi
 if [[ ${naming} == lines ]]; then
