@@ -32,7 +32,7 @@ scene machine '{"id":2,"records":[]}' '{"id":2,"state":"broken","reason":"its da
 scene message '{"id":2,"records":[]}' \
   '{"id":2,"state":"broken","reason":"its daemon did not answer"}'
 scene tie '{"id":2,"error":{"code":"unknown","message":"no such kind"}}'
-scene murmur 'die websocat: Connection refused (os error 111)'
+scene woven 'die websocat: Connection refused (os error 111)'
 
 cat >"${work}/bin/websocat" <<EOF
 #!${BASH}
@@ -40,7 +40,7 @@ cat >"${work}/bin/websocat" <<EOF
 # answered, and a watch is sent its kind's scene.
 asked=\$(cat)
 kind=\$(printf '%s\n' "\${asked}" | jq --raw-output 'select(.ask == "watch") | .kind')
-printf '%s\n' '{"id":1,"kinds":["tie","murmur","network","cell","machine","message"]}'
+printf '%s\n' '{"id":1,"kinds":["tie","woven","network","cell","machine","message"]}'
 [[ -n \${kind} ]] || exit 0
 while IFS= read -r line; do
   case \${line} in
@@ -77,7 +77,7 @@ holds "didn't say why records then broken went unanswered" \
 holds "didn't say a refusal by its message" \
   '.kinds.tie == null and .why.tie == "error: no such kind"'
 holds "didn't say why a watch's connection failed" \
-  '.kinds.murmur == null and .why.murmur == "connection: websocat: Connection refused (os error 111)"'
+  '.kinds.woven == null and .why.woven == "connection: websocat: Connection refused (os error 111)"'
 
 # Each feed the door can't admit is refused, its refusal written as a
 # failed sample the hour reads.
