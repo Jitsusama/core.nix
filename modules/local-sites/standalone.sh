@@ -4,6 +4,10 @@
 # beside it as kit/ and web/, everything the page loads within the folder,
 # and the strip left out, since the home it leads to isn't in the folder,
 # as is the way home a redrawn page draws on its mark's line in its place.
+# A page that still links to the sites' home after that, under any name,
+# fails the build too: what leads home leads out of the folder. A link to
+# another of the sites stays, and leads where the host serving the folder
+# says.
 #
 # The folder's pages, styles and modules, the kit's and web kit's whole
 # copies among them, are read for the addresses written into them, and each
@@ -99,6 +103,9 @@ if ((${#strips[@]} == 0)); then
   done
   still="the strip is still here, so its markers no longer read as site.sh writes them"
   home_still="the way home is still here, so it no longer reads as a redrawn page writes it"
+  home_left="a link to the sites' home is still here, which leads out of the folder"
+  # A link one folder up and no further, quoted either way or not at all.
+  to_home="href[[:space:]]*=[[:space:]]*[\"']?\.\./[\"'[:space:]>]"
   for file in "${out}"/*.html; do
     [[ -f ${file} ]] || continue
     if grep -qF 'sites-strip' "${file}"; then
@@ -106,6 +113,8 @@ if ((${#strips[@]} == 0)); then
     fi
     if grep -qF 'way-home' "${file}"; then
       strips+=("${file#"${out}/"}: ${home_still}")
+    elif grep -qiE "${to_home}" "${file}"; then
+      strips+=("${file#"${out}/"}: ${home_left}")
     fi
   done
 fi
