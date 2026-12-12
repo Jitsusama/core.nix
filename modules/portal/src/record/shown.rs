@@ -60,6 +60,10 @@
 //! a screen as it is drawn, and found a talk half drawn again, with
 //! his rows not there yet and the talk before them where its end
 //! will be. A screen that knows no such update draws it as it comes.
+//! The window's own holds one no longer than 150 ms from where it
+//! begins and no more than 2 MiB of it, and draws the rest as it
+//! comes: a page longer than that, or slower to cross, is seen half
+//! drawn from there on.
 //!
 //! Long because how each kind of line is drawn is tested here
 //! beside it, a row's bytes being all a case can hold it to.
