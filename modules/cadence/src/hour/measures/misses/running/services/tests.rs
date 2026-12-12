@@ -11,6 +11,8 @@ const STARTS: &str = "/nix/store/33333333333333333333333333333333-starts-its-lin
 /// A build a node took, and the one a lock bump past the take names.
 const TOOK: &str = "/nix/store/66666666666666666666666666666666-mycelium-0.1.0";
 const BUMPED: &str = "/nix/store/77777777777777777777777777777777-mycelium-0.1.0";
+/// A key a unit gives its starter, as nix writes one it trusts.
+const KEY: &str = "cache-1:key=";
 
 #[test]
 fn each_scope_reads_its_own_state_folder() {
@@ -263,11 +265,11 @@ fn a_node_running_the_build_its_link_names_reads_as_taken() {
     // names. That's a take, not a stale unit, and not the bump running.
     // A third node's link names TOOK too, but its program there leads on to
     // NODE, which the starter runs in its place, so a node running NODE is
-    // that take.
+    // that take. Each unit gives its starter a key, as one that takes does.
     let starter = |pid: u32, unit: &str, folder: &str| {
         format!(
             "Id={unit}\nMainPID={pid}\nExecStart={{ path={STARTS}/bin/starts-its-link ; \
-             argv[]={STARTS}/bin/starts-its-link {folder} {BUMPED} '' -- node ; \
+             argv[]={STARTS}/bin/starts-its-link {folder} {BUMPED} {KEY} -- node ; \
              ignore_errors=no }}\nFragmentPath=/u/{unit}"
         )
     };
@@ -286,7 +288,8 @@ fn a_node_running_the_build_its_link_names_reads_as_taken() {
         };
         path.starts_with("/u/mycelium").then(|| {
             format!(
-                "[Service]\nExecStart={STARTS}/bin/starts-its-link {folder} {BUMPED} '' -- node\n"
+                "[Service]\nExecStart={STARTS}/bin/starts-its-link {folder} {BUMPED} {KEY} \
+                 -- node\n"
             )
         })
     };
@@ -341,6 +344,69 @@ fn a_node_running_the_build_its_link_names_reads_as_taken() {
             "%S/mycelium-leads".to_owned()
         ],
         "the link was read of another folder than the starter's, or of a unit with no starter"
+    );
+}
+
+#[test]
+fn a_node_given_no_key_running_its_links_build_isnt_a_take() {
+    // To go back from a take a unit gives its starter no key, which then
+    // starts the unit's own build whatever its link names. A node still
+    // running the link's build is one a restart mends, so it runs another
+    // build and its link is never asked. The first unit's file gives no
+    // key, whatever a drop-in has systemd show; the next two have no file
+    // and give none, as `''` and as systemd shows an empty word, nothing
+    // between two spaces; the last gives a key, and is a take.
+    let shows = |unit: &str, keys: &str| {
+        format!(
+            "Id={unit}\nMainPID=41\nExecStart={{ path={STARTS}/bin/starts-its-link ; \
+             argv[]={STARTS}/bin/starts-its-link %S/mycelium-{unit} {BUMPED} {keys} -- node ; \
+             ignore_errors=no }}\nFragmentPath=/u/{unit}"
+        )
+    };
+    let blocks = [
+        shows("mycelium.service", KEY),
+        shows("mycelium-quoted.service", "''"),
+        shows("mycelium-shown.service", ""),
+        shows("mycelium-keyed.service", KEY),
+    ]
+    .join("\n\n");
+    let fragment = |path: &str| {
+        (path == "/u/mycelium.service").then(|| {
+            format!(
+                "[Service]\nExecStart={STARTS}/bin/starts-its-link \
+                 %S/mycelium-mycelium.service {BUMPED} '' -- node\n"
+            )
+        })
+    };
+    let closure = |root: &str| Some(BTreeSet::from([root.to_owned()]));
+    let asked = std::cell::RefCell::new(Vec::new());
+    let link = |state: &str| {
+        asked.borrow_mut().push(state.to_owned());
+        Some(Take {
+            build: TOOK.to_owned(),
+            runs: TOOK.to_owned(),
+        })
+    };
+    let read = judged(&blocks, fragment, |_| owned(&[TOOK]), closure, link);
+    assert_eq!(
+        read,
+        vec![
+            service("mycelium.service", Runs::Another),
+            service("mycelium-quoted.service", Runs::Another),
+            service("mycelium-shown.service", Runs::Another),
+            Service {
+                unit: "mycelium-keyed.service".to_owned(),
+                runs: Runs::Taken,
+                taken: Some(TOOK.to_owned()),
+            },
+        ],
+        "a node given no key that still runs its link's build was read as a take, which \
+         a restart ends, or one given a key wasn't"
+    );
+    assert_eq!(
+        *asked.borrow(),
+        vec!["%S/mycelium-mycelium-keyed.service".to_owned()],
+        "the link of a starter given no key was read, or a keyed one's wasn't"
     );
 }
 
@@ -509,10 +575,12 @@ fn a_take_is_read_from_the_state_folder_its_unit_gives_as_a_store_root_alone() {
 fn a_starters_folder_reads_the_same_from_its_unit_file_as_from_systemd() {
     let exec = format!(
         "{{ path={STARTS}/bin/starts-its-link ; argv[]={STARTS}/bin/starts-its-link \
-         %S/mycelium {BUMPED} '' -- node ; ignore_errors=no ; start_time=[n/a] }}"
+         %S/mycelium {BUMPED} {KEY} -- node ; ignore_errors=no ; start_time=[n/a] }}"
     );
-    let file =
-        format!("[Service]\nExecStart=\"{STARTS}/bin/starts-its-link\" \"%S/mycelium\" {BUMPED}\n");
+    let file = format!(
+        "[Service]\nExecStart=\"{STARTS}/bin/starts-its-link\" \"%S/mycelium\" {BUMPED} \
+         '{KEY} cache-2:key=' -- node\n"
+    );
     assert_eq!(
         named_state(&exec),
         Some("%S/mycelium".to_owned()),
@@ -523,6 +591,26 @@ fn a_starters_folder_reads_the_same_from_its_unit_file_as_from_systemd() {
         named_state(&exec),
         "a quoted unit file and systemd's words gave the starter different folders"
     );
+    // One given no key goes by no link, so it is given no folder to read
+    // one in: `''` in a unit file, nothing between two spaces as systemd
+    // shows it, and no keys at all, which the starter refuses.
+    for keys in ["'' -- node", " -- node", ""] {
+        assert_eq!(
+            fragment_state(&format!(
+                "[Service]\nExecStart={STARTS}/bin/starts-its-link %S/mycelium {BUMPED} {keys}\n"
+            )),
+            None,
+            "a unit file's starter given `{keys}` for its keys was given a folder"
+        );
+        assert_eq!(
+            named_state(&format!(
+                "{{ path={STARTS}/bin/starts-its-link ; argv[]={STARTS}/bin/starts-its-link \
+                 %S/mycelium {BUMPED} {keys} ; ignore_errors=no }}"
+            )),
+            None,
+            "systemd's words for a starter given `{keys}` for its keys gave it a folder"
+        );
+    }
     assert_eq!(
         named_state(&format!(
             "{{ path={NODE}/bin/mycelium ; argv[]={NODE}/bin/mycelium %S/mycelium ; x=y }}"
