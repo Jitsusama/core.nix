@@ -6,12 +6,15 @@
 //! own: its page cache and its table of linked files stay out of the
 //! guard's memory and out of everyone else's cache.
 
+use crate::band::Band;
 use crate::commands::{self, Job, Ran};
 use crate::garbage;
+use crate::journal::{DEDUPE, Line};
+use crate::pass::Outcome;
 use regex_lite::Regex;
 use serde::{Deserialize, Serialize};
 use std::ffi::OsString;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
@@ -28,8 +31,23 @@ pub struct Deduped {
 const BACKED_OFF: f64 = 30.0 * 86400.0;
 
 /// How long a run may take. One on a store never optimised reads all of
-/// it, at idle priority behind whatever else runs.
-const TIMEOUT: Duration = Duration::from_hours(12);
+/// it, at idle priority behind whatever else runs. A guard starting
+/// takes a linking its journal never ends as having gone this long.
+pub const TIMEOUT: Duration = Duration::from_hours(12);
+
+/// The journal's line of a linking of the `store`'s files, as it
+/// begins or as it ends with `outcome`, `size` freed.
+#[must_use]
+pub fn line(at: f64, band: Band, store: PathBuf, size: u64, outcome: Outcome) -> Line {
+    Line::Action {
+        at,
+        band,
+        path: store,
+        kind: DEDUPE.to_owned(),
+        size,
+        outcome,
+    }
+}
 
 /// How long a stopped run has to unwind before it's killed.
 const STOP_GRACE: Duration = Duration::from_secs(30);

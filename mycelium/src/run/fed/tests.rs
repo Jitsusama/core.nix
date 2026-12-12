@@ -120,6 +120,30 @@ async fn a_command_that_reads_none_of_its_input_ends_as_it_would_have() {
     assert_eq!(ended, Ran::Exited(3), "and its own end");
 }
 
+// A link the other machine dialled answers a fed run in a few words
+// of its own, knowing neither machine's name as its asker would say
+// it; the node says them to the asker naming both, and what works.
+// Any other refusal of a link's is the asker's as it came.
+#[test]
+fn a_fed_run_for_a_machine_that_dialled_in_is_refused_naming_both_machines() {
+    assert_eq!(
+        afar(DIALLED_IN.to_owned(), ("kestrel", "skiff")),
+        "kestrel is reached from skiff only by a link kestrel dialled, and such a link carries \
+         no run's input yet, so nothing was started and none of its input was sent: no call \
+         of mycelium's feeds a run there yet: a session that meets this tells its \
+         orchestrator, as a finding",
+        "the words of a link the other machine dialled"
+    );
+    assert_eq!(
+        afar(
+            "kestrel refused the run: no".to_owned(),
+            ("kestrel", "skiff")
+        ),
+        "kestrel refused the run: no",
+        "any other refusal is said as it came"
+    );
+}
+
 // A word of the feed this build doesn't know would change what the
 // run is, so it is refused rather than read past: the ask fails to be
 // read and nothing starts.

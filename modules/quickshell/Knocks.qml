@@ -13,7 +13,9 @@ pragma Singleton
 // and his keys an hour still. Held notices alone held it while it lived
 // in Notices.qml, where nothing of the sessions was at hand, and it
 // sounded at his desk with him away (Knock.js). One held is said in the
-// journal with why, once for a burst as a knock is.
+// journal with why, once for a burst as a knock is, and spends no
+// sound's burst. The notices daemon says no chime for one it holds by
+// held notices, so that line is said only of an urgent message.
 import qs
 import Quickshell
 import QtQuick
@@ -23,8 +25,9 @@ import "SessionLines.js" as SessionLines
 Singleton {
     id: root
 
-    // When one last knocked or was held, in milliseconds since 1970.
-    property real last: 0
+    // When the last burst of each kind began (Knock.js's kind), in
+    // milliseconds since 1970: none of a kind that never was.
+    property var last: ({})
 
     // The want bell's word for `sound` now. Asked only as a knock is due
     // (chime), so a shell that shows notices alone reads nothing of the
@@ -36,10 +39,14 @@ Singleton {
 
     function chime(chimes, alarms) {
         const sound = Options.sounds.addressed ?? "";
-        if (!Knock.due({ chimes: chimes, alarms: alarms, sound: sound }, Date.now(), root.last))
+        if (!Knock.due({ chimes: chimes, alarms: alarms, sound: sound }))
             return;
-        root.last = Date.now();
         const became = Knock.knock(alarms, held(sound));
+        const kind = Knock.kind(alarms, became);
+        const now = Date.now();
+        if (!Knock.begins(now, root.last[kind]))
+            return;
+        root.last = Object.assign({}, root.last, { [kind]: now });
         const played = 'exec "$2" --volume=0.4 "$3"';
         if (became === "knocked")
             Niri.spawn(["sh", "-c", alarms ? played : `"$1" || ${played}`, "chime",

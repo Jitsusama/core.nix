@@ -571,7 +571,7 @@ fn check_copies(
     let name = found.path.to_string_lossy().into_owned();
     let header = header(&found.path);
     let brought = found.brought.as_deref();
-    let held = held_parent(history, header.as_ref()).is_some();
+    let held = counted_under(history, found, header.as_ref()).is_some();
     if let Some(header) = header
         .as_ref()
         .filter(|header| crate::logs::copies::carried(header, brought, held))
@@ -630,6 +630,32 @@ fn held_parent(history: &History, header: Option<&serde_json::Value>) -> Option<
         .filter(|id| history.holds_turns(id, until) || crate::aged::went(history, id))
 }
 
+/// What says the turns a log copied are counted already, if anything
+/// does: the parent the history holds, or a snapshot taken here.
+fn counted_under(
+    history: &History,
+    found: &Found,
+    header: Option<&serde_json::Value>,
+) -> Option<String> {
+    held_parent(history, header).or_else(|| snapshot_here(history, found, header?))
+}
+
+/// The snapshot a header names as its parent, when it was taken for the
+/// fork on this machine: in a folder this machine has, for a log of this
+/// machine's own, or for a brought log of a session this machine has its
+/// own log of. A brought log of a session only elsewhere names a
+/// snapshot this machine never took, whatever folders this one has.
+fn snapshot_here(history: &History, found: &Found, header: &serde_json::Value) -> Option<String> {
+    let text = |key: &str| header.get(key).and_then(serde_json::Value::as_str);
+    let ours = found.brought.is_none()
+        || history
+            .this_machines_start(text("id").unwrap_or(""))
+            .is_some();
+    (ours && crate::logs::copies::taken_here(header))
+        .then(|| text("parentSession").map(str::to_owned))
+        .flatten()
+}
+
 fn scan_slice(
     history: &History,
     found: &Found,
@@ -680,11 +706,8 @@ fn scan_slice(
     carry.kind.clone_from(&found.kind);
     carry.machine.clone_from(&found.machine);
     // Only a read from its start meets the header.
-    carry.held_parent = if offset == 0 {
-        held_parent(history, header(path).as_ref())
-    } else {
-        None
-    };
+    let first = (offset == 0).then(|| header(path)).flatten();
+    carry.counted_under = counted_under(history, found, first.as_ref());
     carry.brought = found
         .brought
         .as_ref()
@@ -750,16 +773,16 @@ mod tests {
     use super::*;
     use std::io::Write;
 
-    fn turns(history: &History) -> i64 {
+    pub(super) fn turns(history: &History) -> i64 {
         history
             .db
             .query_row("SELECT COUNT(*) FROM turns", [], |row| row.get(0))
             .unwrap()
     }
 
-    const HEADER: &str =
+    pub(super) const HEADER: &str =
         r#"{"type":"session","id":"s1","timestamp":"2026-10-14T10:00:00Z","cwd":"/x"}"#;
-    const TURN: &str = concat!(
+    pub(super) const TURN: &str = concat!(
         r#"{"type":"message","timestamp":"2026-10-14T10:01:00Z","#,
         r#""message":{"role":"assistant","model":"m","#,
         r#""usage":{"input":1,"output":1,"cacheRead":0,"cacheWrite":0,"cost":{"total":0.5}}}}"#
@@ -979,7 +1002,7 @@ mod tests {
 
     /// A fork, s2, of s1 at 10:30, holding s1's turn at 10:01, its own at
     /// 10:31 and whatever `own` adds, written beside and moved over.
-    fn write_fork(project: &Path, parent: &str, own: &[String]) {
+    pub(super) fn write_fork(project: &Path, parent: &str, own: &[String]) {
         let header = serde_json::json!({
             "type": "session", "id": "s2", "timestamp": "2026-10-14T10:30:00Z",
             "cwd": "/y", "parentSession": parent,
@@ -1055,7 +1078,7 @@ mod tests {
         machine_logs(&dir.join("teal"), &[], Some(&teal)).collect()
     }
 
-    fn hours(history: &History) -> f64 {
+    pub(super) fn hours(history: &History) -> f64 {
         history
             .db
             .query_row("SELECT SUM(cost) FROM turn_hours", [], |row| row.get(0))
@@ -1568,7 +1591,7 @@ mod tests {
         );
     }
 
-    fn own(dir: &Path) -> Vec<Found> {
+    pub(super) fn own(dir: &Path) -> Vec<Found> {
         logs(dir)
             .into_iter()
             .map(|path| Found {
@@ -2334,3 +2357,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "ingest_snapshot_tests.rs"]
+mod snapshot_tests;

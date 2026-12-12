@@ -29,6 +29,11 @@ folder for each thing asked.
 - `ends.rs`: the end of a session held here that the other machine
   asks. How one is refused an end weighed as a worker, and the
   handing of it to this machine's node.
+- `feeding.rs`: a fed run's input over a link. What an asking end
+  holds of a run it feeds and says a piece of only against the other
+  end's word that it takes one, what the end asked hands its node of
+  each piece without waiting on it, and how a piece out of turn stops
+  its run.
 - `lends.rs`: a lend one machine asks of another. What this end
   lends and through whom, what it was handed to lend from, the
   answering of a lend asked of this machine, and why an end is asked

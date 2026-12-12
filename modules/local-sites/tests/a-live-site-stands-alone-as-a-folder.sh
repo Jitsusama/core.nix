@@ -3,7 +3,13 @@
 # root, whole, reading the theme and the kit from its own web/ and kit/,
 # with no strip, and a redrawn page, laid out as it ships, with no way home
 # on its mark's line, which leads out of the folder as the strip does:
-# neither page holds a link to the sites' home, under any name. A
+# neither page holds a link to the sites' home, under any name. A site with
+# a link whose address comes to the folder above, or to its index.html, is
+# refused however that address is written of dots, slashes, a query or a
+# fragment: with or without its last slash, through ./ or another folder, a
+# slash doubled, its dots as %2e, a backslash for a slash, quoted either
+# way or not at all, in any case, on an <a> or an <area>, its value on the
+# line after its name, broken over two or spaced. A
 # site that still loads something from outside the folder
 # fails its build, saying which file and which address, and leaves no folder
 # behind: a page's link, image, object, poster, background or xlink:href, in
@@ -148,6 +154,35 @@ refuses way-home-renamed index.html \
 refuses way-home-unquoted index.html \
   's|<span class="out">|<span class="out"><a href = ../ >Your Sites</a>|' \
   "index.html: a link to the sites' home is still here"
+# Each way a link home may be written, by the name its folder is refused
+# under: the link as it stands in the page, where the mark's line opens.
+home_left="index.html: a link to the sites' home is still here"
+while IFS='|' read -r name link; do
+  refuses "home-${name}" index.html "s|<span class=\"out\">|<span class=\"out\">${link}|" \
+    "${home_left}"
+done <<'LINKS'
+no-slash|<a href="..">Your Sites</a>
+no-slash-unquoted|<a href=..>Your Sites</a>
+its-index|<a href="../index.html">Your Sites</a>
+a-fragment|<a href="../#top">Your Sites</a>
+a-query|<a href="../?from=system">Your Sites</a>
+a-query-no-slash|<a href="..?from=system">Your Sites</a>
+through-here|<a href="./../">Your Sites</a>
+through-a-site|<a href="../code/../">Your Sites</a>
+doubled-slash|<a href="..//">Your Sites</a>
+single-quoted|<a href='../'>Your Sites</a>
+upper-case|<A CLASS="home" HREF="../">Your Sites</A>
+encoded-dots|<a href="%2e%2E/">Your Sites</a>
+a-backslash|<a href="..\\">Your Sites</a>
+an-area|<map name="ways"><area alt="Your Sites" href="../"></map>
+next-line|<a href=\n"../">Your Sites</a>
+tag-over-lines|<a\n  class="home"\n  href=".."\n>Your Sites</a>
+value-over-lines|<a href="..\n/">Your Sites</a>
+spaced-value|<a href=" ../ ">Your Sites</a>
+LINKS
+# The refusal names the address as it is written, so the link can be found.
+[[ $(<"${work}/home-a-fragment-said") == *"${home_left}, which leads out of the folder: ../#top"* ]] ||
+  fail "a link home wasn't named as it is written: $(<"${work}/home-a-fragment-said")"
 refuses past-a-quote index.html \
   's|</head>|<link title="a > b" rel="stylesheet" href="../past.css"></head>|' \
   "index.html: ../past.css, outside the folder"
@@ -247,9 +282,14 @@ grep -qF 'no index.html' "${work}/no-index-said" ||
   fail "a site with no index.html didn't say so: $(<"${work}/no-index-said")"
 [[ ! -e ${work}/no-index-out ]] || fail "a site with no index.html left its folder behind"
 
-# A link to another site, and what only reads like a load, stay.
+# A link to another site, and what only reads like a load, stay: so do a
+# link whose query alone names the folder above, one to the folder itself or
+# a place on its page, one further up than the sites' home, one to a program
+# and words that only read like a link home.
 linked='<a href="../code/">Code</a><link rel="alternate" href="./">'
 linked+='<link rel="stylesheet" href="./site.css?v=1"><p data-src="../said.png">said</p>'
+linked+='<a href="../code/?back=../">Back</a><a href="./">Here</a><a href="#main">Main</a>'
+linked+='<a href="../../">Up</a><a href="mycelium:machine/..">Row</a><p data-href="../">said</p>'
 linked+='<script type="module">const at = new URL("../up/", location.href);'
 linked+="void fetch(\`./\${at.hash}.json\`);</script>"
 changed linking index.html "s|</body>|${linked}</body>|"
@@ -267,4 +307,6 @@ grep -qF '.kept {}' "${work}/linking-out/site.css" ||
   fail "a stylesheet naming the strip's marker lost the rules after it"
 grep -qF '<a href="../code/">Code</a>' "${work}/linking-out/index.html" ||
   fail "the link to another site didn't stay as it was"
+grep -qF '<a href="../code/?back=../">Back</a>' "${work}/linking-out/index.html" ||
+  fail "a link whose query names the folder above didn't stay as it was"
 echo "the site stands alone as a folder"

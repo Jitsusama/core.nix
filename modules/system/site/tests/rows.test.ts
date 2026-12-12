@@ -229,7 +229,7 @@ it("names those stopped on purpose in one sentence, nine by name and the rest co
       systemTold([
         machineTold("kite", { reached: false, stopped: true }),
         ...Array.from({ length: count - 1 }, (_, at) =>
-          cloudTold(`00000${at}`, { reached: false, stopped: true }),
+          cloudTold(String(at).padStart(6, "0"), { reached: false, stopped: true }),
         ),
       ]),
     ).stopped;

@@ -20,11 +20,13 @@
 //! So Nix is asked which derivations this build built, and it is held
 //! to those the run compared for its checks (`compared`). A build
 //! once more that failed is told by how it ended alone, and where it
-//! read the tree as it stands, no test its log names is excused.
+//! read the tree as it stands, no test its log names is excused. One
+//! that never began (`nix.rs`) leaves a run that had failed failed.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::compared::{self, Compared, ONCE_MORE, Outcome, again_said};
+use super::nix::Unbuilt;
 use super::{NO_FILE, from_the_flake, is_a_file, named};
 
 /// What Nix said it couldn't obtain of the derivations a build handed
@@ -221,6 +223,24 @@ impl<'a> Failed<'a> {
 }
 
 impl Again<'_> {
+    /// How the run ended where this build never began (`nix.rs`), or
+    /// `unbuilt` back where that isn't known. A build before it that
+    /// failed a check of its own has failed the run, and asking again
+    /// mends none of that; one that only lost files failed nothing, so
+    /// the run is asked again. Which line of Nix's keeps the run failed
+    /// is said here.
+    pub fn unbegun(&self, unbuilt: Unbuilt) -> Result<Outcome, Unbuilt> {
+        let (false, Unbuilt::Unbegun { .. }) = (self.alone, &unbuilt) else {
+            return Err(unbuilt);
+        };
+        let beside = self.beside.as_deref().map(again_said).unwrap_or_default();
+        eprintln!(
+            "changed-checks: what was to be built once more never began, and the run stays \
+             failed, as Nix also said: {beside}"
+        );
+        Ok(compared::failed(self.first_read))
+    }
+
     /// How the run ended on this build, which ended `rebuilt`, having
     /// said `errors`, its lines that begin `error:`, and written
     /// `said` on its standard output. One that passed is held to

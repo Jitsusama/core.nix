@@ -1,7 +1,7 @@
 {
   "mycelium/src/guarded.rs" = {
-    by = "2026-12-13";
-    head = "Ask Two Questions of a Machine That Reaches a Guarded Network";
+    by = "2026-12-18";
+    head = "Take the Last Network's Name Out of the Source";
     lines = 1;
   };
 }

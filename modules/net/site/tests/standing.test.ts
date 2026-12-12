@@ -14,8 +14,10 @@ import {
   UNANSWERED,
   UNREACHED,
   unansweredOf,
+  unhousedOf,
 } from "../standing.ts";
-import { NOW, networkFrom, records, silent } from "./house.ts";
+import { drawn } from "./drawn.ts";
+import { beforeEero, beforeEeroAway, NOW, networkFrom, records, silent } from "./house.ts";
 
 // A moment whose hour and minute read the same in any zone a test runs in.
 const SINCE = new Date(2026, 11, 12, 1, 13).getTime();
@@ -128,17 +130,76 @@ it("the outline says a silent source's reason where it draws what that source fe
   const both = silent("eero", "timed out", silent("modem", "timed out")).filter(
     (record) => record.key !== "device:modem",
   );
-  const drawn = networkFrom(both);
+  const whole = networkFrom(both);
+  const inside = (network: typeof whole, seeking = false): string[] =>
+    [...saidInside(network, houseOf(network), seeking)].sort((one, other) =>
+      one.localeCompare(other),
+    );
+  assert.deepEqual(inside(whole), ["eero", "modem"]);
+  // With no storey told, eero's reason stands in the house's place, over the line in.
+  assert.deepEqual(inside(networkFrom(beforeEero())), ["eero", "modem"]);
+  // With no device told at all the sentence in the outline's place says eero's, and no line
+  // in is drawn to say the modem's, which is the foot's.
+  assert.deepEqual(inside(networkFrom(beforeEeroAway())), ["eero"]);
+  // Were the internet told with no device, the sentence would still stand alone.
+  const internet = records.filter((record) => record.kind === "internet");
+  assert.deepEqual(inside(networkFrom([...beforeEeroAway(), ...internet])), ["eero"]);
+  // While a name is being found the outline is what matches alone, and says no source's
+  // reason, so the foot says each.
+  assert.deepEqual(inside(whole, true), []);
+});
+
+/** How many times `words` stand in `whole`. */
+const times = (whole: string, words: string): number => whole.split(words).length - 1;
+
+it("in the round before eero has written, the house's place says why, and the foot only names it", () => {
+  // The first round after a login can beat eero's daemon to its record: net tells the modem
+  // and the switch alone, and why eero's record wasn't read.
+  const why = "eero hasn't written what it read; see systemctl --user status eero-daemon";
+  const said = `eero isn't answering, so no device is drawn: ${why}.`;
+  const network = networkFrom(beforeEero());
+  const house = houseOf(network);
   assert.deepEqual(
-    [...saidInside(drawn, houseOf(drawn))].sort((one, other) => one.localeCompare(other)),
-    ["eero", "modem"],
+    network.devices.map((device) => device.roles),
+    [["modem"], ["switch"]],
+    "net tells the modem and the switch alone in that round",
   );
-  // With no storey drawn eero's reason is the empty place's to say, and with no line in drawn
-  // the modem's is the foot's.
-  const bare = networkFrom(
-    both.filter((record) => record.kind !== "device" && record.kind !== "internet"),
+  assert.equal(house.storeys.length, 0, "a storey was made of a house no Wi-Fi point is told in");
+  assert.equal(emptyOf("live", network), "", "the line in went undrawn for a sentence");
+  assert.equal(unhousedOf(network, house), said);
+  const foot = footOf({ state: "live", since: SINCE }, network, [], saidInside(network, house));
+  assert.equal(foot, "Live since 01:13. Read from the modem and the switch. No answer from eero.");
+  assert.equal(times(drawn({}, beforeEero()) + foot, why), 1, "the reason wasn't said once");
+  // Away from home that round tells no device at all: the sentence stands alone, with eero's
+  // reason, and the foot says the others'.
+  const away = networkFrom(beforeEeroAway());
+  assert.equal(emptyOf("live", away), said);
+  assert.equal(
+    footOf({ state: "live", since: SINCE }, away, [], saidInside(away, houseOf(away))),
+    "Live since 01:13. No answer from eero. No answer from the modem: its system page didn't answer. No answer from the switch: its reader's report isn't there.",
   );
-  assert.deepEqual([...saidInside(bare, houseOf(bare))], []);
+  // A house eero told is never said to be undrawn, answering or not.
+  const stale = networkFrom(silent("eero", why));
+  assert.equal(unhousedOf(stale, houseOf(stale)), "");
+  assert.equal(unhousedOf(networkFrom(), houseOf(networkFrom())), "");
+});
+
+it("while a name is being found, the foot says a silent source's reason itself", () => {
+  const why = "eero's cloud didn't answer in time";
+  const network = networkFrom(silent("eero", why));
+  const house = houseOf(network);
+  const found = drawn({ query: "print" }, silent("eero", why));
+  assert.equal(times(found, why), 0, "the found rows said eero's reason");
+  assert.equal(
+    footOf({ state: "live", since: SINCE }, network, [], saidInside(network, house, true)),
+    `Live since 01:13. Read from the modem and the switch. No answer from eero: ${why}.`,
+  );
+  // Let go, the house says it again, under its storeys, and the foot only names eero.
+  assert.equal(times(drawn({}, silent("eero", why)), why), 1);
+  assert.equal(
+    footOf({ state: "live", since: SINCE }, network, [], saidInside(network, house)),
+    "Live since 01:13. Read from the modem and the switch. No answer from eero.",
+  );
 });
 
 it("the foot says what the page is still reaching for, and what a watch couldn't read", () => {
@@ -159,18 +220,17 @@ it("a feed that has stopped says only that, since its sources are as they last s
 });
 
 it("while the outline draws no row, a sentence in its place says why", () => {
-  const empty = networkFrom(records.filter((record) => record.kind !== "device"));
+  // A net that starts again tells every kind empty until its first reading is done.
+  const empty = networkFrom([]);
   assert.equal(emptyOf("broken", undefined), UNANSWERED);
   assert.equal(emptyOf("broken", empty), UNANSWERED);
   assert.equal(emptyOf("stale", undefined), UNREACHED);
   assert.equal(emptyOf("live", empty), NAMELESS);
-  // A house eero names no device of because eero isn't answering says that, and why.
-  const unheard = networkFrom(
-    silent("eero", "eero's record isn't there yet").filter((record) => record.kind !== "device"),
-  );
+  // A house net names no device of because eero isn't answering says that, and why: as away
+  // from home in the round before eero has written, when nothing else answers either.
   assert.equal(
-    emptyOf("live", unheard),
-    "eero isn't answering, so no device is drawn: eero's record isn't there yet.",
+    emptyOf("live", networkFrom(beforeEeroAway())),
+    "eero isn't answering, so no device is drawn: eero hasn't written what it read; see systemctl --user status eero-daemon.",
   );
   assert.equal(emptyOf("live", undefined), "", "records still coming read as a nameless house");
   assert.equal(emptyOf("connecting", undefined), "");

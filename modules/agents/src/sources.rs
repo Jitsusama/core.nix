@@ -91,9 +91,9 @@ pub enum Heard {
     /// The talks waiting in each session's inbox, all of them, as one
     /// lands or is taken (inboxes.rs).
     Inboxes(HashMap<String, Vec<Talk>>),
-    /// Joel puts off the want known so (wants.rs's `known`), at this
-    /// moment in milliseconds, for an hour.
-    PutOffWant(String, u128),
+    /// Joel puts off the want known so (wants.rs's `known`), which sums
+    /// so (its `sum`), at this moment in milliseconds, for an hour.
+    PutOffWant(String, String, u128),
     /// The starts kept moved, one asked, ended or told, each kept on disk
     /// before its ask was answered (starts.rs's Keeping), so their
     /// records are made again.
@@ -455,8 +455,8 @@ impl Inputs {
                 self.stood = Some(stood);
                 return moved;
             }
-            Heard::PutOffWant(known, now) => {
-                self.put_off.put(&known, now);
+            Heard::PutOffWant(known, sum, now) => {
+                self.put_off.put(&known, &sum, now);
                 let path = paths.kept.with_file_name(wants::PUT_OFF_FILE);
                 if let Err(why) = self.put_off.write(&path) {
                     eprintln!("agents: can't keep {}: {why}", path.display());
@@ -1163,7 +1163,7 @@ mod tests {
             Heard::Opened(String::new(), 0),
             Heard::KeepPlaces(KeptPlaces::default()),
             Heard::FedBack(said),
-            Heard::PutOffWant(String::new(), 0),
+            Heard::PutOffWant(String::new(), String::new(), 0),
             Heard::StartsMoved,
             Heard::Asked,
         ];
@@ -1195,6 +1195,32 @@ mod tests {
             (false, true, false),
             "that he asked moves nothing by itself, the starts stopped do, and said again \
              as they stand they don't"
+        );
+    }
+
+    /// What he puts off is kept with the sum said of it, held here and
+    /// in its file: kept with none, another ask under its name was put
+    /// off with it (wants.rs's `PutOff`).
+    #[test]
+    fn a_want_put_off_is_kept_with_the_sum_said_of_it() {
+        let folder = std::env::temp_dir().join(format!("agents-put-off-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let mut inputs = Inputs::default();
+        let (known, sum) = ("SKIFF question-1", "00000000000000a1");
+        let _ = inputs.hear(
+            Heard::PutOffWant(known.to_owned(), sum.to_owned(), 1_000),
+            &paths,
+        );
+        let kept = wants::PutOff::read(&paths.kept.with_file_name(wants::PUT_OFF_FILE), 1_000);
+        let _ = fs::remove_dir_all(&folder);
+        assert_eq!(
+            [&inputs.put_off, &kept].map(
+                |held| [sum, "00000000000000b2", ""].map(|said| held.holds(known, said, 2_000))
+            ),
+            [[true, false, true]; 2],
+            "whether what is held, and what its file keeps, holds an ask under the name he \
+             put off that sums the same, otherwise, and says no sum"
         );
     }
 

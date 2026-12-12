@@ -334,6 +334,8 @@
 # which no change of core's made: repeated lines rose to the 23563
 # counted with it, and suppressions to the 615, each the tree's as it
 # joined, so each only falls from there as mycelium's code is cleaned.
+# Repeated lines fell to the 22840 counted once the crate's train and
+# its suites left it.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -348,7 +350,7 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 23563;
+    duplicated-lines = 22840;
     suppressions = 615;
     vm-test-lines = 48648;
   };

@@ -139,7 +139,7 @@ pub const CLEARS: usize = 4096;
 /// folders on the guard's own thread. Folders crowded in one another
 /// give way a level a round, and the depth of what a clear took from
 /// is the disk's to say: past this many, the root stands for all.
-const ROUNDS: usize = 32;
+pub const ROUNDS: usize = 32;
 
 /// Why a walk's size isn't kept by its subvolume's stamp, so the place
 /// is spared no walk however still it lies.
@@ -293,9 +293,10 @@ pub fn took(clears: &mut Clears, taken: &Taken, at: f64) -> Option<Folded> {
 /// What a fold left: how many paths are kept, the clear that brought
 /// it among them, each folder that came to stand for the clears
 /// beneath it, the shallowest first and then by name, how many
-/// rounds it took, each a reading of every kept path's folders, and
-/// whether it went as many rounds as a fold goes, so the root stands
-/// for what was left crowded then.
+/// rounds it took, each a reading of every kept path's folders and
+/// the root's coming to stand one more, and whether it went as many
+/// rounds as a fold goes and they left folders crowded, so the root
+/// stands for those.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Folded {
     pub kept: usize,
@@ -352,7 +353,10 @@ fn fold(clears: &mut Clears) -> (Vec<PathBuf>, usize, bool) {
         // Or folders crowded in one another deeper than the rounds
         // go are, and the root stands for them as well.
         let newest = clears.values().copied().fold(f64::MIN, f64::max);
-        capped = rounds == ROUNDS;
+        // Held to its rounds only where they left folders crowded:
+        // the last of them may have left none, the root standing
+        // then as it would after any fewer.
+        capped = rounds == ROUNDS && !crowded(clears).is_empty();
         *clears = Clears::from([(PathBuf::from("/"), newest)]);
         stood.insert(PathBuf::from("/"));
         rounds += 1;
@@ -449,8 +453,8 @@ fn crowded(clears: &Clears) -> BTreeSet<PathBuf> {
 /// `survey::named` names one, its mark after the folder's own name:
 /// none for a path with no such mark. An entry whose own name holds
 /// the mark reads as one too, so it is asked only of a command's
-/// candidate (`Taken`).
-fn unnamed(path: &Path) -> Option<PathBuf> {
+/// candidate (`Taken`, and a clear asked of a folder).
+pub(crate) fn unnamed(path: &Path) -> Option<PathBuf> {
     use std::os::unix::ffi::{OsStrExt, OsStringExt};
     let bytes = path.as_os_str().as_bytes();
     let name = bytes.iter().rposition(|byte| *byte == b'/')?;

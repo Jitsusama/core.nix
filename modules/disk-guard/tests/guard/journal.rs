@@ -570,8 +570,10 @@ fn a_directory_is_begun_before_it_is_reclaimed_and_ended_after() {
 
 // A delete is anchored to the root of the offer it is for, told by
 // its kind too: an entry may lie at a command's very name, under
-// another root, and found by its path alone either was begun under
-// the other's.
+// another root, and found by its path alone it was begun under the
+// command's. The command itself deletes nothing there, so it begins
+// nothing: begun as a delete, a guard that died while it ran had the
+// next one resume a delete outside its root.
 #[test]
 fn a_directory_is_begun_under_the_root_of_its_own_offer_whatever_shares_its_name() {
     let dir = tempfile::tempdir().unwrap();
@@ -595,7 +597,7 @@ fn a_directory_is_begun_under_the_root_of_its_own_offer_whatever_shares_its_name
         journal: &mut journal,
         roots: [
             (candidate(&named).key(), entries.clone()),
-            (command.key(), runs_in.clone()),
+            (command.key(), runs_in),
         ]
         .into(),
         at: 1.0,
@@ -606,8 +608,8 @@ fn a_directory_is_begun_under_the_root_of_its_own_offer_whatever_shares_its_name
     assert_eq!(journaled.reclaim(&command), Outcome::Reclaimed);
     assert_eq!(
         journaled.inner.seen,
-        [vec![(named.clone(), entries)], vec![(named, runs_in)]],
-        "each is begun under its own offer's root"
+        [vec![(named, entries)], vec![]],
+        "the entry is begun under its own offer's root, and the command begins no delete"
     );
 }
 

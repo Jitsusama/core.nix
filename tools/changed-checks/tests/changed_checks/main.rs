@@ -22,6 +22,7 @@ mod nix_store;
 mod obtaining;
 mod pinning;
 mod probing;
+mod turning_away;
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -186,7 +187,9 @@ esac
 /// build and by none after it, and one `collected-later` lists is
 /// removed once a build has read its words, as a store that goes on
 /// collecting between two builds does. A build of a check `throws` lists builds nothing, saying
-/// `throws.said`, as a flake that fails as it is evaluated. A build
+/// `throws.said`, as a flake that fails as it is evaluated. A build of
+/// a check `turned-away` lists ends 75 with none of it noted as built,
+/// as a program standing before Nix that ran nothing. A build
 /// asked for `--json` that ends well says on its standard output what
 /// nix 2.35.6 said on 6 December, a list with an entry a word and each
 /// entry's `drvPath`, and one that fails says nothing there. A word's
@@ -225,6 +228,11 @@ case "$1" in
   store) echo "$STAND_IN/copy"; exit 0 ;;
   build)
     shift
+    if [ -e "$STAND_IN/turned-away" ]; then
+      while read -r check; do
+        case " $* " in *".$check "*) echo "$check began nowhere" >&2; exit 75 ;; esac
+      done < "$STAND_IN/turned-away"
+    fi
     echo "$@" | sed 's/ --option pure-eval true --option accept-flake-config false//' \
       >> "$STAND_IN/built"
     if [ -e "$STAND_IN/collected" ]; then

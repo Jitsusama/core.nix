@@ -480,6 +480,8 @@ pub(in crate::link) const fn crosses(frame: &Frame, side: Side, way: Way) -> boo
         | Frame::Ran { .. }
         | Frame::Taken { .. }
         | Frame::Unrun { .. }
+        | Frame::Feed { .. }
+        | Frame::FeedTaken { .. }
         | Frame::Entries { .. }
         | Frame::Entered { .. }
         | Frame::Unentries { .. }

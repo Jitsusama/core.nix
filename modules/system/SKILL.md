@@ -82,8 +82,9 @@ names for it, whatever the name's case: `by` its band or `wired`, the
 checkouts, trees, checkouts behind and open changes, for this machine
 only, since repos reads only its own; null for another), `figures` as
 the node says them, bytes to the gigabyte and `cpu_busy` to the core
-(a share in steps of one core, or of a tenth on a machine of ten cores
-or fewer), so a record moves only when what it says moves, with
+(a share in steps of one core, of a tenth on a machine of ten cores
+or fewer, and of 1,024 at the finest, whatever count of cores a
+machine says), so a record moves only when what it says moves, with
 `costs_money`, true where the machine declares that it costs money, as
 the cloud's do, false where it declares that it doesn't, and null where
 it declares neither, `lent`, true where the node reached it as a worker

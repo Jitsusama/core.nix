@@ -196,6 +196,23 @@ fn a_run_with_a_tip_laid_over_the_head_is_no_pass_of_the_head() {
 }
 
 #[test]
+fn a_log_the_harnesss_gate_left_is_no_pass_of_the_writers() {
+    let harnesss = Left {
+        rc: Some("rc=0\n".to_owned()),
+        log: Some(format!(
+            "head {HEAD} base 414af48a954e7b837326d3226147aac810f8873b tip none\nthe folder \
+             harness, judged as 9c1e against 9c1e\nrc=0\n"
+        )),
+    };
+    let said = passed(HEAD, &harnesss, &no_copies());
+    assert!(
+        said.as_ref()
+            .is_err_and(|why| why.contains("so it is that gate's run and not the writers'")),
+        "the harness's gate's log read as the writers' gate's pass: {said:?}"
+    );
+}
+
+#[test]
 fn a_log_that_names_the_gates_copy_is_held_to_mains() {
     let named = format!("{}program abc123\n", line(HEAD, "none"));
     let mains = ["0ld".to_owned(), "abc123".to_owned()];

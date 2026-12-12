@@ -30,7 +30,12 @@
 //! terminal goes: a page that ended took its reason off his
 //! screen with it, and the window had one row to say it in
 //! (Joel, 2026-12-11: "My screen flashed and other than that
-//! nothing changed"). Into a pipe what the node said is written
+//! nothing changed"). The node is asked again under it, after
+//! a second and then each time twice as long, up to a minute:
+//! a link that was down as he opened the record, or a node that
+//! was restarting, gives it a little later, and a page that
+//! stayed refused would have him close and open it to find out.
+//! Into a pipe what the node said is written
 //! as it said it, on a line by itself, and the program ends as
 //! not found.
 //!
@@ -54,7 +59,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use portal::record::{Far, Inks, Log, Notes, Page, Shown};
 use portal::theme::Theme;
@@ -80,6 +85,20 @@ const REFUSED: usize = 240;
 
 /// What the terminal reads over why the node gave no record.
 const UNREAD: &str = "this session's record can't be read from here";
+
+/// What the terminal reads under why: nothing is his to do, and the
+/// page takes the place of all of it once the node says a record.
+const AGAIN: &str = "The node is asked again by and by, and the record is written here \
+    once it says it.";
+
+/// How long a node that gave no record is left before it is asked
+/// again, the first time, and the longest it is ever left. Each
+/// wait is twice the one before: a link coming up or a node
+/// restarting answers within seconds, and a machine with no
+/// reader to give a record is asked once a minute for as long as
+/// the page stands, where an ask a second would be sixty.
+const AGAIN_FIRST: Duration = Duration::from_secs(1);
+const AGAIN_MOST: Duration = Duration::from_secs(60);
 
 /// What the terminal reads while the node is asked for a record and
 /// has said none of it: a session on another machine may be half a
@@ -120,7 +139,7 @@ fn help() -> Help {
     .exit(
         Exit::NotFound,
         "the session has no log on this machine, and no node gave its record: on a terminal \
-         a node's reason stays as the page instead",
+         a node's reason stays as the page instead, and the node is asked again",
     )
     .exit(
         Exit::Failed,
@@ -142,6 +161,9 @@ struct Screen<'context> {
     resized: Arc<AtomicBool>,
     /// Whether it took no more, which is the window letting it go.
     gone: bool,
+    /// Why the node gave no record and how wide the terminal was,
+    /// where that is what the terminal reads now.
+    refused: Option<(String, usize)>,
 }
 
 impl Screen<'_> {
@@ -169,6 +191,7 @@ impl Screen<'_> {
     /// Writes what `page` gained, at the width the terminal has now.
     fn write(&mut self, page: &Page) -> io::Result<()> {
         self.turned();
+        self.refused = None;
         let written = self.shown.write(page, &self.inks, &mut self.out);
         self.gone |= written.is_err();
         written
@@ -183,26 +206,41 @@ impl Screen<'_> {
 
     /// Says in the page's place that there is no record and `why`,
     /// whole, and again at each width its terminal comes to have,
-    /// until the terminal goes.
-    fn unread(&mut self, why: &str) {
-        let said = [UNREAD, "", why];
+    /// for as long as `left` says. Says whether the terminal is
+    /// one still. What it reads already is not written again: a
+    /// node that refuses each ask in the same words would else
+    /// have the screen cleared under him at every one.
+    fn unread(&mut self, why: &str, left: Duration) -> bool {
+        let by = Instant::now() + left;
+        let said = [UNREAD, "", why, "", AGAIN];
         while let Some(wide) = self.wide() {
-            self.shown.to(Some(wide));
-            let written = self.shown.waits(&said, &self.inks, &mut self.out);
-            if written.is_err() || !self.stands(Some(wide)) {
-                return;
+            let reads = self.refused.as_ref();
+            if reads.is_none_or(|(was, across)| was != why || *across != wide) {
+                self.shown.to(Some(wide));
+                if self.shown.waits(&said, &self.inks, &mut self.out).is_err() {
+                    return false;
+                }
+                self.refused = Some((why.to_owned(), wide));
+            }
+            if !self.stands(Some(wide), Some(by)) {
+                return false;
+            }
+            if Instant::now() >= by {
+                return true;
             }
         }
+        false
     }
 
-    /// Waits while the terminal is `wide` across, and says whether
-    /// it is one still. Both are asked for rather than a signal
-    /// waited on: a program may be started deaf to its holder's
-    /// hang-up, and a terminal that is gone is read as eighty wide,
-    /// or as wide as `COLUMNS` says, which its page may have been.
-    fn stands(&self, wide: Option<usize>) -> bool {
+    /// Waits while the terminal is `wide` across, no longer than
+    /// until `by` where a moment is named, and says whether it is
+    /// one still. Both are asked for rather than a signal waited
+    /// on: a program may be started deaf to its holder's hang-up,
+    /// and a terminal that is gone is read as eighty wide, or as
+    /// wide as `COLUMNS` says, which its page may have been.
+    fn stands(&self, wide: Option<usize>, by: Option<Instant>) -> bool {
         while self.out.is_terminal() {
-            if self.wide() != wide {
+            if self.wide() != wide || by.is_some_and(|by| Instant::now() >= by) {
                 return true;
             }
             thread::sleep(EVERY);
@@ -227,9 +265,10 @@ impl Source {
     ///
     /// A node that gives none has said why, or why it couldn't be
     /// asked is said for it, in one sentence. A terminal is written
-    /// it whole as the page, which stays, and none is given once
-    /// the terminal goes. Into a pipe it is written as it is, with
-    /// nothing of the kit's around it, and the program ends.
+    /// it whole as the page, which stays while the node is asked
+    /// again, and none is given once the terminal goes. Into a
+    /// pipe it is written as it is, with nothing of the kit's
+    /// around it, and the program ends.
     fn of(
         folder: &Path,
         session: &str,
@@ -239,27 +278,30 @@ impl Source {
         let unread = match (Log::of(folder, session), socket) {
             (Ok(log), _) => return Ok(Some(Self::Here(log))),
             (Err(why), Some(socket)) if why.kind() == io::ErrorKind::NotFound => {
-                let asking = screen.asking();
-                let far = asking
-                    .and_then(|()| Far::of(socket, session, &mut |page: &Page| screen.write(page)));
-                return match far {
-                    Ok(far) => Ok(Some(Self::Afar(far))),
-                    Err(_) if screen.gone => Ok(None),
-                    Err(why) => {
-                        // The node may be passing on another
-                        // machine's words: they are written as a
-                        // line of a page is, printable and of one
-                        // line.
-                        let why = why.to_string();
-                        if screen.wide().is_some() {
-                            screen.unread(&one_line(&why));
-                            return Ok(None);
-                        }
+                if screen.asking().is_err() {
+                    return Ok(None);
+                }
+                let mut left = AGAIN_FIRST;
+                loop {
+                    let far = Far::of(socket, session, &mut |page: &Page| screen.write(page));
+                    let why = match far {
+                        Ok(far) => return Ok(Some(Self::Afar(far))),
+                        Err(_) if screen.gone => return Ok(None),
+                        Err(why) => why.to_string(),
+                    };
+                    if screen.wide().is_none() {
                         let why = cut(&why, REFUSED);
                         eprintln!("{why}");
-                        Err(Failure::new(Exit::NotFound, why).said_already())
+                        return Err(Failure::new(Exit::NotFound, why).said_already());
                     }
-                };
+                    // The node may be passing on another machine's
+                    // words: they are written as a line of a page
+                    // is, printable and of one line.
+                    if !screen.unread(&one_line(&why), left) {
+                        return Ok(None);
+                    }
+                    left = (left * 2).min(AGAIN_MOST);
+                }
             }
             (Err(why), _) => why,
         };
@@ -392,7 +434,7 @@ fn tells(told: &Notes, screen: &mut Screen) {
     loop {
         let wide = screen.wide();
         let written = told.write(wide, anew, &local::at, &screen.inks, &mut screen.out);
-        if written.is_err() || wide.is_none() || !screen.stands(wide) {
+        if written.is_err() || wide.is_none() || !screen.stands(wide, None) {
             return;
         }
         anew = true;
@@ -414,6 +456,7 @@ fn shows(context: &Context) -> Result<(), Failure> {
         context,
         resized,
         gone: false,
+        refused: None,
     };
     screen.shown.keeping(keeps);
     screen.shown.to(screen.wide());
