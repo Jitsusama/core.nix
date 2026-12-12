@@ -6,7 +6,7 @@ use crate::link::asks::roads;
 use crate::link::membership::Hello;
 use crate::link::starts::Asked;
 use crate::link::{stands, weigh};
-use crate::wire::{By, Maker};
+use crate::wire::Maker;
 
 /// What an end that said `said` in its hello is too old to do of what is
 /// `asked`, if it is: it carries only what it said it carries, a take
@@ -87,26 +87,27 @@ pub(in crate::link) fn refusal(asked: &Asked, why: &str, other: &str) -> String 
 }
 
 /// Whether `asked` says a cell made it, by a word a node proved or
-/// counted: a start or a reopening its node counted as a cell's; a
-/// run that says an agent asked it, and for itself; an end of a hold
-/// by a session, by its starter or by that starter's orchestrator.
-/// One that says the person asked isn't, and neither is one that
-/// says nothing of a cell, which the person may be the asker of: a
-/// start no node counted, a steer, a carry, a run that doesn't say
-/// who asks, a lend, a session's entries and a quest's view, whose
-/// `by` is words for a log.
+/// counted: a start or a reopening its node counted as a cell's; an
+/// end of a hold by a session, by its starter or by that starter's
+/// orchestrator. One that says the person asked isn't, and neither
+/// is one that says nothing of a cell, which the person may be the
+/// asker of: a start no node counted, a steer, a carry, a lend, a
+/// session's entries, a quest's view, whose `by` is words for a
+/// log, and a run, whatever it says: its node says an agent asks it
+/// wherever it couldn't tell who did, and sends the person's own to
+/// a room as an agent's.
 fn a_cells(asked: &Asked) -> bool {
     match asked {
         Asked::Start(start) | Asked::Reopen(start) => start
             .asked
             .as_ref()
             .is_some_and(|counted| matches!(counted.by, Maker::Cell(_))),
-        Asked::Run(run, _) => run.asked_by.is_none() && matches!(run.by, Some(By::Agent(_))),
         Asked::End { by, .. } => match by {
             Asker::Session(_) | Asker::Starter(_) | Asker::Orphaned(_) => true,
             Asker::Person => false,
         },
-        Asked::Steer(_)
+        Asked::Run(..)
+        | Asked::Steer(_)
         | Asked::Carry { .. }
         | Asked::Hypha { .. }
         | Asked::Lend(..)

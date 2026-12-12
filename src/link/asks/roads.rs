@@ -1,10 +1,11 @@
 //! What works where an end refuses a start or a run: the words such
 //! a refusal ends by, so whoever asked reads what to ask in its
-//! place, or that no ask of theirs does it and whom they tell.
+//! place, or that no ask of theirs does it and who is told.
 //! Nothing here is written as a call, since none of it is one its
 //! asker types: what to change of the ask is said in words, as is
 //! what its asker can't do.
 
+use crate::acts::TELLS;
 use crate::gate;
 
 /// How a refusal ends where no ask from `whose` kind of machine does
@@ -57,15 +58,16 @@ pub(super) fn of_an_older_end(other: &str) -> String {
     told("cell", &format!("naming {other}"))
 }
 
-/// What an agent at `room` does where `here` refused a run it asked
-/// for the person: no ask of a room's is let, and this the person
-/// can do by hand, at the machine that made `here`, so that is
-/// said in place of what [`told`] says of the person.
-pub(super) fn asked_for_the_person(here: &str, room: &str) -> String {
+/// How the refusal of a room's run ends where no ask of a room's
+/// does what was asked. A run doesn't say that a cell asked it: its
+/// node says an agent does wherever it couldn't tell who did, and
+/// the person's own goes to a room as an agent's. So this tells its
+/// reader to do nothing, and says what a session that meets it
+/// does ([`TELLS`]) and `what` it tells.
+fn a_session_tells(what: &str) -> String {
     format!(
-        "no ask of a room's lifts that; the machine that made {here} takes it, asked there by \
-         the person: tell your orchestrator, as a finding, that {room} asked {here} a run the \
-         person asked for"
+        "no ask of a room's lifts that, and that isn't the person's to do by hand: {TELLS}, \
+         {what}"
     )
 }
 
@@ -85,10 +87,10 @@ impl Unrun {
         Self::next(why, format!("ask it again {how}"))
     }
 
-    /// Not let for `why`, where no ask of a room's is: its asker
-    /// tells its orchestrator `what`.
+    /// Not let for `why`, where no ask of a room's is: a session
+    /// that asked it tells its orchestrator `what`.
     pub(super) fn told(why: impl Into<String>, what: &str) -> Self {
-        Self::next(why, told("room", what))
+        Self::next(why, a_session_tells(what))
     }
 
     /// Not let for `why`, where its asker does `next`.

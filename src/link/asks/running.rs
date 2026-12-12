@@ -4,7 +4,7 @@
 //! what a node's asks are told of a machine that knows no run.
 
 use crate::lend::{BACKLOG, Lent};
-use crate::link::asks::roads::{self, Unrun};
+use crate::link::asks::roads::Unrun;
 use crate::link::membership::Hello;
 use crate::link::runs::{RunSaid, RunningHere};
 use crate::link::starts::{Asking, Starting};
@@ -386,18 +386,15 @@ impl<S: Store> End<S> {
             let holds = format!("that {here} holds nothing that proves {room}");
             return Err(Unrun::told(unproved, &holds));
         }
-        if run.by == Some(crate::wire::By::Person) {
+        // A run that says who asked it is the person's own, which
+        // the node they typed it at sent as an agent's: the person
+        // reads this, and takes the road of one that says it is
+        // theirs.
+        if run.by == Some(crate::wire::By::Person) || run.asked_by.is_some() {
             let persons = "it is the person's, or one they asked, and only an agent's runs \
                            for a room beside this one";
             let from = format!("ask it from the machine that made {here}, whose runs it takes");
             return Err(Unrun::next(persons, from));
-        }
-        // An agent asks nothing from the machine that made this one,
-        // so the road a person takes is none of its.
-        if run.asked_by.is_some() {
-            let asked = "it is one the person asked for, and only an agent's own runs for a \
-                         room beside this one";
-            return Err(Unrun::next(asked, roads::asked_for_the_person(here, room)));
         }
         let named = |need: &Need| matches!(need, Need::Machine(name) if name == here);
         if !run.work.needs.iter().all(named) {
