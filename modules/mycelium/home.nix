@@ -298,6 +298,17 @@ let
       realms
       ;
   };
+  # The heads of the branches those cells may sense, and the reader that
+  # reads them, made as the changes reader's rounds are (refs.nix).
+  refs = import ./refs.nix {
+    inherit
+      config
+      lib
+      pkgs
+      realms
+      ;
+    inherit (readers) rounds;
+  };
   sources = import ./sources.nix;
   name = lib.types.strMatching "[a-z0-9-]+";
   reaches = import ./reaches.nix { inherit lib; };
@@ -1000,7 +1011,9 @@ in
     };
   }
   // senses.options
-  // readers.options
+  # Both readers' options are under `readers`, so they are merged
+  # beneath it rather than one taking the other's place.
+  // lib.recursiveUpdate readers.options refs.options
   // eases.options
   // agentsSocket.options
   // gates.options
@@ -1026,6 +1039,8 @@ in
     { inherit (guards) assertions warnings; }
     { inherit (senses) assertions; }
     { inherit (readers) assertions warnings; }
+    { inherit (refs) assertions; }
+    { jitsusama.mycelium.senses.sources = refs.source; }
     # The reader runs as a systemd unit, so it reads on Linux alone, where
     # the machine has a node to ask and opens a change to a cell's senses.
     (lib.mkIf isLinux {
@@ -1033,6 +1048,9 @@ in
     })
     (lib.mkIf (isLinux && serving && readers.sensed) {
       systemd.user = readers.units;
+    })
+    (lib.mkIf (isLinux && serving && refs.sensed) {
+      systemd.user = refs.units;
     })
     # Warned of rather than refused, so a machine lending models before
     # its lend caps their spend still evaluates; mycelium refuses each such
