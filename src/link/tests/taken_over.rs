@@ -59,9 +59,11 @@ async fn standing() -> (Memory, Memory, Ends) {
     (skiff, kestrel, first)
 }
 
-/// Looks at `store` at each change it tells from now on, and keeps
-/// whether any look read `machine` as out of reach: a mark laid and
-/// taken off a moment on is seen at the change that laid it.
+/// Looks at `store` as it stands each time a change it tells is
+/// heard from now on, and keeps whether any look read `machine` as
+/// out of reach. A mark laid and taken off before the look's turn
+/// comes passes unseen, so a case counts the link's endings as
+/// well, which stay.
 fn watched(store: &Memory, machine: &'static str) -> Arc<AtomicBool> {
     let seen = Arc::new(AtomicBool::new(false));
     let (store, saw) = (store.clone(), Arc::clone(&seen));
@@ -119,9 +121,13 @@ async fn a_link_a_newer_one_takes_over_lays_no_mark_of_a_drop() {
         "a takeover counted as a drop of the link, at skiff and at kestrel"
     );
     assert!(
-        carries(&skiff, "walgit", "kestrel") && carries(&kestrel, "harbor", "skiff"),
-        "each still carries the other's session, in reach: {:?} and {:?}",
-        skiff.presences(),
+        carries(&skiff, "walgit", "kestrel"),
+        "skiff still carries kestrel's session, in reach: {:?}",
+        skiff.presences()
+    );
+    assert!(
+        carries(&kestrel, "harbor", "skiff"),
+        "kestrel still carries skiff's session, in reach: {:?}",
         kestrel.presences()
     );
 }
