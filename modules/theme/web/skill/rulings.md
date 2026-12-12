@@ -225,9 +225,11 @@ mean, and a page is written for every reader it has.
 
 His verdicts of the evening of 11 December 2026 on the eight pages his
 machine serves him (the Your Sites home, Code, Disk, Forage, the Mycelium
-map, Network, System and Murmurs), and on four redraws of the Code page
-shown him as pictures at a desk's window and a phone's. Each is whole,
-in order; the times are UTC, to within a few minutes.
+map, Network, System and Murmurs), on four redraws of the Code page
+shown him as pictures at a desk's window and a phone's, and, in the first
+hours of the 12th, on the Mycelium map and the Network page drawn in the
+look he took of it. Each is whole, in order; the times are UTC, to within
+a few minutes.
 
 About 21:57, asked two things, which cursor every page keeps (the home's
 ink and sprig, or the band three pages fill) and what may stand as a
@@ -272,11 +274,48 @@ level but doesn't fill out by default?"
 
 About 23:31, of the fourth: "i really like that new look."
 
-He accepted a picture of one page, not a list of rules. What was read from
-it and from the four before it, which of those a probe now measures and
-which are judged by eye, and the picture's own measures are in
-`interface.md`, What Every Interface Holds and The Look He Accepted. Three
-things to carry from the evening itself:
+On the 12th, about 00:38, of the Mycelium map given that look's head, ways
+out and cursor, its cells still drawn in the groups they were filed
+under: "the map is way nicer, are we still planning on making it have
+lines and organization and shit more matching
+<http://sites.localhost:8484/becoming-a-mycelium/map.html> later?" That
+address is a brief of the map drawn from the cells alone, each placed by
+whom it talks with, a line for every pair that talks and for every
+making. The map was drawn again that way inside the same look, and by
+01:07 he pressed "Build It" on its picture and said nothing with it.
+
+About 02:01, of the Network page drawn in the look, the house as its
+outline, a storey a row and a lit window a device (the picture had taken
+half an hour to open for him): "it finally appeared, I like it a lot! i
+do see some alignment issues with icons and text on opened items, and
+some views are heavy on text. i would like to use strong iconography and
+text that lands quick and well and the ability to cleanly bring out data
+that never looks messy. but fuck, it is overall really fucking awesome."
+
+A minute on: "i also want a network map view there somehow, possibly when
+you select a device or somethying, i want to be able to trace physical
+network hops for any device as it traverses my home network so i can
+visualize things better."
+
+About 02:18, of the same page with its opened rows redrawn and a device's
+way out drawn hop by hop when it is opened: "build it!"
+
+About 02:28, of the pages still to come: "not even sure if murmurs
+should just be deleted or not, or whether cells could be made more useful
+than it is, because we have so many cells, not entirely sure about that,
+but am open to it." He was brought one recommendation for each, with a
+picture. The cells page listed one machine's cells, and the map shows
+every machine's; only two things it said were not on the map, what a cell
+is for and how far its plan has come, so those would join the map's
+opened cell and the page would go. Murmurs would go too: nothing in the
+harness said a murmur and the one machine read held none, so the page was
+taken to stand empty. About 03:10: "agree with both recommendations."
+
+He accepted pictures of three pages, not a list of rules. What was read
+from them and from the redraws before them, which of those a probe now
+measures and which are judged by eye, and the first picture's own measures
+are in `interface.md`, What Every Interface Holds and The Look He Accepted.
+Things to carry from the two nights themselves:
 
 - **Taking chrome off a page isn't a redesign.** The first redraw kept
   every part where it was and removed what he had named, and it was "a
@@ -289,6 +328,25 @@ things to carry from the evening itself:
   his invariants. Shown the real page drawn at a desk's window and a
   phone's, he said what was wrong with each, and four pictures reached a
   look he took. Draw before asking him to name a rule.
+- **The look is a head and a manner, not a list.** The map is a field of
+  cells and the network a house, and he took both in it. What carried was
+  the head, the one edge, the cursor, the ways out as words and detail
+  opened in place; what filled the page was each one's own drawing.
+- **A redraw answers the words he gave, and nothing else moves.** Of the
+  network he liked the whole and named two faults and one wish. The second
+  picture changed the opened rows and added the trace, kept the house as it
+  was, and he took it in one look.
+- **Opened detail is where a page turns to prose.** The rows at rest were
+  never the fault. Each sentence written to explain an opened thing was
+  "heavy on text"; the same facts as a meter, a strip of bars and a figure
+  were not.
+- **A page that mostly repeats another is folded into it.** What only it
+  says moves to the page he already uses, as lines where he would look for
+  them, and the page goes. A page nothing feeds goes as well; what would
+  feed it stays, so it can come back.
+- **A page's fate is his, and is brought as one recommendation.** Each was
+  put with what the page gives him today, what would be lost and what the
+  other answer leads to, and he ruled on both in four words.
 
 ## What Holds on Every Site
 
@@ -593,6 +651,17 @@ bind any page or interface that shows a network or lets him steer one.
   intent. the map should show which cells create which cells, and which cells
   have formed communication pathways." A node's place comes from what it's
   tied to. A hub drawn for a grouping that isn't a thing invents a centre.
+- **A thing chosen shows its way through.** Of his home network, a week
+  on: "i want to be able to trace physical network hops for any device as
+  it traverses my home network so i can visualize things better", and
+  where: "possibly when you select a device or somethying" (2026-12-12).
+  What he took draws the trace under the device he opened: each stop a
+  small mark with its name, each link drawn as what it is (dashed for
+  Wi-Fi, whole for a wire), its kind above it and its rate below, across a
+  desk's window and down a phone's, with the same path lit through the
+  drawing of the whole. A link with no measured rate shows its kind and no
+  figure. A map of every link at once wasn't drawn, and he hasn't asked
+  for one.
 - **No machines on it.** "i really don't care about visualizing machines here
   at all, they don't really matter. they are the place where the abstraction
   is lost of the mycelium." What runs a thing stays behind the curtain unless
@@ -627,6 +696,18 @@ bind any page or interface that shows a network or lets him steer one.
   drawn beside its name, opened in place as deep as it goes, with the
   quiet ones folded into one row (`interface.md`, The Look He Accepted).
   Start any interface over a list of things from it.
+
+- **The home network as a house.** "I like it a lot! ... it is overall
+  really fucking awesome", then of its redraw "build it!" (2026-12-12), of
+  a picture in the Code page's look: each Wi-Fi point a storey of one
+  house, the roof on the top one and the ground under the lowest, a lit
+  window for each device heard there now, brighter when it is busy and
+  hollow when it is faint, the join between two storeys whole for a wire
+  and dashed for Wi-Fi, the modem and the provider as the line in below,
+  and one gold diamond wherever something is worth a look. The drawing is
+  the outline: a storey opens to its devices, and a device to its trace.
+  Start a page over things that sit somewhere from it: draw the place,
+  and let its parts be the rows.
 
 - **The Forest Floor, a diagnosis drawn twice.** "i really love the visuals
   and style you used for the mycelium changes. they are beautiful and the text
