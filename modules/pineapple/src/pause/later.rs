@@ -202,7 +202,12 @@ pub(super) fn standing(state: &Path, name: &str) -> Option<(Value, Value)> {
 /// press paused, is there and can't be read, so that [`standing`]
 /// finding no stop to ask of says nothing of whether it was resumed.
 /// One that is JSON and no record, which no writer here leaves, is
-/// taken as it reads to a resume: a stop that stands no longer.
+/// taken as it reads to a resume: a stop that stands no longer. The
+/// pause's record unread counts whatever the stop's own reads as,
+/// resumed or gone among it: the machine was named as asked in that
+/// record before the ask, and a resume undoes by it. A pause's
+/// record gone beside a stop that stands is taken as [`standing`]
+/// reads it, no stop to ask of, no writer here removing one.
 fn unread(state: &Path, name: &str) -> bool {
     let record = |folder: &&str| state.join(folder).join(format!("{name}.json"));
     ["stops", PAUSED]
@@ -265,7 +270,8 @@ const UNNOTED: &str = "couldn't note how it took the stop, so it stays named as 
 /// longer, which nothing more is noted of, whether or not the lock
 /// could be had, since a resume holds it through each machine it
 /// asks. A record that can't be read says nothing of that, so it
-/// is told, whether or not the lock could be had.
+/// is told, whether or not the lock could be had, and the pause's
+/// so whatever the stop's own reads as ([`unread`]).
 ///
 /// # Errors
 ///

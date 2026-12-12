@@ -182,30 +182,31 @@ pub(super) struct Slow {
 /// stop kept under `name` whose record, or what its press paused,
 /// was there and couldn't be read once the machine had answered:
 /// the realm it was asked in, as a failed give says it ([`tried`]),
-/// that it answered that it `holds` the stop where it did, and how
-/// the ask `failed` where it did, since nothing else tells either
-/// once the record can't be read. It is no failed give, which is
-/// told as tried again: the road reads whom to ask from both
-/// records, so it asks no machine of the stop while either reads
-/// so. What the carrier itself gives then is its own to tell.
-fn unread_now(name: &str, one: &Reached, holds: bool, failed: Option<&str>) -> String {
+/// and, ahead of anything the machine said, that it answered that
+/// it holds the stop or that the ask `failed`, with how last. An
+/// ask fares one way or the other (`Took::recorded`), and nothing
+/// else tells which once the record can't be read. It is no failed
+/// give, which is told as tried again: the road reads whom to ask
+/// from both records, so it asks no machine of the stop while
+/// either reads so. What the carrier itself gives then is its own
+/// to tell.
+fn unread_now(name: &str, one: &Reached, failed: Option<&str>) -> String {
     let realm = one
         .realm
         .as_deref()
         .map(|realm| format!(" in {}", one_line(realm, " ")))
         .unwrap_or_default();
-    let held = if holds {
-        "; the machine answered that it holds the stop"
-    } else {
-        ""
+    let (fared, how) = match failed {
+        None => ("which it answered that it holds", String::new()),
+        Some(why) => (
+            "an ask that failed",
+            format!("; it failed so: {}", one_line(why, BROKE)),
+        ),
     };
-    let failed = failed
-        .map(|why| format!("; the ask itself failed: {}", one_line(why, BROKE)))
-        .unwrap_or_default();
     format!(
-        "<4>asked {}{realm} the stop {}, and couldn't note how it took it: the stop's \
+        "<4>asked {}{realm} the stop {}, {fared}, and couldn't note that: the stop's \
          record here, or what its press paused, can't be read now, and the press's road \
-         asks no machine of it while that is so{held}{failed}",
+         asks no machine of it while that is so{how}",
         one_line(&one.machine, " "),
         one_line(name, " ")
     )
@@ -462,9 +463,12 @@ impl Carrier {
     /// answered in another is in reach, and its run failed there.
     /// Answers each it asked, but one whose stop's record couldn't
     /// be read once it answered: nothing is noted of how it took the
-    /// stop, so it is told aside ([`unread_now`]), its waits kept as
+    /// stop, so it is told aside ([`unread_now`]), its waits set as
     /// its ask fared and the stop alone waiting the minute for it,
-    /// should the record read again within that. A look that finds the folder held by
+    /// should the record read again within that. A look that then
+    /// finds the stop's own record unread lets go the road's longer
+    /// wait for it, and each machine left out of it, as for a stop
+    /// kept here no longer ([`Carrier::ask_again`]). A look that finds the folder held by
     /// another asks none it finds so, and is counted as one that left
     /// the stop alone (`passed.rs`). A heard stop has no press, so
     /// nothing is asked for one.
@@ -516,8 +520,7 @@ impl Carrier {
                     let failed = self.asked_later(&one.machine, name, at, fared, &mut missed);
                     if unread {
                         self.hold_alone(&one.machine, name, answered);
-                        let told = unread_now(name, one, took.recorded, failed.as_deref());
-                        self.aside.push(told);
+                        self.aside.push(unread_now(name, one, failed.as_deref()));
                         continue;
                     }
                     failed
@@ -751,22 +754,31 @@ mod tests {
     use super::{Reached, unread_now};
 
     #[test]
-    fn a_machine_asked_a_stop_whose_record_then_cant_be_read_is_told_with_how_its_ask_fared() {
+    fn a_machine_asked_a_stop_whose_record_then_cant_be_read_is_told_as_its_ask_fared() {
         let one = Reached {
             machine: "room\n1".to_owned(),
             realm: Some("work\n2".to_owned()),
             asked: true,
         };
-        let told = unread_now("stop-all-1", &one, true, Some("no link\n<0>reaches it"));
-        assert_eq!(
-            told,
-            "<4>asked room 1 in work 2 the stop stop-all-1, and couldn't note how it took \
-             it: the stop's record here, or what its press paused, can't be read now, and \
-             the press's road asks no machine of it while that is so; the machine answered \
-             that it holds the stop; the ask itself failed: no link; <0>reaches it",
-            "the realm it was asked in, that it holds the stop and how the ask itself \
-             failed are told with it, on the one line, since nothing else tells them \
-             once the record can't be read"
-        );
+        let unread = "and couldn't note that: the stop's record here, or what its press \
+                      paused, can't be read now, and the press's road asks no machine of it \
+                      while that is so";
+        let rows = [
+            (None, "which it answered that it holds", ""),
+            (
+                Some("no link\n<0>reaches it"),
+                "an ask that failed",
+                "; it failed so: no link; <0>reaches it",
+            ),
+        ];
+        for (failed, fared, how) in rows {
+            assert_eq!(
+                unread_now("stop-all-1", &one, failed),
+                format!("<4>asked room 1 in work 2 the stop stop-all-1, {fared}, {unread}{how}"),
+                "the realm it was asked in and how the ask fared are told ahead of \
+                 anything the machine said, and how it failed last, on the one line, \
+                 since nothing else tells them once the record can't be read"
+            );
+        }
     }
 }
