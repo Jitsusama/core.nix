@@ -141,6 +141,12 @@ class Said:
             assert more, f"nothing was said of `{words}` before it stopped, or in time"
             self.unread += more
 
+    def rest(self) -> str:
+        """Give all that is left to read once whatever said it has ended."""
+        while more := os.read(self.pipe, 1 << 16):
+            self.unread += more
+        return self.unread.decode()
+
 
 def spoken(at: float, text: str) -> str:
     """Make a turn that ended on its own words, as a log holds one."""
@@ -191,15 +197,20 @@ class Far:
         return path
 
     def keep(self, folder: str, number: int, held: Mapping[str, object] | None = None) -> None:
-        """Write one of the harness's files about a session under this machine's state."""
+        """Write one of the harness's files about a session under this machine's state.
+
+        Under a further realm's part of it where the folder is named beneath one.
+        """
         path = self.home / ".local/state/pi/agentic-harness.pi" / folder / f"{session(number)}.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(held or {}))
 
-    def closed(self, number: int, reason: str = "quit", at: float = ENDED + 5) -> None:
+    def closed(
+        self, number: int, reason: str = "quit", at: float = ENDED + 5, under: str = ""
+    ) -> None:
         """Have the harness's record say a session closed, for this reason, since its log."""
         closing = {"quest": QUEST, "closedAt": stamp(at), "endReason": reason}
-        self.keep("quest-workflow/sessions", number, closing)
+        self.keep(f"{under}quest-workflow/sessions", number, closing)
 
     def says(self, what: str, *lines: str, once: bool = False) -> None:
         """Have this machine answer `what` with these lines, whatever it is asked.
@@ -394,7 +405,10 @@ def an_ended_cell_leaves_its_line_under_its_machines_name(realm: Realm) -> None:
 def only_a_machine_this_one_made_is_asked(realm: Realm) -> None:
     realm.machine("far-one").log(1, written=LONG_QUIET)
     realm.machine("another-s", made_by="another").log(2, written=LONG_QUIET)
+    # One named as no machine is, which would be a way out of the humus.
+    realm.machine("../far-out", reached=False)
     assert list(realm.gather()) == ["far-one"]
+    assert realm.asked_of("../far-out") == []
     # Named, a machine another made is still none of this one's.
     assert list(realm.gather("another-s")) == []
     assert realm.asked_of("another-s") == []
@@ -419,9 +433,9 @@ def only_an_ended_session_leaves_one(realm: Realm) -> None:
     # One whose record closed before its log's last write, so before a resume.
     far.log(6)
     far.closed(6, at=ENDED - 3600)
-    # One that ended: its record closed since on a signal.
+    # One that ended: its record closed since on a signal, kept as a further realm's is.
     far.log(7)
-    far.closed(7, "signalled")
+    far.closed(7, "signalled", under="realms/strand/")
     # One only its presence says is parked, quiet for days as a parked one is.
     far.log(8, written=LONG_QUIET)
     far.keep("mesh-workflow/presence", 8, {"session": session(8), "state": "parked"})
@@ -447,17 +461,22 @@ def a_session_that_moved_leaves_no_line_where_it_left(realm: Realm) -> None:
     went = realm.machine("far-went")
     went.log(1, turns=4)
     went.closed(1, "signalled")
-    # One that moved to this machine, whose own sweep writes its line.
-    left.log(2)
-    left.closed(2)
+    # One that moved to this machine, which holds its log as long, and whose own sweep
+    # writes its line.
     own = realm.root / "own-sessions/--a-tree--" / named(2)
     own.parent.mkdir(parents=True)
-    own.write_text("")
+    own.write_bytes(left.log(2).read_bytes())
+    left.closed(2)
+    # One carried from this machine, which left a shorter log here and ended where it went.
+    went.log(3, turns=4)
+    went.closed(3)
+    own.with_name(named(3)).write_text("{}\n")
     became = realm.became()
     assert became == {
         ("far-left", session(1)): "moved",
         ("far-left", session(2)): "moved",
         ("far-went", session(1)): "wrote",
+        ("far-went", session(3)): "wrote",
     }
     assert realm.humus("far-left") == []
     # Where it went is out of reach the next time, and where it left still writes none.
@@ -637,6 +656,12 @@ def what_a_machine_says_is_read_as_a_strangers(realm: Realm) -> None:
     far.says("lists", "x" * (3 << 20))
     cut = realm.gather()["far-one"]
     assert cut.why == "it answered a line too long, or one cut short", cut.why
+    # One cut short by a run that died is said by that run's own complaint.
+    (far.home / "lists.says").write_text(f"{listed[0]}\nlog 30")
+    (far.home / "lists.dies").write_text("mycelium: the machine dropped the run\n")
+    died = realm.gather()["far-one"]
+    assert died.why == "mycelium: the machine dropped the run", died.why
+    (far.home / "lists.dies").unlink()
     # What it chose of a failed run's last words is said with nothing a terminal acts on,
     # and however much it complained before them fills no file here.
     last = "\x1b[31mred\x07 " + "x" * 500
@@ -709,6 +734,12 @@ def a_log_necromass_fails_on_is_passed_over_and_costs_no_other(realm: Realm) -> 
     fetched = realm.asked_of("far-one").count("bytes")
     assert fetched == 1 + 1 + TRIES, realm.asked_of("far-one")
     assert [line["session"] for line in realm.humus("far-one")] == [session(1)]
+    # Named by a word its login finds it by, it is the same necromass, and fetches none.
+    by_path, by_word = realm.necromass, Path(realm.necromass).name
+    realm.necromass, realm.path = by_word, f"{realm.root}:{realm.path}"
+    realm.gather()
+    assert realm.asked_of("far-one").count("bytes") == fetched, realm.asked_of("far-one")
+    realm.necromass = by_path
     # What is kept of either stands only while that necromass is the one run.
     realm.necromass = realm.writes
     assert set(realm.became().values()) == {"held", "wrote"}
@@ -808,8 +839,9 @@ def ends_told() -> list[dict[str, object]]:
 def the_watch_goes_on_past_a_pass_that_fails_and_a_node_that_refuses(realm: Realm) -> None:
     realm.machine("far-one").log(1, written=LONG_QUIET)
     realm.fails_on({1: "x its necromass couldn\\047t be written\\n  no room"})
-    with watched(realm, "--json", f"--again-after={SOON}") as watching:
-        # A pass that fails is said, and made again.
+    paces = (f"--again-after={SOON}", f"--dials-again={LONG}")
+    with watched(realm, "--json", *paces) as watching:
+        # A pass that fails is said, and made again, by its own pace and not the dial's.
         for _ in ("as it starts", "again"):
             watching.said.line_with("x necromass couldn't write a line")
         # It watches the node all the same, and a node that refuses the watch is said.
@@ -826,42 +858,59 @@ def the_watch_goes_on_past_a_pass_that_fails_and_a_node_that_refuses(realm: Real
 
 def a_start_before_the_node_answers_gathers_once_it_does(realm: Realm) -> None:
     realm.machine("far-one").log(1, written=LONG_QUIET)
-    (realm.root / "machines.fails").write_text("")
+    (realm.root / "machines.fails").write_text(f"{TRIES}\n")
     with watched(realm, "--json", f"--dials-again={SOON}", f"--daily-after={SOON}") as watching:
         # No machine was asked anything, so it doesn't wait as after a pass that failed.
-        watching.said.line_with("x the node didn't answer `machines`")
+        unanswered = "x the node didn't answer `machines`"
+        watching.said.line_with(unanswered)
         # And it gathers again a day after a pass that didn't fail.
         whole = [fates(machine) for _ in ("once", "a day on") for machine in watching.passed()]
         assert whole == [{session(1): "wrote"}, {session(1): "held"}], whole
+    # A failure that stood while the node was gone was said the once.
+    assert unanswered not in watching.said.rest(), "a failure that stood was said again"
 
 
 def what_the_watch_cant_finish_is_tried_so_often_and_said(realm: Realm) -> None:
     far = realm.machine("far-one")
     far.log(1)
     far.closed(1)
-    # A log that is never there to fetch, a machine never in reach, and one let go.
+    # A log that is never there to fetch, of a session that runs as the watch starts, a
+    # machine never in reach, one that drops once it has listed, and one let go.
     far.says("bytes", "gone", "end")
+    realm.running((1, "far-one"))
     realm.machine("far-gone", reached=False)
+    realm.machine("far-cut").log(3, written=LONG_QUIET)
+    (realm.root / "far/far-cut/about.says").write_text("")
     realm.machine("far-fled")
-    with watched(realm, "--json", f"--settled={SETTLE}") as watching:
+    # And one with more ended logs than a pass fetches, which is done with in its turn.
+    many = realm.machine("far-many")
+    for number in (4, 5, 6):
+        many.log(number, written=LONG_QUIET + number)
+    with watched(realm, "--json", f"--settled={SETTLE}", "--at-most=1") as watching:
         watching.passed()
         realm.lets_go("far-fled")
+        realm.running()
         # An end that stood as the watch opened and has no line brings a pass.
         stood = {"key": f"session:{session(1)}", "machine": "far-one", "state": "ended"}
         fled = {"key": f"session:{session(2)}", "machine": "far-fled", "state": "ended"}
         with watching.hears({"records": [stood, fled]}):
             left = "is left to the daily pass: "
-            said = sorted(watching.said.line_with(left, "let go") for _ in range(3))
+            said = sorted(watching.said.line_with(left, "let go") for _ in range(4))
     unsent = "it is gone from there"
     unreached = "its machine wasn't reached: mycelium: no machine far-gone is in reach"
+    cut = "the machine went out of reach: its answer ended before it said so"
     assert said == [
+        f"a machine a pass wasn't done with {left}far-cut, {cut}",
         f"a machine a pass wasn't done with {left}far-gone, {unreached}",
         f"an end the node told of found its machine let go: {session(2)} on far-fled",
         f"an end the node told of {left}{session(1)} on far-one, {unsent}",
     ], said
     # Each had so many passes, the one as the watch started among them, and no more.
-    assert realm.asked_of("far-gone") == ["lists"] * TRIES, realm.asked_of("far-gone")
-    assert realm.asked_of("far-one").count("bytes") == 1 + TRIES, realm.asked_of("far-one")
+    for machine in ("far-gone", "far-cut", "far-many"):
+        asked = realm.asked_of(machine).count("lists")
+        assert asked == TRIES, f"{machine} was asked for its logs {asked} times"
+    assert realm.asked_of("far-one").count("bytes") == TRIES, realm.asked_of("far-one")
+    assert len(realm.humus("far-many")) == TRIES, realm.humus("far-many")
 
 
 def a_gatherer_asked_to_stop_lets_go_what_it_fetched(realm: Realm) -> None:

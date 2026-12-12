@@ -2,10 +2,8 @@
 # applied exactly, never fuzzed, so a pi that moved under them fails a check
 # rather than in a host. Every pi an account starts stays unpatched: only
 # the checks that run a host build this one, pi's own beside this and the VM
-# test that runs a realm's host through a reboot. pi's build names its package
-# folder under lib/node_modules with a word stands-alone refuses outside a
-# checks.nix, so each caller, a checks.nix, gives it.
-{ pkgs, folder }:
+# test that runs a realm's host through a reboot.
+{ pkgs }:
 let
   hostPatches = [
     ./host-patches/pi-host-agent-interface.patch
@@ -42,7 +40,7 @@ pkgs.pi-coding-agent.overrideAttrs (old: {
   postInstall =
     old.postInstall
     + ''
-      cp -r packages/schema "$out/lib/node_modules/${folder}/node_modules/@earendil-works/pi-schema"
+      cp -r packages/schema "$out/lib/node_modules/pi-monorepo/node_modules/@earendil-works/pi-schema"
       mkdir -p "$out/share/pi-host/patches"
     ''
     + pkgs.lib.concatMapStrings (patch: ''
