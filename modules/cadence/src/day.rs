@@ -482,11 +482,14 @@ const AT_ITS_END: i64 = 300_000_000;
 
 /// The boots that have ended, from `journalctl --list-boots -o json`:
 /// each but the one `running`, which /proc names with dashes the
-/// journal's ids don't hold. None where the list doesn't parse or the
-/// running boot isn't known, so no timeout is then taken for a boot's
-/// end.
-#[must_use]
-pub fn boots_ended(json: &str, running: &str) -> Boots {
+/// journal's ids don't hold. Why not, where the list doesn't parse or
+/// the running boot isn't known: its reader then says so and takes no
+/// timeout for a boot's end, so each is counted.
+///
+/// # Errors
+///
+/// When `running` names no boot, or `json` isn't the list of boots.
+pub fn boots_ended(json: &str, running: &str) -> Result<Boots, String> {
     #[derive(Deserialize)]
     struct Boot {
         boot_id: String,
@@ -494,14 +497,15 @@ pub fn boots_ended(json: &str, running: &str) -> Boots {
     }
     let running = running.trim().replace('-', "");
     if running.is_empty() {
-        return Boots::new();
+        return Err("the boot now running has no id".to_owned());
     }
-    serde_json::from_str::<Vec<Boot>>(json)
-        .unwrap_or_default()
+    let boots = serde_json::from_str::<Vec<Boot>>(json)
+        .map_err(|error| format!("the list of boots doesn't read: {error}"))?;
+    Ok(boots
         .into_iter()
         .filter(|boot| boot.boot_id != running)
         .map(|boot| (boot.boot_id, boot.last_entry))
-        .collect()
+        .collect())
 }
 
 /// A unit's name with each part that is a number said as `*`, so the
