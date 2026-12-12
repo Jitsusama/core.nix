@@ -28390,7 +28390,7 @@ mod tests {
     mod tree_again;
     // And what a session's row says of its return.
     mod returning;
-    // And of one more kept lines than one name, in its edges.
+    // And the edges of that row where two kept lines name one session.
     mod kept_twice;
     // And when a boot's first look at them is over.
     mod first_look;
