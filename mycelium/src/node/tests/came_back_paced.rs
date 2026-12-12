@@ -22,8 +22,10 @@ use super::stop_let_go::eases;
 use super::*;
 
 // Kept apart as cases of their own: the count on an agent's order
-// and on a maker's program's ask, on the look ahead of an order, and
-// on a carry asked before a return is noted.
+// and on a maker's program's ask, on the look ahead of an order,
+// whom that look names among several, and on a carry asked before a
+// return is noted.
+mod among;
 mod asked;
 mod looked;
 mod unnoted;
