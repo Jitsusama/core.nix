@@ -312,16 +312,60 @@ function wantBellHeld(address, kind, shown, bell) {
         + `(${wantSaid(kind, shown)}), ${heldSince(bell)}`;
 }
 
+// Why a want the daemon says rings rang for nothing here, by the shell's
+// own word for it.
+const UNRUNG = {
+    "put off": "since he put its ask off",
+    shown: "since the window with his keys shows it",
+    beneath: "since an ask raised after it was heard first",
+};
+
 // The want bell not rung for a session whose want the daemon says rings,
 // said as one rung is, with why: he put its ask off (`why` "put off"),
-// or the window with his keys shows it ("shown"). Without it a want that
-// asked for him and made no sound left no line, and a bell that failed
-// read as one kept quiet on purpose. A want of no kind is "a want".
+// the window with his keys shows it ("shown"), or it came up from
+// beneath an ask heard before it ("beneath", wantBeneath). Without it a
+// want that asked for him and made no sound left no line, and a bell
+// that failed read as one kept quiet on purpose. A want of no kind is
+// "a want".
 function wantBellUnrung(address, kind, shown, why) {
-    const since = why === "shown" ? "since the window with his keys shows it"
-        : "since he put its ask off";
     return `sessions: rang no want bell for ${Viewers.idSaid(address, shown)} `
-        + `(${wantSaid((kind ?? "") === "" ? null : kind, shown)}), ${since}`;
+        + `(${wantSaid((kind ?? "") === "" ? null : kind, shown)}), `
+        + (UNRUNG[why] ?? UNRUNG["put off"]);
+}
+
+// The want a thing a session asks is one ask of, as the harness names
+// one (`answers.want`, its kind and when it began, served with what the
+// ask offers), under its session's address in capitals: "" where it
+// offers nothing and so names none.
+function wantOf(address, thing) {
+    const want = String(thing?.answers?.want ?? "");
+    return want === "" ? "" : `${String(address).toUpperCase()} ${want}`;
+}
+
+// Whether a thing asked came up from beneath an ask heard before it;
+// `heard` is the newest raising heard of each want (wantHeard). The
+// harness keeps every ask of a kind under one want and says the topmost,
+// so an ask answered gives the want back to the one beneath it, which
+// the daemon serves under that ask's own name (modules/agents's
+// wants.rs). He has just answered there, and a pile of held calls he
+// works through would ring once for each as it came up, where it rang
+// once while they shared a name. The harness counts each raising on
+// across its session's every want and from the clock at each start
+// (`answers.raised`), so a later raising always counts higher; one that
+// says no count, as an older harness's, is none from beneath.
+function wantBeneath(heard, address, thing) {
+    const raised = thing?.answers?.raised;
+    return Number.isFinite(raised) && heard?.[wantOf(address, thing)] > raised;
+}
+
+// The newest raising heard of each want, once this thing is heard too.
+function wantHeard(heard, address, thing) {
+    const raised = thing?.answers?.raised;
+    const want = wantOf(address, thing);
+    if (want === "" || !Number.isFinite(raised) || heard?.[want] >= raised) {
+        return heard ?? {};
+    }
+    return Object.assign({}, heard, { [want]: raised });
 }
 
 // Whether a want is an answer Joel didn't wait for: a reply to a line he

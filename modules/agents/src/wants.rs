@@ -680,31 +680,77 @@ fn rings(wants: &Value) -> bool {
 /// be said, as `Z` or an offset, so a start with no seconds or no
 /// zone is none, and nothing yet says in the journal that one was
 /// refused (a later council, the same day).
+///
+/// An ask that offers answers says a mark of what it says and offers
+/// after all that (`offering`). The harness keeps one want a kind,
+/// under one id, through every ask of the kind raised while another
+/// stands, and says the topmost (read in its source at 659a251e,
+/// 2026-12-12), so by the id alone an ask raised over one he had put
+/// off was the one put off, silent for its hour, and one raised over
+/// an ask that had rung never rang. The harness's own count of a
+/// raising (`ask.raised`) would tell them apart too, but it is counted
+/// anew from the clock by wants made anew, as after a park or a
+/// host's restart, and every ask standing would then be another and
+/// ring again. A mark is the same however often the ask is said: the
+/// harness rewords only a want that offers no answers, which says no
+/// mark and is known as it was. Two asks under one want that say and
+/// offer the same are one still. And as with a held line's mark, an
+/// ask put off under the name it had before this is put off no longer
+/// once the daemon starts on it.
 fn known(address: &str, wants: &Value) -> String {
     let said = |field: &str| wants[field].as_str().filter(|said| !said.is_empty());
-    if let Some(id) = said("id") {
-        return format!("{address} {id}");
-    }
-    let kind = wants["kind"].as_str().unwrap_or("");
-    let started = said("since").filter(|_| clock::ms_of(&wants["since"]).is_some());
-    let begun = started.map_or_else(
-        || match (line(wants), said("said")) {
-            ("", Some(held)) => marked(held),
-            (line, _) => line.to_owned(),
+    let named = said("id").map_or_else(
+        || {
+            let kind = wants["kind"].as_str().unwrap_or("");
+            let started = said("since").filter(|_| clock::ms_of(&wants["since"]).is_some());
+            let begun = started.map_or_else(
+                || match (line(wants), said("said")) {
+                    ("", Some(held)) => marked(held),
+                    (line, _) => line.to_owned(),
+                },
+                str::to_owned,
+            );
+            format!("{address} {kind} {begun}")
         },
-        str::to_owned,
+        |id| format!("{address} {id}"),
     );
-    format!("{address} {kind} {begun}")
+    match offering(wants) {
+        Some(mark) => format!("{named} {mark}"),
+        None => named,
+    }
 }
 
-/// A held line's mark in who its want is: a sum of its bytes (FNV-1a,
-/// 64 bits), the same at every making and on every machine, which the
-/// standard hasher doesn't promise from one build to the next.
+/// A held line's mark in who its want is: a sum of its bytes, none of
+/// its letters.
 fn marked(held: &str) -> String {
-    let sum = held.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |sum, byte| {
+    format!("held:{:016x}", sum(held))
+}
+
+/// The mark of an ask that offers answers in who its want is, none
+/// where it offers none (`answers`): a sum of its line as its session
+/// said it and of each answer's value and label in the order served,
+/// each set off by a control character, so two asks that part their
+/// words otherwise don't run together into one sum. None of its
+/// letters are written, as with a held line's.
+fn offering(wants: &Value) -> Option<String> {
+    let offered = answers(wants);
+    let mut summed = wants["said"].as_str().unwrap_or("").to_owned();
+    for one in offered["choices"].as_array()? {
+        for (ahead, field) in [('\u{1f}', "value"), ('\u{1e}', "label")] {
+            summed.push(ahead);
+            summed.push_str(one[field].as_str().unwrap_or(""));
+        }
+    }
+    Some(format!("asks:{:016x}", sum(&summed)))
+}
+
+/// A sum of some text's bytes (FNV-1a, 64 bits), the same at every
+/// making and on every machine, which the standard hasher doesn't
+/// promise from one build to the next.
+fn sum(of: &str) -> u64 {
+    of.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |sum, byte| {
         (sum ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
-    });
-    format!("held:{sum:016x}")
+    })
 }
 
 /// What a want offers, as the shell once read it for itself: null when
