@@ -2001,6 +2001,121 @@ mod tests {
         )])
     }
 
+    /// A thing a session asks beside its first is served with the
+    /// answers it offers, and the shell takes those as a way to act on
+    /// it from here; but an answer was looked for among the first's
+    /// alone, so one naming the thing beside was refused as asking
+    /// something else, and the bell rang for a thing nothing here could
+    /// answer (a council, 2026-12-12). An answer naming a want served
+    /// beside the first is steered to it, held to the raising that
+    /// thing says; one naming no want is the first's, as it was, and
+    /// one naming a want the session doesn't ask is refused.
+    #[test]
+    fn an_answer_reaches_a_thing_asked_beside_the_first() {
+        let question = json!({"id": "question@2026-12-12T01:06:10.000Z", "kind": "question",
+            "said": "which tide?", "since": "2026-12-12T01:06:10.000Z",
+            "ask": {"choices": [{"value": "high"}], "raised": 4}});
+        let held = json!({"id": "approval@2026-12-12T01:26:11.000Z", "kind": "approval",
+            "said": "Allow bash?", "since": "2026-12-12T01:26:11.000Z",
+            "ask": {"choices": [{"value": "yes"}, {"value": "no"}], "raised": 6}});
+        let wants = served(&[asking_all(
+            "SKIFF",
+            &question,
+            &[standing(&question, true), standing(&held, true)],
+        )]);
+        let answer = |want: Value, value: &str, raised: Value| {
+            let said = json!({"ask": "answer", "address": "skiff", "value": value,
+                "want": want, "raised": raised});
+            answer_of(&said, &wants, 0)
+                .expect("an answer")
+                .map(|ask| ask["steer"].clone())
+        };
+        let steer = |want: &str, value: &str, raised: Value| {
+            let mut steer = json!({"act": "answer", "want": want, "from": "joel",
+                "at": "1970-01-01T00:00:00.000Z", "value": value});
+            if !raised.is_null() {
+                steer["raised"] = raised;
+            }
+            Ok(steer)
+        };
+        let other = || Err("SKIFF asks something else now".to_owned());
+        assert_eq!(
+            [
+                answer(json!("approval@2026-12-12T01:26:11.000Z"), "yes", json!(6)),
+                answer(
+                    json!("approval@2026-12-12T01:26:11.000Z"),
+                    "no",
+                    json!(null)
+                ),
+                answer(json!("approval@2026-12-12T01:26:11.000Z"), "yes", json!(4)),
+                answer(json!("question@2026-12-12T01:06:10.000Z"), "high", json!(4)),
+                answer(json!(null), "high", json!(4)),
+                answer(json!(null), "high", json!(6)),
+                answer(
+                    json!("blocked@2026-12-12T01:30:00.000Z"),
+                    "yes",
+                    json!(null)
+                ),
+            ],
+            [
+                steer("approval@2026-12-12T01:26:11.000Z", "yes", json!(6)),
+                steer("approval@2026-12-12T01:26:11.000Z", "no", json!(null)),
+                other(),
+                steer("question@2026-12-12T01:06:10.000Z", "high", json!(4)),
+                steer("question@2026-12-12T01:06:10.000Z", "high", json!(4)),
+                other(),
+                other(),
+            ],
+            "what is steered for an answer naming the thing beside at its raising, at \
+             none, and at the first's; naming the first; naming no want at the first's \
+             raising and at the other's; and naming a want the session doesn't ask"
+        );
+    }
+
+    /// A presence lists what it has standing, and each thing of Joel's
+    /// there is served beside the first. Nothing bounded how many, so
+    /// one presence could list any number, each weighed at every making
+    /// and each rung for by the shell (a council, 2026-12-12): eight are
+    /// served, the first the list says. One the list says twice is
+    /// served once, and the list's own order is kept, which the harness
+    /// writes oldest first.
+    #[test]
+    fn what_is_served_beside_the_first_is_bounded_and_said_once() {
+        let question = json!({"id": "question@2026-12-12T01:06:10.000Z", "kind": "question",
+            "said": "which tide?", "since": "2026-12-12T01:06:10.000Z"});
+        let beside = |at: u32| {
+            standing(
+                &json!({"id": format!("approval-{at}"), "kind": "approval",
+                "said": format!("Look {at}"), "since": format!("2026-12-12T02:{at:02}:00.000Z")}),
+                true,
+            )
+        };
+        let names = |all: &[Value]| -> Vec<String> {
+            let wants = served(&[asking_all("SKIFF", &question, all)]);
+            wants[0]["also"]
+                .as_array()
+                .expect("a list")
+                .iter()
+                .map(|one| one["known"].as_str().unwrap_or("").to_owned())
+                .collect()
+        };
+        let twice = [beside(5), standing(&question, true), beside(3), beside(5)];
+        assert_eq!(
+            names(&twice),
+            ["SKIFF approval-5", "SKIFF approval-3"],
+            "who is served beside the first where the list says one twice and a newer \
+             ahead of an older: each once, in the list's order"
+        );
+        let many: Vec<Value> = (1..=11).map(beside).collect();
+        assert_eq!(
+            names(&many),
+            (1..=8)
+                .map(|at| format!("SKIFF approval-{at}"))
+                .collect::<Vec<_>>(),
+            "who is served beside the first of eleven listed: the first eight"
+        );
+    }
+
     #[test]
     fn an_answer_is_steered_to_the_want_its_session_asks() {
         let wants = skiff_asks();
