@@ -10046,7 +10046,8 @@ mod tests {
         let by = "The Mirror Builds".to_owned();
         let told: Vec<Tell> = opened.lowered.try_iter().collect();
         assert_eq!(told, [Tell { answer, by }], "its session wasn't told");
-        notes(&opened, &["Look: A look", "g x opens it"]);
+        let opens = format!("g x opens {PLAN}");
+        notes(&opened, &["Look: A look", &opens]);
         // What the node says again tells nothing more: he came once.
         let its_look = looks_at_the_plan(&[("session:s2", &seen)]);
         opened.window.hear(its_look).expect("it hears");
@@ -10064,10 +10065,7 @@ mod tests {
         };
         let heard = Told::Opened(Pointed::Seen(lowered));
         opened.window.hear(heard).expect("it hears");
-        notes(
-            &opened,
-            &["The Mirror Builds is told you saw it", "g x opens it"],
-        );
+        notes(&opened, &["The Mirror Builds is told you saw it", &opens]);
         // His `g x` hands the page to the opener, as Return on its
         // row would; its session, told already, is told no more.
         at += Duration::from_secs(60);
@@ -10176,6 +10174,30 @@ mod tests {
         opened.struck_at(KeyCode::Char('g'), KeyModifiers::NONE, at);
         opened.struck_at(KeyCode::Char('x'), KeyModifiers::NONE, at);
         notes(&opened, &["no look to open here", ":Looks lists them"]);
+    }
+
+    // The line said "g x opens it" of every look next came for:
+    // of a page it named no address before he pressed, and where
+    // no opener serves the window it said the pair opens what the
+    // pair only says.
+    #[test]
+    fn next_says_of_a_look_no_opener_serves_that_g_x_says_where_it_is() {
+        let (mut opened, mut at) = on_a_desk();
+        opened.window.opener = None;
+        let seen = json!([{"value": "seen"}]);
+        opened.struck_at(KeyCode::Char('n'), KeyModifiers::ALT, at);
+        opened.hears_joined("MIRROR", "echo at MIRROR; sleep 30");
+        opened.until("at MIRROR");
+        let its_look = looks_at_the_plan(&[("session:s2", &seen)]);
+        opened.window.hear(its_look).expect("it hears");
+        assert_eq!(opened.lowered.try_iter().count(), 1, "its session untold");
+        notes(&opened, &["Look: A look", "g x says where it is"]);
+        // The pair says the address whole, and hands it to nothing.
+        at += Duration::from_secs(60);
+        opened.struck_at(KeyCode::Char('g'), KeyModifiers::NONE, at);
+        opened.struck_at(KeyCode::Char('x'), KeyModifiers::NONE, at);
+        notes(&opened, &[PLAN]);
+        assert_eq!(opened_for_him(&opened), [""; 0], "with no opener");
     }
 
     #[test]
