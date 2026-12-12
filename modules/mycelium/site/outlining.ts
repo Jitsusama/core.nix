@@ -1,0 +1,145 @@
+// The outline view as the page carries it out. Where the reader is, what
+// they have opened and each step they take are the kit's walk (walk.ts
+// there), as on every page drawn as one outline, so this one is walked as
+// Code's is: one thing open at each level, a fold opening to rows at its
+// own level. Here is only what the map alone knows: which folds are open,
+// the machine or builder a link named, the next cell that needs him, and
+// the rows the walk asks to have written. What the rows are is outline.ts's,
+// and their markup rows.ts's.
+
+import { type Marking, rowsOf } from "../../local-sites/kit/outline.ts";
+import { Walk } from "../../local-sites/kit/walk.ts";
+import type { Now } from "./model.ts";
+import { openedOf } from "./opened.ts";
+import { flat, type Line, outlineOf } from "./outline.ts";
+import { outline } from "./rows.ts";
+import { markOf, write } from "./tree.ts";
+import { needing, type Web } from "./web.ts";
+
+/** What the outline is drawn of. */
+interface Drawn {
+  readonly now: Now;
+  readonly web: Web;
+  /** What the find holds. */
+  readonly query: string;
+}
+
+/** A drawing that moves nothing under the reader, as a reading's is. */
+const AS_IT_STANDS: Marking = { arriving: false, scroll: false };
+
+/** The outline view: its rows, the folds opened in it, and the walk of them. */
+class Outlining {
+  /** Where the reader is and what they have open, and the keys that step them. */
+  readonly walk: Walk;
+  readonly #tree: HTMLElement;
+  readonly #unfolded = new Set<string>();
+  #named: string | null = null;
+  #lines: readonly Line[] = [];
+  #drawn: Drawn | undefined;
+
+  /** Writes into `tree`; `letGo` is what stepping out does with nothing open. */
+  constructor(tree: HTMLElement, letGo: () => void) {
+    this.#tree = tree;
+    this.walk = new Walk(tree, {
+      draw: () => this.#write(),
+      hides: () => this.#drawn?.query.trim() !== "",
+      unfold: (id) => this.#unfold(id),
+      part: markOf,
+      letGo,
+    });
+  }
+
+  /** The cell open deepest, by its address, or none. */
+  get openCell(): string | null {
+    const deepest = this.walk.path.at(-1);
+    return flat(this.#lines).find((each) => each.id === deepest)?.cell ?? null;
+  }
+
+  /**
+   * Draws the outline of `drawn` as the reader left it, the cursor marked as `marking` says.
+   * The walk orders it: a row that has gone takes what it held open with it, but for a name
+   * being found, which hides rows that are still there, so nothing shuts for one.
+   */
+  draw(drawn: Drawn, marking: Marking = AS_IT_STANDS): void {
+    this.#drawn = drawn;
+    this.walk.redraw(marking);
+  }
+
+  /** Writes the rows of what was last drawn with what the walk has open; false before any. */
+  #write(): boolean {
+    const drawn = this.#drawn;
+    if (drawn === undefined) {
+      return false;
+    }
+    const { path } = this.walk;
+    this.#lines = outlineOf(drawn.now, drawn.web, {
+      path,
+      unfolded: this.#unfolded,
+      query: drawn.query,
+      named: this.#named,
+    });
+    write(
+      this.#tree,
+      outline(this.#lines, {
+        opened: (cell) => openedOf(drawn.web, cell),
+        deepest: path.at(-1),
+      }),
+    );
+    return true;
+  }
+
+  /** Opens the fold named `id` to the rows it stands for, after it at its level, or shuts it. */
+  #unfold(id: string): void {
+    if (!this.#unfolded.delete(id)) {
+      this.#unfolded.add(id);
+    }
+    this.walk.redraw({ arriving: false, scroll: true });
+  }
+
+  /** Puts the cursor on the row named `id`, as a pointer moved onto it does. */
+  pointAt(id: string): void {
+    // A pointer moved onto the row the cursor already stands on makes it the reader's too.
+    if (!(this.walk.put && id === this.walk.cursor)) {
+      this.walk.putOn(id);
+      this.walk.mark({ arriving: true, scroll: false });
+    }
+  }
+
+  /** Puts the cursor on the first row drawn, as Return in the find does. */
+  toFirst(): void {
+    const first = rowsOf(this.#tree)[0]?.dataset["id"];
+    if (first !== undefined) {
+      this.walk.putOn(first);
+    }
+    this.walk.mark({ arriving: true, scroll: true });
+  }
+
+  /**
+   * Opens the row named `id`, the cursor on it: a machine's or a builder's
+   * that another page's link names is drawn for it though it is well.
+   */
+  landOn(id: string): void {
+    this.#named = id.startsWith("m:") || id.startsWith("b:") ? id : this.#named;
+    this.walk.path = [id];
+    this.walk.putOn(id);
+    this.walk.redraw({ arriving: false, scroll: true });
+  }
+
+  /** Opens the next cell that needs him after the one the cursor is on, round and round. */
+  nextNeeding(): void {
+    const ids = this.#drawn === undefined ? [] : needing(this.#drawn.web).map((id) => `c:${id}`);
+    const at = this.walk.cursor === null ? -1 : ids.indexOf(this.walk.cursor);
+    const next = ids[(at + 1) % Math.max(1, ids.length)];
+    if (next === undefined) {
+      return;
+    }
+    if (this.walk.path.at(-1) === next) {
+      this.walk.putOn(next);
+      this.walk.mark({ arriving: true, scroll: true });
+    } else {
+      this.walk.toggle(next);
+    }
+  }
+}
+
+export { Outlining };

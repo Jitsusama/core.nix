@@ -21,6 +21,12 @@ pub(in crate::link) const KEEPS_NONE_UNATTENDED: &str = "\
     whoever keeps that machine to bring about; until then such a start is kept so where it \
     names";
 
+/// What an end from before a run's input crossed a link can't do
+/// ([`cannot_carry`]). Its asker is told in words of its own
+/// ([`crate::run::fed::from_an_older_end`]), which say that none of
+/// the input was sent and end on who is told.
+pub(in crate::link) const TAKES_NO_INPUT: &str = "take a run's input";
+
 /// What the asker of something the end of `other` is too old for
 /// ([`cannot_carry`], which says what it `cannot`) is told by the
 /// link of the machine `here`. A start nobody attends is refused for
@@ -28,6 +34,9 @@ pub(in crate::link) const KEEPS_NONE_UNATTENDED: &str = "\
 /// name `here`, where such a start is kept so, and ends on who is
 /// told ([`crate::acts::TELLS`]).
 pub(in crate::link) fn too_old_for(other: &str, here: &str, cannot: &str) -> String {
+    if cannot == TAKES_NO_INPUT {
+        return crate::run::fed::from_an_older_end(other);
+    }
     let why = format!("{other}'s mycelium is too old to {cannot}");
     if cannot != KEEPS_NONE_UNATTENDED {
         return why;
@@ -46,7 +55,9 @@ pub(in crate::link) fn too_old_for(other: &str, here: &str, cannot: &str) -> Str
 /// any agent's, through the login shell, and a start or a reopening
 /// that says nobody attends its session only where it says its node
 /// keeps that word, since an older one starts the session as one
-/// somebody attends ([`KEEPS_NONE_UNATTENDED`]).
+/// somebody attends ([`KEEPS_NONE_UNATTENDED`]), and a run that is
+/// fed only where it says it carries a run's input, since an older
+/// one would read no piece of it and end the link at the first.
 pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'static str> {
     let (carries, cannot) = match asked {
         Asked::Start(_) if !said.starts => (false, "start sessions"),
@@ -71,7 +82,10 @@ pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'sta
             (said.takes && said.takes_pi, "be asked to take pi")
         }
         Asked::Take(_) | Asked::Passed(_) => (said.takes, "be asked to take a build"),
-        Asked::Run(run, _) if run.asked_by.is_some() => (
+        Asked::Run(run, ..) if run.fed.is_some() && !(said.runs && said.feeds) => {
+            (false, TAKES_NO_INPUT)
+        }
+        Asked::Run(run, ..) if run.asked_by.is_some() => (
             said.runs && said.plain_runs,
             "run the person's command without its home's profile and tools",
         ),

@@ -1,0 +1,326 @@
+//! The cases of the writers' gate's pass: which heads are asked for
+//! one, what a folder must hold to be one, and what a head is told.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use super::*;
+
+/// A head's whole name, as `ready` is asked of it.
+const HEAD: &str = "19d3faf735635eaed94dbe97c44b0450d4a92668";
+
+/// The log's line of a run at `head` with `tip` laid over it, as the
+/// gate writes it.
+fn line(head: &str, tip: &str) -> String {
+    format!(
+        "head {head} base 414af48a954e7b837326d3226147aac810f8873b tip {tip} targets under /b\n"
+    )
+}
+
+/// What a run that ended `rc` left, its log holding `log` and closed
+/// by that end, as the gate closes it.
+fn left(rc: &str, log: &str) -> Left {
+    Left {
+        rc: Some(format!("{rc}\n")),
+        log: Some(format!(
+            "2026-12-12T13:00:00Z\n{log}the tests passed\nseconds=612\n{rc}\n"
+        )),
+    }
+}
+
+/// A change to each of `files`.
+fn change(files: &[&str]) -> Vec<String> {
+    files.iter().map(|&file| file.to_owned()).collect()
+}
+
+/// A folder of this case's own, named for `case`, emptied.
+fn folder(case: &str) -> PathBuf {
+    let folder =
+        std::env::temp_dir().join(format!("merge-net-writers-{case}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&folder);
+    fs::create_dir_all(&folder).expect("the case's folder wasn't made");
+    folder
+}
+
+/// No copy of the gate, for a case whose log names none.
+fn no_copies() -> Vec<String> {
+    Vec::new()
+}
+
+#[test]
+fn only_a_change_under_the_crates_folder_is_asked_for_its_writers_gate() {
+    assert!(
+        asked_of(&change(&["docs/net.md", "mycelium/src/main.rs"])),
+        "a change to a file under mycelium/ wasn't asked for the writers' gate"
+    );
+    assert!(
+        !asked_of(&change(&["modules/mycelium/checks.nix", "mycelium.md"])),
+        "a change to the module's folder, or to a file named like the crate's, was asked \
+         for the writers' gate"
+    );
+}
+
+#[test]
+fn a_run_at_the_head_that_ended_zero_with_no_tip_is_its_pass() {
+    assert_eq!(
+        passed(HEAD, &left("rc=0", &line(HEAD, "none")), &[]),
+        Ok(false),
+        "a run at the head, ended 0 with no tip, wasn't its pass, or was said to name \
+         the gate's copy"
+    );
+}
+
+#[test]
+fn a_folder_whose_run_has_not_ended_zero_is_no_pass() {
+    let unended = Left {
+        rc: None,
+        ..left("rc=0", &line(HEAD, "none"))
+    };
+    assert_eq!(
+        passed(HEAD, &unended, &[]),
+        Err(
+            "it holds no rc.txt, which a run still going or stopped before its end \
+             leaves it without"
+                .to_owned()
+        ),
+        "a run with no end written read as a pass"
+    );
+    assert_eq!(
+        passed(HEAD, &left("rc=1", &line(HEAD, "none")), &[]),
+        Err("its rc.txt says rc=1, not rc=0".to_owned()),
+        "a run that ended 1 read as a pass"
+    );
+}
+
+#[test]
+fn a_folder_another_heads_run_ended_in_is_no_pass_of_this_ones() {
+    let log = |end: &str| format!("{}the tests ran\n{end}", line(HEAD, "none"));
+    let red = Left {
+        rc: Some("rc=0\n".to_owned()),
+        log: Some(log("seconds=40\nrc=1\n")),
+    };
+    assert_eq!(
+        passed(HEAD, &red, &[]),
+        Err(
+            "its log ends this head's own run with rc=1, not rc=0, so its rc.txt is \
+             another head's run's"
+                .to_owned()
+        ),
+        "a head whose own run ended 1 passed on the end another head's run left in \
+         the same folder"
+    );
+    let going = Left {
+        log: Some(log("")),
+        ..red
+    };
+    assert_eq!(
+        passed(HEAD, &going, &[]),
+        Err(
+            "its log holds no line `rc=N`, which the gate writes last, so this head's \
+             own run is still going or was stopped, and its rc.txt is another head's \
+             run's"
+                .to_owned()
+        ),
+        "a head whose own run wrote no end passed on the end another head's run left \
+         in the same folder"
+    );
+}
+
+#[test]
+fn a_runs_end_is_the_last_line_of_its_log_that_says_one() {
+    let log = |end: &str| Left {
+        rc: Some("rc=0\n".to_owned()),
+        log: Some(format!("{}a case printed\nrc=1\n{end}", line(HEAD, "none"))),
+    };
+    assert_eq!(
+        passed(
+            HEAD,
+            &log("seconds=40\n  rc=0  \nthe folder was carried home\n"),
+            &[]
+        ),
+        Ok(false),
+        "a run that ended 0 was refused for an earlier line of its log, for spaces \
+         round its end, or for a line written after it"
+    );
+    assert!(
+        passed(HEAD, &log("rc=0\nrc=2\n"), &[]).is_err(),
+        "a log whose last end says 2 passed on an earlier one"
+    );
+}
+
+#[test]
+fn a_log_of_another_head_or_of_none_is_no_pass() {
+    let other = "7a1ace7d1d180e51337cd99888cadedd741d3c3a";
+    assert_eq!(
+        passed(HEAD, &left("rc=0", &line(other, "none")), &[]),
+        Err("its log is a run's at 7a1ace7d1d18, another head".to_owned()),
+        "a run at another head read as this one's pass"
+    );
+    assert_eq!(
+        passed(HEAD, &left("rc=0", &line(&HEAD[..12], "none")), &[]),
+        Err("its log is a run's at 19d3faf73563, another head".to_owned()),
+        "a log naming the head by its first letters read as naming it whole"
+    );
+    assert_eq!(
+        passed(HEAD, &left("rc=0", ""), &[]),
+        Err(
+            "its log holds no line that reads `head SHA base SHA tip none`, as the \
+             gate writes once its head is laid"
+                .to_owned()
+        ),
+        "a log that names no head read as a pass"
+    );
+    let unlogged = Left {
+        log: None,
+        ..left("rc=0", "")
+    };
+    assert_eq!(
+        passed(HEAD, &unlogged, &[]),
+        Err("it holds no gate-19d3faf7.log".to_owned()),
+        "a folder with no log for the head read as a pass"
+    );
+}
+
+#[test]
+fn a_run_with_a_tip_laid_over_the_head_is_no_pass_of_the_head() {
+    let tip = "942918abbf04170e02c6a40fdb30e2c9ae971917";
+    assert_eq!(
+        passed(HEAD, &left("rc=0", &line(HEAD, tip)), &[]),
+        Err(
+            "its run laid the tip 942918abbf04 over the head, so it judged that tip and \
+             not the head as itself"
+                .to_owned()
+        ),
+        "a run that judged a tip read as the head's own pass"
+    );
+}
+
+#[test]
+fn a_log_that_names_the_gates_copy_is_held_to_mains() {
+    let named = format!("{}program abc123\n", line(HEAD, "none"));
+    let mains = ["0ld".to_owned(), "abc123".to_owned()];
+    assert_eq!(
+        passed(HEAD, &left("rc=0", &named), &mains),
+        Ok(true),
+        "a run as one of main's copies of the gate wasn't a pass said to be main's"
+    );
+    assert_eq!(
+        passed(HEAD, &left("rc=0", &named), &mains[..1]),
+        Err(
+            "its log says the gate ran as abc123, which is main's copy of \
+             mycelium/scripts/writers-gate.sh neither at the head's merge base nor as \
+             main is now"
+                .to_owned()
+        ),
+        "a run as a copy of the gate main never held read as a pass"
+    );
+}
+
+#[test]
+fn a_head_that_moves_nothing_of_the_crates_is_asked_for_no_folder() {
+    let unread = || -> Vec<String> {
+        unreachable!("main's copies were read for a head not asked for the gate")
+    };
+    assert_eq!(
+        judged(HEAD, &change(&["docs/net.md"]), None, &unread),
+        Ok(None),
+        "a head that moves nothing under mycelium/ was asked for its writers' gate"
+    );
+}
+
+#[test]
+fn a_head_with_no_folder_named_is_told_how_a_pass_comes_here() {
+    assert_eq!(
+        judged(HEAD, &change(&["mycelium/src/main.rs"]), None, &no_copies),
+        Err(format!(
+            "19d3faf73563 moves mycelium/, which merges on its writers' gate passed at \
+             the head, and WRITERS_GATE_OUT names no folder here to read that pass \
+             from; run main's copy of mycelium/scripts/writers-gate.sh at {HEAD}, with \
+             no tip, on a machine lent for builds, and once the folder it left is \
+             carried back here ask again as `WRITERS_GATE_OUT=THAT-FOLDER merge-net \
+             ready {HEAD}`"
+        )),
+        "a head moving mycelium/ with no folder named wasn't refused in these words"
+    );
+}
+
+/// Write `left`'s two files into `folder`, as a gate at `HEAD` names
+/// them.
+fn keep(folder: &Path, left: &Left) {
+    let rc = left.rc.as_deref().expect("the case keeps an end");
+    let log = left.log.as_deref().expect("the case keeps a log");
+    fs::write(folder.join("rc.txt"), rc).expect("the end wasn't written");
+    fs::write(folder.join("gate-19d3faf7.log"), log).expect("the log wasn't written");
+}
+
+#[test]
+fn a_pass_in_the_folder_named_is_told_and_lets_the_head_merge() {
+    let folder = folder("passed");
+    keep(&folder, &left("rc=0", &line(HEAD, "none")));
+    let shown = folder.display();
+    assert_eq!(
+        judged(
+            HEAD,
+            &change(&["mycelium/src/main.rs"]),
+            Some(&folder),
+            &no_copies
+        ),
+        Ok(Some(format!(
+            "the writers' gate passed at 19d3faf73563 ({shown}); its log doesn't say \
+             which copy of the gate ran, so that it was main's is its writer's word"
+        ))),
+        "a pass kept in the folder named didn't let the head merge, or wasn't told so"
+    );
+    let program = format!("{}program abc123\n", line(HEAD, "none"));
+    keep(&folder, &left("rc=0", &program));
+    assert_eq!(
+        judged(
+            HEAD,
+            &change(&["mycelium/src/main.rs"]),
+            Some(&folder),
+            &|| vec!["abc123".to_owned()]
+        ),
+        Ok(Some(format!(
+            "the writers' gate passed at 19d3faf73563, run as main's copy ({shown})"
+        ))),
+        "a pass naming main's copy of the gate wasn't told as run by it"
+    );
+    let _ = fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_folder_named_that_holds_no_pass_is_refused_with_what_is_wrong_in_it() {
+    let folder = folder("empty");
+    let shown = folder.display();
+    let said = judged(
+        HEAD,
+        &change(&["mycelium/Cargo.toml"]),
+        Some(&folder),
+        &no_copies,
+    )
+    .expect_err("an empty folder read as a pass");
+    assert!(
+        said.contains(&format!(
+            "and the folder WRITERS_GATE_OUT names, {shown}, is no pass of it: it holds \
+             no rc.txt, which a run still going or stopped before its end leaves it \
+             without; run main's copy"
+        )),
+        "an empty folder's refusal didn't name the folder and what it lacks: {said}"
+    );
+    let _ = fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn an_empty_word_names_no_folder() {
+    let said = here(
+        HEAD,
+        "main",
+        &change(&["mycelium/src/main.rs"]),
+        Some(std::ffi::OsStr::new("")),
+    )
+    .expect_err("an empty word for the folder read as a pass");
+    assert!(
+        said.contains("WRITERS_GATE_OUT names no folder here"),
+        "an empty word for the folder wasn't told as naming none: {said}"
+    );
+}

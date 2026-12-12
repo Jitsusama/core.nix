@@ -85,20 +85,22 @@ pub(super) struct Input {
 }
 
 /// The count `asked`, a run that is fed, is held to, its command made
-/// the one its input is for.
+/// the one its input is for. It keeps what it said of its input, for
+/// the link that carries it where it is placed on another machine
+/// ([`afar`]). One that came over a link is held as any other.
 ///
 /// # Errors
 ///
 /// When it says an act, names a command of its own beside the one it
-/// is fed, came from another machine, or says more input follows than
-/// a run is fed: before anything starts.
+/// is fed, or says more input follows than a run is fed: before
+/// anything starts.
 fn named(asked: &mut Run) -> Result<Counted, String> {
     if asked.act.is_some() {
         return Err(format!(
             "an act takes no input, so nothing was started: {TELLS}"
         ));
     }
-    let Some(fed) = asked.fed.take() else {
+    let Some(fed) = &asked.fed else {
         return Err(format!(
             "a run fed nothing was taken for one that is, so nothing was started: {TELLS}"
         ));
@@ -109,51 +111,44 @@ fn named(asked: &mut Run) -> Result<Counted, String> {
              of its own too, so nothing was started: {TELLS}"
         ));
     }
-    if let Some(from) = &asked.from {
-        return Err(format!(
-            "a run asked from {} came saying input follows, and no link carries a run's \
-             input yet, so nothing was started: {TELLS}",
-            crate::sprout::said_back(from)
-        ));
-    }
-    let counted = Counted::of(&fed)?;
-    asked.command = fed.command;
+    let counted = Counted::of(fed)?;
+    asked.command.clone_from(&fed.command);
     Ok(counted)
 }
 
-/// What `fed`, a run's input where it is fed, is to the run placed on
-/// `machine` by the node of `here`: its pieces for where it runs, and
-/// the count of what went on for the line that ends its record. The
-/// line that starts its record, `started`, gains how many bytes its
-/// ask said.
-///
-/// # Errors
-///
-/// When it is fed and placed on another machine than this one,
-/// before anything starts.
+/// What `fed`, a run's input where it is fed, is to the run as it is
+/// placed, on this machine or another: its pieces for where it runs,
+/// and the count of what went on for the line that ends its record.
+/// The line that starts its record, `started`, gains how many bytes
+/// its ask said.
 pub(super) fn noted(
     fed: Option<Input>,
-    (machine, here): (&str, &str),
     started: &mut serde_json::Value,
-) -> Result<(Option<Pieces>, Option<Arc<AtomicU64>>), String> {
+) -> (Option<Pieces>, Option<Arc<AtomicU64>>) {
     let Some(fed) = fed else {
-        return Ok((None, None));
+        return (None, None);
     };
-    if machine != here {
-        return Err(here_alone(machine));
-    }
     started["input"] = serde_json::json!(fed.said);
-    Ok((Some(fed.pieces), Some(fed.taken)))
+    (Some(fed.pieces), Some(fed.taken))
 }
 
-/// What refuses a fed run placed on `machine`, another than the one
-/// it was asked of.
-fn here_alone(machine: &str) -> String {
-    format!(
-        "{machine} would run it, and a run is fed only on the machine it is asked of until \
-         a link carries its input, so nothing was started and none of its input was sent: \
-         no call of mycelium's feeds a run on another machine yet: {TELLS}"
-    )
+/// Asks `machine` to run `asked` through the link reaching it from
+/// the machine `here`, fed `input` where it is fed, answering what it
+/// says as it goes or why it can't be asked. One that is fed names
+/// its command beside its count alone again, as it came, and a
+/// link's refusal of its input is said in words that name both
+/// machines ([`fed::afar`]).
+pub(super) async fn afar(
+    asks: &crate::link::starts::Asks,
+    (machine, here): (&str, &str),
+    mut asked: Run,
+    input: Option<Pieces>,
+) -> Result<mpsc::Receiver<Ran>, String> {
+    if asked.fed.is_some() {
+        asked.command.clear();
+    }
+    let said = asks.run_fed(machine, asked, input).await;
+    said.map_err(|why| fed::afar(why, (machine, here)))
 }
 
 /// Runs what a client asks with input, as [`hand_on_run`] runs any

@@ -119,7 +119,11 @@ feed speaks.
   this machine's own: its refusals, budgets and workspaces count here,
   and its headers can drop what another brought machine's logs were
   counted for; only this machine's counts are guarded. A copy cleared
-  away while it still waits on its parent keeps the parent's turns.
+  away while it still waits on its parent keeps the parent's turns. A
+  fork of this machine's whose header names as its parent a snapshot
+  taken for it (`.fork-` and its own id, a file gone once the fork was
+  made) waits on nothing: the log the snapshot was taken of is read
+  here, so the fork counts its own turns alone. A brought one waits.
 - **Budgets.** pi's logs name one provider for everything a proxy
   carries, whether it spends Joel's own key or a team's token, so each
   turn's budget is worked out: the budget claiming its provider, since

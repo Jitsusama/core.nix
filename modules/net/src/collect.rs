@@ -630,6 +630,52 @@ mod tests {
         );
     }
 
+    /// A round can come before eero's daemon has written its record, as the
+    /// first after a login does. It tells what else answered alone, the
+    /// modem and the switch, with no link and no internet, since both are
+    /// eero's to say, and why eero's record wasn't read: the house a page
+    /// is given in that minute, with no Wi-Fi point in it.
+    #[test]
+    fn a_round_before_eero_has_written_tells_what_else_answered_alone() {
+        let why = "eero hasn't written what it read".to_owned();
+        let said = Said {
+            eero: Err(why.clone()),
+            eero_age: None,
+            receivers: Vec::new(),
+            printers: Vec::new(),
+            apple_tvs: Vec::new(),
+            televisions: Vec::new(),
+            ..contract()
+        };
+        let network = network(said, NOW);
+        let roles: Vec<&[Role]> = network
+            .devices
+            .iter()
+            .map(|device| device.roles.as_slice())
+            .collect();
+        assert_eq!(
+            roles,
+            [[Role::Modem], [Role::Switch]],
+            "the modem and the switch alone are told"
+        );
+        assert!(
+            network.devices.iter().all(|device| device.path.is_none()),
+            "a way out was told with no link to make it of"
+        );
+        assert!(network.links.is_empty(), "a link was told without eero");
+        assert!(
+            network.internet.is_none(),
+            "the internet was told without eero"
+        );
+        let eero = &network.sources[0];
+        assert_eq!(
+            (eero.name.as_str(), eero.state, eero.read_at, eero.since),
+            (eero::NAME, SourceState::Unreachable, None, Some(NOW)),
+            "eero's source isn't said as unread since this round"
+        );
+        assert_eq!(eero.reason, Some(why), "why eero wasn't read went unsaid");
+    }
+
     #[test]
     fn an_outage_collected_twice_keeps_its_first_start() {
         // Each minute is kept at the record's own time, the one its sources

@@ -29,6 +29,15 @@ grow no further:
   node's reader says, no more than a window past what its asker took
   and two asks at once. An end no key proved, a worker, and a node
   that answers amiss are each refused or failed in this end's words.
+- `fed_runs.rs`: a fed run's input across a link its asker's node
+  dialled. A piece crosses for each word that the other end takes
+  one and none before, an end from before the word is asked nothing
+  and a run the far end refuses was sent none, and input that stops
+  short of its end has no end said for it; the end that runs it
+  takes a piece as its node runs the command and another as each is
+  written, stops a run a piece came out of turn for, hangs up on its
+  node with no end said where the link drops, and refuses a fed run
+  a room beside it asks.
 - `guards_again.rs`: what a dialled end keeps of the networks its node
   guards. It asks as it is made and again each time a node answers
   its asking, one that refuses it among them, so a node that comes

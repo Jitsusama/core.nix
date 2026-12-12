@@ -71,8 +71,10 @@ fn listed(one: Session) -> Option<Value> {
 
 /// A closed session's note, which never says its name again: its quest's
 /// title where that differs from its name, else the machine and repository
-/// it ran in, as a session's drawer names them (VKCF3Z, 2026-11-08).
-fn note(one: Session, title: &str, folder: &str) -> String {
+/// it ran in, as a session's drawer names them (VKCF3Z, 2026-11-08). The
+/// title is the one its name is read from (`quest_title`), so one on a
+/// quest kept home, named by its README, notes no bare id under it.
+pub(crate) fn note(one: Session, title: &str, folder: &str) -> String {
     let presence = one.presence();
     let said = |path: &str| {
         presence
@@ -80,9 +82,9 @@ fn note(one: Session, title: &str, folder: &str) -> String {
             .and_then(Value::as_str)
             .unwrap_or("")
     };
-    let quest = said("/questInfo/title");
+    let quest = one.quest_title();
     if !quest.is_empty() && quest != title {
-        return quest.to_owned();
+        return quest.into_owned();
     }
     let repo = Some(said("/repo")).filter(|repo| !repo.is_empty());
     [one.machine(), repo.unwrap_or(folder)]

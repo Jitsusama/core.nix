@@ -97,6 +97,34 @@ inside the harness's fence writes both through its GitHub door, which
 carries that one status (`tools/merge-net/src/ready/stamped.rs`,
 `modules/pi/github-door/src/judge.rs`).
 
+A head that moves a file under `mycelium/` merges on its writers' gate as
+well: main's copy of `mycelium/scripts/writers-gate.sh`, run at the head
+with no tip on a machine lent for builds. `ready` reads the folder that run
+left, carried back to where it is asked and named there by
+`WRITERS_GATE_OUT`: its `rc.txt` saying `rc=0`, and its log naming the head
+whole with no tip laid over it and closed by the same `rc=0`, since the log
+is the head's and `rc.txt` the last run's, whatever its head. With the word
+unset, or naming a folder whose run was another head's, had a tip or didn't
+end 0, it refuses and says how to ask again. It reads no folder by default,
+since the gate's own default would be met only by a gate run beside a
+writer's seat. Where the
+log says which copy of the gate ran, that is held to main's; nothing signs
+the folder (`tools/merge-net/src/ready/writers.rs`).
+
+Each commit a head brings past main bears, as author and as committer, the
+address most of main's last 200 commits that are not merges bear, or `ready`
+refuses the head: this repository is public, GitHub merges a head's commits
+as they are written, and no check of the tree reads them. Main's address is
+read at each ask and written nowhere, and the refusal says none: it names
+the call that lists each commit's, the four names to export and the call
+that writes each commit again under them, since a rebase or an amend alone
+keeps the author's. A head rewritten so keeps its tree, and so the pass
+changed-checks gave it; its VM tests and its writers' gate, held to a
+commit's own name, are owed again. Where main holds fewer than 20 such
+commits, or no one address stands in more than half of their fields,
+`ready` refuses on no guess
+(`tools/merge-net/src/ready/address.rs`).
+
 ## A Head Behind Main
 
 A head behind origin's main merges as it stands where
@@ -112,9 +140,11 @@ way is kept as a line of `left.jsonl` in the net's state folder.
 
 A few such heads are weighed as they were before that day: one sharing
 `flake.nix` or `flake.lock` with main's moves, or a list each change
-adds to beside another file; one whose change took a path away, which a
-file main moved may name; one whose own full run at the head failed or
-still goes; and any on a machine that doesn't build the checks' system.
+adds to beside another file; one whose change took a path away that
+what main moved still names once git has merged the two
+(`tools/merge-net/src/ready/hangs.rs`; until 2026-12-12, any path taken
+away); one whose own full run at the head failed or still goes; and any
+on a machine that doesn't build the checks' system.
 For those alone does `ready` build again,
 at what the head lands as, each check the earlier pass's run named, VM
 tests apart: one main's moves don't reach builds nothing, and nothing is

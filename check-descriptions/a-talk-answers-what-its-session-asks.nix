@@ -21,7 +21,8 @@
   taken from his field as stale nor given back to it once its session takes it; and what
   it asks beside its first is said in its Talk as one exchange, who asks and where each is
   answered, then each thing's line cut short, three lines at most, the last saying how many
-  more, with no choices, none of one he put off or one saying nothing of what it asks;
+  more, with no choices, none of one he put off or one saying nothing of what it asks,
+  and where For You's rows are named none of one with no row there;
   and an answer names a talk of its own, and one its session says it took nothing of reads
   not delivered, with why, its words never given back, and holds no second answer; what
   its session said of an answer stands whichever of its word and the node's came first,

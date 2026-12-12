@@ -1,25 +1,26 @@
 # shellcheck shell=bash
 # mycelium-map-check: whether the map this machine serves reaches every
 # cell of its realm, from the map's own drawing, read in headless Chromium
-# (tests/live-reach-test.py), which opens the layout by quest the map had
-# first: the whys below are that layout's, and the ones the hour counts.
+# (tests/live-reach-test.py). The map is laid out by its cells' talk, and
+# the whys below are that layout's, the ones the hour counts.
 # As text it says how many cells the map reaches and names each it misses;
 # with --json it prints what the map said as one line, {"at","by","cells",
 # "count","failures":[{"cell","orchestration","owner","why"}],"talk"},
-# each why "alone", "unnamed network", "unreachable", "unnamed" or
-# "ungrouped", and the owner a mesh address. "by" is the layout that
-# judged it, "quests", which the text answer says too: this script takes
-# no other for an answer, and neither does the test, so a map that only
-# looked whole is a check that broke, said as one, and is never counted
-# or kept. "talk" is how many ties the node had said when the map answered,
-# or null, and this layout judges nothing by it.
-# For a session named only by where it runs ("unnamed") or drawn in no
-# network with only its machine's cells ("ungrouped"), the owner is its
-# starter, else the lead of its orchestration, and never the session
-# itself: a starter or lead that is the session counts as none, and with
-# neither the owner is left out. For any other cell it is the lead of its
-# orchestration, else the cell itself, and it is left out for a cell with
-# no name and no orchestration, which names nobody to tell. It exits 0
+# each why "unreachable" (a cell with no mark, or no name to be found by),
+# "unnamed" (a session named only by where it runs), "apart from its
+# maker" (no line to the cell the node says made it) or "alone though it
+# talks" (drawn talking with no one though the node ties it to a cell
+# drawn), and the owner a mesh address. "by" is the layout that judged it,
+# "talk", which the text answer says too: this script takes no other for
+# an answer, and neither does the test, so a page served from before the
+# map was laid out so is a check that broke, said as one, and is never
+# counted or kept. "talk" is how many ties the node had said when the map
+# answered. "orchestration" is always null, since the map draws none; it
+# stays for the readers that ask for it.
+# For a cell with no mark the owner is the cell itself; for a session
+# named only by where it runs it is the cell that made it, and is left out
+# where none did; and it is left out for a cell with no name and for one
+# drawn wrongly, which no cell can mend. It exits 0
 # when it misses none, 1 when it
 # misses some, 69 when the map never read the node and 70 when the check itself broke.
 # The browser's own words go to standard error only when the check broke,
@@ -50,19 +51,18 @@ while [[ ${#} -gt 0 ]]; do
 mycelium-map-check  whether the map reaches every cell
 
   Opens the mycelium map this machine serves in a headless
-  browser and asks its drawing which cells no step in, fold
-  or find reaches, which cells of a network it draws alone,
-  which networks it names by address alone, which sessions
-  it can name only by where they run, and which it draws in
-  no network with only its machine's cells.
+  browser and asks its drawing which cells it holds no mark
+  for, which sessions it can name only by where they run,
+  which it draws with no line to the cell that made them,
+  and which it draws talking with no one though they talk.
 
-  Each miss names whom to tell: for such a session, its
-  starter, else its orchestration's lead, never itself; for
-  any other cell, its orchestration's lead, else the cell.
+  Each miss names whom to tell: for a cell with no mark,
+  the cell; for a session named by where it runs, the cell
+  that made it; and nobody for one drawn wrongly.
 
-  It judges the map laid out by quest, not the one a visit
-  gets, since those are the misses the hour counts, and its
-  answer says so: "by" in the JSON is "quests".
+  It judges the map as a visit gets it, laid out by its
+  cells' talk, and its answer says so: "by" in the JSON is
+  "talk".
 
 EXAMPLES
   mycelium-map-check          how many cells it reaches
@@ -167,15 +167,15 @@ if [[ ! -s ${said} ]]; then
     "  try  mycelium-map-check again, and tell the map's owner if it repeats" >&2
   exit 70
 fi
-# The check asks for the layout by quest. A page that answers for another,
-# or names none, as one served from before the map said which does, has
-# not said what was asked, so its count is refused here, where the exit
+# The check asks for the layout by talk. A page that answers for another,
+# or names none, as one served from before the map was laid out so does,
+# has not said what was asked, so its count is refused here, where the exit
 # is decided, and not by the test alone.
-if ! jq -e '.by == "quests"' "${said}" > /dev/null 2>&1; then
+if ! jq -e '.by == "talk"' "${said}" > /dev/null 2>&1; then
   by=$(jq -r '.by // "none it names" | tostring | gsub("[\u0000-\u001f\u007f-\u009f]"; " ")' \
     "${said}" 2> /dev/null) || by="none it could say"
   printf '%s\n' "the map answered for another layout than the check asked for" \
-    "  the page at ${root} said its reach laid out by ${by}, not by quests" \
+    "  the page at ${root} said its reach laid out by ${by}, not by talk" \
     "  try  systemctl --user restart local-sites, then mycelium-map-check again" >&2
   exit 70
 fi
@@ -190,8 +190,8 @@ if [[ ${format} == json ]]; then
 else
   jq -r -f /dev/stdin "${said}" << 'EOF'
 def plain: tostring | gsub("[\u0000-\u001f\u007f-\u009f]"; " ");
-if .count == 0 then "The map, laid out by quest, reaches all \(.cells) cells."
-else "The map, laid out by quest, misses \(.count) of \(.cells) cells.",
+if .count == 0 then "The map, laid out by talk, reaches all \(.cells) cells."
+else "The map, laid out by talk, misses \(.count) of \(.cells) cells.",
   (.failures[] | "  \(.cell | plain)  \(.why)"
     + (if .orchestration then "  in \(.orchestration | plain)" else "" end))
 end

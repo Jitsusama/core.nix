@@ -41,6 +41,21 @@ Singleton {
     function standingHere(session) {
         return beside[String(session?.address ?? "")] ?? [];
     }
+    // Those and what rides its machine's redial, as its standingThrough says them: what
+    // the case sets for a session, else what it can act on.
+    property var through: ({})
+    function standingThrough(session) {
+        return through[String(session?.address ?? "")] ?? standingHere(session);
+    }
+    // For how many seconds each thing asked beside a first rides its machine's redial, by
+    // the daemon's name for it, as Sessions.qml's besideNotReached says it; the case sets it.
+    // Only the thing as the daemon serves it rides, as that one is weighed by the answers
+    // served of it: a copy with its answers taken out rides nothing.
+    property var besideRides: ({})
+    function besideNotReached(session, one) {
+        const served = through[String(session?.address ?? "")] ?? [];
+        return served.includes(one) ? Number(besideRides[String(one?.known ?? "")] ?? 0) : 0;
+    }
     property var toReopen: []
     property var lastBoot: []
     property var apart: []
