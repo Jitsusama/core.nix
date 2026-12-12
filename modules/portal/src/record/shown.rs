@@ -67,7 +67,7 @@ use crossterm::style::{
 use crossterm::terminal::{Clear, ClearType};
 use terminal_kit::layout::{cut, one_line};
 
-use super::broken::{Piece, broken};
+use super::broken::{Piece, broken, fitted};
 use super::marked::{Face, Ink, Marked};
 use super::{Kind, Line, Page};
 use crate::theme::Theme;
@@ -424,7 +424,7 @@ impl Shown {
             let text = one_line(&line.text);
             let text = match room {
                 Some(room) if !matches!(line.kind, Kind::Person | Kind::Model) => {
-                    cut(&text, room).into()
+                    fitted(&text, room).into()
                 }
                 _ => text,
             };
@@ -722,6 +722,16 @@ mod tests {
             format!("\u{1b}[38;5;7m\u{1b}[22m make the whole gate… \u{1b}[K{END}"),
         ];
         assert_eq!(read, rows.concat(), "twenty-eight squares a row");
+        // A path too long for a call's row keeps its end, which
+        // names the file: cut ahead of it, the row said `read`.
+        let path = "/home/kestrel/work/trees/record/modules/portal/src/far.rs";
+        let read = json!({"type": "message", "id": "e5", "message": {"role": "assistant",
+        "content": [{"type": "toolCall", "name": "read", "arguments": {"path": path}}]}});
+        let mut grown = entries.to_vec();
+        grown.push(read);
+        let row = written(&mut shown, &page(&grown), &INKS);
+        let named = row.ends_with(&format!(" /…/portal/src/far.rs \u{1b}[K{END}"));
+        assert!(named, "the file a call read, by its name: {row:?}");
         // A theme of two colours tints a call's ground as pi does,
         // and one of the sixteen leaves it the terminal's own.
         let (green, ground) = ((0x54, 0x9e, 0x6a), (0x11, 0x1c, 0x18));
@@ -937,6 +947,21 @@ mod tests {
         let failed = waited(&mut shown, &["the node stopped"]);
         let rows = format!(" reply 1{END}\r\n\u{1b}[38;5;7m the node stopped{END}");
         assert_eq!(failed, rows, "the row read, then why");
+    }
+
+    #[test]
+    fn what_is_said_under_a_page_that_said_nothing_under_itself_takes_nothing_off() {
+        let talk = page(&[replied("e1", "reply 1"), replied("e2", "reply 2")]);
+        let mut shown = Shown::default();
+        shown.to(Some(139));
+        let first = written(&mut shown, &talk, &INKS);
+        let both = format!(" reply 1{END} reply 2{END}");
+        assert_eq!(first, both, "both rows, with nothing under them");
+        // Nothing stood under the page and no row was kept from
+        // under it: only a row of nothing and why are written.
+        let failed = waited(&mut shown, &["the node stopped"]);
+        let rows = format!("\r\n\u{1b}[38;5;7m the node stopped{END}");
+        assert_eq!(failed, rows, "nothing taken off, then why");
     }
 
     #[test]

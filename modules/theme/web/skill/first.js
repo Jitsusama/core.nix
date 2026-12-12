@@ -88,10 +88,16 @@
   const frames = (element) =>
     element.closest("header, nav, footer") !== null || main === null || !main.contains(element);
 
-  // The one control showing "?" and nothing more, which opens the Keys list.
+  // The one control that opens the Keys list: "?" and nothing more, or the
+  // "?" key drawn beside one word, as the head he accepted on 11 December
+  // 2026 says "Keys" (interface.md, The Look He Accepted).
   const acting = "button, a[href], [role='button']";
+  const besideKey = (control) =>
+    control.querySelector("kbd")?.textContent.trim() === "?"
+      ? control.textContent.split(/\s+/gu).filter((word) => word !== "" && word !== "?").length
+      : Number.NaN;
   const controls = [...page.querySelectorAll(acting)].filter(
-    (control) => shown(control) && control.textContent.trim() === "?",
+    (control) => shown(control) && (control.textContent.trim() === "?" || besideKey(control) <= 1),
   );
   const inControl = (element) => controls.some((control) => control.contains(element));
 
@@ -166,10 +172,13 @@
   }
   for (const control of controls) {
     const box = control.getBoundingClientRect();
-    if (box.width > quiet || box.height > quiet) {
+    // A word beside the key runs as wide as it is set; the bare mark doesn't.
+    const worded = control.textContent.trim() !== "?";
+    if (box.height > quiet || (!worded && box.width > quiet)) {
       const size = `${Math.round(box.width)} by ${Math.round(box.height)} px`;
       missing.push(
-        `the "?" control is ${size}: a quiet mark, ${quiet} px each way at most, with no words`,
+        `the "?" control is ${size}: a quiet mark, ${quiet} px each way at most, or its key ` +
+          `beside the one word Keys, ${quiet} px high at most`,
       );
     }
   }
@@ -221,7 +230,8 @@
   const drawn = "svg[role='img'], svg[role='group'], table, canvas, img, video";
   const pictures = `figure, ${drawn}`;
   const words =
-    "p, li, dd, dt, h2, h3, h4, blockquote, pre, [role='row'], [role='option'], [role='listitem']";
+    "p, li, dd, dt, h2, h3, h4, blockquote, pre, " +
+    "[role='row'], [role='option'], [role='listitem'], [role='treeitem']";
   const following = Node.DOCUMENT_POSITION_FOLLOWING;
   const pastTitle = (element) =>
     title === null || (title.compareDocumentPosition(element) & following) !== 0;

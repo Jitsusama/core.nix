@@ -186,10 +186,14 @@ pub const MEASURES: &[Measure] = &[
         None,
         64.0,
     ),
+    // The most one copy held, not health's most-mib: that sums every
+    // copy, and two shells stand for a moment as one hands over to the
+    // next at a switch (863 MiB on 11 December, where one held 478). A
+    // day health wrote before it kept one copy's most has no figure.
     measure(
-        "health.memory.quickshell.most-mib",
+        "health.memory.quickshell.copy-most-mib",
         "resources",
-        "the most the shell held at once",
+        "the most one shell held",
         " MiB",
         None,
         50.0,
@@ -321,6 +325,38 @@ mod tests {
                 ("health.disk./.most-used-percent".to_owned(), 71.5),
             ]),
             "a figure of health's was lost, or one no measure holds was kept"
+        );
+    }
+
+    // On 11 December the day's note said the shell held 863 MiB: two
+    // shells summed as one handed over to the next at a switch, where
+    // one held 478.
+    #[test]
+    fn the_shells_most_is_one_copys_never_two_summed_at_a_hand_over() {
+        let figures = figures(
+            r#"{"figures": {"memory.quickshell.most-mib": 863.0,
+                "memory.quickshell.copy-most-mib": 478.0}}"#,
+        );
+        assert_eq!(
+            figures,
+            BTreeMap::from([("health.memory.quickshell.copy-most-mib".to_owned(), 478.0)]),
+            "the day kept every copy's sum for the shell, or lost the most one copy held"
+        );
+        // A day health wrote before it kept one copy's most.
+        assert_eq!(
+            super::figures(r#"{"figures": {"memory.quickshell.most-mib": 863.0}}"#),
+            BTreeMap::new(),
+            "the day fell back to every copy's sum where no copy's most was kept"
+        );
+        let says: Vec<&str> = MEASURES
+            .iter()
+            .filter(|measure| measure.key.starts_with("health.memory.quickshell."))
+            .map(|measure| measure.says)
+            .collect();
+        assert_eq!(
+            says,
+            ["the most one shell held"],
+            "the shell's measure says something other than one copy's most"
         );
     }
 

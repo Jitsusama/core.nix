@@ -199,7 +199,10 @@ page's own, wherever they sit, and moving them down is no fix.
   line on the page says so. One quiet "?" is the most they earn: a control a
   target's size, in the page's corner or at the end of a line already there,
   that opens the Keys list for a reader with no keyboard too. On touch it is
-  the whole of it, with no line of keycaps to tap.
+  the whole of it, with no line of keycaps to tap. On an interface the
+  control is the word "Keys" with its key drawn beside it, since of the
+  bare glyph there he said "i want something a bit more pleasant and
+  obvious" (2026-12-11; The Local Pages, below). Either is the one control.
 - **The look follows the reader's system, and the switch is in the Keys
   list.** He asked for the three-way switch (2026-10-02) and liked what the
   keys and the looks do (2026-11-08); neither verdict gave them a place on
@@ -218,6 +221,75 @@ His three other points on that page, each a rule above or in `writing.md`:
 a pair of drawings shows what differs, a drawing's numbers say what they
 mean, and a page is written for every reader it has.
 
+## The Local Pages
+
+His verdicts of the evening of 11 December 2026 on the eight pages his
+machine serves him (the Your Sites home, Code, Disk, Forage, the Mycelium
+map, Network, System and Murmurs), and on four redraws of the Code page
+shown him as pictures at a desk's window and a phone's. Each is whole,
+in order; the times are UTC, to within a few minutes.
+
+About 21:57, asked two things, which cursor every page keeps (the home's
+ink and sprig, or the band three pages fill) and what may stand as a
+button before anything is asked of a page: "1 - i like the
+ink and sprig, but each page will probably have an iteration of this. 2 -
+i despise the buttons on all of the pages right now. in fact, literally
+every localhost page has a shit header, way too much chrome, and shitty
+ass buttons and padding. 2 - they need to feel clean, not fill the screeen
+with text that removes me from content, and feel elegant."
+
+About 22:46, of a redraw that took the bar, the boxes and the legend off
+the page and left it laid out as it was: "the code page still looks like
+shit. it has some nice elements, but it is a chaotic disorganized mess. I
+want the whimsy, but I also can't have frames and large amounts of space
+before I can engggage with things, and a hard way to drill down into
+thinggs, and informmation overload, we need clean, typographic and
+graphical joys of amazing UX and functionality that are a joy to use."
+
+About 23:03, of the page started again as one outline, its head the mark
+and the title alone, its repositories at rest one line of names, and its
+ways home and to the keys two glyphs in the corners: "found
+it. better, but i want to mmake sure, i need to be able to drill down
+into deep detail still. also, the page does not have quite enough text,
+we need something to center and explain a page and its purpose. i don't
+like the navigation buttons for help/home much, i want something a bit
+more pleasant and obvious for those, but they are a step in the right
+direction. i also want to mmmake sure that I can ultimately engage with
+things whether through the luancher, the portal or otherwise. but all in
+all, this is definitely a big improvement. i also want to make sure that
+there is nice engagemeents, with mouse or keyboard to really centre the
+user on what they are eengaging with. also, resting and text feels weird,
+what about smmaller images next to eeeach to represent them better or
+something? no strong opinion on what this would look like, but something
+a little more"
+
+About 23:14, of the outline with a drawing on every row, hung in a gutter
+left of the title: "even better! one thing, I don't like how the text and
+graphics have different margins, it makes them feel very misaligned. i'm
+also wondering if the resting ones should be their grouping that wheeen
+opened doees not get indented and allows you to drill in to the same
+level but doesn't fill out by default?"
+
+About 23:31, of the fourth: "i really like that new look."
+
+He accepted a picture of one page, not a list of rules. What was read from
+it and from the four before it, which of those a probe now measures and
+which are judged by eye, and the picture's own measures are in
+`interface.md`, What Every Interface Holds and The Look He Accepted. Three
+things to carry from the evening itself:
+
+- **Taking chrome off a page isn't a redesign.** The first redraw kept
+  every part where it was and removed what he had named, and it was "a
+  chaotic disorganized mess". What he took was the page asked again from
+  nothing: what he comes to it for, in what order, and how he gets deeper.
+- **A bare page can be too bare.** The second redraw had no sentence under
+  its title and no drawing for what was at rest, and he asked for both. Few words isn't
+  none: one sentence that centres the page is part of the head.
+- **Pictures settled what words hadn't.** He had said he didn't yet know
+  his invariants. Shown the real page drawn at a desk's window and a
+  phone's, he said what was wrong with each, and four pictures reached a
+  look he took. Draw before asking him to name a rule.
+
 ## What Holds on Every Site
 
 Each rule says why, in his words where he said it.
@@ -228,8 +300,8 @@ totally, but I have aesthetics that are close to universal." And of what
 they would guard: "I really don't like a lot of chrome, wasted space, busy
 space. i care about effective communication, joy, whimsy, but also
 utility." (2026-12-11) He hasn't named them. What has been read from his
-earlier words so far, and what still waits on his, is in `interface.md`,
-What Every Interface Holds.
+words so far, that evening's among them (The Local Pages, above), is in
+`interface.md`, What Every Interface Holds.
 
 ### Type
 
@@ -542,7 +614,19 @@ bind any page or interface that shows a network or lets him steer one.
   in the margin and its name in gold, never a filled box. One metaphor runs
   through every mark: the crest, a sprig between beds and at the close, the
   gold bud for what asks something of him. Start a home, an index or a list
-  of places from it.
+  of places from it. Of all eight local pages he later said "literally
+  every localhost page has a shit header" (2026-12-11), and this one's
+  first row starts three quarters of the way down a window; what he kept
+  of it that night by name is the cursor, "i like the ink and sprig". So
+  take its world, its beds and its cursor, and take the head from the Code
+  page below.
+
+- **The Code page as one outline.** "i really like that new look."
+  (2026-12-11), of a picture: no bar, a head of the mark, the title and
+  one sentence, then a row for each repository with work in it, its tree
+  drawn beside its name, opened in place as deep as it goes, with the
+  quiet ones folded into one row (`interface.md`, The Look He Accepted).
+  Start any interface over a list of things from it.
 
 - **The Forest Floor, a diagnosis drawn twice.** "i really love the visuals
   and style you used for the mycelium changes. they are beautiful and the text
@@ -606,6 +690,11 @@ Each is a verdict on a real site; the rule it gave is above.
 - A row of numbered stops, a line of key help and a three-way switch on a
   page, in its head or under its first drawing: they "take way too much
   space and feel out of place" (2026-12-11).
+- On an interface: a bar across the top, a head that takes more than a
+  quarter of the window, boxed buttons, a band for the cursor, drawings in
+  a gutter off the title's edge, a pane beside the list to see what a row
+  holds, and a page that shows everything it knows at once (2026-12-11;
+  The Local Pages).
 - A pair of drawings that's pretty and doesn't show what differs, a legend
   under a drawing for its numbers, and a page written for him alone when
   others read it (2026-12-11).

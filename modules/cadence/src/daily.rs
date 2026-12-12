@@ -549,7 +549,40 @@ fn failed(
             "MESSAGE_ID=d9b373ed55a64feb8242e02dbe79a49c",
         ],
     )?;
-    Ok(day::failed_units(&failed, runs, held))
+    Ok(day::failed_units(&failed, runs, held, boots_ended()))
+}
+
+/// How long journalctl may take to list the boots, a read of its files'
+/// heads: past it the list is unread, and no finding read again waits.
+const BOOTS_WITHIN: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// The boots that have ended, which tell the account manager's stop
+/// limit at a reboot from its other timeouts. Read once a run, since no
+/// boot ends while cadence runs in the one after it and the failed units
+/// are read once for each finding read again. Unread, by a list that
+/// failed, ran past [`BOOTS_WITHIN`] or doesn't parse, or by a running
+/// boot /proc doesn't name, it is said why in cadence's journal and no
+/// boot is known to have ended, so every such timeout is counted: a
+/// `user@*.service` finding back after a reboot then has its cause said.
+fn boots_ended() -> &'static day::Boots {
+    static ENDED: std::sync::OnceLock<day::Boots> = std::sync::OnceLock::new();
+    ENDED.get_or_init(|| {
+        let args = ["--list-boots", "-o", "json", "--no-pager"];
+        let list = crate::watch::down::answer("journalctl", &args, BOOTS_WITHIN);
+        let running = fs::read_to_string("/proc/sys/kernel/random/boot_id");
+        let ended = match (list, running) {
+            (Ok(list), Ok(running)) => day::boots_ended(&list, &running),
+            (Err(error), _) => Err(format!("journalctl --list-boots: {error}")),
+            (_, Err(error)) => Err(format!("the running boot's id: {error}")),
+        };
+        ended.unwrap_or_else(|why| {
+            eprintln!(
+                "cadence: the boots that ended are unread, so each timeout of the account's \
+                 manager is counted as a failed unit, its stop limit at a reboot too: {why}"
+            );
+            day::Boots::new()
+        })
+    })
 }
 
 /// The crashes coredumpctl's answer names by program, none where it says

@@ -719,6 +719,15 @@ Item {
     // its first frame from what it kept is (Launcher.qml's filled).
     signal pressing
 
+    // Whether a key on a modal line is only let go of, doing nothing else,
+    // where there's something to read and no row to act on, as the
+    // launcher up over a viewer with what its command said
+    // (Launcher.qml). The : that opens the command line is the one key
+    // that goes on, as at Vim's hit-enter prompt.
+    property bool dismisses: false
+    // A key pressed where each is only let go of.
+    signal dismissed
+
     // Ctrl+R in insert, where the line takes registers, and the key after
     // it, a modifier alone passed over and any other key with a letter
     // naming the register, as CommandLine.qml's does; true where it was
@@ -781,6 +790,17 @@ Item {
             return;
         }
         const key = named(event);
+        // Where keys are only let go of, one is counted as no key and
+        // read as no act, so it moves no row, runs none and types
+        // nothing. A held key's repeats let go of nothing: the Return
+        // that ran a command, held a moment longer, leaves what the
+        // command said up to be read.
+        if (dismisses && key !== ":") {
+            event.accepted = true;
+            if (!event.isAutoRepeat)
+                prompt.dismissed();
+            return;
+        }
         keyMoved = false;
         keyTaken = key;
         // What the key does is read before it's counted, so whether it

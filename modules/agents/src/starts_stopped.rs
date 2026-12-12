@@ -537,7 +537,9 @@ mod tests {
         assert_eq!(
             not_shell,
             json!({"error": {"code": "unstarted",
-                "message": "agents start again only from your own Return in the launcher"}}),
+                "message": "agents start again only at your own word: Return on Let Them \
+                    Start in the launcher, or `mycelium starts resume` at your own prompt \
+                    · no walk and no session starts them"}}),
             "anyone but the shell is refused before the node is asked, in this act's words"
         );
         assert_eq!(none, None, "and nothing moves");

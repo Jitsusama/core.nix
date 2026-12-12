@@ -59,10 +59,6 @@ use crate::reach::Asked;
 /// the cell told and how it went keep the rest of a narrow line.
 const PICKED: usize = 32;
 
-/// What the line says of a look next came for: the pair that opens
-/// what it points at.
-const OPENS: &str = "g x opens it";
-
 impl<Out: Write> Window<Out> {
     /// The cell of the session that points at a look on its own
     /// machine, where nothing of the look is handed to an opener
@@ -129,8 +125,36 @@ impl<Out: Write> Window<Out> {
         // nobody again.
         let mut kept = look.clone();
         kept.answer = None;
-        self.modes.note = Some(vec![format!("Look: {}", kept.title), OPENS.to_owned()]);
+        self.modes.note = Some(vec![format!("Look: {}", kept.title), self.opens_by(&kept)]);
         self.beheld = Some(kept);
+    }
+
+    /// What the line says `g x` does with a look next came for:
+    /// what it opens, a page by its address and a file by its
+    /// name, as its opening is said, so he reads where a page is
+    /// before he asks for it. Where nothing here opens it the pair
+    /// only says where it is, and the line says that.
+    fn opens_by(&self, look: &Look) -> String {
+        match self.handed(look) {
+            Some(open) => format!("g x opens {}", looks::called(look, open.whole.as_ref())),
+            None => "g x says where it is".to_owned(),
+        }
+    }
+
+    /// What of a look the desktop's opener is handed, where one
+    /// serves this window and something of the look opens here.
+    fn handed(&self, look: &Look) -> Option<Open> {
+        // What is the same on every machine or lies on this one is
+        // handed over as it is; a file on another is copied out of
+        // its quest's folder here first, where its look names one.
+        let as_it_is = looks::opens(look).map(|target| (target.to_owned(), None));
+        let copied = || Some((look.target.clone(), Some(look.whole.clone()?)));
+        let open = self.opener.zip(as_it_is.or_else(copied));
+        open.map(|(with, (target, whole))| Open {
+            with,
+            target,
+            whole,
+        })
     }
 
     /// The look next came to the cell shown for, which `g x` opens.
@@ -248,18 +272,7 @@ impl<Out: Write> Window<Out> {
     /// says so; or says what it points at where nothing here opens
     /// it.
     pub(super) fn points(&mut self, look: &Look) {
-        // What is the same on every machine or lies on this one is
-        // handed over as it is; a file on another is copied out of
-        // its quest's folder here first, where its look names one.
-        let as_it_is = looks::opens(look).map(|target| (target.to_owned(), None));
-        let copied = || Some((look.target.clone(), Some(look.whole.clone()?)));
-        let open = self.opener.zip(as_it_is.or_else(copied));
-        let open = open.map(|(with, (target, whole))| Open {
-            with,
-            target,
-            whole,
-        });
-        let Some(open) = open else {
+        let Some(open) = self.handed(look) else {
             self.modes.note = Some(vec![looks::said(look)]);
             return;
         };
@@ -307,7 +320,7 @@ impl<Out: Write> Window<Out> {
                 };
                 // A look next came for still says what opens it.
                 let opens = self.beheld_here().filter(|look| told && look.by == by);
-                let opens = opens.map(|_| OPENS.to_owned());
+                let opens = opens.map(|look| self.opens_by(look));
                 self.modes.note = Some([said].into_iter().chain(opens).collect());
                 return;
             }

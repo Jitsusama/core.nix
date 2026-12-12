@@ -11,19 +11,19 @@ shrink.
 
 import live_page
 import pytest
-from live_page import EXPLAINS, FIRST_CUT, OVER, SIZES, TWICE, Opened
+from live_page import BAND, BOX, EDGES, EXPLAINS, HEAD_TALL, OVER, SIZES, TWICE, Opened
 
 PHONE, DESK = SIZES[0], SIZES[-1]
 LEGEND = f'{EXPLAINS}: "Whole is a purpose written" stands on the working surface'
 REPEAT = f'{TWICE}: "KESTRL learns to hover" is drawn twice within one window'
-CUT = f"{FIRST_CUT}: the first row to act on ends 43 px under a first window of 844 px"
+CUT = f"{HEAD_TALL}: the first row to act on starts 773 px down a first window of 844 px"
 MET = f'{OVER}: the drawn words "up" and "1122 days, 23 hours ago" overlap by 9 px'
 
 
 @pytest.fixture(autouse=True)
 def listed(monkeypatch: pytest.MonkeyPatch) -> None:
     """List one page breaking two rules on a phone and one at a desk, and one at times."""
-    still = {"forage": {PHONE[0]: frozenset({EXPLAINS, FIRST_CUT}), DESK[0]: frozenset({EXPLAINS})}}
+    still = {"forage": {PHONE[0]: frozenset({EXPLAINS, HEAD_TALL}), DESK[0]: frozenset({EXPLAINS})}}
     monkeypatch.setattr(live_page, "AT_REST_STILL", still)
     monkeypatch.setattr(live_page, "AT_REST_AT_TIMES", {"network": {DESK[0]: frozenset({OVER})}})
 
@@ -42,7 +42,7 @@ def rests(under: str, size: tuple[int, int], found: list[str], *, fed: bool = Tr
 
 
 def test_a_page_not_on_the_list_keeps_every_rule() -> None:
-    """The home, at the root, and a page that joins later have no entry to lean on."""
+    """A page with no entry, at the root or one that joins later, has nothing to lean on."""
     rests("", DESK, [])
     rests("tides/", PHONE, [])
     with pytest.raises(AssertionError, match=r"rest\.js at \(1440, 900\) in the dark look found"):
@@ -63,7 +63,7 @@ def test_a_fault_not_in_a_pages_entry_fails_naming_only_what_is_new() -> None:
         rests("forage/", PHONE, [LEGEND, REPEAT, CUT])
     assert "said twice" in str(new.value)
     assert "explains at rest" not in str(new.value)
-    with pytest.raises(AssertionError, match="first thing cut"):
+    with pytest.raises(AssertionError, match="head too tall"):
         rests("forage/", DESK, [LEGEND, CUT])
 
 
@@ -72,7 +72,7 @@ def test_a_rule_a_page_now_keeps_comes_off_its_entry() -> None:
     with pytest.raises(AssertionError) as mended:
         rests("forage/", PHONE, [LEGEND])
     said = str(mended.value)
-    assert "the page under /forage no longer shows ['first thing cut']" in said, said
+    assert "the page under /forage no longer shows ['head too tall']" in said, said
     assert "take that off its entry at this width in live_page.py's AT_REST_STILL" in said, said
 
 
@@ -96,7 +96,7 @@ def test_a_page_opened_with_nothing_feeding_it_owes_no_rule_and_gains_none() -> 
 
 def test_the_real_list_names_only_the_probes_rules_at_the_two_windows() -> None:
     """A rule misspelt, or a width no test opens, would excuse nothing and hide nothing."""
-    rules = {EXPLAINS, TWICE, FIRST_CUT, OVER}
+    rules = {EXPLAINS, TWICE, HEAD_TALL, EDGES, BAND, BOX, OVER}
     for real in REAL:
         for mount, widths in real.items():
             assert set(widths) <= {PHONE[0], DESK[0]}, mount
