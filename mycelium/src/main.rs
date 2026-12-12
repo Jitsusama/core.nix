@@ -8902,6 +8902,7 @@ fn sprout(
         from: asked.from,
         on: asked.on,
         needs: asked.needs,
+        tolerates: asked.tolerates.clone(),
         cwd: Some(cwd.clone()),
         model: asked.model,
         typed: typed_as_fits(asked.typed.as_deref()),
@@ -8942,7 +8943,7 @@ fn sprout(
     // A node from before a word the sprout said refused the whole
     // ask, so nothing began, and it is asked nothing more: the same
     // ask without the word is another (`sprouting::before_a_word`).
-    if let Some(before) = sprouting::before_a_word(asked.unattended, &answer) {
+    if let Some(before) = sprouting::before_a_word(asked.unattended, &asked.tolerates, &answer) {
         return quest_refused(&asked.output, before);
     }
     // A node from before sprouts were its own to judge is asked for the
@@ -11829,7 +11830,9 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
 /// goes with it too, and a node from before it took one is asked
 /// nothing more ([`before_quest`]): the command refuses, saying so,
 /// as it does of one from before `--unattended`, whose word goes
-/// only where it is said ([`sprouting::below_before_unattended`]).
+/// only where it is said ([`sprouting::below_before_unattended`]),
+/// and of one from before `--tolerate`
+/// ([`sprouting::below_before_tolerate`]).
 fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
     let fresh = mycelium::sprout::sprout_id;
     let once = match (&asked.on, &asked.once) {
@@ -11898,6 +11901,9 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
     }
     if sprouting::below_before_unattended(&ask, &answer) {
         return quest_refused(&asked.output, sprouting::before_unattended());
+    }
+    if sprouting::below_before_tolerate(&ask, &answer) {
+        return quest_refused(&asked.output, sprouting::before_tolerate());
     }
     if asked.join && answer.get("Err").is_none() {
         tell!(

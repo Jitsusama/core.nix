@@ -40,6 +40,15 @@ pub struct Sprout {
     /// machine is named; placement chooses among those that are.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub needs: Vec<Need>,
+    /// The taints of the machine it starts on that its work doesn't
+    /// mind, each by its key, such as `on-battery`: placement weighs
+    /// that machine as it does for any work that tolerates them, and
+    /// they lift nothing that no toleration lifts. Left out where it
+    /// says none. A node from before it refuses a sprout that says
+    /// one, as any field it doesn't know, naming the field, so none
+    /// begins as work that tolerates nothing where a key was said.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tolerates: Vec<String>,
     /// Where the asker says it is, which counts only for the person and
     /// only where the node can't see where the asker is itself, as on a
     /// Mac.

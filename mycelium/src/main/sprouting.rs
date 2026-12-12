@@ -1,6 +1,6 @@
 //! What `mycelium sprout` takes, what of it a worker socket is
 //! named, and what it says of a node from before a sprout said
-//! nobody attends its session.
+//! nobody attends its session, or what it tolerates.
 
 use std::io;
 use std::path::PathBuf;
@@ -28,6 +28,14 @@ pub(super) struct Sprouting {
     /// machine is what they say, and none is made for it.
     #[arg(long = "need", value_parser = need)]
     pub(super) needs: Vec<Need>,
+    /// A taint of the machine it starts on that the work doesn't
+    /// mind, by its key, such as `on-battery`, as for `place`; given
+    /// again for each. A machine that takes only work tolerating a
+    /// key says the key where it refuses a sprout that names it. A
+    /// node older than the option starts nothing for it, and this
+    /// command says so.
+    #[arg(long = "tolerate", value_name = "KEY")]
+    pub(super) tolerates: Vec<String>,
     /// The model its session runs on, as pi names one, such as
     /// `anthropic/claude-fable-5-2`; if none, the one the machine it
     /// starts on chooses.
@@ -149,26 +157,82 @@ pub(super) fn below_before_unattended(ask: &serde_json::Value, answer: &serde_js
             .is_some_and(|why| why.starts_with(": unknown field `unattended`"))
 }
 
+/// What `mycelium sprout --tolerate` says where the node it asked is
+/// from before a sprout said what it tolerates, at either socket:
+/// that node refused the whole ask, so nothing began, and the command
+/// asks nothing in its stead, since the same ask without its keys is
+/// another: the machine it names refuses it again, or it goes to one
+/// that asks no toleration. No call mends it, so it says what would
+/// and whose that is to bring about, and who is told ends it
+/// ([`before_tolerate`]).
+const BEFORE_TOLERATE: &str = "the node here is older than a sprout's --tolerate, so nothing \
+                               was started: without the word it would weigh each machine as \
+                               for work that tolerates nothing. What mends it is a build of \
+                               mycelium here that reads the word, this command's build or a \
+                               later, which is for whoever keeps this machine to bring about. \
+                               No call sprouts a lane that tolerates a taint from this machine \
+                               until then: ";
+
+/// What refuses a sprout that said what it tolerates, once a node
+/// from before the word has refused it ([`BEFORE_TOLERATE`], then who
+/// is told).
+pub(super) fn before_tolerate() -> io::Error {
+    io::Error::other(format!("{BEFORE_TOLERATE}{}", mycelium::acts::TELLS))
+}
+
+/// Whether `answer` is how a node from before a sprout said what it
+/// tolerates refuses, at its own socket, the sprout that says so: as
+/// a request it can't read, naming that key. It is asked only of a
+/// sprout that said one, since the same words of any other are the
+/// node's own to say. One from before a sprout was a node's own to
+/// judge is none of this: it is asked the start judged here, whose
+/// work tolerates the same, as every node reads a start's.
+fn refused_before_tolerate(answer: &Answer) -> bool {
+    let unread = "not a request: unknown field `tolerates`";
+    matches!(answer, Answer::Err(why) if why.starts_with(unread))
+}
+
+/// Whether `answer` is how a worker socket from before a sprout said
+/// what it tolerates refuses the `ask` that says so: as an ask it
+/// can't read, naming that key, so nothing of it began. No other
+/// refusal is this, nor this one of an ask that said no such word.
+pub(super) fn below_before_tolerate(ask: &serde_json::Value, answer: &serde_json::Value) -> bool {
+    let refused = answer.get("Err").and_then(serde_json::Value::as_str);
+    ask["Sprout"].get("tolerates").is_some()
+        && refused
+            .and_then(|why| why.strip_prefix(NO_SUCH_ASK))
+            .is_some_and(|why| why.starts_with(": unknown field `tolerates`"))
+}
+
 /// What refuses a sprout asked at the node's own socket, where
 /// `answer` says its node is from before a word it said and so
 /// refused the whole ask: the quest it names, where the same ask
 /// without it would start a lane making a quest of its own; that
 /// nobody attends it, where the same ask without the word starts a
-/// lane somebody attends. Each is asked only of a sprout that
+/// lane somebody attends; or what it
+/// tolerates, where the same ask without its keys is weighed as work
+/// that tolerates nothing. Each is asked only of a sprout that
 /// said the word, but the quest, whose refusal only such a sprout
 /// meets.
-pub(super) fn before_a_word(unattended: bool, answer: &Answer) -> Option<io::Error> {
+pub(super) fn before_a_word(
+    unattended: bool,
+    tolerates: &[String],
+    answer: &Answer,
+) -> Option<io::Error> {
     if super::refused_before_quest(answer) {
         return Some(io::Error::other(super::BEFORE_QUEST));
     }
-    (unattended && refused_before_unattended(answer)).then(before_unattended)
+    if unattended && refused_before_unattended(answer) {
+        return Some(before_unattended());
+    }
+    (!tolerates.is_empty() && refused_before_tolerate(answer)).then(before_tolerate)
 }
 
 /// What the sprout `asked` names beside its words and where it
 /// begins, as the worker socket takes each: the name it goes under,
-/// `once`, its model, what its machine must be and the cell it comes
-/// from, and the quest its session works, each only where it is
-/// named, so a node from before it took
+/// `once`, its model, what its machine must be and what it tolerates
+/// of it, the cell it comes from, and the quest its session works,
+/// each only where it is named, so a node from before it took
 /// one refuses the ask naming the field rather than dropping it. And
 /// what its asker says the person typed, where `--typed` says it in
 /// JSON: any JSON goes, for the node to judge, and words that are
@@ -186,6 +250,9 @@ pub(super) fn named_too(
     }
     if !asked.needs.is_empty() {
         more.insert("needs".to_owned(), serde_json::to_value(&asked.needs)?);
+    }
+    if !asked.tolerates.is_empty() {
+        more.insert("tolerates".to_owned(), asked.tolerates.clone().into());
     }
     if let Some(from) = &asked.from {
         more.insert("from".to_owned(), from.as_str().into());

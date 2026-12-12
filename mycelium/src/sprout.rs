@@ -3086,6 +3086,7 @@ pub(crate) mod tests {
             from: None,
             on: on.map(str::to_owned),
             needs: Vec::new(),
+            tolerates: Vec::new(),
             cwd: None,
             model: None,
             typed: None,

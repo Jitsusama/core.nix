@@ -72,7 +72,9 @@ pub fn start(
 }
 
 /// `work` needing what `asked` needs as well, on the machine it names or
-/// whichever meets them.
+/// whichever meets them, and minding none of the taints `asked` says
+/// it tolerates.
 pub(super) fn placed_by_needs(work: &mut Work, asked: &Sprout) {
     work.needs.extend(asked.needs.iter().cloned());
+    work.tolerates.extend(asked.tolerates.iter().cloned());
 }
