@@ -101,9 +101,9 @@ A head that moves a file under `mycelium/` merges on its writers' gate as
 well: main's copy of `mycelium/scripts/writers-gate.sh`, run at the head
 with no tip on a machine lent for builds. `ready` reads the folder that run
 left, carried back to where it is asked and named there by
-`WRITERS_GATE_OUT`: its `rc.txt` saying `rc=0`, and its log naming the head
-whole with no tip laid over it and closed by the same `rc=0`, since the log
-is the head's and `rc.txt` the last run's, whatever its head. With the word
+`WRITERS_GATE_OUT`: its log naming the head whole with no tip laid over it
+and closed by `rc=0`. It reads nothing of the `rc.txt` beside the log, which
+is the folder's last run's, whatever its head. With the word
 unset, or naming a folder whose run was another head's, had a tip or didn't
 end 0, it refuses and says how to ask again. It reads no folder by default,
 since the gate's own default would be met only by a gate run beside a
@@ -112,10 +112,11 @@ log says which copy of the gate ran, that is held to main's; nothing signs
 the folder (`tools/merge-net/src/ready/writers.rs`).
 
 A head that moves a path under `harness/` merges on the harness's gate the
-same way: the head's own copy of `harness/scripts/merge-gate.sh`, run from
-a tree at the head with the harness's packages installed, its folder named by `HARNESS_GATE_OUT`
-and read on the room that ran it, never carried. `ready` holds it to the
-same `rc.txt` and log, to the line of what it judged that the harness's
+same way: main's copy of `harness/scripts/merge-gate.sh`, called from a tree
+at origin's main and run inside the `harness` folder of a tree at the head
+with the harness's packages installed, its folder named by
+`HARNESS_GATE_OUT` and read on the room that ran it, never carried. `ready`
+holds it to the same log, to the line of what it judged that the harness's
 gate alone writes there, and to the base the log names: where main's
 `harness` folder is no longer that base's, the pass is refused
 (`tools/merge-net/src/ready/harness.rs`). That gate runs the head's folder

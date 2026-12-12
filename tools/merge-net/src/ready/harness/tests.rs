@@ -18,7 +18,6 @@ const BASE: &str = "414af48a954e7b837326d3226147aac810f8873b";
 /// laid over the head.
 fn left(head: &str, base: &str, tip: &str, rc: &str) -> Left {
     Left {
-        rc: Some(format!("{rc}\n")),
         log: Some(format!(
             "head {head} base {base} tip {tip}\nthe folder harness, judged as 9c1e against \
              9c1e\n{rc}\n"
@@ -37,13 +36,9 @@ fn folder(case: &str, left: &Left) -> PathBuf {
         std::env::temp_dir().join(format!("merge-net-harness-{case}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&folder);
     fs::create_dir_all(&folder).expect("the case's folder wasn't made");
-    let write = |name: &str, text: &Option<String>| {
-        if let Some(text) = text {
-            fs::write(folder.join(name), text).expect("the case's file wasn't written");
-        }
-    };
-    write("rc.txt", &left.rc);
-    write("gate-19d3faf7.log", &left.log);
+    if let Some(log) = &left.log {
+        fs::write(folder.join("gate-19d3faf7.log"), log).expect("the case's log wasn't written");
+    }
     folder
 }
 
@@ -180,23 +175,19 @@ fn a_run_at_the_head_that_ended_zero_with_no_tip_over_a_base_that_stands_is_its_
 fn a_run_that_is_not_the_heads_own_ended_zero_with_no_tip_is_no_pass() {
     let other = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     let unended = Left {
-        rc: Some("rc=0\n".to_owned()),
         log: Some(format!("head {HEAD} base {BASE} tip none\n")),
     };
-    let no_log = Left {
-        rc: Some("rc=0\n".to_owned()),
-        log: None,
-    };
     let writers = Left {
-        rc: Some("rc=0\n".to_owned()),
         log: Some(format!(
             "head {HEAD} base {BASE} tip none targets under /a/gate\nrc=0\n"
         )),
     };
     for (left, of) in [
-        (left(HEAD, BASE, "none", "rc=1"), "its rc.txt says rc=1"),
-        (Left::default(), "it holds no rc.txt"),
-        (no_log, "it holds no gate-19d3faf7.log"),
+        (
+            left(HEAD, BASE, "none", "rc=1"),
+            "its log ends this head's own run with rc=1",
+        ),
+        (Left::default(), "it holds no gate-19d3faf7.log"),
         (left(other, BASE, "none", "rc=0"), "another head"),
         (left(HEAD, BASE, other, "rc=0"), "laid the tip"),
         (unended, "holds no line `rc=N`"),
@@ -309,10 +300,12 @@ fn a_head_with_no_folder_named_is_told_how_a_pass_is_made_and_read() {
     for words in [
         "19d3faf73563 moves harness/a/b.ts, which merges on the harness's gate",
         "HARNESS_GATE_OUT names no folder here",
-        "on a cloud room, from a tree of this repository at the head",
+        "on a cloud room, in a tree of this repository at the head",
         "`pnpm install --frozen-lockfile` there",
-        "`HARNESS_GATE_OUT=FOLDER bash harness/scripts/merge-gate.sh \
-         19d3faf735635eaed94dbe97c44b0450d4a92668`",
+        "run main's copy of the gate from that folder, `cd harness && \
+         HARNESS_GATE_OUT=FOLDER bash MAINTREE/harness/scripts/merge-gate.sh \
+         19d3faf735635eaed94dbe97c44b0450d4a92668`, MAINTREE a tree of this repository \
+         at origin's main",
         "ask again on that same room as `HARNESS_GATE_OUT=FOLDER merge-net ready \
          19d3faf735635eaed94dbe97c44b0450d4a92668`",
         "nothing is carried",
@@ -354,12 +347,15 @@ fn a_pass_in_the_folder_named_is_told_and_another_is_refused_with_what_is_wrong(
         .expect("a pass that stands wasn't told");
     assert!(
         told.starts_with("the harness's gate passed at 19d3faf73563, over a base whose")
-            && told.ends_with("that the head's own copy of the gate ran is its writer's word"),
+            && told.ends_with("that main's copy of the gate ran is its writer's word"),
         "the pass wasn't told with whose word the gate's copy is: {told}"
     );
     for (said, of) in [
         (stale, "is no pass of it: main moved"),
-        (refused, "is no pass of it: its rc.txt says rc=3"),
+        (
+            refused,
+            "is no pass of it: its log ends this head's own run with rc=3",
+        ),
     ] {
         assert!(
             said.as_ref().is_err_and(

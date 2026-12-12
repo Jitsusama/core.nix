@@ -21,7 +21,6 @@ fn line(head: &str, tip: &str) -> String {
 /// by that end, as the gate closes it.
 fn left(rc: &str, log: &str) -> Left {
     Left {
-        rc: Some(format!("{rc}\n")),
         log: Some(format!(
             "2026-12-12T13:00:00Z\n{log}the tests passed\nseconds=612\n{rc}\n"
         )),
@@ -71,65 +70,29 @@ fn a_run_at_the_head_that_ended_zero_with_no_tip_is_its_pass() {
 }
 
 #[test]
-fn a_folder_whose_run_has_not_ended_zero_is_no_pass() {
-    let unended = Left {
-        rc: None,
-        ..left("rc=0", &line(HEAD, "none"))
+fn a_log_whose_run_has_not_ended_zero_is_no_pass() {
+    let log = |end: &str| Left {
+        log: Some(format!("{}the tests ran\n{end}", line(HEAD, "none"))),
     };
     assert_eq!(
-        passed(HEAD, &unended, &[]),
+        passed(HEAD, &log("seconds=40\nrc=1\n"), &[]),
+        Err("its log ends this head's own run with rc=1, not rc=0".to_owned()),
+        "a run that ended 1 read as a pass"
+    );
+    assert_eq!(
+        passed(HEAD, &log(""), &[]),
         Err(
-            "it holds no rc.txt, which a run still going or stopped before its end \
-             leaves it without"
+            "its log holds no line `rc=N`, which the gate writes last, so this head's \
+             own run is still going or was stopped"
                 .to_owned()
         ),
         "a run with no end written read as a pass"
-    );
-    assert_eq!(
-        passed(HEAD, &left("rc=1", &line(HEAD, "none")), &[]),
-        Err("its rc.txt says rc=1, not rc=0".to_owned()),
-        "a run that ended 1 read as a pass"
-    );
-}
-
-#[test]
-fn a_folder_another_heads_run_ended_in_is_no_pass_of_this_ones() {
-    let log = |end: &str| format!("{}the tests ran\n{end}", line(HEAD, "none"));
-    let red = Left {
-        rc: Some("rc=0\n".to_owned()),
-        log: Some(log("seconds=40\nrc=1\n")),
-    };
-    assert_eq!(
-        passed(HEAD, &red, &[]),
-        Err(
-            "its log ends this head's own run with rc=1, not rc=0, so its rc.txt is \
-             another head's run's"
-                .to_owned()
-        ),
-        "a head whose own run ended 1 passed on the end another head's run left in \
-         the same folder"
-    );
-    let going = Left {
-        log: Some(log("")),
-        ..red
-    };
-    assert_eq!(
-        passed(HEAD, &going, &[]),
-        Err(
-            "its log holds no line `rc=N`, which the gate writes last, so this head's \
-             own run is still going or was stopped, and its rc.txt is another head's \
-             run's"
-                .to_owned()
-        ),
-        "a head whose own run wrote no end passed on the end another head's run left \
-         in the same folder"
     );
 }
 
 #[test]
 fn a_runs_end_is_the_last_line_of_its_log_that_says_one() {
     let log = |end: &str| Left {
-        rc: Some("rc=0\n".to_owned()),
         log: Some(format!("{}a case printed\nrc=1\n{end}", line(HEAD, "none"))),
     };
     assert_eq!(
@@ -170,12 +133,8 @@ fn a_log_of_another_head_or_of_none_is_no_pass() {
         ),
         "a log that names no head read as a pass"
     );
-    let unlogged = Left {
-        log: None,
-        ..left("rc=0", "")
-    };
     assert_eq!(
-        passed(HEAD, &unlogged, &[]),
+        passed(HEAD, &Left::default(), &[]),
         Err("it holds no gate-19d3faf7.log".to_owned()),
         "a folder with no log for the head read as a pass"
     );
@@ -198,7 +157,6 @@ fn a_run_with_a_tip_laid_over_the_head_is_no_pass_of_the_head() {
 #[test]
 fn a_log_the_harnesss_gate_left_is_no_pass_of_the_writers() {
     let harnesss = Left {
-        rc: Some("rc=0\n".to_owned()),
         log: Some(format!(
             "head {HEAD} base 414af48a954e7b837326d3226147aac810f8873b tip none\nthe folder \
              harness, judged as 9c1e against 9c1e\nrc=0\n"
@@ -261,13 +219,36 @@ fn a_head_with_no_folder_named_is_told_how_a_pass_comes_here() {
     );
 }
 
-/// Write `left`'s two files into `folder`, as a gate at `HEAD` names
-/// them.
+/// Write `left`'s log into `folder`, as a gate at `HEAD` names it.
 fn keep(folder: &Path, left: &Left) {
-    let rc = left.rc.as_deref().expect("the case keeps an end");
     let log = left.log.as_deref().expect("the case keeps a log");
-    fs::write(folder.join("rc.txt"), rc).expect("the end wasn't written");
     fs::write(folder.join("gate-19d3faf7.log"), log).expect("the log wasn't written");
+}
+
+#[test]
+fn a_head_passes_on_its_own_logs_end_whatever_end_the_folder_keeps() {
+    for (case, folders) in [("another", Some("rc=1\n")), ("none", None)] {
+        let folder = folder(&format!("folders-end-{case}"));
+        keep(&folder, &left("rc=0", &line(HEAD, "none")));
+        if let Some(end) = folders {
+            // What a later run of another head, ended 1, leaves in the
+            // folder this head's run passed in.
+            fs::write(folder.join("rc.txt"), end).expect("the folder's end wasn't written");
+        }
+        let said = judged(
+            HEAD,
+            &change(&["mycelium/src/main.rs"]),
+            Some(&folder),
+            &no_copies,
+        );
+        assert!(
+            said.as_ref()
+                .is_ok_and(|told| told.as_ref().is_some_and(|told| told.contains("passed at"))),
+            "a head whose own log ended 0 was refused where the folder's rc.txt held \
+             {folders:?}: {said:?}"
+        );
+        let _ = fs::remove_dir_all(&folder);
+    }
 }
 
 #[test]
@@ -319,8 +300,7 @@ fn a_folder_named_that_holds_no_pass_is_refused_with_what_is_wrong_in_it() {
     assert!(
         said.contains(&format!(
             "and the folder WRITERS_GATE_OUT names, {shown}, is no pass of it: it holds \
-             no rc.txt, which a run still going or stopped before its end leaves it \
-             without; run main's copy"
+             no gate-19d3faf7.log; run main's copy"
         )),
         "an empty folder's refusal didn't name the folder and what it lacks: {said}"
     );
