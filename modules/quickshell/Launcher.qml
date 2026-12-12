@@ -12167,6 +12167,8 @@ Scope {
                 drawn: card.height - listBox.height
             },
             commandSaid: root.commandSays ? root.commandSaid : "",
+            // The place a line from outside told it open in, while that stands.
+            toldInto: root.toldInto,
             // How a start stands under the words that began it, and how long it's waited.
             start: { says: root.startSays, mark: root.startMark,
                 waited: StartSaid.waited(root.startSince, root.startNow) },
