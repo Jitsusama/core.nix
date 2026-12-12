@@ -22,6 +22,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::store::folders::safe;
 
+mod passers;
+
+pub use passers::names_a_passer;
+
 /// What this end of a link speaks; an end refuses one that speaks another.
 pub const VERSION: u32 = 1;
 
@@ -749,20 +753,6 @@ impl<M: Membership> Membership for FromAWay<M> {
     fn withdrawn(&self) -> Option<String> {
         self.0.withdrawn()
     }
-}
-
-/// Whether `word`, as the line of a file of keys says a way in it,
-/// is one a machine may be named by: an ASCII letter, then ASCII
-/// letters, digits and `-`. What writes such a line says the name
-/// of the machine the way was heard from, or the word `1` where it
-/// names none, as each line did before any named one.
-#[must_use]
-pub fn names_a_passer(word: &str) -> bool {
-    let mut letters = word.chars();
-    letters
-        .next()
-        .is_some_and(|first| first.is_ascii_alphabetic())
-        && letters.all(|letter| letter.is_ascii_alphanumeric() || letter == '-')
 }
 
 /// A membership whose far end's key was pinned from a way passed on
