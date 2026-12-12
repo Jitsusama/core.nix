@@ -1163,7 +1163,24 @@ its own, so a link may hear its far end leave before its own look. A
 link that ends as its far end left, or that this end ends to begin
 again, looks once more as it ends, and ends as one a newer link took
 over where one asks for its claim then. An ask it can't read then it
-misses, and ends as it would have. Two of one node's own ways in to
+misses, and ends as it would have.
+A link that ends as one a newer link took over lays no mark of a drop,
+where the newest ask for its claim is no more than five seconds old as
+it ends: the sessions it carried keep no `unreachableSince`, its
+machine's record stays as it read, and no ending of its link is
+counted, since the newer link carries the machine within the second.
+The newer link owes those marks from before it asks until it carries.
+One that ends before then lays them as it goes, as a link that drops
+does, where no link holds the machine's claim, a link was let in with
+the machine and none has marked its drop since, and the machine's
+record, where one is kept, reads ready; so does a link that fails once
+let in and before it carries, which is no takeover. An ask older than
+five seconds, half of what a newer link waits, may be one whose link
+was refused and is gone, so the older link marks its drop as any does.
+Two ends lay none and leave the machine read as linked until the next
+link is let in or the node next starts: a newer link ended before the
+older one lets go, and one killed outright.
+Two of one node's own ways in to
 one machine, as its
 provider and a line of its links file, are no newer and older link
 but one machine named twice, and each would take the other's link
