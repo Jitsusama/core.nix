@@ -499,6 +499,7 @@ expect_said_once "0.0 GiB was in no chunk when the night last read it, under the
   "a script ended under a data step slow to die says the room it last read"
 expect_kept '{"ended":864010800,"free":0,"floor":10737418240}' \
   "a script ended under a data step slow to die keeps the room it last read"
+expect_unsaid "waits for the step" "a script ended under a data step says no wait for it"
 
 disk 950 20 "0 comes+1 05:59:00" "5 30"
 give

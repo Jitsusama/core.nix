@@ -337,6 +337,8 @@ expect_said_once "what packing left metadata chunks taking couldn't be read, and
 expect_said "under / was written 1.0 GiB during its steps" \
   "a night ended with a metadata step under way counts the step it ended"
 expect_unsaid "a copy" "a night ended with a metadata step under way says no figure of the chunks"
+expect_said_once "and waits for the step to die so that what it writes until then is counted" \
+  "a night ended with a metadata step under way says that it waits for the step"
 
 # A step the signal ends may write on until it dies: the night waits
 # for it, so what it wrote to its end is counted. Under the real
@@ -353,8 +355,11 @@ expect_said "under / was written 2.1 GiB during its steps" \
 
 # The word of a night before is forgotten while the step is still
 # dying, since a unit killed in the wait for it does nothing more.
+# The night before is seen to leave one: the case waits for it to go.
 disk 950 0 "0 0xmost"
 give
+expect_kept '{"ended":864010800,"free":0,"floor":10737418240}' \
+  "a night that ended short leaves the word a night slow to die is to forget"
 KEPT=1 disk 950 50 "m10 lasts"
 metadata 48 22
 : >"$work/writes-on"
@@ -366,20 +371,36 @@ expect_kept "" "a night ended with a step slow to die keeps no word of the night
 expect_said "under / was written 2.1 GiB during its steps" \
   "a night ended with a step slow to die counts what it wrote to its end"
 
-# Signalled again as it waits, the night waits no longer and says
-# what was written by then, with the step still dying.
-disk 950 0 "0 0xmost"
-give
-KEPT=1 disk 950 50 "m10 lasts"
-metadata 48 22
-: >"$work/writes-on"
-echo hurried >"$work/dies-slowly"
-give_ended
-expect_released "a night signalled again as it waits for a step ends before the step dies"
-expect "m10 " 143 "a night signalled again as it waits for a step ends by the signal"
-expect_kept "" "a night signalled again as it waits for a step keeps no word of the night before"
-expect_said "under / was written 1.0 GiB during its steps" \
-  "a night signalled again as it waits for a step says what was written by then"
+# Signalled again as it waits, by a stop's signal or a hang-up, the
+# night waits no longer and says what was written by then, with the
+# step still dying. The wait once said is how the case knows the
+# trap is past where a second signal would end bash. Killed there,
+# as a unit is whose time to stop is up, it says no more, having
+# forgotten the word and taken away what the step said already.
+# An interrupt isn't tried: where one came before the wait, bash was
+# seen to let none after it end the wait, and a case that sent the
+# first only later would lean on the time.
+for again in TERM HUP KILL; do
+  disk 950 0 "0 0xmost"
+  give
+  expect_kept '{"ended":864010800,"free":0,"floor":10737418240}' \
+    "a night that ended short leaves the word a night signalled again is to forget"
+  KEPT=1 disk 950 50 "m10 lasts"
+  metadata 48 22
+  : >"$work/writes-on"
+  echo "hurried $again" >"$work/dies-slowly"
+  give_ended
+  expect_released "a night signalled again ($again) as it waits ends before the step dies"
+  expect_kept "" "a night signalled again ($again) as it waits keeps no word of the night before"
+  if [ "$again" = KILL ]; then
+    expect "m10 " 137 "a night killed as it waits ends by the kill"
+    expect_unsaid "during its steps" "a night killed as it waits says nothing of what was written"
+    continue
+  fi
+  expect "m10 " 143 "a night signalled again ($again) as it waits ends by the first signal"
+  expect_said "under / was written 1.0 GiB during its steps" \
+    "a night signalled again ($again) as it waits for a step says what was written by then"
+done
 
 # The mount's device is found however a hand names the mount, as
 # btrfs takes it: with a blank, a tab, a line break or a backslash in
@@ -388,22 +409,17 @@ expect_said "under / was written 1.0 GiB during its steps" \
 # a link to it, and under another mount, whose device isn't its own.
 # The table names each mount point resolved, as the kernel's does,
 # and its device's name in octal too. It holds a mount this one was
-# mounted over, the mounts around it after it, and one whose name
-# only starts as a folder's under it does; the last name is tried
-# with the table in the kernel's own order as well, each mount after
-# the one it is mounted in.
+# mounted over, the mounts around it after it, which is the order
+# that asks most of the reading, and one whose name only starts as a
+# folder's under it does. A name that ends in a line break is among
+# them, which a shell drops from what a command says.
 real=$(readlink -f "$work")
 mkdir -p "$work/mnt/a b/sub" "$work/mnt/a"$'\t'"b" "$work/mnt/a\\b"
-mkdir -p "$work/mnt/a"$'\n'"b" "$work/mnt/a\\040b"
+mkdir -p "$work/mnt/a"$'\n'"b" "$work/mnt/a\\040b" "$work/mnt/a"$'\n'
 ln -s "a b" "$work/mnt/link"
 for named in "a b|a\\040b" "a b/sub|a\\040b" "a b/|a\\040b" "link|a\\040b" \
   "a"$'\t'"b|a\\011b" "a\\b|a\\134b" "a"$'\n'"b|a\\012b" "a\\040b|a\\134040b" \
-  "a b/sub|a\\040b|kernel"; do
-  order=given
-  if [[ $named == *"|kernel" ]]; then
-    order=kernel
-    named=${named%|kernel}
-  fi
+  "a"$'\n'"|a\\012"; do
   disk 950 50 "m10 6" "m25 15"
   metadata 48 22
   ln -s ../dm-3 "$work/devices/mapper/my root"
@@ -413,13 +429,10 @@ for named in "a b|a\\040b" "a b/sub|a\\040b" "a b/|a\\040b" "link|a\\040b" \
     "33 29 8:2 / $real/mnt rw,relatime shared:3 - ext4 /dev/sda2 rw" \
     "45 41 8:2 / $real/mnt/${named#*|}/su rw shared:5 - ext4 /dev/sda2 rw" \
     >"$work/mounts"
-  if [ "$order" = kernel ]; then
-    sort -n -o "$work/mounts" "$work/mounts"
-  fi
   AT="$work/mnt/${named%|*}" give
-  expect "m10 m25 " 0 "a night on a mount named '${named%|*}' ($order) packs as any other"
+  expect "m10 m25 " 0 "a night on a mount named '${named%|*}' packs as any other"
   expect_said "was written 2.1 GiB during its steps" \
-    "a night on a mount named '${named%|*}' ($order) says what its own device was written"
+    "a night on a mount named '${named%|*}' says what its own device was written"
 done
 
 # A device whose sectors can't be read, named by no line, no device

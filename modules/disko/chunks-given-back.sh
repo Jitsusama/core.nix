@@ -291,15 +291,24 @@ fi
 # step changes, and it must outlast a script killed in the wait that
 # follows. A step of packing's is then waited for before anything is
 # said, so what the device was written is read once the step writes
-# no more: it may write on until it dies. Nothing here bounds that.
-# The signal is fatal to btrfs, so the step dies where the kernel
-# next looks whether to cancel its balance, and a unit being stopped
-# is killed once systemd's time to stop it is up, with nothing said.
+# no more: it may write on until it dies. Nothing here bounds that,
+# since timeout, which is what the script waits for, stays until the
+# step is gone. The signal is fatal to btrfs, so the step dies where
+# the kernel next looks whether to cancel its balance, and a unit
+# being stopped is killed once systemd's time to stop it is up, the
+# wait's own line the last it says.
 # A data step is not waited for, since no count is read around one.
-# A second signal ends the wait and nothing else: left to end bash,
-# it would end it part way through these words. All in the trap's
-# own words, since a function a trap names is taken by its lint
-# (shellcheck) for one never called.
+# The wait says itself first, since a hand at a terminal would take it
+# for a hang and a unit killed in it would leave no word of why. What
+# a step said is taken away before it: the step holds the file open,
+# nothing here reads it again, and a night killed in the wait would
+# leave it by hand. A second signal that comes in the wait ends the
+# wait and nothing else, and one that comes before it ends nothing:
+# left to end bash, it would end it part way through these words.
+# Where an interrupt came before the wait, bash was seen to let no
+# interrupt after it end the wait, which a stop's signal or a hang-up
+# then did. All in the trap's own words, since a function a trap
+# names is taken by its lint (shellcheck) for one never called.
 gib=$((1024 * 1024 * 1024))
 heard=""
 unseen=0
@@ -347,10 +356,13 @@ trap 'trap : TERM INT HUP
     rm -f "$state/short" 2>/dev/null ||
       lost="${priority}the word of an earlier night couldn'\''t be removed from $state/short"
   fi
+  rm -f "$heard"
   if [ "$stepping" -eq 1 ]; then
+    echo "the night was ended with a step of packing under way, and waits for the step" \
+      "to die so that what it writes until then is counted; signalled again, it" \
+      "waits no longer" >&2 || true
     wait 2>/dev/null || true
   fi
-  rm -f "$heard"
   say_under || true
   say_written || true
   if [ "$short" -eq 1 ]; then
@@ -401,7 +413,11 @@ read_written() {
   local source at
   sectors=""
   if [ -z "$written" ]; then
-    at=$(readlink -f -- "$mount" 2>/dev/null) || at=$mount
+    if at=$(readlink -f -- "$mount" 2>/dev/null && echo .); then
+      at=${at%$'\n'.}
+    else
+      at=$mount
+    fi
     source=$(CHUNKS_GIVEN_BACK_AT=$at awk '
       function plain(word,    out, at) {
         out = ""
@@ -754,7 +770,12 @@ balance_step() {
   # What btrfs says is kept to tell a step that failed for want of room,
   # the one failure that shows the chunks are full, and said after it. In
   # the C locale, so the error reads the same whatever the machine's.
-  LC_ALL=C timeout --kill-after=60 "$left" btrfs balance start \
+  # In the foreground, as timeout calls leaving the step in the night's
+  # own group: otherwise the kill a minute after a signal goes to a
+  # group of timeout's own, timeout in it, and timeout is gone while a
+  # step the kernel hasn't let die writes on, with nothing left here
+  # to wait for. So it kills the step alone and stays until it is gone.
+  LC_ALL=C timeout --foreground --kill-after=60 "$left" btrfs balance start \
     "$filter=$full,limit=$most" "$mount" >"$heard" 2>&1 &
   step=$!
   started=1

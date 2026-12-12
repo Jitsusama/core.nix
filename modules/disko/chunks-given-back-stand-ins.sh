@@ -1,15 +1,14 @@
 # shellcheck shell=bash # The check that reads it runs under bash.
 # What chunks-given-back-check.sh, chunks-given-back-floor-check.sh
-# and chunks-given-back-packing-check.sh
-# run chunks-given-back.sh, the script named first, among: stand-ins
-# for btrfs, date, timeout and sleep, each
-# answering only the calls the script may make, the accounts'
-# runtime folders in a folder of its own, where a mark says someone is
-# at the machine, and a mount table and a folder of block devices,
-# where the device the disk is mounted from counts the sectors written
-# to it: a step adds to them, and so does a wait for someone. btrfs's
-# usage says the disk's size, the bytes in no
-# chunk and what the metadata chunks take and hold, kept in files, and
+# and chunks-given-back-packing-check.sh run chunks-given-back.sh,
+# the script named first, among: stand-ins for btrfs, date, timeout
+# and sleep, each answering only the calls the script may make, the
+# accounts' runtime folders in a folder of its own, where a mark says
+# someone is at the machine, and a mount table and a folder of block
+# devices, where the device the disk is mounted from counts the
+# sectors written to it: a step adds to them, and so does a wait for
+# someone. btrfs's usage says the disk's size, the bytes in no chunk
+# and what the metadata chunks take and hold, kept in files, and
 # each balance step adds what a file of steps gives that step, to the
 # bytes in no chunk for a data step and off the metadata chunks for a
 # metadata one, named m and its fullness, fails for want of room or
@@ -52,7 +51,8 @@ real_timeout=$(command -v timeout)
 cat >"$work/bin/btrfs" <<EOF
 #!$BASH
 set -euo pipefail
-at=\$(cat "$work/at")
+at=\$(cat "$work/at" && echo .)
+at=\${at%\$'\n'.}
 if [ "\$*" = "filesystem usage -b \$at" ]; then
   if [ -s "$work/garbled" ]; then
     exit 1
@@ -192,8 +192,10 @@ lasts() {
   fi
   # Where a case says so, the step writes as much again once it is
   # signalled, a moment on, as one that ends the chunk it was moving
-  # does, and only then is noted as ended.
+  # does, and only then is noted as ended. It heeds the signal no more,
+  # nor does its pause, so one sent to its whole group cuts neither.
   if [ -e "$work/writes-on" ]; then
+    trap '' TERM
     "$real_sleep" 0.2
     awk '{ \$7 += 2301952; print }' "\$written" >"\$written.new"
     mv "\$written.new" "\$written"
@@ -406,9 +408,6 @@ case "\$*" in
 esac
 EOF
 
-# The step is run in timeout's place, so the script's signal reaches
-# the step itself, but where a case asks for the real timeout: the
-# signal then passes through it as it does on a machine.
 # The machine's own stat, but for a night whose standard error can't
 # be looked at, which a file named streamless says.
 looks=$(command -v stat)
@@ -420,54 +419,53 @@ fi
 exec "$looks" "\$@"
 EOF
 
+# The step is run in timeout's place, so the script's signal reaches
+# the step itself, but where a case asks for the real timeout: the
+# signal then passes through it as it does on a machine.
 cat >"$work/bin/timeout" <<EOF
 #!$BASH
-if [ "\$1" != --kill-after=60 ] || ! [[ \$2 =~ ^[0-9]+$ ]] || [ "\$3" != btrfs ]; then
+if [ "\$1 \$2" != "--foreground --kill-after=60" ] || ! [[ \$3 =~ ^[0-9]+$ ]] ||
+  [ "\$4" != btrfs ]; then
   echo "the stand-in for timeout was asked: \$*" >&2
   exit 99
 fi
-echo "\$2" >>"$work/deadlines"
+echo "\$3" >>"$work/deadlines"
 if [ -e "$work/real-timeout" ]; then
   exec "$real_timeout" "\$@"
 fi
-shift 2
-exec "\$@"
+exec "\${@:4}"
 EOF
-chmod +x "$work/bin/btrfs" "$work/bin/date" "$work/bin/timeout" "$work/bin/sleep"
-chmod +x "$work/bin/stat"
+chmod +x "$work/bin/btrfs" "$work/bin/date" "$work/bin/timeout" "$work/bin/sleep" "$work/bin/stat"
 
 # A disk of SIZE GiB with FREE GiB in no chunk, whose steps give what
 # each line of the rest says: a step's fullness, then GiB, "fails",
 # "fails-full" (for want of room), "ends", "killed", "killed-by-day",
-# "dies" (killed by something else as it runs),
-# "comes+" and GiB (given as someone comes to the machine a minute),
-# "comes-fails" (failing by itself as they come), "comes-killed"
-# (killed a minute after the signal), "lasts" (running until it is
-# ended, with nobody there) or "stays+" and GiB (given after half a
-# second, unless a signal ends it), and the clock after it, if the step
-# moves it. GiB may be followed by "x" and the chunks the step says it
-# moved: a number, "most" for as many as it may, or "unsaid" for a
-# step that says none; one, left out. A step named on several lines
-# takes them a run each, and the last from then on. Its metadata
-# chunks take 10 GiB and hold 8, which nothing packs, until metadata
-# says otherwise, and its system chunks take 8 MiB and hold 16 KiB,
-# until system says otherwise.
-# Nobody is at the machine, whose one account has no mark up, until
-# someone or hold says otherwise. The folder its unit names for the
-# word of a short night is gone, for the night to make, unless KEPT
-# says the word of the night before stays in it.
+# "dies" (killed by something else as it runs), "comes+" and GiB
+# (given as someone comes to the machine a minute), "comes-fails"
+# (failing by itself as they come), "comes-killed" (killed a minute
+# after the signal), "lasts" (running until it is ended, with nobody
+# there) or "stays+" and GiB (given after half a second, unless a
+# signal ends it), and the clock after it, if the step moves it. GiB
+# may be followed by "x" and the chunks the step says it moved: a
+# number, "most" for as many as it may, or "unsaid" for a step that
+# says none; one, left out. A step named on several lines takes them
+# a run each, and the last from then on. Its metadata chunks take 10
+# GiB and hold 8, which nothing packs, until metadata says otherwise,
+# and its system chunks take 8 MiB and hold 16 KiB, until system says
+# otherwise. Nobody is at the machine, whose one account has no mark
+# up, until someone or hold says otherwise. The folder its unit names
+# for the word of a short night is gone, for the night to make, unless
+# KEPT says the word of the night before stays in it.
 disk() {
   if [ -z "${KEPT:-}" ]; then
     chmod -R u+w "$work/state" 2>/dev/null || true
     rm -rf "$work/state"
   fi
-  rm -f "$work/clockless" "$work/streamless"
-  rm -f "$work/garbled" "$work/no-metadata" "$work/hold" "$work/outlived"
-  rm -f "$work/real-timeout" "$work/begun" "$work/takes" "$work/goes"
+  rm -f "$work/clockless" "$work/streamless" "$work/garbled" "$work/no-metadata" "$work/hold"
+  rm -f "$work/real-timeout" "$work/begun" "$work/takes" "$work/goes" "$work/outlived"
   rm -f "$work/overrun" "$work/misplaced" "$work/garbles" "$work/took"
   rm -f "$work/step-garbles" "$work/frees" "$work/came-again" "$work/goes-unread"
-  rm -f "$work/step-breaks" "$work/writes-on"
-  rm -f "$work/dies-slowly" "$work/let-die" "$work/unreleased"
+  rm -f "$work/step-breaks" "$work/writes-on" "$work/dies-slowly" "$work/let-die" "$work/unreleased"
   rm -rf "$work/run" "$work/kept" "$work/tmp"
   mkdir -p "$work/run/1000" "$work/kept" "$work/tmp"
   echo 0 >"$work/stays"
@@ -630,11 +628,12 @@ give() {
 # step's start and its noted end each come in their own time. A step
 # slow to die is let go by what its case names: "left", once the
 # script has ended; "forgotten", once the word of the night before
-# is gone, with the script still there; and "hurried", once the
-# script has ended after that and a second signal, sent until it ends
-# since one before its wait ends none. Let go late, it is noted so.
+# is gone and the wait is said, with the script still there; and
+# "hurried", once the script has ended after those and a second
+# signal, the one named after it, sent until it ends since one
+# before its wait ends none. Let go late, it is noted so.
 give_ended() {
-  local script status=0 asked=0 slow="" running
+  local script status=0 asked=0 slow="" again="" running
   echo 03:00:00 >"$work/clock"
   echo 0 >"$work/shift"
   env -u JOURNAL_STREAM CHUNKS_GIVEN_BACK_STATE="$work/state" "${as_given[@]}" \
@@ -649,13 +648,13 @@ give_ended() {
     "$real_sleep" 0.05
   done
   kill -TERM "$script"
-  slow=$(cat "$work/dies-slowly" 2>/dev/null) || true
+  { read -r slow again <"$work/dies-slowly"; } 2>/dev/null || true
   if [ "$slow" = forgotten ] || [ "$slow" = hurried ]; then
     asked=0
-    until [ ! -e "$work/state/short" ]; do
+    until [ ! -e "$work/state/short" ] && grep -qF "waits for the step" "$work/err"; do
       asked=$((asked + 1))
       if [ "$asked" -gt 600 ]; then
-        echo "the word stayed" >>"$work/unreleased"
+        echo "the word stayed or the wait went unsaid" >>"$work/unreleased"
         break
       fi
       "$real_sleep" 0.05
@@ -664,11 +663,12 @@ give_ended() {
   if [ "$slow" = hurried ]; then
     asked=0
     while :; do
-      running=$(jobs -pr)
+      # Unheard, since bash says here, of itself, that the script was killed.
+      { running=$(jobs -pr); } 2>/dev/null
       if [ -z "$running" ]; then
         break
       fi
-      kill -TERM "$script" 2>/dev/null || true
+      kill "-$again" "$script" 2>/dev/null || true
       asked=$((asked + 1))
       if [ "$asked" -gt 600 ]; then
         echo "the script stayed" >>"$work/unreleased"
