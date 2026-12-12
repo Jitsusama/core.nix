@@ -37,6 +37,12 @@ cat >> "${work}/bin/nix-offload" << 'OFFLOAD'
 echo "$*" >> "${STUB}/offload"
 sha=${4##*/}
 sha=${sha##*rev=}
+# Where a case orders it the repository's address hands the commit
+# over to no one, as where a tip was pushed nowhere the flake names.
+if [[ -f ${STUB}/offload-unread && $4 != git+file* ]]; then
+  echo "error: unable to download the tree at ${sha}: HTTP error 404"
+  exit 1
+fi
 shift 4
 if [[ -f ${STUB}/offload-red ]]; then
   echo "error: Cannot build '/nix/store/a-check.drv'."

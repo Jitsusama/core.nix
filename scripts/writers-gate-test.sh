@@ -1145,6 +1145,18 @@ check 1 has "${log}" "at-tip-rc=1" "a tip a check fails at is red"
 check 1 has "${log}" "at the tip: Cannot build said 1 times" "and the log counts what nix could not build"
 tips_log=$(< "${work}/out/at-tip-${tip:0:8}.log")
 check 1 has "${tips_log}" "test a_check_went_red ... FAILED" "and the failed check's own words are kept beside it"
+# A tip the repository's address hands over to no one is built
+# nowhere and is a red that says what its asker does. Until the
+# change after 12 December 2026's that readied the gate for a larger
+# repository it was built from the checkout, where the keeper keeps
+# no pass, so the run ended 0 and main's gate then found none.
+orders
+touch "${STUB}/offload-unread"
+ran "${work}/origin" "${plain}" "${tip}"
+check 1 has "${log}" "at-tip-rc=1" "a tip the repository's address can't hand over is red"
+check 1 has "${log}" "/${tip} and named no check that failed: at-tip-${tip:0:8}.log keeps its words. This run is red, and nothing is built from this checkout in its place, where the keeper keeps no pass. If nix says it can't have the commit, push ${tip} to a branch of the repository that flake names, then run this again." \
+  "and the log says so, and what its asker does"
+check 1 lacks "${asked}" "git+file" "and nothing is built from the checkout"
 
 # With a tip the tests are the tip's: a program main gained since the
 # head was cut is run and counted, in the tip's tree with nothing
