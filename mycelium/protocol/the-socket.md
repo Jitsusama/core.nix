@@ -9002,11 +9002,23 @@ account, which holds more than a fenced asker's does. A
 row whose name is none, that isn't in that shape or that runs no
 words is left out, and the others stand; so is one whose `apart_s`
 is anything but a whole number from 1 to 4294967295, which is never
-read as an act held apart by nothing, and which the node's log says
-at each read, as ``the act <name> isn't read, so it's left out: its
-`apart_s` holds <what it held>, and the seconds its runs are held
-apart are a whole number from 1 to 4294967295, or the key is left
-out``, what it held cut at 64 letters. How an act's words reach
+read as an act held apart by nothing, and so is one that holds any
+key but `runs`, `does` and `apart_s`: a key read past is `apart_s`
+misspelt as soon as it is anything, and an act run unheld is worse
+than an act not run. The node's log says each of those two, once for
+what the row holds, again when that changes and again where the row
+was read in between, and not at each read: as ``the act <name> isn't
+read, so it's left out: its `apart_s` holds <what it held>, and the
+seconds its runs are held apart are a whole number from 1 to
+4294967295, or the key is left out``, and as ``the act <name> isn't
+read, so it's left out: its row holds the key <key>, and a row holds
+`runs`, `does` and `apart_s` and no other``, the first such key as
+they sort, said before its `apart_s` where both are so, what it held
+and the key each as JSON says it, cut at 64 letters. What was said
+is kept in the node's memory alone, so a node started again says
+each once more. So a new key of a row goes in two steps: the nodes
+that read it first, and the rows that say it only once every node
+that reads them runs such a build. How an act's words reach
 root is theirs to hold, as the machine's configuration writes them
 and bounds them: the node knows no such road and runs the words
 exactly.
@@ -9108,7 +9120,9 @@ end, and an ask before then is told the second, as `mycelium act
 <name> --on <machine>` ``. The
 seconds are the machine's to declare and the
 node's to keep: a node from before `apart_s` reads past the word and
-holds nothing apart.
+holds nothing apart, as it reads past any key it doesn't know; a
+node from this build on leaves out a row holding a key it doesn't
+read, above.
 
 It is refused, with nothing run, and each refusal ends with the ask
 that works from where its asker stands or, where no ask does, says
@@ -9126,7 +9140,16 @@ names none or several: ask it as `mycelium act NAME --on MACHINE` ``,
 for one needing no machine or more than one; as ``<machine> declares
 no act named <name>; it declares: <names>; ask one of those by its
 name, as `mycelium act NAME --on MACHINE` ``, the names the first 16
-as they sort then `, and <n> more`; as `<machine> declares no acts,
+as they sort then `, and <n> more`; as `<machine> declares an act
+named <name> that its node doesn't read, so it isn't run: <why>. What
+mends it is <what>, which is for whoever keeps <machine> to bring
+about. No ask runs <name> there until then:` then the telling, where
+its row is left out for its `apart_s` or for a key no row holds,
+`<why>` what the log's line says after its colon, and `<what>`
+`<machine>'s configuration declaring it so` for its `apart_s` and
+`<machine>'s configuration declaring it by those keys alone, or a
+build of mycelium there that reads that one` for a key; as
+`<machine> declares no acts,
 so none named <name>. What mends it is <machine>'s configuration
 declaring one, which is for whoever keeps <machine> to bring about.
 No ask runs an act there until then:` then the telling, where it
