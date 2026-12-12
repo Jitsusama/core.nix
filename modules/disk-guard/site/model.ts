@@ -84,7 +84,7 @@ interface Line {
   readonly bytes: number;
 }
 
-/** What a row of the manifest is: a class, or one of the three lines beside them. */
+/** What a row of the outline is: a class, or one of the three lines beside them. */
 type Kind = "class" | "own" | "between" | "uncounted";
 
 /** What each folder of a class may hold, and how its folders stand against that. */
@@ -94,7 +94,7 @@ interface Each {
   readonly past: readonly number[];
 }
 
-/** One row of the manifest, and one crate in the hold. */
+/** One row of the outline, and one crate in the hold. */
 interface Cargo {
   /**
    * Steady across readings: a class by its name, one told with no name by its place
@@ -146,7 +146,7 @@ interface Account {
   readonly pool: Pool | null;
   /** What the classes divide: the data a Btrfs disk stores, or all that's used. */
   readonly divided: number;
-  /** Every row of the manifest, the one holding most first. */
+  /** Every row of the outline, the one holding most first. */
   readonly cargo: readonly Cargo[];
   /** When the guard counted the classes, in seconds since 1970, once it has. */
   readonly countedAt: number | null;
@@ -329,7 +329,7 @@ function beside(kind: Kind, name: string, holds: number, may: number | null): Ca
 }
 
 /**
- * The classes as the manifest's rows, each against what it may hold. One told with no
+ * The classes as the outline's rows, each against what it may hold. One told with no
  * name is a row too, its bytes among the rest, held to no line since no budget names
  * it; only one that says no size is unread.
  */
@@ -376,7 +376,7 @@ function linesOf(record: Fields): readonly Line[] {
   });
 }
 
-/** Rows in the manifest's order: the one holding most first, then by name. */
+/** Rows by size: the one holding most first, then by name. */
 function bySize(one: Cargo, other: Cargo): number {
   return other.holds - one.holds || one.name.localeCompare(other.name);
 }
@@ -498,20 +498,10 @@ function overOf(account: Account): readonly Cargo[] {
     .sort((one, other) => other.over - one.over || bySize(one, other));
 }
 
-/** How many folders, across every class, hold more than each of their class may. */
-function foldersPast(account: Account): number {
-  return account.cargo.reduce((sum, row) => sum + (row.each?.past.length ?? 0), 0);
-}
-
 /** Whether a row is past its line, or holds a folder past what each of its class may hold. */
 function pastALine(row: Cargo): boolean {
   return row.over > 0 || (row.each?.past.length ?? 0) > 0;
 }
 
-/** Whether the machine holds any class to a line, so "within" says something. */
-function judged(account: Account): boolean {
-  return account.cargo.some((row) => row.may !== null);
-}
-
 export type { Account, Accounts, Cargo, Chunks, Each, Kind, Line, Mark, Pool, Since };
-export { accountsOf, atLine, foldersPast, judged, overOf, pastALine, TWENTIETH, wentUnread };
+export { accountsOf, atLine, overOf, pastALine, TWENTIETH, wentUnread };
