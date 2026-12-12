@@ -4,10 +4,9 @@
 
 use crate::counting_by_night::{
     ELSEWHERE, NIGHT, also, counting, declaring, found, halves, heard_only, hearing_all, still,
-    until,
+    tick, until,
 };
-use crate::daemon::{CALM, Home, tick_at, walks};
-use disk_guard::clock::Tick;
+use crate::daemon::{CALM, Home, walks};
 use disk_guard::daemon::{Counter, Guard, Lost};
 use rustix::fs::{FlockOperation, flock};
 use std::fs;
@@ -25,15 +24,6 @@ fn lying(guard: &mut Guard, where_one_reads: bool) {
 /// guard opens one: a run's temporary folder may be a link.
 fn lock_in(home: &Home) -> std::path::PathBuf {
     home.root.canonicalize().unwrap().join("walk.lock")
-}
-
-/// The `step`th tick of a guard at the wall time `wall`, so a case
-/// turns on the time it gives and never on the machine's.
-fn at(wall: f64, step: u32) -> Tick {
-    Tick {
-        wall,
-        ..tick_at(f64::from(step) * 5.0)
-    }
 }
 
 /// What a pass begun at `NIGHT` says as it begins, up to what it reads.
@@ -138,7 +128,7 @@ fn a_count_waits_while_another_holds_its_lock_and_begins_once_it_is_let_go() {
     let other = fs::File::open(&lock).unwrap();
     flock(&other, FlockOperation::LockExclusive).unwrap();
     for step in 1..6 {
-        guard.step(&at(NIGHT, step), &CALM).unwrap();
+        guard.step(&tick(NIGHT, step), &CALM).unwrap();
         assert!(!guard.counting(), "a count began beside the lock's holder");
     }
     let waits = format!(
@@ -150,9 +140,9 @@ fn a_count_waits_while_another_holds_its_lock_and_begins_once_it_is_let_go() {
     // Said again an hour into the wait and no sooner, so a wait of a
     // night shows in ten lines: by the wall's seconds, the guard's
     // own clock standing where it stood.
-    guard.step(&at(NIGHT + 3599.0, 6), &CALM).unwrap();
+    guard.step(&tick(NIGHT + 3599.0, 6), &CALM).unwrap();
     heard_only(&heard, &[&waits]);
-    guard.step(&at(NIGHT + 3600.0, 6), &CALM).unwrap();
+    guard.step(&tick(NIGHT + 3600.0, 6), &CALM).unwrap();
     heard_only(&heard, &[&waits, &waits]);
     flock(&other, FlockOperation::Unlock).unwrap();
     until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
@@ -186,11 +176,11 @@ fn hours_that_end_on_a_wait_for_the_lock_say_that_the_nights_count_wasnt_made() 
     fs::write(&lock, "").unwrap();
     let other = fs::File::open(&lock).unwrap();
     flock(&other, FlockOperation::LockExclusive).unwrap();
-    guard.step(&at(NIGHT, 1), &CALM).unwrap();
+    guard.step(&tick(NIGHT, 1), &CALM).unwrap();
     // Twelve hours on the hours are over, at each of two looks.
     let day = NIGHT + 12.0 * 3600.0;
-    guard.step(&at(day, 2), &CALM).unwrap();
-    guard.step(&at(day, 3), &CALM).unwrap();
+    guard.step(&tick(day, 2), &CALM).unwrap();
+    guard.step(&tick(day, 3), &CALM).unwrap();
     let lost = format!(
         "{}disk-guard: the count of the disks for their account wasn't made this night: \
          its hours ended with the lock on {} held by another still, which `lslocks` names",
@@ -207,7 +197,7 @@ fn hours_that_end_on_a_wait_for_the_lock_say_that_the_nights_count_wasnt_made() 
     flock(&other, FlockOperation::Unlock).unwrap();
     let next = NIGHT + 24.0 * 3600.0;
     until(&mut guard, next, &|| !walks(&home, "account").is_empty());
-    guard.step(&at(next + 12.0 * 3600.0, 1), &CALM).unwrap();
+    guard.step(&tick(next + 12.0 * 3600.0, 1), &CALM).unwrap();
     let said = heard.lock().unwrap();
     let lost_again = said
         .iter()
@@ -298,7 +288,7 @@ fn a_wait_that_ended_is_said_anew_where_the_night_goes_on_into_another() {
     fs::write(&lock, "").unwrap();
     let other = fs::File::open(&lock).unwrap();
     flock(&other, FlockOperation::LockExclusive).unwrap();
-    guard.step(&at(NIGHT, 1), &CALM).unwrap();
+    guard.step(&tick(NIGHT, 1), &CALM).unwrap();
     let waits = format!(
         "waits for whatever holds the lock on {} to let it go",
         lock.display()
@@ -314,7 +304,7 @@ fn a_wait_that_ended_is_said_anew_where_the_night_goes_on_into_another() {
     fs::remove_file(&mark).unwrap();
     flock(&other, FlockOperation::NonBlockingLockExclusive).unwrap();
     for step in 1..4 {
-        guard.step(&at(NIGHT + 600.0, step), &CALM).unwrap();
+        guard.step(&tick(NIGHT + 600.0, step), &CALM).unwrap();
         assert!(
             !guard.counting(),
             "a count went on beside the lock's holder"

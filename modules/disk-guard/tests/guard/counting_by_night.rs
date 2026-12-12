@@ -115,8 +115,9 @@ pub(crate) fn still(guard: &mut Guard) {
 }
 
 /// The `step`th tick of a guard, five seconds after the one before,
-/// at the wall time `wall`.
-fn tick(wall: f64, step: u32) -> Tick {
+/// at the wall time `wall`, so a case turns on the time it gives and
+/// never on the machine's.
+pub(crate) fn tick(wall: f64, step: u32) -> Tick {
     Tick {
         wall,
         ..tick_at(f64::from(step) * 5.0)
