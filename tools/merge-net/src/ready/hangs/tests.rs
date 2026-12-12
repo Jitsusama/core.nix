@@ -50,14 +50,40 @@ fn parted(
     (repo, main, head)
 }
 
-/// What [`unnamed`] says of the head and main [`parted`] made, by the
-/// tree git merges them into, the repository removed after.
+/// What [`unnamed`] says of the head and main [`parted`] made, the
+/// head's pass its own, by the tree git merges them into, the
+/// repository removed after.
 fn read((repo, main, head): (PathBuf, String, String)) -> Result<usize, String> {
     let merged = crate::earlier::merged_tree(&repo, &main, &head);
     assert!(merged.is_some(), "git didn't merge the head onto main");
-    let said = unnamed(&repo, &main, &head, merged.as_deref());
+    let said = unnamed(&repo, &main, (&head, &head), merged.as_deref());
     fs::remove_dir_all(&repo).unwrap();
     said
+}
+
+/// The path [`unnamed`] says is still named, or nothing where it says
+/// none is: of a head that takes each of `gone` away, leaving each of
+/// `kept`, while main adds `reader` holding `text`.
+fn named(case: &str, gone: &[&str], kept: &[&str], reader: &str, text: &str) -> String {
+    let base: Vec<(&str, &str)> = gone.iter().chain(kept).map(|&path| (path, "a\n")).collect();
+    read(parted(
+        case,
+        &base,
+        &|repo| {
+            for path in gone {
+                fs::remove_file(repo.join(path)).unwrap();
+            }
+        },
+        &|repo| lay(repo, &[(reader, text)]),
+    ))
+    .err()
+    .map(|why| why.split(" names ").nth(1).unwrap_or_default().to_owned())
+    .unwrap_or_default()
+}
+
+/// What [`named`] gives where `path` is said still named.
+fn whose(path: &str) -> String {
+    format!("{path}, which the change took away")
 }
 
 // The head takes `gone` away and mends the line of `list` that named
@@ -88,7 +114,13 @@ fn a_file_main_added_that_names_the_path_ends_the_say_and_is_named() {
         "added",
         &[("list", "a\n"), ("gone", "a\n")],
         &|repo| fs::remove_file(repo.join("gone")).unwrap(),
-        &|repo| lay(repo, &[("fresh", "reads gone too\n")]),
+        // One before it that names nothing: the read goes on past it.
+        &|repo| {
+            lay(
+                repo,
+                &[("afore", "reads none\n"), ("fresh", "reads gone too\n")],
+            );
+        },
     ));
     assert_eq!(
         said,
@@ -133,21 +165,8 @@ fn a_file_main_moved_is_read_where_the_heads_rename_lands_it() {
 #[test]
 fn a_path_is_found_from_the_readers_folder_up_down_bare_and_as_a_folder() {
     let named = |case: &str, gone: &[&str], reader: &str, text: &str| {
-        let base: Vec<(&str, &str)> = gone.iter().map(|&path| (path, "a\n")).collect();
-        read(parted(
-            case,
-            &[&base[..], &[("kept", "a\n")]].concat(),
-            &|repo| {
-                for path in gone {
-                    fs::remove_file(repo.join(path)).unwrap();
-                }
-            },
-            &|repo| lay(repo, &[(reader, text)]),
-        ))
-        .err()
-        .map(|why| why.split(" names ").nth(1).unwrap_or_default().to_owned())
+        named(case, gone, &["kept"], reader, text)
     };
-    let whose = |path: &str| Some(format!("{path}, which the change took away"));
     let site = ["m/x/site/index.html", "m/x/site/site.css"];
     assert_eq!(
         (
@@ -178,13 +197,138 @@ fn a_path_is_found_from_the_readers_folder_up_down_bare_and_as_a_folder() {
             whose("m/x/site"),
             whose("t/old.txt"),
             whose("t/data/old.txt"),
-            None,
-            None,
+            String::new(),
+            String::new(),
         ),
         "in turn: a path named up through `../`, a folder left empty named as `./site`, \
          a file named bare beside its reader and one named further down weren't each \
          found; a folder's bare name, a word, was; a file of the same name in the \
          reader's own folder was taken for one in another"
+    );
+}
+
+// Each is a name that is no path: a folder Nix reads as its
+// `default.nix`, a QML type and a Python module, named by a file
+// beside it. A folder that keeps a file is named by `./site` still,
+// and takes nothing with it.
+#[test]
+fn a_folder_stands_for_its_default_and_a_stem_for_a_type_or_module_beside_it() {
+    let mark = "q/PixelMark.qml";
+    let module = "t/desktop_session.py";
+    assert_eq!(
+        (
+            named(
+                "default",
+                &["m/x/default.nix"],
+                &["m/x/refs.nix"],
+                "m/home.nix",
+                "import ./x {\n"
+            ),
+            named(
+                "type",
+                &[mark],
+                &["kept"],
+                "q/Launcher.qml",
+                "PixelMark {\n"
+            ),
+            named(
+                "module",
+                &[module],
+                &["kept"],
+                "t/a.py",
+                "from desktop_session import a\n"
+            ),
+            named(
+                "elsewhere",
+                &[mark],
+                &["kept"],
+                "r/Launcher.qml",
+                "PixelMark {\n"
+            ),
+            named(
+                "source",
+                &["t/old.rs"],
+                &["kept"],
+                "t/main.rs",
+                "mod old;\n"
+            ),
+            named(
+                "stays",
+                &["m/x/site/index.html"],
+                &["m/x/site/site.css"],
+                "m/x/checks.nix",
+                "src = ./site;\n"
+            ),
+        ),
+        (
+            whose("m/x/default.nix"),
+            whose(mark),
+            whose(module),
+            String::new(),
+            String::new(),
+            String::new()
+        ),
+        "in turn: a folder named for the `default.nix` taken from it, a QML type and a \
+         Python module named by a file beside it weren't each found; a type named from \
+         another folder, a Rust file's stem, or a folder that keeps a file, was"
+    );
+}
+
+#[test]
+fn a_folder_is_left_empty_where_the_merged_tree_keeps_none_of_it_and_so_is_each_over_it() {
+    let owned =
+        |paths: &[&str]| -> Vec<String> { paths.iter().map(|&path| path.to_owned()).collect() };
+    let gone = owned(&["a/b/c/x", "a/b/d/y", "k/z", "top"]);
+    assert_eq!(
+        (
+            folders_gone(&gone, &owned(&["a", "a/b", "a/b/d", "k"])),
+            folders_gone(&gone, &owned(&["a"])),
+            folders_gone(&gone, &[]),
+        ),
+        (
+            owned(&["a/b/c"]),
+            owned(&["a/b", "a/b/c", "a/b/d", "k"]),
+            owned(&["a", "a/b", "a/b/c", "a/b/d", "k"]),
+        ),
+        "a folder the merged tree keeps was taken as left empty, or one over an emptied \
+         folder that is empty too wasn't"
+    );
+}
+
+// The pass is an earlier commit's: the head is the same change made
+// again over a main that had by then added a file naming the path.
+// That file is in the head's own tree, and no run saw it.
+#[test]
+fn what_main_moved_before_the_head_was_made_again_is_read_from_the_commit_that_passed() {
+    let repo = scratch("hangs-remade");
+    lay(&repo, &[("list", "a\n"), ("gone", "a\n")]);
+    let base = committed(&repo);
+    fs::remove_file(repo.join("gone")).unwrap();
+    let passed = committed(&repo);
+    git_in(&repo, &["checkout", "-q", &base]);
+    lay(&repo, &[("fresh", "reads gone\n")]);
+    let older = committed(&repo);
+    fs::remove_file(repo.join("gone")).unwrap();
+    let head = committed(&repo);
+    git_in(&repo, &["checkout", "-q", &older]);
+    lay(&repo, &[("other", "a\n")]);
+    let main = committed(&repo);
+    let merged = crate::earlier::merged_tree(&repo, &main, &head);
+    let by_the_pass = unnamed(&repo, &main, (&head, &passed), merged.as_deref());
+    let by_the_head = unnamed(&repo, &main, (&head, &head), merged.as_deref());
+    fs::remove_dir_all(&repo).unwrap();
+    assert_eq!(
+        (by_the_pass, by_the_head),
+        (
+            Err(
+                "fresh, as it lands with what origin's main has moved, names gone, which \
+                 the change took away"
+                    .to_owned()
+            ),
+            Ok(1),
+        ),
+        "a file main added before the head was made again, which its pass never saw, \
+         wasn't read; or one a pass at the head itself saw was"
     );
 }
 
@@ -197,20 +341,19 @@ fn nothing_taken_away_ends_nothing_and_whatever_git_doesnt_say_ends_the_say() {
         &|repo| lay(repo, &[("fresh", "reads another\n")]),
     );
     let merged = crate::earlier::merged_tree(&repo, &main, &head);
-    let stands = unnamed(&repo, &main, &head, merged.as_deref());
-    let no_tree = unnamed(&repo, &main, &head, None);
+    let none = "0000000000000000000000000000000000000000";
+    let own = (head.as_str(), head.as_str());
+    let stands = unnamed(&repo, &main, own, merged.as_deref());
+    let no_tree = unnamed(&repo, &main, own, None);
+    let no_such_tree = unnamed(&repo, &main, own, Some(none));
+    let no_such_pass = unnamed(&repo, &main, (&head, none), merged.as_deref());
     // Main took nothing away, so asked the other way about there is
     // nothing to name, with a tree or without.
-    let none_gone = unnamed(&repo, &head, &main, None);
+    let none_gone = unnamed(&repo, &head, (&main, &main), None);
     let blob = git_in(&repo, &["rev-parse", &format!("{main}:fresh")]);
     fs::remove_file(repo.join(".git/objects").join(&blob[..2]).join(&blob[2..])).unwrap();
-    let unshown = unnamed(&repo, &main, &head, merged.as_deref());
-    let unknown = unnamed(
-        &repo,
-        &main,
-        "0000000000000000000000000000000000000000",
-        None,
-    );
+    let unshown = unnamed(&repo, &main, own, merged.as_deref());
+    let unknown = unnamed(&repo, &main, (none, none), None);
     fs::remove_dir_all(&repo).unwrap();
     assert_eq!(
         (stands, none_gone),
@@ -219,6 +362,8 @@ fn nothing_taken_away_ends_nothing_and_whatever_git_doesnt_say_ends_the_say() {
     );
     for (said, of) in [
         (no_tree, "git made no tree of its merge"),
+        (no_such_tree, "git diff"),
+        (no_such_pass, "git diff"),
         (
             unshown,
             "fresh is taken as naming a path the change took away",

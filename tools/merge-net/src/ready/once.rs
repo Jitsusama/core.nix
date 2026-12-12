@@ -75,12 +75,15 @@ pub fn says(
 ) -> Option<ExitCode> {
     let here = Path::new(".");
     // The cheapest first: a machine's own name, a file of the state
-    // folder, one diff, then the merge git makes in memory.
+    // folder, then git. What the change took away is one diff; where
+    // it took any, the merge git makes in memory is asked for there,
+    // and each file that lands of main's moves is read.
     let builds_none = || !super::merged::builds_here();
     let full_run = || crate::rerun::speaks(commit);
     let merged = LazyCell::new(|| crate::earlier::merged_tree(here, main, commit));
     let went = Cell::new(0);
-    let took_away = || match super::hangs::unnamed(here, main, commit, merged.as_deref()) {
+    let seen = (commit, checked);
+    let took_away = || match super::hangs::unnamed(here, main, seen, merged.as_deref()) {
         Ok(gone) => {
             went.set(gone);
             false
@@ -98,8 +101,8 @@ pub fn says(
     let said = left_to_the_net(stands, checked, shared, &ends)?;
     if went.get() > 0 {
         eprintln!(
-            "merge-net: the change took {} paths away, and nothing that lands with what \
-             origin's main has moved names one",
+            "merge-net: the change took paths away, {} in all, and nothing that lands \
+             with what origin's main has moved names one",
             went.get()
         );
     }
