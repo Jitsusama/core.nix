@@ -411,6 +411,7 @@ fn words_about_claims_of_his_rule_claim_nothing() {
         // words in quotes and brackets; none ends the clause.
         "`unbacked` reads `m.text` for claims of Joel's rule.",
         "It checks \"the mesh\" for any claim of Joel's rule.",
+        "It checks «the mesh» for any claim of Joel's rule.",
         "It reads each message (cadence's own aside) for claims of Joel's rule.",
         "The reader looks in (`mesh.jsonl`) for a claim of Joel's rule.",
         // Each form of looking a sentence about it uses.
@@ -555,6 +556,64 @@ fn a_question_or_a_supposition_about_his_rule_claims_nothing() {
         unbacked("Is this done? Joel wants it shut.").as_deref(),
         Some("Joel wants it shut."),
         "a claim after a question went uncounted"
+    );
+}
+
+/// The mesh's sessions quote in guillemets, and a reader of the card
+/// passes a line of it on inside them, blanks and all: on 12 December one
+/// was asked for his dated words over the card's own line, quoted so.
+#[test]
+fn a_claim_inside_guillemets_is_words_about_a_claim_and_isnt_counted() {
+    let about = [
+        "Line 42 of Joel's card: «  · landings he didn't see, which his rule passes over: 90, \
+         unjudged».",
+        "The ask to Joel's steward opened «cadence hour: his rule on landings is past».",
+        "It said «Joel wants it shut. He ruled it» and no more.",
+    ];
+    for text in about {
+        assert_eq!(
+            unbacked(text),
+            None,
+            "a claim quoted in guillemets was counted: {text}"
+        );
+    }
+    // A quote ends where it closes, read as three dots between its
+    // closing mark, and one left open is put back, so neither hides a
+    // claim of the cell's own.
+    let own = [
+        (
+            "«his words?» Joel wants it shut.",
+            "»...» Joel wants it shut.",
+        ),
+        ("« Joel wants it shut.", "« Joel wants it shut."),
+        (
+            "It closed » and Joel wants it shut.",
+            "It closed » and Joel wants it shut.",
+        ),
+    ];
+    for (text, claim) in own {
+        assert_eq!(
+            unbacked(text).as_deref(),
+            Some(claim),
+            "a claim beside a quote in guillemets, or after a stray one, was hidden: {text}"
+        );
+    }
+    // A guillemet opens with a blank after it, so one that stands for
+    // something else mustn't pair with a closing one lines below: a quote
+    // in guillemets closes on its own line or is put back.
+    for text in [
+        "« Joel wants it shut.\nIt closed » there.",
+        "It reads a « b.\nJoel wants it shut.\nThen c » d.",
+    ] {
+        assert!(
+            unbacked(text).is_some(),
+            "a guillemet left open on its line hid the claim before its close: {text}"
+        );
+    }
+    assert_eq!(
+        quoted("It said «Joel wants it» and \u{201c}so\u{201d}."),
+        "\"It said 'Joel wants it' and 'so'.\"",
+        "a claim cadence repeats kept a quote mark that could close its quotes early"
     );
 }
 

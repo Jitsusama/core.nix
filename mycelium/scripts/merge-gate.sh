@@ -226,9 +226,8 @@ below=${crate:+${crate}/}
 # after it.
 flake=github:Jitsusama/core.nix
 system=x86_64-linux
-# Every check the flake has on Linux is in one of these two lists;
-# nix/checks.nix fails when they and the flake's part ways. These a merge
-# waits for.
+# Every check the flake has on Linux is in one of these two lists; nix/checks.nix
+# fails when they and the flake's part ways. These a merge waits for.
 checks=(
   agents-cargo-goes-through-nix-offload
   counts-name-their-lines
@@ -240,6 +239,7 @@ checks=(
   mycelium-type-checks-for-a-mac
   names-stay-out
   nix-is-clean
+  protocol-reads-as-one
   rust-is-formatted
   toml-is-clean
   tree-keeps-its-rules

@@ -7,8 +7,9 @@
 // the rows the walk asks to have written. What the rows are is outline.ts's,
 // and their markup rows.ts's.
 
+import type { Actions } from "../../local-sites/kit/keys.ts";
 import { type Marking, rowsOf } from "../../local-sites/kit/outline.ts";
-import { Walk } from "../../local-sites/kit/walk.ts";
+import { type Layer, minus, Walk } from "../../local-sites/kit/walk.ts";
 import type { Now } from "./model.ts";
 import { openedOf } from "./opened.ts";
 import { flat, type Line, outlineOf } from "./outline.ts";
@@ -32,21 +33,37 @@ class Outlining {
   /** Where the reader is and what they have open, and the keys that step them. */
   readonly walk: Walk;
   readonly #tree: HTMLElement;
+  readonly #find: Layer;
   readonly #unfolded = new Set<string>();
   #named: string | null = null;
   #lines: readonly Line[] = [];
   #drawn: Drawn | undefined;
 
-  /** Writes into `tree`; `letGo` is what stepping out does with nothing open. */
-  constructor(tree: HTMLElement, letGo: () => void) {
+  /** Writes into `tree`; `find` is the name being found, the last layer stepped out of. */
+  constructor(tree: HTMLElement, find: Layer) {
     this.#tree = tree;
+    this.#find = find;
+    const [held, letGo] = find;
     this.walk = new Walk(tree, {
       draw: () => this.#write(),
       hides: () => this.#drawn?.query.trim() !== "",
       unfold: (id) => this.#unfold(id),
       part: markOf,
-      letGo,
+      letGo: () => {
+        const was = held();
+        letGo();
+        return was;
+      },
     });
+  }
+
+  /**
+   * The keys that walk the outline. Minus steps out a layer a press: of `first`, then of a row
+   * open, then of the name being found, and goes up only with none of them there.
+   */
+  keys(first: Layer): Actions {
+    const row: Layer = [() => this.walk.path.length > 0, () => this.walk.stepOut()];
+    return { ...this.walk.keys(), "-": minus(first, row, this.#find) };
   }
 
   /** The cell open deepest, by its address, or none. */

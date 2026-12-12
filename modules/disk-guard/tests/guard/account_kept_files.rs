@@ -66,21 +66,27 @@ const DECEMBER_9: f64 = 1_796_774_400.0;
 /// disks, as its memory keeps it: the afternoon after.
 const OWED: f64 = DECEMBER_9 + 54_000.0;
 
-/// A machine's config holding its disks' use to a kibibyte, so the
-/// account says a budget of the disk the case runs on.
+/// A machine's config holding its disks' use to a kibibyte, healthy
+/// only while they hold nothing, and the class the count kept to a
+/// kibibyte of its own. So the account says a budget of the disk the
+/// case runs on that had a day within it, one that had none, since
+/// each day kept holds half a kibibyte, and one on a class: every
+/// field of a budget is said as something.
 const CONFIG: &str = r#"{"version": 1, "scope": "system", "boot": "/boot", "budget": "1KiB",
-    "bands": {"pressure": "1KiB"},
+    "bands": {"pressure": "100%", "target": "100%"},
+    "account": {"classes": {"work trees": {"roots": ["/home/u/trees"]}},
+                "budgets": {"classes": {"work trees": "1KiB"}}},
     "sources": {"cores": {"kind": "coredumps", "path": "/var/lib/systemd/coredump"}}}"#;
 
 /// A day's most swap, as the account's guard keeps it.
-const PEAKS: &str = r#"{"2026-12-09":{"used":1,"on_disk":1}}"#;
+const PEAKS: &str = r#"{"2026-12-09":{"used":1,"on_disk":1,"programs":1}}"#;
 
 /// The least the machine's disk held on `day`, as a guard keeps it.
 fn least(machine: &Machine, day: &str) -> String {
     let disk = disk_guard::pool::pool(&machine.root).unwrap();
     let place = Place {
         disk,
-        days: BTreeMap::from([(day.to_owned(), 0)]),
+        days: BTreeMap::from([(day.to_owned(), 512)]),
         ..Place::default()
     };
     let kept = Least {
@@ -90,20 +96,30 @@ fn least(machine: &Machine, day: &str) -> String {
     serde_json::to_string(&kept).unwrap()
 }
 
-/// A day one disk was written a GiB in, as the machine's guard keeps it.
+/// A day one disk was written a GiB in and told to discard as much,
+/// with its wear read, as the machine's guard keeps it.
 fn written() -> String {
     let mut kept = Written::default();
+    let said = disk_guard::disks::DiskStatus {
+        name: "nvme0n1".to_owned(),
+        written_this_boot: 1 << 30,
+        written_per_hour: None,
+        used_percent: Some(2),
+        written_in_life: Some(1 << 40),
+        hours_on: Some(9),
+        rated_wear_in: None,
+    };
     for (now, bytes) in [(DECEMBER_9, 0), (DECEMBER_9 + 3600.0, 1 << 30)] {
         let count = Count {
             written: bytes,
-            discarded: None,
+            discarded: Some(bytes),
         };
         let counts = BTreeMap::from([("nvme0n1".to_owned(), count)]);
         let reading = Reading {
             boot: "one",
             began_today: Some(false),
             counts: &counts,
-            said: &[],
+            said: std::slice::from_ref(&said),
             swapped_out: Some(0),
         };
         note(&mut kept, now, &reading);
@@ -313,15 +329,35 @@ fn says_each_as_marked(answered: &BTreeMap<String, Vec<&Value>>) {
     }
 }
 
+/// Each field the list marks as a figure or a word that `answered`
+/// says, and only as nothing. Nothing passes both marks, as a record
+/// tells nothing as nothing, so such a field is held to no mark: said
+/// as text, or as a path, it would pass still.
+fn said_only_as_nothing(answered: &BTreeMap<String, Vec<&Value>>) -> Vec<&'static str> {
+    let nothing = |field: &&str| {
+        let said = answered.get(*field).map_or(&[][..], Vec::as_slice);
+        !said.is_empty() && said.iter().all(|said| said.is_null())
+    };
+    let marked = named().into_iter();
+    let marked = marked.filter(|(_, mark)| ["", "word"].contains(mark));
+    marked.map(|(field, _)| field).filter(nothing).collect()
+}
+
 /// Holds `said`, the account's answer with every file kept, to the
 /// list of its fields: each it says at any depth is named there and
-/// says what its mark there allows, and each named is said but those
-/// the case's disk can't say.
+/// says what its mark there allows, as something at least once, and
+/// each named is said but those the case's disk can't say.
 fn names_each_field(said: &Value) {
     let named: Vec<&str> = named().into_iter().map(|(field, _)| field).collect();
     let mut answered = BTreeMap::new();
     fields(said, "", &mut answered);
     says_each_as_marked(&answered);
+    let nothing = said_only_as_nothing(&answered);
+    assert!(
+        nothing.is_empty(),
+        "the case's account says {nothing:?} only as nothing, so nothing holds what each \
+         says to its mark: have the files the case writes say each as something"
+    );
     for field in answered.keys() {
         // A list with no member, or an object said as nothing, is the
         // field above those the list names.
@@ -364,6 +400,15 @@ fn an_account_of_a_pool_and_a_swap_file_says_each_field_the_list_names_beneath_t
     let mut answered = BTreeMap::new();
     fields(&said, "", &mut answered);
     says_each_as_marked(&answered);
+    let nothing: Vec<&str> = said_only_as_nothing(&answered)
+        .into_iter()
+        .filter(beneath)
+        .collect();
+    assert!(
+        nothing.is_empty(),
+        "an account of a pool and a swap file says {nothing:?} only as nothing, so \
+         nothing holds what each says to its mark"
+    );
     let answered: Vec<&str> = answered
         .keys()
         .map(String::as_str)
@@ -396,19 +441,24 @@ fn a_disks_use_at_a_glance_is_the_bytes_of_its_blocks_less_those_free_to_an_acco
         let said = rustix::fs::statvfs(dir.path()).unwrap();
         (said.f_blocks - said.f_bavail) * said.f_frsize
     };
-    // Other cases write to the disk this folder is on, so a reading
-    // is held where the kernel says the same before it and after.
+    // Other cases write to the disk this folder is on, so the glance
+    // is read again until it says what the kernel just did: a block
+    // taken or given back between the two calls parts them once, where
+    // a figure said in blocks, or as the disk's size, parts them at
+    // every reading.
+    let mut last = (0, 0);
     for _ in 0..READINGS {
-        let before = kernels();
+        let kernel = kernels();
         let said = used_at_a_glance(dir.path()).unwrap();
-        if before == kernels() {
-            assert_eq!(
-                said, before,
-                "a disk's use at a glance isn't its blocks less those free to an account, \
-                 in bytes, as the kernel counts them"
-            );
+        if said == kernel {
             return;
         }
+        last = (said, kernel);
     }
-    panic!("the disk the case's folder is on moved at each of {READINGS} readings");
+    let (said, kernel) = last;
+    panic!(
+        "at none of {READINGS} readings was a disk's use at a glance its blocks less those \
+         free to an account, in bytes, as the kernel had just counted them: at the last it \
+         said {said} and the kernel {kernel}"
+    );
 }

@@ -262,7 +262,7 @@ impl<Out: Write> Window<Out> {
             };
             match does {
                 Does::Record(of) => self.records(of),
-                Does::Messages { clear } => self.messages(clear),
+                Does::Messages { clear, newest } => self.messages(clear, newest),
                 Does::Names => self.says_which(),
                 Does::Numbers => self.says_the_letter(),
                 Does::Puts(times) => self.puts(times),

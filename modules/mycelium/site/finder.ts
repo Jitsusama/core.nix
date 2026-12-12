@@ -3,6 +3,8 @@
 // holds nothing and focus has left it. Return goes to the first cell found,
 // and Escape lets go of the name.
 
+import type { Layer } from "../../local-sites/kit/walk.ts";
+
 /** What the find asks of the page. */
 interface FinderAsks {
   /** The name being found changed. */
@@ -55,6 +57,11 @@ class Finder {
     this.#line.hidden = false;
     this.#field.focus();
     this.#field.select();
+  }
+
+  /** The name being found as a layer minus steps out of: let go of. */
+  get layer(): Layer {
+    return [() => this.#query !== "", () => this.letGo()];
   }
 
   /** Lets go of the name being found, so the page shows what it did. */

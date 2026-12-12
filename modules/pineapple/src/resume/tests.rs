@@ -127,12 +127,13 @@ fn a_listing_cut_short_leaves_unread_only_the_records_it_didnt_reach() {
     let dir = folder("cut-short", &[stop("stands", &["everything"]), resumed]);
     fs::write(dir.join("torn.json"), "{\"id\": \"torn\", \"resu").expect("one torn");
     fs::write(dir.join("no-text.json"), [0xff, 0xfe, 0x00]).expect("one of no text");
+    fs::write(dir.join("list.json"), "[]").expect("JSON that is no record");
     std::os::unix::fs::symlink("nowhere", dir.join("dangling.json")).expect("a link");
     fs::create_dir(dir.join("folder.json")).expect("a folder in a record's place");
     let (standing, unread) = read(&dir);
     let stood: Vec<&str> = standing.iter().map(|stop| stop.id.as_str()).collect();
-    let whole =
-        ["0", "1", "torn", "no-text", "dangling", "unreached"].map(|stem| missed(&unread, stem));
+    let whole = ["0", "1", "torn", "no-text", "list", "dangling", "unreached"]
+        .map(|stem| missed(&unread, stem));
     assert!(
         stood == ["stands"]
             && whole.iter().all(|missed| missed == "nothing")
@@ -166,14 +167,15 @@ fn a_listing_cut_short_leaves_unread_only_the_records_it_didnt_reach() {
         .chain([Err(io::Error::other("the listing was cut short"))]);
     let (standing, unread) = listed(cut);
     let stood: Vec<&str> = standing.iter().map(|stop| stop.id.as_str()).collect();
-    let reached = ["0", "1", "torn", "no-text", "dangling"].map(|stem| missed(&unread, stem));
+    let reached =
+        ["0", "1", "torn", "no-text", "list", "dangling"].map(|stem| missed(&unread, stem));
     assert!(
         stood == ["stands"]
             && reached.iter().all(|missed| missed == "nothing")
             && missed(&unread, "folder").starts_with("its record: ")
             && missed(&unread, "unreached") == "its folder: the listing was cut short",
-        "each record the listing reached was read, standing, resumed, torn, no text \
-         or a link to nothing, and isn't unread for what the listing missed; one it \
+        "each record the listing reached was read, standing, resumed, torn, no text, \
+         no object or a link to nothing, and isn't unread for what the listing missed; one it \
          didn't reach is, for the folder's reason: {reached:?} {unread:?}"
     );
     let first = unread.first().map(|(stem, why)| (stem, why.to_string()));
@@ -183,6 +185,74 @@ fn a_listing_cut_short_leaves_unread_only_the_records_it_didnt_reach() {
         "and what went unread first is then the folder, ahead of a record in it"
     );
     let _ = fs::remove_dir_all(dir.parent().expect("its state folder"));
+}
+
+#[test]
+fn json_that_is_no_record_stands_for_no_stop_and_no_resume_says_it_ended_one() {
+    let dir = folder("no-object", &[stop("stands", &["everything"])]);
+    let others = [
+        ("list", "[]"),
+        ("number", "1"),
+        ("null", "null"),
+        ("text", "\"a\""),
+    ];
+    for (stem, kept) in others {
+        fs::write(dir.join(format!("{stem}.json")), kept).expect("JSON that is no record");
+    }
+    let (standing, unread) = read(&dir);
+    let stood: Vec<&str> = standing.iter().map(|stop| stop.id.as_str()).collect();
+    let whole = others.map(|(stem, _)| missed(&unread, stem));
+    assert!(
+        stood == ["stands"] && whole.iter().all(|missed| missed == "nothing"),
+        "a file that is JSON and no object was read and is no record, as one torn \
+         is: it stands for no stop under its file's name, and nothing of it went \
+         unread: {stood:?} {whole:?}"
+    );
+    let all = resume(&dir, "all", 1, "joel").expect("resumes");
+    assert_eq!(
+        (all.ended, others.map(|(stem, _)| kept_at(&dir, stem))),
+        (
+            vec!["stands".to_owned()],
+            others.map(|(_, kept)| kept.to_owned())
+        ),
+        "a resume of everything ends the stop that stands and says nothing of the \
+         rest, each left as it is"
+    );
+    // A record that reads so only once the resume holds the folder,
+    // written over between its listing and that read. One listed that
+    // gives no time it was heard, as `stop` writes it and a hand
+    // might, is told from what is there now by that being no object
+    // alone; one that gives it, by the time as well.
+    let mut heard = stop("stands", &["everything"]);
+    heard["heard_at"] = json!(1);
+    let listed = [
+        ("no-object-since", stop("stands", &["everything"])),
+        ("no-object-since-heard", heard),
+    ];
+    for (name, record) in listed {
+        let dir = folder(name, &[record, stop("after", &["everything"])]);
+        let spoilt = std::cell::Cell::new(false);
+        let resumed = resume_only(&dir, "all", 1, "joel", |_| {
+            if !spoilt.replace(true) {
+                fs::write(dir.join("0.json"), "[]").expect("JSON that is no record");
+            }
+            true
+        })
+        .expect("resumes");
+        assert_eq!(
+            (resumed, kept_at(&dir, "0")),
+            (vec!["after".to_owned()], "[]".to_owned()),
+            "{name}: a stop listed, whose record is JSON and no object by the time \
+             the resume holds the folder, isn't said to be ended: nothing of it was \
+             marked resumed, what is there is left as it is, and the resume goes on \
+             to end the stop after it"
+        );
+    }
+}
+
+/// What is kept in `dir` under the file name `stem`, as it is written.
+fn kept_at(dir: &Path, stem: &str) -> String {
+    fs::read_to_string(dir.join(format!("{stem}.json"))).expect("it is kept")
 }
 
 #[test]

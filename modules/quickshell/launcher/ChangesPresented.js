@@ -1,5 +1,5 @@
 // How long a daemon's changes took to reach niri's screen, a place at a time, as the journal says
-// it as the launcher closes: which line each was timed from, the holds while home was found, and
+// it as the launcher closes: which line each was timed from, the holds for slices of their own, and
 // where the time went, as a key's line says it (Presented.js). Apart from the shell, so
 // tests/pacing.qml holds it in Qt's own engine.
 .pragma library
@@ -28,12 +28,12 @@ function drawn(waiting, place) {
 const changeParts = [["from", "heard", "before the shell heard it"],
     ["heard", "refreshed", "waiting on the pace"], ["refreshed", "begun", "in the shell"],
     ["begun", "at", "from its frame's start"]];
-// A refresh due while home was still to be found is held until it's found (Launcher.qml's
-// refreshDue and refreshed, through heldFrom), which isn't the pace: where one of a place's
-// changes was held, `held` being when, its line says the hold apart (heldOf), its wait on the pace
-// ending as the hold began, and how many were held and the longest hold after the medians. One
-// opening holds about one change a place, so a median of holds over all of them would read 0
-// beside a hold of 150 ms.
+// A refresh due while home was still to be found, or while the opening's sources woke, is held
+// for a slice of its own (Launcher.qml's refreshDue and refreshed, through heldFrom), which isn't
+// the pace: where one of a place's changes was held, `held` being when, its line says the hold
+// apart (heldOf), its wait on the pace ending as the hold began, and how many were held and the
+// longest hold after the medians. One opening holds about one change a place, so a median of
+// holds over all of them would read 0 beside a hold of 150 ms.
 const pacedParts = [["from", "heard", "before the shell heard it"],
     ["heard", "held", "waiting on the pace"], ["refreshed", "begun", "in the shell"],
     ["begun", "at", "from its frame's start"]];
@@ -48,7 +48,7 @@ function changesParted(its) {
         .map(one => Math.round(one.refreshed - heldOf(one)));
     const said = Presented.partsSwapped(filled, pacedParts);
     return said === "" || ms.length === 0 ? said
-        : `${said}; ${ms.length} held while home was found, the longest ${Math.max(...ms)} ms`;
+        : `${said}; ${ms.length} held for a slice of its own, the longest ${Math.max(...ms)} ms`;
 }
 
 // When a change was held from: one not held is held for none, and one heard again after its hold
@@ -58,8 +58,8 @@ function heldOf(one) {
     return one.held === undefined ? one.refreshed : Math.max(one.heard, one.held);
 }
 
-// When each place's waiting change was first held for home's find, `held` by place, as a refresh
-// comes due or a change is heard: while `holding`, each of `places` whose change was heard
+// When each place's waiting change was first held for a slice of its own, `held` by place, as a
+// refresh comes due or a change is heard: while `holding`, each of `places` whose change was heard
 // (`heardOf`, when by place) is held from `at`, and one held already keeps its time, as it's held
 // from when it was first due; one heard of none, or any while nothing holds, has nothing held.
 function heldFrom(held, heardOf, { places, at, holding }) {

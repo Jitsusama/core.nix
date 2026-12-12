@@ -24,7 +24,8 @@
 //! The page is the notes as they stood when it was asked for, as
 //! his editor's list is, and asking again reads them anew. The cell
 //! under it is sent nothing typed over it. `:messages clear`
-//! forgets them, as it does there.
+//! forgets them, as it does there, and a count before either is
+//! the newest so many, shown or kept, as it is there.
 
 use std::collections::VecDeque;
 use std::ffi::OsString;
@@ -108,15 +109,31 @@ impl Messages {
     }
 
     /// The notes as the page's program reads them, three words to a
-    /// note.
-    pub(super) fn words(&self) -> impl Iterator<Item = String> + '_ {
-        self.told.iter().flatten().cloned()
+    /// note: every one, or the `newest` so many where a count came
+    /// before `:messages`, as his editor lists that many.
+    pub(super) fn words(&self, newest: Option<u32>) -> impl Iterator<Item = String> + '_ {
+        let older = newest.map_or(0, |newest| self.older(newest));
+        self.told.iter().skip(older).flatten().cloned()
     }
 
-    /// Hands the notes over in a new file under `folder`, and says
-    /// which. The file handed over before is taken away first, if
-    /// its program left it.
-    fn hands(&mut self, folder: &Path) -> io::Result<&Path> {
+    /// How many of the notes are older than the `newest` so many.
+    fn older(&self, newest: u32) -> usize {
+        let newest = usize::try_from(newest).unwrap_or(usize::MAX);
+        self.told.len().saturating_sub(newest)
+    }
+
+    /// Forgets the notes: every one, or all but the `newest` so
+    /// many where a count came before `:messages clear`, as his
+    /// editor keeps that many.
+    fn forgets(&mut self, newest: Option<u32>) {
+        let older = newest.map_or(self.told.len(), |newest| self.older(newest));
+        self.told.drain(..older);
+    }
+
+    /// Hands the notes over in a new file under `folder`, every one
+    /// or the `newest` so many, and says which. The file handed
+    /// over before is taken away first, if its program left it.
+    fn hands(&mut self, folder: &Path, newest: Option<u32>) -> io::Result<&Path> {
         self.unhands();
         let count = HANDED.fetch_add(1, Ordering::Relaxed);
         let named = format!("portal-notes-{}-{count}", std::process::id());
@@ -125,7 +142,7 @@ impl Messages {
         // no file of this window's, and the new one is made only
         // where nothing is.
         let _ = fs::remove_file(&file);
-        Notes::hand(self.words(), &file)?;
+        Notes::hand(self.words(newest), &file)?;
         Ok(self.handed.insert(file))
     }
 
@@ -174,14 +191,17 @@ impl<Out: Write> Window<Out> {
 
     /// Shows what the window told him as a page in the place of the
     /// cell shown, or of the record over it, or forgets it all
-    /// where that is what `:messages clear` asked.
-    pub(super) fn messages(&mut self, clear: bool) {
+    /// where that is what `:messages clear` asked. A count before
+    /// either makes it the `newest` so many that are shown, or
+    /// that are kept.
+    pub(super) fn messages(&mut self, clear: bool, newest: Option<u32>) {
         if clear {
-            self.recorded.told.told.clear();
+            self.recorded.told.forgets(newest);
             return;
         }
         let runtime = std::env::var_os("XDG_RUNTIME_DIR");
-        let handed = self.recorded.told.hands(&folder(runtime)).and_then(|file| {
+        let told = &mut self.recorded.told;
+        let handed = told.hands(&folder(runtime), newest).and_then(|file| {
             let unnamed =
                 || io::Error::other("the folder for its notes has a name that is no text");
             file.to_str().map(str::to_owned).ok_or_else(unnamed)
@@ -230,7 +250,42 @@ mod tests {
         told.drawn("WALK02", Some(&unknown), at(90));
         let said = "no command foo \u{b7} :q closes";
         let words = ["60", "the gate", said, "90", "WALK02", said];
-        assert_eq!(told.words().collect::<Vec<_>>(), words);
+        assert_eq!(told.words(None).collect::<Vec<_>>(), words);
+    }
+
+    #[test]
+    fn a_count_shows_the_newest_so_many_notes_and_keeps_them_where_the_rest_are_forgotten() {
+        let mut told = Messages::default();
+        for (seconds, said) in [(1, "one"), (2, "two"), (3, "three")] {
+            told.drawn("the gate", Some(&note(&[said])), at(seconds));
+        }
+        let said = |told: &Messages, newest| {
+            let words: Vec<String> = told.words(newest).collect();
+            words
+                .chunks(3)
+                .map(|note| note[2].clone())
+                .collect::<Vec<_>>()
+        };
+        // As `:2messages` listed the two newest of three in Neovim
+        // 0.12.6, and a count past them listed every one.
+        assert_eq!(said(&told, Some(2)), ["two", "three"], "the newest two");
+        assert_eq!(said(&told, Some(1)), ["three"], "the newest");
+        assert_eq!(
+            said(&told, Some(9)),
+            ["one", "two", "three"],
+            "nine of three"
+        );
+        assert_eq!(said(&told, Some(u32::MAX)).len(), 3, "more than any holds");
+        assert_eq!(said(&told, None), ["one", "two", "three"], "no count");
+        // Showing some forgets none.
+        assert_eq!(told.told.len(), 3, "a count shown forgot a note");
+        // As `:2messages clear` kept the two newest there.
+        told.forgets(Some(9));
+        assert_eq!(said(&told, None), ["one", "two", "three"], "nine kept");
+        told.forgets(Some(2));
+        assert_eq!(said(&told, None), ["two", "three"], "two kept");
+        told.forgets(None);
+        assert_eq!(said(&told, None), [""; 0], "none kept");
     }
 
     #[test]
@@ -240,7 +295,7 @@ mod tests {
         let mut told = Messages::default();
         told.drawn("the gate", Some(&note(&["no command foo"])), at(60));
         let first = told
-            .hands(&state.0)
+            .hands(&state.0, None)
             .expect("they're handed over")
             .to_owned();
         let read = fs::metadata(&first)
@@ -252,7 +307,7 @@ mod tests {
         // Handed over again they are at another name, and the file
         // a program never read isn't left beside it.
         let second = told
-            .hands(&state.0)
+            .hands(&state.0, None)
             .expect("they're handed over")
             .to_owned();
         assert_ne!(first, second, "two pages were named one file");
@@ -278,7 +333,7 @@ mod tests {
     fn notes_that_can_t_be_handed_over_name_no_file() {
         let state = State::of("notes-unhanded");
         let mut told = Messages::default();
-        let nowhere = told.hands(&state.0).map(Path::to_owned);
+        let nowhere = told.hands(&state.0, None).map(Path::to_owned);
         assert!(nowhere.is_err(), "handed over in no folder: {nowhere:?}");
         assert_eq!(told.handed, None, "a file that was never made is kept");
     }

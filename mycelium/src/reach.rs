@@ -103,7 +103,7 @@ pub async fn keep(declared: PathBuf, record: PathBuf) {
     loop {
         // Read each round, so a switch that changes the probes is heard
         // without restarting the node.
-        let probes = declared::read(&declared)
+        let probes = declared::kept(&declared)
             .map(|declared| declared.probes)
             .unwrap_or_default();
         let reached = probe(&probes).await;

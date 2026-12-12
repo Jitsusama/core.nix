@@ -31,9 +31,9 @@
 //!
 //! The road says main's copy of the gate runs. Where the log says
 //! which did, in a line `program BLOB`, the blob is held to main's
-//! copy at the head's merge base or at main as it is. Where it
-//! doesn't, that is told and holds nothing: no gate wrote that line
-//! when this was written.
+//! copies from the head's merge base on. Where it doesn't, as the
+//! log of a copy from before the gate wrote that line doesn't, that
+//! is told and holds nothing.
 //!
 //! Nothing signs the folder, as nothing signs nix-offload's record of
 //! what passed. It keeps a writer from forgetting the gate, not from
@@ -195,8 +195,8 @@ pub fn passed(commit: &str, left: &Left, copies: &[String]) -> Result<bool, Stri
         return Ok(true);
     }
     Err(format!(
-        "its log says the gate ran as {}, which is main's copy of {PROGRAM} neither at \
-         the head's merge base nor as main is now",
+        "its log says the gate ran as {}, which is no copy of {PROGRAM} that main has \
+         held from the head's merge base on",
         super::plainly(short(program.trim()))
     ))
 }
@@ -254,14 +254,35 @@ pub fn judged(
     }
 }
 
-/// Main's copies of the gate a pass of `commit` may have run as: the
-/// one at its merge base with `main`, and `main`'s own.
-fn copies(commit: &str, main: &str) -> Vec<String> {
-    let base = crate::git(&["merge-base", main, commit]).ok();
-    [base.as_deref(), Some(main)]
-        .into_iter()
-        .flatten()
-        .filter_map(|at| crate::git(&["rev-parse", &format!("{at}:{PROGRAM}")]).ok())
+/// Main's copies of the gate a pass of `commit` may have run as, in
+/// the repository at `repo`: each that `main`'s own line, its first
+/// parents, held from the head's merge base with it on. A gate is
+/// laid as main's copy of its day, so a head gated before main moved
+/// the script and asked of after ran a copy that is neither end's;
+/// until 12 December 2026 only the two ends were taken, and such a
+/// pass was refused and its gate run again.
+fn copies(repo: &Path, commit: &str, main: &str) -> Vec<String> {
+    let git = |arguments: &[&str]| crate::git_at(repo, arguments);
+    // No merge base, or a log git couldn't give, leaves main's own
+    // copy alone to hold the pass to, which refuses another.
+    let base = git(&["merge-base", main, commit]).ok();
+    let between = base.as_deref().map_or_else(String::new, |base| {
+        let range = format!("{base}..{main}");
+        git(&[
+            "log",
+            "--first-parent",
+            "--format=%H",
+            &range,
+            "--",
+            PROGRAM,
+        ])
+        .unwrap_or_default()
+    });
+    base.iter()
+        .map(String::as_str)
+        .chain(between.lines())
+        .chain([main])
+        .filter_map(|at| git(&["rev-parse", &format!("{at}:{PROGRAM}")]).ok())
         .collect()
 }
 
@@ -274,7 +295,9 @@ pub fn here(
     named: Option<&OsStr>,
 ) -> Result<Option<String>, String> {
     let named = named.filter(|folder| !folder.is_empty()).map(Path::new);
-    judged(commit, files, named, &|| copies(commit, main))
+    judged(commit, files, named, &|| {
+        copies(Path::new("."), commit, main)
+    })
 }
 
 #[cfg(test)]

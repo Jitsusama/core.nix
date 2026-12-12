@@ -59,7 +59,9 @@ use crate::guarded::Guarded;
 use crate::offer::Offer;
 use crate::room::{Limit, Room};
 
+mod said;
 mod saturation;
+pub use said::{ending_to, reasons_to, said, said_to};
 pub use saturation::Saturation;
 
 /// The key a worker's refusal carries: a machine lent or paid for takes
@@ -400,23 +402,6 @@ impl fmt::Display for Because {
             Because::Full(most) => write!(f, "holds the {most} sessions it holds at most"),
         }
     }
-}
-
-/// Each machine's reasons, in words a person reads: `skiff lacks system
-/// macos; tern is out of reach`.
-#[must_use]
-pub fn said(misses: &[Miss]) -> String {
-    if misses.is_empty() {
-        return "the realm knows no machine".to_owned();
-    }
-    misses
-        .iter()
-        .map(|miss| {
-            let reasons: Vec<String> = miss.because.iter().map(ToString::to_string).collect();
-            format!("{} {}", miss.machine, reasons.join(", "))
-        })
-        .collect::<Vec<_>>()
-        .join("; ")
 }
 
 /// The key of the taint a machine on its battery carries.

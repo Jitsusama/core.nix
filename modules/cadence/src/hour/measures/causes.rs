@@ -660,8 +660,9 @@ fn is_repo(word: &str) -> bool {
 /// A repository as it is counted: the last part of its path, lower case,
 /// and its full name for a short one; none for a name no host would take,
 /// since a repository's name goes into the class split by it, and so into
-/// its key and the ask its owner pastes from.
-fn repo_named(said: &str) -> Option<String> {
+/// its key and the ask its owner pastes from. A landing's change is one
+/// change by this name too.
+pub(super) fn repo_named(said: &str) -> Option<String> {
     let last = said.rsplit('/').next().unwrap_or(said).to_lowercase();
     let named = !last.is_empty()
         && last.len() <= REPO_AT_MOST

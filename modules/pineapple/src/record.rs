@@ -338,16 +338,17 @@ pub(crate) fn sync(folder: &Path, name: &str) -> [Option<std::io::Error>; 2] {
 fn kept(folder: &Path, name: &str, record: &Value, unsynced: Unsynced) -> std::io::Result<bool> {
     fs::create_dir_all(folder)?;
     let path = folder.join(format!("{}.json", file_name(name)));
-    // A stop that doesn't say it is live, which nobody resumed, holds
-    // no agent back, and gives way to one said live.
+    // A stop not said live, which nobody resumed, holds no agent back
+    // and gives way to one said live. What is no record is in no
+    // stop's way: none reads there (src/placed.rs).
     let live = record["shadow"] == false;
     let gives_way = |there: &Value| there["shadow"] != false && !crate::resume::ended(there);
     crate::placed::unless(&path, record, unsynced, |there| !(live && gives_way(there)))
 }
 
 /// The record kept under `name` as it stands in place; none where
-/// there is none, or what is there doesn't read as one, whatever its
-/// bytes, as one cut short inside a character doesn't.
+/// there is none, or what is there doesn't read as one: bytes cut
+/// short inside a character, or JSON that is no object.
 ///
 /// # Errors
 ///
@@ -355,7 +356,7 @@ fn kept(folder: &Path, name: &str, record: &Value, unsynced: Unsynced) -> std::i
 /// is there.
 pub fn in_place(folder: &Path, name: &str) -> std::io::Result<Option<Value>> {
     match fs::read(folder.join(format!("{}.json", file_name(name)))) {
-        Ok(read) => Ok(serde_json::from_slice(&read).ok()),
+        Ok(read) => Ok(serde_json::from_slice(&read).ok().filter(Value::is_object)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error),
     }

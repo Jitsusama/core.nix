@@ -221,7 +221,11 @@ impl<S: Store> End<S> {
     /// nothing is marked, the link that asked is gone, so this one
     /// takes the claim back to mark its own drop under it. A claim
     /// that can't be asked for may be held, so nothing is laid.
+    /// From before the claim goes, this end asks its node no more
+    /// ([`super::carried::Left`]), whoever takes the claim up, this
+    /// end itself among them: it ends once this answers.
     async fn taken_up(&mut self) -> bool {
+        self.away.leaves();
         drop(self.claim.take());
         tokio::time::sleep(TAKEN_UP_WITHIN).await;
         match self.store.claim(&self.other) {

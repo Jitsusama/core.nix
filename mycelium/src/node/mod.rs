@@ -5797,14 +5797,14 @@ fn lasting(work: &Work, offer: &Offer) -> Result<Duration, String> {
 }
 
 /// Why nothing was made for work no machine of the realm takes, as
-/// `misses` say: each offer's reasons, as `offered` says, and each
+/// `nowhere` says: each offer's reasons, as `offered` says, and each
 /// provider that couldn't say what it offers.
 fn nothing_offered(
-    misses: &[Miss],
+    nowhere: &str,
     offered: &[Miss],
     unanswered: &BTreeMap<String, String>,
 ) -> String {
-    let mut why = format!("nowhere: {}", placement::said(misses));
+    let mut why = format!("nowhere: {nowhere}");
     if offered.is_empty() && unanswered.is_empty() {
         why.push_str("; and no provider offers a machine");
     }
@@ -15286,7 +15286,7 @@ impl<S: Store> Shared<S> {
         });
         let mut refused = fence
             .map(|kind| {
-                let here = crate::declared::read(&self.declared);
+                let here = crate::declared::kept(&self.declared);
                 let mut refused = ground::looser(kind, here.as_ref(), &self.machine, &machines);
                 if screen != Screen::Ground {
                     refused.extend(ground::runs_nothing(
@@ -20356,7 +20356,7 @@ impl<S: Store> Shared<S> {
                 (kind, asks)
             }
         };
-        let here = crate::declared::read(&self.declared);
+        let here = crate::declared::kept(&self.declared);
         ground::firm(kind, here.as_ref(), to, there.as_ref(), &self.guarded)?;
         // The start that brings it back there is an agent's, so it is
         // refused unless its fence runs a command there, and on a Mac
@@ -20862,7 +20862,7 @@ impl<S: Store> Shared<S> {
         // sessions standing here claim it for one alone.
         let judged = tokio::task::spawn_blocking(move || {
             // Read as it starts, so a switch's new word counts from then.
-            let declared = crate::declared::read(&declared_at);
+            let declared = crate::declared::kept(&declared_at);
             let connected = client.zip(started);
             let declared = (declared.as_ref(), &*guarded);
             let judged = sprouted(&asked, by, connected, &processes, &home, &here, declared);
@@ -21302,7 +21302,7 @@ impl<S: Store> Shared<S> {
             .to_str()
             .ok_or("its copy's path isn't text")?
             .to_owned();
-        let agent = crate::declared::read(&self.declared)
+        let agent = crate::declared::kept(&self.declared)
             .and_then(|declared| declared.agents.get(&self.realm).cloned())
             .unwrap_or_else(|| "pi".to_owned());
         let mut command = Vec::new();
@@ -22107,7 +22107,7 @@ impl<S: Store> Shared<S> {
     /// and one resuming waits for its turn, parked, and starts by
     /// itself ([`hold::turn`]).
     fn shows_a_session(&self, command: &[String]) -> bool {
-        let agent = crate::declared::read(&self.declared)
+        let agent = crate::declared::kept(&self.declared)
             .and_then(|declared| declared.agents.get(&self.realm).cloned())
             .unwrap_or_else(|| "pi".to_owned());
         starts_the_agent(command, &agent)
@@ -22282,7 +22282,7 @@ impl<S: Store> Shared<S> {
     /// here's for an agent fenced as `kind`, so its start would be held
     /// off it.
     fn looser_for(&self, kind: crate::declared::Kind, machine: &str) -> bool {
-        let here = crate::declared::read(&self.declared);
+        let here = crate::declared::kept(&self.declared);
         ground::looser(kind, here.as_ref(), &self.machine, &self.machines())
             .iter()
             .any(|miss| miss.machine == machine)
@@ -23740,7 +23740,7 @@ impl<S: Store> Shared<S> {
     /// may.
     fn opens_nothing(&self) -> bool {
         type Names = std::collections::BTreeSet<String>;
-        let declared = crate::declared::read(&self.declared);
+        let declared = crate::declared::kept(&self.declared);
         let fence = declared
             .as_ref()
             .and_then(|declared| declared.fence.as_ref())
@@ -24208,7 +24208,7 @@ impl<S: Store> Shared<S> {
     fn keeps_a_maker(&self) -> bool {
         let kept = self.shares.as_deref().map(Places::maker);
         kept.is_some_and(|maker| !matches!(maker, Ok(None)))
-            && crate::declared::read(&self.declared)
+            && crate::declared::kept(&self.declared)
                 .is_none_or(|said| said.is_worker(&self.guarded))
     }
 
@@ -24335,7 +24335,7 @@ impl<S: Store> Shared<S> {
             Ok(false) => {}
         }
         let a_workers =
-            crate::declared::read(&self.declared).is_some_and(|said| said.is_worker(&self.guarded));
+            crate::declared::kept(&self.declared).is_some_and(|said| said.is_worker(&self.guarded));
         (!a_workers).then(|| "what this machine declares wasn't read as a worker's".to_owned())
     }
 
@@ -24912,7 +24912,7 @@ impl<S: Store> Shared<S> {
         (asked, by): (&Run, By),
     ) -> String {
         let why = if nowhere.away {
-            nowhere_now(&nowhere.misses)
+            nowhere_now(&asked.work, &nowhere.misses)
         } else {
             self.run_refused(asked, by, &nowhere.misses)
         };
@@ -24958,7 +24958,7 @@ impl<S: Store> Shared<S> {
                 "this asks as {by}, so it runs only where that fence runs a command: {why}"
             );
         }
-        format!("nowhere: {}", placement::said(misses))
+        format!("nowhere: {}", placement::said_to(&asked.work, misses))
     }
 
     /// This machine, as a refusal names it to the machine `from` that asked:
@@ -25210,7 +25210,7 @@ impl<S: Store> Shared<S> {
                 return Err(begins_nowhere(&from, started["untemporary"].as_str()));
             }
             let named = asked.folder.as_deref();
-            let folder = self.run_begins_in(by, named, temporary.as_deref(), &home)?;
+            let folder = self.run_begins_in(by, named, temporary.as_deref(), &home, bounds)?;
             let (folder, ground) = self.ground(folder, by, asked.from.as_deref()).await?;
             if bounds && !run_beside::stands_in(ground.as_ref(), temporary.as_deref()) {
                 // One let on which machine made both rooms has no
@@ -26881,10 +26881,10 @@ fn said_first(first: &str, recast: Option<Recast>, why: String) -> String {
 
 /// Why work that `misses` say only a machine out of reach would take
 /// starts nowhere now.
-fn nowhere_now(misses: &[Miss]) -> String {
+fn nowhere_now(work: &Work, misses: &[Miss]) -> String {
     format!(
         "nowhere now, though a machine out of reach would do: {}",
-        placement::said(misses)
+        placement::reasons_to(work, misses)
     )
 }
 
@@ -27910,7 +27910,7 @@ async fn be_joined<S: Store>(
         // process's is.
         let _ = tokio::io::copy(&mut lines.into_inner(), &mut tokio::io::sink()).await;
     }
-    (shared.lock().joins).leaves(key, &shared.machine, jiff::Timestamp::now());
+    (shared.lock().joins).leaves(key);
     shared.judge_sessions_apart();
 }
 
@@ -58737,8 +58737,9 @@ esac
             .expect("the node answers in time")
             .expect("the client asks");
         assert_eq!(
-            refused,
-            Err("nowhere: skiff isn't kestrel".to_owned()),
+            refused.expect_err("no machine takes it"),
+            "nowhere: the realm knows no machine \"kestrel\"; `mycelium machines` lists each one \
+             it knows",
             "a start nowhere can take says why, as the launcher shows it"
         );
         let Ok(Response::Started(started)) = started else {
@@ -61142,16 +61143,14 @@ exec sleep 30 >/dev/null 2>&1
         };
         let why = refused(7).await;
         let rest = why.strip_prefix(CORES_TAKEN_NOW).unwrap_or_default();
-        assert!(
-            rest.starts_with("nowhere: tern isn't osprey")
-                && rest.ends_with("; osprey lacks 7 cores free"),
+        assert_eq!(
+            rest, "nowhere: osprey lacks 7 cores free",
             "the words first, then the refusal as it was: {why}"
         );
         let why = refused(9).await;
-        assert!(
-            why.starts_with("nowhere: tern isn't osprey")
-                && why.ends_with("; osprey lacks 9 cores free"),
-            "a run osprey never has the cores for is refused as it was: {why}"
+        assert_eq!(
+            why, "nowhere: osprey lacks 9 cores free",
+            "a run osprey never has the cores for is refused as it was"
         );
     }
 

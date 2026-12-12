@@ -7,12 +7,18 @@
 // the browser's own command (head.css), which is a finger's way in, and by
 // this script in a browser from before those commands.
 
+/** A key going down, as far as what it does may care: whether it is a key held, repeating. */
+interface Pressed {
+  readonly repeat: boolean;
+}
+
 /**
  * What a page does for a key, by its `KeyboardEvent.key`. Returning `false`
  * declines, leaving the key to the browser: Return on a link the page's
- * cursor is on follows it.
+ * cursor is on follows it. It is told the key as it went down, where a
+ * key did: a tap on a key in the list of keys tells it nothing.
  */
-type Action = () => unknown;
+type Action = (pressed?: Pressed) => unknown;
 
 /** Where Joel types: any field taking words, but not a radio or a checkbox. */
 const TYPED = 'input:not([type="radio"], [type="checkbox"]), textarea, [contenteditable]';
@@ -158,7 +164,7 @@ function listen(listening: Listening): () => void {
       }
       return;
     }
-    if (listening.help?.open === true || !answersAt(target) || choice() === false) {
+    if (listening.help?.open === true || !answersAt(target) || choice(event) === false) {
       return;
     }
     event.preventDefault();
@@ -171,5 +177,5 @@ function listen(listening: Listening): () => void {
   };
 }
 
-export type { Action, Actions, Chosen, Listening, Press };
+export type { Action, Actions, Chosen, Listening, Press, Pressed };
 export { answerControl, chosen, HELP_KEYS, hasOwnKeys, listen, toggle };

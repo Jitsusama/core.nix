@@ -2,13 +2,14 @@
 // many cells there are and how many pairs talk, how many need him, and when
 // it was read; reaching, until the node has said who talks with whom, or
 // that it never will, where the node is too old to; and, only while it is
-// so, a machine or a builder in trouble, in the words that say why, and
-// that the realm is out of balance. Machines and builders are
+// so, a machine or a builder in trouble, in the words that say why, or how
+// many once more than two are, and that the realm is out of balance. Machines and builders are
 // not drawn on the map, so this line is where their trouble shows. Decided
 // from the reading alone, apart from the drawing, so each can be tried alone.
 
 import type { Standing } from "../../local-sites/kit/feed.ts";
 import { clockTime, said } from "../../local-sites/kit/status.ts";
+import { cellsOf } from "./cells.ts";
 import { heldFlags, type MachineFacts, machineTrouble } from "./health.ts";
 import type { Now } from "./model.ts";
 import type { Web } from "./web.ts";
@@ -68,11 +69,15 @@ function machinesOf(now: Now): readonly MachineFacts[] {
  * The machines and builders of `now` in trouble, the machines first: a
  * machine that wants tending, with why in a few words, and a builder that
  * didn't answer when last reached. Each one's row in the outline says the
- * rest of how it stands.
+ * rest of how it stands. A machine that isn't answering and holds no cell
+ * is no trouble, since nothing of his is on it: a lent machine whose time
+ * ran out stays in the node's record, and a day leaves dozens.
  */
 function troublesOf(now: Now): Trouble[] {
+  const holds = new Set(cellsOf(now).map((cell) => cell.machine));
   const machines = machinesOf(now).flatMap((machine) => {
-    const why = machineTrouble(machine);
+    const gone = machine.state !== "ready" && !holds.has(machine.name);
+    const why = gone ? [] : machineTrouble(machine);
     return why.length > 0
       ? [{ key: `m:${machine.name}`, name: machine.name, why: why.join("; ") }]
       : [];
@@ -83,6 +88,24 @@ function troublesOf(now: Now): Trouble[] {
     why: "a builder, not answering",
   }));
   return [...machines, ...builders];
+}
+
+/** How many in trouble the foot names, each with why; more than that it counts. */
+const NAMED = 2;
+
+/**
+ * What the foot says of `troubles`, each with the row it leads to: every
+ * one by name with why, or, once there are more than it names, how many in
+ * one phrase that leads to the first, so the foot stays one line whatever
+ * the day.
+ */
+function troubleWords(
+  troubles: readonly Trouble[],
+): readonly { readonly key: string; readonly words: string }[] {
+  const [first] = troubles;
+  return first === undefined || troubles.length <= NAMED
+    ? troubles.map((each) => ({ key: each.key, words: `${each.name}: ${each.why}` }))
+    : [{ key: first.key, words: `${NUMBER.format(troubles.length)} want tending` }];
 }
 
 /** Whose node the page reads: the machine's, by name once the page is told it. */
@@ -148,7 +171,7 @@ function footWords(foot: Foot): string {
     foot.pairs,
     foot.needs > 0 ? needsWords(foot.needs) : "",
     foot.read,
-    ...foot.troubles.map((each) => `${each.name}: ${each.why}`),
+    ...troubleWords(foot.troubles).map((each) => each.words),
     foot.unbalanced ? "unbalanced" : "",
     foot.note,
   ]
@@ -157,4 +180,4 @@ function footWords(foot: Foot): string {
 }
 
 export type { Foot, Told, Trouble };
-export { footOf, footWords, needsWords, troublesOf };
+export { footOf, footWords, needsWords, troublesOf, troubleWords };

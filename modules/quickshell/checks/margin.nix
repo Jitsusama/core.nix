@@ -65,6 +65,7 @@
           "notices"
           "forYou"
           "google"
+          "markedAway"
           "meeting"
           "quiet"
           "disk"
@@ -96,7 +97,7 @@
   # Now's own pieces say in their drawers all their source holds, in the
   # order every drawer keeps, as modules/quickshell/tests/piece-drawers.qml
   # holds pieces/Drawers.js to what the disk guards, Notices, lag-watch, niri,
-  # the recorder and Quiet say.
+  # the recorder, Quiet and the mark of away say.
   a-piece-says-all-it-knows =
     let
       qt = pkgs.qt6.qtdeclarative;

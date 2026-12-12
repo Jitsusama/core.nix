@@ -25,6 +25,13 @@
 //! marks went. The word also says whose the keys were, so one left
 //! typing to its cell is typing to it still: his next key goes
 //! where it would have gone.
+//!
+//! A window left in front with nothing of his reaching it does
+//! the same, later, and its terminal had the focus all the while:
+//! a second word says so, and the next then has the focus as that
+//! one had. It is a word of its own so that a build from before
+//! it, started in a newer one's place, still reads the first as
+//! it did and gives no key to a cell he didn't give them to.
 
 use std::ffi::OsStr;
 use std::os::unix::process::CommandExt;
@@ -42,16 +49,26 @@ use crate::node::Named;
 /// of one that began again of itself while he was away from it.
 pub const AWAY: &str = "PORTAL_BEGAN_AWAY";
 
+/// The word in a portal's environment that says the one it took
+/// the place of had the focus as it began again, he being still:
+/// set to anything, and read only beside [`AWAY`].
+pub const FRONT: &str = "PORTAL_BEGAN_IN_FRONT";
+
+/// What [`AWAY`] says of whose the keys were: the window's, then
+/// the cell's.
+const KEYS: [&str; 2] = ["window", "cell"];
+
 /// How a portal came to be started in another's place, which the
-/// next is told by [`AWAY`].
+/// next is told by [`AWAY`] and [`FRONT`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Began {
     /// At his own `:restart`, or not in another's place at all.
     Asked,
-    /// Of itself while he was away, the keys the window's.
-    Standing,
-    /// Of itself while he was away, the keys the cell's.
-    Typing,
+    /// Of itself while he was away from it: the keys the cell's
+    /// where he left it `typing`, and its terminal in `front`, with
+    /// the focus, where it was away only in that nothing of his
+    /// had reached it.
+    Away { typing: bool, front: bool },
 }
 
 impl Began {
@@ -59,21 +76,26 @@ impl Began {
     fn word(self) -> Option<&'static str> {
         match self {
             Self::Asked => None,
-            Self::Standing => Some("window"),
-            Self::Typing => Some("cell"),
+            Self::Away { typing, .. } => Some(KEYS[usize::from(typing)]),
         }
     }
 
-    /// What `word`, as [`AWAY`] holds it in this one's environment,
-    /// says of how it began. A word that names neither is taken as
-    /// the keys the window's, where nothing is typed by mistake.
+    /// Whether [`FRONT`] is said to the next.
+    fn front(self) -> bool {
+        matches!(self, Self::Away { front: true, .. })
+    }
+
+    /// What `word` and `front`, as [`AWAY`] and [`FRONT`] hold them
+    /// in this one's environment, say of how it began. A word that
+    /// names neither is taken as the keys the window's, where
+    /// nothing is typed by mistake, and `front` says nothing with
+    /// no word beside it.
     #[must_use]
-    pub fn read(word: Option<&OsStr>) -> Self {
-        match word {
-            None => Self::Asked,
-            Some(word) if Self::Typing.word().is_some_and(|typing| word == typing) => Self::Typing,
-            Some(_) => Self::Standing,
-        }
+    pub fn read(word: Option<&OsStr>, front: Option<&OsStr>) -> Self {
+        word.map_or(Self::Asked, |word| Self::Away {
+            typing: word == KEYS[1],
+            front: front.is_some(),
+        })
     }
 }
 
@@ -139,9 +161,12 @@ fn next(program: &Path, mut options: Vec<String>, address: &str, began: Began) -
     // never read as one.
     options.extend(["--".to_owned(), address.to_owned()]);
     let mut next = Command::new(program);
-    next.args(options).env_remove(AWAY);
+    next.args(options).env_remove(AWAY).env_remove(FRONT);
     if let Some(word) = began.word() {
         next.env(AWAY, word);
+    }
+    if began.front() {
+        next.env(FRONT, "1");
     }
     next
 }
@@ -194,7 +219,7 @@ mod tests {
     use terminal_kit::Exit;
     use terminal_kit::flags::{Colour, Shared};
 
-    use super::{AWAY, Began, build, next, options, program, start};
+    use super::{AWAY, Began, FRONT, build, next, options, program, start};
     use crate::last::State;
     use crate::node::Named;
 
@@ -251,30 +276,44 @@ mod tests {
             let words: Vec<_> = next.get_args().map(OsStr::to_os_string).collect();
             assert_eq!(words, ["--hold", "--", "GATE01"], "its words");
             let set: Vec<_> = next.get_envs().collect();
-            let [(name, value)] = set[..] else {
-                panic!("more or less than the one word is set or taken: {set:?}");
+            let [(away, word), (front, in_front)] = set[..] else {
+                panic!("more or less than the two words are set or taken: {set:?}");
             };
-            assert_eq!(name, AWAY, "another word than its own");
-            value.map(OsStr::to_os_string)
+            assert_eq!((away, front), (OsStr::new(AWAY), OsStr::new(FRONT)));
+            let said = |value: Option<&OsStr>| value.and_then(OsStr::to_str).map(str::to_owned);
+            (said(word), said(in_front))
         };
-        assert_eq!(told(Began::Standing), Some("window".into()), "not told");
-        assert_eq!(told(Began::Typing), Some("cell".into()), "not told");
+        let away = |typing, front| told(Began::Away { typing, front });
+        assert_eq!(away(false, false), (Some("window".into()), None));
+        assert_eq!(away(true, false), (Some("cell".into()), None));
+        // One left in front says so beside whose the keys were.
+        assert_eq!(away(false, true), (Some("window".into()), Some("1".into())));
+        assert_eq!(away(true, true), (Some("cell".into()), Some("1".into())));
         // One he started again himself is at it, whatever the one
-        // before was told: the word is taken from what it's given.
-        assert_eq!(told(Began::Asked), None, "told by one he started again");
+        // before was told: both words are taken from what it's given.
+        assert_eq!(told(Began::Asked), (None, None), "told by one he started");
     }
 
     #[test]
     fn the_word_is_read_as_it_was_said_and_one_that_names_neither_gives_no_keys() {
-        let read = |word: &str| Began::read(Some(OsStr::new(word)));
-        assert_eq!(Began::read(None), Began::Asked, "told by no word");
-        assert_eq!(read("window"), Began::Standing, "the keys the window's");
-        assert_eq!(read("cell"), Began::Typing, "the keys the cell's");
+        let away = |typing, front| Began::Away { typing, front };
+        let read = |word: &str| Began::read(Some(OsStr::new(word)), None);
+        assert_eq!(Began::read(None, None), Began::Asked, "told by no word");
+        assert_eq!(read("window"), away(false, false), "the keys the window's");
+        assert_eq!(read("cell"), away(true, false), "the keys the cell's");
         // An older word, or one mistyped, never has a key go to a
         // cell he didn't give them to.
         for other in ["1", "", "Cell", "cell "] {
-            assert_eq!(read(other), Began::Standing, "{other:?} gave the keys");
+            assert_eq!(read(other), away(false, false), "{other:?} gave the keys");
         }
+        // The second word says the focus was the window's, set to
+        // anything, and nothing with the first unsaid.
+        let front =
+            |word: &str, front: &str| Began::read(Some(OsStr::new(word)), Some(OsStr::new(front)));
+        assert_eq!(front("window", "1"), away(false, true), "in front");
+        assert_eq!(front("cell", ""), away(true, true), "in front, typing");
+        let alone = Began::read(None, Some(OsStr::new("1")));
+        assert_eq!(alone, Began::Asked, "the second word alone");
     }
 
     #[test]
@@ -301,7 +340,11 @@ mod tests {
         let why = refused.why.unwrap_or_default();
         assert_eq!(why, format!("{} is no file", gone.display()));
         assert_eq!(refused.then.as_deref(), Some("portal GATE01"));
-        let unknown = start(None, Vec::new(), "GATE01", Began::Typing);
+        let typing = Began::Away {
+            typing: true,
+            front: false,
+        };
+        let unknown = start(None, Vec::new(), "GATE01", typing);
         assert_eq!(
             unknown.why.as_deref(),
             Some("nothing says where its program is")

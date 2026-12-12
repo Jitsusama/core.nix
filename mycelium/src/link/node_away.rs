@@ -43,7 +43,7 @@ use std::time::Duration;
 
 use tokio::sync::{Semaphore, watch};
 
-use super::carried::Node;
+use super::carried::{Left, Node};
 use super::starts::Starting;
 use crate::guarded::{Guarded, Kept};
 
@@ -192,6 +192,9 @@ pub(super) struct Away {
     /// link asks it for its asks; none for a link its node keeps in
     /// its own process, which holds nothing.
     node: Option<watch::Receiver<Node>>,
+    /// Where the link's end says to that asking that it let its
+    /// machine's claim go; none where the link asks no node.
+    left: Option<Left>,
     /// A place for each start held.
     held: Arc<Semaphore>,
     /// The turn to be handed on, one start at a time.
@@ -203,15 +206,24 @@ pub(super) struct Away {
 }
 
 impl Away {
-    /// What holds starts for a link whose asking of its node says
-    /// what it knows of it in `node`, or holds none where it is
-    /// none.
-    pub(super) fn new(node: Option<watch::Receiver<Node>>) -> Self {
+    /// What holds starts for a link whose `asking` of its node says
+    /// what it knows of it, or holds none where it is none.
+    pub(super) fn new(asking: Option<(watch::Receiver<Node>, Left)>) -> Self {
+        let (node, left) = asking.unzip();
         Self {
             node,
+            left,
             held: Arc::new(Semaphore::new(HELD_MOST)),
             turn: Arc::new(tokio::sync::Mutex::new(())),
             said: Arc::new(Mutex::new(None)),
+        }
+    }
+
+    /// Says the link's end let its machine's claim go to a newer
+    /// link, so its asking asks the node no more ([`Left`]).
+    pub(super) fn leaves(&self) {
+        if let Some(left) = &self.left {
+            left.leaves();
         }
     }
 

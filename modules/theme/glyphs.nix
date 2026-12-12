@@ -200,6 +200,22 @@ in
     console = "p";
     means = "someone Joel can call";
   };
+  markedAway = {
+    glyph = nerd "f0012";
+    console = "a";
+    means = "the desktop marks Joel away from it, so nothing rings";
+    # The person, a head over shoulders, struck through as the bell and
+    # the microphone are: one way of saying held, on every mark it's said
+    # of.
+    drawn = drawing [
+      "M8.6 2.6 L8.55 3.1 L8.4 3.6 L8.15 4.05 L7.85 4.45 L7.45 4.75 L7 5 L6.55 5.15 L3.45 2.05"
+      "L3.6 1.6 L3.85 1.15 L4.15 0.75 L4.55 0.45 L5 0.2 L5.5 0.05 L6 0 L6.5 0.05 L7 0.2"
+      "L7.45 0.45 L7.85 0.75 L8.15 1.15 L8.4 1.6 L8.55 2.1Z"
+      "M10.9 9.5 L10.75 9.2 L10.35 8.6 L9.9 8.05 L9.35 7.55 L8.75 7.15 L8.35 6.95Z"
+      "M9.15 12 L3.95 6.8 L3.9 6.85 L3.25 7.15 L2.65 7.55 L2.1 8.05 L1.65 8.6 L1.25 9.2"
+      "L0.9 9.85 L0.7 10.55 L0.55 11.25 L0.5 12Z M12 10.6 L1.4 0 L0 1.4 L10.6 12Z"
+    ];
+  };
   favourite = {
     glyph = nerd "f04ce";
     console = "*";

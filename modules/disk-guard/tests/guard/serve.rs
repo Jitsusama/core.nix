@@ -480,8 +480,10 @@ fn status_once(
     let mut waited = crate::waiting::Waited::pausing(Duration::from_millis(50));
     loop {
         stepped(guard, 2, &mut desk);
+        // Each step named: a failure in here is told at the case's line.
+        let status = fs::read_to_string(dir.join("status.json")).expect("reading the status");
         let status: serde_json::Value =
-            serde_json::from_str(&fs::read_to_string(dir.join("status.json")).unwrap()).unwrap();
+            serde_json::from_str(&status).expect("reading the status as JSON");
         if ready(&status) {
             return status;
         }

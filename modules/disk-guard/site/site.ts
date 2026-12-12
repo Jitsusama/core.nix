@@ -15,7 +15,7 @@ import type { Held, Moved } from "../../local-sites/kit/records.ts";
 import { tell } from "../../local-sites/kit/status.ts";
 import { closing, pressable } from "../../local-sites/kit/steps.ts";
 import { themeSwitch } from "../../local-sites/kit/theme.ts";
-import { Walk } from "../../local-sites/kit/walk.ts";
+import { minus, Walk } from "../../local-sites/kit/walk.ts";
 import { caveatOf, outline, placesOf } from "./draw.ts";
 import { escaped } from "./hold.ts";
 import { type Account, accountsOf, wentUnread } from "./model.ts";
@@ -358,7 +358,7 @@ function seen(acts: Actions): Actions {
   return Object.fromEntries(
     Object.entries(acts).map(([key, act]): [string, Action] => [
       key,
-      () => (tree.hidden ? false : act()),
+      (pressed) => (tree.hidden ? false : act(pressed)),
     ]),
   );
 }
@@ -366,6 +366,9 @@ function seen(acts: Actions): Actions {
 // The keys that walk the outline are every outline's, the kit's; the rest are the disk's own.
 const ACTIONS: Actions = {
   ...seen({ ...walk.keys(), a: toOver, m: () => walk.way("m") }),
+  // Minus goes up whether or not a disk is drawn: leaving is seen, as a step out of a row
+  // of an outline hidden wouldn't be.
+  "-": minus([() => !tree.hidden && walk.path.length > 0, () => walk.stepOut()]),
   ...Object.fromEntries(DISKS.map((nth) => [String(nth), () => toDisk(nth)])),
 };
 

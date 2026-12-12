@@ -21,7 +21,7 @@ import type { Held } from "../../local-sites/kit/records.ts";
 import { tell } from "../../local-sites/kit/status.ts";
 import { closing, pressable } from "../../local-sites/kit/steps.ts";
 import { themeSwitch } from "../../local-sites/kit/theme.ts";
-import { Walk } from "../../local-sites/kit/walk.ts";
+import { minus, Walk } from "../../local-sites/kit/walk.ts";
 import { followMycelium } from "./beside.ts";
 import { outline } from "./draw.ts";
 import { Hearing, heeding } from "./hearing.ts";
@@ -398,7 +398,7 @@ function stepOut(): void {
 const actions: Actions = {
   ...walk.keys(),
   Enter: pressHere,
-  "-": stepOut,
+  "-": minus([seeking, letGo], [() => walk.path.length > 0, () => walk.stepOut()]),
   ArrowLeft: stepOut,
   Escape: stepOut,
   m: () => walk.way("m"),

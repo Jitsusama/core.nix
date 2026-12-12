@@ -13,7 +13,9 @@
   only to those of its own in sight, none off the window or under its outline, a find still
   going to the rest; a cell opened
   where it lies by Return, by a press and by its address, and shut by minus, Return or a press on
-  open ground, Escape moving nothing and only letting go of a name being found; a name found; n
+  open ground, Escape moving nothing and only letting go of a name being found, minus shutting
+  new work's line, coming out of a cell, letting go of a name, then going up to the sites' home
+  by a press of its own and never as a key held, in the outline as on the map; a name found; n
   stepping through the cells that need him; new work's line handing his words to the launcher,
   from the open cell until its tick is cleared; Tab reaching each control once; a pointer taking
   the cursor; an opened cell saying who made it, its strongest tie, how many more it talks with,

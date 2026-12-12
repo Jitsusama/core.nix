@@ -9,7 +9,7 @@ draws them as one outline.
   says a machine is lent, none where its entry can't say and its cost
   where no such word is told, the most cells it declares it holds, the
   launcher's link held to the name its row is drawn with, in the shape
-  the daemon links, a machine
+  and to the length the daemon links, a machine
   counted once whatever its record leaves out, no builder counted among
   the machines, and when the page may first draw.
 - `sides.test.ts` tries what the page reads of a machine's looks list and
@@ -21,7 +21,8 @@ draws them as one outline.
   and whether it is reached; the eight at hand drawn whole and the rest
   folded, every one not told from the cloud's among them; each row
   standing by its name through a reading, at hand and in each part of the
-  cloud, and the row the reader has open or is on left where they have
+  cloud, whatever its cells or its trouble, and the row the reader has
+  open or is on left where they have
   it, whole, folded or in its part, but one stopped; the rows in order
   and none for one with nothing in it; a heap's squares; and which of the
   idle and of those out of reach are named, any the reader holds among
@@ -64,8 +65,9 @@ draws them as one outline.
   counts.
 - `draw.test.ts` tries the outline's markup: a hundred machines as five
   rows until one opens, what each row opens to, the ways out on the row
-  open deepest, a room the reader holds kept in its part, which says so
-  where it lists no other and says what asks in it, what stands where no
+  open deepest, a room the reader holds kept in its part, which says how
+  many it keeps where it lists no other and says what asks in it, what
+  stands where no
   machine can be drawn, where a
   landing's note stands, and that nothing is said of what wasn't read
   but that it wasn't.
@@ -76,7 +78,8 @@ draws them as one outline.
 - `fold.test.ts` tries the machines at hand folded into one row: a fleet
   of more than eight as eight rows and one fold, those not told from the
   cloud's folded and said so however few, what the fold opens to, what it
-  says of cells that weren't read, and a machine opened inside it.
+  says of cells that weren't read, a machine the reader holds there
+  named though it is out of reach, and a machine opened inside it.
 - `text.test.ts` tries that every word of a record reaches the page as
   text, markup in each string of every record, a key and an update's
   step among them, and each state drawn, and
@@ -85,8 +88,9 @@ draws them as one outline.
 - `address.test.ts` tries the page's address for a machine: the name it
   asks for, the rows it opens and where the cursor lands for one at hand,
   one folded past the eight, one in each part of the cloud, one only
-  counted, one stopped, one the reader holds in the part that keeps it
-  and one the page doesn't have, as the records that may name it stand,
+  counted, one stopped, one the reader holds in the part or the fold
+  that keeps it and one the page doesn't have, as the records that may
+  name it stand,
   by the node's own name.
 - `page.test.ts` tries that the page preloads every module of its own
   that it reaches only through another, so its first draw comes whole.
@@ -99,10 +103,14 @@ draws them as one outline.
   beside a stand-in daemon holding `system.json` or that scale: the
   outline as the records change, stop and come back, the rows and the
   one open left where the reader has them, at hand and in the cloud, a
-  reading set in place under a selection and a press, a machine's
+  reading set in place under a selection and a press, a row, a note or
+  a way out that goes taking only itself, a reorder moving the fewest
+  rows, the outline reading as its last drawing written fresh, a
+  drawing that fails part-way made whole by the next, a machine's
   address opening it, where its note stands, when it goes and when it
   stays, focus and the pointer on it, the room a machine has left at
-  rest, the page at rest in each
+  rest, a ground's words seen where no pointer can rest, the page at
+  rest in each
   state it was drawn in at a phone's width and a desk's, and the
   web-design skill's page checks. It is
   `system-site-reads-live`.
