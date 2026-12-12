@@ -1153,16 +1153,81 @@ mod tests {
         );
     }
 
+    /// The bell rang 15.7 s after an ask began (Joel's desktop,
+    /// 2026-12-12) and no line said where the seconds went: the
+    /// harness's wait before a panel is a want, the room's link, the
+    /// node, or here. Only the shell said a time, as it rang. So each
+    /// thing a session asks says once, as this daemon first holds it,
+    /// whose it is, its kind and how long after it began it came, and
+    /// that line beside the shell's parts each later ring by itself.
+    /// One that leaves and comes back says so again; a daemon just
+    /// started says each standing want once, at its age then.
+    #[test]
+    fn a_want_says_how_long_after_it_began_it_reached_here() {
+        let question = json!({"kind": "question", "id": "question@2026-12-12T01:06:00.000Z",
+            "said": "Which one?", "since": "2026-12-12T01:06:00.000Z"});
+        let look = json!({"kind": "approval", "id": "approval@2026-12-12T01:26:11.000Z",
+            "said": "Look: the chart", "since": "2026-12-12T01:26:11.000Z"});
+        let began = clock::ms_of(&question["since"]).expect("a time");
+        let alone = served(&[asking("SKIFF", "running", &question)]);
+        let both = served(&[asking_all(
+            "SKIFF",
+            &question,
+            &[standing(&question, true), standing(&look, true)],
+        )]);
+        let none: Vec<Value> = Vec::new();
+        let held = Wants::default();
+        assert_eq!(
+            [
+                held.hold(alone.iter(), began + 9_512),
+                held.hold(alone.iter(), began + 20_000),
+                held.hold(both.iter(), began + 1_211_040),
+                held.hold(none.iter(), began + 1_300_000),
+                held.hold(alone.iter(), began + 1_400_000),
+            ],
+            [
+                vec!["agents: a want of SKIFF (question) reached here 9512 ms after it began"],
+                vec![],
+                vec!["agents: a want of SKIFF (approval) reached here 40 ms after it began"],
+                vec![],
+                vec!["agents: a want of SKIFF (question) reached here 1400000 ms after it began"],
+            ],
+            "what the journal is told as a question is first held, held still, joined by a \
+             look, gone with it, and back"
+        );
+        let timeless = served(&[asking(
+            "KELP",
+            "running",
+            &json!({"kind": "approval", "id": "approval-1"}),
+        )]);
+        assert_eq!(
+            [
+                Wants::default().hold(alone.iter(), began - 300),
+                Wants::default().hold(timeless.iter(), began),
+            ],
+            [
+                vec![
+                    "agents: a want of SKIFF (question) reached here 300 ms before the time it \
+                     says it began"
+                ],
+                vec!["agents: a want of KELP (approval) reached here, saying no time it began"],
+            ],
+            "what is told of a want whose machine's clock runs ahead of this one's, and of \
+             one that says no time"
+        );
+    }
+
     #[test]
     fn not_now_names_the_want_its_session_asks() {
         let held = Wants::default();
-        held.hold(
+        let _ = held.hold(
             served(&[asking(
                 "SKIFF",
                 "running",
                 &json!({"kind": "approval", "id": "approval-1"}),
             )])
             .iter(),
+            0,
         );
         assert_eq!(
             held.put_off(&json!({"ask": "not-now", "address": "skiff",
@@ -1213,7 +1278,7 @@ mod tests {
             &json!({"kind": "approval", "id": "approval-1"}),
         )]);
         odd[0]["address"] = json!("\u{17f}kiff");
-        held.hold(odd.iter());
+        let _ = held.hold(odd.iter(), 0);
         assert_eq!(
             held.put_off(&json!({"ask": "not-now", "address": "SKIFF",
                 "known": "SKIFF approval-1"})),
