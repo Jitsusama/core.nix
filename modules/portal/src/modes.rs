@@ -1235,14 +1235,14 @@ impl Modes {
     /// the line of that number, after `z`, whose keys that put a line
     /// at a row put that one, after a key to a letter of the line,
     /// which goes to that many on, and after the key an object begins
-    /// with, which takes that many. The key waiting is said where a
-    /// count is, after the count it keeps, as his editor's `showcmd`
-    /// says them.
+    /// with, which takes that many. Nothing is said of the key waiting
+    /// or of the count it keeps: his editor's `showcmd` is off, so it
+    /// draws a command half typed nowhere, and a row that printed one
+    /// read as another program's (Joel, 2026-12-12: "in normal mode
+    /// wheen it prints out command sequences").
     fn waits_on(&mut self, pair: char, count: Option<u32>, now: Instant) {
         self.pair = Some((pair, now));
         self.count = count.filter(|_| "][gzfFtTia".contains(pair));
-        let kept = self.count.map(|count| count.to_string());
-        self.note = Some(vec![format!("{}{pair}", kept.unwrap_or_default())]);
     }
 
     /// Gives the keys back to the cell, the view on its screen's
@@ -1275,13 +1275,13 @@ impl Modes {
         }
     }
 
-    /// Takes a figure as the start of a count or as more of one, said
-    /// on the row under the line, where Vim says one.
+    /// Takes a figure as the start of a count or as more of one, and
+    /// says nothing of it, as his editor says nothing of a count half
+    /// typed ([`Self::waits_on`]).
     fn counts_on(&mut self, figure: char, count: Option<u32>) {
         let counted = count.unwrap_or(0).saturating_mul(10);
         let counted = counted.saturating_add(figure.to_digit(10).unwrap_or(0));
         self.count = Some(counted.min(MOST));
-        self.note = self.count.map(|count| vec![count.to_string()]);
     }
 
     /// What a key that goes from one buffer to another does, where
@@ -1676,11 +1676,8 @@ impl Modes {
             (_, KeyCode::Char(pair @ ('g' | 'Z' | 'y' | 'd'))) if plain => {
                 // A count waits with `g`, `y` or `d` for the pair's
                 // second key, and goes with `Z`, which takes none.
-                let count = count.filter(|_| pair != 'Z');
-                let said = count.map_or_else(String::new, |count| count.to_string());
                 self.pair = Some((pair, now));
-                self.count = count;
-                self.note = Some(vec![format!("{said}{pair}")]);
+                self.count = count.filter(|_| pair != 'Z');
                 return vec![];
             }
             (_, KeyCode::Char('G')) if plain => row(i32::MAX),
@@ -2973,7 +2970,7 @@ mod tests {
             [Does::Choose(Step::Row(4))]
         );
         assert_eq!(pressed(&mut modes, &[letter('2'), letter('g')]), []);
-        assert_eq!(noted(&modes), ["2g"]);
+        assert_eq!(noted(&modes), [""; 0], "2 g was said while it waits");
         assert_eq!(
             pressed(&mut modes, &[letter('g')]),
             [Does::Choose(Step::Row(2))]
@@ -3114,7 +3111,7 @@ mod tests {
         );
         // Z Z closes the finder, and the window stays.
         assert_eq!(pressed(&mut modes, &[letter('Z')]), []);
-        assert_eq!(noted(&modes), ["Z"]);
+        assert_eq!(noted(&modes), [""; 0], "Z was said while it waits");
         assert_eq!(pressed(&mut modes, &[letter('Z')]), []);
         assert_eq!(modes.mode, Mode::Normal, "Z Z left the finder up");
         // So does :q, where the same line in normal closes the window,
@@ -3586,7 +3583,7 @@ mod tests {
     fn figures_before_a_key_that_moves_say_how_many_times_for_that_key_alone() {
         let mut modes = normal();
         assert_eq!(pressed(&mut modes, &[letter('5')]), []);
-        assert_eq!(noted(&modes), ["5"], "a count that waits isn't said");
+        assert_eq!(noted(&modes), [""; 0], "a count that waits is said");
         assert_eq!(
             pressed(&mut modes, &[letter('j')]),
             [Does::Go(Motion::Down, 5)]
@@ -3627,7 +3624,7 @@ mod tests {
         // A 0 goes on with a count and begins none: alone it's the key
         // to the line's start.
         assert_eq!(pressed(&mut modes, &[letter('1'), letter('0')]), []);
-        assert_eq!(noted(&modes), ["10"]);
+        assert_eq!(noted(&modes), [""; 0], "1 0 was said while it waits");
         assert_eq!(
             pressed(&mut modes, &[letter('k'), letter('0')]),
             [Does::Go(Motion::Up, 10), Does::Go(Motion::LineStart, 1)]
@@ -3748,11 +3745,7 @@ mod tests {
         for (first, does) in [('g', Does::Scroll(Move::Top)), ('Z', Does::Leave)] {
             let mut modes = normal();
             assert_eq!(modes.take(&letter(first), TermMode::empty(), now), []);
-            assert_eq!(
-                noted(&modes),
-                [first.to_string()],
-                "a key waiting isn't said"
-            );
+            assert_eq!(noted(&modes), [""; 0], "a key waiting is said");
             let late = now + Duration::from_secs(60);
             assert_eq!(
                 modes.take(&letter(first), TermMode::empty(), late),
@@ -3803,7 +3796,7 @@ mod tests {
         for (first, back) in [(']', false), ('[', true)] {
             let mut modes = normal();
             assert_eq!(modes.take(&letter(first), pi(), now), []);
-            assert_eq!(noted(&modes), [first.to_string()], "{first} waiting");
+            assert_eq!(noted(&modes), [""; 0], "{first} was said while it waits");
             // The bracket waits as long as he likes, as `g` does.
             let late = now + Duration::from_secs(60);
             let did = modes.take(&letter('b'), pi(), late);
@@ -3824,11 +3817,11 @@ mod tests {
             assert_eq!(did, [Does::Part { back, times: 1 }], "{way} {way}");
             assert_eq!(modes.mode, Mode::Normal);
             assert_eq!(modes.note, None, "the pair done is still said");
-            // A count before the bracket is the pair's, and is said
-            // before the bracket while it waits.
+            // A count before the bracket is the pair's, and neither
+            // is said while it waits.
             let keys = [letter('1'), letter('2'), letter(way)];
             assert_eq!(pressed(&mut modes, &keys), []);
-            assert_eq!(noted(&modes), [format!("12{way}")], "while it waits");
+            assert_eq!(noted(&modes), [""; 0], "12{way} was said while it waits");
             let did = pressed(&mut modes, &[letter(way)]);
             assert_eq!(did, [Does::Part { back, times: 12 }], "12 {way} {way}");
             // And is spent with it: the next key has none.
@@ -3885,7 +3878,7 @@ mod tests {
         for (second, row) in [('t', Put::Top), ('z', Put::Middle), ('b', Put::Bottom)] {
             let mut modes = normal();
             assert_eq!(pressed(&mut modes, &[letter('z')]), []);
-            assert_eq!(noted(&modes), ["z"], "z waiting");
+            assert_eq!(noted(&modes), [""; 0], "z was said while it waits");
             let put = [Does::Scroll(Move::Put(row))];
             assert_eq!(pressed(&mut modes, &[letter(second)]), put, "z {second}");
             assert_eq!((&modes.mode, &modes.note), (&Mode::Normal, &None));
@@ -3914,13 +3907,14 @@ mod tests {
     #[test]
     fn a_count_before_z_and_a_second_key_puts_the_line_of_that_number_at_the_row() {
         for (second, row) in [('t', Put::Top), ('z', Put::Middle), ('b', Put::Bottom)] {
-            // The count waits with z, said before it as his editor's
-            // `showcmd` says the two, and is the line the pair puts:
-            // the cursor goes to it, then the view about it.
+            // The count waits with z, neither said as his editor
+            // says neither with its `showcmd` off, and is the line
+            // the pair puts: the cursor goes to it, then the view
+            // about it.
             let mut modes = normal();
             let counted = [letter('1'), letter('4'), letter('z')];
             assert_eq!(pressed(&mut modes, &counted), []);
-            assert_eq!(noted(&modes), ["14z"]);
+            assert_eq!(noted(&modes), [""; 0], "14z was said while it waits");
             let put = Does::Scroll(Move::Put(row));
             let line = Does::Scroll(Move::Line(14));
             assert_eq!(pressed(&mut modes, &[letter(second)]), [line, put.clone()]);
@@ -3953,12 +3947,12 @@ mod tests {
 
     #[test]
     fn a_count_before_g_waits_with_it_and_one_before_the_capital_z_goes_with_it() {
-        // One before g waits with it, said before it as his editor's
-        // `showcmd` says the two, and names a line to its pair with
-        // itself, as one before G does.
+        // One before g waits with it, neither said as his editor
+        // says neither with its `showcmd` off, and names a line to
+        // its pair with itself, as one before G does.
         let mut modes = normal();
         assert_eq!(pressed(&mut modes, &[letter('4'), letter('g')]), []);
-        assert_eq!(noted(&modes), ["4g"]);
+        assert_eq!(noted(&modes), [""; 0], "4 g was said while it waits");
         let line = |line: u32| [Does::Scroll(Move::Line(line))];
         assert_eq!(pressed(&mut modes, &[letter('g')]), line(4));
         let counted = [letter('1'), letter('2'), letter('G')];
@@ -3980,11 +3974,11 @@ mod tests {
             top,
             "a count outlived Escape"
         );
-        // No pair the capital Z begins takes a count here, and the
-        // key waiting is said alone.
+        // No pair the capital Z begins takes a count here, and
+        // nothing is said of the key waiting.
         let mut modes = normal();
         assert_eq!(pressed(&mut modes, &[letter('4'), letter('Z')]), []);
-        assert_eq!(noted(&modes), ["Z"], "4 Z waiting");
+        assert_eq!(noted(&modes), [""; 0], "4 Z was said while it waits");
         pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
         assert_eq!(
             pressed(&mut modes, &[letter('j')]),

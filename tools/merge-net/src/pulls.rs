@@ -186,7 +186,7 @@ fn of_commit(
 }
 
 /// `owner/name` of the repository at `url`.
-fn slug_of(url: &str) -> String {
+pub fn slug_of(url: &str) -> String {
     // An ssh origin names its host before a colon, git@github.com:owner/repo.
     let path = url.rsplit_once(':').map_or(url, |(_, path)| path);
     path.trim_end_matches('/')
@@ -203,8 +203,14 @@ fn slug_of(url: &str) -> String {
 /// What `gh` says, or why it failed, given two minutes, as a stalled
 /// call would otherwise hold `ready` for as long as it stalls.
 pub fn gh(arguments: &[&str]) -> Result<String, String> {
+    gh_within(120, arguments)
+}
+
+/// [`gh`], given `seconds` and no longer, for a call nothing waits on
+/// the answer of.
+pub fn gh_within(seconds: u32, arguments: &[&str]) -> Result<String, String> {
     let ran = Command::new("timeout")
-        .arg("120")
+        .arg(seconds.to_string())
         .arg("gh")
         .args(arguments)
         .output()
@@ -216,6 +222,7 @@ pub fn gh(arguments: &[&str]) -> Result<String, String> {
     } else {
         Err(failed(
             arguments.first().copied().unwrap_or_default(),
+            seconds,
             ran.status.code(),
             &String::from_utf8_lossy(&ran.stderr),
         ))
@@ -225,10 +232,10 @@ pub fn gh(arguments: &[&str]) -> Result<String, String> {
 /// What a `gh` call that failed is said as: which `call`, and why. One
 /// `timeout` ended says so, since it leaves no word of its own; a
 /// refusal that held a head on "(gh pr: )" told its asker nothing.
-fn failed(call: &str, code: Option<i32>, stderr: &str) -> String {
+fn failed(call: &str, within: u32, code: Option<i32>, stderr: &str) -> String {
     let why = stderr.trim();
     match (code, why.is_empty()) {
-        (Some(124), _) => format!("gh {call}: no answer within 120 seconds"),
+        (Some(124), _) => format!("gh {call}: no answer within {within} seconds"),
         (_, false) => format!("gh {call}: {why}"),
         (Some(code), true) => format!("gh {call}: it ended {code} and said nothing"),
         (None, true) => format!("gh {call}: a signal ended it and it said nothing"),
@@ -518,7 +525,7 @@ mod tests {
             (None, "", "gh pr: a signal ended it and it said nothing"),
         ] {
             assert_eq!(
-                failed("pr", code, stderr),
+                failed("pr", 120, code, stderr),
                 said,
                 "a gh call ending {code:?} with {stderr:?} on stderr was said another way"
             );

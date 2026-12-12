@@ -2195,7 +2195,7 @@ mod tests {
         assert_eq!(rows[12], "", "no row of the cell shows over the line");
         assert_eq!(
             rows[13],
-            format!("{}W 1 needs you", " ".repeat(47)),
+            format!("{}W 1", " ".repeat(57)),
             "the line names a mode under the finder, or moved"
         );
         assert_eq!(
@@ -5048,7 +5048,7 @@ mod tests {
             let (mut opened, now) = chose_the_mirror_long_ago();
             opened.struck_at(KeyCode::Esc, held, now);
             opened.hears_joined("MIRROR", TWICE);
-            counts_in_normal(&opened, "W 1 needs you");
+            counts_in_normal(&opened, "W 1");
             assert_eq!(
                 opened.window.cell.address, "GATE01",
                 "the cell left unopened was swapped in"
@@ -5082,7 +5082,7 @@ mod tests {
         ]});
         let swapped = Told::Node(Heard::Answer(moved));
         opened.window.hear(swapped).expect("it hears");
-        counts_in_normal(&opened, "W 1 needs you");
+        counts_in_normal(&opened, "W 1");
         hears(&mut opened, "NEARBY", "quiet");
         opened.type_in(" n");
         said_in_normal(&opened, "no other cell needs you");
@@ -5097,17 +5097,17 @@ mod tests {
         said_in_normal(&opened, "no word on who needs you");
         // It answers, and one has come to need him: that's the news.
         hears(&mut opened, "NEARBY", "needs-you");
-        counts_in_normal(&opened, "W 1 needs you");
+        counts_in_normal(&opened, "W 1");
         // While a command is typed the line says who needs him as
         // it does in Normal, and no command (Joel, 2026-12-11: "i
         // don't like how the needs you part of the bar changes
         // wheter i am in insert, normal or ex mode").
         opened.type_in(":");
         let line = &opened.rows()[13];
-        assert!(line.ends_with("1 needs you"), "{line:?}");
+        assert!(line.ends_with("  W 1"), "{line:?}");
         hears(&mut opened, "LISTS1", "needs-you");
         let line = &opened.rows()[13];
-        assert!(line.ends_with("2 need you"), "{line:?}");
+        assert!(line.ends_with("  W 2"), "{line:?}");
         // A note that says nothing of the counts stays whatever they
         // do: that there's no cell to go back to.
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
@@ -7243,7 +7243,7 @@ mod tests {
         opened.type_in(":");
         let rows = opened.rows();
         assert_eq!(rows[9..13], cell[..], "an empty line listed something");
-        assert_eq!(sides(&rows[13]), ("CMD", "W 1 needs you"));
+        assert_eq!(sides(&rows[13]), ("CMD", "W 1"));
         // A name being typed lists what it could be over the line,
         // a step of shade round the words, and the line under them
         // says what it says in Normal.
@@ -7251,7 +7251,7 @@ mod tests {
         let rows = opened.rows();
         let listed = ["", "  buffer   opens", "  buffers  lists", ""];
         assert_eq!(rows[9..13], listed);
-        assert_eq!(sides(&rows[13]), ("CMD", "W 1 needs you"));
+        assert_eq!(sides(&rows[13]), ("CMD", "W 1"));
         assert_eq!(rows[14], ":bu");
         // A key of the menu's writes a row on the line and lights it.
         opened.press(KeyCode::Tab, KeyModifiers::NONE);
@@ -7282,7 +7282,7 @@ mod tests {
         let rows = opened.rows();
         assert_eq!(rows[10..12], cells);
         assert_eq!(rows[14], ":e LANES2");
-        assert_eq!(sides(&rows[13]), ("CMD", "W 1 needs you"));
+        assert_eq!(sides(&rows[13]), ("CMD", "W 1"));
     }
 
     #[test]
@@ -7377,11 +7377,11 @@ mod tests {
         // letter more changes nothing: the line's right is the
         // counts' throughout, as in Normal.
         let line = &opened.rows()[13];
-        assert!(line.ends_with("1 needs you"), "{line:?}");
+        assert!(line.ends_with("  W 1"), "{line:?}");
         opened.type_in("s");
         written_alone(&opened, "e zebras");
         let line = &opened.rows()[13];
-        assert!(line.ends_with("1 needs you"), "{line:?}");
+        assert!(line.ends_with("  W 1"), "{line:?}");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         // An address is begun from its start: letters from inside one
         // are no part of a name.
@@ -8669,12 +8669,9 @@ mod tests {
         assert_eq!(rows[0], "7 60", "the cell wasn't given all but two rows");
         // It opens with the keys the window's, and the line opens
         // with Normal in the three capitals of every mode.
-        assert_eq!(rows[7], format!("NOR{}W 1 needs you", " ".repeat(44)));
+        assert_eq!(rows[7], format!("NOR{}W 1", " ".repeat(54)));
         opened.gives();
-        assert_eq!(
-            opened.rows()[7],
-            format!("INS{}W 1 needs you", " ".repeat(44))
-        );
+        assert_eq!(opened.rows()[7], format!("INS{}W 1", " ".repeat(54)));
     }
 
     #[test]
@@ -8688,10 +8685,7 @@ mod tests {
         let heard = Told::Node(Heard::Answer(json!({"changed": [renamed]})));
         opened.window.hear(heard).expect("it hears");
         assert_eq!(opened.window.cell.name, "Gate Rebuilt", "the old name");
-        assert_eq!(
-            opened.rows()[7],
-            format!("NOR{}W 1 needs you", " ".repeat(44))
-        );
+        assert_eq!(opened.rows()[7], format!("NOR{}W 1", " ".repeat(54)));
     }
 
     #[test]
@@ -8724,14 +8718,12 @@ mod tests {
             .expect("it hears");
         // Neither says since when, so by name the gate is first.
         opened.waits(&[]);
-        // The line says how many more need him whoever has the keys.
-        let (rows, _) = opened.until("1 more needs you");
-        assert_eq!(rows[7], format!("INS{}W 1 more needs you", " ".repeat(39)));
+        // The line counts every cell that needs him, the shown one
+        // among them, whoever has the keys.
+        let (rows, _) = opened.until("  W 2");
+        assert_eq!(rows[7], format!("INS{}W 2", " ".repeat(54)));
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
-        assert_eq!(
-            opened.rows()[7],
-            format!("NOR{}W 1 more needs you", " ".repeat(39))
-        );
+        assert_eq!(opened.rows()[7], format!("NOR{}W 2", " ".repeat(54)));
         opened
             .window
             .hear(Told::Node(Heard::Silent))
@@ -8767,7 +8759,7 @@ mod tests {
         assert_eq!(opened.window.cell.standing, Standing::Unsaid);
         assert_eq!(
             opened.window.frame().row_text(7),
-            format!("INS{}W 1 needs you", " ".repeat(44)),
+            format!("INS{}W 1", " ".repeat(54)),
             "the cell that went is still counted, or the one elsewhere isn't"
         );
     }
@@ -9483,13 +9475,13 @@ mod tests {
         let line = opened.rows()[7].clone();
         assert_eq!(
             line,
-            format!("NOR{}W 1 needs you", " ".repeat(84)),
+            format!("NOR{}W 1", " ".repeat(94)),
             "the line says a wait in Normal"
         );
         opened.press(KeyCode::Char('i'), KeyModifiers::NONE);
         assert_eq!(
             at_right(&opened.rows()[7]),
-            "W 1 needs you",
+            "W 1",
             "the line says a wait that is over"
         );
         std::fs::write(&gate, "").expect("the gate opened");
@@ -9577,7 +9569,7 @@ mod tests {
         let _ = std::fs::remove_file(&gate);
         assert_eq!(
             at_right(&opened.rows()[7]),
-            "W 1 needs you",
+            "W 1",
             "the line says a wait that is over"
         );
     }
@@ -9639,7 +9631,7 @@ mod tests {
         let mut opened = opened_in(ONCE, (60, 15));
         opened.until("ready");
         opened.gives();
-        assert_eq!(at_rest(&opened), "W 1 needs you");
+        assert_eq!(at_rest(&opened), "W 1");
         let pressed = Instant::now() + Duration::from_secs(60);
         opened.struck_at(chord.0, chord.1, pressed);
         assert_eq!(opened.asked(), ["join MIRROR"], "the chord asked for it");
@@ -9656,7 +9648,7 @@ mod tests {
         // With the keys the cell's again the mirror is counted still:
         // it needs him, whether or not it could be opened.
         opened.pressed_at(KeyCode::Char('i'), pressed + Duration::from_secs(120));
-        assert_eq!(at_rest(&opened), "W 1 needs you");
+        assert_eq!(at_rest(&opened), "W 1");
         // The key still asks, and a cell that opens is shut no more.
         opened.struck_at(chord.0, chord.1, pressed + Duration::from_secs(180));
         assert_eq!(opened.asked(), ["join MIRROR"], "he asked for it anew");
@@ -9741,16 +9733,16 @@ mod tests {
         opened.gives();
         // What it opened on was read before it opened.
         assert_eq!(opened.read(), [""; 0], "it asked for waits it was given");
-        assert_eq!(at_rest(&opened), "W 1 needs you");
+        assert_eq!(at_rest(&opened), "W 1");
         let more = [
             says("GATE01", "Gate on a Room", "needs-you"),
             says("NEARBY", "lanes Are Woven", "needs-you"),
         ];
         node_says(&mut opened, &more);
         assert_eq!(opened.read(), ["GATE01 MIRROR NEARBY"]);
-        // The line counts the others, which no answer of the node's
+        // The line counts all three, which no answer of the node's
         // on how long each has waited changes.
-        let others = "W 2 more need you";
+        let others = "W 3";
         assert_eq!(at_rest(&opened), others);
         // A turn taken begins no wait and ends none.
         let turn = [json!({"key": "cell:MIRROR",
@@ -9777,7 +9769,7 @@ mod tests {
         // three the waits held were read for.
         node_says(&mut opened, &[says("GATE01", "Gate on a Room", "quiet")]);
         assert_eq!(opened.read(), ["MIRROR NEARBY"]);
-        assert_eq!(at_rest(&opened), "W 2 need you");
+        assert_eq!(at_rest(&opened), "W 2");
         node_says(
             &mut opened,
             &[says("GATE01", "Gate on a Room", "needs-you")],
@@ -9798,14 +9790,14 @@ mod tests {
             Answered::Waited(now, None),
         ] {
             opened.window.hear(Told::Reach(answered)).expect("it hears");
-            assert_eq!(at_rest(&opened), "W 3 more need you");
+            assert_eq!(at_rest(&opened), "W 4");
         }
         node_says(&mut opened, &turn);
         assert_eq!(opened.read(), ["GATE01 MIRROR NEARBY ZONES1"]);
         let zones = since("08:00:00");
         let four = [three[0], three[1], three[2], ("ZONES1", &*zones)];
         opened.waits(&four);
-        assert_eq!(at_rest(&opened), "W 3 more need you");
+        assert_eq!(at_rest(&opened), "W 4");
         // The list is in the order they have waited, each row saying
         // how long.
         opened.finds();
@@ -9946,7 +9938,7 @@ mod tests {
         opened.window.hear(heard).expect("it hears");
         // None says since when it has waited, so by name they go.
         opened.waits(&[]);
-        let others = "W 2 more need you";
+        let others = "W 3";
         assert_eq!(at_rest(&opened), others);
         let mut at = Instant::now();
         for (place, next) in [(2, "NEARBY"), (3, "MIRROR")] {
@@ -9991,7 +9983,7 @@ mod tests {
         // what it says of the cells again.
         at += Duration::from_secs(60);
         opened.pressed_at(KeyCode::Char('i'), at);
-        assert_eq!(at_rest(&opened), "W 1 more needs you");
+        assert_eq!(at_rest(&opened), "W 2");
         // A cell whose ask the node holds no words for says none.
         at += Duration::from_secs(60);
         opened.struck_at(chord.0, chord.1, at);
@@ -10000,7 +9992,7 @@ mod tests {
         opened.until("at MIRROR");
         let line = &opened.rows()[13];
         assert!(in_normal(&opened), "the keys aren't the window's: {line:?}");
-        assert_eq!(at_right(line), "W 1 more needs you");
+        assert_eq!(at_right(line), "W 2");
     }
 
     /// The page the looks of `looks_at_the_plan` point at.
@@ -10464,10 +10456,7 @@ mod tests {
         opened.until("5 50");
         let frame = opened.window.frame();
         assert_eq!((frame.columns, frame.rows), (50, 7));
-        assert_eq!(
-            frame.row_text(5),
-            format!("INS{}W 1 needs you", " ".repeat(34))
-        );
+        assert_eq!(frame.row_text(5), format!("INS{}W 1", " ".repeat(44)));
         assert_eq!(frame.row_text(6), "", "the row under the line");
     }
 
@@ -10482,7 +10471,7 @@ mod tests {
         let frame = opened.window.frame();
         // Normal is named as every mode is, in three capitals.
         assert_eq!(at_left(&frame.row_text(7)), "NOR");
-        assert_eq!(at_right(&frame.row_text(7)), "W 1 needs you");
+        assert_eq!(at_right(&frame.row_text(7)), "W 1");
         // His editor's Normal over a terminal: a block that doesn't
         // blink, standing where the cell's own cursor was.
         let stands = Caret {
@@ -10786,9 +10775,10 @@ mod tests {
             opened.type_in(typed);
             assert_eq!(stands(&opened), wanted, "{typed} went elsewhere");
         }
-        // A count that waits for its key is said where a note is.
+        // A count that waits for its key is said nowhere, as his
+        // editor says none with its `showcmd` off.
         opened.type_in("3");
-        assert_eq!(under(&opened), "3");
+        assert_eq!(under(&opened), "", "a count that waits is said");
         opened.type_in("l");
         assert_eq!(stands(&opened), (8, 1), "3l went elsewhere");
         assert_eq!(under(&opened), "", "a count spent is said");
@@ -10969,11 +10959,10 @@ mod tests {
         };
         // Normal first stands a square past the cell's last letter.
         assert_eq!(stands(&opened), (9, 3));
-        // The count waits with the g, said before it as his editor
-        // says the two, and the pair goes to the line of that number
-        // in the cursor's column.
+        // The count waits with the g, neither said, and the pair
+        // goes to the line of that number in the cursor's column.
         opened.type_in("2g");
-        assert_eq!(under(&opened), "2g");
+        assert_eq!(under(&opened), "", "2 g was said while it waits");
         opened.type_in("g");
         assert_eq!(stands(&opened), (9, 1), "2 g g");
         // On a shorter line it's on the last letter, and a longer one
@@ -11133,9 +11122,9 @@ mod tests {
         };
         opened.type_in("k0");
         assert_eq!(stands(&opened), (0, 0));
-        // The key waits, said with its count as his editor says one.
+        // The key waits with its count, and neither is said.
         opened.type_in("2f");
-        assert_eq!(under(&opened), "2f");
+        assert_eq!(under(&opened), "", "2 f was said while it waits");
         assert_eq!(stands(&opened), (0, 0));
         opened.type_in("o");
         assert_eq!(stands(&opened), (8, 0));
@@ -11403,7 +11392,7 @@ mod tests {
         assert_eq!(sides(&opened.rows()[7]), ("VIS", "2 lines"), "begun again");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         // Nothing of it is left on the line: the counts are first again.
-        assert_eq!(sides(&opened.rows()[7]), ("NOR", "W 1 needs you"));
+        assert_eq!(sides(&opened.rows()[7]), ("NOR", "W 1"));
         assert_eq!(lit(&opened), vec![], "ended, it's lit still");
         // Return, which gives the cell the keys, is refused while one
         // stands; and the command line takes it away.
@@ -11424,12 +11413,12 @@ mod tests {
         let mut opened = opened("printf 'on two  ab.cd  five\\nend'; sleep 30");
         opened.until("five");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
-        // `viw` is in his hand: its i waits for the object's key, said
-        // as his editor says a key that waits, and the w goes to no
-        // cell.
+        // `viw` is in his hand: its i waits for the object's key,
+        // said nowhere as his editor says no key that waits, and the
+        // w goes to no cell.
         opened.type_in("k0wvi");
         assert_eq!(sides(&opened.rows()[7]), ("VIS", "1 character"));
-        assert_eq!(under(&opened), "i", "the i isn't said waiting");
+        assert_eq!(under(&opened), "", "the i is said waiting");
         opened.type_in("w");
         assert_eq!(sides(&opened.rows()[7]), ("VIS", "3 characters"));
         assert_eq!(lit(&opened), [(3, 0), (4, 0), (5, 0)]);
@@ -11562,7 +11551,7 @@ mod tests {
         // Under three lines nothing is said of it, as his editor says
         // nothing, and the cursor is back where what he copied starts.
         let line = opened.rows().swap_remove(7);
-        assert_eq!(sides(&line), ("NOR", "W 1 needs you"));
+        assert_eq!(sides(&line), ("NOR", "W 1"));
         assert_eq!(line.find("yanked"), None, "a copy of a word is said");
         assert_eq!(stands(&opened), (1, 1), "the cursor isn't at its start");
         // What was copied stays lit for the language's moment.
@@ -11628,11 +11617,11 @@ mod tests {
             String::from_utf8_lossy(&opened.window.aside[before..]).into_owned()
         };
         opened.type_in("k0ll");
-        // The keys that wait are said as his editor says them, and
-        // nothing is selected while they do.
+        // Nothing is said of the keys that wait, as his editor says
+        // nothing of them, and nothing is selected while they do.
         let before = opened.window.aside.len();
         opened.type_in("yi");
-        assert_eq!(under(&opened), "yi");
+        assert_eq!(under(&opened), "", "y i was said while it waits");
         assert_eq!(lit(&opened), vec![], "y i selected something");
         let copied = Instant::now();
         opened.pressed_at(KeyCode::Char('w'), copied);
@@ -11645,7 +11634,7 @@ mod tests {
         // The mode is Normal still, nothing is said of a word, and
         // the cursor is where what he copied starts.
         let line = opened.rows().swap_remove(7);
-        assert_eq!(sides(&line), ("NOR", "W 1 needs you"));
+        assert_eq!(sides(&line), ("NOR", "W 1"));
         assert_eq!(stands(&opened), (0, 1), "the cursor isn't at its start");
         // What was copied is lit for the language's moment.
         assert_eq!(lit(&opened), [(0, 1), (1, 1), (2, 1), (3, 1), (4, 1)]);
@@ -13486,16 +13475,15 @@ mod tests {
         gate["id"] = json!("s1");
         let needs = Told::Node(Heard::Answer(json!({"changed": [gate]})));
         opened.window.hear(needs).expect("it hears");
-        // Shown, the cell says on its own screen that it needs him,
-        // and the bar counts the other alone.
+        // The bar counts every cell that needs him, the shown one
+        // among them, and the same over its record and back from it.
         let counts = |opened: &Opened| at_right(&opened.rows()[13]).to_owned();
-        assert_eq!(counts(&opened), "W 1 more needs you");
-        // Its record says how no cell stands, so the bar counts it.
+        assert_eq!(counts(&opened), "W 2");
         records(&mut opened);
-        assert_eq!(counts(&opened), "W 2 need you");
+        assert_eq!(counts(&opened), "W 2");
         runs(&mut opened, "q");
         back_at_the_gate(&mut opened, ":q");
-        assert_eq!(counts(&opened), "W 1 more needs you");
+        assert_eq!(counts(&opened), "W 2");
     }
 
     /// What the line says of the record shown while it says nothing
