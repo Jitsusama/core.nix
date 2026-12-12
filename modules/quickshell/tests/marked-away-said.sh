@@ -3,18 +3,21 @@
 # reads what it left in its log of each press on the Marked Away row,
 # which is all the journal tells of one: a line for each press the door
 # answered, with what it exited with and its own line, in the order the
-# cases press, one for the press whose program couldn't be started, and
-# none for the press made while one was being asked. The
-# test's own cases read what the row and its drawer say; a press whose
-# door refused changes nothing else, so only its line tells afterwards
-# why the mark still stood.
+# cases press, one for the press whose program couldn't be started, one
+# for the press whose door ended after its mark had come off, and none
+# for the press made while one was being asked or for those a walk from
+# outside made. The test's own cases read what the row and its drawer
+# say; a press whose door refused changes nothing else, so only its line
+# tells afterwards why the mark still stood.
 #
 # It reads too the lines that say why a mark's day couldn't be said,
 # each time written as WHEN: one for the mark whose time was ahead of the
 # clock, which stood once the cases' first event was over, and none for
 # the mark with no time that stood for a moment inside that event; then
-# one for the next mark with no time, and none for the same said of the
-# marks after it.
+# one for each mark with no time that follows a mark with a day or no
+# mark at all, three of them, none for the same said of the marks after
+# each, and none for the mark with a day or for no mark at all, which
+# the cases end on.
 #
 # Usage: marked-away-said.sh QS, QS being Quickshell's own program.
 set -euo pipefail
@@ -32,6 +35,7 @@ ended="launcher: the press to say he's back ended"
 if ! diff said - << LINES; then
 $ended 1: nothing was marked: nobody is there
 launcher: said back at the desk: marked here at 2026-12-12T21:00:00.000Z
+launcher: said back at the desk: marked here at 2026-12-12T22:00:00.000Z
 $ended 2: back takes nothing after it
 $ended -1: couldn't be started
 $ended 3: this is a cloud machine: press it there
@@ -47,6 +51,8 @@ grep -a -o -E "${undated}[^[:cntrl:]]*" heard > unsaid || true
 sed -E "s/${stamp}/WHEN/" unsaid > unsaid.plain
 if ! diff unsaid.plain - << LINES; then
 $undated the mark's time, WHEN, is more than a minute ahead of this clock's
+$undated the mark bears no time the shell takes: none, no number, or one from before 2020
+$undated the mark bears no time the shell takes: none, no number, or one from before 2020
 $undated the mark bears no time the shell takes: none, no number, or one from before 2020
 LINES
   echo "FAIL said of marks with no day the lines above marked <, meant those marked >" >&2

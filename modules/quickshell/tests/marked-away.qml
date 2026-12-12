@@ -25,10 +25,13 @@
 // a machine that keeps no mark, and hold what the row and its drawer say
 // through each, that a press being asked offers no second, that one whose
 // program can't be started ends as a fault, and that a machine that keeps
-// no mark is offered none again. What the journal
-// holds of each press, and of a mark with no day to say, is read by
-// tests/marked-away-said.sh. It exits 0
-// once every case holds, and otherwise 1, saying which didn't.
+// no mark is offered none again. The press is his own Return alone: one
+// a walk from outside makes asks nothing of the door and tells the walk
+// why. A press is the press of the mark it was made over: one whose door
+// ends after the mark came off, and one made over a mark since said
+// again, are forgotten. What the journal holds of each press, and of a
+// mark with no day to say, is read by tests/marked-away-said.sh. It
+// exits 0 once every case holds, and otherwise 1, saying which didn't.
 import qs
 import Quickshell
 import QtQuick
@@ -246,13 +249,30 @@ ShellRoot {
     }
 
     // A door stood in: whether it is there, and the line and the exit a
-    // press over it ends with.
+    // press over it ends with. It says its line as the real one does, on
+    // stdout where it marked him back and on stderr where it didn't, and
+    // something else on the other stream first: with every line on
+    // stderr, which stream the piece takes its line from was held by no
+    // case (a council, 2026-12-12).
     function door(there, code, line) {
+        const says = 'if [ "$2" = 0 ]; then echo "say-back: on the other stream" >&2; '
+            + 'echo "pi-here: $1"; else echo "on the other stream"; echo "pi-here: $1" >&2; fi; '
+            + 'exit "$2"';
         return {
             there: ["sh", "-c", `exit ${there ? 0 : 1}`],
-            says: ["sh", "-c", 'echo "pi-here: $1" >&2; exit "$2"', "door", line, String(code)]
+            says: ["sh", "-c", says, "door", line, String(code)]
         };
     }
+    // The shell as Now gives it to a piece's act (launcher/Now.qml), with
+    // a launcher that says the Return was his, and one that says a walk
+    // from outside asked, keeping what the walk is told.
+    readonly property var his: ({ launcher: { cataloguing: false, walking: false } })
+    property var walkTold: []
+    readonly property var walked: ({ launcher: {
+        cataloguing: false,
+        walking: true,
+        walkRefused: why => root.walkTold = root.walkTold.concat([why])
+    } })
     // The row's acts as Now lists them, and what it and its drawer say.
     function offers() {
         return piece.actions.map(act => `${act.name} | ${act.verb} | ${act.stays}`);
@@ -263,9 +283,9 @@ ShellRoot {
     // A press over `stood`, then `then` once the door has answered.
     function press(stood, then) {
         Options.backDoor = stood;
-        piece.actions[0].run();
+        piece.actions[0].run(root.his);
         const asking = [piece.asking, offers(), piece.context];
-        piece.say();
+        piece.say(root.his.launcher);
         root.after(() => piece.press !== null && !piece.asking, () => then(asking));
     }
 
@@ -301,6 +321,20 @@ ShellRoot {
             [[act], "no bell rings and no message knocks, but for your safe word",
                 "Say You're Back takes the mark off for every session on this machine. "
                     + holding]);
+        // The press is his own Return alone. A walk from outside, which
+        // any program of his can ask, an agent's among them, pressed it
+        // as he does, so the mark came off and the desk was marked as
+        // someone's with nobody at the keys (a council, 2026-12-12).
+        piece.actions[0].run(root.walked);
+        piece.actions[0]?.run({});
+        piece.actions[0]?.run();
+        Expect.same("a press a walk from outside makes, and one that comes with no launcher "
+            + "to say whose Return it was, ask nothing of the door, and the walk is told "
+            + "why, and that no call from outside does it",
+            [piece.asking, piece.press, root.walkTold, offers()],
+            [false, null, ["the launcher says you're back only at your own Return on Say "
+                + "You're Back \u00b7 no call from outside does: a session takes the mark off "
+                + "when you tell it you're back"], [act]]);
         press(Options.backDoor, asking => {
             Expect.same("a press being asked says so and offers no second; refused, the row "
                 + "says it is still on, its drawer the door's own line, and the press is "
@@ -321,6 +355,26 @@ ShellRoot {
             Expect.same("the mark coming off forgets the press, and the next mark is offered "
                 + "one afresh", [marked(false, 0, answers)[0], piece.press,
                     marked(true, 0, answers)[0], offers()], [false, null, true, [act]]);
+            lateEnd();
+        });
+    }
+
+    // The door takes the mark off by a file the node reads, so the node's
+    // word that it is off may come before the door has ended. A press that
+    // ended then was kept, with no mark to be the press of, and the next
+    // mark opened as said back and offered no press (a council,
+    // 2026-12-12). Its end is still written in the journal.
+    function lateEnd() {
+        Options.backDoor = door(true, 0, "marked here at 2026-12-12T22:00:00.000Z");
+        piece.actions[0].run(root.his);
+        marked(false, 0, answers);
+        root.after(() => !piece.asking, () => {
+            Expect.same("a press whose door ends after the mark has come off is no press of "
+                + "the next mark, which is offered one and says what it holds",
+                [piece.press, marked(true, 0, answers)[0], told()],
+                [null, true, [[act], "no bell rings and no message knocks, but for your safe "
+                    + "word", "Say You're Back takes the mark off for every session on this "
+                    + `machine. ${holding}`]]);
             faults();
         });
     }
@@ -331,6 +385,15 @@ ShellRoot {
         press(door(true, 2, "back takes nothing after it"), () => {
             Expect.same("a press asked wrongly says the fault is the launcher's, then the "
                 + "usual way, and never the line a fault left", told(), [[act], still, ours]);
+            // A mark said again, with a time of its own, while the last
+            // still stood is another mark: the press was forgotten only
+            // as the mark came off, so one said again while the node was
+            // unheard kept the last one's press (a council, 2026-12-12).
+            const again = marked(true, new Date(2021, 2, 14, 22, 10).getTime(), answers);
+            Expect.same("a mark said again with another time is no mark the last press was "
+                + "made over: the press is forgotten and the row says what the mark holds",
+                [again[0], piece.press, piece.context],
+                [true, null, "no bell rings and no message knocks, but for your safe word"]);
             // A program that isn't there ends no stream and tells no exit,
             // so a press that waited on those was asked for ever.
             press({ there: [], says: ["/stood/no-such/say-back", "door"] }, () => {
@@ -351,7 +414,28 @@ ShellRoot {
                     + "didn't take it off."], false, true,
                     [[], "no bell rings and no message knocks, but for your safe word",
                         `${usual} ${holding}`]]);
-            Qt.callLater(Qt.exit, 0);
+            settles();
+        });
+    }
+
+    // Once a mark's day can be said again, and once no mark stands, the
+    // journal is told nothing: the last cases left a mark with no time,
+    // which was written, and here a mark with a day follows it and then
+    // none at all. A line with no reason for the first, or the missing
+    // time of no mark for the second, passed every case (a hand fault,
+    // 2026-12-12). Each is read once the piece has settled, which it does
+    // by a call made after the event, as these are, and after its own.
+    function settles() {
+        marked(true, new Date(2021, 2, 14, 22, 10).getTime(), answers);
+        Qt.callLater(() => {
+            const dated = piece.undatedTold;
+            marked(false, 0, answers);
+            Qt.callLater(() => {
+                Expect.same("a mark whose day can be said, after one whose couldn't, and no "
+                    + "mark after that, each leave the piece with no reason told",
+                    [dated, piece.undatedTold], ["", ""]);
+                Qt.callLater(Qt.exit, 0);
+            });
         });
     }
 
