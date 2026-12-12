@@ -2446,7 +2446,10 @@ works the same way everywhere.
   laid while its question stands rings by itself, and the notice says
   the thing rung for. Each is put off by itself too: what else its
   session asks still rings, and what he put off there before stays put
-  off. Three wants
+  off. An ask raised over another of its kind is known by itself, so
+  it rings though the first rang and still needs him though he put the
+  first off; the one beneath it, coming back up once he answers, rings
+  for nothing. Three wants
   never ring whoever is there: one he put off, one
   he can't act on from here, and one that stood before the shell
   began, which the seconds of a switch can make of a new one. A reply to
