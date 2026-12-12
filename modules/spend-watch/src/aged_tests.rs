@@ -16,7 +16,7 @@ pub(super) fn turn(history: &History, session: &str, days: f64, cost: f64) {
 }
 
 /// A turn as a log says one.
-fn logged(session: &str, at: f64, cost: f64) -> Turn {
+pub(super) fn logged(session: &str, at: f64, cost: f64) -> Turn {
     Turn {
         session: session.into(),
         at,
