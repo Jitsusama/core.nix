@@ -106,14 +106,10 @@ async fn a_start_weighed_ahead_that_may_wait_for_its_machine_away_ends_as_a_run_
     let tern = tern_knowing(home.path(), &[osprey, saying_two_of_eight("wren")]);
     let mut waits = work(vec![Need::Machine("osprey".to_owned())]);
     waits.may_wait = true;
-    let ahead = Taking {
-        starts: vec![Start {
-            work: waits,
-            ..start_of_skiff()
-        }],
-        ordered: false,
-        proven: false,
-    };
+    let ahead = Taking::of(vec![Start {
+        work: waits,
+        ..start_of_skiff()
+    }]);
     assert_eq!(
         tern.would_take(&ahead).await.err(),
         Some(format!(
@@ -372,14 +368,10 @@ async fn a_start_falling_back_on_its_machine_which_doesnt_take_it_is_told_the_fl
 async fn osprey_weighed_ahead(osprey: facts::Machine) -> Option<String> {
     let home = tempfile::tempdir().expect("a temporary folder");
     let tern = tern_knowing(home.path(), &[osprey, saying_two_of_eight("wren")]);
-    let ahead = Taking {
-        starts: vec![Start {
-            work: work(vec![Need::Machine("osprey".to_owned())]),
-            ..start_of_skiff()
-        }],
-        ordered: false,
-        proven: false,
-    };
+    let ahead = Taking::of(vec![Start {
+        work: work(vec![Need::Machine("osprey".to_owned())]),
+        ..start_of_skiff()
+    }]);
     tern.would_take(&ahead).await.err()
 }
 

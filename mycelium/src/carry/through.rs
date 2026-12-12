@@ -1666,7 +1666,9 @@ fn asked_and_lost(quest: &str, to: &str, how: &str) -> String {
 ///
 /// # Errors
 ///
-/// Why it went no further, as the step that failed said it.
+/// Why it went no further, as the step that failed said it, less
+/// the opening of a line that opens as a find's own does where its
+/// starts weren't found taken.
 pub fn for_the_person(
     socket: PathBuf,
     shares: Places,
@@ -1717,7 +1719,7 @@ fn carried(mut hands: Through, (quest, here, to): (&str, &str, &str)) -> Result<
     Err(format!(
         "{}{}",
         failed_at(quest, to, &said("step")),
-        said("said")
+        super::untaken::behind_a_frame(&said("said"), quest, to)
     ))
 }
 
@@ -3494,9 +3496,8 @@ mod tests {
         let said = |mut hands: Through, built: bool| {
             let _ = hands.steer("harbor", json!({"act": "carry", "from": "person"}));
             let _ = hands.takes(&Taking {
-                starts: Vec::new(),
-                ordered: false,
                 proven: built,
+                ..Taking::of(Vec::new())
             });
             let asked = std::mem::take(&mut *asked.lock().expect("unpoisoned"));
             let proven = |request| match request {
@@ -3780,12 +3781,7 @@ mod tests {
             Start,
             Run,
         }
-        let line = serde_json::to_string(&Request::Takes(Taking {
-            starts: Vec::new(),
-            ordered: false,
-            proven: false,
-        }))
-        .expect("a line");
+        let line = serde_json::to_string(&Request::Takes(Taking::of(Vec::new()))).expect("a line");
         let error = serde_json::from_str::<Old>(&line).expect_err("unknown to it");
         let old = format!("not a request: {error}");
         let Err(Untaken::Unasked(why)) = untaken(Err(old)) else {

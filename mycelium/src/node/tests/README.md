@@ -592,6 +592,9 @@ areas sharing one would hide one from a reader:
   in its own carry's words where the asker's own wait ends last
   and an order's where another's does, and of two whose waits end
   at one minute the one whose id sorts last.
+  `came_back_paced/told.rs` holds the look a command says `told`:
+  it is asked no count and judged by all else as one not said so,
+  and one not said so waits though the node itself told its session.
   `came_back_paced/unnoted.rs` holds what a session's own carry is
   answered after its own holder took it back from a third failed
   carry and before its node saw it run and noted the return: it is
