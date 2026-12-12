@@ -22,8 +22,9 @@ mod tells;
 /// A day's swap peaks, as the account's guard keeps them.
 const PEAKS: &str = r#"{"2026-12-10":{"used":1,"on_disk":1}}"#;
 
-/// How long a case's daemon says its start took.
-const TOOK: Duration = Duration::from_millis(37);
+/// How long a case's daemon says its start took: past a second, and
+/// nearer the next millisecond than the one it is in.
+const TOOK: Duration = Duration::from_micros(1_037_900);
 
 /// What a disk of a case holds at a glance, unless the case says.
 const HELD: u64 = 50 * MOVED;
@@ -236,7 +237,7 @@ impl io::Write for Asking<'_> {
 #[test]
 fn it_says_it_is_ready_once_its_socket_answers_and_nothing_where_it_cant_listen() {
     let daemon = Served::disks(&[]);
-    let ready = "disk-account: ready in 37 ms\n";
+    let ready = "disk-account: ready in 1037 ms\n";
     assert_eq!(daemon.said, ready, "its one line as it started");
     assert_eq!(daemon.reads(), 0, "it read a disk whole before an ask");
     // A second one, whose log asks its socket as the line is written.
@@ -251,7 +252,13 @@ fn it_says_it_is_ready_once_its_socket_answers_and_nothing_where_it_cant_listen(
         answered: None,
         said: Vec::new(),
     };
-    let started = listening(serves(), &socket, || TOOK, &mut log);
+    // Its clock asks the socket too: the time is taken once asks are
+    // accepted, and not before.
+    let took = || {
+        Client::connect(&socket).ask(&json!({"id": 2, "ask": "health"}));
+        TOOK
+    };
+    let started = listening(serves(), &socket, took, &mut log);
     assert_eq!(started, Ok(()), "a socket that can be bound starts");
     let said = String::from_utf8_lossy(&log.said).into_owned();
     assert_eq!(

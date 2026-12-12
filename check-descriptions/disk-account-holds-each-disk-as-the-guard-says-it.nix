@@ -6,6 +6,6 @@
   the guard's list names as told, asks in a burst read the disk once a second, a kept file
   that moved is read at the next look and told to a watch, a look that saw nothing move reads
   nothing, a disk that won't read has no record and health says why, a folder within a
-  mount is refused, and it says it is ready once its socket answers, in the words health
-  reads, and nothing where it can't listen
+  mount is refused, and it says "disk-account: ready in N ms" once its socket answers, the
+  program on its error stream, and nothing where it can't listen
 ''

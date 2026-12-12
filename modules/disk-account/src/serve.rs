@@ -405,8 +405,8 @@ fn serving(
 /// ready once asks are accepted on it, `took` saying how long the start
 /// has run by then. Health times a restart to that line, and to the
 /// unit's start alone where a daemon says none. The line says the
-/// daemon accepts and no more: the first ask after it still waits on a
-/// whole read of each disk, which no line times.
+/// daemon accepts and no more: the first get, list or watch after it
+/// still waits on a whole read of each disk, which no line times.
 fn listening(
     shared: Arc<Shared>,
     socket: &Path,
