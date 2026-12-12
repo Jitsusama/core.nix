@@ -12,13 +12,13 @@
 //! judged as the presence it stands for, refusals and all. Only fields at
 //! the top of a body are compared, and one that moved goes whole.
 //!
-//! [`Hello::patches`]: super::membership::Hello::patches
+//! [`Hello::patches`]: crate::link::membership::Hello::patches
 
 use std::collections::HashMap;
 
 use serde_json::{Map, Value};
 
-use super::Frame;
+use crate::link::Frame;
 
 /// What moved between two bodies of one presence: the fields set anew,
 /// with their values, and those gone.

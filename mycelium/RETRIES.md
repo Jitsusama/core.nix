@@ -419,9 +419,10 @@ case, and none of it by knowing who asks:
    window's program; ending a dial early is a rule of its own, not made.
 
 An end of a link asks at its own machine's node's socket too, and on no
-clock: who started the holds it says (`src/link/started.rs`) and, from
-the change after 11 December 2026, how its held sessions return after a
-boot and the holds they stood in before (`src/link/returns.rs`). Each
+clock: who started the holds it says
+(`src/link/presence/told/started.rs`) and, from the change after 11
+December 2026, how its held sessions return after a boot and the holds
+they stood in before (`src/link/presence/told/returns.rs`). Each
 asks inside a pass something else woke, as a store's change, an answer
 to the other ask, the pace's own due time or the minute's keep, with
 one ask of each kind out at a time for a link, its answer given 5 s.
