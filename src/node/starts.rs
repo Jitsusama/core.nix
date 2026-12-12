@@ -36,6 +36,9 @@ use crate::record::{Session, State};
 use crate::wire::By;
 
 mod lives;
+mod new_pi;
+
+pub use new_pi::opens_a_new_pi;
 
 #[cfg(test)]
 pub(super) use lives::PAST_MOST;
@@ -698,60 +701,6 @@ pub fn tells_what_it_opens(command: &[String]) -> bool {
         };
     }
     true
-}
-
-/// Whether `command` opens a new session of pi named bare, as a
-/// harness's held spawn or a sprout starts one: after at most `env` and
-/// the variables a harness sets for a new session, each judged by its
-/// name and value, `pi` alone or `sh -c pi`, or a sprout's own command word for word
-/// ([`crate::sprout::is_a_sprouts`]). No word of it reopens a session,
-/// so there is no strict run of one it could let looser, and a room keeps
-/// the fence such a start declares (KP0L6A, 2 December). Which pi the
-/// room's login finds is the room's PATH's to say: the risk that one a
-/// session wrote comes first is ISXEG8's R-room-bare-pi-told, closed by
-/// a room running its kit's pi by its store path.
-#[must_use]
-pub fn opens_a_new_pi(command: &[String]) -> bool {
-    if crate::sprout::is_a_sprouts(command) {
-        return true;
-    }
-    let run = match command {
-        [env, rest @ ..] if env == "env" => {
-            let set = rest
-                .iter()
-                .take_while(|word| set_for_a_new_pi(word))
-                .count();
-            &rest[set..]
-        }
-        _ => command,
-    };
-    match run {
-        [program] => program == PI,
-        [sh, c, script] => sh == "sh" && c == "-c" && script == PI,
-        _ => false,
-    }
-}
-
-/// Whether `word` sets a variable a harness's held spawn gives a new pi,
-/// each named: a fenced sandbox and the mark that keeps it, its first
-/// text where that reads as a prompt, and the quest it loads and the
-/// token naming its first words, each a plain word. Anything else, such
-/// as `PATH` or `NODE_OPTIONS`, could load code into pi or point it at
-/// a session, and no sandbox at all is never told.
-fn set_for_a_new_pi(word: &str) -> bool {
-    let plain = |value: &str| {
-        !value.is_empty()
-            && value
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
-    };
-    match word.split_once('=') {
-        Some(("PI_SANDBOX", value)) => matches!(value, "fence" | "strict"),
-        Some(("PI_FENCE_DECLARED", value)) => value == "1",
-        Some(("QUEST_WORKFLOW_FIRST_TEXT", value)) => crate::sprout::reads_as_a_prompt(value),
-        Some(("QUEST_WORKFLOW_AUTOLOAD_ID" | "QUEST_WORKFLOW_FIRST_WORDS", value)) => plain(value),
-        _ => false,
-    }
 }
 
 /// A start let go ahead, held as counted till it is kept.

@@ -8,3 +8,5 @@ What `../starts.rs` keeps apart from itself, each a module of it:
   one the bound lets go is held beside it while a session names the
   hold and for a day after it was last started or named.
 - `lives/`: the tests of `lives.rs`.
+- `new_pi.rs`: whether a start's command opens a new session of pi
+  named bare, as a harness's held spawn or a sprout starts one.
