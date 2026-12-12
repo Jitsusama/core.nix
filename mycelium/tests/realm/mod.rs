@@ -57,9 +57,12 @@ pub struct Growth {
 const TIMINGS: usize = 5;
 
 /// How many times each build is timed at most, while the growth isn't yet
-/// within its bar. A machine as loaded as a Mac at a load of 45 slows the
-/// cells past any cache more than those within it, so more turns find it
-/// a quieter moment for each (04TNWT, 2026-11-16: 3.2 times against 3).
+/// within its bar or the largest still took longer than its [`Growth`]
+/// names: a test that holds both and stopped on the growth alone could
+/// fail the other on the turns it had. A machine as loaded as a Mac at a
+/// load of 45 slows the cells past any cache more than those within it
+/// (3.2 times against 3 was measured so), so more turns find it a
+/// quieter moment for each.
 const MOST_TIMINGS: usize = 25;
 
 /// The system's allocator, counting what is held and the most held,
@@ -106,7 +109,9 @@ pub fn holds_the_bar(
     let [least, fewer, all] = fastest(
         [&Realm::of(tenth), &Realm::of(from), &realm],
         &making,
-        |[_, fewer, all]| *all < *fewer * growth.times,
+        |[_, fewer, all]| {
+            *all < *fewer * growth.times && growth.within.is_none_or(|within| *all < within)
+        },
     );
     eprintln!(
         "{tenth} cells took {least:?}; {from} took {fewer:?}; {CELLS} took {all:?}, holding \
