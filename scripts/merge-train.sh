@@ -134,47 +134,9 @@
 # unreadable after it leaves the landing unknown, and land says so.
 #
 # A tip made again carries, after its own heads, those of every
-# other landing that has said on origin it has begun, which one
-# whose tip still holds main never does: on 11 December 2026 each main that
-# landed stopped every other landing's type-check, so one head
-# landed per check, the landing on the slowest room lost each time,
-# and two were made again six times, a quarter hour each. A landing
-# says it has begun as origin's branch landing/TIP, at its passed
-# tip and named by that tip's whole id, once the gate has said yes
-# to its own kept pass and before cargo is asked; it takes the
-# branch down as it ends. Each making reads those branches and lays
-# their tips' heads after its own, oldest tip first, each tip whole
-# or not at all: none dated ahead or more than twenty-five minutes
-# back, none with a head main holds, none made on a main that
-# main's line no longer holds, none the gate's --owes doesn't
-# answer for here, none that clashes with a head before it; each
-# left out is said, but one whose every head main holds, and of one
-# taken down as spent only that it was, and stops nothing. The gate
-# is asked of the tip
-# with each such tip named (--remade PASSED SHA RIDING...), and one
-# type-check answers for the join. What rides so rides on its own
-# landing's word, not on a pass kept here: the last line says so by
-# count and by head, and whoever pushed the tip builds its checks
-# once and says how they end to each rider's writer. Each merge is
-# made, and signed where the checkout signs, by the checkout that
-# lands it, a carried head's among them. A tip that carries and
-# gets no yes of the gate, or doesn't type-check, or can't be
-# type-checked, or one of whose words is gone from origin as it is
-# about to be pushed, is laid once more with none carried, as every
-# tip of that landing is from then on. A landing stopped by INT or
-# TERM takes its word down; one killed outright leaves it, and its
-# writer takes it down: merge-train.sh stop TIP, which stops one
-# still running too, since a landing reads its own word just before
-# its push and pushes nothing where it is gone or unread. Of
-# the mains one landing lays, only the tip it pushed has a check
-# built at it, so only that one is named for a machine.
-# A landing whose heads another carried finds main holding them and
-# ends well, naming the merge that laid each and the train it was
-# of: its writer's landing line is of that merge.
-# MERGE_TRAIN_RIDES_ALONE=1 has a landing neither say its word nor
-# carry another's. A landing ended outright leaves its word, which
-# the next landing to read it past thirty minutes takes down; until
-# then its heads may still be carried on it.
+# other landing that has said on origin it has begun, as the branch
+# landing/TIP. What says that word, what rides on it and how it is
+# taken down are told at the head of merge-train-stop.sh.
 #
 # The push is held to the main the tip was made on, which this
 # checkout keeps beside each tip it made, in merge-trains-on in its
@@ -964,23 +926,9 @@ riders_of() {
   printf '%s' "${heads}"
 }
 
-# One landing carries every head whose own landing has begun. On 11
-# December 2026 each main that landed stopped every other landing's
-# type-check, so one head landed per check and the landing on the
-# slowest room lost each time: two were made again six times, a
-# quarter hour each. A landing that has had its own gate's yes of
-# its own kept pass, and is about to type-check a tip made again,
-# says so on origin: the branch landing/TIP, named by its passed
-# tip's whole id and standing at that tip, whose merges name its
-# heads. It takes the branch down as it ends, however it ends; one
-# ended outright leaves it, and it is taken down by whichever
-# landing next reads it past the thirty minutes a pass carries for.
+# What a landing says on origin as it begins, and what reads it,
+# are told at the head of merge-train-stop.sh.
 # `said_begun` is the tip so said, or nothing.
-#
-# The branch is a word and no pass: whoever can push it can push
-# main, so it gives nobody a power it lacks, but the pass it speaks
-# of is kept on another machine. `MERGE_TRAIN_RIDES_ALONE=1` has a
-# landing neither say it nor read another's.
 said_begun=""
 rides_alone=""
 [[ ${MERGE_TRAIN_RIDES_ALONE:-} != 1 ]] || rides_alone=1
