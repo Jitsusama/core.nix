@@ -3945,6 +3945,19 @@ onLinux {
         "            || !line.bytes().all(|byte| byte.is_ascii_digit())"
         "        made: Kit::made_at(&path),"
       ];
+      # Each kit beside the date it must say, `none` where it lays no
+      # file: core's date, its named node's, what the machine says.
+      cases = lib.concatStringsSep " " [
+        "${kitOf 1900000000 1700000000 null} 1700000000"
+        "${kitOf 1900000000 1700000000 1800000000} 1800000000"
+        "${kitOf 1900000000 1800000000 1700000000} 1800000000"
+        "${kitOf 1700000000 1800000000 null} 1700000000"
+        "${kitOf 1900000000 1 null} none"
+        "${kitOf null 1700000000 null} none"
+        "${kitOf 1900000000 null 1577836799} none"
+        "${kitOf 1900000000 null 1577836800} 1577836800"
+        "${kitOf 1900000000 null null} none"
+      ];
     in
     pkgs.runCommandLocal "mycelium-kit-says-when-its-sources-were-made"
       {
@@ -3954,16 +3967,7 @@ onLinux {
         lockedReaderStands = lib.boolToString reads;
       }
       ''
-        bash ${./tests/kit-says-when-made.sh} \
-          ${kitOf 1900000000 1700000000 null} 1700000000 \
-          ${kitOf 1900000000 1700000000 1800000000} 1800000000 \
-          ${kitOf 1900000000 1800000000 1700000000} 1800000000 \
-          ${kitOf 1700000000 1800000000 null} 1700000000 \
-          ${kitOf 1900000000 1 null} none \
-          ${kitOf null 1700000000 null} none \
-          ${kitOf 1900000000 null 1577836799} none \
-          ${kitOf 1900000000 null 1577836800} 1577836800 \
-          ${kitOf 1900000000 null null} none
+        bash ${./tests/kit-says-when-made.sh} ${cases}
         touch "$out"
       '';
 
