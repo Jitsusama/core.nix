@@ -25653,11 +25653,11 @@ mod tests {
             pathless(id, body)
         };
         let message = |id: &str, omni: Option<Value>| from("SAK9FZ", id, omni);
-        // Nine deep, itself counted, beside a word at each level; and
+        // Nine deep, itself counted, beside three words at each level; and
         // a byte past 8 KiB as it is written, `{"pad":""}` being ten.
         let nine = (1..9).fold(
-            json!({"a": "leaf"}),
-            |within, _| json!({"a": "leaf", "nested": within}),
+            json!({"a": "a leaf held"}),
+            |within, _| json!({"a": "a leaf held", "nested": within}),
         );
         let past = json!({"pad": "x".repeat(8 * 1024 + 1 - 10)});
         // One past a bound from a session the worker holds no presence
@@ -25670,6 +25670,7 @@ mod tests {
             "intent": "hold",
             "re": "17-WCJQSG-1-a",
         });
+        let before = crate::lines::said().len();
         says(
             &mut far_writing,
             &[
@@ -25714,28 +25715,27 @@ mod tests {
             "whole, and nothing in it read as the message's own"
         );
         let said = crate::lines::said();
-        let told = |id: &String, why: &str| {
-            let lines = said.iter().filter(|line| line.contains(id.as_str()));
-            lines.filter(|line| line.contains(why)).count()
+        // The log says why of each once, as it comes: its line whole,
+        // and no other line that names the message.
+        let said_once = |id: &String, why: &str| {
+            let wanted = format!("tern said {id}, but {why}, so it isn't taken");
+            let whole = said.iter().filter(|line| **line == wanted).count();
+            let names = said.iter().filter(|line| line.contains(id.as_str()));
+            assert_eq!(whole, 1, "{wanted:?} once in {said:#?}");
+            assert_eq!(names.count(), 1, "{wanted:?} alone names it in {said:#?}");
         };
-        assert_eq!(
-            [
-                told(&listed, "its omni isn't an object"),
-                told(
-                    &deep,
-                    "its omni nests 9 deep, and a worker says one at most 8 deep"
-                ),
-                told(&long, "its omni is 8193 bytes as the node writes it"),
-                told(&unheld, "its omni is 8193 bytes as the node writes it"),
-            ],
-            [1, 1, 1, 1],
-            "and the log says why of each, once, as it comes"
-        );
-        assert_eq!(
-            told(&long, "xxxx") + told(&deep, "leaf") + told(&listed, "an ask"),
-            0,
-            "and nothing of what any held"
-        );
+        said_once(&listed, "its omni isn't an object");
+        let nests = "its omni nests 9 deep, and a worker says one at most 8 deep";
+        said_once(&deep, nests);
+        let bytes = "its omni is 8193 bytes as the node writes it, and a worker says one of at \
+                     most 8192";
+        said_once(&long, bytes);
+        said_once(&unheld, bytes);
+        // No line this thread said since the sends began holds one of these three pieces of refused omnis.
+        let held = ["xxxx", "a leaf held", "an ask in a list"];
+        let tells = |line: &&String| held.iter().any(|one| line.contains(one));
+        let told = said[before..].iter().find(tells);
+        assert_eq!(told, None, "a line holds one of the three pieces");
     }
 
     // Round 000026 on #1066 (S1, S6, S10): a worker's own node sends
