@@ -221,14 +221,15 @@ feed speaks.
   back; a log first met with turns that old adds nothing for them.
   A session whose only log was forgotten has its turns out of the hours
   until the log reads again, so the history keeps for it how far down
-  they are owed back (`turns_owed:<session>` in `meta`): until a log of
-  that session is read to its end its turns come back in down to there
-  and none of them is let go, while every other session's go as ever. A
-  log that never reads holds back its own session's turns alone. The
-  days are counted back from the newest turn held where the clock reads
-  later, so a clock read ahead lets nothing go. The file doesn't shrink by this: its freed
-  pages are written over, and only a `VACUUM` with the watch stopped
-  gives them back to the disk.
+  they are owed back (`turns_owed:<session>` in `meta`, the forgotten
+  log's path beside it under `turns_owed_log:<session>`): until that log
+  is read to its end the session's turns come back in down to there and
+  none of them is let go, while every other session's go as ever. A log
+  that never reads holds back its own session's turns alone. The days
+  are counted back from the newest turn held where the clock reads
+  later, so a clock read ahead lets nothing go. The file doesn't shrink
+  by this: its freed pages are written over, and only a `VACUUM` with
+  the watch stopped gives them back to the disk.
 - **History.** A shape that only grows is brought up to date where it
   stands, by the daemon as it starts, in minutes on a large one; a
   command reading it meanwhile is told to try again, and with no daemon
