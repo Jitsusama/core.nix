@@ -347,8 +347,8 @@ fn kept(folder: &Path, name: &str, record: &Value, unsynced: Unsynced) -> std::i
 }
 
 /// The record kept under `name` as it stands in place; none where
-/// there is none, or what is there doesn't read as one, whatever its
-/// bytes, as one cut short inside a character doesn't.
+/// there is none, or what is there doesn't read as one: bytes cut
+/// short inside a character, or JSON that is no object.
 ///
 /// # Errors
 ///
@@ -356,7 +356,7 @@ fn kept(folder: &Path, name: &str, record: &Value, unsynced: Unsynced) -> std::i
 /// is there.
 pub fn in_place(folder: &Path, name: &str) -> std::io::Result<Option<Value>> {
     match fs::read(folder.join(format!("{}.json", file_name(name)))) {
-        Ok(read) => Ok(serde_json::from_slice(&read).ok()),
+        Ok(read) => Ok(serde_json::from_slice(&read).ok().filter(Value::is_object)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error),
     }

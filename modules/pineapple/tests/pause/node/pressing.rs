@@ -284,7 +284,7 @@ fn a_stop_on_everything_whose_press_couldnt_note_it_found_no_machine_waits_on_a_
 #[test]
 fn a_stop_on_everything_that_stands_no_longer_at_its_turn_is_left_to_the_next_look() {
     let record = |state: &Path| state.join(format!("stops/{ALL}.json"));
-    let moves: [(&str, &str, Moved); 2] = [
+    let moves: [(&str, &str, Moved); 3] = [
         (
             "node-pressing-moved-resumed",
             "resumed",
@@ -294,6 +294,11 @@ fn a_stop_on_everything_that_stands_no_longer_at_its_turn_is_left_to_the_next_lo
             "node-pressing-moved-gone",
             "taken away",
             Box::new(move |state| fs::remove_file(record(state)).expect("taken away")),
+        ),
+        (
+            "node-pressing-moved-no-record",
+            "written over by what is no record",
+            Box::new(move |state| fs::write(record(state), "[]").expect("written over")),
         ),
     ];
     for (name, how, moved) in moves {

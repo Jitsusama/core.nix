@@ -230,7 +230,7 @@ fn json_that_is_no_record_stands_for_no_stop_and_no_resume_says_it_ended_one() {
         ("no-object-since-heard", heard),
     ];
     for (name, record) in listed {
-        let dir = folder(name, &[record]);
+        let dir = folder(name, &[record, stop("after", &["everything"])]);
         let spoilt = std::cell::Cell::new(false);
         let resumed = resume_only(&dir, "all", 1, "joel", |_| {
             if !spoilt.replace(true) {
@@ -241,10 +241,11 @@ fn json_that_is_no_record_stands_for_no_stop_and_no_resume_says_it_ended_one() {
         .expect("resumes");
         assert_eq!(
             (resumed, kept_at(&dir, "0")),
-            (Vec::<String>::new(), "[]".to_owned()),
+            (vec!["after".to_owned()], "[]".to_owned()),
             "{name}: a stop listed, whose record is JSON and no object by the time \
-             the resume holds the folder, isn't said to be ended: nothing was marked \
-             resumed, and what is there is left as it is"
+             the resume holds the folder, isn't said to be ended: nothing of it was \
+             marked resumed, what is there is left as it is, and the resume goes on \
+             to end the stop after it"
         );
     }
 }

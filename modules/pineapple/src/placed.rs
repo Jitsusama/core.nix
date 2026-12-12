@@ -204,9 +204,9 @@ fn folder_of(path: &Path) -> &Path {
 /// record reads there that `stays`, which is left. Where one reads
 /// there that doesn't stay, the folder is held from a second read of
 /// it to the place (src/placed/hold.rs), so one another resumed,
-/// pressed or widened since the first is weighed as it then stands;
-/// no record reading there, as where JSON that is no object does,
-/// none is taken. Answers whether it was placed.
+/// pressed or widened since the first is weighed as it then stands.
+/// What is no object is no record at either read; with none at the
+/// first, no hold is taken. Answers whether it was placed.
 ///
 /// # Errors
 ///
@@ -217,23 +217,23 @@ pub(crate) fn unless(
     unsynced: Unsynced,
     stays: impl Fn(&Value) -> bool,
 ) -> io::Result<bool> {
-    let Some(first) = there(path)?.filter(Value::is_object) else {
+    let read = || Ok::<_, io::Error>(there(path)?.filter(Value::is_object));
+    let Some(first) = read()? else {
         return place(path, record, unsynced).map(|()| true);
     };
     if stays(&first) {
         return Ok(false);
     }
     let _alone = alone(folder_of(path));
-    if there(path)?.is_some_and(|now| stays(&now)) {
+    if read()?.is_some_and(|now| stays(&now)) {
         return Ok(false);
     }
     place(path, record, unsynced).map(|()| true)
 }
 
-/// What reads at `path` as JSON: a record, where it is an object.
-/// Nothing there answers none, and so does what is no JSON, as a
-/// power loss could leave a record written before it was synced.
-/// Neither that nor JSON that is no object is taken for a stop.
+/// What reads at `path` as JSON, a record where it is an object and
+/// else taken for no stop. Nothing there answers none, as does what
+/// is no JSON, which a power loss may leave of a record unsynced.
 ///
 /// # Errors
 ///

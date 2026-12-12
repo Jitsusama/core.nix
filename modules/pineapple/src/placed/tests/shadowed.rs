@@ -104,13 +104,32 @@ fn a_stop_said_live_holds_the_folder_and_reads_again_what_it_is_kept_over() {
     );
     for none in ["", "[]", "null"] {
         fs::write(&path, none).expect("what reads as no record");
+        let read = crate::record::in_place(&folder, "slack:C1:1.0");
         let (kept, held) = hold::tests::held(keep);
         assert!(
-            kept.as_ref().is_ok_and(|kept| *kept) && held == [false, false],
-            "and where no record reads there, {none:?}, a stop said is kept with no \
-             hold taken, waiting on nobody's syncs: {kept:?} {held:?}"
+            read.is_ok_and(|read| read.is_none())
+                && kept.as_ref().is_ok_and(|kept| *kept)
+                && held == [false, false],
+            "and where no record reads there, {none:?}, none is read in place and a \
+             stop said is kept with no hold taken, waiting on nobody's syncs: \
+             {kept:?} {held:?}"
         );
     }
+    // Another holds the folder and leaves what is no record there:
+    // whatever the keeper rules of it, none stays.
+    fs::write(&path, stop(true, false, 1).to_string()).expect("the record in shadow");
+    let other = alone(&folder).sure();
+    let at = path.clone();
+    hold::tests::waiting(move || {
+        fs::write(&at, "[]").expect("JSON that is no record");
+        drop(other);
+    });
+    let placed = unless(&path, &said, Unsynced::Stands, |there| !there.is_object());
+    assert!(
+        placed.as_ref().is_ok_and(|placed| *placed) && read(&path) == said,
+        "one that waited while what was there became no record places over it, \
+         as over none at its first read: {placed:?}"
+    );
     // Another holds the folder while a stop is said over a live one.
     fs::write(&path, stop(false, false, 1).to_string()).expect("the live record");
     let other = alone(&folder).sure();
