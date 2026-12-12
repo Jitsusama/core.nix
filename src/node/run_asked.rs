@@ -84,9 +84,6 @@ pub(super) struct Input {
     taken: Arc<AtomicU64>,
 }
 
-/// What refuses input asked beside an act.
-const AN_ACT_TAKES_NONE: &str = "an act takes no input: name a command after `--`";
-
 /// The count `asked`, a run that is fed, is held to, its command made
 /// the one its input is for.
 ///
@@ -97,7 +94,9 @@ const AN_ACT_TAKES_NONE: &str = "an act takes no input: name a command after `--
 /// a run is fed: before anything starts.
 fn named(asked: &mut Run) -> Result<Counted, String> {
     if asked.act.is_some() {
-        return Err(AN_ACT_TAKES_NONE.to_owned());
+        return Err(format!(
+            "an act takes no input, so nothing was started: {TELLS}"
+        ));
     }
     let Some(fed) = asked.fed.take() else {
         return Err(format!(
@@ -112,8 +111,9 @@ fn named(asked: &mut Run) -> Result<Counted, String> {
     }
     if let Some(from) = &asked.from {
         return Err(format!(
-            "a run asked from {from} came saying input follows, and no link carries a \
-             run's input yet, so nothing was started: {TELLS}"
+            "a run asked from {} came saying input follows, and no link carries a run's \
+             input yet, so nothing was started: {TELLS}",
+            crate::sprout::said_back(from)
         ));
     }
     let counted = Counted::of(&fed)?;

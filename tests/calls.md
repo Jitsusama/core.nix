@@ -34,7 +34,6 @@ row of a call no source names, a case no test declares, and a count of
 | `node --guards _` | `a_node_started_to_guard_networks_says_them_at_its_socket_and_in_its_journal` | Said to whoever starts a node; the case starts one with the word three times and reads its networks answered. |
 | `node --take-key` | `a_node_given_its_flag_again_takes_mycelium_by_each_key_and_says_which` | |
 | `places` | unrun WT3NC4 | No case runs it. |
-| `run --input` | `a_run_with_input_names_its_command_beside_the_bytes_and_feeds_them_whole` | The option by its name, said where a node is from before it; the case runs it with a command after `--`. |
 | `sessions` | `a_session_with_no_node_socket_reads_the_realm_through_its_worker_socket` | |
 | `share _` | unrun G2E0EI | No case runs a plain share that lifts a person's stop. |
 | `share _ --to _ --wait` | `a_share_takes_the_writing_back_only_when_asked_by_name` | |

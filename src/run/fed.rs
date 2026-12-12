@@ -46,8 +46,10 @@ pub const LINE_MOST: usize = PIECE.div_ceil(3) * 4 + 64;
 pub const NAMES_NO_COMMAND: &str = "nothing to run: name a command";
 
 /// The command of a run that is fed its asker's input, and how many
-/// bytes of it follow the ask.
+/// bytes of it follow the ask. A word of it this build doesn't know
+/// would change what the run is, so it is refused, never read past.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Fed {
     /// The command and its arguments, as a run's own are where it
     /// isn't fed.
@@ -87,7 +89,11 @@ impl Counted {
     /// When it says more bytes follow than a run is fed.
     pub fn of(fed: &Fed) -> Result<Self, String> {
         if fed.bytes > INPUT_MOST {
-            return Err(past(fed.bytes));
+            return Err(format!(
+                "its input is {} bytes, and a run is fed {INPUT_MOST} at most, so nothing was \
+                 started: {UNMENDED}",
+                fed.bytes
+            ));
         }
         Ok(Self {
             said: fed.bytes,
@@ -142,18 +148,13 @@ impl Counted {
     }
 }
 
-/// What refuses input of `bytes` bytes, more than a run is fed,
-/// before anything is asked or started.
+/// What refuses input longer than a run is fed, read no further than
+/// a byte past the most, before anything is asked or started.
 #[must_use]
-pub fn past(bytes: u64) -> String {
-    let known = if bytes > INPUT_MOST + 1 {
-        format!("{bytes} bytes")
-    } else {
-        format!("past {INPUT_MOST} bytes")
-    };
+pub fn past() -> String {
     format!(
-        "its input is {known}, and a run is fed {INPUT_MOST} at most, so nothing was asked \
-         and nothing started: feed it in runs of {INPUT_MOST} bytes or fewer"
+        "its input is past {INPUT_MOST} bytes, and a run is fed {INPUT_MOST} at most, so \
+         nothing was asked and nothing started: feed it in runs of {INPUT_MOST} bytes or fewer"
     )
 }
 
@@ -163,18 +164,22 @@ pub fn past(bytes: u64) -> String {
 #[must_use]
 pub fn from_before(whose: &str) -> String {
     format!(
-        "{whose} node is from before `mycelium run --input`, so nothing was started and \
-         none of its input was sent: no call of mycelium's feeds a run there until that \
-         node runs a newer build: {UNMENDED}"
+        "{whose} node is older than --input, so nothing was started and none of its input \
+         was sent: no call of mycelium's feeds a run there until that node runs a newer \
+         build: {UNMENDED}"
     )
 }
 
-/// What a seat on a room is told that asks, with input, a run of a
-/// room beside its own: its node's worker socket takes no input.
-pub const NOT_FROM_A_SEAT: &str = "a run you ask of a room beside yours is fed nothing yet, so \
-                                   nothing was asked and nothing started: no call of \
-                                   mycelium's feeds a run from a room; tell your \
-                                   orchestrator, as a finding";
+/// What a run asked with input, of a room beside the room it is asked
+/// from, is told: a node's worker socket takes no input. The command
+/// only believes its asker is a room's seat, so it speaks of the run.
+#[must_use]
+pub fn not_from_a_room() -> String {
+    format!(
+        "a run asked from a room of a room beside it is fed nothing yet, so nothing was asked \
+         and nothing started: no call of mycelium's feeds a run from a room: {UNMENDED}"
+    )
+}
 
 /// Why the node sent a fed run nowhere, as `mycelium run --input`
 /// says it: `why`, its own words, but where they are those of a node
@@ -210,7 +215,7 @@ pub fn whole(input: impl Read) -> io::Result<Result<Vec<u8>, String>> {
     let mut all = Vec::new();
     input.take(INPUT_MOST + 1).read_to_end(&mut all)?;
     if all.len() as u64 > INPUT_MOST {
-        return Ok(Err(past(all.len() as u64)));
+        return Ok(Err(past()));
     }
     Ok(Ok(all))
 }
