@@ -11517,8 +11517,7 @@ mod tests {
         opened.type_in("vis");
         let line = opened.rows().swap_remove(7);
         assert_eq!(at_left(&line), "VIS", "it ended");
-        let said = under(&opened);
-        assert!(said.contains("i s not here"), "{said}");
+        assert_eq!(under(&opened), "i s not here", "the row under the line");
     }
 
     #[test]
@@ -12583,10 +12582,7 @@ mod tests {
         // Over rows selected the pair is no key, and they stay.
         opened.type_in("gv");
         assert_eq!(sides(&opened.rows()[23]), ("V-L", "2 lines"));
-        assert_eq!(
-            under(&opened),
-            "g v not here \u{b7} i types \u{b7} :q closes"
-        );
+        assert_eq!(under(&opened), "g v not here", "the row under the line");
         assert_eq!(lit(&opened), [2, 3]);
         // The list of the portal's keys is another list, and so is a
         // finder floated again: neither has rows selected before.
@@ -13155,7 +13151,7 @@ mod tests {
         // however many frames show them after.
         runs(&mut opened, "nonesuch");
         let unknown = "E492: Not an editor command: nonesuch";
-        notes(&opened, &[unknown, ":q closes"]);
+        notes(&opened, &[unknown]);
         assert_eq!(
             journal::tests::next(&heard),
             None,
@@ -13165,7 +13161,7 @@ mod tests {
         opened.window.draw().expect("it draws");
         let said = journal::tests::next(&heard).expect("the note");
         assert!(
-            said.ends_with(&format!("\nPORTAL_SAID={unknown} \u{b7} :q closes\n")),
+            said.ends_with(&format!("\nPORTAL_SAID={unknown}\n")),
             "the line's note was said as {said:?}"
         );
         assert_eq!(journal::tests::next(&heard), None, "a note said twice");
