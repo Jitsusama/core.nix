@@ -208,7 +208,10 @@ let
   # (kit/quiet-head.css says why), each held to that one instead: its mark's line with the two
   # ways out, the title and one sentence, and its foot the one status. A
   # page joins as it is redrawn, and none leaves.
-  redrawn = [ "Code" ];
+  redrawn = [
+    "Code"
+    "Machines"
+  ];
 in
 pkgs.runCommandLocal "heads-are-the-kits"
   {
