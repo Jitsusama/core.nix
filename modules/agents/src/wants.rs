@@ -2002,7 +2002,10 @@ mod tests {
             (said, long),
             (
                 [line("\"SKIFF question-1\""), None, None],
-                line(&format!("{:?} cut from 1000 characters", "L".repeat(96)))
+                line(&format!(
+                    "{:?} (the first 96 of 1000 characters)",
+                    "L".repeat(96)
+                ))
             ),
             "what the journal is told of a want put off with a sum that is no sum, one \
              with a sum and one with none said, and of one under a name of a thousand \
@@ -2018,22 +2021,105 @@ mod tests {
     /// read was of one-byte letters, so a cut or a count made by bytes
     /// passed them all, the first of which stops the daemon at each
     /// start on a name of longer letters (a council, 2026-12-12). The
-    /// cut is made before the escape, so no escape is cut in two.
+    /// cut is made before the escape, so no escape is cut in two, and
+    /// it says how many characters it took of how many, since escaped
+    /// a cut name can show as many letters as the whole had. The
+    /// longest is made by `known` itself, of the longest kind and the
+    /// greatest count: typed out here, a mark grown past the cut moved
+    /// no case (a later council, that day).
     #[test]
     fn a_name_is_cut_between_characters_past_the_longest_the_daemon_makes() {
-        let longest = "ABCDEFGHIJKL approval@2026-12-12T01:26:11.000Z asks:0123456789abcdef";
+        let id = "secret-ask@2026-12-12T01:26:11.000Z";
+        let longest = known(
+            "ABCDEFGHIJKL",
+            &json!({"id": id, "kind": "secret-ask", "said": "Allow it?",
+                "since": "2026-12-12T01:26:11.000Z",
+                "ask": {"choices": [{"value": "yes"}], "raised": RAISED_MOST}}),
+        );
         let whole = "é".repeat(96);
         let past = format!("\n{whole}");
         assert_eq!(
-            [named(longest), named(&whole), named(&past)],
-            [
-                format!("\"{longest}\""),
-                format!("\"{whole}\""),
-                format!("\"\\n{}\" cut from 97 characters", "é".repeat(95))
-            ],
-            "how a line says a name: the longest the daemon makes, an address of twelve \
-             letters with an id and an asks mark; one of ninety-six two-byte letters; \
+            (
+                longest.chars().count(),
+                [named(&longest), named(&whole), named(&past)]
+            ),
+            (
+                72,
+                [
+                    format!("\"ABCDEFGHIJKL {id} raised:{RAISED_MOST}\""),
+                    format!("\"{whole}\""),
+                    format!("\"\\n{}\" (the first 96 of 97 characters)", "é".repeat(95))
+                ]
+            ),
+            "how long the longest name the daemon makes of a session's usual id is, an \
+             address of twelve letters with the longest kind's id and the greatest \
+             count's mark, and how a line says it, one of ninety-six two-byte letters, \
              and one of ninety-seven characters, its first a line's end"
+        );
+    }
+
+    /// The line a reading says of the `many` entries it left out of
+    /// `file`, `names` being those it names and what it says after.
+    fn left_said(file: &Path, many: &str, names: &str) -> Vec<String> {
+        vec![format!(
+            "agents: left out {many} of the entries in the wants put off, {}, each with no \
+             time or no sum as this daemon writes one, so each asks again as though never \
+             put off: {names}",
+            file.display()
+        )]
+    }
+
+    /// An entry left out whose hour is over by its own time is not
+    /// named, since read whole it would ask again all the same, and is
+    /// counted after the names as left out too, so the line accounts
+    /// for every entry the reading left out: said as "beside 2", the
+    /// two read as kept (councils, 2026-12-12). An entry kept whole
+    /// whose hour is over is the file's ordinary state an hour after
+    /// his last press, and is not counted; those over alone make no
+    /// line. No reading held a kept one that was over, more than three
+    /// named with some over, or over ones alone, so a count keyed on
+    /// the hour alone, a tail that dropped its count and a line of
+    /// nothing named each passed.
+    #[test]
+    fn what_a_reading_left_out_whose_hour_was_over_is_counted_after_the_names() {
+        let path = std::env::temp_dir()
+            .join(format!("agents-put-off-over-{}", std::process::id()))
+            .join(PUT_OFF_FILE);
+        fs::create_dir_all(path.parent().expect("its folder")).expect("made");
+        let reads = [
+            json!({"A q": {"until": 4, "sum": "its words"}, "B q": {"until": 5},
+                "C q": {"until": 6, "sum": "its words"},
+                "D q": {"until": 4, "sum": "00000000000000a1"}}),
+            json!({"A q": "soon", "B q": "soon", "C q": "soon", "D q": "soon",
+                "E q": {"until": 5}, "F q": {"until": 1, "sum": "its words"}}),
+            json!({"A q": {"until": 4}, "B q": {"until": 5, "sum": "its words"}}),
+        ]
+        .map(|text| {
+            fs::write(&path, text.to_string()).expect("written");
+            let (read, said) = PutOff::read_noting(&path, 5);
+            (read.0.len(), said)
+        });
+        let _ = fs::remove_dir_all(path.parent().expect("its folder"));
+        let over = "and left out 2 more whose hour was already over";
+        assert_eq!(
+            reads,
+            [
+                (1, left_said(&path, "1", &format!("\"C q\", {over}"))),
+                (
+                    0,
+                    left_said(
+                        &path,
+                        "4",
+                        &format!("\"A q\", \"B q\", \"C q\" and 1 more, {over}")
+                    )
+                ),
+                (0, Vec::new())
+            ],
+            "how many each reading kept and what it said, read at five: a file with one \
+             left out whose hour is long over, one whose hour ends as it is read, one \
+             whose is not, which alone is named, and one kept whole whose hour is over, \
+             which is not counted; one with four left out that say no time and two whose \
+             hour is over; and one whose two are both over, which says nothing"
         );
     }
 
@@ -2044,11 +2130,7 @@ mod tests {
     /// however many were left out, the file being one anyone may
     /// write, each name as Rust escapes it and cut where it is long: a
     /// name said whole was a line as long as its writer chose, at every
-    /// start. One whose hour is over by its own time is not named, since
-    /// read whole it would ask again all the same (a later council,
-    /// that day), and is counted after the names, so the line accounts
-    /// for every entry the file holds and the reading left out (a third
-    /// council, that day).
+    /// start.
     #[test]
     fn what_a_reading_leaves_out_is_said_in_one_line() {
         let path = std::env::temp_dir()
@@ -2057,8 +2139,6 @@ mod tests {
         fs::create_dir_all(path.parent().expect("its folder")).expect("made");
         let until = u64::try_from(PUT_OFF_FOR_MS).unwrap_or(0);
         let long: Value = [("L".repeat(1_000), json!("soon"))].into_iter().collect();
-        let over = json!({"A q": {"until": 4, "sum": "its words"}, "B q": {"until": 5},
-            "C q": {"until": 6, "sum": "its words"}});
         let reads = [
             (
                 json!({"A q": until, "B\nq": {"until": until}, "C\"\r\u{1b}q": [until],
@@ -2068,7 +2148,6 @@ mod tests {
             (json!({"A q": until, "B q": "soon"}), 0),
             (json!({"A q": until}), 0),
             (long, 0),
-            (over, 5),
             (json!([until]), 0),
         ]
         .map(|(text, now_ms)| {
@@ -2086,16 +2165,9 @@ mod tests {
         let _ = fs::remove_dir_all(path.parent().expect("its folder"));
         let gone = PutOff::read_noting(&path, 0);
         let file = path.display();
-        let left = |many: &str, names: &str| {
-            vec![format!(
-                "agents: left out {many} of the entries in the wants put off, {file}, each \
-                 with no time or no sum as this daemon writes one, so each asks again as \
-                 though never put off: {names}"
-            )]
-        };
+        let left = |many: &str, names: &str| left_said(&path, many, names);
         let cant = format!("agents: can't read the wants put off, {file}, so none is held: ");
-        let cut = format!("{:?} cut from 1000 characters", "L".repeat(96));
-        let spent = "\"C q\", beside 2 whose hour was already over";
+        let cut = format!("{:?} (the first 96 of 1000 characters)", "L".repeat(96));
         assert_eq!(
             (&reads[..], gone),
             (
@@ -2107,7 +2179,6 @@ mod tests {
                     (1, left("1", "\"B q\"")),
                     (1, Vec::new()),
                     (0, left("1", &cut)),
-                    (0, left("1", spent)),
                     (0, vec![format!("{cant}it holds no table of names")])
                 ][..],
                 (PutOff::default(), Vec::new())
@@ -2115,10 +2186,8 @@ mod tests {
             "how many each reading kept and what it said: a file with four entries that \
              are no entry, said in one line with the first three by name, a quote, a \
              line's end and an escape in them escaped; one with one; one that is whole; \
-             one whose name is a thousand letters, cut; one with one whose hour is long \
-             over, one whose hour ends as it is read and one whose is not, which alone \
-             is named, the two counted after it; and one that is a list; and what no \
-             file reads as"
+             one whose name is a thousand letters, cut; and one that is a list; and \
+             what no file reads as"
         );
         let said: Vec<bool> = unread
             .iter()
@@ -2134,7 +2203,7 @@ mod tests {
             said,
             [true, true, true],
             "whether each keeps none and says so in one line with why: a file that is no \
-             JSON, one of no bytes, as a write cut short leaves, and a folder where the \
+             JSON, one of no bytes, and a folder where the \
              file should be, which can't be opened: {unread:?}"
         );
     }
