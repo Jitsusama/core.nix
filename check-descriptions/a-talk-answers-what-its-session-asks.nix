@@ -18,9 +18,10 @@
   or gone, and as answered already at a second; kept with the line its row drew, cut short,
   the thing gone by his press or not, it shows in its session's Talk a quarter hour under
   whatever it asks, his words and then what they were to, each laid once, its words never
-  taken from his field as stale nor given back to it once its session takes it; and each
-  thing it asks beside its first stands in its Talk as a question of its own, whole, with
-  since when, what it takes and where that's answered, none where it says nothing of what;
+  taken from his field as stale nor given back to it once its session takes it; and what
+  it asks beside its first is said in its Talk as one exchange, who asks and where each is
+  answered, then each thing's line cut short, three lines at most, the last saying how many
+  more, with no choices, none of one he put off or one saying nothing of what it asks;
   and an answer names a talk of its own, and one its session says it took nothing of reads
   not delivered, with why, its words never given back, and holds no second answer; what
   its session said of an answer stands whichever of its word and the node's came first,

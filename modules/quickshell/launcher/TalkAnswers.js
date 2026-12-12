@@ -16,6 +16,9 @@ const SHOWN_AFTER_MS = 900000;
 const KEPT = 3;
 // How much of a thing's line an answer to it keeps: a session's words, of any length.
 const BESIDE_KEPT = 80;
+// How many lines say what a session asks beside its first: as many as TalkSpoken.qml draws
+// of an exchange after a talk's first.
+const ALSO_SHOWN = 3;
 // How long an answer may stand sent, or not known to have arrived, before a second Return is
 // let go again: the agents daemon gives the node 5 seconds (acts.rs's PATIENCE), each answer
 // on a thread of its own (main.rs's slow), so one still sent after this never heard back, and
@@ -173,23 +176,29 @@ function question(now, name, words, dayOf) {
         side: sideOf(want?.since, dayOf) };
 }
 
-// What the session asks beside its first (the agents daemon's `also`, wants.rs), each in
-// question's shape, to stand under it: its Talk drew the first alone, so a thing asked
-// beside was said there only once he had answered it. Who asks, muted, with since when;
-// what it asks, whole where it says more than its line; and what it takes with where
-// that's answered (`words.takesBeside`), since his Return here answers the first alone.
-// One that says nothing of what it asks stands on its row only; none while it asks nothing.
-function alsoAsked(now, name, words, dayOf) {
+// What the session asks beside its first (the agents daemon's `also`, wants.rs), as one
+// exchange in TalkLine.js's shape, to stand after his answers to the first: its Talk said
+// nothing of a thing asked beside until he had answered it. Who asks and where each is
+// (`words.alsoAsks`), muted, then each thing's line, its first line cut short, ALSO_SHOWN
+// lines at most, the last saying how many more where there are more (`words.alsoMore`): the
+// launcher's Talk is clipped and doesn't scroll, so it's one short exchange however many
+// stand. No choices are drawn, since his Return here answers the first alone and each is
+// answered on its row in For You; so one he put off, which For You holds no row of, and
+// one saying nothing of what it asks aren't said. Null where none is, or it asks nothing.
+function alsoAsked(now, name, words) {
     const things = now?.asking === true && Array.isArray(now.want?.also) ? now.want.also : [];
-    return things.map(one => {
-        const what = whole(one) || String(one?.said ?? "").trim();
-        const answers = asked(one, true);
-        return what === "" ? null : { line: filled(words.alsoAsks, { name: String(name ?? "") }),
-            answers: [what], waiting: "", stands: "", by: "",
-            takes: answers === null ? ""
-                : filled(words.takesBeside, { takes: takes(answers, words) }),
-            side: sideOf(one?.since, dayOf) };
-    }).filter(one => one !== null);
+    const lines = things.filter(one => one?.putOff !== true)
+        .map(one => (String(one?.said ?? "").trim() || whole(one)).split("\n")[0].trim()
+            .slice(0, BESIDE_KEPT))
+        .filter(line => line !== "");
+    if (lines.length === 0) {
+        return null;
+    }
+    const more = { more: String(lines.length - ALSO_SHOWN + 1) };
+    const told = lines.length > ALSO_SHOWN
+        ? lines.slice(0, ALSO_SHOWN - 1).concat([filled(words.alsoMore, more)]) : lines;
+    return { line: filled(words.alsoAsks, { name: String(name ?? "") }), answers: told,
+        waiting: "", stands: "", by: "", takes: "", side: "" };
 }
 
 // An answer said in this shell to the want `want`: his words, when, and how it stands:
@@ -278,7 +287,7 @@ function sameAsk(one, want, says) {
 // (refusedKept's) shows in that time alone, the ask it names standing again or not: it says
 // what its session asked as he pressed, which stops being news (#9178's round). One to a
 // thing asked beside its first (saidTo's `beside`) shows in that time under any ask too,
-// saying what it was to (shown), since the Talk draws the first's question alone.
+// saying what it was to (shown), since the Talk draws only the first's question whole.
 function standing(list, want, nowMs, says) {
     const recent = one => nowMs - Date.parse(one.at) < SHOWN_AFTER_MS;
     const apart = one => one.stage === "failed" || one.stage === "unheard"
