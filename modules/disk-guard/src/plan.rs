@@ -176,6 +176,11 @@ pub struct Candidate {
     pub size: u64,
     /// A shell or agent sits in its tree.
     pub occupied: bool,
+    /// How long, in idle seconds, a session that lives keeps it on a
+    /// disk that fills, where its tree is one that session's quest
+    /// lists or its broker's record holds: none where no session does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_keeps: Option<f64>,
     /// Its tree is finished or gone, or it's a pinned snapshot's build
     /// nobody has used for an hour, one of its older builds an hour unused,
     /// its incremental session while nobody sits in it, or a build past
@@ -321,6 +326,7 @@ pub fn calm_window(class: Class) -> Option<f64> {
         idle: 0.0,
         size: 0,
         occupied: false,
+        session_keeps: None,
         spent: false,
         checkout: None,
     };
@@ -342,9 +348,53 @@ pub fn group(candidate: &Candidate, band: Band) -> Option<Group> {
 }
 
 /// The group a candidate goes in, and how long it must have been idle
-/// before each band takes it. This is the plan's table; a tree someone
-/// sits in goes only as occupied, however finished it is.
+/// before each band takes it: the plan's table, as `unheld` gives it,
+/// with what a session that lives keeps.
+///
+/// A build or a store root in a tree a live session's quest lists is
+/// that session's working set, by the best sign there is. By the
+/// table alone a disk nearly full takes each two hours unused, and
+/// one its session wants again is built again, which frees nothing
+/// that lasts and writes the same bytes twice: that is read from the
+/// table and not yet measured, and the line a pass says of what it
+/// left for sessions is there to measure it. So a filling disk and a
+/// nearly full one wait for it as long as its session keeps it, where
+/// their own clock is shorter; a keeping shorter than a band's clock
+/// leaves that clock as it is. Sessions live for weeks, so the keeping
+/// is bounded, by a day unless its source says otherwise: past that
+/// unbuilt or unwritten it is no working set, and goes as any would.
+/// No band waits longer for it than a healthy disk does, which for a
+/// store root is as long as its source keeps one. A build someone
+/// sits in is kept as long as an empty tree's, so the stronger sign
+/// never has the shorter clock. A critically full disk waits for
+/// nothing it wouldn't anyway.
 pub fn windows(candidate: &Candidate) -> (Group, Windows) {
+    let (group, mut windows) = unheld(candidate);
+    // A spent build's healthy clock is no time, so the bound below
+    // keeps nothing of it, unless someone sits in it, when it goes
+    // only as a build sat in does, however finished its quest is.
+    let kept = matches!(candidate.class, Class::Target | Class::StoreRoot { .. });
+    if let Some(keeps) = candidate.session_keeps.filter(|_| kept) {
+        let longest = windows[Band::Healthy as usize].unwrap_or(f64::INFINITY);
+        for band in [Band::Filling, Band::NearlyFull] {
+            let window = &mut windows[band as usize];
+            *window = window.map(|window| window.max(keeps.min(longest)));
+        }
+    }
+    (group, windows)
+}
+
+/// Whether a session that lives is all that keeps `candidate` from
+/// `band`: one the band would take were no session keeping it.
+pub fn kept_for_a_session(candidate: &Candidate, band: Band) -> bool {
+    let window = |(_, windows): (Group, Windows)| windows[band as usize];
+    let ripe = |window: Option<f64>| window.is_some_and(|window| candidate.idle >= window);
+    ripe(window(unheld(candidate))) && !ripe(window(windows(candidate)))
+}
+
+/// The plan's table for a candidate no session keeps; a tree someone
+/// sits in goes only as occupied, however finished it is.
+fn unheld(candidate: &Candidate) -> (Group, Windows) {
     let tree = matches!(candidate.class, Class::Target | Class::Install);
     let (group, windows): (Group, Windows) = match candidate.class {
         Class::Target | Class::Install if candidate.occupied => match candidate.class {

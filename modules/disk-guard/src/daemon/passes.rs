@@ -568,6 +568,29 @@ impl Guard {
         }
     }
 
+    /// Says how the pass on `device` that took `seconds` went, as
+    /// `say_pass` does, and what it left among `candidates` only for a
+    /// session that lives, where a pass `aimed` so has that to say
+    /// (`pass::left_for_sessions`) and it isn't as last said.
+    fn say_pass_and_kept(
+        &mut self,
+        tick: &Tick,
+        (device, aimed): (u64, (Goal, bool)),
+        (report, candidates): (&crate::pass::Report, &[crate::plan::Candidate]),
+        scan: &Scan,
+        seconds: f64,
+    ) -> Option<crate::pass::Failing> {
+        let when = crate::clock::stamp(tick.wall);
+        let failing = say_pass(report, scan, seconds, &when);
+        if let Some(kept) = crate::pass::left_for_sessions(candidates, report, aimed) {
+            let said = &mut self.said.sessions;
+            if let Some(line) = said.changed(device, &kept, report.band, &when) {
+                say!("{line}");
+            }
+        }
+        failing
+    }
+
     /// Runs a pass over what lies on the watched filesystem `device` and
     /// journals it.
     pub(super) fn pass_on(
@@ -598,9 +621,8 @@ impl Guard {
         // status again as it was, and a pass can judge for hours.
         self.tell_passing(tick, &path, band, why);
         let candidates: Vec<_> = here.iter().map(|offer| offer.candidate.clone()).collect();
-        let started = Instant::now();
-        let (walk, read_before) = (Walk::start(), whole_so_far());
-        let since = self.stepped;
+        let (started, walk) = (Instant::now(), Walk::start());
+        let (read_before, since) = (whole_so_far(), self.stepped);
         let gentle = band < Band::NearlyFull;
         let pacer = Rc::new(RefCell::new(self.pacer(&path, band, thresholds)));
         let images = self.images(device, here);
@@ -654,7 +676,8 @@ impl Guard {
         self.note_actions(here, &report.actions, (tick.wall, &given_up), &held);
         let end = self.ended(device, why, &report.end, scan);
         let seconds = started.elapsed().as_secs_f64();
-        let failing = say_pass(&report, scan, seconds, &crate::clock::stamp(tick.wall));
+        let told = (&report, candidates.as_slice());
+        let failing = self.say_pass_and_kept(tick, (device, (goal, whole)), told, scan, seconds);
         // A journal on a full disk is told of and the step goes on, as each
         // action's line already does, so the other disks still get their
         // passes and this one's rest is still noted.

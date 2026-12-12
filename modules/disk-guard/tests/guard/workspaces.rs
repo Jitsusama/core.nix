@@ -2,7 +2,7 @@ use disk_guard::clock::Awake;
 use disk_guard::parks::Parks;
 use disk_guard::plan::Class;
 use disk_guard::workspaces::{
-    Quests, Workspace, candidate, find, finished_trees, idle_trees, unheld_trees,
+    Began, Quests, Workspace, candidate, find, finished_trees, idle_trees, unheld_trees,
 };
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -549,7 +549,7 @@ fn a_quests_trees_are_over_once_none_of_its_sessions_lives() {
     listing("QEST-20261002-EEE555", "active", &["untimed"]);
     listing("QEST-20261002-FFF666", "active", &["unworked"]);
     // 100 runs as the process that started at tick 500; 200 is gone.
-    let alive = |pid: u32, ticks: u64| pid == 100 && ticks == 500;
+    let alive = |pid: u32, began: Began| pid == 100 && began == Began::Ticks(500);
     let over = idle_trees(
         &Quests::read(&quests, true),
         &sessions,

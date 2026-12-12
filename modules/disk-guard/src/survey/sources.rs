@@ -73,6 +73,7 @@ pub(super) fn offer_producer(name: &str, source: &Source, world: &World, offers:
             // What it frees is measured once it has run.
             size: 0,
             occupied: false,
+            session_keeps: None,
             spent: false,
             checkout: None,
         },
@@ -721,6 +722,7 @@ pub(super) fn offer_logs(path: &Path, offers: &mut Vec<Offer>) {
             idle: 0.0,
             size: meta.len().saturating_sub(logs::KEEP),
             occupied: false,
+            session_keeps: None,
             spent: false,
             checkout: None,
         };
@@ -759,6 +761,7 @@ pub(super) fn offer_podman(
                 idle: since_ran(world, &source),
                 size: 0,
                 occupied: false,
+                session_keeps: None,
                 spent: false,
                 checkout: None,
             },

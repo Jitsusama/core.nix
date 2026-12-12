@@ -523,6 +523,7 @@ fn left(entry: &Entry, class: Class, size: u64, idle: f64) -> Candidate {
         idle: idle.max(0.0),
         size,
         occupied: false,
+        session_keeps: None,
         spent: false,
         checkout: None,
     }

@@ -763,6 +763,7 @@ fn older(target: &Path) -> Candidate {
         idle: 0.0,
         size: 15,
         occupied: false,
+        session_keeps: None,
         spent: false,
         checkout: None,
     }

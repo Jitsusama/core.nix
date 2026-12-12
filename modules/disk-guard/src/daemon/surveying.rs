@@ -1,7 +1,7 @@
 //! Surveys: walking a disk's sources for offers, and learning from what
 //! a pass did with them.
 
-use super::quest_trees::{held_trees, pinned_trees, spent_trees};
+use super::quest_trees::{held_trees, mark_lived, pinned_trees, spent_trees};
 use super::revived::{GaveUp, judged};
 use super::{Guard, Why};
 use crate::band::Thresholds;
@@ -312,8 +312,9 @@ impl Guard {
                 process.pid == pid && (!process.readable || (since - started).abs() <= 2.0)
             })
         };
-        let (quests_over, unread) = spent_trees(&self.config, running, (&tick.boot, &boot), &parks);
-        self.said.quests.found(&unread);
+        let trees = spent_trees(&self.config, running, (&tick.boot, &boot), &parks);
+        self.said.quests.found(&trees.unread);
+        self.said.records.found(trees.unlisted.clone());
         let held = held_trees(&self.config, running, &parks);
         let snapshots = pinned_trees(&self.config);
         // A build's checkout is its sources' git top, which is the path a
@@ -323,7 +324,7 @@ impl Guard {
             if held.iter().any(|tree| dir.starts_with(tree)) {
                 return false;
             }
-            if quests_over.iter().any(|tree| dir.starts_with(tree)) {
+            if trees.spent.iter().any(|tree| dir.starts_with(tree)) {
                 return true;
             }
             let Some(checkout) = finished::read(dir) else {
@@ -381,6 +382,7 @@ impl Guard {
         let (ledger_notes, unoffered) = (world.ledger_notes.take(), world.unoffered.take());
         let said = super::survey_says::line(&mut world, tick.wall);
         drop(world);
+        mark_lived(&self.config, &mut offers, &trees.lived, &held);
         // Only a whole survey asks for every size it would, so only one
         // may forget the rest.
         if part.is_none() && !(self.stop)() {
