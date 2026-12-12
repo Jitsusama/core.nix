@@ -4316,7 +4316,8 @@ mod tests {
         assert_eq!(
             unheld(shared.sensed("BBBBBB".to_owned(), 0).await),
             "the session that asks isn't the cell it names: a session reads what its own cell \
-             senses, and the same ask naming its own, `mycelium sensed --cell AAAAAA`, reads it",
+             senses, and the same ask naming its own, `mycelium --realm work sensed --cell \
+             AAAAAA`, reads it",
             "an address is no secret, so naming another's reads nothing of it, and it is \
              told the address its own presence stands at"
         );
