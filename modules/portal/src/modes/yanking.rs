@@ -17,6 +17,10 @@
 //! says nothing of them with its `showcmd` off. Any other key is
 //! spent with those waiting and said not to be here, Escape aside.
 //! An arrow is the letter whose motion it is (modes.rs, `moving`).
+//! Ctrl+Home after the `y` is `gg`, and Ctrl+End copies from the
+//! cursor to the last letter of the last line, or of the line a
+//! count names, that letter too: no letters of his editor's say
+//! that one, which copies by letters where `yG` copies lines.
 //! A `'` or a
 //! backtick after the `y` waits for a mark's letter or the same
 //! key again, and copies up to that place: by `'` the whole lines
@@ -53,6 +57,11 @@ pub enum Taken {
     /// Whole lines from the cursor's to the one a count names,
     /// which is said as how many times over: `y3G` and `y3gg`.
     Line,
+    /// What stands between the cursor and the last letter of the
+    /// screen's last line, both taken, or when `counted` of the
+    /// line a count names, which is said as how many times over:
+    /// `y` before Ctrl+End, alone and after a count.
+    Last { counted: bool },
     /// Whole lines from the cursor's to the one a count's percent
     /// of the way down the screen's lines names, the count said as
     /// how many times over: `y50%`.
@@ -144,6 +153,9 @@ impl Modes {
             (Some('g'), KeyCode::Char('g')) if plain => Some(ends(true)),
             // His editor's Ctrl+Home is its `g g` after `y` too.
             (None, KeyCode::Home) if controlled(key) => Some(ends(true)),
+            // And its Ctrl+End is to the last letter of the last
+            // line, or of a count's, by letters.
+            (None, KeyCode::End) if controlled(key) => Some(Taken::Last { counted }),
             (Some('g'), KeyCode::Char('e')) if plain => Some(Taken::By(Motion::WordEndBack)),
             (Some('g'), KeyCode::Char('E')) if plain => Some(Taken::By(Motion::BigWordEndBack)),
             (Some('g' | '\'' | '`'), _) => None,

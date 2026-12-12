@@ -1296,10 +1296,10 @@ mod tests {
     /// has it of the arrows: a line is the run with Backspace, Home
     /// or End, alone or with Ctrl, with Insert, or with a Delete
     /// that takes a count's figure back, the run with the letters
-    /// it stands for, and `same`. Left out are the runs Neovim
-    /// takes as one and the portal doesn't: a Backspace that goes
-    /// on to the line before, `y` before Ctrl+End, and a Delete in
-    /// a count typed after `y`.
+    /// it stands for, and `same`. Left out are `y` before Ctrl+End,
+    /// which no letters say (moved.rs), and the runs Neovim takes
+    /// as one and the portal doesn't: a Backspace that goes on to
+    /// the line before, and a Delete in a count typed after `y`.
     const BESIDE: &str = include_str!("modes/beside.neovim.txt");
 
     #[test]
