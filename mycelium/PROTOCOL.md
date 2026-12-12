@@ -11974,13 +11974,20 @@ go, by that node or one started since, brings the session back and
 asks it to go on, for as long as the carry is looked for, a week
 from when it was ordered. A bring-back the limits pace is kept so
 too (`paced`, with `room`, the whole minute at or after when the
-limits said there is room). It is told as not brought back, in
-words that say the node asks again by itself and after which
-minute, and the first look at or after that minute, by that node
-or one started since, asks its start again, unless a stop of the
-person's stands then. Paced again, it is kept with the minute the
-limits say then and told to nobody twice. Until 12 December 2026
-it was told as not brought back and nothing asked it again.
+limits said there is room), and the first look at or after that
+minute, by that node or one started since, asks its start again,
+unless a stop of the person's stands then. Either is told as not
+brought back, in the refusal's words with their ending left off:
+that ending tells the start's asker to tell its orchestrator, and
+the asker was the node. In its place the telling says that the
+node asks again by itself, after the person resumes agents' starts
+or from which minute, so nothing is asked of whoever reads it.
+Where the limits said no minute the node can keep, it says that
+the node asks no more. One the stop or the limits refuse again as
+it is asked is kept as owed again, until the stop is let go or
+with the minute the limits say then, and told to nobody twice.
+Until 12 December 2026 a bring-back the limits paced was told as
+not brought back and nothing asked it again.
 One whose carry failed at its start is
 brought back so too
 where every start the carry asked began nowhere and its harness
