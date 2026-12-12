@@ -40,10 +40,26 @@ Singleton {
     // took his safe word's sound, with no line, when the clock came
     // round to it again; by the running clock alone a sleep begun
     // inside two seconds of a knock left what was left of them to run
-    // after the wake (councils, 2026-12-12). The one silence left needs
-    // a sleep and the wall's clock set back by its length, to within
-    // two seconds.
+    // after the wake (councils, 2026-12-12). Two silences are left: a
+    // sleep the wall's clock was set back across by its length, to
+    // within two seconds, and a wake at which the kernel moved the
+    // wall's clock on by nothing, on a machine with nothing to time
+    // its sleep by. And the wall's clock stepped inside a burst knocks
+    // a second time, the knock being the side to fail on.
     property var clock: () => ({ ran: KeyTimes.now(), wall: Date.now() })
+
+    // The moment by `clock`, or none where its read throws, which
+    // knocks (Knock.js's begins) and is kept as no burst's start.
+    // Thrown out of the knock it left no sound and no line, and what
+    // the notice does after its knock undone (a council, 2026-12-12).
+    function moment() {
+        try {
+            return root.clock();
+        } catch (error) {
+            console.warn(Knock.unread(error));
+            return undefined;
+        }
+    }
 
     // The want bell's word for `sound` now. Asked only as a knock is due
     // (chime), so a shell that shows notices alone reads nothing of the
@@ -59,7 +75,7 @@ Singleton {
             return;
         const became = Knock.knock(alarms, held(sound));
         const kind = Knock.kind(alarms, became);
-        const now = root.clock();
+        const now = root.moment();
         if (!Knock.free(now, kind, root.last))
             return;
         root.last = Object.assign({}, root.last, { [kind]: now });

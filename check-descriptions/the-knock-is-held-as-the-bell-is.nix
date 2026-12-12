@@ -5,14 +5,15 @@
   daemon let chime, in the order they were held; the first knock is made on the clocks a
   desktop runs and its burst is kept by the time the shell's plugin says it is and by the
   wall's, the plugin's having moved on when read again; a burst is what both clocks call
-  one, so a sleep, either clock gone back, the running one stood still and a clock that
-  answers nothing each knock, each said in the journal; at a time the cases say, a burst of
-  knocks sounds once, two at one moment too, and one two
-  seconds on sounds again, and a burst held says one line, each kind keeping its own burst,
-  so behind a message held, or one that knocked, his safe word still knocks, the calls
-  program unasked, and so does a message once the hold lifts, and a message held behind
-  either sound's knock still says its line; a message inside two seconds of his safe word's
-  knock makes no second sound, and the two heard as one knock once, behind a message's
-  knock too; none is knocked as a hold lifts; and a notice that isn't to him, or any with
-  no sound set or none said, makes none and spends no burst
+  one, so a sleep, either clock gone back, the running one alone too, the running one stood
+  still, a clock that answers nothing and one whose read throws each knock, each said in the
+  journal, the throw in a line of its own; at a time the cases say, a burst of knocks sounds
+  once, two at one moment too, and one two seconds on sounds again, and a burst held says
+  one line, each kind keeping its own burst, so behind a message held, or one that knocked,
+  his safe word still knocks, the calls program unasked, and so does a message once the
+  hold lifts, and a message held behind either sound's knock still says its line; a message
+  inside two seconds of his safe word's knock makes no second sound, and the two heard as
+  one knock once, behind a message's knock too; none is knocked as a hold lifts; and a
+  notice that isn't to him, or any with no sound set or none said, makes none and spends no
+  burst
 ''
