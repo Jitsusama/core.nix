@@ -73,7 +73,7 @@ fn normal_is_told_from_a_mode_named_and_from_what_is_typed_under_the_line() {
         rows[24] = under.to_owned();
         rows
     };
-    let counted = format!("NOR{}\u{25cf} 1 needs you", " ".repeat(62));
+    let counted = format!("NOR{}\u{25cf} 1", " ".repeat(72));
     for (line, under) in [
         ("NOR", ""),
         ("NOR 3 lines back", "2 lines yanked"),
@@ -101,7 +101,7 @@ fn normal_is_told_from_a_mode_named_and_from_what_is_typed_under_the_line() {
     }
     // No mode is named on a screen not drawn yet or under the
     // finder, whatever the line says there.
-    let unnamed = format!("{}\u{25cf} 1 needs you", " ".repeat(65));
+    let unnamed = format!("{}\u{25cf} 1", " ".repeat(75));
     for line in ["", "3 lines back", &unnamed] {
         assert_eq!(mode_named(line), None, "{line:?} names a mode");
     }
@@ -564,7 +564,7 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
     // All of the line's right side, after the squares that part its
     // two: nothing of the cell shown is said beside it.
     running.until("a cell elsewhere needing him", |rows| {
-        rows[23].ends_with("  \u{25cf} 1 needs you")
+        rows[23].ends_with("  \u{25cf} 1")
     });
 
     // Shift+Escape is the cell's Escape, which says it back as a
@@ -617,7 +617,7 @@ fn alt_n_as_a_terminal_sends_it_opens_the_next_cell_that_needs_him_and_types_int
     running.until("the gate", |rows| rows[0] == "the gate");
     running.press(KeyCode::Char('i'), KeyModifiers::NONE);
     running.until("the gate at rest, and the mirror counted", |rows| {
-        rows[0] == "the gate" && rows[23].ends_with("  \u{25cf} 1 needs you")
+        rows[0] == "the gate" && rows[23].ends_with("  \u{25cf} 1")
     });
     // The chord as the terminal sends it in the modes the portal
     // asked for, read back by the portal's own reader of its keys.
@@ -1266,8 +1266,8 @@ fn with_no_cell_named_it_opens_the_first_that_needs_him_and_joins_with_the_keys_
     // the room long gone, and names no key to the next: that other
     // is the one that couldn't be joined.
     running.press(KeyCode::Char('i'), KeyModifiers::NONE);
-    running.until("the one other that needs him", |rows| {
-        !names_normal(&rows[23]) && rows[23].ends_with("  \u{25cf} 1 more needs you")
+    running.until("the two that need him, this one among them", |rows| {
+        !names_normal(&rows[23]) && rows[23].ends_with("  \u{25cf} 2")
     });
     running.type_in("yes");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -1434,8 +1434,8 @@ fn with_no_cell_named_it_opens_on_the_cell_that_has_waited_on_him_longest() {
     let running = asked(&[], cells, sessions, None);
     // What it asks is under the line once it shows, the keys the
     // window's, so he needn't look up its screen for it, and the
-    // line counts the other all the while.
-    let counted = "  \u{25cf} 1 more needs you";
+    // line counts the two that need him all the while.
+    let counted = "  \u{25cf} 2";
     running.until("the mirror and what it asks", |rows| {
         rows[0] == "the mirror"
             && names_normal(&rows[23])

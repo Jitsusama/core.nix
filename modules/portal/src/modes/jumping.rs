@@ -179,8 +179,9 @@ mod tests {
         let mut modes = normal();
         for (mark, square) in [('\'', false), ('`', true)] {
             assert_eq!(pressed(&mut modes, &[letter(mark)]), [], "{mark} alone");
-            // The key waiting is said as his editor says it.
-            assert_eq!(noted(&modes), [mark.to_string()], "{mark} waiting");
+            // Nothing is said of the key waiting, as his editor
+            // says nothing of it.
+            assert_eq!(noted(&modes), [""; 0], "{mark} was said while it waits");
             assert_eq!(
                 pressed(&mut modes, &[letter(mark)]),
                 [Does::Jump(Jump::Before { square })],
@@ -250,7 +251,7 @@ mod tests {
     fn m_and_a_small_letter_names_a_mark_and_a_mark_s_key_and_the_letter_goes_to_it() {
         let mut modes = normal();
         assert_eq!(pressed(&mut modes, &[letter('m')]), [], "m alone");
-        assert_eq!(noted(&modes), ["m"], "m waiting");
+        assert_eq!(noted(&modes), [""; 0], "m was said while it waits");
         assert_eq!(pressed(&mut modes, &[letter('a')]), [Does::Mark(Some('a'))]);
         assert_eq!(noted(&modes), [""; 0], "a mark named said something");
         for (mark, square) in [('\'', false), ('`', true)] {
@@ -295,7 +296,7 @@ mod tests {
         for (mark, square) in [('\'', false), ('`', true)] {
             let waits = [letter('y'), letter(mark)];
             assert_eq!(pressed(&mut modes, &waits), [], "y {mark} alone");
-            assert_eq!(noted(&modes), [format!("y{mark}")], "y {mark} waiting");
+            assert_eq!(noted(&modes), [""; 0], "y {mark} was said while it waits");
             assert!(!modes.flashes(), "y {mark} that waits lit something");
             let before = Does::YanksTo(Jump::Before { square });
             assert_eq!(pressed(&mut modes, &[letter(mark)]), [before]);

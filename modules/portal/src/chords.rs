@@ -200,6 +200,10 @@ mod tests {
     /// The one chord the file lists that the cell hears, as Escape.
     const ITS_ESCAPE: &str = "Shift+Escape";
 
+    /// The chord the file lists that pastes into the cell: the
+    /// keys stay the cell's, and the window says which key it was.
+    const ITS_PASTE: &str = "Ctrl+V";
+
     /// A chord the file lists, as the tests press and judge it.
     #[derive(Debug)]
     struct Listed {
@@ -408,6 +412,13 @@ mod tests {
                     let before = place.mode.clone();
                     outcome(place, keys) == (sent(&[one("Escape")]), before)
                 }),
+                // The key that pastes leaves the keys the cell's, and
+                // is said apart from every other with what it sends.
+                (CELL, ITS_PASTE) => {
+                    let (sent, pressed) = (vec![0x16], true);
+                    let pastes = vec![Does::Pastes { sent, pressed }];
+                    outcome(Modes::default(), keys) == (pastes, Mode::Cell)
+                }
                 // Taken from the cell, a chord reaches it as nothing,
                 // and asks of the window only the verb it says it does.
                 (CELL, _) => outcome(Modes::default(), keys) == (listed.asks(), Mode::Normal),
@@ -832,12 +843,17 @@ mod tests {
 
     /// Keys as a cell that asked its terminal for nothing hears them,
     /// each as that terminal sends it; a key it sends as nothing, as a
-    /// mark held with Ctrl, is heard as nothing.
+    /// mark held with Ctrl, is heard as nothing. The key that pastes
+    /// is said as that, with what it sends.
     fn sent(keys: &[Event]) -> Vec<Does> {
-        keys.iter()
-            .filter_map(|key| crate::keys::typed(key, TermMode::empty()))
-            .map(Does::Send)
-            .collect()
+        let said = |key: &Event| {
+            let sent = crate::keys::typed(key, TermMode::empty())?;
+            Some(match crate::keys::pastes(key) {
+                Some(pressed) => Does::Pastes { sent, pressed },
+                None => Does::Send(sent),
+            })
+        };
+        keys.iter().filter_map(said).collect()
     }
 
     /// A key as the file lists it, where a terminal sends two keys as
@@ -1087,7 +1103,8 @@ mod tests {
     #[test]
     fn the_cell_hears_every_key_but_those_the_key_map_lists_as_taken_from_it() {
         let chords = chords();
-        let leaves = |listed: &&Listed| listed.when == CELL && listed.chord != ITS_ESCAPE;
+        let stays = [ITS_ESCAPE, ITS_PASTE];
+        let leaves = |listed: &&Listed| listed.when == CELL && !stays.contains(&&*listed.chord);
         let leaving: Vec<&Listed> = chords.iter().filter(leaves).collect();
         let ways_out: Vec<&Vec<Event>> = leaving.iter().map(|listed| &listed.keys).collect();
         assert!(!ways_out.is_empty(), "the file lists no way out of a cell");
@@ -1278,18 +1295,22 @@ mod tests {
         assert_eq!((said, CHANGES.lines().count()), (58, 60), "the runs read");
     }
 
-    /// What the runs above leave out. An operator that waits is said
-    /// by its own letter and the count after it. And one to a mark
+    /// What the runs above leave out. An operator that waits says
+    /// nothing while it does, and a key that is none of its own is
+    /// spent under the operator's own letter. And one to a mark
     /// changes nothing as any other does: his editor says these
     /// words of `d'a` and of `d2'a` where the mark is set, and the
     /// keys alone can't know that one isn't.
     #[test]
-    fn an_operator_that_waits_says_its_own_letter_and_one_to_a_mark_changes_nothing() {
+    fn an_operator_that_waits_goes_by_its_own_letter_and_one_to_a_mark_changes_nothing() {
         let keys = |run: &str| -> Vec<Event> { run.split(' ').map(one).collect() };
         let unchanged = vec!["E21: Cannot make changes, 'modifiable' is off".to_owned()];
         let mut modes = normal();
+        assert_eq!(pressed(&mut modes, &keys("d x")), [], "what d x does");
+        let spent = modes.note.as_ref().map(|note| note[0].as_str());
+        assert_eq!(spent, Some("d x not here"), "which operator waited");
         assert_eq!(pressed(&mut modes, &keys("d 2")), [], "what d 2 does");
-        assert_eq!(modes.note, Some(vec!["d2".to_owned()]), "what waits");
+        assert_eq!(modes.note, None, "d 2 was said while it waits");
         assert_eq!(pressed(&mut modes, &keys("' a")), [], "what d 2 ' a does");
         assert_eq!(modes.note, Some(unchanged.clone()), "d 2 ' a");
         for run in ["d ' a", "c ` a", "> ' b"] {
