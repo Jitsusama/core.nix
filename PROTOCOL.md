@@ -23394,13 +23394,14 @@ nothing of what it answered.
 A hold that is no such start is refused in one set of words,
 whichever it is, naming the hold as asked, the asker's address and its hold,
 so an asker learns nothing of another cell's starts. The words end
-with the two asks that do end a hold from where the asker stands,
+with the one ask that ends a lane from where the asker stands,
 `mycelium holds <id> end` of a lane it sprouted from the hold it
-still runs in, by the id its sprout was answered, and
-`mycelium holds self end` of its own hold, and say that any other
-hold isn't the cell's to end and is told to its orchestrator, as a
-finding. A lane that is
-such a start, and that more than one session on its room claims by
+still runs in, by the id its sprout was answered, and say that any
+other hold isn't the cell's to end and is told to its orchestrator,
+as a finding. They name no ask that ends the asker's own hold: a
+cell refused the end of a lane isn't shown the way to end itself.
+A lane that is such a start, and that more than one session on its
+room claims by
 what this node last heard of that room's sessions, whether each
 lives, is parked or is out of reach, is refused in words of its own
 that say so and that only the person ends it, from a machine they
