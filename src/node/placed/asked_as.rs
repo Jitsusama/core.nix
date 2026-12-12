@@ -9,13 +9,23 @@ use crate::wire::Start;
 /// may be given ([`cut::is_a_zone`]), rather a machine that cuts trees
 /// ([`Need::Trees`]), after all it prefers itself, so a start never goes
 /// to one it didn't choose for that alone, and still goes where none
-/// cuts one. Only this node weighs that; none it asks hears it.
+/// cuts one; and where it says nobody attends its session, needing a
+/// machine that has said its node keeps that word
+/// ([`Need::KeepsUnattended`]), so it is asked of no node that would
+/// start it as one somebody attends. Only this node weighs either;
+/// none it asks hears it.
 pub(in crate::node) fn placed_as(asked: &Start) -> std::borrow::Cow<'_, Work> {
-    if !rather_a_cutter(asked) {
+    let (cutter, kept) = (rather_a_cutter(asked), asked.unattended.said());
+    if !cutter && !kept {
         return std::borrow::Cow::Borrowed(&asked.work);
     }
     let mut work = asked.work.clone();
-    work.prefers.push(Need::Trees);
+    if cutter {
+        work.prefers.push(Need::Trees);
+    }
+    if kept {
+        work.needs.push(Need::KeepsUnattended);
+    }
     std::borrow::Cow::Owned(work)
 }
 

@@ -221,8 +221,16 @@ impl Need {
             // room said of its runs in hand: its own node may be too old
             // to read them, and its queue takes the run or turns it away
             // whatever was read here. Another machine than one named is
-            // met here as well, by the name of the machine chosen.
-            Self::Cloud | Self::Trees | Self::Cores(_) | Self::Memory(_) | Self::Other(_) => false,
+            // met here as well, by the name of the machine chosen, and
+            // so is a node that keeps a start as one nobody attends,
+            // by its machine's own word, which one from before the
+            // need never says.
+            Self::Cloud
+            | Self::Trees
+            | Self::Cores(_)
+            | Self::Memory(_)
+            | Self::Other(_)
+            | Self::KeepsUnattended => false,
         }
     }
 }
@@ -275,6 +283,14 @@ pub enum Need {
     /// made for it: it passes over a machine standing, and is no lever
     /// to rent a new one beside it.
     Other(String),
+    /// A machine that has said its node keeps a start as one nobody
+    /// attends ([`Machine::keeps_unattended`]): what the node placing
+    /// a start that says so adds to its work, and no asker says.
+    /// Unknown of a machine that hasn't said it, so such a start
+    /// passes it over. An offer to make a machine is read as meeting
+    /// it, since the link to a machine made refuses the start where
+    /// its node proves too old.
+    KeepsUnattended,
 }
 
 /// Where work goes.
@@ -355,6 +371,9 @@ impl fmt::Display for Need {
             Need::Cores(asked) => write!(f, "{asked} cores free"),
             Need::Memory(asked) => write!(f, "{asked} GiB of memory free"),
             Need::Other(name) => write!(f, "a machine other than {name}"),
+            Need::KeepsUnattended => {
+                write!(f, "its node keeps a start as one nobody attends")
+            }
         }
     }
 }
@@ -1947,8 +1966,9 @@ fn judge_offer(work: &Work, offer: &Offer) -> Judged {
         | Need::Cores(_)
         | Need::Memory(_)
         | Need::Other(_) => None,
-        // Whatever a provider makes is in the cloud.
-        Need::Cloud => Some(true),
+        // Whatever a provider makes is in the cloud, and what its node
+        // keeps is its link's to refuse by once it stands.
+        Need::Cloud | Need::KeepsUnattended => Some(true),
         Need::Trees => shape
             .declared
             .as_ref()
@@ -2538,6 +2558,7 @@ fn is(machine: &Machine, need: &Need, now: jiff::Timestamp) -> Option<bool> {
         Need::Cores(asked) => cores_free(machine, asked.get(), 0, now),
         Need::Memory(asked) => memory_free(machine, asked.get(), 0, now),
         Need::Other(name) => Some(&machine.name != name),
+        Need::KeepsUnattended => (!machine.keeps_unattended.is_untold()).then_some(true),
     }
 }
 

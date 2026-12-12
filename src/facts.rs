@@ -19,8 +19,10 @@ use crate::update;
 use crate::within;
 
 mod attended;
+mod keeps_unattended;
 mod kit;
 pub use attended::Attended;
+pub use keeps_unattended::KeepsUnattended;
 pub use kit::{Kit, kit};
 
 /// Whom a machine is held for, as the node deciding where work goes holds
@@ -552,6 +554,19 @@ pub struct Machine {
         deserialize_with = "Attended::or_untold"
     )]
     pub attended: Attended,
+    /// Whether its node keeps a start that says nobody attends its
+    /// session as one nobody attends, so a node placing such a start
+    /// passes over a machine that hasn't said so. The program that
+    /// measures says it by its own build, the node as a link's end
+    /// measuring alone, so the two may differ between a take and its
+    /// node's restart, and the link's refusal is the net. A word that
+    /// isn't `true` reads as untold.
+    #[serde(
+        default,
+        skip_serializing_if = "KeepsUnattended::is_untold",
+        deserialize_with = "KeepsUnattended::or_untold"
+    )]
+    pub keeps_unattended: KeepsUnattended,
     /// How many sessions its node holds running, parked ones aside, each
     /// a start's whether or not it says it is a session: a fenced pi on a
     /// worker runs with no mesh, so no presence counts it. Weighed against
@@ -1469,6 +1484,8 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         arrival_fence: ArrivalFence::Strict,
         // Only a node says it, of how it was started.
         attended: Attended::Untold,
+        // As this build says, whichever of its programs measures.
+        keeps_unattended: KeepsUnattended::Kept,
         holds: None,
         // Only a node says it, of the runs it took.
         beside: None,

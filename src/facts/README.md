@@ -6,3 +6,5 @@ What `../facts.rs` keeps apart from itself for its length:
   listed and how one heard from another node is read.
 - `attended.rs`: whether a person works at a machine, as its node
   says it and as another machine's node reads it.
+- `keeps_unattended.rs`: whether a machine's node keeps a start as
+  one nobody attends, as the program that would begin it says.
