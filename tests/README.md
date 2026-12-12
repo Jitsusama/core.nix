@@ -401,6 +401,8 @@ reader.
   folder of that name; and a repository named as a tree spells it
   asked of the node as it was said, its asker told that it is asked
   to begin with none only where no checkout here fetches from it
+- `sprouted_quest.rs`: `mycelium sprout` naming no quest saying no
+  such key to the node's own socket or to a worker socket
 - `sprouted_typed.rs`: `mycelium sprout --typed` asked of a node's
   own socket. What its asker says was typed sent with the sprout;
   what is no JSON, or none a harness says, left out and said so, the

@@ -5596,4 +5596,8 @@ pub(crate) mod tests {
         };
         assert_ne!(id(&ask()), id(&ask()), "each ask is a sprout of its own");
     }
+
+    // A sprout that names the quest its session works, and one that
+    // names none, in a file of their own for this one's length.
+    mod quest;
 }
