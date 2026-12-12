@@ -592,11 +592,11 @@ QtObject {
         // The taking for a list of them and for an ask standing beside
         // the first (`also`), each unheld while every case kept one
         // entry and served one ask. And none is taken where the ask
-        // under the name weighs otherwise by the marks kept: a name is
-        // kept through every ask of its kind where a harness counts no
-        // raising, so a sum taken by the name alone was that other
-        // ask's, and quieted it under other names after (a later
-        // council, the same day).
+        // under the name weighs otherwise by the marks kept: other
+        // words can be said under one counted raising, as here, so a
+        // sum taken by the name alone was that other ask's, and
+        // quieted it under other names after (a later council, the
+        // same day).
         const beside = call(3, { known: "SKIFF approval@look raised:3", sum: OTHER });
         const both = WantsLeft.left(off, "SKIFF",
             Object.assign({}, beside, { sum: undefined }), putAt);

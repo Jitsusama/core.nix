@@ -54,8 +54,8 @@
 // where the one put off and the one standing both say one it alone
 // tells them apart. One kept with none, as before sums were, is held
 // by its marks until its own name is served with one, which it takes
-// (summedBy); beside an ask served with none, as a want that says
-// nothing is, it is held by its marks as it was.
+// where that ask offers answers (summedBy); beside an ask served with
+// none, as a want that says nothing is, it is held by its marks.
 //
 // One kept before marks were says none, and hides every ask of its kind
 // as it did, as does one he has been to, which is held to a name. One
@@ -325,13 +325,15 @@ function standing(was, records) {
 // `all`, where it was kept with none and he hasn't been there since:
 // put off before the daemon served sums, the ask raised anew was only
 // held to be it, and Agents' row stood in alert with For You quiet (a
-// council, 2026-12-12). Not from one that weighs otherwise by the
-// marks kept: a name is kept through every ask of its kind where a
-// harness counts no raising, and that ask's sum quieted it after.
+// council, 2026-12-12). Only from one that offers answers and weighs
+// the same by the marks kept. A name is kept through every ask raised
+// over one that offers none, of which nothing is weighed, and through
+// other words said under one counted raising: that other ask's sum
+// quieted it under later names (two councils after, that day).
 function summedBy(entry, all) {
     const stood = entry.visited || isSum(entry.sum) ? undefined
         : all.find(one => String(one?.known ?? "") === entry.known);
-    return isSum(stood?.sum) && !another(entry, stood)
+    return isSum(stood?.sum) && markOf(stood) !== "" && !another(entry, stood)
         ? Object.assign({}, entry, { sum: stood.sum }) : entry;
 }
 
