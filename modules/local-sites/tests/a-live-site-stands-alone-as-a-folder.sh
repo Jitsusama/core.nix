@@ -2,7 +2,8 @@
 # A live site laid out as a folder that stands alone has its page at the
 # root, whole, reading the theme and the kit from its own web/ and kit/,
 # with no strip, and a redrawn page, laid out as it ships, with no way home
-# on its mark's line, which leads out of the folder as the strip does. A
+# on its mark's line, which leads out of the folder as the strip does:
+# neither page holds a link to the sites' home, under any name. A
 # site that still loads something from outside the folder
 # fails its build, saying which file and which address, and leaves no folder
 # behind: a page's link, image, object, poster, background or xlink:href, in
@@ -15,8 +16,10 @@
 # another host, of data: or built whole as it runs; a file the folder lacks,
 # a tag's ${ taken as written; a srcset, an import map or an image-set().
 # So does a strip whose ends don't pair, share a line or no longer read, a
-# way home that no longer reads as a redrawn page writes it, a site with no
-# index.html, and a folder laid over one already there, which stays. A link to another of the sites is followed rather than loaded, so
+# way home that no longer reads as a redrawn page writes it or is drawn
+# under another name, a site with no index.html, and a folder laid over one
+# already there, which stays. A link to another of the sites is followed
+# rather than loaded, so
 # it stays, as do a data-src, an address with a query or naming a folder,
 # one a module builds from a start as it runs in its file or inline, by a
 # template or by adding to it, a page's new URL(), another object's fetch
@@ -43,6 +46,11 @@ grep -qF '<main' "${folder}/index.html" || fail "the page lost its main part wit
 if grep -qF 'sites-strip' "${folder}/index.html"; then
   fail "the page still opens with the strip, whose home isn't in the folder"
 fi
+# What leads home leads out of the folder, whatever it is drawn as.
+home='href="../"'
+if grep -qF "${home}" "${folder}/index.html"; then
+  fail "the page still links to the sites' home, which isn't in the folder"
+fi
 
 # The machines' page as it ships, redrawn: it wears no strip and draws its
 # own way home, which is taken out as the strip is, the rest of its mark's
@@ -52,6 +60,9 @@ grep -qF 'href="./kit/quiet-head.css"' "${redrawn}/index.html" ||
   fail "the redrawn page doesn't read its head from the folder's own kit/"
 if grep -qF 'way-home' "${redrawn}/index.html"; then
   fail "the redrawn page still draws its way home, which leads out of the folder"
+fi
+if grep -qF "${home}" "${redrawn}/index.html"; then
+  fail "the redrawn page still links to the sites' home, which isn't in the folder"
 fi
 if grep -qF 'sites-strip' "${redrawn}/index.html"; then
   fail "the redrawn page opens with a strip it never wore"
@@ -129,8 +140,14 @@ refuses renamed index.html \
 refuses one-line index.html "s|${opens}|${opens}${closes}|" \
   "index.html: the strip's ends don't pair"
 refuses way-home-reworded index.html \
-  's|<a class="home" href="../">|<a class="way-home" id="home" href="../">|' \
+  's|<span class="out">|<span class="out"><a class="way-home" id="home" href="../">Home</a>|' \
   "index.html: the way home is still here"
+refuses way-home-renamed index.html \
+  's|<span class="out">|<span class="out"><a class="home" href="../">Your Sites</a>|' \
+  "index.html: a link to the sites' home is still here"
+refuses way-home-unquoted index.html \
+  's|<span class="out">|<span class="out"><a href = ../ >Your Sites</a>|' \
+  "index.html: a link to the sites' home is still here"
 refuses past-a-quote index.html \
   's|</head>|<link title="a > b" rel="stylesheet" href="../past.css"></head>|' \
   "index.html: ../past.css, outside the folder"
