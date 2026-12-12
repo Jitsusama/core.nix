@@ -63,8 +63,7 @@ pub fn path(folder: &Path) -> PathBuf {
 
 /// Keeps `surveyed` in `boot`, the folder that lasts until the next
 /// boot, and else in `state`. The one an earlier guard kept in `state`
-/// goes only once `boot` holds this one, so a plan is never left with
-/// neither by a write that failed. Where `boot` refuses it, it is
+/// goes only once `boot` holds this one. Where `boot` refuses it, it is
 /// kept in `state` as it was before any was kept for the boot: left
 /// as it stood there, a survey a guard before this one made answered
 /// every plan for as long as the folder refused, whatever its age.
@@ -77,8 +76,10 @@ pub fn path(folder: &Path) -> PathBuf {
 /// survey, whose keeping freed none, and a folder short of room was
 /// said as refusing and as mended by turns, at every whole survey. A
 /// plan asked between the two finds neither, and surveys for itself
-/// as after a boot. One left there where `boot` refuses still would
-/// answer every plan after a clock set back, being the later.
+/// as after a boot, as does every plan where `state` refuses it too
+/// once the one in `boot` went: that is said as none being kept. One
+/// left there where `boot` refuses still would answer every plan
+/// after a clock set back, being the later.
 ///
 /// # Errors
 ///
@@ -116,18 +117,25 @@ fn save_by(
                 "{refused}; kept in {} instead, written to its disk at each whole survey",
                 state.display()
             ),
-            Err(error) => format!(
-                "{refused}; nor in {}; a plan reads the last one kept",
-                within(state, &error)
-            ),
+            Err(error) => {
+                let nor = within(state, &error);
+                // Said of what a plan finds now, not of what this
+                // save meant: the one `boot` held went before either
+                // write was known to land.
+                if path(boot).exists() || path(state).exists() {
+                    format!("{refused}; nor in {nor}; a plan reads the last one kept")
+                } else {
+                    format!("{refused}; nor in {nor}; none is kept, so a plan surveys for itself")
+                }
+            }
         };
         return Err(io::Error::other(said));
     }
     match fs::remove_file(path(state)) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(io::Error::other(format!(
-            "kept in {}, but the one before it in {} won't go",
+            "kept in {}, but the one before it in {} won't go: {error}",
             boot.display(),
-            within(state, &error)
+            state.display()
         ))),
         _ => Ok(()),
     }

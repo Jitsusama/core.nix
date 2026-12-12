@@ -188,10 +188,14 @@ fn a_survey_kept_for_the_boot_says_the_one_beside_the_memory_that_wont_go() {
     let said = surveyed::save(Some(&boot), &state, &survey(2.0))
         .expect_err("a survey left beside the memory isn't said")
         .to_string();
+    let names = format!(
+        "kept in {}, but the one before it in {} won't go: ",
+        boot.display(),
+        state.display()
+    );
     assert!(
-        said.starts_with(&format!("kept in {}, but ", boot.display()))
-            && said.contains(&state.display().to_string()),
-        "what is said doesn't name where it was kept and what stayed: {said}"
+        said.starts_with(&names) && said.len() > names.len(),
+        "what is said doesn't name where it was kept and what stayed, and end on why: {said}"
     );
     assert_eq!(
         surveyed::load(Some(&boot), &state),
@@ -318,12 +322,13 @@ fn a_guard_that_keeps_no_survey_forgets_those_kept_before_and_nothing_else() {
 /// was, and its entry read as changed before the survey.
 fn stamps_pass(wall: f64) {
     let probe = tempfile::NamedTempFile::new().unwrap();
-    // Far more ticks than the stamps' clock runs behind by: a moment
-    // that isn't the real clock's, which no stamp passes, fails the
-    // case where it would have hung it. Counted on the clock that
-    // only runs forward, since the wall's is the one in doubt.
-    let began = std::time::Instant::now();
-    while began.elapsed() < std::time::Duration::from_secs(5) {
+    // Far more ticks than the stamps' clock runs behind by, on a
+    // machine however loaded: a moment that isn't the real clock's,
+    // which no stamp passes, fails the case where it would have hung
+    // it. Counted on the clock that only runs forward, since the
+    // wall's is the one in doubt.
+    let began = test_pace::Timed::start();
+    while began.within(std::time::Duration::from_secs(5)) {
         fs::write(probe.path(), "written").unwrap();
         let stamp = fs::metadata(probe.path()).unwrap().modified().unwrap();
         if stamp.duration_since(UNIX_EPOCH).unwrap().as_secs_f64() > wall {

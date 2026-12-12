@@ -92,6 +92,40 @@ fn a_folder_for_the_boot_with_no_room_is_said_in_the_same_words_at_each_survey()
     assert!(!held.exists(), "the one the folder took before stayed");
 }
 
+// The one the folder for the boot held goes before either write is
+// known to land. Where both refuse, as on a machine full everywhere,
+// neither holds one: said as a plan reading the last one kept, the
+// line named a survey that was no longer there.
+#[test]
+fn a_survey_neither_folder_takes_once_the_one_before_went_is_said_as_none_kept() {
+    let home = tempfile::tempdir().unwrap();
+    let (boot, state) = folders(home.path());
+    crate::state::save(&path(&boot), &survey(1.0)).unwrap();
+    let full = |_: &Path, _: &Surveyed| Err(io::Error::other("No space left on device"));
+    let said: Vec<String> = [2.0, 3.0]
+        .into_iter()
+        .map(|at| {
+            let refused = save_by(full, Some(&boot), &state, &survey(at));
+            refused
+                .expect_err("a survey nothing took is kept")
+                .to_string()
+        })
+        .collect();
+    let none = format!(
+        "{}: No space left on device; nor in {}: No space left on device; none is kept, so a \
+         plan surveys for itself",
+        boot.display(),
+        state.display()
+    );
+    assert_eq!(said, [none.clone(), none], "said of a survey that went");
+    let read = |folder: &Path| crate::state::load(&path(folder)).ok().flatten();
+    assert_eq!(
+        load_by(read, Some(&boot), &state),
+        None,
+        "a plan reads a survey where the line says none is kept"
+    );
+}
+
 // A guard keeping one writes for the boot before it clears the one
 // beside the memory, and where the folder refuses writes beside the
 // memory last: a plan that read beside the memory once, and for the

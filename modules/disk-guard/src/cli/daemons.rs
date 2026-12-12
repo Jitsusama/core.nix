@@ -151,12 +151,6 @@ pub(super) fn daemon(
     Ok(())
 }
 
-/// Makes a daemon's state folder. The system daemon's lets any account
-/// through to its journal, but not list it: every other file there is
-/// saved as root's alone, and what an earlier guard saved readable is made
-/// so first. It's set on a folder that's there too, as a Mac's earlier
-/// guard left it root's alone. On NixOS systemd opens the folder as the
-/// unit starts, so what an earlier guard left is closed a moment after.
 /// Clears, as a guard of `scope` starts over `places`, what one
 /// before it left that nothing reads. What a guard killed part way
 /// through a write left is nobody's now, wherever it writes: in its
@@ -181,6 +175,12 @@ fn clear_what_was_left(scope: Scope, places: &Places) {
     }
 }
 
+/// Makes a daemon's state folder. The system daemon's lets any account
+/// through to its journal, but not list it: every other file there is
+/// saved as root's alone, and what an earlier guard saved readable is made
+/// so first. It's set on a folder that's there too, as a Mac's earlier
+/// guard left it root's alone. On NixOS systemd opens the folder as the
+/// unit starts, so what an earlier guard left is closed a moment after.
 fn make_state(state: &Path, scope: Scope) -> io::Result<()> {
     let mode = match scope {
         Scope::User => 0o700,
