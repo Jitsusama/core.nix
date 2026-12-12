@@ -17,11 +17,14 @@ fn line(head: &str, tip: &str) -> String {
     )
 }
 
-/// What a run that ended `rc` left, its log holding `log`.
+/// What a run that ended `rc` left, its log holding `log` and closed
+/// by that end, as the gate closes it.
 fn left(rc: &str, log: &str) -> Left {
     Left {
         rc: Some(format!("{rc}\n")),
-        log: Some(format!("2026-12-12T13:00:00Z\n{log}the tests passed\n")),
+        log: Some(format!(
+            "2026-12-12T13:00:00Z\n{log}the tests passed\nseconds=612\n{rc}\n"
+        )),
     }
 }
 
@@ -86,6 +89,40 @@ fn a_folder_whose_run_has_not_ended_zero_is_no_pass() {
         passed(HEAD, &left("rc=1", &line(HEAD, "none")), &[]),
         Err("its rc.txt says rc=1, not rc=0".to_owned()),
         "a run that ended 1 read as a pass"
+    );
+}
+
+#[test]
+fn a_folder_another_heads_run_ended_in_is_no_pass_of_this_ones() {
+    let log = |end: &str| format!("{}the tests ran\n{end}", line(HEAD, "none"));
+    let red = Left {
+        rc: Some("rc=0\n".to_owned()),
+        log: Some(log("seconds=40\nrc=1\n")),
+    };
+    assert_eq!(
+        passed(HEAD, &red, &[]),
+        Err(
+            "its log ends this head's own run with rc=1, not rc=0, so its rc.txt is \
+             another head's run's"
+                .to_owned()
+        ),
+        "a head whose own run ended 1 passed on the end another head's run left in \
+         the same folder"
+    );
+    let going = Left {
+        log: Some(log("")),
+        ..red
+    };
+    assert_eq!(
+        passed(HEAD, &going, &[]),
+        Err(
+            "its log holds no line `rc=N`, which the gate writes last, so this head's \
+             own run is still going or was stopped, and its rc.txt is another head's \
+             run's"
+                .to_owned()
+        ),
+        "a head whose own run wrote no end passed on the end another head's run left \
+         in the same folder"
     );
 }
 

@@ -12,11 +12,19 @@
 //! writer's seat, and what it leaves is carried back to the machine
 //! that laid the run: the folder its `WRITERS_GATE_OUT` named, holding
 //! `rc.txt`, one line `rc=N` written once as the run ends, and
-//! `gate-HEAD8.log`, cut short as a run begins, so the two are one
-//! run's. `ready` reads the folder that word names where it is asked,
-//! and no other. The gate's own default, a folder under the temporary
-//! one, would be met only by a gate run in place, which that road
-//! forbids: mycelium's lead ruled so the day of the move.
+//! `gate-HEAD8.log`, cut short as a run begins and closed by that
+//! same `rc=N`. The log is the head's and `rc.txt` is the folder's,
+//! the last run's whatever its head, so a folder two heads ran into
+//! holds one head's log beside the other's end: a pass is held to
+//! both, the log's own end and the folder's. `ready` reads the folder
+//! that word names where it is asked, and no other. The gate's own
+//! default, a folder under the temporary one, would be met only by a
+//! gate run in place, which that road forbids.
+//!
+//! An ask that names no folder learnt nothing of the head, so its no
+//! is written over no yes (`stands.rs`): a head whose pass was read
+//! where the folder lies keeps its yes when it is asked again
+//! elsewhere.
 //!
 //! A pass is one head's, judged as itself. The log's line opening
 //! `head FULLSHA base ` names the head whole, and ` tip none` after
@@ -91,6 +99,15 @@ fn head_and_tip(log: &str) -> Option<(&str, &str)> {
     }
 }
 
+/// How the run a log is of ended, in the gate's own last word of it:
+/// the last line opening `rc=`, or `None` where the run wrote none.
+fn ended(log: &str) -> Option<&str> {
+    log.lines()
+        .rev()
+        .map(str::trim)
+        .find(|line| line.starts_with("rc="))
+}
+
 /// Whether `left` is a pass of `commit`'s own: what is wrong with it
 /// where it isn't, and where it is, whether its log said the gate ran
 /// as one of `copies`, main's.
@@ -122,6 +139,24 @@ pub fn passed(commit: &str, left: &Left, copies: &[String]) -> Result<bool, Stri
              head as itself",
             super::plainly(short(tip))
         ));
+    }
+    match ended(log) {
+        Some("rc=0") => {}
+        Some(end) => {
+            return Err(format!(
+                "its log ends this head's own run with {}, not rc=0, so its rc.txt is \
+                 another head's run's",
+                super::plainly(end)
+            ));
+        }
+        None => {
+            return Err(
+                "its log holds no line `rc=N`, which the gate writes last, so \
+                        this head's own run is still going or was stopped, and its \
+                        rc.txt is another head's run's"
+                    .to_owned(),
+            );
+        }
     }
     let Some(program) = log.lines().find_map(|line| line.strip_prefix("program ")) else {
         return Ok(false);
@@ -205,7 +240,11 @@ pub fn here(
     named: Option<&OsStr>,
 ) -> Result<Option<String>, String> {
     let named = named.filter(|folder| !folder.is_empty()).map(Path::new);
-    judged(commit, files, named, &|| copies(commit, main))
+    let answer = judged(commit, files, named, &|| copies(commit, main));
+    if named.is_none() && answer.is_err() {
+        return super::stands::unjudged(answer);
+    }
+    answer
 }
 
 #[cfg(test)]
