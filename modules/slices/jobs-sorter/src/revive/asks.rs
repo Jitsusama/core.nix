@@ -562,7 +562,8 @@ impl Slice {
 
     /// Asks the jobs slice, and no other group, for `bytes` back the
     /// plain way, which the kernel shares between cache and programs,
-    /// so that no ask takes a page of a program outside the slice.
+    /// so that no ask takes a program's own memory, which no file
+    /// backs, outside the slice.
     /// Adds the line that says so to `said`: after `why` and what
     /// came `first`, and before what the ask was `held` to, where it
     /// was.

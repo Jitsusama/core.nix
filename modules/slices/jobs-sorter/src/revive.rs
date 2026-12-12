@@ -255,8 +255,14 @@
 //! too, so no ask's line reads as if that group had held too little
 //! to ask for, long after the line said once.
 //! What is asked the plain way is asked of the jobs slice and of no
-//! other group, so no ask of this takes a page of a program outside
-//! the jobs slice.
+//! other group, so no ask of this takes a page of a program's own
+//! memory, which no file backs and which goes to swap, outside the
+//! jobs slice. It promises no more than that. An ask for cache alone
+//! keeps the kernel off that memory only: which pages of cache it
+//! takes is the kernel's to choose, the figure bounding how much is
+//! asked and not which, so in a group beside the jobs slice as in
+//! the jobs slice it may take file pages a program has mapped, its
+//! own code among them. Whether any go at these asks wasn't measured.
 //!
 //! The user's service is the jobs slice's parent, read off the
 //! slice's path ([`Reviver::wide`] says why). Groups that can't be
