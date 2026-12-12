@@ -25,7 +25,7 @@ use tokio::net::unix::OwnedWriteHalf;
 
 use super::super::{Shared, write};
 use super::own;
-use crate::share::exchange::SeatShared;
+use crate::share::exchange::{How, SeatShared};
 use crate::store::Store;
 
 /// A seat's share of a quest made on its room as the worker socket
@@ -47,8 +47,13 @@ const FAULT: &str =
 /// What the node answers a share it made, or found made.
 #[derive(Debug, Serialize)]
 enum Said {
-    /// How `quest` stands shared here, in a sentence.
-    Shared { quest: String, said: String },
+    /// How `quest` stands shared here: in a sentence, and in one
+    /// word for a program to read.
+    Shared {
+        quest: String,
+        said: String,
+        how: How,
+    },
 }
 
 /// Answers on `writing` a connection whose first ask is the share
@@ -125,8 +130,8 @@ async fn judged<S: Store>(
     };
     let (places, id, made) = (Arc::clone(places), quest.clone(), maker.clone());
     let asked = tokio::task::spawn_blocking(move || places.offer_for_a_seat(&id, &made));
-    let how = match asked.await {
-        Ok(Ok(how)) => how?,
+    let stands = match asked.await {
+        Ok(Ok(stands)) => stands?,
         Ok(Err(error)) => {
             said!("a share of {quest} that a seat in {hold} asked of this node failed: {error}");
             return Err(FAULT.to_owned());
@@ -139,9 +144,10 @@ async fn judged<S: Store>(
             );
         }
     };
-    let said = how.said(&quest, &maker);
-    if matches!(how, SeatShared::Now(_)) {
+    let said = stands.said(&quest, &maker);
+    if matches!(stands, SeatShared::Now(_)) {
         said!("a seat in {hold} asked this node to share a quest made here: {said}");
     }
-    Ok(Said::Shared { quest, said })
+    let how = stands.how();
+    Ok(Said::Shared { quest, said, how })
 }
