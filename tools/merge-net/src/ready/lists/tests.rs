@@ -517,8 +517,11 @@ fn the_script_is_called_with_no_word_of_passes_and_a_bound_its_caller_may_set() 
         (Some(""), 900),
         (Some("60"), 360),
         (Some("1800"), 2100),
-        // No count to the script, which takes digits alone.
+        // No count to the script, which takes digits alone, the
+        // first of them above 0.
         (Some("soon"), 900),
+        (Some("0"), 900),
+        (Some("060"), 900),
         (Some("+60"), 900),
         (Some(" 60"), 900),
     ] {

@@ -405,13 +405,16 @@ fn bounded(set: Option<&OsStr>) -> bool {
 
 /// The seconds one ask is given where the bound's word holds `set`:
 /// `ENDS_IT`'s past the bound its caller named, or past `ready`'s own
-/// where it named none. A word that isn't digits alone is no count to
-/// the script, which refuses it before it builds, so `ready`'s own
-/// stands there too. An ask of main itself is given `ready`'s own
-/// whatever is set, since the script builds nothing for main.
+/// where it named none. A word that isn't digits alone, the first of
+/// them above 0, is no count to the script, which refuses it before
+/// it builds, so `ready`'s own stands there too. An ask of main itself
+/// is given `ready`'s own whatever is set, since the script builds
+/// only for a head that raises a count, which main doesn't of itself.
 fn limit(set: Option<&OsStr>) -> u64 {
     set.and_then(OsStr::to_str)
-        .filter(|seconds| seconds.bytes().all(|digit| digit.is_ascii_digit()))
+        .filter(|seconds| {
+            !seconds.starts_with('0') && seconds.bytes().all(|digit| digit.is_ascii_digit())
+        })
         .and_then(|seconds| seconds.parse().ok())
         .unwrap_or(BOUND.1)
         .saturating_add(ENDS_IT.1)
