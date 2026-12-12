@@ -3477,9 +3477,21 @@ Singleton {
         const here = worded.filter(one => one.machine === undefined);
         // Those joined again at once count among those reopened too.
         const counted = tell === undefined ? null : { ids: worded.map(one => one.id), tell };
-        lookAtScreens(() => reopenHere(here, gone, kept, told ?? "", momentOf, arranged,
-            counted));
+        walksToBegin += 1;
+        lookAtScreens(() => {
+            walksToBegin -= 1;
+            reopenHere(here, gone, kept, told ?? "", momentOf, arranged, counted);
+        });
     }
+    // How many lists wait on a look at the screens before they are reopened
+    // (reopenAll), each holding every other move as its walk will (placingNow).
+    // The looks waiting don't: they are let go before any is answered, so a
+    // look begun before his press, as the windows settling ask one, was
+    // answered ahead of the walk's own with nothing held, and put the windows
+    // open then back before a session was placed. A chat kept on a workspace
+    // of its own then landed on the one the sessions were asked onto
+    // (vm-desktop-launcher-finds-sessions, 2026-12-12).
+    property int walksToBegin: 0
     // One the walk begins, joins or wakes telling it nothing, as a boot's
     // own walk does each, is kept by id for his press to tell, should it
     // join the walk (reopenHere). A walk made without the list, as a
@@ -4388,7 +4400,7 @@ Singleton {
     // Not `placing`, which OpenBelow.qml's property of that name would
     // answer to where it's called unqualified.
     function placingNow() {
-        return screensWaiting.length > 0 || reopening !== null
+        return screensWaiting.length > 0 || walksToBegin > 0 || reopening !== null
             && (reopening.queue.length > 0 || reopening.waiting !== null
                 || reopening.looking !== null || reopening.settling);
     }
