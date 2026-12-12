@@ -1,6 +1,7 @@
 //! The cases of which road a head under mycelium's folder is on: what
-//! each of the three is told, what a head that is on none is told, and
-//! that the ids are git's own, made both ways.
+//! each of the three is told, what a head that is on none is told,
+//! that the ids are git's own, made both ways, and which folder's
+//! note keeps its id by its own lines alone.
 
 use std::fs;
 use std::io::Write;
@@ -23,6 +24,7 @@ fn shared(file: &str, at_head: &str, merged: &str) -> Shared {
         file: file.to_owned(),
         at_head: id(at_head),
         merged: id(merged),
+        alone: false,
     }
 }
 
@@ -270,10 +272,17 @@ fn main_moving(cut: &Cut, file: &str, line: &str) -> String {
 /// The id the folder's binding makes of what `to` changes in `file`
 /// from `from`, by its own two commands, the first twelve letters.
 fn bound_id(repo: &Path, from: &str, to: &str, file: &str) -> String {
+    id_by(repo, &[], from, to, file)
+}
+
+/// [`bound_id`], the diff asked for with `more` besides.
+fn id_by(repo: &Path, more: &[&str], from: &str, to: &str, file: &str) -> String {
     let diff = crate::gits::git()
         .arg("-C")
         .arg(repo)
-        .args(["diff", "--relative=mycelium", from, to, "--", file])
+        .args(["diff", "--relative=mycelium"])
+        .args(more)
+        .args([from, to, "--", file])
         .output()
         .unwrap()
         .stdout;
@@ -380,5 +389,182 @@ fn a_head_is_read_from_its_base_with_main_and_its_ids_are_gits_own_made_both_way
     assert_eq!(
         unasked, None,
         "a head that moves nothing under mycelium/ was told of its road"
+    );
+}
+
+#[test]
+fn only_a_readme_under_the_folders_src_or_tests_is_a_folders_note() {
+    let asked = [
+        ("mycelium/src/link/tests/README.md", true),
+        ("mycelium/src/README.md", true),
+        ("mycelium/tests/README.md", true),
+        ("mycelium/tests/joined_rig/README.md", true),
+        ("mycelium/README.md", false),
+        ("mycelium/scripts/README.md", false),
+        ("mycelium/protocol/README.md", false),
+        ("mycelium/src/link/tests/NOTES.md", false),
+        ("mycelium/src/link/README.md.rs", false),
+        ("mycelium/srcs/README.md", false),
+        ("src/README.md", false),
+    ];
+    let read = asked.map(|(file, _)| (file, note(file)));
+    assert_eq!(
+        read, asked,
+        "a file was read as a folder's note that is none, or a folder's note wasn't"
+    );
+}
+
+#[test]
+fn a_note_that_kept_its_id_by_its_own_lines_is_said_so_with_rumdl_and_the_trees_rules() {
+    let note = Shared {
+        alone: true,
+        ..shared(
+            "mycelium/src/link/tests/README.md",
+            "aaaaaaaaaaaaaaaa",
+            "aaaaaaaaaaaaaaaa",
+        )
+    };
+    let code = shared("mycelium/src/a.rs", "dddddddddddddddd", "dddddddddddddddd");
+    let with = said(2, &[note, code.clone()], Some(TREE));
+    let without = said(2, &[code], Some(TREE));
+    assert!(
+        with.contains("(mycelium/src/link/tests/README.md aaaaaaaaaaaa, by its own lines alone; ")
+            && with.contains("mycelium/src/a.rs dddddddddddd)")
+            && with.contains("so a gate and a second step that passed stand;")
+            && with.contains("the library's tests whole")
+            && with.ends_with(
+                "and rumdl and `nix/tree.sh` on that tree, a folder's note having kept its id \
+                 by its own lines alone: main laid lines in it beside the head's and took \
+                 none out, and no Rust takes such a note in"
+            ),
+        "a head whose note kept its id by its own lines alone wasn't told so, with rumdl and \
+         the tree's rules to run: {with}"
+    );
+    assert!(
+        !without.contains("alone") && !without.contains("nix/tree.sh"),
+        "a head that shares no note with main was told of one: {without}"
+    );
+}
+
+/// A folder's note of six rows, a row a file.
+const ROWS: &str = "- `a.rs`: a\n- `c.rs`: c\n- `e.rs`: e\n- `g.rs`: g\n- `i.rs`: i\n- `k.rs`: k\n";
+
+/// The link's tests' note.
+const LINKS: &str = "mycelium/src/link/tests/README.md";
+
+/// A repository named `name` holding [`ROWS`] at `note` and `more`
+/// besides, whose head lays a row for `d.rs` in the note and changes
+/// a file of code, left at the base for a main to be laid on.
+fn noted(name: &str, note: &str, more: &[(&str, &str)]) -> Cut {
+    let repo = scratch(name);
+    let mut base = vec![(note, ROWS), ("mycelium/src/a.rs", "fn a() {}\n")];
+    base.extend_from_slice(more);
+    let base = laid(&repo, &base);
+    let head = laid(
+        &repo,
+        &[
+            (note, &ROWS.replace("- `e.rs`", "- `d.rs`: d\n- `e.rs`")),
+            ("mycelium/src/a.rs", "fn a() { head(); }\n"),
+        ],
+    );
+    git_in(&repo, &["checkout", "-q", &base]);
+    Cut {
+        repo,
+        base,
+        head,
+        moves: change(&[note, "mycelium/src/a.rs"]),
+    }
+}
+
+/// A main cut from `cut`'s base whose `note` reads [`ROWS`] with
+/// `old` made `new`.
+fn main_noting(cut: &Cut, note: &str, old: &str, new: &str) -> String {
+    git_in(&cut.repo, &["checkout", "-q", &cut.base]);
+    laid(&cut.repo, &[(note, &ROWS.replace(old, new))])
+}
+
+/// What `cut`'s head is told against `main`.
+fn road(cut: &Cut, main: &str) -> String {
+    here(&cut.repo, &cut.head, main, &cut.moves).unwrap_or_default()
+}
+
+#[test]
+fn a_row_main_laid_a_line_from_the_heads_own_leaves_the_note_its_id_and_the_head_its_road() {
+    let cut = noted("which-note", LINKS, &[]);
+    // One row between the two: git merges them with no conflict, and
+    // the three lines around the head's row then hold main's.
+    let beside = main_noting(&cut, LINKS, "- `g.rs`", "- `f.rs`: f\n- `g.rs`");
+    let around = bound_id(&cut.repo, &cut.base, &cut.head, LINKS);
+    let own = id_by(&cut.repo, &["--unified=0"], &cut.base, &cut.head, LINKS);
+    let told = road(&cut, &beside);
+    fs::remove_dir_all(&cut.repo).unwrap();
+    assert_ne!(
+        around, own,
+        "the note's id with no line around its change is the one with three"
+    );
+    assert!(
+        told.contains("and with it 1 of the 2 files")
+            && told.contains("git merges the two with no conflict as the tree")
+            && told.contains(&format!("({LINKS} {own}, by its own lines alone)"))
+            && told.contains("so a gate and a second step that passed stand;")
+            && told.contains("and rumdl and `nix/tree.sh` on that tree")
+            && !told.contains("remade"),
+        "a head whose note main laid a row in, a line from its own, wasn't left its road, \
+         the note's id its own lines' alone, {own}: {told}"
+    );
+}
+
+#[test]
+fn a_note_main_took_a_line_out_of_or_laid_a_row_in_at_the_heads_own_place_remakes_the_head() {
+    let cut = noted("which-note-taken", LINKS, &[]);
+    // Two rows below the head's own, reworded: no conflict, and a
+    // line of main's taken out.
+    let reworded = main_noting(&cut, LINKS, "- `g.rs`: g", "- `g.rs`: g, said main");
+    let same_place = main_noting(&cut, LINKS, "- `e.rs`", "- `dd.rs`: dd\n- `e.rs`");
+    let [reworded, same_place] = [reworded, same_place].map(|main| road(&cut, &main));
+    fs::remove_dir_all(&cut.repo).unwrap();
+    assert!(
+        reworded.contains("git merges the two as the tree")
+            && reworded
+                .ends_with("a file's id moved, so the head is remade on main and gated again")
+            && !reworded.contains("alone"),
+        "a note main reworded a row of, beside the head's own, kept its id: {reworded}"
+    );
+    assert!(
+        same_place.contains("git merges the two only with a conflict")
+            && same_place.ends_with("the head is remade on main and gated again"),
+        "a note main laid a row in at the head's own place wasn't a conflict: {same_place}"
+    );
+}
+
+#[test]
+fn a_note_rust_takes_in_and_a_readme_outside_src_and_tests_are_read_with_lines_around() {
+    let taken = noted(
+        "which-note-rust",
+        LINKS,
+        &[(
+            "mycelium/src/said.rs",
+            "const SAID: &str =\n    include_str!(\n        \"link/tests/README.md\"\n    );\n",
+        )],
+    );
+    let scripts = "mycelium/scripts/README.md";
+    let outside = noted("which-note-outside", scripts, &[]);
+    let [taken, outside] = [(&taken, LINKS), (&outside, scripts)].map(|(cut, note)| {
+        let main = main_noting(cut, note, "- `g.rs`", "- `f.rs`: f\n- `g.rs`");
+        let told = road(cut, &main);
+        fs::remove_dir_all(&cut.repo).unwrap();
+        told
+    });
+    assert!(
+        taken.ends_with("a file's id moved, so the head is remade on main and gated again")
+            && !taken.contains("alone"),
+        "a note that Rust takes in for the compiler, over three lines, kept its id by its \
+         own lines: {taken}"
+    );
+    assert!(
+        outside.ends_with("a file's id moved, so the head is remade on main and gated again")
+            && !outside.contains("alone"),
+        "the scripts' README, which is no folder's note, kept its id by its own lines: \
+         {outside}"
     );
 }
