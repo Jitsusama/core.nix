@@ -6,7 +6,9 @@
 # still within its day, a file that says more than its row, one that says
 # fewer, one that says none, a path that is absent, one that is a folder,
 # a row's day the calendar doesn't hold, a row of fewer fields, and a day
-# to judge by that is no day.
+# to judge by that is no day. Given a pattern that reads a word past
+# inside a longer name, it counts only the lines that say the word
+# outside it.
 # usage: stands-alone-dated-test.sh <script>
 set -euo pipefail
 
@@ -16,12 +18,15 @@ mkdir -p "${work}/tree/deep"
 printf 'a plum here\nno fruit\n' >"${work}/tree/one.txt"
 printf 'Plum and PLUM\nplum\n' >"${work}/tree/deep/two.txt"
 printf 'no fruit at all\n' >"${work}/tree/bare.txt"
+printf 'a sour-plum here\na Sour-Plum, then a plum\n' >"${work}/tree/sense.txt"
+# What the script is asked to find: the word, until a case asks otherwise.
+asked=(plum)
 
 # ruled <status wanted> <the day judged by> <what the rows are> <words it says>
 # over the rows in ${work}/rows; a pass says nothing, and no words are asked.
 ruled() {
   local status=0
-  bash "${script}" "${work}/tree" "${work}/rows" "$2" plum >"${work}/said" 2>&1 || status=$?
+  bash "${script}" "${work}/tree" "${work}/rows" "$2" "${asked[@]}" >"${work}/said" 2>&1 || status=$?
   if [[ ${status} != "$1" ]]; then
     echo "stands-alone-dated.sh answered ${status} for $3, where $1 was wanted, saying:"
     cat "${work}/said"
@@ -63,3 +68,9 @@ printf '2026-12-13\t1\tone.txt\n' >"${work}/rows"
 ruled 1 2026-12-12 "a row of fewer fields" "a row isn't a day"
 printf '%s' "${fits}" >"${work}/rows"
 ruled 1 12-12-2026 "a day to judge by that is no day" "no day of the calendar to judge"
+printf '2026-12-13\t2\tstep two\tsense.txt\n' >"${work}/rows"
+ruled 0 2026-12-12 "a longer name counted as the word, by the word alone" ""
+asked=('(?<!\Qsour-\E)\Qplum\E')
+ruled 1 2026-12-12 "a word read past inside a longer name" "on 1 lines now: lower its row"
+printf '2026-12-13\t1\tstep two\tsense.txt\n' >"${work}/rows"
+ruled 0 2026-12-12 "a word beside the longer name that holds it" ""

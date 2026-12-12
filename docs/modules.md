@@ -8,7 +8,10 @@ A module belongs here when any machine built on core.nix could use it.
 Anything only some machines want, such as one person's apps or an employer's
 tools, belongs in the machine repository those machines live in. The
 `stands-alone` check holds core.nix to that: `nix flake check` fails when any
-file here names a machine, a machine repository or an employer.
+file here names a machine, a machine repository or an employer. A word on its
+list that stands inside a longer name of something else, as pi's own package
+name holds one, is read past there and nowhere else: `otherSenses` in
+`tests/repository/stands-alone.nix` lists each such name with why.
 
 ## Adding a Module
 
