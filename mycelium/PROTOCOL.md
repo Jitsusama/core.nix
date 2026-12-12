@@ -20142,7 +20142,8 @@ stands: one that fails to read holds as a worker's does, the refusal
 then opening `HERE can't read what it declares at FILE: WHY; it may be
 that it is a worker`, where `WHY` is as the read that failed says it,
 `it isn't a plain file` of a folder, a pipe or a device standing there,
-which is never waited on, or
+which is never waited on, `it holds more than 16777216 bytes` of a
+file longer than that, of which a byte past it is read at most, or
 `it stands, and a read of it gave no declaration` of a file that read
 and gave none; so a lasting machine whose declaration stands and
 fails to read, as one in a shape its build doesn't read does, refuses a
@@ -21061,7 +21062,9 @@ and that is for whoever keeps <machine> to bring about. No ask runs
 an act there until then:` then the telling, where the declaration
 isn't sealed or can't be read, `<why>` then `it can't be read: it
 isn't a plain file` of a folder, a pipe or a device standing there,
-which is never waited on; as `<machine>'s act <name> runs <program>, which is no
+which is never waited on, or `it can't be read: it holds more than
+16777216 bytes` of a file longer than that; as
+`<machine>'s act <name> runs <program>, which is no
 whole path, so it isn't run. What mends it is its declaration naming
 that program by its whole path, in <machine>'s configuration, which
 is for whoever keeps <machine> to bring about. No ask runs <name>
@@ -21615,7 +21618,8 @@ be why; `refused` so said of a key alone is of a file that lends
 what its last sayings hold; and `answering`
 otherwise. The lend file, its cuts, the day's tally and spend-watch's
 word are each read only as a plain file, opened without waiting, so
-a pipe or a device at one's name never holds the lender. A key that
+a pipe or a device at one's name never holds the lender, and of 16
+MiB at most: a longer file is refused as what is no plain file is. A key that
 can't be had is 502. An interim head the upstream sends, 1xx but 101,
 is passed over for the one after it, and a 204 or 304 has no body.
 An upstream that answers 421, its connection misdirected, is asked
@@ -26748,8 +26752,11 @@ taken only where no account but root could change it, walked link by
 link as `--declared` is, or within the Nix store. A table unnamed,
 refused or naming anything but those seven sources, `changes` and a
 source a table of senses says among them, leaves every source
-silent. The node reads it once, as it starts, so a changed table takes
-its restart.
+silent. The node reads it as it starts, so a changed table takes its
+restart. It is read as a plain file alone, of 16 MiB at most: a
+folder, a pipe or a device in its place is refused as `it isn't a
+plain file`, a pipe never waited on, and a longer file as `it holds
+more than 16777216 bytes`.
 
 The table may also name the person's desks, `"desks": [{"quest": ID,
 "reason": "review-asked", "by": [AUTHOR, ...], "in": ["OWNER/NAME",
@@ -27790,7 +27797,9 @@ and so shuts every unit, those of `changes` among them, as any other
 fault of the table does; the node says why once, as it starts. The
 table is read once and taken whole or not at all, so no earlier table
 stands in its place. The bounds are on what is kept of it: the file is
-read whole before it is judged, as it was before it said a source.
+read whole before it is judged, as it was before it said a source,
+where it is a plain file of 16 MiB at most, and is refused as the
+table of what speaks is where it is none or is longer.
 
 `sources` opens nothing: a unit of a said source is shut until `open`,
 `fenced` or `unfenced` names it or one above it.
