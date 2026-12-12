@@ -159,6 +159,9 @@ every disk each time. A look reads the one figure from it.
 
 - Neither guard serves the account, on purpose: root answers no page, and
   a guard busy clearing holds up none. Keep it so.
+- The daemon links the guard as a crate, with a lock of its own: update
+  `Cargo.lock` here whenever the guard's moves. A check fails while a
+  crate both name is at another version in one than in the other.
 - What the account says belongs to the guard: change a field there, with
   the command's schema. A field added there is named in the guard's
   list of them and in `told.rs` too, told or left out, or it's in no

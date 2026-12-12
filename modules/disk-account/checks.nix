@@ -35,6 +35,33 @@ onLinux {
   disk-account-passes-clippy = passesClippy "disk-account-passes-clippy" (
     pkgs.callPackage ./package.nix { }
   );
+  # The daemon links the guard as a crate and resolves the guard's
+  # dependencies in a lock of its own. An update in one folder and not
+  # the other would build the guard's source here against other
+  # versions than the guard's own suite ran with, and `serde_json` is
+  # among them, which shapes every number the account answers. So each
+  # registry crate both locks name is held to the same versions, by
+  # their checksums.
+  disk-account-resolves-the-guards-crates-as-the-guard-does =
+    let
+      # Each registry crate a lock names, with every version it's held
+      # at: a path crate has no checksum.
+      registry = lock: lib.filter (crate: crate ? checksum) (lib.importTOML lock).package;
+      resolved =
+        lock:
+        lib.mapAttrs (_: map (crate: "${crate.version} ${crate.checksum}")) (
+          lib.groupBy (crate: crate.name) (registry lock)
+        );
+      ours = resolved ./Cargo.lock;
+      guards = resolved ../disk-guard/Cargo.lock;
+      apart = lib.attrNames (
+        lib.filterAttrs (name: versions: guards ? ${name} && guards.${name} != versions) ours
+      );
+    in
+    holds "disk-account-resolves-the-guards-crates-as-the-guard-does" (
+      "The disk-account daemon's lock and the disk guard's resolve "
+      + "${lib.concatStringsSep ", " apart} at other versions: update both locks together."
+    ) (apart == [ ]);
   # The daemon is started by nothing but an ask at its socket, which is
   # held from login, kept to the account, gone once its unit stops and
   # named to the program, and a switch restarts it as the new one. This
