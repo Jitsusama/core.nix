@@ -20,7 +20,8 @@ const TENTHS: f64 = 10.0;
 /// cores: the count is the machine's own word, and one that says more is
 /// said no finer. It bounds how fine a machine's word makes its share,
 /// not how often a machine is told again: a share in steps this fine
-/// moves at most readings of a machine at work, as its other figures do.
+/// moves at nearly every reading of a machine at work, as its other
+/// figures do.
 const STEPS_AT_MOST: f64 = 1024.0;
 
 /// The longest name mycelium-link takes for a machine.
