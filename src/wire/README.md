@@ -2,6 +2,8 @@
 
 What `../wire.rs` keeps apart from itself for its length:
 
+- `acts.rs`: a named act as it is asked at the socket, and the act a
+  run is between nodes.
 - `none_joined.rs`: what a start says of the terminals that ever
   joined the session it brings in, and how that word is read.
 - `unattended.rs`: what a start says of who attends the session it
