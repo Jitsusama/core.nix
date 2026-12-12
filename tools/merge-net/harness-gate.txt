@@ -1,0 +1,23 @@
+# The checks the net owes the harness's own gate (src/watch/folded.rs).
+#
+# Once the agent harness is brought into this repository under harness/,
+# a head that moves a path there lands by the harness's gate, run from
+# this tree. The net can't read that gate's pass, which the room that
+# ran it keeps and no commit on origin says. So where a merge since the
+# last main it called good moved a path under harness/, the net calls
+# the new main good only once it holds itself, at that main, a pass of
+# each check named here. One the main doesn't have, or can't evaluate, is
+# refused by its name; none goes on behind the round, and no quarantine
+# entry excuses one.
+#
+# The net reads this list from the last main it called good, so a change
+# can't thin the list that judges it: a change to this file alone is
+# judged by the list as it stood, and judges the mains after it. Until
+# the harness is here, no path under harness/ exists and nothing is owed.
+#
+# A line is a check's name, of letters, digits, dashes, dots and
+# underscores. None is named yet: the harness's gate runs its own
+# programs from its folder, and no check of this repository builds from
+# that folder alone. A list naming nothing owes nothing, which the net
+# says at each main that moved the folder, and the tree that brings the
+# harness in names here whatever check it adds over the folder.

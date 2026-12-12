@@ -61,6 +61,16 @@ let
     naming
     { users.users.other.home = "/Users/other"; }
   ];
+  # A machine whose account is named with a dot, as a Mac's often is,
+  # and names one act.
+  dotted = {
+    jitsusama.mycelium.account = "some.one";
+    jitsusama.mycelium.acts.wakes-a-disk = act;
+  };
+  dottedMac = bareDarwin [
+    self.darwinModules.workstation
+    dotted
+  ];
   # What a machine's declaration says of its acts, read as mycelium reads
   # it: the text names programs of the store, which fromJSON refuses
   # unless it forgets it was built from them, and the words are the same.
@@ -109,14 +119,15 @@ onLinux {
   # what it names, a switch starts none again, the other account's node
   # is told of none, and an act with no account, an account sudoers
   # would read as more, a name mycelium wouldn't take or a command
-  # outside the store is refused in this module's words.
+  # outside the store is refused in this module's words, while an
+  # account named with a dot is refused nothing.
   mycelium-starts-only-the-acts-a-machine-names =
     let
       inherit (linux.config.systemd) services;
       rules = linux.config.security.polkit.extraConfig;
     in
     holds "mycelium-starts-only-the-acts-a-machine-names"
-      "A NixOS machine naming two acts doesn't run each as its own unit, once, by one program holding the command's words as they were named, hands its node other words than a start of that unit, by the systemctl its system links, that waits and never asks, leaves an act with no end or to a switch to start again, tells another account's node of them, takes an act named wrongly, or its polkit rule names another account or other units than those two."
+      "A NixOS machine naming two acts doesn't run each as its own unit, once, by one program holding the command's words as they were named, hands its node other words than a start of that unit, by the systemctl its system links, that waits and never asks, leaves an act with no end or to a switch to start again, tells another account's node of them, takes an act named wrongly, refuses an account named with a dot, or its polkit rule names another account or other units than those two."
       (
         lib.all (
           name:
@@ -150,6 +161,7 @@ onLinux {
           jitsusama.mycelium.account = "someone, other";
           jitsusama.mycelium.acts.wakes-a-disk = act;
         } "as sudoers takes one"
+        && refused dotted == [ ]
         && refusedOnly {
           jitsusama.mycelium.account = "someone";
           jitsusama.mycelium.acts.Wakes_a_disk = act;
@@ -180,13 +192,14 @@ onLinux {
   # command with no environment and nothing to read; and sudoers gives
   # the machine's account alone that program with no argument, in one
   # line for each act and no line more that names one. The other
-  # account's node is told of none.
+  # account's node is told of none, and an account named with a dot,
+  # as a Mac's often is, is refused nothing and stands in its line whole.
   mycelium-sudoes-only-the-acts-a-mac-names =
     let
       sudoers = mac.config.security.sudo.extraConfig;
     in
     holds "mycelium-sudoes-only-the-acts-a-mac-names"
-      "A Mac naming two acts hands its node other words than one program its system links, running sudo, never asking, on the act's own program, which drops what sudo kept of its caller, tells another account's node of them, or its sudoers lines give more than the account each act's program with no argument."
+      "A Mac naming two acts hands its node other words than one program its system links, running sudo, never asking, on the act's own program, which drops what sudo kept of its caller, tells another account's node of them, its sudoers lines give more than the account each act's program with no argument, or an account named with a dot is refused or stands in its line as another."
       (
         lib.all (
           name:
@@ -213,5 +226,15 @@ onLinux {
         &&
           lib.filter (lib.hasInfix "mycelium-act-") (lib.splitString "\n" sudoers)
           == map (name: "someone ALL=(root) NOPASSWD: ${(acts mac).${name}.program} \"\"") names
+        # An account named with a dot is refused nothing of this module's
+        # and stands in its line as it is named.
+        &&
+          lib.filter (
+            refusal: !refusal.assertion && lib.hasInfix "jitsusama.mycelium.acts" refusal.message
+          ) dottedMac.config.assertions == [ ]
+        &&
+          lib.filter (lib.hasInfix "mycelium-act-") (
+            lib.splitString "\n" dottedMac.config.security.sudo.extraConfig
+          ) == [ "some.one ALL=(root) NOPASSWD: ${(acts dottedMac).wakes-a-disk.program} \"\"" ]
       );
 }
