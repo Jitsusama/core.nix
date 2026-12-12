@@ -39,3 +39,41 @@ fn the_look_again_of_those_told_says_told_and_the_look_before_does_not() {
         "the look again of those told says so: {again}"
     );
 }
+
+// The hands a command asks its node by are to write a look's words
+// as it was made, or the word never reaches the node. The look is
+// read from the wire's words, and what the hands put to the node is
+// read as they write it.
+#[test]
+fn the_hands_that_ask_a_node_pass_on_that_a_look_is_of_those_told() {
+    use std::sync::Mutex;
+
+    use crate::carry::through::Through;
+    use crate::share::exchange::Places;
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let places = Places {
+        quests: dir.path().join("quests"),
+        scratch: dir.path().join("scratch"),
+        home: dir.path().join("home"),
+        state: dir.path().join("state"),
+    };
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let heard = Arc::clone(&asked);
+    let within = Duration::from_secs(1);
+    let mut hands = Through::new(dir.path().join("work.sock"), places, QUEST, within).asking(
+        Box::new(move |request| {
+            let written = serde_json::to_value(request).expect("a request is written");
+            heard.lock().expect("unpoisoned").push(written);
+            Err("refused".to_owned())
+        }),
+    );
+    let told = json!({"starts": [], "ordered": true, "told": true});
+    let look: Taking = serde_json::from_value(told.clone()).expect("a look is read");
+    let _ = hands.takes(&look);
+    assert_eq!(
+        *asked.lock().expect("unpoisoned"),
+        [json!({"Takes": told})],
+        "the node is asked the look as it was made"
+    );
+}
