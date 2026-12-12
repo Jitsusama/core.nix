@@ -4,7 +4,7 @@
 # the humus is kept (gather.py says when, and reads every line this prints
 # as a stranger's). It is sent as `sh -c`'s script over the node's run,
 # so it lives nowhere on the machine it runs on, and asks only what any
-# login has: ls, stat, head, tail, grep, base64, zstd, date and flock. Only
+# login has: ls, mkdir, stat, head, tail, grep, base64, zstd, date and flock. Only
 # `lay` writes, and only the one day's file it names in the machine's own
 # humus, which it reaches through no link. A run
 # carries only so many bytes, so it goes without its comments and blank
@@ -100,7 +100,10 @@ bytes() {
 # it is `laid` only once it is written. No word of it names a place past
 # the machine's own folder there, or a file that is no day's, or reads as a
 # flag, and a link where the humus, the folder or the day should be is
-# refused, since it could lead the line anywhere this login writes.
+# refused before anything is made past it, since it could lead the line
+# anywhere this login writes; it is the name itself that is tested, and
+# no folder above the humus. Each refusal says why as it ends, since a
+# line is laid once and those words are all that is ever said of it.
 lay() {
   packs
   if ! command -v flock > /dev/null; then
@@ -124,18 +127,31 @@ lay() {
   humus="${XDG_STATE_HOME:-$HOME/.local/state}/humus"
   folder="$humus/$1"
   day="$folder/$2"
+  if [ -L "$humus" ]; then
+    echo 'its humus is a link' >&2
+    exit 1
+  fi
   mkdir -p "$folder" || exit 1
-  if [ -L "$humus" ] || [ -L "$folder" ]; then
+  if [ -L "$folder" ]; then
+    echo 'its folder of the humus is a link' >&2
     exit 1
   fi
   (
-    flock -w 60 9 || exit 1
+    if ! flock -w 60 9; then
+      echo 'its humus stayed locked a minute' >&2
+      exit 1
+    fi
     if grep -hsF -- "/$3\"" "$folder"/*.jsonl | grep -qE -- "\"log_bytes\": $4[,}]"; then
       echo held
     else
-      line=$(printf '%s' "$5" | base64 -d | zstd -d -q -c) || exit 1
-      [ -n "$line" ] || exit 1
-      [ ! -L "$day" ] || exit 1
+      if ! line=$(printf '%s' "$5" | base64 -d | zstd -d -q -c) || [ -z "$line" ]; then
+        echo 'the line came unpacked to nothing' >&2
+        exit 1
+      fi
+      if [ -L "$day" ]; then
+        echo 'its file for that day is a link' >&2
+        exit 1
+      fi
       if [ -s "$day" ]; then
         last=$(tail -c 1 "$day") || exit 1
         if [ -n "$last" ]; then

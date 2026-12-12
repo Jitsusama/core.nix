@@ -4,6 +4,6 @@
   under a bound and a ceiling on its memory that ends a necromass overrunning it and never
   the gatherer, restarted more slowly each time, unfailed by a stop it was asked for and in
   no fence of its own, and gives whatever lets one of those machines go each such realm's
-  gatherer as a program; one whose node makes none, in a realm or in none, runs no gatherer
+  gatherer as a program that names this account's humus, what it keeps and its logs; one whose node makes none, in a realm or in none, runs no gatherer
   and gives none
 ''
