@@ -120,6 +120,11 @@ fn had() -> Duration {
     // SAFETY: time is a valid timespec, which the call fills.
     let read = unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &raw mut time) };
     assert_eq!(read, 0, "a thread's own processor time is always told");
+    told(&time)
+}
+
+/// The processor time `time` tells of, as the clock fills one.
+fn told(time: &libc::timespec) -> Duration {
     let seconds = u64::try_from(time.tv_sec).unwrap_or(0);
     let nanoseconds = u32::try_from(time.tv_nsec).unwrap_or(0);
     Duration::new(seconds, nanoseconds)

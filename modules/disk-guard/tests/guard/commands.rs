@@ -201,12 +201,14 @@ fn a_stopped_command_that_wont_end_is_killed_after_its_grace() {
     // Asked once it ignores the ask: asked a tenth of a second after
     // its start, a shell a loaded builder had not yet run died of the
     // ask, and the case passed with no kill. It outlasts the job's
-    // hour, so only the kill brings the guard back as stopped, and it
-    // is gone an hour after that where a run was ended with it left:
-    // in a group of its own and deaf to the ask, one that looped for
-    // ever stayed until someone killed it by hand.
-    let script = format!("trap '' TERM; : > {}; exec sleep 7200", trapped.display());
-    let mut job = job(&["sh", "-c", &script]);
+    // hour, so only the grace's end brings the guard back as stopped,
+    // and it is gone an hour after that where a run was ended with it
+    // left: in a group of its own and deaf to the ask, one that
+    // looped for ever stayed until someone killed it by hand. It says
+    // its number, whole as the name appears, and becomes the sleep,
+    // so the number is the sleep's as well.
+    let script = "trap '' TERM; echo $$ > \"$1.new\"; mv \"$1.new\" \"$1\"; exec sleep 7200";
+    let mut job = job(&["sh", "-c", script, "sh", trapped.to_str().unwrap()]);
     job.timeout = Duration::from_hours(1);
     let grace = Duration::from_millis(300);
     let started = started(job, grace);
@@ -222,8 +224,20 @@ fn a_stopped_command_that_wont_end_is_killed_after_its_grace() {
         "the shell ended before it ignored the ask"
     );
     assert!(matches!(ran, Ran::Stopped), "{ran:?}");
-    // No less on any builder: the guard counts the grace from its
+    // Killed, and waited for before the guard is back: a guard that
+    // said stopped at its grace's end and killed nothing passed, and
+    // left the shell its two hours.
+    let shell = std::fs::read_to_string(&trapped).unwrap();
+    let shell = shell.trim();
+    assert!(
+        !shell.is_empty() && !std::path::Path::new("/proc").join(shell).exists(),
+        "the shell that ignored the ask, {shell:?}, is there still: nothing killed it"
+    );
+    // No less on any builder, the guard counting the grace from its
     // ask, which it sends after it saw this one, timed before it.
+    // That makes the bound sound and is not held by it: counted from
+    // before the ask was seen, the grace is short by a window two
+    // system calls wide, which no case opens.
     assert!(took >= grace, "killed {took:?} on, before its grace");
 }
 

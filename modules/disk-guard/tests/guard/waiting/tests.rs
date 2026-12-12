@@ -3,7 +3,7 @@
 
 use super::{
     FIRST, HUNG, LONGEST, SAID, SOONER, SUITE, SetOnLeaving, Waited, Working, beside, heard,
-    heard_through, hung, kept, read, still, until,
+    heard_through, hung, kept, read, still, told, until,
 };
 use std::io::Write;
 use std::panic::Location;
@@ -123,7 +123,7 @@ fn a_wait_is_taken_as_hung_a_tenth_as_soon_once_another_of_its_run_was() {
         "one under way as the first was taken, at a tenth from its next look"
     );
     // Begun now, with as much given already as hung the first.
-    let (later, last) = (
+    let (mut later, last) = (
         Waited::judged_by(FIRST, &OWN),
         Waited::judged_by(FIRST, &OWN),
     );
@@ -132,6 +132,16 @@ fn a_wait_is_taken_as_hung_a_tenth_as_soon_once_another_of_its_run_was() {
         later.goes_on(unmet),
         short(sooner, FIRST),
         "short of a tenth"
+    );
+    // Its word names the patience it is held to now: naming the two
+    // minutes, the log of a red run said each wait left had ten
+    // times as long as it did.
+    later.says_from = Duration::ZERO;
+    let word = later.word(short(sooner, FIRST), unmet, Location::caller());
+    let word = word.expect("a word at the first look of a wait that says from its start");
+    assert!(
+        word.ends_with("of the 12 s it is taken as hung at"),
+        "a wait taken as hung a tenth as soon says another patience: {word}"
     );
     says(HUNG + sooner);
     let failed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -156,14 +166,21 @@ fn a_wait_is_taken_as_hung_a_tenth_as_soon_once_another_of_its_run_was() {
     );
 }
 
-// A real wait took its word of what was given through two changes of
-// unit, and no case held either: read a thousand times too slow no
+// A real wait took its word of what was given through three changes
+// of unit, and no case held any: read a thousand times too slow no
 // wait was ever hung, and a thousand times too fast a healthy wait
-// on a loaded builder was.
+// on a loaded builder was. The changes are held here, each alone:
+// that the working thread keeps what its clock told, only the case
+// below over a real thread shows, and from one side.
 #[test]
 fn what_a_working_thread_was_given_is_read_as_it_was_kept() {
     let given = Duration::new(3, 250_000_007);
     assert_eq!(read(kept(given)), given, "to the nanosecond");
+    let clock = libc::timespec {
+        tv_sec: 3,
+        tv_nsec: 250_000_007,
+    };
+    assert_eq!(told(&clock), given, "what a thread's clock told, whole");
     let waited = Waited::begun();
     assert!(
         std::ptr::eq(waited.working, &raw const SUITE),
@@ -361,14 +378,7 @@ fn a_side_that_fails_tells_the_one_beside_it_that_it_left() {
     for waiter_fails in [true, false] {
         let told = AtomicBool::new(false);
         let fails = |_: &AtomicBool| panic!("a side that failed");
-        let case = std::thread::current().name().map(str::to_owned);
         let hears = |left: &AtomicBool| {
-            // On the waiter's thread too, which a wait's word names.
-            assert_eq!(
-                std::thread::current().name().map(str::to_owned),
-                case,
-                "a side bears another name than its case's, the waiter failing ({waiter_fails})"
-            );
             until("the side beside it to have left", || {
                 left.load(Ordering::Relaxed)
             });
@@ -387,6 +397,28 @@ fn a_side_that_fails_tells_the_one_beside_it_that_it_left() {
             "the other side wasn't told, the waiter the one that failed ({waiter_fails})"
         );
     }
+}
+
+// A wait's word names its case by its thread's name, and a waiter
+// beside its case waits on a thread of its own: unnamed, its word
+// said nothing of which case it waited for.
+#[test]
+fn a_waiter_beside_its_case_bears_the_cases_name() {
+    let name = || std::thread::current().name().map(str::to_owned);
+    let (says, said) = std::sync::mpsc::channel();
+    beside(
+        move |_| {
+            // The case holds the other end until this side is done.
+            says.send(name()).unwrap();
+        },
+        |_| (),
+    );
+    let waiter = said.recv().expect("the waiter's side never ran");
+    assert!(
+        waiter.is_some() && waiter == name(),
+        "a waiter beside its case is named {waiter:?}, the case {:?}",
+        name()
+    );
 }
 
 #[test]
