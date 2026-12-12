@@ -63209,7 +63209,10 @@ exec sleep 30 >/dev/null 2>&1
                 enters::CANT_BEGIN_IN,
                 closed.display()
             )) && why.contains(&format!("can't enter {};", resolved.display()))
-                && why.ends_with("ask for `--folder /` or a folder that account owns"),
+                && why.ends_with(
+                    "ask again naming a folder that account can enter: --folder /tmp names one \
+                     on every machine"
+                ),
             "naming the folder, the account and what stops it: {why}"
         );
         assert!(
@@ -63263,7 +63266,10 @@ exec sleep 30 >/dev/null 2>&1
                 enters::CANT_BEGIN_IN,
                 closed.display()
             )) && why.contains(&format!("can't enter {};", closed.display()))
-                && why.ends_with("ask for `--folder /` or a folder that account can enter too"),
+                && why.ends_with(
+                    "ask again naming a folder that account can enter too: --folder /tmp names \
+                     one on every machine"
+                ),
             "naming the folder, the account and what stops it: {why}"
         );
         assert!(
@@ -70752,7 +70758,8 @@ esac
             (
                 said(format!(
                     "wren{}{}, since its launcher runs it as account 1001, which can't enter \
-                     /home/kestrel; ask for `--folder /` or a folder that account owns",
+                     /home/kestrel; ask again naming a folder that account can enter: --folder \
+                     /tmp names one on every machine",
                     enters::CANT_BEGIN_IN,
                     folder.display()
                 )),

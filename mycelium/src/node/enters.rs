@@ -409,8 +409,8 @@ mod tests {
         assert_eq!(
             said,
             "skiff can't begin this in /home/kestrel/src, since its launcher runs it as account \
-             1001 (worker), which can't enter /home/kestrel; ask for `--folder /` or a folder \
-             that account owns"
+             1001 (worker), which can't enter /home/kestrel; ask again naming a folder that \
+             account can enter: --folder /tmp names one on every machine"
         );
     }
 }
