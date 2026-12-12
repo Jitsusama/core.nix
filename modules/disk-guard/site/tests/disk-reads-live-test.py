@@ -204,15 +204,30 @@ MOVED_IN_THE_ADDRESS = (
 # Where what lies under the standing line's words stands on the page, to a tenth of a
 # pixel: the line of stamps and the hold. A sentence that takes more lines than the one
 # before it must move neither. Read once the page's faces are in, as STANDS is, so two
-# readings held equal don't straddle a face's swap. After them, how far the glyph's top
-# stands from the top of the words beside it: it marks their first line, however many
-# they are kept room for.
+# readings held equal don't straddle a face's swap. After them, how far the glyph's middle
+# stands under the middle of the words' first line, read from the words themselves and
+# not their box, which keeps room for lines they may not take; and how many lines the
+# words take.
 UNDER_THE_STANDING = """async () => {
   await document.fonts.ready;
   const top = (part) => document.querySelector(part).getBoundingClientRect().top + scrollY;
   const tenths = (edge) => Math.round(edge * 10) / 10;
-  return [tenths(top("#stamps")), tenths(top("#hull")), tenths(top(".glyph") - top("#standing"))];
+  const words = document.createRange();
+  words.selectNodeContents(document.querySelector("#standing"));
+  const lines = [...words.getClientRects()];
+  const middle = (box) => (box.top + box.bottom) / 2;
+  const glyph = document.querySelector(".glyph").getBoundingClientRect();
+  return [
+    tenths(top("#stamps")),
+    tenths(top("#hull")),
+    tenths(middle(glyph) - middle(lines[0])),
+    new Set(lines.map((line) => Math.round(line.top))).size,
+  ];
 }"""
+# How far, in pixels, the glyph's middle may stand from the middle of its words' first
+# line and still mark it: the glyph and a line of words differ in height by about two.
+# Centred on a box kept for two lines it stands half a line off, eight and more.
+MARKS_THE_LINE = 2
 # What the page counts of its own layout shift from when this runs, in a tab whose
 # clock a test moves, where the skill's own probe would wait on that clock.
 SHIFT_WATCHED = """() => {
@@ -302,8 +317,11 @@ PRESSED_AT = """(nth) => {
 # its elements, and its five sheets, seven modules and the theme's parts.css,
 # for the log's and the stores' counts, thirteen of its files.
 BUDGET = Budget(files=30, kilobytes=476, elements=1113)
-# A window narrower than the suite's phone, inside the sheet's narrowest rule (22.5rem).
-NARROWEST = (344, 844)
+# A window narrower than the suite's phone, inside the sheet's narrowest rule (22.5rem)
+# by 40 px: the kit's stale sentence takes three lines to 348 px at every time tried.
+NARROWEST = (320, 844)
+# How many lines the sheet's wider rule, the phone's, keeps the standing line's words.
+A_PHONE_KEEPS = 2
 
 
 def the_day() -> Record:
@@ -692,8 +710,9 @@ def test_a_server_back_while_the_daemon_is_away_says_why_over_the_account_withou
     try:
         opened.first(drawn)
         page = opened.page
-        under = page.evaluate(UNDER_THE_STANDING)
-        assert abs(under[2]) < 1, f"the glyph stands {under[2]} px off its words' first line"
+        *under, _ = page.evaluate(UNDER_THE_STANDING)
+        off = f"the glyph's middle stands {under[2]} px from its words' first line's"
+        assert abs(under[2]) < MARKS_THE_LINE, off
         # The sites' server restarts while the daemon is gone, as a switch may leave them:
         # the page keeps its account, and the server, never having reached the daemon,
         # says why with the socket's whole path first.
@@ -703,13 +722,13 @@ def test_a_server_back_while_the_daemon_is_away_says_why_over_the_account_withou
         # doesn't at a phone's width. The head keeps their room, so nothing under moves:
         # held by where things stand, which no timing decides, where the probe below
         # counts moves a second apart and passed or failed by how the frames fell.
-        stale = page.evaluate(UNDER_THE_STANDING)
+        *stale, _ = page.evaluate(UNDER_THE_STANDING)
         moved = f"what lies under the standing line stood at {under} live and stands at"
         assert stale == under, f"going stale moved it: {moved} {stale}"
         accounting_daemon.leave()
         with serving_again(tmp_path, root):
             the_page_stands(page, "broken", BACK_MS)
-            broken = page.evaluate(UNDER_THE_STANDING)
+            *broken, _ = page.evaluate(UNDER_THE_STANDING)
             assert broken == under, f"coming back broken moved it: {moved} {broken}"
             the_page_says(page, SAID, "the page lost its disk as the server came back")
             expect(page.locator("#manifest > li"), "the page lost its rows").to_have_count(ROWS)
@@ -738,10 +757,17 @@ def test_the_narrowest_phone_keeps_the_stale_sentences_three_lines(
     try:
         opened.first(drawn)
         page = opened.page
-        under = page.evaluate(UNDER_THE_STANDING)
+        *under, _ = page.evaluate(UNDER_THE_STANDING)
+        off = f"the glyph's middle stands {under[2]} px from its words' first line's"
+        assert abs(under[2]) < MARKS_THE_LINE, off
         opened.loses(server)
         the_page_stands(page, "stale")
-        stale = page.evaluate(UNDER_THE_STANDING)
+        *stale, lines = page.evaluate(UNDER_THE_STANDING)
+        # The sentence carries the time it went stale, so its width is the clock's. Were it
+        # to fit the two lines the phone's rule keeps, this case would hold nothing of the
+        # narrowest rule and pass with it gone, so that is a failure of its own.
+        fits = f"the stale sentence took {lines} lines at {NARROWEST[0]} px, which the wider"
+        assert lines > A_PHONE_KEEPS, f"{fits} rule keeps: this case held nothing of the narrowest"
         moved = f"what lies under the standing line stood at {under} live and stands at"
         assert stale == under, f"going stale moved it at {NARROWEST[0]} px: {moved} {stale}"
     finally:
