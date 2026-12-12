@@ -355,7 +355,23 @@ feed speaks.
   keeps those sums in memory and rereads only the hours `hour_moves` says
   moved since its last pass. The machine drops them from its cache within
   30 seconds, so every pass used to read them back off the disk: about 60 MB a pass
-  on 2026-11-24, 1.3 to 3.6 MB a second. Finding the
+  on 2026-11-24, 1.3 to 3.6 MB a second. A name those sums and a pass's
+  pieces bear (a session, a model, a quest, a budget) is held once by
+  whichever keeps it and pointed at (`src/name.rs`), and a window's turns
+  are laid out once: with each row holding text of its own, and the turns
+  held twice while they were labelled, a test's process on a Mac stood at
+  372 MB after one pass over 263,634 hour rows and 618 MB after three on
+  2026-12-12, where it now stands at 210 MB and 248 MB.
+  `cargo run --release --example picture_memory` takes such figures again
+  (`examples/picture_memory.rs`): on that Mac that day, each read after
+  the first taking one hour again, it said 209 MB after one read, 204 MB
+  after two and 248 MB after each of the third to the eighth, the picture
+  still held. It says two figures a read, and those are the first of each
+  pair. They are a picture's memory on one Mac and less than a daemon's:
+  its history holds that many hour rows and no turns but the one a
+  session spends between reads, and no log is read and no detector runs. The
+  crate's checks compile it and none runs it, and why the third read adds
+  about 40 MB that later ones don't isn't known. Finding the
   logs is the other cost: on 2026-11-22 the reviewers' pattern read 36,295
   folders for 1,283 logs, 42 seconds a walk on a busy disk and about 4 MB
   a second all day, almost all of it councils finished weeks before. So a
@@ -382,7 +398,24 @@ feed speaks.
   memory, so the step it waited in and what it waited for are named. The
   megabytes count a page swapped in from the disk as well as a file's, and
   the swap-ins are the whole service's, the only place the kernel splits
-  them. The heartbeat
+  them. A start says the same of itself in the journal once its walk of
+  the logs has ended, whether or not they could be read, and before any
+  pass, in four steps: `turn`, its wait for the history's lock and any
+  time held for a newer daemon; `history`, the opening, with any wait on
+  a busy history and a move to a new shape; `setup`, the hub seeded from
+  the vocabulary and the collection and budgets last written, the
+  socket, the watch and the harness's read; and `walk`. A start stopped
+  in its first pass has then still said what its walk cost; one stopped
+  in the walk, or before it, says nothing. The first pass to work after
+  it is said however quick it was, with how long after the start began
+  it ended and, before its own steps, what lay between the start's walk
+  and it: the feeds laid out and started, the pace read from the history
+  and, where earlier passes failed, each of them and the wait after it.
+  Both lines' times are the daemon's own clock's, which stands still
+  while the machine sleeps, so a start slept through reads shorter in
+  them than between the journal's stamps. A daemon that keeps the history writes
+  no status and no heartbeat until that pass, so the two lines are the
+  one word of when a start was done and what it cost. The heartbeat
   alone is written every 30 seconds between passes, so the shell can tell
   a stopped daemon from a quiet one; not during one, so a pass longer
   than the shell's two minutes of silence shows the watch as stopped
@@ -419,6 +452,12 @@ the daemon, with a config whose state lies elsewhere.
 with its tests and checks: [`feeds/claude/`][3] speaks for a Claude plan,
 its five hours and its week, and the module gives it to a machine as
 `claudePlanFeed`.
+
+`examples/` holds the measures run by hand and by nothing else, each a
+Cargo example the tests' build and clippy compile: `picture_memory.rs`
+takes again what a picture of a long history holds in memory, as Pace
+says above. They are part of what the package builds from, so an edit
+to one starts the watcher again at the update that carries it.
 
 [1]: home.nix
 [2]: contract/README.md

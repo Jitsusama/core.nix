@@ -25,7 +25,10 @@ in order and says each step:
    `declared` doesn't say `takes_carries`, as `tern is a worker that
    doesn't declare it takes carries, so nothing is carried there (a
    worker is lent by a provider's link, reaches a guarded network, or
-   leaves within 30 days)`.
+   leaves within 30 days; where the machine that judged this read no
+   answer from its own node of the networks it guards, any network
+   tern says, probes for or was found to reach counts as guarded, and
+   the carry may be asked again once that machine's node answers)`.
    So is every carry to a machine a provider's link lent, a room for
    agents and a worker that takes carries included, whose `declared`
    doesn't say `starts_carried`, since a session carried to one
@@ -2088,8 +2091,16 @@ the minute a wait ends, an order is refused that the look let by:
 those
 ordered before it are told and carried without it, and the command
 fails as one told in part does. It then asks the look again, of
-those it told that the node doesn't carry on, and that look is asked
-the count as the first was. A client that orders with no look, or
+those it told that the node doesn't carry on, and says that look
+`told`: each of those was let as it was ordered, an agent's past the
+count, so the node asks that look no count, and a return noted since
+those orders refuses it for none of them. The node checks that word
+against nothing: a look starts, counts and books nothing, so an asker
+that says `told` of sessions it never told is asked no count by that
+look and is held by each order it then makes. A node built before
+the word passes over it, and asks an agent's look again the count as
+it asks the first. A client that orders
+with no look, or
 asks one not said `ordered`, is held by each order alone. The look
 proves no orchestration: any agent that
 asks one said `ordered` is told, of a session it names that is at
@@ -2629,6 +2640,14 @@ that ending tells the start's asker to tell its orchestrator, and
 the asker was the node. In its place the telling says that the
 node asks again by itself, after the person resumes agents' starts
 or from which minute, so nothing is asked of whoever reads it.
+Where whether the stop stands can't be told, the refusal ends in
+no such order and is told whole, the path and the fault with it;
+after it the telling says that the node asks again by itself at
+its first look after it can read that path and finds no stop
+there, that making the path one that machine's node can read
+mends it, and that no call of mycelium's does. Until 12 December
+2026 that refusal was told bare, and read as a session closed for
+good.
 Where the limits said no minute the node can keep, it says that
 the node asks no more. One the stop or the limits refuse again as
 it is asked is kept as owed again, until the stop is let go or

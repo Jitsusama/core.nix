@@ -42,11 +42,15 @@ grow no further:
   guards. It asks as it is made and again each time a node answers
   its asking, one that refuses it among them, so a node that comes
   back guarding another is read, and the machine it next hears is
-  judged by that. An ask that reads none
-  leaves the answer it held, and the end then asks once more at each
-  keep of its link, one ask at a time, until one reads an answer. It
-  says in its log when an ask reads none and when one after reads an
-  answer.
+  judged by that. An ask that reads none leaves the answer it held,
+  and the end then asks once more at each keep of its link, one ask
+  at a time, until one reads an answer. It says in its log when an
+  ask reads none and when one after reads an answer. Its folder
+  `guards_again/` holds what such an end does with a machine held
+  by its reach.
+- `have_living.rs`: the sessions a Have names as living, held to
+  its most. Which it names where their ids are long, which it leaves
+  and says so of, and that those left are told of first.
 - `here_mark.rs`: whether the person is at a machine, as it says with
   its machine. It is kept only of the machine that made this one, over
   a link a key proved, with when this end heard it. A word its node
@@ -103,6 +107,15 @@ grow no further:
   never by its value, and tells the other end what it could read
   beside it; all a node says of a session that is no words at all is
   said the same way and holds back no presence.
+- `refused_ids.rs`: what a line says of a word a worker said that
+  this machine refuses, or holds until its sender stands, where its
+  id is none the mesh writes: the id cut and said to be cut where
+  that leaves some of it out, and whole with its length where it
+  leaves none, each line read whole but for why a reading or a put
+  failed, amid or after one, and the milliseconds a wait took, to
+  those that say what became of it as its link ended, and a signer's
+  name at length cut too. An id a node writes under its own name, no longer
+  than a refusal quotes, is said whole and bare.
 - `stops_kept.rs`: a stop's record asked kept or dropped. An end hands
   it to its node only for the machine that made this one, over a key a
   hand pinned, and each way it ends is told by a word of its own.

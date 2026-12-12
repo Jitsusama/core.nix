@@ -2850,10 +2850,8 @@ mod tests {
         }
 
         async fn types(&mut self, text: &str) {
-            self.typing
-                .write_all(text.as_bytes())
-                .await
-                .expect("the terminal types");
+            let typed = self.typing.write_all(text.as_bytes()).await;
+            typed.expect("the terminal types");
         }
 
         /// Waits until the terminal has shown `wanted`, failing past the
@@ -2866,8 +2864,7 @@ mod tests {
                     if read == 0 {
                         return false;
                     }
-                    self.seen
-                        .push_str(&String::from_utf8_lossy(&buffer[..read]));
+                    self.seen += &String::from_utf8_lossy(&buffer[..read]);
                 }
                 true
             })
@@ -4112,13 +4109,16 @@ mod tests {
     }
 
     // A hold's first start is on the terminal as it was opened: a
-    // line typed to it is shown by the terminal as it is typed.
+    // line typed to it is shown by the terminal as it is typed, once
+    // the shell drew a prompt, which would else part the keys shown.
     #[cfg(target_os = "linux")]
     #[tokio::test]
     async fn keys_typed_to_a_holds_first_program_are_shown() {
         let root = tempfile::tempdir().expect("a temporary folder");
         let (dir, held, _holder) = holding_sh(root.path()).await;
         let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        window.types("PS1=\"drawn $((1 + 1))> \"\r").await;
+        window.sees("drawn 2> ").await;
         window.types("echo first $((5 + 6))\r").await;
         window.sees("first 11").await;
         assert!(

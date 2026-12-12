@@ -155,8 +155,17 @@ it("hangs a cell's name, what it says and when, then its rows, its facts and its
     "a row that leads somewhere is a link",
   );
   assert.ok(markup.includes('<p class="kid">'), "one that only says is no link");
-  assert.ok(markup.includes('<span class="says code" translate="no">~/src/harbour</span>'));
-  assert.ok(markup.includes('<p class="fact">waiting on you since 23:58 · $1.20 today</p>'));
+  assert.ok(
+    markup.includes('<span class="says code" translate="no"><bdi>~/src/harbour</bdi></span>'),
+    "a folder is set apart from the line's direction, so the sheet can cut it at its start",
+  );
+  assert.ok(
+    markup.includes(
+      '<p class="fact"><span>waiting on you since 23:58<span aria-hidden="true"> ·</span></span>' +
+        " <span>$1.20 today</span></p>",
+    ),
+    "each fact is a thing of its own, its dot with it, so a line breaks between two and in none",
+  );
   assert.ok(
     markup.includes('<a href="mycelium:cell/TERN02" data-way="o">the launcher <kbd>o</kbd></a>'),
     "a way out wears its key inside it",
@@ -250,10 +259,27 @@ it("opens a machine's row to its cells a level in, and a fold with nothing to op
     markup.includes('<div class="deep" role="group">'),
     "a row inside opens a level deeper",
   );
-  assert.ok(markup.includes('<p class="fact">ready</p>'));
+  assert.ok(markup.includes('<p class="fact"><span>ready</span></p>'));
   assert.ok(
     markup.includes('data-id="more:found" aria-level="1" aria-selected="false"'),
     "a fold that stands for no rows says neither open nor shut",
+  );
+});
+
+// A fold is a heading for the cells it stands for; the row counting the rest of a long list is
+// one more row of that list, so the sheet tells the two apart.
+it("marks the row that counts the rest of a list apart from a fold that heads one", () => {
+  const markup = outline(
+    [
+      line("f:quiet", { kind: "fold", open: true, cell: null, name: "Waiting" }),
+      line("more:f:quiet", { kind: "fold", open: false, cell: null, small: true }),
+    ],
+    drawing,
+  );
+  assert.ok(markup.includes('<div class="node fold open" role="treeitem" data-id="f:quiet"'));
+  assert.ok(
+    markup.includes('<div class="node fold small more" role="treeitem" data-id="more:f:quiet"'),
+    markup,
   );
 });
 

@@ -24,7 +24,7 @@ use mycelium::carry::through::Through;
 use mycelium::client::Client;
 use mycelium::flow::Flows;
 use mycelium::group::{Group, Pattern};
-use mycelium::guarded::{Guarded, Kept};
+use mycelium::guarded::{Guarded, Guards, Kept};
 use mycelium::hold::attach::{ended_line, gone_before_joining};
 use mycelium::hold::environment::ServiceManager;
 use mycelium::hold::journal::{Broke, SystemJournal};
@@ -54,6 +54,9 @@ use mycelium::wire::{
 use mycelium::{carry, hold, hosted_attach, install, link, node, place, rejoin, served};
 use terminal_kit::{Colour, Environment, Exit, Failure, Ink, Pen, Room};
 
+#[path = "main/asking.rs"]
+mod asking;
+use asking::Asked;
 #[path = "main/sprouting.rs"]
 mod sprouting;
 use sprouting::Sprouting;
@@ -2891,48 +2894,6 @@ struct Acted {
     on: String,
 }
 
-/// Work to be placed, as its flags say it.
-#[derive(clap::Args)]
-struct Asked {
-    /// What a machine must be, as `kind=value`: `machine`, `system`,
-    /// `arch`, `reach`, `accelerator`, `tool` (one the realm's kit
-    /// holds), `cores` (that many free of the heavy runs its room says
-    /// it has in hand), `memory` (that many GiB free of what those runs
-    /// said and its room uses; each a run's need alone, which a start is
-    /// refused for naming) or `other` (any machine but the one named),
-    /// such as `system=linux`, `tool=gcloud`, `cores=12` or `memory=64`,
-    /// or `cloud` alone for a machine that costs money; given again for
-    /// each.
-    #[arg(long = "need", value_parser = need)]
-    needs: Vec<Need>,
-    /// What a machine had rather be, in the same words, most wanted first.
-    #[arg(long = "prefer", value_parser = need)]
-    prefers: Vec<Need>,
-    /// A taint the work doesn't mind, by its key, such as `on-battery`.
-    #[arg(long = "tolerate")]
-    tolerates: Vec<String>,
-    /// Waits for a machine out of reach rather than being refused.
-    #[arg(long)]
-    may_wait: bool,
-    /// How long the work runs, such as `90m` or `2h`, so it goes nowhere
-    /// that leaves before then.
-    #[arg(long)]
-    lasts: Option<jiff::SignedDuration>,
-}
-
-impl From<Asked> for Work {
-    fn from(asked: Asked) -> Self {
-        Work {
-            needs: asked.needs,
-            prefers: asked.prefers,
-            tolerates: asked.tolerates,
-            may_wait: asked.may_wait,
-            lasts: asked.lasts,
-            fence: None,
-        }
-    }
-}
-
 /// What `mycelium stops` is asked to do.
 #[derive(Subcommand)]
 enum StopsAct {
@@ -5428,7 +5389,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         logs: place::logs(),
         words: mycelium::words::Book::at(state.join("said.jsonl")),
         declared: declared.clone(),
-        guards: Guarded::started_with(node.guards),
+        guards: Guards::started_with(node.guards),
         receptors: Some(mycelium::receptor::folder(&state)),
         stimuli: node.stimuli,
         senses: node.senses,
@@ -6612,7 +6573,7 @@ fn run_as_asked(
             attach(&place::held(&realm), &id, Joining::OverALink).map(|()| ExitCode::SUCCESS)
         }
         Ok(KeyAsked::AttachHosted { host, session }) => {
-            attach_hosted(&realm, None, &host, &session)
+            attach_hosted(&realm, &socket, &host, &session)
         }
         Ok(KeyAsked::AttachOn { machine, id }) => {
             // Told to any key alike, before the record is read, so it
@@ -10810,7 +10771,7 @@ fn join(socket: &Path, realm: &str, held: &Path, joined: Joined) -> io::Result<E
             hosted_attach::host_of(realm, &host).map_err(|why| {
                 not_found(format!("{name} says a pi host that isn't joined: {why}"))
             })?;
-            attach_hosted(realm, Some(socket), &host, &conversation)
+            attach_hosted(realm, socket, &host, &conversation)
         }
         By::Words(words) => join_started(&words)
             .map(|()| ExitCode::SUCCESS)
@@ -10928,7 +10889,7 @@ fn guarded_by(socket: &Path) -> Guarded {
 /// asked nothing and read as none answered. The ask is waited on whole
 /// no longer than `each` or a look at its health, its answer as long again.
 fn guarded_by_its_node(socket: &Path, account: u32, each: std::time::Duration) -> Guarded {
-    Guarded::asked(|request| {
+    Guarded::read_by(|request| {
         let within = each.min(HEALTH_WITHIN);
         let mut node = Client::connect_whole_within(socket, within, GUARDED_AT_MOST).ok()?;
         runs_as(&node, account).ok()?;
@@ -11096,18 +11057,8 @@ fn cell_found<T>(
         Err(several) => return Err(not_found(several)),
     };
     let name = &cell.name;
-    let mut alike: Vec<String> = mycelium
-        .cells
-        .iter()
-        .filter(|each| each.name.eq_ignore_ascii_case(name))
-        .map(|each| each.name.escape_debug().to_string())
-        .collect();
-    alike.sort_unstable();
-    if alike.len() > 1 {
-        return Err(not_found(format!(
-            "{asked} could be {}",
-            alike.join(" or ")
-        )));
+    if let Some(twins) = mycelium.case_twins(asked, cell) {
+        return Err(not_found(twins));
     }
     let id = session_of(cell)?;
     let stands = stands_of(socket, account).map_err(|(what, why)| {
@@ -11510,13 +11461,8 @@ fn break_journalled(
 /// ([`hold::say_gone`]), and told whether the host was ever here since it
 /// started ([`hold::say_reached`]), so the window says which. While it
 /// joins, the node at `node` is told of the join whenever somebody is at
-/// it ([`mycelium::viewed::told_while`]); a link key's ask names none.
-fn attach_hosted(
-    realm: &str,
-    node: Option<&Path>,
-    host: &str,
-    session: &str,
-) -> io::Result<ExitCode> {
+/// it ([`mycelium::viewed::told_while`]), a link key's ask as any.
+fn attach_hosted(realm: &str, node: &Path, host: &str, session: &str) -> io::Result<ExitCode> {
     let runtime_dir = place::login_runtime().ok_or_else(|| {
         io::Error::new(io::ErrorKind::NotFound, "this login has no runtime folder")
     })?;
@@ -11639,7 +11585,7 @@ fn attach_asked(realm: &str, socket: &Path, asked: Attaching) -> io::Result<Exit
             attach_on(realm, socket, &on, target, words, waits)
         }
         (None, rejoin::Target::Hosted { host, conversation }) => {
-            attach_hosted(realm, Some(socket), &host, &conversation)
+            attach_hosted(realm, socket, &host, &conversation)
         }
         (None, rejoin::Target::Held(_)) => unreachable!("a held session here is read as its tree"),
     }
@@ -17294,10 +17240,10 @@ mod tests {
 
         /// The networks that a command, and then a link's dialled end
         /// run as `account`, each read the node at `socket` guards.
-        fn guarded_read(socket: &Path, account: u32) -> (Vec<String>, Vec<String>) {
+        fn guarded_read(socket: &Path, account: u32) -> [mycelium::guarded::Guarded; 2] {
             let command = super::super::guarded_by(socket);
             let end = super::super::guarded_by_its_node(socket, account, PATIENCE);
-            (command.said().to_vec(), end.said().to_vec())
+            [command, end]
         }
 
         mod guarded;

@@ -1296,16 +1296,43 @@ mod tests {
     /// has it of the arrows: a line is the run with Backspace, Home
     /// or End, alone or with Ctrl, with Insert, or with a Delete
     /// that takes a count's figure back, the run with the letters
-    /// it stands for, and `same`. Left out are the runs Neovim
-    /// takes as one and the portal doesn't: a Backspace that goes
-    /// on to the line before, `y` before Ctrl+Home or Ctrl+End,
-    /// and a Delete in a count typed after `y`.
+    /// it stands for, and `same`. Left out are `y` before Ctrl+End,
+    /// which no letters say (moved.rs), and the runs Neovim takes
+    /// as one and the portal doesn't: a Backspace that goes on to
+    /// the line before, and a Delete in a count typed after `y`.
     const BESIDE: &str = include_str!("modes/beside.neovim.txt");
 
     #[test]
     fn a_key_beside_the_arrows_is_the_letters_neovim_takes_it_as() {
         let as_one = taken_as_neovim_takes_them(BESIDE, |_| false);
-        assert_eq!(as_one, 28, "the runs Neovim takes as one");
+        assert_eq!(as_one, 31, "the runs Neovim takes as one");
+    }
+
+    #[test]
+    fn a_key_neovim_takes_as_letters_is_listed_as_its_letters_are() {
+        // A count's figure is no key of a chord, and a Delete only
+        // takes one back.
+        let chord = |run: &str| {
+            let keys = run.split(' ');
+            let keys = keys.filter(|key| !matches!(key.parse::<u32>(), Ok(1..)));
+            keys.collect::<Vec<_>>().join(" ")
+        };
+        let listed = chords();
+        let does = |chord: &str| {
+            let said = |key: &&Listed| key.chord == chord && key.when.is_empty();
+            listed.iter().find(said).map(|key| key.does.clone())
+        };
+        let mut held = 0;
+        for line in BESIDE.lines().filter(|line| !line.contains("Delete")) {
+            let said: Vec<&str> = line.split('\t').collect();
+            // Only where the key map lists the letters is the key
+            // held to their sentence.
+            if let Some(as_letters) = does(&chord(said[1])) {
+                assert_eq!(does(&chord(said[0])), Some(as_letters), "{line}");
+                held += 1;
+            }
+        }
+        assert_eq!(held, 17, "the runs whose letters the key map lists");
     }
 
     /// Neovim's own word on a key that would change a buffer it

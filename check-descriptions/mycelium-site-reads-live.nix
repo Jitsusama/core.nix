@@ -47,5 +47,16 @@
   rest, with a cell open and as an outline, with nothing at rest a redrawn page may not show; the
   page opened as mycelium-map-check opens it saying it reaches every cell; a first visit within
   its budget of files, bytes and elements, both visits reaching only the sites' server and the
-  second answered unchanged, and nothing logged
+  second answered unchanged, and nothing logged; and the same page beside a made-up fleet of
+  131 cells named in a long line and fifty machines named in 37 characters, measured as it is
+  laid out: at 1728, 1280 and 1024 px each row of the list one line a target tall, its mark on
+  the line's middle and its age on one edge, the list the window wide to 72 rem from the
+  title's edge, a name or a phrase too long cut by the layout and whole once its row is open,
+  no row moving as the keys walk, a fold set apart from the rows above it, a machine's row its
+  name whole and only its trouble, its figures its facts once open, a phone's row its name
+  over its phrase, each one line, and a cell opened there one-line rows inside the list; and
+  an opened cell's outline with no part through another, nothing past its sides, its name on
+  two lines at the most, what it asks whole, a plan's bars and count whole beside a title cut
+  at its end, a folder cut at its start, each fact whole on its line, its ways out under them,
+  and it clear of the head, of the foot's line and of every name on the map, on a phone too
 ''

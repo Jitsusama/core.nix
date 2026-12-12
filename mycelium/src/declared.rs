@@ -1150,24 +1150,17 @@ impl Declared {
             .is_some_and(|doors| doors.holds_no_agent)
     }
 
-    /// Whether it is a worker: a machine lent or paid for, which work goes
-    /// to but which isn't one of the person's own lasting machines, so
-    /// nothing but the work is carried there. One that reaches a
-    /// network the judge's node guards is one too, as `guarded` says.
-    #[must_use]
-    pub fn is_worker(&self, guarded: &Guarded) -> bool {
-        self.costs_money
-            || self.leaves_at.is_some()
-            || self.reach.iter().any(|network| guarded.holds(network))
-    }
-
     /// The rules a sprout begun here is judged by: what work like it
     /// needs, and what it would rather, but none of the latter on a
     /// worker, which keeps the work it takes as placement pins it there,
-    /// so a preference would only move that work out of its tree.
+    /// so a preference would only move that work out of its tree. A
+    /// node rules by its own word; a command asks only to tell where
+    /// its node began a sprout, and one that read no answer keeps the
+    /// preference, so it tells a move its node may make as no folder
+    /// the machine lacked.
     #[must_use]
     pub fn sprouts_ruled_by(&self, guarded: &Guarded) -> (&[NeedsIn], &[PrefersIn]) {
-        let prefers: &[PrefersIn] = if self.is_worker(guarded) {
+        let prefers: &[PrefersIn] = if self.given_as_worker(guarded) {
             &[]
         } else {
             &self.prefers_in
@@ -1734,6 +1727,8 @@ pub(crate) fn ceiling_read(said: &str) -> (Option<Lively>, Vec<String>) {
         .collect();
     (declared.kept_lively, lines)
 }
+
+mod standing;
 
 #[cfg(test)]
 mod tests {
@@ -2824,7 +2819,7 @@ mod tests {
             carry_takes: None,
         };
         assert!(
-            !lasting.is_worker(&Guarded::of(&["cove"])),
+            !lasting.given_as_worker(&Guarded::of(&["cove"])),
             "a machine of the person's own is none"
         );
         for (one, why) in [
@@ -2850,7 +2845,10 @@ mod tests {
                 "it reaches a network its judge's node guards",
             ),
         ] {
-            assert!(one.is_worker(&Guarded::of(&["cove"])), "a worker, as {why}");
+            assert!(
+                one.given_as_worker(&Guarded::of(&["cove"])),
+                "a worker, as {why}"
+            );
         }
     }
 

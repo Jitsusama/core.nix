@@ -19,6 +19,9 @@ rustPlatform.buildRustPackage rec {
       ./src
       # The feed contract's examples, which its tests read.
       ./contract
+      # The measure of a picture's memory, which the tests' build and
+      # clippy compile and nothing runs, so it follows the crate's types.
+      ./examples
       ../ready-rows/Cargo.toml
       ../ready-rows/src
       ../terminal-kit/Cargo.toml

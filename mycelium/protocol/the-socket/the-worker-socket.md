@@ -2383,8 +2383,20 @@ already, whole or as a quest above another, is left as it is: the
 answer says which, and how many of its files the machine that made the
 room has said it holds or was seen to take, and one shared only as a
 quest above another is made whole by no seat's ask. It answers
-`{"Ok": {"Shared": {"quest", "said"}}}`, `said` a sentence, or
-`{"Err": "why"}`, one line. Of one shared by the ask the sentence says
+`{"Ok": {"Shared": {"quest", "said", "how"}}}`, `said` a sentence and
+`how` one word, or `{"Err": "why"}`, one line. The word is for a
+program to read, so that none reads the sentence by its letters: `now`
+says the quest was shared by this ask; `already`, that it was shared
+here before the ask in its own right and is left as it was; `above`,
+that it was shared here before the ask only as a quest above another,
+its README alone, and is left so. The word says how the quest stood
+as it was asked and no more: `already` follows an ask of the same
+session's that shared the quest and failed before it answered, as it
+follows another's, and says nothing of whether the handover went. A
+node from before the word says none, and a reader that meets none, or
+a word it doesn't know, reads the sentence in its place, which beside
+any word holds `is shared here` after the quest's id. Of one shared by
+the ask the sentence says
 that the machine that made the room takes it up at its next look where
 it holds no quest of that id and fewer than 64 quests this room began
 stand there, which the room can't count, and never that that machine

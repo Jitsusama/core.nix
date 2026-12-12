@@ -1253,7 +1253,7 @@ fn a_makers_ways_wait_while_the_node_has_yet_to_say_what_its_machine_declares() 
     let log = far.ended();
 
     assert!(
-        log.contains("said ways it holds, which wait"),
+        log.contains("which wait until kestrel's node has said whether kestrel is a worker"),
         "its log says nothing of ways that wait: {log}"
     );
     for unkept in ["skiff", "osprey"] {

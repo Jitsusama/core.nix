@@ -1,22 +1,25 @@
 """What the map's live test stands its page up with, apart from the cases that read it.
 
 The stand-in node's realms: node.json's, with the balance service's reading
-made fresh as a case starts, and that realm grown to a day's talk or a
-thousand cells (grown). The real sites' server beside the node, its feed as
-home.nix declares it (NODE_KINDS), and a tab on the page that fails its case
-on anything logged. And how a case waits on what the page says of itself and
+made fresh as a case starts, that realm grown to a day's talk or a
+thousand cells (grown), and the made-up fleet fleet.ts tells (fleet). The
+real sites' server beside the node, its feed as home.nix declares it
+(NODE_KINDS), and a tab on the page that fails its case on anything logged.
+And how a case waits on what the page says of itself and
 reads where it drew its marks. The map's check loads this as a pytest plugin
 (`-p map_live`) for its fixtures, after live_page, and map-reads-live-test.py
 imports the rest by name, the check putting this folder on Python's path.
 """
 
+import calendar
 import copy
 import json
 import os
+import re
 import time
 from contextlib import contextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import pytest
 from live_page import SIZES, Opened, Served, serving
@@ -31,6 +34,8 @@ type Record = dict[str, object]
 type Kinds = dict[str, list[Record]]
 
 HERE = Path(__file__).parent
+# A moment as the node writes one: a day, a T, a time to the second or finer, and Z.
+MOMENT = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z")
 PHONE_SIZE, DESK_SIZE = SIZES[0], SIZES[-1]
 # The page takes a reading at most every 2 seconds (feeds.ts's FLOOR_MS), and a loaded
 # builder's frames come late, so what a case waits for has this long to be said. A wait ends
@@ -175,6 +180,43 @@ def grown(cells: int, pairs: int) -> Kinds:
     return {**reading, "cell": sessions + senses, "tie": list(ties.values()), "fed": fed}
 
 
+# How many marks the map draws of the made-up fleet: its 131 sessions and one maker that ended.
+FLEET_MARKS = 132
+
+
+def moved_to(value: object, by: int) -> object:
+    """Give `value` with every time in it `by` milliseconds later, as deep as it goes.
+
+    A time is a moment written as the node writes one, or the number a record was `heard` at.
+    """
+    if isinstance(value, dict):
+        return {
+            field: each + by if field == "heard" and isinstance(each, int) else moved_to(each, by)
+            for field, each in value.items()
+        }
+    if isinstance(value, list):
+        return [moved_to(each, by) for each in value]
+    if isinstance(value, str) and MOMENT.fullmatch(value):
+        at = calendar.timegm(time.strptime(value[:19], "%Y-%m-%dT%H:%M:%S"))
+        return said_now(at + by / 1000)
+    return value
+
+
+def fleet() -> Kinds:
+    """Give the made-up fleet as the node tells it, every time in it moved to this moment.
+
+    The check that builds the page has fleet.ts say it once (FLEET, as tell-fleet.ts writes
+    it), as of a moment of its own, so Node's cases and these are held to one fleet; a tie
+    heard a day ago is no tie, so each case hears it as of now.
+    """
+    told = json.loads(Path(os.environ["FLEET"]).read_text())
+    by = now_ms() - told["at"]
+    return {
+        kind: [cast("Record", moved_to(record, by)) for record in records]
+        for kind, records in told["kinds"].items()
+    }
+
+
 def lines_of(kinds: Kinds) -> int:
     """Count the lines the map draws of `kinds`: each pair, each making and each feeding."""
     made = [cell for cell in kinds["cell"] if cell.get("started_by") is not None]
@@ -262,6 +304,12 @@ def day_served(tmp_path: Path) -> Iterator[Served]:
 def thousand_served(tmp_path: Path) -> Iterator[Served]:
     """Serve the map beside a node holding a thousand cells."""
     yield from serve_realm(tmp_path, grown(THOUSAND, THOUSAND_PAIRS))
+
+
+@pytest.fixture
+def fleet_served(tmp_path: Path) -> Iterator[Served]:
+    """Serve the map beside a node holding the made-up fleet."""
+    yield from serve_realm(tmp_path, fleet())
 
 
 @pytest.fixture

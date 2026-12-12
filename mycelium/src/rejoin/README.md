@@ -46,9 +46,7 @@ each, so that file grows no further:
 - `windows.rs`: the terminals joined to the hold a join is the
   program of, and what such a join keeps while none is joined.
 
-`keys.rs` holds its own cases at its foot, and `carries.rs` all of
-its own but one. The rest are in `../rejoin.rs`: the loop's, those
-of every other part, and that one of `carries.rs`, of the account
-whose word of a carry moves a window. They reach a part by the names
-`../rejoin.rs` hands on and, where it hands none on, by the part's
-own path.
+`keys.rs` and `carries.rs` hold their own cases, each at its foot.
+The rest are in `../rejoin.rs`: the loop's and those of every other
+part. They reach a part by the names `../rejoin.rs` hands on and,
+where it hands none on, by the part's own path.

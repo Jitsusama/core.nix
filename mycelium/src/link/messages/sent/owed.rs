@@ -132,11 +132,11 @@ impl<S: Store> End<S> {
         if !matches!(self.homed.here, Here::Worker) {
             if let Some(held) = self.ahead.held_first() {
                 said!(
-                    "{} holds {held} of its own sessions' lines it owes {} again until this \
-                     machine's node says what it declares: one known to be a worker says \
-                     them, and one known to be lasting forgets them",
-                    self.here,
-                    self.other
+                    "{here} holds {held} of its own sessions' lines it owes {} again until {here}'s \
+                     node has said whether {here} is a worker: one known to be a worker \
+                     says them, and one known to be lasting forgets them",
+                    self.other,
+                    here = self.here
                 );
             }
             return Ok(());

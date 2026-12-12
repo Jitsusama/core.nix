@@ -13,7 +13,10 @@
 //! or as the link ends. Other words under an id this machine holds
 //! are no part of this: the worker's own are said each as they come,
 //! with the id, and those under an id kept as another's are paced
-//! apart ([`super::other_words`]).
+//! apart ([`super::other_words`]). Each line that names an id says it
+//! as [`super::id_said`] says one: whole where a mesh or a node
+//! could have written it, and otherwise no more than its first
+//! characters, with its length.
 
 use std::time::Duration;
 

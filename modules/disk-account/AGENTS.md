@@ -54,6 +54,11 @@ nothing and clears nothing.
   Class names, `made_by`, `for`, the store's kinds and the drives' names
   stay: they're the machine's declared words and the kernel's. A word
   that holds a `/` is told as nothing, as is text under a size's name.
+  The guard's check of its config refuses a declared word that holds
+  one as a machine is built, by the one function the table here reads
+  (`disk_guard::accounting::names_no_place`), so the two can't part.
+  The rule here is the backstop for a count kept by a guard from
+  before that check and for a word the kernel says.
   A field added to the command's answer is in no record until `told.rs`
   names how it's told, and one added at any depth fails a case until
   then: the guard's suite holds its answer to one list of fields
@@ -160,14 +165,27 @@ every disk each time. A look reads the one figure from it.
   with a folder of its own for a disk, and set what the daemon reads:
   the time, what a disk holds at a glance and, where a case is of when
   a disk is read, the account itself. None waits on the wall but the one
-  proving the loop looks by itself. One more
+  proving the loop looks by itself. One
+  (`src/serve/tests/real.rs`) has the guard's own code read the disk
+  its folder is on, which every case of the suite writes to. A field
+  at the account's top that follows the disk's use is named in that
+  case's list, held to the command's by shape alone, and its sizes
+  held to each other within the one record; any other field is held
+  to what the command answers. The case writes to its disk and reads
+  again, and a field at the top that moved and isn't in the list
+  fails. That reaches only what the case's account says as something,
+  which is its sizes, its lines and two budgets, and proves nothing on
+  Btrfs, where a write may show only once a transaction commits: add
+  a field that follows the disk's use to the list by hand. One more
   ([`tests/starts.rs`][starts]) starts the program itself, since no
   case inside the crate reaches `serve::run`, and holds that it says
   its ready line on its error stream.
 - The guard's own suite holds that each of the nine files moves a field
   of the account
   (`modules/disk-guard/tests/guard/account_kept_files.rs`): add a file
-  the account reads to `cli::account_kept_files`, and to that case.
+  the account reads to `cli::account_kept_files`, and to that case. A
+  step there is held to what its file says and the disk's use can't
+  move, since the file's own write moves what the disk holds.
 
 [accounting]: ../disk-guard/src/cli/accounting.rs
 [daemons]: ../../docs/daemons.md

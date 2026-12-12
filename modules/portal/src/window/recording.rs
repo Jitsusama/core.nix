@@ -274,7 +274,7 @@ impl<Out: Write> Window<Out> {
                     Some(shown) => {
                         let kept = if cancels(&bytes) { "cancelled" } else { "sent" };
                         let why = match shown.whose {
-                            Whose::TheWindow => "these are the portal's messages",
+                            Whose::TheWindow => "these are the ostiole's messages",
                             _ => "the record is another session's",
                         };
                         let why = why.to_owned();

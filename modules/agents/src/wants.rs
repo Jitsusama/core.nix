@@ -404,19 +404,71 @@ fn entry(kept: &Value, now_ms: u128) -> Option<(u128, String)> {
     Some((until, sum.to_owned()))
 }
 
+/// How many characters of a name from the put-off file a line takes,
+/// each then said as Rust escapes it, ten letters for one at the most.
+/// Past the longest name the daemon makes (`known`) of a session's
+/// usual id: an address of twelve letters, an id of a kind and its
+/// start, thirty-five at the longest kind, and a `raised:` mark of
+/// twenty-three at the greatest count, seventy-two with their spaces
+/// (a case builds it). At forty-eight the daemon's own names were
+/// cut, and in the mark that tells one raising from the next (a
+/// council, 2026-12-12). The id is the session's own word, held to
+/// no length, so a longer one, like a name made from a want's own
+/// line, may still pass it, and is cut before its mark.
+const NAME_AT_MOST: usize = 96;
+
+/// A name from the put-off file as a journal line says it: as Rust
+/// escapes it, since the file is one anyone under his user may write
+/// and the journal is read in a terminal, and cut to its first
+/// characters where it is long, with how many those are of how many
+/// it had: escaped, a cut name can show as many letters as the whole
+/// had, so its length alone told nobody it was cut short (a later
+/// council, that day). Said whole, one
+/// name was a line as long as its writer chose, at every start; and
+/// by journald's manual a line past its limit is broken into records
+/// of its own, so the later ones would begin with whatever the name
+/// holds there, which no escape stops (a council, 2026-12-12; the
+/// breaking was read, not tried).
+fn named(name: &str) -> String {
+    let long = name.chars().count();
+    if long <= NAME_AT_MOST {
+        return format!("{name:?}");
+    }
+    let cut: String = name.chars().take(NAME_AT_MOST).collect();
+    format!("{cut:?} (the first {NAME_AT_MOST} of {long} characters)")
+}
+
+/// Whether an entry of the put-off file says a time that is over at
+/// `now_ms`. Left out, such a one is no news: read whole it would ask
+/// again all the same, and said with the rest it stood among the
+/// three named, ahead of the one that rang (a council, 2026-12-12).
+fn over(kept: &Value, now_ms: u128) -> bool {
+    kept["until"]
+        .as_u64()
+        .is_some_and(|until| u128::from(until) <= now_ms)
+}
+
+/// What a line says of the `spent` entries a reading left out whose
+/// hour was already over.
+fn spent_said(spent: usize) -> String {
+    format!("and left out {spent} more whose hour was already over")
+}
+
 /// The journal's one line for the entries named `names` that a reading
 /// of `path` left out, none where it left none. It names three at
-/// most, each as Rust escapes it, since the file is one anyone under
-/// his user may write and the journal is read in a terminal.
-fn left_out(path: &Path, names: &[&str]) -> Option<String> {
-    let first: Vec<String> = names
-        .iter()
-        .take(3)
-        .map(|name| format!("{name:?}"))
-        .collect();
-    let more = match names.len().saturating_sub(first.len()) {
-        0 => String::new(),
-        more => format!(" and {more} more"),
+/// most, each as `named` says it, and counts after them the `spent`
+/// it left out whose hour was already over (`over`): unsaid, the line
+/// read as the whole account and counted one where the file held
+/// three that are no entry (a council, 2026-12-12). They are said as
+/// left out too: "beside 2" read as two that were kept. Those alone
+/// are no news and make no line.
+fn left_out(path: &Path, names: &[&str], spent: usize) -> Option<String> {
+    let first: Vec<String> = names.iter().take(3).map(|name| named(name)).collect();
+    let more = match (names.len().saturating_sub(first.len()), spent) {
+        (0, 0) => String::new(),
+        (0, spent) => format!(", {}", spent_said(spent)),
+        (more, 0) => format!(" and {more} more"),
+        (more, spent) => format!(" and {more} more, {}", spent_said(spent)),
     };
     (!names.is_empty()).then(|| {
         format!(
@@ -451,7 +503,10 @@ impl PutOff {
     /// What `path` keeps at `now_ms`, each held at most an hour from then
     /// whatever the file says or the clock did, or none put off when it
     /// isn't there or can't be read whole; what each entry is read as,
-    /// `entry` says.
+    /// `entry` says. The cases' alone: it says nothing of what it left
+    /// out, and the daemon's start reading through it again would be
+    /// silent with nothing red (a council, 2026-12-12).
+    #[cfg(test)]
     pub fn read(path: &Path, now_ms: u128) -> Self {
         Self::read_noting(path, now_ms).0
     }
@@ -461,7 +516,13 @@ impl PutOff {
     /// that is there can't be read, with why; none where there is no
     /// file, as on a first start. Said nowhere, a want he put off that
     /// stood again after a switch explained itself to nobody (a
-    /// council, 2026-12-12).
+    /// council, 2026-12-12). An entry left out whose own time is over
+    /// is not among those named (`over`), only counted after them. The
+    /// attribute stops a call whose whole answer is dropped and no
+    /// more: what keeps the daemon's start from the silent reader is
+    /// `read` being the cases' alone, and a start that takes these
+    /// lines and says none is stopped by nothing, no case running it.
+    #[must_use = "its lines are the journal's"]
     pub fn read_noting(path: &Path, now_ms: u128) -> (Self, Vec<String>) {
         let by = match tabled(path) {
             Ok(Some(by)) => by,
@@ -472,18 +533,21 @@ impl PutOff {
                 return (Self::default(), vec![format!("agents: {cant}: {why}")]);
             }
         };
-        let mut left = Vec::new();
+        let (mut left, mut spent) = (Vec::new(), 0);
         let kept = by
             .iter()
             .filter_map(|(known, kept)| {
                 let entry = entry(kept, now_ms);
-                if entry.is_none() {
-                    left.push(known.as_str());
+                match (entry.is_none(), over(kept, now_ms)) {
+                    (true, false) => left.push(known.as_str()),
+                    (true, true) => spent += 1,
+                    (false, _) => {}
                 }
                 Some((known.clone(), entry?))
             })
             .collect();
-        (Self(kept), left_out(path, &left).into_iter().collect())
+        let said = left_out(path, &left, spent).into_iter().collect();
+        (Self(kept), said)
     }
 
     /// Writes what's put off to `path` whole, renamed into place: each
@@ -513,16 +577,33 @@ impl PutOff {
 
     /// Joel puts off the want `known`, which sums as `sum`, at `now_ms`,
     /// for an hour; those whose hour is over are let go, so what's kept
-    /// never grows.
-    pub fn put(&mut self, known: &str, sum: &str, now_ms: u128) {
+    /// never grows. It hands back the journal's line where the sum said
+    /// was kept as none, none otherwise: held by its name alone, the
+    /// want holds every ask under that name, the reading `entry`
+    /// refuses for the same sum, and taken in silence the day a sum is
+    /// shaped otherwise than `is_sum` takes, every Not Now would quiet
+    /// a name with nothing to show it (a council, 2026-12-12). The
+    /// attribute stops a call whose whole answer is dropped and no
+    /// more, and only at the lint check: a press that takes the line
+    /// and says nothing passes everything, no case reading what the
+    /// press prints.
+    #[must_use = "its line is the journal's"]
+    pub fn put(&mut self, known: &str, sum: &str, now_ms: u128) -> Option<String> {
         self.0.retain(|_, (until, _)| *until > now_ms);
         // A sum that is no sum as one is written is kept as none: kept
         // as said it held by that sum until the daemon started again
         // and was left out of the reading after, so his press held for
         // less than its hour (a council, 2026-12-12).
-        let sum = Some(sum).filter(|sum| summed::is_sum(sum)).unwrap_or("");
+        let kept = Some(sum).filter(|sum| summed::is_sum(sum)).unwrap_or("");
         self.0
-            .insert(known.to_owned(), (now_ms + PUT_OFF_FOR_MS, sum.to_owned()));
+            .insert(known.to_owned(), (now_ms + PUT_OFF_FOR_MS, kept.to_owned()));
+        (kept != sum).then(|| {
+            format!(
+                "agents: put off {} by its name alone, the sum said of it being no sum as \
+                 this daemon writes one, so every ask under that name is held for the hour",
+                named(known)
+            )
+        })
     }
 
     /// Whether a want's hour ended after `after_ms` and by `by_ms`, so it
@@ -1486,7 +1567,7 @@ mod tests {
             "what else it asks him isn't served beside its first, each as its first is, \
              in the order its presence lists them, and nothing that isn't his to answer"
         );
-        put_off.put(
+        let _ = put_off.put(
             "SKIFF approval@2026-12-12T01:26:11.000Z raised:7",
             "",
             1_000,
@@ -1578,7 +1659,7 @@ mod tests {
             "who a want that offers no answers is, reworded or not: its id alone"
         );
         let mut put_off = PutOff::default();
-        put_off.put(&who(&look), "", 1_000);
+        let _ = put_off.put(&who(&look), "", 1_000);
         let said = |want: &Value, put_off: &PutOff| {
             let wants = served_at(&[asking("SKIFF", "running", want)], put_off, 2_000);
             (wants[0]["putOff"].clone(), wants[0]["rings"].clone())
@@ -1588,7 +1669,7 @@ mod tests {
             [(json!(true), json!(false)), (json!(false), json!(true))],
             "whether the ask he put off and the one raised over it say so and ring"
         );
-        put_off.put(&who(&call), "", 1_000);
+        let _ = put_off.put(&who(&call), "", 1_000);
         assert_eq!(
             [said(&call, &put_off), said(&again, &put_off)],
             [(json!(true), json!(false)), (json!(false), json!(true))],
@@ -1767,7 +1848,7 @@ mod tests {
             asking("SKIFF", "running", &json!({"kind": "question"})),
         ];
         let mut put_off = PutOff::default();
-        put_off.put("KQL3KB approval 2026-11-16T08:32:01.765Z", "", 1_000);
+        let _ = put_off.put("KQL3KB approval 2026-11-16T08:32:01.765Z", "", 1_000);
         let said = |now_ms| -> Vec<(Value, Value)> {
             served_at(&sessions, &put_off, now_ms)
                 .iter()
@@ -1832,7 +1913,7 @@ mod tests {
             )
         };
         let mut put_off = PutOff::default();
-        put_off.put(known, sum, 1_000);
+        let _ = put_off.put(known, sum, 1_000);
         assert_eq!(
             ["Which tide?", "Which boat?", ""].map(|words| said(&question(words), &put_off)),
             [
@@ -1845,7 +1926,7 @@ mod tests {
              and one there that says nothing"
         );
         let mut unsummed = PutOff::default();
-        unsummed.put(known, "", 1_000);
+        let _ = unsummed.put(known, "", 1_000);
         assert_eq!(
             said(&question("Which boat?"), &unsummed),
             (true, true, false, true),
@@ -1854,7 +1935,7 @@ mod tests {
         let path = std::env::temp_dir()
             .join(format!("agents-put-off-summed-{}", std::process::id()))
             .join(PUT_OFF_FILE);
-        put_off.put("BUOY approval-1", "", 1_000);
+        let _ = put_off.put("BUOY approval-1", "", 1_000);
         put_off.write(&path).expect("kept");
         let until = u64::try_from(1_000 + PUT_OFF_FOR_MS).unwrap_or(0);
         assert_eq!(
@@ -1906,11 +1987,154 @@ mod tests {
              whose sum is empty, each as the one of letters"
         );
         let mut odd = PutOff::default();
-        odd.put(known, "its words", 1_000);
+        let _ = odd.put(known, "its words", 1_000);
         assert_eq!(
             odd, unsummed,
             "one put off with a sum that is no sum is kept with none, so it is held by \
              its name before the daemon starts again and after"
+        );
+    }
+
+    /// A want put off with a sum that is no sum is held by its name
+    /// alone, which holds every ask under it: the reading the reader
+    /// refuses for the same sum, taken here in silence. Nothing the
+    /// daemon sums is shaped so, and the day one is, each Not Now
+    /// would quiet a name with nothing in the journal (a council,
+    /// 2026-12-12). The press leaves a line, its name cut and escaped
+    /// as one left out is.
+    #[test]
+    fn a_want_put_off_by_its_name_for_want_of_a_sum_is_said() {
+        let (known, sum) = ("SKIFF question-1", "00000000000000a1");
+        let said = ["its words", sum, ""].map(|sum| PutOff::default().put(known, sum, 1_000));
+        let long = PutOff::default().put(&"L".repeat(1_000), "its words", 1_000);
+        let line = |name: &str| {
+            Some(format!(
+                "agents: put off {name} by its name alone, the sum said of it being no sum \
+                 as this daemon writes one, so every ask under that name is held for the hour"
+            ))
+        };
+        assert_eq!(
+            (said, long),
+            (
+                [line("\"SKIFF question-1\""), None, None],
+                line(&format!(
+                    "{:?} (the first 96 of 1000 characters)",
+                    "L".repeat(96)
+                ))
+            ),
+            "what the journal is told of a want put off with a sum that is no sum, one \
+             with a sum and one with none said, and of one under a name of a thousand \
+             letters with a sum that is no sum"
+        );
+    }
+
+    /// A name is cut past the longest the daemon makes itself, between
+    /// characters, and counted in characters. Cut at forty-eight, an
+    /// ask that offers answers lost the mark that tells one raising
+    /// from the next, its name being forty-nine and more, so two left
+    /// out read as the same name twice; and every long name a case
+    /// read was of one-byte letters, so a cut or a count made by bytes
+    /// passed them all, the first of which stops the daemon at each
+    /// start on a name of longer letters (a council, 2026-12-12). The
+    /// cut is made before the escape, so no escape is cut in two, and
+    /// it says how many characters it took of how many, since escaped
+    /// a cut name can show as many letters as the whole had. The
+    /// longest is made by `known` itself, of the longest kind and the
+    /// greatest count: typed out here, a mark grown past the cut moved
+    /// no case (a later council, that day).
+    #[test]
+    fn a_name_is_cut_between_characters_past_the_longest_the_daemon_makes() {
+        let id = "secret-ask@2026-12-12T01:26:11.000Z";
+        let longest = known(
+            "ABCDEFGHIJKL",
+            &json!({"id": id, "kind": "secret-ask", "said": "Allow it?",
+                "since": "2026-12-12T01:26:11.000Z",
+                "ask": {"choices": [{"value": "yes"}], "raised": RAISED_MOST}}),
+        );
+        let whole = "é".repeat(96);
+        let past = format!("\n{whole}");
+        assert_eq!(
+            (
+                longest.chars().count(),
+                [named(&longest), named(&whole), named(&past)]
+            ),
+            (
+                72,
+                [
+                    format!("\"ABCDEFGHIJKL {id} raised:{RAISED_MOST}\""),
+                    format!("\"{whole}\""),
+                    format!("\"\\n{}\" (the first 96 of 97 characters)", "é".repeat(95))
+                ]
+            ),
+            "how long the longest name the daemon makes of a session's usual id is, an \
+             address of twelve letters with the longest kind's id and the greatest \
+             count's mark, and how a line says it, one of ninety-six two-byte letters, \
+             and one of ninety-seven characters, its first a line's end"
+        );
+    }
+
+    /// The line a reading says of the `many` entries it left out of
+    /// `file`, `names` being those it names and what it says after.
+    fn left_said(file: &Path, many: &str, names: &str) -> Vec<String> {
+        vec![format!(
+            "agents: left out {many} of the entries in the wants put off, {}, each with no \
+             time or no sum as this daemon writes one, so each asks again as though never \
+             put off: {names}",
+            file.display()
+        )]
+    }
+
+    /// An entry left out whose hour is over by its own time is not
+    /// named, since read whole it would ask again all the same, and is
+    /// counted after the names as left out too, so the line accounts
+    /// for every entry the reading left out: said as "beside 2", the
+    /// two read as kept (councils, 2026-12-12). An entry kept whole
+    /// whose hour is over is the file's ordinary state an hour after
+    /// his last press, and is not counted; those over alone make no
+    /// line. No reading held a kept one that was over, more than three
+    /// named with some over, or over ones alone, so a count keyed on
+    /// the hour alone, a tail that dropped its count and a line of
+    /// nothing named each passed.
+    #[test]
+    fn what_a_reading_left_out_whose_hour_was_over_is_counted_after_the_names() {
+        let path = std::env::temp_dir()
+            .join(format!("agents-put-off-over-{}", std::process::id()))
+            .join(PUT_OFF_FILE);
+        fs::create_dir_all(path.parent().expect("its folder")).expect("made");
+        let reads = [
+            json!({"A q": {"until": 4, "sum": "its words"}, "B q": {"until": 5},
+                "C q": {"until": 6, "sum": "its words"},
+                "D q": {"until": 4, "sum": "00000000000000a1"}}),
+            json!({"A q": "soon", "B q": "soon", "C q": "soon", "D q": "soon",
+                "E q": {"until": 5}, "F q": {"until": 1, "sum": "its words"}}),
+            json!({"A q": {"until": 4}, "B q": {"until": 5, "sum": "its words"}}),
+        ]
+        .map(|text| {
+            fs::write(&path, text.to_string()).expect("written");
+            let (read, said) = PutOff::read_noting(&path, 5);
+            (read.0.len(), said)
+        });
+        let _ = fs::remove_dir_all(path.parent().expect("its folder"));
+        let over = "and left out 2 more whose hour was already over";
+        assert_eq!(
+            reads,
+            [
+                (1, left_said(&path, "1", &format!("\"C q\", {over}"))),
+                (
+                    0,
+                    left_said(
+                        &path,
+                        "4",
+                        &format!("\"A q\", \"B q\", \"C q\" and 1 more, {over}")
+                    )
+                ),
+                (0, Vec::new())
+            ],
+            "how many each reading kept and what it said, read at five: a file with one \
+             left out whose hour is long over, one whose hour ends as it is read, one \
+             whose is not, which alone is named, and one kept whole whose hour is over, \
+             which is not counted; one with four left out that say no time and two whose \
+             hour is over; and one whose two are both over, which says nothing"
         );
     }
 
@@ -1919,7 +2143,9 @@ mod tests {
     /// For You and rang again after a switch, and the journal told
     /// nobody why (a council, 2026-12-12). It is said in one line
     /// however many were left out, the file being one anyone may
-    /// write, each name as Rust escapes it.
+    /// write, each name as Rust escapes it and cut where it is long: a
+    /// name said whole was a line as long as its writer chose, at every
+    /// start.
     #[test]
     fn what_a_reading_leaves_out_is_said_in_one_line() {
         let path = std::env::temp_dir()
@@ -1927,54 +2153,73 @@ mod tests {
             .join(PUT_OFF_FILE);
         fs::create_dir_all(path.parent().expect("its folder")).expect("made");
         let until = u64::try_from(PUT_OFF_FOR_MS).unwrap_or(0);
+        let long: Value = [("L".repeat(1_000), json!("soon"))].into_iter().collect();
         let reads = [
-            json!({"A q": until, "B\nq": {"until": until}, "C q": [until], "D q": "soon",
-                "E q": {"sum": "00000000000000a1"}})
-            .to_string(),
-            json!({"A q": until, "B q": "soon"}).to_string(),
-            json!({"A q": until}).to_string(),
-            json!([until]).to_string(),
-            "{".to_owned(),
+            (
+                json!({"A q": until, "B\nq": {"until": until}, "C\"\r\u{1b}q": [until],
+                    "D q": "soon", "E q": {"sum": "00000000000000a1"}}),
+                0,
+            ),
+            (json!({"A q": until, "B q": "soon"}), 0),
+            (json!({"A q": until}), 0),
+            (long, 0),
+            (json!([until]), 0),
         ]
-        .map(|text| {
-            fs::write(&path, text).expect("written");
-            let (read, said) = PutOff::read_noting(&path, 0);
+        .map(|(text, now_ms)| {
+            fs::write(&path, text.to_string()).expect("written");
+            let (read, said) = PutOff::read_noting(&path, now_ms);
             (read.0.len(), said)
         });
+        let mut unread = Vec::from(["{", ""].map(|text| {
+            fs::write(&path, text).expect("written");
+            PutOff::read_noting(&path, 0)
+        }));
+        fs::remove_file(&path).expect("taken away");
+        fs::create_dir_all(&path).expect("a folder in the file's place");
+        unread.push(PutOff::read_noting(&path, 0));
         let _ = fs::remove_dir_all(path.parent().expect("its folder"));
         let gone = PutOff::read_noting(&path, 0);
         let file = path.display();
-        let left = |many: &str, names: &str| {
-            vec![format!(
-                "agents: left out {many} of the entries in the wants put off, {file}, each \
-                 with no time or no sum as this daemon writes one, so each asks again as \
-                 though never put off: {names}"
-            )]
-        };
+        let left = |many: &str, names: &str| left_said(&path, many, names);
         let cant = format!("agents: can't read the wants put off, {file}, so none is held: ");
+        let cut = format!("{:?} (the first 96 of 1000 characters)", "L".repeat(96));
         assert_eq!(
-            (&reads[..4], gone),
+            (&reads[..], gone),
             (
                 &[
-                    (1, left("4", "\"B\\nq\", \"C q\", \"D q\" and 1 more")),
+                    (
+                        1,
+                        left("4", "\"B\\nq\", \"C\\\"\\r\\u{1b}q\", \"D q\" and 1 more")
+                    ),
                     (1, left("1", "\"B q\"")),
                     (1, Vec::new()),
+                    (0, left("1", &cut)),
                     (0, vec![format!("{cant}it holds no table of names")])
                 ][..],
                 (PutOff::default(), Vec::new())
             ),
             "how many each reading kept and what it said: a file with four entries that \
-             are no entry, said in one line with the first three by name; one with one; \
-             one that is whole, and one that is a list; and what no file reads as"
+             are no entry, said in one line with the first three by name, a quote, a \
+             line's end and an escape in them escaped; one with one; one that is whole; \
+             one whose name is a thousand letters, cut; and one that is a list; and \
+             what no file reads as"
         );
-        let (kept, said) = &reads[4];
-        assert!(
-            *kept == 0
-                && said.len() == 1
-                && said[0]
-                    .strip_prefix(cant.as_str())
-                    .is_some_and(|why| !why.is_empty()),
-            "a file that is no JSON keeps none and says so with why: {said:?}"
+        let said: Vec<bool> = unread
+            .iter()
+            .map(|(read, said)| {
+                *read == PutOff::default()
+                    && said.len() == 1
+                    && said[0]
+                        .strip_prefix(cant.as_str())
+                        .is_some_and(|why| !why.is_empty())
+            })
+            .collect();
+        assert_eq!(
+            said,
+            [true, true, true],
+            "whether each keeps none and says so in one line with why: a file that is no \
+             JSON, one of no bytes, and a folder where the \
+             file should be, which can't be opened: {unread:?}"
         );
     }
 
@@ -1990,8 +2235,8 @@ mod tests {
     fn an_ask_is_summed_only_under_a_name_kept_with_a_sum() {
         let sum = "00000000000000a1";
         let mut put_off = PutOff::default();
-        put_off.put("SKIFF question-1", sum, 1_000);
-        put_off.put("BUOY approval-1", "", 1_000);
+        let _ = put_off.put("SKIFF question-1", sum, 1_000);
+        let _ = put_off.put("BUOY approval-1", "", 1_000);
         let summed = std::cell::Cell::new(0);
         let held = |known: &str, now_ms: u128| {
             let before = summed.get();
@@ -2039,9 +2284,9 @@ mod tests {
             (holds, summed.get())
         };
         let mut other = PutOff::default();
-        other.put("BUOY approval-1", sum, 1_000);
+        let _ = other.put("BUOY approval-1", sum, 1_000);
         let mut kept = PutOff::default();
-        kept.put(known, sum, 1_000);
+        let _ = kept.put(known, sum, 1_000);
         assert_eq!(
             [&PutOff::default(), &other, &kept].map(asked),
             [(false, 0), (false, 0), (true, 1)],
@@ -2054,8 +2299,8 @@ mod tests {
     #[test]
     fn what_is_put_off_is_kept_waited_for_and_let_go_once_over() {
         let mut put_off = PutOff::default();
-        put_off.put("SKIFF question-1", "", 0);
-        put_off.put("BUOY approval-1", "", 600_000);
+        let _ = put_off.put("SKIFF question-1", "", 0);
+        let _ = put_off.put("BUOY approval-1", "", 600_000);
         assert_eq!(
             put_off.wait(PUT_OFF_FOR_MS - 10_000),
             Some(Duration::from_secs(10)),
@@ -2071,7 +2316,7 @@ mod tests {
             None,
             "and none once all are over"
         );
-        put_off.put("KELP approval-2", "", PUT_OFF_FOR_MS);
+        let _ = put_off.put("KELP approval-2", "", PUT_OFF_FOR_MS);
         assert!(
             !put_off.0.contains_key("SKIFF question-1"),
             "one whose hour is over is let go as another is put off"
@@ -3279,7 +3524,7 @@ mod tests {
             };
             let first = served(&[raised(PAYLOAD)]);
             let mut put_off = PutOff::default();
-            put_off.put(first[0]["known"].as_str().expect("who it is"), "", 1_000);
+            let _ = put_off.put(first[0]["known"].as_str().expect("who it is"), "", 1_000);
             let said = |session: &Value| {
                 let wants = served_at(std::slice::from_ref(session), &put_off, 2_000);
                 (

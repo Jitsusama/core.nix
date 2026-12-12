@@ -358,11 +358,36 @@ fn seeing(answer: &Answer, now: i64) -> Value {
 /// answer in time, which isn't that it handed nothing on, or it
 /// refused, in its words.
 pub fn saw(node: &Node, answer: &Answer, now: i64) -> Result<(), String> {
-    match asked(node, &seeing(answer, now)) {
+    steered(node, &seeing(answer, now))
+}
+
+/// One steer asked of the node, and why it wasn't taken.
+fn steered(node: &Node, steer: &Value) -> Result<(), String> {
+    match asked(node, steer) {
         Ok(Ok(_)) => Ok(()),
         Ok(Err(refused)) => Err(reason(&refused).to_owned()),
         Err(_) => Err("the node didn't answer".to_owned()),
     }
+}
+
+/// The node's ask that hands the session at `address` a line as
+/// the machine's own, at `now` in seconds since 1970: the steer
+/// his launcher tells a session by that a press of his opened
+/// nothing (modules/quickshell, `Sessions.steerUnasked`).
+fn telling(address: &str, text: &str, now: i64) -> Value {
+    let steer = json!({"at": cells::stamp(now), "from": "machine", "text": text});
+    json!({"id": 2, "ask": "steer", "address": address.to_uppercase(), "steer": steer})
+}
+
+/// Hands a session a line as the machine's own, which is no word
+/// of Joel's and answers nothing it asked: the node hands it only
+/// to the session at `address`.
+///
+/// # Errors
+///
+/// Why it wasn't handed on, as `saw` says it.
+pub fn told(node: &Node, address: &str, text: &str, now: i64) -> Result<(), String> {
+    steered(node, &telling(address, text, now))
 }
 
 /// A watch of one session's record, open until this is dropped: the

@@ -9,9 +9,11 @@
 //! and under which a folder it names from home is found. And of the
 //! folder an agent's run or the person's would begin in that the
 //! node's own account can't enter, or that is no folder: refused
-//! before anything runs.
+//! before anything runs. And of a run a machine beside hands on,
+//! which may name no folder: refused the scratch its launcher's
+//! account can't enter in words that name no folder to ask with.
 
-use super::runs_beside::{a_room_sharing, heard, refused};
+use super::runs_beside::{QUEST, a_room_sharing, handed_on, heard, refused};
 use super::*;
 
 mod named;
@@ -293,5 +295,64 @@ async fn a_run_that_would_begin_in_no_folder_is_refused_first() {
         stood(&link, a_cells_run_in(dir.path())).await,
         dir.path().canonicalize().expect("it resolves"),
         "in the folder it named"
+    );
+}
+
+/// An account this machine's records hold that is neither this
+/// process's nor the system's, as the refusal names it: it enters no
+/// folder this account made for itself alone, as a worker's doesn't.
+fn another_account() -> (u32, String) {
+    let own = rustix::process::geteuid().as_raw();
+    let accounts = fs::read_to_string("/etc/passwd").expect("the machine's accounts");
+    let another = accounts.lines().find_map(|line| {
+        let mut fields = line.split(':');
+        let name = fields.next()?;
+        let uid = fields.nth(1)?.parse::<u32>().ok()?;
+        (uid != own && uid != 0).then(|| (uid, format!("{uid} ({name})")))
+    });
+    another.expect("an account recorded here beside this one and the system's")
+}
+
+// A run a machine beside hands on names no folder: one that names
+// any is refused whole. Where the account its launcher runs it as
+// couldn't enter the scratch this machine chose for it, it was told
+// to `ask again naming a folder that account can enter: --folder
+// /tmp`, a call that is refused. It is told what mends it, on which
+// machine, and what a session that meets it does.
+#[tokio::test]
+async fn a_run_handed_on_that_its_launchers_account_cant_enter_is_told_no_call_that_is_refused() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut link = a_room_sharing(dir.path());
+    let (uid, account) = another_account();
+    link.launches_as = Some(uid);
+    let why = refused(&link, handed_on("wren", "pwd -P")).await;
+    let scratch = dir.path().join("scratch").join(QUEST).join("tmp");
+    let opens = format!(
+        "skiff{}{}, since its launcher runs it as account {account}, which can't enter ",
+        enters::CANT_BEGIN_IN,
+        scratch.display()
+    );
+    let barred = (why.strip_prefix(&opens))
+        .and_then(|rest| rest.split_once("; "))
+        .map(|(barred, _)| PathBuf::from(barred));
+    let Some(barred) = barred else {
+        panic!("it names the scratch, the account and what stops it: {why}");
+    };
+    let real = scratch.canonicalize().expect("its scratch was made");
+    assert!(
+        real.starts_with(&barred),
+        "what stops the account is on the way to the scratch: {why}"
+    );
+    assert_eq!(
+        why,
+        format!(
+            "{opens}{}; a run handed on from a machine beside names no folder, so asking again \
+             mends nothing: what does is {} opened to that account on skiff, which is for \
+             whoever keeps skiff to bring about: {}",
+            barred.display(),
+            barred.display(),
+            crate::acts::TELLS
+        ),
+        "it ends on what mends it and whose that is, and names no call that is refused"
     );
 }

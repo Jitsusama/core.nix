@@ -48,8 +48,9 @@
     {
       "id": "shortcuts:portal",
       "in": "shortcuts",
-      "name": "Portal",
-      "term": "Agents/portal",
+      "once": ["Portal"],
+      "name": "Ostiole",
+      "term": "Agents/ostiole",
       "glyph": "portal"
     },
     {

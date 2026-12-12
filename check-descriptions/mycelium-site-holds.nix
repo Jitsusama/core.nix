@@ -16,7 +16,8 @@
   none under the head's words, a mark that talks with no one in open ground, the laying ending
   inside its stated steps at 243 cells and at a thousand, a mark placed never moving as
   another comes or goes, and a window resized keeping the picture; the view going in to a
-  cell and where its outline hangs; the lines as painted, the cursor's own last and in the
+  cell and where its outline hangs, as wide as the room beside its cell from 33 rem to 40 and
+  clear of a foot taller than one line; the lines as painted, the cursor's own last and in the
   tint, everything else receding once a cell is open; which names are said and where, each
   that needs him or is stuck and the eight busiest, a phone's three, one with no clear spot
   unsaid until the keys are on it; a line knocked out round a name; where each arrow lands,
@@ -24,14 +25,17 @@
   that the opposite comes back; an opened cell's rows, facts and ways out, a receptor's and a
   husk's too, as markup with every word made safe, what it is for under its name and a row for
   each document it keeps, six and a count past seven, its steps a strip of at most twenty bars
-  and its count saying steps, never that it is done, both marked as its quest's own words; a
+  and its count saying steps, never that it is done, both marked as its quest's own words, a
+  folder set apart so the sheet cuts it at its start and each fact a part of its own; a
   narrow window's outline never hung over its own cell; the foot's words, reaching until the web is
   drawn, or that a node too old to tell its ties gives no map, and its line for a machine or
   builder in trouble and the realm out of balance; the
   outline's rows, folded by how the cells stand, a fold's row for the rest kept where it is once
-  opened, a machine drawn only in trouble or named by a
-  link, and its two last rows, the balance and what was spent today, each opened in place, a
-  machine's share there words and no row;
-  where an address lands; how the map judges whether it reaches every cell; and the link new
-  work hands the launcher
+  opened and marked apart from a fold that heads one, a machine drawn only in trouble or named
+  by a link, its row saying how many cells it holds and why it wants tending or that it is
+  well, its figures its facts, no figure parted from its unit, and its two last rows, the
+  balance and what was spent today, each opened in place, a machine's share there words and no
+  row; where an address lands; how the map judges whether it reaches every cell; the link new
+  work hands the launcher; and a made-up fleet the size and shape it says, 131 cells named in a
+  long line, nine asking in a sentence, fifty machines and one in trouble, read as an outline
 ''

@@ -17,6 +17,10 @@
 //! says nothing of them with its `showcmd` off. Any other key is
 //! spent with those waiting and said not to be here, Escape aside.
 //! An arrow is the letter whose motion it is (modes.rs, `moving`).
+//! Ctrl+Home after the `y` is `gg`, and Ctrl+End copies from the
+//! cursor to the last letter of the last line, or of the line a
+//! count names, that letter too: no letters of his editor's say
+//! that one, which copies by letters where `yG` copies lines.
 //! A `'` or a
 //! backtick after the `y` waits for a mark's letter or the same
 //! key again, and copies up to that place: by `'` the whole lines
@@ -35,7 +39,7 @@ use std::time::Instant;
 use alacritty_terminal::index::Point;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::{Does, Jump, Modes, Motion, Object, Of, moving, named, not_here};
+use super::{Does, Jump, Modes, Motion, Object, Of, controlled, moving, named, not_here};
 use crate::language;
 
 /// What `y` takes from Normal.
@@ -53,6 +57,11 @@ pub enum Taken {
     /// Whole lines from the cursor's to the one a count names,
     /// which is said as how many times over: `y3G` and `y3gg`.
     Line,
+    /// What stands between the cursor and the last letter of the
+    /// screen's last line, both taken, or when `counted` of the
+    /// line a count names, which is said as how many times over:
+    /// `y` before Ctrl+End, alone and after a count.
+    Last { counted: bool },
     /// Whole lines from the cursor's to the one a count's percent
     /// of the way down the screen's lines names, the count said as
     /// how many times over: `y50%`.
@@ -142,6 +151,11 @@ impl Modes {
             (None, KeyCode::Char(again)) if plain && again == self.operator => Some(Taken::Lines),
             (None, KeyCode::Char('G')) if plain => Some(ends(false)),
             (Some('g'), KeyCode::Char('g')) if plain => Some(ends(true)),
+            // His editor's Ctrl+Home is its `g g` after `y` too.
+            (None, KeyCode::Home) if controlled(key) => Some(ends(true)),
+            // And its Ctrl+End is to the last letter of the last
+            // line, or of a count's, by letters.
+            (None, KeyCode::End) if controlled(key) => Some(Taken::Last { counted }),
             (Some('g'), KeyCode::Char('e')) if plain => Some(Taken::By(Motion::WordEndBack)),
             (Some('g'), KeyCode::Char('E')) if plain => Some(Taken::By(Motion::BigWordEndBack)),
             (Some('g' | '\'' | '`'), _) => None,
@@ -204,7 +218,7 @@ mod tests {
     use super::super::tests::{GOES, letter, normal, noted};
     use super::super::{Letter, Mode, Span};
     use super::*;
-    use crate::pressed::{ALT, NONE, key, pressed};
+    use crate::pressed::{ALT, CONTROL, NONE, key, pressed};
     use crate::words::Word;
 
     /// The keys that type each letter of a word.
@@ -338,6 +352,28 @@ mod tests {
             [Does::Yanks(Taken::By(Motion::Match), 1)],
             "with no count it's the bracket's other end"
         );
+    }
+
+    #[test]
+    fn y_before_ctrl_end_copies_to_the_last_letter_and_the_key_map_lists_it() {
+        let mut modes = normal();
+        let ctrl_end = key(KeyCode::End, CONTROL);
+        pressed(&mut modes, &typed("y"));
+        let alone = Taken::Last { counted: false };
+        let did = pressed(&mut modes, std::slice::from_ref(&ctrl_end));
+        assert_eq!(did, [Does::Yanks(alone, 1)], "y and Ctrl+End");
+        assert!(modes.flashes(), "what it copied isn't lit");
+        assert_eq!(noted(&modes), [""; 0], "it said something");
+        // A count before the y and one after it name the line.
+        pressed(&mut modes, &typed("2y3"));
+        let to_a_line = Taken::Last { counted: true };
+        let did = pressed(&mut modes, &[ctrl_end]);
+        assert_eq!(did, [Does::Yanks(to_a_line, 6)], "2y3 and Ctrl+End");
+        let listed = crate::chords::every();
+        let row = listed.iter().find(|row| row[0] == "y Ctrl+End");
+        let does = row.map(|row| row[1].as_str());
+        let said = "Copy from the cursor to the last line's last letter";
+        assert_eq!(does, Some(said), "what the key map says of it");
     }
 
     #[test]

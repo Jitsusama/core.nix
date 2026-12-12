@@ -47,6 +47,7 @@ pub mod ingest;
 pub mod interface;
 pub mod logs;
 pub mod money;
+pub mod name;
 pub mod notices;
 pub mod over;
 pub mod picture;

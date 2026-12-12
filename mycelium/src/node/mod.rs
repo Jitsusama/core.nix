@@ -28,7 +28,7 @@ use crate::feed;
 use crate::flow::{self, Flows};
 use crate::forage;
 use crate::group::{Group, Pattern, Routes};
-use crate::guarded::Guarded;
+use crate::guarded::{Guarded, Guards};
 use crate::handover::{self, Sleeping, Told};
 use crate::hold::{self, start, start::Starter};
 use crate::hosted_attach;
@@ -2793,7 +2793,7 @@ pub struct Given {
     /// what ground a carry ordered from here may land on.
     pub declared: PathBuf,
     /// The networks it guards, as it was started with them.
-    pub guards: Guarded,
+    pub guards: Guards,
     /// The folder its receptors each say how they stand in, if it serves
     /// any (`receptor`).
     pub receptors: Option<PathBuf>,
@@ -4701,7 +4701,7 @@ fn beside(
 ) -> bool {
     let works = |machine: &facts::Machine| {
         let declared = machine.declared.as_ref();
-        declared.is_some_and(|said| said.is_worker(&starting.guarded.now()))
+        declared.is_some_and(|said| said.given_as_worker(&starting.guarded.now()))
     };
     let made_by_another = || {
         let kept = shares.map(Places::maker);
@@ -7262,7 +7262,7 @@ struct Shared<S> {
     declared: PathBuf,
     /// The networks this node guards, as it was started with them,
     /// which it judges by and says to whoever asks at its socket.
-    guarded: Arc<Guarded>,
+    guarded: Arc<Guards>,
     /// Where it keeps each placement it makes, if it does.
     placements: Option<Arc<placements::Log>>,
     /// Where it keeps how long each carry it carried on took.
@@ -15305,7 +15305,7 @@ impl<S: Store> Shared<S> {
         refused.extend(passed.iter().cloned());
         // This machine is measured first, so work asked on a worker stays
         // there unless it names another.
-        let work = &placement::asked_on(work, &machines[0], &machines, &self.guarded);
+        let work = &placement::asked_on(work, &machines[0], &machines, self.guarded.word());
         let (run, machines) = as_weighed(counts, work, machines);
         let now = jiff::Timestamp::now();
         let (loads, decision, start, unkept) = {
@@ -15351,7 +15351,7 @@ impl<S: Store> Shared<S> {
             } else {
                 placement::decide_newest_as_of
             };
-            let guarded = &self.guarded;
+            let guarded = self.guarded.word();
             let decision = decide(work, &machines, &loads, &refused, &inner.kits, now, guarded);
             let counted = counts
                 .counted(&decision.placement, &self.machine)
@@ -15633,7 +15633,7 @@ impl<S: Store> Shared<S> {
             Request::Places {} => Err("places are answered by `places`".to_owned()),
             Request::Hypha { .. } => Err("a quest's document is answered by `hypha`".to_owned()),
             Request::Keeps {} => self.keeps().map(|keeps| Response::Keeps(Box::new(keeps))),
-            Request::Guarded {} => Ok(Response::Guarded(self.guarded.said().to_vec())),
+            Request::Guarded {} => Ok(Response::Guarded(self.guarded.word().said().to_vec())),
             Request::Run(_) | Request::Act(_) => Err("a run is answered by `run`".to_owned()),
             Request::Lend(_) | Request::LendBeside { .. } => {
                 Err("a lend is answered by `lend`".to_owned())
@@ -15826,7 +15826,7 @@ impl<S: Store> Shared<S> {
         // handed before any session here borrows of it.
         self.sees_its_lender();
         Starting {
-            guarded: (*self.guarded).clone().into(),
+            guarded: self.guarded.word().clone().into(),
             node: node.to_owned(),
             held: self.held.clone(),
             asking: Some(Asking::Kept(self.asks.clone(), {
@@ -16411,7 +16411,7 @@ impl<S: Store> Shared<S> {
             .ok_or_else(|| format!("{} shares no quests, so it carries none", self.machine))?;
         let (node, here) = (self.node.clone(), self.machine.clone());
         let (quest, to) = (quest.to_owned(), to.to_owned());
-        let guarded = (*self.guarded).clone();
+        let guarded = self.guarded.word().clone();
         tokio::task::spawn_blocking(move || {
             through::for_the_person(node, (*shares).clone(), (&quest, &here, &to), guarded)
         })
@@ -16483,7 +16483,7 @@ impl<S: Store> Shared<S> {
         };
         let (asked, guarded) = ((quest.to_owned(), from.to_owned()), self.guarded.clone());
         tokio::task::spawn_blocking(move || {
-            through::seat_for_asked(&shares, (&asked.0, &asked.1), &there, &guarded)
+            through::seat_for_asked(&shares, (&asked.0, &asked.1), &there, guarded.word())
         })
         .await
         .map_err(|error| format!("its seat couldn't be given: {error}"))?
@@ -16498,9 +16498,9 @@ impl<S: Store> Shared<S> {
             return Ok(());
         };
         let there = self.others().into_iter().find(|one| one.name == from);
-        let (carry, guarded) = ((quest.to_owned(), from.to_owned()), self.guarded.clone());
+        let (carry, guards) = ((quest.to_owned(), from.to_owned()), self.guarded.clone());
         tokio::task::spawn_blocking(move || {
-            through::takes_home(&shares, (&carry.0, &carry.1), there.as_ref(), &guarded)
+            through::takes_home(&shares, (&carry.0, &carry.1), there.as_ref(), guards.word())
         })
         .await
         .map_err(|error| format!("its handover couldn't be marked as taken: {error}"))?
@@ -16524,7 +16524,7 @@ impl<S: Store> Shared<S> {
         };
         let there = self.others().into_iter().find(|one| one.name == from);
         let carry = (quest.to_owned(), from.to_owned(), listed.clone());
-        let guarded = self.guarded.clone();
+        let guarded = self.guarded.word().clone();
         let kept = tokio::task::spawn_blocking(move || {
             let (carry, listed) = ((&carry.0[..], &carry.1[..]), &carry.2);
             through::keeps_asked_back(&shares, carry, listed, there.as_ref(), &guarded)
@@ -19608,7 +19608,7 @@ impl<S: Store> Shared<S> {
         if let Some(only) = only {
             machines.retain(|one| one.name == self.machine || only.contains(&one.name));
         }
-        let here = ease::Here::of(&self.machine, &machines, &loads, onto, &self.guarded);
+        let here = ease::Here::of(&self.machine, &machines, &loads, onto, self.guarded.word());
         easing.doubt(orchestrators.err());
         easing.on_way(on_way, now);
         easing.kept_from(kept_from);
@@ -20312,7 +20312,7 @@ impl<S: Store> Shared<S> {
             .as_carried(self.others())
             .into_iter()
             .find(|machine| machine.name == to);
-        if (there.as_ref()).is_some_and(|one| ground::starts_no_carried(one, &self.guarded)) {
+        if (there.as_ref()).is_some_and(|one| ground::starts_no_carried(one, self.guarded.word())) {
             return Err(carried_starts_nowhere(to));
         }
         // A carry the node makes to ease itself asks no machine
@@ -20357,7 +20357,7 @@ impl<S: Store> Shared<S> {
             }
         };
         let here = crate::declared::kept(&self.declared);
-        ground::firm(kind, here.as_ref(), to, there.as_ref(), &self.guarded)?;
+        ground::firm(kind, here.as_ref(), to, there.as_ref(), self.guarded.word())?;
         // The start that brings it back there is an agent's, so it is
         // refused unless its fence runs a command there, and on a Mac
         // whose node fences no held start unless the session is shown
@@ -20850,7 +20850,7 @@ impl<S: Store> Shared<S> {
             return Answer::Err("the node has no home folder".to_owned());
         };
         let here = self.machine.clone();
-        let (declared_at, guarded) = (self.declared.clone(), self.guarded.clone());
+        let (declared_at, guarded) = (self.declared.clone(), self.guarded.word().clone());
         let (client, started, processes) =
             (self.client, self.client_started, self.processes.clone());
         let (held, typed) = (self.held.clone(), asked.typed.take());
@@ -20864,7 +20864,7 @@ impl<S: Store> Shared<S> {
             // Read as it starts, so a switch's new word counts from then.
             let declared = crate::declared::kept(&declared_at);
             let connected = client.zip(started);
-            let declared = (declared.as_ref(), &*guarded);
+            let declared = (declared.as_ref(), &guarded);
             let judged = sprouted(&asked, by, connected, &processes, &home, &here, declared);
             let asking = client.map(|client| (client, started));
             (
@@ -22204,10 +22204,9 @@ impl<S: Store> Shared<S> {
         let Some(arriving) = arriving else {
             return;
         };
-        let worker = self
-            .as_carried(self.others())
-            .into_iter()
-            .any(|one| one.name == started.machine && ground::kept_as_lent(&one, &self.guarded));
+        let worker = self.as_carried(self.others()).into_iter().any(|one| {
+            one.name == started.machine && ground::kept_as_lent(&one, self.guarded.word())
+        });
         if worker {
             said!(
                 "mycelium: carried {arriving} to {}, a worker",
@@ -27870,8 +27869,8 @@ async fn be_present<S: Store>(
 
 /// Keeps the window a join here says it runs in, of the session it joins
 /// on another machine or through a pi host here, until the join hangs up,
-/// judging the sessions again as it comes and as it goes. Only the
-/// person's own login says one: an agent names no window of the person's.
+/// judging the sessions again as it comes and as it goes. Only a process judged
+/// the person's own here says one: a link key's command is, whoever ran it on the far machine.
 async fn be_joined<S: Store>(
     shared: &Shared<S>,
     (on, joins, window): (String, Result<joins::Joins, String>, crate::record::Window),
@@ -27907,7 +27906,7 @@ async fn be_joined<S: Store>(
         // process's is.
         let _ = tokio::io::copy(&mut lines.into_inner(), &mut tokio::io::sink()).await;
     }
-    (shared.lock().joins).leaves(key);
+    (shared.lock().joins).leaves(key, &shared.machine, jiff::Timestamp::now());
     shared.judge_sessions_apart();
 }
 
@@ -28021,6 +28020,7 @@ mod tests {
     // And a room's mark, laid and lifted at its maker's word.
     mod braked;
     pub(in crate::node) mod carried;
+    mod held_open;
     // And a carry a room's seat asks of itself.
     mod carries_itself;
     // And a share of a quest made there that a seat asks of its node.
@@ -28628,7 +28628,7 @@ mod tests {
             logs: "/nowhere/sessions".into(),
             words: words::Book::at("/nowhere/said.jsonl".into()),
             declared: "/nowhere/declared.json".into(),
-            guards: Guarded::of(&[]),
+            guards: Guards::of(&[]),
             receptors: None,
             stimuli: None,
             senses: None,
@@ -29092,7 +29092,7 @@ mod tests {
             logs,
             words,
             declared,
-            guards: Guarded::of(&[]),
+            guards: Guards::of(&[]),
             receptors,
             stimuli,
             senses: None,
@@ -33620,8 +33620,7 @@ esac
         )
         .expect("written");
         let fds = procs_of(socket).join(pid.to_string()).join("fd");
-        fs::create_dir_all(&fds).expect("made");
-        std::os::unix::fs::symlink(&log, fds.join("3")).expect("linked");
+        crate::stand_in::holds_open(&fds, "3", &log);
     }
 
     /// Writes the record the pi host `pid` keeps, beside `socket`, of the
@@ -41140,7 +41139,7 @@ esac
             .join("fd")
             .join("3");
         fs::remove_file(&held).expect("the old log is let go");
-        std::os::unix::fs::symlink(&log, &held).expect("linked");
+        crate::stand_in::holds_open(held.parent().expect("its folder"), "3", &log);
         let at = jiff::Timestamp::now().to_string();
         let presence = |session: &str| {
             json!({"session": session, "addresses": ["WCJQSG"],
@@ -53072,13 +53071,7 @@ exec sleep 30 >/dev/null 2>&1
             command: vec!["pi".to_owned()],
             ..bare_start()
         };
-        let asking = || {
-            Request::Takes(Taking {
-                starts: vec![held.clone()],
-                ordered: false,
-                proven: false,
-            })
-        };
+        let asking = || Request::Takes(Taking::of(vec![held.clone()]));
         let book = socket.with_file_name("starts.jsonl");
         let kept = || fs::read_to_string(&book).map_or(0, |kept| kept.lines().count());
         let before = kept();
@@ -53154,9 +53147,8 @@ exec sleep 30 >/dev/null 2>&1
         let takes = |starts, ordered| {
             let socket = socket.clone();
             let taking = Taking {
-                starts,
                 ordered,
-                proven: false,
+                ..Taking::of(starts)
             };
             async move { ask(socket, Request::Takes(taking)).await }
         };
@@ -67157,11 +67149,7 @@ exec sleep 30 >/dev/null 2>&1
                 command: vec!["true".to_owned()],
                 ..bare_start()
             };
-            let taking = Taking {
-                starts: vec![asked.clone()],
-                ordered: false,
-                proven: false,
-            };
+            let taking = Taking::of(vec![asked.clone()]);
             for (door, refused) in [
                 (
                     "placed to start",
@@ -67203,11 +67191,7 @@ exec sleep 30 >/dev/null 2>&1
                 command: vec!["true".to_owned()],
                 ..bare_start()
             };
-            let taking = Taking {
-                starts: vec![asked.clone()],
-                ordered: false,
-                proven: false,
-            };
+            let taking = Taking::of(vec![asked.clone()]);
             for (door, refused) in [
                 ("asked", link.started(asked.clone(), 0).await.map(|_| ())),
                 (
@@ -68668,11 +68652,7 @@ esac
             .put_machine(&wren_cutting(true, false))
             .expect("what it said is kept");
         asks_as_person(&socket);
-        let asked = Request::Takes(Taking {
-            starts: vec![zoned(Some("areas/rows"), Vec::new())],
-            ordered: false,
-            proven: false,
-        });
+        let asked = Request::Takes(Taking::of(vec![zoned(Some("areas/rows"), Vec::new())]));
         let taken = ask(socket.clone(), asked).await;
         let Ok(Response::Placement(Placement::Placed { machine, .. })) = &taken else {
             panic!("the zoned start is taken: {taken:?}");
@@ -68702,14 +68682,7 @@ esac
                 started_before: None,
             };
             let arrival = crate::carry::arriving("QEST-20261107-HARBOR", "skiff", to, &one, None);
-            ask(
-                socket.clone(),
-                Request::Takes(Taking {
-                    starts: vec![arrival],
-                    ordered: false,
-                    proven: false,
-                }),
-            )
+            ask(socket.clone(), Request::Takes(Taking::of(vec![arrival])))
         };
         let not_yet = "where a carried session doesn't start yet";
         // A session's arrival, and the quest's own trees', whose session
@@ -69561,9 +69534,9 @@ esac
     /// `ordered` or not and marked `proven` or not.
     async fn looks_at(socket: &Path, arrival: Start, (ordered, proven): (bool, bool)) -> Reply {
         let taking = Taking {
-            starts: vec![arrival],
             ordered,
             proven,
+            ..Taking::of(vec![arrival])
         };
         ask(socket.to_owned(), Request::Takes(taking)).await
     }
@@ -69838,9 +69811,9 @@ esac
             starts.rotate_left(first);
             let (ordered, proven) = (false, true);
             let taking = Taking {
-                starts,
                 ordered,
                 proven,
+                ..Taking::of(starts)
             };
             let look = ask(socket.to_owned(), Request::Takes(taking)).await;
             assert!(look.is_err(), "a carry holding one is refused: {look:?}");
@@ -70147,9 +70120,8 @@ esac
         )];
         let ordered = false;
         let taking = Request::Takes(Taking {
-            starts,
             ordered,
-            proven: false,
+            ..Taking::of(starts)
         });
         let elsewhere = ask(socket.to_owned(), taking).await;
         assert!(
@@ -70505,9 +70477,8 @@ esac
         ask(
             socket.to_owned(),
             Request::Takes(Taking {
-                starts: vec![arrival],
                 ordered,
-                proven: false,
+                ..Taking::of(vec![arrival])
             }),
         )
         .await
@@ -71720,11 +71691,7 @@ esac
             started_before: None,
         };
         let arrival = crate::carry::arriving("QEST-20261115-HARBOR", "skiff", "gull", &dory, None);
-        let taking = Taking {
-            starts: vec![arrival],
-            ordered: false,
-            proven: false,
-        };
+        let taking = Taking::of(vec![arrival]);
         shared.would_take(&taking).await
     }
 

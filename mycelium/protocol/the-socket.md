@@ -49,7 +49,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Place": work}` | `{"Placement": placement}`, where the work goes |
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
 | `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach"}}` |
-| `{"Takes": {"starts", "ordered", "proven"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
+| `{"Takes": {"starts", "ordered", "proven", "told"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
 | `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "model", "typed", "quest", "unattended"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
@@ -312,7 +312,8 @@ close ends nothing. A process no longer there, or one that is present
 again, is let go of. A node that can't tell which process connected
 refuses.
 
-A `Joined` connection is a join's word, from a terminal here, that the
+A `Joined` connection is a join's word, from a terminal here or from
+the command another machine's link key runs here, that the
 session it joins on machine `on`, held there as `held` or a
 conversation `conversation` of pi host `host` there, runs in `window`
 here (`terminal`, `id`, `within`, `app_id`). Until the connection
@@ -324,10 +325,11 @@ name this machine itself as `on`, of a conversation a pi host here
 holds: it puts no session in a window, since a session here keeps
 the window its holder or its own presence says, and it takes no
 window from a join of a session elsewhere, however late it came. The
-node counts such joins, how many of a conversation stand, for the
-`asked` of a sprout that conversation asks (`"Sprout"`), and keeps
-nothing of one once none of it stands, nor of any across its own
-start. Only the
+node counts such joins, how many of a conversation stand and when
+the last of them left, for the `asked` of a sprout that conversation
+asks (`"Sprout"`), keeping when the last left of the 256
+conversations to lose theirs latest, and nothing of any across its
+own start. Only the
 person's own login says one, so an agent's is refused, as is one
 naming neither a held id nor a host and conversation, one with a
 word or a window written past 65535 bytes, and one past the 256 joins
@@ -351,8 +353,16 @@ terminal joined to it: it lets the word go as the last leaves and
 says it again as one comes. It says it throughout where its
 hold's record says no count or can't be read, and where it is no
 child of its hold's holder, as one a held program started. One a
-link's key asks for another machine says none, so a join through
-a pi host asked from another machine is counted by no node yet. A
+link's key asks for another machine says its join the same way, by
+the command that key runs here, in no terminal of this machine's:
+a view through a pi host taken from another machine is counted by
+the node of the machine that host is on. That node judges the
+command the key ran, as it judges any process at its socket, and
+nothing of who asked it on the other machine; a join begun by a
+build from before this says none until it ends. It is counted
+until that command ends, so one whose other machine went away
+without closing its connection is counted until this machine's SSH
+ends the command. A
 terminal another machine joins to a hold whose own program is
 such a join is counted all the same, since that hold counts it as
 it does any other. A window
@@ -3483,6 +3493,9 @@ still held to it. With `ordered`, an agent's look is refused, before
 any start is weighed, where a session whose arrival it names ran on
 this node again after three failed carries of an agent's begun within
 the hour, as an order of that session would be (Carrying a Quest).
+A look said `told`, as a command says the one it asks again of
+sessions it already told, is not refused so; all else a look is
+judged by stands.
 At most 128 starts are weighed in one ask. It weighs
 the realm's machines alone, never a machine made from an offer. It
 holds no room either: the carry's starts follow it by as long as its
@@ -3637,7 +3650,15 @@ begin this in /home/worker, which is no folder there; ask again
 naming a folder that is: --folder /tmp names one on every machine ``.
 A room beside's run, which may name no folder, is told neither: it
 begins in the scratch of its quest or is refused as beginning
-nowhere.
+nowhere. Where the account its launcher runs it as can't enter that
+scratch, a run a machine beside hands on is refused before anything
+runs, in words that name no folder to ask with: `` tern can't begin
+this in /srv/scratch/QEST-20261206-TIDING/tmp, since its launcher
+runs it as account 1001 (worker), which can't enter /srv/scratch; a
+run handed on from a machine beside names no folder, so asking again
+mends nothing: what does is /srv/scratch opened to that account on
+tern, which is for whoever keeps tern to bring about: a session that
+meets this tells its orchestrator, as a finding ``.
 A start's holder runs as the node's own account and stands in the
 start's folder before any launcher runs. So a start is refused the
 same way, launcher or none, where the node's own account can't enter
@@ -4956,17 +4977,18 @@ the asking process runs in. There the asker runs as the account
 that keeps that hold's folder, so a count made from marks is that
 account's own to make, and is worth no more than its word. A cell
 that is a conversation a pi host holds runs in no hold, and of its
-sprout at a node's own socket that node says `joined` from 12
+sprout at a node's own socket that node says the two from 12
 December 2026 by its own count of the joins of that conversation
-said at that socket (`Joined`): how many stand, where one does.
-Where none stands it says neither key and keeps nothing of what
-was typed: a view of that conversation from another machine comes
-through its host and says no join there, so a node can't tell none
-from somebody. A build of 12 December 2026 before this one said
-`joined` 0 there and
-`unjoined_since` when the last left; a line so kept is read as it
-was, the time as that node's
-clock read it.
+said at that socket (`Joined`): `joined` how many stand, and
+`unjoined_since` when the last left where none does, as that node's
+clock read it; neither where it keeps no such leaving, none having
+been told it since it began or 256 other conversations' last joins
+having left since. A join the node refused a place, past the 256 it
+keeps, is counted by none, so a conversation so viewed may read
+`joined` 0. A node from before a link key's join said its own
+(`Joined`) counts no view taken from another machine, so its
+`joined` 0 of such a conversation may be of one viewed from there,
+and nothing in the line marks it.
 `"typed": {"line": HASH, "at": MILLISECONDS,
 "changes": [CHANGE, ...]}` is what the asking session said the
 person typed to it, only where it said so: the SHA-256 of the typed
@@ -4976,7 +4998,7 @@ may say which, and what each is worth:
 
 | Key | Whose word | Worth | Who is refused it |
 |---|---|---|---|
-| `joined`, `unjoined_since`, and `asked_of`, which answers them to the lane (`StartedOwn`) | the node's own reading of the asking hold, or its own count of the joins said to it of a conversation a pi host holds | where that hold's terminals stood as its session asked, or how many joins of that conversation the person's own login had said and not hung up, where one had, as far as the node that says so is believed | every session and every client: a worker's `"Sprout"` that says `joined`, `unjoined_since`, `asked_of` or `asked` is refused whole, as one saying any key that socket doesn't take, and of every other ask a node counts itself it drops whatever `asked` was handed, as above |
+| `joined`, `unjoined_since`, and `asked_of`, which answers them to the lane (`StartedOwn`) | the node's own reading of the asking hold, or its own count of the joins said to it of a conversation a pi host holds | where that hold's terminals stood as its session asked, or how many joins of that conversation a process the node took for the person's own, the command a link key runs there among them, had said and not hung up, as far as the node that says so is believed | every session and every client: a worker's `"Sprout"` that says `joined`, `unjoined_since`, `asked_of` or `asked` is refused whole, as one saying any key that socket doesn't take, and of every other ask a node counts itself it drops whatever `asked` was handed, as above |
 | `typed` | the asking session's, handed with its sprout by a process its pi started itself | nothing of a person: no node reads its line, time or changes, and none judges by them | nobody is refused a start for it, and it is dropped, the start begun all the same, where it isn't its shape, says a key of its own twice or, on the line that opens its connection, is itself said twice, and where the node that takes the sprout can't tell its asking process from a command the session fenced, or reads it at its own socket in a hold that isn't one session's alone, as below (`"Sprout"`); it is never said or answered without the node's `joined` beside it |
 
 Both are left out, and the start begins as it would with neither:
@@ -4986,8 +5008,8 @@ asked any other way than by a cell's sprout, a `"Start"` a client
 asks itself among them, and of the person's own sprout; where a
 sprout at a node's own socket comes of a process the node can't
 place in one hold there, but for one whose start counts toward a
-conversation a pi host there holds that a join said to that node
-stands of; where the
+conversation a pi host there holds of which a join stands at that
+node, or the leaving of its last is kept there; where the
 node the start is relayed to doesn't take it as its maker's, as
 above, so on a room a room beside relayed it to; where either node is
 from before these keys, an older one passing over them inside an
@@ -5738,17 +5760,15 @@ said what was typed, and none of it is kept: WHY; it goes on as one
 that said nothing typed`. Of a process it places in no one hold
 whose start
 counts toward a conversation a pi host on that machine holds, the
-node says in a hold's place how many joins of that conversation
-stood as it counted them (`Joined`), while one stands, and keeps
-what was typed on a
+node says in a hold's place how the joins of that conversation
+stood as it counted them (`Joined`), and keeps what was typed on a
 hold's terms, naming it in what it drops `the asker of the hosted
 session SESSION, at the node's own socket,`; where no join of that
-conversation stands there, it says of it what it says
-of any process in no hold, since a view of it from another machine
-through its host says no join there, and a join from before joins
-said
-their own says none, so none can't be told from somebody. Which of
-a host's conversations
+conversation stands and it keeps no leaving of its last, none
+having told it of one since it began or 256 others' last joins
+having left since, it says of it what it says
+of any process in no hold, since a join from before joins said
+their own can't be told from none. Which of a host's conversations
 asks is the one the asker names its own, as the cell its start
 counts toward is, which proves nothing. How an asker stood is read
 before its start is counted, on a reading of the sessions standing
@@ -6266,71 +6286,127 @@ word of what it reaches is held to none, so a network a machine
 says by a name of another shape is guarded by no start. A node
 started to guard a network says each in its journal as it starts,
 once, after it has started itself again where its unit's words
-have it do so; one started to guard none says nothing of it. A
-build from before the word ends at it as at any word it doesn't
-know, so a unit's line says it only where every build that unit
-may start knows it. A machine says what it reaches and never which
-networks are guarded: that is the word of the node of whoever
-judges it. To a judge, a machine that says it always reaches a
-guarded network is a worker, as one lent or paid for is: it is
-held to a worker's rules and it is given a worker's standing,
-which opens what only a worker is given, as a room's fence for a
-session begun below a hold there and its maker's word for a start
-are. So a start line names no network that a machine of the
-person's own always reaches. A network a machine only probes for,
-or was last found to reach, counts only where a carry's ground is
-judged: it keeps a worker, and a room its node names for agents,
-from being taken as ground of the person's own in the cloud, and
-makes none a worker. The node's own judging reads what it was
-started with and puts no ask, and so do a carry's hands the node
-makes. The end of a link the node did not start asks its node at
-its socket as it starts and again each time a node answers that
-end's asking of it, of what runs as its own account alone, and
-hands the last answer it read, or that it has read none, to each
-carry as that begins. A command asks at the socket it reaches its
-node by: one that draws the realm's machines or places kept starts
-again, once each time it runs; one that judges a sprout's folders,
-once, where its machine declares something; one that carries a
-quest, once as its hands first judge. What watches whether a
-shared quest has reached another machine asks once, at the first
-look that judges that machine by the node's answer of its
-machines, and not at all where no look of the wait does. A
-command, and such a watch, keeps what it read, an answer or none,
-for as long as it runs. The end of a link outlives a start of its
-node, and a node started again may guard other networks. So each
-time a node answers the end's asking of it, whether it lets the
-end carry its asks or refuses them, the first answer as the end
-begins among them, the end asks again, one ask at a time. An
-answer it reads takes the place of the one it held: what it next
-says of its own machine, at its next keep, and what it next hears
-another machine say of itself are judged by it, and what it judged
-before stands until then. An ask that reads no answer leaves the
-answer it held standing, since a node too busy to answer still
-guards what it said and the end can't tell it from one that won't
-answer; an end that has read no answer yet judges as one whose
-node named no network. An end whose last ask read no answer, as a
-node too busy to answer in time leaves one, asks once more at each
-keep of its link, apart from the keep, until an ask reads one. No
-frame of a link carries the ask, so no node is asked it by another
-machine. It says names and nothing kept on the machine, so it is
-answered as `"Keeps"` is, to whoever reaches the node's socket. A
-room's worker socket answers it as a read of the realm (The Worker
-Socket), in the node's own words, to a hold that reads the realm,
-so a command a session held in a room runs judges by its node's
-networks where that answer comes whole inside the time a look at a
-node's health waits, and as one whose node gave no answer where it
-doesn't; a hold refused the realm is refused this with it. A node
-from before it answers `not a request: unknown variant` naming it;
-its asker reads that, any other refusal and no answer alike, as no
-answer, and one that holds no earlier answer judges as by a node
-that named no network. A command says nothing of it; the end of a
-link says, in the log of the machine that dialled it, when an ask
-of its reads no answer where the one before read one, or as it
-starts, and when an ask after reads one. A judge reads a machine
-as a worker for each network its node named, and for the one
-network every judge read it so for before the ask, whatever a node
-answers or doesn't. Only while that one network is read so is a
-refusal, or no answer, read as a node that named no network.
+have it do so; one started to guard none says in one line there
+that it guards only the one network the source names, since a
+start that lost its names would otherwise show nowhere. A build
+from before the word ends at it as at any word it doesn't know, so
+a unit's line says it only where every build that unit may start
+knows it. A machine says what it reaches and never which networks
+are guarded: that is the word of the node of whoever judges it. A
+judge asks two questions of a machine that says it always reaches
+a network, and never one. Is it held to a worker's rules, as one
+lent or paid for is: yes where the judge's node named that
+network, and yes for any network where that node gave no answer,
+since which it guards can't then be told. Is it given a worker's
+standing, which opens what only a worker is given, as a room's
+fence for a session begun below a hold there and its maker's word
+for a start are: only where the node named that network, so by a
+node that gave no answer only for the one network told of next.
+One network is guarded whatever a node answers or doesn't, until
+every node's start names it: the source names it, and each judge
+holds a machine that always reaches it to a worker's rules and
+gives it a worker's standing, with an answer or with none. A
+network a node named does both, so a start line names no network
+that a machine of the person's own always reaches. Held to a
+worker's rules by its reach are: what a carry's ground takes a
+machine for; the quests above those shared with it, which a link's
+end withholds from it; what the end of a link refuses to be asked
+by an end that didn't make its machine and isn't known to be one
+of the person's lasting machines; and in placement its refusal of
+work that names no worker and the pin of work asked on it. Not yet
+held by it is what one worker tells another of its sessions and
+keeps of the other's: an end whose node gave it no answer tells a
+worker that didn't make its machine each session whole, and keeps
+each that worker says, as one of the person's own does, for as
+long as that node gives none. Given by its reach are: two machines
+read as workers beside each other for a carry; a room told in the
+table of machines; a room that rests on the dial of a room beside
+it; the quests above that a wait for a shared quest to reach it
+counts as withheld, since for a wait that is the answer that ends
+it sooner; the preference a sprout begun on it gives up, which a
+node rules by its own word and a command reckons only to tell
+where its node began one; and in placement the network that names
+a worker and the machine whose name lifts a pin. The end of a link
+takes a machine that is held and not given as held by its reach,
+which is not known to be a worker. Of each thing an end is asked
+it answers what it answers of one yet to say what it declares, so
+nothing a worker's standing opens is opened by a missing answer,
+but for these: a held end refuses what a worker's end refuses to
+be asked, as above, one yet to say its machine among them, and
+keeps no word said back to it under a worker's label; and a
+lasting machine shares with a held one in a way of its own, so the
+link ends to begin again once an answer makes that machine a
+worker or one of the person's own. The end keeps a machine held
+through a declaration that reads as nothing, as it keeps a worker,
+and says in its log, and in what it refuses, that its own node's
+answer is what is waited on and who to ask where none comes. The
+node's own judging is handed the node's own word, which always
+answers, so there the two are one question: of a take it judges,
+of the maker it keeps, of a room at its worker socket, of a sprout
+begun beside a room and of a build it passes on. A network a
+machine only probes for, or was last found to reach, counts only
+where a carry's ground is judged: it keeps a worker, and a room
+its node names for agents, from being taken as ground of the
+person's own in the cloud, as any network does there where the
+judge's node gave no answer, and makes none a worker. The node's
+own judging reads what it was started with and puts no ask, and so
+do a carry's hands the node makes. The end of a link the node did
+not start asks its node at its socket as it starts and again each
+time a node answers that end's asking of it, of what runs as its
+own account alone, and hands the last answer it read, or that it
+has read none, to each carry as that begins. A command asks at the
+socket it reaches its node by: one that draws the realm's machines
+or places kept starts again, once each time it runs; one that
+judges a sprout's folders, once, where its machine declares
+something; one that carries a quest, once as its hands first
+judge. What watches whether a shared quest has reached another
+machine asks once, at the first look that judges that machine by
+the node's answer of its machines, and not at all where no look of
+the wait does. A command, and such a watch, keeps what it read, an
+answer or none, for as long as it runs. The end of a link outlives
+a start of its node, and a node started again may guard other
+networks. So each time a node answers the end's asking of it,
+whether it lets the end carry its asks or refuses them, the first
+answer as the end begins among them, the end asks again, one ask
+at a time. An answer it reads takes the place of the one it held:
+what it next says of its own machine, at its next keep, and what
+it next hears another machine say of itself are judged by it, and
+what it judged before stands until then. An ask that reads no
+answer leaves the answer it held standing, since a node too busy
+to answer still guards what it said and the end can't tell it from
+one that won't answer; an end that has read no answer yet holds
+every machine that says a reach to a worker's rules and gives a
+worker's standing by its reach only to one that reaches the
+network the source names, as a command whose ask read none does; a
+watch whose ask read none counts no quest above as withheld by a
+reach but that of the network the source names. An end whose last
+ask read no answer, as a node too busy to answer in time leaves
+one, asks once more at each keep of its link, apart from the keep,
+until an ask reads one. No frame of a link carries the ask, so no
+node is asked it by another machine. It says names and nothing
+kept on the machine, so it is answered as `"Keeps"` is, to whoever
+reaches the node's socket. A room's worker socket answers it as a
+read of the realm (The Worker Socket), in the node's own words, to
+a hold that reads the realm, so a command a session held in a room
+runs judges by its node's networks where that answer comes whole
+inside the time a look at a node's health waits, and as one whose
+node gave no answer where it doesn't; a hold refused the realm is
+refused this with it. A node from before it answers `not a
+request: unknown variant` naming it; its asker reads that, any
+other refusal and no answer alike, as no answer, and one that
+holds no earlier answer judges as an end that has read none does,
+for as long as that node runs. A command whose ask read no answer
+says so to whoever ran it, in one line that ends by what may be
+asked again once the node answers and who to ask where it never
+does, and what refuses a carry to a worker that takes none says
+that where its judge read no answer any network the machine says,
+probes for or was found to reach counts as guarded, and that the
+carry may be asked again; the end of a link says, in the log of
+the machine that dialled it, when an ask of its reads no answer
+where the one before read one, or as it starts, and when an ask
+after reads one. One name stands in the source until every node's
+start names its networks, and no other network is guarded but by a
+node's word.
 
 `"Fork"` starts a new session from one of this machine's, as
 `mycelium fork <session> [-- words]` asks: `session` names it by its id

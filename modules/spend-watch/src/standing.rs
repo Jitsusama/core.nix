@@ -270,11 +270,11 @@ fn names(picture: &Picture) -> Vec<String> {
     let found = picture
         .pieces
         .iter()
-        .map(|piece| &piece.budget)
-        .chain(picture.caps.iter().map(|view| &view.budget));
+        .map(|piece| piece.budget.as_str())
+        .chain(picture.caps.iter().map(|view| view.budget.as_str()));
     for name in found {
-        if !names.contains(name) {
-            names.push(name.clone());
+        if !names.iter().any(|known| known == name) {
+            names.push(name.to_owned());
         }
     }
     names
@@ -720,7 +720,7 @@ fn last_budgets(pieces: &[Piece]) -> BTreeMap<String, String> {
     pieces
         .iter()
         .filter(|piece| !piece.session.is_empty() && piece.session != "elsewhere")
-        .map(|piece| (piece.session.clone(), piece.budget.clone()))
+        .map(|piece| (piece.session.to_string(), piece.budget.to_string()))
         .collect()
 }
 

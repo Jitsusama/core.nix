@@ -15,7 +15,7 @@
 
 use crate::accounting::{account, counted, sysfs};
 use crate::cli::{Machine, write_file};
-use disk_guard::accounting::pool;
+use disk_guard::accounting::{names_no_place, pool};
 use disk_guard::cli::{account_answer, account_kept_files, owed_at_a_glance, used_at_a_glance};
 use disk_guard::least::{Least, Place};
 use disk_guard::written::{Count, Reading, Written, note};
@@ -52,7 +52,7 @@ fn fields<'said>(said: &'said Value, at: &str, into: &mut BTreeMap<String, Vec<&
 fn shaped(mark: &str, said: &Value) -> bool {
     match mark {
         "" => said.is_number() || said.is_boolean() || said.is_null(),
-        "word" => said.is_null() || said.as_str().is_some_and(|word| !word.contains('/')),
+        "word" => said.is_null() || said.as_str().is_some_and(names_no_place),
         "count" => said.is_array(),
         "whether" | "untold" => true,
         other => panic!("the list marks a field {other:?}, which no case knows"),
@@ -80,6 +80,11 @@ const CONFIG: &str = r#"{"version": 1, "scope": "system", "boot": "/boot", "budg
 
 /// A day's most swap, as the account's guard keeps it.
 const PEAKS: &str = r#"{"2026-12-09":{"used":1,"on_disk":1,"programs":1}}"#;
+
+/// The two days the case's guards kept the disk's least use on. The
+/// account says no day after its own today, which is the wall's and no
+/// case's to set, so they are days no clock comes before.
+const DAYS: [&str; 2] = ["0001-01-01", "0001-01-02"];
 
 /// The least the machine's disk held on `day`, as a guard keeps it.
 fn least(machine: &Machine, day: &str) -> String {
@@ -167,6 +172,49 @@ fn store_read() -> String {
     serde_json::to_string(&store).unwrap()
 }
 
+/// What `said` says under `field` that its disk's use doesn't move: a
+/// budget less what the disk holds and how far past its line that is.
+/// Each file a step writes lands on the disk the account is of, so
+/// those two move at every step whatever the file says, and a file
+/// the account never read would pass by them.
+fn steady(said: &Value, field: &str) -> Value {
+    let unread = &said["budgets_unread"];
+    let mut said = said[field].clone();
+    if field == "budgets" {
+        let budgets = said
+            .as_array_mut()
+            .unwrap_or_else(|| panic!("the account says no budgets: {unread}"));
+        for budget in budgets {
+            for follows_use in ["bytes", "over_bytes"] {
+                assert!(
+                    budget
+                        .as_object_mut()
+                        .unwrap()
+                        .remove(follows_use)
+                        .is_some(),
+                    "a budget says no {follows_use}: {budget}"
+                );
+            }
+        }
+    }
+    said
+}
+
+/// Holds the days `said` says beside the budget on its disk's use to
+/// both guards': the oldest the account's kept, and the last within
+/// the budget the machine's.
+fn says_both_guards_days(said: &Value) {
+    let used = said["budgets"]
+        .as_array()
+        .and_then(|budgets| budgets.iter().find(|budget| budget["on"] == "used"))
+        .expect("the disk's use is held to a budget");
+    assert_eq!(
+        (&used["oldest_day_kept"], &used["last_within"]),
+        (&Value::from(DAYS[0]), &Value::from(DAYS[1])),
+        "the budget on the disk's use doesn't say the days its two guards kept: {used}"
+    );
+}
+
 #[test]
 fn each_file_the_account_reads_moves_a_field_of_its_answer() {
     let machine = Machine::new();
@@ -203,7 +251,7 @@ fn each_file_the_account_reads_moves_a_field_of_its_answer() {
         (
             machines(disk_guard::least::FILE),
             "budgets",
-            least(&machine, "2026-12-02"),
+            least(&machine, DAYS[1]),
         ),
         (
             env.state.join(disk_guard::swap::FILE),
@@ -213,7 +261,7 @@ fn each_file_the_account_reads_moves_a_field_of_its_answer() {
         (
             env.state.join(disk_guard::least::FILE),
             "budgets",
-            least(&machine, "2026-12-01"),
+            least(&machine, DAYS[0]),
         ),
         (
             env.state.join(disk_guard::ledger::FILE),
@@ -248,13 +296,14 @@ fn each_file_the_account_reads_moves_a_field_of_its_answer() {
         write_file(&file, &text);
         let now = account_answer(env, root).unwrap();
         assert_ne!(
-            now[field],
-            said[field],
+            steady(&now, field),
+            steady(&said, field),
             "{} came and the account's {field} says as it did",
             file.display()
         );
         said = now;
     }
+    says_both_guards_days(&said);
     assert_eq!(
         (&said["holders_measured_at"], &said["holders_owed_since"]),
         (&Value::from(DECEMBER_9), &Value::from(OWED)),

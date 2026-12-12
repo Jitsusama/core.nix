@@ -1,7 +1,7 @@
 # The Paced Carries' Tests, Kept Apart
 
 The tests of `../came_back_paced.rs` kept apart from it, each a
-module of it: three hold the count on the roads past a session's
+module of it: four hold the count on the roads past a session's
 own carry, and one holds what a session's own carry is answered
 before a return is noted.
 
@@ -32,6 +32,18 @@ before a return is noted.
   that answer is held to take every start on tern. No case
   here runs the command: that a refused look tells no session is
   held by `src/carry/mod.rs`'s own cases.
+- `told.rs`: the look a command says `told`, as it says the one
+  it asks again of sessions it already told. Said `told`, a look of
+  three with one at its count is answered word for word as with
+  nothing counted, and a look of a carry to a machine the realm
+  doesn't hold is refused for where it goes; not said so, each
+  waits. Five looks the node refuses before it asks the count are
+  refused in the same words with the word and without. A look not
+  said `told` of a session the node itself told, by an order asked
+  below its count, waits once a return brings it to its count: a
+  look reads no record of whom its node told. No case here runs
+  the command: that its look again says `told`, and its look
+  before does not, is held by `src/carry/tests/told.rs`.
 - `unnoted.rs`: a session's own carry asked after its own holder
   took it back from a third failed carry and before its node saw it
   run here again, which is when the node notes the return. Asked

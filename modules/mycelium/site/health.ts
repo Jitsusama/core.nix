@@ -4,7 +4,7 @@
 // Decided from the reading alone, apart from the drawing, which only sets
 // each in its row.
 
-import { leftWords } from "./when.ts";
+import { JOINED, leftWords } from "./when.ts";
 import { type Cell, type Machine, NUMBER, plural } from "./words.ts";
 
 // Percent of a machine's cpu or memory worth a look.
@@ -75,9 +75,9 @@ export interface MachineFacts extends Machine {
 export const leavesAt = (x: MachineFacts | null | undefined): string | null =>
   x?.leaves_at || x?.declared?.leaves_at || null;
 
-/** Bytes, in whole gibibytes, or nothing where there are none to say. */
+/** Bytes, in whole gibibytes, the figure kept with its unit, or nothing where there are none. */
 export const gib = (bytes: number | null | undefined): string =>
-  bytes === null || bytes === undefined ? "" : `${(bytes / GIB).toFixed(0)} GiB`;
+  bytes === null || bytes === undefined ? "" : `${(bytes / GIB).toFixed(0)}${JOINED}GiB`;
 
 /**
  * Whether a lease ending at `end` is one the person keeps rather than one
@@ -165,15 +165,13 @@ const machineVerdict = (x: MachineFacts, at: string): Verdict => {
 };
 
 /**
- * How a machine stands, and why: its state, its pressure, what it runs
- * short of, its memory, disk and battery, and a lent one's time left, after
- * whatever `lead` says first.
+ * What a machine says of itself, each fact alone and in its order: its
+ * state where it isn't ready, its pressure, what it runs short of, its
+ * memory, disk and battery, and a lent one's time left. A machine's row
+ * in the outline shows them once it is open, each a thing a line breaks
+ * before and never inside.
  */
-export const machineHealth = (
-  x: MachineFacts,
-  at: string,
-  lead: readonly string[] = [],
-): Health => {
+export const machineFacts = (x: MachineFacts, at: string): readonly string[] => {
   const p = pressureOf(x);
   const over = overOf(x);
   const charge = x.power?.on_battery ? x.power.charge : null;
@@ -183,8 +181,7 @@ export const machineHealth = (
       ? BAND_WORDS[x.disk_band]
       : "";
   const disk = x.disk ? `${gib(x.disk_free)} of ${gib(x.disk)} disk free${band}` : "";
-  const bits = [
-    ...lead,
+  return [
     x.state === "ready" ? "" : (x.state ?? ""),
     p ? `cpu ${Math.round(p.cpu)}%, memory ${Math.round(p.memory)}%, io ${Math.round(p.io)}%` : "",
     over.length > 0 ? `${over.join(" and ")} short` : "",
@@ -193,8 +190,20 @@ export const machineHealth = (
     charge === null || charge === undefined ? "" : `on battery, ${charge}%`,
     end === null ? "" : leaseWords(end, at),
   ].filter(Boolean);
-  return { v: machineVerdict(x, at), words: bits.join("; ") || "nothing said" };
 };
+
+/**
+ * How a machine stands, and why: a verdict, and in one sentence whatever
+ * `lead` says first, then each of its facts.
+ */
+export const machineHealth = (
+  x: MachineFacts,
+  at: string,
+  lead: readonly string[] = [],
+): Health => ({
+  v: machineVerdict(x, at),
+  words: [...lead, ...machineFacts(x, at)].join("; ") || "nothing said",
+});
 
 /** A machine's share of the realm's work, as the balance service reads it. */
 export interface Share {

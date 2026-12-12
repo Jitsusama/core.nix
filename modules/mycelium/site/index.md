@@ -58,6 +58,9 @@ on it acts on the network.
   that needs him or is stuck, a row for a machine or builder in trouble,
   the rest folded by how they stand, and last two closed rows, the
   realm's balance and what the cells spent today, each opened in place.
+  A row is one line: a name or a phrase too long for it is cut at its
+  end, and whole once the row is open. A machine's row says how many
+  cells it holds and why it wants tending, and its figures once open.
 
 ## Keys
 

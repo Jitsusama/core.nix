@@ -1436,7 +1436,7 @@ mod tests {
         assert!(inputs.came_due(NOON + 60_000), "a minute on");
         assert!(inputs.came_due(NOON + landed::TRY_FOR_MS), "a day on");
         let noon = u128::try_from(NOON).expect("a time");
-        inputs
+        let _ = inputs
             .put_off
             .put("p", "", noon - wants::PUT_OFF_FOR_MS + 30_000);
         assert!(
@@ -3272,7 +3272,7 @@ mod tests {
              "presence": {"addresses": ["Q"], "session": "s-q", "orchestratedBy": "P",
                           "busy": true,
                           "wants": {"kind": "approval", "said": "May I push?"}}}]}));
-        inputs
+        let _ = inputs
             .put_off
             .put("Q approval May I push?", "", clock::now_ms());
         inputs.networks.took(&json!({"records": [

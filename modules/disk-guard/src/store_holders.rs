@@ -61,6 +61,7 @@ pub struct Declared {
 
 impl Declared {
     /// Refuses a kind with no name, or one the account says by itself;
+    /// one with a `/` in its name or in who makes it or what it's for;
     /// one naming no link, which would hold nothing with nothing saying
     /// so; a pattern that isn't one; and more kinds than are told apart.
     ///
@@ -79,6 +80,19 @@ impl Declared {
                 return Err(format!(
                     "a kind of the store's holders can't be named {name:?}"
                 ));
+            }
+            for (what, word) in [
+                ("the name of a kind of the store's holders".to_owned(), name),
+                (
+                    format!("who makes the store's holder {name:?}"),
+                    &kind.made_by,
+                ),
+                (
+                    format!("what the store's holder {name:?} is for"),
+                    &kind.what_for,
+                ),
+            ] {
+                crate::accounting::told_whole(&what, word)?;
             }
             if kind.links.is_empty() {
                 return Err(format!(

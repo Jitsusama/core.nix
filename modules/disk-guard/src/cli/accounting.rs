@@ -376,9 +376,16 @@ pub fn answer(env: &Env, path: &Path) -> std::io::Result<Value> {
 ///
 /// When the path isn't there, or its disk won't say.
 pub fn used_at_a_glance(path: &Path) -> std::io::Result<u64> {
-    let said = rustix::fs::statvfs(path)?;
+    Ok(in_use(&rustix::fs::statvfs(path)?))
+}
+
+/// What a disk holds by what the kernel `said` of it: its blocks less
+/// those free to an account, which are fewer than those free to root
+/// where a filesystem keeps some back, in bytes by the size its blocks
+/// are counted in, which isn't always the size it reads by.
+fn in_use(said: &rustix::fs::StatVfs) -> u64 {
     let blocks = said.f_blocks.saturating_sub(said.f_bavail);
-    Ok(blocks.saturating_mul(said.f_frsize))
+    blocks.saturating_mul(said.f_frsize)
 }
 
 /// How much swapped memory the kernel's list says its swap files hold
@@ -515,4 +522,55 @@ pub(super) fn account(
     blocks.extend(super::store::blocks(store.as_ref(), &ends, context));
     out.write_all(layout::joined(blocks).as_bytes())
         .map_err(failed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::in_use;
+    use rustix::fs::{StatVfs, StatVfsMountFlags};
+
+    /// What a kernel says of a disk of `blocks` blocks of 4 KiB, read
+    /// by 64 KiB, with `free` of them free and `ours` free to an
+    /// account.
+    fn said(blocks: u64, free: u64, ours: u64) -> StatVfs {
+        StatVfs {
+            f_bsize: 65_536,
+            f_frsize: 4096,
+            f_blocks: blocks,
+            f_bfree: free,
+            f_bavail: ours,
+            f_files: 0,
+            f_ffree: 0,
+            f_favail: 0,
+            f_fsid: 0,
+            f_flag: StatVfsMountFlags::empty(),
+            f_namemax: 255,
+        }
+    }
+
+    // The case over a real disk (tests/guard/account_kept_files.rs)
+    // runs where a filesystem keeps no block back from an account and
+    // counts its blocks in the size it reads by, so there either pair
+    // of the kernel's figures could stand for the other. Here each
+    // pair differs.
+    #[test]
+    fn a_disk_holds_its_blocks_less_those_free_to_an_account_in_the_size_they_are_counted_in() {
+        assert_eq!(
+            in_use(&said(1000, 400, 300)),
+            700 * 4096,
+            "what a disk holds isn't its blocks less those free to an account, 300 of the \
+             400 free, in the 4 KiB they are counted in and not the 64 KiB it reads by"
+        );
+        assert_eq!(
+            in_use(&said(1000, 1200, 1100)),
+            0,
+            "a disk said to have more blocks free than it has holds something"
+        );
+        assert_eq!(
+            in_use(&said(u64::MAX, 0, 0)),
+            u64::MAX,
+            "a disk said to hold more bytes than can be counted isn't said to hold the most \
+             that can"
+        );
+    }
 }

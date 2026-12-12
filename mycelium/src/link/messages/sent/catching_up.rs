@@ -137,10 +137,11 @@ impl<S: Store> End<S> {
                 Passing::Unsettled => {
                     // Held as one the other end can't use yet is, with
                     // nothing kept of it: each minute's catch-up reads
-                    // it again until both ends have said what they
-                    // declare, and an hour sets it aside until they
-                    // do ([`Self::retell`]).
-                    self.held_back.hold(id, None);
+                    // it again until each machine is known for a
+                    // worker or none, and an hour sets it aside until
+                    // then ([`Self::retell`]), as does coming while as
+                    // many wait as a minute reads again.
+                    self.held_back.wait(id);
                     continue;
                 }
             }

@@ -12,6 +12,9 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use super::node_away::{Took, goes, node_that};
 use super::*;
 
+mod held;
+mod taken;
+
 /// Has `starting`, a dialled end's, keep of what its node guards
 /// what `ask` reads, put as the end is made and each time the end
 /// asks again.
@@ -98,14 +101,27 @@ fn reaches(network: &str) -> crate::declared::Declared {
 /// as `starting` says and sharing `home`'s quests: what tern reads
 /// of it, and where tern writes to it, once tern has greeted it.
 async fn dialled_by_tern(home: Places, starting: Starting) -> (FarLines, WriteHalf<DuplexStream>) {
+    let (lines, far, _ended) = dialled_by_tern_until(home, starting).await;
+    (lines, far)
+}
+
+/// A stand-in for skiff's node, for as long as it is held.
+type Node = tokio::task::JoinHandle<()>;
+
+/// How an end these tests run comes to end.
+type Ended = tokio::task::JoinHandle<io::Result<Ending>>;
+
+/// As [`dialled_by_tern`], with how skiff's end comes to end.
+async fn dialled_by_tern_until(
+    home: Places,
+    starting: Starting,
+) -> (FarLines, WriteHalf<DuplexStream>, Ended) {
     let (near, far) = tokio::io::duplex(1 << 16);
     let (reading, writing) = tokio::io::split(near);
-    tokio::spawn(async move {
+    let ended = tokio::spawn(async move {
         let end = connection(reading, writing);
         let store = Memory::default();
-        run(store, &realm("skiff"), end, Some(home), Some(starting))
-            .await
-            .map(|_| ())
+        run(store, &realm("skiff"), end, Some(home), Some(starting)).await
     });
     let (far_reading, mut far) = tokio::io::split(far);
     let have = Frame::Have {
@@ -113,7 +129,33 @@ async fn dialled_by_tern(home: Places, starting: Starting) -> (FarLines, WriteHa
         living: Some(Vec::new()),
     };
     says(&mut far, &[Frame::Hello(realm("tern").hello()), have]).await;
-    (BufReader::new(far_reading).lines(), far)
+    (BufReader::new(far_reading).lines(), far, ended)
+}
+
+/// A node at `socket` that says skiff's machine, declaring what
+/// `declared` holds, to whoever asks what it measures its machine
+/// to be, and refuses all else.
+fn node_saying_skiff(socket: &std::path::Path, declared: Option<Value>) -> Node {
+    let listener = tokio::net::UnixListener::bind(socket).expect("the node listens");
+    tokio::spawn(async move {
+        while let Ok((asker, _)) = listener.accept().await {
+            let (reading, mut writing) = asker.into_split();
+            let asked = BufReader::new(reading).lines().next_line().await;
+            let asked = asked.ok().flatten().unwrap_or_default();
+            let reply: Reply = match serde_json::from_str(&asked) {
+                Ok(crate::wire::Request::Machine) => {
+                    let mut skiff = facts::measure("skiff", &facts::Sources::nowhere());
+                    let declared = declared.clone().map(serde_json::from_value);
+                    skiff.declared = declared.map(|said| said.expect("a declaration"));
+                    Ok(Response::Machine(Box::new(skiff)))
+                }
+                _ => Err(format!("not a request this node answers: {asked}")),
+            };
+            let mut said = serde_json::to_vec(&reply).expect("a reply");
+            said.push(b'\n');
+            let _ = writing.write_all(&said).await;
+        }
+    })
 }
 
 // Our council 000009 and a lead's row of 12 December 2026: a dialled
@@ -290,7 +332,11 @@ async fn a_dialled_end_whose_ask_reads_none_keeps_the_answer_it_held_and_asks_at
 async fn a_dialled_end_says_when_an_ask_reads_no_answer_and_when_one_comes() {
     let none = "this link's end read no answer from its node of the networks it guards, so it \
                 asks again at each keep of the link until one comes, and until then it";
-    let unread = format!("{none} guards no network by its node's word");
+    let unread = format!(
+        "{none} holds every machine that says a reach to a worker's rules, and gives a \
+         worker's standing by its reach only to one that reaches the network the source \
+         names"
+    );
     let stale = format!("{none} judges by the answer it last read");
     let one = "this link's end now holds its node's answer of the networks it guards";
     let dir = tempfile::tempdir().expect("a temporary folder");

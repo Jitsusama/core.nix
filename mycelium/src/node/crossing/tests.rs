@@ -8,7 +8,7 @@ use crate::awake::Awake;
 use crate::client::Client;
 use crate::flow::{Code, Flows};
 use crate::group::{Group, Pattern};
-use crate::guarded::Guarded;
+use crate::guarded::Guards;
 use crate::link::dial::Ssh;
 use crate::link::discovery::Listed;
 use crate::link::membership::Realm;
@@ -92,7 +92,7 @@ fn node(dir: &Path, realm: &str, to: &[&str], from: &[&str], heard: &[&str]) -> 
         logs: "/nowhere/sessions".into(),
         words: crate::words::Book::at("/nowhere/said.jsonl".into()),
         declared: "/nowhere/declared.json".into(),
-        guards: Guarded::of(&[]),
+        guards: Guards::of(&[]),
         receptors: None,
         stimuli: None,
         senses: None,

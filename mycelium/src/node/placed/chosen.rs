@@ -208,7 +208,7 @@ impl<S: Store> Shared<S> {
     /// One said ordered that an agent asks is refused, before any
     /// start is weighed, where a session it would bring is at its
     /// count of failed carries
-    /// ([`Self::none_came_back_its_most`]).
+    /// ([`Self::none_came_back_its_most`]), unless it is said `told`.
     pub(in crate::node) async fn would_take(&self, asked: &Taking) -> Reply {
         if asked.starts.is_empty() {
             return Err("nothing to start: name a start".to_owned());
@@ -402,7 +402,7 @@ impl<S: Store> Shared<S> {
             .iter()
             .find(|one| {
                 arriving.contains(&one.name.as_str())
-                    && ground::starts_no_carried(one, &self.guarded)
+                    && ground::starts_no_carried(one, self.guarded.word())
             })
             .map(|one| carried_starts_nowhere(&one.name))
     }

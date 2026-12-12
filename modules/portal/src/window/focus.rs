@@ -195,7 +195,7 @@ impl<Out: Write> Window<Out> {
             self.modes.mode = Mode::Cell;
             self.says_who_he_types_to(false, "the portal before it");
         }
-        let began = "the portal began again on a newer build".to_owned();
+        let began = "the ostiole began again on a newer build".to_owned();
         let lost = "marks, registers and jumps are new".to_owned();
         let said = [Some(began), build, Some(lost)];
         self.modes.note = Some(said.into_iter().flatten().collect());

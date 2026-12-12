@@ -104,6 +104,23 @@ impl Mycelium {
         };
         several(asked, &many.iter().map(each).collect::<Vec<_>>())
     }
+
+    /// That `asked` could be `cell` or another whose name is its own
+    /// but for its case, where one is: a session says its own
+    /// address, and one saying another's in another case would else
+    /// take from it whatever its name is asked for. Each word that
+    /// finds one of them finds this, so no word picks one alone, and
+    /// it says so and who is told. None where no other cell is named
+    /// so.
+    #[must_use]
+    pub fn case_twins(&self, asked: &str, cell: &Cell) -> Option<String> {
+        let mut alike: Vec<(String, Option<String>)> = (self.cells.iter())
+            .filter(|each| each.name.eq_ignore_ascii_case(&cell.name))
+            .map(|each| (swarm::unmarked(&each.name), None))
+            .collect();
+        alike.sort_unstable();
+        (alike.len() > 1).then(|| several(asked, &alike))
+    }
 }
 
 /// That `asked` could be any of `many`, each by its name, held to one

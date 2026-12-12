@@ -45,10 +45,10 @@ it("goes in to a cell 1.9 times at a desk and 1.5 on a phone, setting it at its 
 });
 
 it("hangs the outline beside the cell at a desk, and under it in a narrow window", () => {
-  assert.deepEqual(hangOf(DESK), { x: 732, y: 430, tall: 0 });
-  assert.deepEqual(roomOf(DESK, hangOf(DESK)), { x0: 682, y0: 390, x1: 1282, y1: 670 });
+  assert.deepEqual(hangOf(DESK), { x: 732, y: 430, tall: 0, wide: 640, foot: 56 });
+  assert.deepEqual(roomOf(DESK, hangOf(DESK)), { x0: 682, y0: 390, x1: 1422, y1: 670 });
   const keep = keepOf(PHONE).y1;
-  assert.deepEqual(hangOf(PHONE), { x: 23, y: keep + 274, tall: 0 });
+  assert.deepEqual(hangOf(PHONE), { x: 23, y: keep + 274, tall: 0, wide: 344, foot: 56 });
   assert.deepEqual(roomOf(PHONE, hangOf(PHONE)), { x0: 0, y0: keep + 250, x1: 390, y1: 844 });
   assert.equal(stacked({ ...DESK, width: 1023 }), true, "a window under 1024 stacks them");
   assert.equal(stacked({ ...DESK, width: 1024 }), false);
@@ -57,6 +57,40 @@ it("hangs the outline beside the cell at a desk, and under it in a narrow window
 it("keeps the outline inside a window too narrow to hang it where the drawing does", () => {
   const narrow = { ...DESK, width: 1100 };
   assert.equal(hangOf(narrow).x, 1100 - 24 - 528, "its right edge on the page's own");
+});
+
+// A real fleet's names run to a line and more: the outline takes the room there is beside its
+// cell, so a row holds more of one, and says how wide it is, so the page sizes it and the
+// ground clears under all of it.
+it("makes the outline as wide as the room beside its cell, from 33 rem to 40", () => {
+  const wide = (width: number): number[] => {
+    const hang = hangOf({ ...DESK, width });
+    return [hang.x, hang.wide];
+  };
+  assert.deepEqual(wide(1728), [818.4, 640], "40 rem where the window has it");
+  assert.deepEqual(wide(1440), [732, 640]);
+  assert.deepEqual(wide(1280), [684, 572], "the room there is, where that is less");
+  assert.deepEqual(wide(1100), [1100 - 24 - 528, 528], "and never under 33 rem at a desk");
+  assert.deepEqual(wide(1024), [1024 - 24 - 528, 528]);
+  assert.equal(hangOf({ ...DESK, width: 800 }).wide, 640, "under its cell, 40 rem too");
+  assert.equal(hangOf(PHONE).wide, 390 - 2 * 23, "or the window less its edges");
+  const room = roomOf(DESK, hangOf({ ...DESK, width: 1280 }));
+  assert.deepEqual([room.x0, room.x1], [684 - 50, 684 + 572 + 50], "cleared as far each side");
+});
+
+// The foot's line wraps to a second and a third where a window is narrow, so its room is
+// measured, never taken as one line's.
+it("hangs the outline clear of a foot that stands taller than one line, and never nearer", () => {
+  assert.equal(hangOf(DESK, 500, 98).y, 900 - 98 - 500, "risen clear of a foot of three lines");
+  assert.equal(hangOf(DESK, 500, 98).foot, 98);
+  assert.equal(hangOf(DESK, 500, 20).y, 900 - 56 - 500, "and no nearer than a line's room");
+  assert.equal(hangOf(DESK, 500, 20).foot, 56);
+  assert.equal(
+    roomOf(DESK, hangOf(DESK, 2000, 98)).y1,
+    900 - 98 + 30,
+    "one that scrolls inside itself is cleared no further than that foot's room",
+  );
+  assert.equal(hangOf(PHONE, 340, 98).y, 844 - 98 - 340, "under a cell too");
 });
 
 it("hangs an outline too tall for its room higher, clear of the foot and never under the head", () => {
@@ -102,7 +136,7 @@ it("clears the ground under every row of an outline taller than the room the dra
 
 it("clears the ground under the outline and the head, a side on the window's edge run past it", () => {
   const [room, head] = clearings(DESK, hangOf(DESK));
-  assert.deepEqual(room, { x0: 682, y0: 390, x1: 1282, y1: 670 });
+  assert.deepEqual(room, { x0: 682, y0: 390, x1: 1422, y1: 670 });
   assert.deepEqual(head, { x0: -120, y0: -120, x1: 1560, y1: keepOf(DESK).y1 });
   const [under] = clearings(PHONE, hangOf(PHONE));
   assert.deepEqual(

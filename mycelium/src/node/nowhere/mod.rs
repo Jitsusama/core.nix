@@ -363,10 +363,10 @@ fn links_for(
 /// The most descriptors of a process that are read for its claim.
 const FDS_MOST: usize = 4096;
 
-/// Whether process `pid` in `procs` holds `claim`, the file of a
-/// machine's claim, as a link's end does while it runs: open, and
-/// locked whole through that opening, which the kernel shows for the
-/// one that took the lock and no other that opened the file.
+/// Whether process `pid` in `procs` holds `claim`, a machine's claim,
+/// as a link's end does while it runs: open, and locked whole through
+/// that opening, as the kernel says of the one that took the lock. That
+/// word is read first, so no file is looked at but one it says is so.
 fn holds(procs: &Path, pid: i32, claim: &Path) -> bool {
     use std::os::unix::fs::MetadataExt;
     let Ok(wanted) = fs::metadata(claim) else {
@@ -379,8 +379,8 @@ fn holds(procs: &Path, pid: i32, claim: &Path) -> bool {
     open.flatten().take(FDS_MOST).any(|entry| {
         let same = |held: fs::Metadata| held.dev() == wanted.dev() && held.ino() == wanted.ino();
         let locked = |info: String| info.lines().any(|line| locks(line, wanted.ino()));
-        fs::metadata(entry.path()).is_ok_and(same)
-            && fs::read_to_string(process.join("fdinfo").join(entry.file_name())).is_ok_and(locked)
+        fs::read_to_string(process.join("fdinfo").join(entry.file_name())).is_ok_and(locked)
+            && fs::metadata(entry.path()).is_ok_and(same)
     })
 }
 

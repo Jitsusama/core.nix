@@ -6,6 +6,7 @@
 
 use super::carries_itself::{asks, skiff_seated_alone};
 use super::*;
+mod how;
 
 /// A quest a seat made on skiff.
 const MADE: &str = "QEST-20261210-MADE01";

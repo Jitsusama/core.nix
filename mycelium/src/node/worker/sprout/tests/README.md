@@ -45,10 +45,16 @@ to an area, each a module of `tests.rs` that shares its helpers:
   hold. Nothing, and the log told as before, of a conversation no
   join here ever told the node of; how many joins of it stood, said
   at the node's own socket by the person's own login, with what was
-  said typed, a join of another conversation counting nothing; and
-  nothing again, the log told the same, once no join of it stands,
-  since a view from another machine says no join here. Held to
-  Linux.
+  said typed, a join of another conversation counting nothing; none
+  and since when once the last has left, with what was said typed;
+  that time kept still past as many joins of conversations another
+  machine hosts as the node keeps, and past a join gone while
+  others of its conversation stand. The count is
+  of each join that stands, one of two leaving leaving one; a join
+  of a conversation hosted on another machine counts nothing here;
+  the typed word of an asker that may be fenced is dropped by its
+  name, the count kept; and a join past the 256 a node keeps is
+  refused in words until one leaves. Held to Linux.
 - `named.rs`: which machine a sprout beside may name. A room is one
   whose own node says no person works there, or one the machine that
   made this one names in the record it keeps here of the machines it

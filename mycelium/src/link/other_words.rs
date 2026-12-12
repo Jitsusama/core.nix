@@ -17,7 +17,10 @@
 //! whole, by the clock once that time is up and none came
 //! ([`OtherWords::owed`]), or as the link ends, so none goes
 //! uncounted. A word said back as it was told is no part of this
-//! ([`super::said_again`]).
+//! ([`super::said_again`]). Each line that names an id says it
+//! as [`super::id_said`] says one: whole where a mesh or a node
+//! could have written it, and otherwise no more than its first
+//! characters, with its length.
 
 use std::time::Duration;
 

@@ -1,6 +1,7 @@
 //! The cases of `../node.rs`, kept apart from that file for its
 //! length: where a realm's node listens and what is refused of one
-//! named wrongly, a look said seen, and a refusal's reason.
+//! named wrongly, a look said seen, a line of the machine's own,
+//! and a refusal's reason.
 
 use std::path::Path;
 
@@ -53,6 +54,21 @@ fn having_seen_a_look_is_the_steer_his_launcher_s_answer_is() {
     };
     let went = saw(&nowhere, &uncounted, 0);
     assert_eq!(went, Err("the node didn't answer".to_owned()));
+}
+
+#[test]
+fn a_line_of_the_machine_s_own_is_a_steer_from_the_machine_to_one_address() {
+    let line = "His press opened nothing of \"The plan\".";
+    let steer = json!({"at": "2026-12-08T12:00:00.000Z", "from": "machine", "text": line});
+    let whole = json!({"id": 2, "ask": "steer", "address": "MIRROR", "steer": steer});
+    assert_eq!(telling("mirror", line, 1_796_731_200), whole, "the ask");
+    // A node that isn't there is said, never taken as told.
+    let nowhere = Node {
+        socket: PathBuf::from("/nonexistent/portal-test.sock"),
+        realm: None,
+    };
+    let unanswered = Err("the node didn't answer".to_owned());
+    assert_eq!(told(&nowhere, "MIRROR", line, 0), unanswered, "no node");
 }
 
 #[test]
