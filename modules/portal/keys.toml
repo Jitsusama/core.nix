@@ -124,6 +124,12 @@ chord = "Return"
 does = "Give the keys to the cell"
 group = "cells"
 
+# His editor's Insert is its i, after a count too (Neovim 0.12.6).
+[[key]]
+chord = "Insert"
+does = "Give the keys to the cell"
+group = "cells"
+
 [[key]]
 chord = "Space b"
 does = "Open the cell shown before, as Ctrl+^ does"
