@@ -321,7 +321,7 @@ impl Windows {
     /// record; or of a record not there within [`RECORDED_WITHIN`],
     /// waited for by the watch set before it was first read, or one
     /// that can't be read: each joins as it did before.
-    pub(super) async fn counts(&mut self) -> bool {
+    pub async fn counts(&mut self) -> bool {
         let read = async {
             loop {
                 if let Some(held) = recorded(&self.dir, &self.id) {
@@ -345,7 +345,7 @@ impl Windows {
 
     /// Waits until [`Self::open`] answers `open`, reading the record
     /// again at each change of it, and for good once the watch ends.
-    pub(super) async fn turns(&mut self, open: bool) {
+    pub async fn turns(&mut self, open: bool) {
         while self.open() != open {
             if self.changed.recv().await.is_none() {
                 std::future::pending::<()>().await;
