@@ -701,12 +701,14 @@ Programs run beside the repository rather than built into the command:
 - `merge-gate-lists-test.sh`: the gate's cases for the lists a landing
   is judged by, its own gate's where that gate can say them, run
   beside them
+- `merge-gate-grows-test.sh`: the gate's cases for the files it lets
+  no head lengthen, a code file past 800 lines, run beside them
 - `merge-gate-suites-test.sh`: the gate's cases for the tests a change
   under `src/share`, or to either file named with it, waits for
   before it merges, run beside them
 - `merge-gate-back-test.sh`: the gate's cases for a head that takes
   back one merge of main's, run beside them
-- `gate-test-kit.sh`: what the nine share, sourced by each: their folder,
+- `gate-test-kit.sh`: what the ten share, sourced by each: their folder,
   git's settings, the checks kept as passed, and `expect`; it sets
   aside what a shell holds of a repository, as `red-first-test.sh`
   does, so neither commits in a repository a hook named

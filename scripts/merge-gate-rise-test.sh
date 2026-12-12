@@ -28,8 +28,10 @@ cat > "${work}/dull-counts.sh" << 'EOF'
 # A dull reader: a Rust line counts only where it opens #[allow( or
 # #[expect(, and nothing else is measured. As the real one does, it
 # refuses a listed line that isn't a file and a count above 0, and a file
-# counted past its listing or short of it.
+# counted past its listing or short of it. Asked which long files grew,
+# it names none, measuring no length.
 set -euo pipefail
+if [[ ${1:-} == --name-grown ]]; then exit 0; fi
 found=$(grep -rnE --include='*.rs' '^[[:space:]]*#\[(allow|expect)\(' . \
   | awk -F: '{ sub(/^\.\//, "", $1); print $1 " " $2 }' | sort -k 1,1 -k 2,2n || true)
 if [[ ${1:-} == --name-lines ]]; then
