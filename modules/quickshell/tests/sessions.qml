@@ -789,11 +789,11 @@ ShellRoot {
     function putOffKnowsANewAsk(putAt) {
         Sessions.putOffWant("outrch", Sessions.wantKnown("OUTRCH"));
         const kept = Sessions.wantsLeft.OUTRCH;
-        expect("an ask put off that offers answers is kept with a mark of them, and one of "
-            + "them with what it asks in whole, none of its words",
+        expect("an ask put off that offers answers is kept with a mark of them, one of "
+            + "them with what it asks in whole, and the daemon's sum of it, none of its words",
             /^[0-9a-f]{16}$/u.test(kept?.mark ?? "") && kept?.kind === "approval"
                 && /^[0-9a-f]{16}$/u.test(kept?.whole ?? "") && kept?.whole !== kept?.mark
-                && !JSON.stringify(kept).includes("tide"),
+                && kept?.sum === "0f1e2d3c4b5a6978" && !JSON.stringify(kept).includes("tide"),
             JSON.stringify(kept));
         // One whose whole the daemon held back says none to weigh, so it
         // is kept with no whole and nothing but its name is shown to be
@@ -823,17 +823,21 @@ ShellRoot {
             Sessions.wantsLeave(earlier(mark));
             return stands();
         });
-        // Kept with what it asked in whole, as the shell keeps one now:
-        // the one standing is shown to be that ask raised anew, so the
-        // daemon is asked to put it off by the name it stands under
-        // (forgetting reads what was asked: none of the four above is
-        // asked for, each only held to be it), and with another whole
-        // kept it is a new ask.
-        for (const whole of [kept?.whole ?? "", "0123456789abcdef"]) {
-            Sessions.wantsLeave({ OUTRCH: Object.assign({},
-                earlier(kept?.mark ?? "").OUTRCH, { whole: whole }) });
+        // Kept with what it asked in whole and no sum, as a shell from
+        // before the daemon's sums kept one, it is held to be that ask
+        // as the four above are and asked for no more than they
+        // (forgetting reads what was asked). Kept with the daemon's sum
+        // as well, as the shell keeps one now, the one standing is shown
+        // to be that ask raised anew, so the daemon is asked to put it
+        // off by the name it stands under. With another whole kept, or
+        // another sum, it is a new ask.
+        const summed = kept?.sum ?? "";
+        for (const [whole, sum] of [[kept?.whole ?? "", null], [kept?.whole ?? "", summed],
+            ["0123456789abcdef", null], [kept?.whole ?? "", "0123456789abcdef"]]) {
+            Sessions.wantsLeave({ OUTRCH: Object.assign({}, earlier(kept?.mark ?? "").OUTRCH,
+                { whole: whole }, sum === null ? {} : { sum: sum }) });
             heard.push(stands());
-            if (whole === kept?.whole)
+            if (sum === summed)
                 putOffStandsForFew(served);
         }
         // One that stood before this shell began rang for nothing as it
@@ -849,13 +853,15 @@ ShellRoot {
         expect("an ask raised anew as it was stays put off and rings for nothing; one that says "
             + "or offers other things, or follows one that offered none, rings and is put off "
             + "no more; after one kept before marks were it stays put off; so it does after "
-            + "one kept with what it asked in whole, and is put off no more after one that "
-            + "asked another thing in whole; and one that stood before the shell began is "
+            + "one kept with what it asked in whole, with the daemon's sum of it or none, "
+            + "and is put off no more after one that asked another thing in whole or that "
+            + "the daemon summed otherwise; and one that stood before the shell began is "
             + "put off as any is",
             JSON.stringify(heard) === JSON.stringify([
                 [true, false, ["OUTRCH approval-1"]], [false, true, []], [false, true, []],
                 [true, false, ["OUTRCH approval-1"]], [true, false, ["OUTRCH approval-1"]],
-                [false, true, []], [true, false, ["STOOD9 question-0"]]]),
+                [true, false, ["OUTRCH approval-1"]], [false, true, []], [false, true, []],
+                [true, false, ["STOOD9 question-0"]]]),
             JSON.stringify(heard));
     }
 
@@ -5057,6 +5063,7 @@ ShellRoot {
                 since: new Date().toISOString(), rings: true, known: "OUTRCH approval-1",
                 wants: "approval", said: "Look: The tide table at three depths",
                 whole: "The tide table at three depths, with the six changes asked for",
+                sum: "0f1e2d3c4b5a6978",
                 answers: { offers: [{ label: "Yes" }], own: false, choices: [
                     { value: "keep", label: "Keep It", description: "", recommended: false },
                     { value: "again", label: "Start Again", description: "",
