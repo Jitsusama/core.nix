@@ -147,13 +147,13 @@ async fn a_row_is_judged_again_where_only_who_keeps_its_session_moved() {
 #[tokio::test]
 async fn the_row_of_a_session_kept_twice_is_made_of_the_line_whose_hold_began_last() {
     const FIVE: &str = "2026-12-09T05:00:00Z";
-    const HALF_PAST: &str = "2026-12-09T05:00:00.5Z";
+    const HALF_A_SECOND_ON: &str = "2026-12-09T05:00:00.5Z";
     const SIX: &str = "2026-12-09T06:00:00Z";
     let pairs = [
         ((FIVE, SIX), "g2", "an hour later"),
         ((SIX, FIVE), "g1", "an hour later"),
-        ((FIVE, HALF_PAST), "g2", "half a second later"),
-        ((HALF_PAST, FIVE), "g1", "half a second later"),
+        ((FIVE, HALF_A_SECOND_ON), "g2", "half a second later"),
+        ((HALF_A_SECOND_ON, FIVE), "g1", "half a second later"),
         ((FIVE, FIVE), "g2", "at once, so by its id"),
     ];
     for ((first, second), newest, how) in pairs {
@@ -168,6 +168,30 @@ async fn the_row_of_a_session_kept_twice_is_made_of_the_line_whose_hold_began_la
         assert_eq!(
             says["was"], newest,
             "its row is made of the line whose hold began {how}: {says}"
+        );
+    }
+}
+
+// A line whose hold says no time that reads counts as begun first,
+// so the row is the other line's, whichever of the two names it
+// lies under: a line that can say when its hold began is the one
+// believed over one that can't.
+#[tokio::test]
+async fn a_line_that_says_no_time_its_hold_began_makes_the_row_of_neither_pair() {
+    const FIVE: &str = "2026-12-09T05:00:00Z";
+    const NO_TIME: &str = "some while ago";
+    for ((first, second), timed) in [((NO_TIME, FIVE), "g2"), ((FIVE, NO_TIME), "g1")] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        for (id, since) in [("g1", first), ("g2", second)] {
+            kept_before(dir.path(), id, "s-twin");
+            says_too(dir.path(), id, &json!({"since": since}));
+        }
+        let skiff = booted(dir.path());
+        ended_here(&skiff, "s-twin", "LANE01");
+        let says = row(&skiff, "s-twin")["returning"].clone();
+        assert_eq!(
+            says["was"], timed,
+            "its row is made of the line that says when its hold began: {says}"
         );
     }
 }
