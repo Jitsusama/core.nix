@@ -360,15 +360,16 @@ after=(
 # The word that goes ahead of a check's name in the flake, its hyphen
 # with it: nothing while the flake is the crate's own, and the one
 # word here that changes when the crate's checks stand among a larger
-# repository's. A check whose own name begins with that word keeps
-# its name as it is. The name as the flake has it is left in
-# `as_flake`, and every name below is said that way: the lists asked
-# for, what is kept as passed, and what a writer is told to build.
+# repository's. A check whose own name is that word, or begins with
+# it and its hyphen, keeps its name as it is. The name as the flake
+# has it is left in `as_flake`, and every name below is said that
+# way: the lists asked for, what is kept as passed, and what a writer
+# is told to build.
 ahead=
 as_flake=
 flake_name() {
   as_flake=$1
-  [[ -z ${ahead} || $1 == "${ahead%-}"* ]] || as_flake=${ahead}$1
+  [[ -z ${ahead} || $1 == "${ahead%-}" || $1 == "${ahead}"* ]] || as_flake=${ahead}$1
 }
 for nth in "${!checks[@]}"; do
   flake_name "${checks[nth]}"
@@ -382,9 +383,12 @@ done
 # named as its flake has them, no word laid ahead: none while the
 # crate is the whole repository. A merge waits for each as it does
 # for the crate's own, so they go after those in the one list every
-# step below reads.
+# step below reads. Where the list is read whole it is written so
+# that an empty one reads as no word: a bash before 4.4, a Mac's own
+# among them, ends under `set -u` at an empty list's every word as
+# at a name never set.
 around=()
-checks+=("${around[@]}")
+checks+=(${around[@]+"${around[@]}"})
 # The check that names each line a reader counts, built at a head
 # that raises a list.
 flake_name counts-name-their-lines
@@ -398,7 +402,7 @@ if ((asks)); then
     named=("${after[@]}")
   fi
   if ((around_alone)); then
-    for check in "${around[@]}"; do
+    for check in ${around[@]+"${around[@]}"}; do
       echo "checks.${system}.${check}"
     done
     end_as 0
@@ -2135,7 +2139,7 @@ if [[ -n ${rises} ]]; then
     if [[ ${listed} != "${below}${file}" ]]; then
       echo "${said_rises}" >&2
       echo "merge-gate: ${sha:0:12} raises ${file}'s count, naming it other than as git" \
-        "does, so it isn't the file its readers count: name it by its path from the top." >&2
+        "does, so it isn't the file its readers count: name it by its path from ${crate:-the top}." >&2
       end_as 1
     fi
     # Each entry as mode and object, read as the key is, so a link or
@@ -2244,7 +2248,7 @@ if [[ -n ${rises} ]]; then
   fi
   # Only a file the build wrote, never a link out of the store.
   if [[ -L ${built} || ! -f ${built} ]]; then
-    echo "merge-gate: ${sha:0:12}'s counts-name-their-lines wrote no file, so its" \
+    echo "merge-gate: ${sha:0:12}'s ${lines_check} wrote no file, so its" \
       "rise can't be read." >&2
     end_as 1
   fi

@@ -32,13 +32,44 @@ done
 # check of a larger repository's around the crate. A script with no
 # word for the crate's folder, or with more than one, ends the test:
 # its cases would pass asking of the top and prove nothing of a
-# folder.
+# folder. So does one that sets any of the five words anywhere but
+# on the one line the copy writes over, or sets it there by a `$` or
+# a backtick, a line of the list of checks around the crate among
+# them: the copy would hide a word the file itself takes from a
+# shell or sets twice, and every case would pass on what no
+# repository runs.
 tried_copy() {
-  local script=$1 copy="${work}/tried-${1##*/}" worded
+  local script=$1 copy="${work}/tried-${1##*/}" worded faults
   worded=$(grep -c '^crate=' "${script}" || true)
   if ((worded != 1)); then
     echo "FAIL ${script##*/} has ${worded} lines saying its crate's folder, where one is" \
       "looked for, so no copy of it reads a folder" >&2
+    exit 1
+  fi
+  faults=$(awk '
+    BEGIN { words = split("crate ahead flake shell around", word, " ") }
+    listed {
+      if (/[$`]/) print "line " NR " of its list of checks around the crate holds a $ or a backtick"
+      if (/\)[ \t]*$/) listed = 0
+      next
+    }
+    /^[ \t]*#/ { next }
+    {
+      for (i = 1; i <= words; i++) {
+        if ($0 ~ ("^" word[i] "=")) {
+          if (++set[word[i]] > 1) print "line " NR " sets " word[i] " a second time"
+          if (/[$`]/) print "line " NR " sets " word[i] " by a $ or a backtick"
+          if (word[i] == "around" && $0 !~ /^around=\(/) print "line " NR " sets around as no list"
+          if (word[i] == "around" && $0 !~ /\)[ \t]*$/) listed = 1
+        } else if ($0 ~ ("(^|[^A-Za-z0-9_])" word[i] "\\+?=")) {
+          print "line " NR " sets " word[i] " where the copy writes over nothing"
+        }
+      }
+    }
+  ' "${script}")
+  if [[ -n ${faults} ]]; then
+    echo "FAIL ${script##*/} sets a word a repository sets for itself where no copy of it" \
+      "would show: ${faults//$'\n'/; }" >&2
     exit 1
   fi
   awk -v folder="${crate_under}" -v quote="'" '

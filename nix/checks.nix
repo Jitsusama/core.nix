@@ -47,9 +47,11 @@ let
   # with the crate laid under a folder of a larger repository, as it lies
   # once it is a part of one (scripts/crate-under-kit.sh), beside the
   # first run rather than after it, so the check takes no longer for it
-  # where a builder has a second core. The rise cases and the red-first
-  # check's run again under the one true awk, a Mac's own, since the gate
-  # weighs a rise, and the check reads Rust, with whatever awk its host has.
+  # where a builder has a second core; each suite of that run is said as
+  # it is asked, so a red there names the suite and how to ask it again.
+  # The rise cases and the red-first check's run again under the one true
+  # awk, a Mac's own, since the gate weighs a rise, and the check reads
+  # Rust, with whatever awk its host has.
   # On Linux the red-first check's cases have util-linux's flock, so the two
   # of a place another shell really holds run there; a Mac's say they didn't.
   # The tree's own Rust is asked of the red-first check's reader as well,
@@ -77,6 +79,7 @@ let
         scripts/merge-train-lints-test.sh scripts/crate-under-kit.sh \
         scripts/writers-gate.sh scripts/writers-gate-test.sh scripts/red-first-names-test.sh
       under() {
+        echo "GATE_TEST_UNDER='held in/the crate' bash $*"
         GATE_TEST_UNDER='held in/the crate' bash "$@"
       }
       (

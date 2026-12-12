@@ -32,9 +32,10 @@ gate_flag=${gate_flag:-}
 
 # Where GATE_TEST_UNDER names a folder, every case is asked of a crate
 # that lies under that folder of its repository, with a file beside
-# the folder that each commit changes: the gate is a copy whose one
-# word for the crate's folder names it, and each repository a test
-# makes is entered by `into`, as crate-under-kit.sh says.
+# the folder that each commit `commit` makes changes: the gate is a
+# copy whose one word for the crate's folder names it, and each
+# repository a test makes is entered by `into`, as
+# crate-under-kit.sh says.
 # shellcheck source=scripts/crate-under-kit.sh
 source "$(dirname "${BASH_SOURCE[0]}")/crate-under-kit.sh"
 gate=$(tried_copy "${gate}")

@@ -510,6 +510,8 @@ end() {
   echo "writers-gate: rc=$1, said in ${L}"
 }
 cd "${crate_at}" || {
+  echo "${crate_at} couldn't be entered${crate:+: this checkout holds no ${crate}, where" \
+    "the crate lies, as it stands before the head is laid}, so nothing was run" >> "${L}"
   end no-tree
   exit 1
 }
@@ -674,14 +676,18 @@ mac_waits() {
 # neither does one from before a gate was asked for them: its refusal
 # of the asking is kept from the log, and one that answers with its
 # whole list, as a gate would that reads no word after the first, has
-# not said which are which.
+# not said which are which. Nor is anything said of an answer with a
+# line that has no check's shape: the words may be a head's own, and
+# the log takes none of them it can't read as names.
 apart() {
-  local words=$1 all=$2 around count
-  around=$(bash -c "${words}" merge-gate.sh --asks --around 2> /dev/null) || around=
-  count=$(grep -c . <<< "${around}") || count=0
-  ((count == 0 || count >= all)) ||
+  local words=$1 all=$2 named count
+  named=$(bash -c "${words}" merge-gate.sh --asks --around 2> /dev/null) || named=
+  count=$(grep -c . <<< "${named}") || count=0
+  if ((count > 0 && count < all)) &&
+    ! grep -qv '^checks\.x86_64-linux\.[a-z0-9-][a-z0-9-]*$' <<< "${named}"; then
     echo "of those ${all}, $((all - count)) are the crate's own and ${count} the repository's" \
-      "around it that read the crate's folder: ${around//$'\n'/ }" >> "${L}"
+      "around it that read the crate's folder: ${named//$'\n'/ }" >> "${L}"
+  fi
 }
 tp=
 hp=

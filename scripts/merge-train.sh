@@ -1673,6 +1673,10 @@ type_checks() {
   # What any reader said before this check, this landing's own or one
   # left by a landing that is gone, is of no tip asked now.
   rm -f "${checks_laid}/moved" "${checks_laid}"/moved.*
+  # Nor is what cargo said of a tip laid before: where this one
+  # holds no folder for the crate cargo is never asked, and the
+  # words read below would be another tip's.
+  : > "${heard}"
   set -m
   (cd "${tree}/${crate}" && CARGO_TARGET_DIR="${checks_laid}/target" CARGO_TERM_COLOR=never \
     exec env -u RUSTFLAGS -u CARGO_ENCODED_RUSTFLAGS -u CARGO_BUILD_RUSTFLAGS -u CARGO \
@@ -1753,7 +1757,7 @@ type_checks() {
   echo "merge-train: ${tip:0:12}, which is ${passed_at:0:12} made again," \
     "couldn't be type-checked here, so nothing landed: \`nix develop" \
     "path:${tree}${shell:+#${shell}} -c cargo-clippy clippy --color never --locked --all-targets" \
-    "-- -D warnings\` ended ${ended}" \
+    "-- -D warnings\`${crate:+, asked in its folder ${crate},} ended ${ended}" \
     "with no word from" \
     "cargo that it doesn't compile, saying last: ${said##*$'\n'}" >&2
   echo "merge-train: so the pass at ${passed_at:0:12} carries nowhere by" \
