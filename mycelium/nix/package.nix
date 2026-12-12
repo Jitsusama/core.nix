@@ -30,8 +30,10 @@ rustPlatform.buildRustPackage {
       # Cargo.toml names the benches, so they must be there to build.
       ../benches
       ../tests
-      # Tests read what it says of the node's limits against the code.
+      # Tests read what it says of the node's limits against the code,
+      # its pages in the order its list gives.
       ../PROTOCOL.md
+      ../protocol
     ];
   };
   cargoLock = {

@@ -106,15 +106,71 @@ QtObject {
             [Knock.kind(true, "knocked"), Knock.kind(false, "knocked"),
                 Knock.kind(false, "locked"), Knock.kind(false, "held")],
             ["alarm", "knock", "held", "held"]);
-        Expect.same("a burst knocks once, two seconds on it knocks again, and the first of "
-            + "a kind begins one",
-            [Knock.begins(10000, 9000), Knock.begins(11000, 9000), Knock.begins(10000, 0),
-                Knock.begins(10000, undefined)],
-            [false, true, true, true]);
-        // The clock set back since: held to it, every knock of the kind
-        // made no sound and no line until the clock passed it again.
-        Expect.same("a burst said to begin later than now is none, so a knock begins one",
-            [Knock.begins(9000, 10000), Knock.begins(9999, 10000)], [true, true]);
+        // A moment on the two clocks a knock is made by (Knocks.qml's
+        // clock), the wall's reading as the running one where none is said.
+        const at = (ran, wall) => ({ ran, wall: wall ?? ran });
+        Expect.same("a burst knocks once, at the very moment it began too, and two seconds "
+            + "on it knocks again",
+            [Knock.begins(at(10000), at(9000)), Knock.begins(at(10000), at(10000)),
+                Knock.begins(at(11000), at(9000))],
+            [false, false, true]);
+        // The clock counts from when the machine came up, so nought is a
+        // time like any other: read as never, a first knock inside the
+        // clock's first two seconds made no sound.
+        Expect.same("the first of a kind begins a burst, on a clock under two seconds old "
+            + "too, where one that began at nought is a burst as any is",
+            [Knock.begins(at(1500), undefined), Knock.begins(at(1500), null),
+                Knock.begins(at(1500), at(0)), Knock.begins(at(2000), at(0))],
+            [true, true, false, true]);
+        // A time before the burst's, or one that's no number, is a fault
+        // somewhere, and a fault knocks: held to a burst said to begin
+        // later, every knock of the kind made no sound and no line until
+        // the clock passed it again. Nothing, an empty word and a no
+        // read as nought where they were only compared, and so as inside
+        // a burst that began at nought (a council, 2026-12-12).
+        Expect.same("a time before the burst's own, or one that is no number, begins a "
+            + "burst, the knock being the side to fail on",
+            [Knock.begins(at(9000), at(10000)), Knock.begins(at(9999), at(10000)),
+                Knock.begins(at(NaN), at(10000)), Knock.begins(at(10000), at(NaN)),
+                Knock.begins(undefined, at(10000)), Knock.begins(at(null), at(0)),
+                Knock.begins(at(1500), at(false)), Knock.begins(at(""), at(0))],
+            [true, true, true, true, true, true, true, true]);
+        // A burst is what both clocks call one. The running clock stands
+        // still while the machine sleeps, so by it alone a knock up to
+        // two seconds after a wake made no sound and no line; the wall's
+        // is set, back as well as on, so by it alone a stamp left ahead
+        // held every knock until the clock came round again (councils,
+        // 2026-12-12).
+        const began = at(10000, 10000);
+        Expect.same("half a second on by the running clock begins a burst where the wall's "
+            + "clock says an hour went by, as across a sleep, or was set back, or on; so "
+            + "does the wall's clock come round to a stamp the running one is long past, "
+            + "and a running clock that stands still once the wall's says two seconds; "
+            + "and where both say inside two seconds it is one burst",
+            [Knock.begins(at(10500, 3610500), began), Knock.begins(at(10500, 5000), began),
+                Knock.begins(at(10500, 99999), began), Knock.begins(at(60000, 10500), began),
+                Knock.begins(at(10000, 12000), began), Knock.begins(at(10500, 10600), began)],
+            [true, true, true, true, true, false]);
+        // Each kind's burst in `freed`, as a moment on both clocks.
+        const both = last => Object.keys(last).reduce((made, one) => Object.assign(made, {
+            [one]: at(last[one])
+        }), {});
+        // [what, now, the kind, when each kind's burst began, free]
+        const freed = [
+            ["a message that sounds waits on its own burst", 10001, "knock", { knock: 10000 },
+                false],
+            ["and on his safe word's", 10001, "knock", { alarm: 10000 }, false],
+            ["but on no held knock's", 10001, "knock", { held: 10000 }, true],
+            ["his safe word waits on its own burst", 10001, "alarm", { alarm: 10000 }, false],
+            ["and on no message's, sounded or held", 10001, "alarm",
+                { knock: 10000, held: 10000 }, true],
+            ["a knock held waits on its own burst", 10001, "held", { held: 10000 }, false],
+            ["and on no sound's, so its line is said", 10001, "held",
+                { knock: 10000, alarm: 10000 }, true],
+            ["the first knock there ever was is free", 1500, "knock", {}, true]
+        ];
+        for (const [what, now, sort, last, want] of freed)
+            Expect.same(what, Knock.free(at(now), sort, both(last)), want);
         // What holds one is the want bell's word for a sound, "rung" where
         // it's free: the knock sounded in an empty room while the bell
         // was held, five times inside five minutes on a morning he was

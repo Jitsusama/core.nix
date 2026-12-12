@@ -5,8 +5,9 @@ pragma Singleton
 // comes without a sound, so this is how he knows one's for him (Joel,
 // 2026-11-12: "the slack sound is the only way i notice"). Never while a
 // call is on, and once for a burst, so three lines sent together knock
-// once, as does one behind his safe word's knock. One the daemon says `alarms`, someone stopping his agents with his
-// safe word, knocks whatever holds, and the calls program isn't asked.
+// once, as does one behind his safe word's knock. One the daemon says
+// `alarms`, someone stopping his agents with his safe word, knocks
+// whatever holds, and the calls program isn't asked.
 //
 // It is held by what holds the want bell, read where the bell reads it
 // (Sessions.qml's sounds): held notices, his away mark, his locked screen
@@ -19,18 +20,30 @@ pragma Singleton
 import qs
 import Quickshell
 import QtQuick
+import KeyTimes
 import "Knock.js" as Knock
 import "SessionLines.js" as SessionLines
 
 Singleton {
     id: root
 
-    // When the last burst of each kind began (Knock.js's kind), in
-    // milliseconds since 1970: none of a kind that never was.
+    // When the last burst of each kind began (Knock.js's kind), as
+    // `clock` said it: none of a kind that never was.
     property var last: ({})
 
-    // The time a knock is made at: now, but for a case that says its own.
-    property var clock: () => Date.now()
+    // The moment a knock is made at, in milliseconds on two clocks, but
+    // for a case that says its own: `ran`, the shell's monotonic clock,
+    // which nothing sets but which stands still while the machine
+    // sleeps, and `wall`, the wall's, which a sleep moves on but which
+    // is set, back as well as on. A burst is what both call one
+    // (Knock.js's begins). By the wall's alone a stamp left ahead of it
+    // took his safe word's sound, with no line, when the clock came
+    // round to it again; by the running clock alone a sleep begun
+    // inside two seconds of a knock left what was left of them to run
+    // after the wake (councils, 2026-12-12). The one silence left needs
+    // a sleep and the wall's clock set back by its length, to within
+    // two seconds.
+    property var clock: () => ({ ran: KeyTimes.now(), wall: Date.now() })
 
     // The want bell's word for `sound` now. Asked only as a knock is due
     // (chime), so a shell that shows notices alone reads nothing of the

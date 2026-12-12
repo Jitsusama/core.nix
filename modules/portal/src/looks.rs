@@ -103,7 +103,7 @@ pub struct Look {
     pub target: String,
     /// The file whole, where the look names a copy of it that a
     /// quest's folder holds on every machine the quest is on.
-    pub whole: Option<Whole>,
+    pub whole: Option<whole::Kept>,
     /// A file's words, where the want carries them.
     pub text: Option<String>,
     /// Whether those are only the file's start.
@@ -153,7 +153,7 @@ struct Stood {
     kind: Kind,
     target: String,
     /// Its whole file, where it names a copy of one (whole.rs).
-    whole: Option<Whole>,
+    whole: Option<whole::Kept>,
     asks: bool,
     offers: Offers,
     at: Option<String>,
@@ -345,8 +345,13 @@ pub fn among(
 pub fn said(look: &Look) -> String {
     match look.kind {
         Kind::Pull | Kind::Page | Kind::Here => look.target.clone(),
-        Kind::File => {
+        Kind::File if look.cut => {
             "nothing opens a file's words whole yet: its start is beside the list".to_owned()
+        }
+        // Words carried to their end are opened on a desk
+        // (whole.rs): this is said where the portal runs on none.
+        Kind::File => {
+            "nothing here opens a file's words: they are whole beside the list".to_owned()
         }
         Kind::There => "nothing to open here: it's on its cell's machine".to_owned(),
     }
@@ -376,12 +381,14 @@ pub fn opens(look: &Look) -> Option<&str> {
 /// it is `copy` that opens, a file's copy out of its quest's
 /// folder, the name is the copy's own: the look's target is its
 /// session's word as the copy is, and the two need not agree.
+/// Words its want carried are the target's own, called by its name.
 pub fn called<'look>(look: &'look Look, copy: Option<&'look Whole>) -> &'look str {
     fn name(path: &str) -> Option<&str> {
         std::path::Path::new(path).file_name()?.to_str()
     }
     let named = match copy {
-        Some(whole) => name(&whole.path),
+        Some(Whole::Copy(kept)) => name(&kept.path),
+        Some(Whole::Words(_)) => name(&look.target),
         None if look.kind == Kind::Here => name(&look.target),
         None => None,
     };
@@ -469,6 +476,13 @@ mod tests {
             "{}",
             said[2]
         );
+        // Words carried to their end are said to be whole there.
+        let whole = Look {
+            cut: false,
+            ..all[2].clone()
+        };
+        let unopened = "nothing here opens a file's words: they are whole beside the list";
+        assert_eq!(super::said(&whole), unopened);
         assert!(said[3].starts_with("nothing to open here"), "{}", said[3]);
         // Only a page on the web is opened where he is, and one
         // whose address an opener is handed whole.

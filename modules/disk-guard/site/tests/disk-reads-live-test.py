@@ -59,6 +59,7 @@ from live_page import (
     Budget,
     Opened,
     Served,
+    goes_up_on_minus,
     serving,
     serving_again,
 )
@@ -306,8 +307,8 @@ PRESSED_AT = """(nth) => {
 # reader's row kept through a reading that regroups them, the store past its line, a
 # class's folders past the thirty drawn, a drive's first day, and a daemon whose only
 # record went unread.
-# As measured on 12 December 2026: 32 files, 469.8 KB (481,048 bytes) and 242 elements.
-BUDGET = Budget(files=32, kilobytes=470, elements=250)
+# As measured on 12 December 2026: 32 files, 470.5 KB (481,771 bytes) and 245 elements.
+BUDGET = Budget(files=32, kilobytes=471, elements=250)
 # The narrowest window held, narrower than any phone the suite names, where the title
 # takes a second line and never pushes the page wider than the window.
 NARROWEST = (320, 844)
@@ -923,6 +924,22 @@ def test_the_fold_shut_takes_an_open_row_inside_it_and_leaves_the_stores_own_row
     )
     expect(store, "the fold shut a row that stands outside it").to_be_visible()
     expect(a_line(store, "No root keeps"), "the store's row lost what it opens on").to_be_visible()
+
+
+def test_minus_steps_out_and_with_nothing_open_goes_up_to_your_sites(disk_opened: Opened) -> None:
+    """Minus shuts the open row and stays; pressed again it follows the way home."""
+    page = disk_opened.page
+    the_cursor_is_on(page, HOLD, "the cursor didn't open on the first row")
+    page.keyboard.press("Enter")
+    goes_up_on_minus(page, ['[role="treeitem"][aria-expanded="true"]'])
+
+
+def test_minus_goes_up_to_your_sites_where_no_disk_is_drawn(
+    browser: Browser, tmp_path: Path
+) -> None:
+    """With no daemon heard and no outline to step through, minus still follows the way home."""
+    with unheard_at(browser, tmp_path, tmp_path / "absent.sock", SIZES[-1]) as (opened, _):
+        goes_up_on_minus(opened.page, [])
 
 
 def test_the_keys_step_the_cursor_through_every_row_and_open_shut_and_step_out(

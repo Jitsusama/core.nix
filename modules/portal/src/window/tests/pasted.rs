@@ -2,13 +2,28 @@
 
 use super::*;
 
-/// Has the node say the gate's session runs on another machine,
-/// and this window run on a desk whose clipboard it can read.
-fn runs_afar_from_a_desk(opened: &mut Opened) {
-    let session = json!({"key": "session:s1", "kind": "session", "here": false,
-        "machine": "kes\u{1b}trel\n"});
-    let heard = Told::Node(Heard::Answer(json!({"changed": [session]})));
+/// Has the node's watch of its cells say the gate runs on
+/// `machine`: its record field for field as a node said a
+/// session's cell on 12 December 2026, which names its machine,
+/// never says whether that is the node's own, and comes with no
+/// session's record beside it.
+fn the_gate_runs_on(opened: &mut Opened, machine: &str) {
+    let cell = json!({"key": "cell:GATE01", "kind": "cell", "type": "session",
+        "name": "GATE01", "title": "π - Gate on a Room - core.nix", "id": "s1",
+        "standing": "moving", "machine": machine, "cwd": "/home/joel/src/core.nix",
+        "heard": 1_797_085_628_185_i64, "networks": ["repo.core-nix"],
+        "quest": "QEST-20261212-GATE01", "since": "2026-12-12T01:34:04.26Z",
+        "usage": {"last_turn": "2026-12-12T14:27:08.181Z"}});
+    let heard = Told::Node(Heard::Answer(json!({"changed": [cell]})));
     opened.window.hear(heard).expect("it hears");
+}
+
+/// Has the node say it runs on the wren and the gate's session on
+/// another machine, and this window run on a desk whose clipboard
+/// it can read.
+fn runs_afar_from_a_desk(opened: &mut Opened) {
+    the_gate_runs_on(opened, "kes\u{1b}trel\n");
+    opened.window.clipboard.here = crossing::here::Here::named("wren");
     opened.window.clipboard.with = Some("reads-it");
 }
 
@@ -79,12 +94,63 @@ fn ctrl_v_over_a_cell_on_this_machine_reads_no_clipboard_and_reaches_the_cell() 
     let mut opened = opened(&says_its_bytes(1));
     opened.until("ready");
     opened.gives();
-    // A desk with a clipboard, and a session the node says
-    // runs here.
+    // A desk with a clipboard, and a cell whose record names
+    // the machine the node says is its own.
+    runs_afar_from_a_desk(&mut opened);
+    the_gate_runs_on(&mut opened, "wren");
+    ctrl_v(&mut opened, KeyEventKind::Press);
+    opened.until("026");
+    assert_eq!(opened.copied.try_iter().count(), 0, "a clipboard was read");
+}
+
+#[test]
+fn until_the_node_says_which_machine_is_its_own_no_cell_is_taken_as_afar() {
+    let mut opened = opened(&says_its_bytes(2));
+    opened.until("ready");
+    opened.gives();
+    // The cell's record names another machine, and the node has
+    // yet to say which is its own: the key is the cell's.
+    runs_afar_from_a_desk(&mut opened);
+    opened.window.clipboard.here = crossing::here::Here::default();
+    ctrl_v(&mut opened, KeyEventKind::Press);
+    // A picture `p` read then is sent nowhere, and the row says
+    // that, not that the cell runs here.
+    let (ends, bytes) = ("png", b"\x89PNG\r\n\x1a\n".to_vec());
+    let picture = || clipboard::Held::Picture {
+        ends,
+        bytes: bytes.clone(),
+    };
+    held_for(&mut opened, "GATE01", Ok(picture()));
+    let unsaid = "the node hasn't said yet which machine this one is";
+    notes(
+        &opened,
+        &["nothing pasted", unsaid, "Ctrl+V sends it again"],
+    );
+    // A node that refused to list its machines never will say:
+    // the key stays the cell's, and the row says no key mends it.
+    opened.window.clipboard.here = crossing::here::Here::unlisted();
+    ctrl_v(&mut opened, KeyEventKind::Press);
+    let (rows, _) = opened.until("026 026");
+    let heard = rows.iter().any(|row| row.trim() == "026 026");
+    assert!(heard, "the cell heard other than the key twice: {rows:?}");
+    assert_eq!(opened.copied.try_iter().count(), 0, "a clipboard was read");
+    held_for(&mut opened, "GATE01", Ok(picture()));
+    let unsaid = "the node doesn't say which machine this one is";
+    let unmended = "nothing you do here mends it";
+    notes(&opened, &["nothing pasted", unsaid, unmended]);
+    assert_eq!(opened.sent.try_iter().count(), 0, "a picture was sent");
+}
+
+#[test]
+fn a_cell_whose_record_names_no_machine_is_taken_as_beside_the_portal() {
+    let mut opened = opened(&says_its_bytes(1));
+    opened.until("ready");
+    opened.gives();
+    // A desk with a clipboard, a node that has said which machine
+    // is its own, and the cell as the window began with it: its
+    // record names no machine, as a team's doesn't.
+    opened.window.clipboard.here = crossing::here::Here::named("wren");
     opened.window.clipboard.with = Some("reads-it");
-    let session = json!({"key": "session:s1", "kind": "session", "here": true});
-    let heard = Told::Node(Heard::Answer(json!({"changed": [session]})));
-    opened.window.hear(heard).expect("it hears");
     ctrl_v(&mut opened, KeyEventKind::Press);
     opened.until("026");
     assert_eq!(opened.copied.try_iter().count(), 0, "a clipboard was read");
@@ -201,11 +267,9 @@ fn a_picture_the_clipboard_held_is_sent_to_the_cell_s_machine_and_its_path_paste
         &opened,
         &["nothing pasted", "MIRROR is no longer the cell shown"],
     );
-    // Nor is one where the node no longer says the cell's
-    // session runs on another machine, or the thread has gone.
-    let session = json!({"key": "session:s1", "kind": "session", "here": true});
-    let heard = Told::Node(Heard::Answer(json!({"changed": [session]})));
-    opened.window.hear(heard).expect("it hears");
+    // Nor is one where the cell's record has since come to name
+    // the node's own machine, or the thread has gone.
+    the_gate_runs_on(&mut opened, "wren");
     held_for(&mut opened, "GATE01", Ok(picture()));
     let here = "the node names no other machine this cell runs on";
     notes(&opened, &["nothing pasted", here, "Ctrl+V sends it again"]);

@@ -86,8 +86,21 @@
 
 /* A key drawn on the way it follows: in the head, and on each way out of a
    thing a page opens. The key is inside its way, never beside it, so it
-   reads as that way's and a press on it follows the way. */
-:is(.page-head .way-keys, .ways) kbd {
+   reads as that way's and a press on it follows the way. The way home's is
+   minus, drawn from what the kit's walk says on the link once it answers
+   the key, so a page no script runs on promises none. Its room is held
+   from the first paint, empty, so the way home stays where it stood when
+   the key arrives. */
+.page-head .way-home::after {
+  content: attr(aria-keyshortcuts);
+}
+
+.page-head .way-home:not([aria-keyshortcuts])::after {
+  visibility: hidden;
+}
+
+:is(.page-head .way-keys, .ways) kbd,
+.page-head .way-home::after {
   display: inline-grid;
   place-items: center;
   box-sizing: border-box;

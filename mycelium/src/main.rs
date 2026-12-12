@@ -5395,7 +5395,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     // A file of SSH links beside the file its ways are written to is
     // the one written from them: its names are weighed by the ways.
     let discovery = discovery.weighed_by(node.ways.as_deref(), &shares);
-    builds.linked = linked_by(&store, &membership.machine);
+    (builds.linked, builds.machine) = (linked_by(&store, &membership.machine), machine.clone());
     let mut given = node::Given {
         // Read before the shares go to `sharing`, in the order written.
         scratch: Some(shares.scratch.clone()),

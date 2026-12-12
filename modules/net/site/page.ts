@@ -23,13 +23,16 @@ function element<T extends Element>(selector: string, kind: new () => T): T {
 // draws, is never written over the one that stands.
 let written: string | undefined;
 
+/** Each age the outline holds, as words.ts's `age` draws one. */
+const AGED = ".age[data-at]";
+
 /**
  * Tells every age the outline holds again, in place and only where its words change, each
  * first given the moment `moments` holds for it, by its place, where a drawing moved it.
  */
 function agesAgain(tree: HTMLElement, moments: readonly string[] = []): void {
   const now = Date.now() / MILLISECONDS;
-  for (const [at, each] of [...tree.querySelectorAll<HTMLElement>(".age[data-at]")].entries()) {
+  for (const [at, each] of [...tree.querySelectorAll<HTMLElement>(AGED)].entries()) {
     const moment = moments[at];
     if (moment !== undefined && each.dataset["at"] !== moment) {
       each.dataset["at"] = moment;
@@ -47,14 +50,17 @@ function agesAgain(tree: HTMLElement, moments: readonly string[] = []): void {
  * its ages, so a record that changes nothing drawn, a round of net that only read the same
  * things again, and a minute passing, leave the page as it stood: a selection, a press in
  * flight and focus all outlast them. Where only the ages differ, each is given its moment in
- * place and told again. What held focus inside holds it again once drawn, a way out found by
- * the key it wears and a row's own line by its address; where it is drawn no more the outline
- * takes focus, so the keys stay with it.
+ * place and told again: by its place among them, so only where the drawing holds as many
+ * moments as the outline holds ages, and it is written whole where it doesn't. What held
+ * focus inside holds it again once drawn, a way out found by the key it wears and a row's
+ * own line by its address; where it is drawn no more the outline takes focus, so the keys
+ * stay with it.
  */
 function write(tree: HTMLElement, html: string): void {
   const bare = ageless(html);
-  if (bare === written) {
-    agesAgain(tree, momentsOf(html));
+  const moments = momentsOf(html);
+  if (bare === written && moments.length === tree.querySelectorAll(AGED).length) {
+    agesAgain(tree, moments);
     return;
   }
   written = bare;
@@ -114,10 +120,27 @@ function pointed(tree: HTMLElement, onto: (id: string) => void): void {
   });
 }
 
+/** The keys that are held and not pressed: alone they say nothing of the reader's. */
+const HELD: ReadonlySet<string> = new Set(["Shift", "Control", "Alt", "AltGraph", "Meta"]);
+
+/**
+ * Whether `event` is the reader's own act on the page: a press, or a key that isn't one held
+ * and isn't pressed with one the desktop or the browser takes, as the key that switches
+ * windows is. The kit's keys leave those alone too.
+ */
+function own(event: Event): boolean {
+  return !(
+    event instanceof KeyboardEvent &&
+    (HELD.has(event.key) || event.altKey || event.ctrlKey || event.metaKey)
+  );
+}
+
 /** Hears the reader's own key or press, before anything else does, and tells `heard`. */
 function acted(heard: () => void): void {
   for (const act of ["keydown", "pointerdown"]) {
-    document.addEventListener(act, (event) => event.isTrusted && heard(), { capture: true });
+    document.addEventListener(act, (event) => event.isTrusted && own(event) && heard(), {
+      capture: true,
+    });
   }
 }
 

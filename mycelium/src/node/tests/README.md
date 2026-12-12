@@ -31,7 +31,9 @@ areas sharing one would hide one from a reader:
   what it means. Each refusal ends with the ask that works or who
   is told, and leaves a line in the node's log.
   `acted/refused.rs` holds the older node's refusal and the line
-  each refusal leaves.
+  each refusal leaves, and `acted/held_apart.rs` an act whose
+  machine declares how far apart its runs are held, refused when
+  asked sooner.
 - `run_fed.rs`: a run fed its asker's input at a node's socket. Its
   ask names the command beside how many bytes follow, and the lines
   after carry them and say they ended. More than four mebibytes go
@@ -157,6 +159,10 @@ areas sharing one would hide one from a reader:
   often its node started on it since, the sessions it held before and
   holds now, whether each came through, and the build it went back
   from; null for whatever no take of that build left a record of.
+- `nix_stood_in.rs`: stand-ins for nix beside a node's socket, for
+  the tests of what a node takes. The store they fetch into, and a
+  build of it the node runs, which says a revision, as a node's must
+  for it to take any.
 - `told_idle.rs`: what a node told of idle lanes, kept past its own
   life. A node started again over the same folder tells no cell of a
   stretch it told before, and still tells one that began since. A
@@ -515,12 +521,16 @@ areas sharing one would hide one from a reader:
   a cell's fresh one begun under another account's home; any other
   fresh one begins at home with the log saying so, and one that brings
   a session back naming no folder is held to none.
+- `runs_where/`: what a run that names its machine is told where no
+  machine takes it; the folder's own README has a row for each case.
 - `runs_where.rs`: a run that names a folder this machine hasn't. An
   agent's that its launcher runs as another account is refused as
   naming a folder that isn't there; any other still begins at home.
   Such a run reads the home of the account its launcher runs it as:
   it begins there naming no folder and told no scratch, and a folder
-  it names from home is found under it.
+  it names from home is found under it. An agent's run or the person's
+  that would begin in a folder the node's own account can't enter, or
+  in what is no folder, is refused before it runs.
 - `nowhere.rs`: a line that reached nobody. Its sender is told a minute
   after the node kept it, and which it is; one that reached a session
   here or a far end, a group's and the node's own are never told; a
@@ -1045,7 +1055,14 @@ areas sharing one would hide one from a reader:
   attends says nothing of who attends it, and that of one whose
   hold nobody attends keeps the word, as a seat's own carry's does.
   `nobody_attends/desk.rs` holds the same two as the person's own
-  login asks the carry at a machine where a person works.
+  login asks the carry at a machine where a person works, and what
+  that carry's look at its session's process does to its line: a
+  session saying a host holds it leaves with the word of the hold
+  its process runs in, and one saying another hold's wake with that
+  hold's word and its starter; one below another's pi keeps the
+  word; and one whose process the kernel never tells of is carried
+  with its presence's word and starter once that look is at its
+  read, the log saying once that the look gave no answer.
 - `secret.rs`: a secret's value handed to a node. A room takes one
   only from the end of its link with the machine its record says made
   it, refuses one past a bound in fixed words, and, having no place
@@ -1326,10 +1343,11 @@ areas sharing one would hide one from a reader:
   one whose room says a session would lack a thing begins none,
   marks no line, says so once, and begins them all at the look
   after the room lacks nothing, thirty of them each once the one
-  before says it is here; and one no machine takes now keeps the
-  opening of its refusal and a count on its line, is asked again when its
-  doubling wait is over, and at once when what the machine declares
-  changes.
+  before says it is here; one no machine takes now keeps its refusal
+  and a count on its line, is asked again when its doubling wait is
+  over, and at once when what the machine declares changes; and a
+  reason longer than a line keeps is said by its opening and a count
+  of the rest.
 - `no_repository.rs`: a sprout asked for no repository, as the node
   it lands on begins it. It names a folder of its own, by its id,
   beside mycelium's state in its sessions' home: the node makes it,

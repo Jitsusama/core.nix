@@ -638,13 +638,13 @@ async fn a_machine_with_no_link_before_is_pointed_back_to_the_build_it_ran() {
     );
 }
 
-#[tokio::test]
-async fn a_machine_that_ran_no_build_of_its_store_is_pointed_back_to_no_link() {
+#[test]
+fn a_machine_that_ran_no_build_of_its_store_is_pointed_back_to_no_link() {
     let mut tern = stood();
     let path = tern.build("mmm-mycelium", true);
-    here(&tern.given, &mycelium_at(&path))
-        .await
-        .expect("it is taken");
+    // Pointed as a take did before one was refused such a machine, so
+    // a link one left then still has its way back.
+    pointed::point(tern.links(), &path, None, (false, &Onward::No)).expect("it is pointed");
     tern.given.runs = path.join("bin/mycelium");
     assert!(matches!(started::started(&tern.given), Started::Proving(_)));
     assert!(matches!(

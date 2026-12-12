@@ -2,7 +2,9 @@
 //! says it in its presence: `footer`, an object whose `drawn` says
 //! whether the program draws the line itself, and whose `left` and
 //! `right` are the line's parts in the order they're laid out, each
-//! its `text` and its `rank`. The portal says them on its own line
+//! its `text` and its `rank`, and its `tone` where it wants him:
+//! `warning`, a look when he can, or `alert`, one now. The portal
+//! says them on its own line
 //! only while the program draws none, which that program does once
 //! every window on it has said it will (Joel, 2026-12-12, of what
 //! reads unlike his editor: "i have a lot of details as part of pi
@@ -16,10 +18,13 @@
 //! though none reaches it yet: the node says a footer in a cell's
 //! record only in this exact shape (mycelium/src/networks/window.rs),
 //! so one with a key more is not said at all until the node learns it.
+//! A `tone` that is neither of its two is passed over the same way,
+//! and its part drawn as one that says none: a line that lost a
+//! colour says more than no line.
 
 use serde_json::Value;
 
-use super::{Part, Pi};
+use super::{Part, Pi, Tone};
 
 /// The most parts a side holds, by that program's word.
 const MOST: usize = 12;
@@ -70,6 +75,11 @@ fn part(said: &Value) -> Option<Part> {
     Some(Part {
         words: said.get("text")?.as_str()?.to_owned(),
         rank: u8::try_from(rank).ok()?,
+        tone: match said.get("tone").and_then(Value::as_str) {
+            Some("warning") => Tone::Warning,
+            Some("alert") => Tone::Alert,
+            _ => Tone::Quiet,
+        },
     })
 }
 
@@ -78,7 +88,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::line::tests::part;
+    use crate::line::tests::{part, toned};
 
     fn said() -> Value {
         json!({
@@ -105,6 +115,33 @@ mod tests {
             "the left's parts, as they were said"
         );
         assert_eq!(pi.right, [part("23%", 0)], "the right's parts");
+    }
+
+    #[test]
+    fn a_part_says_its_tone_and_any_other_is_read_as_none() {
+        let mut wants = said();
+        wants["left"][1]["tone"] = json!("warning");
+        wants["right"][0]["tone"] = json!("alert");
+        let footer = Footer::of(Some(&wants));
+        let pi = footer.pi();
+        assert_eq!(
+            pi.left,
+            [
+                part("~/src/core", 9),
+                toned("opus high", 255, Tone::Warning)
+            ],
+            "a part that warns, after one that says no tone"
+        );
+        assert_eq!(pi.right, [toned("23%", 0, Tone::Alert)], "one that alerts");
+        for other in [json!("urgent"), json!("Alert"), json!(2), json!(null)] {
+            let mut odd = said();
+            odd["right"][0]["tone"] = other;
+            assert_eq!(
+                Footer::of(Some(&odd)),
+                Footer::of(Some(&said())),
+                "a tone that is neither of the two cost the line more than its colour: {odd}"
+            );
+        }
     }
 
     #[test]

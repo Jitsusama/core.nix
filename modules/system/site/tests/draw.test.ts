@@ -224,6 +224,28 @@ it("keeps a room the reader holds in its part, and says so of the part it would 
   assert.deepEqual(rows(back).slice(0, 4), ["machine:kestrel", IDLE, AWAY, key]);
 });
 
+it("says how many rooms a part keeps where it lists only those the reader holds", () => {
+  const keys = ["000001", "000002"].map((digits) => `machine:${CLOUD}${digits}`);
+  const told = (cells: readonly [number, number]) =>
+    systemTold([
+      machineTold("kestrel"),
+      cloudTold("000001", { cells }),
+      cloudTold("000002", { cells }),
+    ]);
+  // One room open and the cursor on the other, both idle, and then each takes a cell.
+  const stays = staysOf(listedOf(told([0, 0])), [IDLE, ...keys]);
+  const kept = outline(told([1, 0]), [IDLE, keys[0] ?? ""], NOW, { stays });
+  assert.deepEqual(rows(kept).slice(0, 4), ["machine:kestrel", IDLE, ...keys]);
+  assert.match(
+    read(kept),
+    pattern(
+      String.raw`Idle in the cloud 2 kept here while you have them 2 of the 40 cells they hold ` +
+        String.raw`at most 2 cells`,
+    ),
+    "a part holding only the two rooms the reader keeps in it didn't say it keeps them",
+  );
+});
+
 it("opens a machine at hand to a line a reading, and draws what asks in its tone", () => {
   const looks = [
     NEARLY_FULL,

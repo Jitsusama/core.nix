@@ -948,8 +948,9 @@ mod tests {
         // keys as normal's, is refused, and so is Insert, which
         // begins nothing over his editor's selection. I and A give
         // them, as his editor's end a selection and type. A put
-        // over a selection is a change, and said to be none.
-        let not = ["Return", "Insert", "p", "P"].map(one);
+        // over a selection is a change, and said to be none, by
+        // each of its three keys.
+        let not = ["Return", "Insert", "p", "P", "Ctrl+V"].map(one);
         says_not_here_but_where_listed(selecting, &["", SELECTING], &not);
     }
 
@@ -1371,6 +1372,7 @@ mod tests {
         }
         assert_eq!(PUTS.lines().count(), 3, "the runs read");
         // Over a selection it is a change as any other is.
+        let unchanged = "E21: Cannot make changes, 'modifiable' is off";
         for run in ["v p", "V P", "v 3 p", "v w P"] {
             let mut modes = normal();
             let keys: Vec<Event> = run.split(' ').map(one).collect();
@@ -1378,8 +1380,24 @@ mod tests {
             let put: Vec<String> = did.iter().filter_map(put_times).collect();
             assert_eq!(put, [""; 0], "{run} put");
             let noted: Vec<&str> = modes.note.iter().flatten().map(String::as_str).collect();
-            let unchanged = "E21: Cannot make changes, 'modifiable' is off";
             assert_eq!(noted, [unchanged], "{run}");
+            assert_eq!(modes.selects(), None, "{run} left a selection");
+        }
+        // The chord he pastes by with the keys the cell's puts as
+        // `p` does with the keys the window's, which his editor's
+        // doesn't: over a selection it says what `p` says there.
+        for (run, times, said) in [
+            ("Ctrl+V", &["1"][..], None),
+            ("3 Ctrl+V", &["3"][..], None),
+            ("v Ctrl+V", &[][..], Some(unchanged)),
+        ] {
+            let mut modes = normal();
+            let keys: Vec<Event> = run.split(' ').map(one).collect();
+            let did = pressed(&mut modes, &keys);
+            let put: Vec<String> = did.iter().filter_map(put_times).collect();
+            assert_eq!(put, times, "how often {run} puts");
+            let noted = modes.note.as_ref().map(|note| note[0].as_str());
+            assert_eq!(noted, said, "what {run} said");
             assert_eq!(modes.selects(), None, "{run} left a selection");
         }
     }

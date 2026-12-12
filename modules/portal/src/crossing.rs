@@ -49,9 +49,10 @@ use std::time::{Duration, Instant};
 use crate::clipboard::{Held, Read};
 use crate::reach::Reach;
 
+pub mod here;
 mod runs;
 mod scripts;
-mod sum;
+pub(crate) mod sum;
 mod text;
 
 pub use runs::{Runs, Unrun, ran};

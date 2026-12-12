@@ -133,8 +133,14 @@ feed speaks.
   again, or brought back from another machine, counts none of them
   once its twins are let go. Until a twin is held the fork waits,
   counted for what it copied, and gives it back when the log it was
-  taken of is read. The disk isn't asked: a folder made later, cleared
-  away or moved changes nothing. A twin another fork copied proves
+  taken of is read. One that copied nothing the history holds, taken
+  before its source's first turn, can have no twin: once it holds a
+  turn of its own it waits on nothing. A history that can't be asked
+  is said for that log, which is read again next pass, and never taken
+  as no twin. No folder is asked of: one made later, cleared away or
+  moved changes nothing. Only the path the snapshot is named by is
+  looked at while a fork waits, where no file ever is. A twin another
+  fork copied proves
   nothing, so a fork carried in and a fork of it, carried in too, count
   each turn once between them.
   Known wrong: a fork whose every twin of those 32 was let go, and
@@ -146,7 +152,9 @@ feed speaks.
   drops all a fork copied, though the log it was taken of may be part
   read or cut short; a twin under a session whose start
   isn't kept proves nothing; and a brought header's time is trusted
-  for the ask. A log read under the rule before this one, which asked
+  for the ask, as a brought log is for the turns it holds: one written
+  to hold another session's turn as its own would drop what that
+  session's fork copied. A log read under the rule before this one, which asked
   whether the snapshot's folder was on this machine, is settled by
   that rule once more and by the history from then on.
 - **Budgets.** pi's logs name one provider for everything a proxy

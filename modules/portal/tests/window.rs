@@ -258,6 +258,12 @@ const KITTY: &str = "kitty";
 const A_SESSION_S: [&str; 3] = ["PI_BASH_CALL", "SUBAGENT_SUPERVISOR", "SUBAGENT_RUN_ID"];
 
 fn started(term: &str, named: &[&str], node: StandIn, home: Folder) -> Running {
+    started_as(PORTAL, term, named, node, home)
+}
+
+/// Runs it so by the file `program`, which is the portal built here
+/// or a link to it under its other name.
+fn started_as(program: &str, term: &str, named: &[&str], node: StandIn, home: Folder) -> Running {
     let runtime = home.0.join("run");
     let tools = home.0.join("bin");
     let path = std::env::var("PATH").expect("a path to find a shell on");
@@ -305,7 +311,7 @@ fn started(term: &str, named: &[&str], node: StandIn, home: Folder) -> Running {
         &format!("KITTY_LISTEN_ON=unix:{}", runtime.join(KITTY).display()),
         "KITTY_WINDOW_ID=7",
         &format!("TERM={term}"),
-        PORTAL,
+        program,
     ]
     .into_iter()
     .chain(named.iter().copied())
@@ -912,16 +918,22 @@ fn a_portal_told_it_began_away_says_so_and_one_he_starts_again_is_told_nothing()
         "\u{3c0} - Gate on a Room - core.nix",
         "moving"
     )]);
+    // A cell that asks where the focus is: what each window tells
+    // it is said back on the row under its first, as typed.
     let session = json!({"key": "session:id-GATE01", "held": "h1", "here": true,
-        "attach": ["sh", "-c", "echo joined as $$; cat"]});
+        "attach": ["sh", "-c", "printf '\\033[?1004h'; echo joined as $$; cat"]});
     let (node, home) = at_home(cells, session, None);
     // What his login finds as `portal`: it keeps whether it was told
     // that the one before began again away from him, and runs the
     // one built here told how that one was left, as a window that
-    // began again of itself has the next told.
+    // began again of itself has the next told: whose the keys were
+    // and, in a second word, whether it was left in front.
     let installed = format!(
-        "#!/bin/sh\nprintf '%s\\n' \"${{PORTAL_BEGAN_AWAY-untold}}\" >> \"$HOME/again\"\n\
-        PORTAL_BEGAN_AWAY=$(cat \"$HOME/left\") exec {PORTAL} \"$@\"\n"
+        "#!/bin/sh\nprintf '%s %s\\n' \"${{PORTAL_BEGAN_AWAY-untold}}\" \
+        \"${{PORTAL_BEGAN_IN_FRONT-untold}}\" >> \"$HOME/again\"\n\
+        read -r left front < \"$HOME/left\"\n\
+        test -z \"$front\" || export PORTAL_BEGAN_IN_FRONT=\"$front\"\n\
+        PORTAL_BEGAN_AWAY=$left exec {PORTAL} \"$@\"\n"
     );
     stands_in(&home, "portal", &installed);
     let socket = node.socket.display().to_string();
@@ -933,26 +945,32 @@ fn a_portal_told_it_began_away_says_so_and_one_he_starts_again_is_told_nothing()
         !first[24].contains(began),
         "said by one he opened: {first:?}"
     );
-    let restarts = |from: &str, left: &str, mode: &str| {
-        std::fs::write(running.home.0.join("left"), left).expect("how it was left");
+    let restarts = |from: &str, left: &str, mode: &str, focus: &str| {
+        std::fs::write(running.home.0.join("left"), format!("{left}\n")).expect("how it was left");
         running.type_in(":restart");
         running.until("the command typed", |rows| rows[24] == ":restart");
         running.press(KeyCode::Enter, KeyModifiers::NONE);
         let anew = running.until("the one that began away", |rows| {
-            joined(rows) && rows[0] != from && rows[24].starts_with(began)
+            let told = rows[1].starts_with("^[[");
+            joined(rows) && rows[0] != from && rows[24].starts_with(began) && told
         });
         assert_eq!(mode_named(&anew[23]), Some(mode), "left {left}: {anew:?}");
+        assert_eq!(anew[1], focus, "left {left}: what its cell was told");
         anew[0].clone()
     };
     // The one that says it began away is itself told so, and the
-    // one it starts at his word is told nothing by it.
-    let second = restarts(&first[0], "window", "NOR");
+    // one it starts at his word is told nothing by it. It is
+    // without the focus, as the one before it was.
+    let (lost, gained) = ("^[[O", "^[[I");
+    let second = restarts(&first[0], "window", "NOR", lost);
+    // One told that one was left in front has the focus as it had.
+    let third = restarts(&second, "window 1", "NOR", gained);
     // One told the keys were the cell's has them the cell's: what
     // he types next is the cell's, as it would have been.
-    restarts(&second, "cell", "INS");
+    restarts(&third, "cell", "INS", lost);
     running.type_in(":restart");
     running.until("what he typed, said back by the cell", |rows| {
-        rows[1] == ":restart" && mode_named(&rows[23]) == Some("INS")
+        rows[1] == "^[[O:restart" && mode_named(&rows[23]) == Some("INS")
     });
     running.press(KeyCode::Char('\\'), KeyModifiers::CONTROL);
     running.press(KeyCode::Char('n'), KeyModifiers::CONTROL);
@@ -963,7 +981,8 @@ fn a_portal_told_it_began_away_says_so_and_one_he_starts_again_is_told_nothing()
     assert_eq!(running.ended(), Some(0), "closing the one started again");
     let again = std::fs::read_to_string(running.home.0.join("again")).unwrap_or_default();
     assert_eq!(
-        again, "untold\nuntold\n",
+        again,
+        "untold untold\n".repeat(3),
         "what each one installed was told"
     );
 }
@@ -1806,6 +1825,101 @@ fn the_leader_s_verbs_float_once_it_has_waited_and_one_of_them_closes_the_window
     });
     running.type_in("w");
     assert_eq!(running.ended(), Some(0));
+}
+
+/// The portal built here under its other name: a link to it in a
+/// folder of `home` that no path names, by its whole path.
+fn ostiole(home: &Folder) -> String {
+    let named = home.0.join("named");
+    std::fs::create_dir(&named).expect("a folder for the link");
+    let link = named.join("ostiole");
+    std::os::unix::fs::symlink(PORTAL, &link).expect("a link to the portal");
+    link.display().to_string()
+}
+
+#[test]
+fn started_as_ostiole_its_help_and_each_refusal_before_a_window_say_ostiole() {
+    let home = Folder::new();
+    let ostiole = ostiole(&home);
+    let typed = |words: &[&str], set: Option<(&str, &str)>| {
+        let mut run = Command::new(&ostiole);
+        run.args(words).env("NO_COLOR", "1").stdin(Stdio::null());
+        for carried in A_SESSION_S {
+            run.env_remove(carried);
+        }
+        let ran = run.envs(set).output().expect("the portal runs");
+        let said = [ran.stdout, ran.stderr].concat();
+        String::from_utf8_lossy(&said).into_owned()
+    };
+    for (words, set, says) in [
+        (&["--help"][..], None, "ostiole U30BT9"),
+        (&["--help"][..], None, "ostiole gate keys"),
+        // The codes it ends with are said only as the table is.
+        (&["--help", "--json"][..], None, "ostiole itself broke"),
+        (&[][..], None, "ostiole draws on a terminal"),
+        (
+            &["--sideways", "gate"][..],
+            None,
+            "ostiole takes no --sideways",
+        ),
+        // A number below nothing is no option to the kit, which leaves
+        // it to the line's own reading: that refuses it by name too.
+        (&["-5"][..], None, "ostiole takes no -5"),
+        (&["gate", "--realm"][..], None, "ostiole --help"),
+        (
+            &[][..],
+            Some((A_SESSION_S[0], "1")),
+            "ostiole chooses no cell",
+        ),
+    ] {
+        let said = typed(words, set);
+        assert!(said.contains(says), "{words:?} said: {said}");
+        // He never reads a name he didn't type.
+        assert!(!said.contains("portal"), "{words:?} said: {said}");
+    }
+}
+
+#[test]
+fn started_as_ostiole_it_starts_ostiole_again_and_a_window_s_end_says_ostiole() {
+    let cells = json!([cell(
+        "GATE01",
+        "\u{3c0} - Gate on a Room - core.nix",
+        "moving"
+    )]);
+    // The join's parent is the portal, so the cell here is what
+    // sends it the signal, once it has read a line.
+    let script = "echo joined as $$; read -r go; kill -TERM $PPID; sleep 300";
+    let session = json!({"key": "session:id-GATE01", "held": "h1", "here": true,
+        "attach": ["sh", "-c", script]});
+    let (node, home) = at_home(cells, session, None);
+    let ostiole = ostiole(&home);
+    // What his login finds by each name: each keeps that it was
+    // run, and the one found as `ostiole` runs the link again.
+    let found =
+        |name: &str| format!("#!/bin/sh\necho {name} >> \"$HOME/again\"\nexec {ostiole} \"$@\"\n");
+    for name in ["portal", "ostiole"] {
+        stands_in(&home, name, &found(name));
+    }
+    let socket = node.socket.display().to_string();
+    let line = ["--socket", &socket, "gate"];
+    let running = started_as(&ostiole, "xterm-kitty", &line, node, home);
+    let joined = |rows: &[String]| rows[0].starts_with("joined as ");
+    let first = running.until("the cell over the line", joined);
+    running.type_in(":restart");
+    running.until("the command typed", |rows| rows[24] == ":restart");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    running.until("the one started in its place", |rows| {
+        joined(rows) && rows[0] != first[0]
+    });
+    let again = std::fs::read_to_string(running.home.0.join("again")).unwrap_or_default();
+    assert_eq!(again, "ostiole\n", "the name it was found again by");
+    // An end that names a line to type names it as he typed it.
+    running.press(KeyCode::Char('i'), KeyModifiers::NONE);
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(running.ended(), Some(130), "a signal's end");
+    let said = running.rows().join("\n");
+    assert!(said.contains("ostiole GATE01"), "its end said: {said}");
+    assert!(!said.contains("portal GATE01"), "its end said: {said}");
 }
 
 /// Runs the portal with no terminal, and gives its code and what it said.

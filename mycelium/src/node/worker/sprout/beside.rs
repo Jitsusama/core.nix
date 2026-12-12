@@ -454,7 +454,7 @@ pub(super) fn fenced_as<S: Store>(
 fn is_a_room<S: Store>(shared: &Shared<S>) -> bool {
     shared.processes.is_unattended()
         || shared.reads_its_maker().is_ok()
-        || crate::declared::read(&shared.declared).is_some_and(|said| {
+        || crate::declared::kept(&shared.declared).is_some_and(|said| {
             said.is_worker(&shared.guarded) && said.holds_no_agent(Kind::Strict)
         })
 }

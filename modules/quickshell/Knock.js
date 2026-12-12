@@ -32,27 +32,43 @@ function kind(alarms, became) {
     return became === "knocked" ? "knock" : "held";
 }
 
+// Whether `now` is inside the two seconds after `last`, both on one
+// clock. A time that is no finite number is inside nothing: nothing, an
+// empty word and a no read as nought where they were only compared, and
+// so as inside a burst that began at nought (a council, 2026-12-12).
+function inside(now, last) {
+    return Number.isFinite(now) && Number.isFinite(last) && now >= last && now - last < APART;
+}
+
 // Whether a knock at `now` begins a burst, `last` being when the burst
-// before it of its kind began, none for never. One said to begin later
-// than now is none: the clock was set back since, and held to it every
-// knock of the kind, his safe word's too, made no sound and no line
-// until the clock passed it again (a council, 2026-12-12). So a clock
-// set back may knock twice inside two seconds, the side to fail on for
-// a knock that can't wait.
+// before it of its kind began, none for never, each a moment on two
+// clocks (Knocks.qml's clock): `ran`, the shell's running clock, and
+// `wall`, the wall's. A burst is what both call one. The running clock
+// stands still while the machine sleeps, so by it alone a knock up to
+// two seconds after a wake made no sound and no line; the wall's is
+// set, back as well as on, so by it alone a stamp left ahead held
+// every knock of the kind, his safe word's too, until the clock came
+// round again (councils, 2026-12-12). It is written as what a burst is
+// not, so whatever is no burst knocks: a sleep, either clock gone back,
+// a running clock stood still past two of the wall's seconds, and a
+// time that is no number. Never is none said, and not nought, which is
+// a time like any other on a clock that counts from when the machine
+// came up.
 function begins(now, last) {
-    const before = last ?? 0;
-    return now < before || now - before >= APART;
+    if (last === undefined || last === null) {
+        return true;
+    }
+    return !(inside(now?.ran, last.ran) && inside(now?.wall, last.wall));
 }
 
 // Whether a knock of the kind `sort` at `now` begins a burst, `last`
 // being when the burst before it of each kind began (Knocks.qml's
-// last). A message
-// that sounds is held to his safe word's burst as well as its own: the
-// line that stopped his agents and the stop's own notice come together,
-// and behind his safe word's knock the message made a second, or none,
-// by whether the two were heard as one (a council, 2026-12-12). His
-// safe word is held to its own alone, and so is a knock held, whose
-// burst is of its line.
+// last), each a moment on both clocks. A message that sounds is held to his safe word's burst as
+// well as its own: the line that stopped his agents and the stop's own
+// notice come together, and behind his safe word's knock the message
+// made a second, or none, by whether the two were heard as one (a
+// council, 2026-12-12). His safe word is held to its own alone, and so
+// is a knock held, whose burst is of its line.
 function free(now, sort, last) {
     const bursts = sort === "knock" ? ["knock", "alarm"] : [sort];
     return bursts.every(one => begins(now, last[one]));

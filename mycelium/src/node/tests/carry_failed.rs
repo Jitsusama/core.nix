@@ -2440,7 +2440,7 @@ pub(super) fn harness_knows_unsent(skiff: &Shared<Memory>) {
 
 /// What skiff's placement answers a start at tern, a machine it
 /// knows none of, opens with.
-const NOWHERE: &str = "nowhere: skiff isn't tern";
+const NOWHERE: &str = "nowhere: the realm knows no machine \"tern\"";
 
 /// What whoever is told hears of HARBOR's session where its carry's
 /// start never left skiff and its harness never said it opens a log

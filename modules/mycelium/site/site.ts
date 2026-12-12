@@ -7,8 +7,9 @@
 // kit's walk. Nothing under the reader moves unless they moved it: the
 // cursor, what is open and every mark stay put through each reading.
 
-import { type Actions, listen } from "../../local-sites/kit/keys.ts";
+import { type Action, type Actions, listen, type Pressed } from "../../local-sites/kit/keys.ts";
 import { closing, pressable } from "../../local-sites/kit/steps.ts";
+import { minus } from "../../local-sites/kit/walk.ts";
 import { themeSwitch } from "../../local-sites/kit/theme.ts";
 import { addressed, landing, told } from "./address.ts";
 import { type Watches, watch } from "./feeds.ts";
@@ -314,7 +315,7 @@ const finder = new Finder(
 );
 
 // In the outline, stepping out with nothing open lets go of a name being found, as on Code.
-const outlining = new Outlining(tree, () => finder.letGo());
+const outlining = new Outlining(tree, finder.layer);
 
 const work = new Work(
   {
@@ -342,23 +343,25 @@ const onMap: Actions = {
     ]),
   ),
   Enter: press,
-  "-": stepOut,
+  "-": minus(work.layer, [() => open !== null, stepOut], finder.layer),
   // Escape closes only what a mode opened: here, a name being found. It never moves the map.
   Escape: () => finder.letGo(),
 };
 /** What `key` does among `held`, and nothing where they hold none, which leaves it to the browser. */
-const keyOf = (held: Actions, key: string) => (): unknown =>
-  Object.hasOwn(held, key) ? held[key]?.() : false;
-// The keys that walk the outline are every outline's, the kit's. On the map h and l are its
-// left and right arrows, so they are in the outline too.
-const rowKeys = outlining.walk.keys();
+const keyOf = (held: Actions, key: string, pressed?: Pressed): unknown =>
+  Object.hasOwn(held, key) ? held[key]?.(pressed) : false;
+// The keys that walk the outline are every outline's, the kit's, but minus, which shuts new
+// work's line first. On the map h and l are its left and right arrows, so they are here too.
+const rowKeys = outlining.keys(work.layer);
 const inOutline: Actions = {
   ...rowKeys,
-  h: keyOf(rowKeys, "ArrowLeft"),
-  l: keyOf(rowKeys, "ArrowRight"),
+  h: (pressed) => keyOf(rowKeys, "ArrowLeft", pressed),
+  l: (pressed) => keyOf(rowKeys, "ArrowRight", pressed),
 };
 /** What `key` does where the reader is: on the map, or in the outline standing in its place. */
-const where = (key: string) => (): unknown => keyOf(outlined() ? inOutline : onMap, key)();
+function where(key: string): Action {
+  return (pressed) => keyOf(outlined() ? inOutline : onMap, key, pressed);
+}
 const enter = where("Enter");
 const actions: Actions = {
   ...Object.fromEntries(

@@ -59,7 +59,10 @@ use crate::guarded::Guarded;
 use crate::offer::Offer;
 use crate::room::{Limit, Room};
 
+mod said;
 mod saturation;
+use said::LACK_SAID;
+pub use said::{ending_to, reasons_to, said, said_to};
 pub use saturation::Saturation;
 
 /// The key a worker's refusal carries: a machine lent or paid for takes
@@ -400,23 +403,6 @@ impl fmt::Display for Because {
             Because::Full(most) => write!(f, "holds the {most} sessions it holds at most"),
         }
     }
-}
-
-/// Each machine's reasons, in words a person reads: `skiff lacks system
-/// macos; tern is out of reach`.
-#[must_use]
-pub fn said(misses: &[Miss]) -> String {
-    if misses.is_empty() {
-        return "the realm knows no machine".to_owned();
-    }
-    misses
-        .iter()
-        .map(|miss| {
-            let reasons: Vec<String> = miss.because.iter().map(ToString::to_string).collect();
-            format!("{} {}", miss.machine, reasons.join(", "))
-        })
-        .collect::<Vec<_>>()
-        .join("; ")
 }
 
 /// The key of the taint a machine on its battery carries.
@@ -2208,14 +2194,10 @@ fn lacked(machine: &Machine) -> impl Iterator<Item = Taint> + '_ {
     let many = lacks.len();
     lacks.iter().map(move |name| {
         let why = if many == 1 {
-            format!(
-                "its room says a session there would lack {name} (key {LACKS}{name}); \
-                 no run is kept off"
-            )
+            format!("{LACK_SAID} {name} (key {LACKS}{name}); no run is kept off")
         } else {
             format!(
-                "its room says a session there would lack {name} and {} more, each by \
-                 its own key; no run is kept off",
+                "{LACK_SAID} {name} and {} more, each by its own key; no run is kept off",
                 many - 1
             )
         };

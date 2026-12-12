@@ -206,8 +206,10 @@ pub enum Ended {
     Again,
     /// It asked the same of itself, a newer portal installed and
     /// he away from it (focus.rs), the keys the cell's where he
-    /// left it `typing`; the cell runs on.
-    Renewed { typing: bool },
+    /// left it `typing`, and its terminal in `front` where it kept
+    /// the focus and nothing of his had reached it; the cell runs
+    /// on.
+    Renewed { typing: bool, front: bool },
     /// A signal stopped it; the cell runs on.
     Stopped,
     /// Its terminal could no longer be read; the cell runs on.
@@ -579,7 +581,7 @@ impl<Out: Write> Window<Out> {
             leaves: chords::leaving(opens.tells),
             where_he_was: opens.last,
             shows: opens.shows,
-            focus: focus::Focus::taken(),
+            focus: focus::Focus::taken(Instant::now()),
             newer: Newer::default(),
             seen: opens.seen,
             recorded,
@@ -658,7 +660,16 @@ impl<Out: Write> Window<Out> {
         };
         self.hears_the_focus(&told);
         let (typed, by) = (self.types_to_the_cell(), typing::by(&told));
+        // A note that changes at a key of the window's own is said
+        // to the journal with that key, and any other with none.
+        let (key, noted) = (
+            typing::key(&told, &self.modes.mode),
+            self.modes.note.clone(),
+        );
         let ended = self.heard(told);
+        if self.modes.note != noted {
+            self.journal.keyed(key);
+        }
         self.says_who_he_types_to(typed, by);
         self.says_the_focus();
         self.reads_newer();
@@ -672,8 +683,8 @@ impl<Out: Write> Window<Out> {
         // A newer portal takes this one's place while he is away.
         let ended = match ended {
             Ok(None) if woke.is_some_and(|at| self.begins_again(at)) => {
-                let typing = self.types_to_the_cell();
-                Ok(Some(Ended::Renewed { typing }))
+                let (typing, front) = (self.types_to_the_cell(), self.focus.has);
+                Ok(Some(Ended::Renewed { typing, front }))
             }
             ended => ended,
         };
@@ -1412,8 +1423,7 @@ impl Ended {
     pub fn starts_another(&self) -> Option<Began> {
         match self {
             Self::Again => Some(Began::Asked),
-            Self::Renewed { typing: false } => Some(Began::Standing),
-            Self::Renewed { typing: true } => Some(Began::Typing),
+            &Self::Renewed { typing, front } => Some(Began::Away { typing, front }),
             _ => None,
         }
     }
@@ -1437,9 +1447,14 @@ fn journalled(ended: &io::Result<Ended>) -> (Weight, String) {
     match ended {
         Ok(Ended::Left) => (Weight::Said, "he closed it".to_owned()),
         Ok(Ended::Again) => (Weight::Said, "he started it again".to_owned()),
-        Ok(Ended::Renewed { .. }) => {
-            let how = "it started again by itself, a newer one installed and he away";
-            (Weight::Said, how.to_owned())
+        Ok(Ended::Renewed { front, .. }) => {
+            let away = if *front {
+                "nothing of his in fifteen minutes"
+            } else {
+                "he away"
+            };
+            let how = format!("it started again by itself, a newer one installed and {away}");
+            (Weight::Said, how)
         }
         Ok(Ended::Stopped) => (Weight::Said, "a signal stopped it".to_owned()),
         Ok(Ended::Lost) => {
@@ -1566,11 +1581,11 @@ fn hold(
     window.newer = Newer::among(std::env::var_os("PATH"));
     window.journal.opened(&window.cell);
     window.journal.sized(&window.cell, size, band.came());
-    let how = Began::read(std::env::var_os(again::AWAY).as_deref());
-    if how != Began::Asked {
+    let said = [again::AWAY, again::FRONT].map(std::env::var_os);
+    if let Began::Away { typing, front } = Began::read(said[0].as_deref(), said[1].as_deref()) {
         let own = std::env::current_exe().ok();
         let build = own.as_deref().and_then(again::build);
-        window.began_again(began, build, how == Began::Typing);
+        window.began_again(began, build, typing, front);
     }
     stops(tell.clone())?;
     let _hooked = Hooked::set(tell.clone());

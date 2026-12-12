@@ -18,6 +18,8 @@ use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Sender};
 use std::thread;
 
+#[cfg(test)]
+use crate::looks::whole::Kept;
 use crate::looks::whole::{Whole, fetched};
 
 /// The most letters of an address handed to the opener: one longer
@@ -211,7 +213,7 @@ mod tests {
         // A copier standing in: a file of one quest is copied to a
         // place of this machine's, and one of another can't be.
         fn copy(whole: &Whole) -> Result<String, String> {
-            let made = whole.quest == "U30BT9";
+            let made = matches!(whole, Whole::Copy(kept) if kept.quest == "U30BT9");
             let copied = made.then(|| "a-copy-here".to_owned());
             copied.ok_or_else(|| "it isn't here yet".to_owned())
         }
@@ -224,11 +226,11 @@ mod tests {
         // tells the copy's place from the look's own target, which
         // is nothing here.
         for quest in ["U30BT9", "ELSE00"] {
-            let whole = Some(Whole {
+            let whole = Some(Whole::Copy(Kept {
                 quest: quest.to_owned(),
                 path: "plan.md".to_owned(),
                 sum: "0".repeat(64),
-            });
+            }));
             let sent = opens.send(Open {
                 with: "test",
                 target: String::new(),

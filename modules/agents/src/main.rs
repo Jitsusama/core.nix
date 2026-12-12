@@ -571,6 +571,13 @@ fn hear(
 /// The inputs as the daemon starts: what it keeps read from its own
 /// files, or from the shell's where it has kept none yet.
 fn started(words: Words, paths: &Paths, starts: Keeping) -> Inputs {
+    // What the reading of the wants put off left out is said here, the
+    // once it is read: nothing else tells why one he put off rang again.
+    let put_off = paths.kept.with_file_name(wants::PUT_OFF_FILE);
+    let (put_off, left_out) = PutOff::read_noting(&put_off, clock::now_ms());
+    for line in left_out {
+        eprintln!("{line}");
+    }
     Inputs {
         words,
         boot: std::fs::read_to_string(BOOT_ID)
@@ -591,10 +598,7 @@ fn started(words: Words, paths: &Paths, starts: Keeping) -> Inputs {
             .unwrap_or_else(|| KeptPlaces::from_shell(&paths.shells)),
         fed_back: feedback::kept(&paths.landed.with_file_name(FEEDBACK)),
         seen: Seen::read(&Seen::beside(&paths.landed)),
-        put_off: PutOff::read(
-            &paths.kept.with_file_name(wants::PUT_OFF_FILE),
-            clock::now_ms(),
-        ),
+        put_off,
         starts,
         ..Inputs::default()
     }

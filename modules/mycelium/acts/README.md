@@ -24,3 +24,12 @@ The grant is to the account, not to the node: any program of that account
 may start an act as the node would, and on NixOS in any of systemd's job
 modes, which the rule can't see. So name only what is harmless run again,
 by anything of that account, at any time.
+
+An act that costs something each time it runs names the seconds its runs
+are held apart (`apart`), which the declaration hands the node as
+`apart_s`. The node keeps them: it refuses an ask made sooner after the
+last run it began ended, or after its own start where it has run none,
+saying the second to ask again at. They bound what is asked through the
+node and nothing else of the account, and each realm's node on a machine
+keeps its own: a machine that joins two realms holds an act apart once
+for each.

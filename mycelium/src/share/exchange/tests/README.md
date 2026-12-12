@@ -3,6 +3,13 @@
 Tests of `../../exchange.rs` past those in its own `tests`, one file to
 an area, each a module of that `tests` that shares its helpers:
 
+- `ended_unread.rs`: a quest whose ledger is there and can't be
+  read, as text that is no ledger or as a folder at its name. Its
+  README is taken to say nothing of the shared quest, as one whose
+  record waits to move aside is: the quest isn't taken as ended, by
+  a look either; it counts as not arrived to what may be above it,
+  wherever in the walk it stands; and what a worker given it to
+  write holds of it is kept and waited on, with no hearing tried.
 - `readme_refused.rs`: a worker's README that a look would read
   nothing of, as its link refuses it. What the quest's sessions are
   told where it also takes off the mark that keeps documents home, the

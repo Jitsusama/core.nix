@@ -28,6 +28,17 @@
 //! too, and the one in its place has them the cell's again. That
 //! one says so on the row under the line, and is without the focus
 //! as this one was.
+//!
+//! A terminal left in front keeps the focus however long he is
+//! gone from the desk: an update of 2026-12-12 stood an hour
+//! behind a window he had left so, until he came back and typed
+//! `:restart`. So a window that keeps the focus is taken as left
+//! once nothing of his has reached it for fifteen minutes, no key,
+//! no pointer and no paste, and begins again where the same holds
+//! of what it would lose. It is the longer wait because he may be
+//! sat watching a cell work: what he would see is one frame drawn
+//! anew and the row that says so. The one in its place has the
+//! focus as this one had.
 
 use std::io::Write;
 use std::time::{Duration, Instant};
@@ -43,6 +54,11 @@ use crate::{keys, newer};
 /// to be away from it.
 pub(super) const AWAY: Duration = Duration::from_secs(300);
 
+/// How long a terminal that keeps the focus goes with nothing of
+/// his reaching the window before he is taken to be away from it
+/// all the same.
+pub(super) const STILL: Duration = Duration::from_mins(15);
+
 /// Whether the window's terminal has the focus, and what the cell
 /// shown has been told of it.
 #[derive(Debug)]
@@ -55,16 +71,17 @@ pub(super) struct Focus {
     /// looked at here, and may have asked by then: the join's
     /// number keeps what the one before was told from being its.
     said: Option<(u64, bool)>,
-    /// When the window next looks at whether to begin again: none
-    /// while the terminal has the focus, or a key of his was heard
-    /// since it lost it.
-    looks: Option<Instant>,
+    /// When the window next looks at whether to begin again: as
+    /// long after its terminal lost the focus as he is away in, or
+    /// after the last thing of his to reach it as he is still in.
+    looks: Instant,
 }
 
 impl Focus {
-    /// The focus of a window just opened.
-    pub(super) fn taken() -> Self {
-        let (has, said, looks) = (true, None, None);
+    /// The focus of a window opened at `now`, or begun in the
+    /// place of one left in front.
+    pub(super) fn taken(now: Instant) -> Self {
+        let (has, said, looks) = (true, None, now + STILL);
         Self { has, said, looks }
     }
 
@@ -72,27 +89,33 @@ impl Focus {
     /// while he was away from it: its terminal says nothing as it
     /// opens, and is without the focus still.
     pub(super) fn left(now: Instant) -> Self {
-        let (has, said, looks) = (false, None, Some(now + AWAY));
+        let (has, said, looks) = (false, None, now + AWAY);
         Self { has, said, looks }
     }
 
     /// Takes what the terminal said of the focus at `at`.
     fn heard(&mut self, has: bool, at: Instant) {
         self.has = has;
-        self.looks = (!has).then_some(at + AWAY);
+        self.looks = at + if has { STILL } else { AWAY };
+    }
+
+    /// Takes that something of his reached the window at `at`: he
+    /// is at it, whatever its terminal said last.
+    fn reached(&mut self, at: Instant) {
+        self.looks = at + STILL;
     }
 
     /// When the window is next to look at whether to begin again.
-    pub(super) fn looks(&self) -> Option<Instant> {
+    pub(super) fn looks(&self) -> Instant {
         self.looks
     }
 
     /// Whether he has been away long enough by `now`: a look that
     /// puts the next off as long as what is installed is read for.
     fn away(&mut self, now: Instant) -> bool {
-        let due = self.looks.is_some_and(|looks| now >= looks);
+        let due = now >= self.looks;
         if due {
-            self.looks = Some(now + newer::EVERY);
+            self.looks = now + newer::EVERY;
         }
         due
     }
@@ -125,23 +148,25 @@ impl<Out: Write> Window<Out> {
         }
     }
 
-    /// Takes what `told` says of the focus. A key of his says he
-    /// is at the window whatever its terminal said last: one that
-    /// gained the focus as a window took another's place said so
-    /// to neither.
+    /// Takes what `told` says of the focus. A key of his, the
+    /// pointer or a paste says he is at the window whatever its
+    /// terminal said last: one that gained the focus as a window
+    /// took another's place said so to neither.
     pub(super) fn hears_the_focus(&mut self, told: &Told) {
         match told {
             Told::Terminal(Event::FocusLost, at) => self.focus.heard(false, *at),
             Told::Terminal(Event::FocusGained, at) => self.focus.heard(true, *at),
-            Told::Terminal(Event::Key(_), _) => self.focus.looks = None,
+            Told::Terminal(Event::Key(_) | Event::Mouse(_) | Event::Paste(_), at) => {
+                self.focus.reached(*at);
+            }
             _ => {}
         }
     }
 
     /// Whether the newer portal installed takes this one's place
     /// now, at a wake-up come at `now`: he has been away from it
-    /// long enough, and it holds nothing he'd find gone that he
-    /// could see.
+    /// long enough, or still long enough before it, and it holds
+    /// nothing he'd find gone that he could see.
     pub(super) fn begins_again(&mut self, now: Instant) -> bool {
         if !self.focus.away(now) || !self.newer.stands() {
             return false;
@@ -157,11 +182,15 @@ impl<Out: Write> Window<Out> {
     /// Has a window that took another's place while he was away,
     /// at `now`, say so until his next key, with the `build` it is
     /// where that is known, and be without the focus as that one
-    /// was. The keys are the cell's where he left that one
-    /// `typing`, which the journal is told as any change of whose
-    /// they are.
-    pub fn began_again(&mut self, now: Instant, build: Option<String>, typing: bool) {
-        self.focus = Focus::left(now);
+    /// was, or with it where that one was left in `front`. The
+    /// keys are the cell's where he left that one `typing`, which
+    /// the journal is told as any change of whose they are.
+    pub fn began_again(&mut self, now: Instant, build: Option<String>, typing: bool, front: bool) {
+        self.focus = if front {
+            Focus::taken(now)
+        } else {
+            Focus::left(now)
+        };
         if typing {
             self.modes.mode = Mode::Cell;
             self.says_who_he_types_to(false, "the portal before it");
@@ -177,7 +206,7 @@ impl<Out: Write> Window<Out> {
 mod tests {
     use std::time::{Duration, Instant};
 
-    use super::{AWAY, Focus};
+    use super::{AWAY, Focus, STILL};
     use crate::newer;
 
     #[test]
@@ -185,24 +214,24 @@ mod tests {
         let lost = Instant::now();
         let second = Duration::from_secs(1);
         assert_eq!(AWAY, Duration::from_secs(300), "not five minutes");
-        let mut focus = Focus::taken();
-        assert_eq!(focus.looks(), None, "a window with the focus looks");
+        let mut focus = Focus::taken(lost);
+        assert_eq!(focus.looks(), lost + STILL, "a window in front");
         assert!(!focus.away(lost + AWAY), "away with the focus");
         focus.heard(false, lost);
         assert!(!focus.has, "the loss isn't kept");
-        assert_eq!(focus.looks(), Some(lost + AWAY));
+        assert_eq!(focus.looks(), lost + AWAY);
         let short = AWAY.saturating_sub(second);
         assert!(!focus.away(lost + short), "away before the time");
         assert!(focus.away(lost + AWAY), "not away at the time");
         // The next look is as far off as what's installed is read for.
         let next = lost + AWAY + newer::EVERY;
-        assert_eq!(focus.looks(), Some(next));
+        assert_eq!(focus.looks(), next);
         let within = lost + AWAY + newer::EVERY.saturating_sub(second);
         assert!(!focus.away(within), "looked for within the minute");
         assert!(focus.away(next), "not looked for at the minute");
         focus.heard(true, next);
         assert!(focus.has, "the gain isn't kept");
-        assert_eq!(focus.looks(), None, "looked for with the focus back");
+        assert_eq!(focus.looks(), next + STILL, "its look, the focus back");
         // One that took another's place is without it from its start.
         let mut left = Focus::left(lost);
         assert!(!left.has, "it took the focus");
@@ -211,8 +240,30 @@ mod tests {
     }
 
     #[test]
+    fn he_is_still_once_nothing_of_his_has_reached_a_window_in_front_for_fifteen_minutes() {
+        let opened = Instant::now();
+        let second = Duration::from_secs(1);
+        assert_eq!(STILL, Duration::from_mins(15), "not fifteen minutes");
+        let mut focus = Focus::taken(opened);
+        let short = STILL.saturating_sub(second);
+        assert!(!focus.away(opened + short), "still before the time");
+        // Each thing of his that reaches it puts the time off whole,
+        // with the focus or without.
+        let key = opened + short;
+        focus.reached(key);
+        assert!(focus.has, "a key took the focus");
+        assert!(!focus.away(key + short), "still fifteen minutes less one");
+        assert!(focus.away(key + STILL), "not still at the time");
+        assert_eq!(focus.looks(), key + STILL + newer::EVERY, "its next look");
+        focus.heard(false, key);
+        focus.reached(key + second);
+        assert!(!focus.has, "a key gave the focus");
+        assert_eq!(focus.looks(), key + second + STILL, "a key with it lost");
+    }
+
+    #[test]
     fn a_cell_shown_in_another_s_place_is_told_though_it_asked_before_it_was_looked_at() {
-        let mut focus = Focus::taken();
+        let mut focus = Focus::taken(Instant::now());
         assert_eq!(focus.owes(1, true), Some(true), "the first not told");
         assert_eq!(focus.owes(1, true), None, "the first told twice");
         // The next cell is running by the time the window looks at

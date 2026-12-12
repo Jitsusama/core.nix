@@ -114,8 +114,8 @@ pub(super) const WAITS_FIRST: i64 = 60;
 const WAITS_MOST: i64 = 16 * 60;
 
 /// The most characters of a refusal a line keeps and the log says.
-/// A start naming this machine is refused in every machine's
-/// words, which at home is sixty machines for each of its holds.
+/// A refusal says back paths and words another machine or its
+/// asker wrote, which nothing here holds short.
 const WHY_MOST: usize = 240;
 
 /// Why a line is let go: in a few words read cold, which name

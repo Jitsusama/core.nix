@@ -342,6 +342,7 @@ mod tests {
                 "target": "/work/report.md", "title": "The report"}}}),
             json!({"kind": "question", "said": "{\"target\": 1}"}),
             json!({"kind": "approval", "ask": {"look": {"kind": "file", "title": 7}}}),
+            json!({"kind": "approval", "ask": {"look": {"kind": "file", "title": true}}}),
         ];
         assert_eq!(
             (
@@ -351,10 +352,32 @@ mod tests {
                     .map(|want| sum_of(want).len())
                     .collect::<Vec<_>>()
             ),
-            (vec![String::new(); 16], vec![16; 6]),
-            "the sums of sixteen wants that say nothing, then how long those of six that say \
-             a line, a whole question, an answer to give, a look, a line held back or a \
-             look titled by a number"
+            (vec![String::new(); 16], vec![16; 7]),
+            "the sums of sixteen wants that say nothing, then how long those of seven that \
+             say a line, a whole question, an answer to give, a look, a line held back or \
+             a look titled by a number or by a truth"
+        );
+        assert_eq!(
+            [
+                "00000000000000a1",
+                "sixteen letters!",
+                "a1",
+                "00000000000000A1",
+                "00000000000000a1b",
+                "",
+                "000000000000000g",
+                "000000000000000/",
+                "000000000000000:",
+                "000000000000000`"
+            ]
+            .map(super::is_sum),
+            [
+                true, false, false, false, false, false, false, false, false, false
+            ],
+            "whether each is a sum as one is written: sixteen hex digits in small \
+             letters; sixteen letters that aren't; hex digits too few; one in a capital; \
+             one digit too many; nothing; and sixteen that are hex but for one, the \
+             letter past f, the mark before 0, the one past 9 and the one before a"
         );
         let payload = |target: u8| {
             let said = format!("{{\"target\": {target}}}");

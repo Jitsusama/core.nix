@@ -11,18 +11,24 @@
   last read it and why, by the foot while a name is found, and the modem as not answering, its
   router's storey still reaching it, Find turned into what is typed and the outline into what
   matches, Return going to the first found, a find held over an open row let go by a step out,
+  minus with nothing open going up to the sites' home by the way home that says its key,
   one emptied by hand putting the cursor back and one of spaces alone holding nothing, every
   mark on its words' first line and every figure at one far edge, its keys, a key tapped in
   their list and the list one stop for Tab, the cursor a moved pointer's and never a still
   one's, a device named in the address opened with its storey as the page loads and as the
   address changes, one that isn't there said so while it isn't, never by the name asked for, and
-  never opened later, one tried in the round before eero has written waiting for the house, a
+  never opened later, one tried in the round before eero has written waiting for the house
+  and spent by the reader's own key or press, a key held for the desktop giving up nothing
+  that waits, nothing said of one while no house is told, a
   short window scrolled only as far as shows what was opened, a name with markup in it drawn as
   words, a device going with its link and one carried to another floor followed there, a
   machine's cells following the node, a record that changes no row, a round of net that moves
-  only when a thing was read and a minute passing writing none, the ages told in place, a redraw
+  only when a thing was read and a minute passing writing none, the ages told in place, one
+  told from before 1970 keeping its own moment, a redraw
   keeping the cursor, its sprig still, and focus on a way out or a row's own line, what is open
-  and the cursor kept through a net that starts again and a round without eero, nothing
+  and the cursor kept through a net that starts again and a round without eero, the cursor
+  left where the reader's own key, pointer or address put it meanwhile, eero's reason said once
+  under a find away from home, nothing
   travelling where less motion is asked for and a shutting row folding away where it isn't,
   broken while net is away and live once it's back, stale once the server goes, no figure said
   as now through either, why it draws nothing said where the house would be, at the outline's

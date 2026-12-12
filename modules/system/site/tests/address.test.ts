@@ -1,7 +1,8 @@
 // The page's address for a machine: the name it asks for, the rows it opens and where the
 // cursor lands, for a machine at hand, one folded past the eight drawn whole or for want of
 // the word that tells it from the cloud's, one in each part of the cloud, one only counted,
-// one stopped, one the reader holds in the part it was in and one the page doesn't have, as
+// one stopped, one the reader holds in the part or the fold it was in and one the page
+// doesn't have, as
 // the records that may name it stand; and the
 // address that says what is open, by the node's own name.
 
@@ -82,6 +83,23 @@ it("lands a room the reader holds where it is kept, not where a reading would li
     landingOf(listedOf(emptied, staysOf(LISTED, [AWAY, stranded])), `${CLOUD}900000`, "in"),
     { path: [AWAY, stranded], row: stranded },
     "one out of reach the reader holds was said only counted, beside its own row",
+  );
+  // At hand: the ninth is folded, the reader has it open there, and it goes out of reach
+  // asking nothing, which the fold would only count.
+  const terns = Array.from({ length: 8 }, (_, at) => machineTold(`tern${at}`));
+  const hand = (last: Parameters<typeof machineTold>[1]) =>
+    systemTold([machineTold("kestrel"), ...terns.slice(0, 7), machineTold("tern7", last)]);
+  const folded = staysOf(listedOf(hand({})), [MORE, "machine:tern7"]);
+  const quiet = hand({ reached: false, health: "bad", side: ["out of reach"] });
+  assert.deepEqual(
+    landingOf(listedOf(quiet, folded), "tern7", "in"),
+    { path: [MORE, "machine:tern7"], row: "machine:tern7" },
+    "one the reader holds in the fold at hand was said only counted, beside its own row",
+  );
+  assert.equal(
+    landingOf(listedOf(quiet), "tern7", "in").row,
+    MORE,
+    "with nobody on it, one out of reach in the fold that asks nothing is only counted",
   );
 });
 

@@ -428,7 +428,8 @@ impl Carrier {
     /// out of reach in each realm it asked it in, since one that
     /// answered in another is in reach, and its run failed there.
     /// Answers each it asked, but one whose stop stood no longer
-    /// once it answered, which is its resume's, and one whose
+    /// once it answered, or whose pause was undone by then, which is
+    /// its resume's, and one whose
     /// stop's records left it unsure by then that a resume undoes
     /// it (`both.rs`): nothing is noted of how that one took the
     /// stop, so it is told aside ([`unsure::told`]), its waits set

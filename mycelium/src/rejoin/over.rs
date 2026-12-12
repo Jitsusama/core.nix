@@ -10,7 +10,6 @@ use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use super::carries::{Carried, carried, carried_line, carried_no_more, listed_nowhere};
-use super::driven::Takes;
 use super::hung::{hung_up, terminal_hung_up};
 use super::listed::{Leaves, Moved, Seat, keeps_none_yet, leaves, said_already};
 use super::terminal::keys_come_as_typed;
@@ -72,6 +71,28 @@ pub struct Over {
     /// the connection the words came by. Whether the session still
     /// runs is read of any account's, as ever.
     pub account: u32,
+}
+
+/// How far a join takes the words that what answers at its node's
+/// socket says reach its session from here. Either way it takes them
+/// only of a connection whose far end the system says runs as the
+/// join's own account ([`Over::account`]): what a folder's path
+/// says of a socket says nothing of what is connected to there, and
+/// another account could else name a program run as this one
+/// (our council 000103 of 9 December 2026).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Takes {
+    /// At each try, from the first that follows words other than
+    /// those it ran last, and where its session moved to another
+    /// machine.
+    AtEachTry,
+    /// Only where its session moved to another machine. Every try
+    /// at the machine it joins runs the words it was given, as a
+    /// join through a room does: the way to the room may stand where
+    /// no link of the node's own reaches the session's machine, and
+    /// the node says no words once that link goes, so a way swapped
+    /// for them would leave the window on words that reach nothing.
+    WhereItMoved,
 }
 
 /// What a join given no words fails with.

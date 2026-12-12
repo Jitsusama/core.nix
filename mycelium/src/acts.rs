@@ -23,8 +23,14 @@
 //! One act of a name runs on a machine at a time ([`Going`]): twenty
 //! cells that meet one deaf watcher must not end it twenty times.
 //! Nothing is queued and nothing is asked again, here or anywhere.
+//! Where its machine declares how far apart an act's runs are held
+//! (`apart_s`), the next of its name waits that long past the last's
+//! end as well, as `acts/apart.rs` counts it.
+
+mod apart;
 
 use std::collections::BTreeMap;
+use std::num::NonZeroU32;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -57,6 +63,15 @@ pub const NAMES_A_COMMAND: &str = "an act runs the words its machine declares an
                                    this ask names a command too, so nothing is run; ask the \
                                    act by its name alone, as `mycelium act NAME --on MACHINE`";
 
+/// How a refusal of the act `name` on `machine` that an ask later mends
+/// ends: the ask that works, lettered with the act's own name and its
+/// machine's, since exactly that was asked and the name passed for one
+/// ([`named`]). Each such refusal reads it from here, so the call is
+/// written once.
+fn asked_as(name: &str, machine: &str) -> String {
+    format!("as `mycelium act {name} --on {machine}`")
+}
+
 /// Whether `name` is one an act goes by: one to [`NAME_MOST`] small
 /// letters, digits and dashes. It is said in refusals and kept in
 /// records, so it holds nothing that breaks a line.
@@ -85,6 +100,11 @@ pub struct Act {
     /// What it does, in a line, for whoever lists the acts.
     #[serde(default)]
     pub does: Option<String>,
+    /// How many seconds its runs are held apart, where it names any:
+    /// a whole number above none. A row that says the key in any
+    /// other shape is no act ([`declared`]).
+    #[serde(default, deserialize_with = "apart::declared")]
+    pub apart_s: Option<NonZeroU32>,
 }
 
 /// The one key of a machine's declaration this reads, beside all a
@@ -96,19 +116,24 @@ struct Said {
 }
 
 /// The acts the configuration at `file` declares, by name: its `acts`,
-/// each `{"runs": [words], "does": "a line"}`. They are taken only
+/// each `{"runs": [words], "does": "a line", "apart_s": seconds}`, the
+/// last two left out where it names none. They are taken only
 /// from a file no account but `declarers` can change, as a fence's
 /// launcher is ([`crate::declared::launcher`]), and no program they
 /// name is looked at. A row whose name is
-/// none ([`named`]), that isn't in this shape or that runs no words is
+/// none ([`named`]), that isn't in this shape, as one whose `apart_s`
+/// is no whole number above none, or that runs no words is
 /// left out, never the others; a file that says no `acts`, or isn't
-/// JSON, declares none. A pipe in the file's place is never waited on.
+/// JSON, declares none. A row left out for its `apart_s` is said on
+/// the node's log with what the key held, at each read, so whoever
+/// declared it reads the cause on that machine and not only an act
+/// that is missing. A pipe in the file's place is never waited on.
 ///
 /// # Errors
 ///
 /// When the file isn't sealed so, or can't be read, saying why and no
 /// more: what refuses an act for it names the machine whose it is to
-/// mend, which whoever asks for an act's words knows ([`words`]).
+/// mend, which whoever asks for an act knows ([`asked`]).
 pub fn declared(file: &Path, declarers: &[u32]) -> Result<BTreeMap<String, Act>, String> {
     crate::declared::sealed(file, declarers)?;
     let text =
@@ -118,14 +143,24 @@ pub fn declared(file: &Path, declarers: &[u32]) -> Result<BTreeMap<String, Act>,
     Ok(said
         .into_iter()
         .filter(|(name, _)| named(name))
-        .filter_map(|(name, row)| Some((name, serde_json::from_value::<Act>(row).ok()?)))
+        .filter_map(|(name, row)| {
+            if let Some(held) = apart::unread(&row) {
+                said!(
+                    "the act {name} isn't read, so it's left out: its `apart_s` holds {held}, \
+                     and the seconds its runs are held apart are a whole number from 1 to \
+                     4294967295, or the key is left out"
+                );
+            }
+            Some((name, serde_json::from_value::<Act>(row).ok()?))
+        })
         .filter(|(_, act)| !act.runs.is_empty())
         .collect())
 }
 
-/// The words `machine` runs for the act `name`, as the configuration
-/// at `file` declares them ([`declared`]): exactly those, with nothing
-/// of an asker's among them.
+/// The act `name` as the configuration at `file` declares it for
+/// `machine` ([`declared`]): the words it runs, exactly those, with
+/// nothing of an asker's among them, and how far apart its runs are
+/// held where it names that.
 ///
 /// # Errors
 ///
@@ -136,12 +171,7 @@ pub fn declared(file: &Path, declarers: &[u32]) -> Result<BTreeMap<String, Act>,
 /// that it is for whoever keeps `machine` to bring about, never "this
 /// machine", since its asker may stand on another, and who is told
 /// ([`TELLS`]).
-pub fn words(
-    file: &Path,
-    name: &str,
-    declarers: &[u32],
-    machine: &str,
-) -> Result<Vec<String>, String> {
+pub fn asked(file: &Path, name: &str, declarers: &[u32], machine: &str) -> Result<Act, String> {
     if !named(name) {
         return Err(UNNAMED.to_owned());
     }
@@ -165,7 +195,7 @@ pub fn words(
              about. No ask runs {name} there until then: {TELLS}"
         ));
     }
-    Ok(act.runs.clone())
+    Ok(act.clone())
 }
 
 /// What refuses the act `name` on `machine`, which declares `all` and
@@ -196,30 +226,70 @@ fn undeclared(machine: &str, name: &str, all: &BTreeMap<String, Act>) -> String 
 
 /// The acts running on this machine now, each by its name with who
 /// asked it: what holds a machine to one act of a name at a time.
+/// With them, when each last ended here, which holds apart the runs
+/// of an act whose machine declares that (`apart_s`).
 #[derive(Debug, Default)]
-pub struct Going(Mutex<BTreeMap<String, String>>);
+pub struct Going(Mutex<Kept>);
+
+/// What [`Going`] keeps under its one lock, so an act is taken as
+/// running and judged by when its last ended in one step.
+#[derive(Debug, Default)]
+struct Kept {
+    /// Who asked each act running now, by its name.
+    asked_by: BTreeMap<String, String>,
+    /// When this node started and when each act last ended.
+    ends: apart::Ends,
+}
 
 impl Going {
     /// Takes the act `name` as running here on `machine`, asked by
     /// `asker`, as a refusal says who asked: a cell's address, or the
-    /// person. It runs until what this answers is dropped.
+    /// person. It runs until what this answers is dropped, and its
+    /// end is kept then. `apart` is the seconds its machine declares
+    /// its runs are held apart, where it names any.
     ///
     /// # Errors
     ///
     /// When an act of that name runs here now, saying who asked that
-    /// one and the ask that works, lettered with this act's own name
-    /// and this machine's, since exactly that was asked and the name
-    /// passed for one ([`named`]): it is never queued and never begun
-    /// twice.
-    pub fn begin(self: &Arc<Self>, name: &str, asker: &str, machine: &str) -> Result<Held, String> {
+    /// one, or when fewer seconds than `apart` have passed since its
+    /// last ended here, or since this node started where it has run
+    /// none, saying which it counts from, when that was and the
+    /// second to ask it again at. Each ends with the ask that works
+    /// ([`asked_as`]): it is never queued and never begun twice.
+    pub fn begin(
+        self: &Arc<Self>,
+        name: &str,
+        asker: &str,
+        machine: &str,
+        apart: Option<NonZeroU32>,
+    ) -> Result<Held, String> {
         let mut going = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(first) = going.get(name) {
+        if let Some(first) = going.asked_by.get(name) {
+            // «Once that one ends» alone would send an act held apart
+            // straight into the refusal below, and no second can be
+            // said of an end that hasn't come. The run going may mend
+            // what this ask met, so it is told to look again first:
+            // told only when to ask, each cell refused would ask.
+            let then = apart.map_or_else(
+                || "so ask it again once that one ends".to_owned(),
+                |apart| {
+                    format!(
+                        "and that run may mend what this ask is for, so look again once \
+                         it ends; where it still stands it runs no sooner than {apart} s \
+                         after that end, and an ask before then is told the second"
+                    )
+                },
+            );
             return Err(format!(
-                "{machine} runs {name} now, asked by {first}: nothing is queued, so ask it \
-                 again once that one ends, as `mycelium act {name} --on {machine}`"
+                "{machine} runs {name} now, asked by {first}: nothing is queued, {then}, {}",
+                asked_as(name, machine)
             ));
         }
-        going.insert(name.to_owned(), asker.to_owned());
+        let now = jiff::Timestamp::now();
+        if let Some(why) = apart.and_then(|apart| going.ends.refuses(machine, name, apart, now)) {
+            return Err(why);
+        }
+        going.asked_by.insert(name.to_owned(), asker.to_owned());
         Ok(Held {
             going: Arc::clone(self),
             name: name.to_owned(),
@@ -227,7 +297,8 @@ impl Going {
     }
 }
 
-/// An act taken as running ([`Going::begin`]), until this is dropped.
+/// An act taken as running ([`Going::begin`]), until this is dropped,
+/// which is kept as when the act ended.
 #[derive(Debug)]
 pub struct Held {
     going: Arc<Going>,
@@ -237,7 +308,8 @@ pub struct Held {
 impl Drop for Held {
     fn drop(&mut self) {
         let mut going = self.going.0.lock().unwrap_or_else(PoisonError::into_inner);
-        going.remove(&self.name);
+        going.asked_by.remove(&self.name);
+        going.ends.ended(&self.name, jiff::Timestamp::now());
     }
 }
 
@@ -270,6 +342,88 @@ mod tests {
         });
         fs::write(&file, said.to_string()).expect("the declaration is written");
         file
+    }
+
+    /// The words alone of the act `name` as `file` declares it
+    /// ([`asked`]), for the cases that read nothing else of it.
+    fn words(
+        file: &Path,
+        name: &str,
+        declarers: &[u32],
+        machine: &str,
+    ) -> Result<Vec<String>, String> {
+        asked(file, name, declarers, machine).map(|act| act.runs)
+    }
+
+    #[test]
+    fn a_row_left_out_for_its_seconds_apart_is_said_on_the_log_with_what_it_held() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let long = "9".repeat(80);
+        let file = declaring(
+            folder.path(),
+            &json!({
+                "wake-watcher": {"runs": ["/bin/true"], "apart_s": 0},
+                "mend-clock": {"runs": ["/bin/true"], "apart_s": long},
+                "says-so": {"runs": "no list", "apart_s": 600},
+                "frees": {"runs": ["/bin/true"]},
+            }),
+        );
+        let before = crate::lines::said().len();
+        let all = declared(&file, &declarers()).expect("a sealed file is read");
+        assert_eq!(
+            all.keys().collect::<Vec<_>>(),
+            ["frees"],
+            "a row whose seconds apart are in no shape is no act, and the one beside it \
+             stands"
+        );
+        let opening = "9".repeat(63);
+        assert_eq!(
+            crate::lines::said()[before..],
+            [
+                format!(
+                    "the act mend-clock isn't read, so it's left out: its `apart_s` holds \
+                     \"{opening}..., and the seconds its runs are held apart are a whole \
+                     number from 1 to 4294967295, or the key is left out"
+                ),
+                "the act wake-watcher isn't read, so it's left out: its `apart_s` holds 0, \
+                 and the seconds its runs are held apart are a whole number from 1 to \
+                 4294967295, or the key is left out"
+                    .to_owned(),
+            ],
+            "each row left out for its `apart_s` leaves one line saying what the key \
+             held, cut at 64 letters, and a row left out for another cause leaves none"
+        );
+    }
+
+    #[test]
+    fn an_act_says_how_far_apart_its_runs_are_held_only_where_its_row_names_seconds() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = declaring(
+            folder.path(),
+            &json!({
+                "wake-watcher": {"runs": ["/bin/true"], "apart_s": 600},
+                "mend-clock": {"runs": ["/bin/true"], "does": "sets the clock"},
+                "held-longest": {"runs": ["/bin/true"], "apart_s": 4_294_967_295_u32},
+                "held-shortest": {"runs": ["/bin/true"], "apart_s": 1},
+            }),
+        );
+        for (name, seconds) in [("held-longest", u32::MAX), ("held-shortest", 1)] {
+            assert_eq!(
+                asked(&file, name, &declarers(), "kestrel").map(|act| act.apart_s),
+                Ok(NonZeroU32::new(seconds)),
+                "a row that names {seconds} seconds, an end of what a row may name, is read"
+            );
+        }
+        assert_eq!(
+            asked(&file, "wake-watcher", &declarers(), "kestrel").map(|act| act.apart_s),
+            Ok(NonZeroU32::new(600)),
+            "a row that names whole seconds above none holds its runs that far apart"
+        );
+        assert_eq!(
+            asked(&file, "mend-clock", &declarers(), "kestrel").map(|act| act.apart_s),
+            Ok(None),
+            "and a row that leaves the key out holds them apart by nothing"
+        );
     }
 
     #[test]
@@ -535,10 +689,10 @@ mod tests {
     fn one_act_of_a_name_runs_at_a_time_and_another_name_beside_it() {
         let going = Arc::new(Going::default());
         let first = going
-            .begin("wake-watcher", "K3STR1", "kestrel")
+            .begin("wake-watcher", "K3STR1", "kestrel", None)
             .expect("nothing of that name runs yet");
         assert_eq!(
-            going.begin("wake-watcher", "T3RN22", "kestrel").err(),
+            going.begin("wake-watcher", "T3RN22", "kestrel", None).err(),
             Some(
                 "kestrel runs wake-watcher now, asked by K3STR1: nothing is queued, so \
                  ask it again once that one ends, as `mycelium act wake-watcher --on \
@@ -548,16 +702,70 @@ mod tests {
             "a second of the name is refused, saying who asked the one that runs and \
              the ask that works, lettered with the act's own name and its machine's"
         );
-        let other = going.begin("mend-clock", "T3RN22", "kestrel");
+        let other = going.begin("mend-clock", "T3RN22", "kestrel", None);
         assert!(
             other.is_ok(),
             "an act of another name runs beside it: {other:?}"
         );
         drop(first);
-        let again = going.begin("wake-watcher", "T3RN22", "kestrel");
+        let again = going.begin("wake-watcher", "T3RN22", "kestrel", None);
         assert!(
             again.is_ok(),
             "once the first ended the name runs again: {again:?}"
+        );
+    }
+
+    #[test]
+    fn an_act_held_apart_waits_past_its_last_end_and_one_naming_no_seconds_never_does() {
+        let going = Arc::new(Going::default());
+        let hour = NonZeroU32::new(3600);
+        let fresh = going.begin("wake-watcher", "K3STR1", "kestrel", hour);
+        assert!(
+            fresh.as_ref().is_err_and(|why| why.starts_with(
+                "kestrel runs wake-watcher no sooner than 3600 s after its last run there \
+                 ended, and its node, which has run none since it started at "
+            )),
+            "an act held an hour apart is refused by what has run none of it and \
+             started this instant: {fresh:?}"
+        );
+        let free = going
+            .begin("wake-watcher", "K3STR1", "kestrel", None)
+            .expect("asked with no seconds named, the same name is held by nothing");
+        assert_eq!(
+            going.begin("wake-watcher", "T3RN22", "kestrel", hour).err(),
+            Some(
+                "kestrel runs wake-watcher now, asked by K3STR1: nothing is queued, and \
+                 that run may mend what this ask is for, so look again once it ends; \
+                 where it still stands it runs no sooner than 3600 s after that end, and \
+                 an ask before then is told the second, as `mycelium act wake-watcher \
+                 --on kestrel`"
+                    .to_owned()
+            ),
+            "asked while one of its name runs, an act held apart is told that run may \
+             mend what it met, that it waits past that one's end, and that an ask \
+             sooner is told the second"
+        );
+        drop(free);
+        let after = going.begin("wake-watcher", "T3RN22", "kestrel", hour);
+        assert!(
+            after.as_ref().is_err_and(|why| why.starts_with(
+                "kestrel runs wake-watcher no sooner than 3600 s after its last run there \
+                 ended, which was at "
+            )),
+            "a run's end is kept as it is let go, whatever it was asked with, and an ask \
+             made after it inside the seconds is told the second, as the refusal \
+             before said it would be: {after:?}"
+        );
+        assert!(
+            after
+                .as_ref()
+                .is_err_and(|why| why.contains("where it still stands, ask it again at ")),
+            "with the second to ask it again at, where what it met still stands: {after:?}"
+        );
+        let unheld = going.begin("wake-watcher", "T3RN22", "kestrel", None);
+        assert!(
+            unheld.is_ok(),
+            "an ask refused holds no name as running: {unheld:?}"
         );
     }
 }

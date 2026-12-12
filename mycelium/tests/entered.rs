@@ -125,6 +125,34 @@ fn asked_of_a_node_answering_each(
     (ran, node.join().expect("the node answered"))
 }
 
+/// What a command prints to once nothing reads it: the writing end
+/// of a pipe whose reading end has gone from every process. A
+/// command another case starts at that moment holds each descriptor
+/// this process had open then, the reading end among them, until it
+/// runs its program, and a line printed before then is taken as
+/// read. So the end is given only once the pipe itself says no
+/// reader stands, waited on for as long as that takes: it turns on
+/// those commands alone, each of which runs its program or ends.
+fn read_by_none() -> Stdio {
+    let (reads, writes) = std::io::pipe().expect("a pipe");
+    drop(reads);
+    // Elsewhere a gone reader may poll as neither an error nor a
+    // hang-up, which would wait for ever, so the end is given as it
+    // is.
+    #[cfg(target_os = "linux")]
+    {
+        use rustix::event::{PollFd, PollFlags, poll};
+        let mut looked = [PollFd::new(&writes, PollFlags::empty())];
+        while !(looked[0].revents()).intersects(PollFlags::ERR | PollFlags::HUP) {
+            match poll(&mut looked, None) {
+                Ok(_) | Err(rustix::io::Errno::INTR) => {}
+                Err(error) => panic!("the pipe can't be looked at: {error}"),
+            }
+        }
+    }
+    Stdio::from(writes)
+}
+
 /// The line a node ends its answer with at a bound of its own,
 /// naming the entry `after` where it names one.
 fn cut(after: Option<&str>, why: &str) -> String {
@@ -641,18 +669,17 @@ fn entries_followed_ends_well_once_what_it_prints_to_has_closed_and_asks_nothing
     let home = tempfile::tempdir().expect("a home");
     let socket = home.path().join("node.sock");
     let listener = UnixListener::bind(&socket).expect("a node's socket");
-    let mut running = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+    let running = Command::new(env!("CARGO_BIN_EXE_mycelium"))
         .args(["--realm", "work", "--socket"])
         .arg(&socket)
         .args(["entries", "s-a", "--follow"])
         .env("HOME", home.path())
         .env_remove("MYCELIUM_WORKER_SOCKET")
-        .stdout(Stdio::piped())
+        // Its reader has gone before the node says a line.
+        .stdout(read_by_none())
         .stderr(Stdio::piped())
         .spawn()
         .expect("mycelium runs");
-    // Its reader goes before the node says a line.
-    drop(running.stdout.take());
     let node = std::thread::spawn(move || {
         let mut asks = Vec::new();
         // The first ask is answered; one more would only be counted.
@@ -707,18 +734,17 @@ fn entries_followed_ends_well_at_a_quiet_once_what_it_prints_to_has_closed() {
     let home = tempfile::tempdir().expect("a home");
     let socket = home.path().join("node.sock");
     let listener = UnixListener::bind(&socket).expect("a node's socket");
-    let mut running = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+    let running = Command::new(env!("CARGO_BIN_EXE_mycelium"))
         .args(["--realm", "work", "--socket"])
         .arg(&socket)
         .args(["entries", "s-a", "--follow"])
         .env("HOME", home.path())
         .env_remove("MYCELIUM_WORKER_SOCKET")
-        .stdout(Stdio::piped())
+        // Its reader has gone before the node says a line.
+        .stdout(read_by_none())
         .stderr(Stdio::piped())
         .spawn()
         .expect("mycelium runs");
-    // Its reader goes before the node says a line.
-    drop(running.stdout.take());
     let node = std::thread::spawn(move || {
         let mut asks = Vec::new();
         // The first ask is answered; one more would only be counted.

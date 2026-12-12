@@ -11,6 +11,9 @@ says what crosses between machines and how clients speak to a node.
 - `src/store/`: where a node keeps messages and presence
 - `src/link/`: two machines' stores kept as one, with its seams for
   dialling, discovery and membership
+- `protocol/`: the protocol, a page for each subject, in the order
+  PROTOCOL.md's list gives; a change to what it says is a change to
+  the page of its subject
 - `benches/`: how fast the node is, each bench a program printing what
   it measured
 - `tests/`: the `mycelium` command tested as its own process
@@ -44,7 +47,7 @@ of its own. From this repository's top two of them are not this
 folder's: `nix flake check` evaluates every check the repository has,
 which no merge needs, and a bare `nix develop` enters the
 repository's shell. One check of this folder is
-`nix build .#checks.x86_64-linux.NAME` on a room lent for builds, and
+`nix build .#checks.x86_64-linux.NAME` on a machine lent for builds, and
 the crate's shell is `nix develop .#mycelium`, which the writers'
 gate runs cargo in.
 
@@ -86,17 +89,20 @@ How this repository keeps Joel's repository standard:
   Asked `--lists SHA`, the script says whether a commit that holds
   main keeps the counts that only fall, by main's copy of
   `nix/counts.sh`: no list of what waits gains a line, and no code
-  file past 800 lines grows or arrives. No program asks that of a
-  head yet. Until `merge-net ready` does, a head that touches
-  `nix/counts.sh` or a list of what waits lands only with the yes, by
-  sha, of whoever builds the checks left for main, and its landing
-  line says, of each code file past 800 lines it touches, the lines
-  before and after.
+  file past 800 lines grows or arrives. `merge-net ready` asks that
+  of every head that moves a path under this folder, on the commit
+  the head lands as, and refuses, in the script's words, one that
+  doesn't keep them where main itself does (`docs/net.md`). Its yes
+  reads nothing of a move of `nix/counts.sh` or of the script itself,
+  and says so: a head that touches either lands only with the yes, by
+  sha, of whoever builds the checks left for main. Every head's
+  landing line says, of each code file past 800 lines it touches, the
+  lines before and after.
   Among the checks a merge does wait for, `mycelium-passes-clippy` also
   runs the command's own tests, those in `src/main.rs` and under
   `src/main/`, those of
   `tests/sources/`, which read the source alone, and those of
-  `tests/written.rs`, which read `PROTOCOL.md` against what the
+  `tests/written.rs`, which read the protocol's pages against what the
   crate makes public, and no other test, so a red there is clippy's
   or those tests', and its last lines say which. Another,
   `mycelium-type-checks-for-a-mac`, type-checks the crate for a Mac
@@ -109,14 +115,14 @@ How this repository keeps Joel's repository standard:
   pull's Validation says which it ran.
   A pass counts where nix-offload's keeper wrote it: in the keeper's
   folder on a machine that runs one, else in the account's own. The
-  gate reads passes only for `--after`, which is asked on the room
+  gate reads passes only for `--after`, which is asked on the machine
   that built the checks left for main. Where `MERGE_GATE_PASSED`
   names a folder the gate reads that in place of either and says so
   first, on a line of stderr's own, so a folder left named from an
   earlier carry shows; unset it where no pass was carried. A keeper's
   file laid in such a folder is brought unchanged, its time kept
   (`cp -p`), never into a keeper's folder by hand, and whoever rests
-  a yes on it says the run's name, its room and how it ended: the
+  a yes on it says the run's name, its machine and how it ended: the
   gate can't tell a carried file from one made by hand, as it can't
   in an account's own folder on a machine with no keeper, so those
   terms are the carrier's to keep.
@@ -152,7 +158,7 @@ How this repository keeps Joel's repository standard:
   merges as any other. What is guarded is the take, not the merge. To
   merge, a head that changes a path under `mycelium/` goes five steps
   in this order, and its writer takes each itself. First, the
-  writers' gate, on a room lent for builds and never on a machine a
+  writers' gate, on a machine lent for builds and never on one a
   person works at: main's own copy of `scripts/writers-gate.sh`, run
   at the top of a checkout of the repository kept for runs, with the
   head's full sha and no tip:
@@ -168,7 +174,7 @@ How this repository keeps Joel's repository standard:
   The other four are the repository's own, as its `AGENTS.md` tells
   them of every head. Second, where the head is checked out with
   nothing uncommitted, the repository's gate,
-  `nix-offload there --changed --here` on a room: it names each
+  `nix-offload there --changed --here` on a lent machine: it names each
   check the head moved from its merge base with main, this folder's
   among them, builds them, VM tests aside, and keeps the run where
   the fourth step reads it. `changed-checks --here` by itself builds
@@ -176,15 +182,17 @@ How this repository keeps Joel's repository standard:
   `merge-net needs`, asked of a merge-net built from main, since an
   older one answers from an older list, and each VM test it names,
   run whole. Fourth, `WRITERS_GATE_OUT=FOLDER merge-net ready HEAD`,
-  FOLDER the one the writers' gate left its `rc.txt` and its log in,
-  HEAD the head's full sha: ready refuses a head under `mycelium/`
-  unless that folder holds `rc=0` and a log of that very head run
-  with no tip, builds its whole-tree checks at what the head lands
-  as and writes the status `merge-net/ready` on the head. Fifth, the
-  host's own merge of the pull, once that status is on the head. The
-  landing line still says the room the gate ran on, the minutes it
-  began and ended, what its `rc.txt` holds and the line of its log
-  that opens `head`, both raw.
+  FOLDER the one the writers' gate left its log in, HEAD the head's
+  full sha: ready refuses a head under `mycelium/` unless that folder
+  holds the log of that very head, `gate-HEAD8.log`, run with no tip
+  and closed by `rc=0`. The `rc.txt` beside it is the folder's last
+  run's, whatever its head, and judges nothing: ready says it only
+  where the head has no log. Ready then builds its whole-tree checks
+  at what the head lands as and writes the status `merge-net/ready`
+  on the head. Fifth, the host's own merge of the pull, once that
+  status is on the head. The landing line still says the machine the
+  gate ran on, the minutes it began and ended, and from that log the
+  line that opens `head` and its last `rc=N`, both raw.
   No tip is made of a head, and none is made again where main moves
   under it: `merge-net ready` judges the head at what it lands as, and
   the four checks left for main are built at the main it lands as.
@@ -202,7 +210,7 @@ How this repository keeps Joel's repository standard:
   same, the merge made in a checkout kept for runs and pushed
   nowhere. The yes each file's owner gave stands by those ids.
   Before `merge-net ready` the writer builds that merge's tree on a
-  lent room and runs on it the library's tests whole and every test
+  lent machine and runs on it the library's tests whole and every test
   program the head adds or changes, and the landing line says that
   tree's id, the main it was made with and the counts, raw. A head
   that touches no code of the crate has nothing to run there. It says
@@ -213,8 +221,9 @@ How this repository keeps Joel's repository standard:
   the head is remade on main and gated again. Where main moves once
   more before the merge, the ids are remade once more, and the run
   is asked again only where main moved a file the head touches.
-  Where the only files of the head main moved are `PROTOCOL.md` or
-  `RETRIES.md`, that run is the three programs that read the pages,
+  Where the only files of the head main moved are `PROTOCOL.md`, a
+  page under `protocol/` or `RETRIES.md`, that run is the three
+  programs that read the pages,
   `cargo test --test written --test sources --test pinned`, and
   rumdl, on the newest merge's tree; the landing line then says both
   trees' ids, both mains and that the library's tests ran on the
@@ -289,8 +298,8 @@ How this repository keeps Joel's repository standard:
 - **Tests:** unit tests beside the code they prove, with the fakes in
   `src/store/memory.rs`; tests of the command as its own process go in
   `tests/`. A test that reads the source alone lives in
-  `tests/sources/`, and one that reads `PROTOCOL.md` against the
-  crate in `tests/written.rs`: every merge's checks run both.
+  `tests/sources/`, and one that reads the protocol's pages against
+  the crate in `tests/written.rs`: every merge's checks run both.
   A change lands its tests in `test` commits before its fix,
   and `scripts/red-first.sh origin/main HEAD`, run in the dev shell on a
   lent builder, shows each added test fails on main's code alone, or
@@ -325,14 +334,14 @@ How this repository keeps Joel's repository standard:
   `scripts/writers-gate.sh HEAD`, main's copy, holds each commit of
   the head to main's one address, then runs `scripts/red-first.sh`,
   the library's tests, the rest of the tests and the doc tests at
-  the head on a lent room, and says each step's end in one log. It
+  the head on a lent machine, and says each step's end in one log. It
   tests the head alone, not what main gained since it was cut, and
   takes no tip. A step of tests whose words stop for ten minutes is
   ended, its process group with it, and is red: a line that opens
   `SILENT IS RED` names each test cargo said ran long that never
   ended, and what each thread of the step waited in is kept beside
   the step's words. A process a test started in a group of its own
-  is not ended and stays on the room. Run a test it names alone, at
+  is not ended and stays on the machine. Run a test it names alone, at
   the head and at main: one that hangs at main too is main's fault,
   said with that file to whoever keeps main's merge rules. It runs
   no lint and no build in nix: the format check, clippy, the

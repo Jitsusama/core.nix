@@ -23,7 +23,7 @@ fn wordless(mut stop: Value) -> Value {
 }
 
 #[test]
-fn a_stop_said_live_is_kept_over_one_in_shadow_that_nobody_resumed_and_no_other() {
+fn a_stop_said_live_is_kept_over_one_in_shadow_nobody_resumed_and_any_over_no_record() {
     let folder = scratch("shadowed");
     let path = folder.join("slack-C1-1.0.json");
     // What is there, what is said, and whether the stop said takes
@@ -40,6 +40,8 @@ fn a_stop_said_live_is_kept_over_one_in_shadow_that_nobody_resumed_and_no_other(
         (stop(true, false, 1), wordless(stop(false, false, 2)), false),
         (stop(true, false, 1), stop(false, true, 2), true),
         (Value::Null, stop(false, false, 2), true),
+        (Value::Null, stop(true, false, 2), true),
+        (json!([]), wordless(stop(false, false, 2)), true),
     ];
     for (there, said, placed) in each {
         fs::write(&path, there.to_string()).expect("the record there");
@@ -53,11 +55,13 @@ fn a_stop_said_live_is_kept_over_one_in_shadow_that_nobody_resumed_and_no_other(
             "a stop said live is kept, synced, over one a reader in shadow kept that \
              nobody resumed, which holds nothing; one resumed, by Joel or by a resume \
              a reader in shadow took for his, is left as it was resumed, \
-             and so is a live one, and whatever is there under a stop said in shadow, \
-             with nothing synced; a record that doesn't say whether it is in shadow \
-             holds no agent back either, and gives way as one in shadow does, as does \
-             what reads and is no record; a stop that doesn't say it is live is kept \
-             over none, and one \
+             and so is a live one, and whatever record is there under a stop said in \
+             shadow, with nothing synced; a record that doesn't say whether it is in \
+             shadow holds no agent back either, and gives way as one in shadow does; \
+             what reads and is no record, as null or a list, stands for no stop, and \
+             a stop said is kept over it whether or not it is said live; over one \
+             that is a record, a stop that doesn't say it is live is kept over \
+             none; and one \
              said live that Joel resumed before it was heard is kept as one that \
              stands is: {there} under {said} gave {kept:?}, {left}, {synced:?}"
         );
@@ -98,12 +102,33 @@ fn a_stop_said_live_holds_the_folder_and_reads_again_what_it_is_kept_over() {
          leaves it as Joel left it, so no resume answered as done is brought back \
          standing: {kept:?} {warned:?} {synced:?}"
     );
-    fs::write(&path, "").expect("what reads as no record");
-    let (kept, held) = hold::tests::held(keep);
+    for none in ["", "[]", "null"] {
+        fs::write(&path, none).expect("what reads as no record");
+        let read = crate::record::in_place(&folder, "slack:C1:1.0");
+        let (kept, held) = hold::tests::held(keep);
+        assert!(
+            read.is_ok_and(|read| read.is_none())
+                && kept.as_ref().is_ok_and(|kept| *kept)
+                && held == [false, false],
+            "and where no record reads there, {none:?}, none is read in place and a \
+             stop said is kept with no hold taken, waiting on nobody's syncs: \
+             {kept:?} {held:?}"
+        );
+    }
+    // Another holds the folder and leaves what is no record there:
+    // whatever the keeper rules of it, none stays.
+    fs::write(&path, stop(true, false, 1).to_string()).expect("the record in shadow");
+    let other = alone(&folder).sure();
+    let at = path.clone();
+    hold::tests::waiting(move || {
+        fs::write(&at, "[]").expect("JSON that is no record");
+        drop(other);
+    });
+    let placed = unless(&path, &said, Unsynced::Stands, |there| !there.is_object());
     assert!(
-        kept.as_ref().is_ok_and(|kept| *kept) && held == [false, false],
-        "and where nothing reads there a stop said is kept with no hold taken, \
-         waiting on nobody's syncs: {kept:?} {held:?}"
+        placed.as_ref().is_ok_and(|placed| *placed) && read(&path) == said,
+        "one that waited while what was there became no record places over it, \
+         as over none at its first read: {placed:?}"
     );
     // Another holds the folder while a stop is said over a live one.
     fs::write(&path, stop(false, false, 1).to_string()).expect("the live record");
