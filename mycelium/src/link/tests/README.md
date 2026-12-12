@@ -28,8 +28,9 @@ grow no further. An area of more than one file is a folder, and
   its hello that it answers them, hands an ask its key proved to its
   own node for the machine at the other end, and says back what that
   node's reader says, no more than a window past what its asker took
-  and two asks at once. An end no key proved, a worker, and a node
-  that answers amiss are each refused or failed in this end's words.
+  and two asks at once, with eight that follow apart from them. An
+  end no key proved, a worker, and a node that answers amiss are each
+  refused or failed in this end's words.
 - `fed_runs.rs`: a fed run's input across a link its asker's node
   dialled. A piece crosses for each word that the other end takes
   one and none before, an end from before the word is asked nothing
