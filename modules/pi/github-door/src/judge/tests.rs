@@ -189,6 +189,9 @@ fn a_review_whose_body_cant_be_read_is_refused() {
 
 const HEAD: &str = "0123456789abcdef0123456789abcdef01234567";
 
+/// The first body is the one `gh` makes of the fields `stamp` gives it
+/// (`tools/merge-net/src/ready/stamped.rs`, whose own case holds those
+/// fields): a field added there is refused here until it is let by.
 #[test]
 fn merge_nets_answer_on_a_commit_passes_as_a_yes_and_as_a_no() {
     // The door reads a path's words in any case and without a slash

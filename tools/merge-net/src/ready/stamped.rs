@@ -129,6 +129,10 @@ mod tests {
     const MAIN: &str = "fedcba9876543210fedcba9876543210fedcba98";
     const WATCHED: &str = "https://github.com/owner/name";
 
+    /// The harness's GitHub door carries a status of these three
+    /// fields and refuses any other, a fourth among them
+    /// (`modules/pi/github-door/src/judge/tests.rs` holds the same
+    /// words): a field added here is let by there in the same change.
     #[test]
     fn a_yes_is_written_on_the_whole_commit_under_one_name_with_its_main() {
         assert_eq!(
