@@ -63,9 +63,10 @@ in
   # The program refuses a source that names no host and a path under it
   # as it starts (src/config.rs, `Package::new`), or isn't names alone
   # (`Package::kept_at`), which stops every package's update and not
-  # that one's alone, so an account naming one is refused as it is built. The spellings are the ones the program's
-  # own test reads, so the module and the program can't come to differ.
-  a-source-names-a-host-and-path =
+  # that one's alone, so an account naming one is refused as it is
+  # built. The spellings are the ones the program's own test reads, so
+  # the module and the program can't come to differ.
+  a-source-names-its-repository =
     let
       # An account whose harness is the package `source` names.
       saying =
@@ -85,7 +86,7 @@ in
       taken = builtins.filter (source: !refused source) (spellings.refused ++ spellings.unnamed);
       turnedAway = builtins.filter refused spellings.taken;
     in
-    holds "a-source-names-a-host-and-path"
+    holds "a-source-names-its-repository"
       "An account is built though jitsusama.pi-packages.sources says ${lib.concatStringsSep ", " taken}, or refused though it says only ${lib.concatStringsSep ", " turnedAway}."
       (
         spellings.refused != [ ]

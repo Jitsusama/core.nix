@@ -191,4 +191,16 @@ fn a_repository_said_another_way_is_no_turn() {
         format!("{said}/"),
         "the mirror was not set the url as it is now said"
     );
+
+    // And it moves on from there as any package does: what lands in
+    // the repository is fetched under the new spelling and swapped in
+    // beside the version it had, the neighbour no update here named
+    // left with none.
+    let moved = fixture.advance("second");
+    assert_eq!(fixture.versions().len(), 2, "{moved:?}");
+    assert_eq!(
+        fixture.neighbour().current_commit(),
+        None,
+        "the neighbour was given a version"
+    );
 }
