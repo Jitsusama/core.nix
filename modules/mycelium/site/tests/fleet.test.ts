@@ -5,37 +5,14 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { Held } from "../../../local-sites/kit/records.ts";
 import { cellsOf } from "../cells.ts";
 import { troublesOf } from "../foot.ts";
-import { type Now, nowOf } from "../model.ts";
 import { outlineOf } from "../outline.ts";
 import { webOf } from "../web.ts";
-import { FLEET, fleetAddress, fleetTold, HOME, TROUBLED } from "./fleet.ts";
-import { AT } from "./realm.ts";
+import { FLEET, fleetAddress, HOME, TROUBLED } from "./fleet.ts";
+import { fleet } from "./fleet-read.ts";
 
-/** The fleet as the page reads it, each kind told whole to its own watch. */
-function read(): Now {
-  const told = fleetTold();
-  const held = (kind: string): Held => {
-    const watch = new Held();
-    watch.took({ records: told[kind] ?? [] });
-    return watch;
-  };
-  return nowOf(
-    {
-      cell: held("cell"),
-      machine: held("machine"),
-      builder: held("builder"),
-      tie: held("tie"),
-      fed: held("fed"),
-      forage: held("forage"),
-    },
-    AT,
-  );
-}
-
-const now = read();
+const { now } = fleet();
 
 it("holds a fleet's cells, nearly all named in a long line, and nine that ask in a sentence", () => {
   const cells = cellsOf(now);
@@ -48,7 +25,7 @@ it("holds a fleet's cells, nearly all named in a long line, and nine that ask in
     "each named whole by its window, as a real fleet's are, and none cut to a few words",
   );
   const asking = cells.filter((cell) => cell.standing === "asks");
-  assert.equal(asking.length, FLEET.needs);
+  assert.equal(asking.length, FLEET.needs.length);
   const asks = asking.map((cell) => cell.wants?.length ?? 0).sort((one, other) => one - other);
   assert.ok((asks[0] ?? 0) >= 60 && (asks.at(-1) ?? 0) <= 160, `what they ask: ${asks}`);
   assert.ok((asks.at(-1) ?? 0) >= 150, "one asks in all the words a node passes");
@@ -79,16 +56,16 @@ it("reads as an outline: who needs him, the machine in trouble in a phrase, then
   const web = webOf(now);
   assert.ok(web);
   const lines = outlineOf(now, web, { path: [], unfolded: new Set(), query: "", named: null });
-  const needing = lines.slice(0, FLEET.needs);
+  const needing = lines.slice(0, FLEET.needs.length);
   assert.ok(needing.every((each) => each.kind === "cell" && each.tone === "asks"));
-  assert.equal(needing[0]?.id, `c:${fleetAddress(0)}`, "the busiest of them first");
+  assert.equal(needing[0]?.id, `c:${fleetAddress(1)}`, "the busiest of them first");
   assert.deepEqual(
-    lines.slice(FLEET.needs).map((each) => [each.id, each.says]),
+    lines.slice(FLEET.needs.length).map((each) => [each.id, each.says]),
     [
       [`m:${TROUBLED}`, "1 cell; unreachable"],
-      ["f:moving", "27 cells"],
-      ["f:quiet", "72 cells"],
-      ["f:dormant", "23 cells"],
+      ["f:moving", "20 cells"],
+      ["f:quiet", "74 cells"],
+      ["f:dormant", "28 cells"],
       ["balance", "not read"],
       ["spend", "$1,009 at list prices"],
     ],

@@ -2,10 +2,13 @@
 // tells a reading: 131 cells, most named in a long line of Title Case by
 // their windows, nine that need him and ask it in a sentence or two, fifty
 // machines, all but the home's lent and named in 37 characters, one of
-// them unreachable with a cell on it, and plans with long titles. The
-// page's layout is held to it: a realm of a few short names hides every
-// fault a long name shows, which is how the list and an opened cell came
-// to wrap and overlap on a real fleet while every test passed. Every
+// them unreachable with a cell on it, and plans with long titles. Its talk
+// is a real day's too: 370 pairs, twenty cells a dense middle that each
+// talk with seventeen to forty, forty-one more that talk with it, seventy
+// that have said nothing, and four makings. The page is held to it: a
+// realm of a few short names hides every fault a long name shows, which is
+// how the list and an opened cell came to wrap and overlap, and names to
+// lie whole across the web, on a real fleet while every test passed. Every
 // name here is made up of boats, birds and plain words. It reads nothing
 // but realm.ts, so tell-fleet.ts can say it with only this folder at hand.
 
@@ -77,17 +80,30 @@ const ASKS = [
   "The osprey's mast is up but leans a hand to port. Say shim it and I do it now, or say leave it and I log it for the yard to true in spring.",
 ];
 
-/** How many cells a fleet holds, how many of them need him, are at work and are parked. */
-const FLEET = { cells: 131, needs: 9, moving: 27, parked: 23, machines: 50 } as const;
+/**
+ * The fleet in figures: how many cells it holds, how many of them talk and in how many
+ * pairs; how many make its dense middle; from which cell on they are parked; which need
+ * him, two of the middle, two that talk with it and five that talk with no one; the few
+ * the node knows a maker for, each a cell of the middle's; how strong a pair is from which
+ * its line is one of the heavy; and its machines.
+ */
+const FLEET = {
+  cells: 131,
+  talking: 61,
+  pairs: 370,
+  middle: 20,
+  parked: 100,
+  needs: [1, 12, 25, 40, 70, 85, 100, 115, 130],
+  made: [21, 33, 45, 57],
+  strong: 24,
+  machines: 50,
+} as const;
 
 /** The fleet's own machine, which holds a third of its cells, and its forages. */
 const HOME = "kestrel";
 
 /** Which of the fleet's machines is unreachable, with one cell on it. */
 const GONE = 19;
-
-/** The cells that are an end of most of a fleet's talk. */
-const HUBS = [0, 9, 10, 11];
 
 /** The address of the fleet's cell at `index`, as the mesh gives one. */
 const fleetAddress = (index: number): string => `F${String(index).padStart(4, "0")}`;
@@ -103,9 +119,6 @@ function fleetName(index: number): string {
   }
   return `${ACTS[index % ACTS.length]} ${THINGS[index % THINGS.length]}: ${ENDS[index % ENDS.length]}`;
 }
-
-/** Whether the fleet's cell at `index` talks with any other: four in ten have said nothing. */
-const talks = (index: number): boolean => index < 4 || (index >= 9 && index < 83);
 
 /** The machine the fleet's cell at `index` runs on: the last alone on the one in trouble. */
 function fleetHost(index: number): string {
@@ -127,14 +140,14 @@ function fleetForages(): Fields[] {
   });
   const kept: readonly (readonly [number, string, Fields[]])[] = [
     [
-      0,
+      1,
       'Their keeper said at 19:47 on the quay, word for word: "we need these boats rigged ' +
         "and fed from the harbour's own stores, with every line checked twice and logged, " +
         "so that no skiff, tern or wren ever waits on a hand that is busy elsewhere when " +
         'the spring tide comes in".',
       [
         plan(
-          "PLAN-F0000-RIG",
+          "PLAN-F0001-RIG",
           "One Slip for Every Boat in the Harbour: Rigged by Hand, Fed by the Stores, Checked and Logged",
           19,
         ),
@@ -176,38 +189,56 @@ function fleetForages(): Fields[] {
   }));
 }
 
-/** The ties of a fleet, heard up to `at`: each talker with a hub, the hubs with many, and a lattice. */
+/** A run of whole numbers below a bound, the same for the same seed wherever it is run. */
+function picker(seed: number): (below: number) => number {
+  let state = seed;
+  return (below) => {
+    state = (Math.imul(state, 1_103_515_245) + 12_345) & 0x7f_ff_ff_ff;
+    return (state >>> 8) % below;
+  };
+}
+
+/**
+ * The ties of a fleet, heard up to `at`: each cell of the middle with the six after it
+ * round a ring, and so with twelve or more; each other that talks with one to three of the
+ * middle; and the rest of the talk piled on five hubs. A pair is strong and heard this
+ * minute, plain and heard this hour, or faint and hours old, so its line is heavy, plain to
+ * see or a hair.
+ */
 function fleetTies(at: number): Fields[] {
-  const talkers = Array.from({ length: FLEET.cells }, (_, index) => index).filter(talks);
+  const pick = picker(11);
   const ties = new Map<string, Fields>();
-  const tie = (one: number, other: number): void => {
+  /** Ties two cells: strong for a `weight` of 0, plain for 1, faint for more. */
+  const tie = (one: number, other: number, weight: number): void => {
     const [a, b] = one < other ? [one, other] : [other, one];
     const key = `tie:${fleetAddress(a)}~${fleetAddress(b)}`;
     if (one === other || ties.has(key)) {
       return;
     }
-    const busy = (a * 7 + b * 13) % 40;
-    const heard = at - ((a + b) % 9) * 40 * MINUTE_MS;
-    const lately = at - heard < 60 * MINUTE_MS;
-    ties.set(key, {
-      key,
-      heard,
-      hour: lately ? [Math.floor(busy / 4), Math.floor(busy / 9)] : [0, 0],
-      today: [busy, Math.floor(busy / 2)],
-      strength: 1 + busy,
-    });
+    let [strength, minutes] = [1 + pick(5), (5 + pick(10)) * 60];
+    if (weight === 0) {
+      [strength, minutes] = [FLEET.strong + pick(16), pick(10)];
+    } else if (weight === 1) {
+      [strength, minutes] = [3 + pick(6), 20 + pick(30)];
+    }
+    ties.set(key, { key, heard: at - minutes * MINUTE_MS, hour: [1, 1], today: [3, 2], strength });
   };
-  const count = talkers.length;
-  for (const [place, talker] of talkers.entries()) {
-    tie(talker, HUBS[place % HUBS.length] ?? 0);
-    for (const step of [1, 5, 13]) {
-      tie(talker, talkers[(place + step) % count] ?? 0);
+  for (let cell = 0; cell < FLEET.middle; cell += 1) {
+    for (let step = 1; step <= 6; step += 1) {
+      tie(cell, (cell + step) % FLEET.middle, Math.min(2, Math.floor(step / 2)));
     }
   }
-  for (const [nth, hub] of HUBS.entries()) {
-    for (let each = 0; each < 34 + nth * 2; each += 1) {
-      tie(hub, talkers[(hub * 7 + each * 2 + nth) % count] ?? 0);
+  for (let cell = FLEET.middle; cell < FLEET.talking; cell += 1) {
+    const spokes = 1 + pick(3);
+    for (let spoke = 0; spoke < spokes; spoke += 1) {
+      const end = pick(FLEET.middle);
+      tie(cell, end, 1 + pick(2));
     }
+  }
+  while (ties.size < FLEET.pairs) {
+    const end = pick(2) === 0 ? pick(5) : pick(FLEET.middle);
+    const other = pick(FLEET.talking);
+    tie(end, other, Math.min(2, Math.ceil(pick(16) / 5)));
   }
   return [...ties.values()];
 }
@@ -218,29 +249,27 @@ function fleetTies(at: number): Fields[] {
  * by their windows, nine that need him with what they ask of 60 to 160
  * characters, 50 machines, 49 of them lent and named in 37 characters, one
  * of those unreachable with a cell on it, and six forages on the home
- * machine, plans with long titles among them. Four cells are an end of
- * most of its talk and four in ten have said nothing.
+ * machine, plans with long titles among them. Twenty cells are its dense
+ * middle, 70 have said nothing, and four were made by a cell of the middle.
  */
 function fleetTold(at = AT): Readonly<Record<string, Fields[]>> {
   const iso = (ago: number): string => new Date(at - ago * MINUTE_MS).toISOString();
+  const needs: readonly number[] = FLEET.needs;
+  const makings: readonly number[] = FLEET.made;
   const standingOf = (index: number): string => {
-    if (index < FLEET.needs) {
+    if (needs.includes(index)) {
       return "needs-you";
     }
-    if (index < FLEET.needs + FLEET.moving) {
-      return "moving";
+    if (index >= FLEET.parked) {
+      return "dormant";
     }
-    return index >= FLEET.cells - FLEET.parked ? "dormant" : "quiet";
+    return index < FLEET.talking && index % 3 === 0 ? "moving" : "quiet";
   };
   const cells: Fields[] = Array.from({ length: FLEET.cells }, (_, index) => {
     const standing = standingOf(index);
     const name = fleetAddress(index);
-    let maker: string | null = null;
-    if (index === 12) {
-      maker = "ENDED0";
-    } else if (index > 12 && index % 2 === 0) {
-      maker = fleetAddress(HUBS[index % HUBS.length] ?? 0);
-    }
+    const maker = makings.includes(index) ? fleetAddress(index % FLEET.middle) : null;
+    const asks = needs.indexOf(index);
     return {
       key: `cell:${name}`,
       name,
@@ -256,14 +285,14 @@ function fleetTold(at = AT): Readonly<Record<string, Fields[]>> {
       ],
       // Every tenth works a tree deep in its quest's folder, the longest path a row is cut to.
       cwd: `/home/tester/harbour/cache/skiff/tern-harness.skiff/wren-workspace/QEST-20261115-${name}${
-        index % 10 === 0 ? "/trees/a-heron-reads-the-tide-tables-as-a-gull-does" : ""
+        index % 10 === 1 ? "/trees/a-heron-reads-the-tide-tables-as-a-gull-does" : ""
       }`,
       since: iso(600 + index),
       // Named by its window, as most cells of a real fleet are: pi's letter, the name, the folder.
       title: `\u03c0 - ${fleetName(index)} - harbour`,
       standing,
       doing: standing === "moving" ? "Splice the next line and whip its end" : null,
-      asks: index < FLEET.needs ? (ASKS[index] ?? null) : null,
+      asks: ASKS[asks] ?? null,
       ...(maker === null ? {} : { started_by: maker, started_by_from: "book" }),
       usage: {
         cost_today: 1.2 + index * 0.1,

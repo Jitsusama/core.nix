@@ -17,25 +17,33 @@ holds its name, stands clear of the foot and lets nothing run through
 anything else.
 """
 
-import json
-import os
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
 from fleet_live import (
     BOX_READ,
+    LINES_READ,
     LIST_READ,
     NAME_LINES,
     STILLED,
     Reading,
     box_faults,
+    foot_faults,
     hung_faults,
     measure_faults,
     phone_faults,
     rows_faults,
 )
-from map_live import FLEET_MARKS, PHONE_SIZE, SOON_MS, drawn_whole, home, visiting
+from map_live import (
+    FLEET_MARKS,
+    PHONE_SIZE,
+    SOON_MS,
+    drawn_whole,
+    fleet,
+    fleet_names,
+    home,
+    visiting,
+)
 from playwright.sync_api import Browser, Page, expect
 
 if TYPE_CHECKING:
@@ -52,30 +60,19 @@ DESKS = [(1728, 1000), (1280, 800), (1024, 700)]
 MEASURE_REM = 72
 NAME_REM = {1728: (29, 31.5), 1280: (29, 31.5), 1024: (24, 27)}
 # The fleet's cells these open: one that needs him, keeps a plan titled in 93 characters,
-# talks with 42 and works deep in a tree; one keeping three plans; one that needs him and
-# talks with no one; and one waiting that a hub made, deep in a tree.
-ASKS_AND_PLANS, THREE_PLANS, ASKS_ALONE, MADE = "F0000", "F0009", "F0005", "F0040"
+# talks with 32 and works deep in a tree; one keeping three plans; one that needs him and
+# talks with no one; and one at work that a cell of the dense middle made, deep in a tree.
+# And one that waits, whose facts are three: since when, its context and its turns.
+ASKS_AND_PLANS, THREE_PLANS, ASKS_ALONE, MADE = "F0001", "F0009", "F0070", "F0021"
 OPENED = [ASKS_AND_PLANS, THREE_PLANS, ASKS_ALONE, MADE]
+WAITS = "F0041"
 # How many rows the first of those opens to at the least: its plan, its strongest tie, how
 # many more it talks with, and its place.
 ROWS = 4
 
 
-def told() -> dict[str, list[dict[str, object]]]:
-    """Give the fleet's records as fleet.ts tells them, by kind."""
-    kinds: dict[str, list[dict[str, object]]] = json.loads(Path(os.environ["FLEET"]).read_text())[
-        "kinds"
-    ]
-    return kinds
-
-
-def named(cell: dict[str, object]) -> str:
-    """Give what the page calls `cell`: its window's title, less pi's letter and its folder."""
-    return str(cell["title"]).removeprefix("\u03c0 - ").removesuffix(" - harbour")
-
-
 # The fleet's machine in trouble, the one that isn't ready.
-TROUBLED = next(str(each["name"]) for each in told()["machine"] if each["state"] != "ready")
+TROUBLED = next(str(each["name"]) for each in fleet()["machine"] if each["state"] != "ready")
 
 
 @pytest.fixture
@@ -141,14 +138,16 @@ def test_a_fleets_list_takes_the_windows_width_from_the_pages_edge(fleet_page: P
 def test_a_name_too_long_for_its_row_is_cut_by_the_page_and_whole_once_the_row_is_open(
     fleet_page: Page,
 ) -> None:
-    whole = {f"c:{each['name']}": each for each in told()["cell"]}
+    whole = {f"c:{each['name']}": each for each in fleet()["cell"]}
+    names = fleet_names()
     read = listed(fleet_page)
     cut = [row for row in read["rows"] if row["name"]["cut"] and row["says"]["cut"]]
     assert cut != [], "no row of a fleet's names was too long for a window of 1024 px"
     row = cut[0]
     cell = whole[row["id"]]
     # The page holds every word and the layout hides what doesn't fit: nothing counted them.
-    assert row["name"]["words"] == named(cell), f"its name was written as {row['name']['words']}"
+    name = names[str(cell["name"])]
+    assert row["name"]["words"] == name, f"its name was written as {row['name']['words']}"
     assert row["says"]["words"] == cell["asks"], f"it was written asking {row['says']['words']}"
     assert (row["name"]["cuts"], row["says"]["cuts"]) == ("ellipsis", "ellipsis"), (
         f"a cut is shown by {row['name']['cuts']} and {row['says']['cuts']}"
@@ -250,12 +249,41 @@ def test_a_fleets_opened_cell_holds_together_clear_of_the_foot_with_nothing_unde
     for cell in OPENED:
         read = hangs(fleet_page, cell)
         assert hung_faults(read) == [], f"{cell}: {hung_faults(read)}"
+    across = fleet_page.viewport_size
+    lines: list[str] = fleet_page.evaluate(LINES_READ, "#asof")
+    # The narrowest desk wraps the foot, so there the outline is held over a foot of two lines.
+    assert across is None or across["width"] > DESKS[-1][0] or len(lines) > 1, (
+        f"the foot is one line at {DESKS[-1][0]} px, so no taller foot was cleared: {lines}"
+    )
+
+
+# The foot's line wraps where a window is too narrow for all it says of a fleet, and each
+# line it takes ends on a whole part: the dot between two parts leads the second. Held at
+# every width a desk's window is dragged through, from 1280 px down to where a page is a
+# phone's, since which part a line breaks before changes with each few px.
+NARROWED = range(DESKS[1][0], 656, -16)
+
+
+@pytest.mark.parametrize("fleet_page", [DESKS[1]], indirect=True)
+def test_a_fleets_foot_wraps_between_two_parts_and_no_line_ends_on_a_dot(
+    fleet_page: Page,
+) -> None:
+    wrapped = 0
+    for width in NARROWED:
+        fleet_page.set_viewport_size({"width": width, "height": DESKS[1][1]})
+        lines: list[str] = fleet_page.evaluate(LINES_READ, "#asof")
+        assert foot_faults(lines) == [], f"at {width} px: {foot_faults(lines)}"
+        wrapped += len(lines) > 1
+        if width == DESKS[-1][0]:
+            assert len(lines) > 1, f"the foot fits one line at {width} px: {lines}"
+            assert lines[1].startswith("·"), f"its second line starts inside a part: {lines}"
+    assert wrapped > len(NARROWED) // 2, f"the foot wrapped at {wrapped} widths, so few were held"
 
 
 def test_an_opened_cell_says_what_it_asks_whole_and_its_name_on_two_lines_at_the_most(
     fleet_page: Page,
 ) -> None:
-    whole = {str(each["name"]): each for each in told()["cell"]}
+    whole = {str(each["name"]): each for each in fleet()["cell"]}
     read = hangs(fleet_page, ASKS_ALONE)
     asks = whole[ASKS_ALONE]["asks"]
     assert read["says"]["words"] == asks, f"it asks {read['says']['words']}"
@@ -268,7 +296,7 @@ def test_an_opened_cell_says_what_it_asks_whole_and_its_name_on_two_lines_at_the
     assert read["name"]["box"][2] <= read["panel"][2] + 1, (
         f"its name, {read['name']['box']}, runs out of its outline, {read['panel']}"
     )
-    assert read["name"]["words"] == named(whole[ASKS_ALONE]), "its name isn't written whole"
+    assert read["name"]["words"] == fleet_names()[ASKS_ALONE], "its name isn't written whole"
     assert read["name"]["lines"] in (1, NAME_LINES), f"its name takes {read['name']['lines']} lines"
 
 
@@ -295,7 +323,7 @@ def test_a_plans_row_keeps_its_bars_and_its_count_and_a_folder_is_cut_at_its_sta
 def test_an_opened_cells_facts_break_between_two_and_its_ways_out_stand_under_them(
     fleet_page: Page,
 ) -> None:
-    read = hangs(fleet_page, MADE)
+    read = hangs(fleet_page, WAITS)
     lines = [each["lines"] for each in read["facts"]]
     assert lines == [1, 1, 1], f"its three facts take {lines} lines, so one breaks in itself"
     assert read["fact"]["lines"] > 1, "its facts fit one line, so no break was held"

@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { nameOf } from "../names.ts";
+import { brief, nameOf } from "../names.ts";
 
 /** A World lane as the node lists one today: pi's window, and nothing else of its own. */
 const LANE = { window: "π - world", purpose: null, machine: "node 2", cwd: "/world" };
@@ -196,4 +196,24 @@ it("names a cell nothing is known of by where it runs, never as unnamed", () => 
       { short: "tester on no machine", from: "place" },
     ],
   );
+});
+
+// Joel, 12 Dec, of his fleet's map: "text hides most of the network". Its names ran to 75
+// characters and lay whole across the web, so a name at rest is cut to a few words.
+it("cuts a long name at a word's end, with three full stops, and leaves a short one whole", () => {
+  assert.equal(brief("Rig The Skiff", 28), "Rig The Skiff");
+  assert.equal(
+    brief("Chart The Harbour Before The Spring Tides Turn", 28),
+    "Chart The Harbour Before...",
+  );
+  assert.equal(brief("Mend The Sails Of The Kestrel And The Tern", 28), "Mend The Sails...");
+  assert.equal(brief("Heron: Sound The Channel Past The Bar", 12), "Heron...", "no stop before");
+  const whole = "Sound And Raise The Osprey Charts While The Weather Holds";
+  assert.equal(brief(whole, 64), whole, "one that fits its room is whole");
+  assert.ok(brief(`${whole} ${whole}`, 64).length <= 64, "and the stops are inside its room");
+});
+
+it("cuts inside a word longer than the room, sooner than say more than the room holds", () => {
+  assert.equal(brief("harbour-master-of-the-northern-quay", 12), "harbour-m...");
+  assert.equal(brief("Wren harbour-master-of-the-northern-quay", 12), "Wren...");
 });
