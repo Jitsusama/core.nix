@@ -86,40 +86,33 @@ QtObject {
         Expect.same("an artist's name reads as written", Line.escaped("Simon & <Garfunkel>"),
             "Simon &amp; &lt;Garfunkel&gt;");
 
-        // What holds it is the want bell's word for a sound, "rung" where
+        // Whether a knock is due is asked apart from what holds one, so
+        // what holds it is read only for one that is.
+        // [what, chimes, alarms, the sound, now, the last knock, due]
+        const knocking = [
+            ["a message to Joel is due a knock", true, false, "knock.oga", 10000, 0, true],
+            ["any other notice comes without a sound", false, false, "knock.oga", 10000, 0,
+                false],
+            ["no sound set knocks nothing", true, false, "", 10000, 0, false],
+            ["a burst knocks once", true, false, "knock.oga", 10000, 9000, false],
+            ["two seconds on, it knocks again", true, false, "knock.oga", 11000, 9000, true],
+            ["the safe word is due one", false, true, "knock.oga", 10000, 0, true],
+            ["the safe word with no sound set knocks nothing", false, true, "", 10000, 0, false]
+        ];
+        for (const [what, chimes, alarms, sound, now, last, want] of knocking)
+            Expect.same(what, Knock.due({ chimes, alarms, sound }, now, last), want);
+        // What holds one is the want bell's word for a sound, "rung" where
         // it's free: the knock sounded in an empty room while the bell
         // was held, five times inside five minutes on a morning he was
         // away (his desktop's journal, 2026-12-12), since held notices
-        // alone held it. One held is said with its word, once for a
-        // burst as one knocked is, and the safe word knocks whatever
-        // holds.
-        // [what, chimes, alarms, the sound, what holds it, now, the last
-        // knock, what becomes of it]
-        const knocking = [
-            ["a message to Joel knocks", true, false, "knock.oga", "rung", 10000, 0, "knocked"],
-            ["any other notice comes without a sound", false, false, "knock.oga", "rung", 10000,
-                0, ""],
-            ["no sound set knocks nothing", true, false, "", "", 10000, 0, ""],
-            ["held notices hold it", true, false, "knock.oga", "hushed", 10000, 0, "hushed"],
-            ["his away mark holds it", true, false, "knock.oga", "held", 10000, 0, "held"],
-            ["his locked screen holds it", true, false, "knock.oga", "locked", 10000, 0,
-                "locked"],
-            ["his keys an hour still hold it", true, false, "knock.oga", "stilled", 10000, 0,
-                "stilled"],
-            ["a burst knocks once", true, false, "knock.oga", "rung", 10000, 9000, ""],
-            ["a burst held is one held", true, false, "knock.oga", "held", 10000, 9000, ""],
-            ["two seconds on, it knocks again", true, false, "knock.oga", "rung", 11000, 9000,
-                "knocked"],
-            ["the safe word knocks", false, true, "knock.oga", "rung", 10000, 0, "knocked"],
-            ["the safe word knocks even held", false, true, "knock.oga", "hushed", 10000, 0,
-                "knocked"],
-            ["the safe word knocks at a locked screen", false, true, "knock.oga", "locked",
-                10000, 0, "knocked"],
-            ["the safe word with no sound set knocks nothing", false, true, "", "", 10000, 0,
-                ""]
-        ];
-        for (const [what, chimes, alarms, sound, held, now, last, want] of knocking)
-            Expect.same(what, Knock.knock({ chimes, alarms, sound, held }, now, last), want);
+        // alone held it. One held becomes the word of what held it, and
+        // the safe word knocks whatever holds.
+        Expect.same("a knock sounds where the bell would, and is held by what holds the bell",
+            ["rung", "hushed", "held", "locked", "stilled"].map(held => Knock.knock(false, held)),
+            ["knocked", "hushed", "held", "locked", "stilled"]);
+        Expect.same("the safe word knocks whatever holds",
+            ["rung", "hushed", "held", "locked", "stilled"].map(held => Knock.knock(true, held)),
+            ["knocked", "knocked", "knocked", "knocked", "knocked"]);
         Expect.same("a knock is said for whom it was, and one held with why",
             [Knock.said("knocked", false, ""), Knock.said("knocked", true, ""),
                 Knock.said("locked", false, "since his screen is locked")],
