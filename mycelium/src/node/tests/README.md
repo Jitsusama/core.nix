@@ -31,7 +31,9 @@ areas sharing one would hide one from a reader:
   what it means. Each refusal ends with the ask that works or who
   is told, and leaves a line in the node's log.
   `acted/refused.rs` holds the older node's refusal and the line
-  each refusal leaves.
+  each refusal leaves, and `acted/held_apart.rs` an act whose
+  machine declares how far apart its runs are held, refused when
+  asked sooner.
 - `run_fed.rs`: a run fed its asker's input at a node's socket. Its
   ask names the command beside how many bytes follow, and the lines
   after carry them and say they ended. More than four mebibytes go

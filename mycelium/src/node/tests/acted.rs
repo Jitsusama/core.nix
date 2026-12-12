@@ -10,7 +10,9 @@
 
 use super::*;
 
-// Kept apart for this file's length: an act refused.
+// Kept apart for this file's length: an act refused, and one whose
+// machine declares how far apart its runs are held.
+mod held_apart;
 mod refused;
 
 /// Where `name` is found on the path, as the store holds it.
