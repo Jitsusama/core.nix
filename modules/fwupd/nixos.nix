@@ -45,6 +45,10 @@ in
   # switch may be reloading too. A condition rather than Requisite=,
   # since a retry that Requisite= refused would sit queued and hold its
   # timer from every later hour, where a condition's no ends it inactive.
+  # A refresh still running as the switch stops polkit is stopped with it
+  # (PartOf=), in the switch's stop phase, whose failures the switch
+  # forgets before it looks, rather than left to fail later in it; a
+  # restart of polkit only restarts a refresh already running.
   # polkit starts at boot, not when something first asks it, so the
   # refresh isn't skipped until then. It still tries again a minute after
   # a failure of its own, three times in an hour at most, so a machine
@@ -53,6 +57,7 @@ in
   systemd.services.polkit.wantedBy = [ "multi-user.target" ];
   systemd.services.fwupd-refresh = {
     after = [ "polkit.service" ];
+    partOf = [ "polkit.service" ];
     serviceConfig = {
       ExecCondition = "+${config.systemd.package}/bin/systemctl is-active --quiet polkit.service";
       Restart = "on-failure";

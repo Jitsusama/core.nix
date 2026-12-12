@@ -28,6 +28,9 @@ onLinux {
         && builtins.match "[+].*/bin/systemctl is-active --quiet polkit[.]service" condition != null
         && refresh.requisite == [ ]
         && builtins.elem "polkit.service" refresh.after
+        && builtins.elem "polkit.service" refresh.partOf
+        && (refresh.serviceConfig.Restart or "") == "on-failure"
+        && refresh.startLimitBurst == 3
         && builtins.elem "multi-user.target" config.systemd.services.polkit.wantedBy
       );
 }
