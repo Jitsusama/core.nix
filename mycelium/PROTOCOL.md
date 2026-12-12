@@ -14847,7 +14847,43 @@ the machine's own built configuration writes it, as
 the machine enforces its own taints. A node started with
 `--declared <file>` reads that file instead, for everything it and the
 links in its process say and run, and never the account's own, which
-anything running as the account could rewrite. An end of a link another
+anything running as the account could rewrite. Where the node reads
+what its file declares, but for the readings named below, it asks the
+file on a thread of its own and waits on it 5 seconds at most. A
+reading that hasn't answered by then, as of a file on a mount
+that has stopped answering, is given up on, and until its file answers
+the node reads what it last gave, or reads it as declaring nothing
+where it gave nothing yet, starting no second reading and waiting on
+none, so one reading waits 5 seconds for each silence. Its log says
+so, as `what <file> declares had no answer within 5 s, so it is read
+as it last was until its file answers` or `what <file> declares
+had no answer within 5 s and no reading of it is kept, so it is read
+as declaring nothing until its file answers`; each hour again, as
+`what <file> declares has had no answer for <n> min, as <n> readings
+since this was last said found too` (`1 reading` of one); and once
+the file answers, as
+`what <file> declares is read again: its file, asked <n> s ago, has
+answered`; what answered is kept, and the file is read anew, since
+what answered was asked before the silence, so a file that answers
+past 5 seconds each time is read, and holds a reader 5 seconds at each
+reading begun of it. While one reader waits its 5 seconds a reader on
+another thread waits behind it. A reading whose thread ends giving
+nothing is said
+as `the reading of what <file> declares ended with no answer, so what
+was last read of it stands`, and a machine that can start no thread
+reads on the thread that asks, said as `no thread could be started to
+read what <file> declares (<why>), so the thread that asks reads it`.
+Not read so, and so still waited on by the thread that asks for as
+long as the file is silent, are the readings that walk the file's seal
+before they read it, the words a fence's launcher is run by and an
+act's words among them, a take's judging of this machine, and the
+node's own start. A node measures its machine each
+minute, and at each reading of its realm's machines, on the thread
+that serves it, and there asks of each fence the machine was last read
+to declare whether its launcher would be taken. So a node whose
+machine declares a fence still stops answering within a minute of its
+file's mount going silent, and answers again only once the mount does.
+An end of a link another
 machine dialled runs apart from the node, so it asks the node for
 `Machine` and says that; while no node answers within 5 seconds, it
 says only what it measures, with nothing declared. It is `null` where
