@@ -1,8 +1,11 @@
 // The page's own parts, acted on with only what each is given: finding an
 // element the markup holds, writing into one, the room the hull has and the
 // names that fit it, the row a press landed on and the part of a row that
-// steps back. What any outline does with its rows, and where the cursor is
-// and what is open, are the kit's: its outline.ts and its walk.ts.
+// steps back. What is written into a part is all that is ever in it: the
+// names' fitting hides and shows what was written and takes nothing out, so
+// a drawing that changes no word has nothing to put back. What any outline
+// does with its rows, and where the cursor is and what is open, are the
+// kit's: its outline.ts and its walk.ts.
 
 import type { Room } from "./hold.ts";
 
@@ -35,7 +38,10 @@ function write(into: Element, html: string): void {
       : null;
   into.innerHTML = html;
   if (way !== null) {
-    into.querySelector<HTMLElement>(`[data-way="${way}"]`)?.focus({ preventScroll: true });
+    // The key is a word off the page, so it is escaped: one holding a quote finds nothing.
+    into
+      .querySelector<HTMLElement>(`[data-way="${CSS.escape(way)}"]`)
+      ?.focus({ preventScroll: true });
   }
 }
 
@@ -52,15 +58,16 @@ function roomIn(outline: HTMLElement): Room {
 }
 
 /**
- * Takes away each name the hull of `outline` would cut. hold.ts names a crate where it
- * reckons the name fits, by its letters, and the faces as drawn have the last word: a
- * crate is named only where its name fits whole, and its row names it otherwise.
+ * Shows each name the hull of `outline` has room for as drawn, and hides each it would
+ * cut. hold.ts names a crate where it reckons the name fits, by its letters, and the faces
+ * as drawn have the last word: a crate is named only where its name fits whole, and its
+ * row names it otherwise. A name hidden stays where it was written, and is measured as it
+ * stands, so each fitting is of the room and the faces there are now: a name cut in a
+ * narrow window, or under a face not yet in, shows again once it fits.
  */
 function fitNames(outline: HTMLElement): void {
   for (const name of outline.querySelectorAll<HTMLElement>(".hull b")) {
-    if (name.scrollWidth > name.clientWidth) {
-      name.remove();
-    }
+    name.classList.toggle("cut", name.scrollWidth > name.clientWidth);
   }
 }
 

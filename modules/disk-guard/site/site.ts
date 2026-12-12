@@ -9,8 +9,8 @@
 // cursor stay put through every drawing. Nothing on it changes anything.
 
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
-import { type Actions, listen } from "../../local-sites/kit/keys.ts";
-import { type Marking, rowOf, rowsOf } from "../../local-sites/kit/outline.ts";
+import { type Action, type Actions, listen } from "../../local-sites/kit/keys.ts";
+import { rowsOf } from "../../local-sites/kit/outline.ts";
 import type { Held, Moved } from "../../local-sites/kit/records.ts";
 import { tell } from "../../local-sites/kit/status.ts";
 import { closing, pressable } from "../../local-sites/kit/steps.ts";
@@ -19,7 +19,7 @@ import { Walk } from "../../local-sites/kit/walk.ts";
 import { caveatOf, outline, placesOf } from "./draw.ts";
 import { escaped } from "./hold.ts";
 import { type Account, accountsOf, wentUnread } from "./model.ts";
-import { MORE, WITHIN } from "./outline.ts";
+import { behind, RESTS } from "./outline.ts";
 import { element, fitNames, roomIn, rowAt, sapOf, write } from "./page.ts";
 import {
   addressOf,
@@ -39,6 +39,16 @@ const ROOT = "/";
 const MINUTE = 60_000;
 /** What the foot says after how live the page is, while it is: what the page never does. */
 const CLEARS = "This page reads the guard's account and clears nothing.";
+/**
+ * What stands for no disk where the daemon tells of one and the page could read none it
+ * tells: that it couldn't, as it says of a disk asked for and unread, and what will fill
+ * the page, which is no first account, since one has been told. The foot names the record.
+ */
+const UNREAD = {
+  lede: `<span id="said">Couldn't read the disk's account.</span> Its daemon tells one, in a record this page couldn't read.`,
+  waiting:
+    "The disk's account shows here once its daemon tells one this page can read. Until then, <code>disk-guard account</code> says it in a terminal.",
+};
 
 const tree = element("#outline", HTMLDivElement);
 const asof = element("#asof", HTMLSpanElement);
@@ -65,12 +75,13 @@ let heardNow = false;
 let placedAt: string | undefined;
 // The disk the outline was last drawn of, by its mount: another's rows are another outline.
 let drawnOf: string | undefined;
-// The folds opened: the rows inside their lines, and the rest of them past the nine listed.
+// The folds opened: the rows inside their lines, those held to no line, and the rest of
+// either past the nine listed.
 const unfolded = new Set<string>();
 // The row the reader is on and the row opened in place are the walk's, the kit's, as every
 // outline's are: the disk's hands it its folds, and the drawing on a row's line as the part
 // that steps back. Until a hand puts the cursor anywhere it stands on the first row.
-const walk = new Walk(tree, { redraw, unfold, part: sapOf });
+const walk = new Walk(tree, { draw: drawRows, unfold, part: sapOf });
 
 /** Now, in seconds since 1970, as the records count time. */
 function now(): number {
@@ -92,6 +103,14 @@ function chosen(): Account | undefined {
 /** Whether the reader asked for a disk the page holds no account of, while it holds others. */
 function missing(): boolean {
   return wanted !== undefined && accounts.length > 0 && chosen() === undefined;
+}
+
+/**
+ * Whether the daemon answers and tells of a disk while the page holds no account at all:
+ * every record it told read into none.
+ */
+function readNone(): boolean {
+  return unheardFor === undefined && accounts.length === 0 && unread.length > 0;
 }
 
 /**
@@ -149,22 +168,24 @@ function sayWhen(): void {
   const clears = state === "live" ? ` ${CLEARS}` : "";
   const stands = footSaid(standing, accounts.length === 0);
   tell(asof, `${stands}${trouble}${clears}`, state ?? "connecting");
-  write(waiting, runsNone(unheardFor) ? NONE_HERE : OPENING.waiting);
   if (chosen() === undefined) {
     sayNone();
   }
 }
 
 /**
- * What stands where the outline would with no disk drawn: of a disk asked for that the
- * page holds no account of, of a daemon the watch broke on, or as the page opened. Both
- * the watch's states and each drawing come here, so neither says another thing.
+ * What stands where the outline would with no disk drawn, and the line after it: of a disk
+ * asked for that the page holds no account of, of a daemon the watch broke on, of a daemon
+ * whose every record went unread, or as the page opened. Both the watch's states and each
+ * drawing come here, so neither says another thing.
  */
 function sayNone(): void {
+  const opening = readNone() ? UNREAD : OPENING;
+  write(waiting, runsNone(unheardFor) ? NONE_HERE : opening.waiting);
   if (wanted !== undefined && missing()) {
     write(ledeLine, unheardOf(wanted));
   } else {
-    write(ledeLine, unheardFor === undefined ? OPENING.lede : unheard(unheardFor));
+    write(ledeLine, unheardFor === undefined ? opening.lede : unheard(unheardFor));
   }
 }
 
@@ -191,20 +212,32 @@ function drawDisks(account: Account | undefined): void {
 }
 
 /**
- * Draws the outline of `account` as it stands, and marks the cursor on it, which stays on
- * its row, or goes to the innermost open row still drawn, or the first, when its row is
- * drawn no more or no hand has put it anywhere.
+ * Writes the rows of the disk shown as they stand, for the walk, which shuts what a row
+ * that's gone held open and marks the cursor. False where no disk is shown.
  */
-function drawOutline(account: Account, moved: Marking): void {
-  const shown = (): string =>
-    outline(account, { path: walk.path, unfolded }, { now: now(), room: roomIn(tree) });
-  write(tree, shown());
-  // A row that's gone takes what it held open with it, so nothing is open unseen.
-  if (walk.shutGone()) {
-    write(tree, shown());
+function drawRows(): boolean {
+  const account = chosen();
+  if (account === undefined) {
+    return false;
   }
+  write(tree, outline(account, { path: walk.path, unfolded }, { now: now(), room: roomIn(tree) }));
   fitNames(tree);
-  walk.drawn(moved);
+  return true;
+}
+
+/**
+ * Opens the folds a reading has put the reader's rows behind: the row they have open and
+ * the one under the cursor stay drawn through a reading that regroups the rows, as when a
+ * class loses its line or the lines go unread. A fold the reader shuts is their own to
+ * shut, so this is asked of a reading alone.
+ */
+function keepInSight(account: Account): void {
+  for (const key of [walk.path[0] ?? null, walk.cursor]) {
+    const folds = key === null ? [] : behind(account, { path: walk.path, unfolded }, key);
+    for (const fold of folds) {
+      unfolded.add(fold);
+    }
+  }
 }
 
 /** The page as it stands: the disks, then the disk shown as its outline, or what stands for none. */
@@ -230,15 +263,8 @@ function draw(): void {
   const warned = caveatOf(account, now());
   caveat.hidden = warned === "";
   write(caveat, warned);
-  drawOutline(account, { arriving: false, scroll: false });
-}
-
-/** Draws the outline again as the reader left it, the cursor where `moved` says. */
-function redraw(moved: Marking): void {
-  const account = chosen();
-  if (account !== undefined) {
-    drawOutline(account, moved);
-  }
+  keepInSight(account);
+  walk.redraw({ arriving: false, scroll: false });
 }
 
 // ---- Folds, and the keys that are the disk's own. ----
@@ -246,22 +272,21 @@ function redraw(moved: Marking): void {
 /** Opens or shuts the fold named `id`, the rows it stands for drawn after it at its level. */
 function unfold(id: string): void {
   const at = rowsOf(tree).findIndex((each) => each.dataset["id"] === id);
+  const rest = RESTS.get(id);
   if (unfolded.has(id)) {
     unfolded.delete(id);
-    // The rows past the nine listed go with the fold that holds them, and so does a row
-    // inside it that is open, so nothing is open unseen.
-    if (id === WITHIN) {
-      unfolded.delete(MORE);
-      if (rowOf(tree, walk.path[0] ?? null)?.classList.contains("resting") === true) {
-        walk.path = [];
-      }
+    // The rows past the nine listed go with the fold that holds them. So does a row inside
+    // it that is open, as any row drawn no more does (`Walk.redraw`, the kit's walk.ts),
+    // and no other: a row that stands outside the fold stays as the reader left it.
+    if (rest !== undefined) {
+      unfolded.delete(rest);
     }
   } else {
     unfolded.add(id);
   }
-  redraw({ arriving: false, scroll: true });
-  // The second fold gives way to the rows it stood for, and the cursor to the first of them.
-  if (id === MORE) {
+  walk.redraw({ arriving: false, scroll: true });
+  // A second fold gives way to the rows it stood for, and the cursor to the first of them.
+  if (rest === undefined) {
     const first = rowsOf(tree)[at]?.dataset["id"];
     if (first !== undefined) {
       walk.putOn(first);
@@ -324,11 +349,23 @@ follow(
 /** The digits that show a disk, the first by 1. */
 const DISKS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
+/**
+ * `acts` on the outline, each declining while no disk is drawn. The outline is then hidden
+ * as it last stood, and a key that stepped through it, opened a row of it or followed its
+ * way out would do so unseen.
+ */
+function seen(acts: Actions): Actions {
+  return Object.fromEntries(
+    Object.entries(acts).map(([key, act]): [string, Action] => [
+      key,
+      () => (tree.hidden ? false : act()),
+    ]),
+  );
+}
+
 // The keys that walk the outline are every outline's, the kit's; the rest are the disk's own.
 const ACTIONS: Actions = {
-  ...walk.keys(),
-  a: toOver,
-  m: () => walk.way("m"),
+  ...seen({ ...walk.keys(), a: toOver, m: () => walk.way("m") }),
   ...Object.fromEntries(DISKS.map((nth) => [String(nth), () => toDisk(nth)])),
 };
 
@@ -401,7 +438,17 @@ setInterval(() => {
 
 // Which crates the hull names depends on the room it has, so it's drawn again when that
 // changes, which only the reader's own window does, and fitted again once the faces are in.
-new ResizeObserver(() => redraw({ arriving: false, scroll: false })).observe(tree);
+// The room is the outline's width alone. Its height moves with every row opened or shut,
+// on each frame of its travel, and a drawing then would take a shutting row away before it
+// had folded.
+let wide = Number.NaN;
+new ResizeObserver(([sized]) => {
+  const across = sized?.contentRect.width;
+  if (across !== undefined && across !== wide) {
+    wide = across;
+    walk.redraw({ arriving: false, scroll: false });
+  }
+}).observe(tree);
 document.fonts.ready.then(() => fitNames(tree));
 
 themeSwitch();
@@ -410,12 +457,15 @@ themeSwitch();
 // first, and the outline takes the keys after. A digit may do nothing, so takes no tap.
 pressable(
   "#keys dt kbd",
-  closing(keys, {
-    j: () => walk.step(1),
-    k: () => walk.step(-1),
-    a: toOver,
-    g: () => walk.step(Number.NEGATIVE_INFINITY),
-    G: () => walk.step(Number.POSITIVE_INFINITY),
-  }),
+  closing(
+    keys,
+    seen({
+      j: () => walk.step(1),
+      k: () => walk.step(-1),
+      a: toOver,
+      g: () => walk.step(Number.NEGATIVE_INFINITY),
+      G: () => walk.step(Number.POSITIVE_INFINITY),
+    }),
+  ),
   () => tree.focus({ preventScroll: true }),
 );

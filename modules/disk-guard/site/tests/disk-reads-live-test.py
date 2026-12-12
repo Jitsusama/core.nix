@@ -13,12 +13,15 @@ a mark on the first line of its words and every figure ending at one edge;
 open, shut and step by the keys and the pointer as Code does, with nothing
 travelling where less motion is asked for; take the disk's use as the daemon
 reads it and a class as it's counted while moving nothing under the reader;
-say its moments again as the clock moves; name the crates a narrowed window
-leaves room for; say broken when the daemon stops while keeping what it drew
+say a class held to no line as that and never as within one; say its moments
+again as the clock moves; name the crates a narrowed window leaves room for,
+and again those a wider one does; say broken when the daemon stops while
+keeping what it drew
 and live once it's back, stale when the server goes, a daemon it never
 reached as unheard, a machine that runs none as that and a socket that
 refuses as a daemon not answering, with why and no path; say a record it
-can't read and name the disk it shows beside one; draw a record's words as
+can't read and name the disk it shows beside one, or that it could read none;
+walk nothing of an outline nobody can see; draw a record's words as
 words and no path an older daemon tells; show a second disk as a place to go
 in a row that moves nothing as it comes, stays on one line that scrolls
 within itself, and covers no word of the head and no ink of the outline;
@@ -100,7 +103,12 @@ WITHIN, LISTED = 17, 9
 # A row of the outline, each of them, and the rows by the name each is known by.
 ROW = "#outline [role=treeitem]"
 HOLD, FOLD, MORE, DRIVE = "hold", "fold:within", "fold:more", "drive"
+# The fold of the classes held to no line, the second fold of its own, and the row of what
+# keeps the Nix store where no class opens on it.
+UNHELD, UNHELD_MORE, STORE = "fold:unheld", "fold:unheld:more", "store"
 HOME, NIX, CACHES = "class:rest of home", "class:Nix store", "class:caches"
+# Two classes of the day's, by the names its budgets know them by.
+CACHES_AND_CHECKOUTS = ("caches", "checkouts")
 # What the foot says of a page that is live and whole.
 LIVE = re.compile(
     r"^Live since \d\d:\d\d\. This page reads the guard's account and clears nothing\.$"
@@ -292,8 +300,14 @@ PRESSED_AT = """(nth) => {
 # rows and their drawings are most of its elements, and its two sheets, twelve modules
 # and the kit's nine most of its files, with the sprig the head and the cursor mask with.
 # Two of the nine are the kit's outline.ts and walk.ts, every outline's rows and walk, which
-# the page read from its own page.ts and site.ts before they were the kit's.
-BUDGET = Budget(files=32, kilobytes=465, elements=250)
+# the page read from its own page.ts and site.ts before they were the kit's. Four of its
+# kilobytes are what the page says and does where a disk is not as the day's: classes held
+# to no line apart from those within theirs, or not judged where the lines went unread, the
+# reader's row kept through a reading that regroups them, the store past its line, a
+# class's folders past the thirty drawn, a drive's first day, and a daemon whose only
+# record went unread.
+# As measured on 12 December 2026: 32 files, 469.8 KB (481,048 bytes) and 242 elements.
+BUDGET = Budget(files=32, kilobytes=470, elements=250)
 # The narrowest window held, narrower than any phone the suite names, where the title
 # takes a second line and never pushes the page wider than the window.
 NARROWEST = (320, 844)
@@ -577,6 +591,9 @@ STATES: dict[str, tuple[list[str], str, list[str]]] = {
         ["Written a day", "1 to 10 Dec", "Rated life used", "11 in 100", "Swapped out"],
     ),
 }
+# A crate's name as the hull shows it: one the face as drawn would cut is in the hull and
+# not shown.
+NAMED = ".hull b:not(.cut)"
 # What must hold of every state: each mark on the first line of its words, each figure
 # ending at the outline's far edge, the page no wider than its window, and no word of a
 # drawing cut. Each answers what breaks it, in words, and nothing where nothing does.
@@ -617,7 +634,7 @@ LAID = """() => {
   if (root.scrollWidth > root.clientWidth) {
     wrong.push(`the page is ${root.scrollWidth} px wide in a window of ${root.clientWidth}`);
   }
-  for (const name of document.querySelectorAll(".hull b, .hull em")) {
+  for (const name of document.querySelectorAll(".hull b:not(.cut), .hull em")) {
     const hull = name.closest(".hull").getBoundingClientRect();
     const box = name.getBoundingClientRect();
     if (name.scrollWidth > name.clientWidth || box.top < hull.top || box.right > hull.right) {
@@ -665,7 +682,7 @@ def test_the_hold_opens_on_the_whole_disk_to_one_scale_named_where_names_fit(
     inside = opened_to(page, HOLD)
     crates = inside.locator(".hull .crate")
     expect(crates, "the hull didn't stow a crate for each row holding anything").to_have_count(21)
-    expect(inside.locator(".hull b"), "the crates named weren't those a name fits").to_have_text(
+    expect(inside.locator(NAMED), "the crates named weren't those a name fits").to_have_text(
         [
             "the yard's git store",
             "swap files",
@@ -771,6 +788,76 @@ def test_a_class_opens_on_its_meter_its_folders_as_bars_and_its_facts_and_the_st
     )
 
 
+def test_the_nix_store_past_its_line_opens_on_its_line_and_then_on_what_keeps_it(
+    disk_opened: Opened, accounting_daemon: StandIn, day: Record
+) -> None:
+    page = disk_opened.page
+    # The store allowed less than it holds: 60 GiB against its 67.7.
+    budgets = with_budget(day, "Nix store", {"budget_bytes": 60 * GIB})
+    accounting_daemon.tell("disk-account", changed=[{"key": day["key"], "budgets": budgets}])
+    expect(
+        the_row(page, NIX).locator("> .line .asks"), "the store past its line didn't say so"
+    ).to_have_text("over by 7.7", timeout=PACE_MS)
+    store = opened_to(page, NIX)
+    labels = store.locator("> .kid .what")
+    expect(labels.first, "the store past its line opened on other than its line").to_have_text(
+        "Past its line"
+    )
+    expect(labels.nth(1), "what keeps the store didn't follow its line").to_have_text(
+        "No root keeps"
+    )
+    past = a_line(store, "Past its line")
+    expect(past.locator(".num"), "how far past wasn't said").to_have_text("by 7.7 GiB")
+    expect(past.locator("svg.meter .over"), "what is past wasn't gold").to_have_count(1)
+    expect(store.locator("> .kid.worth"), "more than its line was gold").to_have_count(1)
+    said = facts(store)
+    assert list(said)[:2] == ["may hold", "unpacked"], f"the store's facts are {said}"
+    assert said["may hold"] == "60.0 GiB", f"what the store may hold was missaid: {said}"
+    for size in (SIZES[-1], SIZES[0], NARROWEST):
+        page.set_viewport_size({"width": size[0], "height": size[1]})
+        wrong = page.evaluate(LAID)
+        assert wrong == [], f"with the store past its line opened at {size}: {wrong}"
+
+
+# The most bars a strip of folders draws, and the least width one is drawn at in pixels: a
+# bar is 3.4 wide where its strip stands at its own size.
+BARS_MOST, BAR_LEAST = 30, 3
+# How the strip of a class's folders is drawn: how many bars, the narrowest of them in
+# pixels, and how far its right edge stands past the outline's, where under nothing.
+STRIP = """() => {
+  const strip = document.querySelector("#outline .kid svg.strip");
+  const bars = [...strip.querySelectorAll("rect")].map((bar) => bar.getBoundingClientRect().width);
+  const past = strip.getBoundingClientRect().right -
+    document.querySelector("#outline").getBoundingClientRect().right;
+  return [bars.length, Math.min(...bars), past];
+}"""
+
+
+def test_a_class_of_hundreds_of_folders_draws_its_largest_as_bars_no_thinner_at_any_width(
+    disk_opened: Opened, accounting_daemon: StandIn, day: Record
+) -> None:
+    page = disk_opened.page
+    # Three hundred folders, as a class of work trees can come to hold.
+    folders = [{"own_bytes": (300 - at) << 20, "shared_bytes": 0} for at in range(300)]
+    classes = with_class(day, "checkouts", {"items": folders})
+    accounting_daemon.tell("disk-account", changed=[{"key": day["key"], "classes": classes}])
+    unfolded(page)
+    checkouts = opened_to(page, "class:checkouts")
+    line = a_line(checkouts, "Largest folder")
+    expect(line.locator(".says"), "the folders not drawn weren't said").to_have_text(
+        "the 30 largest of 300, and 270 more holding 35.7 GiB", timeout=PACE_MS
+    )
+    expect(line.locator(".num"), "the largest folder's size was missaid").to_have_text("300.0 MiB")
+    for size in (SIZES[-1], SIZES[0], NARROWEST):
+        page.set_viewport_size({"width": size[0], "height": size[1]})
+        bars, thinnest, past = page.evaluate(STRIP)
+        assert bars == BARS_MOST, f"the strip draws {bars} bars at {size}, not its thirty"
+        assert thinnest > BAR_LEAST, f"a bar is {thinnest:.2f} px wide at {size}: it was shrunk"
+        assert past <= 0, f"the strip ends {past:.1f} px past the outline at {size}"
+        wrong = page.evaluate(LAID)
+        assert wrong == [], f"with a class of 300 folders opened at {size}: {wrong}"
+
+
 def test_the_fold_opens_its_rows_at_its_own_level_and_the_second_fold_the_rest(
     disk_opened: Opened,
 ) -> None:
@@ -804,6 +891,38 @@ def test_the_fold_opens_its_rows_at_its_own_level_and_the_second_fold_the_rest(
     expect(page.locator(ROW), "the fold opened again kept the rest unfolded").to_have_count(
         ROWS + LISTED + 1
     )
+
+
+def test_the_fold_shut_takes_an_open_row_inside_it_and_leaves_the_stores_own_row_open(
+    disk_opened: Opened, accounting_daemon: StandIn, day: Record
+) -> None:
+    page = disk_opened.page
+    groups = page.locator(f"{ROW} [role=group]")
+    # A row inside the fold, opened, goes with the fold: nothing is open unseen, and the
+    # cursor stands on the fold that was pressed.
+    unfolded(page)
+    opened_to(page, CACHES)
+    the_row(page, FOLD).locator("> .line").click()
+    expect(page.locator(ROW), "the fold shut left rows behind").to_have_count(ROWS)
+    expect(groups, "a row the fold took away was left open").to_have_count(0)
+    the_cursor_is_on(page, FOLD, "the cursor didn't stay on the fold pressed")
+    expect(page.locator("#outline"), "the outline still says a row is open").not_to_have_class(
+        re.compile(r"\bhas-open\b")
+    )
+    unfolded(page)
+    expect(groups, "the fold opened again with a row open inside it").to_have_count(0)
+    # A day with no class named for the Nix store: what keeps it is a row of its own, after
+    # the fold and never behind it, so it stays open as the fold shuts.
+    classes = [each for each in listed(day, "classes") if each["name"] != "Nix store"]
+    accounting_daemon.tell("disk-account", changed=[{"key": day["key"], "classes": classes}])
+    expect(the_row(page, STORE), "the store wasn't a row of its own").to_be_visible(timeout=PACE_MS)
+    store = opened_to(page, STORE)
+    the_row(page, FOLD).locator("> .line").click()
+    expect(the_row(page, FOLD), "a press on the open fold didn't shut it").to_have_attribute(
+        "aria-expanded", "false"
+    )
+    expect(store, "the fold shut a row that stands outside it").to_be_visible()
+    expect(a_line(store, "No root keeps"), "the store's row lost what it opens on").to_be_visible()
 
 
 def test_the_keys_step_the_cursor_through_every_row_and_open_shut_and_step_out(
@@ -1013,6 +1132,35 @@ def test_once_a_row_is_open_every_other_steps_back_its_words_still_read(
     )
 
 
+# Holds each travel the page's script starts from now on at its middle, until TRAVEL_LET_GO
+# ends them all and lets later ones run: a travel held there neither ends by itself nor
+# leaves what it moves where it started, whatever the machine's pace.
+TRAVEL_HELD_HALFWAY = """() => {
+  const animate = Element.prototype.animate;
+  const held = [];
+  globalThis.letGo = () => {
+    Element.prototype.animate = animate;
+    for (const going of held) {
+      going.finish();
+    }
+  };
+  Element.prototype.animate = function (...given) {
+    const going = animate.apply(this, given);
+    going.pause();
+    going.currentTime = Number(going.effect.getComputedTiming().duration) / 2;
+    held.push(going);
+    return going;
+  };
+}"""
+TRAVEL_LET_GO = "() => globalThis.letGo()"
+# Whether a row is still open once two frames have been drawn.
+OPEN_TWO_FRAMES_ON = """() => new Promise((seen) => {
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    seen(document.querySelector("#outline [role=group]") !== null);
+  }));
+})"""
+
+
 def test_with_less_motion_asked_for_nothing_travels_or_fades(disk_opened: Opened) -> None:
     """With reduced motion every duration is 0 s, and an opening and a shutting come at once."""
     page = disk_opened.page
@@ -1026,7 +1174,19 @@ def test_with_less_motion_asked_for_nothing_travels_or_fades(disk_opened: Opened
     expect(home, "Return didn't open the row").to_be_visible()
     travelled = page.evaluate(TRAVELLED)
     assert travelled > 0, "an opening travelled nowhere with motion allowed, proving nothing"
+    # A shutting travels too, from the row's whole height once its opening has ended. Its
+    # travel is held halfway, so however slow the machine, the row is still open two frames
+    # on, and shut only once its travel ends: a drawing that came between, as one on each
+    # change of the outline's height did, would take it at once.
+    page.evaluate("() => Promise.all(document.getAnimations().map((each) => each.finished))")
+    page.evaluate(TRAVEL_HELD_HALFWAY)
     page.keyboard.press("-")
+    still_open = page.evaluate(OPEN_TWO_FRAMES_ON)
+    assert still_open, (
+        "with motion allowed a shutting row went before its travel ended, so the read under "
+        "less motion proves nothing"
+    )
+    page.evaluate(TRAVEL_LET_GO)
     expect(home, "stepping out didn't shut the row").to_have_count(0, timeout=PACE_MS)
     page.emulate_media(reduced_motion="reduce")
     page.evaluate("() => { globalThis.travelled = 0; }")
@@ -1184,6 +1344,112 @@ def test_a_count_that_missed_a_night_is_said_under_the_outline_at_rest_until_a_f
     expect(caveat, "a fresh count was still said as old").to_be_hidden(timeout=PACE_MS)
 
 
+def test_a_reading_that_regroups_the_rows_keeps_the_readers_row_open_and_under_the_cursor(
+    disk_opened: Opened, accounting_daemon: StandIn, day: Record
+) -> None:
+    page = disk_opened.page
+    the_hold_says(page, SAID, "the page missaid the day's disk")
+    budgets = listed(day, "budgets")
+    # The reader unfolds the rows inside their lines and opens one of them.
+    unfolded(page)
+    caches = opened_to(page, CACHES)
+    the_cursor_is_on(page, CACHES, "a press didn't take the cursor to its row")
+    # What the machine holds the disk to won't read for a moment, as while it switches:
+    # every class goes behind another fold, which the reader never opened.
+    accounting_daemon.tell(
+        "disk-account", changed=[{"key": day["key"], "budgets": None, "budgets_unread": True}]
+    )
+    the_hold_says(page, "69.2% full · held to no line", "unread budgets weren't heard")
+    expect(caches, "a reading folded the reader's open row away").to_be_visible()
+    expect(the_row(page, UNHELD), "the fold the row went behind stayed shut").to_have_attribute(
+        "aria-expanded", "true"
+    )
+    the_cursor_is_on(page, CACHES, "a reading took the cursor off the reader's row")
+    # The lines read again: the row is back behind the fold the reader opened, still open.
+    accounting_daemon.tell(
+        "disk-account", changed=[{"key": day["key"], "budgets": budgets, "budgets_unread": False}]
+    )
+    the_hold_says(page, SAID, "the budgets read again weren't heard")
+    expect(caches, "the lines read again shut the reader's row").to_be_visible()
+    the_cursor_is_on(page, CACHES, "the lines read again took the cursor off the reader's row")
+    wrong = page.evaluate(LAID)
+    assert wrong == [], f"after the rows regrouped twice: {wrong}"
+
+
+def test_classes_held_to_no_line_are_never_said_as_within_one(
+    disk_opened: Opened, accounting_daemon: StandIn, day: Record
+) -> None:
+    page = disk_opened.page
+    names = page.locator(f"{ROW} > .line .name")
+    # The stand-in mends the day it holds as it is told, so what the day held is read first.
+    budgets = [held for held in listed(day, "budgets") if held["class"] not in CACHES_AND_CHECKOUTS]
+    # What the machine holds the disk to won't read, so no class can be judged: every row
+    # of them stands behind a fold that says so, and none is said as within a line or as
+    # held to none, since each is held to one the page couldn't read.
+    accounting_daemon.tell(
+        "disk-account", changed=[{"key": day["key"], "budgets": None, "budgets_unread": True}]
+    )
+    the_hold_says(page, "69.2% full · held to no line", "unread budgets weren't heard")
+    expect(names, "rows judged against no line were said as within theirs").to_have_text(
+        ["The hold", "Not judged", "The drive"]
+    )
+    expect(
+        the_row(page, UNHELD).locator("> .line .says"), "the fold missaid what it stands for"
+    ).to_have_text("19 classes, the largest the yard's git store")
+    expect(page.locator(f"{ROW} .asks"), "a row judged against no line is gold").to_have_count(0)
+    unfolded(page, UNHELD)
+    listed_rows = page.locator(f"{ROW}.cargo.resting")
+    expect(listed_rows, "the fold didn't list nine of its rows").to_have_count(LISTED)
+    # A class is held to a line the page couldn't read; a line beside the classes has none.
+    classes = page.locator(f'{ROW}.cargo.resting[data-id^="class:"]')
+    assert classes.count() > 0, "the fold listed no class"
+    expect(
+        classes.locator("> .line .says"), "a class whose line went unread was said to have none"
+    ).to_have_text(["not judged"] * classes.count())
+    beside = page.locator(f'{ROW}.cargo.resting:not([data-id^="class:"])')
+    expect(
+        beside.locator("> .line .says"), "a line beside the classes was said as not judged"
+    ).to_have_text(["no line set"] * beside.count())
+    # A small crate's box is its line, so a row with no line draws its cargo and no box.
+    expect(
+        listed_rows.locator(".small .edge"), "a row held to no line drew a line's box"
+    ).to_have_count(0)
+    expect(the_row(page, UNHELD_MORE), "its second fold missaid the rest").to_have_text(
+        "and 13 more, each under 19 GiB"
+    )
+    wrong = page.evaluate(LAID)
+    assert wrong == [], f"with no class held to a line: {wrong}"
+    # The config mended, with two classes it sets no line for: those two are no rows of the
+    # fold of those within their lines, which counts the classes held to one and no other.
+    accounting_daemon.tell(
+        "disk-account", changed=[{"key": day["key"], "budgets": budgets, "budgets_unread": False}]
+    )
+    the_hold_says(page, SAID, "the budgets read again weren't heard")
+    expect(names, "two classes held to no line didn't stand as rows over the fold").to_have_text(
+        [
+            "The hold",
+            "rest of home",
+            "cargo's builds",
+            "the yard's git store",
+            "quests' scratch",
+            "the yard's trees",
+            "caches",
+            "checkouts",
+            "Within their lines",
+            "The drive",
+        ]
+    )
+    expect(
+        the_row(page, FOLD).locator("> .line .says"), "the fold counted a class held to no line"
+    ).to_have_text("12 classes, the largest swap files")
+    for named in ("class:caches", "class:checkouts"):
+        expect(
+            the_row(page, named).locator("> .line .says"), f"{named} was said as within a line"
+        ).to_have_text("no line set")
+    wrong = page.evaluate(LAID)
+    assert wrong == [], f"with two classes held to no line: {wrong}"
+
+
 def test_a_class_counted_anew_changes_its_own_row_which_stays_open_under_the_cursor(
     disk_opened: Opened, accounting_daemon: StandIn, day: Record
 ) -> None:
@@ -1233,20 +1499,92 @@ def test_a_window_narrowed_names_the_crates_the_room_left_holds(
         opened.first(drawn)
         page = opened.page
         hold = opened_to(page, HOLD)
-        expect(hold.locator(".hull b"), "a desk's hull named other than six").to_have_count(6)
+        expect(hold.locator(NAMED), "a desk's hull named other than six").to_have_count(6)
         # A crate is named where its name fits the room the hull has. A window made narrow,
         # as a tiled one is, must have them named again for the room left, none cut, and the
         # page no wider than the window.
         page.set_viewport_size({"width": narrow[0], "height": narrow[1]})
-        expect(
-            hold.locator(".hull b"), "the narrowed hull kept names it has no room for"
-        ).to_have_text(["swap files"], timeout=PACE_MS)
+        expect(hold.locator(NAMED), "the narrowed hull kept names it has no room for").to_have_text(
+            ["swap files"], timeout=PACE_MS
+        )
         wrong = page.evaluate(LAID)
         assert wrong == [], f"the narrowed page: {wrong}"
         the_hold_says(page, SAID, "the narrowed page lost its disk")
         expect(hold, "narrowing the window shut the hold").to_be_visible()
     finally:
         opened.close()
+
+
+# A class's name the page's reckoning of letters takes for narrower than the face draws it:
+# the reckoning names its crate down to a hull the face no longer fits in.
+WIDER_THAN_RECKONED = "@home, @work"
+# A window whose hull has room for that name as drawn, and one whose hull the reckoning
+# still names it in and the face doesn't fit.
+ROOMY, TIGHT = (760, 900), (660, 900)
+
+
+def test_a_name_the_hull_cut_is_named_again_once_the_room_is_back(
+    browser: Browser, disk_served: Served, accounting_daemon: StandIn, day: Record
+) -> None:
+    name = WIDER_THAN_RECKONED
+    change = {
+        "key": day["key"],
+        "classes": with_class(day, "rest of home", {"name": name}),
+        "budgets": with_budget(day, "rest of home", {"class": name}),
+    }
+    accounting_daemon.tell("disk-account", changed=[change])
+    root, _ = disk_served
+    opened = Opened(browser, f"{root}disk/", ROOMY, "dark")
+    try:
+        opened.first(drawn)
+        page = opened.page
+        page.evaluate("() => document.fonts.ready")
+        hold = opened_to(page, HOLD)
+        shown = hold.locator(NAMED, has_text=name)
+        expect(shown, "the roomy hull didn't name the crate, proving nothing").to_have_count(1)
+        # Narrowed a little, the reckoning still names the crate and the face is cut, so
+        # the page takes the name off; the same drawing in the room it had puts it back.
+        for size, named, why in [
+            (TIGHT, 0, "the tight hull showed a name the face cuts"),
+            (ROOMY, 1, "a name taken off wasn't put back once the room was"),
+            (TIGHT, 0, "the name wasn't taken off again"),
+        ]:
+            page.set_viewport_size({"width": size[0], "height": size[1]})
+            expect(shown, why).to_have_count(named, timeout=PACE_MS)
+            wrong = page.evaluate(LAID)
+            assert wrong == [], f"at {size}: {wrong}"
+        # It is the drawn face that cut it and no change of the drawing: the reckoning named
+        # the crate in the tight hull too, or this case proved only that a new drawing names.
+        expect(
+            hold.locator(".hull b.cut", has_text=name),
+            "the reckoning didn't name the crate in the tight hull",
+        ).to_have_count(1)
+        # A name cut is a name not painted: the class alone would say so of one drawn clipped.
+        expect(
+            hold.locator(".hull b.cut", has_text=name), "the hull painted a name it cut"
+        ).to_be_hidden()
+    finally:
+        opened.close()
+
+
+def test_a_reading_keeps_focus_on_the_way_out_whatever_its_key_holds(
+    disk_opened: Opened, accounting_daemon: StandIn, day: Record
+) -> None:
+    page = disk_opened.page
+    hold = opened_to(page, HOLD)
+    way = hold.locator(".ways a")
+    way.focus()
+    # A reading draws the outline again, the way out with it: focus stays on it.
+    accounting_daemon.tell("disk-account", changed=[since(day, 14 * GIB)])
+    the_hold_says(page, "70.7% full · 6.4 GiB past your line", "the disk's new use wasn't heard")
+    expect(way, "a reading dropped focus from the way out").to_be_focused()
+    # The way is found again by its key. A key that held a quote, as a record's word could
+    # were one ever a way out's, must find nothing rather than stop every drawing after it.
+    way.evaluate("""(way) => way.setAttribute("data-way", 'm"] , [')""")
+    accounting_daemon.tell("disk-account", changed=[since(day, GIB)])
+    the_hold_says(
+        page, "70.8% full · 7.4 GiB past your line", "a way out's key stopped the next drawing"
+    )
 
 
 def test_a_daemon_that_stops_is_said_broken_with_the_account_kept_then_live(
@@ -1489,6 +1827,68 @@ def test_a_daemon_whose_socket_refuses_is_said_as_not_answering_and_why_without_
             heard_once_told(page, refusing, day)
 
 
+def test_a_page_whose_only_disk_came_unread_says_so_and_never_that_none_is_told_yet(
+    disk_opened: Opened, accounting_daemon: StandIn, day: Record
+) -> None:
+    page = disk_opened.page
+    the_hold_says(page, SAID, "the page missaid the day's disk")
+    # The stand-in mends the day it holds as it is told, so the day whole is kept apart.
+    whole = copy.deepcopy(day)
+    # The one disk told with no size, as a daemon half started tells one, with none asked for.
+    accounting_daemon.tell("disk-account", changed=[{"key": day["key"], "size_bytes": None}])
+    the_page_says(
+        page, "Couldn't read the disk's account.", "a page with only an unread disk didn't say so"
+    )
+    expect(page.locator("#lede"), "the page said more or other of its unread disk").to_have_text(
+        "Couldn't read the disk's account. Its daemon tells one, in a record this page "
+        "couldn't read."
+    )
+    expect(
+        page.locator("#waiting"), "the page promised a first account of a daemon that told one"
+    ).to_have_text(
+        "The disk's account shows here once its daemon tells one this page can read. Until "
+        "then, disk-guard account says it in a terminal."
+    )
+    expect(page.locator("#outline"), "an outline was drawn of a disk unread").to_be_hidden()
+    expect(page.locator("#disks"), "a disk unread was a place to go").to_be_hidden()
+    expect(page.locator("#asof"), "the foot didn't say which record went unread").to_contain_text(
+        "Couldn't read: disk-account:/, which names no disk or says no size and room."
+    )
+    the_page_stands(page, "live")
+    disk_opened.holds_every_pixel()
+    disk_opened.passes_the_skills_checks(fed=False)
+    # Told whole, it is drawn, and nothing is left of what stood for it.
+    accounting_daemon.tell("disk-account", changed=[whole])
+    drawn(page)
+    expect(page.locator("#lede"), "what stood for no disk stayed over one").to_be_hidden()
+    # And gone, with nothing unread, the page is as it opens.
+    accounting_daemon.tell("disk-account", gone=[str(day["key"])])
+    as_it_opens(page, "the page whose disk went wasn't as it opens")
+
+
+def test_with_no_disk_drawn_the_outlines_keys_walk_nothing_unseen(
+    disk_opened: Opened, accounting_daemon: StandIn, day: Record
+) -> None:
+    page = disk_opened.page
+    opened_to(page, HOLD)
+    address = page.url
+    accounting_daemon.tell("disk-account", gone=[str(day["key"])])
+    the_page_says(page, "Sounding the hold.", "the gone disk's sentence stayed")
+    expect(page.locator("#outline"), "the gone disk's outline stayed").to_be_hidden()
+    # The outline is hidden as it last stood, the hold open with its way out: no key steps
+    # through it, opens a row of it or follows that way while nobody can see it.
+    for key in ("j", "Enter", "a", "ArrowRight", "G", "m"):
+        page.keyboard.press(key)
+    accounting_daemon.tell("disk-account", changed=[day])
+    the_hold_says(page, SAID, "a key pressed with no disk drawn took the page elsewhere")
+    expect(page, "m followed a way out nobody could see").to_have_url(address)
+    expect(
+        the_row(page, HOLD).locator("> [role=group]"), "the row the reader opened was shut unseen"
+    ).to_be_visible()
+    expect(page.locator(f"{ROW} [role=group]"), "a row was opened unseen").to_have_count(1)
+    the_cursor_is_on(page, HOLD, "the cursor was moved unseen")
+
+
 def test_a_disk_that_goes_leaves_none_drawn_as_if_it_stood(
     disk_opened: Opened, accounting_daemon: StandIn, day: Record
 ) -> None:
@@ -1584,9 +1984,10 @@ def test_a_path_or_a_folders_name_an_older_daemon_tells_is_drawn_nowhere(
             "against it. disk-guard account in a terminal says why."
         )
         # Both changes are drawn, each by what it says in words, so each row opened in turn,
-        # every fold unfolded, holds whatever the page made of them.
-        unfolded(page)
-        the_row(page, MORE).locator("> .line").click()
+        # every fold unfolded, holds whatever the page made of them. No class is held to a
+        # line now, so the one fold is of those held to none.
+        unfolded(page, UNHELD)
+        the_row(page, UNHELD_MORE).locator("> .line").click()
         named: list[str] = page.locator(ROW).evaluate_all("rows => rows.map(row => row.dataset.id)")
         drawn_now = ""
         for each in named:
@@ -1861,11 +2262,22 @@ def test_a_second_disk_is_a_place_to_go(
     places = page.locator("#disks a")
     expect(places, "the second disk wasn't shown as a place").to_have_count(2, timeout=PACE_MS)
     the_hold_says(page, SAID, "a second disk took the first's place unasked")
+    # Both disks name most of their rows alike, and another disk's outline is another
+    # outline: what is unfolded and open on the first is neither on the second.
+    unfolded(page)
+    opened_to(page, CACHES)
     page.keyboard.press("2")
     the_hold_says(page, SECOND, "2 didn't show the second disk")
     expect(places.nth(1), "the second disk wasn't marked as the one shown").to_have_attribute(
         "aria-current", "page"
     )
+    expect(
+        page.locator(f"{ROW} [role=group]"), "a row open on one disk was open on the next"
+    ).to_have_count(0)
+    expect(the_row(page, FOLD), "a fold opened on one disk was open on the next").to_have_attribute(
+        "aria-expanded", "false"
+    )
+    the_cursor_is_on(page, HOLD, "the cursor of one disk's outline stood on the next's")
     page.keyboard.press("1")
     the_hold_says(page, SAID, "1 didn't show the first disk again")
 
@@ -1924,7 +2336,8 @@ def test_a_second_disk_told_later_moves_nothing_and_its_row_lies_under_the_head_
         # The second disk is told once the page is drawn, as a disk mounted later is.
         page.evaluate(SHIFT_WATCHED)
         accounting_daemon.tell("disk-account", changed=[mounted(day, "/home")])
-        expect(page.locator("#disks a"), "the second disk wasn't shown as a place").to_have_text(
+        places = page.locator("#disks a")
+        expect(places, "the second disk wasn't shown as a place").to_have_text(
             ["/ 69.2% 1", "/home 48.2% 2"], timeout=PACE_MS
         )
         shifted = page.evaluate(SHIFTED)
@@ -1941,12 +2354,23 @@ def test_a_second_disk_told_later_moves_nothing_and_its_row_lies_under_the_head_
         )
         opened.holds_every_pixel()
         opened.passes_the_skills_checks()
-        # A press on the first row, just under the disks' row, still opens it: the row of
-        # disks takes no press meant for the outline.
+        # The row of disks is a target tall, so its foot reaches into the first row's line,
+        # and the line has what they share. A press on a place just over that line shows
+        # the place's disk, whose outline stands where the first's did.
         line = the_row(page, HOLD).locator("> .line")
         box = line.bounding_box()
         assert box is not None, "the hold's line isn't drawn"
-        page.mouse.click(box["x"] + box["width"] / 2, box["y"] + 3)
+        first, second = middle_of(places.first), middle_of(places.nth(1))
+        foot = both["row"][3] - page.evaluate("() => scrollY")
+        assert box["y"] + 3 < foot, (
+            f"the hold's line starts {box['y']} px down {where} and the disks' row ends at "
+            f"{foot}: a press 3 px into the line is under no place, proving nothing"
+        )
+        page.mouse.click(second[0], box["y"] - 3)
+        the_hold_says(page, SECOND, f"a press on a place's foot {where} didn't show its disk")
+        # And a press just inside the line, under a place's own middle, still opens the
+        # first row: the row of disks takes no press meant for the outline.
+        page.mouse.click(first[0], box["y"] + 3)
         expect(
             the_row(page, HOLD).locator("> [role=group]"), "the press went elsewhere"
         ).to_be_visible()

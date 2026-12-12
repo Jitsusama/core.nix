@@ -35,25 +35,45 @@ terminal says the same account.
   far past as a meter with its line ticked, its folders as bars to one
   scale with the largest's size, who makes it, what it holds, what it
   shares and what it may hold. The daemon tells no folder's name, so a
-  folder is a size and never a name.
-- **Within their lines** is one row for every class inside its line, with
-  the filesystem's own records, what classes share and what none has
-  counted, so the rows sum to what the disk has in use. Opened, they are
-  rows at the same level, a size smaller, the largest first and nine
+  folder is a size and never a name. No more than thirty folders are
+  drawn, the largest, and the rest are said by how many they are and what
+  they hold together.
+- **A class held to no line** is within none, so it is never counted or
+  listed among those within theirs. Up to three such stand after the rows
+  past a line as rows of their own, a size smaller, each its cargo with
+  no box round it, saying no line set. More than three stand behind one
+  row, Held to no line, which opens as the next does. Where no class is
+  within a line, what classes share and what none has counted stand
+  before these if they are held to one. Where what the
+  machine holds the disk to couldn't be read, every class is held to a
+  line the page can't see: each says not judged, never that no line is
+  set, the row they stand behind is Not judged, and a sentence under the
+  outline says so. A class whose name holds a slash is told with no name
+  and no line: it is a row called a class not named, among these, and a
+  sentence under the outline says how many there are.
+- **Within their lines** is one row for every class held to a line and
+  inside it, with the lines beside the classes: the filesystem's own
+  records, what classes share and what none has counted, each saying how
+  it stands, so the rows sum to what the disk has in use. Opened, they
+  are rows at the same level, a size smaller, the largest first and nine
   listed before the rest fold again, each a small crate filled as far as
   its line. Each opens as a class does. The swap files' adds the fullest
-  its swap was each day kept. A class whose name holds a slash is told
-  with no name: it is a row called a class not named, judged against no
-  line, and a sentence under the outline says how many there are.
+  its swap was each day kept. A disk with no class within a line has no
+  such row.
 - **The Nix store,** among them while it is within its line, opens on what
   keeps it: what no root keeps first, then each kind of root with what it
   alone keeps and how many roots it is, then the store's own figures.
+  Past its line it is a row among those past theirs, and opens first on
+  how far past, as every class does, with what it may hold among its
+  figures.
 - **The drive is the last row:** what it was written a day and how much
   of its rated life it says is used. Opened: what it was written each day
   kept as bars, its rated life as a meter, what memory the machine
   swapped out on the newest day, which is no one drive's, and what it
   was written in all. Each drive is said by the kernel's name for it
-  where there is more than one.
+  where there is more than one. A drive whose one day kept is still being
+  written says that day's writes as that day's, its bar hollow, and no
+  figure for a day.
 - **Which disk, where it could be mistaken:** the disks the guard
   accounts for, each by its mount, how full it is and the digit that
   shows it, as words on one line between the head and the outline, which
@@ -69,7 +89,10 @@ terminal says the same account.
   page keeps showing how things stood then. On a machine that runs no
   disk-account daemon the page says so where the outline would stand and
   draws no disk, and where a daemon it never heard isn't answering it
-  says why.
+  says why. Where the daemon tells of a disk only in a record the page
+  can't read, it says it couldn't read the disk's account, and the foot
+  names the record. With no disk drawn, the keys that walk the outline
+  do nothing.
 
 ## Keys
 

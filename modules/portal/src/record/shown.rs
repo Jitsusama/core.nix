@@ -75,10 +75,12 @@
 
 use std::io::{self, Write};
 
+use alacritty_terminal::vte::ansi::{Color as Held, Rgb};
 use crossterm::cursor::{MoveTo, MoveToPreviousLine};
 use crossterm::queue;
 use crossterm::style::{
-    Attribute, Color, Print, ResetColor, SetAttribute, SetBackgroundColor, SetForegroundColor,
+    Attribute, Color, Colored, Print, ResetColor, SetAttribute, SetBackgroundColor,
+    SetForegroundColor,
 };
 use crossterm::terminal::{BeginSynchronizedUpdate, Clear, ClearType, EndSynchronizedUpdate};
 use terminal_kit::layout::{cut, one_line};
@@ -159,6 +161,43 @@ impl Inks {
             code: theme.ink("success"),
             called: tinted(theme.ink("success"), theme.ink("background"), 10),
             refused: tinted(theme.ink("alert"), theme.ink("background"), 12),
+        }
+    }
+
+    /// The ground a line of `kind` is drawn on, where its kind has
+    /// one: the one place that says which.
+    fn ground(&self, kind: Kind) -> Option<Color> {
+        match kind {
+            Kind::Person => Some(self.sunken),
+            Kind::Heard => Some(self.heard),
+            Kind::Tool => Some(self.called),
+            Kind::Failed => Some(self.refused),
+            Kind::Model | Kind::When | Kind::Compacted | Kind::Missing => None,
+        }
+    }
+
+    /// The ground under what he typed, as a terminal's screen holds
+    /// it once a page is written there: what a window showing the
+    /// page tells the things he typed by, to list them and to go
+    /// from one to the next (src/outline/heads.rs). None where the
+    /// theme gives his words no ground, or the ground of another
+    /// kind of line, as with the sixteen: nothing tells them then.
+    ///
+    /// A screen holds a ground as its escape sequence named it, so
+    /// the colour is read as crossterm writes it, which is by a
+    /// number for each of the sixteen it has names for.
+    pub fn his(&self) -> Option<Held> {
+        let his = self.ground(Kind::Person)?;
+        let others = [Kind::Heard, Kind::Tool, Kind::Failed];
+        if others.iter().any(|kind| self.ground(*kind) == Some(his)) {
+            return None;
+        }
+        let written = Colored::BackgroundColor(his).to_string();
+        let figures: Vec<u8> = written.split(';').flat_map(str::parse).collect();
+        match figures[..] {
+            [48, 5, index] => Some(Held::Indexed(index)),
+            [48, 2, r, g, b] => Some(Held::Spec(Rgb { r, g, b })),
+            _ => None,
         }
     }
 
@@ -540,13 +579,7 @@ pub(super) fn row(
     inks: &Inks,
     out: &mut impl Write,
 ) -> io::Result<()> {
-    let ground = match kind {
-        Kind::Person => Some(inks.sunken),
-        Kind::Heard => Some(inks.heard),
-        Kind::Tool => Some(inks.called),
-        Kind::Failed => Some(inks.refused),
-        Kind::Model | Kind::When | Kind::Compacted | Kind::Missing => None,
-    };
+    let ground = inks.ground(kind);
     let grounded = ground.is_some();
     let ink = match kind {
         Kind::Person | Kind::Model => Color::Reset,
@@ -891,6 +924,72 @@ mod tests {
             format!("{PAD}\u{1b}[48;5;8m Thanks \u{1b}[K{END}{PAD}"),
         ];
         assert_eq!(read, rows.concat(), "a row between a note and when");
+    }
+
+    #[test]
+    fn what_he_typed_heads_the_parts_a_window_lists_of_the_page() {
+        let sent = json!({"type": "message", "id": "e2", "message": {"role": "user",
+            "content": "Run the gate", "timestamp": 1_733_234_401_000_i64}});
+        let made = json!({"type": "toolCall", "name": "bash", "arguments": {"command": "make"}});
+        let call = json!({"type": "message", "id": "e4",
+            "message": {"role": "assistant", "content": [made]}});
+        let entries = [
+            typed("e1", "[Automated message, no human input: one]"),
+            sent,
+            replied("e3", "I ran it."),
+            call,
+            typed("e5", "[Automated message, no human input: two]"),
+            typed("e6", "Thanks"),
+            replied("e7", "Welcome."),
+            // Neither of these was kept with its moment, so no row of
+            // when is over its box: what the model wrote and a note of
+            // the page's own are, each on the plain ground as that
+            // row would be.
+            typed("e8", "Again"),
+            json!({"type": "compaction", "id": "e9", "tokensBefore": 1200}),
+            typed("e10", "Once more"),
+        ];
+        let talk = page(&entries);
+        let when = talk.lines()[1].text.clone();
+        // The page is drawn by the record's own code and parted by
+        // the window's: the ground his words are on is said in one
+        // place, and the day it moves this is what fails, not an
+        // outline of nothing in his hands.
+        let headed = |inks: &Inks| {
+            let mut shown = Shown::default();
+            shown.to(Some(20));
+            let screen = crate::written::screen(&written(&mut shown, &talk, inks));
+            let his = inks.his().expect("his words have a ground of their own");
+            let parts = crate::outline::heads::of(&screen, his);
+            let said: Vec<String> = parts.into_iter().map(|part| part.says).collect();
+            said
+        };
+        let dated = format!("{when}  Run the gate");
+        // A row of nothing stands between a box and what is over it,
+        // so the window takes none of that for the box's own row.
+        let parted = [
+            "[Automated…",
+            dated.as_str(),
+            "Thanks",
+            "Again",
+            "Once more",
+        ];
+        assert_eq!(headed(&INKS), parted, "by a ground the terminal numbers");
+        let mixed = |r, g, b| Color::Rgb { r, g, b };
+        let roles = [
+            ("sunken", mixed(0x0c, 0x16, 0x12)),
+            ("muted", mixed(0xb7, 0xb6, 0x9d)),
+            ("background", mixed(0x11, 0x1c, 0x18)),
+            ("success", mixed(0x54, 0x9e, 0x6a)),
+            ("alert", mixed(0xff, 0x6f, 0x5f)),
+        ];
+        let his = Inks::of(&Theme::of(&roles, &[]));
+        assert_eq!(headed(&his), parted, "by a ground the theme mixes");
+        // Where another kind of line is on his ground, or his words
+        // have none, nothing tells them and the window is told so.
+        let sixteen = Inks::of(&Theme::of(&[("sunken", Color::DarkGrey)], &[]));
+        assert_eq!(sixteen.his(), None, "what was heard is on his ground");
+        assert_eq!(Inks::of(&Theme::of(&[], &[])).his(), None, "no ground");
     }
 
     #[test]

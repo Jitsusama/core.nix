@@ -133,6 +133,14 @@ function capital(said: string): string {
   return `${said.charAt(0).toUpperCase()}${said.slice(1)}`;
 }
 
+/** How a sentence ends by itself: on a mark of its own. */
+const ENDED = /[.?!\u2026]$/u;
+
+/** `said` ended as a sentence is: with a full stop, unless it ends on a mark of its own. */
+function ended(said: string): string {
+  return ENDED.test(said) ? said : `${said}.`;
+}
+
 /**
  * A thing's looks, or none when its record carries no list of them, or one
  * with a look missing its words: its side then says them all, as from a
@@ -372,4 +380,15 @@ function allTold(
 }
 
 export type { Health, Part, System, Thing, ThingLook };
-export { allTold, capital, isHere, keyOf, mapName, numbered, systemOf, thingsHeld, thingsOf };
+export {
+  allTold,
+  capital,
+  ended,
+  isHere,
+  keyOf,
+  mapName,
+  numbered,
+  systemOf,
+  thingsHeld,
+  thingsOf,
+};

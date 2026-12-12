@@ -577,6 +577,10 @@ fn check_copies(
         .filter(|header| crate::logs::copies::carried(header, brought, held))
     {
         let session = header.get("id").and_then(serde_json::Value::as_str);
+        // Its parent has landed, so it waits no more (`aged`).
+        if let Some(session) = session {
+            crate::aged::parent_landed(history, session)?;
+        }
         let until = header
             .get("timestamp")
             .and_then(serde_json::Value::as_str)
@@ -592,10 +596,18 @@ fn check_copies(
         history.forget_file(&name)?;
         return Ok(true);
     }
-    if !header
+    if header
         .as_ref()
         .is_some_and(|header| crate::logs::copies::awaits_parent(header, brought, held))
     {
+        // Still waiting: none of its turns is let go (`aged`). Every
+        // scan looks again at each log that waits before it ends, so
+        // this is said before the pass that read the copy lets any go,
+        // and again once a forgotten log's reading ends what it owed.
+        if let Some(session) = carry.session.as_deref() {
+            crate::aged::awaits(history, session)?;
+        }
+    } else {
         carry.copies_known = true;
         let carried = serde_json::to_string(&*carry).map_err(|error| error.to_string())?;
         history.set_file(&name, identity, offset, &carried, carry.session.as_deref())?;
@@ -604,7 +616,8 @@ fn check_copies(
 }
 
 /// The session a header names as its parent, when the history counts its
-/// turns from before the fork. A header alone, brought from anywhere,
+/// turns from before the fork: it holds one, or let its turns go and
+/// their hours keep what they cost. A header alone, brought from anywhere,
 /// names a session without saying anything was spent, so it can't take
 /// what a fork was counted for.
 fn held_parent(history: &History, header: Option<&serde_json::Value>) -> Option<String> {
@@ -613,7 +626,8 @@ fn held_parent(history: &History, header: Option<&serde_json::Value>) -> Option<
         .get("timestamp")
         .and_then(serde_json::Value::as_str)
         .and_then(crate::time::parse)?;
-    crate::logs::copies::parent_id(header).filter(|id| history.holds_turns(id, until))
+    crate::logs::copies::parent_id(header)
+        .filter(|id| history.holds_turns(id, until) || crate::aged::went(history, id))
 }
 
 fn scan_slice(
@@ -1027,6 +1041,110 @@ mod tests {
         );
     }
 
+    /// Teal's brought logs: a session of 6 January 2027 with one turn,
+    /// which the days are counted back from, beside whatever is there.
+    fn teal_with_a_new_session(dir: &Path) -> Vec<Found> {
+        let project = dir.join("teal/project");
+        std::fs::create_dir_all(&project).unwrap();
+        let new = [
+            HEADER.replace("s1", "s3"),
+            TURN.replace("2026-10-14", "2027-01-06"),
+        ];
+        std::fs::write(project.join("2027_s3.jsonl"), new.join("\n") + "\n").unwrap();
+        let teal = "teal".to_owned();
+        machine_logs(&dir.join("teal"), &[], Some(&teal)).collect()
+    }
+
+    fn hours(history: &History) -> f64 {
+        history
+            .db
+            .query_row("SELECT SUM(cost) FROM turn_hours", [], |row| row.get(0))
+            .unwrap()
+    }
+
+    // A copy met after its parent's turns went, the parent's log cleared
+    // away since: the hours hold what the parent's turns cost, so the
+    // copy counts its own turns alone, as beside a parent still held.
+    #[test]
+    fn a_copy_met_after_its_parent_s_turns_went_counts_its_own_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let parent = dir.path().join("teal/project/2026_s1.jsonl");
+        std::fs::create_dir_all(parent.parent().unwrap()).unwrap();
+        std::fs::write(&parent, format!("{HEADER}\n{TURN}\n")).unwrap();
+        let history = History::memory();
+        let logs = || teal_with_a_new_session(dir.path());
+        scan(&history, &logs(), Reading::default()).unwrap();
+        let now = crate::time::parse("2027-01-06T12:00:00Z").unwrap();
+        assert_eq!(
+            crate::aged::let_go(&history, now),
+            Ok(1),
+            "the parent's old turn didn't go"
+        );
+        std::fs::remove_file(&parent).unwrap();
+        write_fork(&dir.path().join("teal/project"), ELSEWHERE, &[]);
+        scan(&history, &logs(), Reading::default()).unwrap();
+        let hours = hours(&history);
+        assert!(
+            turns(&history) == 2 && (hours - 1.5).abs() < 1e-9,
+            "{} turns are held and the hours hold {hours}, not 2 turns and the 1.5 that \
+             three turns of a half cost: a copy met after its parent's turns went \
+             counted the parent's turn again",
+            turns(&history)
+        );
+    }
+
+    // A copy read whole, its parent not here yet, is counted for the
+    // parent's turns too, which come out of the hours once the parent
+    // lands. Let go meanwhile they would stay there, and the parent's
+    // own be counted beside them: so none of its turns goes until then.
+    #[test]
+    fn a_copy_read_before_its_parent_keeps_its_turns_until_the_parent_lands() {
+        let dir = tempfile::tempdir().unwrap();
+        write_fork(&dir.path().join("teal/project"), ELSEWHERE, &[]);
+        let history = History::memory();
+        let logs = || teal_with_a_new_session(dir.path());
+        scan(&history, &logs(), Reading::default()).unwrap();
+        let now = crate::time::parse("2027-01-06T12:00:00Z").unwrap();
+        assert_eq!(
+            crate::aged::let_go(&history, now),
+            Ok(0),
+            "a copy read whole, waiting on its parent, had its old turns let go"
+        );
+        // As a history an earlier spend-watch read the copy into: nothing
+        // says that it waits, until the next pass looks at it again.
+        history
+            .db
+            .execute("DELETE FROM meta WHERE key LIKE 'turns_owed%'", [])
+            .unwrap();
+        scan(&history, &logs(), Reading::default()).unwrap();
+        assert_eq!(
+            crate::aged::let_go(&history, now),
+            Ok(0),
+            "a copy an earlier pass read, waiting on its parent, had its old turns let go"
+        );
+        let parent = dir.path().join("teal/project/2026_s1.jsonl");
+        std::fs::write(parent, format!("{HEADER}\n{TURN}\n")).unwrap();
+        scan(&history, &logs(), Reading::default()).unwrap();
+        scan(&history, &logs(), Reading::default()).unwrap();
+        let held = hours(&history);
+        assert!(
+            turns(&history) == 3 && (held - 1.5).abs() < 1e-9,
+            "{} turns are held and the hours hold {held}, not 3 turns and the 1.5 that \
+             three turns of a half cost, once the copy's parent landed",
+            turns(&history)
+        );
+        assert_eq!(
+            crate::aged::let_go(&history, now),
+            Ok(2),
+            "the parent's old turn and the copy's own stayed once the parent had landed"
+        );
+        let kept = hours(&history);
+        assert!(
+            (kept - 1.5).abs() < 1e-9,
+            "the hours hold {kept}, not 1.5, once the old turns went"
+        );
+    }
+
     // The parent beside one copy is the parent of the other's too, since
     // what was copied is decided for the session.
     #[test]
@@ -1393,6 +1511,59 @@ mod tests {
             "{} turns are held and the hours hold {hours}, not 5 turns and the 3 that six \
              turns of a half cost: a forgotten log's turns were refused under a floor that \
              rose as it was read",
+            turns(&history)
+        );
+    }
+
+    // A log met after old turns went, its own turns older than the days
+    // kept: no turn of its session ever went, so they are counted, go at
+    // the next letting-go, and the log read again from its start adds
+    // only the turn it holds since.
+    #[test]
+    fn a_log_met_late_with_old_turns_is_counted_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let found = |name: &str| Found {
+            path: dir.path().join(name),
+            ..Found::default()
+        };
+        let history = History::memory();
+        let other = [
+            HEADER.replace("s1", "s2"),
+            TURN.replace("2026-10-14", "2026-10-01"),
+            TURN.replace("2026-10-14", "2027-01-06"),
+        ];
+        std::fs::write(found("2026_s2.jsonl").path, other.join("\n") + "\n").unwrap();
+        scan_slice(&history, &found("2026_s2.jsonl"), Reading::default(), SLICE).unwrap();
+        let now = crate::time::parse("2027-01-06T12:00:00Z").unwrap();
+        assert_eq!(
+            crate::aged::let_go(&history, now),
+            Ok(1),
+            "the first session's old turn didn't go"
+        );
+        s1_log_anew(&found("2026_s1.jsonl").path, 3);
+        scan_slice(&history, &found("2026_s1.jsonl"), Reading::default(), SLICE).unwrap();
+        assert_eq!(
+            turns(&history),
+            4,
+            "a log met late had its three turns from twelve weeks back refused, though \
+             no turn of its session ever went"
+        );
+        assert_eq!(
+            crate::aged::let_go(&history, now),
+            Ok(3),
+            "the late log's old turns stayed"
+        );
+        s1_log_anew(&found("2026_s1.jsonl").path, 4);
+        scan_slice(&history, &found("2026_s1.jsonl"), Reading::default(), SLICE).unwrap();
+        let hours: f64 = history
+            .db
+            .query_row("SELECT SUM(cost) FROM turn_hours", [], |row| row.get(0))
+            .unwrap();
+        assert!(
+            turns(&history) == 2 && (hours - 3.0).abs() < 1e-9,
+            "{} turns are held and the hours hold {hours}, not 2 turns and the 3 that six \
+             turns of a half cost: a late log's turns let go were counted again as it \
+             was read from its start",
             turns(&history)
         );
     }

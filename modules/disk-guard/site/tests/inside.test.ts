@@ -8,7 +8,15 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { logOf } from "../drive.ts";
-import { classInside, driveInside, holdInside, keeperSaid, storeInside } from "../inside.ts";
+import {
+  BARS_MOST,
+  classInside,
+  driveInside,
+  holdInside,
+  keeperSaid,
+  SHORTER,
+  storeInside,
+} from "../inside.ts";
 import type { Account } from "../model.ts";
 import { at, GIB, read, since, theDay, told } from "./day.ts";
 import { NOW, row, withDrive, words } from "./drawn.ts";
@@ -209,6 +217,48 @@ it("a class's folders are bars to one scale and a size, never a name", () => {
     !lines(opened(account, "rest of home")).has("Largest folder"),
     "a class of none has no such row",
   );
+  // A second folder past the line each is held to, as the guard tells one: a budget on it.
+  const budgets = theDay()["budgets"] as { on: string; class: string | null }[];
+  const one = budgets.find((held) => held.on === "item" && held.class === "the yard's trees");
+  const two = day({ budgets: [...budgets, { ...one, bytes: 1.2 * GIB }] });
+  const [both] = lines(classInside(row(two, "the yard's trees"), two, NOW)).get(
+    "Largest folder",
+  ) ?? [""];
+  assert.equal([...both.matchAll(/<rect class="gold"/gu)].length, 2, "each past it is gold");
+  assert.ok(both.endsWith('<span class="quiet">of 11, two past their line</span>'));
+});
+
+it("a class of many folders draws its largest as bars, and says the rest by count and size", () => {
+  const folders = Array.from({ length: 300 }, (_, nth) => ({ own_bytes: (300 - nth) * 2 ** 20 }));
+  const classes = (theDay()["classes"] as { name: string }[]).map((each) =>
+    each.name === "checkouts" ? { ...each, items: folders } : each,
+  );
+  const account = day({ classes });
+  const [says, figure] = lines(classInside(row(account, "checkouts"), account, NOW)).get(
+    "Largest folder",
+  ) ?? ["", ""];
+  assert.equal(figure, "300.0 MiB", "the largest folder's size is still the row's figure");
+  assert.equal(BARS_MOST, 30, "a strip is no wider than the drive's thirty days");
+  assert.equal(
+    [...says.matchAll(/<rect class="plain"/gu)].length,
+    BARS_MOST,
+    "the largest are drawn, and no more however many the record tells",
+  );
+  // The 270 not drawn hold 270 + 269 + ... + 1 MiB, which is 36,585 MiB.
+  assert.ok(
+    says.endsWith(
+      '<span class="quiet">the 30 largest of 300, and 270 more holding 35.7 GiB</span>',
+    ),
+    `the rest are said by how many and how much, not ${says.slice(-120)}`,
+  );
+  const few = Array.from({ length: 30 }, () => ({ own_bytes: 2 ** 20 }));
+  const fits = day({
+    classes: classes.map((each) => (each.name === "checkouts" ? { ...each, items: few } : each)),
+  });
+  assert.ok(
+    classInside(row(fits, "checkouts"), fits, NOW).includes('<span class="quiet">of 30</span>'),
+    "a class of no more than a strip holds is said as before",
+  );
 });
 
 it("the Nix store opens on what keeps it: what no root keeps first, then each kind of root", () => {
@@ -255,6 +305,35 @@ it("the Nix store opens on what keeps it: what no root keeps first, then each ki
   ]);
 });
 
+it("the Nix store past its line opens on how far past, as any class does, then on what keeps it", () => {
+  const budgets = (
+    theDay()["budgets"] as { on: string; class: string | null; budget_bytes: number }[]
+  ).map((held) =>
+    held.on === "class" && held.class === "Nix store" ? { ...held, budget_bytes: 60 * GIB } : held,
+  );
+  const account = day({ budgets });
+  const drawn = classInside(row(account, "Nix store"), account, NOW);
+  const said = lines(drawn);
+  assert.deepEqual(
+    [...said.keys()].slice(0, 3),
+    ["Past its line", "No root keeps", "Systems to boot into"],
+    "its line first, then what keeps the store",
+  );
+  assert.match(said.get("Past its line")?.[0] ?? "", A_LOAD_PAST, "the meter, its line ticked");
+  assert.equal(said.get("Past its line")?.[1], "by 7.7 GiB");
+  assert.ok(drawn.startsWith('<p class="kid worth">'), "it is the one worth a look, in gold");
+  assert.equal([...drawn.matchAll(/class="kid worth"/gu)].length, 1, "and nothing else is");
+  assert.deepEqual(
+    pairs(drawn).slice(0, 2),
+    [
+      ["may hold", "60.0 GiB"],
+      ["unpacked", "121.3 GiB"],
+    ],
+    "what it may hold is said before the store's own figures",
+  );
+  assert.equal([...drawn.matchAll(/<dl class="facts">/gu)].length, 1, "in the one list of them");
+});
+
 it("a kind of root is said by fewer words where the page has them, else as its machine says", () => {
   assert.equal(
     keeperSaid("systems to boot back into", "system generations"),
@@ -263,6 +342,25 @@ it("a kind of root is said by fewer words where the page has them, else as its m
   assert.equal(keeperSaid("homes to go back to", "home generations"), "Homes to go back to");
   assert.equal(keeperSaid("", "running programs"), "Running programs");
   assert.equal(keeperSaid("", ""), "Roots their machine says nothing of");
+  // A word every object answers to names no kind the page has fewer words for.
+  assert.deepEqual(
+    ["constructor", "toString", "__proto__", "hasOwnProperty"].map((whatFor) =>
+      keeperSaid(whatFor, "a kind"),
+    ),
+    ["Constructor", "ToString", "__proto__", "HasOwnProperty"],
+  );
+});
+
+it("each kind the page has fewer words for is one the day's machine declares, by that sentence", () => {
+  // The day says each kind for what the machine's module declares it for, which a check
+  // holds (disk-day-says-what-the-machine-declares), so a sentence reworded there fails
+  // that check, and one the page still names by its old words fails here.
+  const kinds = (theDay()["store"] as { kinds: { for?: string }[] }).kinds;
+  const declared = new Set(kinds.map((kind) => kind.for));
+  assert.ok(SHORTER.size > 0, "the page has fewer words for some kinds");
+  for (const whatFor of SHORTER.keys()) {
+    assert.ok(declared.has(whatFor), `no kind of the day's is for "${whatFor}"`);
+  }
 });
 
 it("a store no root of which is unkept says nought of it, and one never read says so", () => {
@@ -345,6 +443,39 @@ it("the drive opens on what it was written each day as bars, its rated life, and
     ["the most in a day", "2.2 TiB, on 8 Dec"],
     ["as the drive said", "10 Dec"],
   ]);
+});
+
+it("a drive whose one day is still being written draws it hollow and says no mean", () => {
+  const today = (theDay()["written"] as object[]).slice(-1);
+  const log = logOf(day({ written: today }).days, NOW);
+  assert.ok(log, "the first day the guard runs is a day of the log");
+  const drawn = driveInside(log);
+  const said = lines(drawn);
+  assert.deepEqual([...said.keys()], ["Written", "Rated life used", "Swapped out"]);
+  const [bar, figure] = said.get("Written") ?? ["", ""];
+  assert.equal(figure, "661.2 GiB", "what it has been written that day");
+  assert.deepEqual(
+    [
+      [...bar.matchAll(/<rect class="hollow"/gu)].length,
+      [...bar.matchAll(/<rect class="plain"/gu)].length,
+    ],
+    [1, 0],
+    "the day is still open, so its bar is hollow",
+  );
+  assert.ok(bar.endsWith('<span class="quiet">on 10 Dec, the one day kept</span>'));
+  assert.deepEqual(
+    pairs(drawn).map(([label]) => label),
+    ["written in all", "as the drive said"],
+    "and no day is said as the most it was written in one",
+  );
+  const card = logOf(day({ written: withDrive("sda", 3 * GIB, ["2026-12-10"]) }).days, NOW);
+  assert.ok(card, "a drive first seen today is a drive of the log");
+  assert.ok(
+    driveInside(card).includes(
+      '<span class="quiet">written on 10 Dec, the one day kept that held it</span>',
+    ),
+    "beside a drive kept longer, it is said by its name and its one day",
+  );
 });
 
 it("two drives are each said by name, and what was swapped still once", () => {

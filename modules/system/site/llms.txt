@@ -7,8 +7,9 @@
 > own owner's answer.
 
 - [The page](index.html): a row for each machine at hand, drawn as a
-  screen with its processor, memory and disk; the cloud's machines as
-  three rows, each a heap of squares; those stopped on purpose in one
+  screen with its processor, memory and disk, eight at most and the
+  rest folded into one row; the cloud's machines as three rows, each a
+  heap of squares; those stopped on purpose in one
   line; and the parts across them. Each row opens in place: a machine
   to its readings, its cells, where it meets the network, its code and
   its ways into the launcher and the other pages; a part of the cloud

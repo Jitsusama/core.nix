@@ -64,6 +64,7 @@ import "Sprouting.js" as Sprouting
 import "StartSaid.js" as StartSaid
 import "StartsStopped.js" as StartsStopped
 import "TalkAnswers.js" as TalkAnswers
+import "TalkReceipts.js" as TalkReceipts
 import "TalkTo.js" as TalkTo
 import "Wheres.js" as Wheres
 import "Wanted.js" as Wanted
@@ -1743,9 +1744,13 @@ Provider {
                 answeredTo = Object.assign({}, answeredTo,
                     { [to]: TalkAnswers.letGo(answeredTo[to], standsFor, answers?.says) });
             });
-        return (asked === null ? [] : [asked]).concat(TalkAnswers
-            .standing(answeredTo[to] ?? [], want, Date.now(), answers?.says)
-            .map(one => TalkAnswers.shown(one, working, words, dayOf)));
+        // His answers stand right under the question they answer; after them, in one short
+        // exchange, what else it asks, each answered on its own row.
+        const also = TalkAnswers.alsoAsked(now, session.title, words);
+        return (asked === null ? [] : [asked]).concat(
+            TalkAnswers.standing(answeredTo[to] ?? [], want, Date.now(), answers?.says)
+                .map(one => TalkAnswers.shown(one, working, words, dayOf)),
+            also === null ? [] : [also]);
     }
 
     // Joel's `text` to `session`, which asks `answers`, answering it: shown sent at once, then
@@ -3749,14 +3754,12 @@ Provider {
         // Its line there says why in words of its own, short and true whatever the session
         // asks later, where the foot's whole sentence said twice that it wasn't sent.
         const held = ForYouAsks.heldTo(wantOf(to), chose.answers, TalkAnswers.asksOf);
-        const says = held.says;
         const asked = Object.assign({ list: answeredTo[to], nowMs: Date.now() }, held);
         const fromJoel = Sprouting.fromJoel(launcher);
         const refusals = Words.of("verb:agent:talk").said ?? {};
         const refused = TalkAnswers.answerRefused(fromJoel, asked, refusals,
             sessionAt(address)?.title ?? to);
-        const one = Object.assign(TalkAnswers.said(chose.label, Date.now(), chose.answers.want,
-            chose.typed), { says: says });
+        const one = TalkAnswers.saidTo(chose, held, Date.now());
         if (refused !== null) {
             const unsent = TalkAnswers.refusedKept(one, fromJoel, asked,
                 refusals.answerMovedWhy ?? refused);
@@ -3808,17 +3811,17 @@ Provider {
     // by then; the session's own why is evidence there alone, cut short, since it's a
     // session's words and the Talk shows none of them. And the words of one the node
     // said it hadn't put, given back to his field then, go from it once its session says
-    // it took them (TalkAnswers.js's turned).
+    // it took them (TalkReceipts.js's turned).
     function receiptsHeard(address) {
         const to = String(address).toUpperCase();
         const receipts = (rowsKind?.held ?? {})[`talks:agents:${to}`]?.receipts ?? [];
         const why = (Words.of("verb:agent:talk").said ?? {}).answerUntakenWhy ?? "";
         const before = answeredTo[to];
-        const now = TalkAnswers.receipted(before, receipts, why);
+        const now = TalkReceipts.receipted(before, receipts, why);
         if (now === before)
             return;
         answeredTo = Object.assign({}, answeredTo, { [to]: now });
-        for (const one of TalkAnswers.turned(before, now, receipts, to)) {
+        for (const one of TalkReceipts.turned(before, now, receipts, to)) {
             console.info(one.line);
             if (one.back !== "")
                 launcher?.drafts?.settle({ [to]: [{ words: one.back, stage: "answered" }] });

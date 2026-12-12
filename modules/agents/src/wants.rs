@@ -37,6 +37,8 @@ use crate::joels::{self, JoelCan};
 use crate::receipts;
 use crate::session::{Lives, Session};
 
+mod summed;
+
 /// The kind of a session's want record.
 pub const KIND: &str = "want";
 
@@ -492,7 +494,9 @@ pub fn records(
 /// What one want asks, as its session's record and each thing beside it
 /// (`also`) say it: its own kind and words, as the bell's notice says
 /// them, since the presence may let them go before this does; since
-/// when; the answers it offers; whether it rings; and who it is.
+/// when; the answers it offers; whether it rings; who it is; and a
+/// sum of all it says (`summed::summed`), by which the shell tells an
+/// ask raised anew that is the one he put off from one that isn't.
 fn asks(address: &str, wants: &Value, (put_off, now_ms): (&PutOff, u128)) -> Value {
     let Weighed {
         line: said,
@@ -512,6 +516,7 @@ fn asks(address: &str, wants: &Value, (put_off, now_ms): (&PutOff, u128)) -> Val
         "rings": rings(wants) && !held_off,
         "putOff": held_off,
         "known": known,
+        "sum": summed::summed(wants),
     })
 }
 
@@ -1327,11 +1332,12 @@ mod tests {
                             "recommended": false},
                         {"value": "Roll It Back", "label": "Roll It Back", "description": "",
                             "recommended": false}]},
-                "rings": true, "putOff": false,
+                "rings": true, "putOff": false, "sum": summed::summed(&look),
                 "known": "SKIFF approval@2026-12-12T01:26:11.000Z raised:7"},
                 {"wants": "blocked", "said": "no road on", "whole": "", "withheld": false,
                 "since": "2026-12-12T01:30:00.000Z", "answers": null, "rings": false,
-                "putOff": false, "known": "SKIFF blocked@2026-12-12T01:30:00.000Z"}]),
+                "putOff": false, "sum": summed::summed(&stuck),
+                "known": "SKIFF blocked@2026-12-12T01:30:00.000Z"}]),
             "what else it asks him isn't served beside its first, each as its first is, \
              in the order its presence lists them, and nothing that isn't his to answer"
         );
@@ -2285,8 +2291,10 @@ mod tests {
                 "title": "BUOY Quest", "asked": "BUOY Quest", "wants": "approval", "said": "",
                 "whole": "", "withheld": false, "since": "2026-11-13T04:00:00Z",
                 "parked": true, "answers": null, "rings": true, "putOff": false,
-                "known": "BUOY approval 2026-11-13T04:00:00Z", "also": []}),
-            "one asking nothing in words is named by its session, and offers no answers"
+                "known": "BUOY approval 2026-11-13T04:00:00Z", "also": [],
+                "sum": "126b51aef3f6f809"}),
+            "one asking nothing in words is named by its session, and offers no answers; \
+             its sum is the same at every making, on every machine"
         );
         assert_eq!(
             wants[1]["answers"],

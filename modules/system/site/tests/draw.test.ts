@@ -1,15 +1,17 @@
 // The outline's markup: a row for each machine at hand, the cloud's three rows and the parts
 // across them, each row's children drawn only once it's opened, what each opens to, the ways
-// out on the row open deepest, and every word of a record reaching the page as text.
+// out on the row open deepest, what stands where no machine can be drawn, where a landing's
+// note stands, and nothing said of what wasn't read but that it wasn't. What is worth a look
+// is worth.test.ts's, the fold at hand fold.test.ts's and a record's words text.test.ts's.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { outline } from "../draw.ts";
-import { escaped } from "../opened.ts";
 import { ACROSS, AWAY, IDLE, STOPPED, WORK } from "../outline.ts";
 import {
   all,
   CLOUD,
+  cloudTold,
   fleetTold,
   machineTold,
   NEARLY_FULL,
@@ -142,10 +144,7 @@ it("opens out of reach to those that still hold cells, and when the rest were he
   const drawn = outline(FLEET, [AWAY], NOW);
   assert.equal(rows(drawn).length, 5 + 6, "only those still holding cells are named");
   assert.match(read(drawn), pattern(String.raw`900000 last heard 9 Dec, 12:00 5 cells`));
-  assert.match(
-    read(drawn),
-    pattern(String.raw`Last heard all today|Last heard a bar a day, 9 to 12 Dec 59`),
-  );
+  assert.match(read(drawn), pattern(String.raw`Last heard a bar a day, 9 to 12 Dec 59`));
   assert.match(read(drawn), pattern(String.raw`53 of them hold nothing the oldest 9 Dec, 12:00`));
   assert.deepEqual(all(drawn, String.raw`class="chan" style="--days: (\d+)"`), ["4"]);
   assert.deepEqual(all(drawn, String.raw`data-way="(\w)"`), ["m"]);
@@ -225,10 +224,28 @@ it("names those stopped on purpose in one quiet line, opened to the map", () => 
   assert.match(drawn, pattern(String.raw`data-way="m"`));
 });
 
+/** What stands in the outline where no row does, each line's words. */
+function bare(markup: string): string[] {
+  return all(markup, String.raw`<p class="empty">([^<]*)<`);
+}
+
 it("says why there are no machines to draw, and still draws the parts across them", () => {
+  const why = (says: string) => bare(outline(systemTold([], { says }), [], NOW));
+  assert.deepEqual(why("the node knows of no machine"), ["The node knows of no machine."]);
+  assert.deepEqual(
+    why("just now net --json ended with 1: no route."),
+    ["Just now net --json ended with 1: no route."],
+    "a why ending in its own mark didn't end once",
+  );
+  assert.deepEqual(why("is the modem on?"), ["Is the modem on?"]);
+  assert.deepEqual(why(""), [], "a part that says nothing drew a full stop alone");
   const none = systemTold([]);
-  assert.match(outline(none, [], NOW), pattern(String.raw`<p class="empty">`));
   assert.deepEqual(rows(outline(none, [], NOW)), [ACROSS]);
+  assert.deepEqual(
+    bare(outline({ ...none, parts: [] }, [], NOW)),
+    ["Your machines haven&#39;t been told yet; they show once the system daemon reads them."],
+    "a summary whose machines' part hasn't come didn't say so",
+  );
   const [machines] = none.parts;
   assert.ok(machines, "the machines part is told");
   const awaited = { ...none, parts: [{ ...machines, machinesUntold: 2 }] };
@@ -262,15 +279,119 @@ it("is a machine's home, and links none the node gave no name", () => {
     pattern(String.raw`#machine=unnamed`),
     "a nameless machine led to another on the map",
   );
+  const elsewhere = machineTold("osprey", {
+    address: "network/#device=mac%3A0b",
+    ties: { acts: null },
+  });
+  const other = outline(systemTold([machineTold("kestrel"), elsewhere]), [elsewhere.key], NOW);
+  assert.match(
+    other,
+    pattern(
+      String.raw`data-id="machine:osprey"[^>]*aria-selected="false"><a class="line" href="#machine=osprey"`,
+    ),
+    "a machine the sites home elsewhere claimed this page as its home, or lost its address here",
+  );
+  assert.deepEqual(
+    all(other, String.raw`data-way="(\w)"`),
+    ["m"],
+    "a machine whose record gives no act was offered the launcher",
+  );
 });
 
-it("a record's words reach the page as text, never as markup", () => {
-  assert.equal(escaped(`<b a="x">'&'</b>`), "&#60;b a=&#34;x&#34;&#62;&#39;&#38;&#39;&#60;/b&#62;");
-  const sly = machineTold("<img src=x onerror=alert(1)>", {
+it("says a low battery once on its line, in its look's tone, its meter held to the scale", () => {
+  const look = { side: "on battery at 9%", matters: "It stops.", health: "watch" };
+  const low = machineTold("kestrel", {
     health: "watch",
-    side: ['<script>alert("side")</script>'],
-    figures: { model: "<b>bold</b>" },
+    side: [look.side],
+    looks: [look],
+    figures: { on_battery: true, charge: 9 },
   });
-  const drawn = outline(systemTold([sly]), [sly.key], NOW);
-  assert.doesNotMatch(drawn, pattern(String.raw`<img|<script|<b>`));
+  const drawn = outline(systemTold([low]), [low.key], NOW);
+  assert.match(read(drawn), pattern(String.raw`Battery on battery 9% Cells`));
+  assert.match(drawn, pattern(String.raw`<p class="kid look">(?:(?!<\/p>).)*Battery`));
+  const over = machineTold("kestrel", { figures: { charge: 5000 } });
+  assert.deepEqual(
+    all(
+      outline(systemTold([over]), [over.key], NOW),
+      String.raw`<rect class="lit" x="0" y="1" width="([\d.]+)"`,
+    ),
+    ["60"],
+    "a charge past full drew a meter wider than its rail",
+  );
+});
+
+it("says of cells that weren't read only that they weren't", () => {
+  const gone = { reached: false, health: "bad", side: ["out of reach"], cells: null };
+  const system = systemTold([
+    machineTold("kestrel", { cells: null }),
+    ...["000001", "000002", "000003"].map((digits) => cloudTold(digits, gone)),
+    ...Array.from({ length: 11 }, (_, at) =>
+      cloudTold(`0001${String(at).padStart(2, "0")}`, { cells: null }),
+    ),
+  ]);
+  for (const path of [[], [AWAY], [IDLE]]) {
+    assert.doesNotMatch(
+      read(outline(system, path, NOW)),
+      pattern(String.raw`hold nothing|holding nothing|holds no`),
+      `with ${path.join()} open a machine whose cells weren't read was said to hold none`,
+    );
+  }
+  const away = read(outline(system, [AWAY], NOW));
+  assert.match(away, pattern(String.raw`Out of reach 3 machines, their cells not read`));
+  assert.match(away, pattern(String.raw`3 of them with cells not read`));
+  assert.match(
+    read(outline(system, [IDLE], NOW)),
+    pattern(String.raw`and 2 more, each ready, their cells not read`),
+  );
+  const mixed = systemTold([
+    machineTold("kestrel"),
+    cloudTold("000001", gone),
+    cloudTold("000002", { ...gone, cells: [0, 0] }),
+    cloudTold("000003", { ...gone, cells: [0, 0] }),
+  ]);
+  assert.match(
+    read(outline(mixed, [AWAY], NOW)),
+    pattern(String.raw`2 of them hold nothing, one with cells not read`),
+  );
+});
+
+it("says the parts across the machines aren't read yet where their records haven't come", () => {
+  const untold = systemTold([machineTold("kestrel")]);
+  const drawn = outline(untold, [ACROSS], NOW);
+  assert.doesNotMatch(read(drawn), pattern(String.raw`nothing in them is worth a look`));
+  assert.match(
+    read(drawn),
+    pattern(String.raw`Across them the mycelium, the network and your code not read yet`),
+  );
+  assert.equal(
+    all(drawn, String.raw`(<circle class="unread" cx)`).length,
+    3,
+    "a part not told yet wasn't drawn hollow, as what wasn't read is",
+  );
+  assert.deepEqual(
+    all(
+      drawn,
+      String.raw`class="what">(\w+)<\/span><span class="says"><span class="quiet">not read yet<`,
+    ),
+    ["Mycelium", "Network", "Code"],
+  );
+  assert.doesNotMatch(drawn, pattern(String.raw`class="ways"`), "a part not told led somewhere");
+});
+
+it("stands a landing's note under the line of the row it landed on, unheard there", () => {
+  const words = "tern is out of reach & holds no cells.";
+  const noted = outline(FLEET, [AWAY], NOW, { under: AWAY, words });
+  assert.match(
+    noted,
+    pattern(
+      String.raw`data-id="away"[^>]*><button[^>]*class="line"(?:(?!<\/button>).)*<\/button><p class="empty landed" aria-hidden="true">tern is out of reach &#38; holds no cells\.<\/p><div class="in" role="group">`,
+    ),
+  );
+  assert.equal(all(noted, String.raw`(class="empty landed")`).length, 1);
+  const nowhere = outline(FLEET, [], NOW, { under: "machine:heron", words });
+  assert.ok(
+    nowhere.startsWith('<p class="empty landed" aria-hidden="true">'),
+    "a note for a row that isn't drawn didn't stand at the outline's top",
+  );
+  assert.doesNotMatch(outline(FLEET, [AWAY], NOW), pattern(String.raw`landed`));
 });

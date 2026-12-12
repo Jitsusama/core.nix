@@ -36,6 +36,8 @@ use alacritty_terminal::vte::ansi::{Color, NamedColor};
 use crate::folds::Hidden;
 use crate::view::{self, Bare};
 
+pub mod heads;
+
 /// One part of what a cell's screen holds, with all that scrolled off
 /// it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -270,8 +272,14 @@ pub fn holding(parts: &[Part], row: usize) -> Option<&Part> {
 /// part it's the last row the screen keeps and past the first the
 /// first, where Vim goes to its page's ends.
 pub fn along<T>(screen: &Term<T>, back: bool, times: u32) -> usize {
+    stepped(screen, &of(screen), back, times)
+}
+
+/// The row those keys go to among `parts`, whatever rule parted the
+/// screen into them.
+fn stepped<T>(screen: &Term<T>, parts: &[Part], back: bool, times: u32) -> usize {
     let stands = stands(screen);
-    let starts = of(screen).into_iter().map(|part| part.row(""));
+    let starts = parts.iter().map(|part| part.row(""));
     let on = usize::try_from(times.saturating_sub(1)).unwrap_or(usize::MAX);
     if back {
         let over: Vec<usize> = starts.take_while(|start| *start < stands).collect();

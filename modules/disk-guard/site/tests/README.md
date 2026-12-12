@@ -116,17 +116,24 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
   names said back whole to 64 characters and cut past them.
 - `outline.test.ts` tries what the outline lists: the rows past a line
   with the furthest first and one with only a folder past its line after
-  them; the rows inside their lines behind one fold, the largest first,
-  nine listed and the rest behind a second, a row on the open path never
-  folded away; rows with no class among them standing behind no fold;
-  what the hold says of a disk under, at and past your line, or held to
-  none; what the drive says, of one drive and of several; and what keeps
-  the Nix store as a row of its own only where no class is the store's.
+  them, held to a line itself or to none; the rows inside their lines
+  behind one fold, the largest first, nine listed and the rest behind a
+  second, a row on the open path never folded away; rows with no class
+  among them standing behind no fold; with no class held to a line,
+  every class behind a fold of those held to none and no row within one;
+  a class held to no line never a row of those within theirs, standing
+  as a row where there are few and behind that fold where there are
+  more; a fold naming the largest class behind it; what the hold says of
+  a disk under, at and past your line, or held to none; what the drive
+  says, of one drive, of several and of one whose only day is still
+  being written; and what keeps the Nix store as a row of its own only
+  where no class is the store's.
 - `marks.test.ts` tries the marks: a crate's size by what its class
   holds, its tick at its line, gold over the tick and cream under it,
   and no gold within its line; the hull as full as the disk is, its ring
-  at your line; the small crate filled as far as its line; the drive's
-  slots; and a load, a share and bars to one scale.
+  at your line; the small crate filled as far as its line, and with no
+  box where its row is held to none; the drive's slots; and a load, a
+  share and bars to one scale.
 - `hold.test.ts` tries the hold drawn large: each crate's area its share
   of the disk, the largest along the keel, the cargo standing where the
   disk's use is and never over the water once more has gone than the
@@ -137,27 +144,36 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
 - `inside.test.ts` tries what each row opens on: the hold on what is
   open, your line and how Btrfs counts it, with its facts and its way
   out; a class on its meter, its folders as bars and a size with no
-  name, who makes it and its facts; the Nix store on each kind of root,
+  name, no more than thirty of them drawn and the rest said by count and
+  size, who makes it and its facts; the Nix store on each kind of root,
   by fewer words where the page has them, with what no root keeps first
-  and every meter to one scale; the swap files on their fullest days;
-  the rows that are no class on what they are; and the drive on its days
-  as bars, its rated life and what was swapped, said once for two drives.
+  and every meter to one scale, and past its line on how far past
+  before those; each kind the page has fewer words for as one the day
+  tells, by the sentence its machine declares; the swap files on their
+  fullest days; the rows that are no class on what they are; and the
+  drive on its days as bars, its rated life and what was swapped, said
+  once for two drives, with a lone day still being written drawn hollow
+  and said as no day's writes.
 - `drive.test.ts` tries the drives' days reckoned: one drive's mean a
   day and its fullest day, its wear from one day, two drives by name and
-  one there on only some days, what the machine swapped out said once,
-  and a day after today left unsaid.
+  one there on only some days, one whose only day is the newest kept,
+  what the machine swapped out said once, and a day after today left
+  unsaid.
 - `draw.test.ts` tries the outline as markup: its rows in order, a row's
   drawing, name, phrase and figure, what is past a line gold after its
   diamond, each row pressed whole with nothing of the cursor in it, the
-  fold opened to rows at its own level, one row open under itself, and
-  what stands under the outline of a disk with no day of writes kept,
-  not judged, not counted, or with classes told no name.
+  fold opened to rows at its own level, the classes held to no line
+  behind a fold that says so or as rows over the fold of those within
+  theirs, one row open under itself, and what stands under the outline
+  of a disk with no day of writes kept, not judged, not counted, or with
+  classes told no name.
 - `strays.test.ts` tries what may never reach the page, over everything
   it draws of an account with every fold unfolded and each row opened in
   turn: a record's words as markup, a double quote of theirs closing an
-  attribute among it, something that is no size reckoned with as one, a
-  record that divides nothing while its classes are counted, and a path
-  or a folder's name an older daemon tells.
+  attribute among it, a word every object answers to read as one of the
+  page's own, something that is no size reckoned with as one, a record
+  that divides nothing while its classes are counted, and a path or a
+  folder's name an older daemon tells.
 - `drawn.ts` is no test: it gives those what they share, a row by its
   name, the day's log of its drives and markup read as words.
 - `day.ts` is no test: it gives those tests the day in
@@ -169,9 +185,12 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
 - `disk-account.json` is a day's account in the shape above: a laptop's
   1 TB disk on 10 December 2026 at 69.2% full with four classes past
   what they may hold, under made-up names for the classes and kinds its
-  machine declared. It is the disk straight after a count, its classes
-  summing to what it stores; the ordinary daytime, when they don't, is
-  `day.ts`'s `since`.
+  machine declared. Two things in it are core's own words, since the
+  page reads them: the class named Nix store, and what each kind of root
+  is for, as `modules/disk-guard/nixos.nix` declares it, which
+  `disk-day-says-what-the-machine-declares` holds. It is the disk
+  straight after a count, its classes summing to what it stores; the
+  ordinary daytime, when they don't, is `day.ts`'s `since`.
 
 Each of those needs no browser and no daemon.
 
@@ -180,15 +199,24 @@ Each of those needs no browser and no daemon.
   the outline in its order with nothing in the head but what the page is
   for; each of the drawing's six states at a desk's width, a phone's and
   320 px, a mark on the first line of its words and every figure at one
-  edge; what each row opens on; the fold and the second fold; the keys,
-  the list of keys and a tap in it; the pointer; every row but the open
-  one stepping back with its words still read; nothing travelling where
-  less motion is asked for; the disk's use and a class's count moving
-  while the reader's row stays open under the cursor; what is written
-  since the count and what is cleared since it; the moments said again
-  as the clock moves with nothing told and nothing shifting; a window
-  narrowed with the crates named again for the room left; a disk whose
-  record goes; the daemon and the server going, and the server back
+  edge; what each row opens on, the Nix store past its line and a class
+  of three hundred folders among them; the fold and the second fold; the
+  fold shut taking an open row inside it and leaving open the store's
+  own row, which stands outside it; the keys, the list of keys and a tap
+  in it; the pointer; every row but the open one stepping back with its
+  words still read; a shutting row still open while its travel is held
+  halfway, and nothing travelling where less motion is asked for; the
+  disk's use and a class's count moving while the reader's row stays
+  open under the cursor; classes held to no line never said as within
+  one, with budgets unread and with two classes set none; what is
+  written since the count and what is cleared since it; the moments said
+  again as the clock moves with nothing told and nothing shifting; a
+  window narrowed with the crates named again for the room left, and a
+  name the face cut shown again once the room is back; a reading keeping
+  focus on the hold's way out; a disk whose record goes, with the
+  outline's keys walking nothing while none is drawn; a page whose only
+  disk came in a record it couldn't read; the daemon and the server
+  going, and the server back
   while the daemon is gone said with why and no socket's path; a daemon
   never reached, said as none running on this machine where its socket
   isn't there and as not answering where its socket refuses, each at
@@ -197,9 +225,11 @@ Each of those needs no browser and no daemon.
   line of the feed the page couldn't take; a path or a folder's name an
   older daemon tells drawn nowhere, with each field the feed declares
   sent and none it holds back; a record's words kept as words, each
-  mount said back isolated; a second disk as a place to go, one told
-  later moving nothing, its row between the head and the outline
-  covering no word and no ink; nine disks on that one line, which
+  mount said back isolated; a second disk as a place to go, its outline
+  opening with nothing open that was open on the first, one told later
+  moving nothing, its row between the head and the outline covering no
+  word and no ink, a press on a place's foot showing its disk and one
+  just under it opening the first row; nine disks on that one line, which
   scrolls within itself; a place wider than a phone's row; the hull's
   rail clear of words however full the disk or high your line; every
   case of the address, held as it was before the page was one outline;

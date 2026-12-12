@@ -6,7 +6,7 @@
 
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
 import { type Actions, listen } from "../../local-sites/kit/keys.ts";
-import { type Marking, rowOf, rowsOf } from "../../local-sites/kit/outline.ts";
+import { rowOf, rowsOf } from "../../local-sites/kit/outline.ts";
 import { Held } from "../../local-sites/kit/records.ts";
 import { tell } from "../../local-sites/kit/status.ts";
 import { themeSwitch } from "../../local-sites/kit/theme.ts";
@@ -54,7 +54,7 @@ let query = "";
 // outline's are, and it asks Code only what Code alone knows. Until a hand puts the cursor
 // anywhere it stands on the first row, whichever row the feeds, answering in their own order,
 // drew first.
-const walk = new Walk(tree, { redraw: drawOutline, unfold, follows, letGo });
+const walk = new Walk(tree, { draw: drawRows, hides, unfold, follows, letGo });
 
 // A reload draws again only what the address says, so what it won't keeps no room.
 const roomDrawn = keepRoom(tree, () =>
@@ -67,25 +67,28 @@ function sayWhen(): void {
 }
 
 /**
- * Draws the outline as it stands, and marks the cursor on it, which stays on its row, or goes
- * to the innermost open row still drawn, or the first, when its row is drawn no more or no
- * hand has put it anywhere.
+ * Writes the outline's rows as they stand, for the walk, which holds the order of a drawing and
+ * marks the cursor on them once they're written: it stays on its row, or goes to the innermost
+ * open row still drawn, or the first, when its row is drawn no more or no hand has put it
+ * anywhere. Nothing is written until the daemon has said its reading.
  */
-function drawOutline(moved: Marking): void {
+function drawRows(): boolean {
   if (grove === undefined) {
-    return;
+    return false;
   }
   const { home, homes } = mycelium;
   const context = { now: Date.now(), home, homes };
   write(tree, outline(grove, { path: walk.path, unfolded, query }, context));
-  // A row that's gone takes what it held open with it, so the row holding it is the one open
-  // deepest again, its ways out drawn and the address its own. A name being found hides rows
-  // that are still there, so nothing shuts for one.
-  if (query.trim() === "" && walk.shutGone()) {
-    write(tree, outline(grove, { path: walk.path, unfolded, query }, context));
-    follows();
-  }
-  walk.drawn(moved);
+  return true;
+}
+
+/**
+ * Whether a name is being found, which hides rows that are still there, so nothing shuts for
+ * one. Otherwise a row that's gone takes what it held open with it, so the row holding it is
+ * the one open deepest again, its ways out drawn and the address its own.
+ */
+function hides(): boolean {
+  return query.trim() !== "";
 }
 
 function draw(): void {
@@ -95,7 +98,7 @@ function draw(): void {
     return;
   }
   document.title = tabOf(grove);
-  drawOutline({ arriving: false, scroll: false });
+  walk.redraw({ arriving: false, scroll: false });
   roomDrawn({ repos: repos(), everyFeed: repos() && cellsHeard });
   land();
 }
@@ -159,7 +162,7 @@ function land(): void {
   if (named !== undefined) {
     walk.putOn(named);
   }
-  drawOutline({ arriving: false, scroll: true });
+  walk.redraw({ arriving: false, scroll: true });
 }
 
 /** Says what's open in the address, so a reload or a link opens it again; bare at rest. */
@@ -192,7 +195,7 @@ function unfold(id: string): void {
   } else {
     unfolded.add(id);
   }
-  drawOutline({ arriving: false, scroll: true });
+  walk.redraw({ arriving: false, scroll: true });
   follows();
 }
 
@@ -232,7 +235,7 @@ function letGo(): void {
   if (query !== "") {
     query = "";
     find.value = "";
-    drawOutline({ arriving: false, scroll: true });
+    walk.redraw({ arriving: false, scroll: true });
   }
   showFinding();
 }
@@ -265,7 +268,7 @@ listen({
 
 find.addEventListener("input", () => {
   query = find.value;
-  drawOutline({ arriving: false, scroll: false });
+  walk.redraw({ arriving: false, scroll: false });
 });
 find.addEventListener("blur", showFinding);
 find.addEventListener("keydown", (event) => {

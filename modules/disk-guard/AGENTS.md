@@ -1354,9 +1354,12 @@ or launchd, and [`home.nix`][2] the account's.
   line, its title and one fixed sentence of purpose, one outline whose
   rows open in place. The hold opens on the disk drawn as a ship's hold
   in section, each class a crate to scale under his load line. Then come
-  each class past what it may hold, those within their lines folded into
-  one row, what keeps the Nix store, under its class or its own row,
-  and the drives, by what they were written and how worn. It is a live
+  each class past what it may hold, each held to no line, as rows of
+  their own or, where more than three, folded behind «Held to no line»,
+  or behind «Not judged» where the lines went unread, those within their
+  lines folded into one row where any is, what keeps the Nix store, under
+  its class or its own row, and the drives, by what they were written
+  and how worn. It is a live
   site on the local sites' kit (modules/local-sites/AGENTS.md), fed by the
   disk-account daemon's `disk-account` records through `/feed/disk`, and
   mounted and listed on every machine that imports the local sites
@@ -1466,7 +1469,8 @@ or launchd, and [`home.nix`][2] the account's.
   asked for has no account. A key whose mount opens on no slash, the
   empty mount among them, names no disk, as the address has it: the
   page reads that record into no account and says it unread at its
-  foot. A key is held to that one rule of the address's and
+  foot, and where it is the only record told, where its outline would
+  stand too. A key is held to that one rule of the address's and
   no other, so of a mount from the root the address may still name no
   disk, or another mount, and two kinds of record are read into an
   account and drawn as a place its own address cannot open. The first
@@ -2221,10 +2225,11 @@ or launchd, and [`home.nix`][2] the account's.
   as that begins, so the measure ends its mark. An ask whose file
   can't be let go, as in a state folder gone read-only, is a clear
   made and asks for its measure as any does: the step goes on to its
-  passes, its save and its status, the guard says the once, as a
-  warning, which file to remove, makes the clear no second time,
-  marks its folder as clearing no longer, and tries the file again
-  at each step, read or not, saying once that it is gone. The file
+  passes, its save and its status, the guard says as a warning
+  which file to remove, with the line to type, and again each day
+  the file stands, makes the clear no second time, marks its folder
+  as clearing no longer, and tries the file again at each step,
+  read or not, saying once that it is gone. The file
   is the ask by itself, so each guard started while it stands makes
   the clear once more, and on a disk that owes a measure begins one
   at whatever hour it starts. A guard's
@@ -2239,7 +2244,8 @@ or launchd, and [`home.nix`][2] the account's.
   that filled and eased as that one read is owed nothing for it, and
   one a clear asked for asks for no other. A folder that first step
   finds kept as cleared with nothing owed or asked for it is asked for
-  then (`Owed::settles`): a guard from before a staying ask was a
+  then, whether or not the ledger gives a whole measure to settle by
+  (`Owed::asks_for_kept`): a guard from before a staying ask was a
   clear made could leave one so, marked with no measure to come. A
   night's measure rests a
   costly place only on a walk made since its hours began, and no
@@ -2261,7 +2267,7 @@ or launchd, and [`home.nix`][2] the account's.
   no hours a hold alone: the least spacing is twelve hours at most),
   or that none tried since has ended whole, and no longer that it
   comes: on a machine asleep through its hours each night that stood
-  untrue on the one line the account and the page show. A disk short
+  untrue on the one line of it the account shows. A disk short
   of room is not among them: by day it begins none, and owes its
   own. The holder keeps the words (`late`), so the heartbeat and the
   command line, which mark each holder anew, say them as the step
@@ -2564,10 +2570,14 @@ or launchd, and [`home.nix`][2] the account's.
   daemon, a keep being no root of Nix's.
   A holder a keep covers says his reason, and carries it as `kept`,
   while `clearable` and `clears` stay what the guard judged of it. The
-  command marks the status file's holders itself before it ends, and
-  every writer of the file marks what it writes the same way, so the
-  holder has changed by the time the answer is heard. A machine declares
-  its own keeps in the guard's config, `keep`, a reason by path: the
+  command marks the status file's holders itself before it ends, so
+  the holder has changed by the time the answer is heard, and the
+  guard marks each status it writes, and each heartbeat, the same
+  way, but for the beats of a guard only starting: those move the
+  heartbeat of the status the last guard left and mark nothing, until
+  its first step writes its own. A machine declares its own keeps in
+  the guard's config,
+  `keep`, a reason by path: the
   daemon writes them into `keeps.json` marked `declared` as it starts,
   takes back those the config stops naming, and leaves a hand keep on
   the same folder as it is. A survey counts them even before a daemon
@@ -2585,7 +2595,14 @@ or launchd, and [`home.nix`][2] the account's.
   rather than after a walk of every source, and it leaves what the
   holders say of the rest as the last whole survey found it. An ask ends
   with its pass, whatever the pass did, and until
-  then the holders it touches say `clearing`. A holder's `clears` counts
+  then the holders it touches say `clearing`. Only the guard knows
+  which ask it made and couldn't let go of, whose folder clears no
+  longer while its file stands, so the command marks as clearing
+  what was asked since the guard wrote the status and leaves what
+  the file says of a folder asked before (`holders::mark_beside`):
+  marked by the files alone, any keep, unkeep or clear wrote such a
+  folder back as clearing until the guard's next write, up to a
+  heartbeat on. A holder's `clears` counts
   the same set, so what a clear offers to free is what it takes, and a
   pass drops what it reclaimed from it at once. The command refuses a
   kept folder. `src/clears.rs` holds the asks.
