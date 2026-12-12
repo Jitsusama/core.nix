@@ -98,7 +98,10 @@ Network and Code are worth a look.").
   come down a rung, and anything that only helps a reader move goes,
   before the drawing moves down (`first.js`). The mark stays a mark and
   the title keeps its line: "i like having the big decorative logo and
-  header text on linse by themselves" (2026-12-11).
+  header text on linse by themselves" (2026-12-11). An interface's head is
+  shorter still, a mark, a title and one sentence, with its first row in
+  the window's first quarter (`rest.js`; `interface.md`, What Every
+  Interface Holds).
 - **Gaps of one kind are one size.** Between parts of the same rank the
   space is the same rung down the whole page, head included: "i don't like
   very disparate white space vertically separating things" (2026-12-11).

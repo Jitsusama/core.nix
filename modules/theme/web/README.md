@@ -41,8 +41,9 @@ What the theme module gives a website, on every machine:
   Keys list; `first.js` a first screen that doesn't reach what
   explains the page, or spends room on a reader's way around it; and
   `rest.js` what an interface shows at rest that it shouldn't: a legend
-  on its working surface, a thing said twice in one window, a first row
-  cut by the first window and a drawn word over another.
+  on its working surface, a thing said twice in one window, a head past
+  the window's first quarter, a row off the title's left edge, a cursor
+  drawn as a band, a boxed control and a drawn word over another.
 - `gate-test.py` holds `gate.js`'s masthead to the mark drawn in the head
   or just before it, as `gate-probe-finds-the-sites-mark` runs it, and
   `gate-escape-test.py` holds it to focus coming back after Escape, on a

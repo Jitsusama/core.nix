@@ -940,6 +940,21 @@ mod tests {
     }
 
     #[test]
+    fn what_is_said_under_a_page_that_said_nothing_under_itself_takes_nothing_off() {
+        let talk = page(&[replied("e1", "reply 1"), replied("e2", "reply 2")]);
+        let mut shown = Shown::default();
+        shown.to(Some(139));
+        let first = written(&mut shown, &talk, &INKS);
+        let both = format!(" reply 1{END} reply 2{END}");
+        assert_eq!(first, both, "both rows, with nothing under them");
+        // Nothing stood under the page and no row was kept from
+        // under it: only a row of nothing and why are written.
+        let failed = waited(&mut shown, &["the node stopped"]);
+        let rows = format!("\r\n\u{1b}[38;5;7m the node stopped{END}");
+        assert_eq!(failed, rows, "nothing taken off, then why");
+    }
+
+    #[test]
     fn what_a_page_waits_on_is_a_row_its_first_lines_take_the_place_of() {
         let talk = page(&[replied("e1", "reply 1")]);
         let mut shown = Shown::default();

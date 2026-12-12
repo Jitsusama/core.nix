@@ -5,5 +5,5 @@
   only what is new, and a listed page for a rule it now keeps, saying to take it off, lets a
   rule listed as broken only at times show or not at its width alone, lets a page opened with
   nothing feeding it owe no rule while gaining none, and keeps the real lists to the probe's
-  four rules at the two windows
+  seven rules at the two windows
 ''
