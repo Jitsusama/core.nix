@@ -4,7 +4,8 @@
 //! `draft.rs`), `needs` asked of
 //! the change, each VM test it named passed at the head, and, of a
 //! head that moves a folder with a gate of its writers' own, that gate
-//! passed at it (`writers.rs`). `ready`
+//! passed at it (`writers.rs`), and each of its commits under the
+//! address main's own bear (`address.rs`). `ready`
 //! asks them before it says a head may merge, and says them beside a
 //! run it starts again (`stale.rs`). They were a function in `main.rs`
 //! among calls to git and GitHub, whose last line decides whether
@@ -38,6 +39,9 @@ pub trait Own {
     /// the head moves a folder that has one, saying why where it is
     /// owed.
     fn gated(&self) -> Result<(), String>;
+    /// Whether each commit the head brings bears main's own address,
+    /// saying how they are written again where one doesn't.
+    fn addressed(&self) -> Result<(), String>;
     /// Mark the head for the net to compare a Mac's checks at its
     /// merge.
     fn mark_macs(&self);
@@ -52,8 +56,9 @@ pub struct Stands {
     /// Its pull request is a draft this ask left one, which its owner
     /// marks ready.
     pub draft: bool,
-    /// Something is to be run at the head before it merges: `needs`, a
-    /// VM test it named, or its writers' gate.
+    /// Something is to be done at the head before it merges: `needs`
+    /// or a VM test it named run, its writers' gate run, or its
+    /// commits written again under main's address.
     pub owed: bool,
     /// Its writer was told to run something at the head.
     pub asked: bool,
@@ -100,6 +105,12 @@ pub fn standing(own: &dyn Own) -> Stands {
     // Its writers' gate is said whatever else stands, so a writer
     // hears of it beside the VM tests and not after them.
     let ungated = own.gated().map_err(|owed| own.tell(&owed)).is_err();
+    // So is the address its commits bear, which no run mends.
+    let ungated = own
+        .addressed()
+        .map_err(|another| own.tell(&another))
+        .is_err()
+        || ungated;
     let heard = match own.heard() {
         Ok(heard) => heard,
         Err(unasked) => {
@@ -202,6 +213,12 @@ impl Own for At<'_> {
         Ok(())
     }
 
+    /// What the commits bear is told where they may merge.
+    fn addressed(&self) -> Result<(), String> {
+        self.tell(&super::address::here(self.commit, self.main)?);
+        Ok(())
+    }
+
     /// The mark is kept when a record speaking for the head, its own or
     /// one of its passes', kept a Mac's comparison skipped (`macs.rs`).
     /// A mark for a head that never merges is never read.
@@ -241,6 +258,7 @@ mod tests {
         needs_asked: bool,
         tests: Tests,
         ungated: bool,
+        another_address: bool,
         did: RefCell<Vec<String>>,
     }
 
@@ -253,6 +271,7 @@ mod tests {
                 needs_asked: true,
                 tests: Tests::Passed,
                 ungated: false,
+                another_address: false,
                 did: RefCell::default(),
             }
         }
@@ -299,6 +318,13 @@ mod tests {
         fn gated(&self) -> Result<(), String> {
             if self.ungated {
                 Err("its writers' gate is owed".to_owned())
+            } else {
+                Ok(())
+            }
+        }
+        fn addressed(&self) -> Result<(), String> {
+            if self.another_address {
+                Err("its commits bear another address".to_owned())
             } else {
                 Ok(())
             }
@@ -368,6 +394,44 @@ mod tests {
                 ])
             ),
             "a head that owes its writers' gate and never asked needs wasn't told both"
+        );
+    }
+
+    #[test]
+    fn a_head_under_another_address_is_refused_beside_whatever_else_it_owes() {
+        let another = || Head {
+            another_address: true,
+            ..Head::whole()
+        };
+        assert_eq!(
+            another().judged(),
+            (
+                false,
+                did(&["tell: its commits bear another address", "each passed"])
+            ),
+            "a head whose commits bear another address was passed, wasn't told, was \
+             marked for a Mac, or didn't hear of its VM tests beside it"
+        );
+        let both = Head {
+            ungated: true,
+            ..another()
+        };
+        assert_eq!(
+            both.stands(),
+            (
+                Stands {
+                    owed: true,
+                    asked: true,
+                    ..Stands::default()
+                },
+                did(&[
+                    "tell: its writers' gate is owed",
+                    "tell: its commits bear another address",
+                    "each passed"
+                ])
+            ),
+            "a head that owes its writers' gate and bears another address wasn't told \
+             both, the gate first"
         );
     }
 
