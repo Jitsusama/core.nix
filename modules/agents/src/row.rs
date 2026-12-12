@@ -1364,40 +1364,70 @@ mod tests {
         record["attach"] = Value::Null;
         let joined = std::collections::HashSet::from(["P".to_owned()]);
         let none = std::collections::HashSet::new();
-        let shown_as = |on: i64, joined: &std::collections::HashSet<String>| {
+        let judged_at = |record: &Value, can: JoelCan| {
             let judged = Given {
-                joel_can: JoelCan::default().at(marked + on).joining(joined),
+                joel_can: can,
                 ..given()
             };
-            let row = made(&record, Place::default(), &judged);
+            made(record, Place::default(), &judged)
+        };
+        let shown_as = |record: &Value, on: i64, joined: &std::collections::HashSet<String>| {
+            let row = judged_at(record, JoelCan::default().at(marked + on).joining(joined));
             format!(
-                "{}:{}:{}:{}",
+                "{}:{}:{}:{}:{}",
                 row.state,
                 row.counts_as(),
                 row.waits_on_joel,
+                row.gone,
                 row.note
             )
         };
         assert_eq!(
-            shown_as(59_000, &joined),
-            "needs:needs:true:skiff, out of reach \u{b7} May I push?",
-            "59 s after its mark it rides the redial out"
+            shown_as(&record, 59_000, &joined),
+            "needs:needs:true:true:skiff, out of reach \u{b7} May I push?",
+            "59 s after its mark it rides the redial out, and still does nothing at Return"
         );
         assert_eq!(
-            shown_as(61_000, &joined),
-            "working:working:false:skiff, out of reach",
+            shown_as(&record, 61_000, &joined),
+            "working:working:false:true:skiff, out of reach",
             "61 s after it, it has left as before"
         );
         assert_eq!(
-            shown_as(59_000, &none),
-            "working:working:false:skiff, out of reach",
+            shown_as(&record, 59_000, &none),
+            "working:working:false:true:skiff, out of reach",
             "one nothing joined before the mark rides nothing"
         );
+        let unjudged = judged_at(&record, JoelCan::default().joining(&joined));
         assert_eq!(
-            shown(&record),
-            "working:working:false:false",
-            "judged at no instant, it rides nothing"
+            format!("{}:{}", unjudged.state, unjudged.waits_on_joel),
+            "working:false",
+            "joined before the mark but judged at no instant, it rides nothing"
         );
+        // Whatever else would let him act on it were it in reach rides too,
+        // with nothing joined before: answers the node serves, a window of
+        // it here, and words the node goes on saying.
+        let rides = |record: &Value, on: i64| {
+            let row = judged_at(record, JoelCan::default().at(marked + on));
+            format!("{}:{}", row.state, row.waits_on_joel)
+        };
+        let mut answered = record.clone();
+        answered["presence"]["wants"]["since"] = json!("2026-12-03T12:00:00.000Z");
+        answered["presence"]["wants"]["ask"] = json!({"choices": [{"value": "yes"}]});
+        let mut windowed = record.clone();
+        windowed["window"] = json!({"id": 4});
+        let mut worded = record.clone();
+        worded["attach"] = json!(["mycelium", "attach", "P"]);
+        for (way, record) in [
+            ("answers the node serves", &answered),
+            ("a window here", &windowed),
+            ("words the node still says", &worded),
+        ] {
+            assert_eq!(
+                (rides(record, 59_000), rides(record, 61_000)),
+                ("needs:true".to_owned(), "working:false".to_owned()),
+                "with {way} and nothing joined, it rides its minute and no longer"
+            );
+        }
     }
 
     #[test]

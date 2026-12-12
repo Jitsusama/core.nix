@@ -13,8 +13,10 @@
   its row's record on one line, and as nothing where its line is held back, draws
   nothing or it asks him nothing; one whose machine went out of reach keeps what it asks,
   its standing and its count for a minute from the node's mark of that, the clock passed in,
-  where it could be joined from here before the mark, which the daemon keeps since the node
-  says no way to join a machine out of reach, and one it never could keeps nothing;
+  where he could act on it were it in reach: by answers the node serves, a window of it here,
+  words that join it, or having been joinable from here before the mark, which the daemon keeps
+  since the node may say no way to join a machine out of reach; one with none of those keeps
+  nothing;
   one the node holds here in no window that
   the boot being restored kept a place of is offered to reopen as that boot's, by its hold,
   though another runs on its quest, until a window has joined it once this boot or he

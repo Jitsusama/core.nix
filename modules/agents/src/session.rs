@@ -226,7 +226,8 @@ impl<'a> Session<'a> {
     /// reach less than a minute from then (`REDIAL_MS`), by the node's own
     /// mark, `presence.unreachableSince`, in milliseconds since 1970. One
     /// marked at no instant, or a minute or more ahead of the clock, rides
-    /// nothing, so no mark holds a row longer.
+    /// nothing; one ahead by less rides to a minute past its mark, so no
+    /// mark holds a row for two minutes.
     pub fn rides(self, now_ms: i64) -> bool {
         let since = self
             .presence()
