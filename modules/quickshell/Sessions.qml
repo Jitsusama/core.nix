@@ -6658,9 +6658,9 @@ Singleton {
     onRiddenBesideChanged: {
         const { left, back } = Waiting.moved(riddenBesideSaid, riddenBeside);
         riddenBesideSaid = riddenBeside;
-        for (const line of SessionLines.besideKept(left, wordsShown))
+        for (const line of SessionLines.ridesBeside(left, wordsShown))
             console.info(line);
-        for (const line of SessionLines.besideKeptNoLonger(back, wordsShown))
+        for (const line of SessionLines.ridesBesideNoLonger(back, wordsShown))
             console.info(line);
     }
     // The one of a session's the bell last rang for, while that stands, and otherwise its
