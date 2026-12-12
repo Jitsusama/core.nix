@@ -614,7 +614,11 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             Some((session, proof)) if holds(&standing, &self.machine, Some(&session), cell) => {
                 Ok(Reader::Session(session, proof))
             }
-            Some((session, _)) => Err(not_its_cell(&standing, &self.machine, &session)),
+            Some((session, _)) => Err(not_its_cell(
+                &standing,
+                (self.machine.as_str(), self.realm.as_str()),
+                &session,
+            )),
         }))
     }
 
@@ -641,19 +645,23 @@ fn holds(standing: &[store::Presence], machine: &str, session: Option<&str>, cel
 }
 
 /// Why `session`, proved to ask, reads nothing of the cell it named,
-/// and what it reads instead: its own cell's, by the address the
-/// presences `standing` on `machine` give the first presence of it
+/// and what it reads instead: its own cell's, in the realm `here`
+/// names beside its machine, since a call naming none reaches only
+/// where the asker's own environment names one, by the address the
+/// presences `standing` on that machine give the first presence of it
 /// that senses here, the one its records are kept by. Never one the
 /// asker said, and never one that is no address
 /// ([`crate::forage::is_address`]): a cell that lists none goes by its
 /// session's own id, whose letters are the presence's word, and no
 /// call is said with them.
-fn not_its_cell(standing: &[store::Presence], machine: &str, session: &str) -> String {
+fn not_its_cell(standing: &[store::Presence], here: (&str, &str), session: &str) -> String {
+    let (machine, realm) = here;
     let standing = standing_here(standing, machine);
     match standing.iter().find(|here| here.id == session) {
         Some(own) if crate::forage::is_address(&own.address) => format!(
             "the session that asks isn't the cell it names: a session reads what its own cell \
-             senses, and the same ask naming its own, `mycelium sensed --cell {}`, reads it",
+             senses, and the same ask naming its own, `mycelium --realm {realm} sensed --cell \
+             {}`, reads it",
             own.address
         ),
         Some(_) => "the session that asks isn't the cell it names, and its own cell goes by no \

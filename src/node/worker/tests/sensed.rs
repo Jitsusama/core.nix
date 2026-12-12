@@ -320,8 +320,8 @@ async fn a_lane_reads_only_its_holds_cell_and_what_every_cell_may() {
             assert_eq!(
                 anothers["Ok"]["Unheld"],
                 "the hold that asks runs no cell that senses by that address: the same ask \
-                 naming a cell it runs, `mycelium sensed --cell 8HOME1`, reads what that cell \
-                 senses",
+                 naming a cell it runs, `mycelium --realm work sensed --cell 8HOME1`, reads \
+                 what that cell senses",
                 "naming another's cell reads nothing, and it is told its own: {anothers}"
             );
             assert!(!anothers.to_string().contains("jsama"), "{anothers}");
