@@ -90,12 +90,12 @@ kbd {
   color: var(--voice);
 }
 
-/* The sentence's measure sets its two lines at a desk to end on a clause,
-   the first after "joins two that talk," and each ink's word with its own
-   phrase: at 31 rem the first broke inside that phrase, and past 34.2
-   "gold" is left at its end. */
+/* The sentence under the title breaks at its colon (index.html), and is as
+   wide as holds its second line, the key to the lines, whole: the look's
+   own measure for a sentence. Left to wrap, it broke inside "joins two that
+   talk" at 31 rem and left "gold" at a line's end past 34.2. */
 .page-head > .purpose {
-  max-inline-size: 34rem;
+  max-inline-size: 36rem;
 }
 
 /* The sentence is the key to the lines: its two words are set in their inks. */
