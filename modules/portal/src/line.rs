@@ -154,12 +154,41 @@ pub enum Mode<'a> {
 pub struct Part {
     pub words: String,
     pub rank: u8,
+    pub tone: Tone,
+}
+
+/// How much a part wants him, by that program's word: nothing, a
+/// look when he can, or one now. That program draws its own line's
+/// marks in the colour of how much each wants him, so a check that
+/// failed reads red on it; said here all in one ink, the one line
+/// would hide what its two rows showed. A tone buys no place: a part
+/// gives way by its rank alone, which is that program's to set.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Tone {
+    #[default]
+    Quiet,
+    Warning,
+    Alert,
+}
+
+impl Tone {
+    /// The theme's role a part of this tone is drawn in: the two the
+    /// portal's own counts wear their marks in, and muted, as all the
+    /// line's hints are.
+    const fn role(self) -> &'static str {
+        match self {
+            Self::Quiet => "muted",
+            Self::Warning => "warning",
+            Self::Alert => "alert",
+        }
+    }
 }
 
 /// The line the cell's own program would draw under it, said here
 /// while it draws none: its left after the mode and its right before
-/// all the portal says there, each part muted and two squares from
-/// the next, as that program parts them. Both are empty while the
+/// all the portal says there, each part two squares from the next, as
+/// that program parts them, and muted but for one that wants him
+/// ([`Tone`]). Both are empty while the
 /// program draws its own line, so nothing is said twice
 /// (docs/design.md, One Home for Each Fact).
 #[derive(Clone, Copy, Debug, Default)]
@@ -333,17 +362,18 @@ fn left(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
 }
 
 /// The parts of the cell's own program's line that still stand, each
-/// two squares from the next and muted, as all the line's hints are:
-/// that program says its words and no ink for them.
+/// two squares from the next and whole in the ink of its tone: that
+/// program says its words and how much each wants him, and which
+/// ink that is is the theme's here.
 fn of_pi(parts: &[Part], stands: &[bool], theme: &Theme) -> Vec<Span> {
-    let muted = Style::inked(theme.ink("muted"));
     let mut spans = Vec::new();
     for (part, _) in parts.iter().zip(stands).filter(|(_, stands)| **stands) {
         // A part of no words takes no place, or the two beside it
         // would stand four squares apart.
         let words = one_line(&part.words).trim().to_owned();
         if !words.is_empty() {
-            apart(&mut spans, vec![(words, muted)]);
+            let ink = Style::inked(theme.ink(part.tone.role()));
+            apart(&mut spans, vec![(words, ink)]);
         }
     }
     spans
@@ -2054,9 +2084,15 @@ mod tests {
     /// A part of the cell's own line, as the cases here and the
     /// footer's write one.
     pub(super) fn part(words: &str, rank: u8) -> Part {
+        toned(words, rank, Tone::Quiet)
+    }
+
+    /// A part that says how much it wants him.
+    pub(super) fn toned(words: &str, rank: u8, tone: Tone) -> Part {
         Part {
             words: words.to_owned(),
             rank,
+            tone,
         }
     }
 
@@ -2144,6 +2180,56 @@ mod tests {
             inks, [muted; 3],
             "a part isn't muted, as all but the mode is: {line:?}"
         );
+    }
+
+    #[test]
+    fn a_part_that_wants_him_is_drawn_whole_in_the_ink_of_its_tone() {
+        let (muted, warning, alert) = (Color::DarkGrey, Color::DarkYellow, Color::DarkRed);
+        let inks = [("muted", muted), ("warning", warning), ("alert", alert)];
+        let theme = Theme::of(&inks, &[]);
+        let left = [part("core", 0), toned("rebase 2/3", 60, Tone::Warning)];
+        let right = [toned("x 3", 100, Tone::Alert), part("main", 80)];
+        let says = Says {
+            wanting: Some((0, 0)),
+            pi: Pi {
+                left: &left,
+                right: &right,
+            },
+            ..resting(Standing::Moving)
+        };
+        let mut frame = Frame::new(40, 1);
+        draw(&mut frame, 0, &says, &theme);
+        let line = frame.row_text(0);
+        assert_eq!(line, row(40, "INS  core  rebase 2/3", "x 3  main"));
+        let ink = |column: u16| frame.get(column, 0).style.ink;
+        // Each whole, its space and its count with its mark: a count
+        // left muted beside a red mark reads as the next part's.
+        assert_eq!([5, 8].map(ink), [muted; 2], "a part that says no tone");
+        let rebase: Vec<_> = (11..21).map(ink).collect();
+        assert_eq!(rebase, [warning; 10], "one that warns: {line:?}");
+        let failed: Vec<_> = (31..34).map(ink).collect();
+        assert_eq!(failed, [alert; 3], "one that wants him now: {line:?}");
+        assert_eq!([36, 39].map(ink), [muted; 2], "the part after it");
+    }
+
+    #[test]
+    fn a_tone_buys_no_place_and_a_part_gives_way_by_its_rank_alone() {
+        let left = [part("core", 0)];
+        let right = [toned("x 3", 9, Tone::Alert), part("main", 2)];
+        let says = Says {
+            wanting: Some((0, 0)),
+            pi: Pi {
+                left: &left,
+                right: &right,
+            },
+            ..resting(Standing::Moving)
+        };
+        // 3, 2, 4 at the left, two squares, and 3, 2, 4 at the right.
+        assert_eq!(at(20, &says), row(20, "INS  core", "x 3  main"));
+        // A square short, the part of the greatest rank goes, though
+        // it is the one that wants him now and the others say nothing:
+        // which part outlasts which is that program's to say by rank.
+        assert_eq!(at(19, &says), row(19, "INS  core", "main"));
     }
 
     #[test]
