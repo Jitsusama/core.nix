@@ -5203,8 +5203,6 @@ mod tests {
             background: None,
             low_weight: 10,
             weigh: Vec::new(),
-            revive: None,
-            revive_never: Vec::new(),
             orchestrators: None,
             door: None,
             ceiling: None,
@@ -5219,6 +5217,8 @@ mod tests {
             slots: None,
             sessions: None,
             sends: vec![None],
+            // No reviver, and so no slice it never asks, as before any flag.
+            ..unset()
         }
     }
 
