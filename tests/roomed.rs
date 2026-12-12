@@ -29,7 +29,7 @@ const RAN: &str = r#"{"Ok":{"Running":{"machine":"tern"}}}
 /// since a node answers so once its link has the run, and why it ran
 /// nothing.
 const UNRUN: &str = r#"{"Ok":{"Running":{"machine":"wren"}}}
-{"Failed":"wren runs nothing for skiff: wren keeps no word of the machine that made it that skiff was given QEST-20261106-KP0L6A"}"#;
+{"Failed":"wren runs nothing for skiff: wren keeps no word of the machine that made it that skiff was given QEST-20261106-KP0L6A: no ask of a room's lifts that, and that isn't the person's to do by hand: a session that meets this tells its orchestrator, as a finding, that wren keeps no word that skiff was given QEST-20261106-KP0L6A"}"#;
 
 /// What it answers a run it took, before anything of it is said.
 const RUNNING: &str = r#"{"Ok":{"Running":{"machine":"tern"}}}"#;
@@ -699,7 +699,10 @@ fn a_run_asked_of_the_worker_socket_that_never_ran_ends_255_saying_why() {
             Node::Whole,
             wren,
             "mycelium: wren runs nothing for skiff: wren keeps no word of the machine that \
-             made it that skiff was given QEST-20261106-KP0L6A\n",
+             made it that skiff was given QEST-20261106-KP0L6A: no ask of a room's lifts that, \
+             and that isn't the person's to do by hand: a session that meets this tells its \
+             orchestrator, as a finding, that wren keeps no word that skiff was given \
+             QEST-20261106-KP0L6A\n",
         ),
         (
             Node::Breaks,
