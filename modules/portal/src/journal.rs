@@ -59,6 +59,9 @@ pub struct Journal {
     shown: String,
     /// The note last seen on the line, said or not.
     noted: Option<Vec<String>>,
+    /// The key the line's note came at, where a key of the window's
+    /// own drew it, until that note is said.
+    at: Option<String>,
 }
 
 impl Journal {
@@ -101,10 +104,24 @@ impl Journal {
         self.send(Weight::Said, &message, &fields);
     }
 
+    /// Keeps the `key` the line's note came at as it changed, for
+    /// the next frame's entry where that says the note: a key of
+    /// the window's own by its name, or none where what changed
+    /// the note was no such key. His editor's words for a slip
+    /// name no key, so the note alone told nobody what he had
+    /// pressed.
+    pub fn keyed(&mut self, key: Option<String>) {
+        self.at = key;
+    }
+
     /// Says what a frame drawn over `cell` told him that the last one
     /// didn't: the cell where the window came to show another, and the
-    /// line's `note` where it's a new one.
+    /// line's `note` where it's a new one, with the key it came at
+    /// where one is kept.
     pub fn drawn(&mut self, cell: &Cell, note: Option<&[String]>) {
+        // A key is this frame's alone: one that took a note away,
+        // or brought back the one already said, is no later note's.
+        let key = self.at.take().map(|key| kept(&key));
         if cell.address != self.shown {
             self.shown.clone_from(&cell.address);
             let message = format!("shows {}", named(cell));
@@ -119,8 +136,13 @@ impl Journal {
             return;
         }
         let said = kept(&said);
-        let message = format!("over {} the line said: {said}", named(cell));
-        let fields = [of(cell).as_slice(), &[("PORTAL_SAID", said)]].concat();
+        let at = key
+            .as_ref()
+            .map_or_else(String::new, |key| format!(" at the key {key}"));
+        let message = format!("over {}{at} the line said: {said}", named(cell));
+        let pressed = key.map(|key| ("PORTAL_KEY", key));
+        let told: Vec<_> = [("PORTAL_SAID", said)].into_iter().chain(pressed).collect();
+        let fields = [of(cell).as_slice(), &told].concat();
         self.send(Weight::Said, &message, &fields);
     }
 
@@ -377,6 +399,51 @@ pub(crate) mod tests {
         // The same words after they had gone are news again.
         journal.drawn(&gate, Some(&failed));
         assert!(next(&heard).is_some(), "a note come back went unsaid");
+        gone(&folder);
+    }
+
+    #[test]
+    fn a_note_a_key_of_the_window_s_drew_is_said_with_the_key_and_the_next_without() {
+        let (heard, mut journal, folder) = listening("keyed");
+        let gate = cell("GATE01", "Gate on a Room");
+        journal.opened(&gate);
+        next(&heard).expect("the opening");
+        let unchanged = "E21: Cannot make changes, 'modifiable' is off";
+        journal.keyed(Some("x".to_owned()));
+        journal.drawn(&gate, Some(&note(&[unchanged])));
+        let entry = format!(
+            "MESSAGE=over GATE01 (Gate on a Room) at the key x the line said: \
+             {unchanged}\nPRIORITY=6\nSYSLOG_IDENTIFIER=portal\nPORTAL_CELL=GATE01\n\
+             PORTAL_NAME=Gate on a Room\nPORTAL_SAID={unchanged}\nPORTAL_KEY=x\n"
+        );
+        assert_eq!(next(&heard), Some(entry), "the note and its key");
+        // The key is the note's it came at, and no later one's.
+        journal.drawn(&gate, Some(&note(&["no other buffer"])));
+        let later = next(&heard).expect("the later note");
+        assert!(
+            later.starts_with("MESSAGE=over GATE01 (Gate on a Room) the line said: no other"),
+            "a note no key drew was said as {later:?}"
+        );
+        assert!(!later.contains("PORTAL_KEY"), "a key said twice: {later:?}");
+        // A note that came at no key of the window's names none,
+        // though one was kept before it.
+        journal.keyed(Some("d".to_owned()));
+        journal.keyed(None);
+        journal.drawn(&gate, Some(&note(&["the node isn't answering"])));
+        let unkeyed = next(&heard).expect("the note the node drew");
+        assert!(!unkeyed.contains(" at the key "), "said as {unkeyed:?}");
+        // Nor does a key that only took a note away name the one
+        // a later frame shows.
+        journal.keyed(Some("j".to_owned()));
+        journal.drawn(&gate, None);
+        journal.drawn(&gate, Some(&note(&["3 lines yanked"])));
+        let after = next(&heard).expect("the note after");
+        assert!(!after.contains("PORTAL_KEY"), "said as {after:?}");
+        // A key's name is cut and written out as every word is.
+        journal.keyed(Some("a\nb".to_owned()));
+        journal.drawn(&gate, Some(&note(&["odd"])));
+        let odd = next(&heard).expect("the note");
+        assert!(odd.ends_with("\nPORTAL_KEY=a\\u{a}b\n"), "said as {odd:?}");
         gone(&folder);
     }
 
