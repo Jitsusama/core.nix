@@ -243,6 +243,13 @@
 # December to the 10693 counted, below the figure they were held at, as
 # seen.js took the seven copies: whatever runs a probe in a page puts it
 # before the probe's expression, so the probes still import nothing,
+# then lowered again that day to the 10682 counted, as the Code page's
+# time parts became one file and its live test's repeated waits one
+# helper: that page drawn as one outline (#9968) had landed while main
+# was red on this count, by a second copy of a test's script that two
+# changes merged a minute apart let past, so its repeats were weighed
+# against no figure. The copy went and the page's writer (the cell
+# 1HE06W) folded the repeats in the one change that set this,
 # then raised by 41 on 11 December to the 47707 counted, for the copies
 # kept going with their session: only an account's own manager shows the
 # copies' directory gone once a session's target has stopped, and the
@@ -302,7 +309,13 @@
 # session after a boot: only a node that kept a line of each, a daemon
 # reading the harness's list and a shell reading both show a session
 # that ran in a fence left for his press and brought by it inside that
-# fence, and one whose list and node name two fences begun by neither.
+# fence, and one whose list and node name two fences begun by neither,
+# then raised by 16 on 12 December to the 48580 counted, for a night
+# that packs on the machine installed as a laptop is: only a kernel's
+# own mount table and its count of a block device's sectors show the
+# nightly balance's unit finding the device under its mount and saying
+# what the night wrote there, which every check beside it handed the
+# script as stand-ins.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -317,13 +330,13 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 10693;
+    duplicated-lines = 10682;
     suppressions = 564;
-    vm-test-lines = 48564;
+    vm-test-lines = 48580;
   };
   setOn = {
     duplicated-lines = "2026-12-12";
     suppressions = "2026-11-30";
-    vm-test-lines = "2026-12-11";
+    vm-test-lines = "2026-12-12";
   };
 }

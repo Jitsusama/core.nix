@@ -54,6 +54,10 @@ impl Modes {
         count: Option<u32>,
         now: Instant,
     ) -> Option<Vec<Does>> {
+        // The letter an `r` waits for is its own, whatever key.
+        if first == Some('r') {
+            return self.changing(first, key, now);
+        }
         let yanking = self.yanking(first, key, count, now);
         let yanking = yanking.or_else(|| self.registered(first, key, count, now));
         if yanking.is_some() {

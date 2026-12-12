@@ -1243,10 +1243,29 @@ Provider {
     // one Joel's answer has handled in History (Looks.js's taken), so it
     // leaves To Look At once the node takes the answer.
     // One a presence says is left out while its session's want is the same look, which a
-    // look said once anew is (LookStands.js's besideWants), so it's one row.
-    readonly property var looks: Looks.taken(LookWants.joined(
-        LookStands.besideWants(looksSplit, wantLooksHeard), wantLooks), lookAnswers,
-        label => waitingSaid("answering", { choice: label }))
+    // look said once anew is (LookStands.js's besideWants), so it's one row; and once he
+    // answered that want, however long its presence goes on saying it (besideAnswers).
+    readonly property var looks: Looks.taken(LookWants.joined(LookStands.besideAnswers(
+        LookStands.besideWants(looksSplit, wantLooksHeard), looksAnsweredAs), wantLooks),
+        lookAnswers, label => waitingSaid("answering", { choice: label }))
+    // Each look a presence said beside a want's look he answered that the node took, by
+    // its id with the instant its session said it as (LookStands.js's answeredAs): what
+    // a presence still saying it so is left out by. In memory alone, so a shell started
+    // again lists such a one until its session lets it go; and by the node's word, so
+    // one whose session never acted on his answer is off his list until its session
+    // says it anew.
+    property var looksAnsweredAs: ({})
+    // Lays the looks a presence says that are want's look `one`, just answered, among
+    // those kept off his list, and tells the journal each newly kept.
+    function twinsAnswered(one) {
+        const kept = LookStands.answeredAs(looksAnsweredAs, looksSplit, one);
+        const fresh = Object.keys(kept).filter(id => looksAnsweredAs[id] !== kept[id]);
+        looksAnsweredAs = kept;
+        if (fresh.length > 0)
+            console.info(`Now: answered as look ${Presented.quoted(one.id)}, `
+                + `${fresh.map(id => Presented.quoted(id)).join(", ")} is kept off his `
+                + "list while its session's presence says it as it stood");
+    }
     readonly property var looksParsed: ({})
     // The hour the looks were last listed in, which a look that has waited
     // three days goes quiet by (Looks.js's quieted): set as the launcher
@@ -1444,15 +1463,17 @@ Provider {
             const at = `${Quickshell.env("XDG_RUNTIME_DIR")}/${copy.name}`;
             // One that names its whole file in a quest's folder here has that copied
             // out and opened instead, off the shell's own thread, and is answered as
-            // that ends (wholeAsked): he asked for it opened, which it is being.
-            if (one.whole && !wholeLeads(one)) {
+            // that ends (wholeAsked): he asked for it opened, which it is being. Every
+            // Open asks, one whose file wasn't here at his last too, since a quest's
+            // folder may come home seconds after a press (2026-12-12: three, and his
+            // next Open led to the session past the file).
+            if (one.whole) {
                 wholeAsked(one, copy, at);
                 return true;
             }
-            // A picture carries no words to open in its file's place: one whose file
-            // couldn't be opened at his last Open leads to its session, as it did before
-            // a look named its file, and is answered as seen below, so it is never a row
-            // he can't clear.
+            // A picture that names no file here carries no words to open in its place:
+            // it leads to its session, as it did before a look named its file, and is
+            // answered as seen below, so it is never a row he can't clear.
             if (one.text === "") {
                 if (!goToCell(one))
                     return false;
@@ -1465,6 +1486,11 @@ Provider {
         } else {
             Niri.spawn(["xdg-open", one.target]);
         }
+        return lookSeenOpened(one);
+    }
+
+    // What follows look `one` opening before him, or leading him to its session.
+    function lookSeenOpened(one) {
         // One raised as a want has no file to settle: one asking nothing back is answered as
         // seen, which lowers it, and one with choices waits for one of them. One whose
         // session's machine is out of reach is seen all the same: he has read it, so it
@@ -1567,8 +1593,9 @@ Provider {
     // copiers write one look's file at once.
     property var wholeGoing: ({})
     // The wordless looks whose file couldn't be opened at his last Open, each by id to
-    // the sum it named: its next Open leads to its session (openLook). One naming
-    // another sum since is tried afresh.
+    // the sum it named: its next Open tries the file again and, finding none still,
+    // leads to its session (wholeEnded). One naming another sum since, or opened
+    // since, is as one never tried.
     property var wholeShort: ({})
     function wholeLeads(one) {
         return one.text === "" && wholeShort[one.id] === one.whole.sum;
@@ -1627,7 +1654,7 @@ Provider {
             return;
         wholeGoing[one.id] = true;
         const whole = LookCopies.wholeCopied(one, copy.name, readerProgram);
-        const to = { copy, at, whole, his,
+        const to = { copy, at, whole, his, short: wholeLeads(one),
             dest: `${Quickshell.env("XDG_RUNTIME_DIR")}/${whole.name}` };
         copiesWhole(["timeout", String(wholePatience), wholeCopier, questsFolder,
             one.whole.quest, one.whole.path, one.whole.sum, to.dest], code => {
@@ -1642,21 +1669,32 @@ Provider {
     // journal says why the whole didn't, and he's told at his next opening that only
     // its start opened, where its drawer said the whole would; and with no words, as
     // a picture has none, nothing opens, which he's told with why, only a file not
-    // found said as not here yet, and its next Open leads to its session (wholeLeads),
-    // so no ending leaves a look he can't clear. Opened either way, one asking nothing
+    // found said as not here yet, and his next Open that finds none still leads to its
+    // session (`to.short`), so no ending leaves a look he can't clear. Opened either
+    // way, one asking nothing
     // back is answered as seen, where the press was his. A walk's copy that fails holds
     // nothing against his own next Open: he was told nothing of it, so that Open would
     // have led to the session, and told it he saw a file that never opened (#9754's round).
     function wholeEnded(one, to, code) {
         const fell = LookCopies.fellTo(code, one.text !== "");
         const leads = fell === "none" && to.his;
+        const led = leads && to.short;
+        const next = led ? ", and it led to its session, his last Open having found none too"
+            : ", and his next Open tries it again, leading to its session if none is here";
         if (fell !== "whole")
             console.warn(`Now: look ${Presented.quoted(one.id)}'s whole file wasn't opened, `
                 + `since ${LookCopies.whySaid(code)}, so `
                 + (fell === "start" ? "the words its want carried open in its place"
-                    : `nothing opened${leads ? ", and its next Open leads to its session" : ""}`));
+                    : `nothing opened${leads ? next : ""}`));
         if (leads)
             wholeShort[one.id] = one.whole.sum;
+        else if (fell === "whole")
+            delete wholeShort[one.id];
+        if (led) {
+            if (goToCell(one))
+                lookSeenOpened(one);
+            return;
+        }
         if (fell === "none" || (fell === "start" && !lookCopied(one, to.at))) {
             // Told only where the press was his: a walk from outside has ended by now,
             // and a word told then would open his launcher for a press he never made.
@@ -1668,6 +1706,9 @@ Provider {
             return;
         }
         Niri.spawn(fell === "whole" ? to.whole.by.concat([to.dest]) : to.copy.by.concat([to.at]));
+        // Said where it opened too, so a reader of the journal needn't infer it.
+        if (fell === "whole")
+            console.info(`Now: look ${Presented.quoted(one.id)}'s whole file opened`);
         if (fell === "start" && to.his)
             provider.launcher?.tellOnOpen([[waitingSaid(LookCopies.shortSaid(code, fell), {}),
                 ""]], true, one.id);
@@ -1989,6 +2030,14 @@ Provider {
         const heardNow = LookWants.heardAs(wantLooksHeard, one);
         if (one.want !== undefined && heardNow.unreached === true) {
             if (heardNow.shows !== true || !LookWants.saysSeen(choice)) {
+                // One whose want rides out its machine's redial (Sessions.notReached) keeps
+                // its row, his to press, so its press is answered on the foot as its ask's
+                // own row answers a Return; one gone longer says nothing here, as before.
+                const from = wantingHeard.find(session => session.address === one.want.address);
+                if (from && Sessions.notReached(from) > 0) {
+                    provider.launcher?.say([[waitingSaid("notReachedYet",
+                        { name: from.title ?? one.want.address }), ""]], true);
+                }
                 console.info(`Now: look ${Presented.quoted(one.id)} wasn't answered: its `
                     + "session's machine is out of reach, and only that he saw it is kept");
                 return;
@@ -2244,6 +2293,8 @@ Provider {
             if (put) {
                 left[one.id] = Object.assign({}, left[one.id], { taken: true });
                 provider.lookAnswers = left;
+                if (one.want !== undefined)
+                    provider.twinsAnswered(one);
                 return;
             }
             const failed = provider.answerFailed(reached, answer);
@@ -2575,14 +2626,27 @@ Provider {
         return true;
     }
 
+    // What a look's side says first of a session out of reach: for how long
+    // it hasn't been reached while its want rides out its machine's redial
+    // (Sessions.notReached), as its ask's own row says it, else that it is
+    // out of reach; nothing of one in reach.
+    function lookAway(one) {
+        if (one.unreached !== true)
+            return "";
+        const from = wantingHeard.find(session => session.address === one.want?.address);
+        const seconds = from ? Sessions.notReached(from) : 0;
+        return seconds > 0 ? waitingSaid("notReached", { seconds })
+            : waitingSaid("outOfReach", {});
+    }
+
     // What a look's row says at its side: the answer given, while it may
     // yet take, or that it didn't go, else, while it waits, in its second
     // form "asks you" where it wants an answer, then the strongest reason it
     // waits, so those that want something read apart down the column
     // (QGB4ON's layout), and in its first form what it asks, else that
     // reason; or, in History, how it went and when. One whose session's
-    // machine is out of reach says so first, since a look that leads to
-    // its session opens none then, and what he gives it waits for it.
+    // machine is out of reach says so first (lookAway), since a look that
+    // leads to its session opens none then, and what he gives it waits.
     function lookSide(one, now, say) {
         const given = Looks.answering(one, lookAnswers, now);
         if (given !== "")
@@ -2597,7 +2661,7 @@ Provider {
         // One that opening answers only shows him something, so it never says it asks.
         const asked = LookWants.openAnswers(one) === null
             && LookForm.asksBack(one, lookOffers(one));
-        const away = one.unreached === true ? waitingSaid("outOfReach", {}) : "";
+        const away = lookAway(one);
         const said = LookForm.secondForm(one)
             ? [away, asked ? waitingSaid("asksYou", {}) : "", reason]
             : [away, Looks.askOf(one) || reason];
@@ -3036,12 +3100,15 @@ Provider {
     // stepping, its want the same, weighs, bands and counts nothing again:
     // each move made For You's own row and every one of what's on's again,
     // and the node says one every few seconds (2026-11-10). What a row
-    // does goes to the session as it is then (wantingNow).
+    // does goes to the session as it is then (wantingNow). One riding a
+    // redial says for how long beside what For You reads, so its row is
+    // made again as it begins, at each ten seconds and as it ends.
     readonly property var wantingKept: ({ said: null, held: [] })
     readonly property var wantingHeard: toldAlike(wantingKept, Sessions.wanting)
     // `sessions`, or the list `kept` holds while each says what that one's said.
     function toldAlike(kept, sessions) {
-        const said = sessions.map(session => ForYou.toldOf(session)).join("\n");
+        const said = sessions.map(session => `${ForYou.toldOf(session)} `
+            + `${Sessions.notReached(session)}`).join("\n");
         if (said !== kept.said) {
             kept.said = said;
             kept.held = sessions;
@@ -3318,7 +3385,8 @@ Provider {
         wantsNow[session.address] = session;
         return keptAlike(wantsKept, session.address,
             [made, asked, resting, session.title, JSON.stringify(answers),
-                Sessions.wantKnown(session.address), session.presence?.wants?.kind],
+                Sessions.wantKnown(session.address), session.presence?.wants?.kind,
+                Sessions.notReached(session)],
             () => madeWantRow(made, session, asked, resting, answers));
     }
     readonly property var wantsKept: keeper()
@@ -3329,6 +3397,9 @@ Provider {
     readonly property var wantsNow: ({})
 
     function madeWantRow(made, madeFrom, asked, resting, answers) {
+        const seconds = Sessions.notReached(madeFrom);
+        if (seconds > 0)
+            return notReachedRow(made, madeFrom, seconds);
         if (answers !== null)
             return answerRow(made, madeFrom, asked, resting, answers);
         const key = `on:waiting:want:${madeFrom.address}`;
@@ -3378,6 +3449,40 @@ Provider {
             run: () => provider.launcher?.enter(row)
         }));
         return row;
+    }
+
+    // What a session asks Joel while its machine's link is being made again
+    // (Sessions.notReached): its row under its own key, so it keeps its
+    // place and the cursor on it, saying for how long it hasn't been
+    // reached. Nothing he pressed would reach it, so it is held still as
+    // the launcher holds a row with nothing to do yet (Arming.js): it has
+    // no run and nothing to step into, its Return keeps the launcher and
+    // says why on the foot, and a walk from outside is refused with the
+    // same words. Put It Off, which is kept here, still takes it. The row
+    // with its answers is made again the moment its machine is back
+    // (wantRow).
+    function notReachedRow(made, madeFrom, seconds) {
+        const key = `on:waiting:want:${madeFrom.address}`;
+        const address = madeFrom.address;
+        const known = Sessions.wantKnown(address);
+        const said = Words.of("on:waiting").said ?? {};
+        return member(Object.assign({}, made, SessionRow.unwaited(made), {
+            key: key,
+            forYou: { kind: "agent", source: "sessions" },
+            note: filledIn(said.notReached ?? "", { seconds }),
+            operands: () => [putOffWant(address, key, known)],
+            // Not gone, whatever Agents' row says of one out of reach: a
+            // gone row's Return does nothing and says nothing.
+            gone: false,
+            still: true,
+            stillWhy: filledIn(said.notReachedYet ?? "", { name: madeFrom.title ?? address }),
+            run: undefined,
+            returns: null,
+            verb: "",
+            verbs: null,
+            targets: null,
+            stays: false
+        }));
     }
 
     // What d and y take on a session's ask (Launcher.qml's actionsOf): what
@@ -4045,7 +4150,8 @@ Provider {
     // cell", and 2026-11-25 21:52: "it also makes no sense for the agents
     // to be top level"). What a cell asks is its want's row, or a to-do of
     // its own it blocks on, as a session whose want is an action asks it
-    // (ForYou.js's blocked).
+    // (ForYou.js's blocked). A look is no session's row: it stands loose
+    // among his own by its title, whichever session left it (behind).
     function cellRows(band, now) {
         return Cells.laidOut(cellsOf(band),
             items => bandRows(items, now), cellHeading,
@@ -4063,6 +4169,15 @@ Provider {
     // each notice searched them all again (ForYouCells.js's raisedBy), and
     // not at all for a list with no notice, which hears nothing of them.
     // Made for each list and never kept, so no session come since is missed.
+    // A look has none behind it here, so it's laid under no cell's heading
+    // inside Agents: what a session points him at is found by its own
+    // title in For You, where its session said it would be. Under its
+    // session's heading, behind that session's other ask, a look with his
+    // choices stood 32 minutes unfound while its session wrote "on your
+    // look list" (Joel, 2026-12-12 01:55Z, of For You showing Agents and
+    // History alone: "what is causing extreme lag or failures with
+    // sessions putting things on my look list?"). Its row still leads to
+    // its session (lookCell), and says whose it is.
     function behind() {
         let found = null;
         const raised = notice => {
@@ -4071,7 +4186,7 @@ Provider {
             }
             return found(notice);
         };
-        return one => one.cell(raised);
+        return one => one.kind === "look" ? null : one.cell(raised);
     }
 
     // A cell's heading, its name and how it stands as the agents daemon
@@ -4262,20 +4377,15 @@ Provider {
     // Where the row of the look `id` stands in Now, as a mycelium:look/ link
     // asks to open it (Launcher.qml's showLook): the steady ids of the rows
     // stepped through from home, and the look's own, or null where For You
-    // holds no look of that id. Among what needs Joel now it stands inside
-    // Agents when a cell left it, under that cell's heading, which is no
-    // step, and in For You itself when none did, as cellRows lays them out
-    // from the same groups (#6583's ninth round, 57 and 62);
-    // else in To Look At, To Read or History. Read from the bands For You
-    // lists (waitingRows) and from History's looks, never by listing For
-    // You, since each asking of it is a pass of its keeping.
+    // holds no look of that id. Among what needs Joel now it stands in For
+    // You itself, whichever session left it, as cellRows lays it out
+    // (behind); else in To Look At, To Read or History. Read from the
+    // bands For You lists (waitingRows) and from History's looks, never by
+    // listing For You, since each asking of it is a pass of its keeping.
     function lookPlace(id) {
         const bands = bandsWhole(Date.now());
         const holds = band => band.some(item => item.look === id);
-        const celled = cellsOf(bands.all).some(group => group.cell !== null
-            && group.items.some(item => item.look === id));
-        const through = celled ? ["on:waitingOnYou:kind:agent"]
-            : holds(bands.all) ? []
+        const through = holds(bands.all) ? []
             : holds(bands.look) ? ["on:waitingOnYou:kind:look"]
             : holds(bands.read) ? ["on:waitingOnYou:kind:read"]
             : looks.history.some(one => one.id === id)

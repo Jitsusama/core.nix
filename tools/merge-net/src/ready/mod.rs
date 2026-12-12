@@ -34,6 +34,7 @@ pub mod partial;
 pub mod passes;
 pub mod rewired;
 pub mod stale;
+pub mod stamped;
 pub mod stands;
 pub mod turn;
 pub mod unchanged;

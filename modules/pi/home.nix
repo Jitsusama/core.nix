@@ -129,8 +129,8 @@ let
 
   # Where pi-packages keeps the harness's current version, and the scripts
   # in it that programs here run.
-  carryScript = "${config.jitsusama.pi-packages.root}/github.com/Jitsusama/agentic-harness.pi/current/scripts/pi-carry.ts";
-  verbsScript = "${config.jitsusama.pi-packages.root}/github.com/Jitsusama/agentic-harness.pi/current/scripts/pi-verbs.ts";
+  carryScript = "${config.jitsusama.pi-packages.harness.install}/current/scripts/pi-carry.ts";
+  verbsScript = "${config.jitsusama.pi-packages.harness.install}/current/scripts/pi-verbs.ts";
 
   # What mycelium carry runs to carry a quest's trees and sessions to
   # another machine, and to put them back on arriving: the harness's
@@ -522,7 +522,7 @@ in
     # The harness, and neovim.pi for pi beside Neovim, on every machine,
     # first, since pi loads its packages in order.
     jitsusama.pi.packages = lib.mkBefore [
-      "git:github.com/Jitsusama/agentic-harness.pi"
+      config.jitsusama.pi-packages.harness.source
       "git:github.com/Jitsusama/neovim.pi"
     ];
     jitsusama.pi-packages.sources = config.jitsusama.pi.packages;

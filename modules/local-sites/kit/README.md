@@ -24,6 +24,7 @@ a site's compiled imports land.
 | `head.css`    | the first head a page opens with                              |
 | `quiet-head.css` | the head a redrawn page opens with, and its foot           |
 | `panel.css`   | what both end with: the keys' list and an empty place's words |
+| `sprig.svg`   | the sprig the redrawn head masks a way home and a cursor with |
 | `ask.css`     | the ask row's styles                                          |
 | `tests/`      | each of them tried against a stand-in socket and clock        |
 
