@@ -1,8 +1,9 @@
 //! The cases of a run asked until a machine takes it: one a machine's
 //! queue turned away asked of another, with every need it had and
 //! each machine passed; the runs asked once; and what a first refusal
-//! for cores taken now, or memory held now, ends with. A module of
-//! the command's cases, whose imports they share.
+//! for cores taken now, or memory held now, ends with; and the flag
+//! that tolerates a taint read each time it is said. A module of the
+//! command's cases, whose imports they share.
 
 use super::*;
 
@@ -322,5 +323,26 @@ fn a_first_refusal_for_memory_held_now_ends_75() {
     assert_eq!(
         code, 255,
         "the words are read where a refusal opens, never further in"
+    );
+}
+
+// A run its machine refuses by two taints is told to ask again with
+// the flag said twice, a key after each. The command reads each as a
+// taint the work tolerates, so a run asked again in those words is
+// weighed tolerating both.
+#[test]
+fn a_run_that_says_the_flag_twice_tolerates_both_taints() {
+    let flags = "--tolerate stepping --tolerate on-loan";
+    let line = (["mycelium", "run", "--need", "machine=osprey"].into_iter())
+        .chain(flags.split(' '))
+        .chain(["--", "true"]);
+    let Ok(Some(Action::Run(asked))) = Command::try_parse_from(line).map(|asked| asked.action)
+    else {
+        panic!("a run's line that says the flag twice asks for a run");
+    };
+    assert_eq!(
+        Work::from(asked.work).tolerates,
+        ["stepping", "on-loan"],
+        "each key said after the flag is a taint the work tolerates, in the order said"
     );
 }
