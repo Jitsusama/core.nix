@@ -563,7 +563,8 @@ const BOOTS_WITHIN: std::time::Duration = std::time::Duration::from_secs(30);
 /// failed, ran past [`BOOTS_WITHIN`] or doesn't parse, or by a running
 /// boot /proc doesn't name, it is said why in cadence's journal and no
 /// boot is known to have ended, so every such timeout is counted: a
-/// `user@*.service` finding back after a reboot then has its cause said.
+/// `user@*.service` finding back after a reboot then has its cause in
+/// that journal, and nowhere its row is read (`day::boots_known`).
 fn boots_ended() -> &'static day::Boots {
     static ENDED: std::sync::OnceLock<day::Boots> = std::sync::OnceLock::new();
     ENDED.get_or_init(|| {
@@ -575,13 +576,11 @@ fn boots_ended() -> &'static day::Boots {
             (Err(error), _) => Err(format!("journalctl --list-boots: {error}")),
             (_, Err(error)) => Err(format!("the running boot's id: {error}")),
         };
-        ended.unwrap_or_else(|why| {
-            eprintln!(
-                "cadence: the boots that ended are unread, so each timeout of the account's \
-                 manager is counted as a failed unit, its stop limit at a reboot too: {why}"
-            );
-            day::Boots::new()
-        })
+        let (ended, unread) = day::boots_known(ended);
+        if let Some(said) = unread {
+            eprintln!("{said}");
+        }
+        ended
     })
 }
 
