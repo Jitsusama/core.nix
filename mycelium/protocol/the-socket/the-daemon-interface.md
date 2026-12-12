@@ -1408,6 +1408,7 @@ such an `id`, to know the last entry it sent whole. It ends the
 reader at the first entry it has sent whole by which the reader's
 lines, those that are no entry among them, come to 33554432 bytes
 or more, or once it has answered for 300 seconds,
+but for a follow that stands, as written below,
 and its `Cut` says as `after` the id of the last entry it sent
 whole and a `why` that ends `ask again after this entry`, but of a
 page before an entry, whose `why` ends as written below. Before a
@@ -1427,7 +1428,11 @@ another's: it asks again after the last entry it read whole.
 The node asks no reader again and
 keeps nothing of an ask or of what was said; its log says
 `a reader of entries failed: WHY` where one did, with no session
-named and no line said. A node that stops as it answers closes the
+named and no line said by the node: of a reader that ended badly
+WHY ends, in the log and in the `Failed`, with the last line that
+holds anything among the last 256 bytes the reader wrote on its
+error stream, where it wrote any.
+A node that stops as it answers closes the
 connection with no last line, and its asker asks again after the
 last entry it read whole. A node from before this word reads no
 such request and answers the error it has for a line it can't
@@ -1493,7 +1498,8 @@ has sent nothing for 15 seconds under a follow it says `"Quiet"`,
 a line that ends nothing, and says it again each 15 seconds in
 which it sends nothing; an ask that follows nothing is never said
 it. A follow is answered under the bounds any ask has, the bytes
-and the seconds above, so it is one answer among many: its `Cut`
+and, but where it stands, the seconds above, so it is one answer
+among many: its `Cut`
 says as `after` the last entry sent whole, or, where none was, the
 entry the ask named; and where the ask named none either, its
 `Cut` has no `after` and a `why` that ends `ask again`, which asks
@@ -1501,6 +1507,19 @@ the whole again. A follow so never ends as a `Failed` for having
 been sent no entry, and the node's log says nothing of it. Its
 asker asks again as the `Cut` says, following still; no node asks
 again for it.
+A follow stands where it is asked as `Entries` of the node whose
+own machine's reader reads the session: no clock ends it, and its
+reader, the one it began with, is ended only at the bytes above or
+as its asker goes. Such an asker takes each line the node
+writes it within 30 seconds: one that has not is hung up on,
+within that line and with no last line, so the turn it held is
+another's, and asks again after the last entry it read whole. The
+node's log says so once, naming that asker by what it asked
+alone, as
+`a follow of session SESSION, asked after entry AFTER, was hung up
+on: its asker took no line within 30 seconds`,
+with `no entry` for `entry AFTER` where the ask named none. A
+follow made over a link never stands, whichever node asks it.
 Follows take turns of their own: a node answers 8 at once
 beside those 4, and refuses the next at once, as
 `8 asks to follow a session's entries are being answered here
@@ -1651,7 +1670,8 @@ whether a person works there or none, so no room is said what the
 sessions of the machine that made it wrote, nor a room beside it's.
 It is answered as `Entries` is, by this machine's reader alone, in
 the same lines, within the same bounds and hung up on at the same
-time. A session the record shows on another machine is refused as
+time, and a follow asked so never stands.
+A session the record shows on another machine is refused as
 `that session runs on MACHINE: a node asked over a link says the
 entries of its own machine's sessions alone`,
 and the node asks no machine on. Of such asks made over links a node
