@@ -34,8 +34,12 @@ class Glide {
     return this.#frame !== undefined;
   }
 
-  /** Sets the view to `to` at once, as a reading does where nothing was asked to move. */
+  /**
+   * Sets the view to `to` at once, as a reading does where nothing was asked to move, and
+   * as the wheel and a drag do, which end a glide under way where they find one.
+   */
   set(to: View): void {
+    this.#end();
     this.#view = to;
   }
 

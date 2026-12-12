@@ -66,7 +66,7 @@ kbd {
 }
 
 /* What is hidden stays hidden, whatever lays it out when it is shown. */
-:is(.asking, .asking .from, .web, .opened, .ol)[hidden] {
+:is(.asking, .asking .from, .web, .opened, .ol, .acts button)[hidden] {
   display: none;
 }
 
@@ -159,12 +159,19 @@ kbd {
   }
 }
 
-/* ---- The map: the whole window is its ground. ---- */
+/* ---- The map: the whole window is its ground, and a finger's drag and
+   pinch on it are the map's own (gestures.ts), never the browser's. ---- */
 
 .web {
   position: absolute;
   inset: 0;
   -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+
+/* Closer than the whole web, the ground can be taken hold of and moved. */
+.web[data-closer] {
+  cursor: grab;
 }
 
 /* The ground thins out under the foot's line, so no mark runs behind its words. */

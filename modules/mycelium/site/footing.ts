@@ -1,12 +1,14 @@
 // The foot's line as it is written into the page: its words, with what
 // leads somewhere set as a link among them, each wearing its key where it
-// has one. The line is the page's one live region, so it is written only
-// when its words move (the kit's status.ts), and a screen reader hears a
-// change and never a repeat.
+// has one, and the foot's one word for how near the map is seen. The line
+// is the page's one live region, so it is written only when its words move
+// (the kit's status.ts), and a screen reader hears a change and never a
+// repeat.
 
 import { type Shown, tell } from "../../local-sites/kit/status.ts";
 import { type Foot, footWords, needsWords, troubleWords } from "./foot.ts";
 import { escaped } from "./rows.ts";
+import { NUMBER } from "./words.ts";
 
 /** Where a machine's or a builder's row is home on this page, by its row's key. */
 function troubleAddress(key: string): string {
@@ -59,7 +61,8 @@ function markup(foot: Foot): string {
 /**
  * Writes `foot` into `line`, the page's status, through the kit's `tell`,
  * which writes only when the words differ: what it compares is the line's
- * words as one sentence, and what it writes is their markup.
+ * words as one sentence, and what it writes is their markup. The tab's
+ * title says how many need him, so a tab out of sight still does.
  */
 function writeFoot(line: HTMLElement, foot: Foot): void {
   const shown: Shown = {
@@ -73,6 +76,22 @@ function writeFoot(line: HTMLElement, foot: Foot): void {
     dataset: line.dataset,
   };
   tell(shown, footWords(foot), foot.state);
+  const needs = `${NUMBER.format(foot.needs)} ${foot.needs === 1 ? "needs" : "need"} you`;
+  document.title = foot.needs > 0 ? `Your Mycelium: ${needs}` : "Your Mycelium, Now";
 }
 
-export { writeFoot };
+/**
+ * Writes the foot's word for how near the map is seen: that it goes closer,
+ * with the key that does, or, once it is `closer` than the whole web, the
+ * way back to the whole, with its key.
+ */
+function writeNear(word: HTMLElement, closer: boolean): void {
+  const [says, key] = closer ? ["Whole ", "0"] : ["Closer ", "+"];
+  if (word.lastElementChild?.textContent !== key) {
+    const cap = document.createElement("kbd");
+    cap.textContent = key;
+    word.replaceChildren(says, cap);
+  }
+}
+
+export { writeFoot, writeNear };
