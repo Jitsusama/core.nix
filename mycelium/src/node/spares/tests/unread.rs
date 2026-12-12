@@ -142,3 +142,34 @@ fn a_machine_with_no_share_is_refused_as_unknown_where_no_ledger_of_the_tree_rea
     let refused = machine.ground(&tree, "osprey");
     assert_eq!(refused, Err(unknown("osprey", &tree, SHARED, SHARED)));
 }
+
+// A quest with no ledger is one this machine doesn't share, and is
+// refused in the words it was.
+#[test]
+fn a_run_in_the_tree_of_a_quest_with_no_ledger_is_refused_as_not_shared() {
+    let machine = Machine::new();
+    let ledgers = machine.places.state.join("shared");
+    fs::remove_file(ledgers.join(format!("{SHARED}.json"))).expect("taken away");
+    assert_eq!(
+        machine.ground(&machine.tree("harbor"), "tern"),
+        Err(format!(
+            "tern asked to run in {}, a work tree of {SHARED}, none of which is shared \
+             with tern",
+            machine.tree("harbor").display()
+        ))
+    );
+}
+
+// An id that is no quest's has no ledger: a session whose record
+// names one is refused in the words it was, and of no ledger.
+#[test]
+fn a_run_in_the_tree_of_an_id_that_is_no_quests_is_refused_as_not_shared() {
+    let machine = Machine::new();
+    machine.works("s-near", "notes");
+    let tree = machine.tree("harbor");
+    let wanted = format!(
+        "tern asked to run in {}, a work tree of notes, none of which is shared with tern",
+        tree.display()
+    );
+    assert_eq!(machine.ground(&tree, "tern"), Err(wanted));
+}

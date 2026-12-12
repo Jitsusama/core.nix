@@ -519,3 +519,25 @@ fn a_wait_marked_for_a_kept_word_ends_where_the_ledger_is_found_gone() {
     let marked = &near.untaken.mark.waited;
     assert!(marked.is_empty(), "nor is the wait marked: {marked:?}");
 }
+
+// A ledger that isn't there is a quest shared no longer: nothing a
+// worker says of it is kept, to write or only to read, and the log
+// says nothing of a ledger.
+#[test]
+fn a_workers_word_of_a_quest_whose_ledger_isnt_there_is_kept_nowhere() {
+    for write in [true, false] {
+        let skiff = Machine::new("skiff");
+        let mut near = kestrel_given(&skiff, write);
+        let ledger = skiff.places.state.join("shared");
+        fs::remove_file(ledger.join(format!("{QUEST}.json"))).expect("taken away");
+        let before = crate::lines::said().len();
+        let files = BTreeMap::from([plan("GONE01")]);
+        let asked = near.written_by_worker(QUEST, &files);
+        assert!(asked.is_empty(), "nothing is asked: {asked:?}");
+        assert_eq!(near.keeps_changed(QUEST, &files), 0, "none counts changed");
+        let kept = &near.ungiven_holds;
+        assert!(kept.is_empty(), "and nothing is kept: {kept:?}");
+        let said = said_unread(before);
+        assert!(said.is_empty(), "nor said: {said:?}");
+    }
+}
