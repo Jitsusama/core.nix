@@ -14,6 +14,8 @@ use super::{Hello, Membership, Pinned};
 /// started as one machine's, by no way passed on: a way is the word
 /// of whichever machine passed it on, and says this of no machine.
 /// All else it admits and proves as `by` does.
+///
+/// [`Proven`]: super::Proven
 #[derive(Debug, Clone)]
 pub struct KeepsCopies<M>(pub M);
 
