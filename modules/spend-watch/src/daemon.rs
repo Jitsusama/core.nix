@@ -1074,6 +1074,8 @@ pub fn run(config: &Config) -> Result<(), String> {
     // The status last written, when its heartbeat was, and when a pass
     // last worked.
     let mut last_status: Option<(status::Status, Instant, Instant)> = None;
+    // Why old turns last weren't let go, said once while it stands.
+    let mut unaged = None;
     loop {
         let now = time::now();
         pace = repace(&history, &mut feeds, pace, now);
@@ -1088,6 +1090,7 @@ pub fn run(config: &Config) -> Result<(), String> {
             || (!refresh.waiting.is_empty() && answered);
         if due {
             let mut steps = Steps::begun();
+            age(&history, now, &mut unaged, &mut steps);
             read_logs(&history, config, &mut walks, watches.as_deref());
             steps.ended("logs");
             let told = Told {
@@ -1142,6 +1145,17 @@ pub fn run(config: &Config) -> Result<(), String> {
             eprintln!("keeping what the feeds said: {error}");
         }
     }
+}
+
+/// Lets old turns go as a pass begins, and says in the journal how many
+/// went or, once while it stands, why none could. Before the logs are
+/// read, so a log read again from its start this pass meets the floor
+/// the old turns went up to.
+fn age(history: &History, now: f64, unaged: &mut Option<String>, steps: &mut Steps) {
+    if let Some(line) = crate::aged::said(crate::aged::let_go(history, now), unaged) {
+        eprintln!("{line}");
+    }
+    steps.ended("aged");
 }
 
 /// Starts each feed that isn't running and is due to.

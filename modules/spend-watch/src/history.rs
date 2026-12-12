@@ -1,5 +1,9 @@
 //! The history: everything read, kept for good in SQLite, and rebuildable
-//! from its sources, so it needs no backup: each feed is told what's kept
+//! from its sources, so it needs no backup. One thing is not kept for
+//! good: a turn older than nine weeks is let go, its hour keeping what it
+//! cost (`aged`), and where pi's logs of that time have been cleared
+//! away, the hours are the only record of that spend and no source builds
+//! them again. Each feed is told what's kept
 //! of its bill as it starts (`feed::kept_line`), so one built afresh is
 //! told it again. A shape that only grows is brought up to date where it
 //! stands, which costs no backfill; one that doesn't read is set aside and
@@ -1146,11 +1150,15 @@ impl History {
                     .map_err(sql)?;
             }
             Event::Turn(turn) => {
+                // No turn from before the floor is taken: its hour holds
+                // what it cost already, where it was ever counted (`aged`).
                 self.db
                     .execute(
-                        "INSERT OR IGNORE INTO turns VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9,
+                        "INSERT OR IGNORE INTO turns SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9,
                          ?10, ?11,
-                         ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)",
+                         ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20
+                         WHERE ?2 >= COALESCE((SELECT CAST(value AS REAL) FROM meta
+                             WHERE key = 'turns_floor'), ?2)",
                         params![
                             turn.session,
                             turn.at,

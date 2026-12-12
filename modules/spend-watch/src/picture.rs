@@ -632,13 +632,14 @@ fn read_said(history: &History, now: f64) -> Result<Vec<(String, String)>, Strin
 }
 
 /// The first hour anything was spent in, by pi's logs or a bill, or now's
-/// when nothing was.
+/// when nothing was. By the hours the logs' turns are summed in, not the
+/// turns: old turns are let go and their hours stay (`aged`).
 fn first_hour(history: &History, now: f64) -> Result<i64, String> {
     Ok(history
         .db
         .query_row(
             "SELECT MIN(h) FROM
-             (SELECT MIN(hour) AS h FROM turns UNION ALL SELECT MIN(hour) FROM billed)",
+             (SELECT MIN(hour) AS h FROM turn_hours UNION ALL SELECT MIN(hour) FROM billed)",
             [],
             |row| row.get::<_, Option<i64>>(0),
         )
@@ -1299,6 +1300,24 @@ mod tests {
                 cause: None,
             }))
             .unwrap();
+    }
+
+    // Old turns are let go and their hours stay, so the first hour
+    // anything was spent in is read from the hours: read from the turns,
+    // every figure over the whole history would start at the days kept.
+    #[test]
+    fn the_first_hour_stands_as_old_turns_are_let_go() {
+        let history = History::memory();
+        let now = 400.0 * DAY;
+        turn(&history, "old", "", now - 80.0 * DAY, 1.0);
+        turn(&history, "new", "", now - DAY, 1.0);
+        let gone = crate::aged::let_go(&history, now).unwrap();
+        assert_eq!(gone, 1, "the turn of eighty days back wasn't let go");
+        assert_eq!(
+            first_hour(&history, now).unwrap(),
+            crate::time::hour_of(now - 80.0 * DAY),
+            "the first hour moved up to the turns still held"
+        );
     }
 
     // A running daemon reads the windows that span weeks at most every
