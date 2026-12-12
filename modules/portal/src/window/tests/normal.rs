@@ -161,6 +161,22 @@ fn a_count_before_capital_g_or_g_g_goes_to_the_line_of_that_number_in_its_column
     assert_eq!(stands(&opened), (0, 6), "G");
     opened.type_in("gg");
     assert_eq!(stands(&opened), (6, 0), "g g");
+    // A number alone on the command line is its line too, and `$`
+    // the last, as his editor's: nought is the first, and a number
+    // no line has is the last.
+    let lines = [
+        ("3", (3, 2)),
+        ("4", (8, 3)),
+        ("99999999999", (0, 6)),
+        ("0", (6, 0)),
+        ("$", (0, 6)),
+        ("1", (6, 0)),
+    ];
+    for (line, stood) in lines {
+        runs(&mut opened, line);
+        assert_eq!(stands(&opened), stood, ":{line}");
+        assert_eq!(under(&opened), "", "what :{line} says");
+    }
 }
 
 #[test]
