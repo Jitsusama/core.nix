@@ -231,6 +231,18 @@ async fn a_node_whose_program_lies_in_no_build_of_its_store_takes_no_build() {
     assert_eq!(tern.linked(), None, "no link is pointed");
 }
 
+#[tokio::test]
+async fn a_node_that_cant_say_its_revision_still_answers_a_take_of_the_build_it_runs() {
+    let mut tern = stood();
+    let ran = tern.build_at("aaa-running", true, None);
+    std::os::unix::fs::symlink(&ran, tern.links().join(pointed::LINK)).expect("its link");
+    tern.given.runs = ran.join("bin/mycelium");
+    let said = here(&tern.given, &mycelium_at(&ran))
+        .await
+        .expect("a take of the build it runs by its link changes nothing, so it is answered");
+    assert_eq!(said["ended"], "took");
+}
+
 /// A harness in `tern`'s store named `name`, which says `revision` as a
 /// harness says its own, or says none.
 fn harness_at(tern: &Stood, name: &str, revision: Option<&str>) -> PathBuf {

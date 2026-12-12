@@ -210,6 +210,49 @@ fn a_node_running_a_taken_build_over_its_units_own_says_so_and_why_at_each_start
 }
 
 #[test]
+fn a_node_says_nothing_of_a_taken_build_it_doesnt_run_over_its_units_own() {
+    let before = said_of_running().len();
+    let (mut tern, path, _) = told_its_own(Some("1000\n"), Some("999\n"));
+    tern.given.own = Some(path);
+    assert_eq!(
+        started::started(&tern.given),
+        Started::Standing,
+        "it stands where its unit's own is the build its link names"
+    );
+    assert_eq!(
+        said_of_running().len(),
+        before,
+        "its unit's own is the build its link names"
+    );
+    let (mut tern, _, own) = told_its_own(Some("1000\n"), Some("999\n"));
+    tern.given.runs = own.join("bin/mycelium");
+    assert_eq!(
+        started::started(&tern.given),
+        Started::Standing,
+        "it stands where it runs its unit's own"
+    );
+    assert_eq!(said_of_running().len(), before, "it runs its unit's own");
+    let (mut tern, _, _) = told_its_own(Some("1000\n"), Some("999\n"));
+    tern.given.own = None;
+    assert_eq!(
+        started::started(&tern.given),
+        Started::Standing,
+        "it stands where it is told no build"
+    );
+    assert_eq!(said_of_running().len(), before, "it is told no build");
+    let (tern, _, _) = told_its_own(Some("1000\n"), Some("2000\n"));
+    assert!(
+        matches!(started::started(&tern.given), Started::LetGo(_)),
+        "its unit's newer build lets the link go"
+    );
+    assert_eq!(
+        said_of_running().len(),
+        before,
+        "a link let go for its unit's newer build is said as let go alone"
+    );
+}
+
+#[test]
 fn a_link_stays_where_the_node_is_told_no_build_or_runs_another_than_its_link_names() {
     let (mut tern, path, own) = told_its_own(Some("1000\n"), Some("2000\n"));
     tern.given.own = None;
