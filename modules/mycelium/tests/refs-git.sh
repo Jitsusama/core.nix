@@ -3,8 +3,9 @@
 # branch read by one `git ls-remote` of the repository and said with its
 # head, a branch the repository doesn't hold left unsaid, and a read that
 # fails saying nothing, ending 75 and waiting twice the last wait before
-# the next, two minutes to ten, asking nothing while it waits; git
-# given 45 s and no way to ask anybody for a sign-in.
+# the next, two minutes to ten, asking nothing while it waits, each
+# repository's wait its own; git given 45 s and no way to ask anybody
+# for a sign-in.
 #
 # Usage: tests/refs-git.sh REFS-GIT
 #
@@ -20,6 +21,8 @@ export STATE_DIRECTORY=$work/state
 mkdir -p "$STATE_DIRECTORY" "$work/bin"
 export PATH="$work/bin:$PATH"
 url=https://git.example/someone/library.git
+# Where refs-git keeps the library's wait, named by its URL.
+waits=$STATE_DIRECTORY/waits-$(printf '%s' "$url" | sha256sum | cut -c1-16)
 one=0123456789abcdef0123456789abcdef01234567
 two=89abcdef0123456789abcdef0123456789abcdef
 
@@ -104,9 +107,9 @@ asked refs/library/main
 rm "$work/hangs"
 [ "$ended" -eq 75 ] || fail "a read that outran its bound ended $ended, not 75"
 [ -z "$said" ] || fail "a read that outran its bound said something: $said"
-read -r pause _ <"$STATE_DIRECTORY/waits"
+read -r pause _ <"$waits"
 [ "$pause" -eq 120 ] || fail "a read that outran its bound waits $pause s, not 120"
-rm "$STATE_DIRECTORY/waits"
+rm "$waits"
 
 # A unit of the word alone is read as its main.
 standin "$one	refs/heads/main
@@ -142,7 +145,7 @@ standin "" 128
 asked refs/library/main
 [ "$ended" -eq 75 ] || fail "a failed read ended $ended, not 75"
 [ -z "$said" ] || fail "a failed read said something: $said"
-read -r pause until <"$STATE_DIRECTORY/waits"
+read -r pause until <"$waits"
 [ "$pause" -eq 120 ] || fail "a first failure waits $pause s, not 120"
 now=$(date +%s)
 ((until > now + 110 && until <= now + 120)) || fail "the wait ends at $until, not 120 s on"
@@ -156,30 +159,45 @@ asked refs/library/main
 [ "$calls" -eq 0 ] || fail "a read inside the wait asked git"
 [ -z "$said" ] || fail "a read inside the wait said something"
 
+# Another repository of the machine's is read while that wait stands,
+# and reading it well leaves the wait; one failing waits on its own.
+library=$url
+url=https://git.example/someone/archive.git
+asked refs/archive/main
+[ "$ended" -eq 0 ] || fail "another repository was held by the library's wait: $ended"
+[ "$calls" -eq 1 ] || fail "another repository wasn't asked inside the library's wait"
+[ -e "$waits" ] || fail "another repository's good read ended the library's wait"
+read -r before _ <"$waits"
+standin "" 128
+asked refs/archive/main
+read -r pause _ <"$waits"
+[ "$pause" -eq "$before" ] || fail "another repository's failure moved the library's wait"
+url=$library
+
 # Each failure after a wait doubles it, to ten minutes at most.
 for case in "120 240" "240 480" "480 600" "600 600"; do
 	read -r before after <<<"$case"
 	now=$(date +%s)
-	printf '%s %s\n' "$before" $((now - 1)) >"$STATE_DIRECTORY/waits"
+	printf '%s %s\n' "$before" $((now - 1)) >"$waits"
 	standin "" 128
 	asked refs/library/main
-	read -r pause until <"$STATE_DIRECTORY/waits"
+	read -r pause until <"$waits"
 	[ "$pause" -eq "$after" ] || fail "a failure after $before s waits $pause s, not $after"
 done
 
 # A wait that ends further off than the longest, as after the clock is
 # set back, is over, and a read that succeeds takes the wait away.
 now=$(date +%s)
-printf '600 %s\n' $((now + 3600)) >"$STATE_DIRECTORY/waits"
+printf '600 %s\n' $((now + 3600)) >"$waits"
 standin "$one	refs/heads/main
 " 0
 asked refs/library/main
 [ "$ended" -eq 0 ] || fail "a read past a wait the clock outran ended $ended"
-[ ! -e "$STATE_DIRECTORY/waits" ] || fail "a read that succeeded kept its wait"
+[ ! -e "$waits" ] || fail "a read that succeeded kept its wait"
 
 # A wait that isn't two numbers, as one cut short, keeps no wait.
 for wait in "" "120" "x y" "120 12ab"; do
-	printf '%s\n' "$wait" >"$STATE_DIRECTORY/waits"
+	printf '%s\n' "$wait" >"$waits"
 	standin "$one	refs/heads/main
 " 0
 	asked refs/library/main

@@ -14,8 +14,11 @@
 # takes as none read, so it says the host unread rather than an old head
 # as a new one, and the next read waits twice the last wait, the first a
 # round's minute, so two minutes, then four and eight, and ten at most,
-# kept in `$STATE_DIRECTORY/waits`, so a repository that can't be read is
-# not asked each minute by every machine at once. A read that comes
+# kept in `$STATE_DIRECTORY` under a name made of the URL, so a repository
+# that can't be read is not asked each minute by every machine at once.
+# A machine's words share that folder, and each keeps a wait of its own:
+# a repository that fails holds back no other, and one read well ends
+# no other's wait. A read that comes
 # before its wait is over ends 75 the same way, asking nothing.
 #
 # A unit of the word alone, `refs/WORD`, names every branch beneath it,
@@ -48,8 +51,9 @@ mycelium-refs-git  read the heads of branches cells sense
   JSON line a unit as refs/WORD/BRANCH, from the
   repository at URL with one git ls-remote, and says
   each as a JSON line. After a read that fails it waits
-  twice as long as before, two minutes to ten. The
-  refs reader runs it.
+  twice as long as before, two minutes to ten, before
+  it asks that repository again. The refs reader runs
+  it.
 
 USAGE
   mycelium-refs-git read URL
@@ -72,7 +76,9 @@ if [[ $# -ne 2 || $1 != read || -z $2 ]]; then
 	exit 64
 fi
 url=$2
-waits="${STATE_DIRECTORY:?refs-git keeps its waits in STATE_DIRECTORY}/waits"
+waits="${STATE_DIRECTORY:?refs-git keeps its waits in STATE_DIRECTORY}/waits-$(
+	printf '%s' "$url" | sha256sum | cut -c1-16
+)"
 now=$(date +%s)
 
 # The wait kept by the last failed read, as its seconds and the time it
