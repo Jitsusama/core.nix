@@ -52,6 +52,7 @@ import "Presented.js" as Presented
 import "SessionRow.js" as SessionRow
 import "Sprouting.js" as Sprouting
 import "TalkAnswers.js" as TalkAnswers
+import "../Waiting.js" as Waiting
 import "../pieces/Holding.js" as Holding
 
 Provider {
@@ -3124,16 +3125,18 @@ Provider {
     // stands there too. The same list while none says another thing, as wantingHeard is,
     // since the sessions move every few seconds. Read from every session that runs or is
     // parked, not from those wanting him: one whose first ask he put off, or only shows
-    // him something, is in neither list and may still ask this.
+    // him something, is in neither list and may still ask this. Only from one he can
+    // act on by more than the daemon's answers, these rows giving none yet, and so not
+    // while its machine is out of reach: the row goes and comes back with its link.
     readonly property var besideKept: ({ said: null, held: [] })
     readonly property var besideAsks: besideAlike(besideKept,
         Sessions.running.concat(Sessions.parked))
     function besideAlike(kept, sessions) {
         const all = sessions.reduce((rows, session) => rows.concat(
-            ForYouAsks.beside(Sessions.things(session), session.presence)
-                .map(one => ({ session, one }))), []);
+            ForYouAsks.beside(Sessions.things(session), session.presence,
+                Waiting.reachable(session, null)).map(one => ({ session, one }))), []);
         const said = all.map(each => [each.session.address, each.session.title, each.one.known,
-            each.one.said].join(" ")).join("\n");
+            each.one.since, each.one.said].join(" ")).join("\n");
         if (said !== kept.said) {
             kept.said = said;
             kept.held = all;
@@ -3751,8 +3754,10 @@ Provider {
                 return row ? provider.wantRow(row, now) : null;
             }
         })).concat((provider.source("agents") ? besideAsks : []).map(each => ({
-            // What its session asks beside its first, a row as that one is.
+            // What its session asks beside its first, a row as that one is, and the
+            // kind of ask it is, which home's line says where it leads (homeItems).
             kind: "agent",
+            wants: each.one.wants,
             is: ForYouAsks.wantNamed(each.session.address, each.one.wants, each.one.since),
             thing: { kind: "todo", blocks: 1, since: each.one.since || null },
             cell: () => each.session,
@@ -4398,7 +4403,7 @@ Provider {
         const now = Date.now();
         heldLetGo();
         const bands = bandsAt(now);
-        const keeps = [itemsKept, wantsKept, kindsKept, cellsKept];
+        const keeps = [itemsKept, wantsKept, besidesKept, kindsKept, cellsKept];
         keeps.forEach(keeping => keepingBegun(keeping));
         for (const identity of Object.keys(itemsNow))
             delete itemsNow[identity];
@@ -5343,7 +5348,8 @@ Provider {
         const asker = led?.item.kind === "agent" ? led.item.cell() : null;
         const lead = led?.item.toDo ?? null;
         const title = critical !== "" ? critical
-            : asker ? `${asker.title} ${Sessions.wanted(asker.presence?.wants?.kind)}`
+            : asker ? `${asker.title} ${Sessions.wanted(led.item.wants
+                ?? asker.presence?.wants?.kind)}`
             : lead ? lead.title : led?.item.make(clock)?.name ?? "";
         if (title === "") {
             return [];

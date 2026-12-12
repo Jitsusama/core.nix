@@ -146,20 +146,43 @@ function wantNamed(address, kind, since) {
 // Those of the things a session asks him beside what it leads with (`things`,
 // Sessions.qml's, each one the agents daemon serves in its want record's
 // `also`, marked `beside`) that For You lists as rows of their own: every
-// one but a thing that lays a look, which stands there as that look's row
-// already (LookStands.js). A look is told by the want it came in, as the
-// session's `presence` lists everything standing (`wanting`), found by its
-// kind and since when. A session that asked a question while a look of its
-// own stood first rang for the question and listed it nowhere, and so did
-// one whose first ask he had put off (Y2YBTS's council on the bell,
-// 2026-12-12).
-function beside(things, presence) {
+// one but a thing that lays a look its session lists among its looks, which
+// stands there as that look's row already (LookStands.js), and but the one
+// its presence now leads with, which is its first's row, as it is for the
+// moment the daemon's record trails the presence. A look is told by the
+// want it came in, as the session's `presence` lists everything standing
+// (`wanting`), found by its kind and since when, and by its target among
+// `presence.looks`: one its session lists nowhere there has no look's row,
+// so it keeps this one. None where `plain` is false, his having no way to
+// act on its session but the answers the daemon serves (Waiting.js's
+// reachable), since these rows give none yet. A session that asked a
+// question while a look of its own stood first rang for the question and
+// listed it nowhere, and so did one whose first ask he had put off
+// (Y2YBTS's council on the bell, 2026-12-12).
+function beside(things, presence, plain) {
     const standing = Array.isArray(presence?.wanting) ? presence.wanting : [];
-    const lays = one => standing.some(want => String(want?.kind ?? "") === String(one.wants ?? "")
-        && String(want?.since ?? "") === String(one.since ?? "")
-        && typeof want?.ask?.look === "object" && want.ask.look !== null);
-    return (Array.isArray(things) ? things : [])
-        .filter(one => one?.beside === true && String(one.known ?? "") !== "" && !lays(one));
+    const lays = one => standing.some(want => sameAsk(want, one) && lookListed(want, presence));
+    return (Array.isArray(things) && plain !== false ? things : [])
+        .filter(one => one?.beside === true && String(one.known ?? "") !== ""
+            && !sameAsk(presence?.wants, one) && !lays(one));
+}
+
+// Whether a presence's want and a thing the daemon serves are one ask: of
+// one kind, since one instant.
+function sameAsk(want, one) {
+    return String(want?.kind ?? "") === String(one.wants ?? "")
+        && String(want?.since ?? "") === String(one.since ?? "");
+}
+
+// Whether a want lays a look that its session's presence lists among its
+// looks, by the look's target.
+function lookListed(want, presence) {
+    const look = want?.ask?.look;
+    if (typeof look !== "object" || look === null) {
+        return false;
+    }
+    return (Array.isArray(presence?.looks) ? presence.looks : [])
+        .some(listed => String(listed?.target ?? "") === String(look.target ?? ""));
 }
 
 // The key such a row stands under: its session's, then the kind of ask and

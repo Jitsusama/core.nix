@@ -240,6 +240,11 @@ QtObject {
         expect("its count leaves out what sits in rows taken out, never under none",
             [Holding.count(two, 1), Holding.count(two, 2), Holding.count(two, 3),
                 Holding.count(two, undefined)], [1, 0, 0, 2]);
+        // What it holds that the sources don't list is counted before those are taken
+        // off, which count it too: added after, one taken out still counted.
+        expect("what it holds beside its lists is counted before what is taken out",
+            [Holding.count(two, 0, 1), Holding.count(two, 3, 1), Holding.count(two, 4, 1)],
+            [3, 0, 0]);
 
         // The to-do daemon's records, as its stream holds them: a look's file
         // whole, beside a to-do and the summary, which are no looks.

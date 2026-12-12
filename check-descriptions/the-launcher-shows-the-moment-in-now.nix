@@ -112,9 +112,12 @@
   is a row under its title, its choice first, ending with Put It Off, which puts off the
   ask it shows; what a session asks beside its first is a row of its own under its
   session's heading, saying that ask's line, its acts naming that ask alone and giving no
-  answers, kept while it says the same, standing though its first is off his list, counted
-  as one in what needs him now, at For You's head and in what For You holds, a look laid
-  beside and the first itself making none; a room's look naming its whole file has that
+  answers, kept while it says the same and let go once off his list, standing though its
+  first is off his list, counted as one in what needs him now, at For You's head and in
+  what For You holds and nowhere once taken out with Agents, said by its own kind of ask
+  where it leads home's line, a look its session lists among its looks, the ask it now
+  leads with, one of a session he can act on by answers alone and the first itself making
+  none, and a look listed nowhere keeping it; a room's look naming its whole file has that
   copied out of its quest's
   folder by the script beside the shell's files, ended past its patience, nothing opened
   or answered until it ends, then opened and answered as seen, the words its want carried

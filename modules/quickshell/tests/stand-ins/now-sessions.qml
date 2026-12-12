@@ -94,8 +94,10 @@ Singleton {
                 : puts ? { steered: { machine: "here" } } : { error: { message: "no" } }, reaches);
     }
 
+    // What a kind of ask is said as, where a case says one; "needs you" otherwise.
+    property var wantedAs: ({})
     function wanted(wants) {
-        return "needs you";
+        return wantedAs[wants] ?? "needs you";
     }
 
     function goTo(session) {
