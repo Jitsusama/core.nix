@@ -23,7 +23,7 @@ largest pieces.
 | `opening/` | A link's first lines: the hello, who is let in, and a newer link taking an older one's place | `membership.rs`, `line.rs`, `takeover.rs`, `before_it_stood.rs` | `greet`, `hello`, `let_in` |
 | `named/` | What holds the other end to its name, and which machine made which | `reached.rs` | `pinned`, `known_as`, `bear_out`, `judge_again`, `weighed` |
 | `ways/` | What a link does with the ways a node keeps to machines like its own | `ways_passed.rs` | `ways_of`, `say_ways`, `hear_ways` |
-| `dialling/` | How, when and whether another machine is dialled | `dial.rs`, `discovery.rs`, `budget.rs`, `refused.rs`, `at_rest.rs`, `aside.rs`, `moved.rs` | none |
+| `dialling/` | How, when and whether another machine is dialled | `dial.rs`, `dial/`, `discovery.rs`, `budget.rs`, `refused.rs`, `at_rest.rs`, `aside.rs`, `moved.rs` | none |
 | `machines/` | What each machine declares and is: measured, said, kept, and whose links stand | `build_said.rs`, `declared_heard.rs`, `here_watch.rs` | `Homed`, `keep_machine`, `say_machine`, `relink` |
 | `presence/heard/` | What is kept of the other end's sessions | `before.rs`, `twice.rs`, `shown.rs`, `other_words.rs`, `said_again.rs` | `hear_presence`, `names_back`, `put_unkept`, `settle_left` |
 | `presence/told/` | What is told of this machine's sessions | `interest.rs`, `paced.rs`, `patch.rs`, `stubs.rs`, `started.rs`, `returns.rs`, `held_once.rs`, `left_out.rs`, `built.rs` | `send_presence`, `fewer`, `retell` |
