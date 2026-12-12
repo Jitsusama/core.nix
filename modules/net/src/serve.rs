@@ -269,6 +269,11 @@ mod tests {
             .unwrap_or_else(|| panic!("no record is keyed {key}"))
     }
 
+    /// What writes the page's house anew once a change to it is meant. The
+    /// test that holds it is left unrun without `--include-ignored`, so
+    /// `NET_BLESS=1 cargo test` alone runs none of it and writes nothing.
+    const BLESS: &str = "NET_BLESS=1 cargo test -- --include-ignored";
+
     /// Each record of `kind` the page's made-up house holds, read back as
     /// the model's own.
     fn read_back<T: serde::de::DeserializeOwned>(house: &Value, kind: &str) -> Vec<T> {
@@ -404,14 +409,14 @@ mod tests {
             for (record, kept) in told.iter().zip(&kept) {
                 assert_eq!(
                     record, kept,
-                    "the house's {} isn't as net would tell it; NET_BLESS=1 if that's meant",
+                    "the house's {} isn't as net would tell it; {BLESS} if that's meant",
                     record["key"]
                 );
             }
             assert_eq!(
                 told.len(),
                 kept.len(),
-                "the house tells another count of {kind} than net would; NET_BLESS=1 if that's meant"
+                "the house tells another count of {kind} than net would; {BLESS} if that's meant"
             );
         }
         assert_eq!(
@@ -422,7 +427,7 @@ mod tests {
         assert_eq!(
             house["before_eero"], otherwise,
             "the house's round before eero has written isn't as net would tell it; \
-             NET_BLESS=1 if that's meant"
+             {BLESS} if that's meant"
         );
     }
 
