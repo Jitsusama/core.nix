@@ -18,6 +18,7 @@ import base64
 import contextlib
 import json
 import os
+import re
 import resource
 import select
 import shutil
@@ -964,10 +965,13 @@ class Watched:
     process: subprocess.Popen[str]
     said: Said
     answered: Said
+    # What the pass last answered said began it.
+    began: str | None = None
 
     def passed(self) -> list[dict[str, Any]]:
-        """Give each machine of the next pass the watch answers."""
+        """Give each machine of the next pass the watch answers, and keep what began it."""
         answer = json.loads(self.answered.line_with("necromass.gathered/1"))
+        self.began = answer.get("began")
         machines: list[dict[str, Any]] = answer["machines"]
         return machines
 
@@ -1056,6 +1060,7 @@ def the_watch_goes_on_past_a_pass_that_fails_and_a_node_that_refuses(realm: Real
         (realm.root / "humus/far-one").unlink()
         [whole] = watching.passed()
         assert fates(whole) == {session(1): "wrote"}, whole
+        assert watching.began == "a pass of every machine, again after one that failed"
 
 
 def a_pass_of_every_machine_that_reaches_none_is_said_once(realm: Realm) -> None:
@@ -1090,10 +1095,21 @@ def a_start_before_the_node_answers_gathers_once_it_does(realm: Realm) -> None:
         # No machine was asked anything, so it doesn't wait as after a pass that failed.
         unanswered = "x the node didn't answer `machines`"
         watching.said.line_with(unanswered)
-        # And it gathers again a day after a pass that didn't fail.
-        whole = [fates(machine) for _ in ("once", "a day on") for machine in watching.passed()]
-        assert whole == [{session(1): "wrote"}, {session(1): "held"}], whole
-    # A failure that stood while the node was gone was said the once.
+        # The pass it then answers for is the one that began as the watch started, and the
+        # next comes a day after a pass that didn't fail, each said by what began it.
+        began = "a pass of every machine, "
+        for cause, fate in (("as the watch starts", "wrote"), ("a day after the last", "held")):
+            assert [fates(machine) for machine in watching.passed()] == [{session(1): fate}]
+            assert watching.began == began + cause, watching.began
+        # A failure that stood while the node was gone was said the once, and that the node
+        # answers again is said with how many tries it left unanswered: those since it
+        # last answered, when it is gone again.
+        either = (unanswered, "the node answers again")
+        answers = "the node answers again, after {} tries it didn't answer"
+        assert watching.said.line_with(*either) == answers.format(TRIES)
+        (realm.root / "machines.fails").write_text("1\n")
+        assert watching.said.line_with(*either) == unanswered
+        assert watching.said.line_with(*either) == answers.format(1)
     assert unanswered not in watching.said.rest(), "a failure that stood was said again"
 
 
@@ -1138,6 +1154,13 @@ def what_the_watch_cant_finish_is_tried_so_often_and_said(realm: Realm) -> None:
         assert asked == TRIES, f"{machine} was asked for its logs {asked} times"
     assert realm.asked_of("far-one").count("reads") == TRIES, realm.asked_of("far-one")
     assert len(realm.humus("far-many")) == TRIES, realm.humus("far-many")
+    # And each pass said which of them it was: an end's from its first, and a machine's
+    # from its second, the pass of every machine having been its first.
+    passes = watching.answered.rest()
+    for what, first in (("machines a pass wasn't done with", 2), ("ends the node told of", 1)):
+        turns = sorted(set(re.findall(rf"{what}, pass (\d+) of {TRIES}", passes)))
+        said_of = [str(turn) for turn in range(first, TRIES + 1)]
+        assert turns == said_of, f"{what} had passes {turns} said, in {passes}"
 
 
 def a_gatherer_asked_to_stop_ends_as_its_unit_expects(realm: Realm) -> None:
@@ -1194,6 +1217,9 @@ def the_watch_says_each_machine_as_it_is_done(realm: Realm) -> None:
     os.mkfifo(last.home / "lists.says")
     realm.machine("far-gone", reached=False)
     with watched(realm) as watching:
+        # What begins the pass is said before any machine of it.
+        began = watching.answered.line_with("")
+        assert began == "a pass of every machine, as the watch starts", began
         gone = watching.answered.line_with("far-gone")
         assert gone == "unreached  far-gone  mycelium: no machine far-gone is in reach", gone
         holding = os.open(last.home / "lists.says", os.O_WRONLY)
@@ -1228,6 +1254,7 @@ def it_gathers_when_the_node_says_a_session_elsewhere_ended(realm: Realm) -> Non
         # It gathers as it starts, when the session still runs.
         [first, _] = watching.passed()
         assert fates(first) == {session(1): "lives", session(4): "unsettled"}
+        assert watching.began == "a pass of every machine, as the watch starts", watching.began
         realm.running()
         sent = time.monotonic()
         with watching.hears(*ends_told()):
@@ -1238,8 +1265,11 @@ def it_gathers_when_the_node_says_a_session_elsewhere_ended(realm: Realm) -> Non
             assert waited >= SETTLED, f"the watch gathered {waited} seconds after an end"
             assert second["machine"] == "far-one", second
             assert sorted(fates(second).values()) == ["unsent", "wrote"], second
+            ends = "a pass of far-one, for {} ends the node told of, pass {} of 3"
+            assert watching.began == ends.format(2, 1), watching.began
             # That end is tried again, and its line written.
             [third] = watching.passed()
+            assert watching.began == ends.format(1, 2), watching.began
             turned = {"unsent": "wrote", "wrote": "held"}
             again = {name: turned[did] for name, did in fates(second).items()}
             assert fates(third) == again, third
