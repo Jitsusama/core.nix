@@ -35,3 +35,12 @@ to the machine that keeps copies, and what is counted of them.
   machine that keeps copies. Which end of such a link this is, what
   that machine said that is let go, and why it is asked nothing.
   The rule itself, what crosses by kind, is in `copies.rs`.
+
+Only `tally.rs` has tests beside it, in `tally/`, and those are of
+its counting alone: what a running link counts as sent on between
+workers and what it holds back is proved by cases in the folder
+above. The cases of the other files are there too, in the `tests`
+module of `mod.rs` and under `tests/`, until they move in. And
+`tests/sources/links.rs` reads `copies.rs` and `kinds.rs` by their
+paths, the rule's opening line and each kind letter for letter, so
+a move or a new kind changes that case with it.

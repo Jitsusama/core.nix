@@ -102,7 +102,7 @@ pub(in crate::link) struct DayRead {
     /// How many frames of the other end's have come, as the task
     /// reading them counts each it reads whole ([`read_frames`]).
     ///
-    /// [`read_frames`]: crate::link::read_frames
+    /// [`read_frames`]: crate::link::frames::read_and_sent::read_frames
     pub(in crate::link) came: Arc<AtomicU64>,
     /// How many had come as a keep last asked.
     pub(in crate::link) asked: u64,

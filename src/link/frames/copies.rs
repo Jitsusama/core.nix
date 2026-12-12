@@ -85,13 +85,13 @@ pub fn says_its_name(store: &impl Store, name: &str) -> bool {
 /// name, letter for letter, is let in by the one link `by_its_key`
 /// says came in by a key whose line says its machine keeps copies,
 /// a hand's line and never a way's
-/// ([`crate::link::Membership::keeps_copies`]), and is refused over every
+/// ([`Membership::keeps_copies`]), and is refused over every
 /// other way; and a far end let in by such a key that says any
 /// other name is refused too, so a line of the file of keys that
 /// gives the word to another name makes no plain link of it. The
 /// name by such a key is let in only where that key is pinned to
 /// it, which `keyed_to` says beside `by_its_key`, whether the
-/// key's line has the word ([`crate::link::Membership::keyed_to`]): a
+/// key's line has the word ([`Membership::keyed_to`]): a
 /// key pinned to another name is refused the name here, ahead of
 /// the refusal that would keep why under the name, and so is one
 /// that names no machine it is pinned to, which no membership
@@ -101,6 +101,9 @@ pub fn says_its_name(store: &impl Store, name: &str) -> bool {
 /// a machine held off among them, which reads its hold by them. A
 /// node told of no such machine asks nothing here, and a link's
 /// started-with word alone changes nothing.
+///
+/// [`Membership::keeps_copies`]: crate::link::membership::Membership::keeps_copies
+/// [`Membership::keyed_to`]: crate::link::membership::Membership::keyed_to
 pub(in crate::link) fn its_own_way_alone(
     store: &impl Store,
     said: &str,
