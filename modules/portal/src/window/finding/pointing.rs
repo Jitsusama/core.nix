@@ -363,7 +363,7 @@ impl<Out: Write> Window<Out> {
         // A thread that has gone opens nothing: the address is said.
         let target = open.target.clone();
         let pressed = match &open.whole {
-            Some(Whole::Copy(kept)) => Some(Pressed::of(look, kept)),
+            Some(Whole::Copy(kept) | Whole::Either(kept, _)) => Some(Pressed::of(look, kept)),
             _ => None,
         };
         let sent = self.browses.send(open).is_ok();
