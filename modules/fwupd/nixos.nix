@@ -39,16 +39,22 @@ in
   # failing and goes back, though nothing the switch changed went wrong.
   # The timer drew its random delay again at each reload, so the switch's
   # own reload could start the refresh inside the gap; a fixed delay is
-  # drawn once for the machine and stays put. The refresh needs polkit
-  # running to start at all, so one its timer starts in the gap is skipped
-  # until the next hour rather than failing. It still tries again a minute
-  # after a failure of its own, three times in an hour at most, so a
-  # machine with no network still says so.
+  # drawn once for the machine and stays put. A refresh begun while polkit
+  # isn't running is skipped until the next hour rather than failing: its
+  # condition asks systemd itself, as root, so it needs no D-Bus, which a
+  # switch may be reloading too. A condition rather than Requisite=,
+  # since a retry that Requisite= refused would sit queued and hold its
+  # timer from every later hour, where a condition's no ends it inactive.
+  # polkit starts at boot, not when something first asks it, so the
+  # refresh isn't skipped until then. It still tries again a minute after
+  # a failure of its own, three times in an hour at most, so a machine
+  # with no network still says so.
   systemd.timers.fwupd-refresh.timerConfig.FixedRandomDelay = true;
+  systemd.services.polkit.wantedBy = [ "multi-user.target" ];
   systemd.services.fwupd-refresh = {
-    requisite = [ "polkit.service" ];
     after = [ "polkit.service" ];
     serviceConfig = {
+      ExecCondition = "+${config.systemd.package}/bin/systemctl is-active --quiet polkit.service";
       Restart = "on-failure";
       RestartSec = "1min";
     };
