@@ -15,6 +15,8 @@ row of a call no source names, a case no test declares, and a count of
 | `--realm _ cells --all` | `every_cell_of_thirty_one_is_listed_by_its_address_where_all_are_asked` | |
 | `--realm _ hyphae list` | `a_quest_that_is_no_id_is_refused_by_the_command_before_either_socket_is_asked` | Said by a node's socket, in that node's realm; run as a room's session told a worker socket, which a stand-in answers. |
 | `--realm _ sensed --cell _` | `a_read_of_what_a_cell_senses_is_answered_where_its_realm_is_named` | A hold told no realm, with no node's socket at its place, reads with neither form. |
+| `--realm _ stays _` | `stays_asks_this_machines_node_to_lay_a_rooms_mark_and_lift_lifts_it` | Said by a room's mark, and by the room to an asker at its own socket, for the machine that made it. |
+| `--realm _ stays _ --lift` | `stays_asks_this_machines_node_to_lay_a_rooms_mark_and_lift_lifts_it` | As the row above. |
 | `act _ --on _` | `an_act_is_asked_by_name_of_the_node_and_ends_as_it_ended` | |
 | `attach _` | `a_join_of_a_hold_that_counts_nothing_is_counted_until_it_is_killed` | |
 | `attach _ --on _` | `a_join_tells_the_node_here_its_window_for_as_long_as_it_joins` | |
@@ -39,6 +41,4 @@ row of a call no source names, a case no test declares, and a count of
 | `ssh --from` | unrun 20JEF4 | No case runs it and reads it answered. |
 | `stands _` | `a_rooms_session_asks_the_worker_socket_it_was_told_by_the_same_line` | |
 | `starts resume` | unrun EBA482F1 | Its one case names a room; said, it names none. |
-| `stays` | unrun VTE40Q | Refused as written: it takes the room. |
-| `stays --lift` | unrun VTE40Q | Refused as written: it takes the room. |
 | `unshare _ --from _` | `an_unshare_takes_a_quest_back_from_one_machine_or_stops_its_share` | |

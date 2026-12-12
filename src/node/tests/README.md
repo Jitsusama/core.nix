@@ -45,7 +45,9 @@ areas sharing one would hide one from a reader:
 - `braked.rs`: a room's mark that keeps it on the build it runs. Its
   node lays and lifts it only at the word of the machine that made it,
   handed on by the end of its link with that machine, reads it back
-  and logs who asked.
+  and logs who asked. What it refuses, and the mark it lays, name
+  the command as that machine types it, its realm and the room in
+  it, and a room named as no plain word stands there as `MACHINE`.
 - `built.rs`: the build a node says it runs. Its machine's facts say
   the revision that build says of itself.
 - `carried.rs`: what a node hands the link another machine dialled,

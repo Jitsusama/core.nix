@@ -60,9 +60,15 @@ async fn a_rooms_mark_is_laid_and_lifted_at_the_word_its_makers_link_hands_on() 
         "laid, in a folder made for it, and read back as a build passed on would read it"
     );
     let laid = fs::read_to_string(&mark).expect("the mark is a file");
-    assert!(
-        laid.contains(&format!("at the word of {MAKER}")) && laid.ends_with('\n'),
-        "the mark says who had it laid: {laid:?}"
+    let realm = &room.realm;
+    assert_eq!(
+        laid,
+        format!(
+            "laid by this machine's node at the word of {MAKER}, which made it, as `mycelium \
+             --realm {realm} stays skiff` asks there; `mycelium --realm {realm} stays skiff \
+             --lift` from there, or removing this file, lifts it\n"
+        ),
+        "the mark says who had it laid, and each command as that machine types it"
     );
     assert_eq!(
         crate::take::passed::stays(&links),
@@ -128,13 +134,13 @@ async fn a_rooms_mark_is_laid_and_lifted_for_no_asker_but_the_end_of_its_makers_
     let unsaid = asked_to_stay(&room, json!({"machine": "skiff"})).await;
     assert_eq!(
         unsaid,
-        Err(
+        Err(format!(
             "skiff lays and lifts its mark only at the word of the machine that made it, \
              which the end of its link with that machine hands on: ask at that machine, \
-             `mycelium stays skiff`"
-                .to_owned()
-        ),
-        "asked at its own socket, it says where to ask"
+             `mycelium --realm {} stays skiff`",
+            room.realm
+        )),
+        "asked at its own socket, it says where to ask, by the command as it is typed there"
     );
     // A room beside it, which its record doesn't name.
     assert_eq!(
@@ -312,9 +318,44 @@ async fn a_lift_asked_at_the_rooms_own_socket_is_told_the_command_that_lifts() {
     let (room, _) = skiff_a_room(dir.path());
     let unsaid = asked_to_stay(&room, json!({"machine": "skiff", "lift": true})).await;
     let why = unsaid.expect_err("a client here lifts none");
+    let lifts = format!(
+        "ask at that machine, `mycelium --realm {} stays skiff --lift`",
+        room.realm
+    );
     assert!(
-        why.ends_with("ask at that machine, `mycelium stays skiff --lift`"),
+        why.ends_with(&lifts),
         "it says the command that lifts: {why}"
+    );
+}
+
+// The command a room names is typed at another machine, whose shell
+// and whose `mycelium` read each word of it: a room named as no one
+// plain word, which a command could read as an option, stands in it
+// as `MACHINE`, in what the room refuses and in the mark it lays.
+#[tokio::test]
+async fn a_room_named_as_no_plain_word_stands_as_machine_in_the_command_it_names() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut room, links) = skiff_a_room(dir.path());
+    room.machine = "-skiff".to_owned();
+    let realm = room.realm.clone();
+    let unsaid = asked_to_stay(&room, json!({"machine": "-skiff"})).await;
+    let why = unsaid.expect_err("a client here lays none");
+    assert!(
+        why.ends_with(&format!(
+            "ask at that machine, `mycelium --realm {realm} stays MACHINE`"
+        )),
+        "its name is no word of the command: {why}"
+    );
+    let lay = json!({"machine": "-skiff", "from": MAKER});
+    let laid = asked_to_stay(&room, lay).await;
+    assert!(laid.is_ok(), "its maker's word lays it: {laid:?}");
+    let said = fs::read_to_string(links.join("mycelium.stays")).expect("the mark is a file");
+    assert!(
+        said.contains(&format!(
+            "as `mycelium --realm {realm} stays MACHINE` asks there; `mycelium --realm {realm} \
+             stays MACHINE --lift` from there"
+        )),
+        "nor of either command its mark says: {said:?}"
     );
 }
 
