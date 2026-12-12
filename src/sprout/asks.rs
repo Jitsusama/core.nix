@@ -1,0 +1,68 @@
+//! What a sprout asks the node to start, and what its seed leaves
+//! out.
+
+use std::path::PathBuf;
+
+use super::{LeftOut, Seed, Seeded, Sprouted, command, first_words, seeded, told_too};
+use crate::placement::{Need, Work};
+use crate::wire::Start;
+
+/// What a sprout asks the node to start: its session on `machine` and
+/// nowhere else, or where placement chooses where it names none, in
+/// `folder` and never at home where that machine hasn't
+/// it (`strict`), never saying it may cost (the node says so for the
+/// person's, never for an agent's), its seed carrying
+/// the sprout's own `id`, told the cell it came `from`, any `note` on
+/// where it begins and the `quest` it works where its sprout names
+/// one; and what that seed leaves out.
+#[must_use]
+pub fn start(
+    machine: Option<&str>,
+    folder: Option<PathBuf>,
+    seed: &Seed,
+    (from, note, quest): (Option<&str>, Option<&str>, Option<&str>),
+    id: &str,
+) -> Sprouted {
+    let Seeded { data, mut left_out } = seeded(seed, from, quest, id);
+    let mut start = Start {
+        title: None,
+        owner: None,
+        work: Work {
+            needs: machine
+                .map(|machine| Need::Machine(machine.to_owned()))
+                .into_iter()
+                .collect(),
+            prefers: Vec::new(),
+            tolerates: Vec::new(),
+            may_wait: false,
+            lasts: None,
+            fence: None,
+        },
+        folder,
+        strict: true,
+        command: command(&first_words(seed, from, quest), data.as_deref()),
+        may_cost: false,
+        carries: false,
+        none_joined: false.into(),
+        once: None,
+        zone: None,
+        made_by: None,
+        asked: None,
+        starter: None,
+    };
+    if let Some(note) = note {
+        told_too(&mut start.command, note, &mut left_out);
+    }
+    Sprouted {
+        start,
+        left_out: LeftOut {
+            id: id.to_owned(),
+            reasons: left_out,
+        },
+        kept_here: false,
+        cut: None,
+        here: String::new(),
+        out: None,
+        took: None,
+    }
+}
