@@ -11,7 +11,7 @@ use super::*;
 /// Has `given` started to guard `networks`, in that order.
 fn guards(given: &mut Given, networks: &[&str]) {
     let networks = networks.iter().map(|&one| one.to_owned()).collect();
-    given.guards = Guarded::started_with(networks);
+    given.guards = Guards::started_with(networks);
 }
 
 /// What skiff's node, started to guard `networks`, answers at its
@@ -84,7 +84,7 @@ async fn a_node_started_to_guard_a_network_gives_a_machine_that_reaches_it_a_wor
         said["reach"] = json!(["remote", "moorage"]);
         fs::write(&link.declared, serde_json::to_vec(&said).expect("JSON"))
             .expect("this machine's declaration is written");
-        link.guarded = Arc::new(Guarded::of(networks));
+        link.guarded = Arc::new(Guards::of(networks));
         let start = declaring_none(&fenced);
         assert_eq!(
             relayed_as(&link, dir.path(), (MAKER, true, true), start).await,

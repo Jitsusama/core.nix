@@ -621,16 +621,20 @@ fn judged(network: &str) -> Vec<((bool, bool), [Lent; 4])> {
     let rooms = [always, probed, reached, unmarked];
     let answered = vec!["moorage".to_owned(), "cove".to_owned()];
     [
-        Guarded::started_with(vec!["moorage".to_owned()]),
+        crate::guarded::Guards::started_with(vec!["moorage".to_owned()])
+            .word()
+            .clone(),
         Guarded::asked(|_| Some(crate::wire::Response::Guarded(answered))),
-        Guarded::started_with(Vec::new()),
+        crate::guarded::Guards::started_with(Vec::new())
+            .word()
+            .clone(),
         Guarded::of_no_node(),
         Guarded::asked(|_| None),
     ]
     .iter()
     .map(|guarded| {
         let lent = |room: &Machine| Lent::at(room, now, guarded);
-        let asked = (said.is_worker(guarded), said.is_worker(guarded));
+        let asked = (said.held_as_worker(guarded), said.given_as_worker(guarded));
         (asked, rooms.each_ref().map(lent))
     })
     .collect()

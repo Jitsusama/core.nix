@@ -426,6 +426,9 @@ struct Homed {
     /// Whether the log has heard that the other end's handover proves
     /// nothing here, which an older end says at every keep.
     unheard_said: bool,
+    /// How this link leaves where it ends to begin again
+    /// ([`End::leave_spread`]).
+    leaves: node_away::Leaves,
 }
 
 /// What an end does with a word its machine heard over a link.
@@ -448,6 +451,10 @@ enum Carrying {
     AsMade,
     /// As with a worker, whatever the link's way in.
     AsWorker,
+    /// As with a machine held by its reach: as with a worker that
+    /// has yet to say it is one, and apart from that, so a link ends
+    /// to begin again once such a machine is known for a worker.
+    AsHeld,
     /// As two workers do, neither having made the other: only a
     /// carry's handover, of a quest one was given and the other takes
     /// from it for a carry ([`Exchange::for_sibling`]).
@@ -499,21 +506,25 @@ impl Homed {
             told: None,
             held_said: false,
             unheard_said: false,
+            leaves: node_away::Leaves::AtOnce,
         }
     }
 
     /// Keeps what this end's `machine` is, as it is said: through its
-    /// node's silence, what it was before, and a worker through a
-    /// declaration that reads as nothing too, since one that can't be
-    /// read does.
+    /// node's silence, what it was before, and a worker, or one held
+    /// by its reach, through a declaration that reads as nothing too,
+    /// since one that can't be read does.
     fn said(&mut self, machine: &Machine, guarded: &Guarded) {
+        let held = self.here == Here::Held;
         self.here = match (self.here, &machine.declared) {
             (Here::Unjudged, _) => Here::Unjudged,
-            (_, Some(declared)) if declared.is_worker(guarded) => Here::Worker,
-            (_, Some(_)) => Here::Lasting,
+            (_, Some(declared)) => declared_heard::here_as(declared, guarded),
             (Here::Asking | Here::Unsaid, None) if machine.declares_nothing => Here::Lasting,
             (here, None) => here,
         };
+        if held && self.here != Here::Held && guarded.answered() {
+            self.leaves = node_away::Leaves::Spread;
+        }
     }
 
     /// Marks that a keep has gone by, or that the other end spoke of a
@@ -541,24 +552,28 @@ impl Homed {
     /// Keeps what the other end is taken to `declare` now, which stands
     /// through a short silence of its node's and goes after it, or at
     /// once where its node answered that it declares `nothing`. A worker
-    /// stays one through either, as this end's own machine does
-    /// ([`Self::said`]): a room whose declaration reads as nothing for
-    /// one keep would otherwise be shared with as the person's own.
+    /// stays one through either, and one held by its reach stays held,
+    /// as this end's own machine does ([`Self::said`]): a room whose
+    /// declaration reads as nothing for one keep would otherwise be
+    /// shared with as the person's own.
     fn heard(
         &mut self,
         declared: Option<&crate::declared::Declared>,
         nothing: bool,
         guarded: &Guarded,
     ) {
+        let held = self.there == There::Held;
         self.there = match (declared, self.there) {
-            (Some(declared), _) if declared.is_worker(guarded) => There::Worker,
-            (Some(_), _) => There::Lasting,
-            (None, There::Worker) => There::Worker,
+            (Some(declared), _) => declared_heard::there_as(declared, guarded),
+            (None, there @ (There::Worker | There::Held)) => there,
             (None, _) if nothing => There::Nothing,
             (None, There::Unheard) => There::Awaited,
             (None, There::Lasting) => There::Nothing,
             (None, there) => there,
         };
+        if held && self.there != There::Held && guarded.answered() {
+            self.leaves = node_away::Leaves::Spread;
+        }
     }
 
     /// How this end would carry quests with the other now, if it would.
@@ -567,23 +582,24 @@ impl Homed {
             _ if matches!(self.reached, Reached::KeepingCopies) => Some(Carrying::AsMade),
             (Here::Unjudged, _)
             | (Here::Lasting, There::Lasting | There::Nothing)
-            | (Here::Unsaid | Here::Worker, There::Lasting) => Some(Carrying::AsMade),
+            | (Here::Unsaid | Here::Held | Here::Worker, There::Lasting) => Some(Carrying::AsMade),
             // The way in that made a machine decides at both its ends: a
             // worker's, where the other end made it, and its maker's. An
             // end whose node has yet to say what it is may be no worker,
             // so it takes that word only of an end that declares nothing,
             // with which a lasting machine shares as much.
-            (Here::Worker, _) | (Here::Unsaid, There::Nothing) if self.made => {
+            (Here::Worker, _) | (Here::Unsaid | Here::Held, There::Nothing) if self.made => {
                 Some(Carrying::AsMade)
             }
             _ if matches!(self.reached, Reached::AsAWorker) => Some(Carrying::AsMade),
             (Here::Lasting, There::Worker | There::Unsaid) => Some(Carrying::AsWorker),
+            (Here::Lasting, There::Held) => Some(Carrying::AsHeld),
             // Two workers, neither of which made the other, as two rooms
             // of one home are: a carry from one to the other hands over
             // between them, and nothing else of any quest crosses.
             (Here::Worker, There::Worker) => Some(Carrying::ForCarries),
             (Here::Lasting, There::Unheard | There::Awaited)
-            | (Here::Asking | Here::Unsaid | Here::Worker, _) => None,
+            | (Here::Asking | Here::Unsaid | Here::Held | Here::Worker, _) => None,
         }
     }
 
@@ -598,8 +614,14 @@ impl Homed {
             (Course::Carrying(began), now) if now != Some(began) => {
                 (Course::Over, Rehomed::Moved(began))
             }
-            _ => return None,
+            _ => {
+                self.leaves = node_away::Leaves::AtOnce;
+                return None;
+            }
         };
+        if course != Course::Over {
+            self.leaves = node_away::Leaves::AtOnce;
+        }
         self.course = course;
         Some(settled)
     }
@@ -635,13 +657,15 @@ impl Homed {
     const fn passing(&self) -> Passing {
         let there = match (self.made, self.there) {
             (true, _) | (false, There::Worker) => Passing::NoneOn,
-            (false, There::Unheard | There::Awaited | There::Unsaid) => Passing::Unsettled,
+            (false, There::Unheard | There::Awaited | There::Unsaid | There::Held) => {
+                Passing::Unsettled
+            }
             (false, There::Lasting | There::Nothing) => Passing::EachOn,
         };
         match (self.here, there) {
             (Here::Unjudged | Here::Lasting, _) | (_, Passing::EachOn) => Passing::EachOn,
             (Here::Worker, there) => there,
-            (Here::Asking | Here::Unsaid, _) => Passing::Unsettled,
+            (Here::Asking | Here::Unsaid | Here::Held, _) => Passing::Unsettled,
         }
     }
 
@@ -651,7 +675,10 @@ impl Homed {
     /// behind it never learns what its machine declares, and marks
     /// none.
     const fn marks_heard(&self) -> bool {
-        matches!(self.here, Here::Asking | Here::Unsaid | Here::Worker)
+        matches!(
+            self.here,
+            Here::Asking | Here::Unsaid | Here::Held | Here::Worker
+        )
     }
 
     /// Whether a word said on this end's machine may come back under
@@ -662,8 +689,10 @@ impl Homed {
     /// one said on it, and the label read as said back would let
     /// another machine's word, labelled as said here, be counted with
     /// no id (round council-20261207T062327401-000067, F42, F51, F57).
+    /// Nor is a machine held by its reach heard as a worker by what
+    /// it declares, and it may have been lasting until it was held.
     const fn may_be_kept_as_a_workers(&self) -> bool {
-        !matches!(self.here, Here::Lasting)
+        !matches!(self.here, Here::Lasting | Here::Held)
     }
 
     /// Whether this end tells the other of no more than
@@ -765,8 +794,10 @@ impl Homed {
         !self.made
             && matches!(
                 (self.here, self.there),
-                (Here::Asking | Here::Unsaid | Here::Worker, There::Worker)
-                    | (Here::Worker, There::Unheard)
+                (
+                    Here::Asking | Here::Unsaid | Here::Held | Here::Worker,
+                    There::Worker
+                ) | (Here::Worker, There::Unheard)
             )
     }
 
@@ -792,7 +823,7 @@ impl Homed {
     const fn works_here(&self) -> Option<bool> {
         match self.here {
             Here::Worker => Some(true),
-            Here::Asking | Here::Unsaid => None,
+            Here::Asking | Here::Unsaid | Here::Held => None,
             Here::Unjudged | Here::Lasting => Some(false),
         }
     }
@@ -804,20 +835,26 @@ impl Homed {
     }
 
     /// Whether what the other end asks is refused while its words are
-    /// taken as a peer's: this machine declares itself a worker, and
+    /// taken as a peer's: this machine declares itself a worker, or
+    /// is held by its reach, which holds it to a worker's rules, and
     /// the other end, which didn't make it, said its machine and has
-    /// yet to say what that declares, whether or not it went on to
-    /// speak of a quest. It may be a worker whose node is slow to
-    /// answer, and a room that links its siblings is asked nothing by
-    /// them. The machine a worker works for made it, so it is refused
-    /// nothing by this; a lasting machine that didn't is refused until
-    /// it declares itself, a minute's keep at most where its node
-    /// answers.
+    /// yet to say what that declares, or is held by its reach too,
+    /// whether or not it went on to speak of a quest. It may be a
+    /// worker whose node is slow to answer, and a room that links its
+    /// siblings is asked nothing by them. A held end refuses so one
+    /// yet to say its machine too, whose every word a worker's end
+    /// weighs as a worker's ([`Self::hears_a_worker`]). The machine a
+    /// worker works for made it, so it is refused nothing by this; a
+    /// lasting machine that didn't is refused until it declares
+    /// itself, a minute's keep at most where its node answers.
     const fn refuses_asks(&self) -> bool {
         !self.made
             && matches!(
                 (self.here, self.there),
-                (Here::Worker, There::Awaited | There::Unsaid)
+                (
+                    Here::Worker | Here::Held,
+                    There::Awaited | There::Unsaid | There::Held
+                ) | (Here::Held, There::Unheard)
             )
     }
 
@@ -851,7 +888,7 @@ impl Homed {
     /// Why this end carries no quest with `other`, where the log hasn't
     /// heard so since this end last said what it is. Nothing while the
     /// other end has yet to say its machine, which is no time at all.
-    fn apart_said(&mut self, other: &str) -> Option<String> {
+    fn apart_said(&mut self, own: &str, other: &str) -> Option<String> {
         let waits = matches!(self.course, Course::Waiting { .. }) && self.there != There::Unheard;
         if !waits || self.told == Some(self.here) {
             return None;
@@ -868,6 +905,14 @@ impl Homed {
                 "this machine's node has yet to say what it declares, so its end shares no \
                  quest with {other}, which hasn't declared itself no worker, and is judged \
                  again as that node answers or {other} says what it declares"
+            ),
+            Here::Held => format!(
+                "{own} says it always reaches a network and {own}'s node has given no answer \
+                 of the networks it guards, so {own}'s end is held to a worker's rules and \
+                 shares no quest with {other}, which {own} doesn't take for one of the \
+                 person's lasting machines, and is judged again by what {own} declares at \
+                 the first keep of this link after an ask of that node reads an answer, or \
+                 as {other} says what it declares"
             ),
             Here::Lasting => format!(
                 "{other} said its machine with nothing declared, as an end whose node has yet \
@@ -889,6 +934,7 @@ impl Homed {
         let carried = |carrying| match carrying {
             Some(Carrying::AsMade) => "as the link was made",
             Some(Carrying::AsWorker) => "as with a worker",
+            Some(Carrying::AsHeld) => "as with a machine held by its reach",
             Some(Carrying::ForCarries) => "for carries alone",
             None => "with nobody",
         };
@@ -905,12 +951,13 @@ impl Homed {
     /// What the log is told as the link begins `carrying` quests with
     /// `other`, where it is other than a lasting machine sharing as it
     /// was made to.
-    fn began_said(&self, carrying: Carrying, other: &str) -> Option<String> {
+    fn began_said(&self, carrying: Carrying, own: &str, other: &str) -> Option<String> {
         let here = match self.here {
             Here::Asking | Here::Unsaid => "whose node has yet to say what this machine declares",
+            Here::Held => "whose node has yet to say what it guards",
             _ => "a worker's",
         };
-        let not_lasting = matches!(self.here, Here::Asking | Here::Unsaid | Here::Worker);
+        let not_lasting = !matches!(self.here, Here::Unjudged | Here::Lasting);
         match (self.here, self.there, carrying) {
             // Said whole as its link is taken ([`keeps_copies_said`]).
             _ if matches!(self.reached, Reached::KeepingCopies) => None,
@@ -924,12 +971,12 @@ impl Homed {
                  made it does, so this end, a worker's, shares its quests with it, whatever \
                  either declares"
             )),
-            (Here::Unsaid, There::Nothing, _) if self.made => Some(format!(
+            (Here::Unsaid | Here::Held, There::Nothing, _) if self.made => Some(format!(
                 "{other} declares nothing and said in its hello that it releases this \
                  machine, as the end that made it does, so this end, {here}, shares its \
                  quests with it"
             )),
-            (Here::Unsaid | Here::Worker, There::Lasting, _) => Some(format!(
+            (Here::Unsaid | Here::Held | Here::Worker, There::Lasting, _) => Some(format!(
                 "{other} declares itself no worker, so this end, {here}, shares its quests \
                  with it"
             )),
@@ -939,6 +986,15 @@ impl Homed {
                  shared only the quests given to it, and of what it says of one only what \
                  it was given to write is taken, as with a worker, though no quest it names \
                  is taken up as one it began"
+            )),
+            (_, _, Carrying::AsHeld) => Some(format!(
+                "{other} says it always reaches a network and {own}'s node has given no \
+                 answer of the networks it guards, so until {other} says what it declares \
+                 after an ask of that node has read an answer it is shared only the quests \
+                 given to it, and of what it says of one only what it was given to write is \
+                 taken, as with a worker, though no quest it names is taken up as one it \
+                 began; the link ends to begin again where that answer makes it a worker or \
+                 one of the person's own"
             )),
             (_, _, Carrying::AsWorker) => Some(format!(
                 "{other} declares itself a worker, so it is shared only the quests given to \
@@ -1626,6 +1682,7 @@ async fn run_paced<S: Store>(
                 break Ok(Ending::HandedOver);
             }
             if end.homed.over() {
+                end.leave_spread().await;
                 break Ok(Ending::Left);
             }
         }
@@ -1933,6 +1990,9 @@ enum Sends {
     /// Not yet: nothing proves the other end, and this machine's own
     /// node has yet to say whether it is a worker.
     NotYet,
+    /// Not yet: nothing proves the other end, and this machine is
+    /// held by its reach until its node answers what it guards.
+    Held,
     /// Not over this link: this machine is a worker, and nothing
     /// proves the other end.
     Unproven,
@@ -1962,6 +2022,11 @@ impl Sends {
             Self::NotYet => Some(format!(
                 "{here} has yet to say whether it is a worker, and {unproven}, {not_yet}"
             )),
+            Self::Held => Some(format!(
+                "{here} is held by its reach until {here}'s node answers what networks it \
+                 guards, which {here}'s end asks of it at each keep of the link, and where \
+                 none comes ask whoever started {here}'s node; and {unproven}, {not_yet}"
+            )),
             Self::Unproven => Some(format!("{here} is a worker, and {unproven}, {worker}")),
         }
     }
@@ -1987,6 +2052,7 @@ const fn sends_a_quest(here: Here, proven: bool) -> Sends {
     match here {
         Here::Lasting | Here::Unjudged => Sends::Quest,
         Here::Asking | Here::Unsaid => Sends::NotYet,
+        Here::Held => Sends::Held,
         Here::Worker => Sends::Unproven,
     }
 }
@@ -4225,6 +4291,14 @@ impl<S: Store> End<S> {
     fn refused_as(&self) -> String {
         if self.hears_a_worker() {
             "a worker".to_owned()
+        } else if self.homed.there == There::Held {
+            format!(
+                "{other} until {other} says what it declares after {here}'s node has said \
+                 what it guards, which {here}'s end asks of it at each keep of this link \
+                 until an answer comes; where none comes, ask whoever started {here}'s node",
+                other = self.other,
+                here = self.here
+            )
         } else {
             format!("{} until it says what it declares", self.other)
         }
@@ -4233,15 +4307,18 @@ impl<S: Store> End<S> {
     /// Refuses a worker's ask to follow `talks` here, which would read
     /// what this machine's sessions say in them. An end says its talks
     /// once, as the link opens, so those of one yet to say what it
-    /// declares wait for that word ([`Self::follow_awaited`]) rather
-    /// than go unfollowed for as long as the link stands.
+    /// declares, or held by its reach, wait until it is known for a
+    /// worker or none ([`Self::follow_awaited`]) rather than go
+    /// unfollowed for as long as the link stands.
     fn follow_refused(&mut self, talks: &[crate::steer::Talk]) -> Refused {
         let other = &self.other;
         if self.hears_a_worker() {
             return Refused::Dropped(format!("{other}, a worker, asked to follow talks here"));
         }
         let waits = format!(
-            "{other} asked to follow talks here, which waits until it says what it declares"
+            "{other} asked to follow talks here, which waits until {}'s end knows whether \
+             {other} is a worker",
+            self.here
         );
         self.awaited_follow = Some(talks.to_vec());
         Refused::Dropped(waits)
@@ -5727,7 +5804,7 @@ impl<S: Store> End<S> {
                 // ask ([`Self::refused_of_worker`]), go by the way in.
                 // One that never said it is a worker begins no quest:
                 // that would mark for good what a slow node misled.
-                if carrying == Carrying::AsWorker {
+                if matches!(carrying, Carrying::AsWorker | Carrying::AsHeld) {
                     let served = if self.homed.there == There::Worker {
                         Exchange::for_worker
                     } else {
@@ -5738,7 +5815,7 @@ impl<S: Store> End<S> {
                 if carrying == Carrying::ForCarries {
                     self.exchange = self.exchange.take().map(Exchange::for_sibling);
                 }
-                self.homed.began_said(carrying, &self.other)
+                self.homed.began_said(carrying, &self.here, &self.other)
             }
             Some(Rehomed::Again) => Some(format!(
                 "{} may be shared quests with now, and what it said of them before was let \
@@ -5746,7 +5823,7 @@ impl<S: Store> End<S> {
                 self.other
             )),
             Some(Rehomed::Moved(began)) => Some(self.homed.moved_said(began, &self.other)),
-            None => self.homed.apart_said(&self.other),
+            None => self.homed.apart_said(&self.here, &self.other),
         };
         if let Some(said) = said {
             said!("{said}");
@@ -45521,8 +45598,8 @@ mod tests {
                 assert_eq!(
                     why.as_deref(),
                     Some(
-                        "skiff answers tern, a machine beside it, once its own node says \
-                         what it declares; ask again"
+                        "skiff answers tern, a machine beside it, once skiff's node has \
+                         said whether skiff is a worker; ask again"
                     )
                 );
             }
@@ -53538,9 +53615,9 @@ mod tests {
         let waits = said_holding("it owes tern again until").await;
         assert_eq!(
             waits,
-            "skiff holds 2 of its own sessions' lines it owes tern again until this \
-             machine's node says what it declares: one known to be a worker says them, and \
-             one known to be lasting forgets them",
+            "skiff holds 2 of its own sessions' lines it owes tern again until skiff's node \
+             has said whether skiff is a worker: one known to be a worker says them, and one \
+             known to be lasting forgets them",
         );
         let said = crate::lines::said();
         let held = said
