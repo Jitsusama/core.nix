@@ -38,21 +38,21 @@ fn of_depth(deep: usize) -> Value {
 }
 
 /// How the refusal of a message for an `omni` that is no object ends
-/// as a worker's session is told it: what is taken, and whom to tell
-/// where the session didn't write it. Until 11 December 2026 each
-/// refusal ended at its bound, and a session told so had nothing to
-/// do next.
+/// as a worker's session is told it: what isn't refused so, and whom
+/// to tell where the session didn't write it. Until 12 December 2026
+/// each refusal ended at why, and a session told so had nothing to do
+/// next.
 const ENDS: &str = "A message that says no omni isn't refused so; where its harness writes the \
      omni and not the session, mending that is neither the session's nor the person's: tell \
      your orchestrator, as a finding";
 
-/// How the refusal of one past a bound ends: what is taken, what the
-/// session does where its own words made it so, as a long question
-/// does of the record its harness keeps, and whom to tell where they
-/// didn't. Ended as one that is no object is, it sent a session that
-/// could have said less to its orchestrator, and read beside a bound
-/// as leave to send the text without its record (round 000312 on
-/// #2803, F4 and F5).
+/// How the refusal of one past a bound ends: what isn't refused so,
+/// what the session does where its own words made it so, as a long
+/// question does of the record its harness keeps, and whom to tell
+/// where they didn't. Ended as one that is no object is, it sent a
+/// session that could have said less to its orchestrator, and read
+/// beside a bound as leave to send the text without its record
+/// (round 000312 on #2803, F4 and F5).
 const ENDS_PAST: &str = "One within the bound isn't refused so. Where what the session itself \
      said made it so, saying that in less is the session's to do; where its harness made it \
      so, mending that is neither the session's nor the person's: tell your orchestrator, as \
