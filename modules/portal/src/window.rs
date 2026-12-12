@@ -13874,6 +13874,47 @@ mod tests {
         assert_eq!(counts(&opened), "W 2");
     }
 
+    #[test]
+    fn over_a_record_the_parts_listed_and_gone_between_are_the_things_he_typed() {
+        // A record's page draws what he typed on his theme's sunken
+        // ground and nothing else on it: two things typed here,
+        // each with an answer under it.
+        let record = "printf 'all said in %s\\n\\n\\033[48;5;8m Run it \\033[K\\033[m\\n' \"$1\"; \
+                      printf 'It ran.\\n\\n\\033[48;5;8m Thanks \\033[K\\033[m\\nWelcome.\\n'; \
+                      sleep 30";
+        let mut opened = recorded_by("echo the gate; sleep 30", record);
+        let mixed = |r, g, b| Color::Rgb { r, g, b };
+        let roles = [
+            ("sunken", Color::AnsiValue(8)),
+            ("muted", mixed(0xb7, 0xb6, 0x9d)),
+            ("background", mixed(0x11, 0x1c, 0x18)),
+        ];
+        opened.window.theme = Theme::of(&roles, &[]);
+        records(&mut opened);
+        opened.until("Welcome.");
+        let stands = |opened: &Opened| {
+            let caret = opened.window.frame().caret.expect("a caret");
+            (caret.column, caret.row)
+        };
+        // By its rows' grounds the screen would part at each answer
+        // too, and the second key would stop on the first of them.
+        opened.type_in("gg");
+        opened.type_in("]]");
+        assert_eq!(stands(&opened), (1, 2), "the first thing he typed");
+        opened.type_in("]]");
+        assert_eq!(stands(&opened), (1, 5), "the next, past the answer");
+        opened.type_in("[[");
+        assert_eq!(stands(&opened), (1, 2), "back to the one before");
+        opened.type_in("[[");
+        assert_eq!(stands(&opened), (0, 0), "back to what is over the first");
+        opened.type_in("]]");
+        opened.type_in("gO");
+        let (titled, chosen) = outlined(&opened);
+        // What stands over the first thing he typed, and the two.
+        assert!(titled.ends_with("  3 of 3"), "three parts: {titled}");
+        assert_eq!(chosen, "Run it", "the choice is on the one he stands at");
+    }
+
     /// What the line says of the record shown while it says nothing
     /// else, its parts as one.
     fn record_said(opened: &Opened) -> String {

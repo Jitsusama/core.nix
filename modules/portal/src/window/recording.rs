@@ -59,6 +59,7 @@ use super::{Ended, Said, Window, hears};
 use crate::cell::Joined;
 use crate::cells::{self, Standing};
 use crate::modes::{Does, Mode};
+use crate::record::Inks;
 
 /// The program that writes a session's record, as it's named beside
 /// the portal's own.
@@ -363,7 +364,14 @@ impl<Out: Write> Window<Out> {
         self.uncovers();
         let join = u64::MAX - self.recorded.count;
         let heard = hears(&self.tell, join);
-        let joined = Joined::start_keeping(words, self.joined.size(), KEPT, heard)?;
+        let mut joined = Joined::start_keeping(words, self.joined.size(), KEPT, heard)?;
+        // A session's record is headed by what he typed, which its
+        // page draws on a ground of its own: the list of its parts
+        // is of those, and the keys from part to part go by them.
+        let his = Inks::of(&self.theme).his();
+        if let Some(ground) = his.filter(|_| whose != Whose::TheWindow) {
+            joined.heads(ground);
+        }
         self.recorded.count += 1;
         // What was last sought is his, not the cell's.
         joined.seeks_as(&self.joined);
