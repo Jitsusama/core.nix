@@ -181,8 +181,17 @@ function wantNames(address, thing) {
 // kept whatever its age, since an ask let go while it stood would
 // ring again, and is put last: so the oldest is what stood longest
 // ago, and an ask whose record left for a moment is the newest of
-// what is gone, the last to be let go.
+// what is gone, the last to be let go. With nothing asked at all
+// nothing is let go: the daemon serves no record while it doesn't
+// answer, as each time it starts again, and every ask standing read
+// as gone at once, so past the most names of them the oldest were let
+// go and rang again as the records came back (a reading of this,
+// 2026-12-12). What is kept grows only by asks that stand, so the
+// bound holds through it.
 function wantsKept(kept, standing, most = KEPT) {
+    if (standing.length === 0) {
+        return Object.assign({}, kept);
+    }
     const stands = Object.create(null);
     for (const name of standing) {
         stands[name] = true;
