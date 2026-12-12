@@ -43,9 +43,11 @@ cell for want of growth.
 A log from elsewhere, as a cloud machine's cell leaves, gets its line from `write`, which is
 told the machine and may be told the cell, the hypha, who asked it to end and when, and
 doesn't ask whether the session still runs here. It reads the harness's state only where
-it is given the state brought from that machine, never this machine's own. A log fetched
-only to be read, as gather.py fetches one from a machine that keeps its own, is told where
-it lies there, which its line says as its log in place of where it was read.
+it is given one: the state brought from that machine with the log, or that machine's own
+where `write` is run there, as gather.py has a machine that keeps its own logs run it, so
+each log is read where it lies and only its line leaves. A log brought here only to be
+read is told where it lies there, which its line says as its log in place of where it
+was read.
 
 A line written again for an end the humus already holds, as each is once by a newer version
 of this program, keeps what the older line held that the harness's state has since let go.
@@ -805,7 +807,7 @@ class Told:
     ended: datetime | None = None
     dropped: Dropped | None = None
     before: object = None
-    # Where the log lies on its own machine, for one fetched here only to be read.
+    # Where the log lies on its own machine, for one brought here only to be read.
     lies: str | None = None
 
 

@@ -56,9 +56,12 @@ Singleton {
     // So does a look a session raised beside what it leads with, which rang for nothing and
     // stood in no list: its session as led by that look (ForYouAsks.js's ledByLook), where
     // the look reads as one and still stands, not put off. One that asks him something
-    // stands only while he can act on it from here; one that only shows him something is
-    // his to read though its machine is out of reach, as one a session leads with is
-    // (Sessions.qml's shownBeyondReach), so a link that drops takes it from no list.
+    // stands while he can act on it from here and, for the minute of a redial, while he
+    // could before its machine's link dropped (Sessions.standingThrough), as a row asked
+    // beside a first does: it left his looks as the link dropped and came back with it.
+    // One that only shows him something is his to read though its machine is out of
+    // reach, as one a session leads with is (Sessions.qml's shownBeyondReach), so a link
+    // that drops takes it from no list.
     readonly property var wantLooks: LookWants.looks(Sessions.wanting.concat(ledBeside))
     readonly property var ledBeside: Sessions.running.concat(Sessions.parked).map(ledBy)
         .filter(one => one !== null)
@@ -68,11 +71,24 @@ Singleton {
         return look !== null && askedBeside(led, look.shows) !== undefined ? led : null;
     }
     // The thing the daemon serves for the look `led` is led by, among what its session asks
-    // that he hasn't put off: all of it where `shown`, else what he can act on from here.
+    // that he hasn't put off: all of it where `shown`, else what he can act on from here
+    // or rides its machine's redial.
     function askedBeside(led, shown) {
         const asked = shown ? Sessions.asksStanding[String(led.address).toUpperCase()] ?? []
-            : Sessions.standingHere(led);
+            : Sessions.standingThrough(led);
         return asked.find(one => ForYouAsks.sameAsk(led.presence.wants, one));
+    }
+    // For how many seconds the look `led` is led by rides its machine's redial, or 0: one
+    // that asks him something, weighed on the thing the daemon serves for it. One that
+    // only shows him something rides nothing, as one a session leads with doesn't. One
+    // in reach rides nothing either, and its look isn't read to say so: this is asked of
+    // every such session at each move of any.
+    function ridesBeside(led) {
+        if (led?.reachable !== false)
+            return 0;
+        const look = LookWants.look(led);
+        const asked = look === null || look.shows ? undefined : askedBeside(led, false);
+        return asked === undefined ? 0 : Sessions.besideNotReached(led, asked);
     }
     // The daemon's name for the ask the look `one` raised beside a first came in, which its
     // Put It Off names: put off by its session's own name, the first went in its place.

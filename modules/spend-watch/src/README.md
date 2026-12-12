@@ -2,7 +2,7 @@
 
 One module for each thing the watch reads, keeps, works out or says: what it
 reads (`logs.rs`, `ingest.rs`, `feed.rs`, `runs.rs`, `quests.rs`), what it
-keeps (`history.rs`, `aged.rs`, `findings.rs`), how spend stands
+keeps (`history.rs`, `aged.rs`, `twins.rs`, `findings.rs`), how spend stands
 (`series.rs`, `picture.rs`, `budgets.rs`, `caps.rs`, `standing.rs`,
 `tokens.rs`, `waste.rs`), what it finds and forecasts (`detect/`,
 `forecast.rs`, `backtest.rs`), and what it says and answers (`status.rs`,

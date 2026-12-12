@@ -8,7 +8,7 @@ import type { Device, Network } from "./model.ts";
 import { homeOf, type Machine, type Mycelium } from "./mycelium.ts";
 import { strengthOf } from "./outline.ts";
 import { unansweredOf } from "./standing.ts";
-import { endAt, type House, linkBetween, mediumOf, via } from "./storeys.ts";
+import { endAt, type House, linkBetween, MODEM, mediumOf, via } from "./storeys.ts";
 import { age, dbm, escaped, lasted, linkSpeed, plural, v4 } from "./words.ts";
 
 /** A label and its value, the value markup. */
@@ -86,6 +86,8 @@ interface Reading {
   readonly mycelium: Mycelium;
   /** Now, in seconds since the epoch. */
   readonly now: number;
+  /** Whether net's feeds are live, so what the records say was read now. */
+  readonly live: boolean;
 }
 
 /**
@@ -118,7 +120,10 @@ function deviceWays(device: Device, mycelium: Mycelium): string {
   ]);
 }
 
-/** The facts of a storey: what its point reaches and how, and its address. */
+/**
+ * The facts of a storey: what its point reaches and how, and its address. The router reaches
+ * the modem whether or not net read the modem this time, by the cable net still tells.
+ */
 function storeyFacts(point: Device, reading: Reading): string {
   const { network, house } = reading;
   const up = via(network, point);
@@ -126,9 +131,9 @@ function storeyFacts(point: Device, reading: Reading): string {
   const link = linkBetween(network, point.id, up);
   const channel = link?.channel === undefined ? "" : ` on channel ${link.channel}`;
   const how = mediumOf(link) === "wifi" ? `by Wi-Fi${channel}` : "by wire";
-  const name = far === house.modem ? "the modem" : (far?.name ?? "");
+  const name = up === MODEM || (far !== undefined && far === house.modem) ? "the modem" : far?.name;
   return facts([
-    far === undefined
+    name === undefined
       ? undefined
       : ["reaches", `<span translate="no">${escaped(name)}</span>, ${how}`],
     addressFact(point),

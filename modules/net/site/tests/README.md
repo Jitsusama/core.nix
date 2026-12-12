@@ -22,7 +22,7 @@ What proves the network page, each in the cheapest tier that can show it.
 | `network-reads-live-test.py` | the page live in Chromium, beside stand-in daemons      | `network-site-reads-live` |
 | `house.ts`                   | the made-up house as the node tests read it             | `network-site-holds`      |
 | `drawn.ts`                   | the house drawn, and how a case reads its markup        | `network-site-holds`      |
-| `net.json`                   | the made-up house, record for record as net serves it   | both, and net's own tests |
+| `net.json`                   | the made-up house, record for record as net serves it   | both, and net's own check |
 | `node.json`                  | the stand-in node's one machine and its two cells       | `network-site-reads-live` |
 | `rates.json`                 | the rates net's `figures.rs` is held to as well         | `network-site-holds`      |
 
@@ -34,10 +34,22 @@ The house in `net.json` is three storeys under made-up names, told record
 for record as net's daemon would serve it at one made-up moment (its
 `now`): every field net tells, the ones a source didn't give as null, each
 device's way out and every concern as net works them out, its sentences
-included. net's own tests hold it to that (`serve.rs`, run by
-`net-reads-the-home-network`), so the page is never tried on a record net
-couldn't tell. After changing its devices, links, sources or internet,
-`NET_BLESS=1 cargo test` in `modules/net` writes the rest anew. Upstairs
+included. Beside them, under `before_eero`, is what the round before
+eero's daemon has written its record tells otherwise, as the first after
+a login can be: the keys gone, eero's devices, every link and the
+internet, and the records told another way, eero's source with the
+daemon's own reason. `house.ts` and the live test make that minute's
+house from it. One of net's own tests holds all of it to the daemon
+(`serve.rs`), with what each source always tells of a device: a role's
+own block with its role, and eero as each Wi-Fi point's maker. What a
+source keeps whole under `detail` isn't held: the house tells it of the
+clients alone, and the page reads only when eero first saw each. That
+test is run by `the-network-pages-house-is-one-net-serves`, beside the
+house, since net's package is built without it, so the page is never
+tried on a record net couldn't tell and a change here builds no new net.
+After changing its devices, links, sources or internet,
+`NET_BLESS=1 cargo test -- --include-ignored` in `modules/net` writes the
+rest anew. Upstairs
 reaches the main floor by Wi-Fi, over a link with no rate, and the main
 floor reaches the basement's router by wire; a busy radio, a faintly heard
 printer, a channel losing data, a wide channel down with no number and two

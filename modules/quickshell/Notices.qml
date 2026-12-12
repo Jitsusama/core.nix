@@ -36,7 +36,6 @@ pragma Singleton
 import Quickshell
 import QtQuick
 import "Forward.js" as Forward
-import "Knock.js" as Knock
 import "LiveNotice.js" as LiveNotice
 import "launcher/ReadyRows.js" as Ready
 
@@ -288,30 +287,9 @@ Singleton {
             raised = each;
         for (const id of arrivals)
             came(live[id], made[id]);
-        chime(chimes, alarms);
+        // A message to Joel himself, or his safe word, knocks (Knocks.qml).
+        Knocks.chime(chimes, alarms);
         daemon.noted("saying", saying);
-    }
-
-    // A message to Joel himself, which the daemon says chimes as its card
-    // shows, knocks once, softly (jitsusama.quickshell.sounds.addressed):
-    // Slack's every other notice comes without a sound, so this is how he
-    // knows one's for him (Joel, 2026-11-12: "the slack sound is the only
-    // way i notice"). Never while notices are held or a call is on, and
-    // once for a burst, so three lines sent together knock once. One the
-    // daemon says `alarms`, someone stopping his agents with his safe word,
-    // knocks even then, as the calls program isn't asked.
-    property real chimed: 0
-    function chime(chimes, alarms) {
-        const sound = Options.sounds.addressed ?? "";
-        const knock = { chimes: chimes, alarms: alarms, sound: sound, held: Quiet.on };
-        if (!Knock.knocks(knock, Date.now(), chimed))
-            return;
-        chimed = Date.now();
-        const played = 'exec "$2" --volume=0.4 "$3"';
-        Niri.spawn(["sh", "-c", alarms ? played : `"$1" || ${played}`, "chime",
-            Options.sounds.calls, Options.sounds.player, sound]);
-        console.info(alarms ? "notices: knocked for Joel's safe word"
-            : "notices: knocked for a message to Joel");
     }
 
     Connections {

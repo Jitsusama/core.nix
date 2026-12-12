@@ -32,9 +32,15 @@ const BEFORE_QUEST: &str = "the node here is older than --quest, so nothing was 
 /// Runs the call `words` say between their backticks, letter for
 /// letter, from `cwd` as a worker's session held in the realm `work`
 /// and told the worker socket `worker` runs it; whether it ran well
-/// and what it said on its error stream.
+/// and what it said on its error stream. The words hold that one
+/// thing in backticks and no other: a reader, or a cell handed a
+/// refusal, runs the first it finds, so a second would be a call
+/// no case ran.
 fn the_call_lettered_runs(words: &str, home: &Path, cwd: &Path, worker: &Path) -> (bool, String) {
-    let call = words.split('`').nth(1).expect("a call between backticks");
+    let ticked: Vec<&str> = words.split('`').collect();
+    let [_, call, _] = ticked.as_slice() else {
+        panic!("one call between backticks and no other thing in any: {words}");
+    };
     let mut said = call.split(' ');
     assert_eq!(
         said.next(),
@@ -189,18 +195,19 @@ fn a_quest_that_is_no_id_is_refused_by_the_command_before_either_socket_is_asked
                 "saying how much of it and what works, below {below:?}: {said}"
             );
             let (ran, answer) = answered_as_json(home.path(), &rows, below, named);
+            assert!(
+                ran,
+                "with -o json the command ends well, below {below:?}: {answer}"
+            );
             assert_eq!(
-                (ran, answer),
-                (true, serde_json::json!({"Err": refusal})),
-                "and with -o json as a socket answers a failure, below {below:?}"
+                answer,
+                serde_json::json!({"Err": refusal}),
+                "and answers as a socket answers a failure, below {below:?}"
             );
         }
         let asks = |asked: &std::sync::Mutex<Vec<String>>| asked.lock().expect("kept").len();
-        assert_eq!(
-            (asks(&asked_own), asks(&asked_below)),
-            (0, 0),
-            "neither socket was asked"
-        );
+        assert_eq!(asks(&asked_own), 0, "the node's own socket was not asked");
+        assert_eq!(asks(&asked_below), 0, "nor was the worker socket");
     }
 
     // The lead's term of 12 December 2026: a case runs the call each
@@ -241,10 +248,14 @@ fn a_node_from_before_a_sprout_named_its_quest_is_asked_once_and_the_command_say
         ] {
             if json {
                 let (ran, answer) = answered_as_json(home.path(), &rows, below, named);
+                assert!(
+                    ran,
+                    "with -o json the command ends well, below {below:?}: {answer}"
+                );
                 assert_eq!(
-                    (ran, answer),
-                    (true, serde_json::json!({"Err": BEFORE_QUEST})),
-                    "with -o json, as a socket answers a failure, below {below:?}"
+                    answer,
+                    serde_json::json!({"Err": BEFORE_QUEST}),
+                    "and answers as a socket answers a failure, below {below:?}"
                 );
             } else {
                 let (ran, said) = worker_sprouts(home.path(), &rows, below, named);
@@ -271,10 +282,11 @@ fn a_node_from_before_a_sprout_named_its_quest_is_asked_once_and_the_command_say
     );
     let ask = the_one_ask(&asked);
     assert_eq!(
-        (&ask["Sprout"]["words"], ask["Sprout"].get("quest")),
-        (&serde_json::json!(["WORDS"]), None),
-        "asked as lettered, naming no quest: {ask}"
+        ask["Sprout"]["words"],
+        serde_json::json!(["WORDS"]),
+        "asked as lettered: {ask}"
     );
+    assert_eq!(ask["Sprout"].get("quest"), None, "naming no quest: {ask}");
 }
 
 // A node's own socket reads `typed` before `quest`, so one from

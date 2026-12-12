@@ -81,7 +81,7 @@ reader finds the file before reading any.
 - `web.rs`, `murmur/`: a quest's web, and what cells murmured into it.
 - `watching.rs`: a watch of folders that hears only changes.
 - `plain_file.rs`: a file read whole, so that no pipe standing in its
-  place holds the reader.
+  place holds the reader, and no further than sixteen mebibytes.
 
 ## Networks and What Waits
 

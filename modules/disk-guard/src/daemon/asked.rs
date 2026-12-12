@@ -106,14 +106,11 @@ impl Guard {
             .inspect_err(|_| self.stop_telling(tick))?;
         let mut ended = Ok(());
         for (file, ask) in asks {
-            // A source's root may be named through a link, and an ask's
-            // folder never is.
             let inside: Vec<Offer> = offers
                 .iter()
                 .filter(|offer| {
-                    let path = &offer.candidate.path;
-                    let resolved = fs::canonicalize(path).unwrap_or_else(|_| path.clone());
-                    resolved.starts_with(&ask.path) && crate::plan::clears(&offer.candidate)
+                    lies(&offer.candidate).starts_with(&ask.path)
+                        && crate::plan::clears(&offer.candidate)
                 })
                 .cloned()
                 .collect();
@@ -368,18 +365,38 @@ impl Guard {
     /// minutes to free nothing, six of them in three hours, and kept the
     /// disk busy beside everything Joel ran. Like a producer's pass, it
     /// plans as upkeep would and leaves upkeep due when it was. While a
-    /// quest says nothing the trees stay noted and none is surveyed: a
-    /// survey then offers nothing of a tree nobody holds, and a tree
-    /// taken from the note would be owed no pass once every quest read.
+    /// quest says nothing, a tree nobody holds or an idle quest's stays
+    /// noted and isn't surveyed: a survey then offers nothing of it,
+    /// and taken from the note it would be owed no pass once every
+    /// quest read. A finished quest's tree is spent whoever is unread,
+    /// so its pass doesn't wait.
     pub(super) fn clear_ended(&mut self, tick: &Tick, spare: bool) -> io::Result<bool> {
-        let unread = self.said.quests.any();
-        if self.memory.ended.is_empty() || self.writers_held || !spare || unread {
+        if self.memory.ended.is_empty() || self.writers_held || !spare {
             return Ok(false);
         }
+        let unread = self.said.quests.any();
+        let noted = std::mem::take(&mut self.memory.ended);
+        let (offered, waits): (BTreeSet<PathBuf>, BTreeSet<PathBuf>) = noted
+            .into_iter()
+            .partition(|tree| self.said.quests.offers(tree));
+        self.memory.ended = waits;
         // A tree gone since its owner ended holds nothing more to take.
-        let trees: Vec<PathBuf> = std::mem::take(&mut self.memory.ended)
+        // One that leads, by now, above a folder walked for builds is
+        // left to upkeep, whose survey reads what is spent afresh:
+        // noted by a guard from before trees were held to those
+        // folders, or put in a link's place since, it would have every
+        // folder beneath it walked whole as an ended tree. A walked
+        // folder itself is one a broker's record may name, and is one
+        // folder's walk.
+        let walked = super::quest_trees::walked(&self.config, false);
+        let trees: Vec<PathBuf> = offered
             .iter()
             .filter_map(|tree| fs::canonicalize(tree).ok())
+            .filter(|led| {
+                !walked
+                    .iter()
+                    .any(|root| root != led && root.starts_with(led))
+            })
             .collect();
         if trees.is_empty() {
             return Ok(false);
@@ -389,9 +406,11 @@ impl Guard {
         // which reads them from memory, saved now as a stop ends the step
         // before it saves; not over a damaged one, which the next full save
         // sets aside first. So does one whose own survey was the first to
-        // find a quest saying nothing, which the step saves as it ends.
+        // find a quest saying nothing, which the step saves as it ends;
+        // one that ran beside a quest already unread took a finished
+        // quest's trees, which are owed nothing more.
         let stopped = (self.stop)();
-        if stopped || self.said.quests.any() {
+        if stopped || (!unread && self.said.quests.any()) {
             self.memory.ended.extend(trees);
         }
         if stopped
@@ -531,6 +550,29 @@ impl Guard {
             &mut scan,
         ))
     }
+}
+
+/// Where `candidate` lies for a clear asked of a folder, which is
+/// never named through a link: an entry where its path leads, a
+/// source's root being named through one at times, and a command
+/// under its mark in the folder it runs in, where that leads. The
+/// name a command goes by is no file, so nothing at that very name
+/// is followed: an entry there may be a link, and followed it put
+/// the command where the link leads.
+fn lies(candidate: &Candidate) -> PathBuf {
+    use std::os::unix::ffi::{OsStrExt, OsStringExt};
+    let path = &candidate.path;
+    if !candidate.class.command() {
+        return fs::canonicalize(path).unwrap_or_else(|_| path.clone());
+    }
+    // A folder that can't be resolved leaves the name as spelled.
+    let real = crate::holders::unnamed(path).and_then(|folder| {
+        let mark = &path.as_os_str().as_bytes()[folder.as_os_str().len()..];
+        let mut real = fs::canonicalize(&folder).ok()?.into_os_string().into_vec();
+        real.extend_from_slice(mark);
+        Some(PathBuf::from(std::ffi::OsString::from_vec(real)))
+    });
+    real.unwrap_or_else(|| path.clone())
 }
 
 /// Whether `path` lies in `tree`, with the folder holding it resolved but

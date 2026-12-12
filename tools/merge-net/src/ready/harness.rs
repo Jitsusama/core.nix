@@ -1,0 +1,288 @@
+//! A head that moves the agent harness's folder merges on the
+//! harness's own gate, passed at that head on the room that asks.
+//!
+//! The harness comes into this repository under `harness/` with a
+//! gate of its own, `harness/scripts/merge-gate.sh`, which runs the
+//! harness's programs from that folder with its packages installed
+//! there. No check of this repository builds from the folder
+//! (`tools/merge-net/harness-gate.txt`), so a head moving it would
+//! merge on what changed-checks names, which judges none of it, and
+//! the gate would be kept only by a writer remembering it.
+//!
+//! The gate leaves what mycelium's writers' gate does (`writers.rs`),
+//! in the folder its `HARNESS_GATE_OUT` named: `gate-HEAD8.log`, whose
+//! line `head FULLSHA base SHA tip none` names the head whole and
+//! whose last `rc=N` is that run's own end. A pass is held to all of
+//! it, and to nothing of the `rc.txt` beside it, which is the
+//! folder's last run's whatever its head. The gate writes a log only
+//! on a pass and clears what an earlier run left as it begins, so a
+//! run that failed leaves no log: what `rc.txt` says is then told
+//! beside the refusal, as the folder's last run's end.
+//!
+//! Three things differ. The folder is not carried: it lies where the
+//! run named it, and `ready` is asked on the room that ran the gate.
+//! The gate that runs is main's copy, called from a tree at origin's
+//! main inside the head's harness folder, but its log names no copy,
+//! so no line of it is held to main's. And the base the run named is read, which is
+//! origin's main as the run's last step read it: where main's
+//! `harness` is no longer that base's, the pass is over a harness main
+//! no longer has, and is refused, and a run at the same head names
+//! the newer main.
+//!
+//! The gate runs the head's folder as it stands and merges nothing,
+//! so a head behind a main that moved `harness/` after the head left
+//! it would land a folder git made of the two, which no gate ran.
+//! Such a head is refused before any folder is read, and told to be
+//! made again on main: where the commit the head left main at has
+//! another `harness` than main's, no pass at that head lets it by.
+//!
+//! The two gates leave files of the same names, so the log is held to
+//! the line the harness's gate alone writes of what it judged. A
+//! folder the writers' gate left, or one both gates were pointed at,
+//! is so no pass of this one, and the writers' reading refuses a log
+//! holding that line as no run of its gate's.
+//!
+//! What asks for the gate is a path under `harness/`. Three more its
+//! keeper named when the folder was brought in can have no pass, since
+//! the gate refuses each before it judges anything, so `ready` refuses
+//! them outright and names no gate: an entry at the top named as the
+//! folder is but for case, an entry at the top named `node_modules` in
+//! any case, and a `.gitattributes` at the top in any case. The first
+//! two never land. The third is judged by neither gate, which read the
+//! folder's tree and not what an attribute above it does to its files
+//! at checkout, and lands only by an owner's hand.
+//!
+//! Nothing signs the folder. It keeps a writer from forgetting the
+//! gate, not from writing the log by hand.
+
+use std::ffi::OsStr;
+use std::path::Path;
+
+use super::writers::{Left, left_in, own_run};
+use crate::state::short;
+
+/// The word naming the folder a harness's gate left.
+pub const FOLDER: &str = "HARNESS_GATE_OUT";
+
+/// The folder whose moves the harness's gate judges, as git names it
+/// at the top of a tree.
+const JUDGED: &str = "harness";
+
+/// How the line opens that the harness's gate, and no other, writes
+/// in its log of what it judged.
+pub(super) const JUDGES: &str = "the folder harness, judged";
+
+/// The gate's own text, as the tree keeps it.
+const PROGRAM: &str = "harness/scripts/merge-gate.sh";
+
+/// The entry at the top of a tree that `file` lies in, or is.
+fn top(file: &str) -> &str {
+    file.split('/').next().unwrap_or(file)
+}
+
+/// The first of `files`, a head's change, that the harness's gate
+/// judges, or none where it judges none of them.
+pub fn asked_of(files: &[String]) -> Option<&String> {
+    files.iter().find(|file| top(file) == JUDGED)
+}
+
+/// What `commit` is told of the first of `files`, its change, that no
+/// gate's pass lets by, or nothing where it moves none such.
+pub fn barred(commit: &str, files: &[String]) -> Option<String> {
+    files.iter().find_map(|file| {
+        let top = top(file);
+        let why = if top != JUDGED && top.eq_ignore_ascii_case(JUDGED) {
+            "an entry at the top of the tree named as the harness's folder is but for \
+             case, which never lands: take it out of the branch"
+        } else if top.eq_ignore_ascii_case("node_modules") {
+            "a node_modules at the top of the tree, which never lands: take it out of \
+             the branch"
+        } else if file.eq_ignore_ascii_case(".gitattributes") {
+            "the attributes above the harness's folder, which neither the harness's gate \
+             nor this repository's judges for what they do to the harness's files at \
+             checkout: it lands only by an owner's hand with the harness's keeper's \
+             word, as a change of its own"
+        } else {
+            return None;
+        };
+        Some(format!(
+            "{} moves {}, {why}",
+            short(commit),
+            super::plainly(file)
+        ))
+    })
+}
+
+/// Whether `left` is a pass of `commit`'s own over a base `stands`
+/// lets by: what is wrong with it where it isn't. A log without the
+/// harness's gate's own line is another gate's, and a base that isn't
+/// a commit's whole name is asked of nothing.
+pub fn passed(
+    commit: &str,
+    left: &Left,
+    stands: &dyn Fn(&str) -> Result<(), String>,
+) -> Result<(), String> {
+    let (log, base) = own_run(commit, left)?;
+    if !log.lines().any(|line| line.starts_with(JUDGES)) {
+        return Err(format!(
+            "its log holds no line opening «{JUDGES}», which the harness's gate writes of \
+             what it judged, so it is another gate's run"
+        ));
+    }
+    if base.len() != 40 || !base.bytes().all(|letter| letter.is_ascii_hexdigit()) {
+        return Err(format!(
+            "its log names the base {}, which is no commit's whole name",
+            super::plainly(base)
+        ));
+    }
+    stands(base)
+}
+
+/// Whether the `harness` folder at `base`, the commit a gate's run
+/// judged the head against, is the one `main` has, in the repository
+/// at `repo`: why the pass doesn't stand where it isn't, or where git
+/// didn't say. A tree with no such folder has the same none as
+/// another. Git is asked from the top of the tree: asked from a
+/// folder under it, it would read no harness on either side and call
+/// the two the same.
+fn unmoved(repo: &Path, base: &str, main: &str) -> Result<(), String> {
+    let at = |commit: &str| folder_at(repo, commit);
+    let based = at(base).map_err(|why| {
+        format!(
+            "the base its run named, {}, wasn't read here: {why}",
+            short(base)
+        )
+    })?;
+    let mains =
+        at(main).map_err(|why| format!("origin's main wasn't read for its {JUDGED}/: {why}"))?;
+    if based == mains {
+        return Ok(());
+    }
+    Err(format!(
+        "its run judged the head against {}, and origin's main has moved {JUDGED}/ since, \
+         so it is a pass over a harness main no longer has",
+        short(base)
+    ))
+}
+
+/// What git lists of the `harness` folder at `commit`, from the top
+/// of the tree in the repository at `repo`.
+fn folder_at(repo: &Path, commit: &str) -> Result<String, String> {
+    crate::said_at(repo, &["ls-tree", "--full-tree", commit, "--", JUDGED])
+}
+
+/// Whether `main` still has the `harness` folder it had where
+/// `commit` left it, in the repository at `repo`: what the head is
+/// told where main has moved the folder since, or where git didn't
+/// say.
+fn uncut(repo: &Path, commit: &str, main: &str) -> Result<(), String> {
+    let unread = |why: String| {
+        format!(
+            "whether origin's main has moved {JUDGED}/ since the head left it wasn't \
+             read: {why}"
+        )
+    };
+    let left = crate::said_at(repo, &["merge-base", main, commit]).map_err(unread)?;
+    let left = left.trim();
+    if folder_at(repo, left).map_err(unread)? == folder_at(repo, main).map_err(unread)? {
+        return Ok(());
+    }
+    Err(format!(
+        "origin's main has moved {JUDGED}/ since the head left it at {}, so what would \
+         land is a folder git makes of the two, which no gate ran: make the head again \
+         on origin's main, and run the harness's gate at the head that makes",
+        short(left)
+    ))
+}
+
+/// What a head with no pass is told: what it `moved` that asks for
+/// one and `why` it has none, then how one is made and read.
+fn refusal(commit: &str, moved: &str, why: &str) -> String {
+    format!(
+        "{} moves {}, which merges on the harness's gate passed at the head, and {why}; \
+         on a cloud room, in a tree of this repository at the head with the harness's \
+         packages installed in its harness folder (`pnpm install --frozen-lockfile` \
+         there), run main's copy of the gate from that folder, `cd harness && \
+         {FOLDER}=FOLDER bash MAINTREE/{PROGRAM} {commit}`, MAINTREE the whole path of \
+         a tree of this repository at origin's main and FOLDER a whole path that is \
+         this head's alone, and ask again on that same room as `{FOLDER}=FOLDER \
+         merge-net ready {commit}`: the folder is read where it lies, and nothing is \
+         carried",
+        short(commit),
+        super::plainly(moved)
+    )
+}
+
+/// Whether the harness's gate lets `commit`, whose change is `files`,
+/// merge, by what `cut` says of main since the head left it, the
+/// folder `named` and what `stands` says of its run's base: what is
+/// told of a pass that stands, nothing where none is
+/// asked, and the refusal where one is owed or where no pass could
+/// let the change by.
+pub fn judged(
+    commit: &str,
+    files: &[String],
+    named: Option<&Path>,
+    cut: &dyn Fn() -> Result<(), String>,
+    stands: &dyn Fn(&str) -> Result<(), String>,
+) -> Result<Option<String>, String> {
+    if let Some(never) = barred(commit, files) {
+        return Err(never);
+    }
+    let Some(moved) = asked_of(files) else {
+        return Ok(None);
+    };
+    if let Err(why) = cut() {
+        return Err(format!(
+            "{} moves {}, which merges on the harness's gate passed at the head, and {why}",
+            short(commit),
+            super::plainly(moved)
+        ));
+    }
+    let Some(folder) = named else {
+        return Err(refusal(
+            commit,
+            moved,
+            &format!("{FOLDER} names no folder here to read that pass from"),
+        ));
+    };
+    let shown = super::plainly(&folder.display().to_string());
+    let left = left_in(folder, commit);
+    match passed(commit, &left, stands) {
+        Ok(()) => Ok(Some(format!(
+            "the harness's gate passed at {}, over a base whose {JUDGED}/ is main's still \
+             ({shown}); that main's copy of the gate ran is its writer's word",
+            short(commit)
+        ))),
+        Err(wrong) => Err(refusal(
+            commit,
+            moved,
+            &format!(
+                "the folder {FOLDER} names, {shown}, is no pass of it: {wrong}{}",
+                super::writers::without(folder, &left)
+            ),
+        )),
+    }
+}
+
+/// [`judged`], of the folder `named` in this ask's environment and
+/// what git reads of `main` in the repository at `repo`.
+pub fn here(
+    repo: &Path,
+    commit: &str,
+    main: &str,
+    files: &[String],
+    named: Option<&OsStr>,
+) -> Result<Option<String>, String> {
+    let named = named.filter(|folder| !folder.is_empty()).map(Path::new);
+    judged(
+        commit,
+        files,
+        named,
+        &|| uncut(repo, commit, main),
+        &|base| unmoved(repo, base, main),
+    )
+}
+
+#[cfg(test)]
+mod tests;

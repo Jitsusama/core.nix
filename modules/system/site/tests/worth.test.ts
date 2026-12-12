@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { outline } from "../draw.ts";
-import { AWAY, listedOf, STOPPED } from "../outline.ts";
+import { AWAY, listedOf, STOPPED, WORK } from "../outline.ts";
 import { acrossOf, tabOf, worthOf } from "../rows.ts";
 import {
   CLOUD,
@@ -141,4 +141,26 @@ it("says at rest every look the tab counts, on the row that holds its machine", 
   ]) {
     assert.ok(rest.includes(said), `the tab counts a look the page at rest doesn't say: ${said}`);
   }
+});
+
+it("marks a machine's row inside its part where its look is neither worth a look nor trouble", () => {
+  const torn = cloudTold("000001", {
+    cells: [1, 0],
+    health: "not read",
+    side: ["booted 2 hours ago after a firmware error"],
+  });
+  const system = systemTold([machineTold("kestrel"), torn]);
+  assert.equal(tab(system), "Your Machines: 1 worth a look");
+  assert.match(
+    read(outline(system, [], NOW)),
+    pattern(String.raw`At work in the cloud 1 machine · one worth a look`),
+  );
+  assert.match(
+    outline(system, [WORK], NOW),
+    pattern(
+      String.raw`class="node cloud look" role="treeitem" data-id="${torn.key}"[^>]*>` +
+        String.raw`<a [^>]*><span class="g"><svg class="dia look"`,
+    ),
+    "the part said one worth a look, and no row inside it was marked as the one",
+  );
 });

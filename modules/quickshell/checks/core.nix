@@ -1074,6 +1074,7 @@ in
       cp ${../launcher/Spots.js} Spots.js
       cp ${../launcher/Thread.js} Thread.js
       cp ${../launcher/Thrown.js} Thrown.js
+      cp ${../launcher/WakeTurns.js} WakeTurns.js
       cp ${../launcher/Wanted.js} Wanted.js
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
