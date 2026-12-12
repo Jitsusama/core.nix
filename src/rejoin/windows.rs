@@ -65,13 +65,6 @@ pub(super) struct Elsewhere {
     pub(super) by: Option<u32>,
 }
 
-/// How many asks in a row, each after a try that dropped, the node
-/// answers with no session running in the hold joined before a
-/// session it lists on another machine with no carry on record is
-/// followed there: two, so one listing read between a session's
-/// going and its coming back moves no window.
-pub(super) const GONE_AT: u32 = 2;
-
 /// How long a join waits for the record of the hold it is named to
 /// be written: a holder writes it once its first program has
 /// started, so a join that is that program may read before it is
@@ -265,7 +258,7 @@ impl Windows {
 
     /// What is told each session that a watch of this hold's
     /// join comes to see in the hold `target` names on `on`, a
-    /// window on the hold ([`watched`](super::listed::watched)): it lets go the task
+    /// window on the hold (`watched` in `listed.rs`): it lets go the task
     /// [`Self::learns`] left standing as this is made, where one
     /// is, then hands the one seen to [`keeps`] to write beside
     /// the hold, once, whatever comes of it. It borrows nothing
