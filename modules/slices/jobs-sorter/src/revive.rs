@@ -737,15 +737,13 @@ impl Reviver {
 /// The reviver the sorter runs for the cgroup at `jobs`: one that asks
 /// the groups beside it for idle cache, but those named `never`, on
 /// the running kernel's pages.
-fn watching(jobs: &Path, never: &[String]) -> Reviver {
+pub fn watching(jobs: &Path, never: &[String]) -> Reviver {
     Reviver::new(jobs, page()).wide().never(never)
 }
 
-/// Revives kswapd for as long as the program runs, on a thread of its own,
-/// since an ask can take a second. The groups named `never` are asked
-/// for none of their idle cache.
-pub fn watch(jobs: &Path, never: &[String]) {
-    let mut reviver = watching(jobs, never);
+/// Has `reviver` revive kswapd for as long as the program runs, on a
+/// thread of its own, since an ask can take a second.
+pub fn watch(mut reviver: Reviver) {
     thread::spawn(move || {
         loop {
             reviver.turn(

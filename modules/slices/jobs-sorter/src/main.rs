@@ -3385,6 +3385,43 @@ mod settings_tests {
     }
 
     #[test]
+    fn the_reviver_the_sorter_runs_is_handed_the_cgroup_and_the_slices_never_asked() {
+        let parsed = |words: &str| settings(words.split_whitespace().map(str::to_owned));
+        let own = crate::tests::own_dir("revive-handed");
+        let jobs = own.0.join("jobs.slice");
+        std::fs::create_dir(&jobs).unwrap();
+        assert!(
+            super::reviver(&own.0, &parsed("--jobs jobs.slice").unwrap()).is_none(),
+            "a sorter told of no cgroup that revives was given a reviver"
+        );
+        let told = "--revive jobs.slice --revive-never app.slice --revive-never session.slice";
+        let mut reviver = super::reviver(&own.0, &parsed(told).unwrap())
+            .expect("a reviver for the cgroup the settings name");
+        // A node that gave up, 99 pages short of its high watermark.
+        let zoneinfo = own.0.join("zoneinfo");
+        let gave_up = "Node 0, zone Normal\n  pages free 1\n        high 100\n  \
+                       node_unreclaimable: 1\n";
+        std::fs::write(&zoneinfo, gave_up).unwrap();
+        let mut journal = Vec::new();
+        reviver.turn(&zoneinfo, std::time::Instant::now(), &mut journal);
+        let journal = String::from_utf8(journal).unwrap();
+        assert!(
+            journal.lines().any(|line| line
+                == "No idle cache is asked of app.slice or session.slice when kswapd gives \
+                    up: the sorter is told never to ask them, and their share is left to \
+                    the kernel's own reclaim."),
+            "the reviver the sorter runs wasn't handed the slices its settings name as \
+             never asked, so the two that hold what Joel touches would be asked first, \
+             holding the most: {journal}"
+        );
+        assert!(
+            jobs.join("memory.reclaim").is_file(),
+            "the reviver the sorter runs asked nothing of the cgroup its settings name, \
+             under the account's own: {journal}"
+        );
+    }
+
+    #[test]
     fn a_ceiling_takes_its_slice_and_percentage_and_needs_a_slice_to_spare() {
         let parsed = |words: &str| settings(words.split_whitespace().map(str::to_owned));
         let got = parsed("--ceiling jobs.slice=26% --spare app.slice --spare agents.slice")
@@ -3876,6 +3913,16 @@ fn sends_from(root: &Path, settings: &Settings) -> Result<Vec<PathBuf>, String> 
     Ok(sends)
 }
 
+/// The reviver `settings` ask for, where they name a cgroup that
+/// revives: one for that cgroup under the account's own at `root`,
+/// which never asks the slices they name so. It is made here, apart
+/// from `run`, which wants a user manager's cgroup to run at all, so
+/// a case can hold that the names reach the reviver.
+fn reviver(root: &Path, settings: &Settings) -> Option<revive::Reviver> {
+    let cgroup = settings.revive.as_ref()?;
+    Some(revive::watching(&root.join(cgroup), &settings.revive_never))
+}
+
 fn run(settings: &Settings) -> Result<(), String> {
     let own = fs::read_to_string("/proc/self/cgroup").map_err(|e| e.to_string())?;
     let manager = manager_of(&own).ok_or("not running under a user manager")?;
@@ -3890,8 +3937,8 @@ fn run(settings: &Settings) -> Result<(), String> {
         settings.jobs.split('/').next().unwrap_or(&settings.jobs)
     );
     let sends = sends_from(&root, settings)?;
-    if let Some(cgroup) = &settings.revive {
-        revive::watch(&root.join(cgroup), &settings.revive_never);
+    if let Some(reviver) = reviver(&root, settings) {
+        revive::watch(reviver);
     }
     if let Some((held_down, _)) = &settings.ceiling {
         leftovers::watch(&root.join(held_down));
