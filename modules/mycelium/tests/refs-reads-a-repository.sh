@@ -2,7 +2,8 @@
 # Holds the program a machine's refs reader is told for a word to
 # reading that word's repository with the real git: a repository made
 # here, at the path the machine named for it, is said with the commit
-# its main branch holds.
+# its main branch holds. And it is told to read half a round short of
+# its minute.
 #
 # Usage: tests/refs-reads-a-repository.sh EXECSTART
 #
@@ -33,6 +34,10 @@ for i in "${!words[@]}"; do
 done
 [[ -n $told ]] || fail "the reader names no file of hosts: $reader"
 program=$(jq -r '.hosts.library.programs[0]' "$told")
+# Told half a round short of the minute it reads by, so a round that
+# comes a moment sooner than the one before isn't passed by.
+every=$(jq -r '.hosts.library.every' "$told")
+[[ $every == 30 ]] || fail "the reader is told to read each $every s, not 30: $told"
 
 mkdir -p state
 said=$(echo '{"unit":"refs/library/main","fields":{}}' |

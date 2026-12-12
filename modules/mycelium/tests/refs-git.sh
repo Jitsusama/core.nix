@@ -3,12 +3,14 @@
 # branch read by one `git ls-remote` of the repository and said with its
 # head, a branch the repository doesn't hold left unsaid, and a read that
 # fails saying nothing, ending 75 and waiting twice the last wait before
-# the next, two minutes to ten, asking nothing while it waits.
+# the next, two minutes to ten, asking nothing while it waits; git
+# given 45 s and no way to ask anybody for a sign-in.
 #
 # Usage: tests/refs-git.sh REFS-GIT
 #
 # The git here is a stand-in, first on the path, that writes each call's
-# words to a file the cases read and answers what the case set.
+# words to a file the cases read and answers what the case set; so is
+# timeout, so a git that hangs is a case that takes no time.
 set -euo pipefail
 
 refs=$1
@@ -33,12 +35,24 @@ standin() {
 	cat >"$work/bin/git" <<EOF
 #!$BASH
 echo "\$*" >>"$work/calls"
-echo "\${GIT_TERMINAL_PROMPT-unset}|\${GIT_ASKPASS-unset}|\${SSH_ASKPASS-unset}" >"$work/env"
+echo "\${GIT_TERMINAL_PROMPT-unset}|\${GIT_ASKPASS-unset}|\${SSH_ASKPASS-unset}|\${GIT_SSH_COMMAND-unset}|\${SSH_AUTH_SOCK-unset}" >"$work/env"
 cat "$work/says"
 exit $2
 EOF
 	chmod +x "$work/bin/git"
 }
+
+# A stand-in timeout, first on the path, that writes the bound it is
+# given and runs the rest, or, where a case made $work/hangs, ends 124
+# as timeout does on a command that outran its bound, running nothing.
+cat >"$work/bin/timeout" <<EOF
+#!$BASH
+echo "\$1" >"$work/bound"
+if [ -e "$work/hangs" ]; then exit 124; fi
+shift
+exec "\$@"
+EOF
+chmod +x "$work/bin/timeout"
 
 # Runs refs-git asked for each unit given, keeping how it ended, what
 # it said, why, and what it asked git: the calls and how many.
@@ -77,9 +91,22 @@ want="{\"unit\":\"refs/library/main\",\"fields\":{\"head\":\"$one\"},\"ends\":fa
 # account's own environment holds.
 standin "$one	refs/heads/main
 " 0
-GIT_ASKPASS=/bin/askpass SSH_ASKPASS=/bin/askpass GIT_TERMINAL_PROMPT=1 asked refs/library/main
+GIT_ASKPASS=/bin/askpass SSH_ASKPASS=/bin/askpass GIT_TERMINAL_PROMPT=1 \
+	SSH_AUTH_SOCK=/run/agent GIT_SSH_COMMAND=ssh asked refs/library/main
 env=$(<"$work/env")
-[ "$env" = "0||" ] || fail "git could ask for a sign-in: $env"
+[ "$env" = "0|||ssh -o BatchMode=yes|unset" ] || fail "git could ask for a sign-in: $env"
+
+# git is given 45 s to answer, and one that doesn't is a read that
+# fails: nothing said, 75, and the first wait.
+[ "$(<"$work/bound")" = 45 ] || fail "git was given $(<"$work/bound") s, not 45"
+touch "$work/hangs"
+asked refs/library/main
+rm "$work/hangs"
+[ "$ended" -eq 75 ] || fail "a read that outran its bound ended $ended, not 75"
+[ -z "$said" ] || fail "a read that outran its bound said something: $said"
+read -r pause _ <"$STATE_DIRECTORY/waits"
+[ "$pause" -eq 120 ] || fail "a read that outran its bound waits $pause s, not 120"
+rm "$STATE_DIRECTORY/waits"
 
 # A unit of the word alone is read as its main.
 standin "$one	refs/heads/main
