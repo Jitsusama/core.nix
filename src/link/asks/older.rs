@@ -68,21 +68,40 @@ pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'sta
 }
 
 /// What the asker of `asked` hears where `other`'s end is too old
-/// for it: `why`, and that no ask of a cell's brings a machine a
-/// newer mycelium, so its asker tells its orchestrator, naming the
-/// machine. An ask how a session stands, of a room's starts, of a
-/// stop kept or for a quest by no view's name is answered `why`
-/// alone: this machine's node reads that whole, or by its last
-/// words, to tell a build from before the ask from an ask
-/// unanswered, and says what follows in its own words.
+/// for it: `why`, and, of an ask a cell makes, that no ask of a
+/// cell's brings a machine a newer mycelium, so its asker tells its
+/// orchestrator, naming the machine. Any other is answered `why`
+/// alone, as it was. Four of those this machine's node reads whole,
+/// or by its last words, to tell a build from before the ask from
+/// an ask unanswered: how a session stands, a room's starts, a stop
+/// kept and a quest by no view's name. The rest only this machine's
+/// node or the person asks, a node's own into its log, so the
+/// ending would tell neither what to do.
 pub(in crate::link) fn refusal(asked: &Asked, why: &str, other: &str) -> String {
     let view = |name: &str| crate::wire::View::named(name).is_some();
-    let read_by_the_node = match asked {
-        Asked::Stands { .. } | Asked::StartsOf(_) | Asked::Stops(_) => true,
-        Asked::Hypha { document, .. } => !document.as_deref().is_some_and(view),
-        _ => false,
+    let a_cells = match asked {
+        Asked::Start(_)
+        | Asked::Reopen(_)
+        | Asked::Steer(_)
+        | Asked::Lend(..)
+        | Asked::Entries(..)
+        | Asked::Carry { .. } => true,
+        Asked::Run(run, _) => run.asked_by.is_none(),
+        Asked::End { by, .. } => !matches!(by, hold::end::Asker::Person),
+        Asked::Hypha { document, .. } => document.as_deref().is_some_and(view),
+        Asked::Update
+        | Asked::Stood
+        | Asked::Stays { .. }
+        | Asked::Stops(_)
+        | Asked::StartsOf(_)
+        | Asked::Unbegun { .. }
+        | Asked::Weigh { .. }
+        | Asked::Stands { .. }
+        | Asked::Take(_)
+        | Asked::Passed(_)
+        | Asked::Senses { .. } => false,
     };
-    if read_by_the_node {
+    if !a_cells {
         return why.to_owned();
     }
     format!("{why}: {}", roads::of_an_older_end(other))
