@@ -33,9 +33,12 @@
 //! A link with an ask of its own unanswered, or a run, a lend or a
 //! session's entries crossing it, is waited on for [`IDLE_WITHIN`]
 //! first, since what crosses the older link as it lets go is dropped
-//! with it ([`End::say_idle`]). Where something begins to cross it
-//! while the dial waits its turn, the turn is let go and the link is
-//! tried again as after a successor that failed.
+//! with it ([`End::say_idle`]). Where something crosses it still
+//! once that wait is over, the log says so as each dial of its way
+//! answers, which a dial does once its program is started. Where
+//! something begins to cross it while the dial waits its turn, the
+//! turn is let go and the link is tried again as after a successor
+//! that failed, and no later than [`IDLE_WITHIN`] after it fell due.
 //!
 //! A successor whose dial fails, or that hasn't taken the link over
 //! within [`STANDS_WITHIN`], is let go, the first link standing as
@@ -328,28 +331,42 @@ impl<'a, D: Dial, S: Store, M: Membership> Way<'a, D, S, M> {
         &self,
         told: &Told,
         (next, waited): (Instant, Instant),
-    ) -> Result<(Flight, Connection), String> {
+    ) -> Result<(Flight, Connection), Undialled> {
         let mut idle = told.idle();
         tokio::time::sleep_until(next).await;
         let described = self.dial.describe();
         let machine = self.dial.machine().unwrap_or_else(|| described.clone());
         let _ = tokio::time::timeout_at(waited, idle.wait_for(|idle| *idle)).await;
         let turn = self.refusals.bringing.turn(&machine, &described).await;
-        if !*idle.borrow() {
-            if Instant::now() < waited {
-                return Err("something began to cross it as its turn to be dialled came".to_owned());
-            }
-            said!(
-                "{described}'s link is handed on with something crossing it still, \
-                 {IDLE_WITHIN:?} or more after it was first due: what crosses it is dropped as \
-                 it lets go"
-            );
+        let crossed = !*idle.borrow();
+        if crossed && Instant::now() < waited {
+            return Err(Undialled::Crossed);
         }
         match self.dial.dial(&self.membership.hello().realm).await {
-            Ok(connection) => Ok((turn, connection)),
-            Err(error) => Err(format!("its way couldn't be dialled: {error}")),
+            Ok(connection) => {
+                // Said of a dial that answered alone: one that failed
+                // hands nothing on, and nothing is dropped for it.
+                if crossed {
+                    said!(
+                        "{described}'s link is being handed on with something crossing it \
+                         still, {IDLE_WITHIN:?} or more after it was first due: what crosses \
+                         it is dropped if it lets go"
+                    );
+                }
+                Ok((turn, connection))
+            }
+            Err(error) => Err(Undialled::Failed(error)),
         }
     }
+}
+
+/// Why a link's way wasn't dialled again.
+enum Undialled {
+    /// Something began to cross the link as the dial's turn came,
+    /// its wait for nothing to cross it not yet over.
+    Crossed,
+    /// The dial failed, and how.
+    Failed(io::Error),
 }
 
 /// How one handing on of a link went.
@@ -389,11 +406,16 @@ impl Tries {
         }
     }
 
-    /// A successor failed: the wait until the next, which begins now.
-    fn failed(&mut self) -> Duration {
-        let waits = self.again;
-        self.next = Instant::now() + waits;
-        self.again = (waits * 2).min(AGAIN_MOST);
+    /// A successor failed: the wait until the next, which begins now
+    /// and is cut short where `by` comes sooner. The one after it is
+    /// twice what this one was whole.
+    fn failed(&mut self, by: Option<Instant>) -> Duration {
+        let now = Instant::now();
+        let waits = by.map_or(self.again, |by| {
+            by.saturating_duration_since(now).min(self.again)
+        });
+        self.next = now + waits;
+        self.again = (self.again * 2).min(AGAIN_MOST);
         waits
     }
 }
@@ -468,9 +490,18 @@ pub async fn run<S: Store>(
         // A link old enough to be handed on stood, so its own end is
         // what its node hears from here.
         before = None;
+        // A link something crossed as its turn came is tried again
+        // no later than its wait for nothing to cross it ends, which
+        // a wait that only grew would run past.
+        let by = matches!(dialled, Err(Undialled::Crossed)).then_some(times.1);
         let handed = match dialled {
             Ok(dialled) => way.handed(&mut link, dialled).await,
-            Err(why) => Handed::Not(why),
+            Err(Undialled::Crossed) => {
+                Handed::Not("something began to cross it as its turn to be dialled came".to_owned())
+            }
+            Err(Undialled::Failed(error)) => {
+                Handed::Not(format!("its way couldn't be dialled: {error}"))
+            }
         };
         match handed {
             Handed::On(successor, taken) => {
@@ -503,7 +534,7 @@ pub async fn run<S: Store>(
                  the newer had asked for its machine's claim, which ends it as a drop, and the \
                  next is made for it in {:?}",
                 crate::declared::controls_escaped(&why),
-                tries.failed()
+                tries.failed(by)
             ),
         }
     }

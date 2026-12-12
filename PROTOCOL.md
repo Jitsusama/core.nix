@@ -1223,7 +1223,9 @@ failed: the older has let go for it by then, marks its own drop a
 second later, as any link whose taker is gone does, and its way is
 dialled again as after any drop. Where the older stands, the next is
 dialled a minute later, each wait twice the last and none past ten
-minutes, and the log says why each time. The far end does nothing new
+minutes, and the log says why each time; the wait after a turn let
+go is cut short where the twenty minutes end sooner, the one after
+it as long as if it had not been. The far end does nothing new
 for this: it sees a newer link from the node and takes the older over.
 A link the far machine dialled is not handed on by this machine, and a
 link that ends any other way is dialled again as it always was.

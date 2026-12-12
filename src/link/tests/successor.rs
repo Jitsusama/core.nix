@@ -16,8 +16,16 @@
 //! hearing the takeover of an older link that a link other than the
 //! newer took over, where the newer then never stands; to saying
 //! in its log, of a link not handed on, what may still end it; to
-//! never dialling a second time a way nothing ends by age; and hold
-//! the moment each way's link moves to the way's name.
+//! dialling a link something began to cross as its dial's turn came
+//! no later than twenty minutes past when it fell due; to waiting
+//! those twenty minutes on a link something crosses before its way
+//! is dialled a second time, and no longer than something crosses
+//! it; to saying in its log that a link is being handed on with
+//! something crossing it only once its way's dial answered, and
+//! where the newer one then never stands; to a whole wait after a
+//! dial that failed, whatever crosses the link; to never dialling
+//! a second time a way nothing ends by age; and hold the moment
+//! each way's link moves to the way's name.
 
 use std::collections::BTreeSet;
 use std::sync::Mutex;
@@ -28,9 +36,10 @@ use tokio::task::JoinHandle;
 
 use super::taken_over::{carries, taken_over, watched};
 use super::*;
+use crate::link::budget::IN_FLIGHT;
 use crate::link::dial::Dial;
 use crate::link::refused::Refusals;
-use crate::link::successor::{self, AGAIN_FIRST, SPREAD, SUCCEEDED_AT};
+use crate::link::successor::{self, AGAIN_FIRST, IDLE_WITHIN, SPREAD, SUCCEEDED_AT};
 
 /// How a dial of [`Piped`] goes.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -109,6 +118,11 @@ impl Piped {
         self.far.lock().expect("the far ends").remove(0)
     }
 
+    /// The far end of the first dial left silent.
+    fn first_silent(&self) -> DuplexStream {
+        self.silent.lock().expect("the silent ends").remove(0)
+    }
+
     /// One dial of the way, gone as `goes` says of it.
     fn reached(&self) -> io::Result<Connection> {
         let mut before = 0;
@@ -178,6 +192,16 @@ async fn kept(way: &Arc<Piped>, dir: &std::path::Path) -> (Memory, Memory, Keepi
 /// Skiff's keeping of a way, as [`kept`] began it.
 type Keeping = JoinHandle<io::Result<()>>;
 
+/// How skiff's keeping of a way ended, waited on no longer than
+/// [`PATIENCE`] of the machine's own clock, which a keeping that
+/// never ends would otherwise hold its run for.
+async fn ended(keeping: Keeping) -> io::Result<()> {
+    let Some(ended) = within_patience(keeping).await else {
+        panic!("skiff's keeping of the way didn't end within {PATIENCE:?} of the machine's clock");
+    };
+    ended.expect("skiff's keeping of the way")
+}
+
 /// Holds that skiff still keeps its way, `when` saying what has
 /// happened to its link.
 fn still_kept(keeping: &Keeping, when: &str) {
@@ -206,6 +230,120 @@ fn unmarked(skiff: &Memory, kestrel: &Memory, when: &str) {
         "kestrel no longer carries skiff's session in reach, {when}: {:?}",
         kestrel.presences()
     );
+}
+
+/// Skiff's node keeping a way to kestrel whose first link's far
+/// end is played from here, as [`kept_busy`] begins it.
+struct Busy {
+    /// Skiff's keeping of the way.
+    keeping: Keeping,
+    /// What skiff's node asks kestrel through.
+    asks: starts::Asks,
+    /// Where kestrel's end of the first link says what it says.
+    far: WriteHalf<DuplexStream>,
+    /// Each frame skiff's end of the first link said, as JSON.
+    hears: mpsc::UnboundedReceiver<Value>,
+    /// Ends once skiff's end of the first link has let its pipe go.
+    left: JoinHandle<()>,
+}
+
+/// What skiff's node hears of a start it asked kestrel.
+type Answer = JoinHandle<Result<Reply, starts::Unsent>>;
+
+impl Busy {
+    /// Has skiff's node ask kestrel a start, which crosses the
+    /// first link for as long as that stands and nothing answers
+    /// it ([`Self::refuses`]): the number skiff's end asked it as,
+    /// once it has, and what its node hears of it.
+    async fn asks_a_start(&mut self) -> (u64, Answer) {
+        let start: Start =
+            serde_json::from_value(json!({"work": {}, "command": ["pi"]})).expect("a start");
+        let asks = self.asks.clone();
+        let answer =
+            tokio::spawn(async move { asks.ask_within("kestrel", start, SUCCEEDED_AT * 2).await });
+        let asked = async {
+            loop {
+                let said = self.hears.recv().await.expect("skiff's end says more");
+                if let Some(start) = said.get("Start") {
+                    return start["ask"].as_u64().expect("a start's ask");
+                }
+            }
+        };
+        let ask = tokio::time::timeout(PATIENCE, asked)
+            .await
+            .expect("skiff's end asks kestrel the start its node asked");
+        (ask, answer)
+    }
+
+    /// Answers the start skiff's end asked as `ask`, as kestrel:
+    /// that it starts nothing.
+    async fn refuses(&mut self, ask: u64) {
+        let reply = Err("kestrel starts nothing".to_owned());
+        says(&mut self.far, &[Frame::Started { ask, reply }]).await;
+    }
+}
+
+/// Skiff's node keeping a link to kestrel over `way` from now on,
+/// in `dir`, its dials taking their turns from `refusals`, with
+/// something crossing that link. The way's first dial is one it
+/// leaves silent, and kestrel's end of it is played from here: it
+/// says kestrel's hello and that it holds nothing, then hears all
+/// skiff's end says and answers none of it. Skiff's node asks
+/// kestrel a start over that link ([`Busy::asks_a_start`]), asked
+/// by the time this answers: the second and third are that ask's.
+async fn kept_busy(
+    way: &Arc<Piped>,
+    dir: &std::path::Path,
+    refusals: Refusals,
+) -> (Busy, u64, Answer) {
+    let asks = starts::Asks::default();
+    let there: starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+    let starting = Starting {
+        asking: Some(Asking::Kept(asks.clone(), there)),
+        ..starting_in(dir)
+    };
+    let keeping = tokio::spawn({
+        let way = Arc::clone(way);
+        async move {
+            let first = way.dial("work").await.expect("the way's first dial");
+            let (store, skiff) = (Memory::default(), member("skiff"));
+            let (ended, _said) =
+                successor::run(&*way, (store, &skiff), first, (None, starting), &refusals).await;
+            ended.map(|_ending| ())
+        }
+    });
+    way.dialled(1).await;
+    let (reading, mut far) = tokio::io::split(way.first_silent());
+    let have = Frame::Have {
+        messages: Vec::new(),
+        living: Some(Vec::new()),
+    };
+    says(&mut far, &[Frame::Hello(realm("kestrel").hello()), have]).await;
+    let (frames, hears) = mpsc::unbounded_channel::<Value>();
+    let left = tokio::spawn(async move {
+        let mut lines = BufReader::new(reading).lines();
+        while let Ok(Some(line)) = lines.next_line().await {
+            let _ = frames.send(serde_json::from_str(&line).expect("a frame is JSON"));
+        }
+    });
+    let reached = within_patience(async {
+        while asks.there("kestrel").is_none() {
+            tokio::task::yield_now().await;
+        }
+    });
+    assert!(
+        reached.await.is_some(),
+        "skiff's node reached kestrel through no link within {PATIENCE:?}"
+    );
+    let mut busy = Busy {
+        keeping,
+        asks,
+        far,
+        hears,
+        left,
+    };
+    let (ask, answer) = busy.asks_a_start().await;
+    (busy, ask, answer)
 }
 
 #[tokio::test(start_paused = true)]
@@ -291,7 +429,7 @@ async fn a_successor_that_never_stands_leaves_its_node_the_end_of_the_link_befor
     // The older link's tunnel dies under it as the newer is made,
     // and the newer's far end never says hello.
     way.first_far().abort();
-    let ended = keeping.await.expect("skiff's keeping of the way");
+    let ended = ended(keeping).await;
 
     assert!(
         !matches!(&ended, Err(error) if never_stood(error)),
@@ -305,15 +443,17 @@ async fn a_successor_that_never_stands_leaves_its_node_the_end_of_the_link_befor
     );
 }
 
+// A node says only the end it is told, which here is the older
+// link's: why the newer one never came up was in no line.
 #[tokio::test(start_paused = true)]
-async fn a_successor_that_never_stands_is_said_in_the_log_with_why_before_its_node_hears() {
+async fn a_successor_that_never_stands_is_said_in_the_log_with_why() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let way = Piped::to(&Memory::default(), &[Goes::Answered, Goes::Silent]);
     let (_skiff, _kestrel, keeping) = kept(&way, dir.path()).await;
 
     way.dialled(2).await;
     way.first_far().abort();
-    let _ended = keeping.await.expect("skiff's keeping of the way");
+    let _ended = ended(keeping).await;
 
     let said: Vec<String> = crate::lines::said()
         .into_iter()
@@ -326,10 +466,14 @@ async fn a_successor_that_never_stands_is_said_in_the_log_with_why_before_its_no
              {:?}): its node is told how the link before it ended",
             dial::HELLO_WITHIN
         )],
-        "what skiff's log says of a successor that never stood, whose end its node isn't told"
+        "skiff's log says other than once, whole, why its link's successor never stood"
     );
 }
 
+// A link taken over as its successor was being made was read as
+// handed on to that successor, whichever link took it: where it
+// was another and the successor never stood, the node heard the
+// end of a link that never came up.
 #[tokio::test(start_paused = true)]
 async fn a_link_another_took_over_as_its_successor_was_made_is_heard_as_taken_over() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -340,7 +484,7 @@ async fn a_link_another_took_over_as_its_successor_was_made_is_heard_as_taken_ov
     // Another link of the two machines asks for the claim the older
     // holds, while the successor's far end has said nothing.
     let _other = linked(&skiff, &kestrel, 1 << 16);
-    let ended = keeping.await.expect("skiff's keeping of the way");
+    let ended = ended(keeping).await;
 
     let taker = (ended.as_ref().err()).and_then(|error| taken_over_by(error).map(str::to_owned));
     assert_eq!(
@@ -348,6 +492,12 @@ async fn a_link_another_took_over_as_its_successor_was_made_is_heard_as_taken_ov
         Some("kestrel"),
         "skiff's keeping of a way whose link another link took over, its successor never \
          standing, didn't end as that takeover: {ended:?}"
+    );
+    assert_eq!(
+        skiff.endings("kestrel", 0),
+        0,
+        "skiff counted a drop of a link another link took over, which carries kestrel in \
+         its place"
     );
 }
 
@@ -405,6 +555,205 @@ async fn a_link_not_handed_on_is_said_to_stand_unless_its_successor_asked_for_it
         "what skiff's log says of its link once a successor's dial was refused"
     );
     still_kept(&keeping, "once a successor's dial was refused");
+}
+
+// What crosses a link as it lets go is dropped with it, so one
+// with something crossing it is given twenty minutes past when it
+// fell due for that to end.
+#[tokio::test(start_paused = true)]
+async fn a_link_something_crosses_is_waited_on_twenty_minutes_before_its_way_is_dialled_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let way = Piped::to(&Memory::default(), &[Goes::Silent, Goes::Silent]);
+    let began = tokio::time::Instant::now();
+    let (busy, _ask, answer) = kept_busy(&way, dir.path(), Refusals::default()).await;
+
+    way.dialled(2).await;
+    let old = began.elapsed();
+    let waited = SUCCEEDED_AT + successor::spread(&way.describe()) + IDLE_WITHIN;
+    assert!(
+        (waited..=waited + PATIENCE).contains(&old),
+        "the way of a link with a start unanswered was dialled a second time {old:?} after \
+         its link began, not in the {PATIENCE:?} that follow the {waited:?} its name gives \
+         and the {IDLE_WITHIN:?} such a link is waited on"
+    );
+    assert!(
+        !answer.is_finished(),
+        "the start was answered or dropped before a newer link stood, so nothing crossed \
+         the link as its way was dialled"
+    );
+    still_kept(&busy.keeping, "as its way was dialled a second time");
+}
+
+// The twenty minutes are the most such a link is waited on, not
+// how long: its tunnel's end is no further off for the wait.
+#[tokio::test(start_paused = true)]
+async fn a_link_waited_on_is_dialled_again_as_soon_as_nothing_crosses_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let way = Piped::to(&Memory::default(), &[Goes::Silent, Goes::Silent]);
+    let began = tokio::time::Instant::now();
+    let (mut busy, ask, _answer) = kept_busy(&way, dir.path(), Refusals::default()).await;
+
+    // Five minutes past when the link fell due, the start still
+    // unanswered: its way was dialled once.
+    let due = SUCCEEDED_AT + successor::spread(&way.describe());
+    tokio::time::sleep_until(began + due + IDLE_WITHIN / 4).await;
+    assert_eq!(
+        *way.dialled.borrow(),
+        1,
+        "the way of a link with a start unanswered was dialled again inside the \
+         {IDLE_WITHIN:?} such a link is waited on"
+    );
+    busy.refuses(ask).await;
+    let answer = tokio::time::Instant::now();
+    way.dialled(2).await;
+
+    let after = answer.elapsed();
+    assert!(
+        after <= PATIENCE,
+        "the way was dialled a second time {after:?} after the last thing crossing its \
+         link was answered, not within {PATIENCE:?}"
+    );
+    still_kept(&busy.keeping, "as its way was dialled a second time");
+}
+
+// The line is the one record that a node went on knowing something
+// crossed a link, so it is said where the newer one never stands.
+#[tokio::test(start_paused = true)]
+async fn a_busy_link_whose_newer_one_never_stands_is_said_crossed_in_the_log_all_the_same() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let way = Piped::to(&Memory::default(), &[Goes::Silent; 3]);
+    let (busy, _ask, _answer) = kept_busy(&way, dir.path(), Refusals::default()).await;
+
+    // The third dial comes only once the second's link never stood.
+    way.dialled(3).await;
+    let said = crate::lines::said();
+    let at = |words: &str| said.iter().position(|line| line.contains(words));
+    let (crossed, stands) = (at("crossing it still"), at("wasn't handed on"));
+    assert!(
+        crossed.is_some() && crossed < stands,
+        "skiff's log says something crosses the link at line {crossed:?}, not ahead of line \
+         {stands:?}, where it says the link wasn't handed on: {said:?}"
+    );
+    still_kept(&busy.keeping, "once its newer link never stood");
+}
+
+// Only a turn let go is tried again by the twenty minutes' end: a
+// dial that failed past them waits its whole minute.
+#[tokio::test(start_paused = true)]
+async fn a_busy_links_refused_dial_is_made_again_a_whole_wait_on() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let goes = [Goes::Silent, Goes::Refused, Goes::Silent];
+    let way = Piped::to(&Memory::default(), &goes);
+    let (busy, _ask, _answer) = kept_busy(&way, dir.path(), Refusals::default()).await;
+
+    way.dialled(2).await;
+    let refused = tokio::time::Instant::now();
+    way.dialled(3).await;
+    let waited = refused.elapsed();
+    assert!(
+        (AGAIN_FIRST..=AGAIN_FIRST + PATIENCE).contains(&waited),
+        "the way of a link with a start unanswered was dialled again {waited:?} after its \
+         dial was refused, not in the {PATIENCE:?} that follow {AGAIN_FIRST:?}"
+    );
+    still_kept(&busy.keeping, "as its way was dialled a third time");
+}
+
+// The log said a link «is handed on with something crossing it
+// still» before its way was dialled: of a hand-on that never came
+// where the dial then failed, and once more at each dial after.
+#[tokio::test(start_paused = true)]
+async fn a_link_is_said_being_handed_on_with_something_crossing_it_once_its_dial_answers() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let goes = [Goes::Silent, Goes::Refused, Goes::Answered];
+    let way = Piped::to(&Memory::default(), &goes);
+    let (busy, _ask, _answer) = kept_busy(&way, dir.path(), Refusals::default()).await;
+
+    way.dialled(3).await;
+    let left = tokio::time::timeout(PATIENCE, busy.left).await;
+    assert!(
+        matches!(left, Ok(Ok(()))),
+        "skiff's end of the older link held its pipe {PATIENCE:?} past the dial of a newer \
+         one that answers: {left:?}"
+    );
+
+    let said = crate::lines::said();
+    let at = |words: &str| said.iter().position(|line| line.contains(words));
+    let crossing: Vec<&String> =
+        (said.iter().filter(|line| line.contains("crossing it"))).collect();
+    let [line] = crossing.as_slice() else {
+        panic!(
+            "skiff's log says other than once, of a way whose second dial was refused and \
+             third answered, that something crosses the link: {crossing:?}"
+        );
+    };
+    assert_eq!(
+        line.as_str(),
+        "kestrel over a pipe's link is being handed on with something crossing it still, \
+         1200s or more after it was first due: what crosses it is dropped if it lets go",
+        "what skiff's log says of a link handed on with a start unanswered"
+    );
+    let (refused, told) = (at("its way couldn't be dialled"), at("crossing it"));
+    assert!(
+        refused.is_some_and(|refused| Some(refused) < told),
+        "skiff's log says something crosses the link at line {told:?}, not after line \
+         {refused:?}, where it says the dial before was refused"
+    );
+    still_kept(&busy.keeping, "once its link was handed on");
+}
+
+// A link something began to cross as its dial's turn came was
+// tried again a minute on, and after each such try twice as long
+// on, with no heed to when its twenty minutes ended: one tried so
+// seconds before they did was dialled most of a minute past them.
+#[tokio::test(start_paused = true)]
+async fn a_link_crossed_as_its_dials_turn_came_is_dialled_as_its_twenty_minutes_end() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let way = Piped::to(&Memory::default(), &[Goes::Silent, Goes::Silent]);
+    let refusals = Refusals::default();
+    let began = tokio::time::Instant::now();
+    let (mut busy, ask, _answer) = kept_busy(&way, dir.path(), refusals.clone()).await;
+    // Every turn of the node's budget of dials is out, so the
+    // way's next dial waits for one.
+    let mut turns = Vec::new();
+    for room in 0..IN_FLIGHT {
+        let machine = format!("room-{room}");
+        turns.push(refusals.bringing.turn(&machine, "a room over a pipe").await);
+    }
+    let waited = began + SUCCEEDED_AT + successor::spread(&way.describe()) + IDLE_WITHIN;
+    tokio::time::sleep_until(waited - Duration::from_secs(15)).await;
+
+    // Nothing crosses the link now, so its way's dial asks for its
+    // turn, and something crosses it again before that turn comes.
+    busy.refuses(ask).await;
+    let waits = || {
+        let mut said = crate::lines::said().into_iter();
+        said.any(|line| line.starts_with("kestrel over a pipe waits its turn to be dialled"))
+    };
+    let turn_asked = tokio::time::timeout(Duration::from_secs(5), async {
+        while !waits() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    });
+    assert!(
+        turn_asked.await.is_ok(),
+        "the way's dial asked for no turn within five seconds of nothing crossing its link"
+    );
+    let (_ask, _answer) = busy.asks_a_start().await;
+    drop(turns.pop());
+
+    way.dialled(2).await;
+    // A quarter of the first wait a failed try is given: time for
+    // the dial's turn to come, and well short of that wait.
+    let (now, slack) = (tokio::time::Instant::now(), AGAIN_FIRST / 4);
+    assert!(
+        (waited..=waited + slack).contains(&now),
+        "the way was dialled a second time {:?} after its link began, not in the \
+         {slack:?} after the {:?} that a link with something crossing it is waited on \
+         until",
+        now - began,
+        waited - began
+    );
+    still_kept(&busy.keeping, "as its way was dialled a second time");
 }
 
 #[tokio::test(start_paused = true)]

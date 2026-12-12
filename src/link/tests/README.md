@@ -122,9 +122,16 @@ grow no further:
   is made marks no drop at its node, and where the newer then never
   stands its node hears the older's end, the log saying why the newer
   didn't; so does the node of an older link another link took over
-  meanwhile. The log says what may still end a link not handed on; a
-  way's name alone says when its link moves, and the link of a way
-  nothing ends by age is never handed on.
+  meanwhile. A link something began to cross as its dial's turn came
+  is dialled no later than twenty minutes past when it fell due; one
+  something crosses is waited on those twenty minutes before its way
+  is dialled again, and no longer than something crosses it. The log
+  says a link is being handed on with something crossing it only once
+  its way's dial answered, and where the newer one then never stands;
+  a dial that failed is made again a whole wait on, whatever crosses
+  the link. The log says what may still end a link not
+  handed on; a way's name alone says when its link moves, and the link
+  of a way nothing ends by age is never handed on.
 - `taken_over.rs`: what a link a newer one takes over leaves of its
   machine. It lays no mark of a drop at either machine; a newer link
   that ends before it stands lays them, and so does an older one whose
