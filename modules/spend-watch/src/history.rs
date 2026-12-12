@@ -31,11 +31,13 @@ const OTHERS_HOLD_SESSION: &str =
     "SELECT EXISTS (SELECT 1 FROM files WHERE session = ?1 AND path != ?2)";
 
 /// Keeps, in the transaction that forgets a session's turns and before
-/// they go, how far down they are owed back: the floor as it stands, or
+/// they go, that the session is owed them and how far down: the one
+/// floor an earlier spend-watch left where the history holds one, or
 /// the session's oldest turn where that is older, as one that came back
-/// in under an earlier forgetting is. Its turns then come back in down
-/// to there as its log is read again, however far the floor has risen
-/// meanwhile (`aged`). A session owed already keeps what it was first
+/// in under an earlier forgetting is, and 0 where it holds no floor.
+/// None of its turns is let go until its log is read again to its end,
+/// and under that floor they come back in down to there (`aged`). A
+/// session owed already keeps what it was first
 /// owed down to. The log forgotten is kept beside it, at `path`, since
 /// only that log read to its end has said them all again.
 fn owed(forget: &Connection, session: &str, path: &str) -> Result<(), String> {
@@ -1191,7 +1193,7 @@ impl History {
                     .map_err(sql)?;
             }
             Event::Turn(turn) => {
-                // A turn from before the floor is passed over by the
+                // A turn its session let go is passed over by the
                 // history itself, as one held already is (`aged`).
                 self.db
                     .execute(

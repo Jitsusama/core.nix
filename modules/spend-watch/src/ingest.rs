@@ -1397,6 +1397,59 @@ mod tests {
         );
     }
 
+    // A log met after old turns went, its own turns older than the days
+    // kept: no turn of its session ever went, so they are counted, go at
+    // the next letting-go, and the log read again from its start adds
+    // only the turn it holds since.
+    #[test]
+    fn a_log_met_late_with_old_turns_is_counted_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let found = |name: &str| Found {
+            path: dir.path().join(name),
+            ..Found::default()
+        };
+        let history = History::memory();
+        let other = [
+            HEADER.replace("s1", "s2"),
+            TURN.replace("2026-10-14", "2026-10-01"),
+            TURN.replace("2026-10-14", "2027-01-06"),
+        ];
+        std::fs::write(found("2026_s2.jsonl").path, other.join("\n") + "\n").unwrap();
+        scan_slice(&history, &found("2026_s2.jsonl"), Reading::default(), SLICE).unwrap();
+        let now = crate::time::parse("2027-01-06T12:00:00Z").unwrap();
+        assert_eq!(
+            crate::aged::let_go(&history, now),
+            Ok(1),
+            "the first session's old turn didn't go"
+        );
+        s1_log_anew(&found("2026_s1.jsonl").path, 3);
+        scan_slice(&history, &found("2026_s1.jsonl"), Reading::default(), SLICE).unwrap();
+        assert_eq!(
+            turns(&history),
+            4,
+            "a log met late had its three turns from twelve weeks back refused, though \
+             no turn of its session ever went"
+        );
+        assert_eq!(
+            crate::aged::let_go(&history, now),
+            Ok(3),
+            "the late log's old turns stayed"
+        );
+        s1_log_anew(&found("2026_s1.jsonl").path, 4);
+        scan_slice(&history, &found("2026_s1.jsonl"), Reading::default(), SLICE).unwrap();
+        let hours: f64 = history
+            .db
+            .query_row("SELECT SUM(cost) FROM turn_hours", [], |row| row.get(0))
+            .unwrap();
+        assert!(
+            turns(&history) == 2 && (hours - 3.0).abs() < 1e-9,
+            "{} turns are held and the hours hold {hours}, not 2 turns and the 3 that six \
+             turns of a half cost: a late log's turns let go were counted again as it \
+             was read from its start",
+            turns(&history)
+        );
+    }
+
     fn own(dir: &Path) -> Vec<Found> {
         logs(dir)
             .into_iter()
