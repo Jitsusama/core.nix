@@ -656,7 +656,7 @@ help=$("$starts" --help)
 [[ $help == "starts-its-link "* ]] || fail "its help opened: ${help%%$'\n'*}"
 # Going back by hand takes the word away too, where it would else
 # stand until the next start with no trial.
-for file in mycelium.was mycelium.started mycelium.linked mycelium.onward, \
+for file in mycelium.was mycelium.started mycelium.linked "mycelium.onward," \
 	mycelium.onward-to mycelium.unproved mycelium.pointed-back mycelium.taken mycelium.before; do
 	[[ $help == *"$file"* ]] ||
 		fail "its help names no $file to remove in going back by hand"
