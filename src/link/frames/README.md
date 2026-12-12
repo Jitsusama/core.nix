@@ -13,7 +13,8 @@ cross to the machine that keeps copies.
 - `read_and_sent.rs`: the reading of the other end's lines and the
   writing of this end's. The task that reads frames off a link until
   it ends, and the sending of one, which ends a link that takes none
-  of it. The pace a share's files are written at is in `sending/`.
+  of it. The pace a share's files are written at is in
+  `share_pace.rs` in the folder above.
 - `turns.rs`: which frame waits its turn and which is heard ahead.
   What an asker waits for, what a share or facts are, what goes
   ahead of them or of a run kept behind them, and what asks

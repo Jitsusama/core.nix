@@ -840,6 +840,8 @@ impl Homed {
     /// to say what it declares while this end refuses what it asks
     /// ([`Self::refuses_asks`]): a steer said after the facts that
     /// declare it would otherwise pass them and be refused.
+    ///
+    /// [`next_unheard`]: crate::link::frames::queued::next_unheard
     const fn unheard(&self) -> bool {
         matches!(self.there, There::Unheard) || self.refuses_asks()
     }
@@ -5050,6 +5052,8 @@ impl<S: Store> End<S> {
     /// of what this end holds of its quest, where that still waits.
     /// What this end says of its sessions, and its answers
     /// ([`jumps_shares`]), are sent, not said.
+    ///
+    /// [`jumps_shares`]: crate::link::frames::turns::jumps_shares
     async fn say(
         &mut self,
         frame: Frame,

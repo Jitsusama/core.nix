@@ -19,6 +19,8 @@ pub(in crate::link) const SKIPS_SAID: usize = 8;
 
 /// The kinds of frame a link has skipped, each cut to [`WORD_SHOWN`], and
 /// whether it has said that there are more than it keeps.
+///
+/// [`WORD_SHOWN`]: crate::link::WORD_SHOWN
 #[derive(Default)]
 pub(in crate::link) struct Skipped {
     pub(in crate::link) kinds: HashSet<String>,
