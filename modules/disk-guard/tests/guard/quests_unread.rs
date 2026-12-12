@@ -1,5 +1,7 @@
-//! What a daemon's log says of the quests whose READMEs won't read: one
-//! line when one stops reading, and one when every one reads again.
+//! What a daemon does beside a quest whose README won't read: it keeps
+//! a build whose holder ended, since the quest may list its tree, and
+//! its log says one line when one stops reading and one when every one
+//! reads again. Linux only, as the daemon's cases are.
 
 use crate::daemon::{CALM, Home, held_tree, owned_trees, tick, tick_at};
 use std::fs;
@@ -12,10 +14,11 @@ const SAYING: &str = "DISK_GUARD_TEST_QUESTS_SAID";
 
 /// Three surveys of a guard: two beside a quest whose README is cut
 /// short, and one once it reads. The tree's holder ends after the
-/// first, so each step after it surveys for what the tree leaves.
+/// first, so each step after it surveys for what the tree leaves:
+/// nothing while the quest is unread, and its build once it reads.
 fn surveys_beside_a_quest_cut_short() {
     let home = Home::new();
-    held_tree(&home, 400);
+    let built = held_tree(&home, 400);
     let readme = home.root.join("quests/DEF456/README.md");
     fs::create_dir_all(readme.parent().unwrap()).unwrap();
     fs::write(&readme, "---\nstatus: active\n").unwrap();
@@ -23,8 +26,17 @@ fn surveys_beside_a_quest_cut_short() {
     guard.step(&tick(), &CALM).unwrap();
     fs::remove_dir_all(home.root.join("proc/400")).unwrap();
     guard.step(&tick_at(3661.0), &CALM).unwrap();
+    assert!(built.exists(), "kept while a quest's README is cut short");
     fs::write(&readme, "---\nstatus: active\n---\n").unwrap();
     guard.step(&tick_at(3722.0), &CALM).unwrap();
+    assert!(!built.exists(), "gone once every quest reads");
+}
+
+// The guard's own pass clears by the same reading as the plan's: a
+// tree nobody holds may be one the quest that won't read lists.
+#[test]
+fn a_build_whose_holder_ended_stays_until_every_quest_reads() {
+    surveys_beside_a_quest_cut_short();
 }
 
 #[test]
@@ -33,7 +45,7 @@ fn a_daemon_says_once_that_a_quest_wont_read_and_once_that_all_read_again() {
         return surveys_beside_a_quest_cut_short();
     }
     let case =
-        "quests_said::a_daemon_says_once_that_a_quest_wont_read_and_once_that_all_read_again";
+        "quests_unread::a_daemon_says_once_that_a_quest_wont_read_and_once_that_all_read_again";
     let ran = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "--test-threads=1", case])
         .env(SAYING, "1")

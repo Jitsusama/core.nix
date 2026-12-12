@@ -1,4 +1,3 @@
-use crate::daemon::{CALM, Home, held_tree, owned_trees, tick, tick_at};
 use disk_guard::clock::Awake;
 use disk_guard::parks::Parks;
 use disk_guard::plan::Class;
@@ -393,25 +392,6 @@ fn a_quest_whose_readme_is_cut_short_is_not_over() {
         [workspaces.join("GHI789")],
         "and only its workspace is read as a quest's"
     );
-}
-
-// The guard's own pass clears by the same reading: a tree nobody
-// holds may be one the quest that won't read lists.
-#[test]
-fn a_build_whose_holder_ended_stays_until_every_quest_reads() {
-    let home = Home::new();
-    let built = held_tree(&home, 400);
-    let readme = home.root.join("quests/DEF456/README.md");
-    fs::create_dir_all(readme.parent().unwrap()).unwrap();
-    fs::write(&readme, "---\nstatus: active\n").unwrap();
-    let mut guard = home.guard(owned_trees(&home));
-    guard.step(&tick(), &CALM).unwrap();
-    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
-    guard.step(&tick_at(3661.0), &CALM).unwrap();
-    assert!(built.exists(), "kept while a quest's README is cut short");
-    fs::write(&readme, "---\nstatus: active\n---\n").unwrap();
-    guard.step(&tick_at(3722.0), &CALM).unwrap();
-    assert!(!built.exists(), "gone once every quest reads");
 }
 
 #[test]

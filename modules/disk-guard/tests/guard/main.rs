@@ -114,7 +114,8 @@ mod procs;
 mod producers;
 mod quest_heard;
 mod quest_temp;
-mod quests_said;
+#[cfg(target_os = "linux")]
+mod quests_unread;
 mod reclaim;
 mod replaced;
 #[cfg(target_os = "linux")]
