@@ -543,6 +543,20 @@ mod tests {
             json!(1.0),
             "a processor all busy wasn't said so"
         );
+        // A step finer than any view says it would tell every watch of the
+        // machine again at each reading, on the machine's own word.
+        for cores in [json!(4_000_000_000_u32), json!(1e12), json!(100_000)] {
+            assert_eq!(
+                busy(cores.clone(), 0.071_234_567),
+                json!(73.0 / 1024.0),
+                "a machine saying {cores} cores was told finer than a room of 1,024"
+            );
+        }
+        assert_eq!(
+            busy(json!(1024), 0.5 + 0.4 / 1024.0),
+            json!(0.5),
+            "a room of 1,024 cores isn't said to the core"
+        );
     }
 
     #[test]
@@ -710,6 +724,9 @@ mod tests {
                 Value::Null,
                 "{what}, stopped, was told so too"
             );
+            // The node leaves the word out of one unheard and never says it
+            // as false (its facts.rs); a false is how it reads one back, so
+            // a build that said it would be told the same.
             let mut unheard = room_out_of_reach(&declared);
             unheard["heard_this_run"] = json!(false);
             assert_eq!(
