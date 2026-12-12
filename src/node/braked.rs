@@ -54,13 +54,21 @@ impl<S: Store> Shared<S> {
         said!("stay asked of {named}: to {word} its mark, by {asker}");
         let done = if machine == here {
             let lifting = if lift { " --lift" } else { "" };
+            let (realm, room) = (&self.realm, typed(here));
             let what = ItsMakers {
                 does: "lays and lifts its mark",
-                asked_there: format!("mycelium stays {here}{lifting}"),
+                asked_there: format!("mycelium --realm {realm} stays {room}{lifting}"),
                 logged: "stay",
             };
             match self.makers_word(from.as_deref(), &what).await {
-                Ok(maker) => acted(self.builds.links.clone(), lift, maker.to_owned()).await,
+                Ok(maker) => {
+                    let word = Word {
+                        maker: maker.to_owned(),
+                        realm: realm.clone(),
+                        room: room.to_owned(),
+                    };
+                    acted(self.builds.links.clone(), lift, word).await
+                }
                 Err(why) => Err(why),
             }
         } else if from.is_some() {
@@ -155,6 +163,28 @@ pub(super) struct ItsMakers<'a> {
     pub logged: &'a str,
 }
 
+/// The room `room` as a command typed at the machine that made it
+/// names it: itself where it is one plain word
+/// ([`crate::ssh::shaped_as_a_machine`]), and `MACHINE` where it
+/// isn't, since a command could read such a name as an option.
+fn typed(room: &str) -> &str {
+    if crate::ssh::shaped_as_a_machine(room) {
+        room
+    } else {
+        "MACHINE"
+    }
+}
+
+/// At whose word a mark is laid, and how that word is typed.
+struct Word {
+    /// The machine that asked, which made the room.
+    maker: String,
+    /// The realm of the room's node, which the command names.
+    realm: String,
+    /// The room, as the command names it ([`typed`]).
+    room: String,
+}
+
 /// Lays or lifts the mark as [`act`] does, away from the node's one
 /// thread: it syncs a file and its folder, which a busy disk holds
 /// for seconds, and every other ask of this node would wait on it.
@@ -163,8 +193,8 @@ pub(super) struct ItsMakers<'a> {
 ///
 /// As [`act`] fails, or that its work stopped, with nothing known of
 /// the mark.
-async fn acted(links: PathBuf, lift: bool, maker: String) -> Result<Option<String>, String> {
-    tokio::task::spawn_blocking(move || act(&links, lift, &maker))
+async fn acted(links: PathBuf, lift: bool, word: Word) -> Result<Option<String>, String> {
+    tokio::task::spawn_blocking(move || act(&links, lift, &word))
         .await
         .unwrap_or_else(|error| {
             Err(format!(
@@ -174,19 +204,19 @@ async fn acted(links: PathBuf, lift: bool, maker: String) -> Result<Option<Strin
         })
 }
 
-/// Lays the mark in `links` at `maker`'s word, or lifts it where
-/// `lift` says so, and reads it back: what stands after, as a build
-/// passed on is refused by it ([`passed::stays`]).
+/// Lays the mark in `links` at the word `word` says, or lifts it
+/// where `lift` says so, and reads it back: what stands after, as a
+/// build passed on is refused by it ([`passed::stays`]).
 ///
 /// # Errors
 ///
 /// When the mark doesn't stand after it was laid, or stands after it
 /// was lifted, with why and what stands.
-fn act(links: &Path, lift: bool, maker: &str) -> Result<Option<String>, String> {
+fn act(links: &Path, lift: bool, word: &Word) -> Result<Option<String>, String> {
     let done = if lift {
         lifted(links)
     } else {
-        laid(links, maker)
+        laid(links, word)
     };
     let stands = passed::stays(links);
     match (done, lift, stands) {
@@ -205,12 +235,15 @@ fn act(links: &Path, lift: bool, maker: &str) -> Result<Option<String>, String> 
     }
 }
 
-/// Lays the mark in `links`, saying in it that `maker` asked. One
-/// that stands already is left as it is, whoever laid it: it holds
-/// as this would. The file and its folder are synced, one that stood
-/// already too where it is a file, so a mark answered as standing
-/// stands after a power cut.
-fn laid(links: &Path, maker: &str) -> io::Result<()> {
+/// Lays the mark in `links`, saying in it the machine that asked,
+/// the command that asks it laid and the one that lifts it, each as
+/// that machine types it ([`Word`]). One that stands already is
+/// left as it is, whoever laid it: it holds as this would. The file
+/// and its folder are synced, one that stood already too where it
+/// is a file, so a mark answered as standing stands after a power
+/// cut.
+fn laid(links: &Path, word: &Word) -> io::Result<()> {
+    let Word { maker, realm, room } = word;
     std::fs::create_dir_all(links)?;
     let mark = links.join(passed::STAYS);
     let made = std::fs::OpenOptions::new()
@@ -232,7 +265,8 @@ fn laid(links: &Path, maker: &str) -> io::Result<()> {
     writeln!(
         file,
         "laid by this machine's node at the word of {maker}, which made it, as `mycelium \
-         stays` asks; `mycelium stays --lift` from there, or removing this file, lifts it"
+         --realm {realm} stays {room}` asks there; `mycelium --realm {realm} stays {room} \
+         --lift` from there, or removing this file, lifts it"
     )?;
     file.sync_all()?;
     std::fs::File::open(links)?.sync_all()
