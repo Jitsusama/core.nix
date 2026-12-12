@@ -541,11 +541,16 @@ impl Owed {
     /// their place it says that that node asks again by itself and
     /// when, or that it doesn't. The machine is said by its name,
     /// since whoever is told may stand on another, and a minute in
-    /// UTC with its `Z`, since they may be in another zone. A
-    /// refusal that ends in neither is said as it is. What it
-    /// gives: nobody told of the session reads an order given to
-    /// the node as one to them, and each reads whether anything is
-    /// left for them to do.
+    /// UTC with its `Z`, since they may be in another zone. Where
+    /// whether the stop stands can't be told the refusal ends in no
+    /// order, and says the path and the fault: after it the telling
+    /// says that the node asks again once it can tell, and what
+    /// mends it and on which machine, since until 12 December 2026
+    /// it was said bare and read as a session closed for good. Any
+    /// other refusal is said as it is. What it gives: nobody told
+    /// of the session reads an order given to the node as one to
+    /// them, and each reads whether anything is left for them to
+    /// do.
     fn said(self, why: &str, machine: &str) -> String {
         let asked = format!("That was said to {machine}'s node, which asked the start");
         let bare = |ending: &str| {
@@ -553,13 +558,18 @@ impl Owed {
             bare.trim_end().trim_end_matches(';').to_owned()
         };
         match self {
-            Self::Nothing => why.to_owned(),
-            Self::Stop if !why.ends_with(starts::STOPPED_FOR_AN_AGENT) => why.to_owned(),
-            Self::Stop => format!(
+            Self::Stop if why.ends_with(starts::STOPPED_FOR_AN_AGENT) => format!(
                 "{}. {asked}: it asks it again by itself at its first look \
                  after the person resumes them, so nothing is asked of whoever reads this",
                 bare(starts::STOPPED_FOR_AN_AGENT)
             ),
+            Self::Stop if why.starts_with(starts::UNTOLD_FOR_AN_AGENT) => format!(
+                "{why}. {asked}: it asks it again by itself at its first look after it can \
+                 read that path and finds no stop there. Making the path one {machine}'s \
+                 node can read mends it; no call of mycelium's does: {}",
+                crate::acts::TELLS
+            ),
+            Self::Nothing | Self::Stop => why.to_owned(),
             Self::From(minute) => format!(
                 "{} {asked}: it asks it again by itself at its first look from {} on, so \
                  nothing is asked of whoever reads this",
