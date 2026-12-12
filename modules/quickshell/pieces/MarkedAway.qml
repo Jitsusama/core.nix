@@ -153,7 +153,11 @@ Piece {
     // a walk from outside is told why and what does take the mark off,
     // and a press given no launcher, as a row wired wrongly would give
     // it, is written in the journal, nothing on the screen telling why
-    // Return did nothing.
+    // Return did nothing. The piece never arrives (Piece.qml's `arrives`
+    // stays false), and must not while this is its guard: a notice's
+    // chosen act is run with the launcher and outside any walk
+    // (Arrivals.qml), so there the guard reads his Return whoever chose
+    // it (HBZALA, 2026-12-12).
     function say(launcher) {
         const words = door.says ?? [];
         if (!offered || words.length === 0)
