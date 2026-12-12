@@ -2394,10 +2394,13 @@ works the same way everywhere.
   wood (`sounds.addressed`), once for a burst, never while notices are held
   or a call is on, nor while what holds the bell below holds (he's away,
   his screen is locked or his keys have been still an hour), when the
-  journal says why none was made, and never taken for the bell. Someone
+  journal says why none was made, and never taken for the bell. One held
+  by held notices is held by the notices daemon before the shell hears
+  of a knock, and leaves no such line unless it is urgent. Someone
   stopping his
   agents with his safe word (a critical notice in `pineapple.stop`)
-  knocks the same way even then, since it can't wait. The desktop
+  knocks the same way even then, since it can't wait: a knock held, or
+  one made a moment before, takes no sound from it. The desktop
   makes one other sound, softly, and it means something needs him now: when a
   pi session first stands stopped on his keys, a question or a yes
   (`sounds.wants`), never for a run that ended blocked while he was away
