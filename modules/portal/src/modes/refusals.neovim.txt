@@ -12,3 +12,5 @@
 y'a	E20: Mark not set
 n	E35: No previous regular expression
 /zz<CR>	E486: Pattern not found: zz
+<C-^>	E23: No alternate file
+9<C-^>	E92: Buffer 9 not found

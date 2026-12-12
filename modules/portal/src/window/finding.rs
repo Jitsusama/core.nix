@@ -461,12 +461,14 @@ impl<Out: Write> Window<Out> {
 
     /// Opens the cell this window showed before the one it shows now,
     /// so the same key goes between the two; where it has shown no
-    /// other, or the node no longer holds that one, it says so. The
+    /// other it says what his editor says of Ctrl+^ with no buffer
+    /// before this one, and where the node no longer holds that one
+    /// it says so. The
     /// keys stay the window's, as an editor's mode is kept from one
     /// buffer to the next.
     pub(super) fn back(&mut self) {
         let Some(before) = self.before.clone() else {
-            self.opens_none(&["no cell before this one"]);
+            self.opens_none(&["E23: No alternate file"]);
             return;
         };
         if let Some(cell) = cells::at(&self.held, &before.address) {
