@@ -45,7 +45,7 @@ use crate::mask::{MOST_BYTES, masked};
 use crate::reading::{self, Outcome};
 // What a daemon decides of its own lives beside the engine, named here
 // still so each daemon reaches it where it always has.
-pub use crate::releaser::{Releaser, Secret};
+pub use crate::releaser::{Releaser, Secret, Unread};
 use crate::row::{self, Held, STAYS_MS, State};
 use crate::tree::{self, Checkout, Tree};
 use crate::words::Words;
@@ -689,11 +689,13 @@ impl Engine {
         let ran = self
             .releaser
             .read_value(ask)
-            .and_then(|value| self.ran(ask, &value));
+            .and_then(|value| self.ran(ask, &value).map_err(Unread::from));
         let (state, mut said) = match ran {
+            // His row says what came of his yes, the answer what the
+            // session can do about it.
             Err(why) => (
-                State::Failed { why: why.clone() },
-                json!({"state": "failed", "why": why}),
+                State::Failed { why: why.person },
+                json!({"state": "failed", "why": why.session}),
             ),
             Ok((exit, output, cut)) => (
                 State::Ran { exit },

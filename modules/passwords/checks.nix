@@ -315,9 +315,12 @@ onLinux {
         ./src/lib.rs
         ./src/main.rs
         ./src/asks.rs
+        ./src/asks/apart.rs
         ./src/asks/emptied.rs
+        ./src/asks/history.rs
         ./src/asks/npmrc.rs
         ./src/asks/sweep.rs
+        ./src/asks/words.rs
         ./src/audit.rs
         ./src/cli.rs
         ./src/cli/keys.rs

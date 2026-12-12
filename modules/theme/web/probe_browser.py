@@ -9,9 +9,13 @@ pages at another width gives a `tab` of its own, as pixels-test.py does at a
 phone's, or sets this one's size, as orphans-test.py does. A probe measured
 against the window (first.js, rest.js) takes `desk` or `phone`, that tab at the
 two sizes the gate runs at, and `answered`, which serves a whole page and gives
-what the probe says of it, so the two tests open their pages one way.
+what the probe says of it, so the two tests open their pages one way. A test
+reads a probe's text through `text_of`, which puts what the probes share
+(seen.js) before it, as whatever runs a probe in a page must.
 """
 
+import os
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -27,6 +31,12 @@ DESK: ViewportSize = {"width": 1440, "height": 900}
 PHONE: ViewportSize = {"width": 390, "height": 844}
 # Where `answered` serves its page, by the tab's own route, so no network is asked.
 ORIGIN = "http://probe.test/"
+
+
+def text_of(name: str) -> str:
+    """Give the skill's probe `name` as one text to run in a page, seen.js before it."""
+    skill = Path(os.environ["WEB_SKILL"])
+    return ";\n".join((skill / part).read_text() for part in ("seen.js", name))
 
 
 @pytest.fixture(scope="module")

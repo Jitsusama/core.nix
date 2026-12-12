@@ -40,23 +40,8 @@
     );
   };
   // Text kept for a screen reader alone, clipped to a pixel, has no size
-  // anyone reads. A box drawn as its contents alone has no size to clip to.
-  const forEarsOnly = (element) => {
-    for (let at = element; at !== null && at !== root; at = at.parentElement) {
-      const style = getComputedStyle(at);
-      if (style.display === "contents") {
-        continue;
-      }
-      const box = at.getBoundingClientRect();
-      if (
-        style.clipPath.startsWith("inset(50%") ||
-        (style.overflow !== "visible" && (box.width <= 1 || box.height <= 1))
-      ) {
-        return true;
-      }
-    }
-    return false;
-  };
+  // anyone reads (seen.js, run before this).
+  const forEarsOnly = (element) => globalThis.webSkill.forEarsOnly(element, root);
   // A box's size on screen is its font's times every scale over it: each
   // transform and scale it sits in, and CSS zoom, read from the styles rather
   // than its measured box, whose whole-pixel offsetWidth rounds a small box's

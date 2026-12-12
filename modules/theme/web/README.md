@@ -44,6 +44,9 @@ What the theme module gives a website, on every machine:
   on its working surface, a thing said twice in one window, a head past
   the window's first quarter, a row off the title's left edge, a cursor
   drawn as a band, a boxed control and a drawn word over another.
+  `seen.js` is run in the page before any of them: it holds the one
+  answer seven probes share, whether words are kept for a screen reader
+  alone, so none keeps a copy that drifts.
 - `gate-test.py` holds `gate.js`'s masthead to the mark drawn in the head
   or just before it, as `gate-probe-finds-the-sites-mark` runs it, and
   `gate-escape-test.py` holds it to focus coming back after Escape, on a
@@ -66,8 +69,9 @@ What the theme module gives a website, on every machine:
   `pixels-probe-holds-every-pixel` does, and `orphans-test.py` holds
   `orphans.js` to its, as `orphans-probe-finds-a-word-alone` does; every
   probe's test reads its pages in the one Chromium `probe_browser.py`
-  opens, and `gate-test.py`, `layout-test.py` and `svgtext-test.py` read
-  theirs in the tab it gives at a desk's width.
+  opens, takes a probe's text from its `text_of`, `seen.js` before it, and
+  `gate-test.py`, `layout-test.py` and `svgtext-test.py` read theirs in
+  the tab it gives at a desk's width.
   `checks.nix` holds their checks, apart from the theme's own, since they
   change with the probes.
 - `parts-test.py` draws the markup `skill/sites.md` shows for the four parts

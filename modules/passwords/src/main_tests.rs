@@ -107,24 +107,135 @@ fn a_copiers_reason_is_read_no_further_than_4_kib() {
     assert_eq!(said, format!("couldn't copy: {}", "x".repeat(4096)));
 }
 
-// The two words below are reached only once an ask has waited out its
-// whole patience, a minute or two, so their makers are read here rather
-// than walked to.
+/// One way an ask of a manager is lost, with what each reader is told.
+struct Loss {
+    lost: Lost,
+    /// On his launcher, after an act of his own.
+    to_him: &'static str,
+    /// On the row of a secret ask he said yes to.
+    on_his_row: &'static str,
+    /// In a session's answer.
+    to_session: &'static str,
+}
+
+/// Every way an ask of a manager is lost, with what the person reads of
+/// it on his launcher and on a secret ask's row, and what a session
+/// reads in its ask's answer. Some are reached only once an ask has
+/// waited out its whole patience, a minute or two, so all are read
+/// here, whole, beside the ones the daemon's own cases walk to.
+fn every_loss() -> Vec<Loss> {
+    const NO_PROGRAM: &str = "1password names no program in passwords' settings, which \
+         this machine's configuration sets (jitsusama.passwords.managers); a change there \
+         mends it";
+    const UNSTARTABLE: &str = "1password can't be started (No such file or directory (os \
+         error 2)); passwords' settings name its program, which this machine's \
+         configuration sets (jitsusama.passwords.managers); a change there mends it";
+    vec![
+        Loss {
+            lost: Lost::Unnamed,
+            to_him: "no password manager is called 1password; passwords' settings name them",
+            on_his_row: "no password manager is called 1password; passwords' settings name \
+                 them",
+            to_session: "no password manager is called 1password, and no ask adds one; tell \
+                 your orchestrator, as a finding",
+        },
+        Loss {
+            lost: Lost::NoProgram,
+            to_him: NO_PROGRAM,
+            on_his_row: NO_PROGRAM,
+            to_session: "1password names no program in passwords' settings, and no ask \
+                 gives it one; tell your orchestrator, as a finding",
+        },
+        Loss {
+            lost: Lost::Unstartable("No such file or directory (os error 2)".to_owned()),
+            to_him: UNSTARTABLE,
+            on_his_row: UNSTARTABLE,
+            to_session: "1password can't be started (No such file or directory (os error \
+                 2)), and no ask mends it; tell your orchestrator, as a finding",
+        },
+        Loss {
+            lost: Lost::NotRunning,
+            to_him: "1password isn't running; passwords tries to start it again within a \
+                 minute, so try again then",
+            on_his_row: "1password isn't running, so nothing was released; the session is \
+                 told to ask again once",
+            to_session: "1password isn't running; passwords tries to start it again within \
+                 a minute, so ask again once; if it says this again, tell your \
+                 orchestrator, as a finding",
+        },
+        Loss {
+            lost: Lost::Stopped,
+            to_him: "1password stopped before it answered; passwords tries to start it \
+                 again within a minute, so try again then",
+            on_his_row: "1password stopped before it answered, so nothing was released; the \
+                 session is told to ask again once",
+            to_session: "1password stopped before it answered; passwords tries to start it \
+                 again within a minute, so ask again once; if it says this again, tell \
+                 your orchestrator, as a finding",
+        },
+        Loss {
+            lost: Lost::Silent(120_000),
+            to_him: "1password didn't answer within 120 s; try again",
+            on_his_row: "1password didn't answer within 120 s, so nothing was released; the \
+                 session is told to ask again once",
+            to_session: "1password didn't answer within the 120 s this ask waits; ask again \
+                 once; if it says this again, tell your orchestrator, as a finding",
+        },
+        Loss {
+            lost: Lost::Said("the vault is locked".to_owned()),
+            to_him: "the vault is locked",
+            on_his_row: "1password said: the vault is locked",
+            to_session: "1password said: the vault is locked",
+        },
+    ]
+}
+
 #[test]
-fn a_manager_that_isnt_running_is_said_with_the_ask_that_works() {
-    assert_eq!(
-        back_soon("1password", "isn't running"),
-        "1password isn't running; passwords tries to start it again within a minute, so ask again",
-        "the words don't end on the ask that works"
-    );
+fn each_loss_of_a_manager_tells_the_person_what_mends_it_and_where() {
+    for loss in every_loss() {
+        assert_eq!(
+            loss.lost.to_him("1password"),
+            loss.to_him,
+            "{:?} was said to the person another way",
+            loss.lost
+        );
+    }
+}
+
+#[test]
+fn each_loss_of_a_manager_tells_his_row_what_came_of_his_yes() {
+    for loss in every_loss() {
+        let said = loss.lost.on_his_row("1password");
+        assert_eq!(
+            said, loss.on_his_row,
+            "{:?} was said on his row another way",
+            loss.lost
+        );
+        assert!(
+            !said.contains("orchestrator"),
+            "his row tells him what is a session's to do: {said}"
+        );
+    }
+}
+
+#[test]
+fn each_loss_of_a_manager_tells_a_session_the_call_that_works_or_who_to_tell() {
+    for loss in every_loss() {
+        assert_eq!(
+            loss.lost.to_session("1password"),
+            loss.to_session,
+            "{:?} was said to a session another way",
+            loss.lost
+        );
+    }
 }
 
 #[test]
 fn a_manager_that_never_answered_says_how_long_it_was_given_in_whole_seconds() {
     for (patience, said) in [(120_000, "120 s"), (10_000, "10 s"), (1_500, "2 s")] {
         assert_eq!(
-            unanswered("1password", patience),
-            format!("1password didn't answer in {said}; ask again"),
+            Lost::Silent(patience).to_him("1password"),
+            format!("1password didn't answer within {said}; try again"),
             "{patience} ms of patience was said another way"
         );
     }

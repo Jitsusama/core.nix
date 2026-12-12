@@ -23,16 +23,17 @@
 //! wallpaper and does nothing else").
 //! What tells it from the cell's line is the ink of its words: the
 //! mode in the accent, as his editor's line names one, and its hints
-//! muted. It names the mode as his editor's line does
-//! (modules/neovim/status.lua, "The mode, named only when the keys
-//! aren't going to Normal mode. The command line says its own"): a
-//! whole word in small letters, "insert", "visual", "visual line",
-//! and nothing in Normal or while a command, a place or a search is
-//! typed on the row under it, whose prompt says so. It named every
-//! mode in three capitals, "NOR", "INS", "CMD", which his editor
-//! doesn't (Joel, 2026-12-11: "i want things to look even more how
-//! my neovim setup is done"). While the keys are the cell's it names
-//! that at the left as the mode it is in his editor, Insert, in the
+//! muted. It names every mode in three capitals, "NOR", "INS",
+//! "VIS", "V-L" and "CMD", Normal too and while a command, a place
+//! or a search is typed on the row under it, and none only under the
+//! finder, whose prompt says where the keys go. For a day it named
+//! the mode as his editor's line does (modules/neovim/status.lua), a
+//! whole word in small letters and nothing in Normal, on his word
+//! that things should look more as his Neovim is set up; that read
+//! as less of Vi's line, not more (Joel, 2026-12-12, of what looks
+//! less like Vi: "the mode is no longer caps and 3 letter"). While
+//! the keys are the cell's it names that at the left as the mode it
+//! is in his editor, Insert, in the
 //! place and the ink it names any other: it said the chord that
 //! gives Normal there instead, and read as another line than the one
 //! Normal has (Joel, 2026-12-11: "we need to have insert mode have
@@ -43,9 +44,9 @@
 //! nothing else would say. Once the keys are the window's it says at
 //! the left how far back the cell is scrolled, after the name and
 //! the mode where one is named, and at the right, muted and before
-//! all else there as his editor's line has them, how much is selected or which match
-//! the cursor is on, then how many others need him and how many are
-//! stuck. The right side says the same of the cells whoever has
+//! all else there as his editor's line has them, how much is
+//! selected or which match the cursor is on, then how many others
+//! need him and how many are stuck. The right side says the same of the cells whoever has
 //! the keys, as the right of his editor's line reads alike in every
 //! mode: in Insert it counted the cell shown among them and said
 //! where it stood, "2 of 7 need you", and then it named the chord
@@ -61,11 +62,11 @@
 //! under its status line (Joel, 2026-12-11: "I also want the Ex line
 //! to be below the status line like normal neovim"). It's empty
 //! until a command, a place asked for or a search is typed, and then
-//! holds that after its prompt ([`typed`]); the line over it names no
-//! mode and goes on saying what it says in Normal, as his editor's
-//! does. A note for the moment is said on that row too, while nothing
-//! is typed on it ([`noted`]), and not in the counts' place, where
-//! only what a place is asked for is still said.
+//! holds that after its prompt ([`typed`]); the line over it names
+//! the mode and goes on saying what it says in Normal, as his
+//! editor's does. A note for the moment is said on that row too,
+//! while nothing is typed on it ([`noted`]), and not in the counts'
+//! place, where only what a place is asked for is still said.
 //!
 //! Short of room it gives way in one order, each thing going without a
 //! trace: the cell's name first, cut at a whole word to the room the
@@ -75,7 +76,7 @@
 //! stuck count. The count that needs
 //! him goes last of the counts, then which match or how much is
 //! selected, which outlasts them as it's what he asked for last, and
-//! a mode that's named never: where he is goes whole, and no count is said in
+//! the mode never: where he is goes whole, and no count is said in
 //! its place. Words in the counts' place, a note or a node gone
 //! silent, give way as the counts do, to their fewest words and then
 //! whole, and are never drawn over what's at their left. A note is
@@ -112,17 +113,16 @@ pub enum Mode<'a> {
     /// To the finder floating over the cell, whose prompt says where
     /// the keys go: the line names no mode.
     Finder,
-    /// To the finder's list once the typing has stopped: unnamed as
+    /// To the finder's list once the typing has stopped: named as
     /// Normal is, with nothing said of a search of the cell under it.
     List,
-    /// To the portal: standing on the cell and acting on it. The
-    /// line names no mode, as his editor's names none in Normal.
+    /// To the portal: standing on the cell and acting on it.
     Normal,
     /// To the portal, a selection standing on the cell's screen: named
-    /// by its kind, as his editor names visual mode and visual line.
+    /// by its kind, of letters or of whole lines.
     Selecting(Selects),
-    /// To the portal's command line, with what's typed on it: the
-    /// colon it's typed after names the mode, and the line none.
+    /// To the portal's command line, with what's typed on it after
+    /// its colon.
     Command(&'a str),
     /// To the command line while it asks where new work begins, with
     /// the place typed on it: its prompt says what is asked, as his
@@ -230,6 +230,21 @@ const LEAST: usize = 12;
 /// say.
 const ESCAPE: &str = "Esc";
 
+/// The three capitals the line names a mode by, and none under the
+/// finder, whose prompt says where the keys go. What's typed on the
+/// row under the line is all one mode to it, whichever prompt it's
+/// typed after ([`typed`]).
+fn mode_of(mode: Mode) -> Option<&'static str> {
+    match mode {
+        Mode::Cell => Some("INS"),
+        Mode::Finder => None,
+        Mode::Normal | Mode::List => Some("NOR"),
+        Mode::Selecting(Selects::Letters) => Some("VIS"),
+        Mode::Selecting(Selects::Lines) => Some("V-L"),
+        Mode::Command(_) | Mode::Place(_) | Mode::Search { .. } => Some("CMD"),
+    }
+}
+
 fn left(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
     let muted = Style::inked(theme.ink("muted"));
     let accent = Style::inked(theme.ink("accent"));
@@ -242,39 +257,21 @@ fn left(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
     if !cell.is_empty() {
         spans.push((cell.into_owned(), Style::inked(theme.ink("strong"))));
     }
-    let mut parted = after;
-    match says.mode {
-        // How the cell stands is its own program's to say, and the
-        // line's the mode, as his editor's would, with how to leave it
-        // where that isn't his editor's own way. A note there names
-        // the chord in its own words, and twice is once too many.
-        Mode::Cell => {
-            spans.push((format!("{after}insert"), accent));
-            let leaves = says
-                .leaves
-                .filter(|chord| *chord != ESCAPE && given.steps < 1 && says.note.is_none());
-            spans.extend(leaves.map(|chord| (format!(" {chord} normal"), muted)));
-            return spans;
-        }
-        // His editor's line names no mode while the keys go to
-        // Normal, and none while a line is typed under it, where the
-        // prompt it's typed after says which ([`typed`]).
-        Mode::Finder
-        | Mode::Normal
-        | Mode::List
-        | Mode::Command(_)
-        | Mode::Place(_)
-        | Mode::Search { .. } => {}
-        Mode::Selecting(selects) => {
-            let named = match selects {
-                Selects::Letters => "visual",
-                Selects::Lines => "visual line",
-            };
-            spans.push((format!("{after}{named}"), accent));
-            // A square of nothing parts the mode from what follows.
-            parted = " ";
-        }
+    let mode = mode_of(says.mode);
+    spans.extend(mode.map(|mode| (format!("{after}{mode}"), accent)));
+    // How the cell stands is its own program's to say, and the line's
+    // the mode, with how to leave it where that isn't his editor's
+    // own way. A note there names the chord in its own words, and
+    // twice is once too many.
+    if matches!(says.mode, Mode::Cell) {
+        let leaves = says
+            .leaves
+            .filter(|chord| *chord != ESCAPE && given.steps < 1 && says.note.is_none());
+        spans.extend(leaves.map(|chord| (format!(" {chord} normal"), muted)));
+        return spans;
     }
+    // A square of nothing parts a mode from what follows it.
+    let parted = if mode.is_some() { " " } else { after };
     if given.steps < 1 && says.back > 0 {
         let lines = if says.back == 1 { "line" } else { "lines" };
         spans.push((format!("{parted}{} {lines} back", says.back), muted));
@@ -671,19 +668,18 @@ pub fn noted(frame: &mut Frame, row: u16, note: &[String], whole: bool, theme: &
     frame.write(0, row, &said, text, frame.columns);
 }
 
-/// The words the line names a mode by, as his editor's does: one of a
-/// selection's kinds opens with the other's.
+/// The words the line names a mode by ([`mode_of`]).
 #[cfg(test)]
-pub(crate) const NAMED: [&str; 2] = ["insert", "visual"];
+pub(crate) const NAMED: [&str; 5] = ["NOR", "INS", "VIS", "V-L", "CMD"];
 
 /// A line's two sides, for the cases here and the window's, which read
 /// a whole row back. Its left says only a mode by its word and how far
 /// back the cell is scrolled, and nothing so far apart as two squares,
 /// so the left is what stands before the line's first two squares of
 /// nothing where that opens with a mode or ends on how far back, and
-/// all the line says is its right where it doesn't: in Normal the left
-/// is most often empty, and the right parts what it says by two squares
-/// too.
+/// all the line says is its right where it doesn't: under the finder
+/// the left is most often empty, and the right parts what it says by
+/// two squares too.
 #[cfg(test)]
 pub(crate) fn parted(line: &str) -> (&str, &str) {
     let line = line.trim_end();
@@ -724,7 +720,7 @@ mod tests {
     }
 
     /// The line over a cell he is choosing among cells from, under the
-    /// finder, where it names no mode.
+    /// finder, the one place it names no mode.
     fn shown(standing: Standing) -> Says<'static> {
         Says {
             mode: Mode::Finder,
@@ -761,7 +757,7 @@ mod tests {
     fn in_insert_it_names_the_mode_and_says_of_the_cells_what_normal_says() {
         let among = resting(Standing::NeedsYou);
         let line = at(80, &among);
-        assert_eq!(parted(&line), ("insert", "W 6 more need you  ! 2 stuck"));
+        assert_eq!(parted(&line), ("INS", "W 6 more need you  ! 2 stuck"));
         // Two squares of nothing part the counts and no mark does.
         assert!(!line.contains('\u{b7}'), "a mark parts them: {line:?}");
         // The cells are said as Normal says them, whichever the cell
@@ -775,7 +771,7 @@ mod tests {
             );
         }
         assert!(
-            line.starts_with("insert "),
+            line.starts_with("INS "),
             "the mode isn't at the line's left: {line:?}"
         );
         assert_eq!(
@@ -795,7 +791,7 @@ mod tests {
             wanting: Some((0, 0)),
             ..resting(Standing::Moving)
         };
-        assert_eq!(at(80, &none), "insert");
+        assert_eq!(at(80, &none), "INS");
         // A build with no chord to Normal names none.
         let unnamed = Says {
             leaves: None,
@@ -803,7 +799,7 @@ mod tests {
         };
         assert_eq!(
             parted(&at(80, &unnamed)),
-            ("insert", "W 6 more need you  ! 2 stuck")
+            ("INS", "W 6 more need you  ! 2 stuck")
         );
         // A chord to Normal that isn't his editor's Escape is said
         // after the mode, as nothing else would say it.
@@ -813,10 +809,7 @@ mod tests {
         };
         assert_eq!(
             parted(&at(80, &other)),
-            (
-                "insert Ctrl+\\ Ctrl+N normal",
-                "W 6 more need you  ! 2 stuck"
-            )
+            ("INS Ctrl+\\ Ctrl+N normal", "W 6 more need you  ! 2 stuck")
         );
     }
 
@@ -828,16 +821,16 @@ mod tests {
         };
         let counts = "W 6 more need you  ! 2 stuck";
         assert_eq!(
-            [57, 56, 36, 35, 16, 15, 11, 10].map(|columns| at(columns, &says)),
+            [54, 53, 33, 32, 13, 12, 8, 7].map(|columns| at(columns, &says)),
             [
-                format!("insert Ctrl+\\ Ctrl+N normal  {counts}"),
-                format!("insert{}{counts}", " ".repeat(22)),
-                format!("insert  {counts}"),
-                format!("insert{}W 7  ! 2", " ".repeat(21)),
-                "insert  W 7  ! 2".to_owned(),
-                format!("insert{}W 7", " ".repeat(6)),
-                "insert  W 7".to_owned(),
-                "insert".to_owned(),
+                format!("INS Ctrl+\\ Ctrl+N normal  {counts}"),
+                format!("INS{}{counts}", " ".repeat(22)),
+                format!("INS  {counts}"),
+                format!("INS{}W 7  ! 2", " ".repeat(21)),
+                "INS  W 7  ! 2".to_owned(),
+                format!("INS{}W 7", " ".repeat(6)),
+                "INS  W 7".to_owned(),
+                "INS".to_owned(),
             ]
         );
     }
@@ -850,7 +843,7 @@ mod tests {
         };
         assert_eq!(
             parted(&at(80, &silent)),
-            ("insert", "! the node isn't answering")
+            ("INS", "! the node isn't answering")
         );
     }
 
@@ -867,29 +860,29 @@ mod tests {
         };
         let whole = "typing is dropped until Gate on a Room shows \u{b7} \
                      Ctrl+\\ Ctrl+N takes the keys";
-        for columns in [200, 83] {
+        for columns in [200, 80] {
             assert_eq!(
                 parted(&at(columns, &waiting)),
-                ("insert", whole),
+                ("INS", whole),
                 "{columns} columns name the chord twice, or not at all"
             );
         }
         // Short of room for its first part it's cut at a whole word,
         // and a note with no room at all leaves the line as with none.
         assert_eq!(
-            parted(&at(30, &waiting)),
-            ("insert", "typing is dropped\u{2026}")
+            parted(&at(27, &waiting)),
+            ("INS", "typing is dropped\u{2026}")
         );
-        assert_eq!(parted(&at(19, &waiting)), ("insert", "W 7  ! 2"));
+        assert_eq!(parted(&at(16, &waiting)), ("INS", "W 7  ! 2"));
     }
 
     #[test]
-    fn once_the_keys_are_the_window_s_it_names_no_mode_and_says_who_needs_him_and_no_cell() {
-        // His editor's line names no mode in Normal, and the portal's
-        // none: the counts stand alone, at the line's right.
+    fn once_the_keys_are_the_window_s_it_names_normal_and_says_who_needs_him_and_no_cell() {
+        // Normal is named as any mode is, at the line's left, and the
+        // counts stand at its right.
         assert_eq!(
             at(80, &standing_on(Standing::Moving)),
-            format!("{}W 7 need you  ! 2 stuck", " ".repeat(57))
+            format!("NOR{}W 7 need you  ! 2 stuck", " ".repeat(54))
         );
         // Under the finder its prompt says where the keys go.
         assert_eq!(
@@ -906,27 +899,27 @@ mod tests {
             back: 40,
             ..standing_on(Standing::Moving)
         };
-        let narrowing = [38, 37, 22, 7, 2].map(|columns| at(columns, &says));
+        let narrowing = [42, 41, 27, 12, 7].map(|columns| at(columns, &says));
         assert_eq!(
             narrowing.each_ref().map(|line| parted(line)),
             [
-                ("40 lines back", "W 7 need you  ! 2 stuck"),
-                ("", "W 7 need you  ! 2 stuck"),
-                ("", "W 7  ! 2"),
-                ("", "W 7"),
-                ("", ""),
+                ("NOR 40 lines back", "W 7 need you  ! 2 stuck"),
+                ("NOR", "W 7 need you  ! 2 stuck"),
+                ("NOR", "W 7  ! 2"),
+                ("NOR", "W 7"),
+                ("NOR", ""),
             ]
         );
         // One line back is said as one.
         let one = Says { back: 1, ..says };
-        assert_eq!(parted(&at(60, &one)).0, "1 line back");
-        // While he selects it follows the mode, a square between.
+        assert_eq!(parted(&at(60, &one)).0, "NOR 1 line back");
+        // It follows the mode, a square between, whichever is named.
         let selecting = Says {
             mode: Mode::Selecting(Selects::Lines),
             ..says
         };
-        assert_eq!(parted(&at(60, &selecting)).0, "visual line 40 lines back");
-        // Under the finder it's said with no mode before it either.
+        assert_eq!(parted(&at(60, &selecting)).0, "V-L 40 lines back");
+        // Under the finder it's said with no mode before it.
         let under = Says {
             mode: Mode::Finder,
             ..says
@@ -973,35 +966,35 @@ mod tests {
         let picked = Some(Picked::Characters(12345));
         let selecting = Mode::Selecting(Selects::Letters);
         let cases = [
-            (swept(Mode::Cell, None, both), "insert "),
-            (swept(Mode::Cell, Some(&stray), both), "insert "),
-            (swept(Mode::Cell, None, None), "insert "),
-            // No mode is named under the finder, in Normal or over a
-            // command, so there's none to draw over: no word is cut.
+            (swept(Mode::Cell, None, both), "INS "),
+            (swept(Mode::Cell, Some(&stray), both), "INS "),
+            (swept(Mode::Cell, None, None), "INS "),
+            // No mode is named under the finder, so there's none to
+            // draw over: no word is cut.
             (swept(Mode::Finder, None, both), ""),
             (swept(Mode::Finder, None, None), ""),
-            (swept(Mode::Normal, None, both), ""),
-            (swept(Mode::Normal, Some(&stray), both), ""),
-            (swept(Mode::Normal, None, None), ""),
-            (swept(Mode::Command("q"), Some(&menu), both), ""),
-            (swept(Mode::Command("q"), None, both), ""),
+            (swept(Mode::Normal, None, both), "NOR "),
+            (swept(Mode::Normal, Some(&stray), both), "NOR "),
+            (swept(Mode::Normal, None, None), "NOR "),
+            (swept(Mode::Command("q"), Some(&menu), both), "CMD "),
+            (swept(Mode::Command("q"), None, both), "CMD "),
             // Where he is, beside each thing that can follow it.
-            (lit(swept(Mode::Normal, None, both)), ""),
-            (lit(swept(Mode::Normal, Some(&stray), both)), ""),
-            (lit(swept(Mode::Normal, None, None)), ""),
+            (lit(swept(Mode::Normal, None, both)), "NOR "),
+            (lit(swept(Mode::Normal, Some(&stray), both)), "NOR "),
+            (lit(swept(Mode::Normal, None, None)), "NOR "),
             (
                 Says {
                     picked,
                     ..swept(selecting, None, both)
                 },
-                "visual ",
+                "VIS ",
             ),
             (
                 Says {
                     picked,
                     ..swept(selecting, Some(&stray), both)
                 },
-                "visual ",
+                "VIS ",
             ),
         ];
         for (says, opens) in cases {
@@ -1056,26 +1049,47 @@ mod tests {
             note: Some(&stray),
             ..standing_on(Standing::Moving)
         };
-        let narrowing = [38, 18, 9].map(|columns| at(columns, &noted));
+        let narrowing = [38, 18, 14].map(|columns| at(columns, &noted));
         assert_eq!(
             narrowing.each_ref().map(|line| parted(line)),
             [
-                ("", "x not here \u{b7} i types"),
-                ("", "x not here"),
+                ("NOR", "x not here \u{b7} i types"),
+                ("NOR", "x not here"),
                 // With no room for it the line reads as with no note.
-                ("", "W 7  ! 2"),
+                ("NOR", "W 7  ! 2"),
             ]
         );
     }
 
     #[test]
-    fn it_names_insert_and_no_mode_in_normal_or_under_the_finder() {
-        // His editor's line names a mode only when the keys aren't
-        // going to Normal (modules/neovim/status.lua).
+    fn it_names_every_mode_in_three_capitals_and_none_under_the_finder() {
         let counts = "W 7 need you  ! 2 stuck";
         assert_eq!(at(80, &shown(Standing::Quiet)).trim_start(), counts);
-        assert_eq!(at(80, &standing_on(Standing::Quiet)).trim_start(), counts);
-        assert_eq!(&at(80, &resting(Standing::Quiet))[..7], "insert ");
+        let place = Mode::Place("");
+        let search = Mode::Search {
+            typed: "",
+            back: false,
+        };
+        for (mode, named) in [
+            (Mode::Cell, "INS"),
+            (Mode::Normal, "NOR"),
+            (Mode::List, "NOR"),
+            (Mode::Selecting(Selects::Letters), "VIS"),
+            (Mode::Selecting(Selects::Lines), "V-L"),
+            (Mode::Command(""), "CMD"),
+            (place, "CMD"),
+            (search, "CMD"),
+        ] {
+            let says = Says {
+                mode,
+                ..shown(Standing::Quiet)
+            };
+            assert_eq!(
+                parted(&at(80, &says)),
+                (named, counts),
+                "the line in {mode:?}"
+            );
+        }
     }
 
     #[test]
@@ -1086,20 +1100,20 @@ mod tests {
             note: Some(&menu),
             ..shown(Standing::Quiet)
         };
-        let narrowing = [44, 33, 22, 12, 7].map(|columns| at(columns, &says));
+        let narrowing = [49, 38, 27, 17, 12].map(|columns| at(columns, &says));
         assert_eq!(
             narrowing.each_ref().map(|line| parted(line)),
             [
                 (
-                    "",
+                    "CMD",
                     "q closes \u{b7} noh unlights \u{b7} ls lists \u{b7} b opens"
                 ),
-                ("", "q closes \u{b7} noh unlights"),
-                ("", "q closes"),
-                ("", "q closes"),
+                ("CMD", "q closes \u{b7} noh unlights"),
+                ("CMD", "q closes"),
+                ("CMD", "q closes"),
                 // With no room for one the line says what it would
                 // with no menu.
-                ("", "W 7"),
+                ("CMD", "W 7"),
             ]
         );
     }
@@ -1115,21 +1129,21 @@ mod tests {
             note: Some(&named),
             ..shown(Standing::Quiet)
         };
-        let narrowing = [58, 47, 23, 7].map(|columns| at(columns, &says));
+        let narrowing = [63, 52, 28, 12].map(|columns| at(columns, &says));
         assert_eq!(
             narrowing.each_ref().map(|line| parted(line)),
             [
                 (
-                    "",
+                    "CMD",
                     "Kelp in an Estuary as a Tidal Garden Breakwater \u{b7} 50 of 50"
                 ),
                 // Which of how many goes first, and then the name's
                 // end: the address alone says less than half a name.
-                ("", "Kelp in an Estuary as a Tidal Garden Breakwater"),
-                ("", "Kelp in an Estuary as\u{2026}"),
+                ("CMD", "Kelp in an Estuary as a Tidal Garden Breakwater"),
+                ("CMD", "Kelp in an Estuary as\u{2026}"),
                 // With no room for a word or two of it the line says
                 // what it would with no name.
-                ("", "W 7"),
+                ("CMD", "W 7"),
             ]
         );
     }
@@ -1143,9 +1157,12 @@ mod tests {
         let mut frame = Frame::new(40, 2);
         draw(&mut frame, 0, &says, &theme());
         let caret = typed(&mut frame, 1, says.mode, END, &theme());
-        // The line over it names no mode and says what it says in
-        // Normal, as his editor's status line does over a command.
-        assert_eq!(parted(&frame.row_text(0)), ("", "W 7 need you  ! 2 stuck"));
+        // The line over it names the mode and says of the cells what
+        // it says in Normal.
+        assert_eq!(
+            parted(&frame.row_text(0)),
+            ("CMD", "W 7 need you  ! 2 stuck")
+        );
         assert_eq!(frame.row_text(1), ":qu");
         assert_eq!(caret, Some(3), "the caret isn't after what's typed");
         // A match still under the cursor is left unsaid while he types
@@ -1259,13 +1276,13 @@ mod tests {
         };
         let (line, ..) = drawn(80, &noted);
         let (left, right) = parted(&line);
-        assert_eq!(left, "");
+        assert_eq!(left, "CMD");
         for part in &note {
             assert!(right.contains(part.as_str()), "{part} unsaid in: {right}");
         }
         let (line, under, _) = drawn(40, &noted);
         let (left, right) = parted(&line);
-        assert_eq!((left, under.as_str()), ("", "in: ~/src/reef"));
+        assert_eq!((left, under.as_str()), ("CMD", "in: ~/src/reef"));
         assert!(right.starts_with("a folder or a place"), "said: {right}");
         assert!(right.ends_with("for: mend it"), "cut mid-part: {right}");
     }
@@ -1363,7 +1380,7 @@ mod tests {
             // left, as in Normal, and no match is said.
             assert_eq!(
                 parted(&frame.row_text(0)),
-                ("40 lines back", "W 7 need you  ! 2 stuck")
+                ("CMD 40 lines back", "W 7 need you  ! 2 stuck")
             );
             assert_eq!(frame.row_text(1), under);
             assert_eq!(caret, Some(4), "the caret isn't after what's typed");
@@ -1377,23 +1394,23 @@ mod tests {
             ..standing_on(Standing::Quiet)
         };
         // It's at the right, before the counts, as his editor's line
-        // has it before its diagnostics, and the left says nothing.
+        // has it before its diagnostics, and the left says the mode.
         assert_eq!(
             parted(&at(60, &says)),
-            ("", "2 of 17  W 7 need you  ! 2 stuck")
+            ("NOR", "2 of 17  W 7 need you  ! 2 stuck")
         );
         // How far back is still said at the left.
         let back = Says { back: 40, ..says };
         assert_eq!(
             parted(&at(60, &back)),
-            ("40 lines back", "2 of 17  W 7 need you  ! 2 stuck")
+            ("NOR 40 lines back", "2 of 17  W 7 need you  ! 2 stuck")
         );
         // With nothing told of the cells it stands alone, at the edge.
         let alone = Says {
             wanting: Some((0, 0)),
             ..says
         };
-        assert_eq!(at(20, &alone), format!("{}2 of 17", " ".repeat(13)));
+        assert_eq!(at(20, &alone), format!("NOR{}2 of 17", " ".repeat(10)));
         // Past the most that's counted the total says there are more.
         let many = Says {
             found: Some(Place {
@@ -1413,13 +1430,13 @@ mod tests {
             ..says
         };
         assert_eq!(at(60, &under).find(" of "), None);
-        // Its list, once the typing has stopped, names no mode, as
-        // Normal names none.
+        // Its list, once the typing has stopped, is named as Normal
+        // is.
         let list = Says {
             mode: Mode::List,
             ..says
         };
-        assert_eq!(parted(&at(60, &list)), ("", "W 7 need you  ! 2 stuck"));
+        assert_eq!(parted(&at(60, &list)), ("NOR", "W 7 need you  ! 2 stuck"));
         // In Insert the cell is its program's: a match he left the
         // cursor on when he gave the keys back isn't said under it.
         let rest = Says {
@@ -1466,38 +1483,37 @@ mod tests {
             found: Some(Place { nth: 2, of: 17 }),
             ..standing_on(Standing::Moving)
         };
-        let narrowing = [47, 46, 31, 16, 11, 7, 6].map(|columns| at(columns, &says));
+        let narrowing = [51, 50, 36, 21, 16, 12, 11].map(|columns| at(columns, &says));
         assert_eq!(
             narrowing.each_ref().map(|line| parted(line)),
             [
-                ("40 lines back", "2 of 17  W 7 need you  ! 2 stuck"),
-                ("", "2 of 17  W 7 need you  ! 2 stuck"),
-                ("", "2 of 17  W 7  ! 2"),
-                ("", "2 of 17  W 7"),
-                ("", "2 of 17"),
-                ("", "2 of 17"),
+                ("NOR 40 lines back", "2 of 17  W 7 need you  ! 2 stuck"),
+                ("NOR", "2 of 17  W 7 need you  ! 2 stuck"),
+                ("NOR", "2 of 17  W 7  ! 2"),
+                ("NOR", "2 of 17  W 7"),
+                ("NOR", "2 of 17"),
+                ("NOR", "2 of 17"),
                 // With no room for it the right side says nothing: a
                 // count alone there would read as the whole answer.
-                ("", ""),
+                ("NOR", ""),
             ]
         );
-        // In its last room it keeps the line's gap from a mode
-        // that's named.
+        // In its last room it keeps the line's gap from the mode.
         let selecting = Says {
             mode: Mode::Selecting(Selects::Lines),
             found: None,
             picked: Some(Picked::Lines(3)),
             ..says
         };
-        assert_eq!(at(20, &selecting), "visual line  3 lines");
-        assert_eq!(at(19, &selecting), "visual line");
+        assert_eq!(at(12, &selecting), "V-L  3 lines");
+        assert_eq!(at(11, &selecting), "V-L");
         // A silent node's words give way before it as the counts do.
         let silent = Says {
             wanting: None,
             ..says
         };
         assert_eq!(
-            [60, 34, 21].map(|columns| parted(&at(columns, &silent)).1.to_owned()),
+            [60, 39, 26].map(|columns| parted(&at(columns, &silent)).1.to_owned()),
             [
                 "2 of 17  ! the node isn't answering",
                 "2 of 17  ! node silent",
@@ -1515,19 +1531,19 @@ mod tests {
             note: Some(&stray),
             ..standing_on(Standing::Moving)
         };
-        let narrowing = [43, 28, 18, 10, 9].map(|columns| at(columns, &says));
+        let narrowing = [43, 33, 23, 15, 14].map(|columns| at(columns, &says));
         assert_eq!(
             narrowing.each_ref().map(|line| parted(line)),
             [
-                ("", "2 of 17  x not here \u{b7} i types"),
-                ("", "2 of 17  x not here"),
+                ("NOR", "2 of 17  x not here \u{b7} i types"),
+                ("NOR", "2 of 17  x not here"),
                 // The note is gone at his next key: it's said without
                 // where he is rather than not at all.
-                ("", "x not here"),
-                ("", "x not here"),
+                ("NOR", "x not here"),
+                ("NOR", "x not here"),
                 // With no room even so the line reads as with none,
                 // and where he is has the room the note hadn't.
-                ("", "2 of 17"),
+                ("NOR", "2 of 17"),
             ]
         );
         // A key refused while he selects is answered the same way.
@@ -1540,7 +1556,7 @@ mod tests {
             ..says
         };
         assert_eq!(
-            [32, 31, 23, 22].map(|columns| parted(&at(columns, &selecting)).1.to_owned()),
+            [24, 23, 15, 14].map(|columns| parted(&at(columns, &selecting)).1.to_owned()),
             ["3 lines  i not here", "i not here", "i not here", "3 lines"]
         );
         // A search gone round an end says so in one part, written by
@@ -1553,7 +1569,7 @@ mod tests {
             ..says
         };
         assert_eq!(
-            [45, 44, 36, 35, 12, 11].map(|columns| parted(&at(columns, &wrapped)).1.to_owned()),
+            [50, 49, 41, 40, 17, 16].map(|columns| parted(&at(columns, &wrapped)).1.to_owned()),
             [
                 "2 of 17  search hit BOTTOM, continuing at TOP",
                 "search hit BOTTOM, continuing at TOP",
@@ -1575,7 +1591,7 @@ mod tests {
             ..standing_on(Standing::Moving)
         };
         assert_eq!(
-            [49, 48, 23, 12, 11].map(|columns| parted(&at(columns, &says)).1.to_owned()),
+            [54, 53, 28, 17, 16].map(|columns| parted(&at(columns, &says)).1.to_owned()),
             [
                 "Pattern not found: the gate that builds on a room",
                 "Pattern not found: the gate that builds\u{2026}",
@@ -1595,7 +1611,7 @@ mod tests {
             ..says
         };
         assert_eq!(
-            parted(&at(33, &says)).1,
+            parted(&at(38, &says)).1,
             "no command write the whole\u{2026}"
         );
         // The leader's verbs are said whole or not at all.
@@ -1606,7 +1622,7 @@ mod tests {
             ..says
         };
         assert_eq!(
-            [34, 33].map(|columns| parted(&at(columns, &says)).1.to_owned()),
+            [39, 38].map(|columns| parted(&at(columns, &says)).1.to_owned()),
             [
                 "b back \u{b7} f find \u{b7} n next \u{b7} x close",
                 "W 7 need you  ! 2 stuck"
@@ -1616,6 +1632,7 @@ mod tests {
 
     #[test]
     fn selecting_is_named_by_its_kind_and_says_how_much_as_his_editor_s_line_does() {
+        // The kind in three capitals; how much is in his editor's words.
         let says = Says {
             mode: Mode::Selecting(Selects::Lines),
             picked: Some(Picked::Lines(3)),
@@ -1625,7 +1642,7 @@ mod tests {
         };
         assert_eq!(
             parted(&at(60, &says)),
-            ("visual line", "3 lines  W 7 need you  ! 2 stuck")
+            ("V-L", "3 lines  W 7 need you  ! 2 stuck")
         );
         let letters = Says {
             mode: Mode::Selecting(Selects::Letters),
@@ -1637,10 +1654,7 @@ mod tests {
         // the side is normal's: who needs him, and who is stuck.
         assert_eq!(
             parted(&at(60, &letters)),
-            (
-                "visual 40 lines back",
-                "5 characters  W 7 need you  ! 2 stuck"
-            )
+            ("VIS 40 lines back", "5 characters  W 7 need you  ! 2 stuck")
         );
         // Normal says nothing of a selection it doesn't hold.
         let normal = Says {
@@ -1648,7 +1662,7 @@ mod tests {
             found: None,
             ..says
         };
-        assert_eq!(parted(&at(60, &normal)), ("", "W 7 need you  ! 2 stuck"));
+        assert_eq!(parted(&at(60, &normal)), ("NOR", "W 7 need you  ! 2 stuck"));
     }
 
     #[test]
@@ -1657,9 +1671,9 @@ mod tests {
             wanting: Some((0, 0)),
             ..standing_on(Standing::Dormant)
         };
-        // In Normal the whole line is then empty, as it is under the
-        // finder: no mode is named in either.
-        assert_eq!(at(80, &says), "");
+        // In Normal the mode is then all the line says, and under the
+        // finder, where none is named, it's empty.
+        assert_eq!(at(80, &says), "NOR");
         let under = Says {
             mode: Mode::Finder,
             ..says
@@ -1669,7 +1683,7 @@ mod tests {
             mode: Mode::Cell,
             ..says
         };
-        assert_eq!(at(80, &resting), "insert");
+        assert_eq!(at(80, &resting), "INS");
     }
 
     #[test]
@@ -1681,21 +1695,21 @@ mod tests {
         let counts = "W 7 need you  ! 2 stuck";
         // After the counts, two squares of nothing between them.
         let wide = format!("{counts}  newer portal: :restart");
-        assert_eq!(parted(&at(139, &says)), ("insert", &*wide));
-        // As wide as the line whole, it's said: 6, 2, 23, 2, 22.
-        assert_eq!(parted(&at(55, &says)), ("insert", &*wide));
+        assert_eq!(parted(&at(139, &says)), ("INS", &*wide));
+        // As wide as the line whole, it's said: 3, 2, 23, 2, 22.
+        assert_eq!(parted(&at(52, &says)), ("INS", &*wide));
         // A square short, it goes whole and no word of the counts
         // does.
-        assert_eq!(parted(&at(54, &says)), ("insert", counts));
+        assert_eq!(parted(&at(51, &says)), ("INS", counts));
         // Nor does a letter of the cell's name go before it.
         let named = Says {
             named: "Gate on a Room",
             ..says
         };
-        let whole = format!("Gate on a Room  insert  {wide}");
-        assert_eq!(at(71, &named), whole, "as wide as the line whole");
-        let short = at(70, &named);
-        let kept = short.starts_with("Gate on a Room  insert  ") && short.ends_with(counts);
+        let whole = format!("Gate on a Room  INS  {wide}");
+        assert_eq!(at(68, &named), whole, "as wide as the line whole");
+        let short = at(67, &named);
+        let kept = short.starts_with("Gate on a Room  INS  ") && short.ends_with(counts);
         assert!(
             kept && !short.contains("newer"),
             "{short:?} gave up another"
@@ -1706,16 +1720,16 @@ mod tests {
             wanting: Some((0, 0)),
             ..says
         };
-        assert_eq!(
-            parted(&at(80, &alone)),
-            ("insert", "newer portal: :restart")
-        );
+        assert_eq!(parted(&at(80, &alone)), ("INS", "newer portal: :restart"));
         let placed = Says {
             mode: Mode::Normal,
             found: Some(Place { nth: 2, of: 17 }),
             ..alone
         };
-        assert_eq!(at(80, &placed).trim(), "2 of 17  newer portal: :restart");
+        assert_eq!(
+            parted(&at(80, &placed)),
+            ("NOR", "2 of 17  newer portal: :restart")
+        );
         // A note at the line's right is what the line is for then.
         let asked = ["where the new work begins".to_owned()];
         let noted = Says {
@@ -1731,7 +1745,7 @@ mod tests {
             newer: false,
             ..says
         };
-        assert_eq!(parted(&at(139, &none)), ("insert", counts));
+        assert_eq!(parted(&at(139, &none)), ("INS", counts));
     }
 
     #[test]
@@ -1784,7 +1798,10 @@ mod tests {
             wanting: None,
             ..standing_on(Standing::Moving)
         };
-        assert_eq!(parted(&at(80, &says)), ("", "! the node isn't answering"));
+        assert_eq!(
+            parted(&at(80, &says)),
+            ("NOR", "! the node isn't answering")
+        );
     }
 
     #[test]
@@ -1797,7 +1814,7 @@ mod tests {
         };
         assert_eq!(
             parted(&at(100, &says)),
-            ("40 lines back", "q does nothing \u{b7} :q closes")
+            ("NOR 40 lines back", "q does nothing \u{b7} :q closes")
         );
     }
 
@@ -1851,7 +1868,7 @@ mod tests {
         let held = |column: u16| frame.get(column, 0).held.clone();
         assert_eq!(
             [held(0), held(59)],
-            [Held::Char('i'), Held::Char('k')],
+            [Held::Char('I'), Held::Char('k')],
             "the words don't start and end where the cell's own line does: {:?}",
             frame.row_text(0)
         );
@@ -1866,25 +1883,33 @@ mod tests {
             named: "Gate on a Room",
             ..says
         };
-        // In Normal the name is all its left says, as his editor's
-        // line says what the buffer is and no mode.
+        // The mode stands two squares off the name, whichever it is.
         let normal = named(standing_on(Standing::Quiet));
         assert_eq!(
             at(60, &normal),
-            format!("Gate on a Room{}{COUNTS}", " ".repeat(23))
+            format!("Gate on a Room  NOR{}{COUNTS}", " ".repeat(18))
         );
         let insert = named(resting(Standing::Quiet));
         assert_eq!(
             at(60, &insert),
-            format!("Gate on a Room  insert{}{COUNTS}", " ".repeat(15))
+            format!("Gate on a Room  INS{}{COUNTS}", " ".repeat(18))
         );
-        // How far back he reads stands two squares off the name too,
-        // and one off a mode the line names.
+        // How far back he reads stands one square off the mode, and
+        // two off the name under the finder, where none is named.
         let back = Says { back: 12, ..normal };
         assert!(
-            at(60, &back).starts_with("Gate on a Room  12 lines back  "),
+            at(60, &back).starts_with("Gate on a Room  NOR 12 lines back  "),
             "{:?}",
             at(60, &back)
+        );
+        let under = Says {
+            mode: Mode::Finder,
+            ..back
+        };
+        assert!(
+            at(60, &under).starts_with("Gate on a Room  12 lines back  "),
+            "{:?}",
+            at(60, &under)
         );
         let selecting = Says {
             mode: Mode::Selecting(Selects::Lines),
@@ -1892,22 +1917,20 @@ mod tests {
             wanting: Some((0, 0)),
             ..normal
         };
-        assert_eq!(
-            at(60, &selecting),
-            "Gate on a Room  visual line 40 lines back"
-        );
-        // Nobody needing him, the name is the whole of the line.
+        assert_eq!(at(60, &selecting), "Gate on a Room  V-L 40 lines back");
+        // Nobody needing him, the name and the mode are the whole of
+        // the line.
         let alone = Says {
             wanting: Some((0, 0)),
             ..normal
         };
-        assert_eq!(at(60, &alone), "Gate on a Room");
+        assert_eq!(at(60, &alone), "Gate on a Room  NOR");
         // A name its program broke over lines is said on the one.
         let broken = Says {
             named: "Gate on\na Room",
             ..alone
         };
-        assert_eq!(at(60, &broken), "Gate on a Room");
+        assert_eq!(at(60, &broken), "Gate on a Room  NOR");
     }
 
     #[test]
@@ -1926,7 +1949,7 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         assert_eq!(inks(0..14), [strong; 14], "the name's ink");
-        assert_eq!(inks(16..22), [accent; 6], "the mode's ink");
+        assert_eq!(inks(16..19), [accent; 3], "the mode's ink");
         // It's told by its ink alone: nothing is painted under it.
         let grounds: Vec<_> = (0..60u16)
             .map(|column| frame.get(column, 0).style.ground)
@@ -1942,25 +1965,25 @@ mod tests {
         };
         let unnamed = Says { named: "", ..says };
         assert_eq!(
-            [70, 69, 45, 44].map(|columns| at(columns, &says)),
+            [67, 66, 42, 41].map(|columns| at(columns, &says)),
             [
                 // Whole while there's room for all of it.
-                format!("Make the Portal's Bar Flush With Pi's  insert  {COUNTS}"),
+                format!("Make the Portal's Bar Flush With Pi's  INS  {COUNTS}"),
                 // Then cut at a whole word, the mode and the counts
                 // staying where they were.
                 format!(
-                    "Make the Portal's Bar Flush\u{2026}  insert{}{COUNTS}",
+                    "Make the Portal's Bar Flush\u{2026}  INS{}{COUNTS}",
                     " ".repeat(10)
                 ),
-                format!("Make\u{2026}  insert{}{COUNTS}", " ".repeat(9)),
+                format!("Make\u{2026}  INS{}{COUNTS}", " ".repeat(9)),
                 // And gone where too little of it would be left to
                 // say which cell it is.
-                format!("insert{}{COUNTS}", " ".repeat(15)),
+                format!("INS{}{COUNTS}", " ".repeat(15)),
             ]
         );
         // Narrower than that the line gives up what it gave up before
         // it named a cell, in the same order.
-        for columns in [44, 30, 19, 12, 6] {
+        for columns in [41, 30, 19, 12, 6] {
             assert_eq!(
                 at(columns, &says),
                 at(columns, &unnamed),
