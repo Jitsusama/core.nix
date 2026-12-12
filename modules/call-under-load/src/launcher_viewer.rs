@@ -74,7 +74,7 @@ impl Read {
     /// and that ran a second or more, or sat behind a stall, is
     /// counted as slow: held to no bar, it would otherwise hide a hang
     /// of the shell's. Its `text` is kept where it is the first to
-    /// say no time past the bar.
+    /// say no time past the bar, or the first to say one.
     pub(super) fn of_a_viewer(&mut self, said: Said, text: &str) -> bool {
         match said {
             Said::OnScreen(ms) => {
@@ -95,9 +95,12 @@ impl Read {
                 let hung = waited >= HUNG || matches!(how, Ended::Stalled(_));
                 if hung && least < HUNG {
                     self.viewer_slow += 1;
-                    if least <= USABLE_WITHIN {
-                        self.first_slow.get_or_insert_with(|| cut(text));
-                    }
+                    let first = if least <= USABLE_WITHIN {
+                        &mut self.first_slow
+                    } else {
+                        &mut self.first_viewer_slow
+                    };
+                    first.get_or_insert_with(|| cut(text));
                 }
             }
             _ => {

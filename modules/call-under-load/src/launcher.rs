@@ -43,6 +43,9 @@ const KNOWN: [&str; 3] = ["; not usable before ", "; picked ", "; asked again"];
 /// A second, in ms: a line that says no time past the bar is counted
 /// apart where it was written this long in. A second in and never told
 /// usable, it was no quick pick's, though the hour can give it no time.
+/// A viewer's command line is held to this and no shorter bar: this
+/// long until usable it is timed, and written this long in with an
+/// earliest time under it, it is counted apart.
 const HUNG: f64 = 1000.0;
 
 /// How long a line's longest stall ran, or the one its watch keeps
@@ -234,6 +237,10 @@ pub struct Read {
     /// pick began: the shell's one thread hung whatever the launcher
     /// was opened over, so each is a line the hour couldn't time.
     pub viewer_slow: usize,
+    /// The first of the `viewer_slow` whose line says an earliest time
+    /// past the bar, cut to one short line: no line of `first_slow`'s
+    /// kind, since it says a time, and shown so the count has a line.
+    pub first_viewer_slow: Option<String>,
     /// How many of the `unshaped` and the `usable_over` were a viewer's
     /// line: its line on screen is kept apart, so it is none of those
     /// that said whether one of his chord's could be used.
@@ -252,10 +259,11 @@ impl Read {
     /// How many of the lines journalctl gave the hour could take no
     /// time from, though each was given as an opening's: those not the
     /// launcher's own, those not reading past their wait, a usable time
-    /// no opening takes, and those that say no time past the bar though
-    /// a second long, or behind a stall no pick began. A quick pick's
-    /// closing and a quick second ask tell nothing on purpose, and
-    /// aren't among them.
+    /// no opening takes, those that say no time past the bar though a
+    /// second long, or behind a stall no pick began, and a viewer's
+    /// that hung so with an earliest time under a second. A quick
+    /// pick's closing and a quick second ask tell nothing on purpose,
+    /// and aren't among them.
     #[must_use]
     pub fn untimed(&self) -> usize {
         let slow = self.hung + self.stalled + self.viewer_slow;

@@ -244,8 +244,7 @@ fn launcher(read: &Opened) -> [Measure; 3] {
     if !hangs.is_empty() {
         // The figure is taken over these too, so its count says so.
         said[0] = format!(
-            "{}, and {} of a viewer's command line that took a second or more, timed with \
-             them",
+            "{}, and {} viewer's command lines that took a second or more, timed with them",
             said[0],
             hangs.len()
         );
@@ -309,6 +308,10 @@ fn untimed(read: &Opened) -> Measure {
         ("the first not the launcher's own", &read.first_passed),
         ("the first not reading past its wait", &read.first_unshaped),
         ("the first saying no time past the bar", &read.first_slow),
+        (
+            "the first of a viewer's that hung with an earliest time under a second",
+            &read.first_viewer_slow,
+        ),
     ] {
         // Words from outside the launcher, quoted with their own quotes
         // turned, so no line a reader builds of this can end in them and
@@ -445,10 +448,11 @@ fn frames_said(read: &Opened) -> Option<String> {
 /// What the usable figure leaves out as a viewer's command line among
 /// the openings `read`, and what of those still shows: one a second or
 /// more until usable is timed in the figure, and one never told usable
-/// that says no time past the bar a second or more in, or behind a
-/// stall, is counted among the lines not timed, each a hang of the
-/// shell's whatever the launcher was opened over. With it, how many
-/// frame's lines couldn't say whether theirs was a viewer's.
+/// a second or more in, or behind a stall, whose line says no earliest
+/// time of a second or more, is counted among the lines not timed,
+/// each a hang of the shell's whatever the launcher was opened over.
+/// With it, how many frame's lines couldn't say whether theirs was a
+/// viewer's.
 fn viewers_said(read: &Opened) -> Vec<String> {
     let mut said = Vec::new();
     let viewers = read.viewer.len() + read.viewer_untold;
@@ -470,13 +474,14 @@ fn viewers_said(read: &Opened) -> Vec<String> {
             past_the_longest(read.viewer_over)
         ));
     }
-    let hangs = read.viewer_hangs().len();
-    if hangs > 0 {
-        said.push(format!(
-            "{hangs} of the viewer's lines took a second or more until usable, told so or \
-             by the earliest its line says: a hang of the shell's whoever opened the \
-             launcher, so each is timed in this figure beside his chord's"
-        ));
+    if !read.viewer_hangs().is_empty() {
+        // How many is in the figure's first line, which counts them.
+        said.push(
+            "a viewer's line that took a second or more until usable, told so or by the \
+             earliest its line says, is a hang of the shell's whoever opened the launcher, \
+             so it is timed in this figure beside his chord's"
+                .to_owned(),
+        );
     }
     if read.viewer_slow > 0 {
         said.push(format!(
