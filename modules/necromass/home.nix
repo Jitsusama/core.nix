@@ -69,6 +69,10 @@ let
       # is the ceiling should a bound be missed, which ends it rather
       # than the account's other work.
       MemoryMax = "1G";
+      # A log necromass can't hold under that ceiling is that log's: the
+      # necromass reading it is killed and the log passed over, never the
+      # gatherer, which would meet the same log at every start.
+      OOMPolicy = "continue";
       # It is given no fence of its own, no NoNewPrivileges and no mounts
       # apart from the account's, since the node takes a program with
       # either for an agent's, whose run reaches no other machine.

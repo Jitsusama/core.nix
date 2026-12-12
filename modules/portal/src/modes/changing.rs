@@ -7,7 +7,9 @@
 //! its place, which his editor says of no key.
 //!
 //! A key that changes by itself says it at once: `x`, `D`, `J`,
-//! `u` and their like. `r` waits for its letter first, and an
+//! `u` and their like, and Delete, alone or with Ctrl, which is
+//! his editor's `x` (after a count it's the count's: modes.rs).
+//! `r` waits for its letter first, and an
 //! operator, `d`, `c`, `<`, `>` or `=`, for what it would work on,
 //! by the keys `y` waits for (yanking.rs), so `dw` moves no cursor
 //! and `cc` types nothing. Over a selection an operator has what
@@ -70,6 +72,9 @@ impl Modes {
                 self.changes_nothing();
             }
             (None, KeyCode::Char('r' | 'a' | 'x')) if control => self.changes_nothing(),
+            (None, KeyCode::Delete) if control || key.modifiers.is_empty() => {
+                self.changes_nothing();
+            }
             // Only over a selection: with none an operator waits,
             // and is `y`'s to hear before it comes here.
             (None, KeyCode::Char(works)) if plain && OPERATORS.contains(works) => {

@@ -57,8 +57,14 @@ pub const FLOOR: &str = "turns_floor";
 /// What begins the key a forgotten session's floor is kept under, its
 /// session after it: the floor as it stood when its only log was
 /// forgotten and its turns taken out of the hours, 0 where none was
-/// kept. It stays until a log of that session is read to its end.
+/// kept. It stays until the log forgotten is read to its end.
 pub const OWED: &str = "turns_owed:";
+
+/// What begins the key the forgotten log's path is kept under, its
+/// session after it, beside what the session is owed. A session owed
+/// with none, as a spend-watch of 12 December 2026 left it, is owed
+/// nothing more once any log of it is read to its end.
+pub const OWED_LOG: &str = "turns_owed_log:";
 
 /// The sessions owed their turns, as a query a statement reads them by.
 const OWED_SESSIONS: &str = "(SELECT substr(key, 12) FROM meta \
@@ -263,19 +269,32 @@ fn guarded(history: &History) -> Result<(), String> {
     })
 }
 
-/// Says a log of `session` has been read to its end, so the session is
-/// owed no turn any more: its turns from before the floor are let go as
-/// any are, and none comes back in.
+/// Says the log of `session` at `log` has been read to its end. Where it
+/// is the log whose forgetting the session is owed turns by, the session
+/// is owed none any more: its turns from before the floor are let go as
+/// any are, and none comes back in. Another log of that session leaves
+/// it owed, since the forgotten one may have turns to say yet.
 ///
 /// # Errors
 ///
 /// When the history can't be written.
-pub fn returned(history: &History, session: &str) -> Result<(), String> {
+pub fn returned(history: &History, session: &str, log: &str) -> Result<(), String> {
+    let other: bool = history
+        .db
+        .query_row(
+            "SELECT EXISTS (SELECT 1 FROM meta WHERE key = ?1 || ?2 AND value != ?3)",
+            rusqlite::params![OWED_LOG, session, log],
+            |row| row.get(0),
+        )
+        .map_err(sql)?;
+    if other {
+        return Ok(());
+    }
     history
         .db
         .execute(
-            "DELETE FROM meta WHERE key = ?1 || ?2",
-            rusqlite::params![OWED, session],
+            "DELETE FROM meta WHERE key IN (?1 || ?3, ?2 || ?3)",
+            rusqlite::params![OWED, OWED_LOG, session],
         )
         .map(|_| ())
         .map_err(sql)

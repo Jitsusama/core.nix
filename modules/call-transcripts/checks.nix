@@ -48,6 +48,28 @@ onLinux {
       "call-transcripts is given a summarizer on a machine whose hardware names no device for it, or none on the XPS 14."
       (sums xps && lib.elem "SUMMARIZER_DEVICE=GPU" (service xps).Environment && !sums graphical);
 
+  # The summarizer the XPS 14's service is given is barred.nix's own, the
+  # model's command inside it: the VM test of a call shows what that
+  # program does around a stand-in, and this that the service runs the
+  # model through it. Read as the program's name in the store, which is
+  # made of its every word, so nothing of the model is fetched.
+  the-model-is-run-held-to-its-bar =
+    let
+      xps = bareNixos [
+        self.nixosModules.graphical
+        self.nixosModules.dell-xps-14-da14260
+      ];
+      given = toString (account xps).systemd.user.services.call-transcripts.Service.ExecStart;
+      barred =
+        pkgs.callPackage ./barred.nix { }
+          "${pkgs.callPackage ../dictation/package.nix { }}/bin/call-transcripts ask ${
+            pkgs.callPackage ./summarizer.nix { }
+          }";
+    in
+    holds "the-model-is-run-held-to-its-bar"
+      "The XPS 14's call-transcripts isn't given barred.nix's program around the model's command."
+      (lib.hasInfix (builtins.unsafeDiscardStringContext "${barred}") given);
+
   # How the shell says each call written down, when it was and for how
   # long, its drawer's words set from the markdown they're written in, and
   # which calls are with someone or of a meeting (tests/transcripts.qml,

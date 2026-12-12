@@ -185,6 +185,7 @@ mod tests {
             ("Home", ..) => key(KeyCode::Home, held),
             ("End", ..) => key(KeyCode::End, held),
             ("Delete", ..) => key(KeyCode::Delete, held),
+            ("Insert", ..) => key(KeyCode::Insert, held),
             ("F1", ..) => key(KeyCode::F(1), held),
             (_, Some(letter), None) if held.contains(CONTROL) => {
                 key(KeyCode::Char(letter.to_ascii_lowercase()), held)
@@ -938,9 +939,10 @@ mod tests {
     fn selecting_takes_normal_s_keys_and_its_own_but_the_ones_that_give_the_cell_the_keys() {
         // `viw` is in his hand: there i and a begin an object and
         // type nothing, and Return, which would give the cell the
-        // keys as normal's, is refused. I and A give them, as his
-        // editor's end a selection and type.
-        let not = ["Return"].map(one);
+        // keys as normal's, is refused, and so is Insert, which
+        // begins nothing over his editor's selection. I and A give
+        // them, as his editor's end a selection and type.
+        let not = ["Return", "Insert"].map(one);
         says_not_here_but_where_listed(selecting, &["", SELECTING], &not);
     }
 
@@ -1284,16 +1286,18 @@ mod tests {
 
     /// Neovim's own word on the keys beside the arrows, as `ARROWS`
     /// has it of the arrows: a line is the run with Backspace, Home
-    /// or End, alone or with Ctrl, the run with the letters it
-    /// stands for, and `same`. Left out are the runs Neovim takes
-    /// as one and the portal doesn't: a Backspace that goes on to
-    /// the line before, and `y` before Ctrl+Home or Ctrl+End.
+    /// or End, alone or with Ctrl, with Insert, or with a Delete
+    /// that takes a count's figure back, the run with the letters
+    /// it stands for, and `same`. Left out are the runs Neovim
+    /// takes as one and the portal doesn't: a Backspace that goes
+    /// on to the line before, `y` before Ctrl+Home or Ctrl+End,
+    /// and a Delete in a count typed after `y`.
     const BESIDE: &str = include_str!("modes/beside.neovim.txt");
 
     #[test]
     fn a_key_beside_the_arrows_is_the_letters_neovim_takes_it_as() {
         let as_one = taken_as_neovim_takes_them(BESIDE, |_| false);
-        assert_eq!(as_one, 20, "the runs Neovim takes as one");
+        assert_eq!(as_one, 28, "the runs Neovim takes as one");
     }
 
     /// Neovim's own word on a key that would change a buffer it
@@ -1324,7 +1328,7 @@ mod tests {
             assert_eq!(modes.mode, Mode::Normal, "{run}");
             said += usize::from(!message.is_empty());
         }
-        assert_eq!((said, CHANGES.lines().count()), (58, 60), "the runs read");
+        assert_eq!((said, CHANGES.lines().count()), (63, 66), "the runs read");
     }
 
     /// What the runs above leave out. An operator that waits says

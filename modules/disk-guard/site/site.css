@@ -1,46 +1,36 @@
 /* The Hold: below the machines' deck, a ship's hold in section. Tarred oak
-   for the ground and lamp-warm cream for what speaks; verdigris for the sea
-   outside the hull and the voice that names it, and by day, on the
-   manifest's paper, the violet of its copying ink; white paint for the load
-   line, Joel's; red lead where a cargo is past its own; and one ring, the
-   kit's accent, only where the keys are.
+   for the ground and lamp-warm cream for what speaks and what is stowed;
+   verdigris for the voice that names the page, the line Joel set and the
+   cursor, and by day the violet of a manifest's copying ink; gold for what
+   is past a line, on every drawing and every word, and for nothing else;
+   and one ring, the kit's accent, only where the keys are.
 
-   Every gigabyte on a disk: said first in one sentence under the title,
-   drawn under the head as the hold, each class a crate stowed to scale with
-   the water standing where the disk's use is, then listed as the manifest,
-   the class holding most first against what it may hold. The log of what the
-   drive wrote and the stores Nix keeps follow. An interface to keep open:
-   the hold and the sentence are the overview, the rows the detail, and
-   nothing moves under the reader but the cursor. The serif names and is
-   read; the mono counts. */
+   Every gigabyte on a disk as one outline under a short head (the kit's
+   quiet-head.css): the hold as its first row, the hull as full as the disk
+   is; a row for each class past its line, its crate as large as what it
+   holds; the classes inside their lines folded into one row; and the drive
+   last. Each row's drawing stands on the page's one left edge and its name
+   a column in, and each opens in place, under itself. No bar, no pane, no
+   rule, no band: rows are set apart by their space, and where the reader
+   is by ink and a sprig in the margin. The serif names and is read; the
+   mono counts. What a row is drawn with and what it opens on are in
+   rows.css, loaded after this, which takes its pigments from here. */
 
 :root {
   /* Tarred oak: the grounds, the inks and the ring turned from the kit's
      forest round to pitch, a warm near-black no other site stands on. */
   --turn: -36;
   /* Verdigris, the sea's own green on copper: the hue the theme gives what
-     speaks for itself, which here is the water saying how full the disk is.
-     The light look's voice is violet, a manifest's copying ink. */
+     speaks for itself. The light look's voice is violet, a manifest's
+     copying ink. Set as words it is deepened toward the strong ink, so it
+     clears the contrast every word here keeps in both looks. */
   --tint: var(--voice);
   --tint-word: color-mix(in oklab, var(--tint) 62%, var(--strong));
   /* Each pigment has one job, taken from the kit's roles so both looks hold. */
-  --sea: var(--tint); /* The water outside the hull, where the disk's use stands */
-  --paint: var(--strong); /* White paint: the load line and every row's own line */
-  --red-lead: var(--alert); /* Red lead: what a cargo holds past its line */
-  --timber: var(--raised); /* A crate's boards */
-  --board: color-mix(in oklab, var(--muted) 60%, var(--raised)); /* And their edge */
-  --stowed: color-mix(in oklab, var(--muted) 82%, var(--background)); /* What a row holds */
-  --hull: color-mix(in oklab, var(--muted) 78%, var(--rule)); /* The hull's skin */
-  /* A crate's boards past its line: red lead rubbed into the ground, far
-     enough from the strong ink in both looks for a name drawn on it to hold 7:1. */
-  --past-wash: color-mix(in oklab, var(--red-lead) 36%, var(--background));
-  --column: 60rem;
-  --hold-tall: 18rem;
-}
-
-/* Code sits a little under the words round it, never under the sites' floor. */
-code {
-  font-size: max(0.92em, 12px);
+  --lit: var(--strong); /* Lamp-warm cream: what is stowed, and what a meter holds */
+  --gold: var(--action); /* Gold: what is past a line, and nothing else */
+  --gold-word: color-mix(in oklab, var(--gold) 62%, var(--strong)); /* And its words */
+  --wall: color-mix(in oklab, var(--muted) 75%, transparent); /* A hull's skin, a crate's boards */
 }
 
 /* In the dark, a lamp hangs under the hatch. */
@@ -59,47 +49,97 @@ html:not([data-theme="light"]) body {
   }
 }
 
+/* The page's one column, the column each row's drawing stands in, and the
+   size a row's drawing is drawn at. */
+.page {
+  --col: 7rem;
+  --wide: 92px;
+  --tall: calc(var(--wide) * 0.55);
+
+  box-sizing: border-box;
+  inline-size: min(100%, 46rem);
+  margin-inline: auto;
+  padding: var(--items) var(--inset) var(--frames);
+}
+
+code,
+.code,
+.figure,
+.num,
+.when {
+  font-family: var(--mono);
+  font-feature-settings: var(--mono-features);
+}
+
+/* Code and keys stand at the scale's small step, a step under the words
+   around them, rather than a fraction of either. */
+:is(code, kbd, .code, .figure) {
+  font-size: var(--step-small);
+}
+
+/* The mark is a load line: the ring a ship carries on its side, the line
+   through it, and its scale. Its ink starts under three of its units in. */
+.page-head .crest-mark svg {
+  inline-size: 36px;
+  block-size: 36px;
+}
+
+.crest {
+  fill: none;
+  stroke: var(--tint);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+
+/* The switch acts only through the page's script, so the list of keys of
+   a page without one doesn't offer it. */
+html:not(.js) .keypanel .look {
+  display: none;
+}
+
+/* ---- The work: the outline, a little under the head. The room between
+   the two is kept by padding, so it stands whatever opens the work. ---- */
+
+main {
+  position: relative;
+  padding-block-start: var(--apart);
+}
+
+main:focus {
+  outline: none;
+}
+
+/* What stands where the outline would while no disk is drawn: what the page
+   is doing or what it couldn't, its first sentence in the strong ink. */
+.empty #said {
+  color: var(--strong);
+}
+
 /* ---- The disks, as places: shown only where the page must say which disk
    it is of, where the guard accounts for more than one, where the one shown
    isn't the root's, where a record went unread or where the one asked for
-   isn't told; a quiet row of mounts under the head, laid out of the flow so
-   a second disk told later moves nothing. It lies over room already kept:
-   the gap the hero keeps between the head and the hold, and the 16 px the
-   hold's drawing leaves clear over its hull's rail (hold.ts: the rail is 13
-   over the deck, the deck HOLD.over under the drawing's top, and its line
-   1.5 wide, and a figure the water or a line would lift over the rail is
-   written under it), so its foot stands on that rail and its top short of
-   the standing line. The hatch is the box that places it: the row and the hold
-   in one positioned box after the head. The hero and the head stay
-   unpositioned, since the head's "?" stands in the page's corner only while
-   nothing between it and the page is positioned (head.css).
+   isn't told. Words on the page's left edge, each with its key, the one
+   shown in the strong ink with its mount underlined in the tint. The row
+   is laid out of the flow, in the room the page keeps between its head and
+   its outline, so a second disk told later moves nothing: a target tall,
+   it reaches a little over the sentence above and the first row's own room
+   below, and is only as wide as its places, so it covers nothing else.
 
-   The row is one line at any width, as the kit's thread of pages is
-   (parts.css): where the mounts outrun it, it scrolls sideways within
-   itself from its first, and never wraps onto the drawing. It shows no
-   scrollbar where the browser lets a sheet say so, in the standard's
-   word or in an engine's own, since one that takes room of its own
-   takes more than is kept here: a finger pans it, and site.ts brings
-   into it the place of the disk shown, as each disk's digit shows one,
-   to the row's middle, or to its start where the place is wider than
-   the row, and the place Tab reaches, which a browser leaves cut where
-   it stood partly in view. A box that scrolls cuts what passes
-   its edge, so a place's ring is drawn inside its own box, as a row's is
-   in the manifest, with a tie of room each side taken from the gap
-   between places. ---- */
-
-.hatch {
-  position: relative;
-  inline-size: 100%;
-}
+   It is one line at any width: where the mounts outrun it, it scrolls
+   sideways within itself from its first, and never wraps onto the outline.
+   It shows no scrollbar where the browser lets a sheet say so, since one
+   that takes room of its own takes more than is kept here: a finger pans
+   it, and site.ts brings into it the place of the disk shown and the place
+   Tab reaches. A box that scrolls cuts what passes its edge, so a place's
+   ring is drawn inside its own box. ---- */
 
 .disks {
   position: absolute;
-  inset-block-end: calc(100% - 16px);
-  inset-inline: 0;
+  inset-block-start: calc((var(--apart) - var(--groups) - var(--target)) / 2);
+  inset-inline-start: 0;
   display: flex;
-  justify-content: safe center;
-  gap: 0 var(--apart);
+  gap: 0 var(--items);
+  max-inline-size: 100%;
   overflow-x: auto;
 }
 
@@ -121,10 +161,9 @@ html:not([data-theme="light"]) body {
 .disks a {
   display: inline-flex;
   flex: none;
-  align-items: baseline;
+  align-items: center;
   gap: var(--mark);
   min-block-size: var(--target);
-  padding: var(--apart) var(--tie);
   color: var(--muted);
   text-decoration: none;
   white-space: nowrap;
@@ -143,288 +182,242 @@ html:not([data-theme="light"]) body {
   text-underline-offset: 0.3em;
 }
 
+/* A place's key, drawn as the keys on the ways out are (quiet-head.css). */
 .disks kbd {
-  padding: 0 0.3em;
-  border: var(--border) solid var(--rule);
-  border-radius: var(--radius);
-}
-
-/* ---- The first screen: the kit's head (head.css), then the hatch with the
-   hold in it, in a column that narrows with the window whatever width the
-   hold has. ---- */
-
-.hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: center;
-  gap: var(--groups);
-  padding: var(--frames) var(--inset) var(--groups);
-  text-align: center;
-}
-
-/* The sentence's turn wears the tint, as the title's does. */
-.lede em {
-  color: var(--tint-word);
-}
-
-/* What's over leads to the first row that is, as a count leads to what it counts. */
-.lede em a {
-  text-decoration-color: color-mix(in oklab, var(--tint) 50%, transparent);
-}
-
-/* The sentence that says how the disk stands is the page's one moving line,
-   so it has a line of its own, a step over the lede it opens. */
-.page-head .lede #said {
-  display: block;
-  margin-block-end: var(--tie);
-  color: var(--strong);
-  font-size: var(--step-title);
-  line-height: 1.25;
-}
-
-/* The title names the page and never moves; the sentence under it does. */
-.page-head h1 {
-  font-size: var(--step-display);
-}
-
-@media (width >= 48rem) {
-  .page-head h1 {
-    font-size: var(--step-hero);
-    line-height: 1.02;
-  }
-}
-
-.page-head h1 em {
-  color: var(--tint-word);
-  font-weight: 420;
-}
-
-/* The lede opens on how full the disk is, on a line of its own, then says
-   the disk against Joel's line and its classes against theirs. Its box holds
-   that line and the lines the longest of the rest takes, three from a narrow
-   window up and more on a phone, so the head stays still as the daemon
-   answers. */
-.page-head .lede {
-  --said: calc(var(--step-title) * 1.25 + var(--tie));
-
-  min-block-size: calc(var(--said) + 3lh);
-  overflow-wrap: anywhere;
-}
-
-@media (max-width: 40rem) {
-  .page-head .lede {
-    min-block-size: calc(var(--said) + 5lh);
-  }
-}
-
-@media (max-width: 22.5rem) {
-  .page-head .lede {
-    min-block-size: calc(var(--said) + 6lh);
-  }
-}
-
-/* The standing line's glyph is the load line's disc: its line drawn whole
-   while the page is live, the disc alone and dashed once it has stopped. It
-   stands at the first line of the words beside it, however many they take. */
-.glyph {
-  inline-size: 1rem;
-  block-size: 1rem;
-  flex: none;
-  align-self: start;
-  fill: none;
-  stroke: var(--tint);
-  stroke-width: 1.5;
-}
-
-.standing:has([data-state="connecting"]) .glyph path {
-  stroke-dasharray: 2 2;
-}
-
-.standing:has([data-state="stale"], [data-state="broken"]) .glyph {
-  stroke: var(--alert);
-}
-
-.standing:has([data-state="stale"], [data-state="broken"]) .glyph circle {
-  stroke-dasharray: 2 2;
-}
-
-.standing:has([data-state="stale"], [data-state="broken"]) .glyph path {
-  display: none;
-}
-
-/* When the disk was read and when its classes were counted, on the page's
-   face beside how live it is, on a line of their own so they never move it.
-   The line spans the head rather than hugging its words, so it stays where it
-   is as they lengthen: said again each minute, "at 14:04" becomes "on 10 Dec
-   at 14:04". */
-.page-head .standing {
-  justify-content: center;
-  inline-size: 100%;
-}
-
-/* How live the page is stays beside its glyph, wrapping within itself: a
-   sentence too long for the line would otherwise drop under the glyph whole,
-   a line more than its own. What it is kept to is the line less the glyph and
-   the gap after it. */
-#standing {
-  max-inline-size: calc(100% - 1rem - var(--mark));
-}
-
-#stamps {
-  flex-basis: 100%;
-  /* Its line stays while it has nothing to say, as of a disk asked for and not told. */
-  min-block-size: 1lh;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-inline-size: 1.5em;
+  block-size: 1.5em;
+  padding-inline: 0.35em;
+  border: 1px solid color-mix(in oklab, var(--muted) 55%, transparent);
+  border-radius: 0.4em;
   color: var(--muted);
+  font: normal var(--step-small) / 1 var(--mono);
 }
 
-/* Their words lengthen as their moments age, "at 14:04" to "on 10 Dec at 14:04" and
-   then the count's nights, and they are said again each minute. So a narrow page
-   keeps the lines the longest of them takes, and nothing under them moves at
-   midnight. How live the page is lengthens too, from "Live since 14:04." to the
-   kit's sentence for a server that can't be reached, and keeps the lines that one
-   takes beside the glyph, so going stale, trying again and coming back broken
-   move nothing: three moves inside a second otherwise, on a phone. Measured with
-   the widest time a clock says, that sentence takes three lines to 348px, two
-   to 602px and one from 604px, where the line has 33px to spare by 640px. What
-   the page says after it of a record it couldn't read, and a reason the server
-   gives in more words than the kit's, still take lines of their own, once. */
-@media (max-width: 40rem) {
-  #stamps,
-  #standing {
-    min-block-size: 2lh;
-  }
+/* ---- The outline. One grid: the drawings' column, the names', the
+   phrases' and the figures'. Each row is a row of it and what it holds a
+   grid a step in, so an opened row's marks sit on the names' edge. ---- */
+
+.ol {
+  display: grid;
+  grid-template-columns: var(--col) fit-content(18rem) minmax(0, 1fr) auto;
 }
 
-@media (max-width: 22.5rem) {
-  #stamps,
-  #standing {
-    min-block-size: 3lh;
-  }
-}
-
-/* The switch acts only through the page's script, so the list of keys of
-   a page without one doesn't offer it. */
-html:not(.js) .keypanel .look {
+.ol[hidden] {
   display: none;
 }
 
-/* ---- The work: the manifest, the log and the stores, on one column. ---- */
-
-.work {
-  display: grid;
-  grid-template-columns: minmax(0, var(--column));
-  justify-content: center;
-  padding: var(--groups) var(--inset) var(--huge);
-  border-block-start: 1px solid var(--rule);
-}
-
-.work:focus {
+/* The outline holds focus and the row the reader is on shows it, below. */
+.ol:focus-visible {
   outline: none;
 }
 
-.part {
-  padding-block-start: var(--frames);
-  container: part / inline-size;
+/* Each row, and its line, takes the columns of the grid holding it: the
+   grid's own tracks where a browser draws subgrids, and otherwise a copy of
+   them, which keeps each row's parts in order though a long name may no
+   longer line up with the next row's. */
+.node,
+.line,
+.kid {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: inherit;
 }
 
-.part + .part {
-  margin-block-start: var(--huge);
-  border-block-start: 1px solid var(--rule);
-}
-
-.part h2 {
-  font-size: var(--step-title);
-  font-weight: 560;
-}
-
-.part h2 em {
-  color: var(--tint-word);
-  font-weight: 420;
-}
-
-.legend {
-  max-inline-size: 44rem;
-  margin-block: var(--mark) var(--groups);
-  color: var(--text);
-  font-size: var(--step-small);
-  font-style: italic;
-}
-
-.work .empty {
-  color: var(--text);
-}
-
-/* ---- The inks every mark, gauge and chart under the hold draws in: what's
-   held, what's past its line in red lead, the line itself in white paint,
-   and the track they stand on. ---- */
-
-.mk .held,
-.gauge .held,
-.wear .held {
-  fill: var(--stowed);
-}
-
-.mk .past,
-.gauge .past {
-  fill: var(--red-lead);
-}
-
-.mk .its-line,
-.gauge .its-line,
-.wear .its-line {
-  fill: none;
-  stroke: var(--paint);
-  stroke-width: 1.5;
-}
-
-.gauge .track,
-.wear .track,
-.days .track {
-  fill: none;
-  stroke: var(--rule);
-  stroke-width: 1;
-}
-
-.gauge .break {
-  fill: none;
-  stroke: var(--red-lead);
-  stroke-width: 1.5;
-  stroke-linecap: round;
-}
-
-.gauge .with {
-  fill: none;
-  stroke: var(--stowed);
-  stroke-width: 1;
-}
-
-@media (forced-colors: active) {
-  .mk .past,
-  .gauge .past {
-    fill: Highlight;
+@supports (grid-template-columns: subgrid) {
+  .node,
+  .line,
+  .kid {
+    grid-template-columns: subgrid;
   }
 }
 
-/* ---- The close: the load line's disc once more, and what the page won't do. ---- */
+/* A row's line is pressed whole, and draws no box. Its drawing stands on
+   the first line of its words, centred on it however many lines the name
+   takes, and reaches into the room over and under that line: the room is
+   the row's least, plus what the drawing is taller than the line by. */
+.line {
+  --name-size: var(--step-section);
+  --first-line: calc(var(--name-size) * 1.4);
+  --room: 13px;
+  --pad: calc(var(--room) + max(0px, (var(--tall) - var(--first-line)) / 2));
 
-.colophon {
-  display: grid;
-  justify-items: center;
-  gap: var(--items);
-  margin-block-start: var(--huge);
-  color: var(--muted);
-  font-size: var(--step-small);
+  position: relative;
+  align-items: baseline;
+  margin: 0;
+  padding: var(--pad) 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* A flex line centres what is taller than it, where a grid's track would
+   start it at the line's top and let it hang under. */
+.line .sap {
+  align-self: start;
+  display: flex;
+  align-items: center;
+  block-size: var(--first-line);
+}
+
+/* A name with nowhere to wrap, wider than the room it has, breaks wherever
+   it must rather than spill past its row or widen the page. */
+.line .name {
+  padding-inline-end: var(--items);
+  overflow-wrap: anywhere;
+  font-family: var(--serif);
+  font-weight: 480;
+  font-size: var(--name-size);
+  font-variation-settings:
+    "SOFT" 100,
+    "WONK" 0,
+    "opsz" 48;
+  line-height: 1.4;
+  color: var(--strong);
+}
+
+.says {
+  font-family: var(--serif);
   font-style: italic;
-  text-align: center;
+  font-size: var(--step-body);
+  color: var(--text);
 }
 
-.colophon p {
-  max-inline-size: var(--measure);
+/* What is past a line, in gold's own words after the diamond. */
+.asks {
+  color: var(--gold-word);
 }
 
-.colophon .close {
-  inline-size: 4rem;
-  fill: none;
-  stroke: var(--tint);
-  stroke-width: 1.25;
+.dia {
+  display: inline-block;
+  inline-size: 0.6em;
+  block-size: 0.6em;
+  margin-inline-end: 0.45em;
+  fill: var(--gold);
+}
+
+/* One edge for figures: every figure ends at the page's far edge. */
+.when {
+  justify-self: end;
+  font-size: var(--step-small);
+  line-height: 1;
+  color: var(--muted);
+  text-align: end;
+  white-space: nowrap;
+}
+
+/* The rows inside their lines: one row, its name said aside, and opened,
+   rows at the same level a size smaller, each with its small crate. */
+.group .name {
+  font-style: italic;
+  font-weight: 400;
+}
+
+.resting > .line {
+  --name-size: var(--step-large);
+  --room: 9px;
+  --tall: 1.4rem;
+}
+
+/* The second fold: the rest of them, said quietly on the names' edge. */
+.line .rest {
+  grid-column: 2 / -1;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: var(--step-small);
+  color: var(--muted);
+}
+
+/* ---- Where the reader is: the row's name in the page's colour and the
+   sprig in the margin, on the first line of its words, whichever hand put
+   them there. The kit's outline.ts marks the row once it's drawn, so a
+   drawing replays nothing; the sprig comes in only when a key or the
+   pointer moved it. ---- */
+
+.here > .line .name {
+  color: var(--tint);
+}
+
+@supports (mask: none) {
+  .here > .line::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: -1.5rem;
+    inset-block-start: calc(var(--pad) + (var(--first-line) - 0.7rem) / 2);
+    inline-size: 1.1rem;
+    block-size: 0.7rem;
+    background: var(--tint);
+    mask: url("../local-sites/kit/sprig.svg") center / contain no-repeat;
+  }
+
+  .here:not(.still) > .line::before {
+    animation: sprig-in var(--arrive) var(--ease);
+  }
+}
+
+@keyframes sprig-in {
+  from {
+    opacity: 0;
+    translate: -0.4rem 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .here > .line::before {
+    animation: none;
+  }
+}
+
+/* Once a row is open, every other steps back: its words into the quiet
+   role, which still reads, and its drawing to 45%, since a word faded by
+   opacity falls under the contrast every word here keeps. The row the
+   reader is on keeps its name's ink. A fold holds nothing, so an opened one
+   steps back with the rows it stands for. */
+.ol.has-open > .node:is(.fold, :not(.open)) > .line :is(.says, .asks),
+.ol.has-open > .node:is(.fold, :not(.open)):not(.here) > .line .name {
+  color: var(--muted);
+}
+
+.ol.has-open > .node:is(.fold, :not(.open)) > .line :is(.sap, .dia) {
+  opacity: 0.45;
+}
+
+/* ---- A phone: the phrase goes under the name. ---- */
+
+@media (max-width: 40rem) {
+  .page {
+    --col: 5rem;
+    --wide: 66px;
+
+    padding-block-start: var(--tie);
+  }
+
+  .ol {
+    grid-template-columns: var(--col) minmax(0, 1fr) auto;
+  }
+
+  .line {
+    --room: 12px;
+  }
+
+  .resting > .line {
+    --room: 9px;
+  }
+
+  .line .says {
+    grid-column: 2 / span 2;
+    grid-row: 2;
+  }
+
+  .here > .line::before {
+    inset-inline-start: -1.25rem;
+    inline-size: 1rem;
+  }
 }

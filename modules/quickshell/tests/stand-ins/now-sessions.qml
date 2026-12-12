@@ -33,10 +33,12 @@ Singleton {
     function notReached(session) {
         return Number(ridesFor[String(session?.address ?? "")] ?? 0);
     }
-    // What each session asks him beside its first that rings and he can act on, by address,
-    // as Sessions.qml's things says them; the case sets it.
+    // What each session asks him that he can act on and hasn't put off, by address, as
+    // Sessions.qml's standingHere says them, and all it asks that he hasn't put off, in
+    // his reach or not, as its asksStanding does; the case sets each.
     property var beside: ({})
-    function things(session) {
+    property var asksStanding: ({})
+    function standingHere(session) {
         return beside[String(session?.address ?? "")] ?? [];
     }
     property var toReopen: []

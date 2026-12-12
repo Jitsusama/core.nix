@@ -124,6 +124,12 @@ chord = "Return"
 does = "Give the keys to the cell"
 group = "cells"
 
+# His editor's Insert is its i, after a count too (Neovim 0.12.6).
+[[key]]
+chord = "Insert"
+does = "Give the keys to the cell"
+group = "cells"
+
 [[key]]
 chord = "Space b"
 does = "Open the cell shown before, as Ctrl+^ does"
@@ -856,6 +862,15 @@ group = "cells"
 [[key]]
 chord = "Ctrl+G"
 does = "Say which cell this is, and how far down its lines"
+group = "cells"
+
+# Vim's own pair for the letter under its cursor: the letter, its
+# number as counted, in hex and in octal, and the two keys his editor
+# types it by where it has them. The key language names no act for
+# it, so the row names none.
+[[key]]
+chord = "g a"
+does = "Say the letter under the cursor, and its number"
 group = "cells"
 
 [[key]]
