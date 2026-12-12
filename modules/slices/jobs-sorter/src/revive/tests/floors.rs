@@ -6,6 +6,7 @@
 
 use super::cache::{ASKED, MIB};
 use super::held::short_by;
+use super::over::{under_a_slice, with_nothing_above};
 use super::wide::{asking, cache, floors, group, loose, made, meets, plain, service};
 use super::*;
 use crate::revive::floors::{Unread, failed};
@@ -460,5 +461,68 @@ fn a_read_that_answers_no_such_device_is_of_a_group_gone() {
         read("memory.stat", 5),
         Unread::Why(format!("its memory.stat can't be read: {fault}")),
         "a read that fails any other way is a fault to say, of a group still there"
+    );
+}
+
+/// Makes the `memory.current` of the group at `folder` a link to
+/// itself: the file is there, and no look at it or read of it ends.
+fn unlookable(folder: &Path) {
+    let current = folder.join("memory.current");
+    fs::remove_file(&current).unwrap();
+    std::os::unix::fs::symlink("memory.current", current).unwrap();
+}
+
+#[test]
+fn a_group_whose_memory_cannot_be_looked_at_is_not_taken_for_one_gone() {
+    let looped = io::Error::from_raw_os_error(40);
+    // A group inside the one asked, which keeps 100 MiB of the
+    // 300 MiB that one counts as idle under a floor of its own.
+    let own = service("unlooked-inside");
+    let agents = own.0.join("agents.slice");
+    loose(&agents, 300 * MIB);
+    group(&agents.join("inner.scope"), 100 * MIB, 100 * MIB, 100 * MIB);
+    unlookable(&agents.join("inner.scope"));
+    let (mut reviver, heard) = asking(&own.0, &[], meets());
+    assert!(reviver.step(&short_by(90), Instant::now()), "asked at once");
+    assert_eq!(
+        (heard.lock().unwrap().clone(), reviver.said.swap_remove(0)),
+        (
+            vec![plain(180 * MIB)],
+            format!(
+                "The idle cache agents.slice holds above its floors can't be read \
+                 (inner.scope inside it: its memory.current can't be read: {looped}), so \
+                 none of it is asked for while that is so, which is said once."
+            )
+        ),
+        "a group inside the one asked whose memory.current is there and couldn't be \
+         looked at was taken for one gone, so the floor it keeps was no part of what the \
+         group over it keeps, and that group was asked for cache a floor inside it holds: \
+         only a memory.current that is not there says a group is gone"
+    );
+    // A group over the user's service.
+    let (_own, over, service) = under_a_slice("unlooked-over");
+    unlookable(&over);
+    let (heard, mut said) = with_nothing_above(&service, 8 * WHOLE);
+    assert_eq!(
+        (heard, said.swap_remove(0)),
+        (
+            vec![cache("jobs.slice", 100 * MIB), plain(80 * MIB)],
+            format!(
+                "What user-7.slice, over the user's service, holds above its own floors \
+                 can't be read (its memory.current can't be read: {looped}), so no group \
+                 under it is asked for idle cache while that is so, which is said once."
+            )
+        ),
+        "a group over the user's service whose memory.current couldn't be looked at was \
+         taken for the top of the kernel's tree, so its floors held no ask and nothing \
+         said so: its floors are unread, which holds the asks of the groups to nothing"
+    );
+    // A file gone from a group that can't be said to be.
+    let missing = io::Error::from_raw_os_error(2);
+    assert_eq!(
+        failed(&over, "memory.min", &missing),
+        Unread::Why(format!("its memory.min can't be read: {missing}")),
+        "a group with no memory.min whose memory.current couldn't be looked at was taken \
+         for one gone, which is passed over without a word"
     );
 }

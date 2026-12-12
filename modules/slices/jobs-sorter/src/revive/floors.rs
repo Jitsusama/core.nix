@@ -143,9 +143,19 @@ pub(super) fn failed(folder: &Path, file: &str, error: &io::Error) -> Unread {
 
 /// Whether the group at `folder` counts its own memory: one with no
 /// memory controller doesn't, keeps no floor, and is counted in the
-/// group over it.
+/// group over it. Only a `memory.current` that is not there says
+/// so. A look that fails any other way leaves it unknown, and the
+/// group is taken for one that does, so that the read of its files
+/// says why they can't be read and nothing is asked past a floor
+/// it may keep: taken for one that doesn't, a group inside one
+/// asked would keep nothing, one over the user's service would end
+/// the climb under it, and a file missing from either would be of
+/// a group gone.
 fn counts(folder: &Path) -> bool {
-    folder.join("memory.current").is_file()
+    match fs::metadata(folder.join("memory.current")) {
+        Ok(current) => current.is_file(),
+        Err(error) => error.kind() != io::ErrorKind::NotFound,
+    }
 }
 
 /// The bytes the one-number `file` of the group at `folder` says, or

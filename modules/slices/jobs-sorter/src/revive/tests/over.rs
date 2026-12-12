@@ -61,7 +61,10 @@ fn with_300_above(
 /// `agents.slice` holds `idle` bytes of idle cache above no floor and
 /// the jobs slice counts 100 MiB as idle, all of it under its own
 /// floor, so no ask by what it holds above its floors is of it.
-fn with_nothing_above(service: &Path, idle: u64) -> (Vec<(String, String)>, Vec<String>) {
+pub(super) fn with_nothing_above(
+    service: &Path,
+    idle: u64,
+) -> (Vec<(String, String)>, Vec<String>) {
     let (reviver, heard, _) = nothing_above(service, idle);
     let heard = heard.lock().unwrap().clone();
     (heard, reviver.said)
@@ -83,7 +86,7 @@ fn nothing_above(service: &Path, idle: u64) -> (Reviver, Heard, Instant) {
 /// that holds a tebibyte above no floor, and the user's service in
 /// that, which holds as much above none: the folder, the group and
 /// the service.
-fn under_a_slice(name: &str) -> (OwnDir, PathBuf, PathBuf) {
+pub(super) fn under_a_slice(name: &str) -> (OwnDir, PathBuf, PathBuf) {
     let own = own_dir(&format!("revive-stops-{name}"));
     let over = own.0.join("user-7.slice");
     let service = over.join("user@7.service");
