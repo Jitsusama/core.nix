@@ -1033,7 +1033,6 @@ const READS_A_SESSIONS_AT: &[(&str, &str)] = &[
 /// reached, was read by eye.
 const READS_ANOTHERS_AT: &[&str] = &[
     "balance/mod.rs",
-    "balance/pack.rs",
     "carry/ease.rs",
     "carry/kept.rs",
     "carry/sleep.rs",

@@ -38,9 +38,9 @@ pub struct WouldMove {
     /// only where no other has room. A machine may say that key of
     /// itself, which every node reads alike. A node also marks the
     /// rows it answers with, and may hold no row of a machine that
-    /// another holds: a cordon, the node's own taints file and its
-    /// saying a machine it hasn't heard is out of reach are among
-    /// its marks. So it may name another machine than the rest.
+    /// another holds: the node's own taints file and its saying a
+    /// machine it hasn't heard is out of reach are among its marks.
+    /// So it may name another machine than the rest.
     /// None where there is none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to: Option<String>,

@@ -747,9 +747,9 @@ fn a_cordons_why_is_drawn_bounded_and_an_empty_one_isnt_said() {
     }
 }
 
-// Council 000119: the machine a packer cordons is the emptiest, so the
-// imbalanced sentence said new work leans to the very machine the
-// next sentence says it is kept off.
+// Council 000119: a machine being emptied is soon the least loaded,
+// so the imbalanced sentence said new work leans to the very machine
+// the next sentence says it is kept off.
 #[test]
 fn an_imbalanced_realm_whose_least_loaded_is_cordoned_says_no_lean_to_it() {
     let osprey = machine("osprey", 0.4, 13, 1.08);
