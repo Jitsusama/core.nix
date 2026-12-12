@@ -658,9 +658,12 @@ impl<Out: Write> Window<Out> {
                 }
                 self.says_its_ask();
                 // Whatever key of his he went to it by, he is in
-                // the cell and has seen what it shows; one shown
-                // where a session ended is no going of his.
-                if went {
+                // the cell and has seen what it shows. One shown
+                // where a session ended is no going of his, and one
+                // that comes once the node holds it, of work he
+                // started or a buffer he asked for, comes at no key
+                // of his, who may not be looking.
+                if went && !matches!(self.by, By::Made | By::Up) {
                     self.comes_for_its_look();
                 }
                 if matches!(self.by, By::Return | By::Made) {
