@@ -159,7 +159,8 @@ reader.
   refusal, or a document its node keeps, said and failing
 - `joined.rs`: `mycelium attach CELL`, a cell named by its address or
   by words of its title: the one session named joined on whichever
-  machine holds it, and a name that joins nothing saying why
+  machine holds it, and a name that joins nothing saying why, one
+  that two cells go by but for its case ending on who is told
 - `joined_rig/`: the stand-in node, pi host and holder that the cases
   of `joined.rs` share, and the command run against them
 - `judged.rs`: a plain run's path judged by `mycelium kept-path`, its

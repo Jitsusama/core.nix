@@ -9,6 +9,8 @@
 use std::fs;
 use std::time::Duration;
 
+use mycelium::acts::TELLS;
+
 mod joined_rig;
 
 use joined_rig::{Stand, attach, attach_by, holder, host, node, node_at, short_home};
@@ -162,6 +164,26 @@ fn a_name_that_joins_nothing_says_why() {
         ),
         "what was asked is said, and why no cell was read: {said}"
     );
+}
+
+// A cell whose address is another's but for its case is refused
+// whichever of the two is typed. No word picks one of them alone, so
+// the refusal names no call to make and ends on who is told.
+#[test]
+fn a_name_two_cells_go_by_but_for_its_case_ends_on_who_is_told() {
+    let home = short_home();
+    let (socket, _) = node(home.path());
+    for name in ["twin01", "TWIN01"] {
+        let (_, said) = attach(home.path(), &socket, name);
+        assert_eq!(
+            said,
+            format!(
+                "mycelium: {name} could be TWIN01 or twin01, and no word picks one of them \
+                 alone. It isn't the person's to mend: {TELLS}\n"
+            ),
+            "attach {name} ends on other words than who is told"
+        );
+    }
 }
 
 // Round 000016 (F1, F17, F23): a session in a pi host here is given, as
