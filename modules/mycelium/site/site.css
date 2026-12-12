@@ -90,8 +90,12 @@ kbd {
   color: var(--voice);
 }
 
+/* The sentence's measure sets its two lines at a desk to end on a clause,
+   the first after "joins two that talk," and each ink's word with its own
+   phrase: at 31 rem the first broke inside that phrase, and past 34.2
+   "gold" is left at its end. */
 .page-head > .purpose {
-  max-inline-size: 31rem;
+  max-inline-size: 34rem;
 }
 
 /* The sentence is the key to the lines: its two words are set in their inks. */
