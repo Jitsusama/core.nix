@@ -13,10 +13,12 @@
   channels in use as bars with the one losing data whole, a wide one wider, one switched off
   undrawn and one with no reading hollow, the modem's page offered at the address net read it at
   and never from what it says of itself, a source that stopped answering said once with when and
-  why, by the foot while a name is being found, the house's place saying why in the round before
-  eero has written, no figure said as now while the page isn't live, a long age said in months
-  and years, each age holding its moment and two drawings alike but for their ages' moments one
-  drawing, a find matching by name, address or maker and marking what matched where it stands,
+  why, by the foot while the outline is what a find matched and once where it draws no device,
+  the house's place saying why in the round before eero has written, that round made of the
+  house's own records alone, no figure said as now while the page isn't live or by a caller that
+  doesn't say, a long age said in months and years, each age holding its moment, whatever it is,
+  and two drawings alike but for their ages' moments one drawing, a find matching by name,
+  address or maker and marking what matched where it stands,
   an address landing on its device, waiting while no storey is told and never said back by the
   name it asked for, and every word of every record drawn as words, never markup, a quote left
   in an attribute caught

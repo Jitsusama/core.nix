@@ -101,20 +101,20 @@ it("a storey says how many devices it holds, what is worth a look, and what it c
   const { network, house } = read();
   const [upstairs, main, basement] = house.storeys;
   assert.ok(upstairs && main && basement, "the house has three storeys");
-  assert.deepEqual(storeySaid(upstairs, network, house), {
+  assert.deepEqual(storeySaid(upstairs, network, house, true), {
     says: "3 devices",
     asks: "its 2.4 GHz radio is busy",
     whole:
       "Upstairs' 2.4 GHz radio, on channel 6, is busy 55% of the time. Hall printer has a weak signal to Upstairs: \u221278 dBm, and from \u221270 down its speed falls.",
     figure: "42.7 Mb/s now",
   });
-  assert.deepEqual(storeySaid(main, network, house), {
+  assert.deepEqual(storeySaid(main, network, house, true), {
     says: "2 devices",
     asks: "",
     whole: "",
     figure: "6.70 Mb/s now",
   });
-  assert.equal(storeySaid(basement, network, house).says, "2 devices \u00b7 the router");
+  assert.equal(storeySaid(basement, network, house, true).says, "2 devices \u00b7 the router");
 });
 
 /** The house with every speed eero counted told as nothing moving either way. */
@@ -128,11 +128,14 @@ function still(): readonly Told[] {
 
 it("a storey whose devices carry nothing is idle, and one eero counts none of says no figure", () => {
   const quiet = read(still());
-  assert.equal(storeySaid(first(quiet.house.storeys), quiet.network, quiet.house).figure, "idle");
+  assert.equal(
+    storeySaid(first(quiet.house.storeys), quiet.network, quiet.house, true).figure,
+    "idle",
+  );
   // On most reads eero gives neither way, and net tells each speed with both null.
   const none = read(uncounted());
   assert.equal(
-    storeySaid(first(none.house.storeys), none.network, none.house).figure,
+    storeySaid(first(none.house.storeys), none.network, none.house, true).figure,
     "",
     "a storey eero counted nothing on said a figure",
   );
@@ -145,19 +148,19 @@ it("a storey whose devices carry nothing is idle, and one eero counts none of sa
 
 it("on a read where eero counted no speed, the line in alone says so, once", () => {
   const none = read(uncounted());
-  assert.equal(lineSaid(none.network, none.house).figure, "not counted");
+  assert.equal(lineSaid(none.network, none.house, true).figure, "not counted");
   // A house no speed is told of at all, as one of Wi-Fi points alone, says nothing.
   const untold = read(records.map((record) => ({ ...record, speed: undefined })));
-  assert.equal(lineSaid(untold.network, untold.house).figure, "");
+  assert.equal(lineSaid(untold.network, untold.house, true).figure, "");
 });
 
 it("what eero last counted isn't said as now once eero has stopped answering", () => {
   const stale = read(silent("eero", "eero's record stopped being written at its last read"));
   assert.equal(
-    storeySaid(first(stale.house.storeys), stale.network, stale.house).figure,
+    storeySaid(first(stale.house.storeys), stale.network, stale.house, true).figure,
     "42.7 Mb/s",
   );
-  assert.equal(lineSaid(stale.network, stale.house).figure, "50.2 Mb/s");
+  assert.equal(lineSaid(stale.network, stale.house, true).figure, "50.2 Mb/s");
 });
 
 it("what was counted before net's feed stopped isn't said as now either", () => {
@@ -168,18 +171,27 @@ it("what was counted before net's feed stopped isn't said as now either", () => 
   assert.equal(storeySaid(first(house.storeys), network, house, true).figure, "42.7 Mb/s now");
 });
 
+it("a caller that doesn't say whether the page is live says no figure as now", () => {
+  // Each caller must say, which the page's own are held to as they are typechecked. These
+  // cases aren't, so this holds what one that left it out would draw: the weaker claim.
+  const { network, house } = read();
+  const unsaid = [network, house] as unknown as [typeof network, typeof house, boolean];
+  assert.equal(storeySaid(first(house.storeys), ...unsaid).figure, "42.7 Mb/s");
+  assert.equal(lineSaid(...unsaid).figure, "50.2 Mb/s");
+});
+
 it("while the modem's pages don't answer, the line in says so after its provider", () => {
   // net tells no modem then, only that its source isn't answering.
   const unanswered = silent("modem", "its system page didn't answer").filter(
     (record) => record.key !== "device:modem" && !record.key.startsWith("concern:lost"),
   );
   const { network, house } = read(unanswered);
-  const said = lineSaid(network, house);
+  const said = lineSaid(network, house, true);
   assert.deepEqual(
     [said.says, said.aside, said.asks],
     ["Example ISP", "the modem isn't answering", ""],
   );
-  assert.equal(lineSaid(read().network, read().house).aside, "");
+  assert.equal(lineSaid(read().network, read().house, true).aside, "");
 });
 
 it("a Wi-Fi point that is down says so in its row's words: no way out known", () => {
@@ -187,7 +199,7 @@ it("a Wi-Fi point that is down says so in its row's words: no way out known", ()
     changed(`device:${IDS.upstairs}`, (record) => ({ ...record, path: undefined })),
   );
   assert.equal(
-    storeySaid(first(down.house.storeys), down.network, down.house).says,
+    storeySaid(first(down.house.storeys), down.network, down.house, true).says,
     "3 devices \u00b7 no way out known",
   );
 });
@@ -212,7 +224,7 @@ it("a device says its band, what is asked of it, and the one figure of what it c
 
 it("the line in says its provider, what is worth a look on it, and what the house carries", () => {
   const { network, house } = read();
-  assert.deepEqual(lineSaid(network, house), {
+  assert.deepEqual(lineSaid(network, house, true), {
     says: "Example ISP",
     aside: "",
     asks: "one channel is losing data",
@@ -221,7 +233,7 @@ it("the line in says its provider, what is worth a look on it, and what the hous
     figure: "50.2 Mb/s now",
   });
   const unnamed = read(records.filter((record) => record.kind !== "internet"));
-  assert.equal(lineSaid(unnamed.network, unnamed.house).says, "the modem");
+  assert.equal(lineSaid(unnamed.network, unnamed.house, true).says, "the modem");
 });
 
 it("a window is lit for a device heard, whole where it is busy, hollow where it is faint", () => {
