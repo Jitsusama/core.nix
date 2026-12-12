@@ -94,7 +94,7 @@
 //! its own reading of the store, so one follows each change the node
 //! itself saw. A presence is read from a file of at most 8 MiB
 //! (`store::folder`), parsed once each time it changes, and gathering
-//! walks its `wanting` list whole but reads only the first 32 wants of
+//! walks its `wanting` list whole but reads only the first 128 wants of
 //! the kind (`sense::asked`), so what one cell can cost a gathering is
 //! bounded by that file, and what it can hold by the grammar.
 
@@ -129,13 +129,13 @@ pub(super) const KIND: &str = sense::WANTED;
 const GATHERED_EVERY: Duration = Duration::from_secs(1);
 
 /// The most lines one cell's senses may add to the node's log in any
-/// [`SAID_WITHIN`]: all a cell may say, taken and lowered, three times
-/// over.
-const MOST_SAID: usize = 96;
+/// [`SAID_WITHIN`]: all a cell may newly say in one gathering, taken and
+/// refused, and half that again.
+const MOST_SAID: usize = 192;
 
 /// The most lines all cells' senses together may add to the node's log
-/// in any [`SAID_WITHIN`]: ten cells' worth, whatever number of cells
-/// say them.
+/// in any [`SAID_WITHIN`]: five cells' worth, whatever number of cells
+/// say them, so a cell may hold more senses without the log taking more.
 const MOST_SAID_ALL: usize = 960;
 
 /// How long the lines senses say are counted over, in milliseconds.
