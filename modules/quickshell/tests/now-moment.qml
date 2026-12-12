@@ -4895,6 +4895,7 @@ ShellRoot {
         Sessions.shownBeyondReach = awayRoom;
         const pressedLook = wantsRead()[0] ?? null;
         const answeredPressed = agents.answered.length;
+        theLauncher.say([], false);
         if (pressedLook !== null)
             now.answerLook(pressedLook, { value: "yes", label: "Yes" });
         expect("a choice other than seen pressed on one out of reach is neither kept nor sent",
@@ -4903,6 +4904,13 @@ ShellRoot {
                 && !(pressedLook?.id in now.lookAnswers),
             JSON.stringify([wantsRead().length, now.looksSeenAway,
                 sentFrom(answeredPressed), now.lookAnswers]));
+        // No press goes unanswered: the foot says its session isn't reached, and to try again.
+        const unreachedSaid = JSON.stringify([theLauncher.said, theLauncher.saidLoose]);
+        expect("and the foot says its session isn't reached just now",
+            unreachedSaid === JSON.stringify([[[`${awayRoom[0].title ?? awayRoom[0].address}`
+                + " isn't reached just now \u00b7 try again in a moment", ""]], true]),
+            unreachedSaid);
+        theLauncher.say([], false);
         if (pressedLook !== null)
             now.answerLook(pressedLook, { value: "seen", label: "Just See" });
         const pressedLeft = [wantsRead().length, agents.answered.length - answeredPressed,
@@ -5183,6 +5191,44 @@ ShellRoot {
         expect("asking again, it offers no Talk once more",
             !actsOf(askedAgain).includes("verb:agent:talk"), JSON.stringify(actsOf(askedAgain)));
         Sessions.wentTo = null;
+        // Its machine's link being made again, its row stays under its own key and says for
+        // how long, with nothing to step into: a Return says why on the foot and reaches for
+        // nothing, d still puts it off, and the row with its acts is back once its machine is.
+        const steersBefore = Sessions.steered.length;
+        Sessions.unreached = { WANTB: 20 };
+        const riding = forYou().find(row => row.key === "on:waiting:want:WANTB");
+        riding?.run();
+        const ridingSaid = JSON.stringify([riding?.note, riding?.gone, riding?.verbs,
+            riding?.operands().map(act => act.key.replace(/:on:waiting:want:.*$/u, "")),
+            theLauncher.said, theLauncher.saidLoose, Sessions.wentTo,
+            Sessions.steered.length - steersBefore]);
+        expect("a session whose machine isn't reached keeps its row, saying so and acting on none",
+            ridingSaid === JSON.stringify(["not reached 20 s", false, null,
+                ["verb:on:waiting:notNow"],
+                [["Session B isn't reached just now \u00b7 try again in a moment", ""]], true,
+                null, 0]) && riding !== askedAgain, ridingSaid);
+        // The list is said anew as the count turns ten, the sessions the same in every word
+        // For You reads, so what's made from the list is made again; said anew with the
+        // count the same, as a session's every move says it, it is the list kept.
+        Sessions.wanting = [movedB];
+        const heardAt20 = now.wantingHeard;
+        Sessions.wanting = [movedB];
+        const keptAt20 = now.wantingHeard === heardAt20;
+        Sessions.unreached = { WANTB: 30 };
+        Sessions.wanting = [movedB];
+        expect("the sessions wanting him are heard anew as a count turns ten, and at no other move",
+            keptAt20 && now.wantingHeard !== heardAt20,
+            JSON.stringify([keptAt20, now.wantingHeard === heardAt20]));
+        const ridingOn = forYou().find(row => row.key === "on:waiting:want:WANTB");
+        expect("ten seconds on, its row says the longer count",
+            ridingOn?.note === "not reached 30 s" && ridingOn !== riding, ridingOn?.note);
+        Sessions.unreached = {};
+        theLauncher.say([], false);
+        const reachedAgain = forYou().find(row => row.key === "on:waiting:want:WANTB");
+        expect("its machine reached again, its row offers its acts once more",
+            JSON.stringify(actsOf(reachedAgain).slice(0, 2))
+                === JSON.stringify(["verb:on:waiting:deal", "verb:on:waiting:go"])
+                && reachedAgain !== ridingOn, JSON.stringify(actsOf(reachedAgain)));
         // Joel's own report: a plain ask's Put It Off names the ask the
         // row shows, and one asked anew makes the row again with it.
         Sessions.knowns = { WANTB: "WANTB question@1" };

@@ -243,6 +243,32 @@ ShellRoot {
             JSON.stringify(Sessions.wanting.map(session => session.address)));
         expect("each want left off is named for the journal",
             Sessions.unreached === "OUTRCH OUTSHW", Sessions.unreached);
+        // Its machine was marked out of reach long before the clock read as the records came, so
+        // it rode nothing above. Weighed 59 s after its mark, as a link being made again is, it
+        // keeps its place in what waits on him and is named as left off no longer, though it
+        // rings nothing; weighed 61 s after, it has left as before. The clock is given.
+        const markedAt = find("OUTRCH").presence.unreachableSince;
+        // The instant they're weighed at was read as their marks were first heard.
+        expect("the marks heard are kept, and the clock read as they came",
+            Sessions.redialNow > 0 && Sessions.redialMarks
+                === `r-out@${markedAt} r-shw@${markedAt}`,
+            JSON.stringify([Sessions.redialNow, Sessions.redialMarks]));
+        // One whose want only shows him something rides nothing: it is listed out of reach.
+        const listed = () => [Sessions.notReached(find("OUTRCH")),
+            Sessions.wanting.some(session => session.address === "OUTRCH"),
+            Sessions.stopped.some(session => session.address === "OUTRCH"),
+            Sessions.unreached, Sessions.riding, Sessions.notReached(find("OUTSHW")),
+            find("OUTRCH").attach, find("OUTRCH").beyond, find("OUTSHW").beyond];
+        Sessions.redialNow = markedAt + 59000;
+        const rode = listed();
+        Sessions.redialNow = markedAt + 61000;
+        const left = listed();
+        expect("a want rides out a minute of its machine's redial in what waits on him, no longer",
+            JSON.stringify([rode, left]) === JSON.stringify([[60, true, false, "OUTSHW", true, 0,
+                null, "mycelium attach r-out", "mycelium attach r-shw"],
+            [0, false, false, "OUTRCH OUTSHW", false, 0,
+                null, "mycelium attach r-out", "mycelium attach r-shw"]]),
+            JSON.stringify([rode, left]));
         // One of them only shows him something: his to read still, so For You is given it
         // to list as out of reach, and not the one that asks, which he couldn't answer.
         expect("a want out of reach that only shows Joel something is still his to read",
@@ -4754,13 +4780,17 @@ ShellRoot {
             // named for it.
             far("r-far", "FARAWY", "busy", now, "mycelium attach r-far", "running",
                 { orchestratedBy: "FARLED" }),
-            // Out of reach, so with no words to join it, asking Joel for a yes.
-            far("r-out", "OUTRCH", "unreachable", now, null, "running",
-                { wants: { kind: "approval", said: "Push it?", since: now } }),
-            // Out of reach too and at rest, its want only showing Joel something to read.
-            far("r-shw", "OUTSHW", "unreachable", now, null, "running",
+            // Out of reach, so with no words to join it but those its node still says, asking
+            // Joel for a yes; marked so long ago that it rides no redial as the clock reads.
+            far("r-out", "OUTRCH", "unreachable", now, "mycelium attach r-out", "running",
+                { wants: { kind: "approval", said: "Push it?", since: now },
+                    unreachableSince: 1796000000000 }),
+            // Out of reach too and at rest, its want only showing Joel something to read,
+            // marked at the same instant.
+            far("r-shw", "OUTSHW", "unreachable", now, "mycelium attach r-shw", "running",
                 { busy: false, wants: { kind: "approval", said: "Look: Read It", since: now,
-                    ask: { choices: [{ value: "seen", label: "Just See" }] } } }),
+                    ask: { choices: [{ value: "seen", label: "Just See" }] } },
+                    unreachableSince: 1796000000000 }),
             // Last heard of before this boot, so the node says nothing of
             // how it stands.
             far("r-old", "OLDONE", "busy", "2000-01-01T00:00:00Z", "mycelium attach r-old")

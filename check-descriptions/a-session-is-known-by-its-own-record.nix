@@ -62,5 +62,7 @@
   file still says none, a file that says something and isn't believed said by its own name
   once for each kind of reason until it is read believed or empty, eight lines a file at
   most and the eighth saying so, a program's name said plainly less its line end, and one
-  asked with no cell read reading it itself
+  asked with no cell read reading it itself; and a want whose machine's link is being made
+  again keeps its place in what waits on him for a minute from the node's mark, ringing
+  nothing, and is named as left off only once that minute is over
 ''

@@ -1989,6 +1989,12 @@ Provider {
         const heardNow = LookWants.heardAs(wantLooksHeard, one);
         if (one.want !== undefined && heardNow.unreached === true) {
             if (heardNow.shows !== true || !LookWants.saysSeen(choice)) {
+                // Said on the foot too, so no press goes unanswered: its row stays while
+                // its machine's link is made again (Sessions.notReached), his to press.
+                const from = wantingHeard.concat(beyondHeard)
+                    .find(session => session.address === one.want.address);
+                provider.launcher?.say([[filledIn((Words.of("on:waiting").said ?? {})
+                    .notReachedYet ?? "", { name: from?.title ?? one.want.address }), ""]], true);
                 console.info(`Now: look ${Presented.quoted(one.id)} wasn't answered: its `
                     + "session's machine is out of reach, and only that he saw it is kept");
                 return;
@@ -3036,12 +3042,15 @@ Provider {
     // stepping, its want the same, weighs, bands and counts nothing again:
     // each move made For You's own row and every one of what's on's again,
     // and the node says one every few seconds (2026-11-10). What a row
-    // does goes to the session as it is then (wantingNow).
+    // does goes to the session as it is then (wantingNow). One riding a
+    // redial says for how long beside what For You reads, so its row is
+    // made again as it begins, at each ten seconds and as it ends.
     readonly property var wantingKept: ({ said: null, held: [] })
     readonly property var wantingHeard: toldAlike(wantingKept, Sessions.wanting)
     // `sessions`, or the list `kept` holds while each says what that one's said.
     function toldAlike(kept, sessions) {
-        const said = sessions.map(session => ForYou.toldOf(session)).join("\n");
+        const said = sessions.map(session => `${ForYou.toldOf(session)} `
+            + `${Sessions.notReached(session)}`).join("\n");
         if (said !== kept.said) {
             kept.said = said;
             kept.held = sessions;
@@ -3318,7 +3327,8 @@ Provider {
         wantsNow[session.address] = session;
         return keptAlike(wantsKept, session.address,
             [made, asked, resting, session.title, JSON.stringify(answers),
-                Sessions.wantKnown(session.address), session.presence?.wants?.kind],
+                Sessions.wantKnown(session.address), session.presence?.wants?.kind,
+                Sessions.notReached(session)],
             () => madeWantRow(made, session, asked, resting, answers));
     }
     readonly property var wantsKept: keeper()
@@ -3329,6 +3339,9 @@ Provider {
     readonly property var wantsNow: ({})
 
     function madeWantRow(made, madeFrom, asked, resting, answers) {
+        const seconds = Sessions.notReached(madeFrom);
+        if (seconds > 0)
+            return notReachedRow(made, madeFrom, seconds);
         if (answers !== null)
             return answerRow(made, madeFrom, asked, resting, answers);
         const key = `on:waiting:want:${madeFrom.address}`;
@@ -3378,6 +3391,36 @@ Provider {
             run: () => provider.launcher?.enter(row)
         }));
         return row;
+    }
+
+    // What a session asks Joel while its machine's link is being made again
+    // (Sessions.notReached): its row under its own key, so it keeps its
+    // place and the cursor on it, saying for how long it hasn't been
+    // reached. Nothing he pressed would reach it, so it has no acts but Put
+    // It Off, which is kept here, and its Return says so in the foot and
+    // answers nothing; the row with its answers is made again the moment
+    // its machine is back (wantRow).
+    function notReachedRow(made, madeFrom, seconds) {
+        const key = `on:waiting:want:${madeFrom.address}`;
+        const address = madeFrom.address;
+        const known = Sessions.wantKnown(address);
+        const said = Words.of("on:waiting").said ?? {};
+        return member(Object.assign({}, made, SessionRow.unwaited(made), {
+            key: key,
+            forYou: { kind: "agent", source: "sessions" },
+            note: filledIn(said.notReached ?? "", { seconds }),
+            operands: () => [putOffWant(address, key, known)],
+            // Not gone, whatever Agents' row says of one out of reach: a
+            // gone row's Return does nothing and says nothing.
+            gone: false,
+            returns: null,
+            verb: "",
+            verbs: null,
+            targets: null,
+            stays: true,
+            run: () => provider.launcher?.say([[filledIn(said.notReachedYet ?? "",
+                { name: madeFrom.title ?? address }), ""]], true)
+        }));
     }
 
     // What d and y take on a session's ask (Launcher.qml's actionsOf): what

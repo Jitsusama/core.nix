@@ -440,6 +440,8 @@
         "answerUnheard": "nothing has come of your answer to it yet, so nothing more was sent",
         "asksYou": "asks you",
         "outOfReach": "out of reach",
+        "notReached": "not reached {seconds} s",
+        "notReachedYet": "{name} isn't reached just now \u00b7 try again in a moment",
         "followsUnsaid": "it doesn't say what follows",
         "heldBack": "{count} worded as the launcher's own acts, so not offered",
         "heldUnvouched": "{count} with a character the launcher can't vouch for, so not offered",

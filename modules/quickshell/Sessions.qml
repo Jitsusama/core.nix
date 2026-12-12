@@ -126,6 +126,7 @@ Singleton {
             machine: record.machine ?? machine,
             here: record.here ?? true,
             attach: record.attach ?? null,
+            beyond: record.beyond ?? null,
             reachable: record.reachable ?? true,
             changed: record.changed ?? 0
         };
@@ -150,11 +151,40 @@ Singleton {
     // session asks something else (putOffWant). One he can't
     // act on from here (reachable) waits on nobody here: For You, the
     // tray and the margin's pi read this list, and the bell (`stopped`)
-    // asks the same.
+    // asks the same. One whose machine's link is being made again keeps
+    // its place here for a minute (notReached), though it rings nothing.
     readonly property var wanting: running.concat(parked)
-        .filter(session => asks(session) && reachable(session)
+        .filter(session => asks(session) && (reachable(session) || notReached(session) > 0)
             && !putOff[String(session.address).toUpperCase()])
         .sort(Waiting.askedBefore)
+    // For how many seconds, in tens, the machine of a session that asks him has been out of
+    // reach while its want keeps its place (Waiting.js's ridesOut), or 0: a redial marks
+    // every session on its machine out of reach for some seconds, in which TCX6YP's row left
+    // For You and came back (K205V7, 2026-12-12 00:45:59Z). One whose want only shows him
+    // something rides nothing, being listed out of reach however long (shownBeyondReach).
+    function notReached(session) {
+        if (session?.reachable !== false || Shows.only(session.presence?.wants))
+            return 0;
+        return Waiting.ridesOut(session,
+            wants[String(session.address ?? "").toUpperCase()]?.answers ?? null, redialNow);
+    }
+    // The instant those riding a redial are weighed at: read as the records come with a
+    // mark laid or lifted, before the lists are made from them (relive), so no list is made
+    // at a stale instant and then again; and every ten seconds while one rides, so the list
+    // lets one go when its minute is over though nothing else of it moved. Only one out of
+    // reach reads it, so a session's every move makes nothing again by it. None until a
+    // mark is first heard, at which nothing rides.
+    property real redialNow: 0
+    // Each record marked out of reach with its mark, as last heard (relive).
+    property string redialMarks: ""
+    readonly property bool riding: running.concat(parked)
+        .some(session => asks(session) && notReached(session) > 0)
+    Timer {
+        interval: 10000
+        repeat: true
+        running: root.riding
+        onTriggered: root.redialNow = Date.now()
+    }
     // Those of them that need him: all but one whose want only shows him
     // something (launcher/Shows.js), a look to read, which For You
     // lists among his looks from `wanting`. The margin's pi and the marks
@@ -6506,7 +6536,7 @@ Singleton {
     // which wants were left off what waits on him and the bell: without it a far want gone
     // from For You reads the same as one never asked.
     readonly property string unreached: running.concat(parked)
-        .filter(session => asks(session) && !reachable(session))
+        .filter(session => asks(session) && !reachable(session) && notReached(session) === 0)
         .map(session => String(session.address)).sort().join(" ")
     // Said as each is left off and as each is no longer, back in reach or no longer asking, by
     // address, so a machine that flaps says only what moved rather than the whole list again.
@@ -6885,6 +6915,12 @@ Singleton {
         const lives = first || !Pi.alike(live, next);
         Hearing.read(() => "sessions' reliving after", from);
         const telling = Hearing.reading();
+        const marks = next.concat(sleeping).filter(record => record.reachable === false)
+            .map(record => `${record.file}@${record.presence?.unreachableSince ?? ""}`).join(" ");
+        if (marks !== redialMarks) {
+            redialMarks = marks;
+            redialNow = Date.now();
+        }
         if (rests)
             resting = sleeping;
         if (ends)

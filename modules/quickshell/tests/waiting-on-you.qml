@@ -540,6 +540,33 @@ QtObject {
             Waiting.reachable({ here: false, reachable: false, attach: "mycelium attach r",
                 window: { id: 4 }, kitty: { window: "3" } }, { offers: [{ label: "Yes" }] }),
             false);
+        // A want rides out its machine's redial: for a minute from the mark it keeps its place,
+        // the count said in tens, where he could act on it but for the mark; 59 s on it rides
+        // still and 61 s on it rides no longer, the clock given, never read.
+        const marked = 1796000000000;
+        const lost = more => Object.assign({ here: false, reachable: false, attach: null,
+            beyond: "mycelium attach r", presence: { unreachableSince: marked } }, more);
+        expect("a want rides out a minute of its machine out of reach, said in tens",
+            [0, 10000, 14999, 15000, 54999, 59000, 59999]
+                .map(on => Waiting.ridesOut(lost({}), null, marked + on)),
+            [10, 10, 10, 20, 50, 60, 60]);
+        expect("at the minute and past it, it rides no longer",
+            [60000, 61000, 3600000].map(on => Waiting.ridesOut(lost({}), null, marked + on)),
+            [0, 0, 0]);
+        expect("a mark a little ahead of the clock rides, one a minute ahead or more doesn't",
+            [-5000, -59000, -60000, -86400000]
+                .map(on => Waiting.ridesOut(lost({}), null, marked + on)),
+            [10, 10, 0, 0]);
+        expect("one in reach, one marked at no instant, and one with no way in rides nothing",
+            [Waiting.ridesOut({ here: false, attach: "mycelium attach r" }, null, marked),
+                Waiting.ridesOut(lost({ presence: {} }), null, marked + 1000),
+                Waiting.ridesOut(lost({ beyond: null }), null, marked + 1000)],
+            [0, 0, 0]);
+        expect("answers the daemon serves, or a window here, are a way in to one riding",
+            [Waiting.ridesOut(lost({ beyond: null }), { offers: [{ label: "Yes" }] },
+                marked + 1000),
+                Waiting.ridesOut(lost({ beyond: null, window: { id: 4 } }), null, marked + 1000)],
+            [10, 10]);
         expect("the journal names only who was newly left off and who no longer is",
             [Waiting.moved("", "FAR"), Waiting.moved("FAR", "FAR SKIFF"),
                 Waiting.moved("FAR SKIFF", "SKIFF"), Waiting.moved("SKIFF", ""),

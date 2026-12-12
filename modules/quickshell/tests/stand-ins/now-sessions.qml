@@ -26,6 +26,12 @@ Singleton {
     property var wanting: []
     // Those whose want only shows him something on a machine out of reach.
     property var shownBeyondReach: []
+    // For how many seconds each session's machine has gone unreached while its want
+    // keeps its place, by address, as Sessions.qml's notReached says it; the case sets it.
+    property var unreached: ({})
+    function notReached(session) {
+        return Number(unreached[String(session?.address ?? "")] ?? 0);
+    }
     property var toReopen: []
     property var lastBoot: []
     property var apart: []
