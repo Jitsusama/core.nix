@@ -540,7 +540,7 @@ fn the_jobs_slices_own_ask_is_sized_by_its_own_count_whatever_its_floors() {
             format!(
                 "jobs.slice doesn't say how often a floor in it is taken from (its \
                  memory.events can't be read: {gone}), so none of its idle cache is asked \
-                 for while that is so."
+                 for while that is so, which is said once."
             )
             .as_str(),
             NONE,
@@ -626,7 +626,8 @@ fn a_group_that_cannot_be_asked_after_giving_is_told_apart_in_the_give_ups_endin
         reviver.said[1..],
         [
             "The idle cache agents.slice holds above its floors can't be read (its \
-             memory.stat names no file_dirty), so none of it is asked for while that is so.",
+             memory.stat names no file_dirty), so none of it is asked for while that is so, \
+             which is said once.",
             NONE,
             "kswapd gave up reclaiming and stayed so 1 s after agents.slice was asked for \
              400 MiB and the jobs slice for 170 MiB, so the jobs slice gave back 300 MiB of \

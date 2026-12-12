@@ -214,7 +214,9 @@
 //! the group is asked again at the next. One whose
 //! files can't be read, or that doesn't count its floors taken from,
 //! is asked for none while that is so. Each of these but the group
-//! gone is said once, in a line of its own. What is asked the plain
+//! gone is said once, in a line of its own, however often it clears
+//! and comes back while the sorter runs: the line of one that may
+//! says it is said once. What is asked the plain
 //! way is asked of the jobs slice and of no other group, so no ask
 //! of this takes a page of a program outside the jobs slice.
 //!

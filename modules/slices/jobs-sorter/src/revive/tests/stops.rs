@@ -495,7 +495,8 @@ fn a_count_of_floors_taken_from_that_cannot_be_read_after_an_ask_counts_as_risen
         said,
         [
             "agents.slice doesn't say how often a floor in it is taken from (its memory.events \
-             counts no low), so none of its idle cache is asked for while that is so.",
+             counts no low), so none of its idle cache is asked for while that is so, which \
+             is said once.",
             "kswapd gave up reclaiming, 285 MiB short of its high marks, and whether a floor \
              in agents.slice was taken from as it gave can't be read, which leaves its idle \
              cache alone for 60 s, so agents.slice gave back 300 MiB and background.slice \
@@ -818,9 +819,10 @@ fn a_group_whose_files_cannot_be_read_is_said_once_and_asked_for_none() {
         [
             "The idle cache agents.slice holds above its floors can't be read (inner.scope \
              inside it: its memory.low says \"soft\", no count of bytes), so none of it is \
-             asked for while that is so.",
+             asked for while that is so, which is said once.",
             "extra.slice doesn't say how often a floor in it is taken from (its memory.events \
-             counts no low), so none of its idle cache is asked for while that is so.",
+             counts no low), so none of its idle cache is asked for while that is so, which \
+             is said once.",
         ],
         "each group is named in a line of its own, with why"
     );
@@ -884,7 +886,8 @@ fn floors_over_the_groups_that_cannot_be_read_hold_the_group_asks_to_nothing_sai
             [
                 format!(
                     "What {whose} holds above its own floors can't be read ({why}), so no \
-                     group under it is asked for idle cache while that is so."
+                     group under it is asked for idle cache while that is so, which is \
+                     said once."
                 ),
                 format!(
                     "kswapd gave up reclaiming, 90 MiB short of its high marks, and what \

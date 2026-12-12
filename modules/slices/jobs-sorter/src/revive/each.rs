@@ -215,7 +215,9 @@ impl Groups {
     }
 
     /// Adds `line` to `said` unless a line of this `kind` was said of
-    /// `name` before, while this sorter ran.
+    /// `name` before, while this sorter ran. A line of what may
+    /// clear and come back says it is said once: the journal gets no
+    /// second line when it does, and none when it ends.
     fn once(&mut self, kind: &str, name: &str, line: String, said: &mut Vec<String>) {
         if self.told.insert(format!("{kind} {name}")) {
             said.push(line);
@@ -296,7 +298,7 @@ impl Groups {
                 &key,
                 format!(
                     "What {} holds above its own floors can't be read ({why}), so no group \
-                     under it is asked for idle cache while that is so.",
+                     under it is asked for idle cache while that is so, which is said once.",
                     whose(name)
                 ),
                 said,
@@ -395,7 +397,7 @@ impl Groups {
             name,
             format!(
                 "The idle cache {name} holds above its floors can't be read ({why}), so none \
-                 of it is asked for while that is so."
+                 of it is asked for while that is so, which is said once."
             ),
             said,
         );
@@ -409,7 +411,7 @@ impl Groups {
             name,
             format!(
                 "{name} doesn't say how often a floor in it is taken from ({why}), so none of \
-                 its idle cache is asked for while that is so."
+                 its idle cache is asked for while that is so, which is said once."
             ),
             said,
         );
