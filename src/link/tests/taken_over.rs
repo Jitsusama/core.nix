@@ -13,7 +13,8 @@
 //! none, at either machine, and hold the marks to being laid all the
 //! same where they are owed: by a newer link that ends before it
 //! stands, and by an older one whose newer link asked too long ago
-//! to be waiting yet.
+//! to be waiting yet, or asked and is gone. And they hold a takeover
+//! to dropping what the machine's node alone said, as a drop does.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -208,6 +209,52 @@ async fn a_newer_link_that_ends_before_it_stands_lays_the_marks_the_older_left_i
     marked_once(
         &skiff,
         "no link carries kestrel, so its link's drop is counted, and once",
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_link_asked_for_by_a_link_since_gone_marks_its_own_drop() {
+    let (skiff, _kestrel, (first, _first_far)) = standing().await;
+    // An ask as a newer link writes it, with no link behind it: one
+    // that asked and ended inside the older link's look, as where
+    // the path under its dial went as it was made.
+    skiff.ask_at("kestrel", jiff::Timestamp::now().as_millisecond());
+    taken_over(first, "kestrel").await;
+
+    marked_once(
+        &skiff,
+        "no link took kestrel's claim up, so the older link's drop is counted, and once",
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_takeover_drops_what_the_machines_node_alone_said() {
+    let (skiff, _kestrel, (first, _first_far)) = standing().await;
+    let mut told = facts::measure("kestrel", &facts::Sources::nowhere());
+    told.attended = facts::Attended::ByAPerson;
+    told.arrival_fence = facts::ArrivalFence::AsDeclared;
+    skiff
+        .put_machine(&told)
+        .expect("a record of what kestrel's node said");
+    // The newer link's far end never says its machine, as a node
+    // started again that measures nothing: what stood in the record
+    // may be the word of the run before.
+    let (_second, mut far_lines, _far_writing) = newer(&skiff, None).await;
+    taken_over(first, "kestrel").await;
+    // What opens the newer link is written once its end is made.
+    let opened = tokio::time::timeout(PATIENCE, far_lines.next_line()).await;
+    assert!(
+        matches!(opened, Ok(Ok(Some(_)))),
+        "skiff's newer end opens its link: {opened:?}"
+    );
+
+    let words = (skiff.machines().into_iter())
+        .find(|one| one.name == "kestrel")
+        .map(|one| (one.attended, one.arrival_fence));
+    assert_eq!(
+        words,
+        Some((facts::Attended::Untold, facts::ArrivalFence::Strict)),
+        "kestrel's record kept what its node said before the newer link took over"
     );
 }
 
