@@ -656,4 +656,79 @@ mod tests {
             );
         }
     }
+
+    // A record's mission is read by whoever holds a record as its node
+    // judged its presence's, so a reader is given the one shape or
+    // none, whichever build wrote the record.
+    #[test]
+    fn a_records_mission_reads_from_its_text_whole_in_its_shape_and_any_other_as_none() {
+        let record = |mission: &str| {
+            format!(
+                r#"{{"id":"019a0000-0000-7000-8000-000000000000","address":"REEF01",
+                    "machine":"kestrel","groups":[],"state":"busy",{mission}
+                    "at":"2026-12-12T15:58:00Z"}}"#
+            )
+        };
+        let said = |mission: &str| {
+            let read: Session = serde_json::from_str(&record(&format!(r#""mission":{mission},"#)))
+                .unwrap_or_else(|why| panic!("a record saying {mission} reads: {why}"));
+            let said = serde_json::to_value(&read).expect("a record is said");
+            (said.get("mission").cloned(), said["address"].clone())
+        };
+        let whole = |end: &str| {
+            format!(
+                r#"{{"purpose":"Carry the oars to the harbour","end":{end},"by":"cell",
+                    "at":"2026-12-12T15:56:00.000Z","changes":3}}"#
+            )
+        };
+        for end in [
+            r#"{"when":"the oars are stowed"}"#,
+            r#"{"standing":"keeper"}"#,
+            r#"{"standing":"owner"}"#,
+            r#"{"standing":"lead"}"#,
+        ] {
+            let end_said: serde_json::Value = serde_json::from_str(end).expect("an end");
+            assert_eq!(
+                said(&whole(end)),
+                (
+                    Some(json!({
+                        "purpose": "Carry the oars to the harbour",
+                        "end": end_said,
+                        "by": "cell",
+                        "at": "2026-12-12T15:56:00.000Z",
+                        "changes": 3,
+                    })),
+                    json!("REEF01")
+                ),
+                "a mission ending {end} is read whole and said again as it was"
+            );
+        }
+        let sixth = whole(r#"{"standing":"lead"}"#).replacen('{', r#"{"owner":"REEF01","#, 1);
+        for unreadable in [
+            whole(r#"{"standing":"steward"}"#),
+            whole(r#"{"when":"dusk","standing":"lead"}"#),
+            whole(r#"{"when":""}"#),
+            whole(r#"{"standing":"lead"}"#).replace("15:56:00.000Z", "15:56:00Z"),
+            whole(r#"{"standing":"lead"}"#).replace(r#""changes":3"#, r#""changes":3.0"#),
+            whole(r#"{"standing":"lead"}"#).replace(r#""by":"cell","#, ""),
+            sixth,
+            r#""Carry the oars to the harbour""#.to_owned(),
+            "7".to_owned(),
+            "null".to_owned(),
+        ] {
+            assert_eq!(
+                said(&unreadable),
+                (None, json!("REEF01")),
+                "{unreadable} costs a reader the word and not the record"
+            );
+        }
+        // Said twice, it is no record, as any word a record knows is
+        // that is said twice.
+        let once = format!(r#""mission":{},"#, whole(r#"{"standing":"lead"}"#));
+        let twice = record(&format!("{once}{once}"));
+        assert!(
+            serde_json::from_str::<Session>(&twice).is_err(),
+            "a record saying it twice doesn't read"
+        );
+    }
 }

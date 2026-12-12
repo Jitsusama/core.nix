@@ -869,6 +869,8 @@ mod tests {
     use super::*;
     use crate::record::EventKind;
 
+    mod mission;
+
     #[test]
     fn a_message_of_a_shape_the_mesh_doesnt_know_steers() {
         let nothing = |_: &str| None;
