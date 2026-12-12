@@ -11,6 +11,7 @@
 #
 #   merge-train.sh make SHA...
 #   merge-train.sh land TIP
+#   merge-train.sh stop TIP
 #
 # Each SHA is a head's full commit id, never a branch, so what rides is
 # the commit its writer named even if its branch moves on. Since 7
@@ -162,7 +163,9 @@
 # about to be pushed, is laid once more with none carried, as every
 # tip of that landing is from then on. A landing stopped by INT or
 # TERM takes its word down; one killed outright leaves it, and its
-# writer takes it down: git push origin --delete landing/TIP. Of
+# writer takes it down: merge-train.sh stop TIP, which stops one
+# still running too, since a landing reads its own word just before
+# its push and pushes nothing where it is gone or unread. Of
 # the mains one landing lays, only the tip it pushed has a check
 # built at it, so only that one is named for a machine.
 # A landing whose heads another carried finds main holding them and
@@ -264,7 +267,7 @@
 #       bash -s -- make SHA...
 set -euo pipefail
 
-usage="merge-train.sh make SHA... | merge-train.sh land TIP"
+usage="merge-train.sh make SHA... | merge-train.sh land TIP | merge-train.sh stop TIP"
 # Main as the remote has it, by its branch's whole name: a tag named
 # origin/main outranks the branch when asked for so, and until
 # 7 December 2026 a train was made on, and judged against, what such a
@@ -1007,11 +1010,46 @@ says_begun() {
   if git push -q origin "$1:refs/heads/landing/$1"; then
     said_begun=$1
     trap takes_down EXIT
+    echo "merge-train: this landing has said on origin that it has begun," \
+      "as the branch landing/${1:0:12}. To stop it and keep its heads out" \
+      "of main, run main's copy of this with: stop $1" >&2
     return 0
   fi
   echo "merge-train: origin wouldn't take landing/${1:0:12}, the word that" \
     "this landing has begun, as git says above, so no other landing" \
     "carries its heads. It goes on." >&2
+}
+
+# This landing's own word is read just before its push, as each word
+# it carries is: `stop` takes it down, from any checkout, to keep the
+# landing's heads out of main, and a landing whose word is gone, or
+# can't be read, pushes nothing and says which last. One that said
+# no word isn't asked, and `stop` doesn't reach it. Another landing
+# whose clock reads the word over thirty minutes old takes it down
+# too, as spent, and this one then pushes nothing either: its pass
+# no longer carries. Until 12 December 2026 a landing read only the
+# words it carried, and one stopped by its word landed all the same.
+reads_own_word() {
+  local word=${said_begun} listed at name stands="" ended=0
+  [[ -n ${word} ]] || return 0
+  listed=$(git ls-remote origin "refs/heads/landing/${word}" 2>&1) || ended=$?
+  if ((ended != 0)); then
+    takes_down
+    echo "merge-train: this landing's word, origin's branch" \
+      "landing/${word:0:12}, couldn't be read: ${listed//$'\n'/ }. Nothing" \
+      "landed and nothing was pushed to main: land ${word} again." >&2
+    exit 1
+  fi
+  while read -r at name; do
+    [[ ${name} != "refs/heads/landing/${word}" ]] || stands=${at}
+  done <<< "${listed}"
+  [[ ${stands} != "${word}" ]] || return 0
+  said_begun=""
+  echo "merge-train: this landing's word, origin's branch" \
+    "landing/${word:0:12}, was taken down, by a stop or as spent, so" \
+    "nothing landed and nothing was pushed to main. Where its heads are" \
+    "still to land, make the train again." >&2
+  exit 1
 }
 
 # The first word of a tip this one carries that origin no longer
@@ -2009,6 +2047,7 @@ land_train() {
       lay_once_more "${passed_at}" "${tip}" "" alone
       return
     fi
+    reads_own_word
     # Each word the tip carries on is read once more, here, just
     # before the push: the gate read it before the landing waited
     # its turn and cargo checked, minutes ago, and a landing that
@@ -2124,6 +2163,7 @@ land_train() {
 case ${verb} in
   make) make_train "$@" ;;
   land) land_train "$@" ;;
+  stop) git show "${main_ref}:${below}scripts/merge-train-stop.sh" | bash -s -- "$@" ;;
   *)
     echo "merge-train: no verb ${verb}: ${usage}" >&2
     exit 1
