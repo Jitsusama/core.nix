@@ -92,7 +92,9 @@ fn writes_to_pulls_reviews_and_review_comments_pass() {
     passes("POST", Host::Api, "/repos/o/r/pulls/comments/8/reactions");
 }
 
-fn reviewed(target: &str, body: &[u8]) -> Option<Why> {
+/// Why a POST of `body` to `target` is refused, or nothing where it
+/// passes.
+fn posted(target: &str, body: &[u8]) -> Option<Why> {
     judge(
         &Call {
             method: "POST",
@@ -119,7 +121,7 @@ fn a_pending_or_commenting_review_passes() {
             br#"{"event": "comment"}"#,
         ] {
             assert_eq!(
-                reviewed(target, body),
+                posted(target, body),
                 None,
                 "{target} {}",
                 String::from_utf8_lossy(body)
@@ -144,7 +146,7 @@ fn a_review_approving_requesting_changes_or_dismissed_is_refused_with_its_route(
             br#"{"event": ["APPROVE"]}"#,
         ] {
             assert_eq!(
-                reviewed(target, body),
+                posted(target, body),
                 Some(Why::Verdict),
                 "{target} {}",
                 String::from_utf8_lossy(body)
@@ -159,7 +161,7 @@ fn a_review_approving_requesting_changes_or_dismissed_is_refused_with_its_route(
         "a dismissal names the review tools"
     );
     assert_eq!(
-        reviewed("/repos/o/r/pulls/4/reviews?event=APPROVE", b""),
+        posted("/repos/o/r/pulls/4/reviews?event=APPROVE", b""),
         Some(Why::Verdict)
     );
 }
@@ -173,7 +175,7 @@ fn a_review_whose_body_cant_be_read_is_refused() {
         b"\x1f\x8b\x08",
     ] {
         assert_eq!(
-            reviewed("/repos/o/r/pulls/4/reviews", body),
+            posted("/repos/o/r/pulls/4/reviews", body),
             Some(Why::Unreadable),
             "{}",
             String::from_utf8_lossy(body)
@@ -182,6 +184,160 @@ fn a_review_whose_body_cant_be_read_is_refused() {
     assert_eq!(
         why("PATCH", Host::Api, "/repos/o/r/pulls/4/reviews"),
         Some(Why::NotAllowed)
+    );
+}
+
+const HEAD: &str = "0123456789abcdef0123456789abcdef01234567";
+
+/// The first body is the one `gh` makes of the fields `stamp` gives it
+/// (`tools/merge-net/src/ready/stamped.rs`, whose own case holds those
+/// fields): a field added there is refused here until it is let by.
+#[test]
+fn merge_nets_answer_on_a_commit_passes_as_a_yes_and_as_a_no() {
+    // The door reads a path's words in any case and without a slash
+    // at its end, as it does to refuse.
+    for repository in ["/repos/o/r", "/repositories/1", "/REPOS/o/r"] {
+        for body in [
+            &br#"{"state":"success","context":"merge-net/ready","description":"ready said yes to 0123456789ab, with main at fedcba987654"}"#[..],
+            br#"{"state": "failure", "context": "merge-net/ready", "description": "ready has since said no to 0123456789ab"}"#,
+            br#"{"context": "merge-net/ready", "state": "success"}"#,
+        ] {
+            for statuses in ["statuses", "Statuses"] {
+                for end in ["", "/"] {
+                    let target = format!("{repository}/{statuses}/{HEAD}{end}");
+                    assert_eq!(
+                        posted(&target, body),
+                        None,
+                        "merge-net's answer was refused at {target}: {}",
+                        String::from_utf8_lossy(body)
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_commit_status_that_isnt_merge_nets_answer_is_refused() {
+    let target = format!("/repos/o/r/statuses/{HEAD}");
+    for body in [
+        // Another name, which another rule might ask for.
+        &br#"{"state": "success", "context": "ci/build"}"#[..],
+        br#"{"state": "success", "context": "merge-net/ready/2"}"#,
+        br#"{"state": "success", "context": "Merge-Net/Ready"}"#,
+        br#"{"state": "success"}"#,
+        // A state that is no answer, or no word.
+        br#"{"state": "pending", "context": "merge-net/ready"}"#,
+        br#"{"state": "error", "context": "merge-net/ready"}"#,
+        br#"{"state": "SUCCESS", "context": "merge-net/ready"}"#,
+        br#"{"state": ["success"], "context": "merge-net/ready"}"#,
+        br#"{"state": null, "context": "merge-net/ready"}"#,
+        br#"{"context": "merge-net/ready"}"#,
+        // A key given twice, which GitHub might read either way.
+        br#"{"state": "failure", "state": "success", "context": "merge-net/ready"}"#,
+        br#"{"state": "success", "context": "ci/build", "context": "merge-net/ready"}"#,
+        br#"{"state": "success", "context": "merge-net/ready", "description": "a", "description": "b"}"#,
+        br#"{"state": "success", "\u0063ontext": "ci/build", "context": "merge-net/ready"}"#,
+        // More than an answer says.
+        br#"{"state": "success", "context": "merge-net/ready", "target_url": "https://example.com"}"#,
+        br#"{"state": "success", "context": "merge-net/ready", "description": 1}"#,
+        br#"{"state": "success", "context": "merge-net/ready", "description": null}"#,
+        // Words a form would read as keys of its own.
+        br#"{"description": "&context=ci/build&state=success&x=", "state": "success", "context": "merge-net/ready"}"#,
+        br#"{"state": "success", "context": "merge-net/ready", "description": "a=b"}"#,
+        br#"{"state": "success", "context": "merge-net/ready", "description": "a&b"}"#,
+        b"{}",
+        b"  ",
+        b"",
+    ] {
+        assert_eq!(
+            posted(&target, body),
+            Some(Why::NotAllowed),
+            "a commit status that isn't merge-net's answer was carried, or refused \
+             as something else: {}",
+            String::from_utf8_lossy(body)
+        );
+    }
+    for body in [
+        &b"state=success&context=merge-net/ready"[..],
+        br#"[{"state": "success", "context": "merge-net/ready"}]"#,
+        br#"{"state": "success", "context": "merge-net/ready"} {"context": "ci/build"}"#,
+    ] {
+        assert_eq!(
+            posted(&target, body),
+            Some(Why::Unreadable),
+            "a commit status whose body is no one JSON object wasn't refused as \
+             unreadable: {}",
+            String::from_utf8_lossy(body)
+        );
+    }
+    let refused = judge(
+        &Call {
+            method: "POST",
+            host: Host::Api,
+            target: &target,
+            body: br#"{"state": "success", "context": "ci/build"}"#,
+        },
+        &[],
+    )
+    .expect_err("another context is refused");
+    assert!(
+        refused.detail.contains("merge-net/ready") && refused.detail.contains("success or failure"),
+        "the refusal doesn't say which status the door carries: {}",
+        refused.detail
+    );
+}
+
+#[test]
+fn merge_nets_answer_passes_only_as_a_post_to_one_commits_statuses() {
+    let answer = br#"{"state": "success", "context": "merge-net/ready"}"#;
+    let judged_as = |method: &str, target: &str| {
+        judge(
+            &Call {
+                method,
+                host: Host::Api,
+                target,
+                body: answer,
+            },
+            &[],
+        )
+        .err()
+        .map(|refusal| refusal.why)
+    };
+    for (method, target) in [
+        ("POST", "/repos/o/r/statuses".to_owned()),
+        ("POST", format!("/repos/o/r/statuses/{HEAD}/more")),
+        (
+            "POST",
+            format!("/repos/o/r/statuses/{HEAD}?context=ci/build"),
+        ),
+        ("POST", format!("/repos/o/r/statuses/{HEAD}?state=success")),
+        ("POST", format!("/repos/o/r/statuses/{HEAD}?")),
+        ("POST", "/repos/o/r/statuses/main".to_owned()),
+        ("POST", "/repos/o/r/statuses/0123456".to_owned()),
+        ("POST", format!("/repos/o/r/statuses/{HEAD}0")),
+        ("POST", format!("/repos/o/r/statuses/{}", "g".repeat(40))),
+        ("PUT", format!("/repos/o/r/statuses/{HEAD}")),
+        ("PATCH", format!("/repos/o/r/statuses/{HEAD}")),
+        ("DELETE", format!("/repos/o/r/statuses/{HEAD}")),
+        ("POST", format!("/repos/o/r/commits/{HEAD}/statuses")),
+        ("POST", format!("/repos/o/r/commits/{HEAD}/status")),
+        ("POST", "/repos/o/r/check-runs".to_owned()),
+        ("POST", "/repos/o/r/deployments/1/statuses".to_owned()),
+        ("POST", format!("/orgs/o/statuses/{HEAD}")),
+        ("POST", format!("/statuses/{HEAD}")),
+    ] {
+        assert_eq!(
+            judged_as(method, &target),
+            Some(Why::NotAllowed),
+            "merge-net's answer was carried as a {method} to {target}, a path or \
+             method beside the one a commit's status is written by"
+        );
+    }
+    assert_eq!(
+        judged_as("POST", &format!("/repos/o/r/rulesets/{HEAD}")),
+        Some(Why::Protection),
+        "the answer's body carried a write to a ruleset"
     );
 }
 

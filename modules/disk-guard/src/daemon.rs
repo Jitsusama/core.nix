@@ -12,6 +12,7 @@ mod measuring;
 mod nix_garbage;
 mod passes;
 mod put_off;
+mod quest_trees;
 mod relist;
 mod revived;
 mod runaways;
@@ -405,9 +406,10 @@ pub struct Guard {
     /// What the last whole survey noted of mycelium's ledgers, for the
     /// daemon to say once it's done.
     ledgers_noted: crate::survey::LedgerNotes,
-    /// What the daemon has said of them and not seen mended, each said once
-    /// when first noted, so its log isn't told it every survey.
-    ledgers_said: BTreeMap<PathBuf, crate::survey::LedgerNote>,
+    /// What the daemon has said and not seen mended: of the ledgers, each
+    /// note once when first noted, so its log isn't told it every survey,
+    /// and of the quests unread, each change of them once.
+    said: survey_says::Said,
     /// Why each command the last survey offered nothing has none, by
     /// the name its offer goes by: what the survey found of its folder,
     /// or the keep that held it off. For the daemon's own surveys to

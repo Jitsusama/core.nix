@@ -214,18 +214,28 @@ enum Unheard {
     Cut,
 }
 
-/// What `program` printed once one of its runs answered inside `budget`:
-/// a run may take what's left of it, and one that failed is tried again
-/// after `pause` while any is left. With no answer, the last run that
-/// said something of the program says why: a refusal, or load cutting it
-/// short. A run cut at the budget's end says only that the time ran out,
-/// so it never hides a refusal before it; with nothing else said, or no
-/// run begun, it was cut, since the program may only be slow.
+/// What `program` printed once one of its runs answered inside `budget`,
+/// asked as [`asked_until`] asks.
 fn answered(
     program: &str,
     args: &[String],
     budget: Duration,
     pause: Duration,
+) -> Result<String, Unheard> {
+    asked_until(budget, pause, |left| said(program, args, left))
+}
+
+/// What `ask` answered once one of its asks did inside `budget`: an ask
+/// may take what's left of it, and one that failed is asked again after
+/// `pause` while any is left. With no answer, the last ask that said
+/// something of the program says why: a refusal, or load cutting it
+/// short. An ask cut at the budget's end says only that the time ran out,
+/// so it never hides a refusal before it; with nothing else said, or no
+/// ask begun, it was cut, since the program may only be slow.
+fn asked_until(
+    budget: Duration,
+    pause: Duration,
+    mut ask: impl FnMut(Duration) -> Result<String, Unheard>,
 ) -> Result<String, Unheard> {
     let until = Instant::now() + budget;
     let mut unheard = Unheard::Cut;
@@ -234,7 +244,7 @@ fn answered(
         if left.is_zero() {
             return Err(unheard);
         }
-        match said(program, args, left) {
+        match ask(left) {
             Ok(answer) => return Ok(answer),
             Err(Unheard::Cut) if Instant::now() >= until => {}
             Err(kind) => unheard = kind,
@@ -1490,21 +1500,6 @@ mod tests {
             Ok("run-b".to_string()),
             "a slow answer wasn't given the time left"
         );
-        let started = Instant::now();
-        assert_eq!(
-            answered(
-                "false",
-                &[],
-                Duration::from_millis(800),
-                Duration::from_millis(100)
-            ),
-            Err(Unheard::Refused),
-            "an ask refused every time was taken for an answer, or for a slow one"
-        );
-        assert!(
-            started.elapsed() < Duration::from_secs(3),
-            "asks went on past their time"
-        );
         assert_eq!(
             answered(
                 "sleep",
@@ -1516,41 +1511,74 @@ mod tests {
             "an ask still running at the end of its time was taken for a refusal"
         );
         let _ = fs::remove_file(&asked);
+    }
+
+    // What the asks say when none answers, by asks that start no program:
+    // a loaded machine may take longer to start one than a short budget
+    // holds, and the case then read a refusal as cut.
+    #[test]
+    fn asks_with_no_answer_say_the_last_word_of_the_program_and_end_by_their_time() {
+        let (budget, pause) = (Duration::from_millis(500), Duration::from_millis(10));
+        let mut asks = 0;
+        assert_eq!(
+            asked_until(Duration::ZERO, pause, |_| {
+                asks += 1;
+                Err(Unheard::Refused)
+            }),
+            Err(Unheard::Cut),
+            "a budget with no time in it wasn't told as cut"
+        );
+        assert_eq!(asks, 0, "an ask was begun with no time left for it");
+        let started = Instant::now();
+        let mut lefts = Vec::new();
+        assert_eq!(
+            asked_until(budget, pause, |left| {
+                lefts.push(left);
+                Err(Unheard::Refused)
+            }),
+            Err(Unheard::Refused),
+            "an ask refused every time was taken for an answer, or for a slow one"
+        );
+        assert!(lefts.len() > 1, "an ask refused wasn't asked again");
+        assert!(
+            lefts[0] <= budget && lefts.windows(2).all(|pair| pair[1] < pair[0]),
+            "an ask was given more than the time left: {lefts:?}"
+        );
+        assert!(
+            started.elapsed() < Duration::from_secs(3),
+            "asks went on past their time"
+        );
         // Refuses its first ask, then is slow past the budget's end, as a
         // PipeWire that stopped refuses and a loaded machine starts its
         // next ask slowly.
-        let script = format!(
-            "test -e {0} && sleep 5 || {{ touch {0}; exit 1; }}",
-            asked.display()
-        );
+        let mut asks = 0;
         assert_eq!(
-            answered(
-                "bash",
-                &words(&["-c", &script]),
-                Duration::from_millis(1500),
-                Duration::from_millis(100)
-            ),
+            asked_until(budget, pause, |left| {
+                asks += 1;
+                if asks == 1 {
+                    return Err(Unheard::Refused);
+                }
+                thread::sleep(left);
+                Err(Unheard::Cut)
+            }),
             Err(Unheard::Refused),
             "a refusal was hidden by the last ask's cut at the budget's end"
         );
-        let _ = fs::remove_file(&asked);
-        // Refuses its first ask, then is killed by load on the next, as a
-        // PipeWire back from a restart on a machine out of memory is.
-        let script = format!(
-            "test -e {0} && kill -KILL $$ || {{ touch {0}; exit 1; }}",
-            asked.display()
-        );
+        // Refuses its first ask, then is killed by load on each after, as
+        // a PipeWire back from a restart on a machine out of memory is.
+        let mut asks = 0;
         assert_eq!(
-            answered(
-                "bash",
-                &words(&["-c", &script]),
-                Duration::from_millis(1500),
-                Duration::from_millis(100)
-            ),
+            asked_until(budget, pause, |_| {
+                asks += 1;
+                Err(if asks == 1 {
+                    Unheard::Refused
+                } else {
+                    Unheard::Cut
+                })
+            }),
             Err(Unheard::Cut),
             "a program slowed by load after a refusal was said to refuse every ask"
         );
-        let _ = fs::remove_file(&asked);
     }
 
     #[test]

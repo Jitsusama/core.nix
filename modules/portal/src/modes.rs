@@ -80,6 +80,14 @@ const REPEATS: Duration = Duration::from_millis(150);
 /// if my latest sprout worked or not").
 const READ: Duration = Duration::from_secs(3);
 
+/// What the row under the bar says of Ctrl+Z pressed while a cell
+/// has the keys: it is sent to no cell (keys.rs, `suspends`), and a
+/// key that does nothing says why.
+const UNSENT: [&str; 2] = [
+    "Ctrl+Z not sent",
+    "it would stop the session, and nothing here wakes one",
+];
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Mode {
     /// The keys go to the cell.
@@ -350,6 +358,16 @@ const MOST: u32 = 99_999;
 pub enum Does {
     /// Bytes for the cell, as its terminal would send them.
     Send(Vec<u8>),
+    /// Ctrl+V while the cell has the keys, which has pi paste what
+    /// the clipboard holds: what the key sends the cell, and whether
+    /// it was pressed rather than held on or let go. The window
+    /// sends it on, or itself pastes what the clipboard here holds
+    /// where the cell runs on another machine, whose clipboard is
+    /// not the one he copied to (window/pasting.rs).
+    Pastes {
+        sent: Vec<u8>,
+        pressed: bool,
+    },
     /// Normal's cursor moves, as many times as the count before the
     /// key said, once where none was typed.
     Go(Motion, u32),
@@ -1116,7 +1134,19 @@ impl Modes {
     }
 
     fn typing(&mut self, event: &Event, key: &KeyEvent, cell: TermMode, now: Instant) -> Vec<Does> {
-        let send = |event: &Event| keys::typed(event, cell).map(Does::Send);
+        let send = |event: &Event| {
+            // Ctrl+Z is no cell's, pressed, held on or let go.
+            let sent = keys::typed(event, cell).filter(|_| !keys::suspends(event))?;
+            Some(match keys::pastes(event) {
+                Some(pressed) => Does::Pastes { sent, pressed },
+                None => Does::Send(sent),
+            })
+        };
+        if keys::suspends(event) && key.kind == KeyEventKind::Press {
+            // A note of how many need him stands only in Normal, so
+            // none is under this one.
+            self.note = Some(parts(&UNSENT));
+        }
         if keys::is_next(key) {
             // Its release is nobody's: the cell never heard it pressed.
             if key.kind == KeyEventKind::Release {
@@ -2111,6 +2141,95 @@ mod tests {
         let did = modes.take(&letter('a'), TermMode::empty(), now);
         assert_eq!(did, [Does::Send(b"a".to_vec())]);
         assert_eq!(noted(&modes), [""; 0], "the note stood past a key typed on");
+        assert_eq!(modes.mode, Mode::Cell, "the keys left the cell");
+    }
+
+    #[test]
+    fn ctrl_z_is_sent_to_no_cell_and_the_line_says_why() {
+        let ctrl_z = |kind| {
+            let (code, held) = (KeyCode::Char('z'), KeyModifiers::CONTROL);
+            Event::Key(KeyEvent::new_with_kind(code, held, kind))
+        };
+        let now = Instant::now();
+        // Pressed, held on or let go, to a cell that asked its
+        // terminal for nothing and to pi alike, which hears each
+        // as an escape of its own: nothing is sent, the keys stay
+        // the cell's and only the press says why.
+        for cell in [TermMode::empty(), pi()] {
+            let mut modes = Modes::default();
+            let did = modes.take(&ctrl_z(KeyEventKind::Press), cell, now);
+            assert_eq!(did, [], "pressed: {cell:?}");
+            let why = "it would stop the session, and nothing here wakes one";
+            assert_eq!(noted(&modes), ["Ctrl+Z not sent", why]);
+            modes.note = None;
+            for kind in [KeyEventKind::Repeat, KeyEventKind::Release] {
+                let did = modes.take(&ctrl_z(kind), cell, now);
+                assert_eq!(did, [], "{kind:?}: {cell:?}");
+            }
+            assert_eq!(noted(&modes), [""; 0], "said when held on or let go");
+            assert_eq!(modes.mode, Mode::Cell, "the keys left the cell");
+        }
+        // What was held to leave the cell by, and wasn't ended, is
+        // the cell's still, and the Ctrl+Z after it isn't.
+        let mut modes = Modes::default();
+        let begun = key(KeyCode::Char('\\'), KeyModifiers::CONTROL);
+        assert_eq!(modes.take(&begun, TermMode::empty(), now), []);
+        let did = modes.take(&ctrl_z(KeyEventKind::Press), TermMode::empty(), now);
+        assert_eq!(did, [Does::Send(vec![0x1c])], "the key held before it");
+        // No other key held with Ctrl is it, nor z with anything
+        // else, and none says what it says.
+        let mut modes = Modes::default();
+        let both = KeyModifiers::CONTROL | KeyModifiers::ALT;
+        for other in [
+            key(KeyCode::Char('y'), KeyModifiers::CONTROL),
+            key(KeyCode::Char('z'), both),
+            letter('z'),
+        ] {
+            let did = modes.take(&other, TermMode::empty(), now);
+            assert!(matches!(did[..], [Does::Send(_)]), "{other:?}: {did:?}");
+            assert_eq!(noted(&modes), [""; 0], "{other:?} said something");
+        }
+    }
+
+    #[test]
+    fn ctrl_v_typed_into_the_cell_is_said_apart_with_what_it_sends_and_how_it_was_pressed() {
+        let ctrl_v = |kind| {
+            let (code, held) = (KeyCode::Char('v'), KeyModifiers::CONTROL);
+            Event::Key(KeyEvent::new_with_kind(code, held, kind))
+        };
+        let now = Instant::now();
+        let mut modes = Modes::default();
+        // A cell that asked its terminal for nothing hears one byte,
+        // and nothing of a key let go.
+        let did = modes.take(&ctrl_v(KeyEventKind::Press), TermMode::empty(), now);
+        let (sent, pressed) = (vec![0x16], true);
+        assert_eq!(did, [Does::Pastes { sent, pressed }]);
+        let did = modes.take(&ctrl_v(KeyEventKind::Repeat), TermMode::empty(), now);
+        let (sent, pressed) = (vec![0x16], false);
+        assert_eq!(did, [Does::Pastes { sent, pressed }], "held on");
+        let did = modes.take(&ctrl_v(KeyEventKind::Release), TermMode::empty(), now);
+        assert_eq!(did, [], "let go");
+        // pi hears each as its own escape, the letting go too.
+        for (kind, said, pressed) in [
+            (KeyEventKind::Press, &b"\x1b[118;5u"[..], true),
+            (KeyEventKind::Release, b"\x1b[118;5:3u", false),
+        ] {
+            let did = modes.take(&ctrl_v(kind), pi(), now);
+            let sent = said.to_vec();
+            assert_eq!(did, [Does::Pastes { sent, pressed }], "{kind:?}");
+        }
+        // No other key held with Ctrl is one, nor v with anything else.
+        let other = key(KeyCode::Char('b'), KeyModifiers::CONTROL);
+        let did = modes.take(&other, TermMode::empty(), now);
+        assert_eq!(did, [Does::Send(vec![0x02])]);
+        let both = key(
+            KeyCode::Char('v'),
+            KeyModifiers::CONTROL | KeyModifiers::ALT,
+        );
+        let did = modes.take(&both, TermMode::empty(), now);
+        assert!(matches!(did[..], [Does::Send(_)]), "with Alt: {did:?}");
+        let did = modes.take(&letter('v'), TermMode::empty(), now);
+        assert_eq!(did, [Does::Send(b"v".to_vec())]);
         assert_eq!(modes.mode, Mode::Cell, "the keys left the cell");
     }
 

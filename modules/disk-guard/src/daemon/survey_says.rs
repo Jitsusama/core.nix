@@ -1,10 +1,14 @@
 //! What a daemon's own whole survey says once it ends: what it walked
 //! and read, in the journal, and in the log what it noted of the ledgers
-//! and why a command it offered nothing won't run.
+//! and why a command it offered nothing won't run. And what a daemon's
+//! passes say of the quests whose READMEs said nothing, as they change.
 
 use super::Guard;
+use crate::WARNING_LEVEL;
 use crate::journal::Line;
 use crate::survey::World;
+use std::collections::BTreeMap;
+use std::path::PathBuf;
 
 /// What the survey of `world`, begun at `at`, has to say in the journal,
 /// taking from it what it read and couldn't.
@@ -17,6 +21,63 @@ pub(super) fn line(world: &mut World, at: f64) -> Line {
         unread: std::mem::take(&mut world.unread),
         parked: std::mem::take(&mut world.parked),
         unkept: None,
+    }
+}
+
+/// What a daemon has said and not seen mended, so each is said once.
+#[derive(Default)]
+pub(super) struct Said {
+    /// Of the ledgers, each note when it's first noted.
+    pub(super) ledgers: BTreeMap<PathBuf, crate::survey::LedgerNote>,
+    /// Of the quests whose READMEs said nothing, each change of them.
+    pub(super) quests: Unread,
+}
+
+/// Why each quest that says nothing does, in order: as last said, and
+/// as the last survey found them.
+#[derive(Default)]
+pub(super) struct Unread {
+    said: Vec<String>,
+    found: Vec<String>,
+}
+
+impl Unread {
+    /// Keeps why each of the quests `unread` says nothing, as a look
+    /// or a survey found them.
+    pub(super) fn found(&mut self, unread: &[crate::workspaces::Unread]) {
+        let mut whys: Vec<String> = unread.iter().map(|quest| quest.why.clone()).collect();
+        whys.sort();
+        whys.dedup();
+        self.found = whys;
+    }
+
+    /// The line the guard's log wants of the quests the last survey
+    /// found saying nothing, and none while they are as last said: a
+    /// survey reads them every time, and a quest unread for days is
+    /// one fact. It asks for a hand while any is unread, since until
+    /// each reads no tree's builds go as nobody's or as an idle
+    /// quest's, and says so once more when all read again.
+    pub(super) fn changed(&mut self) -> Option<String> {
+        if self.found == self.said {
+            return None;
+        }
+        let line = match self.found.as_slice() {
+            [] => "disk-guard: every quest's README reads again, so a tree's builds are \
+                   cleared as nobody's or as an idle quest's once more"
+                .to_owned(),
+            [first, more @ ..] => {
+                let more = match more.len() {
+                    0 => String::new(),
+                    others => format!(", and {others} more won't read"),
+                };
+                format!(
+                    "{WARNING_LEVEL}disk-guard: {first}{more}, so no tree's builds are cleared \
+                     as nobody's or as an idle quest's until every quest's README reads"
+                )
+            }
+        };
+        self.said.clone_from(&self.found);
+        Some(line)
     }
 }
 
@@ -82,6 +143,33 @@ impl Guard {
         }
     }
 
+    /// Says what the last look or survey found of the quests that say
+    /// nothing, where that isn't what was last said. Only a daemon's
+    /// looks and passes say so, as with the ledgers: a plan's guard
+    /// would say it each run, a level mark and all, to a terminal.
+    pub(super) fn say_quests(&mut self) {
+        if let Some(line) = self.said.quests.changed() {
+            say!("{line}");
+        }
+    }
+
+    /// Dates each of the quests `unread` in the guard's memory, for
+    /// its account to say how long nothing has been cleared for it:
+    /// by its last write as the look that first found it unread saw
+    /// it, and no later than that look, at `now`. A README written
+    /// again and still unread keeps its date, where its last write
+    /// would begin the account's day anew each time, and one dated
+    /// ahead of the clock is unread from the look. One that reads
+    /// again is forgotten.
+    pub(super) fn date_quests(&mut self, unread: &[crate::workspaces::Unread], now: f64) {
+        let dated = &mut self.memory.quests_unread;
+        dated.retain(|at, _| unread.iter().any(|quest| &quest.at == at));
+        for quest in unread {
+            let since = quest.since.map_or(now, |since| since.min(now));
+            dated.entry(quest.at.clone()).or_insert(since);
+        }
+    }
+
     /// Says what the last whole survey noted of mycelium's ledgers that is
     /// new, as `LedgerNotes::anew` judges it: a quest kept whole for a
     /// ledger that can't be read stays until someone sees why, and nothing
@@ -92,8 +180,47 @@ impl Guard {
     /// again.
     pub(super) fn say_ledgers(&mut self) {
         let notes = std::mem::take(&mut self.ledgers_noted);
-        for (path, note) in notes.anew(&mut self.ledgers_said) {
+        for (path, note) in notes.anew(&mut self.said.ledgers) {
             say!("{}", note.line(&path));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Unread;
+
+    #[test]
+    fn the_quests_that_wont_read_are_said_as_they_change_and_once() {
+        let mut said = Unread::default();
+        let mut changed = |unread: Vec<String>| {
+            let unread = unread.into_iter().map(|why| crate::workspaces::Unread {
+                at: std::path::PathBuf::new(),
+                why,
+                since: None,
+            });
+            said.found(&unread.collect::<Vec<_>>());
+            said.changed()
+        };
+        assert_eq!(changed(Vec::new()), None, "with every quest read");
+        let (one, two) = (
+            "\"/q/B/README.md\" opens".to_owned(),
+            "\"/q/A\": gone".to_owned(),
+        );
+        let line = changed(vec![one.clone()]).expect("a quest unread is said");
+        let wants_a_hand = format!("{}disk-guard: {one}, so no tree's", crate::WARNING_LEVEL);
+        assert!(line.starts_with(&wants_a_hand), "{line}");
+        assert_eq!(changed(vec![one.clone()]), None, "said once");
+        // Two are said by the least, however a folder lists them.
+        let both = changed(vec![one.clone(), two.clone(), one.clone()]);
+        let both = both.expect("another unread is a change");
+        let counted = format!("disk-guard: {two}, and 1 more won't read, so no tree's");
+        assert!(both.contains(&counted), "{both}");
+        assert_eq!(changed(vec![two, one]), None, "in any order");
+        let again = changed(Vec::new()).expect("that all read again is said");
+        assert!(
+            again.starts_with("disk-guard: every quest's README reads again"),
+            "{again}"
+        );
     }
 }
