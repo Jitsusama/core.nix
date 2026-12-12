@@ -62,20 +62,46 @@ pub(super) fn summed(wants: &Value) -> String {
 /// their kind and those empty parts, alike (a council, 2026-12-12).
 /// A line held back is words, and is summed.
 ///
-/// A word is a letter that takes a cell: one of letters of no width
-/// is drawn as nothing. And a look is one that says a title, which
-/// every reader of a look needs before it draws a thing. Either read
-/// by its shape alone summed by its kind and that empty part, alike
-/// (a third council, that day).
+/// A word is what the kit draws of one (`spaced`), which the row and
+/// the drawer say a want through: letters of no width are drawn as
+/// nothing, braille's blank and the Hangul fillers as blanks though
+/// they take cells and are no space to Unicode, and a control is
+/// dropped. Weighed by width and Unicode's spaces alone, a want of
+/// those summed while its row said nothing (a fourth council, that
+/// day). And a look is one that says a title, which every reader of
+/// a look needs before it draws a thing. Either read by its shape
+/// alone summed by its kind and that empty part, alike (a third
+/// council, that day).
+///
+/// A title that is a number or a truth is one, as the shell's readers
+/// write it out (`String(title)`). A list or an object there is none
+/// here though they would write that out too, and no harness writes
+/// a title that is not text (its `lookFrom`, read at 659a251e). A
+/// title of letters of no width is none here and a look with nothing
+/// to read there. A want that says no sum is held by its name or its
+/// kind alone, so where the two part, Agents' row says the ask.
 fn says_nothing(wants: &Value) -> bool {
-    let blank = |part: &Value| {
-        let mut letter = [0; 4];
-        part.as_str().unwrap_or("").chars().all(|one| {
-            one.is_whitespace() || terminal_kit::layout::width(one.encode_utf8(&mut letter)) == 0
-        })
+    let blank = |text: &str| terminal_kit::layout::spaced(text).is_empty();
+    let wordless = |part: &Value| blank(part.as_str().unwrap_or(""));
+    let look = match &wants["ask"]["look"]["title"] {
+        Value::String(title) => !blank(title),
+        Value::Number(_) | Value::Bool(_) => true,
+        _ => false,
     };
-    let look = !blank(&wants["ask"]["look"]["title"]);
-    blank(&wants["said"]) && blank(&wants["asked"]) && super::answers(wants).is_null() && !look
+    wordless(&wants["said"])
+        && wordless(&wants["asked"])
+        && super::answers(wants).is_null()
+        && !look
+}
+
+/// Whether `said` is a sum as one is written here: sixteen hex digits
+/// in small letters. Anything else is none, as in a file anyone may
+/// write.
+pub(super) fn is_sum(said: &str) -> bool {
+    said.len() == 16
+        && said
+            .bytes()
+            .all(|one| matches!(one, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 #[cfg(test)]

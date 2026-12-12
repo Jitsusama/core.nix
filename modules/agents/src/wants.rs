@@ -96,7 +96,9 @@ impl Wants {
     /// wants nothing, or where it asks other than the `known` he saw, which
     /// still needs him; None for any other ask. Each thing a session asks
     /// him is put off by itself, so the name is that of its first want or
-    /// of one served beside it (`also`).
+    /// of one served beside it (`also`). With the name comes the sum of
+    /// all that ask says, as its record serves it, which what is put off
+    /// is kept with (`PutOff`).
     pub fn put_off(&self, said: &Value) -> Option<Result<(String, String), String>> {
         if said["ask"] != "not-now" {
             return None;
@@ -121,14 +123,20 @@ impl Wants {
         let beside = record["also"].as_array().into_iter().flatten();
         let asked = std::iter::once(record)
             .chain(beside)
-            .any(|one| one["known"].as_str() == Some(seen));
-        Some(if asked {
-            Ok((seen.to_owned(), String::new()))
-        } else {
-            Err(format!(
-                "{address} asks something new, which still needs Joel"
-            ))
-        })
+            .find(|one| one["known"].as_str() == Some(seen));
+        Some(asked.map_or_else(
+            || {
+                Err(format!(
+                    "{address} asks something new, which still needs Joel"
+                ))
+            },
+            |one| {
+                Ok((
+                    seen.to_owned(),
+                    one["sum"].as_str().unwrap_or("").to_owned(),
+                ))
+            },
+        ))
     }
 }
 
@@ -364,14 +372,21 @@ pub const PUT_OFF_FOR_MS: u128 = 3_600_000;
 pub const PUT_OFF_FILE: &str = "wants-put-off.json";
 
 /// The wants Joel put off, by who each is (`known`), each until when, in
-/// milliseconds.
+/// milliseconds, and with the sum of all it said as he put it off
+/// (`summed::summed`), "" where it said none. A want that offers no
+/// answers keeps its name through every ask its session raises over
+/// it, so held by the name alone a new question under the name of one
+/// he put off was put off too, with its row quiet and no bell (a
+/// council, 2026-12-12).
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
-pub struct PutOff(BTreeMap<String, u128>);
+pub struct PutOff(BTreeMap<String, (u128, String)>);
 
 impl PutOff {
     /// What `path` keeps at `now_ms`, each held at most an hour from then
     /// whatever the file says or the clock did, or none put off when it
-    /// isn't there or can't be read whole.
+    /// isn't there or can't be read whole. One kept as a time alone, as
+    /// the file before sums kept each, is read with no sum, and so is
+    /// one whose sum is no sum as the daemon writes one.
     pub fn read(path: &Path, now_ms: u128) -> Self {
         let said: Value = fs::read(path)
             .ok()
@@ -379,16 +394,23 @@ impl PutOff {
             .unwrap_or(Value::Null);
         let kept = said.as_object().map(|by| {
             by.iter()
-                .filter_map(|(known, until)| {
+                .filter_map(|(known, kept)| {
+                    let (until, sum) = match kept {
+                        Value::Object(_) => (&kept["until"], kept["sum"].as_str()),
+                        _ => (kept, None),
+                    };
                     let until = u128::from(until.as_u64()?).min(now_ms + PUT_OFF_FOR_MS);
-                    Some((known.clone(), until))
+                    let sum = sum.filter(|sum| summed::is_sum(sum)).unwrap_or("");
+                    Some((known.clone(), (until, sum.to_owned())))
                 })
                 .collect()
         });
         Self(kept.unwrap_or_default())
     }
 
-    /// Writes what's put off to `path` whole, renamed into place.
+    /// Writes what's put off to `path` whole, renamed into place: each
+    /// name with its time and its sum, or with its time alone where it
+    /// has no sum, as the file kept every one before sums.
     pub fn write(&self, path: &Path) -> io::Result<()> {
         if let Some(folder) = path.parent() {
             fs::create_dir_all(folder)?;
@@ -397,17 +419,27 @@ impl PutOff {
         let said: serde_json::Map<String, Value> = self
             .0
             .iter()
-            .map(|(known, until)| (known.clone(), json!(u64::try_from(*until).unwrap_or(0))))
+            .map(|(known, (until, sum))| {
+                let until = u64::try_from(*until).unwrap_or(0);
+                let kept = if sum.is_empty() {
+                    json!(until)
+                } else {
+                    json!({"until": until, "sum": sum})
+                };
+                (known.clone(), kept)
+            })
             .collect();
         fs::write(&writing, Value::Object(said).to_string())?;
         fs::rename(&writing, path)
     }
 
-    /// Joel puts off the want `known` at `now_ms`, for an hour; those whose
-    /// hour is over are let go, so what's kept never grows.
-    pub fn put(&mut self, known: &str, _sum: &str, now_ms: u128) {
-        self.0.retain(|_, until| *until > now_ms);
-        self.0.insert(known.to_owned(), now_ms + PUT_OFF_FOR_MS);
+    /// Joel puts off the want `known`, which sums as `sum`, at `now_ms`,
+    /// for an hour; those whose hour is over are let go, so what's kept
+    /// never grows.
+    pub fn put(&mut self, known: &str, sum: &str, now_ms: u128) {
+        self.0.retain(|_, (until, _)| *until > now_ms);
+        self.0
+            .insert(known.to_owned(), (now_ms + PUT_OFF_FOR_MS, sum.to_owned()));
     }
 
     /// Whether a want's hour ended after `after_ms` and by `by_ms`, so it
@@ -416,12 +448,17 @@ impl PutOff {
     pub fn ended_between(&self, after_ms: u128, by_ms: u128) -> bool {
         self.0
             .values()
-            .any(|until| *until > after_ms && *until <= by_ms)
+            .any(|(until, _)| *until > after_ms && *until <= by_ms)
     }
 
-    /// Whether the want `known` is put off at `now_ms`.
-    pub fn holds(&self, known: &str, _sum: &str, now_ms: u128) -> bool {
-        self.0.get(known).is_some_and(|until| *until > now_ms)
+    /// Whether the want `known`, which sums as `sum`, is put off at
+    /// `now_ms`: one under a name he put off, unless each says a sum and
+    /// the two are apart, which is another ask under that name. Where
+    /// either says none the name holds it, as it did before sums.
+    pub fn holds(&self, known: &str, sum: &str, now_ms: u128) -> bool {
+        self.0.get(known).is_some_and(|(until, kept)| {
+            *until > now_ms && (kept.is_empty() || sum.is_empty() || kept == sum)
+        })
     }
 
     /// Whether what `one` wants of Joel now is put off at `now_ms`.
@@ -429,7 +466,10 @@ impl PutOff {
         one.presence()
             .and_then(|presence| presence.get("wants"))
             .filter(|wants| wants.is_object())
-            .is_some_and(|wants| self.holds(&known(one.address(), wants), "", now_ms))
+            .is_some_and(|wants| {
+                let sum = summed::summed(wants);
+                self.holds(&known(one.address(), wants), &sum, now_ms)
+            })
     }
 
     /// How long from `now_ms` until the soonest want still put off needs
@@ -439,6 +479,7 @@ impl PutOff {
     pub fn wait(&self, now_ms: u128) -> Option<Duration> {
         self.0
             .values()
+            .map(|(until, _)| until)
             .filter(|until| **until > now_ms)
             .min()
             .map(|until| Duration::from_millis(u64::try_from(until - now_ms).unwrap_or(u64::MAX)))
@@ -506,7 +547,8 @@ fn asks(address: &str, wants: &Value, (put_off, now_ms): (&PutOff, u128)) -> Val
         ..
     } = weighed(wants);
     let known = known(address, wants);
-    let held_off = put_off.holds(&known, "", now_ms);
+    let sum = summed::summed(wants);
+    let held_off = put_off.holds(&known, &sum, now_ms);
     json!({
         "wants": wants["kind"].as_str().unwrap_or(""),
         "said": said,
@@ -517,7 +559,7 @@ fn asks(address: &str, wants: &Value, (put_off, now_ms): (&PutOff, u128)) -> Val
         "rings": rings(wants) && !held_off,
         "putOff": held_off,
         "known": known,
-        "sum": summed::summed(wants),
+        "sum": sum,
     })
 }
 

@@ -575,8 +575,10 @@ QtObject {
         // serves none, is kept with none, so the ask raised anew was
         // only held to be it: quiet on the bell and in For You, and in
         // alert in Agents' row until he went there or twelve hours
-        // passed. The ask standing under the name he put off is that
-        // very ask, so its sum is taken as it is first served with one.
+        // passed. A call standing under the name he put off, weighing
+        // the same by the marks kept, is that very ask, so its sum is
+        // taken as it is first served with one. The marks vouch for it,
+        // not the sum, and an ask that offers no answers has none.
         const taken = WantsLeft.standing(unsummed, { SKIFF: record(eighth) });
         const been = WantsLeft.visited(unsummed, "SKIFF", record(eighth), putAt + 1);
         expect("one kept with no sum takes the sum of the ask standing under its own "
