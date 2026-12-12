@@ -111,13 +111,13 @@ LIVE = re.compile(
 UNDECLARED = "/home/someone/undeclared"
 HELD_BACK = "/home/someone/held-back"
 NESTED = "/home/someone/nested"
-# What the page says on a machine that runs no daemon: under its title, and under its head.
+# What the page says on a machine that runs no daemon, on the two lines in its outline's place.
 NONE_RUNS = (
     "Not hearing the disk's account. No disk-account daemon runs on this machine, "
     "so there is no account to draw."
 )
 NONE_HERE = "The disk's account shows on a machine that runs its daemon."
-# What it says under its head as it opens, of a daemon that will tell an account.
+# What its second line says as it opens, of a daemon that will tell an account.
 ONE_WILL = (
     "The disk's account shows here once its daemon tells one. Until then, "
     "disk-guard account says it in a terminal."
@@ -1394,7 +1394,7 @@ def test_a_daemon_never_reached_is_said_unheard_and_nothing_is_drawn_as_its_disk
         page = opened.page
         none_here(page, "No daemon to reach here.")
         # A machine with no daemon opens the page so, at any width, where the server's
-        # reason on the foot would be longer than the head's other lines.
+        # reason on the foot would be longer than the page's other lines.
         opened.holds_every_pixel()
         opened.passes_the_skills_checks(fed=False)
         heard_once_told(page, absent, day)
@@ -1452,12 +1452,12 @@ def test_a_daemon_whose_socket_refuses_is_said_as_not_answering_and_why_without_
         opened.holds_every_pixel()
         opened.passes_the_skills_checks(fed=False)
         # The sites' server goes: the foot now says that and no longer why the
-        # daemon isn't answering, so the words under the title point at no line.
+        # daemon isn't answering, so the words in the outline's place point at no line.
         root, server = served
         opened.loses(server)
         the_page_stands(page, "stale")
         expect(
-            page.locator("#lede"), "the words under the title changed as the server went"
+            page.locator("#lede"), "the words in the outline's place changed as the server went"
         ).to_have_text(unanswering)
         expect(page.locator("#asof"), "the foot didn't say the server is away").to_have_text(
             "Not reaching the sites' server. Trying again."
@@ -2383,7 +2383,7 @@ def test_a_name_from_the_root_that_no_disk_has_is_said_back_cut_with_the_account
 ) -> None:
     # The decision on record. A name that opens on a slash is a mount as far as the page
     # can tell, and it is a link's to choose: where the daemon tells no disk of it, the
-    # page says it back under its title, and shows no account until the reader follows a
+    # page says it back in its outline's place, and shows no account until the reader follows a
     # link to a disk that is told. What bounds it is its length as said, 64 characters,
     # and that it turns none of the page's own words.
     root, _ = disk_served

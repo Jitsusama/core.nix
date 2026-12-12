@@ -1315,11 +1315,13 @@ or launchd, and [`home.nix`][2] the account's.
   `tests/guard/account_fields.txt`, which a case holds the answer to:
   add a field there too, or no record tells it.
 - **The page.** The same account is one page Joel opens, at
-  `http://sites.localhost:8484/disk/` (`site/`): one sentence under its
-  title, then under the head the disk drawn as a ship's hold in section,
-  each class a crate to scale under his load line, then
-  every class as a row against what it may hold, what the drives were
-  written and how worn they are, and what keeps the store. It is a live
+  `http://sites.localhost:8484/disk/` (`site/`): under a head of a crest
+  line, its title and one fixed sentence of purpose, one outline whose
+  rows open in place. The hold opens on the disk drawn as a ship's hold
+  in section, each class a crate to scale under his load line. Then come
+  each class past what it may hold, those within their lines folded into
+  one row, what keeps the Nix store, under its class or its own row,
+  and the drives, by what they were written and how worn. It is a live
   site on the local sites' kit (modules/local-sites/AGENTS.md), fed by the
   disk-account daemon's `disk-account` records through `/feed/disk`, and
   mounted and listed on every machine that imports the local sites
@@ -1332,11 +1334,12 @@ or launchd, and [`home.nix`][2] the account's.
   then holds that socket from login and starts the daemon at the first
   ask there. On a machine that imports the sites without that module,
   which the workstation role brings to every account, or one whose
-  socket is gone, the page says no disk-account daemon runs on this
-  machine and draws no disk, the line under its head says only that the
-  account shows on a machine that runs its daemon, and its stamps say
-  nothing: it names no command, since such a machine needn't have the
-  guard's, and promises no reading, since none will come. The page
+  socket is gone, the page says where its outline would stand that no
+  disk-account daemon runs on this machine and draws no disk, the line
+  after says only that the account shows on a machine that runs its
+  daemon, and the foot that none is here to reach: it names no command,
+  since such a machine needn't have the guard's, and promises no
+  reading, since none will come. The page
   tells that machine by the server's own line for a socket it couldn't
   reach, ending in the kernel's number for one that isn't there, so a
   daemon that was reached and refused in words holding the same is one
@@ -1344,18 +1347,15 @@ or launchd, and [`home.nix`][2] the account's.
   Where a daemon runs and doesn't answer, the page says it isn't
   answering, or, where it has drawn the account, keeps what it drew and
   says since when that isn't live and why. No reason reaches the
-  standing line with the socket's whole path, which takes lines the
-  head keeps no room for: the page cuts the server's line for a socket
-  it couldn't reach to why, over a disk drawn as over none. The room
-  the head does keep, from a narrow window down, is the lines the kit's
-  longest sentence takes, the one for a server that can't be reached,
-  with the words held beside their glyph: so a page going stale, trying
-  again and coming back broken moves nothing under its standing line,
-  where on a phone those were three moves inside a second. What the
-  page says after that sentence of a record it couldn't read, and a
-  reason the server gives in more words than the kit's, still take
-  lines of their own, once. A page
-  holding no account says why on its standing line in its own words,
+  foot with the socket's whole path, which takes lines the foot keeps no
+  room for: the page cuts the server's line for a socket it couldn't
+  reach to why, with a disk drawn as with none. The foot stands last on
+  the page, its words held beside its dot, with nothing under it: so
+  what it says of a page going stale, trying again and coming back
+  broken moves nothing, however many lines that takes, and neither does
+  what it says after of a record the page couldn't read or a reason the
+  server gives in more words than the kit's. A page
+  holding no account says why at its foot in its own words,
   and never that this is how it stood then, since nothing stood: not
   while its daemon doesn't answer, and not while the sites' server is
   away, when it says only that it isn't reaching the server and is
@@ -1374,7 +1374,7 @@ or launchd, and [`home.nix`][2] the account's.
   anyone's to write, and the rule of what a name may be bounds what
   a link can do with it without refusing a link its words: a name that
   passes is a link's choosing all the same, and where the daemon tells
-  no disk of it the page says it back under its title, cut to 64
+  no disk of it the page says it back in its outline's place, cut to 64
   characters and isolated from the page's own sentence, with the
   account off the page until the reader follows a link to a disk that
   is told. The page calls it the disk its address names, so the name
@@ -1383,7 +1383,7 @@ or launchd, and [`home.nix`][2] the account's.
   leaves it, a name of no disk the page holds an account of is
   forgotten and the first disk shown, as a load of that address shows
   it. A disk told in a record the page couldn't read is forgotten so
-  too, the standing line still saying what went unread. `#main` and
+  too, the foot still saying what went unread. `#main` and
   any other fragment that isn't empty and names no disk leave the name
   said, as they leave a told disk shown.
   The name is weighed so only as the address changes, and not when an
@@ -1395,7 +1395,7 @@ or launchd, and [`home.nix`][2] the account's.
   and read into no account, the page says it couldn't read that
   account, and never that the daemon tells nothing of the disk or that
   it may be unmounted. What a page holding no account
-  said of its daemon under its title and under its head stays through
+  said of its daemon in its outline's place stays through
   the server's going and its return, pointing at no other line, until
   an account is held, the daemon answers or the watch breaks for
   another reason.
@@ -1430,8 +1430,8 @@ or launchd, and [`home.nix`][2] the account's.
   one shown isn't `/`, where any record went unread, and where the one
   asked for has no account. A key whose mount opens on no slash, the
   empty mount among them, names no disk, as the address has it: the
-  page reads that record into no account and says it unread on its
-  standing line. A key is held to that one rule of the address's and
+  page reads that record into no account and says it unread at its
+  foot. A key is held to that one rule of the address's and
   no other, so of a mount from the root the address may still name no
   disk, or another mount, and two kinds of record are read into an
   account and drawn as a place its own address cannot open. The first
@@ -1460,14 +1460,14 @@ or launchd, and [`home.nix`][2] the account's.
   write no address of it, and no daemon tells one, its key being text.
   The disks are then a row of places under
   the head, laid out of the flow over room the page already keeps,
-  between the standing line and the hold's first ink, so a disk told
-  later moves nothing: the row and the hold share one positioned box
-  after the head, and the head and the hero stay unpositioned for the
-  head's "?". The drawing writes no word in that room however full the
-  disk: a figure the water or a line would lift over its hull's rail
-  stands under the line or under the swell. The row is one line, which
+  between the head's sentence and the outline's first ink, so a disk
+  told later moves nothing: the row and the outline share one positioned
+  box after the head. The row covers no word and no ink, and the hull
+  the hold opens on writes no word over its rail however full the disk:
+  his line's words stand over the line only where open water leaves them
+  room under the rail. The row is one line, which
   scrolls sideways within itself
-  where the mounts outrun it and never wraps onto the drawing. The place
+  where the mounts outrun it and never wraps onto the outline. The place
   of a disk newly shown is brought to the row's middle, or to its start
   where the place is wider than the row, and a reading of the same disk
   leaves the row where the reader left it. The row shows no scrollbar,
@@ -1478,13 +1478,13 @@ or launchd, and [`home.nix`][2] the account's.
   slash the daemon tells as nothing, so a class a machine names with one
   comes with its sizes and no name: the page draws it as a class not
   named, its bytes in the sums, judges it against no line, since the
-  budget on it comes with no class, and says so once over the rows. The
+  budget on it comes with no class, and says so once under the rows. The
   page reads no field that would hold a place, and shows sizes, the names
   a machine declares for its classes and kinds of root, the kernel's names
   for its drives, and when: when the disk was read and when its classes
-  were counted, both on its face and said again each minute, so a count is
-  never taken for now. It reads and never acts, and says nothing is cleared
-  for being over a line.
+  were counted, both facts inside the opened hold and said again each
+  minute, so a count is never taken for now. It reads and never acts,
+  and says at its foot, while live, that it clears nothing.
 - **The count.** A file's size says what it holds once read, and on a
   compressed disk that copies by reference it's several times what the
   file takes. What a thing takes is the runs of the disk its files name,
@@ -2735,7 +2735,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/dial.rs`             | dialling a bus no longer than a call waits               |
 | `src/words.rs`            | the sentences the status file carries for the desktop     |
 | `src/cli.rs`, `cli/`      | the command line: reads, acts and the two daemons        |
-| `site/`                   | the disk's live page: the account as a hold and a manifest |
+| `site/`                   | the disk's live page: the account as one outline         |
 | `tests/guard/`            | the scenarios, one file per module                       |
 | `tests/*.sh`              | the check of `merged-on-github.sh`, over a stand-in gh   |
 

@@ -228,7 +228,7 @@ it("a daemon never heard is said by why: none on this machine, or one that didn'
   }
 });
 
-it("the standing line of a daemon never heard says why, without the socket's path", () => {
+it("the foot of a daemon never heard says why, without the socket's path", () => {
   const socket = "/run/user/1000/daemons/disk-account.sock doesn't answer";
   const stands: readonly (readonly [string, string])[] = [
     [`${socket}: No such file or directory (os error 2)`, "No daemon to reach here."],

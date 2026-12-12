@@ -238,7 +238,7 @@ const ENDING = /(?<!\/)\/+$/u;
  * a told disk's may still be none's, and be said back as a disk with no account. The
  * address is anyone's to write, and these bound what a link can do with it. They refuse
  * no link its words: a name that passes them is a link's choosing all the same, and
- * where the daemon tells no disk of it the page says it back under its title, cut
+ * where the daemon tells no disk of it the page says it back in its outline's place, cut
  * (`mountSaid`), with the account off the page until the reader follows a link to a
  * disk that is told or the address comes to hold no fragment, or an empty one
  * (`wantedAt`). Any other name leaves the page as it is, with none named. The daemon

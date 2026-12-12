@@ -20,8 +20,9 @@ terminal says the same account.
   your line dashed across it and the open water above. A crate is named
   where its name fits, and no word stands over the hull's rail. Under it:
   what is open, how far the disk is from your line, how Btrfs itself
-  counts it, when the disk was read and its classes counted, the guard's
-  own budget, the disk's own lines, and the way to your machines. The
+  counts it, when the disk was read and its classes counted, the disk's
+  whole size, the guard's own budget and how far the disk is past it, the
+  disk's own lines, and the way to your machines. The
   classes are as last counted and the disk as read now, so once more is
   cleared than written after a count the hold says what has gone since,
   and draws its crates only as far as the water.
