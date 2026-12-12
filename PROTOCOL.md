@@ -11312,6 +11312,28 @@ whether this node would carry it on itself or leave the rest to the
 command that ordered it: the start is an agent's either way, and the
 first of several a command orders may be carried on by this node
 with the last.
+An orchestrator's order, and the carry a program on a room's maker
+asks of its seat, are paced by nothing yet: only a session's own
+carry is, so far. A node refuses that carry, of a session that asks
+as an agent, where the session ran on it again after three failed
+carries of an agent's that began within the hour: `ADDRESS was
+closed and run again here by 3 failed carries begun within the
+hour, so an agent's carry of it waits until HH:MMZ: ask it again
+then. Nothing asked from here lifts that wait: where it must move
+sooner, tell your orchestrator, as a finding`. A carry that fails
+with nothing started closes its session, and the session comes back
+by a start no limit on new work counts or by its own holder, so
+until this was asked nothing bounded how often an agent could have
+that done to one session. A carry is counted by when it began, on
+either road back, where the node carried it on as an agent's: the
+person's carry is counted for nothing, and the node's own carry to
+ease its machine is counted, since it asks as an agent. The wait
+ends an hour after the earliest of the last three such carries
+began, said as the whole minute at or after that in UTC, with its
+`Z` and no day, so one that ends past midnight reads as an earlier
+time than now. The count is the session's own, by its id, kept in
+the node's memory alone, so a node started again has counted
+nothing. The person's carry of such a session is asked nothing.
 A room's session has no node socket to steer through, so its seat
 asks the same of its node's worker socket (`"CarryOwn"`, [The Worker
 Socket](#the-worker-socket)).
