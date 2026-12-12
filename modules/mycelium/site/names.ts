@@ -62,6 +62,23 @@ const cut = (text: string, room: number): string => {
   return kept.join(" ").replace(TRAILING_STOP, "");
 };
 
+/** What a name cut short ends in: three full stops, as the map writes every cut. */
+const STOPS = "...";
+
+/**
+ * `text` in at most `room` characters: whole where it fits, else its words
+ * up to a whole one, its stops inside the room, and a first word longer
+ * than the room cut inside itself. What the map says of a long name beside
+ * its mark, where the whole of it would lie across the web.
+ */
+const brief = (text: string, room: number): string => {
+  if (text.length <= room) {
+    return text;
+  }
+  const kept = room - STOPS.length;
+  return `${cut(text, kept).slice(0, kept)}${STOPS}`;
+};
+
 /**
  * Pi's own window title opens with its letter, and names the program and
  * the folder, never the work, so it is never a cell's name.
@@ -286,4 +303,4 @@ const nameOf = (cell: Nameable): Name => {
 };
 
 export type { Name, NamedFrom };
-export { branchOf, cut, nameOf, repoName, wholeRepositoryOf };
+export { branchOf, brief, cut, nameOf, repoName, wholeRepositoryOf };

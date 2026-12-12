@@ -301,7 +301,8 @@ kbd {
   fill: var(--muted);
 }
 
-.lbl .asks {
+/* What follows a name: that it needs him, or, in the alert's ink, that it is stuck. */
+.lbl tspan {
   fill: var(--asks-words);
   font-style: italic;
   font-weight: 400;
@@ -309,8 +310,6 @@ kbd {
 
 .lbl .stuck {
   fill: var(--alert-words);
-  font-style: italic;
-  font-weight: 400;
 }
 
 /* What the keys are on: its name in the page's colour, the sprig before it. */
@@ -334,6 +333,12 @@ kbd {
   stroke: var(--tint);
   stroke-width: 1.25;
   stroke-linecap: round;
+}
+
+/* The hair from a mark to its name, where the name stands off the web's
+   dense middle: as thin as the drawing sets it (stage.ts), in the quiet ink. */
+.hair {
+  stroke: var(--muted);
 }
 
 /* ---- A cell opened: the same outline as any other page's, hung from the
