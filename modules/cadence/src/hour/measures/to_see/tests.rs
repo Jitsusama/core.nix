@@ -193,6 +193,9 @@ fn a_change_named_by_its_repositorys_short_name_is_the_same_change() {
     // dot where core's has one.
     let other = mesh("GATE01", "corelib#7", None, false);
     let dotted = mesh("GATE01", "core.pi#7", None, false);
+    // A short name no line gives in full, and a name in capitals.
+    let alone = "GATE01 landed harness#11 «A Fourth». For the person: none.";
+    let capital = mesh("GATE01", "Core.nix#12", None, false);
     let notes = [
         note(2, "GATE01", &merged),
         note(3, "GATE01", own),
@@ -202,6 +205,8 @@ fn a_change_named_by_its_repositorys_short_name_is_the_same_change() {
         note(8, "GATE01", &dotted),
         note(9, "GATE01", &harness),
         note(10, "GATE01", short),
+        note(11, "GATE01", alone),
+        note(12, "GATE01", &capital),
     ];
     assert_eq!(
         all(notes),
@@ -211,10 +216,13 @@ fn a_change_named_by_its_repositorys_short_name_is_the_same_change() {
             unsaid(7, "GATE01", "corelib#7"),
             unsaid(8, "GATE01", "core.pi#7"),
             landing(9, "GATE01", "agentic-harness.pi#9", Some("A key opens it")),
+            landing(11, "GATE01", "agentic-harness.pi#11", None),
+            unsaid(12, "GATE01", "core.nix#12"),
         ],
         "a change the mesh names by its repository's full name and a session by its \
          short one was landed twice, once unsaid and once said; it wasn't listed by the \
-         full name; or a repository whose name only opens the same was taken for it"
+         full name in small letters; or a repository whose name only opens the same was \
+         taken for it"
     );
 }
 

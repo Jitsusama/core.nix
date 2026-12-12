@@ -199,8 +199,9 @@ holding a space, as one broken across two lines does, is counted too.
 - Target: 2 landings in a row, by one session in the last day, that gave him nothing to see; a
   landing gave him something where its line says what after `For the person:`, and words there
   that open with none, nothing, no, not, nil, n/a, na or nope say it gave him nothing. Words
-  that open so and say he has nothing to try yet, or until something, then a colon and what an
-  update brings him, gave him that: they are judged as the change lands, by its words alone. A
+  that open `Nothing to try yet`, or `Nothing to try until` something, then a colon and more
+  than another nothing, gave him what follows: they are judged as the change lands, by its
+  words alone, so groundwork worded so counts as something to see. A
   landing whose lines don't say what it gave him, as a merge's note with no such words, is in
   no run and ends none, and is counted below. A landing is the session's that merged it unless
   that one names its writer, and a change named by its repository's short name and by its full
