@@ -155,7 +155,7 @@ let
   # to start the session ~/slow-start names first stops this machine's
   # node, as a node slow to answer one start is
   # (tests/desktop/stand-ins/mycelium-slow-to-start.sh).
-  realmsOwn = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  realmsOwn = self.lib.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
   slowToStart = pkgs.lib.hiPrio (
     pkgs.writeShellScriptBin "mycelium" ''
       exec ${pkgs.lib.getExe pkgs.bash} ${./stand-ins/mycelium-slow-to-start.sh} \

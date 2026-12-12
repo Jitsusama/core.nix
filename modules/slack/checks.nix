@@ -322,7 +322,7 @@ onLinux {
       # The table the machine's node is started on, by its store path.
       started = lib.splitString " " (toString machine.systemd.user.services.mycelium.Service.ExecStart);
       table = lib.elemAt started (lib.lists.findFirstIndex (word: word == "--senses") null started + 1);
-      mycelium = lib.getExe self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      mycelium = lib.getExe self.lib.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
       grammar = builtins.fromJSON (builtins.readFile ./senses.json);
       # A value of a kind, plain or the reader's longest and largest.
       plain = {

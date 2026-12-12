@@ -104,7 +104,7 @@ in
         where no switch restarts the node, a count takes hold at the
         node's next start, so restart it to lower one now (systemctl
         --user restart mycelium). It needs a mycelium that knows the flag,
-        as core's lock does, in each build the node may start as: a node
+        as the one core holds does, in each build the node may start as: a node
         that doesn't know it ends as it starts, naming the flag. Where the
         source it is built from names no such count the switch warns, and
         the node is told all the same, since one that went on without the
@@ -156,7 +156,7 @@ in
         path takes hold at the node's next start, and a node that
         already carries goes on unheld until then, so restart it to
         hold it now (systemctl --user restart mycelium). It needs a
-        mycelium that knows the flag, as core's lock does, in each
+        mycelium that knows the flag, as the one core holds does, in each
         build the node may start as, the one a link names among them:
         a node that doesn't know it ends as it starts, naming the
         flag, and carries nowhere. Where the source the node is built

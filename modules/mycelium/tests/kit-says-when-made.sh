@@ -6,7 +6,7 @@
 # says what its caller judged as it was evaluated, each `true` or
 # `false` in the environment: millisecondsRefused, whether a machine
 # saying a count in milliseconds was refused, and lockedReaderStands,
-# whether the locked mycelium's src/facts.rs holds each line of the
+# whether the locked mycelium's src/facts/kit.rs holds each line of the
 # reader the caller names.
 set -euo pipefail
 
@@ -15,7 +15,7 @@ set -euo pipefail
   exit 1
 }
 [[ ${lockedReaderStands:-} == true ]] || {
-  echo "the locked mycelium's src/facts.rs lacks a line this check holds its reader of a"
+  echo "the locked mycelium's src/facts/kit.rs lacks a line this check holds its reader of a"
   echo "kit's file made to: read made_at again, then the five lines the check names"
   exit 1
 }

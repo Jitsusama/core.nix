@@ -97,7 +97,7 @@ onLinux {
           in
           lib.optional (found != null) (lib.head found)
         ) (lib.splitString "\n" (builtins.readFile file));
-      run = "${self.inputs.mycelium}/src/node/worker/run.rs";
+      run = "${self.lib.mycelium}/src/node/worker/run.rs";
       carried = figures "const COMMAND_MOST: usize = ([0-9]+);" run;
       over = figures " *if command\\.iter\\(\\)\\.map\\(\\|word\\| word\\.len\\(\\) \\+ 1\\)\\.sum::<usize>\\(\\) > (COMMAND_MOST \\+ 1) \\{" run;
       counted = figures "RUN_AT_MOST = ([0-9]+)" ./gather.py;
@@ -125,7 +125,7 @@ onLinux {
     holds "necromass-gathers-by-words-still-said"
       "Core's locked mycelium no longer names the machine that made one `made_by` in what it answers of a machine, or necromass no longer says of a humus or a log it failed on what the gatherer tells that failure by, so the gatherer finds no machine it made, or files a failure of this machine's own as one log's."
       (
-        saying "${self.inputs.mycelium}/src/facts.rs" [ "    pub made_by: Option<String>," ]
+        saying "${self.lib.mycelium}/src/facts.rs" [ "    pub made_by: Option<String>," ]
         && saying ./necromass.py (map (said: "fail(FAILED, \"${said}\"") ours)
         && saying ./necromass.py [ "NOT_FOUND = 66" ]
         && saying ./gather.py (map (said: "\"x ${said}\"") ours ++ [ "NOT_FOUND = 66" ])
