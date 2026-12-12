@@ -42994,8 +42994,8 @@ mod tests {
         let mut tolerating = packed(Some(GIVEN));
         tolerating.work.tolerates.push("disk-filling".to_owned());
         let persons = "it is the person's, or one they asked, and only an agent's runs for a room \
-                       beside this one: ask it from the machine that made skiff, whose runs it \
-                       takes";
+                       beside this one: ask it from the machine that made skiff, if one did, \
+                       whose runs it takes";
         let needs = "it needs more of a machine than that it is skiff: ask it again needing \
                      nothing else of one";
         let prefers = "it prefers or tolerates something of a machine: ask it again preferring \
@@ -43145,8 +43145,8 @@ mod tests {
     async fn a_sibling_rooms_run_that_misses_two_conditions_is_refused_naming_the_first_weighed() {
         use crate::placement::Need;
         let persons = "it is the person's, or one they asked, and only an agent's runs for a \
-                       room beside this one: ask it from the machine that made skiff, whose \
-                       runs it takes";
+                       room beside this one: ask it from the machine that made skiff, if one \
+                       did, whose runs it takes";
         let needs = "it needs more of a machine than that it is skiff: ask it again needing \
                      nothing else of one";
         let mut persons_and_needs = Run {
