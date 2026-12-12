@@ -3,7 +3,9 @@
 //! is there and can't be read, or a pause that isn't there or names
 //! the stop no longer. It is told once, aside from the look's gives,
 //! its waits set as its ask fared, and the road asks no machine of
-//! that stop while the records read so.
+//! that stop while the records read so. A stop's own record that
+//! can't be read beside a pause undone leaves nothing unsure, that
+//! undo having had the machine, and is told of no more.
 
 use std::cell::Cell;
 use std::fs;

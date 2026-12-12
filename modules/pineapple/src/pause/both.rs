@@ -79,6 +79,17 @@ pub(super) enum NoStop {
     Unsure(Unsure),
 }
 
+/// A stop to ask of, as its two records read.
+#[derive(Debug)]
+pub(super) struct Stop {
+    /// The id its resume is sent by, which is the pause's.
+    pub(super) id: String,
+    /// The stop's own record, giving that id.
+    pub(super) said: Value,
+    /// What its press paused.
+    pub(super) paused: Value,
+}
+
 /// The stop kept under `name` beneath `state` and what its press
 /// paused, where the stop stands, is this machine's own press and has
 /// no pause undone. A stop's record that gives no id is given the
@@ -88,7 +99,7 @@ pub(super) enum NoStop {
 /// # Errors
 ///
 /// Why there is none to ask of ([`NoStop`]).
-pub(super) fn read(state: &Path, name: &str) -> Result<(Value, Value), NoStop> {
+pub(super) fn read(state: &Path, name: &str) -> Result<Stop, NoStop> {
     let at = |folder: &str| state.join(folder).join(format!("{name}.json"));
     let (stop, pause) = (at("stops"), at(PAUSED));
     let unsure = |why: Unsure| Err(NoStop::Unsure(why));
@@ -127,7 +138,8 @@ pub(super) fn read(state: &Path, name: &str) -> Result<(Value, Value), NoStop> {
         Some(_) => {}
         None => said["id"] = json!(id),
     }
-    Ok((said, paused))
+    let id = id.to_owned();
+    Ok(Stop { id, said, paused })
 }
 
 /// The stop kept under `name` beneath `state` and what its press
@@ -135,7 +147,7 @@ pub(super) fn read(state: &Path, name: &str) -> Result<(Value, Value), NoStop> {
 /// whatever the reason. The carrier reads whom the road is to ask by
 /// this (src/pause/carry/every.rs), so it counts and tells of none
 /// the road would ask nothing.
-pub(super) fn standing(state: &Path, name: &str) -> Option<(Value, Value)> {
+pub(super) fn standing(state: &Path, name: &str) -> Option<Stop> {
     read(state, name).ok()
 }
 
@@ -283,8 +295,8 @@ mod tests {
             &json!({"id": "n:1", "at": 1, "machines": []}),
         );
         assert_eq!(
-            standing(&state, "n-1").map(|(said, _)| said["id"].clone()),
-            Some(json!("n:1")),
+            standing(&state, "n-1").map(|stop| (stop.id, stop.said["id"].clone())),
+            Some(("n:1".to_owned(), json!("n:1"))),
             "one that gives no id is given the pause's, as a resume gives it, and \
              not the name its file flattens that to, so a machine is sent the \
              stop by the id its resume is sent by"
@@ -324,6 +336,12 @@ mod tests {
             ("empty, resumed", resumed.clone(), json!({}), nameless()),
             ("empty, no stop", Value::Null, json!({}), nameless()),
             ("empty, a torn stop", torn.clone(), json!({}), nameless()),
+            (
+                "another's id, undone",
+                torn.clone(),
+                json!({"id": "n-2", "at": 1, "undone": 3}),
+                nameless(),
+            ),
             ("gone", stands, Value::Null, gone()),
             ("gone, resumed", resumed, Value::Null, gone()),
             ("gone, no stop", Value::Null, Value::Null, gone()),
@@ -337,7 +355,8 @@ mod tests {
                 found(&state),
                 wanted,
                 "{case}: a pause that gives no id, or another than its file is named \
-                 by, and one that isn't there, is one no resume of the stop finds a \
+                 by, undone or not, and one that isn't there, is one no resume of the \
+                 stop finds a \
                  machine by, so nothing is asked under it and it is said by its \
                  path, though the stop's own record reads as resumed, isn't there \
                  or can't be read: a resume marks the stop first and undoes by the \

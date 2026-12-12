@@ -211,8 +211,10 @@ impl Passed {
     }
 
     /// Ends the looks on end that left the stop `name` alone, a look
-    /// having found the lock free or, having listed every machine,
-    /// none owed. When it was last told is kept, so a hold that
+    /// having found the lock free, having listed every machine found
+    /// none owed, or asked no lock for the stop, its record reading
+    /// at its turn as other than as the look began. When it was last
+    /// told is kept, so a hold that
     /// comes by turns is told hourly.
     fn free(&mut self, name: &str) {
         if let Some(count) = self.counts.get_mut(name) {

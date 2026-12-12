@@ -34,9 +34,10 @@
 //! a stop pressed and a resume typed hold the lock for longer, and
 //! the ask is then told as not noted, but where the stop reads by
 //! then as standing no longer beside a pause that names it still,
-//! which is left to its resume and told of no more. Records that
-//! leave it unsure by then that a resume undoes the machine
-//! (src/pause/both.rs), one that can't be read or a pause that is
+//! or that pause as undone, which is left to its resume and told of
+//! no more. Records that leave it unsure by then that a resume
+//! undoes the machine (src/pause/both.rs), one that can't be read,
+//! but the stop's own beside a pause undone, or a pause that is
 //! there no longer or names the stop no longer, have nothing noted
 //! under them, so the machine is told once, aside from the look's
 //! gives, as asked with nothing noted of how it took it, and the
@@ -74,9 +75,9 @@ const RETAKE_EVERY: Duration = Duration::from_millis(50);
 pub(super) enum Unasked {
     /// There is nothing to ask: the stop stands no longer, was pressed
     /// on another machine, or has its pause undone. Answered too where
-    /// the stop was resumed while the machine was asked, which nothing
-    /// more is noted of: the record named it as asked before, so the
-    /// resume is its to take.
+    /// the stop was resumed, or its pause undone, while the machine
+    /// was asked, which nothing more is noted of: the record named it
+    /// as asked before, so the resume is its to take.
     Nothing,
     /// The pause folder is held by another, as by a stop or a resume
     /// being typed, which a later look finds done.
@@ -182,12 +183,14 @@ fn begin(state: &Path, name: &str, machine: &Reached, runs: &dyn Runs) -> Result
         Ok(None) => return Err(Unasked::Held),
         Err(why) => return Err(Unasked::Shut(why.to_string())),
     };
-    let Some((said, mut paused)) = both::standing(state, name) else {
+    let Some(both::Stop {
+        id,
+        said,
+        mut paused,
+    }) = both::standing(state, name)
+    else {
         return Err(Unasked::Nothing);
     };
-    // Each stop read so gives an id, the pause's where its own
-    // record gives none (`both::read`).
-    let id = said["id"].as_str().unwrap_or_default().to_owned();
     // Sent as the clock reads, no sooner than the stop's own moment
     // and no sooner than the latest copy the press noted, and noted
     // with the machine before it is asked, so the resume is sent later
@@ -221,14 +224,15 @@ const UNNOTED: &str = "couldn't note how it took the stop, so it stays named as 
 /// Notes under the lock, taken again, how `machine` took the stop it
 /// was `begun` to be asked and `one` says, in the record as it reads
 /// now. Answers whether it was noted: not where the stop stands no
-/// longer, which nothing more is noted of, whether or not the lock
-/// could be had, since a resume holds it through each machine it
-/// asks, where its pause names it still. Records that leave it
-/// unsure that a resume undoes the machine ([`Unsure`]) are told,
-/// whether or not the lock could be had: one that can't be read,
-/// and a pause that isn't there or names the stop no longer, which
-/// named the machine as asked before the ask, each whatever the
-/// stop's own reads as.
+/// longer or its pause is undone, which nothing more is noted of,
+/// whether or not the lock could be had, since a resume holds it
+/// through each machine it asks, where its pause names it still.
+/// Records that leave it unsure that a resume undoes the machine
+/// ([`Unsure`]) are told, whether or not the lock could be had: one
+/// that can't be read, but the stop's own beside a pause undone,
+/// whose undo had the machine ([`NoStop::Ended`]), and a pause that
+/// isn't there or names the stop no longer, which named the machine
+/// as asked before the ask, each whatever the stop's own reads as.
 ///
 /// # Errors
 ///
@@ -249,7 +253,7 @@ fn end(
     // its pause names it still. Records that leave a resume unsure
     // of the machine are told.
     let mut paused = match both::read(state, name) {
-        Ok((_, paused)) => paused,
+        Ok(stop) => stop.paused,
         Err(NoStop::Ended) => return Ok(false),
         Err(NoStop::Unsure(why)) => return Err(Unnoted::Unsure(why)),
     };
