@@ -864,6 +864,14 @@ ShellRoot {
         const bothOff = [Sessions.rings.LIVE01 === undefined,
             Sessions.everyAsked("live01").map(one => [one.known, one.putOff]),
             [].concat(Sessions.wantsLeft.LIVE01).map(one => [one.known, one.kind])];
+        // A newer ask of the question's kind beside it, silent here so no
+        // bell is counted: the question he put off stands under its own
+        // name, so the newer is none he put off.
+        const newer = { known: "LIVE01 question-9", wants: "question", since: now,
+            rings: false, putOff: false, said: "And which depth?" };
+        told([look, stuck, newer]);
+        const besideOff = [Sessions.putOff.LIVE01 === true, Sessions.everyAsked("live01")
+            .filter(one => one.known === newer.known).map(one => one.putOff)];
         Sessions.wantsLeave({});
         told(null);
         Sessions.rung = rungWas;
@@ -873,6 +881,9 @@ ShellRoot {
                 [["LIVE01 question-1", true], [look.known, true], [stuck.known, false]],
                 [[look.known, "approval"], ["LIVE01 question-1", "question"]]]),
             JSON.stringify(bothOff));
+        expect("a newer ask of a kind he put off is none he put off while the one put off "
+            + "stands beside it under its own name, and its session stays put off by its first",
+            JSON.stringify(besideOff) === "[true,[false]]", JSON.stringify(besideOff));
         expect("the bell rings once for each thing a session asks, and its notice says the one "
             + "rung for",
             JSON.stringify([laid, far, putOff, again]) === JSON.stringify([
