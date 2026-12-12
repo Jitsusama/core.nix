@@ -1,8 +1,8 @@
 # The Frames a Link Says
 
 The lines one end of a link says to the other: their kinds, reading
-and writing them, the order waiting ones are heard in, and which
-cross to the machine that keeps copies.
+and writing them, the order waiting ones are heard in, which cross
+to the machine that keeps copies, and what is counted of them.
 
 - `kinds.rs`: every kind of frame one end sends the other, with what
   it carries. The words a frame carries that have a file of their
@@ -15,6 +15,10 @@ cross to the machine that keeps copies.
   it ends, and the sending of one, which ends a link that takes none
   of it. The pace a share's files are written at is in
   `share_pace.rs` in the folder above.
+- `tally.rs`: what a link sends, counted by the kind of frame. How
+  many of each and how many bytes, whose shares and of which quest,
+  kept each minute and as the link ends. Its tests are in `tally/`,
+  as that folder's note says.
 - `turns.rs`: which frame waits its turn and which is heard ahead.
   What an asker waits for, what a share or facts are, what goes
   ahead of them or of a run kept behind them, and what asks
@@ -27,6 +31,3 @@ cross to the machine that keeps copies.
   that machine said that is let go, and why it is asked nothing.
   The rule itself, what crosses by kind, is in `copies.rs` in the
   folder above until it moves in.
-
-What is counted of frames is in `tally.rs` in the folder above until
-it moves in.
