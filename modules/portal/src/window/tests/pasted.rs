@@ -95,9 +95,11 @@ fn ctrl_v_over_a_cell_on_this_machine_reads_no_clipboard_and_reaches_the_cell() 
     opened.until("ready");
     opened.gives();
     // A desk with a clipboard, and a cell whose record names
-    // the machine the node says is its own.
+    // the machine the node says is its own, each with bytes a
+    // name on one line doesn't hold: the two are laid alike.
     runs_afar_from_a_desk(&mut opened);
-    the_gate_runs_on(&mut opened, "wren");
+    opened.window.clipboard.here = crossing::here::Here::named(" wr\u{1b}en\n");
+    the_gate_runs_on(&mut opened, "wren\r\n");
     ctrl_v(&mut opened, KeyEventKind::Press);
     opened.until("026");
     assert_eq!(opened.copied.try_iter().count(), 0, "a clipboard was read");
@@ -260,6 +262,21 @@ fn a_picture_the_clipboard_held_is_sent_to_the_cell_s_machine_and_its_path_paste
         Ok(clipboard::Held::Words(lies.to_owned())),
     );
     assert_eq!(opened.window.modes.note, None, "it still says it is sent");
+    // A name the row has no room for is sent to by whole and left
+    // off the row, never said by half: half a machine's name may
+    // be another's. The row still says the picture is on its way.
+    let long = "room-".repeat(60);
+    the_gate_runs_on(&mut opened, &long);
+    held_for(&mut opened, "GATE01", Ok(picture()));
+    let asked: Vec<crossing::Ask> = opened.sent.try_iter().collect();
+    let to: Vec<&str> = asked.iter().map(|ask| &*ask.machine).collect();
+    assert_eq!(to, [&*long], "the machine it was sent to");
+    notes(&opened, &[&format!("sending the picture to {long}")]);
+    assert_eq!(
+        under(&opened).trim(),
+        "sending the picture\u{2026}",
+        "the row"
+    );
     opened.press(KeyCode::Enter, KeyModifiers::NONE);
     opened.until(&format!("got [{lies}]"));
     // A picture for a cell he has since left is sent nowhere.

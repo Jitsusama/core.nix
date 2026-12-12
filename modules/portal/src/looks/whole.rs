@@ -250,8 +250,8 @@ fn made(folders: &Folders) -> Result<&Path, String> {
     made.map_err(|why| format!("no folder to copy it into: {why}"))?;
     // A folder that stood there already is taken as made, and a
     // link laid in its place would have the copy written wherever
-    // it leads (HBZALA, 2026-12-11): each of the two the portal
-    // makes is looked at without being followed.
+    // it leads: each of the two the portal makes is looked at
+    // without being followed.
     let own = |folder: &Path| fs::symlink_metadata(folder).is_ok_and(|is| is.is_dir());
     if !(own(&folders.copies) && folders.copies.parent().is_some_and(own)) {
         return Err("the folder to copy it into is a link, and none of the portal's".to_owned());

@@ -30,6 +30,12 @@ pub enum Known<'a> {
     Unsaid,
 }
 
+/// A machine's name as a window keeps it: on one line and trimmed,
+/// as a cell's machine is read, so the two are compared alike.
+fn laid(name: &str) -> String {
+    one_line(name).trim().to_owned()
+}
+
 /// The name of the machine a window's node runs on, once the node
 /// has said it, or that it never will.
 #[derive(Clone, Debug, Default)]
@@ -53,7 +59,7 @@ impl Here {
                 match said {
                     // Only this thread sets it.
                     Ok(Machine::Named(name)) => {
-                        let _ = kept.set(Some(one_line(&name).trim().to_owned()));
+                        let _ = kept.set(Some(laid(&name)));
                         return;
                     }
                     Ok(Machine::Unlisted) => {
@@ -69,12 +75,14 @@ impl Here {
         here
     }
 
-    /// A node's machine already known by `name`, as a test says it.
+    /// A node's machine already known by `name`, as a test says it:
+    /// laid as the node's own word is, so a case stands on the name
+    /// a window would keep and not on one no node's answer leaves.
     #[must_use]
     pub fn named(name: &str) -> Self {
         let here = Self::default();
         // Nothing else has set one just made.
-        let _ = here.0.set(Some(name.to_owned()));
+        let _ = here.0.set(Some(laid(name)));
         here
     }
 
