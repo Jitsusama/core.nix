@@ -219,9 +219,12 @@ ShellRoot {
     // ask one, is answered ahead of the walk's own, and puts no window back
     // then: one open already went back before any session was placed, onto
     // the workspace the sessions were then asked onto. It alone catches a
-    // reopenAll that holds nothing while its look at the screens waits.
+    // walk's look answered in the order the looks were asked.
     function lookBeforeThePress() {
-        Sessions.lookAtScreens(() => Sessions.putBackOpen());
+        Sessions.lookAtScreens(() => {
+            Sessions.comeHome();
+            Sessions.putBackOpen();
+        });
         root.puttingBack([root.keptOn("Virtual-2", "ledger")]);
         root.opened(103, "ledger");
         Sessions.reopenAll([{ id: "s-late", cwd: root.goneFolder }], root.goneFrom,
@@ -336,6 +339,10 @@ ShellRoot {
             Niri.spawns, []);
         if (root.stage !== "docking" && Sessions.reopening !== null)
             return;
+        // The window his press's walk puts back as it ends waits on any look at
+        // the screens then waiting, which the niri stood in here never answers.
+        if (root.stage === "pressed" && root.movedTo(103).length === 0)
+            return;
         const walked = root.gone.slice(root.goneAt);
         root.goneAt = root.gone.length;
         if (root.stage === "docking") {
@@ -375,7 +382,7 @@ ShellRoot {
             root.stage = "pressed";
         } else if (root.stage === "pressed") {
             Expect.same("his press's walk ends with its folder found gone, and then puts "
-                + "the window back", [walked, root.movedTo(103).length], [["s-late"], 1]);
+                + "the window back", [walked, root.movedTo(103)], [["s-late"], [61]]);
             root.prototypesNoted();
             root.bootPutsBackQuietly();
             root.pressSpendsTheOnce();

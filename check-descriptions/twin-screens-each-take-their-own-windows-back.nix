@@ -11,7 +11,7 @@
   ends each walk before the next case begins, starting nothing for a session in a gone folder;
   for the walk a boot runs by itself, puts a window back with no focus asked and never the one
   he is in, ending at the pass after the walk's end; spends the boot's once at his own press;
-  puts no window back as a look at the screens begun before his press is answered ahead of
-  the walk's own, and puts it back once that walk ends; and, finding no boot noted, notes
-  this one
+  puts no window back at a look at the screens begun before his press, the walk's own being
+  answered first, and puts the window back on its workspace once that walk ends; and, finding
+  no boot noted, notes this one
 ''

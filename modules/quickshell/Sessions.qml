@@ -1988,8 +1988,23 @@ Singleton {
         return Places.connected(screens, Object.values(Niri.workspaces ?? {}));
     }
     property var screensWaiting: []
-    function lookAtScreens(then) {
+    // Those of the looks waiting that begin a walk (reopenAll), answered
+    // before the rest, in the order they asked. The looks waiting are let go
+    // before any is answered, so a look begun before his press, as the
+    // windows settling ask one, was answered ahead of the walk's own with
+    // nothing held (placingNow), and put the windows open then back before a
+    // session was placed: a chat kept on a workspace of its own landed on
+    // the one the sessions were then asked onto
+    // (vm-desktop-launcher-finds-sessions, 2026-12-12). Answered first, a
+    // walk has begun, and holds, before any other look's answer moves a
+    // thing. Kept beside the list rather than as a count of walks to begin,
+    // which a throw between its rise and its fall would leave holding every
+    // move until the shell started again.
+    property var walksWaiting: []
+    function lookAtScreens(then, walk) {
         screensWaiting = screensWaiting.concat([then]);
+        if (walk === true)
+            walksWaiting = walksWaiting.concat([then]);
         if (screensWaiting.length > 1)
             return;
         screensPatience.restart();
@@ -2003,8 +2018,10 @@ Singleton {
     function screensLooked() {
         screensPatience.stop();
         const waiting = screensWaiting;
+        const walks = walksWaiting;
         screensWaiting = [];
-        waiting.forEach(then => then());
+        walksWaiting = [];
+        walks.concat(waiting.filter(then => !walks.includes(then))).forEach(then => then());
     }
     // Looks in a row niri has left unanswered. A screen that came while
     // niri lagged, as at a redock on 2026-11-15, was never seen, so the
@@ -3477,21 +3494,10 @@ Singleton {
         const here = worded.filter(one => one.machine === undefined);
         // Those joined again at once count among those reopened too.
         const counted = tell === undefined ? null : { ids: worded.map(one => one.id), tell };
-        walksToBegin += 1;
-        lookAtScreens(() => {
-            walksToBegin -= 1;
-            reopenHere(here, gone, kept, told ?? "", momentOf, arranged, counted);
-        });
+        // Answered before any other look waiting, so its walk holds first.
+        lookAtScreens(() => reopenHere(here, gone, kept, told ?? "", momentOf, arranged,
+            counted), true);
     }
-    // How many lists wait on a look at the screens before they are reopened
-    // (reopenAll), each holding every other move as its walk will (placingNow).
-    // The looks waiting don't: they are let go before any is answered, so a
-    // look begun before his press, as the windows settling ask one, was
-    // answered ahead of the walk's own with nothing held, and put the windows
-    // open then back before a session was placed. A chat kept on a workspace
-    // of its own then landed on the one the sessions were asked onto
-    // (vm-desktop-launcher-finds-sessions, 2026-12-12).
-    property int walksToBegin: 0
     // One the walk begins, joins or wakes telling it nothing, as a boot's
     // own walk does each, is kept by id for his press to tell, should it
     // join the walk (reopenHere). A walk made without the list, as a
@@ -4400,7 +4406,7 @@ Singleton {
     // Not `placing`, which OpenBelow.qml's property of that name would
     // answer to where it's called unqualified.
     function placingNow() {
-        return screensWaiting.length > 0 || walksToBegin > 0 || reopening !== null
+        return screensWaiting.length > 0 || reopening !== null
             && (reopening.queue.length > 0 || reopening.waiting !== null
                 || reopening.looking !== null || reopening.settling);
     }
