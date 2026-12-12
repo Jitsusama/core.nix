@@ -341,6 +341,7 @@ checks=(
   counts-name-their-lines
   counts-only-fall
   markdown-is-clean
+  merge-gate-fits-the-tree
   merge-gate-holds
   mycelium-passes-clippy
   mycelium-type-checks-for-a-mac

@@ -25,17 +25,38 @@ let
     export LOCALE_ARCHIVE=${utf8}/lib/locale/locale-archive
   '';
 
-  # A check that runs `script` in a copy of the repository, with `tools` on
-  # its path, and passes when the script does.
-  inTree =
-    name: tools: script:
+  # A check that runs `script` in a copy of `from`, with `tools` on its
+  # path, and passes when the script does.
+  inCopy =
+    from: name: tools: script:
     pkgs.runCommand name { nativeBuildInputs = tools; } ''
-      cp -r ${source} tree
+      cp -r ${from} tree
       chmod -R u+w tree
       cd tree
       ${script}
       touch $out
     '';
+  # The same in a copy of the whole repository, so one that any change
+  # anywhere builds again.
+  inTree = inCopy source;
+
+  # What the gate's own suites read of the repository, each path said from
+  # its top, and a source cut to them. A head that changes none of these
+  # asks for `merge-gate-holds` from the source the head before it did, so
+  # nix keeps the pass and no builder runs the suites again: they are the
+  # longest thing a merge waits for, and of the six heads landed in an hour
+  # of 12 December 2026 none had changed a line they read. A path is
+  # added here when a suite comes to read it. A folder is named whole, so
+  # a script added to it is in the cut, and `merge-gate-fits-the-tree`
+  # fails where a file under scripts isn't.
+  gateReads = [
+    "scripts"
+    "nix/counts.sh"
+  ];
+  gateSource = pkgs.lib.fileset.toSource {
+    root = source;
+    fileset = pkgs.lib.fileset.unions (map (path: source + "/${path}") gateReads);
+  };
 
   # The merge gate refuses a head that doesn't hold main or lacks a check
   # passed there, and asks for every check the flake has on Linux, this one
@@ -43,7 +64,10 @@ let
   # merges, or of main once it has landed, each in a list of its own
   # (scripts/merge-gate.sh). The merge train
   # lands only as the gate lets its tip. The red-first check's cases run
-  # here too, beside the gate it serves. Every suite runs a second time
+  # here too, beside the gate it serves. It is built from the source cut
+  # to what the suites read (`gateSource`), and what the gate's scripts
+  # are asked of the whole tree is a check of its own below,
+  # `merge-gate-fits-the-tree`. Every suite runs a second time
   # with the crate laid under a folder of a larger repository, as it lies
   # once it is a part of one (scripts/crate-under-kit.sh), beside the
   # first run rather than after it, so the check takes no longer for it
@@ -54,14 +78,6 @@ let
   # Rust, with whatever awk its host has.
   # On Linux the red-first check's cases have util-linux's flock, so the two
   # of a place another shell really holds run there; a Mac's say they didn't.
-  # The tree's own Rust is asked of the red-first check's reader as well,
-  # under each awk, laid in a repository of its own since the tree built
-  # here is none: a line there that names a file for the compiler with no
-  # string sets every pin of every change aside, and on 9 December 2026 one
-  # landed with nothing a merge waits for saying so. Every file of the tree
-  # goes into that repository, the ones its own .gitignore names as well,
-  # and the check counts them: a file the build compiles and the reader
-  # never saw would pass as read.
   gateTools = [
     pkgs.git
     pkgs.shellcheck
@@ -69,7 +85,7 @@ let
   ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.util-linux;
   gateHolds =
     named:
-    inTree "merge-gate-holds" gateTools ''
+    inCopy gateSource "merge-gate-holds" gateTools ''
       ${inUtf8}
       shellcheck --enable=all --external-sources scripts/merge-gate.sh scripts/gate-test-kit.sh \
         scripts/merge-gate-test.sh scripts/merge-gate-rise-test.sh scripts/merge-train.sh \
@@ -122,20 +138,6 @@ let
         cat "$TMPDIR/under-a-folder"
         exit 1
       fi
-      cp -r . "$TMPDIR/read"
-      git -C "$TMPDIR/read" init -q -b main
-      git -C "$TMPDIR/read" add -A --force
-      git -C "$TMPDIR/read" -c user.name=check -c user.email=check@localhost \
-        -c commit.gpgsign=false commit -q -m 'the tree as it is built'
-      kept=$(git -C "$TMPDIR/read" ls-tree -r --name-only HEAD | wc -l)
-      laid=$(find "$TMPDIR/read" -path "$TMPDIR/read/.git" -prune -o \
-        \( -type f -o -type l \) -print | wc -l)
-      if [[ "$kept" != "$laid" ]]; then
-        echo "the repository the red-first check's reader is asked of keeps $kept of the tree's $laid files, so a line in the rest would pass unread"
-        exit 1
-      fi
-      (cd "$TMPDIR/read" && bash scripts/red-first.sh --reads HEAD)
-      (cd "$TMPDIR/read" && PATH="$TMPDIR/bwk:$PATH" bash scripts/red-first.sh --reads HEAD)
       ${pkgs.lib.optionalString (static != null) ''
         waits=$(bash scripts/merge-gate.sh --asks)
         leaves=$(bash scripts/merge-gate.sh --asks --after)
@@ -442,6 +444,65 @@ let
     # Markdown keeps markdownlint's rules, as .rumdl.toml sets them.
     markdown-is-clean = inTree "markdown-is-clean" [ pkgs.rumdl ] ''
       rumdl check .
+    '';
+
+    # What the gate's scripts are asked of the whole tree, apart from
+    # `merge-gate-holds` so that check is built from the cut source alone
+    # and this one, which any change builds again, takes seconds. Three
+    # things. Every file under scripts, and nix/counts.sh, is in the cut,
+    # whatever `gateReads` has come to say, or a script the suites never
+    # saw would pass as read. Each folder or file
+    # the gate holds to the tests is one the tree has: a change that moves
+    # one leaves the gate judging by a name nothing is under, every later
+    # change there merging untested, so it must name where it went, which
+    # is a change to the gate and read as one. And the tree's own Rust is
+    # asked of the red-first check's reader, under the host's awk and the
+    # one true awk, laid in a repository of its own since the tree built
+    # here is none: a line there that names a file for the compiler with no
+    # string sets every pin of every change aside, and on 9 December 2026
+    # one landed with nothing a merge waits for saying so. Every file of
+    # the tree goes into that repository, the ones its own .gitignore names
+    # as well, and the check counts them: a file the build compiles and the
+    # reader never saw would pass as read.
+    merge-gate-fits-the-tree = inTree "merge-gate-fits-the-tree" [ pkgs.git ] ''
+      ${inUtf8}
+      unread=$(find scripts nix/counts.sh \( -type f -o -type l \) |
+        while IFS= read -r file; do
+          [[ -e ${gateSource}/$file ]] || echo "$file"
+        done)
+      if [[ -n "$unread" ]]; then
+        echo "merge-gate-holds is built from a source that leaves these out, so each would pass unread; name scripts whole in gateReads (nix/checks.nix):"
+        echo "$unread"
+        exit 1
+      fi
+      held=$(sed -n 's/^suites_for=(\(.*\))$/\1/p' scripts/merge-gate.sh)
+      if [[ -z "$held" ]]; then
+        echo "the gate names no folder whose changes wait for the tests (suites_for in scripts/merge-gate.sh)"
+        exit 1
+      fi
+      for path in $held; do
+        if [[ ! -e $path ]]; then
+          echo "the gate holds changes to $path to the tests, and this tree has no such folder or file: name where it went (suites_for in scripts/merge-gate.sh)"
+          exit 1
+        fi
+      done
+      mkdir "$TMPDIR/bwk"
+      ln -s ${pkgs.nawk}/bin/nawk "$TMPDIR/bwk/awk"
+      [[ $(PATH="$TMPDIR/bwk:$PATH" awk --version) == "awk version "* ]]
+      cp -r . "$TMPDIR/read"
+      git -C "$TMPDIR/read" init -q -b main
+      git -C "$TMPDIR/read" add -A --force
+      git -C "$TMPDIR/read" -c user.name=check -c user.email=check@localhost \
+        -c commit.gpgsign=false commit -q -m 'the tree as it is built'
+      kept=$(git -C "$TMPDIR/read" ls-tree -r --name-only HEAD | wc -l)
+      laid=$(find "$TMPDIR/read" -path "$TMPDIR/read/.git" -prune -o \
+        \( -type f -o -type l \) -print | wc -l)
+      if [[ "$kept" != "$laid" ]]; then
+        echo "the repository the red-first check's reader is asked of keeps $kept of the tree's $laid files, so a line in the rest would pass unread"
+        exit 1
+      fi
+      (cd "$TMPDIR/read" && bash scripts/red-first.sh --reads HEAD)
+      (cd "$TMPDIR/read" && PATH="$TMPDIR/bwk:$PATH" bash scripts/red-first.sh --reads HEAD)
     '';
 
     # The repository is public, so no file names a real machine, employer,

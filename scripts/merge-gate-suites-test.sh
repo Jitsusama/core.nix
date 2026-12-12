@@ -15,27 +15,20 @@ counts=$(realpath "${2:?Name the counts: ${usage}}")
 # shellcheck source=scripts/gate-test-kit.sh
 source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
 
-# Each folder or file the gate names is one the tree this file sits
-# in holds: a change that moves one leaves the gate judging by a name
-# nothing is under, every later change there merging untested, so it
-# must name where it went, which is a change to the gate and read as
-# one. And each has its reason beside it, one for one, or the refusal
-# would say another's of it.
-here=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+# The gate names folders and files whose changes wait for the tests,
+# and each has its reason beside it, one for one, or the refusal would
+# say another's of it. That the tree holds each one named is asked of
+# the whole tree, which this suite is not built from: nix/checks.nix
+# asks it as `merge-gate-fits-the-tree`, and until the change after
+# 12 December 2026's first the case stood here, reading the tree this
+# file sits in.
 named=$(sed -n 's/^suites_for=(\(.*\))$/\1/p' "${gate}")
 if [[ -z ${named} ]]; then
   echo "FAIL the gate names no folder whose changes wait for the tests" >&2
   failed=1
 fi
-names=0
-for folder in ${named}; do
-  names=$((names + 1))
-  if [[ ! -e ${here}/${folder} ]]; then
-    echo "FAIL the gate holds changes to ${folder} to the tests, and this" \
-      "tree has no such folder or file: name where it went" >&2
-    failed=1
-  fi
-done
+read -r -a held <<< "${named}"
+names=${#held[@]}
 reasons=$(sed -n '/^suites_why=($/,/^)$/p' "${gate}" | grep -c '^  "' || true)
 if ((reasons != names)); then
   echo "FAIL the gate names ${names} folders and files whose changes wait for" \
