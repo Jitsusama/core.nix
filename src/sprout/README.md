@@ -1,0 +1,9 @@
+# A Sprout's Parts
+
+What `../sprout.rs` keeps apart from itself for its length:
+
+- `quest.rs`: the quest a sprout names for its session to work. The
+  id it is held to and how a word that is none is refused, what its
+  session is told in place of the words that have it make a quest,
+  and the shape of the seed that names it.
+- `tests/`: its tests kept out of that file, one file to an area.

@@ -2988,6 +2988,17 @@ struct Sprouting {
     /// the lane starts all the same.
     #[arg(long)]
     typed: Option<String>,
+    /// The quest its session works, by that quest's id, where one is
+    /// already made for the work: its session is told to load that
+    /// quest and make none, and where the load is refused there, to
+    /// say so to the session that asked and do nothing more. Without
+    /// it, its session makes a quest of its own. This shares no
+    /// quest: one made on another machine than the session starts
+    /// on is shared with that machine first, by `mycelium share
+    /// QUEST --to MACHINE`. A node older than the option starts
+    /// nothing for it, and this command says so.
+    #[arg(long, value_name = "ID")]
+    quest: Option<String>,
     /// Joins it from this terminal once it starts, rather than leaving it
     /// running in no window for Go To to open when it is wanted.
     #[arg(long)]
@@ -9145,6 +9156,11 @@ fn sprout(
 ) -> io::Result<()> {
     use mycelium::sprout;
     use std::io::IsTerminal as _;
+    // A quest named is held to a quest's id here, before either socket
+    // is asked, in this option's own name.
+    if let Some(refused) = no_quests_id(asked.quest.as_deref()) {
+        return quest_refused(&asked.output, refused);
+    }
     // A worker's session can't open the node's own socket, so it asks the
     // worker socket its node told it, `below`: where one is told, no
     // socket is named and the node's own isn't there
@@ -9175,6 +9191,7 @@ fn sprout(
         cwd: Some(cwd.clone()),
         model: asked.model,
         typed: typed_as_fits(asked.typed.as_deref()),
+        quest: asked.quest,
     };
     // Judged first here, where this process stands and sees the disk as
     // the node will judge it, so a sprout it would refuse is refused at
@@ -9207,6 +9224,13 @@ fn sprout(
     // room cuts a tree first.
     tell!("mycelium sprout: asking the node, which answers once a session of it is present");
     let mut answer = sprout_asked(socket, sprouting)?;
+    // A node from before a sprout named its quest refused the whole
+    // ask, so nothing began, and it is asked nothing more: the same
+    // ask without the quest would start a lane making a quest of its
+    // own where one was named.
+    if refused_before_quest(&answer) {
+        return quest_refused(&asked.output, io::Error::other(BEFORE_QUEST));
+    }
     // A node from before sprouts were its own to judge is asked for the
     // Start judged here, as it was then. It knows nothing of what the
     // seed left out, so that is said here, once the session started, as
@@ -9409,6 +9433,43 @@ fn refusing(output: &Output, refused: mycelium::flow::Refusal) -> io::Result<()>
         return print_line(&Answer::Refused(refused));
     }
     Err(io::Error::new(io::ErrorKind::InvalidInput, refused.why))
+}
+
+/// What `mycelium sprout --quest` says where the node it asked is from
+/// before a sprout named the quest its session works, at either
+/// socket: that node refused the whole ask, so nothing began, and the
+/// command asks nothing in its stead, since the same ask without the
+/// quest starts a session that makes a quest of its own where one was
+/// named. It ends on the call that node does take, and what that
+/// starts.
+const BEFORE_QUEST: &str = "the node here is older than --quest, so nothing was started: \
+                            `mycelium sprout -- WORDS`, with no --quest, starts a lane that \
+                            makes a quest of its own";
+
+/// What refuses `quest`, the word `--quest` was given, where it is no
+/// quest's id: said in the option's own name, as a call asked wrongly.
+fn no_quests_id(quest: Option<&str>) -> Option<io::Error> {
+    let why = mycelium::sprout::a_quests_id(quest?, "--quest", None).err()?;
+    Some(asked_wrongly_by(why))
+}
+
+/// Whether `answer` is how a node from before a sprout named its
+/// quest refuses, at its own socket, the sprout that names one: as a
+/// request it can't read, naming that key.
+fn refused_before_quest(answer: &Answer) -> bool {
+    let unread = "not a request: unknown field `quest`";
+    matches!(answer, Answer::Err(why) if why.starts_with(unread))
+}
+
+/// Refuses a sprout naming a quest, for what `refused` says, before
+/// its node is asked or once a node from before the option has
+/// refused it: with `-o json` printed as either socket answers a
+/// failure, the command's own error otherwise.
+fn quest_refused(output: &Output, refused: io::Error) -> io::Result<()> {
+    if output.json() {
+        return print_line(&Answer::Err(refused.to_string()));
+    }
+    Err(refused)
 }
 
 /// Says that the zone's path `asked` names, which names no place, was
@@ -12046,7 +12107,9 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
 /// below its own hold goes under a name only where `--once` gives one.
 /// What `--typed` says goes with it, and where the node is from
 /// before it took that and refuses the ask for it, the ask goes
-/// once more without ([`before_typed`]).
+/// once more without ([`before_typed`]). The quest `--quest` names
+/// goes with it too, and a node from before it took one is asked
+/// nothing more ([`before_quest`]): the command refuses, saying so.
 fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
     let fresh = mycelium::sprout::sprout_id;
     let once = match (&asked.on, &asked.once) {
@@ -12109,6 +12172,9 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
             sprout.remove("typed");
         }
         answer = answered_below(worker, &ask, &again)?;
+    }
+    if before_quest(&ask, &answer) {
+        return quest_refused(&asked.output, io::Error::other(BEFORE_QUEST));
     }
     if asked.join && answer.get("Err").is_none() {
         tell!(
@@ -12213,6 +12279,18 @@ fn before_typed(ask: &serde_json::Value, answer: &serde_json::Value) -> bool {
             .is_some_and(|why| why.starts_with(": unknown field `typed`"))
 }
 
+/// Whether `answer` is how a node from before a sprout named its
+/// quest refuses the `ask` that names one: as an ask it can't read,
+/// naming that key, so nothing of it began. No other refusal is this,
+/// nor this one of an ask that named no quest.
+fn before_quest(ask: &serde_json::Value, answer: &serde_json::Value) -> bool {
+    let refused = answer.get("Err").and_then(serde_json::Value::as_str);
+    ask["Sprout"].get("quest").is_some()
+        && refused
+            .and_then(|why| why.strip_prefix(NO_SUCH_ASK))
+            .is_some_and(|why| why.starts_with(": unknown field `quest`"))
+}
+
 /// Whether `folder`, as `--in` names it from a worker's session, is
 /// the word that asks for no repository ([`mycelium::sprout::NONE`]),
 /// in any case and nothing more, where nothing is so named in the
@@ -12228,7 +12306,8 @@ fn says_none(folder: &Path) -> bool {
 /// What the sprout `asked` names beside its words and where it
 /// begins, as the worker socket takes each: the name it goes under,
 /// `once`, its model, what its machine must be and the cell it comes
-/// from, each only where it is named, so a node from before it took
+/// from, and the quest its session works, each only where it is
+/// named, so a node from before it took
 /// one refuses the ask naming the field rather than dropping it. And
 /// what its asker says the person typed, where `--typed` says it in
 /// JSON: any JSON goes, for the node to judge, and words that are
@@ -12249,6 +12328,9 @@ fn named_too(
     }
     if let Some(from) = &asked.from {
         more.insert("from".to_owned(), from.as_str().into());
+    }
+    if let Some(quest) = &asked.quest {
+        more.insert("quest".to_owned(), quest.as_str().into());
     }
     match asked.typed.as_deref().map(serde_json::from_str) {
         Some(Ok(typed)) => {

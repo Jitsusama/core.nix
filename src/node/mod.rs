@@ -20960,6 +20960,9 @@ impl<S: Store> Shared<S> {
     /// Sprouts as [`Self::sprout`] does, waiting `patience` for a session
     /// of its start to be present.
     async fn sprouted_within(&self, mut asked: Sprout, patience: Duration) -> Answer {
+        if let Some(refused) = sprout::quest_refused(&asked, &self.realm) {
+            return Answer::Refused(refused);
+        }
         let by = match self.judged().await {
             Ok((by, _)) => by,
             Err(why) => return Answer::Err(why),
@@ -68653,6 +68656,7 @@ exec sleep 30 >/dev/null 2>&1
             cwd: None,
             model: None,
             typed: None,
+            quest: None,
         }
     }
 
@@ -77608,6 +77612,7 @@ esac
             cwd: cwd.map(Path::to_owned),
             model: None,
             typed: None,
+            quest: None,
         }
     }
 

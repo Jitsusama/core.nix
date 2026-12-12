@@ -13,6 +13,7 @@ row of a call no source names, a case no test declares, and a count of
 | Shape | Run by | Note |
 | --- | --- | --- |
 | `--realm _ cells --all` | `every_cell_of_thirty_one_is_listed_by_its_address_where_all_are_asked` | |
+| `--realm _ hyphae list` | `a_quest_that_is_no_id_is_refused_by_the_command_before_either_socket_is_asked` | Said by a node's socket, in that node's realm; run as a room's session told a worker socket, which a stand-in answers. |
 | `--realm _ sensed --cell _` | `a_read_of_what_a_cell_senses_is_answered_where_its_realm_is_named` | A hold told no realm, with no node's socket at its place, reads with neither form. |
 | `act _ --on _` | `an_act_is_asked_by_name_of_the_node_and_ends_as_it_ended` | |
 | `attach _` | `a_join_of_a_hold_that_counts_nothing_is_counted_until_it_is_killed` | |
@@ -23,6 +24,7 @@ row of a call no source names, a case no test declares, and a count of
 | `holds` | `a_rooms_seat_lists_the_hold_it_runs_in` | |
 | `holds _ end` | `a_seats_end_of_a_hold_asks_the_worker_socket_to_end_what_its_cell_sprouted_beside` | Run from a cell's seat; said to the person's login too. |
 | `holds self end` | `a_hold_told_a_worker_socket_asks_it_to_end_the_hold_it_runs_in_and_names_none` | Said to a cell told a worker socket; from one told none, `a_hold_told_no_worker_socket_ends_itself_by_its_node_as_the_hold_it_was_named` runs it. |
+| `hyphae list` | `a_quest_that_is_no_id_is_refused_by_the_command_before_either_socket_is_asked` | Said by the command; run as a room's session told a worker socket, which a stand-in answers. |
 | `machines` | `a_session_with_no_node_socket_reads_the_realm_through_its_worker_socket` | |
 | `node --take-key` | `a_node_given_its_flag_again_takes_mycelium_by_each_key_and_says_which` | |
 | `places` | unrun KP0L6A | No case runs it. |
@@ -33,6 +35,7 @@ row of a call no source names, a case no test declares, and a count of
 | `share _ --to _ --seat` | unrun KP0L6A | Refused as written: `--to` is taken only with `--wait`. |
 | `share _ --to _ --wait` | `a_share_takes_the_writing_back_only_when_asked_by_name` | |
 | `share _ --to _ --wait --read` | `a_share_takes_the_writing_back_only_when_asked_by_name` | |
+| `sprout -- _` | `a_node_from_before_a_sprout_named_its_quest_is_asked_once_and_the_command_says_what_works` | Run as a room's session told a worker socket, which a stand-in from before the key answers. |
 | `ssh --acts` | `the_acts_are_listed_with_no_realm_said` | |
 | `ssh --from` | unrun 20JEF4 | No case runs it and reads it answered. |
 | `stands _` | `a_rooms_session_asks_the_worker_socket_it_was_told_by_the_same_line` | |

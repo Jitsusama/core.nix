@@ -94,7 +94,9 @@ pub(super) async fn sprout<S: Store>(
     // Told to the lane in a command it runs, so held to a cell's name.
     let from = asked.from.as_deref();
     let from = from.map(crate::sprout::origin_cell).transpose()?;
-    let quest = asked.quest.as_deref().map(a_quests_id).transpose()?;
+    let quest = asked.quest.as_deref();
+    let quest = quest.map(|quest| a_quests_id(quest, &shared.realm));
+    let quest = quest.transpose()?;
     // Read once: what finds the asker's hold is what says how it stood.
     let record = own::asker_record(&shared.held, client, &shared.processes)?;
     let hold = record.id.clone();
