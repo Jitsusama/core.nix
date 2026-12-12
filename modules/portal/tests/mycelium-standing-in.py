@@ -2,6 +2,7 @@
 
     mycelium-standing-in.py --realm REALM sprout -o json --need=cloud [--in=PLACE] -- WORK
     mycelium-standing-in.py --realm REALM places -o json
+    mycelium-standing-in.py --realm REALM run --need machine=NAME --folder FOLDER -- COMMAND...
 
 Run as `mycelium`, the command the portal runs to have new work started. It
 holds the portal to the words the command takes from it: the realm its node
@@ -27,11 +28,20 @@ XDG_RUNTIME_DIR, by an ask no node has. That node holds a cell of the work
 a moment later; this answers as the command does once a session is
 present, that it `Started`, with the machine and the hold the node said,
 which is all the portal has to find the cell by.
+
+A `run` is what the portal asks to have a command run on a cell's machine.
+No other machine is here, so the command is run on this one, in the folder
+named, and what it prints and how it ends are the run's own, as the command
+hands a run's on: but only for the one machine the stand-in node says a
+cell runs on that isn't its own. A run named for any other is refused in a
+line of why and ends badly, so a portal that took a cell beside it for a
+far one has its picture refused.
 """
 
 import json
 import os
 import socket
+import subprocess
 import sys
 from pathlib import Path
 
@@ -41,6 +51,9 @@ ASKS = ["sprout", "-o", "json", "--need=cloud"]
 IN = "--in="
 # The words after the realm that ask where work can begin.
 LISTS = ["places", "-o", "json"]
+# The one machine a run is taken for: the one the stand-in node says the
+# cell of a session elsewhere runs on.
+AFAR = "wren"
 # The one place work starts in here, a zone, which the node takes by its
 # name; and the places listed, a zone that only begins with that one's last
 # step before it.
@@ -75,6 +88,17 @@ def listed() -> dict[str, object]:
     return {"Ok": {"Places": [place(name) for name in PLACES]}}
 
 
+def ran(words: list[str]) -> int | None:
+    """Run here what a run on the far machine is asked, and give how it ended, or none asked."""
+    match words:
+        case ["run", "--need", need, "--folder", folder, "--", *command] if command:
+            if need != f"machine={AFAR}":
+                print(f"mycelium: no machine here is named by {need}", file=sys.stderr)
+                return 1
+            return subprocess.run(command, cwd=folder, check=False).returncode
+    return None
+
+
 def main() -> None:
     """Tell the stand-in node what work was asked for, and answer as the command."""
     words = sys.argv[1:]
@@ -82,6 +106,8 @@ def main() -> None:
     if words == LISTS:
         print(json.dumps(listed()))
         return
+    if (ended := ran(words)) is not None:
+        sys.exit(ended)
     named = asked(words)
     if named is None:
         print(json.dumps({"Err": "not the words a sprout is asked by"}))
