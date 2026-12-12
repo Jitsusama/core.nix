@@ -6669,8 +6669,7 @@ Singleton {
             // raising (WantRaisings.js's wantHushed).
             const one = hushed[known].thing;
             const raising = WantRaisings.wantTold(one.address, one);
-            const rang = told[known] === true || (raising !== "" && told[raising] === true)
-                || WantRaisings.wantWent(raisings, one.address, one);
+            const rang = told[known] === true || (raising !== "" && told[raising] === true);
             // One that stood before the shell began would have rung for
             // nothing, but not one raised over an ask heard here, as
             // the bell has it (below): asked of its want's stamp
