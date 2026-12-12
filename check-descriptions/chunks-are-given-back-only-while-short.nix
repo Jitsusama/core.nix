@@ -28,14 +28,18 @@
   a GiB, by the last line the mount table gives the mount point deepest by its name that
   holds the mount as it resolves, a link, a folder under it or a slash after it too, the
   point and its device read as the kernel writes a blank, a tab, a line break or a
-  backslash, each read once, in the table's order or the kernel's, and the device's own
+  backslash, each read once, a name that ends in a line break too, and the device's own
   count of sectors, what it was written before the night, in a wait for someone between
   two steps and by data steps after left out, each reading said for itself where the
   other can't be had, a count named by no line, no device, gone or come again as a step
   ran said as unread with no figure, the chunks said as unread where Btrfs failed after
   a step or the night was ended with one under way, whose writes are counted to the
-  step's own end, through timeout as on a machine, the word of a night before forgotten
-  while the step still dies and a second signal ending the wait alone, and packing
+  step's own end, through timeout as on a machine, the wait said before it, the word of
+  a night before forgotten and a step's words taken away while the step still dies, as a
+  night killed in the wait shows, and a second signal, a stop's or a hang-up, ending the
+  wait alone; that timeout stays until a step it has killed is gone is shown by no case,
+  since no stand-in outlives a kill, only that it is asked to stay in the foreground; and
+  packing
   that ran no step, or whose first had nowhere to keep its words, saying nothing; and
   neither is balanced while someone is at the
   machine, by the mark an account's session keeps, a link or not, a folder that can't be

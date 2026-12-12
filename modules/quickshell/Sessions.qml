@@ -45,6 +45,7 @@ import "SessionWindows.js" as SessionWindows
 import "SessionStarts.js" as SessionStarts
 import "Viewers.js" as Viewers
 import "Waiting.js" as Waiting
+import "WantRaisings.js" as WantRaisings
 import "WantsLeft.js" as WantsLeft
 import "launcher/Order.js" as Order
 import "launcher/Shows.js" as Shows
@@ -6521,6 +6522,10 @@ Singleton {
     // the day).
     readonly property real began: Date.now()
     property var told: ({})
+    // The newest raising heard of each want, so an ask that comes up from
+    // beneath one heard before it rings for nothing (WantRaisings.js's
+    // wantBeneath).
+    property var raisings: ({})
     // The newest want the bell rang for, by its key, while it stands and
     // Joel hasn't gone to its window.
     property string rung: ""
@@ -6627,11 +6632,26 @@ Singleton {
         for (const session of stopped) {
             for (const thing of things(session)) {
                 const known = String(thing.known ?? "");
+                // Its raising is heard though its name was told before, as
+                // the same call asked anew is: heard only as a name was
+                // first told, an ask raised between the two rang as it
+                // came up from beneath (a council, 2026-12-12).
+                const beneath = WantRaisings.wantBeneath(raisings, session.address, thing);
+                const over = WantRaisings.wantOver(raisings, session.address, thing);
+                raisings = WantRaisings.wantHeard(raisings, session.address, thing);
                 if (told[known])
                     continue;
                 told[known] = true;
-                if (Date.parse(thing.since ?? "") < began)
+                // One that stood before the shell began rings for nothing,
+                // but not one raised over a want that did: it bears that
+                // want's stamp and came since (WantRaisings.js's wantOver).
+                if (Date.parse(thing.since ?? "") < began && !over)
                     continue;
+                if (beneath) {
+                    console.info(SessionLines.wantBellUnrung(session.address, thing.wants,
+                        wordsShown, "beneath"));
+                    continue;
+                }
                 // He's looking at it: in its own window, or in a portal that
                 // shows its cell, which a session of a room has no other way
                 // to be looked at here (Joel, 2026-12-10: "cloud machines and

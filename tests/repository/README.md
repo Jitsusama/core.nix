@@ -7,6 +7,7 @@ repositories built on core, through `core.lib` in `flake.nix`.
 | File                                        | Holds                                        |
 | ------------------------------------------- | -------------------------------------------- |
 | `docs-name-what-exists.{nix,sh}`            | each path the docs name exists               |
+| `docs-name-what-exists-test.sh`             | that check refuses a made-up tree            |
 | `every-folder-says-what-it-holds.{nix,sh}`  | each folder has a note saying what it holds  |
 | `names.{nix,py}`                            | no name says a word the glossary replaces    |
 | `names-kept.nix`                            | the names that check keeps, each with why    |

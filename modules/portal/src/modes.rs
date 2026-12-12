@@ -1088,6 +1088,13 @@ impl Modes {
         matches!(self.pair, Some((' ' | ']' | '[', _)))
     }
 
+    /// Whether a key of his waits for the next: a count, a pair's
+    /// first key, which a register's mark and its name are too, or
+    /// Ctrl+\ held back over a cell.
+    pub fn waits(&self) -> bool {
+        self.count.is_some() || self.pair.is_some() || !self.held.is_empty()
+    }
+
     /// How far into the line being typed its caret stands, which is
     /// the line's end until a key moves it (modes/caret.rs).
     pub fn caret(&self) -> usize {
@@ -1301,7 +1308,7 @@ impl Modes {
     /// here, by both keys; Escape ends a pair and says nothing.
     fn spends(&mut self, pair: char, code: KeyCode, named: &str) {
         if code != KeyCode::Esc {
-            self.note = Some(self.not_here(&format!("{pair} {named}")));
+            self.note = Some(not_here(&format!("{pair} {named}")));
         }
     }
 
@@ -1501,21 +1508,9 @@ impl Modes {
                 vec![]
             }
             _ => self.changing(first, key, now).unwrap_or_else(|| {
-                self.note = Some(self.not_here(&named(key)));
+                self.note = Some(not_here(&named(key)));
                 vec![]
             }),
-        }
-    }
-
-    /// What a key with no meaning in normal says: that it isn't here,
-    /// and the two keys most wanted in its place, which while he
-    /// selects are the two that end a selection.
-    fn not_here(&self, key: &str) -> Vec<String> {
-        let not_here = format!("{key} not here");
-        if self.selects.is_some() {
-            parts(&[&not_here, "y yanks", "Esc ends"])
-        } else {
-            parts(&[&not_here, "i types", ":q closes"])
         }
     }
 }
@@ -1676,8 +1671,7 @@ impl Modes {
                 return self.unlisted(Mode::Normal);
             }
             (Some(pair), _) => {
-                let not_here = format!("{pair} {} not here", named(key));
-                self.note = Some(parts(&[&not_here, "i types", ":q closes"]));
+                self.note = Some(not_here(&format!("{pair} {}", named(key))));
                 return vec![];
             }
             // Over rows selected `y` copies them at once, as it
@@ -1751,8 +1745,7 @@ impl Modes {
                 return vec![Does::Open];
             }
             _ => {
-                let not_here = format!("{} not here", named(key));
-                self.note = Some(parts(&[&not_here, "i types", ":q closes"]));
+                self.note = Some(not_here(&named(key)));
                 return vec![];
             }
         };
@@ -1943,6 +1936,14 @@ fn spelled(code: KeyCode) -> Option<&'static str> {
 
 fn parts(words: &[&str]) -> Vec<String> {
     words.iter().map(|part| (*part).to_owned()).collect()
+}
+
+/// What a key with no meaning where it was pressed says: that it
+/// isn't here, by its name, and nothing after it. His editor names
+/// no other key to press for one it doesn't take, and the two this
+/// named were the same whatever he had meant.
+fn not_here(key: &str) -> Vec<String> {
+    vec![format!("{key} not here")]
 }
 
 #[cfg(test)]
@@ -2869,7 +2870,7 @@ mod tests {
         modes.stand_on_the_counts(&counts);
         modes.take(&letter('p'), pi(), Instant::now());
         modes.counted();
-        assert_eq!(noted(&modes)[..2], ["p not here", "i types"]);
+        assert_eq!(noted(&modes), ["p not here"], "what p says, counted");
         // Nor does a note the window stands on the cell after it.
         let mut modes = normal();
         modes.stand_on_the_counts(&counts);
@@ -3096,11 +3097,11 @@ mod tests {
         );
         // A key that isn't the list's says so, and types nothing.
         assert_eq!(pressed(&mut modes, &[letter('x')]), []);
-        assert_eq!(noted(&modes), ["x not here", "i types", ":q closes"]);
+        assert_eq!(noted(&modes), ["x not here"], "what x says over a list");
         assert_eq!(modes.mode, listed, "a key of no meaning typed");
         // A key that makes no pair with a waiting g is spent with it.
         assert_eq!(pressed(&mut modes, &[letter('g'), letter('j')]), []);
-        assert_eq!(noted(&modes), ["g j not here", "i types", ":q closes"]);
+        assert_eq!(noted(&modes), ["g j not here"], "both keys, and no more");
         assert_eq!(
             pressed(&mut modes, &[letter('j')]),
             [Does::Choose(Step::By(1))],
@@ -3161,7 +3162,7 @@ mod tests {
         // Held with Control it is no key of the list's, as any other.
         let held = key(KeyCode::Char('-'), CONTROL);
         assert_eq!(pressed(&mut modes, &[held]), []);
-        assert_eq!(noted(&modes), ["Ctrl+- not here", "i types", ":q closes"]);
+        assert_eq!(noted(&modes), ["Ctrl+- not here"], "what Ctrl+- says");
     }
 
     #[test]
@@ -3198,9 +3199,9 @@ mod tests {
         let mut modes = list();
         pressed(&mut modes, &[letter('g')]);
         assert_eq!(pressed(&mut modes, &[key(KeyCode::Char('^'), CONTROL)]), []);
-        assert_eq!(noted(&modes), ["g Ctrl+^ not here", "i types", ":q closes"]);
+        assert_eq!(noted(&modes), ["g Ctrl+^ not here"], "after a g");
         assert_eq!(pressed(&mut modes, &[letter('^')]), []);
-        assert_eq!(noted(&modes), ["^ not here", "i types", ":q closes"]);
+        assert_eq!(noted(&modes), ["^ not here"], "with no Ctrl held");
     }
 
     #[test]
@@ -3270,7 +3271,7 @@ mod tests {
         pressed(&mut modes, &[letter(':'), letter('x')]);
         pressed(&mut modes, &[key(KeyCode::Enter, NONE)]);
         let unknown = "E492: Not an editor command: x";
-        assert_eq!(noted(&modes), [unknown, ":q closes"]);
+        assert_eq!(noted(&modes), [unknown], "what :x says over a list");
         assert_eq!(modes.mode, listed, "a command nobody knows left the list");
     }
 
@@ -3484,7 +3485,7 @@ mod tests {
         modes.take(&enter, pi(), now);
         assert!(modes.still_held(&enter, now), "a command's repeated");
         let unknown = "E492: Not an editor command: x";
-        assert_eq!(noted(&modes), [unknown, ":q closes"]);
+        assert_eq!(noted(&modes), [unknown], "what :x says, Return held");
         let mut modes = normal();
         pressed(&mut modes, &[letter('i')]);
         assert!(!modes.still_held(&enter, now), "i held a Return back");
@@ -4377,7 +4378,7 @@ mod tests {
         pressed(&mut modes, &[letter('q')]);
         assert_eq!(noted(&modes), ["q does nothing", ":q closes"]);
         pressed(&mut modes, &[letter('p')]);
-        assert_eq!(noted(&modes), ["p not here", "i types", ":q closes"]);
+        assert_eq!(noted(&modes), ["p not here"], "what p says");
         pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
         assert_eq!(modes.note, None);
     }

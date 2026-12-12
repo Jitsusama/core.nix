@@ -1,8 +1,8 @@
 // Where Reopen Them All puts each session back, run in Qt's own JavaScript
 // engine, the one the shell runs it in, and how fast it may go. The
 // `reopening-finds-each-screen` check copies modules/quickshell/Places.js,
-// Reopening.js, GivingBack.js, Viewers.js, SessionLines.js, SessionReturns.js and
-// SessionStarts.js beside this file and runs `qml -platform offscreen places.qml`. Each case is one a
+// Reopening.js, GivingBack.js, Viewers.js, SessionLines.js, SessionReturns.js,
+// SessionStarts.js and WantRaisings.js beside this file and runs `qml -platform offscreen places.qml`. Each case is one a
 // boot or a dock can make: the same monitor on another connector, a screen gone, and
 // a place kept before screens were named by what they are. Long because
 // every case runs in the one engine the check starts, so splitting it
@@ -16,6 +16,7 @@ import "SessionLines.js" as SessionLines
 import "SessionReturns.js" as SessionReturns
 import "SessionStarts.js" as SessionStarts
 import "Viewers.js" as Viewers
+import "WantRaisings.js" as WantRaisings
 
 QtObject {
     // A test that throws ends as a failure, rather than leaving qml running.
@@ -1706,12 +1707,55 @@ QtObject {
         expect("a want bell not rung says for whom and why, whole",
             [SessionLines.wantBellUnrung("a/b", "approval", 80, "put off"),
                 SessionLines.wantBellUnrung("a/b", "", 80, "shown"),
+                SessionLines.wantBellUnrung("a/b", "approval", 80, "beneath"),
                 SessionLines.wantBellUnrung(outside, outside, 80, "put off")],
             ["sessions: rang no want bell for \"a/b\" (approval), since he put its ask off",
                 "sessions: rang no want bell for \"a/b\" (a want), since the window with his "
                     + "keys shows it",
+                "sessions: rang no want bell for \"a/b\" (approval), since an ask raised after "
+                    + "it was heard first",
                 `sessions: rang no want bell for ${heldWord} (${heldWord}), since he put its `
                     + "ask off"]);
+        // The newest raising heard of each want is kept under its session's
+        // address in capitals and its want, so one session's pile is never
+        // another's: a lower raising heard after it, one that says no
+        // count and a thing that names no want change nothing, and a
+        // higher one heard after a lower takes its place, so the newest
+        // is kept and never the first. An ask is from beneath only where
+        // one raised after it was heard of that session's want; at the
+        // raising last heard it is none. And it is raised over one heard
+        // only where a lower raising of that session's want was.
+        const piled = (want, raised) => ({ answers: Object.assign({ want: want },
+            raised === null ? {} : { raised: raised }) });
+        const raisings = [piled("approval@pile", 6), piled("approval@pile", 9),
+            piled("approval@pile", 7),
+            piled("question@one", 3), piled("question@one", null), { answers: null }]
+            .reduce((heard, one) => WantRaisings.wantHeard(heard, "live01", one), undefined);
+        expect("the newest raising heard of each want is kept, by its session and its want",
+            raisings, { "LIVE01 approval@pile": 9, "LIVE01 question@one": 3 });
+        expect("an ask is from beneath only where one raised after it was heard of its "
+            + "session's want",
+            [["LIVE01", "approval@pile", 8], ["live01", "approval@pile", 8],
+                ["OTHER1", "approval@pile", 8], ["LIVE01", "approval@pile", 9],
+                ["LIVE01", "approval@pile", 10], ["LIVE01", "approval@pile", null],
+                ["LIVE01", "question@one", 2], ["LIVE01", "approval@else", 2]]
+                .map(([address, want, raised]) =>
+                    WantRaisings.wantBeneath(raisings, address, piled(want, raised)))
+                .concat([WantRaisings.wantBeneath(undefined, "LIVE01",
+                    piled("approval@pile", 8))]),
+            [true, true, false, false, false, false, true, false, false]);
+        expect("an ask is raised over one heard only where a lower raising was heard of its "
+            + "session's want",
+            [["LIVE01", "approval@pile", 10], ["live01", "approval@pile", 10],
+                ["LIVE01", "approval@pile", 9], ["LIVE01", "approval@pile", 8],
+                ["LIVE01", "approval@pile", null], ["OTHER1", "approval@pile", 10],
+                ["LIVE01", "approval@else", 10]]
+                .map(([address, want, raised]) =>
+                    WantRaisings.wantOver(raisings, address, piled(want, raised)))
+                .concat([WantRaisings.wantOver(undefined, "LIVE01",
+                    piled("approval@pile", 10)),
+                    WantRaisings.wantOver(raisings, "LIVE01", { answers: null })]),
+            [true, true, false, false, false, false, false, false, false]);
         // He's marked away only by the word "away" on this machine's own
         // record, which the node says as here or the shell knows by name:
         // another machine's mark, a word the node doesn't say, a record
@@ -1830,16 +1874,32 @@ QtObject {
                 SessionLines.wantRung(undefined, stamped.since) === undefined],
             [true, { since: stamped.since, kind: "question", answer: false }, "bell.oga", true]);
         // What the presence says of one thing a session asks: of the first,
-        // what it leads with, as ever; of one beside it, the one it lists
-        // with that stamp and kind, and its kind and stamp alone where the
-        // presence lists none such, so the bell's line names the thing rung
-        // for and never the first's kind.
+        // what it leads with where that bears the thing's stamp; of one
+        // beside it, the one it lists as his with that stamp and kind; and
+        // the thing's own kind and stamp alone where the presence says no
+        // such, so the bell's line names the thing rung for, never the
+        // first's kind nor no kind at all. The daemon's record rang with
+        // the presence read here a pace behind it, and the line said
+        // "(a want)" for a question (his desktop, 18 of 443 ring lines
+        // from 4 to 12 December).
         const look = { beside: true, wants: "approval", since: "2026-12-12T01:26:11.000Z" };
         const listed = { kind: "approval", since: look.since, said: "Look: The tide table",
             forPerson: true };
         const presence = { wants: stamped, wanting: [stamped,
-            { kind: "approval", since: stamped.since }, { kind: "question", since: look.since },
-            listed] };
+            { kind: "approval", since: stamped.since },
+            { kind: "question", since: look.since, forPerson: true },
+            { kind: "approval", since: look.since, answer: true }, listed] };
+        const ahead = { wants: "approval", since: look.since };
+        expect("what a presence a pace behind says of the first isn't taken for it",
+            [SessionLines.wantStood(presence, ahead),
+                SessionLines.wantStood({ wants: { kind: "question" } }, ahead),
+                SessionLines.wantStood(undefined, ahead),
+                SessionLines.wantStood(presence, { since: look.since }) === stamped,
+                SessionLines.wantSounded("rung", "a/b", SessionLines.wantRung(
+                    SessionLines.wantStood(undefined, ahead), ahead.since), 80)],
+            [{ kind: "approval", since: look.since }, { kind: "approval", since: look.since },
+                { kind: "approval", since: look.since }, true,
+                "sessions: rang the want bell for \"a/b\" (approval)"]);
         expect("what a presence says of a thing asked is said of that very thing",
             [SessionLines.wantStood(presence, { wants: "question", since: stamped.since })
                 === stamped,
@@ -1847,7 +1907,7 @@ QtObject {
                 SessionLines.wantStood({ wants: stamped }, look),
                 SessionLines.wantStood({ wants: stamped, wanting: "look" }, look),
                 SessionLines.wantStood(undefined, look),
-                SessionLines.wantStood(undefined, { wants: "question" }) === undefined,
+                SessionLines.wantStood(undefined, {}) === undefined,
                 SessionLines.wantSounded("rung", "a/b", SessionLines.wantRung(
                     SessionLines.wantStood({ wants: stamped }, look), look.since), 80)],
             [true, true, { kind: "approval", since: look.since },

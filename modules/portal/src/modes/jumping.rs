@@ -216,7 +216,7 @@ mod tests {
         ] {
             assert_eq!(pressed(&mut modes, &[letter(mark), letter(other)]), []);
             let said = format!("{mark} {other} not here");
-            assert_eq!(noted(&modes), [said.as_str(), "i types", ":q closes"]);
+            assert_eq!(noted(&modes), [said.as_str()], "what {mark} {other} says");
             // Both are spent: the next key is its own.
             assert_eq!(
                 pressed(&mut modes, &[letter('j')]),
@@ -225,7 +225,7 @@ mod tests {
         }
         let ctrl = [letter('\''), held('o')];
         assert_eq!(pressed(&mut modes, &ctrl), [], "Ctrl+O after a mark's key");
-        assert_eq!(noted(&modes), ["' Ctrl+o not here", "i types", ":q closes"]);
+        assert_eq!(noted(&modes), ["' Ctrl+o not here"], "after a mark's key");
         let escaped = [letter('`'), key(KeyCode::Esc, NONE)];
         assert_eq!(
             pressed(&mut modes, &escaped),
@@ -244,7 +244,7 @@ mod tests {
             [],
             "g Ctrl+O"
         );
-        assert_eq!(noted(&modes), ["g Ctrl+o not here", "i types", ":q closes"]);
+        assert_eq!(noted(&modes), ["g Ctrl+o not here"], "after a g");
     }
 
     #[test]
@@ -281,9 +281,9 @@ mod tests {
         );
         // A letter with Ctrl held is no letter of a mark.
         assert_eq!(pressed(&mut modes, &[letter('m'), held('a')]), []);
-        assert_eq!(noted(&modes), ["m Ctrl+a not here", "i types", ":q closes"]);
+        assert_eq!(noted(&modes), ["m Ctrl+a not here"], "setting a mark");
         assert_eq!(pressed(&mut modes, &[letter('`'), held('a')]), []);
-        assert_eq!(noted(&modes), ["` Ctrl+a not here", "i types", ":q closes"]);
+        assert_eq!(noted(&modes), ["` Ctrl+a not here"], "going to one");
         let escaped = [letter('m'), key(KeyCode::Esc, NONE)];
         assert_eq!(pressed(&mut modes, &escaped), [], "Escape after m");
         assert_eq!(noted(&modes), [""; 0], "Escape said something");
@@ -355,8 +355,8 @@ mod tests {
         let before = Does::Jump(Jump::Before { square: false });
         assert_eq!(pressed(&mut modes, &[letter('\''), letter('\'')]), [before]);
         assert_eq!(modes.selects(), Some(Span::Letters), "the selection ended");
-        // A key that makes no pair is said with what ends a selection.
+        // A key that makes no pair is said not to be here.
         assert_eq!(pressed(&mut modes, &[letter('`'), letter('X')]), []);
-        assert_eq!(noted(&modes), ["` X not here", "y yanks", "Esc ends"]);
+        assert_eq!(noted(&modes), ["` X not here"], "while selecting");
     }
 }

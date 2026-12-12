@@ -384,6 +384,9 @@ pub fn handed(commit: &str, main: &str, refusal: &str, hand: &Hand) -> u8 {
 /// [`handed`], of the ask of `commit` made where `ready` was asked,
 /// refused by this merge-net with `refusal`.
 pub fn on(commit: &str, main: &str, refusal: &str) -> ExitCode {
+    // The merge-net handed to weighs the head and tells its own no,
+    // so whatever this ask ends as, it learnt nothing of the head.
+    super::stands::unjudged(());
     let build = || {
         let root = git(&["rev-parse", "--show-toplevel"])?;
         built(&mut stopped_within(WITHIN), &root, main)

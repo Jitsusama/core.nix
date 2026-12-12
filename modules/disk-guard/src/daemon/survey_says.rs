@@ -31,6 +31,33 @@ pub(super) struct Said {
     pub(super) ledgers: BTreeMap<PathBuf, crate::survey::LedgerNote>,
     /// Of the quests whose READMEs said nothing, each change of them.
     pub(super) quests: Unread,
+    /// Of keeping the whole survey for a plan, each change of how it went.
+    pub(super) keeping: Keeping,
+}
+
+/// What went wrong keeping the last whole survey, as last said.
+#[derive(Default)]
+pub(super) struct Keeping(Option<String>);
+
+impl Keeping {
+    /// The line that says how keeping a whole survey went, `kept`,
+    /// where that isn't what was last said. A folder for the boot
+    /// that refuses does so at every whole survey, up to hundreds a
+    /// day, and is one fact while its reason stands. It asks for a
+    /// hand, since until the folder takes one each survey is written
+    /// to the disk, and says so once more when one is kept as meant.
+    pub(super) fn changed(&mut self, kept: std::io::Result<()>) -> Option<String> {
+        let wrong = kept.err().map(|error| error.to_string());
+        if wrong == self.0 {
+            return None;
+        }
+        let line = match &wrong {
+            Some(wrong) => format!("{WARNING_LEVEL}disk-guard: keeping the survey: {wrong}"),
+            None => "disk-guard: the survey is kept as it's meant to be again".to_owned(),
+        };
+        self.0 = wrong;
+        Some(line)
+    }
 }
 
 /// Why each quest that says nothing does, in order: as last said, and
@@ -148,6 +175,24 @@ impl Guard {
         }
     }
 
+    /// Keeps the whole survey that offered `offers` at `wall` for a
+    /// plan to read, where one reads it: an account's plan reads its
+    /// own guard's, and nothing reads the machine's, whose guard keeps
+    /// none. One the folder for the boot refuses is kept beside the
+    /// memory, where a plan reads it, and one nothing takes leaves a
+    /// plan the last kept, or to survey for itself: either is said
+    /// once, while it stands.
+    pub(super) fn keep_survey(&mut self, wall: f64, offers: &[crate::survey::Offer]) {
+        if self.config.scope != crate::config::Scope::User {
+            return;
+        }
+        let kept = crate::surveyed::Surveyed::new(wall, offers);
+        let kept = crate::surveyed::save(self.boot.as_deref(), self.state(), &kept);
+        if let Some(line) = self.said.keeping.changed(kept) {
+            say!("{line}");
+        }
+    }
+
     /// Says what the last look or survey found of the quests that say
     /// nothing, where that isn't what was last said. Only a daemon's
     /// looks and passes say so, as with the ledgers: a plan's guard
@@ -193,7 +238,28 @@ impl Guard {
 
 #[cfg(test)]
 mod tests {
-    use super::Unread;
+    use super::{Keeping, Unread};
+
+    #[test]
+    fn how_keeping_the_survey_went_is_said_as_it_changes_and_once() {
+        let mut said = Keeping::default();
+        let refused = |why: &str| Err(std::io::Error::other(why.to_owned()));
+        assert_eq!(said.changed(Ok(())), None, "kept, and said");
+        let line = said
+            .changed(refused("/run/1: no room"))
+            .expect("refused, unsaid");
+        let wants_a_hand = format!("{}disk-guard: keeping the survey: ", crate::WARNING_LEVEL);
+        assert_eq!(line, format!("{wants_a_hand}/run/1: no room"), "the line");
+        assert_eq!(said.changed(refused("/run/1: no room")), None, "said twice");
+        let other = said.changed(refused("/run/1: not a folder"));
+        assert!(other.is_some(), "another reason, unsaid");
+        let again = said.changed(Ok(())).expect("kept again, unsaid");
+        assert!(
+            again.starts_with("disk-guard: ") && again.ends_with(" again"),
+            "kept again asks for a hand, or isn't said as mended: {again}"
+        );
+        assert_eq!(said.changed(Ok(())), None, "kept again, said twice");
+    }
 
     #[test]
     fn the_quests_that_wont_read_are_said_as_they_change_and_once() {

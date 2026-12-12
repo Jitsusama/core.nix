@@ -71,10 +71,12 @@ function lookFiles(records) {
 // them that sit inside rows Joel took out of For You (launcher/Now.qml's
 // takenOut), none where it isn't said. Never under none: the two are
 // read from the sources at different moments, so `out` may for a moment
-// count one already answered.
-function count(holds, out) {
+// count one already answered. `more` is how many it holds that `holds`
+// doesn't list (ForYouHolds.qml's beside), none where it isn't said: they
+// are counted before `out` is taken off, since `out` counts them too.
+function count(holds, out, more) {
     const all = holds.wanting.length + holds.toDo.length + holds.looks.length
         + holds.given.length + holds.reopen.length + holds.notices.length
-        + holds.joined.length;
+        + holds.joined.length + (more ?? 0);
     return Math.max(0, all - (out ?? 0));
 }

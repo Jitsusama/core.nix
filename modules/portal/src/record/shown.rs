@@ -60,6 +60,10 @@
 //! a screen as it is drawn, and found a talk half drawn again, with
 //! his rows not there yet and the talk before them where its end
 //! will be. A screen that knows no such update draws it as it comes.
+//! The window's own holds one no longer than 150 ms from where it
+//! begins and no more than 2 MiB of it, and draws the rest as it
+//! comes: a page longer than that, or slower to cross, is seen half
+//! drawn from there on.
 //!
 //! Long because how each kind of line is drawn is tested here
 //! beside it, a row's bytes being all a case can hold it to.
@@ -190,7 +194,7 @@ impl Set {
             Kind::Heard => Self::Heard,
             Kind::Model => Self::Written,
             Kind::Tool | Kind::Failed => Self::Called,
-            Kind::Compacted | Kind::Missing => Self::Noted,
+            Kind::When | Kind::Compacted | Kind::Missing => Self::Noted,
         }
     }
 }
@@ -453,8 +457,11 @@ impl Shown {
             let his = line.kind == Kind::Person;
             let opens = his && !above.is_some_and(boxed);
             let closes = his && !gained.get(at + 1).is_some_and(boxed);
+            // When he typed a thing stands on the box it is said of.
+            let dated = above.is_some_and(|above| above.kind == Kind::When);
             let apart = |above: &Line| Set::of(above.kind) != Set::of(line.kind) || opens;
-            if above.is_some_and(apart) {
+            let apart = !dated && above.is_some_and(apart);
+            if apart {
                 queue!(out, Print("\r\n"))?;
             }
             let padding = (Marked::default(), Piece::default());
@@ -535,12 +542,12 @@ pub(super) fn row(
         Kind::Heard => Some(inks.heard),
         Kind::Tool => Some(inks.called),
         Kind::Failed => Some(inks.refused),
-        Kind::Model | Kind::Compacted | Kind::Missing => None,
+        Kind::Model | Kind::When | Kind::Compacted | Kind::Missing => None,
     };
     let grounded = ground.is_some();
     let ink = match kind {
         Kind::Person | Kind::Model => Color::Reset,
-        Kind::Heard | Kind::Tool | Kind::Compacted | Kind::Missing => inks.muted,
+        Kind::Heard | Kind::Tool | Kind::When | Kind::Compacted | Kind::Missing => inks.muted,
         Kind::Failed => inks.alert,
     };
     // With no ground to tell his words by, they are bold.
@@ -828,6 +835,45 @@ mod tests {
             ("Welcome.", 0),
         ];
         assert_eq!(said, folded, "each part and the boxes it folds");
+    }
+
+    #[test]
+    fn when_he_typed_a_thing_stands_on_its_box_and_is_a_part_the_window_goes_to() {
+        let sent = json!({"type": "message", "id": "e2", "message": {"role": "user",
+            "content": "Thanks", "timestamp": 1_733_234_401_000_i64}});
+        let entries = [
+            typed("e1", "[Automated message, no human input: one]"),
+            sent,
+            replied("e3", "Welcome."),
+        ];
+        let talk = page(&entries);
+        // The words are the machine's zone's, which a case can't set.
+        let when = talk.lines()[1].text.clone();
+        let read = written(&mut Shown::default(), &talk, &INKS);
+        let rows = [
+            "\u{1b}[48;5;236m\u{1b}[38;5;7m [Automated message, no human input: one] ".to_owned(),
+            format!("\u{1b}[K{END}"),
+            "\r\n".to_owned(),
+            format!("\u{1b}[38;5;7m {when}{END}"),
+            format!("{PAD}\u{1b}[48;5;8m Thanks \u{1b}[K{END}{PAD}"),
+            "\r\n".to_owned(),
+            format!(" Welcome.{END}"),
+        ];
+        assert_eq!(read, rows.concat(), "muted, and no row from his box");
+        // A heard line over his words named the fold they were in:
+        // the row of when parts the two, and the fold is his words'.
+        let mut shown = Shown::default();
+        shown.to(Some(20));
+        let screen = crate::written::screen(&written(&mut shown, &talk, &INKS));
+        let parts = crate::outline::of(&screen);
+        let said: Vec<&str> = parts.iter().map(|part| part.says.as_str()).collect();
+        let parted = [
+            "+-- 1 line: [Automated…",
+            when.as_str(),
+            "+-- 3 lines: Thanks",
+            "Welcome.",
+        ];
+        assert_eq!(said, parted, "each part of the page");
     }
 
     #[test]

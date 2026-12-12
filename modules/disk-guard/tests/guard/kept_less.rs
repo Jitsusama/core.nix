@@ -6,15 +6,16 @@
 use crate::daemon::{CALM, Home, tick, wall};
 use crate::discover::{dir, file};
 use crate::survey::{config, now, offers_sized, real, src};
+use crate::survey_spares::settle;
 use disk_guard::band::Band;
 use disk_guard::clock::Tick;
 use disk_guard::config::Config;
 use disk_guard::daemon::{Guard, Places};
-use disk_guard::sizes::{FILE, KEEP_EVERY, SETTLED, Sizes};
+use disk_guard::sizes::{FILE, KEEP_EVERY, Sizes};
 use disk_guard::surveyed::{self, Surveyed};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, UNIX_EPOCH};
+use std::time::UNIX_EPOCH;
 
 /// A survey that offered nothing, at `at`.
 fn survey(at: f64) -> Surveyed {
@@ -94,9 +95,13 @@ fn a_survey_the_boots_folder_refuses_is_kept_beside_the_memory_and_said() {
     let boot = home.path().join("run/disk-guard");
     surveyed::save(None, &state, &survey(1.0)).unwrap();
     for at in [2.0, 3.0] {
+        let said = surveyed::save(Some(&boot), &state, &survey(at))
+            .expect_err("a survey kept in a folder that can't be isn't said as refused")
+            .to_string();
         assert!(
-            surveyed::save(Some(&boot), &state, &survey(at)).is_err(),
-            "a survey kept in a folder that can't be isn't said as refused"
+            said.starts_with(&format!("{}: ", boot.display()))
+                && said.contains(&format!("; kept in {} instead", state.display())),
+            "what is said names neither the folder that refused nor where it was kept: {said}"
         );
         assert_eq!(
             surveyed::load(Some(&boot), &state),
@@ -118,14 +123,84 @@ fn a_survey_nothing_takes_leaves_the_one_beside_the_memory() {
     // A file where its next copy is written: that write fails too.
     fs::remove_dir(state.join(".writing")).unwrap();
     file(&state.join(".writing"), "");
+    let said = surveyed::save(Some(&boot), &state, &survey(2.0))
+        .expect_err("a survey nothing took isn't said as refused")
+        .to_string();
     assert!(
-        surveyed::save(Some(&boot), &state, &survey(2.0)).is_err(),
-        "a survey nothing took isn't said as refused"
+        said.starts_with(&format!("{}: ", boot.display()))
+            && said.contains(&format!("; nor in {}: ", state.display())),
+        "what is said doesn't name both folders that refused: {said}"
     );
     assert_eq!(
         surveyed::load(Some(&boot), &state),
         Some(survey(1.0)),
         "the survey beside the memory went though none took its place"
+    );
+}
+
+// What refuses on a machine is a folder full part way through a write,
+// the survey it took before still there to read. That one goes and
+// the write is made once more, whatever the clock says of the two,
+// and nothing part-written stays to hold the room the folder lacks:
+// here the second write finds room, as in a folder with room for one.
+#[test]
+fn a_survey_a_full_folder_refuses_is_kept_there_once_the_one_before_goes_and_no_part_stays() {
+    let home = tempfile::tempdir().unwrap();
+    let (boot, state) = (
+        dir(&home.path().join("run")),
+        dir(&home.path().join("state")),
+    );
+    surveyed::save(Some(&boot), &state, &survey(2.0)).unwrap();
+    // The file a write begins in leads to the device that is always full.
+    let part = format!("{}.{}.new", surveyed::FILE, std::process::id());
+    std::os::unix::fs::symlink("/dev/full", boot.join(".writing").join(part)).unwrap();
+    // Its clock set back since, so the one refused is the earlier.
+    let kept = surveyed::save(Some(&boot), &state, &survey(1.0));
+    assert!(kept.is_ok(), "with room once the one before went: {kept:?}");
+    assert_eq!(
+        surveyed::load(Some(&boot), &state),
+        Some(survey(1.0)),
+        "the survey the folder took before answers a plan after one it refused"
+    );
+    assert!(
+        !surveyed::path(&state).exists(),
+        "a survey the folder for the boot took went to the disk too"
+    );
+    assert_eq!(
+        fs::read_dir(boot.join(".writing")).unwrap().count(),
+        0,
+        "the part-written survey stayed in the folder that had no room for it"
+    );
+}
+
+// Kept for the boot, with the one before it beside the memory there
+// to stay: a plan reads the one for the boot, and the guard says what
+// it couldn't clear from the disk.
+#[test]
+fn a_survey_kept_for_the_boot_says_the_one_beside_the_memory_that_wont_go() {
+    let home = tempfile::tempdir().unwrap();
+    let (boot, state) = (
+        dir(&home.path().join("run")),
+        dir(&home.path().join("state")),
+    );
+    // A folder where the file would be: nothing removes it as a file.
+    dir(&surveyed::path(&state));
+    let said = surveyed::save(Some(&boot), &state, &survey(2.0))
+        .expect_err("a survey left beside the memory isn't said")
+        .to_string();
+    let names = format!(
+        "kept in {}, but the one before it in {} won't go: ",
+        boot.display(),
+        state.display()
+    );
+    assert!(
+        said.starts_with(&names) && said.len() > names.len(),
+        "what is said doesn't name where it was kept and what stayed, and end on why: {said}"
+    );
+    assert_eq!(
+        surveyed::load(Some(&boot), &state),
+        Some(survey(2.0)),
+        "the survey kept for the boot isn't the one a plan reads"
     );
 }
 
@@ -163,10 +238,81 @@ fn a_guards_whole_survey_is_kept_for_the_boot_and_a_plan_reads_it() {
     );
 }
 
-/// Waits out the time a change must be past before a stamp holding it
-/// is kept, as `sizes.rs`'s cases do.
-fn settle() {
-    std::thread::sleep(Duration::from_secs_f64(2.0 * SETTLED));
+// A guard goes on where its folder for the boot refuses: the whole
+// survey is kept beside its memory, and a plan reads it there.
+#[test]
+fn a_guard_whose_folder_for_the_boot_refuses_keeps_its_survey_beside_its_memory() {
+    let home = Home::new();
+    home.cold_scratch("run-1");
+    // A file where the folder would be: nothing can be written in it.
+    file(&home.root.join("run"), "");
+    let mut daemon = booted(&home, home.config("0%", "100%"));
+    daemon.step(&tick(), &CALM).unwrap();
+    drop(daemon);
+    assert!(
+        home.root.join("state").join(surveyed::FILE).exists(),
+        "a survey the folder for the boot refused wasn't kept beside the memory"
+    );
+    let mut planner = booted(&home, home.config("0%", "100%"));
+    let (surveyed, _) = planner
+        .preview(&tick(), Some(Band::Filling), None, false)
+        .unwrap();
+    assert!(
+        surveyed.is_some(),
+        "a plan surveyed for itself though the guard kept its survey"
+    );
+}
+
+// No plan reads the machine's guard's survey, so it keeps none: kept,
+// it was held in memory for the boot, or written to its disk at each
+// whole survey, for nobody.
+#[test]
+fn the_machines_guard_keeps_no_survey() {
+    let home = Home::new();
+    home.cold_scratch("run-1");
+    let mut config = home.config("0%", "100%");
+    config.scope = disk_guard::config::Scope::System;
+    let mut daemon = booted(&home, config);
+    daemon.step(&tick(), &CALM).unwrap();
+    drop(daemon);
+    let journal = home.journal();
+    let offered = journal.iter().filter(|line| line["event"] == "pass");
+    let offered: Vec<_> = offered.map(|pass| pass["offered"].as_u64()).collect();
+    assert_eq!(offered, [Some(1)], "the step made no whole survey to keep");
+    for folder in ["run", "state"] {
+        assert!(
+            !home.root.join(folder).join(surveyed::FILE).exists(),
+            "the machine's guard kept a survey in its {folder}, which nothing reads"
+        );
+    }
+}
+
+// Before it kept none, the machine's guard kept one beside its status
+// for the boot, and before that beside its memory: left, the first
+// held memory until the next boot and the second its disk for good.
+#[test]
+fn a_guard_that_keeps_no_survey_forgets_those_kept_before_and_nothing_else() {
+    let home = Home::new();
+    let (state, run) = (home.root.join("state"), home.root.join("run"));
+    for folder in [&state, &run] {
+        fs::create_dir_all(folder).unwrap();
+        disk_guard::state::save(&surveyed::path(folder), &survey(1.0)).unwrap();
+        fs::write(folder.join("status.json"), "{}").unwrap();
+    }
+    let none = home.root.join("never-made");
+    surveyed::forget([state.as_path(), run.as_path(), none.as_path()]);
+    for folder in [&state, &run] {
+        assert!(
+            !surveyed::path(folder).exists(),
+            "the survey kept in {} wasn't forgotten",
+            folder.display()
+        );
+        assert!(
+            folder.join("status.json").exists(),
+            "more than the survey went from {}",
+            folder.display()
+        );
+    }
 }
 
 /// Waits until a file written now is stamped after `wall`. A file is
@@ -176,7 +322,13 @@ fn settle() {
 /// was, and its entry read as changed before the survey.
 fn stamps_pass(wall: f64) {
     let probe = tempfile::NamedTempFile::new().unwrap();
-    loop {
+    // Far more ticks than the stamps' clock runs behind by, on a
+    // machine however loaded: a moment that isn't the real clock's,
+    // which no stamp passes, fails the case where it would have hung
+    // it. Counted on the clock that only runs forward, since the
+    // wall's is the one in doubt.
+    let began = test_pace::Timed::start();
+    while began.within(std::time::Duration::from_secs(5)) {
         fs::write(probe.path(), "written").unwrap();
         let stamp = fs::metadata(probe.path()).unwrap().modified().unwrap();
         if stamp.duration_since(UNIX_EPOCH).unwrap().as_secs_f64() > wall {
@@ -184,6 +336,7 @@ fn stamps_pass(wall: f64) {
         }
         std::thread::yield_now();
     }
+    panic!("no file written since was stamped after {wall}: it isn't the real clock's");
 }
 
 /// A home holding two built checkouts and a config surveying them, with
@@ -419,8 +572,8 @@ fn a_guard_keeps_its_sizes_at_its_first_whole_survey_and_then_once_an_hour() {
     }
 }
 
-/// What each survey line of `home`'s journal says was sized again for
-/// want of a kept size.
+/// What each survey line of `home`'s journal says was sized again
+/// that changed since the sizes were kept.
 fn unkept(home: &Home) -> Vec<Option<u64>> {
     home.journal()
         .iter()

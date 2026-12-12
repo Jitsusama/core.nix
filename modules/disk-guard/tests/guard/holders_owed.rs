@@ -70,7 +70,6 @@ fn a_disk_pressed_by_day_and_healthy_by_its_hours_is_measured_in_them_once() {
     // guard itself saved.
     let env = Env {
         boot: None,
-        system_boot: None,
         state: home.root.join("state"),
         ..Machine::new().env
     };
@@ -302,8 +301,8 @@ fn a_measure_owed_two_days_is_warned_of_by_the_last_begun_whatever_guard_began_i
     let warns = format!(
         "a measure of what holds the disks has been owed 2 days and each begun in its \
          hours, {night}, was cut short, by a writers' hold or the guard's own end, so no \
-         holder is sized: a machine never awake in its hours needs `holders.hours` set to \
-         hours it is awake in, or to null for any hour"
+         holder is sized: other hours in `holders.hours`, or null for any hour, have it \
+         measured"
     );
     heard_only(&heard, &[&warns]);
     assert_eq!(
@@ -544,7 +543,7 @@ fn a_measure_whose_thread_ends_without_a_word_is_said_and_waits_for_its_hours() 
     assert!(
         heard.len() == 10
             && idle.contains("and none began in its hours")
-            && idle.contains("needs `holders.hours` set"),
+            && idle.contains(": other hours in `holders.hours`, or null"),
         "a failure a day old with none tried since isn't said as that, with its mend: \
          {heard:?}"
     );

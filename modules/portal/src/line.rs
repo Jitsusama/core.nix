@@ -2,10 +2,15 @@
 //! the row's first square, where the eye starts the line and nothing
 //! beside it moves as the mode changes (Joel, 2026-11-05: "the mode
 //! should be 3 letters, in caps, and in a place where they are more
-//! obvious and not lost with other things"). It says nothing of the
-//! cell: how it stands, its folder, its model and its branch are
-//! pi's status line's to say, and the line says none of them under
-//! it again. For a day it opened with the cell's name, strong, as
+//! obvious and not lost with other things"). How the cell stands is
+//! pi's own to say, and so are its folder, its model and its branch
+//! while pi draws its status line: the line says none of them under
+//! it again. Once pi draws no line of its own under a portal, the
+//! line says pi's instead ([`Pi`], line/footer.rs), its left after
+//! the mode and its right before all the portal says there, so one
+//! line stands under the cell as one does in his editor (Joel,
+//! 2026-12-12: "i have a lot of details as part of pi and not part
+//! of the vi interface still"). For a day it opened with the cell's name, strong, as
 //! his editor's status line opens with what the buffer is, the mode
 //! after it; a session's name is a title, not a file's path, and
 //! it read as one no line of Vi's holds (Joel, 2026-12-12: "I have
@@ -74,7 +79,9 @@
 //! place, where only what a place is asked for is still said.
 //!
 //! Short of room it gives way in one order, each thing going without a
-//! trace: the chord to Normal and how far back the cell is scrolled,
+//! trace: that a newer portal is installed, then pi's parts one at a
+//! time by the rank pi gives each, then
+//! the chord to Normal and how far back the cell is scrolled,
 //! then the stuck count. The count that needs
 //! him goes last of the counts, then which match or how much is
 //! selected, which outlasts them as it's what he asked for last, and
@@ -106,6 +113,10 @@ use crate::seek::{MOST, Place};
 use crate::select::Picked;
 use crate::theme::Theme;
 
+mod footer;
+
+pub use footer::Footer;
+
 /// Where the keys go, as the line says it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode<'a> {
@@ -133,6 +144,49 @@ pub enum Mode<'a> {
     /// To the search line, with the pattern typed on it, sought on
     /// from the cursor or back from it.
     Search { typed: &'a str, back: bool },
+}
+
+/// One part of the line the cell's own program would draw under it:
+/// its words as that program lays them out, and its turn to give
+/// way, the greatest going first, so the line gives up the parts
+/// that program's own would at the same width.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Part {
+    pub words: String,
+    pub rank: u8,
+}
+
+/// The line the cell's own program would draw under it, said here
+/// while it draws none: its left after the mode and its right before
+/// all the portal says there, each part muted and two squares from
+/// the next, as that program parts them. Both are empty while the
+/// program draws its own line, so nothing is said twice
+/// (docs/design.md, One Home for Each Fact).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Pi<'a> {
+    pub left: &'a [Part],
+    pub right: &'a [Part],
+}
+
+impl Pi<'_> {
+    fn parts(&self) -> usize {
+        self.left.len() + self.right.len()
+    }
+
+    /// Whether each part still stands once `gone` of them have given
+    /// way, the left's and then the right's. The greatest rank goes
+    /// first, and of two alike the one laid out later.
+    fn stands(&self, gone: usize) -> (Vec<bool>, Vec<bool>) {
+        let ranks = self.left.iter().chain(self.right).map(|part| part.rank);
+        let mut order: Vec<(u8, usize)> = ranks.zip(0..).collect();
+        order.sort_unstable_by(|a, b| b.cmp(a));
+        let mut stands = vec![true; self.parts()];
+        for (_, at) in order.into_iter().take(gone) {
+            stands[at] = false;
+        }
+        let right = stands.split_off(self.left.len());
+        (stands, right)
+    }
 }
 
 /// What the line says.
@@ -169,6 +223,8 @@ pub struct Says<'a> {
     /// line, which it says last at its right until he opens the
     /// portal again ([`crate::newer`]).
     pub newer: bool,
+    /// The cell's own program's line, while that program draws none.
+    pub pi: Pi<'a>,
 }
 
 /// The squares kept clear between the line's two sides.
@@ -201,11 +257,17 @@ pub(crate) fn standing_mark(standing: Standing) -> (&'static [&'static str], &'s
     }
 }
 
-/// What has given way: how many steps of the line's order have been
+/// What has given way: how many parts of the cell's own program's
+/// line, then how many steps of the line's order have been
 /// taken, each keeping what the last gave up, and then whether the
 /// stuck count has gone.
 #[derive(Clone, Copy, Default)]
 struct Given {
+    /// How many parts of the cell's own program's line have gone,
+    /// which go before anything of the portal's own: they're true of
+    /// the cell at his next look, and what the portal says answers a
+    /// key of his or says who needs him.
+    pi: usize,
     /// 1 once the chord to Normal and how far back have gone, 2 all
     /// but the fewest of the words said in the counts' place.
     steps: u8,
@@ -250,6 +312,8 @@ fn left(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
     let mut spans = Vec::new();
     let mode = mode_of(says.mode);
     spans.extend(mode.map(|mode| (mode.to_owned(), accent)));
+    // A square of nothing parts a mode from what follows it.
+    let parted = if mode.is_some() { " " } else { "" };
     // How the cell stands is its own program's to say, and the line's
     // the mode, with how to leave it where that isn't his editor's
     // own way. A note there names the chord in its own words, and
@@ -258,16 +322,40 @@ fn left(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
         let leaves = says
             .leaves
             .filter(|chord| *chord != ESCAPE && given.steps < 1 && says.note.is_none());
-        spans.extend(leaves.map(|chord| (format!(" {chord} normal"), muted)));
-        return spans;
-    }
-    // A square of nothing parts a mode from what follows it.
-    let parted = if mode.is_some() { " " } else { "" };
-    if given.steps < 1 && says.back > 0 {
+        spans.extend(leaves.map(|chord| (format!("{parted}{chord} normal"), muted)));
+    } else if given.steps < 1 && says.back > 0 {
         let lines = if says.back == 1 { "line" } else { "lines" };
         spans.push((format!("{parted}{} {lines} back", says.back), muted));
     }
+    let (stands, _) = says.pi.stands(given.pi);
+    apart(&mut spans, of_pi(says.pi.left, &stands, theme));
     spans
+}
+
+/// The parts of the cell's own program's line that still stand, each
+/// two squares from the next and muted, as all the line's hints are:
+/// that program says its words and no ink for them.
+fn of_pi(parts: &[Part], stands: &[bool], theme: &Theme) -> Vec<Span> {
+    let muted = Style::inked(theme.ink("muted"));
+    let mut spans = Vec::new();
+    for (part, _) in parts.iter().zip(stands).filter(|(_, stands)| **stands) {
+        // A part of no words takes no place, or the two beside it
+        // would stand four squares apart.
+        let words = one_line(&part.words).trim().to_owned();
+        if !words.is_empty() {
+            apart(&mut spans, vec![(words, muted)]);
+        }
+    }
+    spans
+}
+
+/// Says `part` after `spans`, two squares of nothing between them
+/// where both say something.
+fn apart(spans: &mut Vec<Span>, part: Vec<Span>) {
+    if !part.is_empty() && !spans.is_empty() {
+        spans.push((APART.to_owned(), Style::default()));
+    }
+    spans.extend(part);
 }
 
 /// Where he is in what he's doing, which his editor's line says at its
@@ -335,16 +423,16 @@ fn newer(says: &Says, theme: &Theme) -> Vec<Span> {
         .collect()
 }
 
-/// The right side: where he is, then what's told of the cells, then
-/// that a newer portal is installed, two squares of nothing between
-/// each two that are said.
+/// The right side: what the cell's own program says at its right,
+/// then where he is, then what's told of the cells, then that a
+/// newer portal is installed, two squares of nothing between each
+/// two that are said.
 fn right(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
-    let mut spans: Vec<Span> = placed(says, theme).into_iter().collect();
-    for part in [told(says, theme, given), newer(says, theme)] {
-        if !part.is_empty() && !spans.is_empty() {
-            spans.push((APART.to_owned(), Style::default()));
-        }
-        spans.extend(part);
+    let (_, stands) = says.pi.stands(given.pi);
+    let mut spans = of_pi(says.pi.right, &stands, theme);
+    let place = placed(says, theme).into_iter().collect();
+    for part in [place, told(says, theme, given), newer(says, theme)] {
+        apart(&mut spans, part);
     }
     spans
 }
@@ -415,12 +503,21 @@ fn fitted(says: &Says, theme: &Theme, room: usize) -> (Vec<Span>, Vec<Span>) {
         };
         return fitted(&unsaid, theme, room);
     }
+    // The cell's own program's line goes next, a part at a time in
+    // that program's own order, before anything the portal says.
+    let gone = |pi| Given {
+        pi,
+        ..Given::default()
+    };
+    let unfitted = (0..says.pi.parts())
+        .find(|pi| fits(&sides(gone(*pi))))
+        .unwrap_or(says.pi.parts());
     // A command line's menu gives up the commands it lists last, one
     // at a time, as his editor's menu lists as many as it has room
     // for: half a menu still says what the first of them do.
     if let (Mode::Command(_) | Mode::Place(_), Some([fewer @ .., _])) = (says.mode, says.note)
         && !fewer.is_empty()
-        && !fits(&sides(Given::default()))
+        && !fits(&sides(gone(unfitted)))
     {
         let shorter = Says {
             note: Some(fewer),
@@ -428,7 +525,10 @@ fn fitted(says: &Says, theme: &Theme, room: usize) -> (Vec<Span>, Vec<Span>) {
         };
         return fitted(&shorter, theme, room);
     }
-    let mut given = Given::default();
+    let mut given = Given {
+        pi: unfitted,
+        ..Given::default()
+    };
     loop {
         let drawn = sides(given);
         if fits(&drawn) {
@@ -709,6 +809,7 @@ mod tests {
             note: None,
             whole: false,
             newer: false,
+            pi: Pi::default(),
         }
     }
 
@@ -1948,5 +2049,187 @@ mod tests {
             ..standing_on(Standing::Quiet)
         };
         assert_eq!(at(60, &alone), "NOR");
+    }
+
+    /// A part of the cell's own line, as the cases here and the
+    /// footer's write one.
+    pub(super) fn part(words: &str, rank: u8) -> Part {
+        Part {
+            words: words.to_owned(),
+            rank,
+        }
+    }
+
+    /// A row of `columns` whose left and right ends say these words.
+    fn row(columns: usize, left: &str, right: &str) -> String {
+        let between = columns - left.len() - right.len();
+        format!("{left}{:between$}{right}", "")
+    }
+
+    #[test]
+    fn the_cell_s_own_line_is_said_after_the_mode_and_before_the_portal_s_right() {
+        let left = [part("~/src/core", 2), part("opus high", 1)];
+        let right = [part("23%", 0), part("main", 3)];
+        let says = Says {
+            pi: Pi {
+                left: &left,
+                right: &right,
+            },
+            ..resting(Standing::Moving)
+        };
+        let whole = row(139, "INS  ~/src/core  opus high", "23%  main  W 7  ! 2");
+        assert_eq!(at(139, &says), whole);
+        // The chord to Normal and how far back keep their square after
+        // the mode, and that program's left follows two squares on.
+        let chord = Says {
+            leaves: Some("ctrl+]"),
+            ..says
+        };
+        let line = at(139, &chord);
+        assert!(
+            line.starts_with("INS ctrl+] normal  ~/src/core  opus high  "),
+            "{line:?}"
+        );
+        let back = Says {
+            mode: Mode::Normal,
+            back: 3,
+            found: Some(Place { nth: 2, of: 17 }),
+            newer: true,
+            ..says
+        };
+        let whole = row(
+            139,
+            "NOR 3 lines back  ~/src/core  opus high",
+            "23%  main  2 of 17  W 7  ! 2  newer portal: :restart",
+        );
+        assert_eq!(at(139, &back), whole);
+        // Under the finder, where no mode is named, it opens the line.
+        let under = Says {
+            mode: Mode::Finder,
+            ..says
+        };
+        let line = at(139, &under);
+        assert!(line.starts_with("~/src/core  opus high  "), "{line:?}");
+    }
+
+    #[test]
+    fn the_cell_s_own_line_is_muted_and_held_to_one_row() {
+        let muted = Color::DarkGrey;
+        let theme = Theme::of(&[("muted", muted), ("accent", Color::DarkCyan)], &[]);
+        // A part of no words stands nowhere, and parts none from the next.
+        let left = [part(" ", 0), part("a\nb\u{1b}[31mc", 0)];
+        let right = [part("main", 0)];
+        let says = Says {
+            wanting: Some((0, 0)),
+            pi: Pi {
+                left: &left,
+                right: &right,
+            },
+            ..resting(Standing::Moving)
+        };
+        let mut frame = Frame::new(40, 2);
+        draw(&mut frame, 0, &says, &theme);
+        let line = frame.row_text(0);
+        assert!(line.starts_with("INS  a"), "{line:?}");
+        assert!(line.ends_with("  main"), "{line:?}");
+        assert!(
+            !line.contains('\u{1b}') && !line.contains('\n'),
+            "a part's words reached the row as they came: {line:?}"
+        );
+        assert_eq!(frame.row_text(1), "", "a part's words went past its row");
+        let inks: Vec<_> = [5, 36, 39]
+            .map(|column| frame.get(column, 0).style.ink)
+            .to_vec();
+        assert_eq!(
+            inks, [muted; 3],
+            "a part isn't muted, as all but the mode is: {line:?}"
+        );
+    }
+
+    #[test]
+    fn the_cell_s_own_line_gives_way_by_rank_before_anything_of_the_portal_s() {
+        let left = [part("~/src/core", 2), part("opus high", 1)];
+        let right = [part("23%", 0), part("main", 3)];
+        let says = Says {
+            leaves: Some("ctrl+]"),
+            newer: true,
+            pi: Pi {
+                left: &left,
+                right: &right,
+            },
+            ..resting(Standing::Moving)
+        };
+        let (mode, counts) = ("INS ctrl+] normal", "W 7  ! 2");
+        // As wide as all of it, all is said: 17, 2, 10, 2, 9 at the
+        // left, two squares, and 3, 2, 4, 2, 8, 2, 22 at the right.
+        let all = format!("23%  main  {counts}  newer portal: :restart");
+        let lefts = format!("{mode}  ~/src/core  opus high");
+        assert_eq!(at(85, &says), row(85, &lefts, &all));
+        // A square short, that a newer portal is installed goes first.
+        let unsaid = format!("23%  main  {counts}");
+        assert_eq!(at(84, &says), row(84, &lefts, &unsaid));
+        assert_eq!(at(61, &says), row(61, &lefts, &unsaid));
+        // Then the part of the greatest rank, wherever it stands.
+        let ranked = format!("23%  {counts}");
+        assert_eq!(at(60, &says), row(60, &lefts, &ranked));
+        assert_eq!(at(55, &says), row(55, &lefts, &ranked));
+        // Then the next, and the next, and the last of them.
+        let fewer = format!("{mode}  opus high");
+        assert_eq!(at(54, &says), row(54, &fewer, &ranked));
+        assert_eq!(at(43, &says), row(43, &fewer, &ranked));
+        assert_eq!(at(42, &says), row(42, mode, &ranked));
+        assert_eq!(at(32, &says), row(32, mode, &ranked));
+        assert_eq!(at(31, &says), row(31, mode, counts));
+        // Only with none of them left does the portal give up its own.
+        assert_eq!(at(27, &says), row(27, mode, counts));
+        assert_eq!(at(26, &says), row(26, "INS", counts));
+    }
+
+    #[test]
+    fn of_two_parts_of_one_rank_the_one_laid_out_later_goes_first() {
+        let left = [part("first", 1), part("second", 1)];
+        let right = [part("third", 1)];
+        let says = Says {
+            wanting: Some((0, 0)),
+            pi: Pi {
+                left: &left,
+                right: &right,
+            },
+            ..resting(Standing::Moving)
+        };
+        // 3, 2, 5, 2, 6 at the left, two squares, and 5 at the right.
+        assert_eq!(at(25, &says), row(25, "INS  first  second", "third"));
+        assert_eq!(at(24, &says), "INS  first  second");
+        assert_eq!(at(17, &says), "INS  first");
+        assert_eq!(at(9, &says), "INS");
+    }
+
+    #[test]
+    fn a_note_at_the_line_s_right_outlasts_the_cell_s_own_line() {
+        let left = [part("~/src/core", 1)];
+        let right = [part("main", 0)];
+        let asked = ["where the new work begins".to_owned()];
+        let says = Says {
+            mode: Mode::Place(""),
+            note: Some(&asked),
+            wanting: Some((0, 0)),
+            pi: Pi {
+                left: &left,
+                right: &right,
+            },
+            ..resting(Standing::Moving)
+        };
+        let wide = at(80, &says);
+        assert!(wide.contains("~/src/core"), "{wide:?}");
+        assert!(
+            wide.ends_with("main  where the new work begins"),
+            "{wide:?}"
+        );
+        let narrow = at(30, &says);
+        assert!(narrow.ends_with("where the new work begins"), "{narrow:?}");
+        assert!(
+            !narrow.contains("main") && !narrow.contains("core"),
+            "a part stood where the note had no room beside it: {narrow:?}"
+        );
     }
 }

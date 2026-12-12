@@ -16,10 +16,12 @@ a site's compiled imports land.
 | `keyed.ts`    | a list drawn by record key, so an update touches only its rows |
 | `known.ts`    | how a keyed list knows a focused control again in its new drawing |
 | `keys.ts`     | the keys a page answers, and its list of them on `?` and F1   |
+| `outline.ts`  | an outline's rows: each found, the cursor's marked, one opening in place |
 | `records.ts`  | a daemon's records, held as its watch tells them              |
 | `status.ts`   | the line saying how live a page is and since when             |
 | `steps.ts`    | stepping a cursor, gg's two presses and keys pressed by tap   |
 | `theme.ts`    | the theme switch, on real radios, and the look it keeps       |
+| `walk.ts`     | an outline's walk: its cursor, what is open, each step, its keys |
 | `switch.css`  | the switch's styles                                           |
 | `head.css`    | the first head a page opens with                              |
 | `quiet-head.css` | the head a redrawn page opens with, and its foot           |
@@ -32,8 +34,9 @@ The `tests/` folder holds a test for each script but `theme.ts` and
 `home.ts`, which have none yet, and `known.ts`, which keyed's focus cases
 (`keyed-focus.test.ts`, and `keyed-form.test.ts` for forms) try through the
 list, drawn by `focused.ts` in `rows.ts`'s list; and the stand-ins they share,
-`stand-in.ts` for a feed's socket and `hands.ts` for a clock moved by hand. Node runs them
-as the kit builds.
+`stand-in.ts` for a feed's socket and `hands.ts` for a clock moved by hand.
+`outline.test.ts` and `walk.test.ts` share `outlined.ts`, an outline's rows and
+a window standing in for a page's. Node runs them as the kit builds.
 
 The kit is typechecked with `noPropertyAccessFromIndexSignature`, so a field
 a record may lack is read as `record["field"]` and only a declared one as
