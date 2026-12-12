@@ -21,6 +21,8 @@
 //!   what it did is spelt for a cell.
 //! - `frame`: every square of the window, and the strokes that draw it.
 //! - `handed`: a frame's way to the terminal, on a thread of its own.
+//! - `held`: an end kept on the screen until Return, where one was
+//!   asked to be.
 //! - `last`: the cell he was in last, kept for the next bare portal.
 //! - `line`: the one line under the cell, and the row under it that
 //!   a command is typed on.
@@ -66,6 +68,7 @@ pub mod folders;
 pub mod folds;
 pub mod frame;
 mod handed;
+pub mod held;
 pub mod help;
 pub mod journal;
 mod jumps;
