@@ -418,13 +418,18 @@ QtObject {
             [asked(before, ninth), asked(unmarked, ninth)], [[true, none], [true, none]]);
         const held = more => call(8, Object.assign({ whole: "", withheld: true }, more));
         const long = WantsLeft.left({}, "SKIFF", held({}), putAt);
+        // One that said nothing in whole is kept by a whole that is its
+        // line's own sum, which one held back sums to as well.
+        const bare = WantsLeft.left({}, "SKIFF", call(8, { whole: "" }), putAt);
         expect("an ask whose whole the daemon held back is kept by its line and answers "
             + "alone, and one asked anew is held to be it and asked of nothing at the daemon; "
-            + "nor is one held back that stands where a whole was kept",
+            + "nor is one held back that stands where a whole was kept, or where one that "
+            + "said nothing in whole was",
             ["whole" in long.SKIFF, long.SKIFF.mark === off.SKIFF.mark,
                 asked(long, held({ known: ninth.known })),
-                WantsLeft.again(off, { SKIFF: record(held({ known: ninth.known })) }, {})],
-            [false, true, [true, none], none]);
+                WantsLeft.again(off, { SKIFF: record(held({ known: ninth.known })) }, {}),
+                WantsLeft.again(bare, { SKIFF: record(held({ known: ninth.known })) }, {})],
+            [false, true, [true, none], none, none]);
         const tenth = call(10, {});
         const two = WantsLeft.again(off, { SKIFF: record(ninth, [tenth]) }, {});
         expect("two asks standing that are each shown to be the one he put off are both "
