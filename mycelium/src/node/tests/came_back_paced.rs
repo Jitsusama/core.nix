@@ -26,6 +26,7 @@ use super::*;
 // on a carry asked before a return is noted.
 mod asked;
 mod looked;
+mod told;
 mod unnoted;
 
 /// Skiff as `carried` leaves it, HARBOR's session closed for a

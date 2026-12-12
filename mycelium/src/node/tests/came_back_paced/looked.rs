@@ -19,7 +19,7 @@ use crate::wire::Taking;
 /// The look ahead of a carry to tern of `sessions`, each by its id
 /// and in that order, and of `quest`'s own trees after them, as the
 /// command that carries a quest asks it: said `ordered` or not.
-fn looks(quest: &str, sessions: &[&str], ordered: bool) -> Request {
+pub(super) fn looks(quest: &str, sessions: &[&str], ordered: bool) -> Request {
     let starts = (sessions.iter())
         .chain([&quest])
         .map(|session| crate::carry::Done {
@@ -36,7 +36,7 @@ fn looks(quest: &str, sessions: &[&str], ordered: bool) -> Request {
 }
 
 /// What skiff's node answers `look`, as it is written.
-async fn answers(skiff: &Shared<Memory>, look: Request) -> String {
+pub(super) async fn answers(skiff: &Shared<Memory>, look: Request) -> String {
     format!("{:?}", answered(skiff, Ok(look)).await)
 }
 
