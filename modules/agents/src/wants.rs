@@ -540,8 +540,21 @@ const ALSO_AT_MOST: usize = 8;
 /// list too, and weighing reads a want's whole ask, up to 4,000
 /// characters, which was done for the first a second time at every
 /// making and thrown away (a council, 2026-12-12).
+///
+/// One want is served once. A thing is told from the first by who it
+/// is, its address and the id its presence says, but an answer finds
+/// a thing by its want, its kind and when it began (`want_id`), and
+/// a session holds one want of a kind (the harness's `wanting`, read
+/// at 659a251e). So an entry listed under another id with the first's
+/// kind and start was served beside it and took the answers meant
+/// for the first, which was refused for as long as that entry stood
+/// (a later council that day): one whose want is the first's, or
+/// that of one listed before it, is left.
 fn also(one: Session, first: &Value, put_off: (&PutOff, u128)) -> Vec<Value> {
-    let standing = one.presence().and_then(|presence| presence.get("wanting"));
+    let presence = one.presence();
+    let standing = presence.and_then(|presence| presence.get("wanting"));
+    let lead = presence.and_then(|presence| presence.get("wants"));
+    let mut wants_said: Vec<String> = lead.and_then(want_id).into_iter().collect();
     let mut said: Vec<Value> = Vec::new();
     for wants in standing.and_then(Value::as_array).into_iter().flatten() {
         if said.len() == ALSO_AT_MOST {
@@ -550,8 +563,11 @@ fn also(one: Session, first: &Value, put_off: (&PutOff, u128)) -> Vec<Value> {
         let his =
             wants["forPerson"] == true && wants["kind"] != "action" && !joels::asks_a_secret(wants);
         let who = json!(known(one.address(), wants));
-        if his && who != *first && said.iter().all(|other| other["known"] != who) {
+        let want = want_id(wants);
+        let served = want.as_ref().is_some_and(|want| wants_said.contains(want));
+        if his && !served && who != *first && said.iter().all(|other| other["known"] != who) {
             said.push(asks(one.address(), wants, put_off));
+            wants_said.extend(want);
         }
     }
     said
@@ -1039,8 +1055,7 @@ fn sum(of: &str) -> u64 {
 /// [`raising`] reads the count.
 pub(crate) fn answers(wants: &Value) -> Value {
     let ask = &wants["ask"];
-    let (Some(given), Some(since)) = (ask["choices"].as_array(), clock::ms_of(&wants["since"]))
-    else {
+    let (Some(given), Some(want)) = (ask["choices"].as_array(), want_id(wants)) else {
         return Value::Null;
     };
     let recommended = ask["recommended"].as_str().unwrap_or("");
@@ -1067,7 +1082,7 @@ pub(crate) fn answers(wants: &Value) -> Value {
         .into_iter()
         .partition(|one| one["recommended"] == true);
     let mut offered = json!({
-        "want": format!("{}@{}", wants["kind"].as_str().unwrap_or(""), clock::text_of(since)),
+        "want": want,
         "choices": first.into_iter().chain(rest).collect::<Vec<_>>(),
         "own": ask["allowOther"] == true,
     });
@@ -1075,6 +1090,15 @@ pub(crate) fn answers(wants: &Value) -> Value {
         offered["raised"] = json!(raised);
     }
     offered
+}
+
+/// The id a want is known to its session by: its kind and when it
+/// began, to the millisecond (`<kind>@<since>`, as the harness makes
+/// one). None where it says no time that can be read.
+fn want_id(wants: &Value) -> Option<String> {
+    let since = clock::ms_of(&wants["since"])?;
+    let kind = wants["kind"].as_str().unwrap_or("");
+    Some(format!("{kind}@{}", clock::text_of(since)))
 }
 
 /// What the thing an answer is for offers, among what a session's
@@ -1089,7 +1113,8 @@ pub(crate) fn answers(wants: &Value) -> Value {
 /// what nothing here could answer (a council, 2026-12-12). The
 /// session finds the want an answer names among all it has standing
 /// (the harness's `answer`, its internal/session/wants.ts), so the id
-/// served here is all it needs.
+/// served here is all it needs. No thing beside is of the first's
+/// want (`also`), so the order looked in finds no other.
 fn offered<'a>(record: &'a Value, named: &Value) -> &'a Value {
     let beside = record["also"].as_array().into_iter().flatten();
     beside
@@ -1115,19 +1140,23 @@ fn raising(said: &Value) -> Option<u64> {
 /// for Joel's own words: the want found among `wants` by its address, so a
 /// want gone or answered since is refused rather than answered, as is one
 /// naming another `want` than it asks, so words given to what he was
-/// shown never answer a newer ask. One naming none answers what it asks
-/// now, as before shells named it: this daemon restarts on a switch, and
-/// the shell before it, kept until the launcher's handed over, names none
-/// and says nothing of a refusal. Every shell since names one, so this
-/// goes once they all have (42P0R4, by Thu 3 Dec). None for any other
-/// ask.
+/// shown never answer a newer ask. One naming none, or a `want` that's
+/// no words, answers the one thing its session asks, as before shells
+/// named it. Where a thing beside its first can be answered too it's
+/// refused, saying so and where to answer: every shell names the want
+/// now, and one that failed to, with several things asked, sent his
+/// yes to whatever its session led with, an `Allow bash?` among them
+/// (a council, 2026-12-12). None for any other ask.
 ///
 /// One naming the raising he was shown, `raised`, is refused the same way
 /// where its session's ask now counts another, and is steered with the
 /// count it named, which the session checks against the one standing as
 /// the answer arrives: the id alone held his answer to a session's first
-/// ask to be one to its next. One naming none says none, and is read as
-/// before. One naming a `raised` that's no count is refused here, saying
+/// ask to be one to its next. One naming none goes with the count its
+/// ask says here, where it says one: with none the session took it for
+/// whatever stood under the id as it arrived (the harness's `answer`,
+/// read at 659a251e), an ask raised since among them (the same
+/// council). One naming a `raised` that's no count is refused here, saying
 /// so: left out, as it was, it went as an answer to whatever its session
 /// asked by then, the very thing a count is named to stop (#9167's
 /// round).
@@ -1149,19 +1178,24 @@ pub fn answer_of(said: &Value, wants: &[Value], now_ms: u128) -> Option<Result<V
         Ok(address) => address,
         Err(why) => return Some(Err(why)),
     };
-    let Some(offered) = wants
-        .iter()
-        .find(|one| {
-            one["address"]
-                .as_str()
-                .is_some_and(|own| capitals(own) == address)
-        })
-        .map(|one| offered(one, &said["want"]))
-    else {
+    let Some(record) = wants.iter().find(|one| {
+        one["address"]
+            .as_str()
+            .is_some_and(|own| capitals(own) == address)
+    }) else {
         return Some(Err(format!(
             "{address} asks Joel nothing he can answer here"
         )));
     };
+    let named = said["want"].as_str().filter(|named| !named.is_empty());
+    let beside = record["also"].as_array().into_iter().flatten();
+    if named.is_none() && beside.into_iter().any(|thing| thing["answers"].is_object()) {
+        return Some(Err(format!(
+            "{address} asks more than one thing and the answer didn't say which it's \
+             for, so it wasn't sent: answer it in its session"
+        )));
+    }
+    let offered = offered(record, &said["want"]);
     let Some(want) = offered["want"].as_str() else {
         return Some(Err(format!(
             "{address} asks Joel nothing he can answer here"
@@ -1178,11 +1212,10 @@ pub fn answer_of(said: &Value, wants: &[Value], now_ms: u128) -> Option<Result<V
             "the answer to {address} named a talk that's no answer's, so it wasn't sent"
         )));
     };
-    let other_want = said["want"]
-        .as_str()
-        .is_some_and(|named| !named.is_empty() && named != want);
+    let standing = raising(&offered["raised"]);
+    let other_want = named.is_some_and(|named| named != want);
     let other_raising = raised
-        .zip(raising(&offered["raised"]))
+        .zip(standing)
         .is_some_and(|(named, now)| named != now);
     if other_want || other_raising {
         return Some(Err(format!("{address} asks something else now")));
@@ -1193,7 +1226,7 @@ pub fn answer_of(said: &Value, wants: &[Value], now_ms: u128) -> Option<Result<V
         "from": "joel",
         "at": clock::text_of(i64::try_from(now_ms).unwrap_or(0)),
     });
-    if let Some(raised) = raised {
+    if let Some(raised) = raised.or(standing) {
         steer["raised"] = json!(raised);
     }
     if let Some(talk) = talk {
@@ -1357,18 +1390,25 @@ mod tests {
              want's id one: each by the count of its raising"
         );
         let reworded = ask("Look: the chart, redrawn", &["Keep It"], 7);
+        let stuck = json!({"id": "blocked@2026-12-12T03:20:00.000Z", "kind": "blocked",
+            "said": "no road on", "since": "2026-12-12T03:20:00.000Z"});
         let lead_and_copy = served(&[asking_all(
             "SKIFF",
             &look,
-            &[standing(&reworded, true), standing(&call, true)],
+            &[
+                standing(&reworded, true),
+                standing(&call, true),
+                standing(&stuck, true),
+            ],
         )]);
         assert_eq!(
             lead_and_copy[0]["also"]
                 .as_array()
                 .map(|beside| beside.iter().map(|one| &one["known"]).collect::<Vec<_>>()),
-            Some(vec![&json!(format!("SKIFF {id} raised:8"))]),
-            "what is served beside a first whose copy in the list is worded otherwise \
-             under the same raising: never the first again"
+            Some(vec![&json!("SKIFF blocked@2026-12-12T03:20:00.000Z")]),
+            "what is served beside a first whose list says its copy worded otherwise \
+             under the same raising, another raising of its want and a want of another \
+             kind: the last alone, a session holding one want of a kind"
         );
         let counting = |said: &str| {
             json!({"id": id, "kind": "approval", "said": said,
