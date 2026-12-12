@@ -2,7 +2,8 @@
 //! beside it, which the ledger names: read with what that file holds,
 //! written whole, and failing its read where the file can't be read.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 use std::thread::LocalKey;
 
 use serde_json::{Map, Value, json};
@@ -140,13 +141,24 @@ fn named_one() -> (tempfile::TempDir, Ledgers, Version) {
 }
 
 /// Holds that neither a read nor a hold of the ledger is made, each
-/// failing in words that hold `said`.
+/// failing in words that hold `said`, and as a ledger that can't be
+/// read does: failing as one that isn't there, it would be answered
+/// as a quest shared no longer, free to be shared anew.
 fn fails_saying(ledgers: &Ledgers, said: &str) {
-    let unread = ledgers.read(QUEST).expect_err("no read").to_string();
+    let unread = ledgers.read(QUEST).expect_err("no read");
+    assert_eq!(unread.kind(), io::ErrorKind::InvalidData, "{unread}");
+    let unread = unread.to_string();
     assert!(unread.contains(said), "a read says {said}: {unread}");
     let unheld = ledgers.hold(QUEST).map(|_| ()).expect_err("nor a hold");
+    assert_eq!(unheld.kind(), io::ErrorKind::InvalidData, "{unheld}");
     let unheld = unheld.to_string();
     assert!(unheld.contains(said), "a hold says {said}: {unheld}");
+}
+
+/// What is kept as read of the ledger under `dir`.
+fn kept_as_read(dir: &Path) -> Option<Arc<Ledger>> {
+    let kept = read_before();
+    kept.get(&file_of(dir)).map(|(_, kept)| Arc::clone(kept))
 }
 
 // 12 December: a person's machine held 247 ledgers of 54.4 MB, 33.6 MB
@@ -257,6 +269,10 @@ fn a_stop_keeps_both_parts_in_its_mark_and_takes_both_files_away() {
     let kept = kept.expect("a ledger in the mark");
     assert_eq!(kept.journey.as_deref(), Some("# Journey\n"), "its journey");
     assert_eq!(kept.forgotten.get(OLD), Some(&deleted), "and its deletion");
+    let mark = dir.path().join("shared").join(format!("{QUEST}.unshared"));
+    let mark = fs::read(mark).expect("the mark's own text");
+    let mark: Value = serde_json::from_slice(&mark).expect("as JSON");
+    assert_eq!(mark.get("apart"), None, "which names no file");
     assert!(!apart(dir.path(), 1).exists(), "the file it named is gone");
     assert!(!apart(dir.path(), 2).exists(), "and the other");
 }
@@ -268,6 +284,21 @@ fn an_end_takes_both_files_away_with_the_ledger() {
     ledgers.end(QUEST).expect("ended");
     assert!(!ledgers.shares(QUEST), "the ledger is gone");
     assert!(!apart(dir.path(), 1).exists(), "and the file it named");
+    assert!(!apart(dir.path(), 2).exists(), "and the other");
+}
+
+// A stop or an end cut short between the ledger's going and its
+// files' leaves them beside no ledger, where nothing opens them: the
+// quest's next end takes them away.
+#[test]
+fn an_end_of_a_quest_with_no_ledger_takes_both_files_away() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    fs::create_dir_all(dir.path().join("shared")).expect("its folder");
+    fs::write(apart(dir.path(), 1), parts("left", &[])).expect("laid");
+    fs::write(apart(dir.path(), 2), parts("left", &[])).expect("laid");
+    let ledgers = Ledgers::in_state(dir.path());
+    ledgers.end(QUEST).expect("ended, with no ledger");
+    assert!(!apart(dir.path(), 1).exists(), "the one is gone");
     assert!(!apart(dir.path(), 2).exists(), "and the other");
 }
 
@@ -313,6 +344,31 @@ fn a_file_a_ledger_names_that_is_no_object_fails_the_ledgers_read() {
     fails_saying(&ledgers, &format!("{QUEST}.apart1"));
 }
 
+// A file cut short as its machine stopped holds nothing, or half an
+// object: neither reads as a file of no parts.
+#[test]
+fn a_file_a_ledger_names_that_is_cut_short_fails_the_ledgers_read() {
+    let (dir, ledgers, _) = named_one();
+    ledgers.read(QUEST).expect("with its file, it is read");
+    lay_apart(dir.path(), 1, b"");
+    fails_saying(&ledgers, &format!("{QUEST}.apart1"));
+    lay_apart(dir.path(), 1, b"{\"journey\": \"# Jou");
+    fails_saying(&ledgers, &format!("{QUEST}.apart1"));
+}
+
+// A build may write its object after white space, as an indented
+// one opens with none and ends with a line's end.
+#[test]
+fn a_file_whose_object_follows_white_space_is_read() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let ledgers = kept_with(dir.path(), |ledger| {
+        ledger.journey = Some("the ledger's".to_owned());
+    });
+    lay_apart(dir.path(), 1, b" \n\t{\"journey\": \"its own\"}\n");
+    let read = ledgers.read(QUEST).expect("read");
+    assert_eq!(read.journey.as_deref(), Some("its own"), "the file's");
+}
+
 // A part a later build adds is one this build would write the ledger
 // without: it reads no file that holds a key but the two it knows.
 #[test]
@@ -331,6 +387,35 @@ fn a_ledger_that_names_a_file_but_the_two_fails_its_read() {
     fails_saying(&ledgers, "names 3");
     lay_apart(dir.path(), 0, &parts("# Journey\n", &[(OLD, &deleted)]));
     fails_saying(&ledgers, "names 0");
+}
+
+// A key that is there says a number. One that says nothing isn't
+// read as a ledger with no key, which is whole and opens no file.
+#[test]
+fn a_ledger_whose_key_names_nothing_fails_its_read() {
+    let (dir, ledgers, _) = named_one();
+    ledgers.read(QUEST).expect("naming 1, it is read");
+    lay_as(dir.path(), |ledger| {
+        ledger.insert("apart".to_owned(), Value::Null);
+    });
+    fails_saying(&ledgers, "null");
+}
+
+// Read again as it stood, a ledger is the one kept as read then, its
+// parts with it: the file it names is sought once, not at each look.
+#[test]
+fn a_ledger_read_again_as_it_stood_seeks_its_file_no_more() {
+    let (dir, ledgers, deleted) = named_one();
+    let sought = Rc::new(Cell::new(0_u32));
+    let counted = Rc::clone(&sought);
+    let _laid = lay_at(&AS_SOUGHT, move || counted.set(counted.get() + 1));
+    ledgers.read(QUEST).expect("read, with its file");
+    fs::remove_file(apart(dir.path(), 1)).expect("taken away");
+    let parsed = PARSED.with(Cell::get);
+    let again = ledgers.read(QUEST).expect("read again, as kept");
+    assert_eq!(again.forgotten.get(OLD), Some(&deleted), "with its parts");
+    assert_eq!(PARSED.with(Cell::get), parsed, "and nothing parsed");
+    assert_eq!(sought.get(), 1, "its file sought the once");
 }
 
 // Indented, the ledgers of that machine were an eighth longer.
@@ -438,17 +523,22 @@ fn a_ledger_written_as_its_file_is_sought_is_read_again() {
 #[test]
 fn a_ledger_written_under_each_read_fails_that_read_alone() {
     let (dir, ledgers, deleted) = named_one();
-    let parsed = || PARSED.with(std::cell::Cell::get);
+    let parsed = || PARSED.with(Cell::get);
     let at = dir.path().to_owned();
     let laid = lay_at(&AS_PARSED, move || lay_anew(&at));
-    let before = parsed();
-    let unread = ledgers.read(QUEST).expect_err("no read").to_string();
+    let (before, kept) = (parsed(), kept_as_read(dir.path()));
+    let kept = kept.expect("the ledger as this process wrote it");
+    let unread = ledgers.read(QUEST).expect_err("no read");
+    assert_ne!(unread.kind(), io::ErrorKind::NotFound, "a ledger is there");
+    let unread = unread.to_string();
     assert!(unread.contains("written again"), "it says so: {unread}");
     assert_eq!(parsed() - before, 5, "read once, and four times again");
+    let after = kept_as_read(dir.path()).expect("what was kept before");
+    assert!(Arc::ptr_eq(&kept, &after), "and nothing was kept of it");
     drop(laid);
     let read = ledgers.read(QUEST).expect("the next read is made");
     assert_eq!(read.forgotten.get(OLD), Some(&deleted), "with its parts");
-    assert_eq!(parsed() - before, 6, "and nothing was kept as read");
+    assert_eq!(parsed() - before, 6, "parsed anew");
 }
 
 // A stop's mark holds the ledger whole. One that named a file would
