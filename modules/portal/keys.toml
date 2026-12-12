@@ -145,6 +145,16 @@ chord = "P"
 does = "Put what is copied here into the cell; after a count, that often"
 group = "cells"
 
+# The chord he pastes by while the cell has the keys puts as `p`
+# does while the window has them, so a paste goes whoever has the
+# keys (Joel, 2026-12-12: "ctrl-v does nothing. we need this to work
+# regardless of where the cell is"). His editor's begins a selection
+# by columns, which isn't here; over a selection it says what `p` does.
+[[key]]
+chord = "Ctrl+V"
+does = "Put what is copied here into the cell; after a count, that often"
+group = "cells"
+
 [[key]]
 chord = "Space b"
 does = "Open the cell shown before, as Ctrl+^ does"
