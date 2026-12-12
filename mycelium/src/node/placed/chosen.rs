@@ -400,7 +400,7 @@ impl<S: Store> Shared<S> {
             .iter()
             .find(|one| {
                 arriving.contains(&one.name.as_str())
-                    && ground::starts_no_carried(one, &self.guarded)
+                    && ground::starts_no_carried(one, self.guarded.word())
             })
             .map(|one| carried_starts_nowhere(&one.name))
     }

@@ -278,6 +278,15 @@ impl<S: Store> End<S> {
                  itself one too, and start none of them as this carry's arrival: each could \
                  end on {other} and start nowhere. {runs_on}"
             )),
+            Here::Held => Some(format!(
+                "{none}: {here} made {other} for the person and says it always reaches a \
+                 network, and its node has given no answer of the networks it guards, so \
+                 until one is read it can't tell that it would start them as this carry's \
+                 arrival, and each could end on {other} and start nowhere. No order of this \
+                 carry works until {here}'s node answers, which this end asks of it at \
+                 each keep of the link until an answer comes; where none comes, ask whoever \
+                 started {here}'s node. {runs_on}"
+            )),
             Here::Asking | Here::Unsaid => Some(format!(
                 "{none}: {here} made {other} for the person and has yet to say what it \
                  declares itself, and until it has it can't tell that it would start them \

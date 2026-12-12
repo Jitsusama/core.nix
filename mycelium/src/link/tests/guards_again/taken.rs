@@ -42,37 +42,35 @@ fn says_itself(homed: &mut Homed, own: Option<&crate::declared::Declared>, guard
 /// Whether `homed`'s link, ending now, leaves after its part of
 /// ten seconds and not at once.
 fn leaves_spread(homed: &Homed) -> bool {
-    let _ = homed;
-    false
+    homed.leaves == crate::link::node_away::Leaves::Spread
 }
 
 /// What the words skiff keeps from tern are said to wait on, as
 /// `homed` takes the two machines.
 fn waits_because(homed: &Homed) -> String {
-    let _ = homed;
-    String::new()
+    messages::sent::held_back::waited_on(homed, "skiff", "tern")
 }
 
 /// What skiff's log is told at a keep of the words it keeps from
 /// tern, where `counts` of them wait and are set aside, as `homed`
 /// takes the two machines.
 fn waits_told(homed: &Homed, counts: (usize, usize)) -> String {
-    let _ = (homed, counts);
-    String::new()
+    let why = waits_because(homed);
+    messages::sent::held_back::waits_said(("skiff", "tern"), counts, &why)
 }
 
 /// What skiff's log is told as its link to tern ends having
 /// `let_go` of words that waited.
 fn ends_told(let_go: usize) -> String {
-    let _ = let_go;
-    String::new()
+    messages::sent::held_back::let_go_said("skiff", "tern", let_go)
 }
 
 /// Why skiff answers tern no quest as a machine beside it, over a
 /// link `proven` or not, as `homed` takes the two machines.
 fn beside_told(homed: &Homed, proven: bool) -> Option<String> {
     let stands = stands_beside((homed.here, homed.there), false, proven);
-    stands.refusal("skiff", "tern")
+    let held = matches!(homed.here, Here::Held);
+    asks::quests::no_quest_beside(stands, held, "skiff", "tern")
 }
 
 /// A machine that costs money, which makes it a worker under any

@@ -27,12 +27,12 @@ reader finds the file before reading any.
 - `facts.rs`, `facts/`: what a node measures of its machine.
 - `declared.rs`, `declared/`: what the machine's configuration says of
   it.
-- `guarded.rs`: the networks a node guards, as its judges are handed
-  them.
+- `guarded.rs`, `guarded/`: the networks a node guards, as its judges
+  are handed them.
 - `busy.rs`, `disk.rs`, `room.rs`, `within.rs`, `reach.rs`,
   `own_health.rs`: one measured fact each.
 - `awake.rs`, `handover.rs`: a machine kept awake, and one leaving.
-- `machines.rs`: the realm's machines drawn for a person.
+- `machines.rs`, `machines/`: the realm's machines drawn for a person.
 - `builders/`: the builders a machine sends Nix builds to.
 - `offer.rs`, `made.rs`: machines a provider offers, and those made.
 - `flow.rs`: the one-way roads between realms.

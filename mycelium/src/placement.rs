@@ -1561,7 +1561,7 @@ fn decide_at(
             let mut judged = judge(work, one, load, now, weights);
             // A room made for agents to share is paid for by being up, so
             // it takes work that names none of the workers.
-            if (one.declared.as_ref()).is_some_and(|said| said.is_worker(guarded))
+            if (one.declared.as_ref()).is_some_and(|said| said.held_as_worker(guarded))
                 && one.held_for != HeldFor::Agents
                 && !names_worker(work, &lasting)
                 && !names_by_name(work, &one.name)
@@ -2325,7 +2325,7 @@ fn lasting_reach<'a>(machines: &'a [Machine], guarded: &Guarded) -> BTreeSet<&'a
     machines
         .iter()
         .filter_map(|one| one.declared.as_ref())
-        .filter(|declared| !declared.is_worker(guarded))
+        .filter(|declared| !declared.given_as_worker(guarded))
         .flat_map(|declared| {
             let always = declared.reach.iter().map(String::as_str);
             always.chain(declared.probes.keys().map(String::as_str))
@@ -2385,15 +2385,15 @@ fn worker_refuses() -> Because {
 #[must_use]
 pub fn asked_on(work: &Work, here: &Machine, machines: &[Machine], guarded: &Guarded) -> Work {
     let mut work = work.clone();
-    let is_worker =
-        |one: &Machine| (one.declared.as_ref()).is_some_and(|said| said.is_worker(guarded));
+    let given =
+        |one: &Machine| (one.declared.as_ref()).is_some_and(|said| said.given_as_worker(guarded));
     let names_one = names_worker(&work, &lasting_reach(machines, guarded))
         || work.needs.iter().any(|need| {
             machines
                 .iter()
-                .any(|one| is_worker(one) && *need == Need::Machine(one.name.clone()))
+                .any(|one| given(one) && *need == Need::Machine(one.name.clone()))
         });
-    if is_worker(here) && !names_one {
+    if (here.declared.as_ref()).is_some_and(|said| said.held_as_worker(guarded)) && !names_one {
         work.needs.push(Need::Machine(here.name.clone()));
     }
     work

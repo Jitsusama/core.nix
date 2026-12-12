@@ -101,7 +101,7 @@ impl Lent {
     #[must_use]
     pub fn at(machine: &Machine, now: jiff::Timestamp, guarded: &Guarded) -> Self {
         let declared = machine.declared.as_ref();
-        if !(machine.worker || declared.is_some_and(|said| said.is_worker(guarded)))
+        if !(machine.worker || declared.is_some_and(|said| said.held_as_worker(guarded)))
             || in_cloud(machine, now, guarded)
         {
             Self::Not
@@ -126,7 +126,8 @@ pub(crate) const STAYS_FOR: jiff::SignedDuration = jiff::SignedDuration::from_ho
 pub(crate) fn in_cloud(machine: &Machine, now: jiff::Timestamp, guarded: &Guarded) -> bool {
     machine.declared.as_ref().is_some_and(|said| {
         a_room(machine, said, guarded)
-            || (said.is_worker(guarded) && in_the_cloud(machine, said, now, guarded))
+            || ((said.costs_money || said.leaves_at.is_some())
+                && in_the_cloud(machine, said, now, guarded))
     })
 }
 
@@ -169,9 +170,9 @@ fn a_room(machine: &Machine, said: &Declared, guarded: &Guarded) -> bool {
 /// provider's link lent it, so a room that hides its reach passes, which
 /// only a mark the node holds itself would close.
 fn reaches_guarded(machine: &Machine, said: &Declared, guarded: &Guarded) -> bool {
-    said.reach.iter().any(|network| guarded.holds(network))
-        || said.probes.keys().any(|network| guarded.holds(network))
-        || (machine.reached.iter()).any(|(network, reached)| *reached && guarded.holds(network))
+    said.reach.iter().any(|network| guarded.may_hold(network))
+        || said.probes.keys().any(|network| guarded.may_hold(network))
+        || (machine.reached.iter()).any(|(network, reached)| *reached && guarded.may_hold(network))
 }
 
 /// Whether a carry to `machine` is kept in the log of the person's own
@@ -213,7 +214,9 @@ pub fn takes_none(to: &str) -> String {
     format!(
         "{to} is a worker that doesn't declare it takes carries, so nothing is carried there \
          (a worker is lent by a provider's link, reaches a guarded network, or leaves within 30 \
-         days)"
+         days; where the machine that judged this read no answer from its own node of the \
+         networks it guards, any network {to} says, probes for or was found to reach counts \
+         as guarded, and the carry may be asked again once that machine's node answers)"
     )
 }
 

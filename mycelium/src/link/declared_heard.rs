@@ -43,8 +43,15 @@ pub(super) enum Here {
     /// It has yet to say, as while its node is too slow to answer, and is
     /// taken for a worker until it does.
     Unsaid,
-    /// It declares itself a worker ([`crate::declared::Declared::is_worker`]),
-    /// or did when it last declared anything: a declaration that can't be
+    /// It says that it always reaches a network, and this end's node
+    /// has given no answer of the networks it guards: it is held to a
+    /// worker's rules as one yet to say is, given no worker's
+    /// standing, and stays so through a declaration that reads as
+    /// nothing, as a worker does, until what it declares is judged by
+    /// an answer.
+    Held,
+    /// It declares itself a worker ([`Declared::given_as_worker`]), or
+    /// did when it last declared anything: a declaration that can't be
     /// read makes no worker a lasting machine.
     Worker,
     /// It declares itself no worker, or has declared nothing at all.
@@ -72,6 +79,7 @@ impl Here {
             Self::Unjudged => "not judged",
             Self::Asking => "waiting on its node",
             Self::Unsaid => "undeclared",
+            Self::Held => "held by a reach",
             Self::Worker => "a worker",
             Self::Lasting => "no worker",
         }
@@ -91,6 +99,12 @@ pub(super) enum There {
     /// It went on to speak of a quest, still declaring nothing, and is
     /// served as a worker until it declares itself.
     Unsaid,
+    /// It declared that it always reaches a network, and this end's
+    /// node has given no answer of the networks it guards: it is
+    /// served as one yet to declare itself is, and stays so through a
+    /// declaration that reads as nothing, as a worker does, until
+    /// what it declares is judged by an answer.
+    Held,
     /// It declared itself a worker when it last declared anything: a
     /// declaration that reads as nothing after that makes it no more.
     Worker,
@@ -116,6 +130,7 @@ impl There {
             Self::Unheard => "unheard",
             Self::Awaited => "waited on",
             Self::Unsaid => "undeclared",
+            Self::Held => "held by a reach",
             Self::Worker => "a worker",
             Self::Lasting => "no worker",
             Self::Nothing => "declaring nothing",
@@ -210,7 +225,36 @@ pub(super) fn withheld_above(
     standing_in: bool,
     guarded: &Guarded,
 ) -> bool {
-    standing_in || declared.is_none_or(|said| said.is_worker(guarded))
+    standing_in || declared.is_none_or(|said| said.held_as_worker(guarded))
+}
+
+/// What this end's own machine is by what it `declared`: a worker
+/// where it is given a worker's standing; held where it is only
+/// held to a worker's rules, as a machine that says a reach is while
+/// this end's node has given no answer of what it guards; and else
+/// one of the person's lasting machines.
+pub(super) fn here_as(declared: &Declared, guarded: &Guarded) -> Here {
+    if declared.given_as_worker(guarded) {
+        Here::Worker
+    } else if declared.held_as_worker(guarded) {
+        Here::Held
+    } else {
+        Here::Lasting
+    }
+}
+
+/// What the other end's machine is by what it `declared`, by the
+/// same two questions as [`here_as`]: one only held to a worker's
+/// rules is shared with by a lasting machine as one yet to declare
+/// itself is, and takes no carry as a worker beside one.
+pub(super) fn there_as(declared: &Declared, guarded: &Guarded) -> There {
+    if declared.given_as_worker(guarded) {
+        There::Worker
+    } else if declared.held_as_worker(guarded) {
+        There::Held
+    } else {
+        There::Lasting
+    }
 }
 
 #[cfg(test)]
@@ -580,13 +624,13 @@ mod tests {
     /// What skiff's log is told as `homed` begins to share quests
     /// with tern, where it does.
     fn begins_said(homed: &super::super::Homed) -> Option<String> {
-        (homed.now()).and_then(|carrying| homed.began_said(carrying, "tern"))
+        (homed.now()).and_then(|carrying| homed.began_said(carrying, "skiff", "tern"))
     }
 
     /// What skiff's log is told of why `homed` shares no quest with
     /// tern.
     fn apart_told(homed: &mut super::super::Homed) -> Option<String> {
-        homed.apart_said("tern")
+        homed.apart_said("skiff", "tern")
     }
 
     /// The names of what `held` and `unsaid`, two ends alike but for
