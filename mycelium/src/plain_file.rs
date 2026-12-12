@@ -52,6 +52,19 @@ mod tests {
         assert_eq!(text, b"[\"agents-one\"]");
     }
 
+    // A file of sixteen mebibytes is read whole: the bound refuses
+    // one longer, and takes nothing from one that long.
+    #[test]
+    fn a_file_of_sixteen_mebibytes_is_read_whole() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("cuts.json");
+        let laid = fs::File::create(&file).expect("the file is made");
+        laid.set_len(16 * 1024 * 1024)
+            .expect("it is made as long as the bound");
+        let text = read(&file).expect("a file of the bound is read");
+        assert_eq!(text.len(), 16 * 1024 * 1024, "every byte of it");
+    }
+
     #[test]
     fn a_file_that_isnt_there_is_not_found() {
         let folder = tempfile::tempdir().expect("a folder");
