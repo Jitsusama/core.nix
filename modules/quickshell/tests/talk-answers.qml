@@ -12,6 +12,7 @@ import "Expect.js" as Expect
 import "launcher/AnswerIds.js" as AnswerIds
 import "launcher/ForYouAsks.js" as Asks
 import "launcher/TalkAnswers.js" as Answers
+import "launcher/TalkReceipts.js" as Receipts
 
 QtObject {
     Component.onCompleted: {
@@ -20,7 +21,8 @@ QtObject {
             // stages Orchestrators' talks say.
             const words = { asks: "{name} asks you", choices: "{choices}, or your own words",
                 only: "{choices}", sent: "sent", unsent: "not delivered", answered: "answered",
-                working: "working on it", unheard: "not known whether it arrived" };
+                working: "working on it", unheard: "not known whether it arrived",
+                answeredTo: "{words} \u00b7 to: {asked}" };
             // As the agents daemon serves a want (modules/agents/src/wants.rs), for the
             // session Joel was asked by from the realm's map on 24 November.
             const asked = "2. The signing pause: yes, no or partly? The commits stay unsigned "
@@ -179,11 +181,14 @@ QtObject {
             Expect.same("one put stays in its place, a newer one said since kept first",
                 Answers.kept([later, one], put), [later, put]);
             const three = [3, 2, 1].map(n => Answers.said(`${n}`, at + n * 1000, "q@2"));
-            Expect.same("only the newest three are kept",
-                Answers.kept(three, later).map(kept => kept.words), ["No", "3", "2"]);
+            const nine = [9, 8, 7, 6, 5, 4, 3, 2, 1]
+                .map(n => Answers.said(`${n}`, at + n * 1000, "q@2"));
+            Expect.same("only the newest nine are kept, one to each thing it may ask at once",
+                Answers.kept(nine, later).map(kept => kept.words),
+                ["No", "9", "8", "7", "6", "5", "4", "3", "2"]);
             Expect.same("one dropped never comes back once put",
-                Answers.kept(three, Answers.put(Answers.said("0", at, "q@2"), true, "")),
-                three);
+                Answers.kept(nine, Answers.put(Answers.said("0", at, "q@2"), true, "")),
+                nine);
             const shownAt = at + 20 * 60 * 1000;
             // Read inside the quarter hour, so the other is let go for its want alone.
             Expect.same("while it asks, only answers to what it asks show",
@@ -364,11 +369,46 @@ QtObject {
                     goes(twoAsks, pushDrew, putOn(pushDrew)),
                     Asks.heldTo(twoAsks, { want: "approval@2" }, Answers.asksOf).says],
                 [null, null, null, "moved", "moved", "already", Answers.asksOf(pushAsk)]);
+            // Such an answer is kept saying what it was to, so its session's Talk, which
+            // draws the first's question alone, shows it under that for a quarter hour, his
+            // words and then the ask's line: it showed nothing of one that went, and one
+            // that didn't as not delivered under the first's question. One to the first says
+            // none, as before, and so does one to a thing whose line the daemon held back.
+            const heldPush = Asks.heldTo(twoAsks, pushDrew, Answers.asksOf);
+            const heldFirst = Asks.heldTo(twoAsks, firstDrew, Answers.asksOf);
+            const pushed = Answers.saidTo({ label: "Push", typed: "Push", answers: pushDrew },
+                heldPush, at);
+            const deleted = Answers.saidTo({ label: "Delete", typed: "Delete",
+                answers: firstDrew }, heldFirst, at);
+            const unlined = Answers.saidTo({ label: "Push", typed: "Push", answers: pushDrew },
+                Asks.heldTo(Object.assign({}, twoAsks, { also: [Object.assign({}, pushAsk,
+                    { said: "" })] }), pushDrew, Answers.asksOf), at);
+            const lineOf = each => Answers.shown(each, false, words, dayOf).line;
+            Expect.same("an answer to a thing beside the first is kept with that thing's line, "
+                + "and reads as his words and what they were to; one to the first, and one "
+                + "to a thing with no line served, reads as his words alone",
+                [[heldPush.beside, heldFirst.beside], [pushed.beside, pushed.says, pushed.want],
+                    deleted.beside, [lineOf(pushed), lineOf(deleted), lineOf(unlined)]],
+                [["Push it?", null], ["Push it?", Answers.asksOf(pushAsk), "approval@2"],
+                    undefined, ["Push \u00b7 to: Push it?", "Delete", "Push"]]);
+            const quarter = at + Answers.SHOWN_AFTER_MS;
+            const wentPush = Answers.put(pushed, true, "");
+            const lostPush = Answers.put(pushed, false, "its want has gone");
+            Expect.same("it shows under the first's question, and under one he can't answer "
+                + "here, for a quarter hour and no longer; and not delivered, its words are "
+                + "never taken from his field as stale, nor marked let go",
+                [Answers.standing([wentPush], "question@1", quarter - 1).length,
+                    Answers.standing([wentPush], null, quarter - 1).length,
+                    Answers.standing([wentPush], "question@1", quarter).length,
+                    Answers.stale([lostPush], "question@1"),
+                    Answers.letGo([lostPush], "question@1")[0].letGo,
+                    Answers.stale([Answers.put(deleted, false, "no")], "approval@2")],
+                [1, 1, 0, [], undefined, ["Delete"]]);
             // Each press of a stale row is refused again: one is kept a session, the newest,
             // so a run of them never pushes out the answers that hold a second Return.
             const earlier = stamp => Object.assign({}, putTo,
                 { at: new Date(at - stamp).toISOString() });
-            const full = [earlier(1000), earlier(2000), earlier(3000)];
+            const full = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => earlier(n * 1000));
             const again = Object.assign({}, pressed, { at: new Date(at + 900).toISOString() });
             const twice = Answers.refusedKept(again, true,
                 Object.assign({}, movedTo, { list: unsent }), "it asked else");
@@ -381,8 +421,8 @@ QtObject {
                 [twice.map(each => [each.stage, each.at]),
                     crowded.map(each => [each.stage, each.at])],
                 [[["failed", again.at], ["answered", putTo.at]],
-                    [["failed", again.at], ["answered", full[0].at],
-                        ["answered", full[1].at]]]);
+                    [["failed", again.at]].concat(full.slice(0, 8)
+                        .map(each => ["answered", each.at]))]);
             const late = at + 500 + Answers.SHOWN_AFTER_MS;
             Expect.same("a kept refusal shows a quarter hour and no longer, the ask it was"
                 + " pressed for standing again or not",
@@ -405,7 +445,7 @@ QtObject {
             const named = Object.assign({}, putTo, { talk: AnswerIds.minted(at, 3) });
             const both = [named, putTo];
             const untaken = [{ id: named.talk, stage: "failed", why: "nothing here waits" }];
-            const turned = Answers.receipted(both, untaken, "it had moved on");
+            const turned = Receipts.receipted(both, untaken, "it had moved on");
             Expect.same("an answer its session took nothing of reads not delivered, with the"
                 + " launcher's own why, its words never given back, and holds no second"
                 + " answer; one taken, one naming no talk and one turned already stay as"
@@ -414,11 +454,11 @@ QtObject {
                     Answers.shown(turned[0], false, words, dayOf).stands,
                     Answers.stale(turned, answers.want, gateNow),
                     Answers.answeredAlready([turned[0]], answers.want, at + 1000, asksNow),
-                    Answers.receipted(both, [{ id: named.talk, stage: "taken", why: "" }],
+                    Receipts.receipted(both, [{ id: named.talk, stage: "taken", why: "" }],
                         "x") === both,
-                    Answers.receipted([putTo], untaken, "x").map(each => each.stage),
-                    Answers.receipted(turned, untaken, "x") === turned,
-                    Answers.receipted(undefined, untaken, "x") === undefined],
+                    Receipts.receipted([putTo], untaken, "x").map(each => each.stage),
+                    Receipts.receipted(turned, untaken, "x") === turned,
+                    Receipts.receipted(undefined, untaken, "x") === undefined],
                 [`answer-${at}-3`, ["failed", "answered"], "it had moved on",
                     "not delivered \u00b7 it had moved on", [], false, true, ["answered"], true,
                     true]);
@@ -461,9 +501,9 @@ QtObject {
             const twoSaid = [{ id: namedAfter.talk, stage: "taken", why: "" }, untaken[0]];
             Expect.same("a receipt turns the answer whose talk it names and no other naming one,"
                 + " wherever it sits among its session's receipts",
-                [Answers.receipted([namedAfter, named], untaken, "x").map(each => each.stage),
-                    Answers.receipted([sentAfter, named], twoSaid, "x").map(each => each.stage),
-                    Answers.receipted([sentAfter, named], twoSaid.slice().reverse(), "x")
+                [Receipts.receipted([namedAfter, named], untaken, "x").map(each => each.stage),
+                    Receipts.receipted([sentAfter, named], twoSaid, "x").map(each => each.stage),
+                    Receipts.receipted([sentAfter, named], twoSaid.slice().reverse(), "x")
                         .map(each => [each.stage, each.taken === true])],
                 [["answered", "failed"], ["answered", "failed"],
                     [["answered", true], ["failed", false]]]);
@@ -478,9 +518,9 @@ QtObject {
             const takenBy = [{ id: sentTo.talk, stage: "taken", why: "" }];
             const unheardTo = Answers.put(sentTo, false, "", true);
             const unputBy = Answers.put(sentTo, false, "no");
-            const early = Answers.receipted([sentTo], refusedBy, "it took nothing");
-            const tookSent = Answers.receipted([sentTo], takenBy, "x");
-            const tookUnheard = Answers.receipted([unheardTo], takenBy, "x");
+            const early = Receipts.receipted([sentTo], refusedBy, "it took nothing");
+            const tookSent = Receipts.receipted([sentTo], takenBy, "x");
+            const tookUnheard = Receipts.receipted([unheardTo], takenBy, "x");
             Expect.same("what its session said of an answer stands whichever came first, its"
                 + " word or the node's: one it took nothing of stays not delivered under the"
                 + " node's put, and one it took reads answered and holds a second Return,"
@@ -488,13 +528,13 @@ QtObject {
                 [early.map(each => each.stage),
                     Answers.kept(early, Answers.put(sentTo, true, ""))
                         .map(each => [each.stage, each.why, each.untaken]),
-                    Answers.receipted(Answers.kept([sentTo], Answers.put(sentTo, true, "")),
+                    Receipts.receipted(Answers.kept([sentTo], Answers.put(sentTo, true, "")),
                         refusedBy, "it took nothing").map(each => each.stage),
                     tookSent.map(each => [each.stage, each.taken]),
                     tookUnheard.map(each => [each.stage, each.taken]),
                     Answers.kept(tookSent, unheardTo).map(each => each.stage),
                     Answers.kept(tookSent, unputBy).map(each => each.stage),
-                    Answers.receipted([unputBy], takenBy, "x").map(each => each.stage),
+                    Receipts.receipted([unputBy], takenBy, "x").map(each => each.stage),
                     Answers.answeredAlready(tookUnheard, answers.want, at + 60000, asksNow),
                     Answers.answeredAlready([unheardTo], answers.want, at + 60000, asksNow)],
                 [["failed"], [["failed", "it took nothing", true]], ["failed"],
@@ -502,7 +542,7 @@ QtObject {
                     ["answered"], true, false]);
             // A receipt may read taken and then failed, as its session's lines grow: the
             // refusal stands from then, under the node's put too.
-            const tookThenRefused = Answers.receipted(tookSent, refusedBy, "it took nothing");
+            const tookThenRefused = Receipts.receipted(tookSent, refusedBy, "it took nothing");
             Expect.same("an answer its session took and then refused reads not delivered, and"
                 + " stays so under the node's put",
                 [tookThenRefused.map(each => [each.stage, each.untaken]),
@@ -555,11 +595,11 @@ QtObject {
             const longWhy = "w".repeat(200);
             const saidLong = [{ id: "answer-0-0", stage: "failed", why: "another's" },
                 { id: sentTo.talk, stage: "failed", why: longWhy }];
-            const turnedLong = Answers.receipted([sentTo, putTo], saidLong, "x");
+            const turnedLong = Receipts.receipted([sentTo, putTo], saidLong, "x");
             const lineTook = node => `launcher: SKIFF took the answer ${sentTo.talk}, which the`
                 + ` node ${node}: its Talk says answered`;
-            const turnedOf = (list, receipts) => Answers.turned(list,
-                Answers.receipted(list, receipts, "x"), receipts, "SKIFF");
+            const turnedOf = (list, receipts) => Receipts.turned(list,
+                Receipts.receipted(list, receipts, "x"), receipts, "SKIFF");
             Expect.same("the journal's word of answers turned: one for each, by its talk, with"
                 + " what the node had said and its own receipt's why cut short, none read"
                 + " again; and the words of one the node hadn't put, taken since, to take back",
