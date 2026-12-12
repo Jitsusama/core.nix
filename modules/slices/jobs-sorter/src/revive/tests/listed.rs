@@ -113,11 +113,22 @@ fn groups_that_cannot_be_listed_for_a_reason_that_may_pass_are_looked_for_at_the
             PLAINLY[0],
             PLAINLY[1],
             "kswapd gave up reclaiming and stayed so 5 s after the jobs slice was asked for \
-             453 MiB, so jobs.slice gave back 300 MiB of idle cache above its floors and \
-             the jobs slice 724 MiB more off cache and programs alike to bring it back.",
+             453 MiB, so the jobs slice gave back 300 MiB of idle cache above its floors \
+             and 724 MiB more off cache and programs alike to bring it back.",
         ],
         "that the groups can't be listed is said once across the two asks that found it \
-         so, in words that end it at no restart"
+         so, in words that end it at no restart; and the jobs slice, asked as a group and \
+         then the plain way, is one cgroup under one name in the line"
+    );
+    assert!(reviver.step(&laptop(23_044, 1), at(16)), "and twice it on");
+    let last = reviver.said.last().unwrap();
+    assert!(
+        last.starts_with(
+            "kswapd gave up reclaiming and stayed so 10 s after the jobs slice was asked for \
+             1024 MiB, so the jobs slice gave back 300 MiB of idle cache above its floors and "
+        ),
+        "what the jobs slice was asked as a group and what it was asked the plain way are \
+         one sum of one cgroup's, under one name, in the line that looks back: {last}"
     );
 }
 

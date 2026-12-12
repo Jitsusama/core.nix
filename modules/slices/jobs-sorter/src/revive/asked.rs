@@ -5,6 +5,11 @@
 use super::asks::Gave;
 use super::mib;
 
+/// What every line calls the jobs slice, whichever way it was asked:
+/// as a group under the user's service, by its own count, or the plain
+/// way. It is one cgroup, so a line has one name for it.
+pub(super) const JOBS: &str = "the jobs slice";
+
 /// `parts` as a line lists them: commas between, and `last` before
 /// the last of them.
 pub(super) fn joined(parts: &[String], last: &str) -> String {
@@ -31,10 +36,11 @@ pub(super) fn unasked(never: &[String]) -> Option<String> {
 #[derive(Clone, Default)]
 pub(super) struct Asked {
     /// Each group under the user's service that gave idle cache
-    /// alone, by name, with what it gave, in the order first asked.
+    /// alone, by the name a line has for it, with what it gave, in
+    /// the order first asked.
     pub(super) groups: Vec<(String, u64)>,
-    /// The jobs slice: what its own idle cache gave, and what it was
-    /// asked the plain way.
+    /// The jobs slice: what its idle cache gave by its own count, and
+    /// what it was asked the plain way.
     pub(super) jobs: u64,
 }
 
@@ -69,15 +75,18 @@ impl Asked {
 
     /// Who was asked for how much, for a line, with `was` after the
     /// first group's name where the line wants it: each group under
-    /// the user's service that gave, then the jobs slice.
+    /// the user's service that gave, then the jobs slice, which is
+    /// named once, for all it was asked, where it gave as a group too.
     pub(super) fn said(&self, was: &str) -> String {
         let mut each: Vec<(&str, u64)> = self
             .groups
             .iter()
             .map(|(name, bytes)| (name.as_str(), *bytes))
             .collect();
-        if self.jobs > 0 || each.is_empty() {
-            each.push(("the jobs slice", self.jobs));
+        match each.iter().position(|(name, _)| *name == JOBS) {
+            Some(at) => each[at].1 = each[at].1.saturating_add(self.jobs),
+            None if self.jobs > 0 || each.is_empty() => each.push((JOBS, self.jobs)),
+            None => {}
         }
         let each: Vec<String> = each
             .iter()

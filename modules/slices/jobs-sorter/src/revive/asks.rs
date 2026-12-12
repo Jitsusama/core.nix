@@ -5,7 +5,7 @@
 //! leaves, and the line that says which group gave what.
 //! `src/revive.rs` says why each is so, and when an ask is made.
 
-use super::asked::joined;
+use super::asked::{JOBS, joined};
 use super::each::{Each, Groups, Of, Through};
 use super::floors;
 use super::{AGAIN, ALONE, mib};
@@ -144,7 +144,7 @@ impl First {
     /// order asked.
     fn gave(&self, bytes: u64) -> String {
         if self.who != Who::Groups {
-            return format!("the jobs slice gave back {} MiB of idle cache", mib(bytes));
+            return format!("{JOBS} gave back {} MiB of idle cache", mib(bytes));
         }
         let gave = self.groups.iter().filter(|of| of.gave);
         let gave: Vec<String> = gave
@@ -162,10 +162,12 @@ impl First {
     }
 
     /// Who gave the plain part, said after what this gave of idle
-    /// cache: no one new where that was the jobs slice itself.
+    /// cache: no one new where the jobs slice itself was the last
+    /// named there, of its own or as the last group that gave.
     fn then(&self) -> &'static str {
+        let last = self.groups.iter().rfind(|of| of.gave);
         match self.who {
-            Who::Groups => "the jobs slice ",
+            Who::Groups if last.is_none_or(|of| of.name != JOBS) => "the jobs slice ",
             _ => "",
         }
     }
@@ -223,11 +225,13 @@ impl Slice {
     /// the jobs slice, where its path names one, but those it was
     /// told never to ask, and says which names took effect by that.
     pub(super) fn wide(&mut self) -> &[String] {
+        let jobs = self.cgroup.file_name();
+        let jobs = jobs.map(|name| name.to_string_lossy().into_owned());
         self.groups = self
             .cgroup
             .parent()
             .filter(|over| !over.as_os_str().is_empty())
-            .map(|over| Groups::new(over.to_path_buf(), &self.never));
+            .map(|over| Groups::new(over.to_path_buf(), jobs, &self.never));
         self.unasked()
     }
 

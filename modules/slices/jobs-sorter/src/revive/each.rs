@@ -5,6 +5,7 @@
 //! out of the asking, and what is said of each once. `src/revive.rs`
 //! says why; `src/revive/floors.rs` reads the figures.
 
+use super::asked::JOBS;
 use super::asks::{Clock, Tell};
 use super::floors::{self, DEEPEST, Unread};
 use super::{AGAIN, ALONE, mib};
@@ -36,7 +37,8 @@ pub(super) const AT_ONCE: usize = 4;
 /// One group's ask, as the kernel took it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::revive) struct Of {
-    /// The group's name under the user's service.
+    /// The group's name under the user's service, or what every line
+    /// calls the jobs slice where it is that.
     pub(in crate::revive) name: String,
     /// The bytes asked of it.
     pub(in crate::revive) bytes: u64,
@@ -176,6 +178,11 @@ struct Row {
 pub(super) struct Groups {
     /// The user's service.
     service: PathBuf,
+    /// The name of the group under it that is the jobs slice, which
+    /// an ask's line calls what every line calls it: the plain part
+    /// is asked of the same cgroup, and a line that had two names for
+    /// it would read as of two.
+    jobs: Option<String>,
     /// The groups never asked, by name.
     never: Vec<String>,
     /// Each group left alone, by name: for [`AGAIN`] after a short
@@ -191,11 +198,13 @@ pub(super) struct Groups {
 }
 
 impl Groups {
-    /// The groups under `service`, none of them left alone yet, and
-    /// those named `never` never asked.
-    pub(super) fn new(service: PathBuf, never: &[String]) -> Groups {
+    /// The groups under `service`, the one named `jobs` among them
+    /// the jobs slice, none of them left alone yet, and those named
+    /// `never` never asked.
+    pub(super) fn new(service: PathBuf, jobs: Option<String>, never: &[String]) -> Groups {
         Groups {
             service,
+            jobs,
             never: never.to_vec(),
             rows: BTreeMap::new(),
             refused: BTreeSet::new(),
@@ -206,6 +215,14 @@ impl Groups {
     /// Never asks the groups named `never`.
     pub(super) fn never(&mut self, never: &[String]) {
         self.never = never.to_vec();
+    }
+
+    /// What an ask's line calls the group named `name`.
+    fn called(&self, name: &str) -> String {
+        match &self.jobs {
+            Some(jobs) if jobs == name => JOBS.to_owned(),
+            _ => name.to_owned(),
+        }
     }
 
     /// Ends every group's row: other trouble begins none in the row
@@ -337,6 +354,7 @@ impl Groups {
                 let since = now.saturating_duration_since(row.then);
                 if since < row.alone {
                     let (since, left) = (since.as_secs(), row.alone.as_secs());
+                    let name = self.called(&name);
                     let why = match row.floor {
                         None => format!("{name}'s idle cache gave less {since} s ago and"),
                         Some(Floor::Taken) => format!(
@@ -458,9 +476,11 @@ impl Groups {
                 Some(Floor::Unread)
             }
         };
+        let called = self.called(name);
         match (told, floor) {
             (Ok(()), Some(floor)) => {
                 let alone = self.leave(name, now + took, Some(floor));
+                let name = called;
                 let what = match floor {
                     Floor::Taken => format!("a floor in {name} was taken from as it gave"),
                     Floor::Unread => {
@@ -484,7 +504,7 @@ impl Groups {
                 // answer takes nothing off the time it buys.
                 self.leave(name, now + took, floor);
                 Took::Less(format!(
-                    "and {name} gave back less than {} MiB of idle cache in {:.1} s{}",
+                    "and {called} gave back less than {} MiB of idle cache in {:.1} s{}",
                     mib(bytes),
                     took.as_secs_f64(),
                     match floor {
@@ -653,7 +673,7 @@ impl Groups {
                 stopped = held;
             }
             asked.push(Of {
-                name,
+                name: self.called(&name),
                 bytes: ask,
                 gave,
             });

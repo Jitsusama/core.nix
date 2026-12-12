@@ -242,9 +242,11 @@
 //! those floors keep, and would take programs where cache might do.
 //! The ask's own line says so, and whose floors. Each ask's line
 //! names each group that gave and what was asked of it, in the order
-//! asked, and the jobs slice for the rest. Cache charged to no group
-//! under the root, 11.7 GiB of it idle on that machine at 19:13 UTC,
-//! is out of the reach of any group's ask, and so of this.
+//! asked, and the jobs slice for the rest: by the one name every line
+//! has for it where it gave as a group too, being one cgroup. Cache
+//! charged to no group under the root, 11.7 GiB of it idle on that
+//! machine at 19:13 UTC, is out of the reach of any group's ask, and
+//! so of this.
 //!
 //! What comes off cache and programs alike is held to the need at a
 //! give-up's first two asks: no more than the shortfall read at that

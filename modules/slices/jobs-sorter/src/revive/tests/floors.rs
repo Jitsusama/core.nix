@@ -234,10 +234,11 @@ fn the_group_with_the_most_above_its_floors_is_asked_first() {
         reviver.said,
         [
             "kswapd gave up reclaiming, 285 MiB short of its high marks, so background.slice \
-             gave back 300 MiB, jobs.slice 200 MiB and agents.slice 70 MiB of idle cache above \
-             their floors to bring it back."
+             gave back 300 MiB, the jobs slice 200 MiB and agents.slice 70 MiB of idle cache \
+             above their floors to bring it back."
         ],
-        "the line names each group and what was asked of it, in the order asked"
+        "the line names each group and what was asked of it, in the order asked, and the \
+         jobs slice by the one name every line has for it"
     );
 }
 
