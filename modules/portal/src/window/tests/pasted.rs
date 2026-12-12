@@ -95,9 +95,11 @@ fn ctrl_v_over_a_cell_on_this_machine_reads_no_clipboard_and_reaches_the_cell() 
     opened.until("ready");
     opened.gives();
     // A desk with a clipboard, and a cell whose record names
-    // the machine the node says is its own.
+    // the machine the node says is its own, each with bytes a
+    // name on one line doesn't hold: the two are laid alike.
     runs_afar_from_a_desk(&mut opened);
-    the_gate_runs_on(&mut opened, "wren");
+    opened.window.clipboard.here = crossing::here::Here::named(" wr\u{1b}en\n");
+    the_gate_runs_on(&mut opened, "wren\r\n");
     ctrl_v(&mut opened, KeyEventKind::Press);
     opened.until("026");
     assert_eq!(opened.copied.try_iter().count(), 0, "a clipboard was read");
@@ -281,6 +283,40 @@ fn a_picture_the_clipboard_held_is_sent_to_the_cell_s_machine_and_its_path_paste
     let gone = "the thread that sends a picture has gone";
     notes(&opened, &["nothing pasted", gone, ":restart starts it"]);
     assert_eq!(opened.sent.try_iter().count(), 0, "a picture was sent");
+}
+
+#[test]
+fn the_machine_a_picture_goes_to_is_named_on_the_row_whole_or_not_at_all() {
+    let mut opened = opened("echo ready; sleep 30");
+    opened.until("ready");
+    opened.gives();
+    runs_afar_from_a_desk(&mut opened);
+    let (ends, bytes) = ("png", b"\x89PNG\r\n\x1a\n".to_vec());
+    // The window is 60 squares wide and the words before the name
+    // take 23 of them. A name the row has no room for is left off
+    // it whole, never said by half, since half a machine's name
+    // may be another's: the row still says the picture is on its
+    // way, and it is sent to the machine by its whole name.
+    for (letters, fits) in [(37, true), (38, false), (300, false)] {
+        let name: String = "wren-".chars().cycle().take(letters).collect();
+        the_gate_runs_on(&mut opened, &name);
+        let picture = clipboard::Held::Picture {
+            ends,
+            bytes: bytes.clone(),
+        };
+        held_for(&mut opened, "GATE01", Ok(picture));
+        let asked: Vec<crossing::Ask> = opened.sent.try_iter().collect();
+        let to: Vec<&str> = asked.iter().map(|ask| &*ask.machine).collect();
+        assert_eq!(to, [&*name], "the machine it was sent to");
+        let sending = format!("sending the picture to {name}");
+        notes(&opened, &[&sending]);
+        let row = if fits {
+            &*sending
+        } else {
+            "sending the picture\u{2026}"
+        };
+        assert_eq!(under(&opened).trim(), row, "a name of {letters} letters");
+    }
 }
 
 #[test]
