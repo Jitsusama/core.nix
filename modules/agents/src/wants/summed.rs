@@ -10,7 +10,12 @@ use serde_json::Value;
 /// what follows it, the one recommended, whether his own words are
 /// taken, and a look's kind, target, title and carried text), sixteen
 /// hex digits and none of its letters. "" where it can't be written
-/// out, which no reader takes for a sum.
+/// out, which no reader takes for a sum, and where it says nothing: no
+/// line, no whole question and nothing offered. Such a want summed by
+/// its kind alone, so every one of a kind summed alike, and the shell,
+/// which takes an equal sum to show the very ask he put off, had the
+/// next one quieted in Agents' row too, whatever it was about (a
+/// council, 2026-12-12).
 ///
 /// Not when it was raised: its id, its start and the count of its
 /// raising change each time its session says it again, and the sum is
@@ -29,13 +34,21 @@ use serde_json::Value;
 /// The sum guards against two asks read as one by accident, not
 /// against a session that means it: 64 bits can be met by trying, but
 /// an ask made to sum as one he put off is only never shown to him,
-/// which its session could have had by not asking.
+/// which its session could have had by not asking. Nor is it a lock on
+/// what it sums: it is keyed by nothing, so whoever reads a record, or
+/// the file the shell keeps sums in, can check a guess at a held-back
+/// ask against it, as with the name an ask is known by (`known`).
 pub(super) fn summed(wants: &Value) -> String {
     let offered = wants["ask"].as_object().map(|ask| {
         ask.iter()
             .filter(|(part, _)| *part != "raised")
             .collect::<Vec<_>>()
     });
+    let wordless = |part: &Value| part.is_null() || part.as_str() == Some("");
+    let nothing = offered.iter().flatten().next().is_none();
+    if wordless(&wants["said"]) && wordless(&wants["asked"]) && nothing {
+        return String::new();
+    }
     let said = (&wants["kind"], &wants["said"], &wants["asked"], offered);
     serde_json::to_string(&said).map_or_else(
         |_| String::new(),
