@@ -44,7 +44,7 @@ use crate::record::{Session, State};
 use crate::store::Store;
 use crate::wire::{By, Maker, Response, Start, Started};
 pub(super) use asked::{Lane, Sprouting, Told, told};
-use asked::{command, first_words, stood};
+use asked::{a_quests_id, command, first_words, stood};
 pub(super) use beside::{Asks, EndStarted, Ended, ended, lacking, said_looser};
 use beside::{Begins, begins, fenced_as};
 pub(crate) use ends_with::end_with_its_sprouts;
@@ -94,6 +94,7 @@ pub(super) async fn sprout<S: Store>(
     // Told to the lane in a command it runs, so held to a cell's name.
     let from = asked.from.as_deref();
     let from = from.map(crate::sprout::origin_cell).transpose()?;
+    let quest = asked.quest.as_deref().map(a_quests_id).transpose()?;
     // Read once: what finds the asker's hold is what says how it stood.
     let record = own::asker_record(&shared.held, client, &shared.processes)?;
     let hold = record.id.clone();
@@ -103,7 +104,7 @@ pub(super) async fn sprout<S: Store>(
     let own = matches!(begins, Begins::Own);
     let (on, folder, zone) = named(shared, &hold, &session.address, begins);
     let beside = on != shared.machine;
-    let mut first = first_words(&session.address, from, words);
+    let mut first = first_words(&session.address, from, quest, words);
     if own {
         first = format!("{first} {}", crate::sprout::NO_REPOSITORY);
     }
