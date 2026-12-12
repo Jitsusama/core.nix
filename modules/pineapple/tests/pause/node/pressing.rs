@@ -32,23 +32,23 @@ pub(super) const ONLY_HERE: &str =
     r#"{"Ok":{"Sessions":[{"id":"a","machine":"here","state":"busy"}]}}"#;
 
 /// What a case does to the machine, or beside it, as it is asked.
-type Then<'a> = Box<dyn FnOnce(&mut Machine) + 'a>;
+pub(super) type Then<'a> = Box<dyn FnOnce(&mut Machine) + 'a>;
 
 /// How a case moves the stop's record under a state folder.
 type Moved = Box<dyn Fn(&Path)>;
 
 /// The fake machine, doing `then` once, as it is first asked what
 /// holds `at` and before that is answered.
-struct Meanwhile<'a> {
-    machine: Machine,
-    at: &'static str,
-    then: Option<Then<'a>>,
+pub(super) struct Meanwhile<'a> {
+    pub(super) machine: Machine,
+    pub(super) at: &'static str,
+    pub(super) then: Option<Then<'a>>,
 }
 
 impl Meanwhile<'_> {
     /// The machine after all that was asked of it, what it was to do
     /// meanwhile let go.
-    fn after(self) -> Machine {
+    pub(super) fn after(self) -> Machine {
         self.machine
     }
 }
