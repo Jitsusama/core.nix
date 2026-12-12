@@ -1016,6 +1016,23 @@ ran "${work}/origin" "${plain:0:12}"
 check 2 has "${log}" "${plain:0:12} isn't a whole sha" "a short sha is refused"
 ran "${work}/origin" "${plain}" "${plain}"
 check 2 has "${log}" "it takes a head and nothing else" "a word too many is refused"
+# Read from stdin, a run has no text of its own to name, and nothing
+# takes a run that names no copy as a pass: it is refused before it
+# lays a folder, and told the call that asks main's copy as a string.
+code=0
+cd "${work}/run"
+WRITERS_GATE_OUT="${work}/out" CARGO_TARGET_DIR="${target}" \
+  bash -s -- "${plain}" < "${gate}" > "${work}/said" 2>&1 || code=$?
+cd "${work}"
+log=$(< "${work}/said")
+check 2 has "${log}" "this run can't read which copy of the gate it is, as one read from stdin can't" \
+  "a run read from stdin, which can't name its own text, is refused"
+check 2 has "${log}" "scripts/writers-gate.sh)\" writers-gate.sh ${plain}\`" \
+  "and told the call that asks main's copy as a string, at its own head"
+if [[ -e ${work}/out ]]; then
+  echo "FAIL a run refused for naming no copy lays nothing: its folder stands" >&2
+  failed=1
+fi
 rm -rf "${work}/run" "${work}/out"
 git clone -q "${work}/origin" "${work}/run" 2> /dev/null
 attempt "${plain}"

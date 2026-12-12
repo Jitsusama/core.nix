@@ -26,7 +26,8 @@
 # own; and `rc`, with `rc.txt` saying the same. It ends 0 where every
 # step did, 1 where one didn't, where main couldn't be fetched, where
 # the head or its base couldn't be read, or where the head's address
-# is red, 2 where it was asked for nothing it could run, or where
+# is red, 2 where it was asked for nothing it could run, where it
+# can't name its own text, as a run read from stdin can't, or where
 # git's list of its own names is empty or holds a line that is no
 # name of git's.
 #
@@ -121,23 +122,27 @@ crate_at=${work}${crate:+/${crate}}
 shell=mycelium
 dev=(nix develop)
 [[ -z ${shell} ]] || dev+=(".#${shell}")
-from=${WRITERS_GATE_FROM:-origin}
-out=${WRITERS_GATE_OUT:-${TMPDIR:-/tmp}/writers-gate-${H:0:8}}
-mkdir -p "${out}" || usage "${out} can't be made"
-out=$(cd "${out}" && pwd) || usage "${out} can't be read"
-L=${out}/gate-${H:0:8}.log
 # Which text this run is, as git names a file's content, read before
 # the run moves from the folder it was asked in. The steps and their
 # order are main's only where main's copy ran, so whatever takes the
 # run as a pass holds this name against main's. Asked as a string,
 # the text is the file less the last newline, which a shell drops as
 # it reads one, so it is put back; asked as a file, the file is read.
+# Read from stdin the run has neither, and a run that can't name its
+# text is taken as nobody's pass, so it is refused before a step runs.
 if [[ -n ${BASH_EXECUTION_STRING:-} ]]; then
   program=$(printf '%s\n' "${BASH_EXECUTION_STRING}" | git hash-object --stdin 2> /dev/null) ||
     program=
 else
-  program=$(git hash-object --no-filters -- "${BASH_SOURCE[0]}" 2> /dev/null) || program=
+  program=$(git hash-object --no-filters -- "${BASH_SOURCE[0]:-}" 2> /dev/null) || program=
 fi
+[[ -n ${program} ]] ||
+  usage "this run can't read which copy of the gate it is, as one read from stdin can't, and a run that names no copy is taken as no pass; ask main's as a string: \`bash -c \"\$(git show refs/remotes/origin/main:${crate:+${crate}/}scripts/writers-gate.sh)\" writers-gate.sh ${H}\`"
+from=${WRITERS_GATE_FROM:-origin}
+out=${WRITERS_GATE_OUT:-${TMPDIR:-/tmp}/writers-gate-${H:0:8}}
+mkdir -p "${out}" || usage "${out} can't be made"
+out=$(cd "${out}" && pwd) || usage "${out} can't be read"
+L=${out}/gate-${H:0:8}.log
 # When this run began, to say the head's age by: how long a head
 # waits for its gate is counted nowhere else.
 began_at=$(date -u +%s)
@@ -500,7 +505,7 @@ base=$(git merge-base refs/remotes/origin/main HEAD) || {
 # this line, so its words stay as they are, `tip none` among them: no
 # run names a tip.
 echo "head ${H} base ${base} tip none targets under ${K}" >> "${L}"
-echo "program ${program:-unread}" >> "${L}"
+echo "program ${program}" >> "${L}"
 # The head's age as this run began, by its last commit's own date: a
 # date a writer set by hand, or a clock that is wrong, says what it
 # says, and a date git can't read says nothing. A date after the
