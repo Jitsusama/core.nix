@@ -2088,8 +2088,16 @@ the minute a wait ends, an order is refused that the look let by:
 those
 ordered before it are told and carried without it, and the command
 fails as one told in part does. It then asks the look again, of
-those it told that the node doesn't carry on, and that look is asked
-the count as the first was. A client that orders with no look, or
+those it told that the node doesn't carry on, and says that look
+`told`: each of those was let as it was ordered, an agent's past the
+count, so the node asks that look no count, and a return noted since
+those orders refuses it for none of them. The node checks that word
+against nothing: a look starts, counts and books nothing, so an asker
+that says `told` of sessions it never told is asked no count by that
+look and is held by each order it then makes. A node built before
+the word passes over it, and asks an agent's look again the count as
+it asks the first. A client that orders
+with no look, or
 asks one not said `ordered`, is held by each order alone. The look
 proves no orchestration: any agent that
 asks one said `ordered` is told, of a session it names that is at
