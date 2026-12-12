@@ -2,6 +2,7 @@
 //! end to have said in its hello.
 
 use crate::hold;
+use crate::link::asks::roads;
 use crate::link::membership::Hello;
 use crate::link::starts::Asked;
 use crate::link::{stands, weigh};
@@ -64,4 +65,25 @@ pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'sta
         Asked::Senses { .. } => (said.senses, "tell a room what it senses"),
     };
     (!carries).then_some(cannot)
+}
+
+/// What the asker of `asked` hears where `other`'s end is too old
+/// for it: `why`, and that no ask of a cell's brings a machine a
+/// newer mycelium, so its asker tells its orchestrator, naming the
+/// machine. An ask how a session stands, of a room's starts, of a
+/// stop kept or for a quest by no view's name is answered `why`
+/// alone: this machine's node reads that whole, or by its last
+/// words, to tell a build from before the ask from an ask
+/// unanswered, and says what follows in its own words.
+pub(in crate::link) fn refusal(asked: &Asked, why: &str, other: &str) -> String {
+    let view = |name: &str| crate::wire::View::named(name).is_some();
+    let read_by_the_node = match asked {
+        Asked::Stands { .. } | Asked::StartsOf(_) | Asked::Stops(_) => true,
+        Asked::Hypha { document, .. } => !document.as_deref().is_some_and(view),
+        _ => false,
+    };
+    if read_by_the_node {
+        return why.to_owned();
+    }
+    format!("{why}: {}", roads::of_an_older_end(other))
 }

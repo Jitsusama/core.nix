@@ -4,6 +4,7 @@
 //! too old for it.
 
 use crate::lend::{Hands, Lent};
+use crate::link::asks::older;
 use crate::link::asks::running::knows_no_run;
 use crate::link::asks::senses::Senses;
 use crate::link::runs::RunSaid;
@@ -148,7 +149,8 @@ impl Piece for Lent {
 
 impl<S: Store> End<S> {
     /// Answers `asked`, which the other end is too old to carry,
-    /// with `why`, save an ask of what a room senses after the first
+    /// with `why` and what its asker does next ([`older::refusal`]),
+    /// save an ask of what a room senses after the first
     /// over this link to be told so. That first is answered why,
     /// which the log says; each after it is held unanswered until the
     /// link ends or its asker gives up. So this machine's node is
@@ -161,10 +163,11 @@ impl<S: Store> End<S> {
     /// node's connection stands. So there the first ask is told
     /// whether or not the node's asker still waits, and one held is
     /// let go only as the link or that connection ends.
-    fn too_old(&mut self, asked: &Asked, why: String, answer: oneshot::Sender<Reply>) {
+    fn too_old(&mut self, asked: &Asked, why: &str, answer: oneshot::Sender<Reply>) {
+        let refusal = older::refusal(asked, why, &self.other);
         if !matches!(asked, Asked::Senses { .. }) {
             // The asker may have given up; then nobody hears it.
-            let _ = answer.send(Err(why));
+            let _ = answer.send(Err(refusal));
             return;
         }
         if let Some(held) = &mut self.sensing.unheard {
@@ -173,7 +176,7 @@ impl<S: Store> End<S> {
             held.push(answer);
             return;
         }
-        if answer.send(Err(why.clone())).is_ok() {
+        if answer.send(Err(refusal)).is_ok() {
             said!(
                 "senses: {why}; each later ask waits unanswered until this link ends or its \
                  asker gives up"
@@ -227,7 +230,7 @@ impl<S: Store> End<S> {
         let copies = self.asks_nothing_of_copies(&ask.asked);
         if let (None, Some(cannot)) = (&copies, cannot_carry(&ask.asked, &self.said)) {
             let why = format!("{}'s mycelium is too old to {cannot}", self.other);
-            self.too_old(&ask.asked, why, ask.answer);
+            self.too_old(&ask.asked, &why, ask.answer);
             return Ok(());
         }
         if let Some(why) = copies.or_else(|| self.frames_no_bare_word(&ask.asked)) {

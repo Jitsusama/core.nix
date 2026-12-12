@@ -46,6 +46,10 @@ folder for each thing asked.
   link stays in the end's file. Two refusals of an asker stay there
   too, one of an end whose asks are refused and one of a machine
   beside this one that waits on a way to bear its name out.
+- `roads.rs`: what works where an end refuses a worker's start or a
+  run a room beside asked, and where the other end is too old for an
+  ask. The words each such refusal ends by: what to ask in its
+  place, or that no ask of its asker's does it and whom they tell.
 - `running.rs`: the running of what another machine asks. The runs
   and lends an end carries, a run handed to this machine's node,
   what lets a room beside this one run here, what a run says sent
