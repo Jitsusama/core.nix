@@ -1,0 +1,295 @@
+//! Programs the tests stand in for, put in place whole.
+//!
+//! A test that writes a program and then runs it races every other test
+//! thread: one that forks while the file is still open for writing hands
+//! its child that descriptor, and until the child runs its own program,
+//! running the written one fails with "Text file busy". So a child
+//! process writes it, and no descriptor open for writing it ever lives in
+//! the tests' own process.
+//!
+//! And processes the tests stand up for a holder or its program, which
+//! never outlive the test that started them ([`Process`]).
+//!
+//! And a folder short enough for the sockets a test binds beneath it,
+//! wherever the test is run ([`short_folder`]).
+
+use std::io::Write;
+use std::os::unix::process::CommandExt;
+use std::path::Path;
+use std::process::{Command, Stdio};
+
+/// The most Linux lets `/proc/sys/kernel/pid_max` be: no process has a
+/// pid at or past it.
+const PID_MAX_LIMIT: i32 = 1 << 22;
+
+/// A pid no process has, the `nth` past all the kernel gives, for a
+/// process a test writes into a stand-in for `/proc`. A test's own
+/// process stands in such a folder too, under its real pid, as the
+/// kernel names it at a socket, and a build's sandbox numbers its
+/// processes from one: a test that named a small pid of its own
+/// choosing was run as that very process once, and what it wrote for
+/// another was read as itself.
+#[must_use]
+pub const fn pid(nth: i32) -> i32 {
+    PID_MAX_LIMIT + nth
+}
+
+/// Holds what writes a stand-in for `/proc` to the pids [`pid`] makes.
+///
+/// # Panics
+///
+/// When a process can have `pid`, so a test that names such a one fails
+/// wherever it runs, and not only where it runs as that process.
+pub fn no_process_has(pid: i32) {
+    assert!(
+        pid >= PID_MAX_LIMIT,
+        "{pid} is a pid a process can have, and this test's own could be it: name it by \
+         stand_in::pid"
+    );
+}
+
+/// `pid` as a hold's record says its program, held to the pids
+/// [`pid`] makes as [`no_process_has`] holds one.
+pub fn stands_in(pid: u32) -> u32 {
+    no_process_has(pid.cast_signed());
+    pid
+}
+
+/// A process a test starts, in a process group of its own, which it and
+/// every process it started are killed with as this drops, a failed
+/// assert's unwinding included. One left running past a failed test kept
+/// the output the build reads from open, so the build waited on it for as
+/// long as it slept. It is waited on as it ends, as a holder's parent
+/// waits on it, so it never lingers as a zombie that still seems to run.
+pub struct Process(u32);
+
+impl Process {
+    /// Starts `command` with nothing to read, in a group of its own.
+    ///
+    /// # Panics
+    ///
+    /// When it can't be started, since a test without it proves nothing.
+    pub fn start(command: &mut Command) -> Self {
+        let child = command
+            .stdin(Stdio::null())
+            .process_group(0)
+            .spawn()
+            .expect("the stand-in process starts");
+        Self::of(child)
+    }
+
+    /// Takes on `child`, started in a process group of its own, to wait
+    /// on and to kill with its group as this drops.
+    pub fn of(mut child: std::process::Child) -> Self {
+        let pid = child.id();
+        std::thread::spawn(move || child.wait());
+        Self(pid)
+    }
+
+    /// Its process id, which is its group's too.
+    #[must_use]
+    pub const fn pid(&self) -> u32 {
+        self.0
+    }
+}
+
+impl Drop for Process {
+    fn drop(&mut self) {
+        let group = i32::try_from(self.0)
+            .ok()
+            .and_then(rustix::process::Pid::from_raw);
+        if let Some(group) = group {
+            // A group already gone, as a test that ended it leaves it, is
+            // nothing to kill.
+            let _ = rustix::process::kill_process_group(group, rustix::process::Signal::KILL);
+        }
+    }
+}
+
+/// Puts a program saying `text` at `path`, runnable, written by a child.
+/// Its `chmod` is given no `--`, which a Mac's takes for a file's name;
+/// `path` is a test's own, never one starting with a dash.
+///
+/// # Panics
+///
+/// When the child can't be started or doesn't put it in place, since a
+/// test without its stand-in proves nothing.
+pub fn program(path: &Path, text: &str) {
+    let mut child = Command::new("sh")
+        .args(["-c", "cat > \"$1\" && chmod 755 \"$1\"", "sh"])
+        .arg(path)
+        .stdin(Stdio::piped())
+        .spawn()
+        .expect("a shell puts the stand-in in place");
+    child
+        .stdin
+        .take()
+        .expect("the shell's input")
+        .write_all(text.as_bytes())
+        .unwrap_or_else(|error| {
+            panic!("the stand-in {} is told the shell: {error}", path.display())
+        });
+    let put = child.wait().expect("the shell ends");
+    assert!(put.success(), "the stand-in {} is in place", path.display());
+}
+
+/// What names, to a run of the test program, the socket it listens at
+/// as a holder would ([`listens`]).
+const LISTENS_AT: &str = "MYCELIUM_TEST_LISTENS_AT";
+
+/// A holder the kernel names at `socket`: this test program run again
+/// as the test `test` alone, named as `module_path!` and its own name
+/// say it, which listens there rather than test anything
+/// ([`listening`]), once it says it does. One that is `deaf` is told
+/// to end in vain, as the shell that started it had it be. A listener
+/// bound in a test's own process would have the kernel name the tests
+/// themselves.
+///
+/// # Panics
+///
+/// When it can't be started or never says it listens, since a test
+/// without it proves nothing.
+pub fn listens(socket: &Path, test: &str, deaf: bool) -> Process {
+    use std::io::BufRead as _;
+    let this = std::env::current_exe().expect("this test program");
+    let (_, test) = test.split_once("::").expect("a test in a crate");
+    let started = if deaf {
+        r#"trap "" TERM; exec "$@""#
+    } else {
+        r#"exec "$@""#
+    };
+    let mut child = Command::new("sh")
+        .args(["-c", started, "sh"])
+        .arg(this)
+        .args([test, "--exact"])
+        .env(LISTENS_AT, socket)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .process_group(0)
+        .spawn()
+        .expect("the holder's stand-in starts");
+    let output = child.stdout.take().expect("its output");
+    let running = Process::of(child);
+    // The test harness says what it runs before the stand-in speaks.
+    let ready = std::io::BufReader::new(output)
+        .lines()
+        .map_while(Result::ok)
+        .any(|said| said.trim() == "ready");
+    assert!(ready, "the holder's stand-in listens");
+    running
+}
+
+/// Whether this run of the test program is a holder's stand-in
+/// ([`listens`]): it then listens at the socket it was named, says so
+/// past the harness, and stays until it is ended, or an hour. A test
+/// that stands one in asks this first and ends where it says so.
+///
+/// # Panics
+///
+/// When it can't listen or say so, which fails the test that waits on
+/// it.
+pub fn listening() -> bool {
+    use std::io::Write as _;
+    let Some(at) = std::env::var_os(LISTENS_AT) else {
+        return false;
+    };
+    let _answers = std::os::unix::net::UnixListener::bind(at).expect("its socket answers");
+    std::io::stdout()
+        .write_all(b"ready\n")
+        .expect("it says it listens");
+    std::thread::sleep(std::time::Duration::from_secs(3600));
+    true
+}
+
+/// `running`, told of no hold it runs in. The words that cut a
+/// start's tree ask the `mycelium` on their path to mark the hold
+/// they run in, and heed that mark ([`crate::node`]'s cut): a test of
+/// them run within a hold, as a session's own `cargo test` is, would
+/// have that hold marked as begun with no tree, or read its mark as
+/// the test's. So each test that runs them runs them through this.
+pub fn in_no_hold(running: &mut Command) -> &mut Command {
+    running
+        .env_remove("MYCELIUM_STOOD")
+        .env_remove("MYCELIUM_WORKER_SOCKET")
+        .env_remove("MYCELIUM_PARKED")
+}
+
+/// A temporary folder for a test that binds sockets beneath it, in
+/// folders of its own naming: within the temporary folder this
+/// process was given where that leaves a socket's path room, and
+/// within `/tmp` otherwise, as tests/joined.rs makes its home. A
+/// socket's path is 107 bytes at most, 103 on a Mac, and a build's
+/// shell or a session's lane gives a temporary folder of sixty and
+/// more: a test that bound one wherever it was given passed or failed
+/// by where it was run, as four did (12 December 2026).
+///
+/// # Panics
+///
+/// When no folder can be made there.
+#[must_use]
+pub fn short_folder() -> tempfile::TempDir {
+    const ROOMY: usize = 40;
+    let within = Some(std::env::temp_dir())
+        .filter(|within| within.as_os_str().len() <= ROOMY)
+        .unwrap_or_else(|| "/tmp".into());
+    tempfile::tempdir_in(&within)
+        .unwrap_or_else(|error| panic!("no temporary folder in {}: {error}", within.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Read;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    use super::*;
+
+    #[test]
+    fn a_test_failing_while_its_process_runs_leaves_nothing_holding_its_output() {
+        let (mut read, write) = std::io::pipe().expect("a pipe");
+        let failed = std::panic::catch_unwind(move || {
+            let _sleeping = Process::start(
+                Command::new("sh")
+                    .args(["-c", "sleep 1000 & wait"])
+                    .stdout(write),
+            );
+            panic!("a test fails while its process runs");
+        });
+        assert!(failed.is_err(), "the test failed");
+        let (closed, ends) = mpsc::channel();
+        std::thread::spawn(move || {
+            let mut rest = Vec::new();
+            let _ = closed.send(read.read_to_end(&mut rest).is_ok());
+        });
+        assert_eq!(
+            ends.recv_timeout(Duration::from_secs(5)),
+            Ok(true),
+            "the output the build reads from closes within 5 s, its holders all killed"
+        );
+    }
+
+    // A session's own run of the tests is within a hold: its
+    // environment names that hold's node and marks, which the words
+    // that cut a tree would ask and heed as the test's own.
+    #[test]
+    fn a_test_runs_the_cuts_words_told_of_no_hold_it_runs_in() {
+        let mut running = Command::new("true");
+        running
+            .env("MYCELIUM_STOOD", "1")
+            .env("MYCELIUM_WORKER_SOCKET", "/run/held/worker.sock")
+            .env("MYCELIUM_PARKED", "/run/held/h-1.parked");
+        let told: Vec<_> = in_no_hold(&mut running)
+            .get_envs()
+            .map(|(name, said)| (name.to_string_lossy().into_owned(), said.is_some()))
+            .collect();
+        assert_eq!(
+            told,
+            [
+                ("MYCELIUM_PARKED".to_owned(), false),
+                ("MYCELIUM_STOOD".to_owned(), false),
+                ("MYCELIUM_WORKER_SOCKET".to_owned(), false),
+            ],
+            "each is taken from what the words are told, said by this test or its runner"
+        );
+    }
+}

@@ -1,0 +1,232 @@
+//! A named act asked of this node ([`crate::acts`]): judged, sent and
+//! kept as a run is, and run as no run is. Between nodes an act is a
+//! run that names no command and says its act
+//! ([`crate::wire::Run::act`]), so it goes by the run's own road: who
+//! asks is judged as a run's asker is, another machine's is carried
+//! over the link that reaches it as a run is, and it answers and is
+//! kept in the record of runs as one. It forks from a run in two
+//! places alone. It is never placed: it runs on the machine it names
+//! or nowhere, counts for no cores and has no machine made for it.
+//! And on the machine that runs it nothing of the asker's is read:
+//! no folder, quest, need or fence of theirs, no launcher and no
+//! shell, only the words this machine declares for the name
+//! ([`crate::acts::words`]), run as the node's own account
+//! ([`crate::run::declared`]).
+//!
+//! The declaration is the grant: whoever a run is taken from may ask
+//! a declared act, since no word of theirs reaches what runs. One act
+//! of a name runs here at a time ([`crate::acts::Going`]).
+
+use tokio::sync::mpsc;
+
+use super::{Shared, demand, refused};
+use crate::placement::Need;
+use crate::store::Store;
+use crate::wire::{Act, Acting, By, Ran, Request, Run};
+use crate::{acts, run};
+
+/// What every node refuses a run that names no command with, before
+/// anything runs: what a node from before named acts answers one,
+/// having read past the word that says the run is an act.
+pub(super) const NAMES_NO_COMMAND: &str = "nothing to run: name a command";
+
+/// What an asker reads in place of `machine`'s refusal of a run with
+/// no command, where what it asked was an act: that machine's node,
+/// or a link's end on the way to it, is from before the word. No ask
+/// mends that, so it says what would, whose that is to bring about,
+/// and who is told.
+fn older(machine: &str) -> String {
+    format!(
+        "{machine}'s node is from before named acts, so nothing ran there. What mends it \
+         is a build of mycelium there that has them, which is for whoever keeps \
+         {machine} to bring about. No ask runs an act there until then: {}",
+        acts::TELLS
+    )
+}
+
+/// What refuses the act `name` whose run names no machine, or
+/// several: an act is never placed, so it ends with the ask that
+/// names one. The name passed for one ([`acts::named`]) before this
+/// is said, so it holds nothing of its asker's making.
+fn names_no_one_machine(name: &str) -> String {
+    format!(
+        "an act names the one machine it runs on, and this ask for {name} names none or \
+         several: ask it as `mycelium act NAME --on MACHINE`"
+    )
+}
+
+/// Who asks an act, as a refusal and the record say it: the cell's
+/// address the asking node proved, else the person where that node
+/// judged the person asks, else an agent no session was proved for.
+fn who(asker: Option<&str>, by: By) -> String {
+    match (asker, by) {
+        (Some(address), _) => address.to_owned(),
+        (None, By::Person) => "the person".to_owned(),
+        (None, By::Agent(_)) => "an agent no session was proved for".to_owned(),
+    }
+}
+
+/// What `said`, an act asked of `machine` over a link, says, as its
+/// asker hears it: all of it as it comes, but for the one refusal a
+/// node from before named acts makes of it ([`NAMES_NO_COMMAND`]),
+/// said as what it is ([`older`]). Dropping what this answers lets
+/// the act go there. It holds `handed`, the act's count as a run
+/// handed on to that machine, until the act says how it ended, says
+/// no more, or its asker lets go.
+fn heard_from(
+    mut said: mpsc::Receiver<Ran>,
+    machine: String,
+    handed: demand::Running,
+) -> mpsc::Receiver<Ran> {
+    let (ran, heard) = mpsc::channel(run::BACKLOG);
+    tokio::spawn(async move {
+        let _handed = handed;
+        let unread = format!("{machine} refused the run: {NAMES_NO_COMMAND}");
+        loop {
+            let next = tokio::select! {
+                next = said.recv() => next,
+                () = ran.closed() => return,
+            };
+            let next = match next {
+                Some(Ran::Failed(why)) if why == unread => Ran::Failed(older(&machine)),
+                Some(next) => next,
+                None => return,
+            };
+            let ends = next.ends();
+            if ran.send(next).await.is_err() || ends {
+                return;
+            }
+        }
+    });
+    heard
+}
+
+/// `request` as the node takes it: an act as the run it is between
+/// nodes ([`crate::wire::Act::run`]), so one road serves both, and
+/// every other ask as it was.
+pub(super) fn as_its_run(request: Request) -> Request {
+    match request {
+        Request::Act(act) => Request::Run(act.run()),
+        other => other,
+    }
+}
+
+impl<S: Store> Shared<S> {
+    /// Runs the act `asked` is ([`Run::act`]) on the machine it names,
+    /// answering where, and what it says as it goes, or why it doesn't
+    /// run: this machine runs the words it declares for the name,
+    /// another is asked through the link reaching it, as for a run.
+    /// One asked from another machine runs here, where its link's end
+    /// pinned it. It is kept in the record of runs on each machine,
+    /// by its name, with who asked it and from where.
+    pub(super) async fn act(
+        &self,
+        mut asked: Run,
+    ) -> Result<(String, mpsc::Receiver<Ran>), String> {
+        let Some(Acting { name, asker: cell }) = asked.act.clone() else {
+            return Err("this run is no act: it says none".to_owned());
+        };
+        if !asked.command.is_empty() {
+            refused(acts::NAMES_A_COMMAND);
+            return Err(acts::NAMES_A_COMMAND.to_owned());
+        }
+        if !acts::named(&name) {
+            refused(acts::UNNAMED);
+            return Err(acts::UNNAMED.to_owned());
+        }
+        let (judged, sessions) = self.judged().await?;
+        let (judged, kept) = self.run_taken(&mut asked, judged, &sessions);
+        // As for a run: only this node's link to another machine says
+        // an ask came from there, and it asks as no agent.
+        if asked.from.is_some() && matches!(judged, By::Agent(_)) {
+            let why = self.runs_nothing_from_elsewhere(judged, kept);
+            refused(&why);
+            return Err(why);
+        }
+        // Who asks is this node's word where it was asked here, and
+        // the asking node's where a link carried it: never the asker's.
+        // Here it is the session the kernel and pi's records prove of
+        // the asking process, as a run is told its session, and never
+        // the one that process claims: below a host of several
+        // sessions a command names any of them its own. A carried one
+        // is kept only in an address's shape, so another machine puts
+        // no sentence of its own in this one's record or refusals.
+        let by = judged.max(asked.by.unwrap_or(By::Person));
+        let cell = match &asked.from {
+            Some(_) => cell.filter(|said| acts::asker_said(said)),
+            None => self.session_alone().await.ok().map(|session| {
+                let listed = self.lock().state.sessions();
+                self.address_of(&listed, &session).to_owned()
+            }),
+        };
+        let on = (self.act_runs_on(&asked, &name)).inspect_err(|why| refused(why))?;
+        let from = asked.from.clone().unwrap_or_else(|| self.machine.clone());
+        let id = format!(
+            "{}.{}",
+            self.machine,
+            jiff::Timestamp::now().as_nanosecond()
+        );
+        let mut started = serde_json::json!({
+            "run": id,
+            "at": jiff::Timestamp::now().to_string(),
+            "by": by,
+            "sessions": sessions,
+            "from": from,
+            "on": on,
+            "act": name,
+            "asker": who(cell.as_deref(), by),
+        });
+        let said = if on == self.machine {
+            let declarers = &self.runs.declarers;
+            let words = acts::words(&self.declared, &name, declarers, &self.machine)
+                .inspect_err(|why| refused(why))?;
+            let held = (self.acts)
+                .begin(&name, &who(cell.as_deref(), by), &self.machine)
+                .inspect_err(|why| refused(why))?;
+            started["command"] = serde_json::json!(run::kept_command(&words));
+            let (ran, said) = mpsc::channel(run::BACKLOG);
+            tokio::spawn(async move {
+                run::declared(words, ran).await;
+                drop(held);
+            });
+            said
+        } else {
+            // What crosses the link is made of the name and the machine
+            // alone, so nothing a run said beside its act, as a quest,
+            // steers the link either.
+            let mut sent = Act {
+                name: name.clone(),
+                on: on.clone(),
+            }
+            .run();
+            sent.by = Some(by);
+            sent.act = Some(Acting {
+                name: name.clone(),
+                asker: cell.clone(),
+            });
+            // Counted as handed on before its machine answers, as a
+            // run is, so a room it is on its way to isn't let go.
+            let handed = self.demand.running_on(&on);
+            heard_from(self.asks.run(&on, sent).await?, on.clone(), handed)
+        };
+        run::journal(&self.runs.journal, &started);
+        Ok((on, run::journaled(self.runs.journal.clone(), id, said)))
+    }
+
+    /// The machine the act `asked` is, by its `name`, runs on: this
+    /// one where a link's end brought it here, which pins it; else the
+    /// one machine it names, since an act is never placed.
+    fn act_runs_on(&self, asked: &Run, name: &str) -> Result<String, String> {
+        if asked.from.is_some() {
+            return Ok(self.machine.clone());
+        }
+        let mut named = asked.work.needs.iter().filter_map(|need| match need {
+            Need::Machine(name) => Some(name),
+            _ => None,
+        });
+        match (named.next(), named.next()) {
+            (Some(one), None) => Ok(one.clone()),
+            _ => Err(names_no_one_machine(name)),
+        }
+    }
+}

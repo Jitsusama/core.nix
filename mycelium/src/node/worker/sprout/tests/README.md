@@ -1,0 +1,166 @@
+# A Sprout's Tests, by Area
+
+The tests of `../../sprout.rs` past those in `../tests.rs`, one file
+to an area, each a module of `tests.rs` that shares its helpers:
+
+- `answered.rs`: what a lane begun below its asker's hold is
+  answered. The address a session of it is present as, once one is;
+  no address and no refusal where none is present by the time its
+  answer must leave (five seconds after its ask under test, a
+  hundred on a node), the log saying so; at once where nothing of
+  its hold lies here or its program has ended; and no address where
+  two sessions say its hold. Each on a paused clock.
+- `beside.rs`: a lane sprouted on a room beside the asker's own. It
+  is asked of that room through the link reaching it, to begin in a
+  tree cut there for the zone named, booked here toward the asking
+  cell and kept as no sprout of a hold here, and a machine that is no
+  such room, a folder or no zone is refused before anything is asked.
+  The fence a lane on a room declares is pinned here too, beside or
+  below its own hold: the agent fence only from a hold the node says
+  it started looser than strict, and strict where the node was
+  started as any machine's is, reads no maker and its machine says
+  no word of a room.
+- `below.rs`: the fence a lane below its own hold declares where
+  the node was started as any machine's is. The agent fence where
+  the node reads for itself the machine that made it, or the machine
+  declares itself a worker whose strict fence holds no session of
+  the agent's; strict, or refused in words, where neither holds, the
+  agent fence opens a secret or a forge, or the hold wasn't said
+  looser than strict by the node's word alone, with the log saying
+  which bar held it.
+- `made_there.rs`: a lane's own folder where its sessions run as
+  another account than the node's, whose home the node can't write.
+  A machine that declares the program that makes one has the lane's
+  launcher run it for the sprout by name before the lane's command,
+  which begins in the folder printed, at each run of it; a program
+  that fails, prints nothing or prints no folder the words can enter
+  leaves the command to begin in its sessions' home, saying so. The
+  lane's asker is answered the folder the launcher makes, and the
+  node makes nothing in that home. A machine that declares none
+  begins the lane in that home as before,
+  and a node whose own account runs its sessions makes the folder
+  itself whatever is declared.
+- `hosted.rs`: what a sprout's line keeps of its asking where the
+  asking session is a conversation a pi host holds, which runs in no
+  hold. Nothing, and the log told as before, of a conversation no
+  join here ever told the node of; how many joins of it stood, said
+  at the node's own socket by the person's own login, and since when
+  none did once the last has left, with what was said typed, a join
+  of another conversation counting nothing. Held to Linux.
+- `named.rs`: which machine a sprout beside may name. A room is one
+  whose own node says no person works there, or one the machine that
+  made this one names in the record it keeps here of the machines it
+  gave a quest, void while that record was last kept with a fault,
+  and never this machine or its maker; or one whose own node says
+  the machine made it that this node reads for itself as its own
+  maker, and none where that node says another, says none, or this
+  node reads no maker for itself. One only that record or that word
+  names must declare an agent fence it can launch that opens no
+  forge and no secret. The refusal says what the machine named lacks, a fault
+  reading the record goes to the log alone, and a hold that sprouts
+  nothing beside is told nothing of the machine it names.
+- `nobody_attends.rs`: what a sprout says of who attends its lane.
+  The start a room beside is asked says nobody does, and the line
+  this node's book keeps of a lane begun below its asker's hold,
+  only where the sprout said so.
+- `no_repository.rs`: a lane asked for with no repository, by the
+  word `none`. It begins below no tree, in a folder of its own the
+  node makes, closed to other accounts, its session told it has no
+  repository; where sessions run as another account it begins in
+  that account's home with nothing made. A folder so named in the
+  hold's tree is meant before the word, a path that only ends in it
+  names a folder still, and on a room beside the word is a folder,
+  refused as one. A file so named, or a link so named that leads
+  nowhere, is meant before the word too and refused as a folder
+  named. The log says who sprouts the lane and never its words, and
+  it is fenced and booked as any sprout of its hold.
+- `kept.rs`: what a node keeps of its sprouts beside the book of
+  starts. A sprout ends with the hold it came from, where that hold's
+  end was asked for what it sprouted too, though the book let its
+  line go, one from before its parent was kept is kept while the
+  book still names it, what is kept and can't be read is left until it
+  can be, what is kept of no sprout is taken away, and only a folder of
+  the node's own is believed.
+- `own_runtime.rs`: the runtime of its own a case of `kept.rs` stops
+  a node on before it lays more, so no sweep of a node made inside
+  its case is left running. It answers once what ran off its thread
+  is over, its case is called on its own thread with the runtime
+  entered, an end that outlasts the bound it is handed fails the
+  test saying whether the case answered or failed, one that comes
+  four seconds past a short bound among them, and a case that
+  fails is said in its own words. The bound starts as the case is
+  over and is counted on the machine's clock: a test whose time is
+  paused is answered as any is and failed by the bound as any is,
+  and a timeout of its own around the helper isn't reached while
+  the helper waits unless it advances its clock past it. The wait
+  is off the test's thread: a task of the test's runtime runs
+  meanwhile, and a caller whose time runs reaches a timeout of its
+  own with its case still running. A case that never ends is
+  waited on with no word, and no case holds that the helper the
+  cases of `kept.rs` call hands a bound on.
+- `ended.rs`: a lane sprouted beside, once its room began it. Its
+  asker is answered when a session of it is present there, with the
+  address that session is present as, or with none where two
+  sessions say its hold, and one
+  not present within its patience is refused naming it, the node
+  ending nothing it can't see. The cell that sprouted it ends it
+  through the worker socket from the hold it sprouted it from, which
+  ends no other cell's start, none sprouted from another hold, not
+  its own hold and nothing the book never kept; the refusal ends
+  with the asks that do end a hold.
+- `ends_with.rs`: which sprouts end with the hold they came from.
+  Those of a hold the person ended end with it. Those of a hold gone
+  with no end asked, as a seat carried to another room goes, of one
+  its own session ended and of one held again under its id hold on,
+  and what is kept of an end asked before a hold began again says
+  nothing of what it sprouts since. A room's session ends the lane it
+  sprouted below its own hold, and none sprouted from another. An
+  end asked under a name that is a path takes away nothing beside
+  the held sessions, at that call and at the two below it.
+- `shown.rs`: which sessions such a lane shows as its own, by what
+  each presence says of itself. One busy by its flag is counted as
+  any that lives is, and one parked is passed over wherever it is
+  listed and whatever its flag says.
+- `typed.rs`: what a sprout's line keeps of its asking. How the
+  asking hold stood, read from that hold's own record and kept only
+  where it counts its terminals; what the asking session said the
+  person typed, kept as said and dropped whole where it could not be
+  so, the lane starting all the same; a line that says it twice, or
+  in no shape the node reads, starting too and said in the log, at a
+  worker socket and the node's own; nothing kept, and the log told,
+  of a hold at the node's own socket that isn't one session's alone,
+  as one whose pi started another or hosts several, or one its cell
+  is owned above; an agent's sprout at the node's own socket
+  refused, and no start kept, where its asker's folders can't be
+  read, as off Linux they never can; and a session that says how its
+  own hold stood is refused. The cases that read a start kept at the
+  node's own socket are held to Linux.
+- `what_works.rs`: what a sprout refused for its asker's own fault
+  ends on, held whole: words past the most a lane is told say how
+  many they were, and a folder named that isn't there, isn't a folder
+  or isn't within its asker's tree says which; each ends on the
+  sprout of its words alone, after two dashes, which begins in that
+  tree. A hold whose own tree is gone is told that no call from
+  there begins a lane, and who to tell.
+- `whose.rs`: whose the hold a sprout is asked from at the node's
+  own socket is, past the cases of `typed.rs`. Nothing kept, and the
+  log told how many are owned in it and how many of those on the
+  asker's line, of a hold two sessions' pis run beside in below one
+  program; and nothing kept, the log told, where the cell the start
+  counts toward is another than the one the hold was read for, a
+  session having come to stand between the two readings, the sprout
+  held there by a pipe where the machine's declaring is read. Held
+  to Linux.
+- `words.rs`: what a sprout may name beside its words and where it
+  begins, below its own hold and beside. A model named ends the
+  lane's command, and one that reads as a flag or a path is refused
+  before anything starts; what its machine must be is judged beside
+  the machine it begins on, which a need never chooses; the cell its
+  work comes from is told to the lane alone, the start counted toward
+  the cell that asked and said made by it; and a name for its start
+  is taken below its own hold too, so an ask again begins no second
+  lane. What a lane is told first is held whole, word for word: one
+  naming no quest makes a quest and ties it; one naming a quest is
+  told to load it and make none, counted toward its asker all the
+  same; and a quest that is no id is refused before anything starts,
+  naming its key.
