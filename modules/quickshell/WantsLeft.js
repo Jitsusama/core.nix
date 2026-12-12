@@ -32,7 +32,12 @@
 // nothing and was listed nowhere until he went there by himself (Joel's
 // desktop, 2026-12-11, 23:03 to 23:12 UTC). Each is kept with a mark
 // of what the one put off said and offered (`mark`), a sum and never
-// the words, "" where it offered none.
+// the words, "" where it offered none, and with a mark of that and
+// what it asked in whole (`whole`), which the daemon serves beside the
+// line where an ask says more than its line: two calls of one line and
+// the same answers that would run other commands were one ask held to
+// the line alone (a council, 2026-12-12). One kept before the whole
+// was weighed says the first mark alone and is held by it, as it was.
 //
 // One kept before marks were says none, and hides every ask of its kind
 // as it did, as does one he has been to, which is held to a name. One
@@ -83,6 +88,16 @@ function markOf(ask) {
     return Qt.md5(JSON.stringify(said)).slice(0, MARK_LENGTH);
 }
 
+// The mark of that with what `ask` asks in whole, where it says more
+// than its line: the first mark itself where it doesn't, so an ask of
+// one line is marked the same either way.
+function wholeMarkOf(ask) {
+    const mark = markOf(ask);
+    const whole = String(ask?.whole ?? "");
+    return mark === "" || whole === "" ? mark
+        : Qt.md5(JSON.stringify([mark, whole])).slice(0, MARK_LENGTH);
+}
+
 // Whether `kept` is a mark as one is kept: "" for an ask that offered no
 // answers, or a sum. Anything else there, or nothing, as in one kept
 // before marks were, is none, and the entry says none.
@@ -101,7 +116,8 @@ function entryOf(kept) {
     }
     const at = Number.isFinite(kept.at) ? kept.at : 0;
     const entry = { known, kind: String(kept.kind ?? ""), visited: kept.visited !== false, at };
-    return isMark(kept.mark) ? Object.assign(entry, { mark: kept.mark }) : entry;
+    const marked = isMark(kept.mark) ? Object.assign(entry, { mark: kept.mark }) : entry;
+    return isMark(kept.whole) ? Object.assign(marked, { whole: kept.whole }) : marked;
 }
 
 // Those kept for one session, read: one, a list of them, or none.
@@ -122,8 +138,13 @@ function askedBy(record) {
 }
 
 // Whether `ask` offers answers and is marked otherwise than the one put
-// off was: a new ask, whatever its kind.
+// off was: a new ask, whatever its kind. Weighed with what each asks in
+// whole where the one put off was kept with that.
 function another(entry, ask) {
+    if (isMark(entry.whole)) {
+        const whole = wholeMarkOf(ask);
+        return whole !== "" && whole !== entry.whole;
+    }
     const mark = markOf(ask);
     return isMark(entry.mark) && mark !== "" && mark !== entry.mark;
 }
@@ -211,7 +232,8 @@ function left(was, address, ask, at) {
     }
     const beside = entriesOf(was?.[where]).filter(entry => entry.known !== known);
     next[where] = keptAs(beside.slice(1 - KEPT_EACH).concat([{ known,
-        kind: String(ask?.wants ?? ""), visited: false, at, mark: markOf(ask) }]));
+        kind: String(ask?.wants ?? ""), visited: false, at, mark: markOf(ask),
+        whole: wholeMarkOf(ask) }]));
     return next;
 }
 
@@ -280,11 +302,15 @@ function unvisited(was) {
 // the row he put off being gone (a review round's finding, 2026-12-07).
 // So once the daemon says the ask he put off is put off no longer, the
 // shell asks it to put that ask off again: his own ask, said again, and
-// no word the daemon doesn't know. Only the ask of the very name he put
-// off is asked for, and only until he has been to its session: one its
-// session raised anew, and the one standing as he went there and left,
-// which takes the name kept from then, show in Agents, which is the
-// place that says what is so.
+// no word the daemon doesn't know. Whatever stands for the one he put
+// off is asked for, by the name it stands under: the daemon names an
+// ask by its raising, so the same call asked anew bears another name
+// and the daemon, which knows nothing of the kind that holds it here to
+// be the one put off, served it as needing him, Agents' row in alert
+// once more with For You and the bell quiet (a council, 2026-12-12).
+// And only until he has been to its session: the one standing as he
+// went there and left takes the name kept from then, and what its
+// session raises after shows in Agents, as it rings here.
 //
 // `was` the asks he put off; `records` the daemon's want records by
 // address; `renewed` the names asked for and not yet said put off, each
@@ -298,12 +324,13 @@ function again(was, records, renewed) {
     for (const address of Object.keys(was ?? {})) {
         const all = askedBy(records?.[address]);
         for (const entry of entriesOf(was[address]).filter(each => !each.visited)) {
-            const one = all.find(each => String(each?.known ?? "") === entry.known);
-            if (one !== undefined && one.putOff !== true) {
-                next[entry.known] = address;
-                if (renewed?.[entry.known] !== address) {
-                    ask.push({ address, known: entry.known });
+            for (const one of all.filter(each => sameAmong(entry, each, all)
+                && each.putOff !== true)) {
+                const known = String(one.known);
+                if (next[known] === undefined && renewed?.[known] !== address) {
+                    ask.push({ address, known });
                 }
+                next[known] = address;
             }
         }
     }
