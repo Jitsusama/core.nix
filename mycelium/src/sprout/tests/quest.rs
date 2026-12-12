@@ -346,6 +346,26 @@ fn a_quest_holding_backticks_is_said_back_with_none_but_those_of_the_call_that_w
     );
 }
 
+// The letters a refusal shows of a word that is no quest's id are
+// counted of the word as its asker said it, before a backtick among
+// them is said as its code point. Counted after, a word of
+// backticks would be shown by fewer than eighty of its own, the
+// last cut inside the six letters that say one.
+#[test]
+fn a_quest_of_backticks_is_shown_by_its_first_eighty_each_as_its_code_point() {
+    let refused = started_naming(&["tidy"], None, &"`".repeat(200)).expect_err("no quest's id");
+    let shown = format!("\"{}\"", "\\u{60}".repeat(80));
+    assert_eq!(
+        refused.why,
+        format!(
+            "{shown} isn't a quest's id, so nothing was started: the key quest takes one to \
+             40 letters, digits and dashes with no dash first, as a quest's id is written: \
+             `mycelium hyphae list` lists them"
+        ),
+        "eighty backticks are shown, each as its code point, and no more"
+    );
+}
+
 // The refusal of a cell that is none said its word back the same
 // way, and names no call, so it holds no backtick at all.
 #[test]
