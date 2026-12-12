@@ -121,7 +121,8 @@
   where it leads home's line, a look its session lists among its looks, the ask it now
   leads with and the first itself making none, and a look listed nowhere keeping it with none
   of its answers, one that reads as a look by its want standing among his looks with no
-  row beside while it is asked, and counted where it offers choices of its own; a
+  row beside while it is asked, one that only shows staying his out of his reach, and
+  one offering choices of its own counted and put off by its own name; a
   room's look naming its whole file has that copied out of its quest's
   folder by the script beside the shell's files, ended past its patience, nothing opened
   or answered until it ends, then opened and answered as seen, the words its want carried

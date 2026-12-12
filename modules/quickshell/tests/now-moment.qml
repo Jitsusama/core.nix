@@ -5665,33 +5665,68 @@ ShellRoot {
             ["verb:on:waiting:deal", "verb:on:waiting:go", "verb:on:waiting:notNow"]);
         // A look raised beside what its session leads with that reads as a look by its want
         // (LookWants.js) stands among his looks, where it rang for nothing and stood in no
-        // list, and so makes no row here; its session's first keeps its own. Asked no more,
-        // put off or out of his reach (Sessions.allAsked), it is no look.
+        // list, and so makes no row here; its session's first keeps its own. One that only
+        // shows him something stands while its session asks it and he hasn't put it off
+        // (Sessions.asksStanding), in his reach or not; asked no more, it is no look.
         const pageBeside = { wanting: [{ kind: "approval", since: besideAt, said: "Look: A Page",
             ask: { look: { kind: "page", title: "A Page", target: "https://example.com/a" },
                 choices: [{ value: "seen", label: "Just See" }] } }] };
         Sessions.running = [Object.assign({}, movedB, { presence: Object.assign({},
             movedB.presence, pageBeside) })];
         Sessions.beside = { WANTB: [pushIt] };
+        Sessions.asksStanding = { WANTB: [pushIt] };
         const pageLooks = () => now.looks.reading.concat(now.looks.waiting)
             .filter(one => one.want?.address === "WANTB").map(one => [one.id, one.besides]);
         const drawsLook = [besideKeys(), pageLooks(),
             forYou().some(row => row.key === "on:waiting:want:WANTB")];
-        // One offering choices of its own waits on him, so For You counts it as the look it is.
+        Sessions.beside = {};
+        const readsFar = pageLooks();
+        Sessions.asksStanding = {};
+        const noLook = pageLooks();
+        // One offering choices of its own waits on him, so it is a look only while he can
+        // act on it from here (Sessions.standingHere), For You counts it as the look it is,
+        // and its Put It Off names the ask it came in, never its session's first, as an
+        // answer given on it does.
         const pageAsks = Object.assign({}, pageBeside.wanting[0], { ask: Object.assign({},
             pageBeside.wanting[0].ask, { choices: [{ value: "keep", label: "Keep It" },
                 { value: "drop", label: "Drop It" }] }) });
         Sessions.running = [Object.assign({}, movedB, { presence: Object.assign({},
             movedB.presence, { wanting: [pageAsks] }) })];
+        Sessions.asksStanding = { WANTB: [pushIt] };
+        const asksFar = pageLooks();
+        Sessions.beside = { WANTB: [pushIt] };
         const countsLook = ForYouHolds.holds.looks.map(one => one.id)
             .filter(id => id.startsWith("want:WANTB:"));
+        Sessions.knowns = { WANTB: "WANTB question@1" };
+        const askedLook = now.looks.waiting.find(one => one.want?.address === "WANTB") ?? null;
+        const askedActs = askedLook === null ? [] : now.lookRow(askedLook, Date.now()).verbs();
+        const offBefore = Sessions.putOffAsked.length;
+        askedActs[askedActs.length - 1]?.run();
+        const offBeside = Sessions.putOffAsked.slice(offBefore);
+        Sessions.putOffAsked = Sessions.putOffAsked.slice(0, offBefore);
+        const keptFrom = agents.answered.length;
+        const keptAnswers = now.lookAnswers;
+        const keptFoot = theLauncher.said;
+        if (askedLook !== null)
+            now.answerLook(askedLook, { value: "keep", label: "Keep It" });
+        const keptBeside = agents.answered.slice(keptFrom)
+            .map(one => [one.address, one.fields.want, one.fields.value]);
+        agents.answered = agents.answered.slice(0, keptFrom);
+        now.lookAnswers = keptAnswers;
+        theLauncher.said = keptFoot;
+        Sessions.knowns = {};
         Sessions.beside = {};
-        const noLook = pageLooks();
+        Sessions.asksStanding = {};
+        const besideId = `want:WANTB:approval@${besideAt}`;
         root.same("a look raised beside a first that reads as a look stands among his looks, "
-            + "its first's row with it, and makes no row beside; one with choices of its own "
-            + "is counted among what For You holds; asked no more, it is no look",
-            [drawsLook, countsLook, noLook], [[[], [[`want:WANTB:approval@${besideAt}`, true]],
-                true], [`want:WANTB:approval@${besideAt}`], []]);
+            + "its first's row with it, and makes no row beside; one that only shows stays "
+            + "his out of reach; asked no more, it is no look",
+            [drawsLook, readsFar, noLook], [[[], [[besideId, true]], true], [[besideId, true]],
+                []]);
+        root.same("a look raised beside a first with choices of its own is no look out of his "
+            + "reach, is counted among what For You holds, and is put off and answered by its "
+            + "own name", [asksFar, countsLook, offBeside, keptBeside], [[], [besideId],
+                ["WANTB WANTB approval@2"], [["WANTB", `approval@${besideAt}`, "keep"]]]);
         Sessions.running = [];
         // Two asking stand together in Agents, never loose among the
         // to-dos (Joel, 2026-11-18 10:18), ahead of them, since each blocks

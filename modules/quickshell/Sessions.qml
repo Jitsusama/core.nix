@@ -6594,7 +6594,7 @@ Singleton {
     }
     // Those of a session's that he can act on from here, each judged by
     // the answers the daemon serves of it, as `things` judges what rings.
-    function allAsked(session) {
+    function standingHere(session) {
         return (asksStanding[String(session?.address ?? "").toUpperCase()] ?? [])
             .filter(one => Waiting.reachable(session, one.answers ?? null));
     }

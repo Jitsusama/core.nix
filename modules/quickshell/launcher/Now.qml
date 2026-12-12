@@ -2617,8 +2617,8 @@ Provider {
             run: () => provider.settleLook(one, "cleared", waitingSaid("clearedHow", {}))
         }, Words.ending("verb:on:look:clear")))] : [],
             waits && one.want !== undefined && (one.asks || one.whole && one.text === "")
-                ? [putOffWant(one.want.address,
-                `on:look:${one.id}`, Sessions.wantKnown(one.want.address))] : []);
+                ? [putOffWant(one.want.address, `on:look:${one.id}`, one.besides
+                    ? ForYouHolds.knownBeside(one) : Sessions.wantKnown(one.want.address))] : []);
         const row = member(Object.assign({
             thing: true,
             key: `on:look:${one.id}`,
@@ -3122,8 +3122,9 @@ Provider {
     // A look a session raised beside what it leads with is one too, its session as led by
     // it (ForYouHolds.qml's ledBeside), the same list while none of them moved.
     readonly property var wantLooksHeard: LookWants.looks(
-        wantingHeard.concat(beyondHeard, toldAlike(ledKept, ForYouHolds.ledBeside)))
+        wantingHeard.concat(beyondHeard, ledHeard))
     readonly property var ledKept: ({ said: null, held: [] })
+    readonly property var ledHeard: toldAlike(ledKept, ForYouHolds.ledBeside)
     readonly property var wantLooks: LookWants.unseen(wantLooksHeard, looksSeenAway)
     readonly property var beyondKept: ({ said: null, held: [] })
     readonly property var beyondHeard: toldAlike(beyondKept, Sessions.shownBeyondReach)
@@ -3151,7 +3152,7 @@ Provider {
         return Sessions.wanting.find(one => one.address === session.address) ?? session;
     }
     // Each thing a session asks him beside what it leads with that he can act on from
-    // here and hasn't put off (Sessions.allAsked), but a look (ForYouAsks.js's beside), with
+    // here and hasn't put off (Sessions.standingHere), but a look (ForYouAsks.js's beside), with
     // its session: a row of its own in For You, under its session's first where that
     // stands there too. The same list while none says another thing, as wantingHeard is,
     // since the sessions move every few seconds. Read from every session that runs or is

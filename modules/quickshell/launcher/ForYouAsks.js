@@ -151,7 +151,9 @@ function wantNamed(address, kind, since) {
 // look stands among his looks as its want is read (`laid`, that want;
 // LookWants.js by ledByLook), and but the one
 // its presence now leads with, which is its first's row, as it is for the
-// moment the daemon's record trails the presence. A look is told by the
+// moment the daemon's record trails the presence; one its presence lists as
+// standing no more is no row for that moment either, or a look just read
+// came back as a row giving its answer. A look is told by the
 // want it came in, as the session's `presence` lists everything standing
 // (`wanting`), found by its kind and since when, and by its target among
 // `presence.looks`: one its session lists nowhere there has no look's row,
@@ -165,9 +167,11 @@ function beside(things, presence, laid) {
     const standing = Array.isArray(presence?.wanting) ? presence.wanting : [];
     const looks = one => standing.filter(want => sameAsk(want, one) && lookOf(want) !== null);
     const lays = one => looks(one).some(want => lookListed(want, presence));
+    const lists = one => !Array.isArray(presence?.wanting)
+        || standing.some(want => sameAsk(want, one));
     return (Array.isArray(things) ? things : [])
         .filter(one => one?.beside === true && String(one.known ?? "") !== ""
-            && !sameAsk(presence?.wants, one) && !lays(one)
+            && !sameAsk(presence?.wants, one) && !lays(one) && lists(one)
             && !(laid && sameAsk(laid, one)))
         .map(one => (looks(one).length > 0 ? Object.assign({}, one, { answers: null }) : one));
 }

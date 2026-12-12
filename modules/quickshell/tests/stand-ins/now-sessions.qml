@@ -34,9 +34,11 @@ Singleton {
         return Number(ridesFor[String(session?.address ?? "")] ?? 0);
     }
     // What each session asks him that he can act on and hasn't put off, by address, as
-    // Sessions.qml's allAsked says them; the case sets it.
+    // Sessions.qml's standingHere says them, and all it asks that he hasn't put off, in
+    // his reach or not, as its asksStanding does; the case sets each.
     property var beside: ({})
-    function allAsked(session) {
+    property var asksStanding: ({})
+    function standingHere(session) {
         return beside[String(session?.address ?? "")] ?? [];
     }
     property var toReopen: []

@@ -67,5 +67,7 @@
   nothing, and is named as left off only once that minute is over, one with no window or
   answers riding by the words that joined it before the mark alone, and one that only
   seems to ride by an instant read long ago having the clock read again and riding none;
-  and all a session asks that he hasn't put off is told, what rings for nothing with it
+  and all a session asks that he hasn't put off is told, what rings for nothing with it,
+  but one the daemon alone says is put off, and out of his reach only what it serves
+  answers of
 ''
