@@ -120,6 +120,22 @@ async fn a_command_that_reads_none_of_its_input_ends_as_it_would_have() {
     assert_eq!(ended, Ran::Exited(3), "and its own end");
 }
 
+// A word of the feed this build doesn't know would change what the
+// run is, so it is refused rather than read past: the ask fails to be
+// read and nothing starts.
+#[test]
+fn a_fed_ask_that_says_a_word_this_build_does_not_know_is_not_read() {
+    let read: Result<Fed, _> =
+        serde_json::from_value(serde_json::json!({"command": ["cat"], "bytes": 1, "more": 1}));
+    let why = read
+        .expect_err("a word unknown here is no feed")
+        .to_string();
+    assert!(
+        why.contains("unknown field `more`"),
+        "the refusal names the word it doesn't know: {why}"
+    );
+}
+
 /// The count of a run asked to be fed `bytes` bytes.
 fn counted(bytes: u64) -> Counted {
     let fed = Fed {
@@ -240,7 +256,7 @@ fn a_count_past_the_most_a_run_is_fed_is_refused_saying_the_most_in_bytes() {
         Counted::of(&fed(20_000_000)).map(|count| count.said()),
         Err(
             "its input is 20000000 bytes, and a run is fed 16777216 at most, so nothing was \
-             asked and nothing started: feed it in runs of 16777216 bytes or fewer"
+             started: a session that meets this tells its orchestrator, as a finding"
                 .to_owned()
         ),
         "a count past the most"

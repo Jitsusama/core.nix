@@ -7,7 +7,8 @@ use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::UnixListener;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::Duration;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -30,35 +31,66 @@ fn mycelium(home: &Path, args: &[&str]) -> Command {
     command
 }
 
-/// What a stand-in node kept of one ask: its line, and each line that
-/// followed it.
+/// How long a stand-in node is given to read an ask to its end, once
+/// the command that asked has ended.
+const PATIENCE: Duration = Duration::from_secs(30);
+
+/// What a stand-in node kept of one ask: its line, each line that
+/// followed it, and whether the node has read that ask to its end.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Asked {
     ask: String,
     after: Vec<String>,
+    heard: bool,
+}
+
+/// The asks a stand-in node keeps, and its word that one changed.
+type Kept = Arc<(Mutex<Vec<Asked>>, Condvar)>;
+
+/// What the last ask a stand-in node kept is changed by.
+fn last_of(kept: &Kept, change: impl FnOnce(&mut Asked)) {
+    let mut asks = kept.0.lock().expect("the asks kept");
+    change(asks.last_mut().expect("an ask kept before it is changed"));
+    kept.1.notify_all();
+}
+
+/// Each ask the stand-in node was given, once it has read each to its
+/// end: an ask is kept before it is answered, so every ask a command
+/// that has ended made is among them.
+fn kept(asked: &Kept) -> Vec<Asked> {
+    let asks = asked.0.lock().expect("the asks kept");
+    let (asks, waited) = asked
+        .1
+        .wait_timeout_while(asks, PATIENCE, |asks| asks.iter().any(|ask| !ask.heard))
+        .expect("the asks kept");
+    assert!(
+        !waited.timed_out(),
+        "the node read each ask to its end within {PATIENCE:?}: {asks:?}"
+    );
+    asks.clone()
 }
 
 /// A node at `socket` that answers each ask with `first`, reads what
 /// follows to the line that says the input ended, or to its asker
 /// hanging up, and then says `then`; it keeps each ask it was given
-/// with what followed it.
-fn node_answering(
-    socket: &Path,
-    first: &'static str,
-    then: &'static [&'static str],
-) -> Arc<Mutex<Vec<Asked>>> {
+/// before it answers it, and each line that followed as it reads it.
+fn node_answering(socket: &Path, first: &'static str, then: &'static [&'static str]) -> Kept {
     let listener = UnixListener::bind(socket).expect("the node's socket");
-    let asked = Arc::new(Mutex::new(Vec::new()));
+    let asked: Kept = Arc::new((Mutex::new(Vec::new()), Condvar::new()));
     let kept = Arc::clone(&asked);
     std::thread::spawn(move || {
         while let Ok((client, _)) = listener.accept() {
             let mut lines = BufReader::new(&client).lines();
             let ask = lines.next().and_then(Result::ok).unwrap_or_default();
+            kept.0.lock().expect("the asks kept").push(Asked {
+                ask,
+                after: Vec::new(),
+                heard: false,
+            });
             let _ = writeln!(&client, "{first}");
-            let mut after = Vec::new();
             for line in lines.by_ref().map_while(Result::ok) {
                 let ended = line == r#""End""#;
-                after.push(line);
+                last_of(&kept, |asked| asked.after.push(line));
                 if ended {
                     break;
                 }
@@ -66,9 +98,7 @@ fn node_answering(
             for line in then {
                 let _ = writeln!(&client, "{line}");
             }
-            kept.lock()
-                .expect("the asks kept")
-                .push(Asked { ask, after });
+            last_of(&kept, |asked| asked.heard = true);
         }
     });
     asked
@@ -154,7 +184,7 @@ fn a_run_with_input_names_its_command_beside_the_bytes_and_feeds_them_whole() {
         "the command ends as the run ended on its machine; it said: {}",
         said(&ran)
     );
-    let asked = asked.lock().expect("the asks kept");
+    let asked = kept(&asked);
     assert_eq!(asked.len(), 1, "the node is asked once: {asked:?}");
     let ask: Value = serde_json::from_str(&asked[0].ask).expect("an ask in JSON");
     assert_eq!(
@@ -209,7 +239,7 @@ fn a_run_fed_nothing_is_told_its_input_ended() {
         "the command ends as the run ended; it said: {}",
         said(&ran)
     );
-    let asked = asked.lock().expect("the asks kept");
+    let asked = kept(&asked);
     let ask: Value = serde_json::from_str(&asked[0].ask).expect("an ask in JSON");
     assert_eq!(
         ask["Run"]["fed"]["bytes"],
@@ -251,11 +281,7 @@ fn input_past_what_a_run_is_fed_is_refused_with_nothing_asked() {
          nothing was asked and nothing started: feed it in runs of 16777216 bytes or fewer\n",
         "the refusal says the most in bytes and what works"
     );
-    assert_eq!(
-        asked.lock().expect("the asks kept").len(),
-        0,
-        "the node was asked nothing"
-    );
+    assert_eq!(kept(&asked).len(), 0, "the node was asked nothing");
 }
 
 // A node from before the word reads past it, finds a run that names
@@ -276,17 +302,48 @@ fn a_node_from_before_the_word_is_said_so_and_sent_none_of_the_input() {
     );
     assert_eq!(
         said(&ran),
-        "mycelium: this machine's node is from before `mycelium run --input`, so nothing was \
-         started and none of its input was sent: no call of mycelium's feeds a run there \
-         until that node runs a newer build: a session that meets this tells its \
-         orchestrator, as a finding\n",
+        "mycelium: this machine's node is older than --input, so nothing was started \
+         and none of its input was sent: no call of mycelium's feeds a run there until \
+         that node runs a newer build: a session that meets this tells its orchestrator, \
+         as a finding\n",
         "an older node's answer is said as what it means, with who is told"
     );
-    let asked = asked.lock().expect("the asks kept");
+    let asked = kept(&asked);
     assert_eq!(asked.len(), 1, "an older node is asked once: {asked:?}");
     assert_eq!(
         asked[0].after, [""; 0],
         "and nothing of the input followed the ask"
+    );
+}
+
+// A room's seat asks a run of a room beside its own through its
+// node's worker socket, which takes no input. The command says so,
+// with who is told, and asks nothing: no socket stands here to ask.
+#[test]
+fn a_seats_fed_run_of_a_room_beside_its_own_is_refused_with_nothing_asked() {
+    let home = tempfile::tempdir().expect("a home");
+    let (_all, input) = input_of(home.path(), 10);
+    let ran = mycelium(
+        home.path(),
+        &["run", "--input", "--need", "machine=tern", "--", "cat"],
+    )
+    .env("MYCELIUM_WORKER_SOCKET", home.path().join("worker.sock"))
+    .current_dir(home.path())
+    .stdin(Stdio::from(input))
+    .output()
+    .expect("mycelium runs");
+    assert_eq!(
+        ran.status.code(),
+        Some(255),
+        "a run that couldn't run ends so; it said: {}",
+        said(&ran)
+    );
+    assert_eq!(
+        said(&ran),
+        "mycelium: a run asked from a room of a room beside it is fed nothing yet, so nothing \
+         was asked and nothing started: no call of mycelium's feeds a run from a room: a \
+         session that meets this tells its orchestrator, as a finding\n",
+        "the seat is told its run is fed nothing, and who is told"
     );
 }
 
@@ -328,7 +385,7 @@ fn a_fed_run_a_machine_turned_away_is_asked_once_and_ends_turned_away() {
         said(&ran)
     );
     assert_eq!(
-        asked.lock().expect("the asks kept").len(),
+        kept(&asked).len(),
         1,
         "a fed run is asked once, turned away or not"
     );

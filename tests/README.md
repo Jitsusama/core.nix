@@ -85,7 +85,8 @@ reader.
   that names its command beside the bytes to come, then feeding its
   own standard input in pieces and saying its end; input past what a
   run is fed refused with nothing asked; a node from before the
-  option said as that, with none of the input sent; and a run a
+  option said as that, with none of the input sent; a seat's of a
+  room beside its own refused with nothing asked; and a run a
   machine turned away asked once, ending turned away
 - `flowed.rs`: a node given `--flow-to` or `--flow-from` a realm that
   opens with a dash ending 64 with the line that says why, before it

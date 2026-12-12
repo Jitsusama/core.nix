@@ -41,8 +41,9 @@ areas sharing one would hide one from a reader:
   line's most each stop the command, its asker told why. An asker
   that hangs up before the end stops it, the command reading no
   end, and so does one that hangs up while the command reads
-  nothing. An act, a second command, too many bytes and a run
-  placed on another machine start nothing.
+  nothing. An act, a second command, too many bytes, a run that
+  says it came from another machine and one placed on another
+  start nothing.
 - `apart.rs`: a lend handed here while no link reaches the machine
   that handed it. It stands past when it would with a link, in the same
   day's count, said in the log once and not each lend. A link back

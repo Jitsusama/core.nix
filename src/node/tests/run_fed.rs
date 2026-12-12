@@ -367,7 +367,8 @@ async fn a_fed_run_that_names_an_act_a_second_command_or_too_many_bytes_starts_n
     acts["act"] = json!({"name": "says-so"});
     assert_eq!(
         refused(&socket, json!({"Run": acts})).await,
-        json!({"Err": "an act takes no input: name a command after `--`"}),
+        json!({"Err": "an act takes no input, so nothing was started: a session that meets this \
+                       tells its orchestrator, as a finding"}),
         "an act is fed nothing"
     );
     let mut two = fed.clone();
@@ -383,9 +384,9 @@ async fn a_fed_run_that_names_an_act_a_second_command_or_too_many_bytes_starts_n
     many["fed"]["bytes"] = json!(16_777_217);
     assert_eq!(
         refused(&socket, json!({"Run": many})).await,
-        json!({"Err": "its input is past 16777216 bytes, and a run is fed 16777216 at most, \
-                       so nothing was asked and nothing started: feed it in runs of 16777216 \
-                       bytes or fewer"}),
+        json!({"Err": "its input is 16777217 bytes, and a run is fed 16777216 at most, so \
+                       nothing was started: a session that meets this tells its \
+                       orchestrator, as a finding"}),
         "more bytes than a run is fed"
     );
     let mut none = fed;
@@ -400,6 +401,27 @@ async fn a_fed_run_that_names_an_act_a_second_command_or_too_many_bytes_starts_n
         record.ok(),
         None,
         "nothing was started, so the record of runs was never made"
+    );
+}
+
+// The machine a run says it came from is its asker's own word, so a
+// refusal says it back in quotes, a backtick in it as its code
+// point: it reads as no call to run.
+#[tokio::test]
+async fn a_fed_run_that_says_it_came_from_another_machine_starts_nothing_its_word_said_back() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let _running = alone(&Memory::default(), "skiff", &socket);
+    asks_as_person(&socket);
+    let mut came = json!(fed_run_of("skiff", "cat", 4));
+    came["from"] = json!("`mycelium holds self end`");
+    assert_eq!(
+        refused(&socket, json!({"Run": came})).await,
+        json!({"Err": "a run asked from \"\\u{60}mycelium holds self end\\u{60}\" came saying \
+                       input follows, and no link carries a run's input yet, so nothing was \
+                       started: a session that meets this tells its orchestrator, as a \
+                       finding"}),
+        "the word it came by is said back as a word, never as a call"
     );
 }
 
