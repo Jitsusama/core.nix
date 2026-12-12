@@ -169,7 +169,12 @@ so takes in asks for no test, whichever way its id was read: where main
 moved such notes alone of the head's files, rumdl and `nix/tree.sh` are
 still to run on the merge's tree and nothing more, and where it moved
 one and another file, the other file says the runs and those two go
-with them. It is
+with them. A file of Rust whose id moved is read with no lines around
+its change too, and both ids said both ways: the same then, only a line
+beside the change moved, and the head is told its gate stands only where
+each owner of the file has read what the merge changes in it and says
+yes again by the merge's tree, the line that moved being none the
+change reads or is read by; apart, or with no id, it is remade. It is
 read the same from any folder of the checkout. The line refuses nothing
 and reads no run, nor the gate it says stands: the runs it names
 are the writer's, on a machine lent for builds, and a head that holds a

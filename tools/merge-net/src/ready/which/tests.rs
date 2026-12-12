@@ -12,16 +12,16 @@ use super::*;
 use crate::tests::{git_in, scratch};
 
 /// The link's tests' note.
-const LINKS: &str = "mycelium/src/link/tests/README.md";
+pub(super) const LINKS: &str = "mycelium/src/link/tests/README.md";
 
 const HEAD: &str = "19d3faf735635eaed94dbe97c44b0450d4a92668";
 const MAIN: &str = "019dc5221e5766874eae6b68afe3e7082cd9738a";
 const BASE: &str = "6a2d2e0300a13c0086959ca5eb5f51c5f8dfc0fa";
-const TREE: &str = "498949af634f1fb7a8f2ad3b9a9d5ab1c2c3d4e5";
+pub(super) const TREE: &str = "498949af634f1fb7a8f2ad3b9a9d5ab1c2c3d4e5";
 
 /// A file main moved too, whose change reads `at_head` at the head
 /// and `merged` over the merge.
-fn shared(file: &str, at_head: &str, merged: &str) -> Shared {
+pub(super) fn shared(file: &str, at_head: &str, merged: &str) -> Shared {
     let id = |id: &str| (!id.is_empty()).then(|| id.to_owned());
     Shared {
         file: file.to_owned(),
@@ -30,12 +30,13 @@ fn shared(file: &str, at_head: &str, merged: &str) -> Shared {
         note: false,
         alone: false,
         around: None,
+        own: None,
     }
 }
 
 /// What a head moving `moves` files is told where main moved
 /// `shared` of them and git merged the two as `tree`.
-fn said(moves: usize, shared: &[Shared], tree: Option<&str>) -> String {
+pub(super) fn said(moves: usize, shared: &[Shared], tree: Option<&str>) -> String {
     told(&Under {
         head: HEAD,
         main: MAIN,
@@ -194,7 +195,7 @@ fn a_file_whose_id_moved_over_the_merge_remakes_the_head_and_so_does_one_with_no
 
 /// Lays `files`, each a path and its text, in `repo` as one commit,
 /// and gives the commit.
-fn laid(repo: &Path, files: &[(&str, &str)]) -> String {
+pub(super) fn laid(repo: &Path, files: &[(&str, &str)]) -> String {
     for (file, text) in files {
         let path = repo.join(file);
         fs::create_dir_all(path.parent().expect("a file's path has a folder")).unwrap();
@@ -206,7 +207,7 @@ fn laid(repo: &Path, files: &[(&str, &str)]) -> String {
 }
 
 /// The names `files` hold, as a head's change is handed on.
-fn change(files: &[&str]) -> Vec<String> {
+pub(super) fn change(files: &[&str]) -> Vec<String> {
     files.iter().map(|&file| file.to_owned()).collect()
 }
 
@@ -276,12 +277,12 @@ fn main_moving(cut: &Cut, file: &str, line: &str) -> String {
 
 /// The id the folder's binding makes of what `to` changes in `file`
 /// from `from`, by its own two commands, the first twelve letters.
-fn bound_id(repo: &Path, from: &str, to: &str, file: &str) -> String {
+pub(super) fn bound_id(repo: &Path, from: &str, to: &str, file: &str) -> String {
     id_by(repo, &[], from, to, file)
 }
 
 /// [`bound_id`], the diff asked for with `more` besides.
-fn id_by(repo: &Path, more: &[&str], from: &str, to: &str, file: &str) -> String {
+pub(super) fn id_by(repo: &Path, more: &[&str], from: &str, to: &str, file: &str) -> String {
     let diff = crate::gits::git()
         .arg("-C")
         .arg(repo)

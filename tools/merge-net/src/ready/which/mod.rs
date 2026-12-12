@@ -25,12 +25,20 @@
 //! it is read again with no lines around the change: the same then,
 //! the head's own lines stand over the merge as at the head, and it
 //! keeps its road. That is tried only where main took no line out of
-//! the note and no Rust of the folder takes a note in for the
+//! the note and no Rust under `mycelium/` takes a note in for the
 //! compiler, read as a file that holds both an `include` macro and
-//! the name `README.md`: more files than take one in, and none that
-//! does left out. A note held back so, or by a read git couldn't
-//! make, keeps the id it had and the head is told which of them held
-//! it, so a remade head can see what to move.
+//! the name `README.md`: more files than take one in, and one that
+//! spells the name in parts, or reads a note as it runs, unseen. A
+//! note held back so, or by a read git couldn't make, keeps the id
+//! it had and the head is told which of them held it, so a remade
+//! head can see what to move.
+//!
+//! A file of Rust whose id moved is read with no lines around its
+//! change too, and the head told both ids both ways. The same then,
+//! only a line beside the change moved, and whether the change reads
+//! that line is no id's to say: the head is told it keeps its gate
+//! only where each owner of the file reads the merge and says yes
+//! again, and is remade otherwise.
 //!
 //! A note no Rust takes in can move no test's result, whichever way
 //! its id was read. Where main moved notes alone of the head's files,
@@ -57,6 +65,7 @@
 
 use std::collections::BTreeSet;
 use std::path::Path;
+use std::process::Command;
 
 use crate::state::short;
 
@@ -78,18 +87,36 @@ const ID_SHAPE: [&str; 4] = [
     "--no-textconv",
 ];
 
-/// [`ID_SHAPE`] with no line around a change: a folder's note's, read
-/// by its own lines alone.
-const ALONE_SHAPE: [&str; 5] = [
+/// [`ID_SHAPE`] with no line around a change, nor between two of
+/// them where the asker's `diff.interHunkContext` would lay some: a
+/// file read by its own lines alone.
+const ALONE_SHAPE: [&str; 6] = [
     "--relative=mycelium",
     "--no-color",
     "--no-ext-diff",
     "--no-textconv",
     "--unified=0",
+    "--inter-hunk-context=0",
 ];
 
 /// The name of a folder's note.
 const NOTE: &str = "README.md";
+
+/// The ids of a file's change made with no line around it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Own {
+    /// From the base to the head, where git gave one.
+    pub at_head: Option<String>,
+    /// From main to the merge, where git gave one.
+    pub merged: Option<String>,
+}
+
+impl Own {
+    /// Whether git gave both and they are one id.
+    fn same(&self) -> bool {
+        self.at_head.is_some() && self.at_head == self.merged
+    }
+}
 
 /// One file of a head's that main moved too.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -111,6 +138,9 @@ pub struct Shared {
     /// Why a folder's note whose id moved keeps the id made with the
     /// lines around its change.
     pub around: Option<String>,
+    /// The ids of its own lines alone, where it is a file of Rust
+    /// whose id moved over a merge git made.
+    pub own: Option<Own>,
 }
 
 /// What main did under a head since their base.
@@ -163,12 +193,33 @@ const ALONE: &str = ", a folder's note's id made with `--unified=0` besides, of 
 /// What a head that keeps no gate is told last.
 const REMADE: &str = "the head is remade on main and gated again";
 
+/// What a head is told where only lines beside its own moved an id.
+const OWNERS: &str = "a gate and a second step that passed stand only where each owner of \
+     such a file has read what that merge changes in it and says yes again by that tree, \
+     the writer's own read where the file is its own, and the line that moved beside the \
+     change is none its own lines read or are read by, as a condition, a signature, a \
+     `match`'s head or a type they name is; a doubt is a remake, and otherwise the head is \
+     remade on main and gated again. Where they stand, still to run on that tree, on a \
+     machine lent for builds: ";
+
+/// What is still to run where a head's owners' read lets its gate
+/// stand, after the two a folder's note asks where one is among
+/// the files main moved.
+const OWNERS_RUN: &str = "the library's tests whole and every test program the head adds or \
+     changes; the landing line quotes the line that moved and says each id both ways";
+
 /// Whether `file` is one of the folder's pages, which three test
 /// programs and rumdl read and no other code does.
 fn page(file: &str) -> bool {
     file.strip_prefix(JUDGED).is_some_and(|within| {
         within == "PROTOCOL.md" || within == "RETRIES.md" || within.starts_with("protocol/")
     })
+}
+
+/// Whether `file` is a file of the folder's Rust, which alone is
+/// read by its own lines where its id moved and it is no note.
+fn rust(file: &str) -> bool {
+    file.starts_with(JUDGED) && Path::new(file).extension().is_some_and(|kind| kind == "rs")
 }
 
 /// Whether `file` is a folder's note: a `README.md` under the
@@ -240,23 +291,8 @@ pub fn told(under: &Under) -> String {
             listed(shared.iter().map(|shared| named(&shared.file)))
         );
     };
-    let apart = shared
-        .iter()
-        .find(|shared| shared.at_head.is_none() || shared.at_head != shared.merged);
-    if let Some(apart) = apart {
-        let kept = apart.around.as_deref().map_or_else(String::new, |why| {
-            format!(
-                " (a folder's note, read with the lines around its change since {})",
-                super::plainly(why)
-            )
-        });
-        return format!(
-            "{moved}; git merges the two as the tree {tree}, where {}'s change reads {} at \
-             the head and {} over that merge: a file's id moved{kept}, so {REMADE}",
-            named(&apart.file),
-            shown(apart.at_head.as_deref()),
-            shown(apart.merged.as_deref())
-        );
+    if let Some(apart) = moved_id(&moved, tree, shared) {
+        return apart;
     }
     let ids = listed(shared.iter().map(|shared| {
         format!(
@@ -303,20 +339,101 @@ pub fn told(under: &Under) -> String {
     )
 }
 
+/// Whether a shared file's id moved over the merge.
+fn apart(shared: &Shared) -> bool {
+    shared.at_head.is_none() || shared.at_head != shared.merged
+}
+
+/// What a head is told, after `moved`, where a shared file's id
+/// moved over the merge git made as `tree`: nothing where none did.
+/// A file of Rust whose own lines' id is the same both ways leaves
+/// the head to its owners' read; any other remakes it.
+fn moved_id(moved: &str, tree: &str, shared: &[Shared]) -> Option<String> {
+    let named = |file: &str| super::plainly(file);
+    let own_held = |shared: &&Shared| apart(shared) && shared.own.as_ref().is_some_and(Own::same);
+    let held = shared
+        .iter()
+        .find(|shared| apart(shared) && !own_held(shared));
+    if let Some(held) = held {
+        let why = match (&held.around, &held.own) {
+            (Some(why), _) => format!(
+                " (a folder's note, read with the lines around its change since {})",
+                super::plainly(why)
+            ),
+            (None, Some(own)) => format!(
+                " (and its id made with `--unified=0` besides, of its own lines alone, reads \
+                 {} at the head and {} over that merge)",
+                shown(own.at_head.as_deref()),
+                shown(own.merged.as_deref())
+            ),
+            (None, None) => String::new(),
+        };
+        return Some(format!(
+            "{moved}; git merges the two as the tree {tree}, where {}'s change reads {} at \
+             the head and {} over that merge: a file's id moved{why}, so {REMADE}",
+            named(&held.file),
+            shown(held.at_head.as_deref()),
+            shown(held.merged.as_deref())
+        ));
+    }
+    shared.iter().find(own_held)?;
+    let ids = listed(shared.iter().map(|shared| {
+        let at_head = shown(shared.at_head.as_deref());
+        match shared.own.as_ref().filter(|_| apart(shared)) {
+            Some(own) => format!(
+                "{} {at_head} at the head and {} over that merge, and {} both ways by its \
+                 own lines alone",
+                named(&shared.file),
+                shown(shared.merged.as_deref()),
+                shown(own.at_head.as_deref())
+            ),
+            None => format!(
+                "{} {at_head} both ways{}",
+                named(&shared.file),
+                if shared.alone {
+                    ", by its own lines alone"
+                } else {
+                    ""
+                }
+            ),
+        }
+    }));
+    // A note among them asks its two runs here as it does of a head
+    // whose gate stands with no owner's read.
+    let noted = if shared.iter().any(|shared| shared.note) {
+        NOTE_FIRST
+    } else {
+        ""
+    };
+    Some(format!(
+        "{moved}; git merges the two with no conflict as the tree {tree}, where a Rust \
+         file's id moved and its id made with `--unified=0`, of its own lines alone, is the \
+         same both ways, so lines beside its change moved and none of its own ({ids}): \
+         {OWNERS}{noted}{OWNERS_RUN}"
+    ))
+}
+
 /// The first Rust file under the folder in `tree`, in the repository
 /// at `repo`, read to take a folder's note in for the compiler: one
 /// that holds both an `include` macro and the note's name, which
-/// reads more files so than take one in and none that does as taking
-/// none. What git said where it couldn't search or read a file.
-///
-/// The words are searched for as they are written and the files
-/// named by a pattern that says its own kind, so neither the asker's
-/// `grep.patternType` nor a word in its shell on how git reads a
-/// path changes what is found: a git told to read every path as
-/// written fails the search, which is no answer.
+/// reads more files so than take one in, and sees none that spells
+/// the name in parts. What git said where it couldn't search or read
+/// a file.
 fn rust_taking_a_note(repo: &Path, tree: &str) -> Result<Option<String>, String> {
+    taking_by(crate::gits::git(), repo, tree)
+}
+
+/// [`rust_taking_a_note`], asked of `git`.
+///
+/// The words are searched for as they are written, with no colour,
+/// and the files named by a pattern that says its own kind to a git
+/// told here to heed it, so neither the asker's `grep.patternType`
+/// or colour nor a word in its shell on how git reads a path changes
+/// what is found.
+fn taking_by(mut git: Command, repo: &Path, tree: &str) -> Result<Option<String>, String> {
     let asked = [
         "grep",
+        "--no-color",
         "-z",
         "-l",
         "-F",
@@ -331,10 +448,11 @@ fn rust_taking_a_note(repo: &Path, tree: &str) -> Result<Option<String>, String>
         ":(glob)mycelium/**/*.rs",
     ];
     let failed = |why: &str| format!("git {} failed: {why}", asked.join(" "));
-    let ran = crate::gits::git()
+    let ran = git
         .arg("-C")
         .arg(repo)
         .args(asked)
+        .env("GIT_LITERAL_PATHSPECS", "0")
         .output()
         .map_err(|error| failed(&error.to_string()))?;
     // Git's grep leaves with 1 where no file holds a word of them,
@@ -375,22 +493,12 @@ struct Met<'a> {
 /// moved, its id by its own lines alone or why it keeps the one it
 /// has. A read git couldn't make keeps the id too, and is said.
 fn as_note(met: &Met, taken: &Result<Option<String>, String>, read: &mut Shared) {
-    let &Met {
-        repo,
-        commit,
-        main,
-        base,
-        tree,
-    } = met;
     read.note = matches!(taken, Ok(None));
     if read.merged == read.at_head {
         return;
     }
-    let only = format!(":(literal){}", read.file);
-    let alone = |from: &str, to: &str| {
-        crate::gits::patch_of(repo, (from, to), &ALONE_SHAPE, "--stable", &[&only])
-    };
-    let around = match (taken, main_took_a_line(repo, base, main, &read.file)) {
+    let taken_out = main_took_a_line(met.repo, met.base, met.main, &read.file);
+    let around = match (taken, taken_out) {
         (Err(why), _) => format!("whether Rust takes a note in wasn't read: {why}"),
         (Ok(Some(rust)), _) => {
             format!("{rust} holds both an `include` macro and the name `{NOTE}`")
@@ -398,17 +506,34 @@ fn as_note(met: &Met, taken: &Result<Option<String>, String>, read: &mut Shared)
         (_, Err(why)) => format!("what main took out of it wasn't read: {why}"),
         (_, Ok(true)) => "main took a line out of it".to_owned(),
         (Ok(None), Ok(false)) => {
-            let own = alone(base, commit);
-            if own.is_some() && own == alone(main, tree) {
-                read.at_head.clone_from(&own);
-                read.merged = own;
+            let own = own_lines(met, &read.file);
+            if own.same() {
+                read.at_head.clone_from(&own.at_head);
+                read.merged = own.merged;
                 read.alone = true;
                 return;
             }
-            "its own lines read apart over that merge too".to_owned()
+            if own.at_head.is_none() {
+                "git gave no id for its own lines at the head".to_owned()
+            } else {
+                "its own lines read apart over that merge too".to_owned()
+            }
         }
     };
     read.around = Some(around);
+}
+
+/// The ids of `file`'s change with no line around it, at the head
+/// and over the merge `met` holds.
+fn own_lines(met: &Met, file: &str) -> Own {
+    let only = format!(":(literal){file}");
+    let alone = |from: &str, to: &str| {
+        crate::gits::patch_of(met.repo, (from, to), &ALONE_SHAPE, "--stable", &[&only])
+    };
+    Own {
+        at_head: alone(met.base, met.commit),
+        merged: alone(met.main, met.tree),
+    }
 }
 
 /// Whether main took a line out of `file` between `base` and `main`
@@ -497,10 +622,9 @@ fn read(repo: &Path, commit: &str, main: &str, moves: &[&str]) -> Result<String,
             note: false,
             alone: false,
             around: None,
+            own: None,
         };
-        if let Some(tree) = tree.as_deref()
-            && note(file)
-        {
+        if let Some(tree) = tree.as_deref() {
             let met = Met {
                 repo,
                 commit,
@@ -508,8 +632,12 @@ fn read(repo: &Path, commit: &str, main: &str, moves: &[&str]) -> Result<String,
                 base: &base,
                 tree,
             };
-            let taken = taken_in.get_or_insert_with(|| rust_taking_a_note(repo, tree));
-            as_note(&met, taken, &mut read);
+            if note(file) {
+                let taken = taken_in.get_or_insert_with(|| rust_taking_a_note(repo, tree));
+                as_note(&met, taken, &mut read);
+            } else if rust(file) && apart(&read) {
+                read.own = Some(own_lines(&met, file));
+            }
         }
         shared.push(read);
     }
@@ -547,5 +675,7 @@ pub fn here(repo: &Path, commit: &str, main: &str, files: &[String]) -> Option<S
     }))
 }
 
+#[cfg(test)]
+mod own_tests;
 #[cfg(test)]
 mod tests;
