@@ -111,6 +111,17 @@ writer's seat. Where the
 log says which copy of the gate ran, that is held to main's; nothing signs
 the folder (`tools/merge-net/src/ready/writers.rs`).
 
+A head that moves a path under `harness/`, the `.gitattributes` at the top
+of the tree, or an entry at the top whose name holds `harness` or
+`node_modules` merges on the harness's gate the same way: the head's own
+copy of `harness/scripts/merge-gate.sh`, run from a tree at the head with
+the harness's packages installed, its folder named by `HARNESS_GATE_OUT`
+and read on the room that ran it, never carried. `ready` holds it to the
+same `rc.txt` and log, and to the base the log names: where main's
+`harness` folder is no longer that base's, the pass is refused
+(`tools/merge-net/src/ready/harness.rs`). A head that owes both gates
+hears of both in one ask.
+
 Each commit a head brings past main bears, as author and as committer, the
 address most of main's last 200 commits that are not merges bear, or `ready`
 refuses the head: this repository is public, GitHub merges a head's commits

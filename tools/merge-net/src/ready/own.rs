@@ -4,7 +4,7 @@
 //! `draft.rs`), `needs` asked of
 //! the change, each VM test it named passed at the head, and, of a
 //! head that moves a folder with a gate of its writers' own, that gate
-//! passed at it (`writers.rs`), and each of its commits under the
+//! passed at it (`writers.rs`, `harness.rs`), and each of its commits under the
 //! address main's own bear (`address.rs`). `ready`
 //! asks them before it says a head may merge, and says them beside a
 //! run it starts again (`stale.rs`). They were a function in `main.rs`
@@ -203,14 +203,20 @@ impl Own for At<'_> {
         super::passes::each_passed(self.commit, self.main, heard)
     }
 
-    /// A pass that stands is told, with whether its log named the
-    /// gate's copy.
+    /// A pass that stands is told, with whose word the gate's copy
+    /// is, and each gate is asked whatever the other said.
     fn gated(&self) -> Result<(), String> {
-        let named = std::env::var_os(super::writers::FOLDER);
-        super::writers::here(self.commit, self.main, self.files, named.as_deref())?
-            .iter()
-            .for_each(|passed| self.tell(passed));
-        Ok(())
+        let named = |word: &str| std::env::var_os(word);
+        let (commit, main, files) = (self.commit, self.main, self.files);
+        let writers = named(super::writers::FOLDER);
+        let harness = named(super::harness::FOLDER);
+        each_gate(
+            [
+                super::writers::here(commit, main, files, writers.as_deref()),
+                super::harness::here(commit, main, files, harness.as_deref()),
+            ],
+            &|passed| self.tell(passed),
+        )
     }
 
     /// What the commits bear is told where they may merge.
@@ -243,10 +249,56 @@ impl Own for At<'_> {
     }
 }
 
+/// What a head's `gates` come to together: each pass that stands is
+/// handed to `tell`, and each one owed is said, the head refused if
+/// any is. A head that moves two gated folders so hears of both in
+/// one ask.
+fn each_gate(
+    gates: [Result<Option<String>, String>; 2],
+    tell: &dyn Fn(&str),
+) -> Result<(), String> {
+    let mut owed = Vec::new();
+    for gate in gates {
+        match gate {
+            Ok(passed) => passed.iter().for_each(|passed| tell(passed)),
+            Err(why) => owed.push(why),
+        }
+    }
+    if owed.is_empty() {
+        Ok(())
+    } else {
+        Err(owed.join("; and "))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::cell::RefCell;
+
+    #[test]
+    fn each_gate_is_heard_whatever_the_other_said() {
+        let told = RefCell::new(Vec::new());
+        let tell = |said: &str| told.borrow_mut().push(said.to_owned());
+        let pass = |of: &str| Ok(Some(of.to_owned()));
+        let owed = |of: &str| Err(of.to_owned());
+        let said = [
+            each_gate([pass("a"), Ok(None)], &tell),
+            each_gate([owed("b"), pass("c")], &tell),
+            each_gate([pass("d"), owed("e")], &tell),
+            each_gate([owed("f"), owed("g")], &tell),
+        ];
+        let refused = |why: &str| Err(why.to_owned());
+        assert_eq!(
+            (said, told.borrow().join(" ")),
+            (
+                [Ok(()), refused("b"), refused("e"), refused("f; and g")],
+                "a c d".to_owned(),
+            ),
+            "a gate owed let the head by, hid the other's pass or the other's refusal, or \
+             a gate not asked for was told"
+        );
+    }
 
     /// A head whose pull request is `drafted` or not, where GitHub
     /// could be asked, a draft this ask `lifts` where it is one, of

@@ -1,0 +1,257 @@
+//! The cases of the harness's gate's pass: which heads are asked for
+//! one, what a folder must hold to be one, which base it stands over,
+//! and what a head is told.
+
+use std::fs;
+use std::path::PathBuf;
+
+use super::*;
+use crate::tests::{commit, git_in, scratch};
+
+/// A head's whole name, as `ready` is asked of it.
+const HEAD: &str = "19d3faf735635eaed94dbe97c44b0450d4a92668";
+
+/// A base's whole name, as the gate writes it.
+const BASE: &str = "414af48a954e7b837326d3226147aac810f8873b";
+
+/// What a run at `head` over `base` that ended `rc` left, with `tip`
+/// laid over the head.
+fn left(head: &str, base: &str, tip: &str, rc: &str) -> Left {
+    Left {
+        rc: Some(format!("{rc}\n")),
+        log: Some(format!(
+            "2026-12-12T13:00:00Z\nhead {head} base {base} tip {tip}\nseconds=612\n{rc}\n"
+        )),
+    }
+}
+
+/// A change to each of `files`.
+fn change(files: &[&str]) -> Vec<String> {
+    files.iter().map(|&file| file.to_owned()).collect()
+}
+
+/// A folder of this case's own, named for `case`, holding `left`.
+fn folder(case: &str, left: &Left) -> PathBuf {
+    let folder =
+        std::env::temp_dir().join(format!("merge-net-harness-{case}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&folder);
+    fs::create_dir_all(&folder).expect("the case's folder wasn't made");
+    let write = |name: &str, text: &Option<String>| {
+        if let Some(text) = text {
+            fs::write(folder.join(name), text).expect("the case's file wasn't written");
+        }
+    };
+    write("rc.txt", &left.rc);
+    write("gate-19d3faf7.log", &left.log);
+    folder
+}
+
+#[test]
+fn the_folder_the_tops_attributes_and_a_top_entry_of_its_names_ask_for_the_gate() {
+    for asks in [
+        "harness/packages/a/src/index.ts",
+        ".gitattributes",
+        "node_modules/a/index.js",
+        "harness-notes.md",
+        "old-harness/README.md",
+    ] {
+        assert_eq!(
+            asked_of(&change(&["docs/net.md", asks])),
+            Some(&asks.to_owned()),
+            "a change to {asks} wasn't asked for the harness's gate, or another file was named"
+        );
+    }
+    assert_eq!(
+        asked_of(&change(&[
+            "tools/merge-net/harness-gate.txt",
+            "modules/pi/.gitattributes",
+            "docs/harness.md",
+            "modules/a/node_modules/b.js",
+            "mycelium/src/main.rs",
+        ])),
+        None,
+        "a path that only holds one of the names further down was asked for the gate"
+    );
+}
+
+#[test]
+fn a_run_at_the_head_that_ended_zero_with_no_tip_over_a_base_that_stands_is_its_pass() {
+    assert_eq!(
+        passed(HEAD, &left(HEAD, BASE, "none", "rc=0"), &|base| {
+            assert_eq!(base, BASE, "another base than the log's was asked after");
+            Ok(())
+        }),
+        Ok(()),
+        "a run at the head that ended 0 with no tip was no pass"
+    );
+}
+
+#[test]
+fn a_run_that_is_not_the_heads_own_ended_zero_with_no_tip_is_no_pass() {
+    let other = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    let unended = Left {
+        rc: Some("rc=0\n".to_owned()),
+        log: Some(format!("head {HEAD} base {BASE} tip none\n")),
+    };
+    let no_log = Left {
+        rc: Some("rc=0\n".to_owned()),
+        log: None,
+    };
+    for (left, of) in [
+        (left(HEAD, BASE, "none", "rc=1"), "its rc.txt says rc=1"),
+        (Left::default(), "it holds no rc.txt"),
+        (no_log, "it holds no gate-19d3faf7.log"),
+        (left(other, BASE, "none", "rc=0"), "another head"),
+        (left(HEAD, BASE, other, "rc=0"), "laid the tip"),
+        (unended, "holds no line `rc=N`"),
+    ] {
+        let said = passed(HEAD, &left, &|_| {
+            panic!("a base was asked after for no pass")
+        });
+        assert!(
+            said.as_ref().is_err_and(|why| why.contains(of)),
+            "a folder that should be refused as {of} was: {said:?}"
+        );
+    }
+}
+
+#[test]
+fn a_base_is_asked_after_only_where_it_is_a_commits_whole_name_and_its_no_is_the_runs() {
+    for base in [
+        "414af48a",
+        "--output=/b/a",
+        "414af48a954e7b837326d3226147aac810f8873z",
+    ] {
+        let said = passed(HEAD, &left(HEAD, base, "none", "rc=0"), &|_| {
+            panic!("a base that is no commit's whole name was asked after")
+        });
+        assert!(
+            said.as_ref()
+                .is_err_and(|why| why.contains("no commit's whole name")),
+            "the base {base} was let by: {said:?}"
+        );
+    }
+    assert_eq!(
+        passed(HEAD, &left(HEAD, BASE, "none", "rc=0"), &|_| Err(
+            "main moved".to_owned()
+        )),
+        Err("main moved".to_owned()),
+        "a run over a base that doesn't stand was a pass"
+    );
+}
+
+#[test]
+fn a_base_stands_while_mains_harness_is_its_own_and_not_once_main_moves_it() {
+    let repo = scratch("harness-base");
+    // `commit` writes the file `w` anew and commits what git tracks.
+    fs::write(repo.join("w"), "").unwrap();
+    git_in(&repo, &["add", "w"]);
+    let before = commit(&repo, "a");
+    fs::create_dir_all(repo.join("harness/a")).unwrap();
+    fs::write(repo.join("harness/a/b.ts"), "a\n").unwrap();
+    git_in(&repo, &["add", "harness"]);
+    let base = commit(&repo, "b");
+    let beside = commit(&repo, "c");
+    fs::write(repo.join("harness/a/b.ts"), "b\n").unwrap();
+    let moved = commit(&repo, "d");
+    let said = [
+        unmoved(&repo, &base, &beside),
+        unmoved(&repo, &before, &before),
+        unmoved(&repo, &base, &moved),
+        unmoved(&repo, &before, &base),
+        unmoved(&repo, "0000000000000000000000000000000000000000", &base),
+        unmoved(&repo, &base, "0000000000000000000000000000000000000000"),
+    ];
+    fs::remove_dir_all(&repo).unwrap();
+    assert_eq!(
+        said.get(..2),
+        Some(&[Ok(()), Ok(())][..]),
+        "a base whose harness main still has, or a tree with no harness on either side, \
+         didn't stand"
+    );
+    for (said, of) in said.iter().skip(2).zip([
+        "origin's main has moved harness/ since",
+        "origin's main has moved harness/ since",
+        "wasn't read here",
+        "origin's main wasn't read for its harness/",
+    ]) {
+        assert!(
+            said.as_ref().is_err_and(|why| why.contains(of)),
+            "a base stood that should not, as {of}: {said:?}"
+        );
+    }
+}
+
+#[test]
+fn a_head_that_moves_nothing_of_the_harnesss_is_asked_for_no_folder() {
+    assert_eq!(
+        judged(HEAD, &change(&["mycelium/src/main.rs"]), None, &|_| Ok(())),
+        Ok(None),
+        "a head that moves nothing the harness's gate judges was asked for a folder"
+    );
+}
+
+#[test]
+fn a_head_with_no_folder_named_is_told_how_a_pass_is_made_and_read() {
+    let said = judged(HEAD, &change(&["harness/a/b.ts"]), None, &|_| Ok(()))
+        .expect_err("a head moving the harness merged with no folder named");
+    for words in [
+        "19d3faf73563 moves harness/a/b.ts, which merges on the harness's gate",
+        "HARNESS_GATE_OUT names no folder here",
+        "on a cloud room, from a tree of this repository at the head",
+        "`pnpm install --frozen-lockfile` there",
+        "`HARNESS_GATE_OUT=FOLDER bash harness/scripts/merge-gate.sh \
+         19d3faf735635eaed94dbe97c44b0450d4a92668`",
+        "ask again on that same room as `HARNESS_GATE_OUT=FOLDER merge-net ready \
+         19d3faf735635eaed94dbe97c44b0450d4a92668`",
+        "nothing is carried",
+    ] {
+        assert!(said.contains(words), "the refusal lacks «{words}»: {said}");
+    }
+}
+
+#[test]
+fn a_pass_in_the_folder_named_is_told_and_another_is_refused_with_what_is_wrong() {
+    let files = change(&[".gitattributes"]);
+    let good = folder("pass", &left(HEAD, BASE, "none", "rc=0"));
+    let told = judged(HEAD, &files, Some(&good), &|_| Ok(()));
+    let stale = judged(HEAD, &files, Some(&good), &|_| Err("main moved".to_owned()));
+    let bad = folder("failed", &left(HEAD, BASE, "none", "rc=3"));
+    let refused = judged(HEAD, &files, Some(&bad), &|_| Ok(()));
+    fs::remove_dir_all(&good).unwrap();
+    fs::remove_dir_all(&bad).unwrap();
+    let told = told
+        .expect("a pass in the folder named was refused")
+        .expect("a pass that stands wasn't told");
+    assert!(
+        told.starts_with("the harness's gate passed at 19d3faf73563, over a base whose")
+            && told.ends_with("that the head's own copy of the gate ran is its writer's word"),
+        "the pass wasn't told with whose word the gate's copy is: {told}"
+    );
+    for (said, of) in [
+        (stale, "is no pass of it: main moved"),
+        (refused, "is no pass of it: its rc.txt says rc=3"),
+    ] {
+        assert!(
+            said.as_ref().is_err_and(
+                |why| why.contains(of) && why.starts_with("19d3faf73563 moves .gitattributes")
+            ),
+            "a folder that should be refused as {of} was: {said:?}"
+        );
+    }
+}
+
+#[test]
+fn an_empty_word_names_no_folder() {
+    let said = here(
+        HEAD,
+        "main",
+        &change(&["harness/a/b.ts"]),
+        Some(OsStr::new("")),
+    );
+    assert!(
+        said.as_ref()
+            .is_err_and(|why| why.contains("names no folder here")),
+        "an empty HARNESS_GATE_OUT was read as a folder: {said:?}"
+    );
+}
