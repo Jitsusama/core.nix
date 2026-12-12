@@ -722,18 +722,26 @@ crate is the whole repository. Each works from that folder, so a
 path it says or is given is the crate's own, and a file outside the
 folder is none of the crate's: the gate counts and writes out the
 folder alone, and the red-first check reads a file outside it as
-code where cargo reads it from above or it is Rust, and passes any
-other over. A word is set in the file, never by a shell: a landing
-runs main's copy, so the word a landing is judged by is main's.
+code where cargo reads it from above, it is Rust, or the crate's
+Rust names it for the compiler by a way up; a `test` commit that
+touches any other is passed over for it, and a pin's own commit
+is not. A word is set in the file, never by a shell: a landing
+runs main's copy, so the word a landing is judged by is main's,
+and the kit refuses to try a script that sets one any other way.
 
 Beside it the gate holds `ahead=`, the word a larger repository's
 flake lays ahead of each of the crate's checks, `flake=`, the flake
 a writer is told to build from, and `around=()`, that repository's
 own checks that read the crate's folder, which a merge waits for
-with the crate's. The train and the writers' gate hold `shell=`,
-the name of the crate's dev shell in that flake. `nix/checks.nix`
+with the crate's. The writers' gate holds `flake=` too, for what
+it builds at a head, and it and the train hold `shell=`, the name
+of the crate's dev shell in that flake. `nix/checks.nix`
 runs every suite twice, at the top and under a folder, whatever
 the words here say.
+
+A landing may be asked from any folder of the checkout: its tip
+is laid whole, from the checkout's top, and judged as one asked
+from the top is.
 
 A landing line's "files past 800" is one count, said by this
 command in a checkout of the head until a script says it: each
