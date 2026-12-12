@@ -322,7 +322,10 @@ a machine fetches once after that lock moves, and a head is refused
 where the fetch fails. And so is `stands-alone-waits`, which holds each
 file's count of lines naming what builds on core to a kept figure: two
 changes that each lower one file's figure by a line pass apart and fail
-together. They are built on the asking machine, in seconds
+together, as two do that lower one row of `stands-alone-dated`, which
+holds each file taken in while it still names such a word to a row of
+its lines and the day they are gone by. They are built on the asking
+machine, in seconds
 where its store holds code-health as the tree builds it and in minutes
 where it doesn't, the build stopped at fifteen minutes, or at thirty
 seconds for each check it builds where that is longer, up to an hour, however
