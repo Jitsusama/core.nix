@@ -301,7 +301,7 @@ async fn an_act_whose_seconds_apart_are_in_no_shape_is_refused_saying_so_and_the
             asked.map(|came| came.ended),
             Err(format!(
                 "skiff declares an act named says-so that its node doesn't read, so it \
-                 isn't run: its `apart_s` holds {shape}, and the seconds its runs are \
+                 isn't run: its \"apart_s\" holds {shape}, and the seconds its runs are \
                  held apart are a whole number from 1 to 4294967295, or the key is left \
                  out. What mends it is skiff's configuration declaring it so, which is \
                  for whoever keeps skiff to bring about. No ask runs says-so there until \
