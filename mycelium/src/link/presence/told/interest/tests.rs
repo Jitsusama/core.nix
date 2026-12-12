@@ -387,6 +387,40 @@ fn a_sessions_code_moves_its_stub_only_where_what_a_stub_says_of_it_moved() {
 }
 
 #[test]
+fn a_stub_of_a_quest_kept_home_keeps_these_eighteen_and_none_of_its_own_words() {
+    // Every field a stub keeps, and some no stub does: what a quest
+    // kept home leaves of them is the row below, whole. A field
+    // taken out of the list, or one of the session's own words put
+    // in it, fails here.
+    let said = json!({
+        "session": "s", "machine": "kestrel", "addresses": ["P9R1KI"],
+        "groups": ["#quest/a"], "stops": ["B0B0B0B0"], "driven": true,
+        "wake": {"at": "then"}, "state": "busy", "busy": true,
+        "since": "2026-01-02T03:04:05Z", "at": "2026-01-02T03:04:06Z",
+        "quest": "QEST-1", "owns": ["QEST-1"], "orchestratedBy": "ORCH01",
+        "stewardedBy": "steward", "orchestrates": "QEST-2",
+        "joined": ["#harness"], "signsSince": "2026-01-02T03:04:04Z",
+        "title": "the matter", "worksOn": "the matter", "subjects": ["the matter"],
+        "wants": [{"what": "the matter"}], "cwd": "/the/matter", "code": code(),
+        "doing": "the matter", "fence": "strict", "usage": {"turns": 9},
+    });
+
+    assert_eq!(
+        cut(&said, Reads::Home),
+        json!({
+            "session": "s", "machine": "kestrel", "addresses": ["P9R1KI"],
+            "groups": ["#quest/a"], "stops": ["B0B0B0B0"], "driven": true,
+            "wake": {"at": "then"}, "state": "busy", "busy": true,
+            "since": "2026-01-02T03:04:05Z", "at": "2026-01-02T03:04:06Z",
+            "quest": "QEST-1", "owns": ["QEST-1"], "orchestratedBy": "ORCH01",
+            "stewardedBy": "steward", "orchestrates": "QEST-2",
+            "joined": ["#harness"], "signsSince": "2026-01-02T03:04:04Z",
+        })
+    );
+    assert_eq!(HOME.len(), 18, "a field joined or left the list");
+}
+
+#[test]
 fn a_body_moved_only_in_what_is_cut_away_gives_the_cut_before() {
     let mut cuts = Cuts::default();
     let first = Arc::new(json!({"session": "s", "usage": {"turns": 1}}));
