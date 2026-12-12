@@ -66,6 +66,11 @@ reader.
   the file can't be trusted
 - `ended.rs`: `holds <id>` and its `attach` asked of a hold that ended,
   saying how and the last its program showed
+- `featured.rs`: `mycelium attach --host`, run on a terminal of its
+  own, saying a stand-in pi host what its viewer can do in the
+  `features` of the attach its join opens with: the three it judges of
+  its own terminal and no more, where `MYCELIUM_VIEWER_FEATURES` is
+  unset or set to nothing
 - `flowed.rs`: a node given `--flow-to` or `--flow-from` a realm that
   opens with a dash ending 64 with the line that says why, before it
   serves, and serving where the dash is further in
