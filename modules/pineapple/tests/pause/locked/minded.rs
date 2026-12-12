@@ -353,14 +353,22 @@ fn a_stop_found_standing_has_its_resume_told_when_it_comes() {
     resumed(&state, 8);
     let (told, _) = minded(&mut tending, &state, 9, &mut here);
     let nth = |nth: usize| format!("line {nth} of at most 4 in the last hour");
+    // The look that found no record says so ahead of its undo's line.
+    let unasked = mistaken.first().and_then(|line| {
+        let (why, undo) = line.split_once(" has to be said again: ")?;
+        Some((why.to_owned(), format!("<4>{undo}")))
+    });
+    let (why, undo) = unasked.unwrap_or_default();
     assert!(
         mistaken.len() == 1
-            && names_here_alone(&mistaken[0])
-            && mistaken[0].ends_with(&nth(1))
-            && told == [mistaken[0].replace(&nth(1), &nth(2))],
-        "a look that took a stop for resumed told its undo and the mark unwritten; \
-         found standing since, the stop's resume is told at the first look after it \
-         comes, in the same words, as the second of the hour's lines and not held \
+            && why.starts_with("<4>no resume of the stop stop-all-1 was read: ")
+            && names_here_alone(&undo)
+            && undo.ends_with(&nth(1))
+            && told == [undo.replace(&nth(1), &nth(2))],
+        "a look that found no record of a stop undid what it paused, saying that no \
+         resume was read, and told the mark unwritten; found standing since, the \
+         stop's resume is told at the first look after it comes, in the words of \
+         an undo a resume asked, as the second of the hour's lines and not held \
          back as told within the hour: {mistaken:?} {standing:?} {told:?}"
     );
     drop(shut);

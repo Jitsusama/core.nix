@@ -31,7 +31,7 @@ pub(super) fn undo(
     runs: &mut dyn Runs,
 ) -> Vec<Took> {
     let beside = noted_far_off(paused, at);
-    let mut took = steps(plan, state, paused, host, at, runs);
+    let mut took = steps(plan, state, paused, host, at, runs).took;
     if let Err(why) = write_paused(state, &id_of(paused), paused) {
         let what = if beside { UNWRITTEN_BESIDE } else { UNWRITTEN };
         took[0].failed.push(couldnt(what, &why.to_string()));
@@ -53,6 +53,18 @@ pub(super) fn undo(
 /// restart undoes what the record still says once more.
 #[derive(Default)]
 pub(super) struct Unmarked(BTreeMap<String, Left>);
+
+/// What one try of an undo took, and whether a resume asked it.
+pub(super) struct Tried {
+    /// How each machine took it, this one first.
+    pub(super) took: Vec<Took>,
+    /// Whether no resume asked it: what is under its stop's name here
+    /// was read and is no record of that stop, gone, torn, JSON that
+    /// is no object or another stop's, so the stop stands no longer
+    /// though none was read as resumed. Never so of a try that only
+    /// writes down what the one before it undid.
+    pub(super) recordless: bool,
+}
 
 /// What one undo left unwritten.
 struct Left {
@@ -79,7 +91,7 @@ impl Unmarked {
         host: &str,
         at: u64,
         runs: &mut dyn Runs,
-    ) -> Option<Vec<Took>> {
+    ) -> Option<Tried> {
         let id = id_of(paused);
         let read = paused.clone();
         if let Some(left) = self.0.get(&id).filter(|left| left.read == read) {
@@ -91,13 +103,16 @@ impl Unmarked {
             }
             paused.clone_from(&left.unwritten);
         }
-        let mut took = if paused["undone"].is_null() {
+        let mut tried = if paused["undone"].is_null() {
             steps(plan, state, paused, host, at, runs)
         } else {
-            vec![here(host, &id, Vec::new())]
+            Tried {
+                took: vec![here(host, &id, Vec::new())],
+                recordless: false,
+            }
         };
         if let Err(why) = write_paused(state, &id, paused) {
-            took[0].failed.push(mark_unwritten(&why.to_string()));
+            tried.took[0].failed.push(mark_unwritten(&why.to_string()));
             // As after any step left here, the wait for machines out
             // of reach starts at the minute over once it is written.
             let mut unwritten = paused.clone();
@@ -109,7 +124,7 @@ impl Unmarked {
             };
             self.0.insert(id, left);
         }
-        Some(took)
+        Some(tried)
     }
 
     /// Forgets what was minded of the stop `id`, found standing: what
@@ -523,7 +538,9 @@ pub(super) fn unread_of<'a>(
 /// Nor is one given what is no record of this stop, as another
 /// stop's under its name: with the record gone, torn or another's a
 /// machine can be asked nothing from here, and is said to need its
-/// resume there.
+/// resume there. What was undone here is then undone though no
+/// resume asked it, which the try answers beside what it took
+/// ([`Tried::recordless`]), since no step of this machine's says so.
 fn steps(
     plan: &Plan,
     state: &Path,
@@ -531,7 +548,7 @@ fn steps(
     host: &str,
     at: u64,
     runs: &mut dyn Runs,
-) -> Vec<Took> {
+) -> Tried {
     let id = id_of(paused);
     let (froze, timers, starts) = (
         names(paused, "froze"),
@@ -579,6 +596,7 @@ fn steps(
         Err(why) if !resume::reads_as_none(why) => UNREAD_HERE,
         _ => NO_RECORD,
     };
+    let recordless = said.is_none() && unasked == NO_RECORD;
     let mut took = vec![here(host, &id, failed)];
     let mut machines_left = Vec::new();
     // Whether all this try leaves is machines no link reached.
@@ -648,7 +666,7 @@ fn steps(
         paused["retry_wait"] = if far { json!(wait) } else { Value::Null };
         paused["retry_at"] = json!(now.saturating_add(wait));
     }
-    took
+    Tried { took, recordless }
 }
 
 #[cfg(test)]

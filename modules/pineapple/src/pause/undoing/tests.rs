@@ -102,7 +102,7 @@ fn an_undo_whose_record_cant_be_written_is_tried_each_minute_and_its_wait_starts
             said.extend(
                 tried
                     .iter()
-                    .map(|took| crate::pause::said("resuming", took, None)),
+                    .map(|tried| crate::pause::said("resuming", &tried.took, None)),
             );
             (tried.is_some(), runs.0)
         })
@@ -143,7 +143,7 @@ fn an_undo_whose_record_cant_be_written_is_tried_each_minute_and_its_wait_starts
     );
     assert_eq!(
         (
-            written.map(|took| took[0].failed.clone()),
+            written.map(|tried| tried.took[0].failed.clone()),
             &paused["retry_wait"]
         ),
         (Some(Vec::new()), &json!(RETRY_MS)),
@@ -166,9 +166,14 @@ fn a_taking_names_its_stop_where_nothing_is_asked_of_any_machine() {
     let marking = Unmarked::default().undo(&plan, &state, &mut paused, "here", 6, &mut runs);
     let marked: Vec<(&str, &str)> = marking
         .iter()
-        .flatten()
+        .flat_map(|tried| &tried.took)
         .map(|one| (one.machine.as_str(), one.stop.as_str()))
         .collect();
+    assert!(
+        marking.as_ref().is_some_and(|tried| !tried.recordless),
+        "a try with only its writing left read no record, so it says of none \
+         that no resume asked it, though nothing is under its stop's name here"
+    );
     let at = Reached {
         machine: "mac".to_owned(),
         realm: Some("work".to_owned()),
@@ -194,6 +199,70 @@ fn a_taking_names_its_stop_where_nothing_is_asked_of_any_machine() {
          other taking is"
     );
     let _ = std::fs::remove_dir_all(&state);
+}
+
+/// What a case leaves in the place of a stop's record, given by its
+/// path, where a resumed one stands.
+type Leaves = fn(&std::path::Path);
+
+#[test]
+fn a_try_is_recordless_only_where_what_is_under_its_stops_name_was_read_and_is_none_of_it() {
+    let rows: [(&str, Leaves, bool); 8] = [
+        ("resumed", |_| (), false),
+        (
+            "nameless",
+            |file| write(file, r#"{"resumed": {"at": 5, "by": "joel"}}"#),
+            false,
+        ),
+        (
+            "standing",
+            |file| write(file, r#"{"id": "stop-all-1"}"#),
+            false,
+        ),
+        (
+            "barred",
+            |file| std::fs::create_dir(file).expect("a folder in its place"),
+            false,
+        ),
+        ("gone", |_| (), true),
+        (
+            "torn",
+            |file| write(file, r#"{"id": "stop-all-1", "resu"#),
+            true,
+        ),
+        ("no-object", |file| write(file, "[]"), true),
+        (
+            "anothers",
+            |file| write(file, r#"{"id": "stop-all-9", "resumed": {"at": 5}}"#),
+            true,
+        ),
+    ];
+    for (name, leaves, recordless) in rows {
+        let state = resumed(&format!("recordless-{name}"));
+        let file = state.join("stops/stop-all-1.json");
+        if name != "resumed" {
+            std::fs::remove_file(&file).expect("the resumed record is taken away");
+        }
+        leaves(&file);
+        let mut paused = json!({"id": "stop-all-1", "undone": null});
+        let (plan, mut runs) = (Plan::default(), Nowhere(0));
+        let tried = Unmarked::default().undo(&plan, &state, &mut paused, "here", 6, &mut runs);
+        assert_eq!(
+            tried.map(|tried| tried.recordless),
+            Some(recordless),
+            "{name}: a try says no resume asked it where what is under its stop's name \
+             was read and is no record of that stop, gone, torn, JSON that is no object \
+             or another stop's, and not where the stop's own record reads, resumed or \
+             standing, by the id it gives or its file's name, nor where what is there \
+             couldn't be read, which may be a resume"
+        );
+        let _ = std::fs::remove_dir_all(&state);
+    }
+}
+
+/// Writes `text` in a record's place at `file`.
+fn write(file: &std::path::Path, text: &str) {
+    std::fs::write(file, text).expect("what the case leaves in the record's place");
 }
 
 /// A state folder for the case `name`, with a stop resumed in it.

@@ -208,6 +208,9 @@ pub struct Tended {
     pub left_unread: bool,
     /// How each machine took each resume, by its stop's id.
     pub took: Vec<(String, Vec<Took>)>,
+    /// Each stop among `took` that no resume ended, by its id: what
+    /// is under its name here was read and is no record of it.
+    pub recordless: Vec<String>,
 }
 
 /// A stop on everything said by Joel at `host`, at `at` in milliseconds.
@@ -376,8 +379,11 @@ fn tend_minding(
         } else if !held && paused["retry_at"].as_u64().is_none_or(|retry| retry <= at) {
             // A record its undo couldn't write fails that undo's last
             // step and no more of the look: the stops after are undone too.
-            if let Some(took) = minded.undone.undo(plan, state, paused, host, at, runs) {
-                tended.took.push((id, took));
+            if let Some(tried) = minded.undone.undo(plan, state, paused, host, at, runs) {
+                tended
+                    .recordless
+                    .extend(tried.recordless.then(|| id.clone()));
+                tended.took.push((id, tried.took));
             }
         }
     }
