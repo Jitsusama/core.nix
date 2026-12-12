@@ -243,6 +243,55 @@ ShellRoot {
             JSON.stringify(Sessions.wanting.map(session => session.address)));
         expect("each want left off is named for the journal",
             Sessions.unreached === "OUTRCH OUTSHW", Sessions.unreached);
+        // Its machine was marked out of reach long before the clock read as the records came, so
+        // it rode nothing above. Weighed 59 s after its mark, as a link being made again is, it
+        // keeps its place in what waits on him and is named as left off no longer, though it
+        // rings nothing; weighed 61 s after, it has left as before. The clock is given.
+        const markedAt = find("OUTRCH").presence.unreachableSince;
+        // The instant they're weighed at was read as their marks were first heard, and the
+        // words that join one in reach were kept by its address, none for one marked.
+        expect("the marks heard are kept, the clock read as they came, and the words that join",
+            Sessions.redialNow > 0 && Sessions.redialMarks
+                === `r-out@${markedAt} r-shw@${markedAt}`
+                && JSON.stringify(Sessions.joinedBy.held) === '{"FARAWY":"mycelium attach r-far"}',
+            JSON.stringify([Sessions.redialNow, Sessions.redialMarks, Sessions.joinedBy.held]));
+        // One with no window, kitty or answers rides only by the words that joined it before
+        // its mark; one whose want only shows him something rides nothing, though words
+        // that joined it are kept.
+        const ghost = Object.assign({}, find("OUTRCH"), { address: "GHOST1", kitty: null,
+            window: null });
+        const joining = Sessions.joinedBy.held;
+        const joinedAs = (address, session) => {
+            Sessions.joinedBy.held = Object.assign({ [address]: "mycelium attach g" }, joining);
+            const rides = Sessions.notReached(session);
+            Sessions.joinedBy.held = joining;
+            return rides;
+        };
+        const listed = () => [Sessions.notReached(find("OUTRCH")),
+            Sessions.wanting.some(session => session.address === "OUTRCH"),
+            Sessions.stopped.some(session => session.address === "OUTRCH"),
+            Sessions.unreached, Sessions.riding, joinedAs("OUTSHW", find("OUTSHW")),
+            [Sessions.notReached(ghost), joinedAs("GHOST1", ghost)]];
+        Sessions.redialClock = () => markedAt + 59000;
+        Sessions.redialTick();
+        const rode = listed();
+        Sessions.redialClock = () => markedAt + 61000;
+        Sessions.redialTick();
+        const left = listed();
+        expect("a want rides out a minute of its machine's redial in what waits on him, no longer",
+            JSON.stringify([rode, left]) === JSON.stringify([
+                [60, true, false, "OUTSHW", true, 0, [0, 60]],
+                [0, false, false, "OUTRCH OUTSHW", false, 0, [0, 0]]]),
+            JSON.stringify([rode, left]));
+        // Each is weighed at the clock itself, never at the instant the lists last turned:
+        // by one a second after its mark it would seem to ride, a minute on, and rides none.
+        Sessions.redialNow = markedAt + 1000;
+        expect("one weighed after the lists last turned is weighed at the clock, not at the turn",
+            Sessions.notReached(find("OUTRCH")) === 0 && !Sessions.riding
+                && !Sessions.wanting.some(session => session.address === "OUTRCH"),
+            JSON.stringify([Sessions.notReached(find("OUTRCH")), Sessions.riding]));
+        Sessions.redialClock = () => Date.now();
+        Sessions.redialTick();
         // One of them only shows him something: his to read still, so For You is given it
         // to list as out of reach, and not the one that asks, which he couldn't answer.
         expect("a want out of reach that only shows Joel something is still his to read",
@@ -4754,13 +4803,17 @@ ShellRoot {
             // named for it.
             far("r-far", "FARAWY", "busy", now, "mycelium attach r-far", "running",
                 { orchestratedBy: "FARLED" }),
-            // Out of reach, so with no words to join it, asking Joel for a yes.
+            // Out of reach, so with no words to join it, asking Joel for a yes; marked so
+            // long ago that it rides no redial as the clock reads.
             far("r-out", "OUTRCH", "unreachable", now, null, "running",
-                { wants: { kind: "approval", said: "Push it?", since: now } }),
-            // Out of reach too and at rest, its want only showing Joel something to read.
+                { wants: { kind: "approval", said: "Push it?", since: now },
+                    unreachableSince: 1796000000000 }),
+            // Out of reach too and at rest, its want only showing Joel something to read,
+            // marked at the same instant.
             far("r-shw", "OUTSHW", "unreachable", now, null, "running",
                 { busy: false, wants: { kind: "approval", said: "Look: Read It", since: now,
-                    ask: { choices: [{ value: "seen", label: "Just See" }] } } }),
+                    ask: { choices: [{ value: "seen", label: "Just See" }] } },
+                    unreachableSince: 1796000000000 }),
             // Last heard of before this boot, so the node says nothing of
             // how it stands.
             far("r-old", "OLDONE", "busy", "2000-01-01T00:00:00Z", "mycelium attach r-old")

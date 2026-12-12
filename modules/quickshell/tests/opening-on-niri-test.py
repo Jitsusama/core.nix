@@ -969,6 +969,26 @@ def test_a_key_after_a_command_that_failed_on_a_viewers_line_wakes_no_source(she
     assert not early, f"the journal said sources followed for that key: {early}"
 
 
+def failed_on_a_viewers_line(shell: Shell) -> Json:
+    """Run a command no viewer has on a viewer's line, and give the launcher as it then stands.
+
+    It stands open over the viewer with the line gone and what went wrong said in its place.
+    The wait before it passes on a state the launcher only went through, so what's given is
+    read after it and held to still being that state: a key sent next is sent to it.
+    """
+    viewers_line_made(shell, lambda: None)
+    shell.launcher_ready()
+    shell.send_chars("nosuchcommand")
+    shell.send_key("ret")
+    shell.launcher_until(
+        lambda shown: shown["open"] and not shown.get("command") and shown.get("commandSaid")
+    )
+    stands = shell.showing()
+    assert stands["open"], f"the launcher shut before a key was sent to it: {stands}"
+    assert stands["commandSaid"], f"what the command said had gone before a key: {stands}"
+    return stands
+
+
 @pytest.mark.parametrize("key", ["ret", "j", "esc"])
 def test_a_key_after_a_command_that_failed_on_a_viewers_line_only_lets_go(
     shell: Shell, key: str
@@ -979,19 +999,15 @@ def test_a_key_after_a_command_that_failed_on_a_viewers_line_only_lets_go(
     behind it, one of them selected still. A key there acted on that row, one he can't see:
     Return walked into Now, the launcher left open in it over the viewer (a run, 2026-12-12).
     As at Vim's hit-enter prompt, any key but : lets go, back to the viewer.
+
+    Shut with home kept is where a hidden row's act that closes leaves it too, so the key is
+    also held to being no key taken and to having stepped nowhere.
     """
     shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
     home = shell.showing()["rows"]
-    viewers_line_made(shell, lambda: None)
-    shell.launcher_ready()
-    shell.send_chars("nosuchcommand")
-    shell.send_key("ret")
-    shell.launcher_until(
-        lambda shown: shown["open"] and not shown.get("command") and shown.get("commandSaid")
-    )
-    hidden = shell.showing()["selected"]
+    before = failed_on_a_viewers_line(shell)
+    hidden = before["selected"]
     assert hidden, "home has no row selected behind the line, so the case shows nothing"
-    before = shell.showing()
     at = before["current"]
     shell.send_key(key)
     # The key has been taken once the launcher has gone, or has counted a key, as it did
@@ -1007,7 +1023,82 @@ def test_a_key_after_a_command_that_failed_on_a_viewers_line_only_lets_go(
         f"{key} over a viewer acted on what's hidden, from {hidden['name']} at {at}: "
         f"in {after.get('held')} at {after['current']}"
     )
+    assert after["taken"] == before["taken"], (
+        f"{key} over a viewer was a key taken, so it was read as an act: "
+        f"{before['taken']} then {after['taken']}"
+    )
+    assert after["held"] == before["held"], (
+        f"{key} over a viewer stepped from {before['held']} to {after['held']}"
+    )
     assert kept == home, f"{key} over a viewer left {kept} kept as home, which was {home}"
+
+
+def test_what_a_failed_command_said_on_a_viewers_line_goes_as_the_launcher_shuts(
+    shell: Shell,
+) -> None:
+    """What a failed command said over a viewer is gone from the next opening and the next line.
+
+    The words stand until the next key is counted, and the key that lets the launcher go is
+    counted as none, so they outlived the closing: the next chord drew them in the head in
+    place of the find line until its first key, and the viewer's next line drew them under
+    what was typed (a council, 2026-12-12). Each is read with no key counted since the
+    one that let go, as a key counted takes the words down by itself.
+    """
+    failed_on_a_viewers_line(shell)
+    shell.send_key("j")
+    shell.launcher_closed()
+    shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
+    told("command-line swayimg 1 picture.png")
+    shell.launcher_until(lambda shown: (shown.get("command") or {}).get("over") == ["picture.png"])
+    lined = shell.showing()
+    shell.launcher_ready()
+    # Leaving the line closes the launcher, back to the viewer.
+    shell.send_key("esc")
+    shell.launcher_closed()
+    failed_on_a_viewers_line(shell)
+    shell.send_key("j")
+    shell.launcher_closed()
+    opened_from_kept(shell)
+    opened = shell.showing()
+    assert lined["commandSaid"] == "", (
+        f"the viewer's next line still said the last one's failure: {lined['commandSaid']}"
+    )
+    assert opened["open"], f"the chord after a failed command opened nothing: {opened}"
+    assert opened["commandSaid"] == "", (
+        f"the opening after a failed command still said it: {opened['commandSaid']}"
+    )
+
+
+def test_a_chord_over_what_a_failed_command_said_opens_its_place_afresh(shell: Shell) -> None:
+    """A place's chord over what a failed command said opens the place as any chord does.
+
+    The launcher was still the viewer's then: stepped into under it, the place stood behind
+    a list the viewer's line hides, no source following but its own, the failure still said
+    over it, and its first key let the launcher go (a council, 2026-12-12). The viewer's line
+    is left first, as `:help` leaves it, so the place opens afresh: its rows shown, every
+    source following, and its keys its own: a letter is counted, as one typed on its find
+    line is, where the viewer's launcher counted none and shut.
+    """
+    failed_on_a_viewers_line(shell)
+    shell.as_account(shell.ipc("collection", "emoji"))
+    shell.launcher_until(lambda shown: shown["open"] and shown["held"])
+    shell.launcher_ready()
+    settled(shell)
+    stepped = shell.showing()
+    following = json.loads(shell.as_account(shell.ipc("following")))
+    shell.send_key("j")
+    shell.launcher_until(lambda shown: not shown["open"] or shown["taken"] != stepped["taken"])
+    after = shell.showing()
+    assert str(stepped["held"][:1]).lower() == "['emoji']", f"the chord opened in {stepped['held']}"
+    assert stepped["commandSaid"] == "", (
+        f"the place stood under what the viewer's line said: {stepped['commandSaid']}"
+    )
+    rest = {"windows", "applications"} - set(following)
+    assert not rest, f"the place opened with sources following no opening: {sorted(rest)}"
+    assert after["open"], "a key in the place the chord opened let the launcher go"
+    assert after["taken"] != stepped["taken"], (
+        f"a key in the place the chord opened was counted as none, at {stepped['taken']}"
+    )
 
 
 def test_help_on_a_viewers_line_opens_shortcuts_with_its_sources_following(shell: Shell) -> None:

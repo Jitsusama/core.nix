@@ -199,7 +199,10 @@ fn sound(call: &Call) -> Vec<Measure> {
 /// when the journal wasn't read whole, and why. An opening the
 /// launcher never told usable counts as the earliest its line says it
 /// could have been, where that is past the bar: it was at least that
-/// late. A journal read in part still files what it gave, beside why: a file
+/// late. A viewer's command line is counted apart and held to no bar,
+/// but one a second or more until usable is timed with his chord's: a
+/// hang of the shell's is one whoever opened the launcher.
+/// A journal read in part still files what it gave, beside why: a file
 /// journalctl skips is skipped each hour until it's removed, and a
 /// figure unread for as long would hold a mended launcher's ask open.
 /// Lines journalctl gave that the reader took for no opening's are
@@ -231,18 +234,13 @@ fn launcher(read: &Opened) -> [Measure; 3] {
             crate::launcher::LONGEST / 1000.0
         ));
     }
-    if !read.viewer_shown.is_empty() {
-        let slowest = read.viewer_shown.iter().copied().fold(0.0, f64::max);
-        shown.push(format!(
-            "{} more were a viewer's command line, not his chord's, and are counted apart, \
-             held to no bar here: the slowest on screen in {slowest} ms",
-            read.viewer_shown.len()
-        ));
-    }
+    shown.extend(viewers_shown(read));
+    shown.extend(frames_said(read));
     let shown = noted(shown);
     let late = read.untold.iter().filter(|least| **least > USABLE_WITHIN);
-    let timed: Vec<f64> = read.usable.iter().chain(late).copied().collect();
+    let mut timed: Vec<f64> = read.usable.iter().chain(late).copied().collect();
     let usable = noted(usable_said(read, timed.len() - read.usable.len()));
+    timed.extend(read.viewer_hangs());
     [
         measure(ON_SCREEN, p99(&on_screen), 50.0, true, shown),
         measure(USABLE, p99(&timed), USABLE_WITHIN, true, usable),
@@ -274,6 +272,10 @@ fn untimed(read: &Opened) -> Measure {
         "said no earliest time past {USABLE_WITHIN} ms behind a stall of {STALLED} ms or \
          more that ended before his pick or the line's end"
     );
+    let viewers = format!(
+        "were a viewer's command line never told usable that said no earliest time past \
+         {USABLE_WITHIN} ms, a second or more in or behind a stall of {STALLED} ms or more"
+    );
     for (many, what) in [
         (
             read.passed_over + read.none_own,
@@ -286,11 +288,7 @@ fn untimed(read: &Opened) -> Measure {
         (read.usable_over, past.as_str()),
         (read.hung, long.as_str()),
         (read.stalled, stalled.as_str()),
-        (
-            read.viewer_slow,
-            "were a viewer's command line never told usable, a second or more in or \
-             behind such a stall",
-        ),
+        (read.viewer_slow, viewers.as_str()),
     ] {
         if many > 0 {
             behind.push(format!("{many} {what}"));
@@ -380,8 +378,9 @@ fn usable_said(read: &Opened, late: usize) -> Vec<String> {
     said.extend(viewers_said(read));
     // One opening may be on screen, and not yet said, as the hour is read.
     // A viewer's is in neither count: its line on screen is kept apart
-    // as its usable one is.
+    // as its usable one is, one the reader couldn't read among them.
     let told = read.usable.len() + read.untold.len() + read.unshaped + read.usable_over;
+    let told = told.saturating_sub(read.viewer_unread);
     if read.opens.len() > told + 1 {
         said.push(format!(
             "{} openings were on screen, and only {told} said whether they could be used",
@@ -391,12 +390,54 @@ fn usable_said(read: &Opened, late: usize) -> Vec<String> {
     said
 }
 
+/// What the figure on screen leaves out as a viewer's command line
+/// among the openings `read`, with how many of those times were past
+/// the longest an opening is counted as taking, each read as that.
+fn viewers_shown(read: &Opened) -> Option<String> {
+    let slowest = read.viewer_shown.iter().copied().reduce(f64::max)?;
+    let over = past_the_longest(read.viewer_shown_over);
+    Some(format!(
+        "{} more were a viewer's command line, not his chord's, and are counted apart, \
+         held to no bar here: the slowest on screen in {slowest} ms{over}",
+        read.viewer_shown.len()
+    ))
+}
+
+/// What ends a note of a viewer's times where `many` of them said one
+/// past the longest an opening is counted as taking, and nothing where
+/// none did.
+fn past_the_longest(many: usize) -> String {
+    if many == 0 {
+        return String::new();
+    }
+    format!(
+        ", {many} of them saying a time past {} s, a hang's or a stepped clock's, each \
+         read as that",
+        crate::launcher::LONGEST / 1000.0
+    )
+}
+
+/// How many frame's lines among those `read` couldn't say whether
+/// theirs was a viewer's opening, each read as his chord's: reworded,
+/// every viewer's opening would be, on screen and usable alike.
+fn frames_said(read: &Opened) -> Option<String> {
+    (read.frames_unsaid > 0).then(|| {
+        format!(
+            "{} of the lines of an opening's first frame named no rows made, so none could \
+             say whether its opening was a viewer's, and each was read as his chord's: the \
+             launcher's words there may have changed",
+            read.frames_unsaid
+        )
+    })
+}
+
 /// What the usable figure leaves out as a viewer's command line among
-/// the openings `read`, and what of those still shows: one never told
-/// usable a second or more in, or behind a stall, is a hang of the
+/// the openings `read`, and what of those still shows: one a second or
+/// more until usable is timed in the figure, and one never told usable
+/// that says no time past the bar a second or more in, or behind a
+/// stall, is counted among the lines not timed, each a hang of the
 /// shell's whatever the launcher was opened over. With it, how many
-/// frame's lines couldn't say whether theirs was a viewer's, each read
-/// as his chord's: reworded, every viewer's opening would be.
+/// frame's lines couldn't say whether theirs was a viewer's.
 fn viewers_said(read: &Opened) -> Vec<String> {
     let mut said = Vec::new();
     let viewers = read.viewer.len() + read.viewer_untold;
@@ -410,22 +451,32 @@ fn viewers_said(read: &Opened) -> Vec<String> {
              apart, held to no bar here: {slowest}"
         ));
     }
+    if let Some(latest) = read.viewer_late.iter().copied().reduce(f64::max) {
+        said.push(format!(
+            "{} of those were never told usable and could have been no sooner than their \
+             lines say, the latest {latest} ms{}",
+            read.viewer_late.len(),
+            past_the_longest(read.viewer_over)
+        ));
+    }
+    let hangs = read.viewer_hangs().len();
+    if hangs > 0 {
+        said.push(format!(
+            "{hangs} of those took a second or more, told usable or by the earliest its \
+             line says: a hang of the shell's whoever opened the launcher, so each is \
+             timed in this figure beside his chord's"
+        ));
+    }
     if read.viewer_slow > 0 {
         said.push(format!(
-            "{} of those were never told usable a second or more in, or behind a stall of \
-             {STALLED} ms or more: the shell hung under a viewer's line as under his \
-             chord's, and each is counted among the lines that gave the hour no time",
+            "{} of those were never told usable and said no time past {USABLE_WITHIN} ms, a \
+             second or more in or behind a stall of {STALLED} ms or more: the shell hung \
+             under a viewer's line as under his chord's, and each is counted among the \
+             lines that gave the hour no time",
             read.viewer_slow
         ));
     }
-    if read.frames_unsaid > 0 {
-        said.push(format!(
-            "{} of the lines of an opening's first frame named no rows made, so none could \
-             say whether its opening was a viewer's, and each was read as his chord's: the \
-             launcher's words there may have changed",
-            read.frames_unsaid
-        ));
-    }
+    said.extend(frames_said(read));
     said
 }
 

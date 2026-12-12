@@ -16,16 +16,15 @@ browser and tab from probe_browser.py, loaded as a plugin.
 """
 
 import json
-import os
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from probe_browser import text_of
 
 if TYPE_CHECKING:
     from playwright.sync_api import Page
 
-PROBE = (Path(os.environ["WEB_SKILL"]) / "gate.js").read_text()
+PROBE = text_of("gate.js")
 ORIGIN = "http://gate.test/"
 # What the probe says while focus isn't back after Escape.
 LOST = "focus didn't come back after Escape"

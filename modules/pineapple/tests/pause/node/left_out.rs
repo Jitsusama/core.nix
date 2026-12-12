@@ -594,6 +594,12 @@ fn a_machine_known_to_take_a_run_is_told_as_left_out_of_a_stop_whose_pause_is_un
     a_taker_no_road_asks(&scratch("node-left-out-taker-undone"), Some(&undone));
 }
 
+#[test]
+fn a_machine_an_undone_pause_names_as_held_is_told_as_left_out_of_a_stop_that_stands() {
+    let undone = json!({"id": ALL, "undone": 5, "held": ["mac"]});
+    a_taker_no_road_asks(&scratch("node-left-out-undone-held"), Some(&undone));
+}
+
 /// Looks under `state` at a stop on everything whose press's record
 /// is `paused`, none where it kept none, with the Mac known to take a
 /// run by a heard stop that ran there: the road asks nothing of such

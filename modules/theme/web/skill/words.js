@@ -60,24 +60,9 @@
     );
   };
   // Text kept for a screen reader alone, clipped to a pixel, is read by
-  // no one's eyes, so its contrast is no one's either. A box drawn as its
-  // contents alone has no size to clip to.
-  const forEarsOnly = (element) => {
-    for (let at = element; at !== null && at !== root; at = at.parentElement) {
-      const style = getComputedStyle(at);
-      if (style.display === "contents") {
-        continue;
-      }
-      const box = at.getBoundingClientRect();
-      if (
-        style.clipPath.startsWith("inset(50%") ||
-        (style.overflow !== "visible" && (box.width <= 1 || box.height <= 1))
-      ) {
-        return true;
-      }
-    }
-    return false;
-  };
+  // no one's eyes, so its contrast is no one's either (seen.js, run before
+  // this).
+  const forEarsOnly = (element) => globalThis.webSkill.forEarsOnly(element, root);
   // A box's size on screen, which sets whether its words are large, is its
   // font's times every scale over it: each transform and scale it sits in,
   // and CSS zoom, read from the styles rather than its measured box, whose

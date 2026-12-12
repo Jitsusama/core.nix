@@ -19,9 +19,14 @@ or for a deadline ([gates.md](gates.md#what-must-pass)).
 The browser tool's names are given; another browser runs the same checks
 through axe-core and its own console.
 
-1. **The parts and the guard.** Run `gate.js`, beside this file, in the
-   page: read the file and pass it whole as `browser_do`'s eval expression,
-   or paste it into the console. It answers with what the page lacks or gets
+1. **The parts and the guard.** Run `seen.js`, beside this file, in the
+   page first, and again after every load: read the file and pass it whole
+   as `browser_do`'s eval expression, or paste it into the console. It
+   answers nothing, and leaves on the page what seven of the probes below
+   ask about words kept for a screen reader; a probe run without it stops
+   on `forEarsOnly` of undefined. A script that runs a probe sends the two
+   as one text, `seen.js`, a semicolon, then the probe. Then run `gate.js`
+   the same way. It answers with what the page lacks or gets
    wrong: the favicon, the head's names, the mark, one title,
    the Keys list (opened by ? and shut by Escape with focus
    back where it was), the switch, in that list or on an interface's

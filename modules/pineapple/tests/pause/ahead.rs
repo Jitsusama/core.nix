@@ -277,7 +277,7 @@ const WIDE: &str = "couldn't note which starts it refused, so a resume lets each
 
 /// What he is told where it couldn't name the machines the stop reached.
 const UNREACHED: &str =
-    "couldn't note which machines it reached, so each is resumed until it can be";
+    "couldn't note which machines it reached, so each stays named as asked, which a resume undoes";
 
 /// What a stop whose record couldn't be written from one ask of
 /// mycelium to another, or on, is held to: what it says of that, whether

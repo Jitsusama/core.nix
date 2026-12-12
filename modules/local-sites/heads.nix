@@ -204,6 +204,12 @@ let
   # into FIRST_WAITING, is the way past the gate, which review alone holds,
   # so do it only to unblock a merge, and say so.
   waitingForTheHead = [ ];
+
+  # The pages redrawn to the head that replaces the kit's first
+  # (kit/quiet-head.css says why), each held to that one instead: its mark's line with the two
+  # ways out, the title and one sentence, and its foot the one status. A
+  # page joins as it is redrawn, and none leaves.
+  redrawn = [ "Code" ];
 in
 pkgs.runCommandLocal "heads-are-the-kits"
   {
@@ -217,9 +223,10 @@ pkgs.runCommandLocal "heads-are-the-kits"
     ${lib.concatMapStrings (fault: "echo ${lib.escapeShellArg fault} >&2\n") faults}
     ${lib.optionalString (faults != [ ]) "exit 1"}
     ${plainPython}/bin/python -m pytest -p no:cacheprovider --import-mode=importlib \
-      --basetemp="$TMPDIR/pytest" ${./tests}/heads-test.py
+      --basetemp="$TMPDIR/pytest" ${./tests}/heads-test.py ${./tests}/heads-redrawn-test.py
     ${plainPython}/bin/python ${./tests/heads.py} \
-      ${lib.escapeShellArg "--waiting=${lib.concatStringsSep "," waitingForTheHead}"} ${
+      ${lib.escapeShellArg "--waiting=${lib.concatStringsSep "," waitingForTheHead}"} \
+      ${lib.escapeShellArg "--redrawn=${lib.concatStringsSep "," redrawn}"} ${
         lib.escapeShellArgs (lib.mapAttrsToList (name: page: "${name}=${page}") pages)
       }
     touch $out

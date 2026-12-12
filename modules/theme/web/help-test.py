@@ -21,11 +21,13 @@ import os
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from probe_browser import text_of
+
 if TYPE_CHECKING:
     from playwright.sync_api import Page
 
 PROBE = (Path(os.environ["WEB_SKILL"]) / "help.js").read_text()
-GATE = (Path(os.environ["WEB_SKILL"]) / "gate.js").read_text()
+GATE = text_of("gate.js")
 ORIGIN = "http://help.test/"
 # What the keys probe says, each line's opening.
 SWITCH_OUT = "the switch inside the Keys list, not drawn on the page: "

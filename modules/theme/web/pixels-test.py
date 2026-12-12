@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from probe_browser import text_of
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -31,9 +32,9 @@ if TYPE_CHECKING:
     from playwright.sync_api import Browser, Page, ViewportSize
 
 PROBE = (Path(os.environ["WEB_SKILL"]) / "pixels.js").read_text()
-FLOOR = (Path(os.environ["WEB_SKILL"]) / "floor.js").read_text()
-WORDS = (Path(os.environ["WEB_SKILL"]) / "words.js").read_text()
-NAMES = (Path(os.environ["WEB_SKILL"]) / "names.js").read_text()
+FLOOR = text_of("floor.js")
+WORDS = text_of("words.js")
+NAMES = text_of("names.js")
 # The words probe's line for paint it can't work out, given how many places.
 UNWORKED = (
     "words in {} drawn through a filter, blend, mask, stroke, shadow alone or too many "
