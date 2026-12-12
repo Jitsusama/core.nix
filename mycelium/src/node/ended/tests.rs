@@ -1,6 +1,8 @@
 use super::*;
 use serde_json::{Value, json};
 
+mod stubs;
+
 /// When the tests stand: 17 November 2026, 06:00 UTC.
 const NOW: i64 = 1_795_413_600_000;
 /// An hour, in milliseconds.
@@ -781,20 +783,4 @@ fn a_session_let_go_and_seen_again_is_watched_afresh() {
     assert_eq!(ran.spoke("0e9f"), None, "let go once nothing names it");
     ran.look(["0e9f"].into_iter(), &HashSet::new(), minutes_on(-48));
     assert!(watched(&ran, "0e9f"), "seen again, and watched from then");
-}
-
-// Our council on the listing that empties a presence naming its
-// reader (000260, 10 December 2026): nothing held which a stub is.
-#[test]
-fn a_stub_is_one_a_home_relayed_or_one_whose_presence_says_nothing() {
-    let of = |presence: Value| lost::stub(&session("s1", "tern", State::Idle, presence));
-    let relayed = json!({"session": "s1", "relayedFrom": "kestrel"});
-    assert!(
-        of(relayed) && of(json!({})) && of(Value::Null) && of(json!({"addresses": ["QUAY01"]})),
-        "each is a stub"
-    );
-    assert!(
-        !of(json!({"session": "s1"})),
-        "a machine's own word is none"
-    );
 }
