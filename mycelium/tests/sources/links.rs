@@ -221,3 +221,134 @@ fn every_kind_of_frame_is_named_where_a_link_of_copies_asks_what_crosses_it() {
         "which is the last: {body}"
     );
 }
+
+/// How often each file of the link's code, its tests apart, writes
+/// a machine taken as yet to say what it declares and one held by
+/// its reach, of this end's machine and then of the other's: those
+/// that write either, in the order of their paths.
+fn unsaid_and_held() -> Vec<(String, [usize; 4])> {
+    let src = src();
+    let mut found = Vec::new();
+    walk(&src.join("link"), &["tests", "tests.rs"], &mut found);
+    found.sort();
+    let written = ["Here::Unsaid", "Here::Held", "There::Unsaid", "There::Held"];
+    found
+        .iter()
+        .filter_map(|path| {
+            let text = std::fs::read_to_string(path).expect("a source");
+            let code = uncommented(&before_its_tests(&text));
+            let counts = written.map(|name| code.matches(name).count());
+            let file = path.strip_prefix(&src).expect("a file under src");
+            (counts != [0; 4]).then(|| (file.display().to_string(), counts))
+        })
+        .collect()
+}
+
+// A lead's ruling of 12 December 2026: at an end of a link a machine
+// held by its reach is written wherever one yet to say what it
+// declares is, and nowhere a worker stands without it, but for the
+// places the ruling lists, where it closes. The type can't hold
+// that: an arm naming one and not the other compiles. So each
+// file's count of both is held here, and an arm added for either
+// fails this until whoever adds it has looked at the other, and at
+// the case that asks every answer of both
+// (`a_machine_held_by_its_reach_is_asked_and_answered_as_one_not_
+// known_to_be_a_worker` in src/link/declared_heard.rs). A held one
+// is written twice more for each end in src/link/mod.rs, where the
+// end marks that a machine left its hold, which one yet to declare
+// has none of. And a word that waits on what a machine is known for
+// is held back by the count that bounds such a wait, where the
+// catch-up holds it.
+#[test]
+fn a_held_machine_is_written_where_one_yet_to_declare_is_and_its_words_wait_by_the_count() {
+    const WRITTEN: [(&str, [usize; 4]); 6] = [
+        ("link/asks/carries.rs", [1, 1, 0, 0]),
+        ("link/asks/quests.rs", [1, 2, 0, 0]),
+        ("link/beside.rs", [1, 1, 1, 1]),
+        ("link/declared_heard.rs", [0, 1, 0, 1]),
+        ("link/messages/sent/held_back.rs", [1, 1, 0, 1]),
+        ("link/mod.rs", [14, 17, 5, 7]),
+    ];
+    let written: Vec<(String, [usize; 4])> = WRITTEN
+        .iter()
+        .map(|(file, counts)| ((*file).to_owned(), *counts))
+        .collect();
+    assert_eq!(
+        unsaid_and_held(),
+        written,
+        "this end's machine yet to declare and held, then the other's, a file"
+    );
+    let sent = src().join("link/messages/sent/catching_up.rs");
+    let catching_up = std::fs::read_to_string(sent).expect("the catch-up");
+    let waits = body_of(&catching_up, "                Passing::Unsettled => {");
+    let waits = waits
+        .split("\n                }\n")
+        .next()
+        .unwrap_or_default();
+    assert!(
+        uncommented(waits).contains("self.held_back.wait(id);"),
+        "what waits is held by the count: {waits}"
+    );
+}
+
+// A hand fault lived on 12 December 2026: the case of what is kept
+// for the next link drives what an end holds back, and nothing
+// failed where the end's own keep, as its link ends, held nothing
+// again. A whole end of a link ending is what would drive it, so
+// the keep's two calls are held here at the source, before what it
+// keeps is read: what was set aside while words waited is held
+// again where the link is ending, and at any other keep what waits
+// is said.
+#[test]
+fn what_was_set_aside_is_held_again_as_a_link_ends_and_what_waits_is_said_at_a_keep() {
+    let held_back = src().join("link/messages/sent/held_back.rs");
+    let held_back = std::fs::read_to_string(held_back).expect("what an end holds back");
+    let opening = "    pub(in crate::link) fn keep_held_back(&mut self, ending: bool) {";
+    let keep = uncommented(body_of(&held_back, opening));
+    let at_its_end = keep.find(
+        "        if ending {\n            self.say_what_is_let_go();\n        } else {\n\
+         \x20           self.say_what_waits();\n        }\n",
+    );
+    let kept = keep.find("self.held_back.to_keep()");
+    assert!(
+        at_its_end.is_some() && at_its_end < kept,
+        "an ending keep holds again what was set aside, another says what waits, and \
+         either then reads what to keep: {keep}"
+    );
+    let let_go = body_of(&held_back, "    fn say_what_is_let_go(&mut self) {");
+    assert!(
+        uncommented(let_go).contains(
+            "let let_go = self.held_back.held_again_at_its_end();\n        if let_go > 0 {"
+        ),
+        "which holds them again, and says how many it lets go where it lets any: {let_go}"
+    );
+}
+
+// The same lead, the same day: no refusal lands unread. What a held
+// end says of a carry ordered back to it is written where only a
+// whole end makes it, in a file near the length that takes no more,
+// so its two closing sentences are held here at the source: what no
+// order of the carry works until, with how often that is asked, and
+// who to ask where no answer comes, before what became of the
+// sessions.
+#[test]
+fn a_held_ends_refusal_of_a_carry_ordered_back_ends_by_what_it_waits_on_and_who_to_ask() {
+    let carries = src().join("link/asks/carries.rs");
+    let carries = std::fs::read_to_string(carries).expect("the carries an end asks");
+    let arm = carries
+        .split("            Here::Held => Some(format!(")
+        .nth(1);
+    let arm = arm.and_then(|arm| arm.split("            )),").next());
+    let said: String = arm
+        .unwrap_or_default()
+        .split("\\\n")
+        .map(str::trim_start)
+        .collect();
+    let closes = "No order of this carry works until {here}'s node answers, which this end asks \
+                  of it at each keep of the link until an answer comes; where none comes, ask \
+                  whoever started {here}'s node. {runs_on}\"";
+    assert!(
+        said.trim_end().ends_with(closes),
+        "a held end's arm: {said}"
+    );
+}
