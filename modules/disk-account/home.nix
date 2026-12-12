@@ -40,8 +40,8 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     Service = {
       # Run by its name, so ps -ef reads disk-account rather than a store
       # path (docs/daemons.md, Shown). The socket is always named: the
-      # program takes none as meant, so one started by hand never puts
-      # its own in the place of this one.
+      # program takes none as meant, so one started by hand puts its
+      # own in the place of this one only by naming it.
       ExecStart = "@${lib.getExe disk-account} disk-account serve --socket ${socket}";
       Restart = "on-failure";
       RestartSec = 5;
@@ -58,6 +58,10 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
       ListenStream = socket;
       SocketMode = "0600";
       DirectoryMode = "0700";
+      # Stopped by hand, or by a switch that drops this module, it
+      # takes its node with it: one left with nothing behind it refuses
+      # whoever asks, where no daemon runs here is what is so.
+      RemoveOnStop = true;
     };
     Install.WantedBy = [ "sockets.target" ];
   };

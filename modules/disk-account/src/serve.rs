@@ -80,6 +80,11 @@ fn unread(why: &io::Error) -> String {
     }
 }
 
+/// The key of the record of the disk mounted at `disk`.
+fn key(disk: &Path) -> String {
+    format!("{KIND}:{}", disk.display())
+}
+
 /// The flags its unit, or a hand, may give it.
 const FLAGS: [&str; 1] = ["--socket"];
 
@@ -199,6 +204,17 @@ struct Holder {
 }
 
 impl Holder {
+    /// The time now, which only whoever holds the last whole read may
+    /// ask: asks that raced for it are so timed in the order they
+    /// read, and a read that took seconds isn't followed by one for
+    /// each ask that waited on it. Read before the lock was held, an
+    /// ask that waited was timed from before the read it waited on,
+    /// and read the disk again; no case can hold an ask at the lock,
+    /// so the order is held here, by what the time is asked with.
+    fn now(&self, _held: &Last) -> f64 {
+        (self.reads.clock)()
+    }
+
     /// What a look shows now.
     fn glance(&self) -> Glance {
         let marked = |file: PathBuf| {
@@ -235,10 +251,7 @@ impl Holder {
     /// clock set back since reads again.
     fn read(&self) {
         let mut last = locked(&self.last);
-        // The clock is read once the lock is held, so asks that raced
-        // for it are timed in the order they read, and a read that took
-        // seconds isn't followed by one for each ask that waited on it.
-        let now = (self.reads.clock)();
+        let now = self.now(&last);
         let burst = |ended: f64| (0.0..BURST).contains(&(now - ended));
         if !last.ended.is_some_and(burst) {
             let seen = self.glance();
@@ -252,7 +265,7 @@ impl Holder {
     /// read.
     fn look(&self) -> bool {
         let mut last = locked(&self.last);
-        let now = (self.reads.clock)();
+        let now = self.now(&last);
         locked(&self.stamps).looked_at = Some(now);
         let seen = self.glance();
         let moved = match &last.glance {
@@ -274,7 +287,7 @@ impl Holder {
         let mut answered = Vec::new();
         for disk in &self.disks {
             let name = disk.display().to_string();
-            let key = format!("{KIND}:{name}");
+            let key = key(disk);
             let before = last.records.iter().find(|record| record["key"] == *key);
             let read = self.record(disk, &key, now, before);
             answered.push(read.is_ok());
@@ -299,7 +312,7 @@ impl Holder {
         }
         *last = Last {
             glance: Some(seen),
-            ended: Some((self.reads.clock)()),
+            ended: Some(self.now(last)),
             records: records.clone(),
             answered,
         };
@@ -340,11 +353,17 @@ impl Holder {
         Ok(answer)
     }
 
-    /// Whether any watch is open: of the kind, in every place or in a
-    /// served disk's, which is where it's mounted, or of any key.
+    /// Whether a watch of a disk it serves is open: of the kind, in
+    /// every place or in the disk's, which is where it's mounted, or
+    /// of the disk's key. A key of a disk it doesn't serve is none: it
+    /// has no record to tell, and looked each minute for it all the
+    /// same.
     fn watched(&self) -> bool {
-        let of_its_place = |disk: &PathBuf| self.shared.watches(KIND, &disk.display().to_string());
-        self.disks.iter().any(of_its_place) || !self.shared.keys_watched().is_empty()
+        let keys = self.shared.keys_watched();
+        let of_it = |disk: &PathBuf| {
+            self.shared.watches(KIND, &disk.display().to_string()) || keys.contains(&key(disk))
+        };
+        self.disks.iter().any(of_it)
     }
 
     /// What health says beside daemon-serve's own: when the records were
@@ -510,6 +529,15 @@ fn asked(args: &[String], mounts: &str) -> Result<(PathBuf, Vec<PathBuf>), Failu
                 "{word} is no mount: disk-account serves a disk by where it's mounted"
             )));
         };
+        // A key's place ends at its second `:` to whoever reads keys
+        // (daemon-serve's `place_of`), so a watch of such a mount's
+        // place was looked for and never told.
+        if disk.to_string_lossy().contains(':') {
+            return Err(wrongly(format!(
+                "{word} holds a `:`, where a record's key ends its place: disk-account \
+                 serves no disk mounted there"
+            )));
+        }
         if !disks.contains(&disk) {
             disks.push(disk);
         }
