@@ -205,7 +205,8 @@ fn listed<'a>(said: &'a Value, key: &str) -> &'a [Value] {
 /// left in it, is said as unknown. Whether it costs money is what the
 /// machine declares of itself, a yes or a no: a page sets the cloud's
 /// machines apart by it, and one that declares neither is unknown, never
-/// guessed from what it was made for.
+/// guessed from what it was made for. Whether it is lent is the page's
+/// word for which machines are the cloud's, a yes or a no always.
 fn figures(said: &Value) -> Value {
     let at = |pointer: &str| said.pointer(pointer).cloned().unwrap_or(Value::Null);
     let named = |pointer: &str| match said.pointer(pointer) {
@@ -240,7 +241,23 @@ fn figures(said: &Value) -> Value {
             .filter(|costs| costs.is_boolean())
             .cloned()
             .unwrap_or(Value::Null),
+        "lent": lent(said),
     })
+}
+
+/// Whether the node's entry makes a machine lent or paid for, and none of
+/// Joel's own: its node reached it as a worker, which mycelium marks
+/// `worker` and never takes from the machine's own word, or it declares a
+/// cost or a time it leaves. The three signs the launcher's `lent`
+/// (modules/quickshell/launcher/RealmMachines.js) and cadence's `worker`
+/// (modules/cadence/src/hour/measures/carried.rs) read the same entry by,
+/// so the page, the launcher and cadence say one thing of a machine: read
+/// by its cost alone, a room whose node predates the declaration, or whose
+/// entry lost what it declared with its link, was one of his own here and
+/// a worker there.
+fn lent(said: &Value) -> bool {
+    let declared = &said["declared"];
+    said["worker"] == true || declared["costs_money"] == true || !declared["leaves_at"].is_null()
 }
 
 /// The step a machine's last update reached, when it reads as one: a short
