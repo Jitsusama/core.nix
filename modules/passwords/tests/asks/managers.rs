@@ -8,22 +8,8 @@
 //! as any other once it starts.
 
 use super::{LISTED, answer, put_up, row_keys, row_of, saying, stored_bash, yes};
-use crate::common::{Client, Manager, Running, program, until};
+use crate::common::{Client, Manager, Running, STOPPING, program, until};
 use serde_json::json;
-
-/// A manager that lists nothing and stops at the first thing asked of it
-/// past its list, as one that crashes on a release does.
-const STOPPING: &str = r#"
-echo '{"state":"answering"}'
-while read -r line; do
-  [[ $line =~ \"id\":([0-9]+) ]] && id=${BASH_REMATCH[1]}
-  [[ $line =~ \"ask\":\"([a-z-]+)\" ]] && ask=${BASH_REMATCH[1]}
-  case $ask in
-    list) printf '{"id":%s,"entries":[]}\n' "$id" ;;
-    *) exit 0 ;;
-  esac
-done
-"#;
 
 /// What an ask's row says came of it, once it says it couldn't: asked
 /// as a watch of its own, which is told the rows as they stand and then

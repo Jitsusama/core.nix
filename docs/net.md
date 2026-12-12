@@ -322,7 +322,10 @@ a machine fetches once after that lock moves, and a head is refused
 where the fetch fails. And so is `stands-alone-waits`, which holds each
 file's count of lines naming what builds on core to a kept figure: two
 changes that each lower one file's figure by a line pass apart and fail
-together. They are built on the asking machine, in seconds
+together, as two do that lower one row of `stands-alone-dated`, which
+holds each file taken in while it still names such a word to a row of
+its lines and the day they are gone by. They are built on the asking
+machine, in seconds
 where its store holds code-health as the tree builds it and in minutes
 where it doesn't, the build stopped at fifteen minutes, or at thirty
 seconds for each check it builds where that is longer, up to an hour, however
@@ -675,6 +678,14 @@ refused for a check it lacks holds no switch: nothing but `passed` and the
 finding say it. A base whose list is absent, or names no check, owes
 nothing, which the net says. It reads nothing of what else that gate asks,
 its red-first cases and its keepers' yeses.
+
+Each such folder is a row of `FOLDERS` in
+`tools/merge-net/src/watch/folded.rs`, the folder and its list. The
+agent harness is the second, under `harness/` once it is brought in, by
+`tools/merge-net/harness-gate.txt`, which names no check yet. Each row is
+judged alone: a main owes a folder's gate only where that folder moved,
+by that folder's list, and the net says each pass and each refusal by the
+folder's name. A main that moved two is good only past both.
 
 ## What Holds Nothing
 

@@ -251,7 +251,24 @@ fn a_list_of_boots_unread_says_why_and_names_none_ended() {
             "a list unread, or no boot known as running, named a boot ended, or didn't \
              say why not: {unread:?}"
         );
+        let (ended, said) = boots_known(unread);
+        let opens = "cadence: the boots that ended are unread, so each timeout of the \
+                     account's manager is counted as a failed unit";
+        assert!(
+            ended.is_empty()
+                && said
+                    .as_ref()
+                    .is_some_and(|line| line.starts_with(opens) && line.contains(why)),
+            "a list unread named a boot ended, or its journal line doesn't say what is \
+             counted and why: {ended:?} {said:?}"
+        );
     }
+    let (ended, said) = boots_known(boots_ended(boots, "9a999d86"));
+    assert_eq!(
+        (ended.len(), said),
+        (1, None),
+        "a list that read lost its ended boot, or said it was unread"
+    );
 }
 
 #[test]

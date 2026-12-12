@@ -380,8 +380,9 @@ fn known_as(listed: Option<(String, String)>, keywords: &[&str]) -> String {
 }
 
 /// What a session's row notes: the machine it's on where it isn't here,
-/// then its `note`, which one out of reach doesn't say.
-fn noted(session: Session, note: &str, words: &Words) -> String {
+/// then its `note`, which one out of reach doesn't say but while it still
+/// `asks`, its want riding out its machine's redial (`Session::rides`).
+fn noted(session: Session, note: &str, asks: bool, words: &Words) -> String {
     let machine = [("machine", session.machine())];
     let place_said = if session.here() {
         String::new()
@@ -393,7 +394,7 @@ fn noted(session: Session, note: &str, words: &Words) -> String {
             &machine,
         )
     };
-    if session.reachable() {
+    if session.reachable() || asks {
         joined(&[place_said.as_str(), note])
     } else {
         place_said
@@ -430,7 +431,7 @@ pub fn row(session: Session, place: Place, known: &Known, words: &Words) -> Row 
     let asks = session.asks(known.joel_can);
     let stands = session.stands(known.joel_can, known.jobs);
     let (asked, note) = asked_and_noted(presence, asks, &title, words);
-    let noted = noted(session, &note, words);
+    let noted = noted(session, &note, asks, words);
     let orchestrator = session.under();
     let under = if orchestrator.is_empty() || orchestrator == address {
         String::new()
@@ -1354,6 +1355,79 @@ mod tests {
             "working:working:false:false",
             "out of reach it says, ranks and counts as working, its ask unsaid"
         );
+        // Its machine's link being made again, it keeps its standing, rank,
+        // count and ask for a minute from the node's mark, the clock given:
+        // the node says no words to attach by then, so it rides as one
+        // that could be joined before the mark.
+        let marked: i64 = 1_796_000_000_000;
+        record["presence"]["unreachableSince"] = json!(marked);
+        record["attach"] = Value::Null;
+        let joined = std::collections::HashSet::from(["P".to_owned()]);
+        let none = std::collections::HashSet::new();
+        let judged_at = |record: &Value, can: JoelCan| {
+            let judged = Given {
+                joel_can: can,
+                ..given()
+            };
+            made(record, Place::default(), &judged)
+        };
+        let shown_as = |record: &Value, on: i64, joined: &std::collections::HashSet<String>| {
+            let row = judged_at(record, JoelCan::default().at(marked + on).joining(joined));
+            format!(
+                "{}:{}:{}:{}:{}",
+                row.state,
+                row.counts_as(),
+                row.waits_on_joel,
+                row.gone,
+                row.note
+            )
+        };
+        assert_eq!(
+            shown_as(&record, 59_000, &joined),
+            "needs:needs:true:true:skiff, out of reach \u{b7} May I push?",
+            "59 s after its mark it rides the redial out, and still does nothing at Return"
+        );
+        assert_eq!(
+            shown_as(&record, 61_000, &joined),
+            "working:working:false:true:skiff, out of reach",
+            "61 s after it, it has left as before"
+        );
+        assert_eq!(
+            shown_as(&record, 59_000, &none),
+            "working:working:false:true:skiff, out of reach",
+            "one nothing joined before the mark rides nothing"
+        );
+        let unjudged = judged_at(&record, JoelCan::default().joining(&joined));
+        assert_eq!(
+            format!("{}:{}", unjudged.state, unjudged.waits_on_joel),
+            "working:false",
+            "joined before the mark but judged at no instant, it rides nothing"
+        );
+        // Whatever else would let him act on it were it in reach rides too,
+        // with nothing joined before: answers the node serves, a window of
+        // it here, and words the node goes on saying.
+        let rides = |record: &Value, on: i64| {
+            let row = judged_at(record, JoelCan::default().at(marked + on));
+            format!("{}:{}", row.state, row.waits_on_joel)
+        };
+        let mut answered = record.clone();
+        answered["presence"]["wants"]["since"] = json!("2026-12-03T12:00:00.000Z");
+        answered["presence"]["wants"]["ask"] = json!({"choices": [{"value": "yes"}]});
+        let mut windowed = record.clone();
+        windowed["window"] = json!({"id": 4});
+        let mut worded = record.clone();
+        worded["attach"] = json!(["mycelium", "attach", "P"]);
+        for (way, record) in [
+            ("answers the node serves", &answered),
+            ("a window here", &windowed),
+            ("words the node still says", &worded),
+        ] {
+            assert_eq!(
+                (rides(record, 59_000), rides(record, 61_000)),
+                ("needs:true".to_owned(), "working:false".to_owned()),
+                "with {way} and nothing joined, it rides its minute and no longer"
+            );
+        }
     }
 
     #[test]

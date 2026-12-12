@@ -16,6 +16,7 @@ What proves the Code page, each in the cheapest tier that can show it.
 | `weight.test.ts`          | a git store's weight in words, and when upkeep is due  | `code-site-holds`      |
 | `using.test.ts`           | what works in a repository, and how its use is said    | `code-site-holds`      |
 | `code-reads-live-test.py` | the page live in Chromium, beside stand-in daemons     | `code-site-reads-live` |
+| `told.ts`                 | the daemon's records as a case tells them, by kind     | `code-site-holds`      |
 | `repos.json`              | the stand-in repos daemon's records, under test names  | `code-site-reads-live` |
 | `node.json`               | the stand-in node's one cell at work                   | `code-site-reads-live` |
 
