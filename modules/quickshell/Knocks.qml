@@ -48,17 +48,27 @@ Singleton {
     // a second time, the knock being the side to fail on.
     property var clock: () => ({ ran: KeyTimes.now(), wall: Date.now() })
 
-    // The moment by `clock`, or none where its read throws, which
-    // knocks (Knock.js's begins) and is kept as no burst's start.
-    // Thrown out of the knock it left no sound and no line, and what
-    // the notice does after its knock undone (a council, 2026-12-12).
+    // The moment by `clock`, or none where its read throws or answers
+    // no time on both clocks, each said in the journal: none knocks
+    // (Knock.js's begins). Thrown out of the knock it left no sound and
+    // no line of the knock's own, and what the notice does after its
+    // knock undone (a council, 2026-12-12). It guards a clock to come:
+    // on a desktop today the notices' line is read on the plugin's
+    // clock before it reaches here (Daemon.qml's said), so a throw
+    // there stops the notice before its knock, and nothing a desktop
+    // runs answers no time.
     function moment() {
+        let now;
         try {
-            return root.clock();
+            now = root.clock();
         } catch (error) {
             console.warn(Knock.unread(error));
             return undefined;
         }
+        if (Knock.timed(now))
+            return now;
+        console.warn(Knock.timeless());
+        return undefined;
     }
 
     // The want bell's word for `sound` now. Asked only as a knock is due
@@ -78,7 +88,13 @@ Singleton {
         const now = root.moment();
         if (!Knock.free(now, kind, root.last))
             return;
-        root.last = Object.assign({}, root.last, { [kind]: now });
+        // A knock with no moment leaves the burst that stood: stamped
+        // with none, one failed read wiped it, and the good read behind
+        // it knocked a third time (a council, 2026-12-12). A clock that
+        // is never read so knocks every message, each with its line,
+        // the knock being the side to fail on.
+        if (now !== undefined)
+            root.last = Object.assign({}, root.last, { [kind]: now });
         const played = 'exec "$2" --volume=0.4 "$3"';
         if (became === "knocked")
             Niri.spawn(["sh", "-c", alarms ? played : `"$1" || ${played}`, "chime",

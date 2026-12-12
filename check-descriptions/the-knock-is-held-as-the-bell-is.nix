@@ -7,7 +7,10 @@
   wall's, the plugin's having moved on when read again; a burst is what both clocks call
   one, so a sleep, either clock gone back, the running one alone too, the running one stood
   still, a clock that answers nothing and one whose read throws each knock, each said in the
-  journal, the throw in a line of its own; at a time the cases say, a burst of knocks sounds
+  journal behind a line of its own for the clock, and leave the burst that stood, so a good
+  read behind either is held as before, and a message held at a locked screen while the read
+  throws is still held, its line for the clock saying no sound; at a time the cases say, a
+  burst of knocks sounds
   once, two at one moment too, and one two seconds on sounds again, and a burst held says
   one line, each kind keeping its own burst, so behind a message held, or one that knocked,
   his safe word still knocks, the calls program unasked, and so does a message once the

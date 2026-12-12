@@ -2400,16 +2400,21 @@ works the same way everywhere.
   stopping his
   agents with his safe word (a critical notice in `pineapple.stop`)
   knocks the same way even then, since it can't wait: a knock held, or
-  one made a moment before, takes no sound from it. A burst is two
+  one made a moment before, takes no sound from it. A message inside
+  two seconds of his safe word's knock makes no second one. A burst is two
   seconds by both the shell's running clock, which nothing sets but
   which stands still while the machine sleeps, and the wall's, which a
   sleep moves on but which is set: where the two disagree the knock
   sounds, so neither a clock set back or on nor a sleep takes one by
   itself. A sleep the wall's clock was set back across by its length,
   or wasn't moved on by at the wake, still does, and a wall's clock
-  stepped inside a burst knocks a second time. A clock that can't be
-  read knocks, and the journal says so. A message inside two seconds
-  of that knock makes no second one. The desktop
+  stepped inside a burst knocks a second time. A knock whose clock
+  can't be read, its read throwing or answering no time, is taken as a
+  burst's first, the journal says so, and the burst that stood is left
+  as it was, so a good read behind it is held as before; a knock held
+  is still held. That guards a clock to come: the notices' line is read
+  on the same clock first today, and a throw there stops the notice
+  before its knock. The desktop
   makes one other sound, softly, and it means something needs him now: when a
   pi session first stands stopped on his keys, a question or a yes
   (`sounds.wants`), never for a run that ended blocked while he was away

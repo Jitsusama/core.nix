@@ -6,10 +6,15 @@
 # spawned; a held knock spawns nothing, so only its line tells it from a
 # knock that was lost. The lines are read in the order the cases make
 # them: counted wherever they stood, a knock held by one thing and said
-# as held by another passed (a council, 2026-12-12). The last twelve
-# knocks are his safe word's across the two clocks' faults, two for
-# each, the last two each behind the line that says the clock's read
-# threw.
+# as held by another passed (a council, 2026-12-12). The last knocks
+# are his safe word's across the two clocks' faults, two for each of
+# the first four; then two on a clock that answers nothing, each behind
+# the line that says the clock went unread, and none for the good read
+# behind them, which the burst that stood still holds; one that begins
+# a burst, one behind it whose read threw, said so, and none for the
+# good read behind that; and last a message held at a locked screen
+# while the read throws, whose line for the clock says no sound was
+# made.
 #
 # Usage: knocks-said.sh QS, QS being Quickshell's own program.
 set -euo pipefail
@@ -26,8 +31,9 @@ grep -a -o -E 'notices: (knocked for|held the knock for|couldn.t read) [^[:cntrl
 held="notices: held the knock for a message to Joel, since"
 knocked="notices: knocked for a message to Joel"
 word="notices: knocked for Joel's safe word"
-unread="notices: couldn't read the knock's clock (no clock), so this knock sounds as a burst's"
-unread="$unread first does"
+taken="so this knock is taken as a burst's first"
+unread="notices: couldn't read the knock's clock (no clock), $taken"
+nothing="notices: couldn't read the knock's clock (it answered no time), $taken"
 if ! diff said - << LINES; then
 $knocked
 $knocked
@@ -61,12 +67,15 @@ $word
 $word
 $word
 $word
+$nothing
+$word
+$nothing
 $word
 $word
 $unread
 $word
 $unread
-$word
+$held his screen is locked
 LINES
   echo "FAIL said the knock lines above marked <, meant those marked >, in that order" >&2
   cat heard

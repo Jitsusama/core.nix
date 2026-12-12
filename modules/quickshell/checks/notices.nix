@@ -74,9 +74,11 @@
   # wall's alone coming round to a stamp left ahead of it took his safe
   # word's sound and the monotonic alone stood still through a sleep, so
   # a sleep, either clock gone back, the monotonic one stood still, a
-  # clock that answers nothing and one whose read throws each knock, the
-  # last behind a line that says so; and each knock, and each one held,
-  # is said once in the journal with why
+  # clock that answers nothing and one whose read throws each knock,
+  # each behind a line that says so, and leave the burst that stood, so
+  # a good read behind either is held as before, and a message held
+  # while the read throws is still held; and each knock, and each one
+  # held, is said once in the journal with why
   # (modules/quickshell/tests/knocks-said.sh reads the lines in order),
   # as modules/quickshell/tests/knocks.qml drives Knocks.qml
   # through Quickshell itself, its first knock on the clocks a desktop
@@ -274,8 +276,10 @@
   # launcher shows them, and counts the rest; what's playing takes it for
   # its moment over one that can wait, and a notice stays as long as its
   # sender asked, else five seconds, ten with something to do; and a line
-  # waiting on its frame stops asking for one niri dropped ten seconds on
-  # (modules/quickshell/tests/notice-line.qml).
+  # waiting on its frame stops asking for one niri dropped ten seconds on;
+  # and the journal's line for a knock whose clock went unread says why
+  # on one line, whatever was thrown, a moment being one only with a
+  # number on both clocks (modules/quickshell/tests/notice-line.qml).
   the-arrival-line-shows-what-still-waits =
     let
       qt = pkgs.qt6.qtdeclarative;
