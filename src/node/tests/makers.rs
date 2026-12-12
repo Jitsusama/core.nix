@@ -33,7 +33,7 @@ pub(super) fn a_room(dir: &Path, keeps: Keeps, attended: bool) -> (Shared<Memory
     if keeps != Keeps::AsNoWorker {
         let said = fs::read(&link.declared).expect("it declares");
         let mut said: Value = serde_json::from_slice(&said).expect("it is JSON");
-        said["reach"] = json!(["remote", "aquifer"]);
+        said["costs_money"] = json!(true);
         fs::write(
             &link.declared,
             serde_json::to_vec(&said).expect("it is JSON"),
