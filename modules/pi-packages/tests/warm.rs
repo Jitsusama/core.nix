@@ -67,7 +67,10 @@ impl FakePi {
         }
         let node = program("sh");
         // The shell names the script it reads as `$0`, where a program
-        // would find it first among what it was given.
+        // would find it first among what it was given. A word the warm
+        // gave before the script isn't written down: the shell takes it
+        // as an option of its own, and ends the run on one it doesn't
+        // know.
         let script = format!(
             "echo \"$0\" \"$@\" > {seen}/args\n\
              {cp} \"$PI_CODING_AGENT_DIR/settings.json\" {seen}/settings.json\n\
@@ -212,8 +215,13 @@ fn a_pi_whose_bundle_is_gone_is_not_run() {
 
     let outcome = fixture.advance("second");
 
-    assert_eq!(pi.saw("args"), None, "a pi that isn't there was run");
-    assert_eq!(outcome.unwarmed, Vec::<String>::new(), "{outcome:?}");
+    // A shell run on a script that isn't there writes nothing down and
+    // fails, so a pi run all the same shows as one left unwarmed.
+    assert_eq!(
+        outcome.unwarmed,
+        Vec::<String>::new(),
+        "a pi that isn't there was run: {outcome:?}"
+    );
 }
 
 #[test]
