@@ -128,12 +128,11 @@ grow no further. An area of more than one file is a folder, and
 - `stops_kept.rs`: a stop's record asked kept or dropped. An end hands
   it to its node only for the machine that made this one, over a key a
   hand pinned, and each way it ends is told by a word of its own.
-- `other_words_paced.rs`: a worker that says other words under many ids
-  kept here as another's. The first few in a while are said whole,
-  each with its id, and those past them are counted.
-- `other_words_narrowed.rs`: which of them are counted, the kept word
-  bare of its label alone, and the count said by the clock while the
-  link stands.
+- `other_words/`: a worker that says other words under many ids kept
+  here as another's. In `paced.rs`, the first few in a while are said
+  whole, each with its id, and those past them are counted; in
+  `narrowed.rs`, which of them are counted, the kept word bare of its
+  label alone, and the count said by the clock while the link stands.
 - `room_starter.rs`: who a lent machine's node may name as the starter
   of a hold of its own. Its word is kept of an address this machine's
   rows show on that machine alone or nowhere, and what isn't kept is

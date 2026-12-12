@@ -8222,8 +8222,7 @@ mod tests {
     mod nobody_attends;
     mod node_away;
     mod nodes_own;
-    mod other_words_narrowed;
-    mod other_words_paced;
+    mod other_words;
     mod person_ends;
     mod refused_ids;
     mod refused_roads;
