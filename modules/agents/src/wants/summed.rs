@@ -148,8 +148,11 @@ mod tests {
     /// later council, the same day). Those two are apart by the
     /// letter written and are two wants: a harness says a question
     /// with no `ask` at every saying, and an ask always with its
-    /// answers, so no one question is said both ways and none he put
-    /// off moves between the two sums (a third council, that day).
+    /// answers (its internal/session/wants.ts writes `ask` only as it
+    /// writes the choices, read at 659a251e, 2026-12-12), so no one
+    /// question is said both ways and none he put off moves between
+    /// the two sums (a third council, that day). The second is so a
+    /// shape no harness writes, pinned for the way it is written out.
     #[test]
     fn an_ask_is_summed_by_all_it_says_and_not_by_when_it_was_raised() {
         let first = look();
@@ -170,7 +173,7 @@ mod tests {
             .map(|want| sum_of(&want)),
             ["e6991da31cbcc8df", "4bc9f0d7536838d4"],
             "the sums of a question that offers no answer, said with no ask, and of \
-             another want, which says an ask that only counts its raising"
+             another want, one no harness writes, whose ask only counts its raising"
         );
         let anew = [
             but(&first, "/ask/raised", json!(4)),
@@ -267,6 +270,16 @@ mod tests {
     /// serves, which it does of a want that says when it began, nor
     /// that a line held back is words though it is served as none (a
     /// third council, that day).
+    ///
+    /// Nothing is also what the kit draws as nothing, which is more
+    /// than letters of no width: braille's blank and the Hangul
+    /// fillers take a cell and are no space to Unicode, and a bell or
+    /// an escape is dropped before a word is drawn. The row and the
+    /// drawer said such a want as nothing while it summed. And the
+    /// look's rule was held by a title of one space alone, which the
+    /// rule before it read as blank too, with no case for the look
+    /// that says no title at all, nor for one titled by a number,
+    /// which the shell's readers draw (a fourth council, that day).
     #[test]
     fn a_want_that_says_nothing_says_no_sum() {
         let since = "2026-12-12T09:00:00.000Z";
@@ -286,6 +299,13 @@ mod tests {
                 "ask": {"look": {"kind": "file", "target": "/work/report.md",
                     "title": " ", "cut": true}}}),
             json!({"kind": "approval", "ask": {"choices": [{"value": "yes"}]}}),
+            json!({"kind": "question", "said": "\u{2800}", "asked": "\u{115f} \u{3164}"}),
+            json!({"kind": "question", "said": "\u{7}\u{1b}"}),
+            json!({"kind": "approval", "since": since,
+                "ask": {"look": {"kind": "file", "target": "/work/report.md",
+                    "text": "One line."}}}),
+            json!({"kind": "approval", "ask": {"look": {"kind": "file", "title": "\u{200b}"}}}),
+            json!({"kind": "approval", "ask": {"look": {"kind": "file", "title": ["x"]}}}),
         ];
         let worded = [
             json!({"kind": "question", "said": "Which tide?"}),
@@ -295,6 +315,7 @@ mod tests {
             json!({"kind": "approval", "ask": {"look": {"kind": "file",
                 "target": "/work/report.md", "title": "The report"}}}),
             json!({"kind": "question", "said": "{\"target\": 1}"}),
+            json!({"kind": "approval", "ask": {"look": {"kind": "file", "title": 7}}}),
         ];
         assert_eq!(
             (
@@ -304,9 +325,10 @@ mod tests {
                     .map(|want| sum_of(want).len())
                     .collect::<Vec<_>>()
             ),
-            (vec![String::new(); 11], vec![16; 5]),
-            "the sums of eleven wants that say nothing, then how long those of five that \
-             say a line, a whole question, an answer to give, a look or a line held back"
+            (vec![String::new(); 16], vec![16; 6]),
+            "the sums of sixteen wants that say nothing, then how long those of six that say \
+             a line, a whole question, an answer to give, a look, a line held back or a \
+             look titled by a number"
         );
         let payload = |target: u8| {
             let said = format!("{{\"target\": {target}}}");

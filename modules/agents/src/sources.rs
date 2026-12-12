@@ -456,7 +456,7 @@ impl Inputs {
                 return moved;
             }
             Heard::PutOffWant(known, now) => {
-                self.put_off.put(&known, now);
+                self.put_off.put(&known, "", now);
                 let path = paths.kept.with_file_name(wants::PUT_OFF_FILE);
                 if let Err(why) = self.put_off.write(&path) {
                     eprintln!("agents: can't keep {}: {why}", path.display());

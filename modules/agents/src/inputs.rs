@@ -1438,7 +1438,7 @@ mod tests {
         let noon = u128::try_from(NOON).expect("a time");
         inputs
             .put_off
-            .put("p", noon - wants::PUT_OFF_FOR_MS + 30_000);
+            .put("p", "", noon - wants::PUT_OFF_FOR_MS + 30_000);
         assert!(
             !inputs.came_due(NOON + 29_999),
             "a want put off for its hour"
@@ -3274,7 +3274,7 @@ mod tests {
                           "wants": {"kind": "approval", "said": "May I push?"}}}]}));
         inputs
             .put_off
-            .put("Q approval May I push?", clock::now_ms());
+            .put("Q approval May I push?", "", clock::now_ms());
         inputs.networks.took(&json!({"records": [
             {"key": "network:repo.kelp", "kind": "network", "name": "repo.kelp",
              "shape": "repository", "short": "kelp", "title": "kelp", "heard": 0,
