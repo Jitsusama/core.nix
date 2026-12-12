@@ -6,8 +6,9 @@
 //! fence any of its lines says (`returning.rs`). These pin what that
 //! left held by nothing: the cause said first where a node begins
 //! none, the fence of a pair where one line took the other over,
-//! the word as a row writes it, and a row judged again where only
-//! who keeps its session moved.
+//! the word as a row writes it, a row judged again where only who
+//! keeps its session moved, and which of its lines its row is made
+//! of.
 
 use super::begins_again::booted;
 use super::returning::{ended_here, kept_before, kept_ran, row};
@@ -111,8 +112,8 @@ async fn a_row_is_judged_again_where_only_who_keeps_its_session_moved() {
     ended_here(&skiff, "s-twin", "LANE01");
     let says = row(&skiff, "s-twin")["returning"].clone();
     assert_eq!(says["cause"], "kept-twice", "two lines keep it: {says}");
-    // Its row is made of whichever line the folder gave last, so
-    // the other is the one that goes.
+    // Its row is made of one of the two lines, and the other is
+    // the one that goes.
     let other = if says["was"] == "g1" { "g2" } else { "g1" };
     let gone = dir.path().join("comes-back").join(format!("{other}.json"));
     fs::remove_file(gone).expect("the other line is taken away");
@@ -132,4 +133,41 @@ async fn a_row_is_judged_again_where_only_who_keeps_its_session_moved() {
     assert_eq!(told["why"], says["why"], "its why as it was: {told}");
     assert_eq!(told["begins"], "node", "its node begins it now: {told}");
     assert_eq!(told["cause"], Value::Null, "with no cause: {told}");
+}
+
+// The row of a session two lines keep was made of whichever line
+// the folder's listing gave last, so the hold its `was` names
+// turned on the folder and not on the lines. It is made of the
+// line whose hold began last, read as a time and not as a word,
+// and of the one whose id sorts last where both began at once, so
+// it says the same wherever it is read. Each pair lies under the
+// same two names, made in the same order, so a listing that chose
+// between them by name or by age is right for one of a pair at
+// most.
+#[tokio::test]
+async fn the_row_of_a_session_kept_twice_is_made_of_the_line_whose_hold_began_last() {
+    const FIVE: &str = "2026-12-09T05:00:00Z";
+    const HALF_PAST: &str = "2026-12-09T05:00:00.5Z";
+    const SIX: &str = "2026-12-09T06:00:00Z";
+    let pairs = [
+        ((FIVE, SIX), "g2", "an hour later"),
+        ((SIX, FIVE), "g1", "an hour later"),
+        ((FIVE, HALF_PAST), "g2", "half a second later"),
+        ((HALF_PAST, FIVE), "g1", "half a second later"),
+        ((FIVE, FIVE), "g2", "at once, so by its id"),
+    ];
+    for ((first, second), newest, how) in pairs {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        for (id, since) in [("g1", first), ("g2", second)] {
+            kept_before(dir.path(), id, "s-twin");
+            says_too(dir.path(), id, &json!({"since": since}));
+        }
+        let skiff = booted(dir.path());
+        ended_here(&skiff, "s-twin", "LANE01");
+        let says = row(&skiff, "s-twin")["returning"].clone();
+        assert_eq!(
+            says["was"], newest,
+            "its row is made of the line whose hold began {how}: {says}"
+        );
+    }
 }

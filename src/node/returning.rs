@@ -426,12 +426,25 @@ impl<S: Store> Shared<S> {
 
     /// What the lines an earlier boot left say of each session's
     /// return now, and the row each makes, by session: none where
-    /// this boot's id or the lines can't be read.
+    /// this boot's id or the lines can't be read. Of a session more
+    /// than one keep, both are the line's whose hold began last,
+    /// read as a time, and the later id's where they began at
+    /// once; one whose time doesn't read counts as begun first.
+    ///
+    /// What it gives: the hold a row says its session `was` in is
+    /// the same wherever the same lines are read, whatever order
+    /// their folder lists them in.
     fn returns_kept(&self) -> Option<Lines> {
         let boot = crate::store::folders::boot_id()?;
         let kept = self.kept_holds();
         let mut left = kept.lines().ok()?;
         left.retain(|line| line.boot != boot);
+        // The last of a session's lines makes its row, so the one
+        // whose hold began last is read last.
+        left.sort_by_cached_key(|line| {
+            let began = line.since.parse::<jiff::Timestamp>().ok();
+            (began, line.id.clone())
+        });
         let twice = kept_twice(&kept, &left);
         let left = || left.iter();
         let of = |line: &Line| self.returns_of(line, &boot, twice.contains(&line.session));

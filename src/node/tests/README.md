@@ -1174,8 +1174,9 @@ areas sharing one would hide one from a reader:
   begin none that cause is said first; a pair where one line took
   the other over says the stricter fence of the two, though its
   node begins it by the newer line's own; the cause is written as
-  the word a reader is told; and a row is judged again where only
-  who keeps its session moved.
+  the word a reader is told; a row is judged again where only who
+  keeps its session moved; and its row is made of the line whose
+  hold began last, by its id where both began at once.
 - `held_before.rs`: the holds a session stood in before, said on its
   row once it is back. What an old hold held is kept before its line
   is taken away, where the node began the session and where a hand
