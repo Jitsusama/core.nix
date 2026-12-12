@@ -28185,6 +28185,8 @@ mod tests {
     mod built;
     // Kept apart for the same reason: a node given a cordon file.
     mod cordoned;
+    // And what a machine's name may be.
+    mod machine_named;
     // And a desk fed what no cell here claims.
     mod desked;
     // And a start another machine's node answered as started.

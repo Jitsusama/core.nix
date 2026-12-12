@@ -54,6 +54,9 @@ areas sharing one would hide one from a reader:
   machine it names only where no other heard with room fits, work
   only that machine fits is placed there with none made, and the
   node's own machine is never cordoned by it.
+- `machine_named.rs`: what a machine's name may be. Letters, digits,
+  dashes, dots and underscores up to its most bytes are taken, and
+  an empty name, one past the most, and any other byte are not.
 - `desked.rs`: a desk fed what is asked of the person and no cell here
   claims. Only the sealed table names one, by the change's author and
   repository, the author a login where GitHub's receptor said it and
