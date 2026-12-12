@@ -727,6 +727,9 @@ Programs run beside the repository rather than built into the command:
 - `merge-train-address-test.sh`: the train's cases of the address a
   merge bears, its head's own commits' or none, in a repository and
   with a stand-in cargo of their own, run beside them
+- `merge-train-held.md`: what a landing's push is held to, and how the
+  main a tip was made on is read from the tip, as the train's opening
+  comment told it until 12 December 2026
 - `merge-gate-rise-test.sh`: the gate's cases for a rise in what waits,
   with a dull stand-in for main's reader and for nix, run beside them
 - `merge-gate-ends-test.sh`: the gate's cases for how it ends, since
