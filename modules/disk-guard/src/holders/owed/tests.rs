@@ -1,6 +1,6 @@
 //! The cases of what a guard owes of a measure (`src/holders/owed.rs`).
 
-use super::{AGED, AsRead, CLEARED, Cleared, Owed, WAITED};
+use super::{AsRead, CLEARED, Cleared, Owed, WAITED, WEEK};
 use crate::holders::Holder;
 use crate::hours::Hours;
 use std::collections::BTreeMap;
@@ -211,7 +211,7 @@ fn a_measure_owed_since_before_the_last_whole_one_began_is_let_go_at_a_guards_fi
         began: Some(260.0),
         failed: Some(270.0),
         cleared: vec![cleared("/a", 200.0)],
-        aged: true,
+        week_said: true,
     };
     let mut owed = stale.clone();
     assert!(
@@ -418,8 +418,9 @@ fn a_measure_owed_from_ahead_of_now_is_owed_from_now() {
 }
 
 // What a clear by day changed is read by night, so until then the
-// folder is kept as sized before it: the last clear of each, the
-// newest few, until a measure begun after its clear ends whole.
+// folder is kept as sized before it: the last clear of each, in
+// the place of its first, the newest few, until a measure begun
+// after its clear ends whole.
 #[test]
 fn a_folder_cleared_is_kept_until_a_measure_begun_after_ends_whole() {
     let mut owed = Owed::default();
@@ -428,8 +429,8 @@ fn a_folder_cleared_is_kept_until_a_measure_begun_after_ends_whole() {
     owed.clears(Path::new("/a"), 220.0);
     assert_eq!(
         owed.cleared,
-        [cleared("/b", 200.0), cleared("/a", 220.0)],
-        "a folder cleared twice is kept twice, or by its first clear"
+        [cleared("/a", 220.0), cleared("/b", 200.0)],
+        "a folder cleared twice is kept twice, by its first clear, or out of its place"
     );
     // One cleared in the step a measure begins is cleared after
     // it began, and may have been sized before its clear.
@@ -451,6 +452,23 @@ fn a_folder_cleared_is_kept_until_a_measure_begun_after_ends_whole() {
         (owed.cleared.len(), owed.cleared.first()),
         (CLEARED, Some(&cleared("/many/1", 501.0))),
         "more are kept than the most, or the newest were let go"
+    );
+    // One cleared again keeps its place and is dated anew, so the
+    // next past the most lets go of the one cleared longest ago.
+    owed.clears(Path::new("/many/1"), 600.0);
+    owed.clears(Path::new("/many/new"), 601.0);
+    assert_eq!(
+        (
+            owed.cleared.len(),
+            owed.cleared.first(),
+            owed.cleared.get(1)
+        ),
+        (
+            CLEARED,
+            Some(&cleared("/many/1", 600.0)),
+            Some(&cleared("/many/3", 503.0))
+        ),
+        "a folder cleared again lost its place, or was let go as the one cleared longest ago"
     );
 }
 
@@ -585,7 +603,11 @@ fn a_holder_cleared_says_what_its_measure_waits_for_once_owed_two_days_for_the_c
     let [late, beside] = said(&owed, 100.0 + WAITED, Some(hours));
     assert!(
         late.contains("A clear was asked of it on 1970-01-01 at 00:01 UTC, and it isn't sized")
-            && late.ends_with("for a clear alone it waits for the measure's hours, 01:30-07:00.")
+            && late.ends_with(
+                "for a clear alone it waits for the measure's hours, 01:30-07:00, and none \
+                 began in them, the guard not up in them or a writers' hold lasting through \
+                 them."
+            )
             && !late.contains("next measure"),
         "a holder whose clear is owed its measure two days doesn't say what that waits \
          for, with the day and the hours: {late}"
@@ -596,9 +618,12 @@ fn a_holder_cleared_says_what_its_measure_waits_for_once_owed_two_days_for_the_c
     );
     let [unkept, _] = said(&owed, 100.0 + WAITED, None);
     assert!(
-        unkept.contains("isn't sized since: its measure keeps to no hours")
-            && !unkept.contains("waits for the measure's hours"),
-        "a guard with no hours says hours keep its clear waiting: {unkept}"
+        unkept.ends_with(
+            "isn't sized since: its measure keeps to no hours and none began, kept by a \
+             writers' hold or by the least spacing between measures."
+        ) && !unkept.contains("waits for the measure's hours"),
+        "a guard with no hours says hours keep its clear waiting, or nothing of a hold: \
+         {unkept}"
     );
     // One tried since, reading yet, cut short or failed, waits for
     // no hours: a machine awake in them was told it never was.
@@ -636,27 +661,27 @@ fn that_a_clear_alone_waited_a_week_is_kept_as_said_until_what_it_is_owed_change
         owed
     };
     let mut owed = alone();
-    owed.waits_said(100.0 + AGED - 1.0);
+    owed.waits_said(100.0 + WEEK - 1.0);
     assert_eq!(
-        (owed.waited, owed.aged),
-        (Some(100.0 + AGED - 1.0), false),
+        (owed.waited, owed.week_said),
+        (Some(100.0 + WEEK - 1.0), false),
         "a wait said short of a week is kept as the week's line said"
     );
-    owed.waits_said(100.0 + AGED);
-    assert!(owed.aged, "the week's line said isn't kept as said");
+    owed.waits_said(100.0 + WEEK);
+    assert!(owed.week_said, "the week's line said isn't kept as said");
     let said = owed.clone();
-    owed.notes(true, 200.0 + AGED);
+    owed.notes(true, 200.0 + WEEK);
     assert!(
-        !owed.aged,
+        !owed.week_said,
         "a disk pressed since, the week's line stays said"
     );
     let mut ended = said.clone();
-    ended.begins(300.0 + AGED);
+    ended.begins(300.0 + WEEK);
     assert!(
-        ended.aged,
+        ended.week_said,
         "a measure begun, which may be cut short, forgets the week's line"
     );
-    ended.ends(400.0 + AGED, AsRead::default());
+    ended.ends(400.0 + WEEK, AsRead::default());
     assert!(
         ended.is_nothing(),
         "a measure ended whole leaves a word of the week's line: {ended:?}"
@@ -667,34 +692,34 @@ fn that_a_clear_alone_waited_a_week_is_kept_as_said_until_what_it_is_owed_change
     // up. One more clear changes nothing owed, and its holder says it.
     let mut set_back = said.clone();
     assert!(
-        set_back.notes(false, 50.0) && !set_back.aged && set_back.since == Some(50.0),
+        set_back.notes(false, 50.0) && !set_back.week_said && set_back.since == Some(50.0),
         "a measure owed anew, the clock set back, keeps the week's line as said"
     );
     let mut ran_ahead = said.clone();
     assert!(
-        ran_ahead.notes(false, 100.0 + AGED - 1.0) && !ran_ahead.aged,
+        ran_ahead.notes(false, 100.0 + WEEK - 1.0) && !ran_ahead.week_said,
         "the week's line said on a clock that ran ahead stays said, or isn't saved"
     );
     let mut more = said.clone();
     assert!(
-        !more.notes(false, 100.0 + AGED + 5.0) && more.aged,
+        !more.notes(false, 100.0 + WEEK + 5.0) && more.week_said,
         "a step past the week lets go of the week's line"
     );
-    more.clears(Path::new("/b"), 100.0 + AGED + 6.0);
+    more.clears(Path::new("/b"), 100.0 + WEEK + 6.0);
     assert!(
-        more.notes(false, 100.0 + AGED + 7.0) && more.aged && more.for_clear,
+        more.notes(false, 100.0 + WEEK + 7.0) && more.week_said && more.for_clear,
         "one more clear owed the same measure has the week's line said again"
     );
     let mut settled = said;
     assert!(
-        settled.settles(500.0) && !settled.aged,
+        settled.settles(500.0) && !settled.week_said,
         "a measure owed since before the last whole one is let go, the week's line kept"
     );
     let mut pressed = Owed::default();
     pressed.notes(true, 100.0);
-    pressed.waits_said(100.0 + AGED);
+    pressed.waits_said(100.0 + WEEK);
     assert!(
-        !pressed.aged,
+        !pressed.week_said,
         "a measure owed for a disk, said to wait, is kept as a clear's week said"
     );
 }

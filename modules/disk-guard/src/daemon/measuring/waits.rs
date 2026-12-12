@@ -4,7 +4,7 @@
 
 use crate::clock::stamp;
 use crate::holders::RESTS;
-use crate::holders::owed::{AGED, Owed, WAITED};
+use crate::holders::owed::{Owed, WAITED, WEEK};
 use crate::hours::Hours;
 
 /// What keeps a measure waiting outside its hours: what the guard
@@ -70,13 +70,14 @@ impl Waiting<'_> {
         // Each is said as it comes due, whatever was said within the
         // day: the warning where a disk is owed the measure, and the
         // week's line where a clear alone is.
-        let aged = for_clear && owed_for >= AGED && !self.owed.aged;
+        let week_due = for_clear && owed_for >= WEEK && !self.owed.week_said;
         let came_due = !for_clear && said.is_some_and(|said| said < warns) && warns <= now;
-        if said.is_some_and(|said| (0.0..RESTS).contains(&(now - said))) && !came_due && !aged {
+        let said_today = said.is_some_and(|said| (0.0..RESTS).contains(&(now - said)));
+        if said_today && !came_due && !week_due {
             return None;
         }
-        if aged {
-            return Some(("", self.aged(now)));
+        if week_due {
+            return Some(("", self.week_line(now)));
         }
         let hours = self.hours;
         if owed_for < WAITED || for_clear {
@@ -143,14 +144,18 @@ impl Waiting<'_> {
     }
 
     /// What the log says, the once, of a measure owed for a clear
-    /// alone a week or more: the oldest folder kept as cleared, how
-    /// many more, and how the tries since went. It names the oldest,
-    /// the week being counted from the first clear: the newest may be
-    /// minutes old. Quoted, since any process of the account may name
-    /// the folder of a clear. Said to wait for hours in which none
-    /// began whatever was tried, a measure cut short each night, or a
-    /// thread that failed, was told to mend hours it was awake in.
-    fn aged(&self, now: f64) -> String {
+    /// alone a week or more: the first folder kept as cleared, how
+    /// many more, and how the tries since went. It names the first,
+    /// which is the one first cleared of those kept, whenever it was
+    /// cleared again (`Owed::clears`), the week being counted from
+    /// the first clear: the last cleared may be minutes old. Quoted,
+    /// since any process of the account may name the folder of a
+    /// clear. Said to wait for hours in which none began whatever
+    /// was tried, a measure cut short each night, or a thread that
+    /// failed, was told to mend hours it was awake in. One cut short
+    /// in its hours is offered other hours, and not ones the machine
+    /// is awake in, which it was.
+    fn week_line(&self, now: f64) -> String {
         let cleared = &self.owed.cleared;
         let folder = cleared
             .first()
@@ -160,10 +165,13 @@ impl Waiting<'_> {
             more => format!(" and {more} more"),
         };
         let (why, mended) = self.tried(now);
-        let mends = if mended {
-            "; hours the machine is awake in, or null for any hour, have it measured"
-        } else {
-            ""
+        let cut_short = matches!(self.owed.tried(), (None, Some(_)));
+        let mends = match (mended, cut_short) {
+            (false, _) => "",
+            (true, true) => "; other hours, or null for any hour, have it measured",
+            (true, false) => {
+                "; hours the machine is awake in, or null for any hour, have it measured"
+            }
         };
         format!(
             "what a clear asked for changed in {folder}{more} hasn't been measured in the \
@@ -223,14 +231,13 @@ mod tests {
             for_clear: true,
             ..pressed.clone()
         };
+        let warned = waits(&pressed, week).unwrap_or_default();
         assert_eq!(
-            (
-                waits(&cleared, week),
-                waits(&pressed, week).map(|(level, _)| level)
-            ),
-            (None, Some(crate::WARNING_LEVEL)),
+            (waits(&cleared, week), warned.0),
+            (None, crate::WARNING_LEVEL),
             "a measure owed three days for a clear alone warns, or one a disk is owed doesn't"
         );
+        assert!(warned.1.contains("has been owed 3 days"), "{}", warned.1);
         // Whatever became of the tries: one begun each night and cut
         // short, or one whose thread failed, is the disks' to warn
         // of, and a clear alone has its folder's mark.
@@ -246,10 +253,12 @@ mod tests {
         );
         // Past two days with no whole measure there is no holder to
         // mark, so the plain line goes on, once a day and no warning.
-        assert_eq!(
-            waits(&cleared, None).map(|(level, line)| (level, line.contains("no holder is sized"))),
-            Some(("", true)),
-            "a measure owed three days for a clear alone, none ever whole, is unsaid or warned of"
+        let plain = waits(&cleared, None).unwrap_or_default();
+        assert!(
+            plain.0.is_empty() && plain.1.contains("hasn't been measured whole yet"),
+            "a measure owed three days for a clear alone, none ever whole, is unsaid or \
+             warned of: {}",
+            plain.1
         );
         let said = Owed {
             waited: Some(NOW - RESTS + 60.0),
@@ -292,7 +301,7 @@ mod tests {
             "the week's line waits out the day the plain line was said in"
         );
         let told = Owed {
-            aged: true,
+            week_said: true,
             ..week.clone()
         };
         assert_eq!(
@@ -306,7 +315,7 @@ mod tests {
         };
         assert!(
             waits(&later, None).is_some_and(|(level, line)| {
-                level.is_empty() && line.contains("no holder is sized")
+                level.is_empty() && line.contains("hasn't been measured whole yet")
             }),
             "the week's line said, a guard with no holder sized says nothing a day on"
         );
@@ -331,10 +340,12 @@ mod tests {
             waited: None,
             ..week
         };
-        assert_eq!(
-            waits(&pressed, None).map(|(level, _)| level),
-            Some(crate::WARNING_LEVEL),
-            "a measure a disk is owed a week has the week's line of a clear, and no warning"
+        let warned = waits(&pressed, None).unwrap_or_default();
+        assert!(
+            warned.0 == crate::WARNING_LEVEL && warned.1.contains("has been owed 7 days"),
+            "a measure a disk is owed a week has the week's line of a clear, and no \
+             warning: {}",
+            warned.1
         );
     }
 
@@ -558,10 +569,27 @@ mod tests {
         assert!(
             cut.contains("and each begun in its hours, 01:30-07:00, was cut short")
                 && !cut.contains("none began")
+                && cut.ends_with(
+                    "Said this once; other hours, or null for any hour, have it measured"
+                )
                 && failed.contains("and the last tried failed on")
                 && failed.ends_with("Said this once"),
-            "the week's line says none began where one did: {cut}, or offers a thread \
-             that failed other hours: {failed}"
+            "the week's line says none began where one did, or offers hours the machine \
+             is awake in where it was: {cut}, or offers a thread that failed other \
+             hours: {failed}"
+        );
+        // Cleared again as the week ends, the folder that waited it
+        // out is still the one named, and not one cleared a day ago.
+        let mut again = Owed::default();
+        again.clears(std::path::Path::new("/x/first"), NOW - 8.0 * RESTS);
+        again.notes(false, NOW - 7.0 * RESTS);
+        again.clears(std::path::Path::new("/x/later"), NOW - RESTS);
+        again.clears(std::path::Path::new("/x/first"), NOW - 3600.0);
+        again.notes(false, NOW - 1800.0);
+        let named = told(again);
+        assert!(
+            named.contains(r#"changed in "/x/first" and 1 more hasn't been measured"#),
+            "the week's line names a folder other than the first cleared: {named}"
         );
         let short = Owed {
             since: Some(NOW - 7.0 * RESTS + 1.0),

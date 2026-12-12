@@ -14,6 +14,7 @@ use disk_guard::cli::{Env, owed_at_a_glance};
 use disk_guard::clock::stamp;
 use disk_guard::daemon::Guard;
 use disk_guard::hours::Hours;
+use std::fs;
 
 /// Steps `guard` in its hours, half a day past `NIGHT`, until a
 /// measure is journalled, and gives when the one kept began, how
@@ -539,7 +540,10 @@ fn a_clear_alone_never_read_in_its_hours_says_so_on_its_holder_and_once_in_the_l
         "a clear owed its hours under two days doesn't say its measure comes: {soon}"
     );
     let late = says(&guard, day + 2.0 * DAY + 5.0);
-    let waits = format!("for a clear alone it waits for the measure's hours, {night}.");
+    let waits = format!(
+        "for a clear alone it waits for the measure's hours, {night}, and none began in \
+         them, the guard not up in them or a writers' hold lasting through them."
+    );
     assert!(
         late.contains("and it isn't sized since") && late.ends_with(&waits),
         "a clear owed its hours two days says its measure comes still: {late}"
@@ -553,6 +557,24 @@ fn a_clear_alone_never_read_in_its_hours_says_so_on_its_holder_and_once_in_the_l
         beaten.ends_with(&waits),
         "a heartbeat says the measure of a clear owed its hours two days comes: {beaten}"
     );
+    // The command line marks the file anew as well, each holder read
+    // back from it: a wait the file doesn't carry both ways is said
+    // over as a measure that comes.
+    let mut machine = Machine::new();
+    machine.env.state = home.root.join("state");
+    machine.env.status = home.root.join("status.json");
+    let apart = home.root.join("scratch/kept-apart");
+    fs::create_dir_all(&apart).unwrap();
+    for act in ["add the only", "remove"] {
+        let (code, _, err) = machine.run(&format!("keeps {} {act}", apart.display()));
+        assert_eq!(code, 0, "keeps {act}: {err}");
+        let marked = beaten_says(&home, Box::new(|| ()), path);
+        assert!(
+            marked.ends_with(&waits),
+            "after `keeps {act}` the status says the measure of a clear owed its hours \
+             two days comes: {marked}"
+        );
+    }
     // Awake by day alone, a week on, and started again the day after.
     let heard = hearing(&mut guard);
     let week = day + 7.0 * DAY + 5.0;
