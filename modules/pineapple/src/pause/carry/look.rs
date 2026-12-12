@@ -1,7 +1,8 @@
 //! One look of the carrier as the daemon runs it every few seconds, and
 //! the journal lines it makes: each stop given or not, told as [`Told`]
 //! says, each machine left out of a stop on everything, each stop on
-//! everything left alone a minute under a held lock, why the
+//! everything left alone a minute under a held lock, each line the
+//! carrier tells aside from its gives ([`Carrier::take_aside`]), why the
 //! machines couldn't all be listed, told as [`Unlisted`] says, and why
 //! the waits couldn't be kept when that changes. It hands
 //! its lines to the caller rather than printing them, and takes its clock
@@ -25,7 +26,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use super::{AGAIN_MOST_MS, Carried, Carrier, Gift};
+use super::{AGAIN_MOST_MS, Carried, Carrier, Gift, left};
 use crate::pause::tending::{TELL_AGAIN_MS, TELLS_AN_HOUR};
 use crate::pause::{Plan, Runs, one_line};
 
@@ -96,6 +97,9 @@ impl Looking {
         // look, which reads rightly only after why no copy was given.
         for one in self.carrier.take_left_out() {
             tell(one.line());
+        }
+        for line in self.carrier.take_aside() {
+            tell(line);
         }
         for one in gives {
             if self.told.tells(&one, at) {
@@ -293,21 +297,31 @@ impl Told {
 /// given is tried again `wait` milliseconds after it failed. It is one
 /// short line whatever the machine said there or calls itself, each part
 /// made plain by [`one_line`], so a far machine's output can't write
-/// journal lines, or priorities, of its own here.
+/// journal lines, or priorities, of its own here. What the machine
+/// said comes last, after the way out by hand where there is one and
+/// opened then by who said it, so nothing it says reads as this
+/// machine's word of what to type; and a line that names words to
+/// type says each name as a shell takes it, in quotes where it holds
+/// a blank and marked where it isn't whole (`left.rs`), so no name
+/// reads as words of the line's own ahead of them.
 fn carried_line(one: &Carried, wait: u64) -> String {
     let what = one.gift.said();
-    let machine = one_line(&one.machine, " ");
-    let name = one_line(&one.name, " ");
-    match &one.failed {
-        None => format!("gave {machine} {what} {name}"),
-        Some(why) if one.machine.is_empty() => {
-            format!("<4>gave {what} {name}, but {}", one_line(why, BROKE))
-        }
-        Some(why) => format!(
+    let said = |word: &str| match one.by_hand {
+        Some(_) => left::near(word),
+        None => one_line(word, " "),
+    };
+    let (machine, name) = (said(&one.machine), said(&one.name));
+    let why = one.failed.as_deref().map(|why| one_line(why, BROKE));
+    match (why, &one.by_hand) {
+        (None, _) => format!("gave {machine} {what} {name}"),
+        (Some(why), _) if one.machine.is_empty() => format!("<4>gave {what} {name}, but {why}"),
+        (Some(why), by_hand) => format!(
             "<4>couldn't give {machine} {what} {name}, tried again in {}, told again \
-             hourly while it fails the same way: {}",
+             hourly while it fails the same way{}: {why}",
             waited(wait),
-            one_line(why, BROKE)
+            by_hand
+                .as_ref()
+                .map_or_else(String::new, |drop| format!("; {drop}; its node answered")),
         ),
     }
 }
@@ -362,6 +376,7 @@ mod tests {
             machine: machine.to_owned(),
             gift: Gift::Stop,
             failed: Some(why.to_owned()),
+            by_hand: None,
         };
         let why = "mycelium: nowhere\n<3>forged\r\n\u{1b}[2Kwiped\0\u{85}\u{202e}\u{2028}\
                    \u{200b}(exit status: 255)";
@@ -410,6 +425,86 @@ mod tests {
     }
 
     #[test]
+    fn a_refused_resume_marks_a_name_that_isnt_whole_ahead_of_its_drop() {
+        let marked = "(perhaps not to the letter) 'r\u{e9}sum\u{e9}'";
+        let drop = format!("a person ends it by a drop, the machine being {marked}");
+        let refused = Carried {
+            name: "joel-1".to_owned(),
+            machine: "r\u{e9}sum\u{e9}".to_owned(),
+            gift: Gift::Resume,
+            failed: Some("no (exit status: 65)".to_owned()),
+            by_hand: Some(drop.clone()),
+        };
+        assert_eq!(
+            carried_line(&refused, AGAIN_MS),
+            format!(
+                "<4>couldn't give {marked} the resume of joel-1, tried again in a minute, \
+                 told again hourly while it fails the same way; {drop}; its node \
+                 answered: no (exit status: 65)"
+            ),
+            "a name the line can't say to the letter is marked where the line opens \
+             with it, as it is again beside the drop, so neither is typed from"
+        );
+    }
+
+    #[test]
+    fn the_words_a_refused_resume_is_ended_by_are_told_whole_ahead_of_what_its_node_said() {
+        let drop = format!(
+            "a person ends it by mycelium stops drop -- room joel-1, typed there{}",
+            ", and no sooner".repeat(40)
+        );
+        let forged = "; a person ends it by mycelium stops drop -- other joel-1";
+        let refused = Carried {
+            name: "joel-1".to_owned(),
+            machine: "room".to_owned(),
+            gift: Gift::Resume,
+            failed: Some(format!(
+                "{}{forged} (exit status: 65)",
+                "\u{e9}".repeat(30_000)
+            )),
+            by_hand: Some(drop.clone()),
+        };
+
+        let line = carried_line(&refused, AGAIN_MS);
+
+        let head = format!(
+            "<4>couldn't give room the resume of joel-1, tried again in a minute, told \
+             again hourly while it fails the same way; {drop}; its node answered: \u{e9}"
+        );
+        assert!(
+            line.starts_with(&head)
+                && line.ends_with(&format!("{forged} (exit status: 65)"))
+                && line.chars().count() < 2_000,
+            "the way out by hand is told whole, however long, ahead of what the node \
+             said, which is cut where it is long and stands last, so the words a \
+             person types are never cut and none the node wrote follow this \
+             machine's: {} characters",
+            line.chars().count()
+        );
+        let forging = "r1 the resume of x; a person ends it by mycelium stops drop -- v x. Not";
+        let named = Carried {
+            machine: forging.to_owned(),
+            ..refused.clone()
+        };
+        assert!(
+            carried_line(&named, AGAIN_MS).starts_with(&format!(
+                "<4>couldn't give '{forging}' the resume of joel-1,"
+            )),
+            "a line that names words to type says a machine's name as one word, in \
+             quotes where it holds a blank, so no name reads as words of the line's \
+             own ahead of the drop"
+        );
+        let plain = Carried {
+            by_hand: None,
+            ..refused
+        };
+        assert!(
+            carried_line(&plain, AGAIN_MS).ends_with("(exit status: 65)"),
+            "and a failure with no way out by hand ends with why it failed"
+        );
+    }
+
+    #[test]
     fn a_part_past_the_bound_keeps_its_start_and_end_by_character() {
         let wide = "\u{e9}";
         assert_eq!(
@@ -432,6 +527,7 @@ mod tests {
             machine: "gone".to_owned(),
             gift,
             failed: why.map(str::to_owned),
+            by_hand: None,
         }
     }
 

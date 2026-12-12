@@ -12658,6 +12658,14 @@ Scope {
     // a frame showing only the last: 43 of a 108 ms opening went on the
     // place alone (2026-11-25, 23:04).
     function into(name, way) {
+        // Gone into while the launcher is a viewer's, as by a chord pressed
+        // over what its command line said, it shuts first, as :help on the
+        // line does, so the place opens as it does from closed. What makes
+        // it a viewer's goes only as it shuts, so the place stood under it:
+        // its rows hidden, only its own source woken, and its first key
+        // shutting the launcher (a council, 2026-12-12).
+        if (open && over !== null)
+            open = false;
         // Put in a place from outside, as a chord does while the launcher
         // is open, it's no landing a leave guessed (walkTo).
         guessed = Held.unguessed();
@@ -13425,6 +13433,12 @@ Scope {
             // is coming.
             afterFramesDue();
             over = null;
+            // What a command said goes with the launcher, as the line does.
+            // It stood until a key was counted, and the key that lets a
+            // viewer's launcher go is counted as none, so the next opening
+            // and the viewer's next line said it again (a council,
+            // 2026-12-12).
+            commandSaid = "";
             lastVisual = null;
             rowChanges = Changes.changes();
             lastChange = null;

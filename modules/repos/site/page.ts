@@ -1,12 +1,11 @@
 // The page's own parts, acted on with only what each is given: finding an
 // element the markup holds, writing into one, marking where the cursor is,
-// and copying a folder. What the cursor is, and where, stays with site.ts.
+// letting what opens arrive, and copying a folder. What the cursor is, and
+// what is open, stays with site.ts.
 
 import { closing, pressable } from "../../local-sites/kit/steps.ts";
-import { outward } from "./address.ts";
-import { ago } from "./draw.ts";
-import type { Repository } from "./model.ts";
 import { UNDRAWN, waitBeforeDrawing } from "./pace.ts";
+import { ago } from "./words.ts";
 
 /** The element `selector` finds, which the page's markup always holds. */
 function element<T extends Element>(selector: string, kind: new () => T): T {
@@ -20,7 +19,7 @@ function element<T extends Element>(selector: string, kind: new () => T): T {
 const written = new WeakMap<Element, string>();
 
 // What names a thing the page draws again, in the order that names it most surely.
-const NAMING = ["data-path", "data-key", "data-place", "href", "id"] as const;
+const NAMING = ["data-way", "data-path", "data-key", "href", "id"] as const;
 
 /** The attribute naming `thing` and its value, by which it's found once drawn again. */
 function namingOf(thing: Element): [string, string] | undefined {
@@ -109,63 +108,169 @@ function roving(keys: readonly HTMLElement[]): void {
 
 /**
  * Makes the keys `help`, the list of keys, names press as `taps` name them, the list closing
- * first, with one stop for Tab among them. The map's own keys, listed last, act only while the
- * keys rest on the map, where a tap in the list can't leave them, so they stay words.
+ * first, with one stop for Tab among them.
  */
 function pressListed(
   help: HTMLDialogElement,
   taps: Readonly<Record<string, () => void>>,
   afterwards: () => void,
 ): void {
-  pressable("#keys dl:not(.on-map) dt kbd", closing(help, taps), afterwards);
+  pressable("#keys dt kbd", closing(help, taps), afterwards);
   roving([...help.querySelectorAll<HTMLElement>("dt [role=button]")]);
 }
 
-/** Marks the repository keyed `cursor` in the grove and the list, and brings it into view. */
-function markRows(cursor: string | null, scroll: boolean): void {
-  for (const each of document.querySelectorAll<HTMLElement>(
-    "#grove [role=option], #list [role=option]",
-  )) {
-    const on = each.dataset["key"] === cursor;
+/** Every row the outline draws, in the order the keys step through them. */
+function rowsOf(outline: HTMLElement): HTMLElement[] {
+  return [...outline.querySelectorAll<HTMLElement>("[role=treeitem]")];
+}
+
+/** The row named `id` in `outline`, when it's drawn. */
+function rowOf(outline: HTMLElement, id: string | null): HTMLElement | undefined {
+  return id === null ? undefined : rowsOf(outline).find((each) => each.dataset["id"] === id);
+}
+
+/** The rows holding `row`, the outermost first, by the ids they're named by. */
+function holdersOf(row: HTMLElement): string[] {
+  const held: string[] = [];
+  for (
+    let at = row.parentElement?.closest<HTMLElement>("[role=treeitem]");
+    at !== null && at !== undefined;
+    at = at.parentElement?.closest<HTMLElement>("[role=treeitem]")
+  ) {
+    held.unshift(at.dataset["id"] ?? "");
+  }
+  return held;
+}
+
+/**
+ * Marks the row named `cursor` in `outline` as the one the reader is on, its name in the
+ * page's colour and the sprig in its margin, and tells a screen reader so; `arriving` lets the
+ * sprig come in, as it does when a key or the pointer moved it, and `scroll` brings the row
+ * into the window, only as far as it must. The cursor is never in the markup the outline is
+ * written from, so moving it draws nothing.
+ */
+function markRows(
+  outline: HTMLElement,
+  cursor: string | null,
+  { arriving, scroll }: { readonly arriving: boolean; readonly scroll: boolean },
+): void {
+  rowsOf(outline).forEach((each, at) => {
+    const on = each.dataset["id"] === cursor;
+    const was = each.classList.contains("here");
+    each.id = `row-${at}`;
     each.setAttribute("aria-selected", String(on));
+    each.classList.toggle("here", on);
+    // A row already under the cursor keeps its sprig still, however it came.
+    each.classList.toggle("still", on && (was ? each.classList.contains("still") : !arriving));
     if (on) {
-      each.parentElement?.setAttribute("aria-activedescendant", each.id);
+      outline.setAttribute("aria-activedescendant", each.id);
       if (scroll) {
-        each.scrollIntoView({ block: "nearest", inline: "nearest" });
+        each.firstElementChild?.scrollIntoView({ block: "nearest", inline: "nearest" });
       }
     }
+  });
+  if (rowOf(outline, cursor) === undefined) {
+    outline.removeAttribute("aria-activedescendant");
   }
 }
 
-/**
- * Keeps focus in the drawer after a redraw: where write left it, else on the cursor's tree, else
- * on the drawer itself, since what held it may be gone.
- */
-function keepIn(opened: HTMLElement, inner: string | null): void {
-  if (!opened.contains(document.activeElement)) {
-    markTree(opened, inner, true);
-  }
-  if (!opened.contains(document.activeElement)) {
-    // The drawer around the body is what takes focus, as the body itself can't.
-    (opened.closest<HTMLElement>(".drawer") ?? opened).focus({ preventScroll: true });
-  }
+/** Whether the reader asks for less motion, so nothing travels or fades. */
+function still(): boolean {
+  return globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-/**
- * Marks the tree at `inner` inside `opened`, focusing it when asked, and says if it's drawn, so
- * a tree gone or folded away as its season turned is let go, and the address with it.
- */
-function markTree(opened: HTMLElement, inner: string | null, focus: boolean): boolean {
-  let drawn = false;
-  for (const each of opened.querySelectorAll<HTMLElement>(".tree")) {
-    const on = each.dataset["path"] === inner;
-    each.setAttribute("aria-current", String(on));
-    drawn ||= on;
-    if (on && focus) {
-      each.focus();
+/** How long a thing takes to arrive and on what curve, as the kit's theme says. */
+function arrival(): KeyframeAnimationOptions {
+  const theme = getComputedStyle(document.documentElement);
+  const duration = Number.parseFloat(theme.getPropertyValue("--arrive"));
+  const easing = theme.getPropertyValue("--ease").trim();
+  return { duration: Number.isFinite(duration) ? duration : 0, easing: easing || "ease" };
+}
+
+/** How strongly each row of `outline` is drawn, by the id it's named by. */
+function strengths(outline: HTMLElement): Map<string, string> {
+  const drawn = new Map<string, string>();
+  for (const each of rowsOf(outline)) {
+    const line = each.firstElementChild;
+    if (line !== null) {
+      drawn.set(each.dataset["id"] ?? "", getComputedStyle(line).opacity);
     }
   }
   return drawn;
+}
+
+/**
+ * Lets what an opening or a closing changed arrive, once `outline` is drawn again: the block
+ * under the row named `opened` grows from nothing to its own height while its lines come to
+ * full strength, and each row drawn stronger or fainter than `before` says goes there over
+ * the same time. The page scrolls only where the opened row's first line or its ways out
+ * would be outside the window, and only that far. With less motion asked for nothing travels
+ * or fades, and a scroll that is needed jumps.
+ */
+function arrive(outline: HTMLElement, opened: string | null, before: Map<string, string>): void {
+  const quiet = still();
+  const row = rowOf(outline, opened);
+  const block = row?.querySelector<HTMLElement>(":scope > [role=group]") ?? undefined;
+  if (row !== undefined && block !== undefined) {
+    const line = row.firstElementChild?.getBoundingClientRect();
+    const last = (block.querySelector(":scope > .ways") ?? block).getBoundingClientRect();
+    const under = Math.max(0, last.bottom - globalThis.innerHeight);
+    const over = Math.max(0, line?.top ?? 0);
+    if (under > 0) {
+      globalThis.scrollBy({ top: Math.min(under, over), behavior: quiet ? "instant" : "smooth" });
+    }
+  }
+  if (quiet) {
+    return;
+  }
+  const timing = arrival();
+  if (block !== undefined) {
+    const tall = `${block.getBoundingClientRect().height}px`;
+    block.animate(
+      [
+        { blockSize: "0px", opacity: 0, overflow: "clip" },
+        { blockSize: tall, opacity: 1, overflow: "clip" },
+      ],
+      timing,
+    );
+  }
+  for (const each of rowsOf(outline)) {
+    const line = each.firstElementChild;
+    const was = before.get(each.dataset["id"] ?? "");
+    if (line !== null && was !== undefined && was !== getComputedStyle(line).opacity) {
+      line.animate([{ opacity: was }, { opacity: getComputedStyle(line).opacity }], timing);
+    }
+  }
+}
+
+/**
+ * Folds the block under `row` away, from its own height to nothing, then does `then`, which
+ * draws the outline without it; at once where there is no block or less motion is asked for.
+ */
+function leave(row: HTMLElement | undefined, then: () => void): void {
+  const block = row?.querySelector<HTMLElement>(":scope > [role=group]") ?? undefined;
+  if (block === undefined || still()) {
+    then();
+    return;
+  }
+  const tall = `${block.getBoundingClientRect().height}px`;
+  const going = block.animate(
+    [
+      { blockSize: tall, opacity: 1, overflow: "clip" },
+      { blockSize: "0px", opacity: 0, overflow: "clip" },
+    ],
+    { ...arrival(), fill: "forwards" },
+  );
+  // A drawing that comes meanwhile takes the block away, which ends it as well.
+  let ended = false;
+  const end = (): void => {
+    if (!ended) {
+      ended = true;
+      then();
+    }
+  };
+  going.addEventListener("finish", end);
+  going.addEventListener("cancel", end);
 }
 
 /**
@@ -175,7 +280,7 @@ function markTree(opened: HTMLElement, inner: string | null, focus: boolean): bo
  */
 function agesAgain(now: number): void {
   for (const each of document.querySelectorAll<HTMLElement>(".when[data-at]")) {
-    const said = ago(Number(each.dataset["at"]), now);
+    const said = ago(Number(each.dataset["at"]), now, each.dataset["words"] !== undefined);
     if (each.textContent !== said) {
       each.textContent = said;
     }
@@ -250,34 +355,33 @@ function paced(act: () => void, gap: number, pacing: () => boolean): () => void 
   return ask;
 }
 
-// The parts whose height the feeds decide, each held at index.html's --room-<id> until they draw.
-// The standing line is among them, since it sits above the grove and its trouble may wrap.
-const ROOMS = ["lede", "standing", "grove", "list", "open"] as const;
-type Room = (typeof ROOMS)[number];
-// The longest a part's room is held, so a feed that never answers, or a daemon away, leaves the
-// page fitting what it holds, the trouble said where it's seen, rather than the last visit.
+// How long the outline's room is held, so a feed that never answers, or a daemon away, leaves
+// the page fitting what it holds, the trouble said where it's seen, rather than the last visit.
 const ROOM_HELD_MS = 3000;
 // What a draw had heard: every repository's kind, and every feed's too.
 type Heard = { readonly repos: boolean; readonly everyFeed: boolean };
+// Where the outline's room is kept between visits. Under a name of its own since the page
+// became one outline, so a visit kept before then, its heights taken of parts the page no
+// longer draws, is never put back; those are let go.
+const ROOM_KEPT = "code-outline";
+const ROOMS_BEFORE = ["code-rooms", "code-room"];
 
 /**
- * Keeps the room each part the feeds draw took when the page was left, at this width, so the
- * next load holds it from its first paint (index.html puts it back) and nothing shifts as the
- * feeds arrive. A part `forgets` names, drawn from what a reload doesn't bring back (a name
- * found, a season unfolded), keeps no room, kept as null so the next load waits for it, nor
- * does any once the width changes. A visit with any part's room unkept waits unseen
+ * Keeps the room the outline took when the page was left, at this width, so the next load
+ * holds it from its first paint (index.html puts it back) and nothing shifts as the feeds
+ * arrive. It keeps none, kept as null so the next load waits for it, where `forgets` says a
+ * reload won't draw the outline as it stands (a name found, a fold opened that the address
+ * doesn't open again), nor once the width changes. A visit with no room kept waits unseen
  * (index.html) until the repositories draw, or site.css's cap at most.
  * Returns what's told of each draw, which shows the page once the repositories have drawn and
- * lets the room go once every feed has, so the parts fit what they hold again.
+ * lets the room go once every feed has, so the outline fits what it holds again.
  */
-function keepRoom(forgets: () => readonly Room[]): (heard: Heard) => void {
+function keepRoom(outline: HTMLElement, forgets: () => boolean): (heard: Heard) => void {
   const show = (): void => document.documentElement.classList.remove("waits");
   const root = document.documentElement.style;
-  let held = ROOMS.some((id) => root.getPropertyValue(`--room-${id}`) !== "");
+  let held = root.getPropertyValue("--room-outline") !== "";
   const letGo = (): void => {
-    for (const id of ROOMS) {
-      root.removeProperty(`--room-${id}`);
-    }
+    root.removeProperty("--room-outline");
     held = false;
   };
   setTimeout(letGo, ROOM_HELD_MS);
@@ -293,18 +397,12 @@ function keepRoom(forgets: () => readonly Room[]): (heard: Heard) => void {
     if (held) {
       return;
     }
-    const forgotten = forgets();
-    const heights = Object.fromEntries(
-      ROOMS.map((id) => [
-        id,
-        forgotten.includes(id) ? null : (document.getElementById(id)?.offsetHeight ?? 0),
-      ]),
-    );
+    const height = forgets() ? null : outline.offsetHeight;
     try {
-      // Under a name of its own since the kit's head took the lede, so a visit kept before then,
-      // its heights taken of other parts, is never put back; that one is let go.
-      localStorage.setItem("code-rooms", JSON.stringify({ width: innerWidth, heights }));
-      localStorage.removeItem("code-room");
+      localStorage.setItem(ROOM_KEPT, JSON.stringify({ width: innerWidth, height }));
+      for (const before of ROOMS_BEFORE) {
+        localStorage.removeItem(before);
+      }
     } catch {
       // A browser that keeps nothing draws the next load from nothing, shifting as it did.
     }
@@ -331,33 +429,19 @@ function copyFolder(path: string, note: HTMLElement): void {
   );
 }
 
-/** Copies the tree at `inner`'s folder, or `open`'s first checkout's, and says so on `note`. */
-function copyFrom(open: Repository | undefined, inner: string | null, note: HTMLElement): void {
-  const path = inner ?? open?.checkouts[0]?.path;
-  if (path !== undefined) {
-    copyFolder(path, note);
-  }
-}
-
-/** Opens the change of the tree at `inner`, or `open` where its remote keeps it. */
-function openOutward(open: Repository | undefined, inner: string | null): void {
-  const url = open === undefined ? undefined : outward(open, inner);
-  if (url !== undefined) {
-    globalThis.open(url, "_blank", "noopener");
-  }
-}
-
 export {
-  copyFrom,
+  arrive,
+  copyFolder,
   element,
+  holdersOf,
   keepRoom,
   keepTime,
+  leave,
   markRows,
-  keepIn,
-  markTree,
-  openOutward,
   paced,
   pressListed,
-  type Room,
+  rowOf,
+  rowsOf,
+  strengths,
   write,
 };

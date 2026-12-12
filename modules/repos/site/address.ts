@@ -1,30 +1,23 @@
-// Where Code's address points, both ways: what a link or a reload lands on,
-// and what the address says once the cursor moves, so the two always agree.
-// A repository is home at #repo=<owner/name> and a tree at #tree=<its path>,
-// as the sites' homes say; #every and #growing are the list's places. Where
-// another site is home to a thing is homes.ts's.
+// Where Code's address points, both ways: what a link or a reload opens, and
+// what the address says once something is opened or shut, so the two always
+// agree. A repository is home at #repo=<owner/name> and a tree at
+// #tree=<its path>, as the sites' homes say; with nothing open the address is
+// bare, and the page is at rest. Where another site is home to a thing is
+// homes.ts's.
 
-import { listedOf } from "./listed.ts";
-import { type Grove, type Repository, type Season, treeAddress } from "./model.ts";
+import { type Grove, treeAddress } from "./model.ts";
+import { AT_REST, idOf, listedOf, partsOf } from "./outline.ts";
 
-/** The list's places: every repository, or those growing today. */
-type Place = "every" | "growing";
-
-/** Where an address lands: a place, a repository, or a tree inside one. */
+/** Where an address lands: a repository, or a tree inside one. */
 type Landing =
-  | { readonly kind: "place"; readonly place: Place }
   | { readonly kind: "repository"; readonly key: string }
-  | { readonly kind: "tree"; readonly key: string; readonly path: string; readonly season: Season };
+  | { readonly kind: "tree"; readonly key: string; readonly path: string };
 
-const GITHUB_KEY = /^github:(?<place>.+)$/u;
 // Only the first = parts the kind from its value, since a folder may hold one too.
 const SAID = /^#(?<kind>[^=]*)=(?<raw>.*)$/su;
 
 /** Where `hash` lands in `grove`, or nowhere when it names nothing there. */
 function landing(hash: string, grove: Grove): Landing | undefined {
-  if (hash === "#every" || hash === "#growing") {
-    return { kind: "place", place: hash === "#growing" ? "growing" : "every" };
-  }
   const [, kind, raw] = SAID.exec(hash) ?? [];
   const said = decoded(raw);
   if (said === undefined) {
@@ -39,14 +32,8 @@ function landing(hash: string, grove: Grove): Landing | undefined {
   if (kind !== "tree") {
     return undefined;
   }
-  const path = said;
-  for (const repository of grove.repositories) {
-    const tree = repository.trees.find((each) => each.path === path);
-    if (tree !== undefined) {
-      return { kind: "tree", key: repository.key, path, season: tree.season };
-    }
-  }
-  return undefined;
+  const holder = grove.repositories.find((each) => each.trees.some((tree) => tree.path === said));
+  return holder === undefined ? undefined : { kind: "tree", key: holder.key, path: said };
 }
 
 /** `raw` decoded, or nothing for an escape that's broken, which names nowhere. */
@@ -58,57 +45,73 @@ function decoded(raw: string | undefined): string | undefined {
   }
 }
 
-/** The address of the cursor: the tree it's on inside `open`, else `open` itself. */
-function addressed(open: Repository, inner: string | null): string {
-  const tree = inner === null ? undefined : open.trees.find((each) => each.path === inner);
-  return tree === undefined ? open.address : treeAddress(tree.path);
+/** What the outline holds open: the rows opened in place, and the folds opened. */
+interface Opened {
+  /** The rows opened, the outermost first, each holding the next. */
+  readonly path: readonly string[];
+  readonly unfolded: ReadonlySet<string>;
 }
 
-/** Where `o` goes: the tree's change, else the repository where GitHub keeps it. */
-function outward(open: Repository, inner: string | null): string | undefined {
-  const change = open.trees.find((each) => each.path === inner)?.change;
-  const github = GITHUB_KEY.exec(open.key)?.groups?.["place"];
-  return change?.url ?? (github === undefined ? undefined : `https://github.com/${github}`);
-}
+/** Nothing opened: the page at rest. */
+const SHUT: Opened = { path: [], unfolded: new Set() };
 
-/** What the page draws now that a reload's room depends on. */
-interface Drawn {
-  readonly query: string;
-  readonly place: Place;
-  /** The repository open in the drawer. */
-  readonly cursor: string | null;
-  /** Each repository's seasons unfolded, beyond those open from the start. */
-  readonly unfolded: ReadonlyMap<string, ReadonlySet<Season>>;
-  /** The repositories listing every tree, which no address asks for again. */
-  readonly whole: ReadonlySet<string>;
+/**
+ * What landing `at` opens in `grove` at `now`: the repository, and the tree in it when one is
+ * named, with the fold of those at rest opened when the repository is among them, so what the
+ * address names is seen. A tree on the open path is listed whatever its season folds.
+ */
+function opening(at: Landing, grove: Grove, now: number): Opened {
+  const repository = idOf("repository", at.key);
+  const rests = listedOf(grove, now).resting.some((each) => each.key === at.key);
+  return {
+    path: at.kind === "tree" ? [repository, idOf("tree", at.path)] : [repository],
+    unfolded: new Set(rests ? [AT_REST] : []),
+  };
 }
 
 /**
- * The parts a reload at `hash` won't draw as they're drawn now, so they keep no room: the list,
- * when it was narrowed by a name found or by a place the address doesn't name, and the drawer,
- * when it shows a folding season's trees that the address doesn't open again by naming one, or
- * lists every tree of a season it shortens otherwise.
+ * The address of what's open along `path` in `grove`: the innermost tree on it, else the
+ * repository, since those are what an address can name; bare when nothing is open.
  */
-function forgotten(hash: string, grove: Grove | undefined, drawn: Drawn): ("list" | "open")[] {
-  const said = grove === undefined ? undefined : landing(hash, grove);
-  const place = said?.kind === "place" ? said.place : "every";
-  const reopens = said?.kind === "tree" && said.key === drawn.cursor ? said.season : undefined;
-  const list = drawn.query.trim() !== "" || drawn.place !== place;
-  const open = grove?.repositories.find((each) => each.key === drawn.cursor);
-  // Only resting and gone fold, and unfolding one with no trees draws nothing more.
-  const shows = (season: Season): boolean =>
-    (season === "resting" || season === "gone") &&
-    season !== reopens &&
-    open?.trees.some((each) => each.season === season) === true;
-  // Listing every tree draws more only in a season the drawer shortens otherwise.
-  const shortens = (season: Season): boolean => {
-    const trees = open?.trees.filter((each) => each.season === season) ?? [];
-    return listedOf(trees, undefined).length < trees.length;
-  };
-  const seasons = ["today", "week", "resting", "gone"] as const;
-  const whole = drawn.whole.has(drawn.cursor ?? "") && seasons.some(shortens);
-  const drawer = whole || [...(drawn.unfolded.get(drawn.cursor ?? "") ?? [])].some(shows);
-  return [...(list ? (["list"] as const) : []), ...(drawer ? (["open"] as const) : [])];
+function addressed(path: readonly string[], grove: Grove): string {
+  for (const id of path.toReversed()) {
+    const [kind, named] = partsOf(id);
+    if (kind === "tree" && named !== undefined) {
+      return treeAddress(named);
+    }
+    const repository =
+      kind === "repository" ? grove.repositories.find((each) => each.key === named) : undefined;
+    if (repository !== undefined) {
+      return repository.address;
+    }
+  }
+  return "";
 }
 
-export { addressed, type Drawn, forgotten, type Landing, landing, outward, type Place };
+/** What the page draws now that a reload's room depends on. */
+interface Drawn extends Opened {
+  readonly query: string;
+}
+
+/**
+ * Whether a reload at `hash` won't draw the outline as it's drawn now, so it keeps no room: a
+ * name is being found, or what's open isn't just what the address opens again, as a cell
+ * opened inside a tree, a fold opened by hand or a repository opened under an address that
+ * names another.
+ */
+function forgotten(hash: string, grove: Grove | undefined, drawn: Drawn, now: number): boolean {
+  if (drawn.query.trim() !== "") {
+    return true;
+  }
+  const said = grove === undefined ? undefined : landing(hash, grove);
+  const again = said === undefined || grove === undefined ? SHUT : opening(said, grove, now);
+  const samePath =
+    again.path.length === drawn.path.length &&
+    again.path.every((each, at) => each === drawn.path[at]);
+  const sameFolds =
+    again.unfolded.size === drawn.unfolded.size &&
+    [...again.unfolded].every((each) => drawn.unfolded.has(each));
+  return !(samePath && sameFolds);
+}
+
+export { addressed, type Drawn, forgotten, type Landing, landing, type Opened, opening };
