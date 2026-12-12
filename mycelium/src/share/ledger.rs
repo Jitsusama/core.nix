@@ -2040,6 +2040,8 @@ pub fn is_quest(id: &str) -> bool {
 mod tests {
     use super::*;
 
+    pub(super) mod kept_apart;
+
     fn quest(dir: &Path) -> Quest {
         Quest::new(dir.join("record"), dir.join("home"))
     }
