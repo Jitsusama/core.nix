@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import tempfile
 from datetime import timedelta
@@ -233,6 +234,24 @@ def test_real_system_checks_each_module_it_loads(real: QemuMachine) -> None:
     assert loaded, "no module was loaded, so none was checked"
     tainted = int(real.succeed("cat /proc/sys/kernel/tainted"))
     assert not tainted & UNCHECKED_MODULE, f"a module was loaded unchecked: tainted {tainted}"
+
+
+def test_a_packing_night_reads_what_its_device_was_written_from_the_kernel(
+    real: QemuMachine,
+) -> None:
+    """Run the nightly balance as a night that packs, and read the cost it says.
+
+    packed-night.sh runs the unit's own script with a btrfs whose one step writes 128 MiB to
+    the disk. The figure is the kernel's: the device its mount table names for /, an opened
+    volume's, and that device's count of sectors written, in 512 bytes whatever its sectors
+    are. A count read in the volume's own 4096 would say 0.0, and one taken eight times over
+    1.0.
+    """
+    said = real.succeed("packed-night")
+    assert "the night ended 0" in said, said
+    written = re.search(r"the device under / was written (\d+\.\d) GiB during its steps", said)
+    assert written, said
+    assert written.group(1) in {"0.1", "0.2"}, said
 
 
 def test_measured_boot_policy_covers_pcrs_0_4_and_7(real: QemuMachine) -> None:
