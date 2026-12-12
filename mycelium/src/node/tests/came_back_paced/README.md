@@ -2,8 +2,14 @@
 
 The tests of `../came_back_paced.rs` kept apart from it, each a
 module of it: four hold the count on the roads past a session's
-own carry, and one holds what a session's own carry is answered
-before a return is noted.
+own carry, and five hold when a return is noted, and when its note
+is taken back.
+
+- `ahead.rs`: a return is noted ahead of the word its node leaves.
+  The record of carries is the first thing the node reads as it
+  turns to leave the word, so the case stands a pipe there: as the
+  node opens it the third return is counted already and no word is
+  left yet.
 
 - `among.rs`: which session a look of several at their count names,
   and in whose words. With the asker's own session among them, the
@@ -32,6 +38,17 @@ before a return is noted.
   that answer is held to take every start on tern. No case
   here runs the command: that a refused look tells no session is
   held by `src/carry/mod.rs`'s own cases.
+- `owed.rs`: a return whose start the limits pacing agents
+  refused, made at a later look once they have room. The note laid
+  ahead of the word is taken back as the start is refused, and the
+  look that makes the owed start notes the return: once, so one
+  return after it is let past the count and two wait.
+- `stopped.rs`: a return a node noted and then stopped before it
+  left its word of. The record is laid as a node stopped after it
+  kept the failure left it, with no word in the handover, and the
+  node that looks has counted nothing, as one started again has:
+  its look brings the session back and notes the return once. No
+  case stops a node.
 - `told.rs`: the look a command says `told`, as it says the one
   it asks again of sessions it already told. Said `told`, a look of
   three with one at its count is answered word for word as with
@@ -44,10 +61,19 @@ before a return is noted.
   look reads no record of whom its node told. No case here runs
   the command: that its look again says `told`, and its look
   before does not, is held by `src/carry/tests/told.rs`.
-- `unnoted.rs`: a session's own carry asked after its own holder
+- `unbrought.rs`: a failed carry the node didn't bring its session
+  back from. Where a hold still names the session as the node's
+  wait ends, the word is left to the session's holder and the note
+  stays: it is the one note of that return, whenever the session
+  runs on that word. Where the start the node asks is refused, or
+  the session is seen where its carry went so no word is left, the
+  note is taken back and the carry is counted for nothing; and a
+  note taken back from a session at its count leaves the three
+  before it counted as they were. No case here has the sessions
+  judged too late, or a harness that opens no log on the word.
+- `unseen.rs`: a session's own carry asked after its own holder
   took it back from a third failed carry and before its node saw it
-  run here again, which is when the node notes the return. Asked
-  then it is let past the count, and asked once the node has noted
-  the return it waits. It holds no order and no look: that either
-  is answered so in that time is read from the one count they ask,
-  and run by no case.
+  run here again. Asked then it waits, as it does once the node has
+  seen it. It holds no order and no look: that either is answered
+  so in that time is read from the one count they ask, and run by
+  no case.

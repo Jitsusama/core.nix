@@ -2118,21 +2118,35 @@ fails with nothing started closes
 its session, and the session comes back by a start no limit on new
 work counts or by its own holder, so until this was asked nothing
 bounded how often an agent could have that done to one session. A
-carry is counted by when it began, on either road back, where the
-node carried it on as an agent's and brought the session back: it
-saw the session run here again inside the wait it gives it, or
-started it itself. Where it did neither, as where a hold still named
-the session as that wait ended, the carry is counted for nothing,
-whenever the session runs after. The return of a session its own
-holder took back is noted only once the node has seen that session
-run: it looks for it every half second, judges the sessions anew
-before it believes what it saw, and brings back the sessions of one
-failed carry one after another. One the node starts itself is noted
-once that start is answered. So an agent's carry of a session, asked
-after its own holder took it back from a third failed carry and
-before the node noted that return, is let past the count, and where
-the node never notes that return the failed carry is counted for
-nothing. The person's carry is counted
+carry is counted by when it began, where the node carried it on as
+an agent's. The node notes the return as it turns to bring the
+session back, ahead of the word it leaves in the handover: once that
+word stands the session's own holder may have it run again, and a
+carry asked of it from then finds the return counted. Where the node
+then asks the session's start itself and is refused, or leaves no
+word that answers the session's done file (it said none, took
+its word back, or found it gone), the note is taken back and that
+carry is counted for nothing; a start so refused that the node makes
+later, once the person's stop is let go or the limits have room, is
+noted as it is made. Else the note stays, whether the session ran
+here again or not. So it stays where the word is left standing and
+the node starts nothing: a hold still named the session a minute on,
+the sessions weren't judged anew in time, or the harness the session
+last ran under opens no log on the word of a start that never left.
+Such a session's own holder may yet run it on that word, and run or
+not, that carry counts toward the three for an hour from when it
+began: an agent has one carry fewer of that session in that hour for
+a return that may never come, and a session its person starts by
+hand in that hour is counted as one the word brought back. Two
+roads back are noted by nothing. A session the node couldn't tell
+had ended here as its carry failed, the sessions not judged anew in
+time, is left as it is with the word said for it; and a session at
+rest from an earlier failed carry is given its word as a later carry
+of its quest fails. Either may run again on that word uncounted.
+Until the note was laid ahead of the word, an agent's carry asked
+after a session's own holder took it back from a third failed carry,
+and before the node saw it run, was let past the count and closed it
+again, as often as that was done. The person's carry is counted
 for nothing, and the node's own carry to ease its machine is counted,
 since it asks as an agent. The node's look to ease its machine is
 asked nothing here and is held by its own count, which passes over a
@@ -2142,8 +2156,11 @@ earliest of the last three such carries began, said as the whole
 minute at or after that in UTC, with its `Z` and no day, so one that
 ends past midnight reads as an earlier time than now. The count is
 the session's own, by its id, kept in the node's memory alone, so a
-node started again has counted nothing. The person's carry of such a
-session is asked nothing.
+node started again has counted nothing, and one stopped between a
+note and its word left no note: where its record keeps the failure
+as told to nobody, the node started again does of the carry what its
+failing did, and notes the return as it does. The person's carry of
+such a session is asked nothing.
 A room's session has no node socket to steer through, so its seat
 asks the same of its node's worker socket (`"CarryOwn"`, [The Worker
 Socket](the-socket/the-worker-socket.md#the-worker-socket)).
