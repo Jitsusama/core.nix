@@ -9007,12 +9007,12 @@ key but `runs`, `does` and `apart_s`: a key read past is `apart_s`
 misspelt as soon as it is anything, and an act run unheld is worse
 than an act not run. The node's log says each of those two, once for
 what the row holds, again when that changes and again where the row
-was read in between, and not at each read: as ``the act <name> isn't
-read, so it's left out: its `apart_s` holds <what it held>, and the
+was read in between, and not at each read: as `the act <name> isn't
+read, so it's left out: its "apart_s" holds <what it held>, and the
 seconds its runs are held apart are a whole number from 1 to
-4294967295, or the key is left out``, and as ``the act <name> isn't
+4294967295, or the key is left out`, and as `the act <name> isn't
 read, so it's left out: its row holds the key <key>, and a row holds
-`runs`, `does` and `apart_s` and no other``, the first such key as
+"runs", "does" and "apart_s" and no other`, the first such key as
 they sort, said before its `apart_s` where both are so, what it held
 and the key each as JSON says it, cut at 64 letters. What was said
 is kept in the node's memory alone, so a node started again says
@@ -9120,9 +9120,9 @@ end, and an ask before then is told the second, as `mycelium act
 <name> --on <machine>` ``. The
 seconds are the machine's to declare and the
 node's to keep: a node from before `apart_s` reads past the word and
-holds nothing apart, as it reads past any key it doesn't know; a
-node from this build on leaves out a row holding a key it doesn't
-read, above.
+holds nothing apart, as every node did of any key it didn't know
+until a row was held to its three keys; a node since leaves such a
+row out, above.
 
 It is refused, with nothing run, and each refusal ends with the ask
 that works from where its asker stands or, where no ask does, says

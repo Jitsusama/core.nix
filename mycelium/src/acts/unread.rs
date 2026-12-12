@@ -69,15 +69,17 @@ impl Cause {
     }
 
     /// What the row holds and what a row may, as the log's line and
-    /// a refusal both say it.
+    /// a refusal both say it: each key as JSON says it, in double
+    /// quotes, since a refusal holds backticks only round a whole
+    /// call that runs.
     fn why(&self) -> String {
         match self {
             Self::Key(key) => format!(
-                "its row holds the key {key}, and a row holds `runs`, `does` and \
-                 `apart_s` and no other"
+                "its row holds the key {key}, and a row holds \"runs\", \"does\" and \
+                 \"apart_s\" and no other"
             ),
             Self::Apart(held) => format!(
-                "its `apart_s` holds {held}, and the seconds its runs are held apart are \
+                "its \"apart_s\" holds {held}, and the seconds its runs are held apart are \
                  a whole number from 1 to 4294967295, or the key is left out"
             ),
         }
