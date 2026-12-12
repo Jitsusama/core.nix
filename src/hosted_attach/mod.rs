@@ -13,7 +13,9 @@
 //! it, so the host's restarts and its one thread leave the terminal be.
 //! A child that can't be joined is joined through the host, as an older
 //! host joins every one, and a child that ends is joined again through
-//! the host, which starts or names it again.
+//! the host, which starts or names it again. A viewer that wraps this
+//! command names what it can do besides, which each join says after the
+//! terminal's own ([`viewer`]).
 //!
 //! The host's socket is `pi-host/<key>.sock` in the login's runtime
 //! folder, its key `<realm>-attended` or `<realm>-background`, its
@@ -21,6 +23,7 @@
 //! harness's host socket's, version 1.
 
 mod here;
+pub mod viewer;
 
 use std::io;
 use std::os::unix::fs::{FileTypeExt, MetadataExt};
@@ -226,8 +229,8 @@ pub fn attach_here(realm: &str, host: &str, session: &str) -> Vec<String> {
 ///
 /// # Errors
 ///
-/// When this terminal can't be taken, the host refuses the session, or
-/// it breaks its frames.
+/// When this terminal can't be taken, its viewer's features break their
+/// shape, the host refuses the session, or it breaks its frames.
 pub async fn join_here(socket: &Path, session: &str) -> io::Result<Left> {
     let mut here = Tty::enter()?;
     let (tell, mut sizes) = mpsc::unbounded_channel();
@@ -503,7 +506,9 @@ struct Joined {
 /// terminal on itself. A host that names its child's socket instead is
 /// joined there, when [`own_child_socket`] holds it the host's and the
 /// child takes the join; otherwise the host is asked again, without
-/// [`DIRECT`], to pass the terminal on itself.
+/// [`DIRECT`], to pass the terminal on itself. Each ask says last what
+/// this process's viewer said of itself, and fails before any is made
+/// where that breaks its shape ([`viewer::features`]).
 async fn connect(
     socket: &Path,
     session: &str,
@@ -511,18 +516,8 @@ async fn connect(
     here: &impl Here,
     direct: bool,
 ) -> io::Result<Option<Joined>> {
-    let through_host: Vec<&str> = here
-        .features()
-        .iter()
-        .copied()
-        .filter(|feature| *feature != DIRECT)
-        .collect();
-    let features = if direct {
-        here.features()
-    } else {
-        &through_host
-    };
-    let Some((answer, joined)) = attach(socket, session, size, features).await? else {
+    let (features, through_host) = viewer::features(here.features(), direct)?;
+    let Some((answer, joined)) = attach(socket, session, size, &features).await? else {
         return Ok(None);
     };
     let Some(named) = answer["result"]["socket"].as_str() else {
@@ -578,7 +573,7 @@ async fn attach(
     socket: &Path,
     session: &str,
     size: Size,
-    features: &[&str],
+    features: &[String],
 ) -> io::Result<Option<(Value, Joined)>> {
     let stream = UnixStream::connect(socket).await?;
     let (from, mut to) = stream.into_split();
