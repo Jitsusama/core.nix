@@ -3133,7 +3133,9 @@ mod tests {
     /// and each rung for by the shell (a council, 2026-12-12): eight are
     /// served, the first the list says. One the list says twice is
     /// served once, and the list's own order is kept, which the harness
-    /// writes oldest first.
+    /// writes oldest first. One that says no time it began has no want
+    /// to be told by, so who it is tells it from the first and from one
+    /// served already.
     #[test]
     fn what_is_served_beside_the_first_is_bounded_and_said_once() {
         let question = json!({"id": "question@2026-12-12T01:06:10.000Z", "kind": "question",
@@ -3168,6 +3170,24 @@ mod tests {
                 .map(|at| format!("SKIFF approval-{at}"))
                 .collect::<Vec<_>>(),
             "who is served beside the first of eleven listed: the first eight"
+        );
+        let timeless = json!({"kind": "question", "said": "which tide?"});
+        let look = standing(&json!({"kind": "approval", "said": "Look"}), true);
+        let wants = served(&[asking_all(
+            "SKIFF",
+            &timeless,
+            &[standing(&timeless, true), look.clone(), look],
+        )]);
+        assert_eq!(
+            wants[0]["also"]
+                .as_array()
+                .expect("a list")
+                .iter()
+                .map(|one| &one["known"])
+                .collect::<Vec<_>>(),
+            ["SKIFF approval Look"],
+            "who is served beside a first that says no time it began, where the list \
+             says the first again and another, timeless too, twice: the other, once"
         );
     }
 
