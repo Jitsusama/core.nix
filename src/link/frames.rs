@@ -2,8 +2,8 @@
 //! its turn, as the folder's note lists them.
 
 pub(in crate::link) mod kinds;
-pub(in crate::link) mod lines;
 pub(in crate::link) mod queued;
+pub(in crate::link) mod read_and_sent;
 pub(in crate::link) mod turns;
 pub(in crate::link) mod unread;
 mod with_copies;

@@ -169,8 +169,8 @@ use before_it_stood::{ClosedUnheard, Unanswered, turned_away, unheard_write};
 pub use before_it_stood::{closed_unheard, failure_said, never_stood, never_up, taken_over_by};
 use dial::Connection;
 pub use frames::kinds::Frame;
-use frames::lines::{read_frames, send};
 use frames::queued::{Waiting, pull};
+use frames::read_and_sent::{read_frames, send};
 use frames::turns::asks;
 use membership::{Hello, Membership};
 use messages::sent::have::{
