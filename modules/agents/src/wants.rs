@@ -151,6 +151,20 @@ const SAID_FOR_MS: i64 = 3_600_000;
 /// hour, and nine can stand at once (its first and `ALSO_AT_MOST`).
 const LINES_AN_HOUR: usize = 32;
 
+/// The most lines every session's wants together are given in an hour,
+/// after which one says no more will be: a session's own count is
+/// kept by its address, a word its presence picks, so one spelling
+/// its address anew was given `LINES_AN_HOUR` more each time. Sixteen
+/// sessions' worth, more than ask him anything in an hour.
+const LINES_AN_HOUR_IN_ALL: usize = 512;
+
+/// The most things kept as come here (`Said::stood`) that no line
+/// said, lines being held back when they came: a session renaming
+/// its want at every making adds one each time, and each is kept an
+/// hour. Past it one that comes is kept nowhere, and is said as come
+/// when lines are given again.
+const UNSAID_AT_MOST: usize = 4_096;
+
 /// The longest kind a line says, in letters: the harness's longest is
 /// ten (`secret-ask`).
 const KIND_AT_MOST: usize = 24;
@@ -159,15 +173,22 @@ const KIND_AT_MOST: usize = 24;
 /// said once and a presence can't fill the journal.
 #[derive(Default)]
 struct Said {
-    /// When the first making was held: this daemon's beginning, near
-    /// enough, since it makes as it starts.
-    began: Option<i64>,
-    /// Each thing said, by who it is (`known`), with when it was last
-    /// seen standing.
+    /// When this daemon began, near enough, and when its last making
+    /// was held: its beginning is its first making's time, since it
+    /// makes as it starts, moved back as far as the clock was wherever
+    /// a making finds the clock behind the making before.
+    made: Option<(i64, i64)>,
+    /// Each thing come here, by who it is (`known`), with when it was
+    /// last seen standing: those said, and those that came while
+    /// lines were held back, up to `UNSAID_AT_MOST` of them.
     stood: BTreeMap<String, i64>,
     /// Each session's lines in its hour running, by its address: when
-    /// the hour began and how many were given.
+    /// the hour began and how many were given. Sessions of no address
+    /// share one count.
     lines: BTreeMap<String, (i64, usize)>,
+    /// Every session's lines together in the hour running: when it
+    /// began and how many were given.
+    all: (i64, usize),
 }
 
 impl Said {
@@ -183,20 +204,36 @@ impl Said {
     /// each ring parts itself.
     ///
     /// One is said once while it stands and for an hour after the
-    /// making that found it gone, as the shell's bell keeps it: one
-    /// that left and came back was said as one come late, a line of
-    /// minutes that matched no ring. What stood in `before` stood until
+    /// making that found it gone: one that left and came back was said
+    /// as one come late, a line of minutes that matched no ring. The
+    /// shell's bell keeps what it rang for longer, for the shell's
+    /// whole life, so one back after its hour here is said again
+    /// though no ring answers it. What stood in `before` stood until
     /// now, however long ago that making was, since one is made only
     /// as something moves. A session is given `LINES_AN_HOUR` lines an
     /// hour and told of once more, so one renaming its want at every
-    /// making writes no more than that (a council, 2026-12-12).
+    /// making writes no more than that, and all of them together
+    /// `LINES_AN_HOUR_IN_ALL`, so one spelling its address anew
+    /// doesn't either (two councils, 2026-12-12).
+    ///
+    /// One that comes while lines are held back is kept as come and
+    /// never said: kept nowhere, it was said when the hour turned as
+    /// one come that late. And what is kept is let go by how far the
+    /// clock stands from it, behind as ahead: let go only as the clock
+    /// ran on, a clock set back kept a name said and a session silent
+    /// until it caught up, and each new want was marked as begun
+    /// before the daemon, whose beginning stood where the old clock
+    /// had it.
     ///
     /// The time is the making's, so up to the second this daemon
     /// keeps between makings (floor.rs) is inside the figure, and it is this
     /// machine's clock against the stamp the session wrote on its own:
     /// across machines it holds their clocks' difference too.
     fn reached(&mut self, before: &[Value], held: &[Value], now_ms: i64) -> Vec<String> {
-        let began = *self.began.get_or_insert(now_ms);
+        let began = self
+            .made
+            .map_or(now_ms, |(began, last)| began + (now_ms - last).min(0));
+        self.made = Some((began, now_ms));
         for (_, thing) in things(before) {
             if let Some(at) = thing["known"]
                 .as_str()
@@ -205,9 +242,12 @@ impl Said {
                 *at = now_ms;
             }
         }
-        self.stood.retain(|_, at| now_ms - *at < SAID_FOR_MS);
-        self.lines
-            .retain(|_, (hour, _)| now_ms - *hour < SAID_FOR_MS);
+        let near = |at: i64| (now_ms - at).abs() < SAID_FOR_MS;
+        self.stood.retain(|_, at| near(*at));
+        self.lines.retain(|_, (hour, _)| near(*hour));
+        if !near(self.all.0) {
+            self.all = (now_ms, 0);
+        }
         let mut lines = Vec::new();
         for (address, thing) in things(held) {
             let Some(who) = thing["known"].as_str() else {
@@ -216,23 +256,54 @@ impl Said {
             if self.stood.contains_key(who) {
                 continue;
             }
-            let (_, given) = self.lines.entry(address.to_owned()).or_insert((now_ms, 0));
-            if *given > LINES_AN_HOUR {
-                continue;
+            match self.given(address, now_ms) {
+                Ok(()) => {
+                    self.stood.insert(who.to_owned(), now_ms);
+                    lines.push(reaching(address, thing, now_ms, began));
+                }
+                Err(no_more) => {
+                    if self.stood.len() < UNSAID_AT_MOST {
+                        self.stood.insert(who.to_owned(), now_ms);
+                    }
+                    lines.extend(no_more);
+                }
             }
-            *given += 1;
-            if *given > LINES_AN_HOUR {
-                lines.push(format!(
-                    "agents: says no more this hour of wants of {} reaching here, \
-                     {LINES_AN_HOUR} said",
-                    whose(address)
-                ));
-                continue;
-            }
-            self.stood.insert(who.to_owned(), now_ms);
-            lines.push(reaching(address, thing, now_ms, began));
         }
         lines
+    }
+
+    /// Counts a line for a thing of the session at `address` at
+    /// `now_ms`, where one is still given this hour; else the line
+    /// that says no more will be, the once it is said, and after it
+    /// nothing. The hour of all runs from its first line, as a
+    /// session's does.
+    fn given(&mut self, address: &str, now_ms: i64) -> Result<(), Option<String>> {
+        if self.all.1 > LINES_AN_HOUR_IN_ALL {
+            return Err(None);
+        }
+        let (_, given) = self.lines.entry(address.to_owned()).or_insert((now_ms, 0));
+        if *given > LINES_AN_HOUR {
+            return Err(None);
+        }
+        if self.all.1 == 0 {
+            self.all.0 = now_ms;
+        }
+        *given += 1;
+        self.all.1 += 1;
+        if self.all.1 > LINES_AN_HOUR_IN_ALL {
+            return Err(Some(format!(
+                "agents: says no more this hour of wants reaching here, \
+                 {LINES_AN_HOUR_IN_ALL} said"
+            )));
+        }
+        if *given > LINES_AN_HOUR {
+            return Err(Some(format!(
+                "agents: says no more this hour of wants of {} reaching here, \
+                 {LINES_AN_HOUR} said",
+                whose(address)
+            )));
+        }
+        Ok(())
     }
 }
 
@@ -1596,8 +1667,9 @@ mod tests {
     /// started, was said in the same words as one come late, a line
     /// of minutes or hours that matched no ring (a council,
     /// 2026-12-12). So one is said once while it stands and for an
-    /// hour after it last did, as the shell's bell keeps it, and one
-    /// begun before this daemon says so.
+    /// hour after it last did, and one begun before this daemon says
+    /// so. The shell's bell keeps what it rang for longer, for the
+    /// shell's whole life.
     #[test]
     fn a_want_says_how_long_after_it_began_it_reached_here() {
         let question = json!({"kind": "question", "id": "question@2026-12-12T01:06:00.000Z",
@@ -1968,7 +2040,7 @@ mod tests {
     /// until it caught up, and marked each new want as begun before
     /// the daemon (a council, 2026-12-12). So each is let go by how
     /// far the clock stands from it either way, and the beginning is
-    /// the earliest time a making was held. With it, the mark of one
+    /// moved back as far as the clock was. With it, the mark of one
     /// begun before the daemon where it comes at a later making than
     /// the first, as after a restart it does.
     #[test]
