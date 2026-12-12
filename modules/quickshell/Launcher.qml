@@ -6899,13 +6899,14 @@ Scope {
     // what for.
     function refreshed(source, refreshedFor) {
         updatedFrom(source);
-        // Heard while a refresh is held for home's find, it waits on the
-        // find, which makes it in the slice after, not on the pace. Only
-        // till home's found: one after is made at once or in that slice,
-        // a frame or so on, and one asked again (reanswer) waits on nothing.
+        // Heard while a refresh is held for home's find or for a slice's
+        // sources, it waits on that, which makes it in the slice after, not
+        // on the pace. Only till then: one after is made at once or in that
+        // slice, a frame or so on, and one asked again (reanswer) waits on
+        // nothing.
         updatesHeld = ChangesPresented.heldFrom(updatesHeld, updatesHeard, {
             places: [source.settings.name], at: KeyTimes.now(),
-            holding: fillFinding && refreshHeld });
+            holding: (fillFinding || refreshWaitsItsSlice()) && refreshHeld });
         // A collection's note is read as the corpus is joined, so a source
         // saying it changed marks it stale even when its things are the
         // same.
@@ -6971,6 +6972,7 @@ Scope {
                 refreshesKeyed += 1;
             if (!refreshing.includes(source))
                 refreshing = refreshing.concat([source]);
+            refreshAtOnce = true;
             Qt.callLater(refreshDue);
             return;
         }
@@ -7194,7 +7196,12 @@ Scope {
         // home before home is found; it's made in a slice of its own after
         // the find (wakeNext), or at once on a shut (refreshesAgain). Shut,
         // nothing's held, so a shut stopped short leaves no source waiting.
-        if (fillFinding && open) {
+        // One that comes while the opening's sources still wake waits the
+        // same way (refreshWaitsItsSlice), for a slice of its own: one turn
+        // of 22 ms in his opening ran waking 5, placing the time 4, showing
+        // again 4 and joining 3 (2026-12-11), a slice and a refresh
+        // together, and the stall it made held his keys 35 ms.
+        if ((fillFinding || refreshWaitsItsSlice()) && open) {
             refreshHeld = true;
             updatesHeld = ChangesPresented.heldFrom(updatesHeld, updatesHeard, {
                 places: refreshing.map(source => source.settings.name), at: KeyTimes.now(),
@@ -7204,6 +7211,9 @@ Scope {
         // Any refresh made takes those held with it, so the slice after the
         // find makes one only while one held still waits.
         refreshHeld = false;
+        refreshAtOnce = false;
+        if (open && wakeDrawing && !refreshSliced)
+            wakeRefreshedBeside += 1;
         keepPace(Pacing.took(Date.now(), pace));
         const refreshedAt = pace.at;
         const begun = KeyTimes.now();
@@ -10805,18 +10815,21 @@ Scope {
         // composed and how many rows were drawn afresh, for the check that a
         // source nobody sees makes none, the list refreshes no sooner than
         // its pace lets, and an arrow takes no change as its own, composes
-        // nothing and draws no row afresh. The last rows each source made
-        // (lately) say which a count past its bar was, only where reports
-        // are read: a row is said by its key or its name, which may be what
-        // Joel searched for or opened, long after the launcher shut, and a
-        // shell that doesn't report tells no process of his that.
+        // nothing and draws no row afresh, and how many refreshes the last
+        // opening made between a slice of its waking and that slice's frame
+        // (beside). The last rows each source made (lately) say which a
+        // count past its bar was, only where reports are read: a row is said
+        // by its key or its name, which may be what Joel searched for or
+        // opened, long after the launcher shut, and a shell that doesn't
+        // report tells no process of his that.
         function made(): string {
             return JSON.stringify({ rows: root.tallies(), looked: root.tallies("looked"),
                 sought: root.tallies("sought"),
                 lately: Options.reports ? root.tallies("lately") : {},
                 refreshes: root.refreshesDone, paced: root.refreshesPaced,
                 keyed: root.refreshesKeyed, walked: root.livesMade, composed: root.rowsMade,
-                drawn: root.rowsDrawn, built: root.rowsBuilt });
+                drawn: root.rowsDrawn, built: root.rowsBuilt,
+                beside: root.wakeRefreshedBeside });
         }
 
         // How the search of the source by this name stands with its daemon
@@ -14798,6 +14811,7 @@ Scope {
         followThose(wantedOf, "a place, step or act held");
         feltSpan("ordering waking", ordering);
         wakeSlices = [];
+        wakeRefreshedBeside = 0;
         waking = true;
         // A place a chord opened, opened whole now, as its chord would.
         const place = openInto;
@@ -14854,6 +14868,14 @@ Scope {
     property bool waking: false
     property var wakeQueue: []
     property var wakeSlices: []
+    // Whether a slice's rows still wait for the frame that draws them, or
+    // its fallback, and how many refreshes the last opening to wake its
+    // sources made meanwhile, a key's or an act's among them, for the
+    // check that an opening nothing was typed into makes none (made).
+    property bool wakeDrawing: false
+    property int wakeRefreshedBeside: 0
+    // Whether the waking ended in a turn that woke no source (wakeEnds).
+    property bool wakeEndedApart: false
     property real wakeBegan: 0
     // Half a frame, so a slice and its frame's drawing fit in one.
     readonly property real wakeBudget: 8
@@ -14888,6 +14910,7 @@ Scope {
         wakeTurn = turn + 1;
         wakeAfter = frame ?? `the fallback for ${turn}`;
         wakeFallback.stop();
+        wakeDrawing = false;
         wakeNext();
     }
 
@@ -14916,6 +14939,10 @@ Scope {
         if (!open || !waking)
             return;
         const after = wakeAfter;
+        // Which wait woke this turn, each slice's own (wakeLater), so the
+        // waking's end is said to come apart from its last slice by which
+        // wait each ran behind, not by a time.
+        const round = wakeTurn;
         // The fill's own finding is the first slice, alone, said apart
         // from the sources' (wokeSaid), whose first waits from its end.
         if (fillFinding) {
@@ -14924,26 +14951,40 @@ Scope {
             wakeLater();
             return;
         }
-        // A refresh held for the find is the slice after it, waiting for a
-        // frame or the fallback as any slice does, so the sources' first
-        // waits for its end. It was due when asked, so it's made as then,
-        // its pace kept as any refresh's (Pacing.took). The next slice is
-        // asked first, so a throw in it stops no waking, and it's said
-        // among the slices, so its time is never read as a wait.
+        // A refresh held for the find, or for a slice's sources, is the
+        // slice after it, waiting for a frame or the fallback as any slice
+        // does, so the sources' next waits for its end. It was due when
+        // asked, so it's made as then, its pace kept as any refresh's
+        // (Pacing.took). The next slice is asked first, so a throw in it
+        // stops no waking, and it's said among the slices, so its time is
+        // never read as a wait.
         if (refreshHeld) {
             refreshHeld = false;
             if (refreshing.length > 0) {
-                wakeLater();
+                // Every source woken, it's the last slice, and the waking
+                // ends with it: a source that changes each frame holds
+                // no waking open.
+                const last = wakeQueue.length === 0;
+                if (!last)
+                    wakeLater();
                 const began = KeyTimes.now();
+                refreshSliced = true;
                 try {
                     refreshDue();
                 } finally {
+                    refreshSliced = false;
                     wakeSlices = wakeSlices.concat([{ from: began - wakeBegan,
                         took: KeyTimes.now() - began, woke: [], refreshed: true, after }]);
                     feltSpan("a held refresh", began);
+                    if (last)
+                        wakeEnds(round);
                 }
                 return;
             }
+        }
+        if (wakeQueue.length === 0) {
+            wakeEnds(round);
+            return;
         }
         const budget = typed === "" ? wakeBudget : Infinity;
         const began = KeyTimes.now();
@@ -14969,13 +15010,20 @@ Scope {
             slice.push({ name: source.settings.name, took: KeyTimes.now() - at });
         }
         wakeSlices = wakeSlices.concat([{ from, took: KeyTimes.now() - began, woke: slice,
-            after, spent }]);
+            after, spent, round }]);
         feltSpan("waking", began);
-        if (wakeQueue.length > 0) {
-            wakeLater();
-            return;
-        }
+        wakeDrawing = true;
+        // The last slice's sources say what they changed once it ends, so
+        // the waking ends a frame after it, in a turn that wakes none
+        // (wakeEnds), and their refresh is a slice of its own before that.
+        wakeLater();
+    }
+    // Ends the waking once every source has woken and what the last slice
+    // changed is shown: said, then joined after a frame where a source
+    // marked the choices stale while they woke (stale).
+    function wakeEnds(round) {
         waking = false;
+        wakeEndedApart = !wakeSlices.some(one => one.woke.length > 0 && one.round === round);
         wokeSaid(KeyTimes.now() - wakeBegan);
         if (choicesStale)
             afterFrame(freshen);
@@ -15056,6 +15104,18 @@ Scope {
     // asked again, as a source already waiting is never asked again by
     // its change (refreshed).
     property bool refreshHeld: false
+    // Whether a refresh now due is one a key or an act asked for, shown at
+    // once whatever wakes, and whether the one being made is a slice of
+    // its own (wakeNext).
+    property bool refreshAtOnce: false
+    property bool refreshSliced: false
+    // Whether a refresh waits for a slice of its own while a filling
+    // opening's sources wake: every one but a key's or an act's own, and
+    // none once he has typed, when the rest wake in one slice and what's
+    // typed is searched at once.
+    function refreshWaitsItsSlice() {
+        return waking && typed === "" && !refreshAtOnce && !refreshSliced;
+    }
     function refreshesAgain() {
         if (!refreshHeld)
             return;
@@ -15131,6 +15191,7 @@ Scope {
         }
         wakeQueue = [];
         waking = false;
+        wakeDrawing = false;
         wakeTurn += 1;
         wakeFallback.stop();
     }
@@ -15146,8 +15207,9 @@ Scope {
         const found = fillFoundBy === "" ? null : { from: fillFoundFrom, took: fillFoundTook };
         const { longest, waited } = Wanted.wakeTimes(found, wakeSlices);
         const woke = Object.assign({ slices, longestSlice: longest, longestWake: waited,
-            foundBy: fillFoundBy }, found ? { foundFrom: Math.round(found.from),
-            foundTook: Math.round(found.took), foundJoined: fillFoundJoined } : {},
+            endedApart: wakeEndedApart, foundBy: fillFoundBy },
+            found ? { foundFrom: Math.round(found.from), foundTook: Math.round(found.took),
+                foundJoined: fillFoundJoined } : {},
             // Only a slice's find waits behind a frame; a key's, a click's
             // or a chord's runs in its event, and a share's in a turn of
             // its own, where this says nothing.
@@ -16153,8 +16215,8 @@ Scope {
     // Whose line each place's waiting change came from, by place, so Now,
     // made from many daemons, says whose its changes were.
     readonly property var updatesBy: ({})
-    // When each place's waiting change was first held for home's find, by
-    // place: as a refresh came due then (refreshDue), or as it was heard
+    // When each place's waiting change was first held for a slice of its
+    // own, by place: as a refresh came due then (refreshDue), or as it was heard
     // while one was held (refreshed), so its line says the hold apart from
     // the pace.
     property var updatesHeld: ({})

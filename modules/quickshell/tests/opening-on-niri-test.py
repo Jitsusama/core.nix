@@ -3436,8 +3436,9 @@ def test_a_kept_opening_wakes_its_sources_a_frame_apart(shell: Shell) -> None:
         shell.launcher_until(slept)
     finally:
         shell.as_account(shell.ipc("wakeEachAlone", "false"))
-    # A refresh held for home's finding is a slice of its own, which wakes no source and has
-    # no budget to run past.
+    # A refresh held for home's finding or a slice's sources is a slice of its own, with no budget.
+    beside = json.loads(shell.as_account(shell.ipc("made")))["beside"]
+    assert beside == 0, f"{beside} refreshes were made between a slice and its frame: {woke}"
     slices = [each for each in cast("list[Json]", woke[0]["slices"]) if not each.get("refreshed")]
     names = [name for each in slices for name in each["woke"]]
     assert names[:1] == ["on"], f"home's first row's source didn't wake first: {slices}"
@@ -3446,6 +3447,8 @@ def test_a_kept_opening_wakes_its_sources_a_frame_apart(shell: Shell) -> None:
     assert len(slices) > 1, f"the sources woke in one slice: {slices}"
     assert all(each["spent"] for each in slices[:-1]), f"a slice ended before its budget: {slices}"
     assert not slices[-1]["spent"], f"the last slice said it ended on its budget: {slices}"
+    # What the last slice's sources change is held as any slice's, so the waking ends a wait on.
+    assert woke[0]["endedApart"] is True, f"the waking ended in its last slice's turn: {woke}"
 
 
 def test_what_waits_on_one_frame_runs_a_turn_apart(shell: Shell) -> None:
