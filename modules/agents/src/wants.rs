@@ -208,9 +208,10 @@ impl Said {
     /// One is said once while it stands and for an hour after the
     /// making that found it gone: one that left and came back was said
     /// as one come late, a line of minutes that matched no ring. The
-    /// shell's bell keeps what it rang for longer, for the shell's
-    /// whole life, so one back after its hour here is said again
-    /// though no ring answers it. What stood in `before` stood until
+    /// shell's bell keeps what it rang for longer, while the ask
+    /// stands and then among the newest names of asks gone (its
+    /// WantRaisings.js), so one back after its hour here is said
+    /// again though no ring answers it. What stood in `before` stood until
     /// now, however long ago that making was, since one is made only
     /// as something moves. A session is given `LINES_AN_HOUR` lines an
     /// hour and told of once more, so one renaming its want at every
@@ -1714,8 +1715,8 @@ mod tests {
     /// of minutes or hours that matched no ring (a council,
     /// 2026-12-12). So one is said once while it stands and for an
     /// hour after it last did, and one begun before this daemon says
-    /// so. The shell's bell keeps what it rang for longer, for the
-    /// shell's whole life.
+    /// so. The shell's bell keeps what it rang for longer: while the
+    /// ask stands, and then among the newest names of asks gone.
     #[test]
     fn a_want_says_how_long_after_it_began_it_reached_here() {
         let question = json!({"kind": "question", "id": "question@2026-12-12T01:06:00.000Z",

@@ -31,6 +31,9 @@ let
       "two"
     ];
   };
+  # Whether a commit dates this tree. One it doesn't names its own
+  # build at no date, so its kit says none and a key refuses it.
+  coreDated = builtins.isInt (self.lastModified or null) && self.lastModified >= 1700000000;
   # Each word a unit can say of itself by which systemd has another
   # unit's stop or start stop it, or stops it once nothing wants it
   # (systemd.unit(5)); `RequiresMountsFor` is among them, requiring
@@ -3126,6 +3129,10 @@ onLinux {
   # folder, a further realm's its own, the build it holds, the take key
   # the account sets, or none, and the store a build it starts must be
   # an entry of, so the service manager's environment can't name another.
+  # A key is refused where the node's own build would say no revision:
+  # core's own build says none, and a node judges each take by its own,
+  # so it would take any signed build however old and never let a
+  # taken one go for what a switch brings.
   mycelium-unit-gives-its-node-its-link-and-key =
     let
       wordsOf = node: lib.splitString " " node;
@@ -3153,6 +3160,49 @@ onLinux {
         takeKey = "cache-1:key=";
         takeKeysAlso = [ "cache-2:key=" ];
       };
+      # A key asks a build that says its commit: refused with none named
+      # for the nodes and with core's own named, which says none, and
+      # taken with one a core names by its commit, or with no key.
+      refusesKey =
+        given:
+        lib.any (
+          check: !check.assertion && lib.hasPrefix "jitsusama.mycelium.takeKey is set" check.message
+        ) (linux (links // given)).assertions;
+      keyAlone = refusesKey { takeKey = "cache-1:key="; };
+      keyUnnamed = refusesKey {
+        takeKey = "cache-1:key=";
+        nodeFrom = self.lib.mycelium;
+      };
+      keyNamed = refusesKey {
+        takeKey = "cache-1:key=";
+        nodeFrom = self.lib.myceliumNamed;
+      };
+      noKey = refusesKey { };
+      # The date is read, not only found: a node named at a count that
+      # is no date says no revision either, and one that is, is taken.
+      keyUndated = refusesKey {
+        takeKey = "cache-1:key=";
+        nodeFrom = self.lib.mycelium // {
+          lastModified = 0;
+        };
+      };
+      keyDated = refusesKey {
+        takeKey = "cache-1:key=";
+        nodeFrom = self.lib.mycelium // {
+          lastModified = 1700000000;
+        };
+      };
+      # Where no node is given the key, nothing is refused: a Mac's
+      # node is handed none, and an account in no realm runs no node.
+      refusesKeyOf =
+        account:
+        lib.any (
+          check: !check.assertion && lib.hasPrefix "jitsusama.mycelium.takeKey is set" check.message
+        ) account.assertions;
+      keyOnAMac = refusesKeyOf (mac (links // { takeKey = "cache-1:key="; }));
+      keyInNoRealm = refusesKeyOf (linux {
+        takeKey = "cache-1:key=";
+      });
       locked = self.lib.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
       # Each start opens with the script, then the node's state folder,
       # its own build and its key, and roots that build: its string
@@ -3170,7 +3220,7 @@ onLinux {
         && builtins.getContext node ? ${builtins.unsafeDiscardStringContext locked.drvPath};
     in
     holds "mycelium-unit-gives-its-node-its-link-and-key"
-      "A Linux node's unit gave its start script another state folder, build, take key or store than its own, no longer roots its own build, or took keys beside no first key."
+      "A Linux node's unit gave its start script another state folder, build, take key or store than its own, no longer roots its own build, took keys beside no first key, or took a key where its own build says no commit."
       (
         lib.elem "STARTS_ITS_LINK_STORE=${builtins.storeDir}" (linux links)
         .systemd.user.services.mycelium.Service.Environment
@@ -3180,6 +3230,15 @@ onLinux {
         && lib.hasInfix " 'cache-1:key= cache-2:key= cache-3:key=' -- " alsoKeyed
         && alsoAlone
         && !alsoBeside
+        && keyAlone
+        && keyUnnamed
+        # Core's named build says a commit only where one dates the tree.
+        && keyNamed == !coreDated
+        && !noKey
+        && keyUndated
+        && !keyDated
+        && !keyOnAMac
+        && !keyInNoRealm
       );
 
   # A take key is one key as nix writes it, NAME:KEY, so a key with a
@@ -3854,10 +3913,13 @@ onLinux {
     '';
 
   # A kit says when the sources its programs are built from were made,
-  # for work that weighs kits to be placed by: the later of the date of
-  # the mycelium its node is built from and the one its machine says of
-  # its own inputs, as the one line of a plain file `made` at its root,
-  # which is how mycelium's node reads it. A count from before 2020
+  # for work that weighs kits to be placed by: the later of the one its
+  # machine says of its own inputs and the date of the mycelium it
+  # names for its nodes, held to core's own where a node is named
+  # ahead of core, as the one line of a plain file `made` at its root,
+  # which is how mycelium's node reads it. The mycelium core holds,
+  # which the kit's command is built from, says no date, and one it
+  # is handed is never said. A count from before 2020
   # began is no date, as an input with edits says 0 or 1, and a kit
   # with none that counts lays no file. Built for this system's
   # machine, since a kit is read where it stands. A count no seconds
@@ -3873,38 +3935,80 @@ onLinux {
       inherit (pkgs.stdenv.hostPlatform) isDarwin;
       bare = if isDarwin then bareDarwin else bareNixos;
       role = if isDarwin then self.darwinModules.workstation else self.nixosModules.workstation;
-      # The kit of the home realm's node built from the mycelium
-      # `input`, whose machine says `said` of its own inputs.
-      kitFrom =
-        input: said:
+      # The kit of the home realm's node on a machine whose core was
+      # made at `core`, which names for its nodes a mycelium made at
+      # `named`, null for none named, and says `said` of its own
+      # inputs. The mycelium core holds is handed a date, which no kit
+      # may say: the kit's command is built from it and it says none.
+      kitOf =
+        core: named: said:
         let
-          home = account (machineFrom bare role input (links // { kitSourcesMade = said; }));
+          home = account (bare [
+            role
+            {
+              home-manager.users.someone = {
+                disabledModules = [ (toString ./home.nix) ];
+                imports = [
+                  (lib.modules.importApply ./home.nix {
+                    mycelium = self.lib.mycelium // {
+                      lastModified = 1900000000;
+                    };
+                    coreMade = core;
+                  })
+                ];
+                jitsusama.mycelium = links // {
+                  kitSourcesMade = said;
+                  nodeFrom = if named == null then null else self.lib.mycelium // { lastModified = named; };
+                };
+              };
+            }
+          ]);
         in
+        kitIn home;
+      # The kit a node's start names, its last word.
+      kitIn =
+        home:
         lib.last (
           if isDarwin then
             home.launchd.agents.mycelium.config.ProgramArguments
           else
             lib.splitString " " (toString home.systemd.user.services.mycelium.Service.ExecStart)
         );
-      # That kit where the mycelium was made at `dated`, null for one
-      # that says no date. The last case below takes the mycelium this
-      # repository holds untouched, which says no date, so the kit core
-      # ships says none but what its machine says.
-      kitOf =
-        dated:
-        kitFrom (
-          if dated == null then
-            removeAttrs self.lib.mycelium [ "lastModified" ]
-          else
-            self.lib.mycelium // { lastModified = dated; }
-        );
-      refused = !(builtins.tryEval (kitOf null 1800000000000)).success;
+      # The kit of a machine built by core's own module, as the flake
+      # hands it core's date, naming a node made before core was: it
+      # says the node's date where this core says its own, and none
+      # where it doesn't, as a tree no commit dates.
+      kitHere = kitIn (
+        (if isDarwin then mac else linux) (
+          links
+          // {
+            nodeFrom = self.lib.mycelium // {
+              lastModified = 1700000000;
+            };
+          }
+        )
+      );
+      refused = !(builtins.tryEval (kitOf 1900000000 null 1800000000000)).success;
       reads = lib.all (line: lib.elem line (lockedLines "facts/kit.rs")) [
         "    fn made_at(root: &Path) -> Option<i64> {"
         "        let file = root.join(\"made\");"
         "        let line = said.split('\\n').next()?;"
         "            || !line.bytes().all(|byte| byte.is_ascii_digit())"
         "        made: Kit::made_at(&path),"
+      ];
+      # Each kit beside the date it must say, `none` where it lays no
+      # file: core's date, its named node's, what the machine says.
+      cases = lib.concatStringsSep " " [
+        "${kitOf 1900000000 1700000000 null} 1700000000"
+        "${kitOf 1900000000 1700000000 1800000000} 1800000000"
+        "${kitOf 1900000000 1800000000 1700000000} 1800000000"
+        "${kitOf 1700000000 1800000000 null} 1700000000"
+        "${kitOf 1900000000 1 null} none"
+        "${kitOf null 1700000000 null} none"
+        "${kitOf 1900000000 null 1577836799} none"
+        "${kitOf 1900000000 null 1577836800} 1577836800"
+        "${kitOf 1900000000 null null} none"
+        "${kitHere} ${if coreDated then "1700000000" else "none"}"
       ];
     in
     pkgs.runCommandLocal "mycelium-kit-says-when-its-sources-were-made"
@@ -3915,14 +4019,7 @@ onLinux {
         lockedReaderStands = lib.boolToString reads;
       }
       ''
-        bash ${./tests/kit-says-when-made.sh} \
-          ${kitOf 1700000000 null} 1700000000 \
-          ${kitOf 1700000000 1800000000} 1800000000 \
-          ${kitOf 1800000000 1700000000} 1800000000 \
-          ${kitOf 1 null} none \
-          ${kitOf null 1577836799} none \
-          ${kitOf null 1577836800} 1577836800 \
-          ${kitFrom self.lib.mycelium null} none
+        bash ${./tests/kit-says-when-made.sh} ${cases}
         touch "$out"
       '';
 
