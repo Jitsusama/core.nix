@@ -174,10 +174,12 @@ impl Feeds {
     /// How the feeds stand at `now`, as the daemon interface's `health`
     /// names a source, the file read afresh: `refused` with why while the
     /// file isn't taken, a token held runs out soon (within
-    /// [`WARNED_WITHIN`], or a quarter of its life), or a mint failed with
-    /// none standing, and `answering` otherwise, with when each token held
-    /// runs out. A feed not minted yet, since no worker was handed one,
-    /// stands as answering.
+    /// [`WARNED_WITHIN`], or a quarter of its life), a mint failed with
+    /// none standing, or the last mint failed of a feed that says
+    /// `every_s`, whose token held may be dropped by its maker though it
+    /// stands; and `answering` otherwise, with when each token held runs
+    /// out. A feed not minted yet, since no worker was handed one, stands
+    /// as answering.
     #[must_use]
     pub fn health(&self, now: i64) -> serde_json::Value {
         let written = self.written();
@@ -191,6 +193,11 @@ impl Feeds {
             written
                 .as_ref()
                 .is_ok_and(|written| written.contains_key(name))
+        };
+        let says_every = |name: &String| {
+            written
+                .as_ref()
+                .is_ok_and(|written| written.get(name).is_some_and(|feed| feed.every_s.is_some()))
         };
         for (name, one) in held.iter().filter(|(name, _)| named(name)) {
             let left = one.left(now);
@@ -209,6 +216,9 @@ impl Feeds {
                 }
                 (None, Some((_, failed))) => {
                     why.get_or_insert_with(|| format!("{name} can't be minted: {failed}"));
+                }
+                (Some(left), Some(_)) if says_every(name) => {
+                    why.get_or_insert_with(|| format!("{name} stands {left} s more{failing}"));
                 }
                 _ => {}
             }
