@@ -237,6 +237,15 @@ impl Running {
         Running::started(test, managers, set, &words)
     }
 
+    /// The daemon whose one manager, `name`, names no program, as a
+    /// managers file written wrong gives it one.
+    pub fn naming_no_program(test: &str, name: &str) -> Running {
+        let words = std::env::var("LAUNCHER_WORDS")
+            .expect("LAUNCHER_WORDS names no vocabulary; passwords-holds-no-secret hands it one");
+        let managers = json!({"managers": [{"name": name, "command": []}]});
+        Running::started_with(test, &[], &[], &words, &managers)
+    }
+
     /// The daemon with these managers and variables, its rows said in the
     /// vocabulary at `words`, which a test names that isn't there to start
     /// it as an account whose words didn't read.
