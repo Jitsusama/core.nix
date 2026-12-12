@@ -31,6 +31,10 @@ pub const FIGURE: &str = "apps:";
 /// The key the one line takes when there's no hour to read.
 pub const UNREAD: &str = "apps-under-load";
 
+/// How the one line opens beside the figures of an hour a card read
+/// before: see [`anew`] and [`read_before`].
+const AGAIN: &str = "his apps under load, no new reading";
+
 /// How many hours unread before it's a fault of its own: apps-under-load
 /// leaves its hour unwritten while a call is on, and a working day of
 /// calls runs no longer, so six hours with none is one that stopped.
@@ -65,14 +69,15 @@ pub fn read(state_home: &Path, seen: Option<i64>) -> (Vec<Measure>, Option<i64>)
 /// see [`read`].
 ///
 /// An hour written at `seen`, when the hour the last card read was, is
-/// not read again: apps-under-load leaves its hour unwritten while a
-/// call is on, so the card after would read the same figures a second
-/// time and count a drag among them as one more hour unmoved, on one
-/// reading. Such an hour is no new reading: its one line says when it
-/// was written, judged by its age as an hour too old is, and holds a
-/// drag on any figure open as that line does. Beside the figures comes
-/// when the hour read was written, for the card after to be given as
-/// `seen`; an hour unread leaves `seen` as it was.
+/// no new reading: apps-under-load leaves its hour unwritten while a
+/// call is on, so the card after reads the same figures a second time,
+/// and counted a drag among them as one more hour unmoved on the one
+/// reading. Its figures still stand as the last known, so a drag on one
+/// stays the drag, and one line more says when the hour was written,
+/// judged by its age as an hour too old is; by that line the card
+/// counts no hour more on the drag (see [`read_before`]). Beside the
+/// figures comes when the hour read was written, for the card after to
+/// be given as `seen`; an hour unread leaves `seen` as it was.
 #[must_use]
 pub fn anew(text: Option<&str>, now: i64, seen: Option<i64>) -> (Vec<Measure>, Option<i64>) {
     let read: Value = text
@@ -80,8 +85,7 @@ pub fn anew(text: Option<&str>, now: i64, seen: Option<i64>) -> (Vec<Measure>, O
         .unwrap_or_default();
     let at = when(&read["at"]);
     let fresh = at.is_some_and(|at| at > now - STALE && at <= now);
-    let again = fresh && at == seen;
-    let figures: Vec<Measure> = if fresh && !again {
+    let mut figures: Vec<Measure> = if fresh {
         read["measures"]
             .as_array()
             .into_iter()
@@ -92,33 +96,43 @@ pub fn anew(text: Option<&str>, now: i64, seen: Option<i64>) -> (Vec<Measure>, O
         Vec::new()
     };
     let kept = if fresh { at } else { seen };
+    let since = at.map(|at| super::hours_of((now - at).max(0)));
+    let line = |says: String| Measure {
+        key: UNREAD.to_owned(),
+        class: Class::Apps,
+        says,
+        now: since.unwrap_or(0.0),
+        target: since.map(|_| LOST),
+        owner: OWNER.to_owned(),
+        behind: Vec::new(),
+    };
     if figures.is_empty() {
-        let says = if again {
-            format!(
-                "his apps under load, no new reading: the hour written at {} wasn't written \
-                 again, a call or a fault; hours since it",
-                clock(at.unwrap_or_default())
-            )
-        } else if fresh {
-            "his apps under load, unread: this hour holds no figure to read".to_owned()
+        let says = if fresh {
+            "his apps under load, unread: this hour holds no figure to read"
         } else {
             // apps-under-load leaves its hour unwritten while a call is on.
             "his apps under load, unread: no hour in 2 h, a call or a fault; hours since one"
-                .to_owned()
         };
-        let since = at.map(|at| super::hours_of((now - at).max(0)));
-        let unread = Measure {
-            key: UNREAD.to_owned(),
-            class: Class::Apps,
-            says,
-            now: since.unwrap_or(0.0),
-            target: since.map(|_| LOST),
-            owner: OWNER.to_owned(),
-            behind: Vec::new(),
-        };
-        return (vec![unread], kept);
+        return (vec![line(says.to_owned())], kept);
+    }
+    if fresh && at == seen {
+        figures.push(line(format!(
+            "{AGAIN}: the hour written at {} wasn't written again, a call or a fault; hours \
+             since it",
+            clock(at.unwrap_or_default())
+        )));
     }
     (figures, kept)
+}
+
+/// Whether his apps' figures among `measures` are those of an hour a
+/// card read before, as [`anew`]'s line beside them says: the card
+/// holds a drag on one as it stood, counting no hour more on it.
+#[must_use]
+pub fn read_before(measures: &[Measure]) -> bool {
+    measures
+        .iter()
+        .any(|m| m.key == UNREAD && m.says.starts_with(AGAIN))
 }
 
 /// His apps' figures as [`anew`] reads an hour no card has read before.
@@ -331,25 +345,37 @@ mod tests {
         let (first, kept) = anew(Some(&hour(written)), NOW - 3600, None);
         assert_eq!(first.len(), 5, "an hour no card had read wasn't read");
         assert_eq!(kept, Some(written), "when it was written isn't kept");
+        assert!(
+            !read_before(&first),
+            "an hour first read says it was read before"
+        );
         let (again, kept) = anew(Some(&hour(written)), NOW, kept);
-        assert_eq!(again.len(), 1, "an hour read before was read: {again:?}");
-        assert_eq!(again[0].key, UNREAD, "its one line is the unread one");
         assert_eq!(
-            again[0].says,
-            format!(
-                "his apps under load, no new reading: the hour written at {} wasn't written \
-                 again, a call or a fault; hours since it",
-                clock(written)
-            ),
+            again[..5],
+            first[..],
+            "an hour read before lost the figures last known"
+        );
+        assert_eq!(again.len(), 6, "it says no line more: {again:?}");
+        assert_eq!(again[5].key, UNREAD, "its line more is the unread one");
+        assert_eq!(
+            again[5].says,
+            "his apps under load, no new reading: the hour written at 22:09Z wasn't written \
+             again, a call or a fault; hours since it",
+            "NOW less 5820 s is 22:09:40Z on 14 November 2026"
         );
         assert_eq!(
-            (again[0].now, again[0].target),
+            (again[5].now, again[5].target),
             (super::super::hours_of(5820), Some(LOST)),
             "judged by its age, as an hour too old is"
+        );
+        assert!(
+            read_before(&again),
+            "the card isn't told it was read before"
         );
         assert_eq!(kept, Some(written), "the hour read before is forgotten");
         let (next, kept) = anew(Some(&hour(NOW - 60)), NOW, kept);
         assert_eq!(next.len(), 5, "an hour written since wasn't read");
+        assert!(!read_before(&next), "a newer hour says it was read before");
         assert_eq!(kept, Some(NOW - 60), "the newer hour isn't the one kept");
         let (none, kept) = anew(None, NOW, kept);
         assert!(none[0].says.contains("no hour in 2 h"), "{}", none[0].says);

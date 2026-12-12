@@ -262,7 +262,7 @@ fn journalctl_s_pattern_is_the_tag_then_each_head_whole() {
         .expect("the tag, then the heads in one group")
         .split('|')
         .collect();
-    assert_eq!(heads.len(), 3, "{sought}");
+    assert_eq!(heads.len(), 4, "{sought}");
     for head in heads {
         assert!(
             head.chars().all(|c| c.is_ascii_lowercase() || c == ' '),

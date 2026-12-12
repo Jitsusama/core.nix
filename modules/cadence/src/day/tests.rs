@@ -95,7 +95,7 @@ fn a_scopes_pid_is_left_out_of_its_name() {
         r#"{"USER_UNIT":"zone-check-2af2dh.service"}"#,
         "\nnot json\n"
     );
-    let named = failed_units(lines, &holders::Runs::new(), &|_| false);
+    let named = failed_units(lines, &holders::Runs::new(), &|_| false, &Boots::new());
     assert_eq!(
         named.get("work-*-*.scope"),
         Some(&2),
@@ -124,7 +124,7 @@ fn a_connections_service_is_one_name_whatever_numbers_it_carries() {
         "\n",
         r#"{"UNIT":"keeps_its_name-_-a_1.service"}"#,
     );
-    let named = failed_units(lines, &holders::Runs::new(), &|_| false);
+    let named = failed_units(lines, &holders::Runs::new(), &|_| false, &Boots::new());
     assert_eq!(
         named.get("offload-agents@*-*-*-*.service"),
         Some(&2),
@@ -138,34 +138,92 @@ fn a_connections_service_is_one_name_whatever_numbers_it_carries() {
 
 // On 11 December the day's note asked for an owner of «a failure of
 // user@*.service, new, once»: Thursday's reboot, where the account's
-// manager was still walking 355 stops when its five seconds ran out.
+// manager was still walking 355 stops when its five seconds ran out,
+// 0.65 s before that boot's last entry. The boots are home's as
+// `journalctl --list-boots -o json` gave them at 00:02Z on 12 December.
 #[test]
-fn the_accounts_manager_ended_by_its_stop_limit_isnt_a_failed_unit() {
-    let lines = concat!(
+fn the_accounts_manager_ended_by_its_stop_limit_as_a_boot_ends_isnt_a_failed_unit() {
+    const BOOTS: &str = r#"[{"index":-1,"boot_id":"808eb15ed5f94ca089cb2f84a8f98bbb",
+        "first_entry":1796358875646881,"last_entry":1796944531554564},
+        {"index":0,"boot_id":"9a999d86ba33431a9949f58968d20773",
+        "first_entry":1796944589809492,"last_entry":1797033751631438}]"#;
+    let ended = boots_ended(BOOTS, "9a999d86-ba33-431a-9949-f58968d20773\n");
+    assert_eq!(
+        ended,
+        Boots::from([(
+            "808eb15ed5f94ca089cb2f84a8f98bbb".to_owned(),
+            1_796_944_531_554_564
+        )]),
+        "the boot still running was taken for one ended, or the ended one was lost"
+    );
+    // How many failures one message counts as: `unit` as its key and name.
+    let counted = |unit: &str, result: &str, boot: &str, at: i64| {
+        let line = format!(
+            r#"{{{unit},"UNIT_RESULT":"{result}","_BOOT_ID":"{boot}","__REALTIME_TIMESTAMP":"{at}"}}"#
+        );
+        failed_units(&line, &holders::Runs::new(), &|_| false, &ended)
+            .into_values()
+            .sum::<u32>()
+    };
+    let (old, running) = (
+        "808eb15ed5f94ca089cb2f84a8f98bbb",
+        "9a999d86ba33431a9949f58968d20773",
+    );
+    let manager = r#""UNIT":"user@1000.service""#;
+    let (stopped, last) = (1_796_944_530_903_810, 1_796_944_531_554_564);
+    assert_eq!(
+        counted(manager, "timeout", old, stopped),
+        0,
+        "the manager's stop limit as its boot ended was counted"
+    );
+    assert_eq!(
+        counted(manager, "timeout", old, last - 360_000_000),
+        1,
+        "a timeout of the manager's six minutes before its boot ended went uncounted"
+    );
+    assert_eq!(
+        counted(manager, "timeout", running, 1_797_033_751_000_000),
+        1,
+        "a timeout of the manager's in the boot still running went uncounted"
+    );
+    assert_eq!(
+        counted(manager, "exit-code", old, stopped),
+        1,
+        "another failure of the manager's as its boot ended went uncounted"
+    );
+    assert_eq!(
+        counted(r#""UNIT":"camera.service""#, "timeout", old, stopped),
+        1,
+        "another unit's timeout as its boot ended went uncounted"
+    );
+    assert_eq!(
+        counted(
+            r#""USER_UNIT":"user@1000.service""#,
+            "timeout",
+            old,
+            stopped
+        ),
+        1,
+        "a unit of the account's own by that name went uncounted"
+    );
+    let none = failed_units(
         r#"{"UNIT":"user@1000.service","UNIT_RESULT":"timeout"}"#,
-        "\n",
-        r#"{"UNIT":"user@1000.service","UNIT_RESULT":"exit-code"}"#,
-        "\n",
-        r#"{"UNIT":"camera.service","UNIT_RESULT":"timeout"}"#,
-        "\n",
-        r#"{"USER_UNIT":"user@host.service","UNIT_RESULT":"timeout"}"#,
-    );
-    let named = failed_units(lines, &holders::Runs::new(), &|_| false);
-    assert_eq!(
-        named.get("user@*.service"),
-        Some(&1),
-        "the manager's stop limit was counted, or its other failure wasn't: {named:?}"
+        &holders::Runs::new(),
+        &|_| false,
+        &ended,
     );
     assert_eq!(
-        named.get("camera.service"),
+        none.get("user@*.service"),
         Some(&1),
-        "another unit's timeout went uncounted: {named:?}"
+        "a timeout that names no boot or time went uncounted"
     );
-    assert_eq!(
-        named.get("user@host.service"),
-        Some(&1),
-        "a unit of the account's own by that name went uncounted: {named:?}"
-    );
+    for (list, running) in [("not json", "9a999d86"), (BOOTS, " \n")] {
+        assert_eq!(
+            boots_ended(list, running),
+            Boots::new(),
+            "a list unread, or no boot known as running, named a boot ended"
+        );
+    }
 }
 
 #[test]
@@ -177,7 +235,7 @@ fn a_run_its_starter_reads_isnt_a_failed_unit() {
         "\n",
         r#"{"USER_UNIT":"camera.service"}"#,
     );
-    let named = failed_units(lines, &holders::Runs::new(), &|_| false);
+    let named = failed_units(lines, &holders::Runs::new(), &|_| false, &Boots::new());
     assert_eq!(
         named.keys().collect::<Vec<_>>(),
         ["camera.service"],
@@ -217,7 +275,7 @@ fn a_run_systemd_run_started_that_nobody_holds_isnt_a_failed_unit() {
     );
     let held = |unit: &str| unit.starts_with("y2ybts-");
     assert_eq!(
-        failed_units(failed, &runs, &held)
+        failed_units(failed, &runs, &held, &Boots::new())
             .into_iter()
             .collect::<Vec<_>>(),
         [
