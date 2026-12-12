@@ -51,7 +51,7 @@ that day, in the look he took for Code (the web-design skill's
 | `when.ts`      | each time, said against the reading's own                   |
 | `words.ts`     | a cell, a machine and a builder, and the counts' words      |
 | `map-check.sh` | `mycelium-map-check`, asking the page this machine serves   |
-| `index.html`   | the page, with `site.css` and `rows.css` its styles         |
+| `index.html`   | the page, its styles `site.css`, `rows.css`, `outline.css`  |
 | `index.md`     | its Markdown twin, with `llms.txt` for a model              |
 | `favicon.svg`  | its icon, tinted by the theme as the page is built          |
 | `tests/`       | each reading tried in Node, and the page tried live         |
@@ -113,6 +113,21 @@ says and when; what it is for; a row for each plan it keeps; a row for who
 made it, for its strongest tie, for how many more it talks with and for
 its repository and tree; a line of facts; and its ways out, each a word
 with its key.
+
+The outline is as wide as its window gives it and never as wide as its
+words: 40 rem where there is room beside the cell, the room there is where
+that is less, never under 33 rem at a desk, and the page sets it so
+(`view.ts`'s `wideOf`). Its name wraps inside it to two lines and is cut
+there. What it says is whole under its name, however long, since this is
+where a thing cut in a row is read. Each row is one line: its mark, what
+it names, cut at its end where it doesn't fit, and what it says of that,
+ending on the outline's far edge. A plan's bars and count are never cut;
+its title is. A folder is cut at its start, so its last parts show: its
+line is set from the right, and the layout does the cutting, no script
+counting characters. The line of facts breaks between two facts and
+inside none. The outline ends over the foot's line as that line stands,
+measured each time, so a foot wrapped to two lines or three is never
+under it; one taller than that room scrolls inside itself.
 
 What a cell is for, and its plans, are its forage's (the node's `forage`
 kind, read in `forage.ts`), which the node serves only for the cells of
@@ -177,7 +192,23 @@ does with nothing open, which lets go of a name being found. Two things
 are the map's own: h and l are its left and right arrows, as on the map;
 and g is the key its window's way out wears on an opened cell, as the
 drawing has it, so here g goes to no first row. The cursor's sprig is the
-kit's file, masked from `rows.css`.
+kit's file, masked from `outline.css`.
+
+A row is one line, a target tall, in one grid the window wide to 72 rem,
+set from the page's edge as the title is: its mark, its name, what it
+says, and how long ago, the ages ending on one edge. Of what the marks
+and the ages leave, a name has five parts in eleven and what the row says
+the rest: about 30 rem of 72 at 1728 and 1280 px, and 25 of 61 at 1024. A
+name or a phrase longer than its column is cut at its end by the layout,
+so the page holds every word, and is whole one step in: an opened row
+sets both in as many lines as they take, its first where it stood. What
+a row holds once open stands a column in, in the same columns. A fold is
+set as the theme's label, a group's name, with room above the first; the
+row that counts the rest of a long list is one more row of that list. A
+machine's row says its name whole, how many cells it holds and why it
+wants tending, or that it is well; its figures are its facts, shown once
+it is open. Under 1024 px a row is its name, then what it says under it,
+each still one line.
 
 ## What the Page Says to a Test
 
@@ -198,9 +229,10 @@ kit's file, masked from `rows.css`.
   `#opened`, what it is for its `.for`, and a document's row the `.kid`
   holding a `.steps`, whose `.bars` draw a `.ticked` path of one closed
   shape a ticked bar and a second path of the rest, and whose `.count` is
-  the words; the outline view is `#outline`, a tree, shown while the root
-  says `data-view="outline"`; the foot's line is `#asof`, the page's one
-  live region.
+  the words; a folder is the `bdi` in a row's `.says`, and each fact a
+  `span` of the `.fact`; the outline view is `#outline`, a tree, shown
+  while the root says `data-view="outline"`; the foot's line is `#asof`,
+  the page's one live region.
 - Opened with `?reach`, the page writes whether it reaches every cell on
   the root as `data-reach` (reach.ts), which `mycelium-map-check` reads.
 
