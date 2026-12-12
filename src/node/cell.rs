@@ -110,3 +110,6 @@ fn of_cells(
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests;
