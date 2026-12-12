@@ -35,6 +35,9 @@ const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
 // the code went, by hand, with no case below failing.
 mod kept;
 
+// The person's carry asked at a machine where a person works.
+mod desk;
+
 /// `start` as an asker or a relaying node sends it, saying nobody
 /// attends its session: written and read as a line is.
 fn saying_nobody_attends(start: &Start) -> Start {

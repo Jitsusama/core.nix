@@ -29365,8 +29365,15 @@ they prove it so, whatever its presence says of a host or a wake
 file, and keep no starter where that process owns another session
 too, runs in no one hold as far as its forebears can be read, or
 shares that hold with another session's proved process not below
-it; the person's carry, and a room's seat's carry of itself, read
-it as the session's presence names it. Where that presence names
+it. The person's carry reads it so too where it proves that owner
+and that process runs in one hold of its own. Where it proves no
+such hold, as of a room's seat, whose presence names its node as
+its owner, the carry is not refused for it and reads that hold as
+the session's presence names it, as a room's seat's carry of
+itself does. Its look at that process is waited for five seconds
+and no longer: past them the carry goes on and its line is read
+as the session's presence names it, which the log says once,
+naming the session. Where that presence names
 no hold of its own, as one that says a host holds it, a node that
 launches its machine's sessions reads it of the hold its own word
 sees that presence in, if its record seats the session there and
