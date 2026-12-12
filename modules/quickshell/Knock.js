@@ -63,15 +63,24 @@ function begins(now, last) {
 
 // Whether a knock of the kind `sort` at `now` begins a burst, `last`
 // being when the burst before it of each kind began (Knocks.qml's
-// last), each a moment on both clocks. A message that sounds is held to his safe word's burst as
-// well as its own: the line that stopped his agents and the stop's own
-// notice come together, and behind his safe word's knock the message
-// made a second, or none, by whether the two were heard as one (a
-// council, 2026-12-12). His safe word is held to its own alone, and so
-// is a knock held, whose burst is of its line.
+// last), each a moment on both clocks. A message that sounds is held
+// to his safe word's burst as well as its own: the line that stopped
+// his agents and the stop's own notice come together, and behind his
+// safe word's knock the message made a second, or none, by whether
+// the two were heard as one (a council, 2026-12-12). His safe word is
+// held to its own alone, and so is a knock held, whose burst is of
+// its line.
 function free(now, sort, last) {
     const bursts = sort === "knock" ? ["knock", "alarm"] : [sort];
     return bursts.every(one => begins(now, last[one]));
+}
+
+// What the journal says where the read of the knock's clock threw
+// `error` (Knocks.qml's moment): the knock sounds all the same.
+function unread(error) {
+    const why = error?.message ?? error;
+    const follows = "so this knock sounds as a burst's first does";
+    return `notices: couldn't read the knock's clock (${why}), ${follows}`;
 }
 
 // What becomes of a knock that is due: "knocked" where it sounds, else

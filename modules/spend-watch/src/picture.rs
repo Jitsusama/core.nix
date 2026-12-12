@@ -301,6 +301,10 @@ impl Picture {
         let (ratios, shifts) = learned(&inputs, &zone);
         let pieces = inputs.pieces(&ratios);
         let listed = inputs.listed_since(now_hour - LISTED_HOURS);
+        // The window as it was read goes once its pieces are made: it held
+        // every turn of it a second time for the rest of the pass.
+        let fed = inputs.fed;
+        drop(inputs);
         let (hours, budget_hours) = hours_of(&pieces);
         let today = zone.day(now);
         let first_day = zone.day(crate::time::hour_start(first_hour)).min(today);
@@ -374,7 +378,7 @@ impl Picture {
             machine: config.machine(),
             logs_at,
             crossings,
-            fed: inputs.fed,
+            fed,
             zone: zone.clone(),
             hours: hours.clone(),
             budget_hours,
@@ -488,7 +492,7 @@ fn hours_of(pieces: &[Piece]) -> (BTreeMap<i64, f64>, HashMap<String, BTreeMap<i
     for piece in pieces {
         *hours.entry(piece.hour).or_default() += piece.dollars;
         *budget_hours
-            .entry(piece.budget.clone())
+            .entry(piece.budget.to_string())
             .or_default()
             .entry(piece.hour)
             .or_default() += piece.dollars;
@@ -1480,3 +1484,7 @@ mod tests {
         assert_eq!(after.caps[0].used, Some(0.0));
     }
 }
+
+#[cfg(test)]
+#[path = "picture_names_tests.rs"]
+mod names_tests;

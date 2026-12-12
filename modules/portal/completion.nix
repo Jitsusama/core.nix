@@ -11,11 +11,17 @@
 }:
 let
   portal = callPackage ./package.nix { };
-  script = "$out/share/zsh/site-functions/_portal";
+  scripts = "$out/share/zsh/site-functions";
 in
+# One script for each name the program is installed under, which asks
+# the program by that name.
+# Kept in Nix because each line reads what Nix gives it by a path only
+# Nix knows: the kit's script, the program's build and this one's output.
 runCommandLocal "portal-zsh-completion" { } ''
-  mkdir -p $out/share/zsh/site-functions
-  sed s/NAME/portal/g ${../terminal-kit/src/completion.zsh} > ${script}
-  grep -q '^#compdef portal$' ${script}
-  ${lib.getExe portal} __complete -- - | grep -q '^--hold'
+  mkdir -p ${scripts}
+  for name in portal ostiole; do
+    sed s/NAME/$name/g ${../terminal-kit/src/completion.zsh} > ${scripts}/_$name
+    grep -q "^#compdef $name\$" ${scripts}/_$name
+    ${lib.getBin portal}/bin/$name __complete -- - | grep -q '^--hold'
+  done
 ''

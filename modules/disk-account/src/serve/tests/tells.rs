@@ -66,7 +66,11 @@ fn budgets() -> Vec<Value> {
 /// word `hidden`; a field the guard hasn't yet, `later`, is at each
 /// depth. Its classes are in the count's order: what is in no class,
 /// those declared by name, then swap files, the count's own two with
-/// the empty words the guard says for a class nobody declared. Three
+/// the empty words the guard says for a class nobody declared. Who
+/// made the two declared classes and the first kind are words a
+/// machine declares (../../../../disk-guard/nixos.nix), with their
+/// apostrophes, commas and backticks, so a rule on what a word may
+/// hold that told one of those as nothing fails here. Three
 /// of its figures are other than the guard would work out from the
 /// rest, so a reader that reckons one rather than reads it reads
 /// another account: what is in use isn't the size less what is free,
@@ -95,7 +99,7 @@ fn account() -> Value {
         }, {
             "name": "caches", "own_bytes": 9, "shared_bytes": 0,
             "roots": ["/hidden/caches"],
-            "made_by": "a build", "for": "what it fetched",
+            "made_by": "go, npm and pnpm", "for": "what it fetched",
             "items": [
                 {"name": "hidden-cache", "own_bytes": 5, "shared_bytes": 0},
                 {"name": "hidden-other", "own_bytes": 4, "shared_bytes": 0},
@@ -103,7 +107,7 @@ fn account() -> Value {
         }, {
             "name": "work trees", "own_bytes": 20, "shared_bytes": 1,
             "roots": ["/hidden/trees"],
-            "made_by": "the work broker", "for": "checkouts",
+            "made_by": "agents' sessions, one for a piece of work", "for": "checkouts",
             "items": [
                 {"name": "hidden-quest", "own_bytes": 12, "shared_bytes": 1, "later": "hidden"},
                 {"name": "hidden-tree", "own_bytes": 8, "shared_bytes": 0},
@@ -134,7 +138,8 @@ fn account() -> Value {
             "at": 60.0, "store": "/hidden/store", "paths": 20, "bytes": 30,
             "kinds": [{
                 "name": "generations", "roots": 4, "alone_bytes": 10, "shared_bytes": 5,
-                "made_by": "a switch", "for": "rollbacks", "later": "/hidden/kind",
+                "made_by": "root's `nix profile` and `nix-env`",
+                "for": "rollbacks", "later": "/hidden/kind",
             }, {
                 "name": "running", "roots": 2, "alone_bytes": 1, "shared_bytes": 0,
             }],
@@ -214,14 +219,14 @@ fn tells() -> Value {
             "made_by": "", "for": "", "items": [],
         }, {
             "name": "caches", "own_bytes": 9, "shared_bytes": 0,
-            "made_by": "a build", "for": "what it fetched",
+            "made_by": "go, npm and pnpm", "for": "what it fetched",
             "items": [
                 {"own_bytes": 5, "shared_bytes": 0},
                 {"own_bytes": 4, "shared_bytes": 0},
             ],
         }, {
             "name": "work trees", "own_bytes": 20, "shared_bytes": 1,
-            "made_by": "the work broker", "for": "checkouts",
+            "made_by": "agents' sessions, one for a piece of work", "for": "checkouts",
             "items": [
                 {"own_bytes": 12, "shared_bytes": 1},
                 {"own_bytes": 8, "shared_bytes": 0},
@@ -249,7 +254,7 @@ fn tells() -> Value {
             "at": 60.0, "paths": 20, "bytes": 30,
             "kinds": [{
                 "name": "generations", "roots": 4, "alone_bytes": 10, "shared_bytes": 5,
-                "made_by": "a switch", "for": "rollbacks",
+                "made_by": "root's `nix profile` and `nix-env`", "for": "rollbacks",
             }, {
                 "name": "running", "roots": 2, "alone_bytes": 1, "shared_bytes": 0,
             }],
@@ -447,8 +452,10 @@ fn a_field_said_only_as_nothing_is_none_the_file_says() {
 // the page's tests draw no field the file lacks. `account()` is made
 // by hand and a field it leaves out is told of no record, so the
 // table's own case can pass while the file falls behind the guard's
-// list. Here each line of that list that stands unmarked is a field
-// of the file. That the file has no other field wants no case here:
+// list. Here each line of that list not marked as left out is a field
+// of the file, however a record tells it: a word, a count and a
+// whether are fields a page draws as a figure is. That the file has no
+// other field wants no case here:
 // it is the record served, which the case above holds, and the table
 // tells only what the list names, which
 // `each_field_the_command_answers_is_told_or_named_as_left_out` holds.
@@ -456,10 +463,9 @@ fn a_field_said_only_as_nothing_is_none_the_file_says() {
 fn the_record_the_pages_tests_draw_says_each_field_the_guards_list_names_as_told() {
     let mut kept = BTreeSet::new();
     fields_of(&drawn(), "", &mut kept);
-    let missing: Vec<&str> = ANSWERED
-        .lines()
-        .filter(|line| !line.starts_with('#') && !line.is_empty() && !line.contains(' '))
-        .filter(|line| !kept.contains(*line))
+    let missing: Vec<&str> = marked()
+        .filter(|(field, mark)| *mark != "untold" && !kept.contains(*field))
+        .map(|(field, _)| field)
         .collect();
     assert!(
         missing.is_empty(),
@@ -550,42 +556,61 @@ fn a_read_that_failed_is_told_by_its_kind_and_not_in_the_guards_words() {
 /// depth, which its suite holds to what the command says.
 const ANSWERED: &str = include_str!("../../../../disk-guard/tests/guard/account_fields.txt");
 
-/// Each field `how` tells, beneath `at`, as the guard's list spells one.
-fn named(how: &told::Told, at: &str, into: &mut Vec<String>) {
-    match how {
+/// Each field the guard's list names, with the mark that says how a
+/// record tells it: none for a figure. Every case that reads the list
+/// reads it here, so a change to how a line is written moves them all.
+fn marked() -> impl Iterator<Item = (&'static str, &'static str)> {
+    ANSWERED
+        .lines()
+        .filter(|line| !line.starts_with('#') && !line.is_empty())
+        .map(|line| line.split_once(' ').unwrap_or((line, "")))
+}
+
+/// Each field `how` tells, beneath `at`, as the guard's list spells
+/// one, with the mark the list gives how it's told.
+fn named(how: &told::Told, at: &str, into: &mut Vec<(String, &'static str)>) {
+    let mark = match how {
         told::Told::Fields(fields) => {
             for (name, how) in *fields {
                 let dot = if at.is_empty() { "" } else { "." };
                 named(how, &format!("{at}{dot}{name}"), into);
             }
+            return;
         }
-        told::Told::Each(how) => named(how, &format!("{at}[]"), into),
-        _ => into.push(at.to_owned()),
-    }
+        told::Told::Each(how) => return named(how, &format!("{at}[]"), into),
+        told::Told::Figure => "",
+        told::Told::Word => "word",
+        told::Told::Count => "count",
+        told::Told::Whether => "whether",
+    };
+    into.push((at.to_owned(), mark));
 }
 
 // The table follows the guard's answer through one list both suites
 // read: the guard's fails when its command answers a field the list
-// doesn't name, at any depth, and this one until the table tells each
-// field the list names and none it marks as left out.
+// doesn't name, at any depth, or says one in another shape than its
+// mark there allows, and this one until the table tells each field the
+// list names as the list marks it, and none it marks as left out.
 #[test]
 fn each_field_the_command_answers_is_told_or_named_as_left_out() {
     let mut tells = Vec::new();
     named(&told::ACCOUNT, "", &mut tells);
     tells.sort();
-    let lines = || {
-        ANSWERED
-            .lines()
-            .filter(|line| !line.starts_with('#') && !line.is_empty())
-    };
-    let mut listed: Vec<&str> = lines().filter(|line| !line.contains(' ')).collect();
+    // A mark the list misspells, or a word after one, is a mark the
+    // table gives no field, so the line fails here as one not told.
+    let mut listed: Vec<(String, &str)> = marked()
+        .filter(|(_, mark)| *mark != "untold")
+        .map(|(field, mark)| (field.to_owned(), mark))
+        .collect();
     listed.sort_unstable();
     assert_eq!(
         tells, listed,
-        "what the table tells isn't each field the guard's list names as told"
+        "what the table tells, and how, isn't each field the guard's list names as told \
+         with its mark"
     );
-    let untold: Vec<&str> = lines()
-        .filter_map(|line| line.strip_suffix(" untold"))
+    let untold: Vec<&str> = marked()
+        .filter(|(_, mark)| *mark == "untold")
+        .map(|(field, _)| field)
         .collect();
     assert_eq!(
         untold,
@@ -601,11 +626,6 @@ fn each_field_the_command_answers_is_told_or_named_as_left_out() {
             "budgets[].item",
         ],
         "what a record leaves out isn't the nine fields the guide names"
-    );
-    assert_eq!(
-        lines().count(),
-        listed.len() + untold.len(),
-        "a line of the guard's list is neither a field told nor one marked untold"
     );
 }
 

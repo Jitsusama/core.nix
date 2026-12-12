@@ -73,10 +73,12 @@
   # the shell's monotonic clock and the wall's both call one, where the
   # wall's alone coming round to a stamp left ahead of it took his safe
   # word's sound and the monotonic alone stood still through a sleep, so
-  # a sleep, either clock gone back, the monotonic one stood still and a
-  # clock that answers nothing each knock; and each knock, and each one held, is said once in the journal
-  # with why (modules/quickshell/tests/knocks-said.sh reads the lines in
-  # order), as modules/quickshell/tests/knocks.qml drives Knocks.qml
+  # a sleep, either clock gone back, the monotonic one stood still, a
+  # clock that answers nothing and one whose read throws each knock, the
+  # last behind a line that says so; and each knock, and each one held,
+  # is said once in the journal with why
+  # (modules/quickshell/tests/knocks-said.sh reads the lines in order),
+  # as modules/quickshell/tests/knocks.qml drives Knocks.qml
   # through Quickshell itself, its first knock on the clocks a desktop
   # runs and the rest at a time the cases say, with niri, the shell's
   # options, held notices and what the sessions say of him stood in for.

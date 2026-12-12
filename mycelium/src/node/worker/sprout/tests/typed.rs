@@ -223,11 +223,12 @@ async fn a_sprout_keeps_what_was_said_typed_only_from_a_process_its_pi_started_u
 
 /// What the node's log says, after naming the asker, of what was
 /// said typed by a process it can't tell is its session's harness.
-const DROPPED: &str = "said what was typed, and none of it is kept: the node can't tell the \
-                       asking process is one its pi started itself that may still gain \
-                       privileges, which it can tell of no fenced command, and of no process \
-                       where the kernel doesn't say; its sprout goes on as one that said \
-                       nothing typed";
+pub(super) const DROPPED: &str = "said what was typed, and none of it is kept: the node \
+                                  can't tell the asking process is one its pi started \
+                                  itself that may still gain privileges, which it can \
+                                  tell of no fenced command, and of no process where the \
+                                  kernel doesn't say; its sprout goes on as one that \
+                                  said nothing typed";
 
 /// What the node's log says, after naming the asker, of a sprout
 /// asked from a hold whose terminals nothing counted.

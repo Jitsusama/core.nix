@@ -2,9 +2,11 @@
 // engine, the one the shell runs it in. The `a-piece-says-all-it-knows`
 // check copies pieces/Drawers.js, with the launcher/Program.js it reads,
 // beside this file and runs `qml -platform offscreen piece-drawers.qml`
-// over what the disk guards, Notices, lag-watch, niri, the recorder and
-// Quiet say, shaped as each piece hands it over.
+// over what the disk guards, Notices, lag-watch, niri, the recorder,
+// Quiet and the mark of away say, shaped as each piece hands it over, and
+// holds what the Marked Away piece says at its side (pieces/AwayMark.js).
 import QtQuick
+import "pieces/AwayMark.js" as AwayMark
 import "pieces/Drawers.js" as Drawers
 
 QtObject {
@@ -250,24 +252,67 @@ QtObject {
             said(unshared), ["[session:quiet:60] until 14:05", "[on:quiet:sharing] stays off"]);
     }
 
-    // Marked away holds the bell and the knock, so its drawer says since
-    // when and what it holds, which its line has no room for: a line in
-    // Now gives more than itself (Joel, 2026-11-15).
+    // Marked away holds the bell and the knock, which its row's note
+    // says, so its drawer says the whole day it has stood since, which
+    // its line has no room for, and how the mark comes off: a line in
+    // Now gives more than itself (Joel, 2026-11-15). Where the node that
+    // says the mark isn't answering, that comes first, since the mark
+    // may have come off since it was read.
     function markedAway() {
         const told = {
             named,
             said: { eyebrow: "on this desktop \u00b7 marked away" },
-            tells: { silent: "Nothing rings or knocks until you're back." }
+            tells: { off: "Say you're back to take it off.", unheard: "The node is quiet." }
         };
-        const marked = Drawers.away({ since: "Fri 22:10" }, told);
-        expect("marked away says since when, then what it holds",
+        const marked = Drawers.away({ since: "Friday 11 December, 22:10", unheard: false }, told);
+        expect("marked away says the day it has stood since, then how it comes off",
             [marked.eyebrow].concat(said(marked), marked.body), [
-                "on this desktop \u00b7 marked away", "[on:away:since] Fri 22:10",
-                "Nothing rings or knocks until you're back."
+                "on this desktop \u00b7 marked away",
+                "[on:away:since] Friday 11 December, 22:10", "Say you're back to take it off."
             ]);
-        const undated = Drawers.away({ since: "" }, told);
-        expect("marked away by a mark that bears no time says what it holds alone",
-            said(undated).concat(undated.body), ["Nothing rings or knocks until you're back."]);
+        const undated = Drawers.away({ since: "", unheard: true }, told);
+        expect("a mark with no time, its node not answering, says that and how it comes off",
+            said(undated).concat(undated.body),
+            ["The node is quiet. Say you're back to take it off."]);
+        const wordless = Drawers.away({ since: "", unheard: true },
+            { named, said: {}, tells: {} });
+        expect("a vocabulary with no sentence for it leaves the drawer no body",
+            said(wordless).concat(wordless.body), [""]);
+    }
+
+    // The piece's side says since when as the launcher says a moment
+    // (When.js): its time alone today, then yesterday, its weekday within
+    // six days, and its date, so a mark a week old never reads as last
+    // night's; the drawer's fact says the whole day, with the year once
+    // it isn't this one. A time that is none, or one more than a minute
+    // ahead of now, as a wrong clock leaves, says only that it is on.
+    function awayLines() {
+        const words = {
+            on: "on",
+            since: "since {when}",
+            yesterday: "yesterday",
+            date: (date, format) => Qt.formatDate(date, format)
+        };
+        const at = (year, month, day, hour, minute) =>
+            new Date(year, month, day, hour, minute).getTime();
+        const now = at(2026, 11, 12, 9, 0);
+        const line = since => {
+            const one = AwayMark.line(since, now, words);
+            return `${one.value} | ${one.whole}`;
+        };
+        expect("marked away says since when by how long ago it was, and the whole day beside",
+            [line(at(2026, 11, 12, 7, 5)), line(at(2026, 11, 11, 22, 10)),
+                line(at(2026, 11, 7, 22, 10)), line(at(2026, 11, 4, 22, 10)),
+                line(at(2025, 11, 31, 23, 59)), line(0), line(-5), line(NaN),
+                line(now + 30000), line(now + 90000)], [
+                "since 07:05 | Saturday 12 December, 07:05",
+                "since yesterday 22:10 | Friday 11 December, 22:10",
+                "since Monday 22:10 | Monday 7 December, 22:10",
+                "since 4 Dec 22:10 | Friday 4 December, 22:10",
+                "since 31 Dec 2025 23:59 | Wednesday 31 December 2025, 23:59",
+                "on | ", "on | ", "on | ",
+                "since 09:00 | Saturday 12 December, 09:00", "on | "
+            ]);
     }
 
     function run() {
@@ -278,6 +323,7 @@ QtObject {
         recorded();
         quieted();
         markedAway();
+        awayLines();
 
         // Said as warnings, since Qt keeps ordinary logging quiet.
         for (const failure of failures)

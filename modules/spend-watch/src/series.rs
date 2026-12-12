@@ -34,9 +34,19 @@ use crate::budgets::Budgets;
 use crate::estimate::Ratios;
 
 use crate::history::{History, sql as fail};
+use crate::name::{Name, Names};
 use rusqlite::Connection;
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::rc::Rc;
+use std::sync::LazyLock;
+
+/// The tool every piece from pi's logs is.
+static PI: LazyLock<Name> = LazyLock::new(|| Name::from("pi"));
+/// What a meter's figure past pi's is: other tools' on its model.
+static OTHER: LazyLock<Name> = LazyLock::new(|| Name::from("other"));
+/// The session and kind of pi's spend no log here knows.
+static ELSEWHERE: LazyLock<Name> = LazyLock::new(|| Name::from(crate::config::ELSEWHERE));
+/// The kind of a session's own turns.
+static AGENT: LazyLock<Name> = LazyLock::new(|| Name::from("agent"));
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Source {
@@ -67,22 +77,22 @@ impl Source {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Piece {
     pub hour: i64,
-    pub tool: String,
-    pub model: String,
+    pub tool: Name,
+    pub model: Name,
     /// The session that spent it, "elsewhere" for one no log knows, or
     /// empty for another tool's spend.
-    pub session: String,
-    pub quest: Option<String>,
-    pub repo: String,
+    pub session: Name,
+    pub quest: Option<Name>,
+    pub repo: Name,
     /// What kind of work: agent, compaction, side:<extension>,
     /// subagent:<kind>, or the tool's own word.
-    pub kind: String,
-    pub persona: String,
+    pub kind: Name,
+    pub persona: Name,
     /// The budget it drew on, by name, declared or not.
-    pub budget: String,
+    pub budget: Name,
     /// The machine its session ran on where that's another than this
     /// one; empty for this one's, or for spend no log here knows.
-    pub machine: String,
+    pub machine: Name,
     pub dollars: f64,
     pub list: f64,
     pub source: Source,
@@ -94,31 +104,31 @@ pub struct Piece {
 struct Known {
     /// The session it's shown under: the one that started a run, for a
     /// run's agents.
-    session: String,
+    session: Name,
     /// The session that spent it, which a bill names.
-    own: String,
-    quest: Option<String>,
-    repo: String,
-    model: String,
-    kind: String,
-    persona: String,
+    own: Name,
+    quest: Option<Name>,
+    repo: Name,
+    model: Name,
+    kind: Name,
+    persona: Name,
     /// The provider its turns went to, which may claim their budget.
-    provider: String,
+    provider: Name,
     /// What its log said it drew on: none where nothing did, empty for
     /// the default.
-    logged: Option<String>,
-    budget: String,
+    logged: Option<Name>,
+    budget: Name,
     list: f64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 struct BilledRow {
     source: String,
-    tool: String,
-    model: String,
-    session: String,
+    tool: Name,
+    model: Name,
+    session: Name,
     /// The budget it was drawn from: the record's, else its feed's.
-    budget: String,
+    budget: Name,
     dollars: f64,
 }
 
@@ -134,9 +144,12 @@ pub struct Inputs {
     logged: HashSet<String>,
     /// The machine each session ran on, by its id, for those that ran on
     /// another than this one.
-    machines: HashMap<String, String>,
+    machines: HashMap<String, Name>,
     /// A subagent's session, by id, to the run it was part of.
-    subagents: HashMap<String, Known>,
+    subagents: HashMap<Name, Known>,
+    /// Each name this window read that the hours don't keep, once: a
+    /// repo, a machine, a budget, a persona.
+    names: Names,
     /// Whether any feed has ever billed anything.
     pub fed: bool,
     /// The budgets a feed bills: each feed's own, and any a record named.
@@ -154,7 +167,7 @@ pub struct Hours {
     /// The first hour kept, and the last move read.
     read: Option<(i64, i64)>,
     rows: BTreeMap<i64, Vec<HourRow>>,
-    names: HashSet<Rc<str>>,
+    names: Names,
     /// How many times every hour was read whole.
     whole: usize,
     /// How many hours the last refresh read again.
@@ -164,12 +177,12 @@ pub struct Hours {
 /// One row of `turn_hours`, but for its hour and turns.
 #[derive(Debug, Clone, PartialEq)]
 struct HourRow {
-    session: Rc<str>,
-    quest: Option<Rc<str>>,
-    model: Rc<str>,
-    kind: Rc<str>,
-    provider: Rc<str>,
-    budget: Option<Rc<str>>,
+    session: Name,
+    quest: Option<Name>,
+    model: Name,
+    kind: Name,
+    provider: Name,
+    budget: Option<Name>,
     cost: f64,
 }
 
@@ -214,7 +227,7 @@ impl Hours {
                 self.rows = self.rows.split_off(&from);
                 // Names only the dropped rows held go with them, so a
                 // forgotten session isn't kept for the daemon's whole life.
-                self.names.retain(|name| Rc::strong_count(name) > 1);
+                self.names.drop_unborne();
             }
             _ => {
                 // Nothing is marked as read until the read has worked, so
@@ -272,12 +285,12 @@ impl Hours {
         for row in rows {
             let (hour, session, quest, model, kind, provider, budget, cost) = row.map_err(fail)?;
             let row = HourRow {
-                session: self.name(session),
-                quest: quest.map(|quest| self.name(quest)),
-                model: self.name(model),
-                kind: self.name(kind),
-                provider: self.name(provider),
-                budget: budget.map(|budget| self.name(budget)),
+                session: self.names.of(&session),
+                quest: quest.map(|quest| self.names.of(&quest)),
+                model: self.names.of(&model),
+                kind: self.names.of(&kind),
+                provider: self.names.of(&provider),
+                budget: budget.map(|budget| self.names.of(&budget)),
                 cost,
             };
             out.entry(hour).or_default().push(row);
@@ -290,26 +303,16 @@ impl Hours {
         Ok(out)
     }
 
-    /// `name`, kept once however many rows hold it.
-    fn name(&mut self, name: String) -> Rc<str> {
-        if let Some(kept) = self.names.get(name.as_str()) {
-            return Rc::clone(kept);
-        }
-        let kept: Rc<str> = Rc::from(name);
-        self.names.insert(Rc::clone(&kept));
-        kept
-    }
-
     /// Each session's cost over every hour kept, which is what a run's
     /// sessions spent by their own logs. It's summed from the hours, which
     /// their triggers keep in step with every turn to within float rounding,
     /// rather than from the turns: on 21 November the 28,016 sessions runs
     /// named took 399 seconds and 412 MB of scattered reads from 41 million
     /// turns once the history fell out of memory.
-    fn cost_by_session(&self) -> HashMap<Rc<str>, f64> {
-        let mut costs: HashMap<Rc<str>, f64> = HashMap::new();
+    fn cost_by_session(&self) -> HashMap<Name, f64> {
+        let mut costs: HashMap<Name, f64> = HashMap::new();
         for row in self.rows.values().flatten() {
-            *costs.entry(Rc::clone(&row.session)).or_default() += row.cost;
+            *costs.entry(row.session.clone()).or_default() += row.cost;
         }
         costs
     }
@@ -323,16 +326,15 @@ impl Hours {
 }
 
 /// Each session's repo, by its id.
-type Repos = HashMap<String, String>;
-/// An agent's session's kind and name, by its id.
-type Agents = HashMap<String, (String, String)>;
+type Repos = HashMap<String, Name>;
+/// An agent's session's kind and name, by its id: the kind as a run's
+/// piece says it, `subagent:<kind>`.
+type Agents = HashMap<String, (Name, Name)>;
 /// The quest a session served in an hour, by the hour and the session.
-type QuestAt = HashMap<(i64, String), Option<String>>;
+type QuestAt = HashMap<(i64, Name), Option<Name>>;
 /// What each session's log said it drew on in each hour it spent, by the
 /// session: the costliest word of the hour, beside its cost.
-type LoggedAt = HashMap<String, BTreeMap<i64, (f64, Option<String>)>>;
-/// Pieces pi's side knows, each by its hour.
-type ByHour = Vec<(i64, Known)>;
+type LoggedAt = HashMap<Name, BTreeMap<i64, (f64, Option<Name>)>>;
 
 impl Inputs {
     /// The window from hour `from` to before `to`, with every hour read
@@ -367,13 +369,20 @@ impl Inputs {
             logged: HashSet::new(),
             machines: HashMap::new(),
             subagents: HashMap::new(),
+            names: Names::default(),
             fed: false,
             fed_budgets: HashSet::new(),
         };
         let (repos, agents) = inputs.read_sessions(db)?;
-        let (quest_at, logged_at, turns) = inputs.read_turns(hours, from, to, &repos);
+        let (quest_at, logged_at) = Inputs::said(hours, from, to);
         inputs.read_runs(db, hours, (from, to), (&repos, &quest_at, &logged_at))?;
-        for (hour, turn) in turns {
+        // Only a run asks which quest its session served, so that goes
+        // before the turns are laid out, and each turn goes straight to
+        // its hour: a window's turns were held twice over while they were
+        // labelled, some 46 MB of a pass over 263,634 rows.
+        drop(quest_at);
+        for (hour, row) in hours.between(from, to) {
+            let turn = inputs.turn(row, &repos);
             let known = inputs.labelled(hour, turn, &agents, &logged_at);
             inputs.known.entry(hour).or_default().push(known);
         }
@@ -413,77 +422,73 @@ impl Inputs {
             let (id, repo, kind, name, machine) = row.map_err(fail)?;
             self.logged.insert(id.clone());
             if let Some(machine) = machine {
+                let machine = self.names.of(&machine);
                 self.machines.insert(id.clone(), machine);
             }
             if let Some(kind) = kind {
-                agents.insert(id.clone(), (kind, name.unwrap_or_default()));
+                let kind = self.names.of(&format!("subagent:{kind}"));
+                let name = self.names.of(&name.unwrap_or_default());
+                agents.insert(id.clone(), (kind, name));
             }
+            let repo = self.names.of(&repo);
             repos.insert(id, repo);
         }
         Ok((repos, agents))
     }
 
-    /// Each hour's turns, and the quest a session served and the budget
-    /// its log said in each hour, for its subagents.
-    fn read_turns(
-        &self,
-        hours: &Hours,
-        from: i64,
-        to: i64,
-        repos: &Repos,
-    ) -> (QuestAt, LoggedAt, ByHour) {
+    /// The quest a session served and the budget its log said in each
+    /// hour of the window, for its subagents.
+    fn said(hours: &Hours, from: i64, to: i64) -> (QuestAt, LoggedAt) {
         let mut quest_at = QuestAt::new();
         let mut logged_at = LoggedAt::new();
-        let mut turns = ByHour::new();
         for (hour, row) in hours.between(from, to) {
-            let session = row.session.to_string();
-            let quest = row.quest.as_deref().map(str::to_owned);
-            let model = row.model.to_string();
-            let kind = row.kind.to_string();
-            let provider = row.provider.to_string();
-            let logged = row.budget.as_deref().map(str::to_owned);
-            let list = row.cost;
-            quest_at.insert((hour, session.clone()), quest.clone());
-            let said = logged_at.entry(session.clone()).or_default().entry(hour);
-            let said = said.or_insert((f64::NEG_INFINITY, None));
-            if list > said.0 {
-                *said = (list, logged.clone());
+            quest_at.insert((hour, row.session.clone()), row.quest.clone());
+            let said = logged_at.entry(row.session.clone()).or_default();
+            let said = said.entry(hour).or_insert((f64::NEG_INFINITY, None));
+            if row.cost > said.0 {
+                *said = (row.cost, row.budget.clone());
             }
-            turns.push((
-                hour,
-                Known {
-                    repo: repos.get(&session).cloned().unwrap_or_default(),
-                    own: session.clone(),
-                    session,
-                    quest,
-                    model,
-                    kind,
-                    persona: String::new(),
-                    budget: self
-                        .budgets
-                        .of_turn(&provider, logged.as_deref())
-                        .unwrap_or_else(|| self.budgets.default.clone()),
-                    provider,
-                    logged,
-                    list,
-                },
-            ));
         }
-        (quest_at, logged_at, turns)
+        (quest_at, logged_at)
+    }
+
+    /// An hour's row as a turn pi's side knows, on the budget its
+    /// provider claims, else its log's, else the default. Each name is
+    /// the hours' own, borne again, never its text copied: a row is nine
+    /// names, and a window many rows.
+    fn turn(&mut self, row: &HourRow, repos: &Repos) -> Known {
+        let budget = self
+            .budgets
+            .of_turn(&row.provider, row.budget.as_deref())
+            .unwrap_or_else(|| self.budgets.default.clone());
+        Known {
+            repo: repos.get(row.session.as_str()).cloned().unwrap_or_default(),
+            own: row.session.clone(),
+            session: row.session.clone(),
+            quest: row.quest.clone(),
+            model: row.model.clone(),
+            kind: row.kind.clone(),
+            persona: Name::default(),
+            budget: self.names.of(&budget),
+            provider: row.provider.clone(),
+            logged: row.budget.clone(),
+            list: row.cost,
+        }
     }
 
     /// The budget a session drew on by its log at an hour: what it said
     /// that hour, or at the last hour before that it spent in, or the
     /// default.
-    fn session_budget(&self, logged_at: &LoggedAt, session: &str, hour: i64) -> String {
-        logged_at
+    fn session_budget(&mut self, logged_at: &LoggedAt, session: &str, hour: i64) -> Name {
+        let budget = logged_at
             .get(session)
             .and_then(|hours| hours.range(..=hour).next_back())
             .and_then(|(_, (_, logged))| logged.as_deref())
             .map_or_else(
                 || self.budgets.default.clone(),
                 |logged| self.budgets.named(logged),
-            )
+            );
+        self.names.of(&budget)
     }
 
     /// Each run of subagents: the sessions that were its agents, and, at
@@ -515,26 +520,27 @@ impl Inputs {
         for row in rows {
             let (kind, model, persona, parent, started, cost, sessions) = row.map_err(fail)?;
             let hour = crate::time::hour_of(started);
-            let parent = parent.unwrap_or_default();
+            let parent = self.names.of(&parent.unwrap_or_default());
             let known = Known {
                 quest: quest_at.get(&(hour, parent.clone())).cloned().flatten(),
-                repo: repos.get(&parent).cloned().unwrap_or_default(),
+                repo: repos.get(parent.as_str()).cloned().unwrap_or_default(),
                 budget: self.session_budget(logged_at, &parent, hour),
                 own: parent.clone(),
                 session: parent,
-                model,
-                kind: format!("subagent:{kind}"),
-                persona,
-                provider: String::new(),
+                model: self.names.of(&model),
+                kind: self.names.of(&format!("subagent:{kind}")),
+                persona: self.names.of(&persona),
+                provider: Name::default(),
                 logged: None,
                 list: cost,
             };
             let ids: Vec<String> = serde_json::from_str(&sessions).unwrap_or_default();
             for id in &ids {
+                let own = self.names.of(id);
                 self.subagents.insert(
-                    id.clone(),
+                    own.clone(),
                     Known {
-                        own: id.clone(),
+                        own,
                         list: 0.0,
                         ..known.clone()
                     },
@@ -572,25 +578,32 @@ impl Inputs {
             .map_err(fail)?;
         let rows = statement
             .query_map([from, to], |row| {
+                let text = |column| row.get::<_, String>(column);
                 Ok((
                     row.get::<_, i64>(0)?,
-                    row.get::<_, String>(5)?,
-                    BilledRow {
-                        source: row.get(1)?,
-                        tool: row.get(2)?,
-                        model: row.get(3)?,
-                        session: row.get(4)?,
-                        budget: row.get(6)?,
-                        dollars: row.get(7)?,
-                    },
+                    text(5)?,
+                    text(1)?,
+                    [text(2)?, text(3)?, text(4)?, text(6)?],
+                    row.get::<_, f64>(7)?,
                 ))
             })
             .map_err(fail)?;
         for row in rows {
-            let (hour, feed, mut billed) = row.map_err(fail)?;
-            if billed.budget.is_empty() {
-                self.budgets.of_feed(&feed).clone_into(&mut billed.budget);
-            }
+            let (hour, feed, source, [tool, model, session, budget], dollars) =
+                row.map_err(fail)?;
+            let budget = if budget.is_empty() {
+                self.budgets.of_feed(&feed)
+            } else {
+                &budget
+            };
+            let billed = BilledRow {
+                source,
+                tool: self.names.of(&tool),
+                model: self.names.of(&model),
+                session: self.names.of(&session),
+                budget: self.names.of(budget),
+                dollars,
+            };
             self.billed.entry(hour).or_default().push(billed);
         }
         for billed in self.billed.values_mut() {
@@ -655,36 +668,26 @@ impl Inputs {
     /// the hour where neither its provider nor its log says another; an
     /// agent's, as its kind's and named. A compaction or an extension's
     /// call stays what it is.
-    fn labelled(
-        &self,
-        hour: i64,
-        turn: Known,
-        agents: &HashMap<String, (String, String)>,
-        logged_at: &LoggedAt,
-    ) -> Known {
+    fn labelled(&mut self, hour: i64, turn: Known, agents: &Agents, logged_at: &LoggedAt) -> Known {
         let agent = turn.kind == "agent";
-        if let Some(run) = self.subagents.get(&turn.own) {
-            let budget = self
-                .budgets
-                .of_turn(&turn.provider, turn.logged.as_deref())
-                .unwrap_or_else(|| self.session_budget(logged_at, &run.session, hour));
+        if let Some(run) = self.subagents.get(&turn.own).cloned() {
+            let budget = match self.budgets.of_turn(&turn.provider, turn.logged.as_deref()) {
+                Some(budget) => self.names.of(&budget),
+                None => self.session_budget(logged_at, &run.session, hour),
+            };
             return Known {
-                session: run.session.clone(),
-                quest: turn.quest.or_else(|| run.quest.clone()),
-                repo: run.repo.clone(),
-                kind: if agent { run.kind.clone() } else { turn.kind },
-                persona: run.persona.clone(),
+                session: run.session,
+                quest: turn.quest.or(run.quest),
+                repo: run.repo,
+                kind: if agent { run.kind } else { turn.kind },
+                persona: run.persona,
                 budget,
                 ..turn
             };
         }
-        match agents.get(&turn.own) {
+        match agents.get(turn.own.as_str()) {
             Some((kind, name)) => Known {
-                kind: if agent {
-                    format!("subagent:{kind}")
-                } else {
-                    turn.kind
-                },
+                kind: if agent { kind.clone() } else { turn.kind },
                 persona: name.clone(),
                 ..turn
             },
@@ -728,7 +731,7 @@ impl Inputs {
             let mut list: HashMap<&str, f64> = HashMap::new();
             for piece in known
                 .iter()
-                .filter(|piece| self.fed_budgets.contains(&piece.budget))
+                .filter(|piece| self.fed_budgets.contains(piece.budget.as_str()))
             {
                 *list.entry(&piece.model).or_default() += piece.list;
             }
@@ -757,7 +760,13 @@ impl Inputs {
             .chain(self.billed.keys())
             .copied()
             .collect();
-        let mut out = Vec::new();
+        // Room for about what the window holds, asked for once, and what
+        // is spare given back: a list grown a piece at a time can keep
+        // twice the room its pieces fill, and a bill split by session has
+        // a row for each session and makes no piece of its own.
+        let known: usize = self.known.values().map(Vec::len).sum();
+        let billed: usize = self.billed.values().map(Vec::len).sum();
+        let mut out = Vec::with_capacity(known + billed);
         for hour in hours {
             self.hour_pieces(hour, ratios, &mut out);
         }
@@ -771,18 +780,19 @@ impl Inputs {
                 if piece.session.is_empty() || piece.session == crate::config::ELSEWHERE {
                     continue;
                 }
-                if let Some(machine) = self.machines.get(&piece.session) {
+                if let Some(machine) = self.machines.get(piece.session.as_str()) {
                     piece.machine.clone_from(machine);
                 }
             }
         }
+        out.shrink_to_fit();
         out
     }
 
     fn piece(hour: i64, known: &Known, dollars: f64, source: Source) -> Piece {
         Piece {
             hour,
-            tool: "pi".into(),
+            tool: PI.clone(),
             model: known.model.clone(),
             session: known.session.clone(),
             quest: known.quest.clone(),
@@ -790,7 +800,7 @@ impl Inputs {
             kind: known.kind.clone(),
             persona: known.persona.clone(),
             budget: known.budget.clone(),
-            machine: String::new(),
+            machine: Name::default(),
             dollars,
             list: known.list,
             source,
@@ -801,24 +811,24 @@ impl Inputs {
     /// elsewhere, or what a bill holds past pi's.
     fn other(
         hour: i64,
-        tool: &str,
-        model: &str,
-        session: &str,
-        budget: &str,
+        tool: &Name,
+        model: &Name,
+        session: &Name,
+        budget: &Name,
         dollars: f64,
         source: Source,
     ) -> Piece {
         Piece {
             hour,
-            tool: tool.into(),
-            model: model.into(),
-            session: session.into(),
+            tool: tool.clone(),
+            model: model.clone(),
+            session: session.clone(),
             quest: None,
-            repo: String::new(),
-            kind: tool.into(),
-            persona: String::new(),
-            budget: budget.into(),
-            machine: String::new(),
+            repo: Name::default(),
+            kind: tool.clone(),
+            persona: Name::default(),
+            budget: budget.clone(),
+            machine: Name::default(),
             dollars,
             list: 0.0,
             source,
@@ -832,9 +842,9 @@ impl Inputs {
     /// model differently, are drawn evenly from what's left over.
     fn metered(
         hour: i64,
-        budget: &str,
+        budget: &Name,
         known: &[Known],
-        meter: &BTreeMap<&str, f64>,
+        meter: &BTreeMap<&Name, f64>,
         estimate: impl Fn(&Known) -> Option<f64>,
         out: &mut Vec<Piece>,
     ) {
@@ -843,16 +853,16 @@ impl Inputs {
         for piece in known {
             *pi.entry(piece.model.as_str()).or_default() += dollars(piece);
         }
-        let mut left: Vec<(&str, f64)> = Vec::new();
+        let mut left: Vec<(&Name, f64)> = Vec::new();
         for (&model, &figure) in meter {
-            let logged = pi.get(model).copied().unwrap_or(0.0);
+            let logged = pi.get(model.as_str()).copied().unwrap_or(0.0);
             if figure > logged {
                 left.push((model, figure - logged));
             }
         }
         let unnamed: f64 = known
             .iter()
-            .filter(|piece| !meter.contains_key(piece.model.as_str()))
+            .filter(|piece| !meter.contains_key(&piece.model))
             .map(dollars)
             .sum();
         let over: f64 = left.iter().map(|(_, dollars)| dollars).sum();
@@ -866,7 +876,7 @@ impl Inputs {
             (over / unnamed, 0.0)
         };
         for piece in known {
-            let scale = match meter.get(piece.model.as_str()) {
+            let scale = match meter.get(&piece.model) {
                 Some(&figure) => {
                     let logged = pi[piece.model.as_str()];
                     if logged > figure && logged > 0.0 {
@@ -888,9 +898,9 @@ impl Inputs {
             if dollars * stays > 0.0 {
                 out.push(Self::other(
                     hour,
-                    "other",
+                    &OTHER,
                     model,
-                    "",
+                    &Name::default(),
                     budget,
                     dollars * stays,
                     Source::Meter,
@@ -905,7 +915,7 @@ impl Inputs {
     fn warehouse_pieces(
         &self,
         hour: i64,
-        budget: &str,
+        budget: &Name,
         known: &[Known],
         billed: &[BilledRow],
         out: &mut Vec<Piece>,
@@ -914,15 +924,15 @@ impl Inputs {
             .iter()
             .filter(|row| row.source == "warehouse")
             .collect();
-        let mut unsplit: HashMap<&str, f64> = HashMap::new();
-        let mut by_session: HashMap<&str, f64> = HashMap::new();
+        let mut unsplit: HashMap<&Name, f64> = HashMap::new();
+        let mut by_session: HashMap<&Name, f64> = HashMap::new();
         for row in &rows {
             if row.tool != "pi" {
                 out.push(Self::other(
                     hour,
                     &row.tool,
                     &row.model,
-                    "",
+                    &Name::default(),
                     budget,
                     row.dollars,
                     Source::Warehouse,
@@ -935,11 +945,11 @@ impl Inputs {
         }
         // A session's own bill goes to its pieces by their list shares.
         let mut covered: HashSet<&str> = HashSet::new();
-        for (session, dollars) in &by_session {
+        for (&session, dollars) in &by_session {
             let mine: Vec<&Known> = known.iter().filter(|piece| piece.own == *session).collect();
             let mine_list: f64 = mine.iter().map(|piece| piece.list).sum();
             if !mine.is_empty() && mine_list > 0.0 {
-                covered.insert(session);
+                covered.insert(session.as_str());
                 for piece in mine {
                     out.push(Self::piece(
                         hour,
@@ -948,27 +958,24 @@ impl Inputs {
                         Source::Warehouse,
                     ));
                 }
-            } else if let Some(run) = self.subagents.get(*session) {
+            } else if let Some(run) = self.subagents.get(session) {
                 // The bill says whose budget it drew on, whatever its run's.
                 out.push(Piece {
-                    budget: budget.into(),
+                    budget: budget.clone(),
                     ..Self::piece(hour, run, *dollars, Source::Warehouse)
                 });
-            } else if self.logged.contains(*session) {
-                // Billed in an hour its log has no turn in, near an hour's edge.
-                let model = rows
-                    .iter()
-                    .find(|row| row.session == *session)
-                    .map_or("", |row| &row.model);
-                out.push(Self::billed_alone(
-                    hour, model, session, "agent", budget, *dollars,
-                ));
             } else {
                 let model = rows
                     .iter()
                     .find(|row| row.session == *session)
-                    .map_or("", |row| &row.model);
-                out.push(Self::elsewhere(hour, model, budget, *dollars));
+                    .map_or_else(Name::default, |row| row.model.clone());
+                out.push(if self.logged.contains(session.as_str()) {
+                    // Billed in an hour its log has no turn in, near an
+                    // hour's edge.
+                    Self::billed_alone(hour, &model, session, &AGENT, budget, *dollars)
+                } else {
+                    Self::elsewhere(hour, &model, budget, *dollars)
+                });
             }
         }
         // What came without a split follows the shares of the uncovered
@@ -979,13 +986,13 @@ impl Inputs {
             .iter()
             .filter(|piece| !covered.contains(piece.own.as_str()))
             .collect();
-        let mut unsplit: Vec<(&str, f64)> = unsplit.into_iter().collect();
+        let mut unsplit: Vec<(&Name, f64)> = unsplit.into_iter().collect();
         unsplit.sort_by(|one, other| one.0.cmp(other.0));
         for (model, dollars) in unsplit.into_iter().filter(|(_, dollars)| *dollars > 0.0) {
             let on_model: Vec<&Known> = rest
                 .iter()
                 .copied()
-                .filter(|piece| piece.model == model && piece.list > 0.0)
+                .filter(|piece| piece.model == *model && piece.list > 0.0)
                 .collect();
             let shared = if on_model.is_empty() {
                 &rest
@@ -1011,17 +1018,17 @@ impl Inputs {
     /// pi's spend the warehouse billed that no log here has turns for.
     fn billed_alone(
         hour: i64,
-        model: &str,
-        session: &str,
-        kind: &str,
-        budget: &str,
+        model: &Name,
+        session: &Name,
+        kind: &Name,
+        budget: &Name,
         dollars: f64,
     ) -> Piece {
         Piece {
-            kind: kind.into(),
+            kind: kind.clone(),
             ..Self::other(
                 hour,
-                "pi",
+                &PI,
                 model,
                 session,
                 budget,
@@ -1032,18 +1039,18 @@ impl Inputs {
     }
 
     /// pi's spend no log here knows: another machine's, or a one-shot run's.
-    fn elsewhere(hour: i64, model: &str, budget: &str, dollars: f64) -> Piece {
-        Self::billed_alone(hour, model, "elsewhere", "elsewhere", budget, dollars)
+    fn elsewhere(hour: i64, model: &Name, budget: &Name, dollars: f64) -> Piece {
+        Self::billed_alone(hour, model, &ELSEWHERE, &ELSEWHERE, budget, dollars)
     }
 
     /// An hour's pieces, each budget's priced on its own.
     fn hour_pieces(&self, hour: i64, ratios: &Ratios, out: &mut Vec<Piece>) {
         let known: &[Known] = self.known.get(&hour).map_or(&[], Vec::as_slice);
         let billed: &[BilledRow] = self.billed.get(&hour).map_or(&[], Vec::as_slice);
-        let mut budgets: Vec<&str> = known
+        let mut budgets: Vec<&Name> = known
             .iter()
-            .map(|piece| piece.budget.as_str())
-            .chain(billed.iter().map(|row| row.budget.as_str()))
+            .map(|piece| &piece.budget)
+            .chain(billed.iter().map(|row| &row.budget))
             .collect();
         budgets.sort_unstable();
         budgets.dedup();
@@ -1060,17 +1067,17 @@ impl Inputs {
     fn budget_pieces(
         &self,
         hour: i64,
-        budget: &str,
+        budget: &Name,
         known: &[Known],
         billed: &[BilledRow],
         ratios: &Ratios,
         out: &mut Vec<Piece>,
     ) {
-        if self.fed_budgets.contains(budget) && self.settled("warehouse", hour) {
+        if self.fed_budgets.contains(budget.as_str()) && self.settled("warehouse", hour) {
             self.warehouse_pieces(hour, budget, known, billed, out);
             return;
         }
-        let mut meter: BTreeMap<&str, f64> = BTreeMap::new();
+        let mut meter: BTreeMap<&Name, f64> = BTreeMap::new();
         for row in billed.iter().filter(|row| row.source == "meter") {
             *meter.entry(&row.model).or_default() += row.dollars;
         }
@@ -1099,17 +1106,17 @@ impl Inputs {
 }
 
 /// The run of `items`, sorted by budget, that are `budget`'s.
-fn of_budget<'a, T>(items: &'a [T], budget: &str, of: impl Fn(&T) -> &String) -> &'a [T] {
+fn of_budget<'a, T>(items: &'a [T], budget: &str, of: impl Fn(&T) -> &Name) -> &'a [T] {
     let first = items.partition_point(|item| of(item).as_str() < budget);
     let last = items.partition_point(|item| of(item).as_str() <= budget);
     &items[first..last]
 }
 
 /// Dollars summed by some key, largest first.
-pub fn by<F: Fn(&Piece) -> String>(pieces: &[Piece], key: F) -> Vec<(String, f64)> {
+pub fn by<K: Into<String>, F: Fn(&Piece) -> K>(pieces: &[Piece], key: F) -> Vec<(String, f64)> {
     let mut sums: HashMap<String, f64> = HashMap::new();
     for piece in pieces {
-        *sums.entry(key(piece)).or_default() += piece.dollars;
+        *sums.entry(key(piece).into()).or_default() += piece.dollars;
     }
     let mut out: Vec<(String, f64)> = sums.into_iter().collect();
     out.sort_by(|one, other| other.1.total_cmp(&one.1).then_with(|| one.0.cmp(&other.0)));
@@ -1141,11 +1148,11 @@ mod tests {
     use super::*;
     use crate::feed;
 
-    fn history() -> History {
+    pub(super) fn history() -> History {
         History::memory()
     }
 
-    fn read(history: &History, from: i64, to: i64) -> Result<Inputs, String> {
+    pub(super) fn read(history: &History, from: i64, to: i64) -> Result<Inputs, String> {
         Inputs::read(history, &Budgets::implicit(), from, to)
     }
 
@@ -1167,7 +1174,7 @@ mod tests {
     }
 
     /// A turn on a provider, under what its log said of its budget.
-    fn budgeted(
+    pub(super) fn budgeted(
         history: &History,
         session: &str,
         hour: i64,
@@ -1238,7 +1245,10 @@ mod tests {
         assert_eq!(kept.rows, fresh(H), "a late turn or a new hour was missed");
         assert_eq!(kept.reread, 2, "more than the two hours moved were read");
         assert!(
-            Rc::ptr_eq(&kept.rows[&H][0].model, &kept.rows[&(H + 1)][0].model),
+            std::ptr::eq(
+                kept.rows[&H][0].model.as_ptr(),
+                kept.rows[&(H + 1)][0].model.as_ptr()
+            ),
             "a model read again wasn't kept once with the hours not read"
         );
         history
@@ -1248,12 +1258,9 @@ mod tests {
         kept.refresh(&history.db, H).unwrap();
         assert_eq!(kept.rows, fresh(H), "an hour with no turns left was kept");
         assert_eq!(kept.reread, 1, "more than the hour emptied was read");
+        assert!(!kept.names.holds("s2"), "a session forgotten kept its name");
         assert!(
-            !kept.names.contains("s2"),
-            "a session forgotten kept its name"
-        );
-        assert!(
-            kept.names.contains("s1") && kept.names.contains("anthropic"),
+            kept.names.holds("s1") && kept.names.holds("anthropic"),
             "a name still in use was dropped"
         );
         history.db.execute_batch("BEGIN").unwrap();
@@ -1335,7 +1342,7 @@ mod tests {
         assert_eq!(plan, 1.0);
     }
 
-    fn fed_declared() -> Budgets {
+    pub(super) fn fed_declared() -> Budgets {
         let config: crate::config::Config = serde_json::from_value(serde_json::json!({
             "sessions": "/", "runs": "/", "registry": "/", "quests": "/", "state": "/",
             "budgets": [
@@ -1443,7 +1450,7 @@ mod tests {
         );
     }
 
-    fn turn(
+    pub(super) fn turn(
         history: &History,
         session: &str,
         hour: i64,
@@ -1484,7 +1491,7 @@ mod tests {
         crate::time::rfc3339(crate::time::hour_start(hour))
     }
 
-    fn billed(
+    pub(super) fn billed(
         history: &History,
         source: &str,
         hour: i64,
@@ -1500,7 +1507,7 @@ mod tests {
         fed(history, &line.to_string());
     }
 
-    fn settle(history: &History, through: i64) {
+    pub(super) fn settle(history: &History, through: i64) {
         fed(
             history,
             &format!(
@@ -1510,7 +1517,7 @@ mod tests {
         );
     }
 
-    const H: i64 = 490_000;
+    pub(super) const H: i64 = 490_000;
 
     #[test]
     fn logs_alone_are_list_prices() {
@@ -1565,7 +1572,14 @@ mod tests {
     }
 
     /// A run started from `parent` at `hour`, its agents' sessions `ids`.
-    fn run(history: &History, kind: &str, parent: &str, hour: i64, cost: f64, ids: &[&str]) {
+    pub(super) fn run(
+        history: &History,
+        kind: &str,
+        parent: &str,
+        hour: i64,
+        cost: f64,
+        ids: &[&str],
+    ) {
         history
             .db
             .execute(
@@ -1782,3 +1796,7 @@ mod tests {
         assert_eq!(weakest(&pieces), Some(Source::Estimated));
     }
 }
+
+#[cfg(test)]
+#[path = "series_billed_tests.rs"]
+mod billed_tests;

@@ -5,13 +5,16 @@
   account,
   bareNixos,
   copied,
+  graphical,
   holds,
   launcherOnNiri,
   lib,
   noFonts,
   pkgs,
+  qs,
   self,
   shellFolderLint,
+  singleton,
   ...
 }:
 {
@@ -97,7 +100,8 @@
   # Now's own pieces say in their drawers all their source holds, in the
   # order every drawer keeps, as modules/quickshell/tests/piece-drawers.qml
   # holds pieces/Drawers.js to what the disk guards, Notices, lag-watch, niri,
-  # the recorder, Quiet and the mark of away say.
+  # the recorder, Quiet and the mark of away say, and pieces/AwayMark.js to
+  # what the Marked Away piece says at its side.
   a-piece-says-all-it-knows =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -105,11 +109,50 @@
     pkgs.runCommandLocal "a-piece-says-all-it-knows" { } ''
       mkdir pieces
       cp ${../tests/piece-drawers.qml} piece-drawers.qml
-      ${copied [ "pieces/Drawers.js" ]}
+      ${copied [
+        "pieces/AwayMark.js"
+        "pieces/Drawers.js"
+      ]}
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml piece-drawers.qml
+      touch $out
+    '';
+
+  # The Marked Away piece's own file is built, where its cases above reach
+  # only what it hands on: lit by the mark and by nothing else, saying since
+  # when with its date, and its drawer drawn as Now draws it, in the shell's
+  # own words (modules/quickshell/tests/marked-away.qml), through Quickshell
+  # itself, with the sessions and the node's mark stood in for.
+  marked-away-says-its-day =
+    let
+      sessions = singleton "Sessions.qml" ''
+        property bool markedAway: false
+        property real markedSince: 0
+      '';
+      source = singleton "PiSource.qml" ''property var markKind: ({ state: "answering" })'';
+    in
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # cases, or sets what Quickshell runs with.
+    pkgs.runCommandLocal "marked-away-says-its-day" { } ''
+      mkdir -p launcher pieces runtime && chmod 700 runtime
+      ${copied [
+        "Words.qml"
+        "launcher/Showing.js"
+        "launcher/words.json"
+        "pieces/MarkedAway.qml"
+        "pieces/Piece.qml"
+      ]}
+      cp ${../tests/marked-away.qml} shell.qml
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      cp ${sessions} Sessions.qml
+      cp ${source} PiSource.qml
+      cp ${(account graphical).xdg.configFile."quickshell/Theme.qml".source} Theme.qml
+      export HOME=$TMPDIR XDG_RUNTIME_DIR=$PWD/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      timeout 60 ${qs} -p shell.qml
       touch $out
     '';
 

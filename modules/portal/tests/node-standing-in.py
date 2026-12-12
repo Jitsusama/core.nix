@@ -41,7 +41,11 @@ same way. A fourth lists in its presence a page that asks him to pick one
 of two answers, said by their labels alone as a look's file says them, and
 lists it until a steer answers, by that look's id and raising, with one of
 those labels letter for letter: that he saw it is refused, as is any word
-the look never offered. The session of the work the check starts
+the look never offered. Each cell's record names the machine it runs on, the
+node's own for every cell but that third session's, and the list of the
+node's machines marks which is its own after the other, so a portal that
+took the first listed would take every cell but one for a far one. The
+session of the work the check starts
 lists in its presence its own screen as a look, which nothing but its own
 cell shows, and lists it until a steer says, by that look's id, that he
 saw it. Every session works in a worktree but the
@@ -67,7 +71,8 @@ begun: every watch of cells still open is told each cell, all at once,
 which a node that begins them one at a time isn't held to. By one more
 such ask it says that the cell that needs him wants its page seen again,
 as a session raises a want anew once he has answered it. It serves until
-it's ended.
+it's ended. Long because it is the one node of one walk, whose every answer
+is read against the cells, sessions and looks the others are made from.
 """
 
 import contextlib
@@ -104,6 +109,9 @@ CELLS = [
 # much of today's is to Joel and how many units cells want of it. The node
 # keeps each among its cells, named by its source and its machine.
 MACHINE = "kestrel"
+# The machine the one session that runs elsewhere runs on, which its cell's
+# record names.
+AFAR = "wren"
 RECEPTORS = [
     ("slack", "reading", 2, 12, 3, 4),
     ("mail", "failing", 0, 5, 1, 1),
@@ -382,8 +390,17 @@ def cell(of: tuple[str, str, str, str], *, needing: bool) -> dict[str, object]:
         "standing": standing if needing or standing != NEEDS else "moving",
         "asks": ASKS if needing and standing == NEEDS else "",
         "quest": quest,
+        "machine": AFAR if address == WHOLE_BY else MACHINE,
         "usage": {"last_turn": turned(address)},
     }
+
+
+def machines() -> list[dict[str, object]]:
+    """Give each machine the node knows, its own marked, as its list of machines does."""
+    return [
+        {"key": f"machine:{name}", "kind": "machine", "here": name == MACHINE}
+        for name in (AFAR, MACHINE)
+    ]
 
 
 def cells(*, needing: bool) -> list[dict[str, object]]:
@@ -653,7 +670,9 @@ TOLD = {BOOTED: HOLDS.clear, BEGUN: HOLDS.set, WANTS_AGAIN: LOOK_SEEN.clear}
 
 
 def besides(asked: dict[str, object]) -> dict[str, object]:
-    """Give the answer to what is asked of no cell: a recall, or what the stand-in shell says."""
+    """Give the answer to what is asked of no cell: its machines, a recall, a stand-in's word."""
+    if (asked.get("ask"), asked.get("kind")) == ("list", "machine"):
+        return {"records": machines()}
     if asked.get("ask") == "recall":
         return recalled(asked.get("sessions"))
     if asked.get("ask") == REOPENED:

@@ -203,7 +203,7 @@ in
   markedAway = {
     glyph = nerd "f0012";
     console = "a";
-    means = "the desktop marks Joel away from it, so nothing rings";
+    means = "the desktop marks Joel away from it, so the bell and the knock are held";
     # The person, a head over shoulders, struck through as the bell and
     # the microphone are: one way of saying held, on every mark it's said
     # of.

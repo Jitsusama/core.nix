@@ -24,7 +24,7 @@ none, since its key pins a realm of the dialler's choosing: it joins only
 the realm already recorded. Where none is, an empty record included, it
 waits for this machine's node to record one, for what is left of the
 twenty seconds it gives that node to say where it keeps its folders, since
-a room's link can come in before its node has started and a link refused
+a worker machine's link can come in before its node has started and a link refused
 before its hello is dialled again up to ten minutes apart, and is refused
 if none is by then. A link that waited, and was given no name, waits out
 the rest of the twenty for the name its node records. A node records it

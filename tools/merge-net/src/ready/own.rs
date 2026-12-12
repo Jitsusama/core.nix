@@ -251,20 +251,23 @@ impl Own for At<'_> {
 /// past `main` is `files`: mycelium's writers' gate, then the
 /// harness's, each read from the folder its own word names in
 /// `named`, this ask's environment, then mycelium's counts, asked of
-/// main's copy of their script (`lists.rs`). The last two read main
-/// in the repository at `repo`.
+/// main's copy of their script (`lists.rs`), then which road a head
+/// of mycelium's is on where main moved under it, which is told and
+/// owes nothing (`which/`). The last three read main in the
+/// repository at `repo`.
 fn gates(
     repo: &std::path::Path,
     (commit, main): (&str, &str),
     files: &[String],
     named: &dyn Fn(&str) -> Option<std::ffi::OsString>,
-) -> [Result<Option<String>, String>; 3] {
+) -> [Result<Option<String>, String>; 4] {
     let writers = named(super::writers::FOLDER);
     let harness = named(super::harness::FOLDER);
     [
         super::writers::here(commit, main, files, writers.as_deref()),
         super::harness::here(repo, commit, main, files, harness.as_deref()),
         super::lists::here(repo, commit, main, files),
+        Ok(super::which::here(repo, commit, main, files)),
     ]
 }
 
@@ -305,7 +308,7 @@ mod tests {
         let only = |word: &'static str| {
             move |asked: &str| (asked == word).then(|| "/no/such/folder".into())
         };
-        let [writers, harness, _] = gates(
+        let [writers, harness, _, _] = gates(
             &repo,
             at,
             &moves("harness/a/b.ts"),
@@ -318,16 +321,16 @@ mod tests {
             "a harness head with its folder named wasn't asked the harness's gate of that \
              folder alone: {writers:?} {harness:?}"
         );
-        let [writers, harness, counts] = gates(
+        let [writers, harness, counts, road] = gates(
             &repo,
             at,
             &moves("harness/a/b.ts"),
             &only("WRITERS_GATE_OUT"),
         );
         assert_eq!(
-            counts,
-            Ok(None),
-            "a head moving nothing under mycelium/ was asked of its counts"
+            [counts, road],
+            [Ok(None), Ok(None)],
+            "a head moving nothing under mycelium/ was asked of its counts or told its road"
         );
         assert!(
             writers == Ok(None)
@@ -336,13 +339,17 @@ mod tests {
                     .is_err_and(|why| why.contains("HARNESS_GATE_OUT names no folder here")),
             "the writers' folder was read as the harness's: {writers:?} {harness:?}"
         );
-        let [writers, harness, counts] = gates(
+        let [writers, harness, counts, road] = gates(
             &repo,
             at,
             &moves("mycelium/src/main.rs"),
             &only("HARNESS_GATE_OUT"),
         );
         std::fs::remove_dir_all(&repo).unwrap();
+        assert!(
+            matches!(&road, Ok(Some(told)) if told.contains("and with it none of the 1 file ")),
+            "a head moving mycelium/ over the main it sits on wasn't told its road: {road:?}"
+        );
         assert!(
             matches!(&counts, Ok(Some(told)) if told.contains("are unjudged here")),
             "a head moving mycelium/ over a main with no script wasn't said to be \

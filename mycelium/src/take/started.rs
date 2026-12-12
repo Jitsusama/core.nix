@@ -40,15 +40,17 @@
 //! lets the record go and runs on as the build it is, so its fact never
 //! says a build it doesn't run took.
 //!
-//! A unit starts whatever its link names, for as long as it names it,
-//! so a build taken would be started over every build the unit comes
-//! to hold after. A unit says its own build to the node it starts
-//! ([`OWN_BUILD`]), and a node that runs the build its link names and
-//! finds its unit's own says a newer revision takes the link away, with
-//! any trial there, and ends, so it is started as its unit's own. A
-//! build as new, or one whose revision can't be read, leaves the link,
-//! and the node says at each start that it runs the build taken, not
-//! its unit's own, and which of the two it was.
+//! A unit that gives its node a key starts whatever its link names,
+//! for as long as it names it, so a build taken would be started over
+//! every build the unit comes to hold after; a unit that gives none
+//! starts its own build whatever the link names. A unit says its own
+//! build to the node it starts ([`OWN_BUILD`]), and a node that runs
+//! the build its link names and finds its unit's own says a newer
+//! revision takes the link away, with any trial there, and ends, so it
+//! is started as its unit's own. A build as new, or one whose revision
+//! can't be read, leaves the link, and the node says at each start that
+//! it runs the build taken, not its unit's own, and which of the two it
+//! was.
 //!
 //! Either way how the take ended is kept as the machine's `taken` fact.
 //! A link that can't be pointed back, or whose build was the build

@@ -315,7 +315,14 @@ fn a_record_is_what_the_command_answers_less_its_path_with_its_key_and_when_it_w
     // the disk's own path, which the record's key says, and its schema,
     // which a record of another shape doesn't claim. A field the
     // command comes to answer fails here until `told` names how it's
-    // told, or this case names it as left out.
+    // told, or this case names it as left out. The schema is the one
+    // the table was written against: under another, a field may mean
+    // something else by the same name, which no list of names shows.
+    assert_eq!(
+        before["schema"], "disk-guard.account/2",
+        "the command's schema moved: read src/serve/told.rs against what each field \
+         means now, then name the new schema here"
+    );
     let mut wanted = fields(&before);
     for untold in ["path", "schema"] {
         assert!(
