@@ -4320,6 +4320,25 @@ mod tests {
                                  while [ $i -lt $1 ]; do echo more $i; i=$((i+1)); done; \
                                  lines $2 $3; printf again; sleep 30; }; changes";
 
+    /// Stands `up` rows back over the talk `script` draws, where the
+    /// cursor reads `was`, and holds that it reads so still once the
+    /// talk is drawn again: at once, and when the window's own look
+    /// at the drawing is over. What fails says which talk as `said`.
+    fn stays_through(script: &str, up: u32, was: &(((u16, u16), String), usize), said: &str) {
+        let (joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        joined.go(Motion::Up, up);
+        let on = (stood(&joined), joined.back());
+        assert_eq!(&on, was, "{said}, before it is drawn again");
+        told_until(&joined, "again");
+        let cleared = Instant::now();
+        for after in [Duration::ZERO, REDRAWN] {
+            joined.keep(cleared + after);
+            let on = (stood(&joined), joined.back());
+            assert_eq!(&on, was, "{said}, {after:?} after");
+        }
+    }
+
     #[test]
     fn a_talk_drawn_again_with_other_lines_above_him_leaves_the_cursor_on_what_he_read() {
         // A count from the talk's top finds the lines he was on only
@@ -4330,21 +4349,9 @@ mod tests {
         for (more, from) in [(2, 1), (0, 3)] {
             for (up, (at, reads), back) in stands {
                 let script = format!("{CHANGES_ABOVE} {more} {from} 30");
-                let (joined, _, _) = shown(&script, "end");
-                joined.stand(true);
-                joined.go(Motion::Up, up);
                 let was = ((at, reads.to_owned()), back);
-                assert_eq!((stood(&joined), joined.back()), was);
-                told_until(&joined, "again");
-                let cleared = Instant::now();
-                for after in [Duration::ZERO, REDRAWN] {
-                    joined.keep(cleared + after);
-                    assert_eq!(
-                        (stood(&joined), joined.back()),
-                        was,
-                        "{more} more and from line {from}, {after:?} after"
-                    );
-                }
+                let said = format!("{more} more and from line {from}, {up} up");
+                stays_through(&script, up, &was, &said);
             }
         }
     }
@@ -4362,21 +4369,8 @@ mod tests {
         for more in [40, 3000, 30000] {
             for (up, (at, reads), back) in stands {
                 let script = format!("{CHANGES_ABOVE} {more} 1 30");
-                let (joined, _, _) = shown(&script, "end");
-                joined.stand(true);
-                joined.go(Motion::Up, up);
                 let was = ((at, reads.to_owned()), back);
-                assert_eq!((stood(&joined), joined.back()), was);
-                told_until(&joined, "again");
-                let cleared = Instant::now();
-                for after in [Duration::ZERO, REDRAWN] {
-                    joined.keep(cleared + after);
-                    assert_eq!(
-                        (stood(&joined), joined.back()),
-                        was,
-                        "{more} more, {up} up, {after:?} after"
-                    );
-                }
+                stays_through(&script, up, &was, &format!("{more} more, {up} up"));
             }
         }
     }
@@ -4411,7 +4405,7 @@ mod tests {
         joined.stand(true);
         joined.go(Motion::Up, 8);
         let was = (stood(&joined), joined.back());
-        assert_eq!(was, (((3, 2), "line 23".into()), 5));
+        assert_eq!(was, (((3, 2), "line 23".into()), 5), "where he stood");
         told_until(&joined, "again");
         joined.keep(Instant::now());
         assert_eq!(
@@ -4469,21 +4463,8 @@ mod tests {
         // were.
         for from in [9, 20] {
             let script = format!("{CHANGES_ABOVE} 0 {from} 30");
-            let (joined, _, _) = shown(&script, "end");
-            joined.stand(true);
-            joined.go(Motion::Up, 2);
             let was = (((3, 3), "line 29".to_owned()), 0);
-            assert_eq!((stood(&joined), joined.back()), was);
-            told_until(&joined, "again");
-            let cleared = Instant::now();
-            for after in [Duration::ZERO, REDRAWN] {
-                joined.keep(cleared + after);
-                assert_eq!(
-                    (stood(&joined), joined.back()),
-                    was,
-                    "from line {from}, {after:?} after"
-                );
-            }
+            stays_through(&script, 2, &was, &format!("from line {from}"));
         }
     }
 
