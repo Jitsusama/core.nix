@@ -44,7 +44,8 @@ fi
 # A page made here: an opening, a part with a link into The Socket's
 # cut and one to a file beside PROTOCOL.md, The Socket with an opening
 # and two parts of its own, one holding a fence with a heading in it,
-# and a last part with a part of its own.
+# a last part with a part of its own, and Coming Next with an opening
+# and a part of its own, which a part of The Socket links to.
 made=${work}/made
 mkdir "${made}"
 cat > "${made}/one.md" << 'EOF'
@@ -73,7 +74,7 @@ Of [the far part](#far-part) and [a part's own](#a-deeper-heading).
 
 ### Far Part
 
-Back to [the opening](#the-socket) and [the retries](RETRIES.md).
+Back to [the opening](#the-socket), [what is next](#next-part) and [the retries](RETRIES.md).
 
 ## Last's Part
 
@@ -82,10 +83,19 @@ Of [nothing](#no-such-heading).
 ### A Part of Its Own
 
 Which lies on its part's page.
+
+## Coming Next
+
+What comes, after [the last part](#lasts-part).
+
+### Next Part
+
+Back to [what comes](#coming-next).
 EOF
 bash "${pages}" cut "${made}/one.md" "${made}/cut"
 laid=$(cd "${made}/cut" && find . -type f | LC_ALL=C sort | tr '\n' ' ')
-want="./PROTOCOL.md ./protocol/first-part.md ./protocol/lasts-part.md ./protocol/the-socket.md "
+want="./PROTOCOL.md ./protocol/coming-next.md ./protocol/coming-next/next-part.md "
+want+="./protocol/first-part.md ./protocol/lasts-part.md ./protocol/the-socket.md "
 want+="./protocol/the-socket/far-part.md ./protocol/the-socket/near-part.md "
 if [[ ${laid} == "${want}" ]]; then
   echo "PASS a made page is cut into a page for each part, named by its heading"
@@ -120,6 +130,12 @@ holds protocol/the-socket/far-part.md "[the retries](../../RETRIES.md)" \
   "a link from under the-socket/ to a file beside PROTOCOL.md climbs two folders"
 holds protocol/lasts-part.md "[nothing](#no-such-heading)" \
   "a link to an anchor no page holds is left as it was"
+holds protocol/coming-next/next-part.md "[what comes](../coming-next.md#coming-next)" \
+  "a part of Coming Next is a page under coming-next/, linked as one under the-socket/ is"
+holds protocol/the-socket/far-part.md "[what is next](../coming-next/next-part.md#next-part)" \
+  "a link from under the-socket/ to a page under coming-next/ climbs one folder into the other"
+holds PROTOCOL.md "  - [Next Part](protocol/coming-next/next-part.md)" \
+  "PROTOCOL.md lists a page of Coming Next's under Coming Next's own"
 holds protocol/lasts-part.md "### A Part of Its Own" \
   "a part of a part that isn't cut again stays on its part's page"
 holds PROTOCOL.md "  - [Far Part](protocol/the-socket/far-part.md)" \
