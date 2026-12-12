@@ -45,7 +45,7 @@ which no merge needs, and a bare `nix develop` enters the
 repository's shell. One check of this folder is
 `nix build .#checks.x86_64-linux.NAME` on a room lent for builds, and
 the crate's shell is `nix develop .#mycelium`, which the writers'
-gate runs cargo and the lints in.
+gate runs cargo in.
 
 ```sh
 nix flake check                    # the gate: every check there is
@@ -263,8 +263,8 @@ How this repository keeps Joel's repository standard:
   under it: `merge-net ready` judges the head at what it lands as, and
   the four checks left for main are built at the main it lands as.
   Each commit of a head bears the one address main's commits do,
-  author's and committer's alike. Nothing on this road holds a head to
-  that yet, so the landing line says what
+  author's and committer's alike. The writers' gate holds a head to
+  that before its first step, and the landing line says what
   `git log --format='%ae %ce' BASE..HEAD | sort -u` answered, BASE the
   head's merge base with main. `scripts/merge-train.sh` is not this
   road and nobody runs it. Where this binding still speaks of a tip,
@@ -369,17 +369,20 @@ How this repository keeps Joel's repository standard:
   taking back itself, and nothing else in it, adds no test and is
   judged of none: the script ends 0 on a line that opens `HEAD only
   takes back`, which its landing line quotes.
-  Of what a writer runs before it merges, the lints come first: the
-  format check and `cargo clippy --all-targets -- -D warnings`, before
-  `scripts/red-first.sh` and the tests, or beside them in a build
-  folder of their own where a build slot is free, its cores asked as
-  `scripts/README.md` says of red-first, so a lint's fault is never
-  said after the suite. On 8 December 2026 one said only after 7374
-  tests had passed cost a change two rounds of ten minutes each; on a
-  shared room that day clippy took 215 seconds in a cold build folder
-  and 48 after one file changed, where the tests' build alone took 489.
-  `scripts/writers-gate.sh HEAD`, main's copy, runs all of it in that
-  order on a lent room, with the tests and the checks a merge waits
-  for at the head, and says each step's end in one log. It tests the
-  head alone, not what main gained since it was cut, and lands
-  nothing.
+  `scripts/writers-gate.sh HEAD`, main's copy, holds each commit of
+  the head to main's one address, then runs `scripts/red-first.sh`,
+  the library's tests, the rest of the tests and the doc tests at
+  the head on a lent room, and says each step's end in one log. It
+  tests the head alone, not what main gained since it was cut, and
+  takes no tip. It runs no lint and no build in nix: the format
+  check, clippy, the type-check for a Mac, the counts, the tree's
+  rules and the markdown are checks of the repository's flake
+  (`mycelium-rust-is-formatted`, `mycelium-passes-clippy`,
+  `mycelium-type-checks-for-a-mac`, `mycelium-counts-only-fall`,
+  `mycelium-tree-keeps-its-rules`, `mycelium-markdown-is-clean`),
+  which the repository's gate builds where the head moved them. So
+  a lint's fault is said at the second step, after the suite has
+  run: run the format check and
+  `cargo clippy --all-targets -- -D warnings` in the crate's shell
+  before the head is pushed, since a lint said only after the suite
+  costs a change a round of each step.
