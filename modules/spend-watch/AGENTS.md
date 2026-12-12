@@ -408,20 +408,39 @@ feed speaks.
   read of a 2.3 GB history on a disk 60% pressured ran past 170
   seconds and printed nothing.
 - **Memory.** The unit names `MemoryHigh=1536M` and no `MemoryMax`
-  (`home.nix`, held by the check `spend-watch-holds-its-cache-back`). What
-  the daemon reads and writes through the cache is charged to its unit:
-  on 2026-12-12, in the eight minutes after a start, the unit peaked at
+  (`home.nix`, held by the check `spend-watch-holds-its-cache-back`, which
+  reads the unit's text and not what a machine runs). What the daemon
+  reads and writes through the cache is charged to its unit: on
+  2026-12-12, in the eight minutes after a start, the unit peaked at
   2,855 MiB where the daemon itself never held more than 672 MiB, in the
   slice a machine short of memory asks first. Past the line the kernel
-  takes the unit's cache back first and slows only the unit; nothing
-  kills it. The figure is the daemon's own peak plus the 511 MiB of cache
-  it rested at, and a quarter. The sign it is too low is a pass past its
-  two minutes that wasn't before the line, or `high` counting up in the
-  unit's `memory.events` between starts; `systemctl --user set-property
-  --runtime spend-watch.service MemoryHigh=infinity` lifts it until the
-  next switch. It comes down once the history is smaller and the daemon
-  holds less of its own, which was 497 MB resident at rest that day over
-  263,634 hour rows.
+  takes memory back from the unit alone and slows it: its cache, where
+  that is what it holds over the line, as after a start. Where the
+  daemon's own memory passes the line there is no cache to take: the unit
+  stalls, what it holds goes to swap, and nothing ends it or starts it
+  again. The line itself ends nothing, since no `MemoryMax` is named;
+  `systemd-oomd` may still end the unit, as any group, while the account
+  stays short of memory (`modules/memory`), and a unit stalled at its line
+  may add to the pressure it reads. The figure is the daemon's own peak
+  plus the 511 MiB of cache it rested at, 1,183 MiB, and about three
+  tenths more. It is one machine's figure, and the feeds the daemon
+  starts are charged to the unit too. One start has run under the same
+  figure, set by hand later that day on a history of 426 MB: it peaked at
+  840 MiB and was never slowed. None has run under the unit's own line.
+
+  `high` in the unit's `memory.events` counts the times the unit was
+  slowed at the line, so some at a start are the line at work. The sign
+  it is too low is `high` still rising at rest together with a pass past
+  its two minutes that wasn't before the line, or the daemon's own
+  resident memory near the figure. `systemctl --user set-property
+  --runtime spend-watch.service MemoryHigh=infinity` lifts it at once.
+  That setting outranks the unit's figure and no switch undoes it: it
+  stands until the account's systemd ends, as at a reboot, and a figure a
+  later switch brings is masked meanwhile, the check still passing. By
+  systemd's manual `systemctl --user revert spend-watch.service` takes
+  such a setting back; that hasn't been run here. The figure comes down
+  once the daemon holds less of its own, which was 497 MB resident at
+  rest that day over 263,634 hour rows.
 
 ## Working on It
 

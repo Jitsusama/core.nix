@@ -568,11 +568,16 @@ in
         Slice = "background.slice";
         # What it reads and writes through the cache is charged to it: the
         # logs it reads again after a start, the history's pages it writes.
-        # Past this line the kernel takes that cache back first and slows
-        # only this unit, in the slice a machine short of memory asks
-        # first. The daemon's own memory peaked at 672 MiB on 12 December
-        # and its cache rests at 511 MiB, and this is a quarter over the
-        # two. No line kills it: a watch slowed still counts.
+        # Past this line the kernel takes memory back from this unit alone
+        # and slows it, in the slice a machine short of memory asks first:
+        # its cache, where that is what it holds over the line, as after a
+        # start. Where its own memory passes the line there is no cache to
+        # take: it stalls, and what it holds goes to swap, until it holds
+        # less. The daemon's own memory peaked at 672 MiB on 12 December
+        # and its cache rested at 511 MiB, and this is three tenths over
+        # the two. No hard limit, so this line ends nothing and a watch
+        # slowed still counts; systemd-oomd may still end it, as any
+        # group, while the account stays short of memory (modules/memory).
         MemoryHigh = "1536M";
         RuntimeDirectory = "spend-watch";
         # Kept when the watch stops, so the shell finds its last status and

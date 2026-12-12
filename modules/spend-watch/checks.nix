@@ -32,8 +32,10 @@
   # What spend-watch reads and writes through the cache is charged to its
   # unit: 2.1 GiB of it on 12 December, in the eight minutes after a start,
   # where the daemon itself never held 700 MiB. Past this line the kernel
-  # takes the unit's own cache back first and slows only the unit, and
-  # nothing ever kills it for its memory.
+  # takes memory back from the unit alone and slows it, its cache where
+  # that is what it holds over the line, and the unit names no line past
+  # which it is killed. This reads the unit's text, not what a machine
+  # runs: a figure set by hand on one outranks it there.
   spend-watch-holds-its-cache-back =
     let
       service = (account workstation).systemd.user.services.spend-watch.Service;
