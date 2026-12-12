@@ -22720,7 +22720,7 @@ mod tests {
 
     /// What a carry ends saying once skiff's node refused its takes,
     /// as the node in [`carry_asked_of_skiff`] refuses each.
-    const UNTAKEN: &str = "isn't carried to wren now: it takes none now";
+    const UNTAKEN: &str = "wasn't carried to wren: its find failed: it takes none now";
 
     // VTE40Q's 321731d6 and KP0L6A's 45a01eb2, 6 December 2026: a room
     // carried nothing the person ordered at home, since its unattended

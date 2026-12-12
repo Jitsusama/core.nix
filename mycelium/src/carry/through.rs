@@ -1668,7 +1668,9 @@ fn asked_and_lost(quest: &str, to: &str, how: &str) -> String {
 ///
 /// # Errors
 ///
-/// Why it went no further, as the step that failed said it.
+/// Why it went no further, as the step that failed said it, less
+/// the opening of a line that opens as a find's own does where its
+/// starts weren't found taken.
 pub fn for_the_person(
     socket: PathBuf,
     shares: Places,
@@ -1719,7 +1721,7 @@ fn carried(mut hands: Through, (quest, here, to): (&str, &str, &str)) -> Result<
     Err(format!(
         "{}{}",
         failed_at(quest, to, &said("step")),
-        said("said")
+        super::untaken::behind_a_frame(&said("said"), quest, to)
     ))
 }
 
