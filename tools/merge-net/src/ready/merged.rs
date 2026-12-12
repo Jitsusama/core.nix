@@ -331,6 +331,10 @@ fn weighed_by(
                  the earlier pass named"
         }
     };
+    if matches!(unbuilt.ended, Ended::Stopped | Ended::Killed | Ended::Unrun) {
+        // Nothing is known of the checks, so nothing of the head.
+        super::stands::unjudged(());
+    }
     Err(format!(
         "{} weren't built at what {what} lands as: {}{at_main}\n{} can't merge as it \
              stands{}{beside}{or_gated}",
@@ -634,15 +638,16 @@ fn built_in(
     // name two limits.
     if count > 1 {
         eprintln!(
-            "merge-net: nix builds the {} of them {} to a nix, {nixes} nix at once, stopped \
-             where they aren't done within {} seconds",
+            "merge-net: nix builds the {} of them {} to a nix, {nixes} nix at once, and is \
+             stopped if they aren't done within {} seconds",
             checks.len(),
             parts::EACH,
             limit.whole
         );
     } else {
         eprintln!(
-            "merge-net: nix builds {} of them, stopped where it isn't done within {} seconds",
+            "merge-net: nix builds {} of them, and is stopped if it isn't done within {} \
+             seconds",
             checks.len(),
             limit.whole
         );

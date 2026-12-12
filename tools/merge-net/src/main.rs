@@ -305,6 +305,7 @@ fn ready(commit: &str, main: &str) -> Result<ExitCode, String> {
     if let Some(said) = ready::built::older_than(main) {
         return Ok(ready::handed::on(commit, main, &said));
     }
+    ready::stands::forewarn(commit);
     let on_main = |base: &str| holds(base, main);
     if !holds(main, commit) {
         // On 15 November #4791 rebased four times in 20 minutes as main
@@ -578,7 +579,7 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
             };
             let unweighed = match ready::overlap::weighs_here(&here) {
                 Ok(built) => return Ok(ready::weighed::merges(&here, &stands, &files, built)),
-                Err(why) if why.ends_the_ask() => return Ok(ExitCode::FAILURE),
+                Err(why) if why.ends_the_ask() => return Ok(ready::stands::unlearnt()),
                 Err(why) => why.cause.name(),
             };
             ready::stale::settle(
