@@ -7,6 +7,7 @@ mod common;
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::time::SystemTime;
 
 use common::{Fixture, git};
@@ -466,66 +467,87 @@ fn a_turned_package_whose_new_repository_is_not_fetched_stays_as_it_was() {
     }
 }
 
-#[test]
-fn a_fetch_that_fails_of_the_repository_it_has_goes_on_with_what_it_saw() {
-    // The repository is the mirror's own, so the mirror still knows the
-    // last commit it saw: only a turn has nothing to go on.
-    let fixture = Fixture::new();
-    let last = moved_to(&fixture.update()).to_owned();
-    let away = fixture.upstream.with_file_name("away");
-    fs::rename(&fixture.upstream, &away).expect("the repository goes away");
-
-    let outcome = fixture.update();
-
-    assert_eq!(outcome.done, Done::Current { commit: last });
+/// What the account's own git says in `dir`: the git the program runs,
+/// reading the settings kept in the fixture's home.
+fn accounts_git(fixture: &Fixture, dir: &Path, args: &[&str]) -> String {
+    let out = Command::new(&fixture.config.git)
+        .args(args)
+        .current_dir(dir)
+        .env_clear()
+        .envs(fixture.config.env.iter().map(|(key, value)| (key, value)))
+        .output()
+        .expect("git runs");
     assert!(
-        outcome.unfetched.is_some(),
-        "a fetch from a repository that is gone was not said to fail"
+        out.status.success(),
+        "git {args:?} failed: {}",
+        String::from_utf8_lossy(&out.stderr)
     );
+    String::from_utf8_lossy(&out.stdout).trim().to_owned()
 }
 
 #[test]
-fn a_url_git_rewrites_is_not_taken_for_a_turn() {
+fn a_url_the_accounts_git_rewrites_is_not_taken_for_a_turn() {
     // An account's git may send a url elsewhere (`insteadOf`), and git
     // answers a remote's url as rewritten. That is no other repository:
-    // the mirror holds what it was set, and the package says the same.
+    // the mirror is set the url the package says, at its clone and
+    // after, and is read as it was set.
     let fixture = Fixture::new();
-    let last = moved_to(&fixture.update()).to_owned();
+    let said = fixture.config.packages[0].url.clone();
+    let away = fixture.upstream.with_file_name("away");
+    fs::rename(&fixture.upstream, &away).expect("the repository is kept elsewhere");
+    let sent = format!("file://{}", away.display());
+    let home = fixture
+        .config
+        .env
+        .iter()
+        .find(|(key, _)| key == "HOME")
+        .map(|(_, home)| PathBuf::from(home))
+        .expect("a home");
+    fs::write(
+        home.join(".gitconfig"),
+        format!("[url \"{sent}\"]\n\tinsteadOf = {said}\n"),
+    )
+    .expect("the account's git settings");
+
+    // The clone, and then a fetch, go through the rewrite.
+    let first = moved_to(&fixture.update()).to_owned();
     let mirror = fixture.place().mirror();
-    let set = git(&mirror, &["config", "--get", "remote.origin.url"]);
-    let nowhere = format!(
-        "file://{}",
-        fixture.upstream.with_file_name("nowhere").display()
-    );
-    let rewrite = format!("url.{nowhere}.insteadOf");
-    git(&mirror, &["config", &rewrite, &set]);
     assert_eq!(
-        git(&mirror, &["remote", "get-url", "origin"]),
-        nowhere,
+        accounts_git(&fixture, &mirror, &["remote", "get-url", "origin"]),
+        sent,
         "git did not rewrite the url, so the case proves nothing"
     );
+    assert_eq!(
+        accounts_git(&fixture, &mirror, &["config", "--get", "remote.origin.url"]),
+        said,
+        "the clone set the mirror the url as rewritten"
+    );
+    let fetched = fixture.update();
+    assert_eq!(
+        fetched.done,
+        Done::Current {
+            commit: first.clone()
+        },
+        "a fetch through the rewrite moved the package"
+    );
+    assert_eq!(
+        fetched.unfetched, None,
+        "a fetch through the rewrite failed"
+    );
 
-    // Twice: the second run finds what the first left.
-    for run in ["first", "second"] {
-        let outcome = fixture.update();
+    // A fetch that fails is where a turn and the same repository part.
+    fs::rename(&away, away.with_file_name("gone")).expect("the repository goes away");
+    let unfetched = fixture.update();
 
-        assert_eq!(
-            outcome.done,
-            Done::Current {
-                commit: last.clone()
-            },
-            "{run}: a rewritten url was taken for another repository"
-        );
-        assert!(
-            outcome.unfetched.is_some(),
-            "{run}: the fetch was not sent where the url is rewritten to"
-        );
-        assert_eq!(
-            git(&mirror, &["config", "--get", "remote.origin.url"]),
-            set,
-            "{run}: the mirror's url was set again"
-        );
-    }
+    assert_eq!(
+        unfetched.done,
+        Done::Current { commit: first },
+        "a rewritten url was taken for another repository"
+    );
+    assert!(
+        unfetched.unfetched.is_some(),
+        "a fetch from a repository that is gone was not said to fail"
+    );
 }
 
 #[test]
@@ -618,6 +640,31 @@ fn a_place_outside_the_root_is_refused() {
             "pnpm": "/bin/pnpm",
         }));
         assert!(told.is_err(), "{key:?} was taken from the settings");
+    }
+}
+
+#[test]
+fn a_repository_that_names_no_host_and_path_is_refused() {
+    // The module refuses the same spellings as an account is built
+    // (home.nix, `hostAndPath`): one the program alone refused would
+    // cost every package its update, since it refuses the whole of its
+    // settings.
+    for url in [
+        "https://example.org",
+        "https://example.org/",
+        "https://example.org/.git.git",
+        "https://example.org/..git",
+    ] {
+        assert!(
+            Package::new(url, "main").is_err(),
+            "{url:?} was taken as a repository"
+        );
+    }
+    for url in [
+        "https://example.org/someone/larger.git",
+        "https://example.org/someone/larger/",
+    ] {
+        assert!(Package::new(url, "main").is_ok(), "{url:?} was refused");
     }
 }
 

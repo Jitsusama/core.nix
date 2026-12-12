@@ -157,6 +157,9 @@
         "a repository that is a host and .git alone".${source} = held // {
           repository = "example.org/.git.git";
         };
+        "a repository that is a host and a dot before .git".${source} = held // {
+          repository = "example.org/..git";
+        };
         "a folder outside its repository".${source} = held // {
           folder = "../elsewhere";
         };
@@ -165,6 +168,16 @@
         };
       };
       taken = lib.attrNames (lib.filterAttrs (_: folders: !refused folders) mistaken);
+      # Spellings of the same repository the program takes.
+      spelled = {
+        "a repository with .git after it".${source} = held // {
+          repository = "${held.repository}.git";
+        };
+        "a repository with a slash after it".${source} = held // {
+          repository = "${held.repository}/";
+        };
+      };
+      turnedAway = lib.attrNames (lib.filterAttrs (_: refused) spelled);
       start = lib.concatStringsSep " " (
         lib.toList home.systemd.user.services.pi-packages.Service.ExecStart
       );
@@ -182,6 +195,8 @@
     ) "An account is refused a folder said as the option's description says one.";
     assert lib.assertMsg (taken == [ ])
       "An account is built though jitsusama.pi-packages.folders says ${lib.concatStringsSep ", " taken}.";
+    assert lib.assertMsg (turnedAway == [ ])
+      "An account is refused though jitsusama.pi-packages.folders says only ${lib.concatStringsSep ", " turnedAway}.";
     pkgs.runCommandLocal "a-folder-keeps-its-packages-place" { nativeBuildInputs = [ pkgs.jq ]; } ''
       bash ${./tests/a-folder-keeps-its-packages-place.sh} ${
         lib.escapeShellArgs [

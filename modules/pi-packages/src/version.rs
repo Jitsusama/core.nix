@@ -290,7 +290,13 @@ pub fn fetch(
             &["config", "--get", "remote.origin.url"],
             &mirror,
             env,
-        )?;
+        )
+        .map_err(|why| {
+            format!(
+                "{} says no url it was fetched from: {why}",
+                mirror.display()
+            )
+        })?;
         let fetched = run(
             &config.git,
             &["fetch", "--quiet", "--prune", &package.url, EVERY_REF],
