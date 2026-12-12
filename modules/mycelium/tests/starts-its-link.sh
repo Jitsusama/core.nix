@@ -773,7 +773,19 @@ ln -s "$store/$hash-older" "$links/mycelium"
 for network in moor a.net_2; do
 	[[ $(<"$work/said") == *"takes no --guards, so it isn't told --guards $network"* ]] ||
 		fail "a network left unsaid went unsaid in the journal: $(<"$work/said")"
+	[[ $(<"$work/said") == *"the network $network is guarded here only if that build holds it by itself"* ]] ||
+		fail "the journal didn't say what a network left unsaid comes to: $(<"$work/said")"
 done
+# Both late words, as a unit that names a network gives them, to a
+# build that knows the one and not the other: told the one it knows.
+fresh
+ln -s "$store/$hash-knows" "$links/mycelium"
+"$starts" "$work/state" "$own" "" -- --realm here node --here-mark /a/mark --guards moor --eases \
+	2>"$work/said"
+[ "$(<"$work/ran")" = "knows --realm here node --here-mark /a/mark --eases" ] ||
+	fail "a linked build that lists --here-mark and no --guards ran: $(<"$work/ran")"
+[[ $(<"$work/said") != *"isn't told --here-mark"* ]] ||
+	fail "a word the linked build lists was said to go unsaid: $(<"$work/said")"
 fresh
 ln -s "$store/$hash-guards" "$links/mycelium"
 "$starts" "$work/state" "$own" "" -- --realm here node --guards moor --guards a.net_2 \

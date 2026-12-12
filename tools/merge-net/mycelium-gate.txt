@@ -51,6 +51,7 @@ mycelium-says-entries-only-where-told
 mycelium-begins-none-after-a-boot-beside-the-shell
 mycelium-says-here-by-the-harness-s-file
 mycelium-hands-the-home-node-a-taints-file
+mycelium-says-what-it-guards
 mycelium-holds-easing-to-a-file-where-told
 mycelium-recalls-only-where-told
 mycelium-carry-guards-match-its-lock

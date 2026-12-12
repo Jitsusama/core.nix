@@ -27,19 +27,32 @@ let
   # as it starts.
   main = textOf "main.rs";
   read = main != null && lib.hasInfix "\n    guards: Vec<String>,\n" main;
-  # Whether the source holds the one network it has always guarded by
-  # itself, told or not: one from before `src/guarded.rs` does, and so
-  # does one whose file still holds the name. A source past both judges
-  # by what its node is told alone, so a node of it left untold would
-  # guard nothing while the machine says it guards.
-  # The name is read as a line of code, whoever may see it, so one
-  # left in a comment holds nothing.
+  # What the source guards by itself, told or not. One whose
+  # `src/guarded.rs` names a network as a line of code at its edge
+  # guards that one, by name; a block comment is no code, and this
+  # reads lines, so the line is kept letter for letter by its owner. One
+  # from before that file guards one too, by a name its
+  # `src/declared.rs` holds among other words, which this can't read.
+  # A source past both judges by what its node is told alone, and one
+  # that can't be read is taken to hold nothing.
   guarded = textOf "guarded.rs";
-  holdsOne =
-    guarded == null
-    || lib.any (
-      line: builtins.match "[[:space:]]*(pub(\\([a-z]+\\))? )?const ALWAYS: &str.*" line != null
-    ) (lib.splitString "\n" guarded);
+  always =
+    if guarded == null then
+      [ ]
+    else
+      lib.concatMap (
+        line:
+        let
+          found = builtins.match "(pub(\\([a-z]+\\))? )?const ALWAYS: &str = \"([^\"]+)\";.*" line;
+        in
+        lib.optional (found != null) (lib.last found)
+      ) (lib.splitString "\n" guarded);
+  heldUnread = guarded == null && textOf "declared.rs" != null;
+  # The networks named here that nothing would guard: none where the
+  # node is told, or where the source holds one by a name unread, and
+  # otherwise every one the source doesn't hold by name.
+  unguarded =
+    if read || heldUnread then [ ] else lib.filter (network: !(lib.elem network always)) named;
   source = mycelium.rev or mycelium.dirtyRev or "a source with no revision";
   judged =
     "has no line `guards: Vec<String>,` in src/main.rs, which is how the switch tells a "
@@ -68,12 +81,15 @@ in
       guards them. It needs a mycelium that knows the word. A source
       from before the word guards one network by itself and no other,
       so there the node isn't told and the switch warns, rather than
-      the node ending as it starts. A source that holds no network by
-      itself and lacks the word is refused, since its node would guard
-      nothing while the machine says it does. On Linux, where no switch
-      restarts a node, it takes hold at the node's next start, and a
-      linked build from before the word is started without it, its
-      journal told.
+      the node ending as it starts. Where such a source says which
+      network that is, naming any other is refused, and so is naming
+      any at a source that lacks the word and holds no network by
+      itself, or that can't be read: its node would not guard what the
+      machine says it does. On Linux, where no switch restarts a node,
+      it takes hold at the node's next start. A node started as a build
+      its link names is judged at its start by that build's help: one
+      from before the word is started without it and its journal says
+      which networks it then guards only by itself.
     '';
   };
 
@@ -95,21 +111,28 @@ in
       + "(jitsusama.mycelium.realm is unset), so it runs no node and none of them is guarded "
       + "here."
     )
-    ++ lib.optional (named != [ ] && serving && !read && holdsOne) (
+    ++ lib.optional (named != [ ] && serving && !read && unguarded == [ ]) (
       "jitsusama.mycelium.guards names the networks ${list}, but the mycelium the node is "
-      + "built from (${source}) ${judged}, so the node is not told the word. Such a source "
-      + "guards the one network it names itself and no other: any other named here is not "
-      + "guarded at all."
+      + "built from (${source}) ${judged}, so the node is not told the word. "
+      + (
+        if heldUnread then
+          "Such a source guards the one network it names itself and no other: any other "
+          + "named here is not guarded at all."
+        else
+          "Its source guards ${lib.concatStringsSep ", " always} by itself, told or not, "
+          + "which is every network named here."
+      )
     );
 
   assertions = [
     {
-      assertion = named == [ ] || !serving || read || holdsOne;
+      assertion = named == [ ] || !serving || unguarded == [ ];
       message =
         "jitsusama.mycelium.guards names the networks ${list}, but the mycelium the node is "
-        + "built from (${source}) ${judged}, and it holds no network by itself in "
-        + "src/guarded.rs either, so its node would guard none of them. Name a mycelium "
-        + "whose node takes the word, or name no network.";
+        + "built from (${source}) ${judged}, and its source guards none of "
+        + "${lib.concatStringsSep ", " unguarded} by itself, so no node here would guard "
+        + "what the machine says it does. Name a mycelium whose node takes the word, or "
+        + "name only what that source guards.";
     }
   ];
 }

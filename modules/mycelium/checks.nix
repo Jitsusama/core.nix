@@ -2114,10 +2114,12 @@ onLinux {
   # node takes the word once told is mycelium-node-takes-its-flags'. A
   # machine that names the mycelium its nodes start as is judged by that
   # source and not core's. The warning says such a source guards one
-  # network by itself and no other; a source that holds none by itself
-  # and lacks the word is refused, since its node would guard nothing;
-  # and a machine in no realm, which runs no node, is warned of that
-  # alone. A name that is no plain word throughout, or that opens with
+  # network by itself and no other; where the source says which, by a
+  # line of code and never a comment, naming that one alone is warned
+  # and naming another is refused by its name; a source that holds none
+  # by itself and lacks the word, or that can't be read, is refused,
+  # since its node would guard nothing; and a machine in no realm,
+  # which runs no node, is warned of that alone. A name that is no plain word throughout, or that opens with
   # a dash, is refused. Six machines are evaluated and no more: the
   # twice-named network, the machine naming none, the one in no realm,
   # the refused source and the refused names are asked of the module
@@ -2126,7 +2128,7 @@ onLinux {
   # guards.
   mycelium-says-what-it-guards =
     holds "mycelium-says-what-it-guards"
-      "A machine naming the networks its node guards doesn't tell its home realm's node alone each once as --guards NAME, in order, on Linux and on a Mac; or one naming none says the word; or a node built from a source without the word is told it or the switch doesn't warn that such a source guards one network alone; or a source that holds no network by itself and lacks the word isn't refused; or a machine in no realm isn't warned; or a node named apart is judged by core's source; or the locked node is told otherwise than its main.rs holds the line; or a name that is no plain word throughout is taken."
+      "A machine naming the networks its node guards doesn't tell its home realm's node alone each once as --guards NAME, in order, on Linux and on a Mac; or one naming none says the word; or a node built from a source without the word is told it or the switch doesn't warn that such a source guards one network alone; or a source that lacks the word isn't refused for each network it doesn't guard by itself, or is for one it does; or a machine in no realm isn't warned; or a node named apart is judged by core's source; or the locked node is told otherwise than its main.rs holds the line; or a name that is no plain word throughout is taken."
       (
         let
           naming = networks: both // { guards = networks; };
@@ -2171,17 +2173,19 @@ onLinux {
           # What the module alone gives a machine in `realm`, or in none,
           # naming `networks`, whose node is built from the stand-in
           # `name`, with no machine evaluated around it.
-          aloneIn =
-            realm: name: networks:
+          aloneOf =
+            realm: mycelium: networks:
             import ./placement/guards.nix {
-              inherit lib;
+              inherit lib mycelium;
               config.jitsusama.mycelium = {
                 inherit realm;
                 guards = networks;
               };
-              mycelium = standIn name;
             };
+          aloneIn = realm: name: aloneOf realm (standIn name);
           alone = aloneIn "here";
+          # What a switch is refused with, each refusal's words.
+          refusals = given: map (one: one.message) (lib.filter (one: !one.assertion) given.assertions);
           taken = (alone "reads-entries" [ ]).options.guards.type.nestedTypes.elemType.check;
           # Whether the module refuses no switch of what it was given.
           allowed = given: lib.all (one: one.assertion) given.assertions;
@@ -2211,6 +2215,15 @@ onLinux {
         && allowed (alone "flagless" two)
         && allowed (alone "reads-entries" two)
         && !(allowed (alone "holds-no-network" two))
+        && !(allowed (alone "holds-no-network" [ "a-network" ]))
+        && !(allowed (aloneOf "here" { } two))
+        && allowed (alone "holds-one-network" [ "moor" ])
+        &&
+          map (lib.hasInfix "guards moor by itself") (alone "holds-one-network" [ "moor" ]).warnings
+          == [ true ]
+        &&
+          map (lib.hasInfix "guards none of a.net_2 by itself") (refusals (alone "holds-one-network" two))
+          == [ true ]
         && refused unheld
         && !(refused told)
         && !(refused lacking)

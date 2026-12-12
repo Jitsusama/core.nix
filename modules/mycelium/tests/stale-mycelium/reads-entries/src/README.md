@@ -6,3 +6,5 @@ session's entries by, laid out as mycelium's own is, since
 
 - `main.rs`: a node's words with `entries_with` and `guards` named as
   mycelium's own names each, and no `recalls_with`.
+- `guarded.rs`: what a node guards with no network held by itself, so a
+  node told the word is all that guards.
