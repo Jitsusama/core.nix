@@ -34,7 +34,12 @@ let
     ${node} --test --test-reporter=spec tests/*.test.ts
     ${tsc} -p tsconfig.json --noEmit false --outDir $out/kit
     ${lib.getExe pkgs.bash} ${bareSheet} ${esbuild} switch.css $out/kit/switch.css
-    ${lib.getExe pkgs.bash} ${bareSheet} ${esbuild} head.css $out/kit/head.css
+    # A page links the sheet of the one head it wears, and each ends with
+    # what every page's list of keys and empty places draw (panel.css).
+    cat head.css panel.css > first-head.css
+    cat quiet-head.css panel.css > redrawn-head.css
+    ${lib.getExe pkgs.bash} ${bareSheet} ${esbuild} first-head.css $out/kit/head.css
+    ${lib.getExe pkgs.bash} ${bareSheet} ${esbuild} redrawn-head.css $out/kit/quiet-head.css
     ${lib.getExe pkgs.bash} ${bareSheet} ${esbuild} ask.css $out/kit/ask.css
     ${lib.getExe pkgs.bash} ${keptComments} $(find $out/kit -name '*.js')
   '';

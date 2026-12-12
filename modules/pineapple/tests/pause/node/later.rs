@@ -395,10 +395,16 @@ fn a_stop_on_everything_whose_pause_is_undone_is_asked_later_of_no_machine() {
         .collect();
     assert_eq!(
         (gives, keeps_at(&here, "bare"), runs_on(&here, "bare"), left),
-        (vec![], 1, 0, vec![("bare".to_owned(), false)]),
+        (
+            vec![],
+            1,
+            0,
+            vec![("bare".to_owned(), false), ("mac".to_owned(), false)]
+        ),
         "a pause already undone has no resume left to undo a stop asked now, so \
-         none is asked by its road, and the machine left out is told that nothing \
-         here asks it"
+         none is asked by its road, and each machine left out is told that nothing \
+         here asks it: the one listed since, and the Mac, which the undone press \
+         named as held and whose node is asked as any other's by now"
     );
     let _ = fs::remove_dir_all(&state);
 }

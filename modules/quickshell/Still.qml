@@ -18,13 +18,23 @@ pragma Singleton
 // last; or {"word":"here","since":T,"still_from":S,"said":N,"locked":L},
 // T his first key after such a stillness and S when it began, both 0 in a
 // shell that has seen none. Each time is in milliseconds since 1970. L is
-// whether the lock is asked for or up, Lock.qml's `held`, the same word
-// the want bell reads (shell.qml binds both): keys at a locked screen are
-// a password being typed, by him or not, so a reader takes a "here" said
-// locked as ending no absence; a line without it, as a shell before this
-// wrote, reads as not locked. A reader takes a line said over three
-// minutes ago, missing or unreadable as unheard. It holds the word, its
-// times and the lock's word, and nothing of what he typed or where.
+// whether the lock is asked for or up as the line is said, Lock.qml's
+// `held`, the same word the want bell reads (shell.qml binds both); a
+// line without it, as a shell before this wrote, reads as not locked. A
+// reader takes a line said over three minutes ago, missing or unreadable
+// as unheard. It holds the word, its times and the lock's word, and no
+// key he typed nor the window it went to.
+//
+// A key at a locked screen is a password being typed, by him or not, so
+// it moves neither the word nor its times, and a reader takes both as
+// they stand whatever L says: a stillness lasts through such a key; ten
+// minutes under a lock are a stillness from the lock's asking, whatever
+// was pressed at it; and he's here again from the lock let go with keys
+// in use, as his password's last key is, or from his first key after one
+// a program let go (Stillness.js). A "here" said locked is his from
+// before the lock, and within ten minutes of its asking the line says
+// still. Someone pressing keys at the moment a program lets the lock go
+// is taken for him: nothing here tells the two apart.
 //
 // The compositor counts a monitor's time from its making, so a shell a
 // switch restarted an hour into a stillness would say him here for an
@@ -46,69 +56,67 @@ import "Stillness.js" as Stillness
 Singleton {
     id: root
 
-    // The word and its times (Stillness.js).
-    property var state: Stillness.unseen()
+    // The word and its times, whether the shell before left a look owed,
+    // and what the lock holds of them (Stillness.js's begun).
+    property var all: Stillness.begun(Stillness.unseen(), false)
     // When the line was last written, which is also the clock the hour is
     // read by: it moves each minute, so the hour is said within one.
     property real said: 0
-    readonly property bool gone: Stillness.hourGone(state, said)
-    // The shell before said his keys still, and this one's first second
-    // hasn't yet said whether they still are.
-    property bool owed: false
+    readonly property bool gone: Stillness.hourGone(all.state, said)
+    // Whether a key has come since the last second with none. Not the
+    // monitor's own word, which says no stillness for a shell's first
+    // second whether or not a key came in it.
+    property bool inUse: false
     // Whether the lock is asked for or up, which shell.qml binds to
-    // Lock.qml's `held`. The line says it at each change.
+    // Lock.qml's `held`. The line says it at each change, and keys in use
+    // as it's let go say him here.
     property bool locked: false
-    onLockedChanged: say()
+    onLockedChanged: {
+        take(locked ? Stillness.locking(all, Date.now())
+            : Stillness.lettingGo(all, inUse, Date.now()));
+        say();
+    }
 
     Component.onCompleted: {
         const was = Stillness.read(kept.text());
-        if (was !== null) {
-            state = was;
-        }
-        owed = was?.word === "still";
+        all = Stillness.begun(was ?? Stillness.unseen(), was?.word === "still");
         say();
     }
 
     function say(): void {
         said = Date.now();
-        kept.setText(Stillness.line(state, said, locked));
+        kept.setText(Stillness.line(all.state, said, locked));
+    }
+
+    // What one thing heard gives (Stillness.js): kept, and where it has
+    // words for the journal, said there and on the line.
+    function take(heard: var): void {
+        all = heard.all;
+        if (heard.said === "") {
+            return;
+        }
+        console.info(`still: ${heard.said}`);
+        say();
     }
 
     // A second with no key, or a key after one. The first second without
     // one asks who's marked at the machine, where a stillness is owed a
-    // look; a key ends what is owed and any stillness said.
+    // look.
     function stilled(still: bool): void {
-        if (still) {
-            if (owed) {
-                someone.reload();
-            }
-            return;
+        inUse = !still;
+        if (!still) {
+            take(Stillness.keyed(all, Date.now()));
+        } else if (all.owed) {
+            someone.reload();
         }
-        if (!owed && state.word !== "still") {
-            return;
-        }
-        owed = false;
-        state = Stillness.came(state, Date.now());
-        console.info("still: a key, so Joel is at the machine again");
-        say();
     }
 
     // Whether someone is marked at the machine, heard once that's asked.
-    // Asked only while a look is owed and no key has come.
+    // A key come since has said what the look would, or waits on the lock.
     function settle(there: bool): void {
-        if (!owed || !quiet.isIdle) {
-            return;
+        if (quiet.isIdle) {
+            take(Stillness.marked(all, there, Date.now()));
         }
-        owed = false;
-        if (there) {
-            state = Stillness.came(state, Date.now());
-        }
-        console.info(there
-            ? "still: the shell before said his keys still, but someone is marked at the"
-            + " machine, so he's here"
-            : "still: the shell before said his keys still and nobody is marked at the"
-            + " machine, so they're still from when it said");
-        say();
     }
 
     IdleMonitor {
@@ -123,10 +131,21 @@ Singleton {
         respectInhibitors: false
         onIsIdleChanged: {
             if (isIdle) {
-                root.state = Stillness.went(root.state, Date.now());
+                root.take(Stillness.stilledTen(root.all, Date.now()));
                 root.say();
             }
         }
+    }
+
+    // Ten minutes under a lock, from each asking: a stillness from then,
+    // which a key at the locked screen would otherwise put off for as long
+    // as someone pressed one every ten minutes. It's the stillness' own ten
+    // minutes, counted from the lock where the compositor counts from the
+    // last key, anyone's.
+    Timer {
+        interval: 600000
+        running: root.locked
+        onTriggered: root.take(Stillness.lockedLong(root.all))
     }
 
     // The line is said again each minute, so a reader can tell a shell

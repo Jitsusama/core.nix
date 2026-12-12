@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, mpsc};
 
 use secret_asks::ask::{Ask, WAITS_MS};
-use secret_asks::engine::{self, Engine, Releaser, Secret, Setting};
+use secret_asks::engine::{self, Engine, Releaser, Secret, Setting, Unread};
 use secret_asks::words::Words;
 use serde_json::{Value, json};
 
@@ -36,7 +36,7 @@ impl Releaser for Counting {
         false
     }
 
-    fn read_value(&self, _: &Ask) -> Result<Secret, String> {
+    fn read_value(&self, _: &Ask) -> Result<Secret, Unread> {
         self.0.fetch_add(1, Ordering::SeqCst);
         Ok(Secret::new(VALUE.to_owned()))
     }

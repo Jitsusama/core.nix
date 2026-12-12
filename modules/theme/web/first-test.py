@@ -17,16 +17,14 @@ its two windows and the page it opens from probe_browser.py, loaded as a
 plugin.
 """
 
-import os
-from pathlib import Path
 from typing import TYPE_CHECKING
 
-from probe_browser import ORIGIN, PHONE, answered
+from probe_browser import ORIGIN, PHONE, answered, text_of
 
 if TYPE_CHECKING:
     from playwright.sync_api import Page
 
-PROBE = (Path(os.environ["WEB_SKILL"]) / "first.js").read_text()
+PROBE = text_of("first.js")
 # Every part a block of a set height, so a case says where each thing starts.
 STYLE = """
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -373,6 +371,17 @@ def test_words_for_the_ear_alone_take_no_line(phone: Page) -> None:
         f'{links} <a href="d.html">page d{heard}</a></p></nav>'
     )
     assert probed(phone, composed(foot=run)) == []
+
+
+def test_a_run_held_by_a_wrapper_with_no_box_still_takes_its_lines(phone: Page) -> None:
+    """A display: contents wrapper draws no box to clip to, so its links are seen, not heard."""
+    links = " ".join(f'<a href="{name}.html">page {name}</a>' for name in "abcde")
+    held = f'<span style="display: contents; overflow: hidden">{links}</span>'
+    run = f'<nav aria-label="Pages"><p class="wraps">{held}</p></nav>'
+    found = probed(phone, composed(foot=run))
+    assert [line.split(" in a ")[0] for line in found] == [
+        'the run of links "page a page b page c page d page e" wraps to 3 lines'
+    ]
 
 
 def test_a_run_scrolling_sideways_in_its_own_line_passes(phone: Page) -> None:

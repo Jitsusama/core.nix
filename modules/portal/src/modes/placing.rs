@@ -553,7 +553,8 @@ mod tests {
         let mut keys = typed(":src/reef");
         keys.push(enter());
         assert_eq!(pressed(&mut modes, &keys), []);
-        assert_eq!(noted(&modes), ["no command src/reef", ":q closes"]);
+        let unknown = "E492: Not an editor command: src/reef";
+        assert_eq!(noted(&modes), [unknown, ":q closes"]);
     }
 
     #[test]

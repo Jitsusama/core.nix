@@ -1,63 +1,55 @@
 # Code
 
-Every repository on the machine as a grove: which of its trees are being
-written, which of its changes wait and on what, the cells at work in each,
-and what's worth a look. The page watches the repos daemon's records live
-over the sites' server, and redraws the moment git writes a branch, a tree
-is cut or a change's checks move. Nothing on it changes anything: what's
-done to a repository is done from its row in the launcher's Code, which
-its Open it in the launcher opens, the row selected. There it's pulled,
-its gone trees forgotten, keeping locked ones and every branch, and
-none while a gone tree holds commits no branch has; and its store
-gathered when git would gather it, each act offered only where it has
-something to do.
+Every repository on the machine as one outline, by what is growing in it:
+which of its trees are being written, which of its changes wait and on
+what, and the cells at work in each. The page watches the repos daemon's
+records live over the sites' server, and redraws the moment git writes a
+branch, a tree is cut or a change's checks move. Nothing on it changes
+anything: what's done to a repository is done from its row in the
+launcher's Code, which its way out "the launcher" opens, the row
+selected. There it's pulled, its gone trees forgotten, keeping locked
+ones and every branch, and none while a gone tree holds commits no branch
+has; and its store gathered when git would gather it, each act offered
+only where it has something to do.
 
 ## How to Read It
 
-- **One sentence for the whole:** how many repositories there are, how many
-  are growing (a tree written today), then at most two things worth a look,
-  worst first, and which repository grew most today.
-- **What's worth a look,** in this order: cells waiting on Joel, changes
-  whose checks fail, changes sent back for more work, trees git still lists
-  whose folders are gone, and ten or more trees resting over a week.
-- **The grove:** a tree for each repository, kept in its place by name. Its
-  crown grows with the trees cut from it. Its leaves are those trees:
-  filled when written today, outlined this week; resting ones aren't drawn.
-  Buds on the rim are its changes: closed and dashed while checks run, open
-  with a centre once they pass, drawn heavier in rust when one fails.
-  Stumps at the ground are trees whose folders are gone, and
-  threads under it are the cells at work there.
-- **The list:** each repository as a row, its marks in a gutter (its
-  season and its worst change, ringed while it waits on a review), then
-  its name, its size in trees, the cells at work, when it was last
-  written, what its git stores weigh, with "upkeep due" when git would
-  gather one now, and what works in it: its share of a core over the last
-  minute and the memory its processes hold.
-- **Beside the list, the repository the cursor is on:** its trunk, the
-  way to it in the launcher, its checkouts with what each store is made
-  of and what works in each, its
-  changes with how their
-  checks and reviews stand, and its trees by season: Written Today, This
-  Week, Resting and Gone, the last two folded until asked for. The
-  others list at most twelve, those cells work in or a change names
-  first, then the newest, and count the rest, snapshots no cell works
-  in always among them, until z or a season's button lists every tree;
-  a link to one tree opens only its season, and the trees the cursor
-  has stood on stay listed while the repository is open.
-  Within a season they go by branch, so a tree keeps its place while
-  it's written in. Under each tree or checkout are the cells at work in it, each
-  linked home and followed by the other repositories it works across,
-  each linked to where it's shown here, so its work can be followed on.
-- **How they join,** under the work: a row for each repository a cell's
-  work ties to another, in the grove's order, and beside the rows an arc
-  for each tie with a thread for each cell (at most six drawn, every one
-  counted in words). A tie stands when a cell at work in one repository
-  names the other's network. The threads of the row the keys rest on are
-  drawn brighter, and the row says what it's joined to and by how many.
-  j and k, or up and down, step through the rows, and Home and End go to
-  the first and last; Return opens the one the keys rest on. Shown only
-  while some cell's work spans two repositories.
-- **Under it all,** whether what it shows is live, and since when it isn't.
+- **One row for each repository that is active:** one a tree of which was
+  written today or this week, a change of which asks something or has
+  checks running, or a cell works in. Each keeps its place by name. The
+  row is its tree, its name, one phrase and when it was last written.
+  The tree's crown grows with the trees cut from it; its leaves are
+  those trees, filled when written today and outlined this week; buds on
+  its rim are its changes; threads under it are the cells at work there.
+- **The one phrase** says what asks first: cells waiting on Joel, changes
+  whose checks fail, changes sent back for more work. Where nothing asks
+  it says what happened, and where nothing did, how big the repository
+  is. "upkeep due" follows when git would gather its store now.
+- **The ones at rest are one row,** which says how many they are and when
+  the last was written. Opened, they are rows at the same level, a size
+  smaller, each saying its size and what its stores weigh.
+- **A row opens in place, under itself.** A repository opens to its
+  changes, with how their checks and reviews stand; its checkouts, where
+  it has several or a cell works in one; and its trees, those written
+  today and this week listed, twelve at most with the ones cells work in
+  or a change names first, the rest behind a fold, and the resting and
+  the gone each behind a fold that opens at the same level. A tree opens
+  to the cells at work in it, a cell to how it stands, and a change to
+  what fails.
+- **Under what is open, one quiet line of facts:** a repository's
+  checkout, what works in it and which repositories its cells join it to,
+  each linked to its row here; a tree's folder, its change and what works
+  in it; a cell's standing, its folder and where else it works.
+- **On the one open deepest, the ways out of it,** as words wearing a key
+  each: the launcher, where its remote keeps it, a cell's own window, a
+  cell on the map.
+- **One thing is open at a time at each level,** and everything that isn't
+  on the way to it steps back: its words go quiet and its drawing faint.
+  The address follows what is open, so a link or a reload opens it again.
+- **Where the reader is:** the row's name in the page's colour and a sprig
+  in the margin, whichever of the keys or the pointer put it there.
+- **At the foot, one small line:** whether what it shows is live, since
+  when it isn't, and what the daemon couldn't read.
 
 What works in a repository is read once a minute from Linux's `/proc`:
 each of Joel's processes whose working folder lies in a checkout or tree
@@ -85,19 +77,23 @@ no share of a core until a second reading has looked in the tree.
 
 ## Keys
 
-| Key     | Does                                                              |
-| ------- | ----------------------------------------------------------------- |
-| j, k    | Step to the next or the last repository, or tree once stepped in  |
-| h, l    | Walk the grove to the repository beside this one                  |
-| g, G    | Go to the first or the last                                       |
-| Return  | Step into the repository, to walk its trees                       |
-| -       | Step back out to the repositories                                 |
-| /       | Find a repository by its name                                     |
-| Esc     | Let go of what was found, to see every repository again           |
-| o       | Open the tree's change, or the repository where GitHub keeps it   |
-| z       | Open or fold the trees resting and gone                           |
-| y       | Copy the tree's folder, or the repository's checkout              |
-| ?, F1   | The list of keys                                                  |
+| Key       | Does                                                          |
+| --------- | ------------------------------------------------------------- |
+| j, k      | Step to the next or the last row, whatever it is              |
+| g, G      | Go to the first or the last                                   |
+| Return    | Open the row in place, or shut it; a fold opens to its rows   |
+| -         | Step out: shut what is open deepest                           |
+| /         | Find a repository by its name; Return goes to the first found |
+| Esc       | Step out, then let go of what was found                       |
+| o         | Take it up in the launcher                                    |
+| r         | Open it where its remote keeps it                             |
+| w         | Go to a cell's own window                                     |
+| m         | Open a cell on the map                                        |
+| y         | Copy the folder of the row the cursor is on                   |
+| ?, F1     | The list of keys                                              |
+
+The arrows step and open as j, k, Return and - do, and Home and End go to
+the first and the last row.
 
 ## What the Data Holds
 

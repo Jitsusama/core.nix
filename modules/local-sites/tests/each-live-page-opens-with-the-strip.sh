@@ -3,7 +3,9 @@
 # straight after the skip link, linking home one folder up and saying only
 # that the page is an app, never a word that reads as how it stands. And
 # that a page carrying a strip of its own fails its build with why, since
-# two strips, or one saying more than the kind, is what this replaces. And
+# two strips, or one saying more than the kind, is what this replaces; and
+# that a page drawing its own way home, as a redrawn page's head does, is
+# given none. And
 # that the page reads the theme's web kit from the one copy the sites share,
 # with none of its own, and a page still reading its own kit/ fails too.
 # And that the sheets a site, the kit and the theme build reach a page
@@ -93,6 +95,21 @@ sed -i '/<a class="skip"/a <nav class="sites-strip"><span>App</span> <span>live<
   "${work}/strip/index.html"
 refused "${work}/strip" 'index.html carries its own strip' "a page with a strip of its own"
 
+# A page that draws its own way home, as a redrawn page's head does on its
+# mark's line, builds with no strip written over it, and keeps its skip link.
+copied "${work}/home"
+sed -i '/<a class="skip"/a <p class="crest-line"><a class="way-home" href="../">Your Sites</a></p>' \
+  "${work}/home/index.html"
+builds "${work}/home" "a page drawing its own way home"
+if grep -q 'sites-strip\|sites strip' "${work}/out/index.html"; then
+  echo "a page drawing its own way home was given the strip as well" >&2
+  exit 1
+fi
+grep -q '<a class="skip"' "${work}/out/index.html" || {
+  echo "a page drawing its own way home lost its skip link" >&2
+  exit 1
+}
+
 # A page still reading its own kit/, as a document does, is refused too, as
 # are its styles reading one however they spell it.
 copied "${work}/kit"
@@ -175,6 +192,7 @@ sheets=("${built}"/*.css)
 }
 status=0
 commented=$(grep -l '/\*' "${sheets[@]}" "${built_kit}/switch.css" "${built_kit}/head.css" \
+  "${built_kit}/quiet-head.css" \
   "${web_kit}/base.css") ||
   status=$?
 ((status <= 1)) || {

@@ -1,49 +1,41 @@
-// Code, live: every repository the repos daemon holds, as a grove above their list, the cursor's
-// open beside it, and a map of the cells joining them below. It watches the daemon's records and
-// the mycelium node's cells over the sites' server, so the page moves the moment git writes.
-// Nothing under the reader moves unless they moved it: each repository and the cursor stay put.
+// Code, live: every repository the repos daemon holds as one outline, the active ones a row
+// each and the ones at rest folded into one, each row opened in place under itself as deep as
+// it goes. It watches the daemon's records and the mycelium node's cells over the sites'
+// server, so the page moves the moment git writes. Nothing under the reader moves unless they
+// moved it: what's open, what's unfolded and the cursor stay put through every drawing.
 
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
 import { type Actions, listen } from "../../local-sites/kit/keys.ts";
 import { Held } from "../../local-sites/kit/records.ts";
 import { tell } from "../../local-sites/kit/status.ts";
 import { themeSwitch } from "../../local-sites/kit/theme.ts";
-import { addressed, forgotten, landing, type Place } from "./address.ts";
-import { drawer, groveOfTrees, rows } from "./draw.ts";
-import { footOf, headOf, worst } from "./head.ts";
-import { Listing } from "./listed.ts";
-import { drawMap } from "./mapview.ts";
-import {
-  type Feed,
-  type Grove,
-  groveOf,
-  growing,
-  KINDS,
-  type Repository,
-  type Season,
-  stepped,
-} from "./model.ts";
+import { addressed, forgotten, landing, opening } from "./address.ts";
+import { outline } from "./draw.ts";
+import { footOf, tabOf, worst } from "./head.ts";
+import { type Feed, type Grove, groveOf, KINDS, stepped } from "./model.ts";
 import { UNHEARD, watchMycelium } from "./mycelium.ts";
-import { footed, USING } from "./using.ts";
+import { AT_REST, partsOf } from "./outline.ts";
 import {
-  copyFrom,
+  arrive,
+  copyFolder,
   element,
-  keepIn,
+  holdersOf,
   keepRoom,
   keepTime,
+  leave,
   markRows,
-  markTree,
-  openOutward,
   paced,
   pressListed,
+  rowOf,
+  rowsOf,
+  strengths,
   write,
 } from "./page.ts";
+import { footed, USING } from "./using.ts";
 
-const lede = element("#lede", HTMLParagraphElement);
-const stand = element("#grove", HTMLDivElement);
-const list = element("#list", HTMLDivElement);
-const opened = element("#open", HTMLDivElement);
+const tree = element("#outline", HTMLDivElement);
 const asof = element("#asof", HTMLSpanElement);
+const finding = element("#finding", HTMLParagraphElement);
 const find = element("#find", HTMLInputElement);
 const keys = element("#keys", HTMLDialogElement);
 
@@ -59,92 +51,68 @@ const held: { -readonly [kind in keyof Feed]: Held } = {
 };
 const standings = new Map<string, Standing>();
 const heard = new Map<string, string>();
-// The kinds whose records have arrived, and whether the node's cells have: draws keep only their
-// own rest, and the room kept from the last visit is held, until they all have.
+// The kinds whose records have arrived, and whether the node's cells have: the room kept from
+// the last visit is held until they all have.
 const arrived = new Set<string>();
 let cellsHeard = false;
 const repos = (): boolean => KINDS.every((kind) => arrived.has(kind));
-// A reload draws again only what the address says, so what it won't keeps no room.
-const roomDrawn = keepRoom(() =>
-  forgotten(location.hash, grove, { query, place, cursor, unfolded, whole }),
-);
 let mycelium = UNHEARD;
 
-let place: Place = "every";
-let query = "";
 let grove: Grove | undefined;
+// The rows opened in place, the outermost first: one way down, each row holding the next.
+let path: readonly string[] = [];
+// The folds opened: the repositories at rest, a repository's resting or gone trees.
+const unfolded = new Set<string>();
+let query = "";
+// The row the reader is on, whichever hand put them there.
 let cursor: string | null = null;
-// The tree the cursor is on once Joel has stepped into the repository.
-let inner: string | null = null;
-const listing = new Listing();
-const { unfolded, whole } = listing;
+// Whether a hand has put it anywhere yet: until one does it stands on the first row, whichever
+// row the feeds, answering in their own order, drew first.
+let put = false;
 
-/** The repositories the list shows: the place's, narrowed by what's found. */
-function shown(): readonly Repository[] {
-  if (grove === undefined) {
-    return [];
-  }
-  const inPlace = place === "growing" ? growing(grove) : grove.repositories;
-  const words = query.trim().toLowerCase();
-  return words === ""
-    ? inPlace
-    : inPlace.filter((each) => `${each.owner ?? ""}/${each.name}`.toLowerCase().includes(words));
+/** Puts the cursor on the row named `id` by the reader's own hand, where it then stays. */
+function putOn(id: string): void {
+  cursor = id;
+  put = true;
 }
 
-const current = (): Repository | undefined =>
-  grove?.repositories.find((each) => each.key === cursor);
+// A reload draws again only what the address says, so what it won't keeps no room.
+const roomDrawn = keepRoom(tree, () =>
+  forgotten(location.hash, grove, { query, path, unfolded }, Date.now()),
+);
 
 function sayWhen(): void {
   const now = worst(footed(standings));
   tell(asof, footOf(grove, now, footed(heard)), now?.state ?? "connecting");
 }
 
-/** The lede: how things stand, then what's worth a look. */
-function drawHero(at: Grove): void {
-  const head = headOf(at);
-  write(lede, head.lede);
-  document.title = head.tab;
-}
-
-function drawPlaces(): void {
-  for (const link of document.querySelectorAll<HTMLAnchorElement>("[data-place]")) {
-    if (link.closest(".places") !== null) {
-      link.setAttribute("aria-current", String(link.dataset["place"] === place));
-    }
-  }
-  if (grove !== undefined) {
-    element("#n-every", HTMLSpanElement).textContent =
-      grove.repositories.length.toLocaleString("en-CA");
-    element("#n-growing", HTMLSpanElement).textContent =
-      growing(grove).length.toLocaleString("en-CA");
-  }
-}
-
-function drawOpen(): void {
-  const open = current();
-  if (open === undefined || grove === undefined) {
-    write(opened, '<p class="quiet">Step onto a repository to open it here.</p>');
+/**
+ * Draws the outline as it stands, and marks the cursor on it, which stays on its row, or goes
+ * to the innermost open row still drawn, or the first, when its row is drawn no more or no
+ * hand has put it anywhere.
+ */
+function drawOutline(moved: { readonly arriving: boolean; readonly scroll: boolean }): void {
+  if (grove === undefined) {
     return;
   }
   const { home, homes } = mycelium;
-  const keep = listing.kept(open.key, inner);
-  const at = { now: Date.now(), home, homes, keep, whole: whole.has(open.key) };
-  write(opened, drawer(open, grove, at, unfolded.get(open.key) ?? new Set()));
-  if (!markInner(false) && inner !== null) {
-    inner = null;
+  const context = { now: Date.now(), home, homes };
+  write(tree, outline(grove, { path, unfolded, query }, context));
+  // A row that's gone takes what it held open with it, so the row holding it is the one open
+  // deepest again, its ways out drawn and the address its own. A name being found hides rows
+  // that are still there, so nothing shuts for one.
+  const gone = query.trim() === "" ? path.findIndex((each) => rowOf(tree, each) === undefined) : -1;
+  if (gone !== -1) {
+    path = path.slice(0, gone);
+    write(tree, outline(grove, { path, unfolded, query }, context));
     follows();
   }
-}
-
-/**
- * Marks the tree the cursor is on inside the open repository, and keeps it listed there, so a
- * row j, k or a click stood on stays once the cursor steps off, whenever the next draw comes.
- */
-function markInner(focus: boolean): boolean {
-  if (cursor !== null) {
-    listing.kept(cursor, inner);
+  tree.classList.toggle("has-open", path.length > 0);
+  if (!put || rowOf(tree, cursor) === undefined) {
+    const still = path.toReversed().find((each) => rowOf(tree, each) !== undefined);
+    cursor = still ?? rowsOf(tree)[0]?.dataset["id"] ?? null;
   }
-  return markTree(opened, inner, focus);
+  markRows(tree, cursor, moved);
 }
 
 function draw(): void {
@@ -153,27 +121,10 @@ function draw(): void {
   if (grove === undefined) {
     return;
   }
-  drawHero(grove);
-  drawPlaces();
-  if (cursor === null || !grove.repositories.some((each) => each.key === cursor)) {
-    cursor = shown()[0]?.key ?? grove.repositories[0]?.key ?? null;
-  }
-  // A link in the drawer that a move redraws is gone, so focus stays in the drawer.
-  const wasIn = opened.contains(document.activeElement);
-  write(stand, groveOfTrees(grove));
-  drawMap(grove.repositories, (key) => choose(key, null));
-  drawList();
-  drawOpen();
-  if (wasIn) {
-    keepIn(opened, inner);
-  }
+  document.title = tabOf(grove);
+  drawOutline({ arriving: false, scroll: false });
   roomDrawn({ repos: repos(), everyFeed: repos() && cellsHeard });
   land();
-}
-
-function drawList(): void {
-  write(list, rows(shown(), Date.now(), query));
-  markRows(cursor, false);
 }
 
 // Draws on the frame after a record, then at most twice a second while records keep coming, and
@@ -208,13 +159,14 @@ watchMycelium((now) => {
   cellsHeard = true;
   soon();
 });
-// Ages and seasons are told against now, so they're kept with the clock while nothing moves.
+// Ages are told against now, and which repositories are active read by it, so both are kept
+// with the clock while nothing moves.
 keepTime(soon);
 
-// ---- Where the address lands, and where it follows the cursor. ----
+// ---- Where the address lands, and where it follows what's open. ----
 
 let landed = "";
-/** Puts the cursor where the address says: a repository, or a tree in one. */
+/** Opens what the address names: a repository, or a tree in one, the cursor on it. */
 function land(): void {
   if (grove === undefined || location.hash === landed) {
     return;
@@ -225,162 +177,163 @@ function land(): void {
     return;
   }
   landed = hash;
-  if (at.kind === "place") {
-    ({ place } = at);
-    drawPlaces();
-    drawList();
-  } else if (at.kind === "repository") {
-    choose(at.key, null);
-  } else {
-    // A tree in a folded season opens its season, so the cursor is seen where it lands.
-    const open = unfolded.get(at.key) ?? new Set<Season>();
-    open.add(at.season);
-    unfolded.set(at.key, open);
-    choose(at.key, at.path);
+  const opens = opening(at, grove, Date.now());
+  ({ path } = opens);
+  for (const each of opens.unfolded) {
+    unfolded.add(each);
   }
+  const named = path.at(-1);
+  if (named !== undefined) {
+    putOn(named);
+  }
+  drawOutline({ arriving: false, scroll: true });
 }
 
-/**
- * Widens the list until it shows `key`, so the list and the grove never hold different
- * cursors: the find is let go first, then the place opens to every repository.
- */
-function reveal(key: string): void {
-  const holds = (): boolean => shown().some((each) => each.key === key);
-  if (holds()) {
-    return;
-  }
-  query = "";
-  find.value = "";
-  if (!holds()) {
-    place = "every";
-  }
-  drawPlaces();
-  drawList();
-}
-
-/** Moves the cursor to `key`, inside it to `tree`, and the address with it. */
-function choose(key: string, tree: string | null): void {
-  cursor = key;
-  inner = tree;
-  reveal(key);
-  markRows(cursor, true);
-  drawOpen();
-  if (tree === null) {
-    list.focus({ preventScroll: true });
-  } else {
-    markInner(true);
-  }
-  follows();
-}
-
-/** Says where the cursor is in the address, so a reload or a link lands there. */
+/** Says what's open in the address, so a reload or a link opens it again; bare at rest. */
 function follows(): void {
-  const open = current();
-  if (open === undefined) {
+  if (grove === undefined) {
     return;
   }
-  const address = addressed(open, inner);
+  const address = addressed(path, grove);
   if (location.hash !== address) {
-    history.replaceState(null, "", address);
+    history.replaceState(null, "", address === "" ? location.pathname + location.search : address);
     landed = address;
   }
 }
 
 globalThis.addEventListener("hashchange", land);
 
+// ---- Opening and shutting. ----
+
+/** Opens or shuts the fold named `id`, the rows it stands for drawn after it at its level. */
+function unfold(id: string): void {
+  if (unfolded.has(id)) {
+    unfolded.delete(id);
+    // A repository at rest that's open goes with its fold, so nothing is open unseen.
+    if (id === AT_REST && rowOf(tree, path[0] ?? null)?.classList.contains("resting") === true) {
+      path = [];
+    }
+  } else {
+    unfolded.add(id);
+  }
+  drawOutline({ arriving: false, scroll: true });
+  follows();
+}
+
+/**
+ * Opens the row named `id` in place, or shuts it when it's the one open deepest; the cursor
+ * goes to it. Opening sets the way down to the rows holding it and itself, so one thing is
+ * open at each level and what was open beside it shuts.
+ */
+function toggle(id: string): void {
+  const row = rowOf(tree, id);
+  if (row === undefined) {
+    return;
+  }
+  putOn(id);
+  if (row.classList.contains("fold")) {
+    unfold(id);
+    return;
+  }
+  const before = strengths(tree);
+  if (path.at(-1) === id) {
+    path = path.slice(0, -1);
+    follows();
+    leave(row, () => {
+      drawOutline({ arriving: false, scroll: false });
+      arrive(tree, null, before);
+    });
+    return;
+  }
+  path = [...holdersOf(row), id];
+  follows();
+  drawOutline({ arriving: false, scroll: true });
+  arrive(tree, id, before);
+}
+
+/** Shuts the row open deepest, the cursor going to it, so each press steps one level out. */
+function stepOut(): void {
+  const deepest = path.at(-1);
+  if (deepest === undefined) {
+    letGo();
+  } else {
+    toggle(deepest);
+  }
+}
+
 // ---- Keys. ----
 
-/** Steps the cursor through `among` by `by`, in the list or inside a repository. */
-function step(by: number, among: readonly Repository[] = shown()): void {
-  if (inner !== null) {
-    const trees = [...opened.querySelectorAll<HTMLElement>(".tree")].map(
-      (each) => each.dataset["path"] ?? "",
-    );
-    inner = trees[stepped(trees.indexOf(inner), by, trees.length)] ?? inner;
-    markInner(true);
-    follows();
-    return;
-  }
-  const at = among.findIndex((each) => each.key === cursor);
-  const next = among[stepped(at, by, among.length)];
+/** Steps the cursor by `by` through the rows drawn, in the order the eye reads them. */
+function step(by: number): void {
+  const ids = rowsOf(tree).map((each) => each.dataset["id"] ?? "");
+  const next = ids[stepped(cursor === null ? -1 : ids.indexOf(cursor), by, ids.length)];
   if (next !== undefined) {
-    cursor = next.key;
-    markRows(cursor, true);
-    drawOpen();
-    follows();
+    putOn(next);
+    markRows(tree, cursor, { arriving: true, scroll: true });
   }
 }
 
-/** Walks the grove, which holds every repository, widening the list to follow it. */
-function walk(by: number): void {
-  if (inner !== null || grove === undefined) {
-    return;
+/** Opens the row the cursor is on, or shuts it, as a press on it does. */
+function press(): void {
+  if (cursor !== null) {
+    toggle(cursor);
   }
-  const among = grove.repositories;
-  const next =
-    among[
-      stepped(
-        among.findIndex((each) => each.key === cursor),
-        by,
-        among.length,
-      )
-    ];
-  if (next !== undefined) {
-    cursor = next.key;
-    reveal(next.key);
-    markRows(cursor, true);
-    drawOpen();
-    follows();
-  }
-  stand.focus({ preventScroll: true });
 }
 
-/** Lets go of a find left in place once Joel has stepped out of its field. */
+/** Opens the row the cursor is on, when it's shut. */
+function open(): void {
+  const row = rowOf(tree, cursor);
+  if (cursor !== null && row?.getAttribute("aria-expanded") === "false") {
+    toggle(cursor);
+  }
+}
+
+/** Follows the way out wearing `key` on the row open deepest, when it has one. */
+function way(key: string): void {
+  tree
+    .querySelector<HTMLAnchorElement>(`.deepest > [role=group] > .ways a[data-way="${key}"]`)
+    ?.click();
+}
+
+/** The folder the row named `id` is kept in, when it's a thing with one. */
+function folderOf(id: string | null): string | undefined {
+  const [kind, first, second] = partsOf(id ?? "");
+  if (kind === "tree" || kind === "checkout") {
+    return first;
+  }
+  if (kind === "repository") {
+    return grove?.repositories.find((each) => each.key === first)?.checkouts[0]?.path;
+  }
+  if (kind === "cell") {
+    return grove?.repositories.flatMap((each) => each.cells).find((each) => each.name === second)
+      ?.cwd;
+  }
+  return undefined;
+}
+
+/** Copies the folder of the row the cursor is on, and says so at the foot. */
+function copy(): void {
+  const folder = folderOf(cursor);
+  if (folder === undefined) {
+    asof.textContent = "The row you're on has no folder to copy.";
+  } else {
+    copyFolder(folder, asof);
+  }
+}
+
+/** Shows the find's line, or hides it once it holds nothing and focus has left it. */
+function showFinding(): void {
+  finding.hidden = query === "" && document.activeElement !== find;
+}
+
+/** Lets go of a name being found, so the outline lists what it did. */
 function letGo(): void {
   if (query !== "") {
     query = "";
     find.value = "";
-    drawList();
+    drawOutline({ arriving: false, scroll: true });
   }
-}
-
-function goIn(): void {
-  const first = opened.querySelector<HTMLElement>(".tree")?.dataset["path"];
-  if (inner === null && first !== undefined) {
-    inner = first;
-    markInner(true);
-    follows();
-  }
-}
-
-function goOut(): void {
-  if (inner !== null) {
-    inner = null;
-    markInner(false);
-    list.focus();
-    follows();
-  }
-}
-
-/** Opens or folds the open repository's resting and gone trees, and lists or shortens the rest. */
-function fold(): void {
-  const open = current();
-  if (open === undefined) {
-    return;
-  }
-  listing.listWhole(open.key, !whole.has(open.key));
-  // Redrawing the drawer replaces the tree that held focus, so focus goes back to it, or to
-  // the list when the cursor stood on a tree that has just folded away.
-  const inside = opened.contains(document.activeElement);
-  drawOpen();
-  if (inside && inner !== null && opened.querySelector(".tree[aria-current=true]") !== null) {
-    markInner(true);
-  } else if (inside) {
-    inner = null;
-    markInner(false);
-    list.focus({ preventScroll: true });
-    follows();
-  }
+  showFinding();
 }
 
 const actions: Actions = {
@@ -392,17 +345,18 @@ const actions: Actions = {
   Home: () => step(Number.NEGATIVE_INFINITY),
   G: () => step(Number.POSITIVE_INFINITY),
   End: () => step(Number.POSITIVE_INFINITY),
-  l: () => walk(1),
-  ArrowRight: () => walk(1),
-  h: () => walk(-1),
-  ArrowLeft: () => walk(-1),
-  Enter: goIn,
-  "-": goOut,
-  z: fold,
-  y: () => copyFrom(current(), inner, asof),
-  o: () => openOutward(current(), inner),
-  Escape: letGo,
+  Enter: press,
+  ArrowRight: open,
+  "-": stepOut,
+  ArrowLeft: stepOut,
+  Escape: stepOut,
+  o: () => way("o"),
+  r: () => way("r"),
+  w: () => way("w"),
+  m: () => way("m"),
+  y: copy,
   "/": () => {
+    finding.hidden = false;
     find.focus();
     find.select();
   },
@@ -411,87 +365,77 @@ const actions: Actions = {
 listen({
   help: keys,
   actions,
-  // The rows and trees are the cursor, not controls of their own; a link in a tree is.
+  // A row's line is the cursor's, not a control of its own; a link in its facts or among its
+  // ways out is.
   answersAt: (target) => {
     const control = target.closest("a, button, select, summary");
-    return control === null || control.matches("#grove a, #list a");
+    return control === null || control.matches("#outline .line, #outline .kid");
   },
 });
 
 find.addEventListener("input", () => {
   query = find.value;
-  drawList();
+  drawOutline({ arriving: false, scroll: false });
 });
+find.addEventListener("blur", showFinding);
 find.addEventListener("keydown", (event) => {
-  if (event.key === "Enter" || event.key === "Escape") {
-    event.preventDefault();
-    const first = shown()[0];
-    if (event.key === "Enter" && first !== undefined) {
-      cursor = first.key;
-      markRows(cursor, true);
-      drawOpen();
-      follows();
-    }
-    list.focus();
-  }
-});
-
-for (const region of [stand, list]) {
-  region.addEventListener("click", (event) => {
-    const option = event.target instanceof Element ? event.target.closest("[role=option]") : null;
-    if (!(option instanceof HTMLElement) || option.dataset["key"] === undefined) {
-      return;
-    }
-    event.preventDefault();
-    choose(option.dataset["key"], null);
-  });
-}
-
-opened.addEventListener("click", (event) => {
-  // The button under a folded or shortened season lists every tree, as z does, from a tap; it
-  // only opens, and the tree the cursor is on stays listed, so focus goes to it or the drawer.
-  const open = current();
-  const unfold = event.target instanceof Element ? event.target.closest(".unfold") : null;
-  if (unfold !== null && open !== undefined) {
-    listing.listWhole(open.key, true);
-    drawOpen();
-    keepIn(opened, inner);
-    return;
-  }
-  const tree = event.target instanceof Element ? event.target.closest(".tree") : null;
-  if (
-    tree instanceof HTMLElement &&
-    event.target instanceof Element &&
-    event.target.closest("a") === null
-  ) {
-    inner = tree.dataset["path"] ?? null;
-    markInner(true);
-    follows();
-  }
-});
-
-/** Shows the place a link in the places row names. */
-function toPlace(event: Event): void {
-  if (!(event.currentTarget instanceof HTMLAnchorElement)) {
+  if (event.key !== "Enter" && event.key !== "Escape") {
     return;
   }
   event.preventDefault();
-  place = event.currentTarget.dataset["place"] === "growing" ? "growing" : "every";
-  drawPlaces();
-  drawList();
-  list.focus();
+  tree.focus({ preventScroll: true });
+  if (event.key === "Escape") {
+    letGo();
+    return;
+  }
+  // Return goes to the first repository found, which the keys then open.
+  const first = rowsOf(tree)[0]?.dataset["id"];
+  if (first !== undefined) {
+    putOn(first);
+  }
+  markRows(tree, cursor, { arriving: true, scroll: true });
+  showFinding();
+});
+
+/** The row whose own line `target` is on or in, and nothing for its facts or its ways out. */
+function lineOf(target: EventTarget | null): HTMLElement | undefined {
+  const line = target instanceof Element ? target.closest(".line, .kid") : null;
+  const row = line?.parentElement;
+  return row instanceof HTMLElement && row.dataset["id"] !== undefined ? row : undefined;
 }
 
-for (const link of document.querySelectorAll<HTMLAnchorElement>(".places [data-place]")) {
-  link.addEventListener("click", toPlace);
-}
+tree.addEventListener("click", (event) => {
+  const row = lineOf(event.target);
+  // A press with a key held is the browser's, which opens the row's home in a tab of its own.
+  if (row === undefined || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+    return;
+  }
+  event.preventDefault();
+  // The line pressed is drawn again, so the outline keeps focus for the keys.
+  tree.focus({ preventScroll: true });
+  toggle(row.dataset["id"] ?? "");
+});
 
-// A key tapped in the list of keys acts as pressed; the repositories' list takes the keys
-// unless the act gave them on, since the list of keys, closing, hands them back to the "?".
-pressListed(keys, { ...actions, Return: goIn }, () => {
+// The pointer gives the cursor as a key does, once it has moved: a page scrolling under a
+// still pointer tells of a move too, and that moves no cursor.
+let pointedAt = { x: Number.NaN, y: Number.NaN };
+tree.addEventListener("pointermove", (event) => {
+  const moved = event.clientX !== pointedAt.x || event.clientY !== pointedAt.y;
+  pointedAt = { x: event.clientX, y: event.clientY };
+  const id = lineOf(event.target)?.dataset["id"];
+  // A pointer moved onto the row the cursor already stands on makes it the reader's too.
+  if (moved && id !== undefined && !(put && id === cursor)) {
+    putOn(id);
+    markRows(tree, cursor, { arriving: true, scroll: false });
+  }
+});
+
+// A key tapped in the list of keys acts as pressed; the outline takes the keys unless the act
+// gave them on, since the list of keys, closing, hands them back to what opened it.
+pressListed(keys, { ...actions, Return: press }, () => {
   const on = document.activeElement;
-  if (on === null || on === document.body || on.matches(".page-head .help")) {
-    list.focus({ preventScroll: true });
+  if (on === null || on === document.body || on.matches(".way-keys")) {
+    tree.focus({ preventScroll: true });
   }
 });
 

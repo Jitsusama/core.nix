@@ -13,8 +13,10 @@
 {
   # Ten minutes with no key is a stillness from his last, a key after one
   # says him here from then, the hour is gone an hour from his last and
-  # never while he's here, and the file's line says each word with its
-  # times and reads back as written, as
+  # never while he's here, a key at a locked screen moves neither the word
+  # nor its times, ten minutes under a lock are still from its asking, the
+  # lock let go with keys in use says him here, and the file's line says
+  # each word with its times and reads back as written, as
   # modules/quickshell/tests/stillness.qml holds Stillness.js to it in Qt's
   # own engine.
   the-shell-says-how-long-his-keys-were-still =

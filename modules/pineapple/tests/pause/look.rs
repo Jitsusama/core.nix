@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 
 use super::again::{C1, C2, asleep_an_hour, resumes_owed};
 use super::carry::{heard, keep, runs_on_mac};
+use super::realms::LINK_DOWN;
 use super::{Machine, asked_with, json, machine, plan, resumed, scratch};
 
 /// What a look from this machine at `at` journals.
@@ -470,6 +471,43 @@ fn a_realms_listing_is_held_apart_from_another_realms() {
         other,
         [unlisted_line(" in b", 1, "down")],
         "and another realm's failure is told at once, though the first's four are spent"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_machine_let_go_unasked_at_a_resume_is_told_once_in_the_journal() {
+    let state = scratch("look-let-go");
+    let named = Plan {
+        machines: vec!["room".to_owned()],
+        ..plan()
+    };
+    let mut here = machine();
+    let (mut looking, _) = Looking::kept(&state, 0);
+    look_under(&named, &mut looking, &state, 0, &mut here);
+    keep(&state, C1, &heard("slack:C1:1.000000"));
+    here.unreached = Some(LINK_DOWN);
+    look_under(&named, &mut looking, &state, 1_000, &mut here);
+    resumed(&state, 2_000);
+    let of_room = |lines: Vec<String>| -> Vec<String> {
+        let room = |line: &String| line.contains(" room ");
+        lines.into_iter().filter(room).collect()
+    };
+
+    let told = of_room(look_under(&named, &mut looking, &state, 3_000, &mut here));
+    let again = of_room(look_under(&named, &mut looking, &state, 4_000, &mut here));
+
+    assert_eq!(
+        (told, again),
+        (
+            vec![format!(
+                "let room go without the resume of {C1}: nothing of the stop was ever \
+                 put there, by what this daemon saw since the stop began"
+            )],
+            Vec::new()
+        ),
+        "a room no link carried the stop to is asked no resume of it, and the \
+         journal says so once, the only word anywhere that it was let go"
     );
     let _ = fs::remove_dir_all(&state);
 }

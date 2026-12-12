@@ -400,6 +400,15 @@ QtObject {
         expect("nor does the launcher read the spans kept another way",
             ["traces.spans", "traces.opening", "traces.waiting", "traces.unsent"]
                 .filter(read => view.includes(read)), []);
+        // A parting word held keeps the shut card drawn over the rows of
+        // the place copied from, and home unkept, for as long as it's held,
+        // so the call that holds one moves nothing but where a test reads
+        // reports.
+        expect("the call holding a parting word moves nothing where reports aren't read",
+            view.includes("        function holdParting(held: bool): void {\n"
+                + "            if (!Options.reports)\n                return;\n"
+                + "            root.partingHeld = held;\n"), true);
+        expect("and it alone holds one", view.split("partingHeld = ").length - 1, 1);
         expect("a ReadyRows says its search's state from the same two parts",
             Beside.text(Qt.resolvedUrl("source-ReadyRows.txt")).includes("        return "
                 + "Object.assign(SearchStands.turns(ready), SearchStands.link(ready));\n"), true);
