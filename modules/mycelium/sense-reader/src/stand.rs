@@ -15,7 +15,7 @@
 //! parent: mycelium marks a receptor off once that is gone, and failing
 //! once it is three rounds late. That process outlives a reader the
 //! machine stops running, so one that leaves says itself `off` on the
-//! way (`--off`, which ../readers.nix has a unit run as it is stopped
+//! way (`--off`, which ../readers/default.nix has a unit run as it is stopped
 //! or taken away), by a process of its own that is gone the moment it
 //! has spoken. The rounds are a timer's wait apart from one's end to
 //! the next's start, so what is said is that wait and how long the

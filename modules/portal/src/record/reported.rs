@@ -12,6 +12,11 @@
 //! holds these to them. A report worded another way is none here,
 //! and the page says it whole on one row, as it did every one
 //! before.
+//!
+//! That a job failed is the harness's word on how its command
+//! itself ended, and not on the work in it: a script that ends 0
+//! over a build it says failed is a row heard like any other, the
+//! row having nothing else to go by.
 
 use super::Kind;
 
