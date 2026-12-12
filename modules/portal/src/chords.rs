@@ -973,10 +973,10 @@ mod tests {
             .map(|verb| key(KeyCode::Char(verb.key), NONE))
             .collect();
         assert!(!led.is_empty(), "the leader has no verbs");
-        // The leader again is the leader waiting still, and Escape
-        // cancels it as it cancels any waiting key: neither is a verb,
-        // and neither is said not to be here.
-        let waits = [one("Space"), one("Escape")];
+        // The leader again is the leader waiting still, Escape cancels
+        // it as it cancels any waiting key, and its `i` waits for one
+        // key more (modes/led.rs): none is a verb or said not here.
+        let waits = [one("Space"), one("Escape"), one("i")];
         for second in every_key() {
             let mut modes = normal();
             let did = pressed(&mut modes, &[one("Space"), second.clone()]);

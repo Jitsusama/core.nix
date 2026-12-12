@@ -37,7 +37,6 @@ use terminal_kit::layout;
 
 use crate::keys;
 use crate::language;
-use crate::verbs;
 
 mod caret;
 mod changing;
@@ -46,6 +45,7 @@ mod ending;
 mod history;
 mod jumping;
 mod keyed;
+mod led;
 mod lettered;
 mod placed;
 mod placing;
@@ -1467,31 +1467,13 @@ impl Modes {
         let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         let scrolls = scrolls(key, count);
         let between = self.aside(first, key, count, now);
+        let led_to = self.led(first, key, now);
         match (first, key.code) {
-            (Some(' '), KeyCode::Esc) => vec![],
-            (Some(' '), KeyCode::Char('f')) if plain => {
-                self.mode = Mode::Find(String::new());
-                vec![Does::Choose(Step::First)]
-            }
-            (Some(' '), KeyCode::Char('w')) | (Some('Z'), KeyCode::Char('Z')) if plain => {
-                vec![Does::Leave]
-            }
-            (Some(' '), KeyCode::Char(verb @ ('b' | 'n'))) if plain => {
-                // Held, the letter would say it isn't here over the
-                // cell opened.
-                self.asked = Some((key.code, now, Pressed::Once));
-                vec![if verb == 'b' { Does::Back } else { Does::Next }]
-            }
-            // His editor's key for every key there, and Vim's own
-            // for its help.
-            (Some(' '), KeyCode::Char('?')) | (None, KeyCode::F(1)) if plain => {
-                self.floated(Does::Keys)
-            }
-            (Some(' '), code) if code != KeyCode::Char(' ') || !plain => {
-                let not_here = format!("Space {} not here", named(key));
-                self.note = Some([not_here].into_iter().chain(verbs::on_a_line()).collect());
-                vec![]
-            }
+            // What the leader takes, and its `i` (modes/led.rs).
+            _ if led_to.is_some() => led_to.unwrap_or_default(),
+            (Some('Z'), KeyCode::Char('Z')) if plain => vec![Does::Leave],
+            // Vim's own key for its help.
+            (None, KeyCode::F(1)) if plain => self.floated(Does::Keys),
             // The chord that does the leader's n from a cell does it
             // here too, so one key goes on from cell to cell.
             (_, KeyCode::Char('n')) if keys::asks_next(key) => {

@@ -440,6 +440,21 @@ fn messages_reads_back_what_the_line_told_him_and_goes_back_to_the_cell() {
 }
 
 #[test]
+fn the_leader_s_i_and_n_read_the_messages_back_as_the_command_does() {
+    // The page's program is a shell's script here, which says how
+    // many words are in the file it was named: three to a note.
+    let page = "echo $1 of $(tr '\\0' '\\n' < \"$2\" | wc -l); rm \"$2\"; sleep 30";
+    let mut opened = recorded_by("echo the gate; sleep 30", page);
+    runs(&mut opened, "nonsense");
+    opened.window.draw().expect("it draws");
+    opened.type_in(" in");
+    let (_, ended) = opened.until("--notes of 3");
+    assert_eq!(ended, None, "the page ended the window");
+    let says = "messages \u{b7} :q goes back";
+    assert_eq!(record_said(&opened), says, "what the page's row says");
+}
+
+#[test]
 fn messages_over_a_record_takes_its_place_and_a_page_that_can_t_be_shown_says_why() {
     let record = "echo all said in $1; sleep 30";
     let mut opened = recorded_by("echo the gate; sleep 30", record);

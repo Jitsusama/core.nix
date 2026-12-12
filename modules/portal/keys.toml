@@ -2049,6 +2049,22 @@ group = "commands"
 verb = "keys"
 says = "every key here"
 
+# His editor's Space i is its group of keys for its own insides, and
+# two of them have something to show here: n what the line said
+# before, where his shows its notifications so far, and k every key,
+# where his finds one (his portal's journal of 11 and 12 December 2026
+# holds "Space i not here" five times). Any other key after Space i
+# says it isn't here and names the two.
+[[key]]
+chord = "Space i n"
+does = "Show what the line said before, as :messages does"
+group = "commands"
+
+[[key]]
+chord = "Space i k"
+does = "Show every key here"
+group = "commands"
+
 [[key]]
 chord = "F1"
 does = "Show every key here"
