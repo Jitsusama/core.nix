@@ -55,6 +55,8 @@
 //!   its field, those still waiting in its inbox among them.
 //! - `carried`: what of core's, the harness's and mycelium's merges the
 //!   running system carries.
+//! - `kept_titles`: the title of a quest kept home, read from its README
+//!   here.
 
 pub mod acts;
 pub mod address;
@@ -75,6 +77,7 @@ pub mod inboxes;
 pub mod inputs;
 pub mod joels;
 pub mod kept_places;
+pub mod kept_titles;
 pub mod landed;
 pub mod makings;
 pub mod network_drawer;

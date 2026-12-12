@@ -1956,6 +1956,53 @@
       "A pi window nobody is at keeps its full weight beside the apps, or one outside a terminal isn't weighed."
       (given "--background" "%t/pi/background" && given "--weigh" "mycelium-pi-");
 
+  # When the kernel's reclaim thread gives up, the sorter asks each group
+  # under the group that holds the cgroup --revive names for the idle cache
+  # it holds above its floors, taking that group to be the cgroup's parent
+  # (jobs-sorter/src/revive.rs), and asks the cgroup itself for what comes
+  # off programs. So the unit names jobs.slice, and that alone: a slice
+  # right under the user's service, user@<uid>.service, which holds the
+  # apps', the agents', the background's and the session's slices beside
+  # it. Named a level down, the ask for idle cache would reach the groups
+  # inside jobs alone, and nothing would say so: on 11 December nine
+  # give-ups in twelve minutes took jobs' idle cache from 3,176 MiB to 81,
+  # then its programs, beside 13,443 MiB idle in the three slices next to
+  # it. Named another slice, that one's programs would be asked.
+  #
+  # Each group is asked by itself, not the service in one ask, because an
+  # ask made of a group doesn't see that group's own floors, its count of
+  # idle cache takes in what the floors inside it keep, a soft floor right
+  # under it is taken with the ask answered as met, and no line could say
+  # which group gave. And the two slices that hold what Joel touches are
+  # never asked: the unit names app.slice and session.slice so, which must
+  # be slices this module declares with floors, or a slice renamed here
+  # would be asked for its cache with nothing to say so. The check holds
+  # both halves, asked wide and two never asked, under the name it had
+  # when the first was all of it: its failure says which half to look at.
+  idle-cache-is-given-back-by-the-whole-account =
+    let
+      inherit (graphical.config.systemd.user) slices;
+      sorter = graphical.config.systemd.user.services.jobs-sorter.serviceConfig;
+      # The word after each `flag`, as the unit quotes it.
+      after =
+        flag:
+        map (part: lib.head (lib.splitString " " part)) (
+          lib.drop 1 (lib.splitString " ${flag} " "${sorter.ExecStart} ")
+        );
+      touched = [
+        "app"
+        "session"
+      ];
+      floored = slice: (slices.${slice}.sliceConfig or { }) ? MemoryMin;
+    in
+    holds "idle-cache-is-given-back-by-the-whole-account"
+      "Idle cache isn't asked for as it should be. Asked wide: the sorter isn't told to revive kswapd from jobs.slice alone, right under the user's service, so the slices beside jobs aren't asked, or programs outside jobs are. Two never asked: it isn't told never to ask app.slice and session.slice, which hold what Joel touches."
+      (
+        after "--revive" == [ (lib.escapeShellArg "jobs.slice") ]
+        && after "--revive-never" == map (slice: lib.escapeShellArg "${slice}.slice") touched
+        && lib.all floored touched
+      );
+
   # A real-time thread runs ahead of every cgroup's weight, and what agents
   # start inherits the account's real-time limit, so the sorter takes real
   # time from everything in agents' and timers' cgroups. Joel's own terminal
