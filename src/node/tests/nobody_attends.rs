@@ -31,6 +31,10 @@ const QUEST: &str = "QEST-20261107-HARBOR";
 /// A commit as a gate names one, and an id as a lend does.
 const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
 
+// Kept apart as cases of their own: the places where one word of
+// the code went, by hand, with no case below failing.
+mod kept;
+
 /// `start` as an asker or a relaying node sends it, saying nobody
 /// attends its session: written and read as a line is.
 fn saying_nobody_attends(start: &Start) -> Start {

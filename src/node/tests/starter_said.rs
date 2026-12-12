@@ -1497,7 +1497,7 @@ async fn skiff_seated_saying_a_host(dir: &Path, store: &Memory) -> (Shared<Memor
 /// as a look does that finds them all there while the hold's command
 /// names one, one look for each; its seats are kept in no file from
 /// here on.
-fn seats_in_its_hold(room: &mut Shared<Memory>, sessions: &[(&str, bool)]) {
+pub(super) fn seats_in_its_hold(room: &mut Shared<Memory>, sessions: &[(&str, bool)]) {
     room.launches_as = Some(rustix::process::geteuid().as_raw());
     room.seats = Arc::new(ended::seats::Seats::keeping_in(None, false));
     let found: Vec<_> = (sessions.iter())
