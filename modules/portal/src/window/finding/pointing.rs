@@ -76,6 +76,13 @@ const PICKED: usize = 32;
 /// yet to hear were seen, and than the cells he goes between.
 const TOLD: usize = 32;
 
+/// What the line says of a look opened by the words it carried,
+/// with why no copy of its file was made on the line under it.
+/// Those words are the file as its look was raised, and one
+/// written again since reads otherwise now: his launcher opens
+/// them and says nothing, so he couldn't tell which he read.
+const CARRIED: &str = "opened from the words its look carried, not from its file";
+
 /// What a window keeps of the looks he came to cells for. It is
 /// the window's and no finder's, whose own is forgotten as it is
 /// put away.
@@ -101,6 +108,11 @@ pub(in crate::window) struct Beheld {
     pressed: Vec<(String, Option<Pressed>)>,
     /// Which sessions were told so, of which ending of which file.
     unopened: Once,
+    /// What the line owes him of a look opened by the words it
+    /// carried, and the cell being told he saw it: how telling it
+    /// went is said next, over anything said now, so the two are
+    /// said together then.
+    aside: Option<(String, [String; 2])>,
 }
 
 impl Beheld {
@@ -446,7 +458,10 @@ impl<Out: Write> Window<Out> {
                 // A look he came for still says what opens it.
                 let opens = self.beheld_here().filter(|look| told && look.by == by);
                 let opens = opens.map(|look| self.opens_by(look));
-                self.modes.note = Some([said].into_iter().chain(opens).collect());
+                let aside = self.beheld.aside.take_if(|(of, _)| *of == by);
+                let aside = aside.into_iter().flat_map(|(_, aside)| aside);
+                let said = [said].into_iter().chain(aside).chain(opens);
+                self.modes.note = Some(said.collect());
                 return;
             }
         };
@@ -464,8 +479,13 @@ impl<Out: Write> Window<Out> {
         match opened.went {
             // A thread that has gone tells nobody: the look stays.
             Ok(()) => {
-                if let Some(tell) = seen {
-                    let _ = self.lowers.send(tell);
+                let aside = opened.uncopied.map(|why| [CARRIED.to_owned(), why]);
+                let told = seen.map(|tell| (tell.by.clone(), self.lowers.send(tell).is_ok()));
+                self.beheld.aside = None;
+                match (aside, told) {
+                    (Some(aside), Some((by, true))) => self.beheld.aside = Some((by, aside)),
+                    (Some(aside), _) => self.modes.note = Some(aside.to_vec()),
+                    (None, _) => {}
                 }
             }
             Err(why) => {

@@ -84,11 +84,7 @@ fn looks_lists_what_cells_point_him_at_and_return_says_what_one_points_at() {
     assert_eq!(opened.asked(), [""; 0], "opening a page asked the node");
     // An opener that fails is said, with the address after it,
     // and one that went well leaves the line as it was.
-    let ended = |went| {
-        let target = pull.to_owned();
-        let code = None;
-        Told::Opened(Pointed::Page(opener::Opened { target, went, code }))
-    };
+    let ended = |went| page_ended(pull, went, None, None);
     opened.window.hear(ended(Ok(()))).expect("it hears");
     assert_eq!(under(&opened).trim(), format!("opening {pull}"));
     let failed = Err("opens-it ended with 3".to_owned());
@@ -160,12 +156,8 @@ fn a_file_s_words_carried_to_their_end_are_handed_over_to_be_written_out() {
     // Words that couldn't be opened are said with why, and with
     // where they are read all the same.
     let why = "its words wouldn't open as words to read: they are whole beside the list";
-    let ended = Pointed::Page(opener::Opened {
-        target: far.to_owned(),
-        went: Err(why.to_owned()),
-        code: None,
-    });
-    opened.window.hear(Told::Opened(ended)).expect("it hears");
+    let ended = page_ended(far, Err(why.to_owned()), None, None);
+    opened.window.hear(ended).expect("it hears");
     let said = under(&opened);
     assert!(
         said.trim().starts_with(&format!("couldn't open it: {why}")),
@@ -304,14 +296,13 @@ fn a_file_a_session_on_this_machine_points_at_is_opened_by_the_desk_s_opener() {
     };
     assert_eq!(sent, [asked]);
     assert_eq!(under(&opened).trim(), "opening plan.md");
-    let (target, went, code) = (plan.clone(), Ok(()), None);
-    let ended = Pointed::Page(opener::Opened { target, went, code });
+    let ended = page_ended(&plan, Ok(()), None, None);
     assert_eq!(
         opened.lowered.try_iter().count(),
         0,
         "told before it opened"
     );
-    opened.window.hear(Told::Opened(ended)).expect("it hears");
+    opened.window.hear(ended).expect("it hears");
     let answer = answer::Answer {
         address: "MIRROR".to_owned(),
         names: answer::Names::Look("L30".to_owned()),
@@ -662,9 +653,8 @@ fn a_file_on_another_machine_is_copied_here_where_its_look_names_a_copy() {
     // A copy that couldn't be made is said with why, and its
     // session is told nothing: he hasn't seen it.
     let went = Err("it isn't in the quest's folder here yet".to_owned());
-    let (target, code) = (far.to_owned(), None);
-    let ended = Pointed::Page(opener::Opened { target, went, code });
-    opened.window.hear(Told::Opened(ended)).expect("it hears");
+    let ended = page_ended(far, went, None, None);
+    opened.window.hear(ended).expect("it hears");
     let said = under(&opened);
     let why = "couldn't open it: it isn't in the quest's folder here yet";
     assert!(said.trim().starts_with(why), "{said}");
@@ -703,11 +693,7 @@ fn a_look_that_asks_only_to_be_seen_is_answered_once_its_page_has_opened() {
     let heard = Told::Reach(Answered::Lines(Some(sessions)));
     opened.window.hear(heard).expect("it hears");
     opened.window.opener = Some("opens-it");
-    let ended = |target: &str, went| {
-        let target = target.to_owned();
-        let code = None;
-        Told::Opened(Pointed::Page(opener::Opened { target, went, code }))
-    };
+    let ended = |target: &str, went| page_ended(target, went, None, None);
     let told = |opened: &Opened| opened.lowered.try_iter().collect::<Vec<Tell>>();
     // Nothing is told while the opener runs, nor where it fails:
     // he saw nothing, and the look stays his. Each Return is a

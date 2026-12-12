@@ -11,7 +11,8 @@
 //! A file on another machine is copied out of its quest's folder
 //! here first (looks/whole.rs), on the same thread, and the copy is
 //! what the opener is handed: a copy that can't be made opens
-//! nothing and says why.
+//! nothing and says why, unless its look carried its words
+//! whole, which then open in its place with why said beside.
 
 use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
@@ -19,8 +20,8 @@ use std::sync::mpsc::{self, Sender};
 use std::thread;
 
 #[cfg(test)]
-use crate::looks::whole::Kept;
-use crate::looks::whole::{Short, Whole, fetched};
+use crate::looks::whole::{Carried, Kept};
+use crate::looks::whole::{Made, Short, Whole, fetched};
 
 /// The most letters of an address handed to the opener: one longer
 /// is said and not opened.
@@ -57,6 +58,9 @@ pub struct Opened {
     pub target: String,
     pub went: Result<(), String>,
     pub code: Option<i32>,
+    /// Why no copy of a look's file was made, where the words
+    /// the look carried were handed over in a copy's place.
+    pub uncopied: Option<String>,
 }
 
 /// Starts the thread that opens each address sent it, in the order
@@ -68,7 +72,7 @@ pub fn opening(heard: impl Fn(Opened) + Send + 'static) -> Sender<Open> {
 /// The thread `opening` starts, a whole file copied here by `copy`,
 /// which gives where the copy is or why there is none.
 fn opening_by(
-    copy: fn(&Whole) -> Result<String, Short>,
+    copy: fn(&Whole) -> Result<Made, Short>,
     heard: impl Fn(Opened) + Send + 'static,
 ) -> Sender<Open> {
     let (said, all) = mpsc::channel::<Open>();
@@ -79,12 +83,17 @@ fn opening_by(
             whole,
         } in all
         {
-            let handed = whole.map_or_else(|| Ok(target.clone()), |whole| copy(&whole));
-            let (went, code) = match handed {
-                Ok(handed) => (run(Command::new(with), &handed), None),
-                Err(Short { why, ended }) => (Err(why), ended),
+            let handed = whole.map_or_else(|| Ok(target.clone().into()), |whole| copy(&whole));
+            let (went, code, uncopied) = match handed {
+                Ok(Made { at, uncopied }) => (run(Command::new(with), &at), None, uncopied),
+                Err(Short { why, ended }) => (Err(why), ended, None),
             };
-            heard(Opened { target, went, code });
+            heard(Opened {
+                target,
+                went,
+                code,
+                uncopied,
+            });
         }
     });
     said
@@ -216,12 +225,18 @@ mod tests {
     #[test]
     fn a_whole_file_is_opened_by_its_copy_and_not_at_all_where_none_was_made() {
         // A copier standing in: a file of one quest is copied to a
-        // place of this machine's, and one of another can't be.
-        fn copy(whole: &Whole) -> Result<String, Short> {
+        // place of this machine's, one of another can't be, and
+        // one whose look carried its words has those in its place.
+        fn copy(whole: &Whole) -> Result<Made, Short> {
+            let why = || "it isn't here yet".to_owned();
             let made = matches!(whole, Whole::Copy(kept) if kept.quest == "U30BT9");
-            let copied = made.then(|| "a-copy-here".to_owned());
-            copied.ok_or_else(|| Short {
-                why: "it isn't here yet".to_owned(),
+            let copied = made.then(|| Made::from("a-copy-here".to_owned()));
+            let words = matches!(whole, Whole::Either(..)).then(|| Made {
+                at: "its-words-here".to_owned(),
+                uncopied: Some(why()),
+            });
+            copied.or(words).ok_or_else(|| Short {
+                why: why(),
                 ended: Some(66),
             })
         }
@@ -246,9 +261,29 @@ mod tests {
             });
             assert!(sent.is_ok(), "the thread had gone");
         }
+        let kept = Kept {
+            quest: "ELSE00".to_owned(),
+            path: "plan.md".to_owned(),
+            sum: "0".repeat(64),
+        };
+        let carried = Carried {
+            ending: "md".to_owned(),
+            words: "hello".to_owned(),
+        };
+        let sent = opens.send(Open {
+            with: "test",
+            target: String::new(),
+            whole: Some(Whole::Either(kept, carried)),
+        });
+        assert!(sent.is_ok(), "the thread had gone");
         drop(opens);
-        let went: Vec<_> = said.iter().map(|one| (one.went, one.code)).collect();
-        let unmade = (Err("it isn't here yet".to_owned()), Some(66));
-        assert_eq!(went, [(Ok(()), None), unmade], "how each copy went");
+        let went = said.iter().map(|one| (one.went, one.code, one.uncopied));
+        let went: Vec<_> = went.collect();
+        let why = || "it isn't here yet".to_owned();
+        let (copied, unmade) = ((Ok(()), None, None), (Err(why()), Some(66), None));
+        // Words in a copy's place open, and why none was made is
+        // said back with how that went.
+        let stood_in = (Ok(()), None, Some(why()));
+        assert_eq!(went, [copied, unmade, stood_in], "how each went");
     }
 }

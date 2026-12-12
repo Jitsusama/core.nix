@@ -888,6 +888,25 @@ fn row_of(opened: &Opened, name: &str) -> String {
     found.cloned().unwrap_or_default()
 }
 
+/// What the window hears as the opener handed the page at
+/// `target` ends: how it `went`, how the copier of its whole file
+/// ended where that is why, and why no copy was made where the
+/// words its look carried opened in a copy's place.
+fn page_ended(
+    target: &str,
+    went: Result<(), String>,
+    code: Option<i32>,
+    uncopied: Option<&str>,
+) -> Told {
+    let (target, uncopied) = (target.to_owned(), uncopied.map(str::to_owned));
+    Told::Opened(Pointed::Page(opener::Opened {
+        target,
+        went,
+        code,
+        uncopied,
+    }))
+}
+
 /// Holds the line to a note of these parts.
 fn notes(opened: &Opened, parts: &[&str]) {
     let note = opened.window.modes.note.as_deref().unwrap_or_default();

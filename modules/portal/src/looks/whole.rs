@@ -49,6 +49,8 @@ use crate::shell::{self, Unanswered};
 mod either;
 pub mod told;
 
+pub use either::Made;
+
 /// A look's whole file, by how it is had on this machine.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Whole {
@@ -260,13 +262,13 @@ impl From<String> for Short {
 /// Why nothing was made: no runtime folder here, `look-whole` not
 /// on the path, how it ended, words that couldn't be written, or a
 /// file that isn't what its name's end says.
-pub fn fetched(whole: &Whole) -> Result<String, Short> {
+pub fn fetched(whole: &Whole) -> Result<Made, Short> {
     let folders = Folders::of(|name| std::env::var(name).ok());
     let unnamed = || "no runtime folder is named here to copy it into".to_owned();
     let folders = folders.ok_or_else(unnamed)?;
     match whole {
-        Whole::Copy(kept) => copied(bounded(), &folders, kept, BACKSTOP),
-        Whole::Words(carried) => Ok(written(&folders, carried)?),
+        Whole::Copy(kept) => copied(bounded(), &folders, kept, BACKSTOP).map(Made::from),
+        Whole::Words(carried) => Ok(written(&folders, carried)?.into()),
         Whole::Either(kept, carried) => {
             let copied = copied(bounded(), &folders, kept, BACKSTOP);
             either::or_words(copied, &folders, carried)
