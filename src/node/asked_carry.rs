@@ -27,6 +27,7 @@
 //! itself says it started looser than strict, and the whole reason
 //! must be one the room beside takes.
 
+use super::carried::paced;
 use super::weighed::Owing;
 use super::worker::carry::holds_fence;
 use super::{ForWhom, Shared, Vouched, asks_in, carries_whole, full_for_a_carry, stands};
@@ -128,10 +129,14 @@ impl<S: Store> Shared<S> {
     /// room its maker didn't say was given the quest ([`given`]); a
     /// quest a person took back from that room here
     /// ([`held_back`]); a room that holds the most sessions it holds
-    /// ([`Self::has_room`]); and ground the seat couldn't land on
-    /// ([`Self::carry_from_here`]). What each gives: no seat is told
-    /// to end for a start that check shows would be refused, and a
-    /// program's word gives nothing again that a person took back.
+    /// ([`Self::has_room`]); a seat that ran here again after its
+    /// most failed carries this hour
+    /// ([`Self::came_back_its_most`]), since this carry is an
+    /// agent's and closes it once more; and ground the seat couldn't
+    /// land on ([`Self::carry_from_here`]). What each gives: no seat
+    /// is told to end for a start that check shows would be refused,
+    /// a program's word gives nothing again that a person took back,
+    /// and no program closes one seat without end.
     async fn carry_seat_asked(
         &self,
         quest_to: (&str, &str),
@@ -185,6 +190,7 @@ impl<S: Store> Shared<S> {
         held_back(&shares, (quest, to), &address)?;
         self.has_room(to, &address)?;
         let id = easing::id(target);
+        self.came_back_its_most(paced::Asks::Program, (id, &address))?;
         let whole = carries_whole(recorded, (quest, &[id], &self.machine), &sessions);
         let by = ease::by(&self.machine);
         let said = serde_json::json!({ "act": ordered::ACT, "to": to, "why": why });

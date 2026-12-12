@@ -9,6 +9,7 @@ use super::super::{
     ForWhom, Shared, TOLD_KEPT_FOR, ToldCarry, Vouched, asks_in, carried_with, carries_whole,
     ordered_kept, plain_quest, told_with,
 };
+use super::paced;
 use crate::carry::{easing, ordered};
 use crate::record::Session;
 use crate::share::exchange::Places;
@@ -40,8 +41,8 @@ impl<S: Store> Shared<S> {
     }
 
     /// Whom this node carries on as the carry an orchestrator orders
-    /// of the session by `address`, and into which quests it shares
-    /// ([`Self::vouched_on`]), where it carries the quest `whole`;
+    /// of `session`, going by `address`, and into which quests it
+    /// shares ([`Self::vouched_on`]), where it carries the quest `whole`;
     /// none where it leaves the rest to the command that ordered it.
     /// An agent's order is refused first, either way, while the
     /// person's stop of agents' starts stands
@@ -54,12 +55,16 @@ impl<S: Store> Shared<S> {
     /// refuses once its session has ended. The command looks ahead
     /// at that start before it orders, which sees no stop made
     /// since, and a client that never looked is held by nothing
-    /// else. Who asks is judged as the node would carry it on where
-    /// it does, and now where it doesn't.
+    /// else. An agent's order is then refused where the session ran
+    /// here again after its most failed carries this hour
+    /// ([`Self::came_back_its_most`]), as its own carry is: of the
+    /// one it names, since those it names `with` were each asked so
+    /// as they were ordered. Who asks is judged as the node would
+    /// carry it on where it does, and now where it doesn't.
     async fn ordered_carried_on(
         &self,
         whole: bool,
-        address: &str,
+        (session, address): (&str, &str),
     ) -> Result<Option<(Arc<Places>, Vouched)>, String> {
         let on = if whole {
             self.vouched_on().await?
@@ -72,6 +77,7 @@ impl<S: Store> Shared<S> {
         };
         if matches!(by, By::Agent(_)) {
             self.own_starts_as_an_agent(address)?;
+            self.came_back_its_most(paced::Asks::Order, (session, address))?;
         }
         Ok(on)
     }
@@ -180,7 +186,7 @@ impl<S: Store> Shared<S> {
         // nowhere. One of several told goes on as before, the command
         // carrying the rest, unless the last names the others `with`,
         // since only the command knows which of them it told.
-        let carrying_on = self.ordered_carried_on(whole, &address).await?;
+        let carrying_on = self.ordered_carried_on(whole, (session, &address)).await?;
         let extra = ordered_kept(&asker, &order);
         // Before it is told, so a refusal it writes at once is read as
         // this carry's, not passed over as an earlier one's.

@@ -542,11 +542,13 @@ areas sharing one would hide one from a reader:
   carries of an agent's begun within the hour, by either road back,
   make an agent's carry of that session wait, said to the minute and
   counted from the earliest of the three; and the person's carries
-  are counted for nothing and asked nothing. Only a session's own
-  carry is held here: no case asks by an order or by a maker's
-  program, starts a node again, comes back from a stopped run's
-  carry, or comes back with its node neither seeing it nor starting
-  it.
+  are counted for nothing and asked nothing. A session's own carry
+  is held here, and no case starts a node again, comes back from a
+  stopped run's carry, or comes back with its node neither seeing it
+  nor starting it. `came_back_paced/asked.rs` holds the count on an
+  agent's order and on a maker's program's ask, each refused in
+  words of its own with its session told nothing, the count laid
+  there as the node keeps it and come by through no carry.
 - `carry_failed.rs`: what a node does of a carry it carried on that
   failed. It keeps the failure beside the carry's line. At its push
   or share it leaves the word in the handover, before any start, for

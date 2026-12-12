@@ -16,27 +16,33 @@ use crate::store::Store;
 use crate::wire::{Answer, By};
 
 impl<S: Store> Shared<S> {
-    /// Refuses the carry an agent asks of its own `session`, going by
-    /// `address`, where that session ran here again after its most
+    /// Refuses the carry of `session`, going by `address`, that
+    /// `asks`, where that session ran here again after its most
     /// failed carries of an agent's begun this hour
-    /// ([`paced::Returns::again`]), saying when to ask again and whom
-    /// to tell ([`paced::refusal`]). A carry that fails with nothing
+    /// ([`paced::Returns::again`]), saying when to ask again and who
+    /// is told ([`paced::refusal`]). A carry that fails with nothing
     /// started closes its session, and it comes back by a start of
     /// this node's that no limit on new work counts, or by its own
     /// holder with no start at all; until this was asked nothing
     /// bounded how often an agent could have that done to one
-    /// session. Only a session's own carry asks it
-    /// ([`Self::carry_its_own`]): an orchestrator's order and the
-    /// carry a program on a room's maker asks of its seat are paced
-    /// by nothing yet. The person's carry is asked nothing and noted
+    /// session. A session's own carry asks it
+    /// ([`Self::carry_its_own`]), an agent's order of one does
+    /// ([`Self::ordered_carried_on`]), and so does the carry a
+    /// program on a room's maker asks of its seat
+    /// ([`Self::carry_asked`]), each of the one session it names.
+    /// The person's carry is asked nothing and noted
     /// by nothing. The node's own look to ease its machine is asked
     /// nothing either, holding a session whose carry failed by its
     /// own count, but a carry it made is noted as any agent's, since
     /// it asks as one.
-    fn came_back_its_most(&self, session: &str, address: &str) -> Result<(), String> {
+    pub(in crate::node) fn came_back_its_most(
+        &self,
+        asks: paced::Asks,
+        (session, address): (&str, &str),
+    ) -> Result<(), String> {
         let now = jiff::Timestamp::now();
         match self.carry_returns.again(session, now) {
-            Some(again) => Err(paced::refusal(address, again)),
+            Some(again) => Err(paced::refusal(asks, address, again)),
             None => Ok(()),
         }
     }
@@ -70,7 +76,7 @@ impl<S: Store> Shared<S> {
         let asker = easing::id(target);
         if matches!(vouched.by, By::Agent(_)) {
             self.own_starts_as_an_agent(address)?;
-            self.came_back_its_most(asker, address)?;
+            self.came_back_its_most(paced::Asks::Own, (asker, address))?;
         }
         let extra = serde_json::json!({ "asker": asker, "quest": quest, "itself": true });
         // Before it is told, so a refusal it writes at once is read as

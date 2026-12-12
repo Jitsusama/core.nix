@@ -23,6 +23,8 @@ use std::sync::{Mutex, PoisonError};
 
 use jiff::{RoundMode, SignedDuration, Timestamp, TimestampRound, Unit};
 
+use crate::acts::TELLS;
+
 /// The most failed carries of one session, begun within [`WITHIN`],
 /// that it may run here again after before an agent's next carry of
 /// it waits ([`Returns::again`]). Each such carry closes the session,
@@ -91,20 +93,50 @@ fn within(began: Timestamp, now: Timestamp) -> bool {
     now.duration_since(began) < WITHIN
 }
 
-/// Why an agent's carry of the session going by `address` waits until
-/// `again` ([`Returns::again`]), and what its asker does: no call
-/// from where it stands lifts the wait, so it asks again then, and
-/// tells its orchestrator where the session must move sooner. The
-/// minute is said in UTC with its `Z`, since a session may be read
-/// on from a machine in another zone, and with no day, so a wait
-/// that ends past midnight reads as an earlier time than now.
+/// Who asks a carry the count may hold ([`refusal`]), each told in
+/// words of its own, since what each may do next differs.
+#[derive(Clone, Copy, Debug)]
+pub(in crate::node) enum Asks {
+    /// A session, as an agent, of itself.
+    Own,
+    /// An agent that orchestrates the session's quest, by an order.
+    Order,
+    /// A program on the machine that made this room, of its seat.
+    Program,
+}
+
+/// Why the carry `asks` of the session going by `address` waits
+/// until `again` ([`Returns::again`]), and what its asker does: no
+/// call of an agent's or a program's lifts the wait, so it asks
+/// again then, and where the session must move sooner its
+/// orchestrator is told. A session that asks of itself is told to
+/// tell its own; who orders may have none above it and a program is
+/// no session, so each of those ends on who is told by whoever
+/// meets it ([`TELLS`]). The minute is said in UTC with its
+/// `Z`, since a session may be read on from a machine in another
+/// zone, and with no day, so a wait that ends past midnight reads
+/// as an earlier time than now.
 #[must_use]
-pub(in crate::node) fn refusal(address: &str, again: Timestamp) -> String {
+pub(in crate::node) fn refusal(asks: Asks, address: &str, again: Timestamp) -> String {
     let clock = again.strftime("%H:%MZ");
-    format!(
+    let closed = format!(
         "{address} was closed and run again here by {MOST} failed carries begun within the \
-         hour, so an agent's carry of it waits until {clock}: ask it again then. Nothing \
-         asked from here lifts that wait: where it must move sooner, tell your \
-         orchestrator, as a finding"
-    )
+         hour"
+    );
+    match asks {
+        Asks::Own => format!(
+            "{closed}, so an agent's carry of it waits until {clock}: ask it again then. \
+             Nothing asked from here lifts that wait: where it must move sooner, tell your \
+             orchestrator, as a finding"
+        ),
+        Asks::Order => format!(
+            "{closed}, so an agent's order to carry it waits until {clock}: order it again \
+             then. Nothing an agent asks lifts that wait: where it must move sooner, {TELLS}"
+        ),
+        Asks::Program => format!(
+            "{closed}, so a program's carry of its seat waits until {clock}: ask it again \
+             then. Nothing a program asks lifts that wait: where the seat must move sooner, \
+             {TELLS}"
+        ),
+    }
 }
