@@ -1,10 +1,12 @@
-//! The tests of a node that hears a machine say it is cordoned: where
-//! its new work goes, as the node itself places it, and what its
-//! answer of its machines says to a balance, past what placement and
-//! a reading hold of each alone. Until 11 December 2026 a node gave
-//! the mark itself from a file a pack loop kept, and these cases fed
-//! it in so; the loop and its file left, the mark stays, and here the
-//! machine says it of itself.
+//! The tests of a node that holds a machine cordoned: where its new
+//! work goes, as the node itself places it, and what its answer of
+//! its machines says to a balance, past what placement and a reading
+//! hold of each alone. Until 12 December 2026 a node gave the mark
+//! itself from a file a pack loop kept, and these cases fed it in so;
+//! the loop and its file left and the mark stays. In the first case
+//! here, and the last leg of the balance's, its maker's marks give
+//! it to a machine that says nothing of it; in the rest the machine
+//! says it of itself.
 
 use super::*;
 use crate::declared::{Effect, Taint};
@@ -69,6 +71,22 @@ fn idle_cordoned_and_loaded(shared: &Shared<Memory>, idle: &str, loaded: &str) {
     }
 }
 
+/// A make of `name` whose maker's marks say it would rather take no
+/// new work, by the cordon's key, as a make's line says them. A case
+/// books it as the running node books a make (`Shared::book_for`).
+fn emptied_by_its_maker(name: &str) -> Made {
+    let mut made = made_by("/usr/bin/lend", name, a_day_out());
+    made.marks = Some(made::Marks {
+        reach: Vec::new(),
+        taints: vec![Taint {
+            key: CORDONED.to_owned(),
+            effect: Effect::PreferNot,
+            why: "its maker empties it".to_owned(),
+        }],
+    });
+    made
+}
+
 /// Each machine `shared` weighs as cordoned, as it weighs the others
 /// of its realm, with how the mark refuses.
 fn weighed_cordoned(shared: &Shared<Memory>) -> Vec<(String, Effect)> {
@@ -100,16 +118,7 @@ fn a_machine_its_makers_marks_cordon_is_weighed_so_by_the_node_that_made_it() {
         [],
         "neither says it of itself, and no mark is held yet"
     );
-    let mut made = made_by("/usr/bin/lend", "harbour", a_day_out());
-    made.marks = Some(made::Marks {
-        reach: Vec::new(),
-        taints: vec![Taint {
-            key: CORDONED.to_owned(),
-            effect: Effect::PreferNot,
-            why: "its maker empties it".to_owned(),
-        }],
-    });
-    shared.demand.booked(&made);
+    shared.book_for(&emptied_by_its_maker("harbour"));
     assert_eq!(
         weighed_cordoned(&shared),
         [("harbour".to_owned(), Effect::PreferNot)],
@@ -231,6 +240,20 @@ fn the_balance_of_a_nodes_machines_says_which_one_its_cordon_keeps_new_work_off(
     assert!(
         !after.contains("not ready") && after.contains(lean),
         "heard and weighed, the imbalance says no plain lean to harbour:\n{after}"
+    );
+    // Our council on the loop's leaving (000313, 12 December 2026):
+    // the answer was read only of a machine that says the mark, and
+    // the pages say the sentence names one its maker's marks say it
+    // of too. Harbour says nothing of it here and its make's marks
+    // do. By hand: the marks left off the answer, and this fails.
+    idle_and_loaded(&shared, "harbour", "tern");
+    shared.book_for(&emptied_by_its_maker("harbour"));
+    let marked = shown();
+    let by_its_maker = "cordoned: new work is kept off harbour while another machine fits \
+                        as well, since its maker empties it\n";
+    assert!(
+        marked.contains(by_its_maker) && marked.matches("\ncordoned: ").count() == 1,
+        "with its maker's marks saying so it is said the same, by their why:\n{marked}"
     );
 }
 
