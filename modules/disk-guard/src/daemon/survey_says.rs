@@ -42,12 +42,13 @@ pub(super) struct Unread {
 }
 
 impl Unread {
-    /// Keeps `unread`, why each quest that says nothing does, as a
-    /// survey found them.
-    pub(super) fn found(&mut self, mut unread: Vec<String>) {
-        unread.sort();
-        unread.dedup();
-        self.found = unread;
+    /// Keeps why each of the quests `unread` says nothing, as a look
+    /// or a survey found them.
+    pub(super) fn found(&mut self, unread: &[crate::workspaces::Unread]) {
+        let mut whys: Vec<String> = unread.iter().map(|quest| quest.why.clone()).collect();
+        whys.sort();
+        whys.dedup();
+        self.found = whys;
     }
 
     /// The line the guard's log wants of the quests the last survey
@@ -142,13 +143,30 @@ impl Guard {
         }
     }
 
-    /// Says what the last survey found of the quests that say nothing,
-    /// where that isn't what was last said. Only a daemon's passes say
-    /// so, as with the ledgers: a plan's guard would say it each run, a
-    /// level mark and all, to a terminal.
+    /// Says what the last look or survey found of the quests that say
+    /// nothing, where that isn't what was last said. Only a daemon's
+    /// looks and passes say so, as with the ledgers: a plan's guard
+    /// would say it each run, a level mark and all, to a terminal.
     pub(super) fn say_quests(&mut self) {
         if let Some(line) = self.said.quests.changed() {
             say!("{line}");
+        }
+    }
+
+    /// Dates each of the quests `unread` in the guard's memory, for
+    /// its account to say how long nothing has been cleared for it:
+    /// by its last write as the look that first found it unread saw
+    /// it, and no later than that look, at `now`. A README written
+    /// again and still unread keeps its date, where its last write
+    /// would begin the account's day anew each time, and one dated
+    /// ahead of the clock is unread from the look. One that reads
+    /// again is forgotten.
+    pub(super) fn date_quests(&mut self, unread: &[crate::workspaces::Unread], now: f64) {
+        let dated = &mut self.memory.quests_unread;
+        dated.retain(|at, _| unread.iter().any(|quest| &quest.at == at));
+        for quest in unread {
+            let since = quest.since.map_or(now, |since| since.min(now));
+            dated.entry(quest.at.clone()).or_insert(since);
         }
     }
 
@@ -176,7 +194,12 @@ mod tests {
     fn the_quests_that_wont_read_are_said_as_they_change_and_once() {
         let mut said = Unread::default();
         let mut changed = |unread: Vec<String>| {
-            said.found(unread);
+            let unread = unread.into_iter().map(|why| crate::workspaces::Unread {
+                at: std::path::PathBuf::new(),
+                why,
+                since: None,
+            });
+            said.found(&unread.collect::<Vec<_>>());
             said.changed()
         };
         assert_eq!(changed(Vec::new()), None, "with every quest read");

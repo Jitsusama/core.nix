@@ -18,7 +18,7 @@ mod holds;
 mod quests;
 
 pub use holds::{Holds, holds};
-pub use quests::{Quest, Quests, Standing, Unread, standing};
+pub use quests::{Quest, Quests, Standing, Stood, Unread, standing};
 
 /// A quest's workspace and what the quest's README says of it.
 #[derive(Clone, Debug, PartialEq)]
@@ -222,11 +222,17 @@ pub fn prune_each(linked: &[PathBuf]) -> Vec<String> {
 /// The trees every concluded or retired quest lists in its README's
 /// frontmatter, as `trees:` entries of `- path: ...`: their builds are
 /// spent with the quest. A README that can't be read lists nothing, and
-/// its quest isn't over.
+/// its quest isn't over. An entry that names no folder under the root,
+/// one left empty or the root itself, lists nothing: a build is a
+/// finished tree's by lying under it, and every build lies under those.
 #[must_use]
 pub fn finished_trees(quests: &Quests) -> Vec<PathBuf> {
     let over = quests.read.iter().filter(|(_, quest)| quest.over);
-    over.flat_map(|(_, quest)| quest.trees.clone()).collect()
+    let folder = |part: std::path::Component| matches!(part, std::path::Component::Normal(_));
+    let under_the_root = |tree: &&PathBuf| tree.is_absolute() && tree.components().any(folder);
+    over.flat_map(|(_, quest)| quest.trees.iter().filter(under_the_root))
+        .cloned()
+        .collect()
 }
 
 /// A process a tree broker's record names as holding its tree, and when it

@@ -41,12 +41,15 @@ fn hand(process: &Path) -> crate::held::Hand {
                 .filter_map(|fd| fs::read_link(fd.path()).ok()),
         );
     }
-    // A mapping's file is the line's last field, after five others.
-    if let Ok(maps) = fs::read_to_string(process.join("maps")) {
+    // A mapping's file is the line's last field, after five others,
+    // and any bytes its name holds: read as text, a process mapping
+    // one named outside it would have none of its mappings counted.
+    if let Ok(maps) = fs::read(process.join("maps")) {
+        use std::os::unix::ffi::OsStrExt;
         files.extend(
-            maps.lines()
-                .filter_map(|line| line.splitn(6, ' ').nth(5).map(str::trim_start))
-                .map(PathBuf::from),
+            maps.split(|&byte| byte == b'\n')
+                .filter_map(|line| line.splitn(6, |&byte| byte == b' ').nth(5))
+                .map(|path| PathBuf::from(std::ffi::OsStr::from_bytes(path.trim_ascii_start()))),
         );
     }
     let texts = ["cmdline", "environ"]
@@ -106,24 +109,70 @@ pub fn named(proc: &Path, pids: &[u32]) -> io::Result<Vec<crate::activity::Proce
 }
 
 /// When process `pid` started, in clock ticks since boot, or none when it's
-/// gone or a zombie, which holds no files. Its stat is anybody's to read.
-pub fn started(proc: &Path, pid: u32) -> Option<u64> {
-    let stat = told(proc.join(pid.to_string()).join("stat"))?;
-    let (_, fields) = stat_fields(&stat)?;
-    if fields.first() == Some(&"Z") {
-        return None;
-    }
-    fields.get(19)?.parse().ok()
+/// gone or a zombie, which holds no files.
+///
+/// # Errors
+///
+/// Why its stat wouldn't read, where it is there and wouldn't: the
+/// process may run still, so whoever asks can't take it for gone.
+pub fn started(proc: &Path, pid: u32) -> io::Result<Option<u64>> {
+    let Some(stat) = told(proc.join(pid.to_string()).join("stat"))? else {
+        return Ok(None);
+    };
+    let ticks = || {
+        let (_, fields) = stat_fields(&stat)?;
+        if fields.first() == Some(&"Z") {
+            return None;
+        }
+        fields.get(19)?.parse().ok()
+    };
+    Ok(ticks())
 }
 
 /// What `/proc` tells of a process in the file at `path`, or none when
-/// it won't read. A process's name is any bytes it chose, cut at fifteen
-/// wherever that falls, so the file is read as bytes: held to text, a
-/// process named outside it would read as gone and hold nothing.
-fn told(path: PathBuf) -> Option<String> {
-    // Anybody may read a stat or a status, so one that won't read is its
-    // process gone since it was listed or asked of.
-    Some(String::from_utf8_lossy(&fs::read(path).ok()?).into_owned())
+/// its process is gone. A process's name is any bytes it chose, cut at
+/// fifteen wherever that falls, so the file is read as bytes: held to
+/// text, a process named outside it would read as gone and hold nothing.
+///
+/// # Errors
+///
+/// Why the file wouldn't read, where its process isn't gone: descriptors
+/// run out part way through a scan, or a `/proc` mounted to hide it.
+fn told(path: PathBuf) -> io::Result<Option<String>> {
+    match fs::read(path) {
+        Ok(bytes) => Ok(Some(String::from_utf8_lossy(&bytes).into_owned())),
+        // Gone since it was listed or asked of: its file isn't there, or
+        // it ended as the file was read.
+        Err(error)
+            if error.kind() == io::ErrorKind::NotFound
+                || error.raw_os_error() == Some(libc::ESRCH) =>
+        {
+            Ok(None)
+        }
+        Err(error) => Err(error),
+    }
+}
+
+/// A process whose stat or status is there and won't read, so far as
+/// it was read: one that can't be judged, as one that hides its files
+/// is, rather than one gone, which would hold nothing. None where its
+/// folder is gone too.
+fn unjudged(
+    dir: &Path,
+    pid: u32,
+    start_ticks: u64,
+    name: String,
+) -> Option<crate::activity::Process> {
+    use std::os::unix::fs::MetadataExt;
+    // A folder that won't say whose it is has gone with its process.
+    let uid = fs::metadata(dir).ok()?.uid();
+    Some(crate::activity::Process {
+        pid,
+        uid,
+        start_ticks,
+        name,
+        ..crate::activity::Process::default()
+    })
 }
 
 /// A stat's name and its fields from the state (the third) on, so field n
@@ -139,7 +188,10 @@ fn stat_fields(stat: &str) -> Option<(&str, Vec<&str>)> {
 /// One process, or none when it's gone, a kernel thread or a zombie.
 fn process(dir: &Path, pid: u32) -> Option<crate::activity::Process> {
     use std::os::unix::ffi::OsStrExt;
-    let stat = told(dir.join("stat"))?;
+    let Ok(stat) = told(dir.join("stat")) else {
+        return unjudged(dir, pid, 0, String::new());
+    };
+    let stat = stat?;
     let (name, fields) = stat_fields(&stat)?;
     let name = name.to_owned();
     let flags: u64 = fields.get(6)?.parse().ok()?;
@@ -147,8 +199,10 @@ fn process(dir: &Path, pid: u32) -> Option<crate::activity::Process> {
         return None;
     }
     let start_ticks = fields.get(19)?.parse().ok()?;
-    let status = told(dir.join("status"))?;
-    let uid = status
+    let Ok(status) = told(dir.join("status")) else {
+        return unjudged(dir, pid, start_ticks, name);
+    };
+    let uid = status?
         .lines()
         .find_map(|line| line.strip_prefix("Uid:"))
         .and_then(|ids| ids.split_whitespace().next())
@@ -196,8 +250,11 @@ fn process(dir: &Path, pid: u32) -> Option<crate::activity::Process> {
     // Sorted to drop repeats, as the files are: a browser maps thousands of
     // regions of hundreds of files, and looking each up in what was kept
     // so far took a third of a scan of 1,900 processes on 12 November.
-    let maps = fs::read_to_string(dir.join("maps")).map(|text| {
-        let mut maps: Vec<PathBuf> = text.lines().filter_map(mapped_path).collect();
+    // Read as bytes, as a stat is: a file's name is any bytes too, and a
+    // process mapping one named outside text would read as hiding them.
+    let maps = fs::read(dir.join("maps")).map(|lines| {
+        let lines = lines.split(|&byte| byte == b'\n');
+        let mut maps: Vec<PathBuf> = lines.filter_map(mapped_path).collect();
         maps.sort();
         maps.dedup();
         maps
@@ -236,13 +293,15 @@ fn process(dir: &Path, pid: u32) -> Option<crate::activity::Process> {
 /// The file a line of `/proc/<pid>/maps` maps, if it maps one. The path is
 /// everything after the fifth field, spaces and all, less the kernel's
 /// " (deleted)" for a file since unlinked.
-fn mapped_path(line: &str) -> Option<PathBuf> {
+fn mapped_path(line: &[u8]) -> Option<PathBuf> {
+    use std::os::unix::ffi::OsStrExt;
     let mut rest = line;
     for _ in 0..5 {
-        rest = rest.trim_start();
-        rest = &rest[rest.find(' ')?..];
+        rest = rest.trim_ascii_start();
+        rest = &rest[rest.iter().position(|&byte| byte == b' ')?..];
     }
-    let path = rest.trim_start();
-    let path = path.strip_suffix(" (deleted)").unwrap_or(path);
-    path.starts_with('/').then(|| PathBuf::from(path))
+    let path = rest.trim_ascii_start();
+    let path = path.strip_suffix(b" (deleted)").unwrap_or(path);
+    path.starts_with(b"/")
+        .then(|| PathBuf::from(std::ffi::OsStr::from_bytes(path)))
 }

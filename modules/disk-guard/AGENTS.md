@@ -202,11 +202,18 @@ or launchd, and [`home.nix`][2] the account's.
   it (a quest parked on the bench or for someday isn't: its builds are a
   cache). A quest's README is read whole, between its two fences, or
   not at all, and one that won't read may be going and may list any
-  tree: while one in a source's folder of quests won't read, or the
-  folder won't list, that source clears no tree's builds as nobody's
-  or as an idle quest's, and the daemon's log says which won't, once,
-  in a line that wants a hand, and again once all read, after the
-  surveys of a step that passes; a plan's guard says nothing of it
+  tree: while one in any source's folder of quests won't read, or a
+  folder won't list, no tree's builds are cleared as nobody's or as
+  an idle quest's, and the daemon's log says which won't, once, in a
+  line that wants a hand, and again once all read, at the look each
+  minute that finds it and after the surveys of a step that passes;
+  a plan's guard says nothing of it. The look dates each in the
+  guard's memory, by its last write as it was first found and no
+  later than the look, so the account can say how long, and it keeps
+  the trees found spent before as found, so only a tree that ended
+  meanwhile is walked once all read. A finished quest's entry that
+  names no folder under the root, one left empty or the root itself,
+  lists no tree, since every build lies under those
   (`src/workspaces/quests.rs`, `survey_says::Unread`). A build in
   a snapshot the broker pinned at a commit, its record shareable and its
   path the build's git top, goes an hour after it was last built in,
@@ -377,7 +384,11 @@ or launchd, and [`home.nix`][2] the account's.
   naming it. Busy stays; a target only sat in waits for critically full; a process
   it can't read keeps everything it might use, unless the system daemon
   vouches for it or it has exited since the scan, as most of a build's do
-  within a second. An entry of Go's build cache isn't judged: Go trims it
+  within a second. A process whose stat or status is there and won't
+  read is one it can't read, and holds a tree its broker's record
+  names it for, where one whose stat is gone has ended; a mapped
+  file's name is read as the bytes it is. An entry of Go's build cache
+  isn't judged: Go trims it
   by age alone, and a process reading one keeps reading it once it's gone.
   Judging each cost two scans of every process.
 - **Measuring.** A pass reclaims a batch, lets it settle and measures it. A
@@ -1936,12 +1947,15 @@ or launchd, and [`home.nix`][2] the account's.
   and where the account has no config; `budgets_unread` beside it
   is one sentence, left out where the budgets were read. The quests
   are read whoever owns the store's roots, since the guard clears by
-  the same READMEs. A quest unread for more than a day, by when its
-  README was last written, its folder where it has none, is said
-  above the owners in a line of its own that wears a failure's mark,
-  alone where nothing of the store was kept: since when, that no
-  source reading its folder clears a tree's builds as nobody's or as
-  idle until it reads, and its path with why. Those lines are a list
+  the same READMEs. A quest unread for more than a day, and a folder
+  of quests that hasn't listed for as long, is said above the owners
+  in a line of its own that wears a failure's mark, alone where
+  nothing of the store was kept: since when, that no tree's builds
+  are cleared as nobody's or as idle until it reads, and its path
+  with why. It is dated by the guard's memory, which keeps the date
+  its look first found it by through every later write, and by its
+  last write, its folder's where it has no README, where the guard
+  has dated none. Those lines are a list
   as `quests_unread_long` at the answer's top, null where there are
   none; under a day a README may be one a session is part way through
   mending, and stays the sentence under the owners.
@@ -2673,6 +2687,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/measuring/again.rs` | what the next measure goes by, and what starts its thread |
 | `src/daemon/nix_garbage.rs` | Nix's garbage, generations and linking as the guard runs them |
 | `src/daemon/passes.rs`    | which passes are due, how each runs, and a disk's rest after one |
+| `src/daemon/quest_trees.rs` | the trees the workspaces sources say are spent, held or pinned |
 | `src/daemon/runaways.rs`  | freezing a runaway writer until there is room, and its owners |
 | `src/daemon/short.rs`     | which disks a survey walks as for one short of room, and which are calm |
 | `src/daemon/spacing.rs`   | how a long survey spaces the next, and when a held pass could go |

@@ -90,7 +90,7 @@ fn account() -> Value {
         }],
         "quests_unread_long": [
             "A quest has been unread since 2026-12-01T00:00:00Z, and until it reads no \
-             source that reads its folder clears a tree's builds as nobody's or as idle: \
+             tree's builds are cleared as nobody's or as idle: \
              \"/hidden/quests/AAAAAA/README.md\" has a frontmatter that never closes.",
         ],
         "holders_measured_at": 70.0,

@@ -425,9 +425,17 @@ pub fn hands(_proc: &Path) -> Vec<crate::held::Hand> {
 /// When process `pid` started, in the microseconds `processes` gives as its
 /// start, or none when it's gone or a zombie, which holds no files. Its BSD
 /// info is anybody's to read.
-pub fn started(_proc: &Path, pid: u32) -> Option<u64> {
-    let info: libc::proc_bsdinfo = pidinfo(pid.cast_signed(), libc::PROC_PIDTBSDINFO, 0).ok()?;
-    (info.pbi_status != libc::SZOMB).then(|| start_of(&info))
+///
+/// # Errors
+///
+/// None here: BSD info that won't be given is its process gone, where
+/// Linux tells a stat that is there and won't read from one that isn't.
+pub fn started(_proc: &Path, pid: u32) -> io::Result<Option<u64>> {
+    let info = pidinfo::<libc::proc_bsdinfo>(pid.cast_signed(), libc::PROC_PIDTBSDINFO, 0);
+    Ok(info
+        .ok()
+        .filter(|info| info.pbi_status != libc::SZOMB)
+        .map(|info| start_of(&info)))
 }
 
 fn start_of(info: &libc::proc_bsdinfo) -> u64 {

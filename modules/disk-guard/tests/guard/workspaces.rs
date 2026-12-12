@@ -211,6 +211,13 @@ fn the_trees_a_finished_quest_lists_are_over_with_it() {
             trees(&["/t/four"])
         ),
     );
+    // An entry left empty, or the root, names no tree: every build
+    // lies under those, and would be the finished quest's.
+    quest(
+        &quests,
+        "JKL012",
+        "status: concluded\ntrees:\n  - path:\n  - path: /\n  - path: /.\n  - path: t/five\n",
+    );
     let mut over = finished_trees(&Quests::read(&quests));
     over.sort();
     assert_eq!(
@@ -300,7 +307,12 @@ fn while_a_quest_wont_read_no_tree_is_cleared_as_nobodys_or_an_idle_quests() {
         let rests = (None, &Parks::default());
         let unheld = unheld_trees(&records, &read, rests, |_, _| false);
         let idle = idle_trees(&read, &sessions, rests, "boot", |_, _| false);
-        (unheld, idle, read.unread().to_vec())
+        let unread: Vec<String> = read
+            .unread()
+            .iter()
+            .map(|quest| quest.why.clone())
+            .collect();
+        (unheld, idle, unread)
     };
     let all = (
         vec![PathBuf::from("/t/other")],
@@ -348,7 +360,12 @@ fn a_folder_of_quests_that_wont_list_clears_no_tree_and_one_not_there_holds_no_q
         let read = Quests::read(&quests);
         let rests = (None, &Parks::default());
         let unheld = unheld_trees(&records, &read, rests, |_, _| false);
-        (unheld, read.unread().to_vec())
+        let unread: Vec<String> = read
+            .unread()
+            .iter()
+            .map(|quest| quest.why.clone())
+            .collect();
+        (unheld, unread)
     };
     let all = (vec![PathBuf::from("/t/other")], Vec::new());
     assert_eq!(unheld(), all, "with no folder of quests");

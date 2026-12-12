@@ -35,12 +35,14 @@ fn an_entry_that_wont_list_ends_the_accounts_read_and_is_a_quest_unread_to_the_g
     };
     readme("AAAAAA", "active");
     readme("BBBBBB", "concluded");
-    let why = stood(among(entries(root.path()))).err();
+    let why = format!("{}: lost", crate::quoted(root.path()));
+    let account = stood(root.path(), among(entries(root.path())));
     assert_eq!(
-        why.map(|why| why.to_string()).as_deref(),
-        Some("lost"),
-        "the account reads no quest of a folder an entry of which won't list"
+        account.unlisted.map(|folder| (folder.at, folder.why)),
+        Some((root.path().to_owned(), why.clone())),
+        "the account holds the folder unlisted by the first, so what did list ends no owner"
     );
+    assert_eq!(account.quests.len(), 2, "and is still given what did list");
     let found = Quests::of(root.path(), among(entries(root.path())));
     let read: Vec<(&str, bool)> = found
         .read
@@ -49,10 +51,6 @@ fn an_entry_that_wont_list_ends_the_accounts_read_and_is_a_quest_unread_to_the_g
         .collect();
     let both = [("AAAAAA", false), ("BBBBBB", true)];
     assert_eq!(read, both, "the guard reads the quests that did list");
-    let why = format!("{}: lost", crate::quoted(root.path()));
-    assert_eq!(
-        found.unread,
-        [why],
-        "and holds the folder unread by the first"
-    );
+    let unread: Vec<&str> = found.unread.iter().map(|folder| &*folder.why).collect();
+    assert_eq!(unread, [why], "and holds the folder unread by the first");
 }

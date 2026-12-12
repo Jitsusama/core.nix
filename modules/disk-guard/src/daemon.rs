@@ -12,6 +12,7 @@ mod measuring;
 mod nix_garbage;
 mod passes;
 mod put_off;
+mod quest_trees;
 mod relist;
 mod revived;
 mod runaways;

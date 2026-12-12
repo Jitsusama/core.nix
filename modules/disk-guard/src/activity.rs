@@ -313,3 +313,16 @@ pub struct Process {
     pub write_bytes: Option<u64>,
     pub cgroup: Option<String>,
 }
+
+impl Process {
+    /// Whether this process, which couldn't be read, has exited since it
+    /// was scanned under `proc`, as most of a build's do within a second:
+    /// gone, it holds nothing, and kept it would keep every candidate. One
+    /// whose stat is there and won't say can't be taken for gone.
+    #[must_use]
+    pub fn exited(&self, proc: &Path) -> bool {
+        !self.readable
+            && crate::sys::started(proc, self.pid)
+                .is_ok_and(|ticks| ticks != Some(self.start_ticks))
+    }
+}

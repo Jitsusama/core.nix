@@ -51,8 +51,9 @@ of fields the daemon tells there that the feed holds back, each with its
 reason: the swap files' sizes, when the guard last measured what holds
 the disks and since when it has owed such a measure
 (`holders_owed_since`), which the page draws nothing from, whether a
-quest has been unread for more than a day (`quests_unread_long`),
-which the page doesn't draw yet, and the record's kind. Two checks
+quest has been unread, or a folder of quests unlisted, for more than a
+day (`quests_unread_long`), which the page doesn't draw yet, and the
+record's kind. Two checks
 that need no browser hold the pair:
 `disk-feed-decides-each-field-the-daemon-tells`, that every field the
 daemon's record has at its top is in exactly one of the lists and

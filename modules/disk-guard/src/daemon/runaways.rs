@@ -2,8 +2,8 @@
 //! once there is room.
 
 use super::put_off::{Silences, Turn, forget, owed_since, turn_for};
+use super::quest_trees::{pinned_trees, spent_trees};
 use super::steps::save_memory;
-use super::surveying::{pinned_trees, spent_trees};
 use super::{Guard, WRITING_WINDOW, Watched};
 use crate::band::Band;
 use crate::clock::Tick;
@@ -15,9 +15,9 @@ use crate::state::{Memory, Owners};
 use crate::survey::named;
 use crate::writers;
 use crate::writers::{Frozen, Writers};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The least a writer must write, in bytes a second, to be what fills a
 /// disk once critically full: anything slower isn't worth stopping.
@@ -552,20 +552,30 @@ impl Guard {
         };
         let parks = self.parks(&boot, tick);
         let processes = &self.processes;
-        let running = |pid: u32, started: f64| {
-            crate::sys::started(processes, pid).is_some_and(|ticks| {
-                let since = boot.wall + crate::units::float(ticks) / boot.ticks;
-                (since - started).abs() <= 2.0
-            })
-        };
+        let running = |pid: u32, started: f64| boot.runs(processes, pid, started);
+        let (spent, unread) = spent_trees(&self.config, running, (&tick.boot, &boot), &parks);
+        // The look is where a quest that says nothing first stops a
+        // tree's builds going, so it dates the quest and says so: a
+        // survey may be hours off, and none comes for a tree that
+        // isn't spent.
+        self.date_quests(&unread, tick.wall);
+        self.said.quests.found(&unread);
+        self.say_quests();
+        let mut spent: BTreeSet<PathBuf> = spent.into_iter().filter(|tree| tree.exists()).collect();
+        // While a quest says nothing, the trees found spent before it
+        // stay as found: once every quest reads, only a tree that ended
+        // meanwhile is new, where each one still there would be walked
+        // again for a README read part way through its writing.
+        if let Some(before) = self.memory.owners.as_ref()
+            && !unread.is_empty()
+            && before.boot == tick.boot
+        {
+            spent.extend(before.spent.iter().filter(|tree| tree.exists()).cloned());
+        }
         let seen = Owners {
             boot: tick.boot.clone(),
             guard: std::env::current_exe().ok(),
-            spent: spent_trees(&self.config, running, (&tick.boot, &boot), &parks)
-                .0
-                .into_iter()
-                .filter(|tree| tree.exists())
-                .collect(),
+            spent,
         };
         self.hear_producers(tick);
         // A snapshot cut since the last look, or every one at the guard's

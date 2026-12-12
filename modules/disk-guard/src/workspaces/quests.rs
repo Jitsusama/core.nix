@@ -36,8 +36,13 @@ impl Standing {
     }
 }
 
-/// Why a quest's README says nothing of it.
+/// Why a quest's README says nothing of it, or a folder of quests
+/// lists none.
+#[derive(Clone, Debug)]
 pub struct Unread {
+    /// The quest's folder, or the folder of quests that wouldn't
+    /// list: what a guard dates it by from one look to the next.
+    pub at: PathBuf,
     /// Why, opened by the path that wouldn't read.
     pub why: String,
     /// When what wouldn't read was last written, in the wall clock's
@@ -53,26 +58,41 @@ pub struct Quest {
     pub said: Result<Standing, Unread>,
 }
 
-/// Each quest with what its README says of it, or why it says nothing
-/// where its README won't read as one, whole between its two fences:
-/// what says whether the owner of a store's roots has ended
-/// (`crate::cli::store`). A folder of quests that isn't there holds
-/// none.
-///
-/// # Errors
-///
-/// Why the folder, or an entry of it, couldn't be listed, where it is
-/// there and couldn't: the quests in it may be going and may list any
-/// tree.
-pub fn standing(quests: &Path) -> io::Result<Vec<Quest>> {
-    stood(readmes(quests))
+/// A folder of quests as an account reads it.
+pub struct Stood {
+    /// Each quest that listed, with what its README says of it, or
+    /// why it says nothing where its README won't read as one, whole
+    /// between its two fences.
+    pub quests: Vec<Quest>,
+    /// Why the folder, or an entry of it, couldn't be listed, where
+    /// it is there and couldn't: the quests in it may be going and
+    /// may list any tree, so those that did list end no owner.
+    pub unlisted: Option<Unread>,
 }
 
-/// What `standing` says of a folder as it listed.
-fn stood(folder: Folder) -> io::Result<Vec<Quest>> {
-    match folder.unlisted {
-        Some(error) => Err(error),
-        None => Ok(folder.quests),
+/// The quests of the folder `quests`: what says whether the owner of
+/// a store's roots has ended (`crate::cli::store`). A folder of
+/// quests that isn't there holds none.
+#[must_use]
+pub fn standing(quests: &Path) -> Stood {
+    stood(quests, readmes(quests))
+}
+
+/// What `standing` says of the folder at `path` as it listed.
+fn stood(path: &Path, folder: Folder) -> Stood {
+    Stood {
+        quests: folder.quests,
+        unlisted: folder.unlisted.map(|error| unlisted(path, &error)),
+    }
+}
+
+/// Why the folder of quests at `path` lists none, by the `error` it
+/// or an entry of it gave, dated as a quest is.
+fn unlisted(path: &Path, error: &io::Error) -> Unread {
+    Unread {
+        at: path.to_owned(),
+        why: format!("{}: {error}", crate::quoted(path)),
+        since: written(path),
     }
 }
 
@@ -87,7 +107,7 @@ pub struct Quests {
     pub(super) read: Vec<(String, Standing)>,
     /// Why each quest that said nothing did, and why the folder or an
     /// entry of it wouldn't list where one wouldn't.
-    pub(super) unread: Vec<String>,
+    pub(super) unread: Vec<Unread>,
 }
 
 impl Quests {
@@ -103,13 +123,11 @@ impl Quests {
         for quest in folder.quests {
             match quest.said {
                 Ok(standing) => found.read.push((quest.id, standing)),
-                Err(unread) => found.unread.push(unread.why),
+                Err(unread) => found.unread.push(unread),
             }
         }
         if let Some(error) = folder.unlisted {
-            found
-                .unread
-                .push(format!("{}: {error}", crate::quoted(path)));
+            found.unread.push(unlisted(path, &error));
         }
         found
     }
@@ -117,7 +135,7 @@ impl Quests {
     /// Why each quest that said nothing did. While any is named, no
     /// tree is cleared as nobody's or as an idle quest's.
     #[must_use]
-    pub fn unread(&self) -> &[String] {
+    pub fn unread(&self) -> &[Unread] {
         &self.unread
     }
 }
@@ -155,6 +173,7 @@ pub(super) fn whole(text: &str) -> Result<&str, &'static str> {
 fn said(quest: &Path) -> Result<Standing, Unread> {
     let path = quest.join("README.md");
     let unread = |why: &dyn std::fmt::Display| Unread {
+        at: quest.to_owned(),
         why: format!("{}{why}", crate::quoted(&path)),
         since: written(&path).or_else(|| written(quest)),
     };
@@ -227,6 +246,7 @@ fn among(entries: impl Iterator<Item = io::Result<(OsString, PathBuf)>>) -> Fold
             Ok(entry) if entry.is_dir() => said(&path),
             Ok(_) => continue,
             Err(error) => Err(Unread {
+                at: path.clone(),
                 why: format!("{}: {error}", crate::quoted(&path)),
                 since: written(&path),
             }),
