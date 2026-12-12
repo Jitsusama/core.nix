@@ -8,3 +8,6 @@ What `../acts.rs` keeps apart from itself:
   the node started and when each act last ended, and the refusal of
   an ask made sooner, which says what it counts from, when that was
   and the second to ask it again at. Its cases are in the file.
+- `refused.rs`: what refuses an act for what its machine's declaration
+  is, one that isn't taken and one that names no act of the name
+  asked. Its cases are among `../acts.rs`'s.
