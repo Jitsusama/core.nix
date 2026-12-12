@@ -72,7 +72,8 @@ How this repository keeps Joel's repository standard:
   (`mycelium`, `mycelium-as-shipped`, `mycelium-needs-no-libraries`)
   and the tests in a debug build, `mycelium-tests-pass-in-dev`. Among
   the checks a merge does wait for, `mycelium-passes-clippy` also
-  runs the command's own tests, those in `src/main.rs`, those of
+  runs the command's own tests, those in `src/main.rs` and under
+  `src/main/`, those of
   `tests/sources/`, which read the source alone, and those of
   `tests/written.rs`, which read `PROTOCOL.md` against what the
   crate makes public, and no other test, so a red there is clippy's
@@ -310,7 +311,8 @@ How this repository keeps Joel's repository standard:
   whoever builds the checks left for main, so a red there is known
   when it comes.
   Of the tests, in `src/` or of the command as its own process, a
-  merge waits for those in `src/main.rs`, `tests/sources/` and
+  merge waits for those in `src/main.rs` and under `src/main/`,
+  `tests/sources/` and
   `tests/written.rs` alone, which clippy's check runs, but one that
   changes `src/share` is held to them all by the gate, and on 7
   December 2026 eight

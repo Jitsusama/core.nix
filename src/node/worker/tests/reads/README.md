@@ -68,3 +68,9 @@ handed no tie of what was found, listed or got.
 that made a room, a module of `../reads.rs` that shares its helpers:
 a hold that reads the realm is answered as the node's own socket
 answers it, and a strict hold is told nothing of it.
+
+`guarded.rs` holds the networks a room's node guards, read through
+the worker socket, a module of `../reads.rs` that shares its
+helpers: a hold that reads the realm reads them as the node's own
+socket answers, as a connection's first line and after another
+read, and a strict hold is refused them as it is the realm.

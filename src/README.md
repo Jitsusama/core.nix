@@ -19,7 +19,7 @@ reader finds the file before reading any.
 - `place.rs`, `place/`: where a node keeps things on its machine.
 - `stop.rs`, `open_files.rs`, `install.rs`: a process's own stop, its
   limit on open files, and whether it still runs the installed build.
-- `main.rs`: the command, and `lib.rs`: the crate's modules.
+- `main.rs`, `main/`: the command, and `lib.rs`: the crate's modules.
 
 ## What a Machine Is
 
