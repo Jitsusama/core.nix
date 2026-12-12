@@ -468,7 +468,6 @@ impl Machine {
         let root = fs::canonicalize(dir.path()).unwrap();
         let env = Env {
             boot: None,
-            system_boot: None,
             config: root.join("config/disk-guard/config.json"),
             state: root.join("state/disk-guard"),
             status: root.join("run/disk-guard/status.json"),
@@ -997,25 +996,28 @@ fn each_platform_keeps_the_guard_where_it_keeps_such_things() {
     assert_eq!(linux.system_socket, Path::new("/run/disk-guard/socket"));
     assert_eq!(linux.processes, Path::new("/proc"));
     assert_eq!(
-        (linux.boot.as_deref(), linux.system_boot.as_deref()),
-        (
-            Some(Path::new("/run/user/1000/disk-guard")),
-            Some(Path::new("/run/disk-guard"))
-        ),
-        "on Linux each guard keeps what lasts a boot in its runtime folder, held in memory"
+        linux.boot.as_deref(),
+        Some(Path::new("/run/user/1000/disk-guard")),
+        "on Linux an account's guard keeps what lasts a boot in its runtime folder, held in memory"
     );
+    let tried = PathBuf::from("/tmp/tried");
     for scope in [Scope::User, Scope::System] {
         assert_eq!(
-            linux.boot_of(scope, Some(Path::new("/tmp/tried"))),
-            None,
+            linux.kept_by(scope, Some(tried.clone())),
+            (tried.clone(), None),
             "a {scope:?} guard whose state is named by hand would keep what lasts a boot \
-             where the machine's own guard reads it"
+             where the machine's own guard reads it, or its state elsewhere than named"
         );
     }
     assert_eq!(
-        [Scope::User, Scope::System].map(|scope| linux.boot_of(scope, None)),
-        [linux.boot.clone(), linux.system_boot.clone()],
-        "each guard on its own state keeps what lasts a boot in its own folder"
+        linux.kept_by(Scope::User, None),
+        (linux.state.clone(), linux.boot.clone()),
+        "an account's guard on its own state keeps what lasts a boot in its own folder"
+    );
+    assert_eq!(
+        linux.kept_by(Scope::System, None),
+        (linux.system_state.clone(), None),
+        "the machine's guard keeps a survey for the boot though no plan reads one"
     );
 
     let mac = Env::for_os(
@@ -1039,8 +1041,8 @@ fn each_platform_keeps_the_guard_where_it_keeps_such_things() {
     );
     assert_eq!(mac.system_socket, Path::new("/var/run/disk-guard/socket"));
     assert_eq!(
-        (mac.boot.as_deref(), mac.system_boot.as_deref()),
-        (None, None),
+        mac.boot.as_deref(),
+        None,
         "a Mac's runtime folders are on its disk, so nothing is kept there for the boot"
     );
     let bare = Env::for_os("macos", environment(&[("HOME", "/Users/u")]), 501);
@@ -1228,15 +1230,17 @@ fn the_journal_says_what_a_survey_read_and_which_source_read_most() {
 }
 
 #[test]
-fn the_journal_says_what_a_guards_first_survey_sized_again_for_want_of_a_kept_size() {
+fn the_journal_says_what_a_guards_first_survey_sized_again_since_the_sizes_were_kept() {
     let row = surveyed_row(&serde_json::json!({
         "event": "survey", "at": wall() - 60.0, "walked": 0, "spared": 0,
         "walk_read": 0, "reads": {}, "sized_unkept": 41
     }));
     assert!(
-        row.contains("0 roots, 0 folders spared, 41 sized again for want of a kept size"),
-        "a guard's first survey should say how much it sized again that the guard before \
-         it never kept: {row}"
+        row.contains(
+            "0 roots, 0 folders spared, 41 sized again that changed since the sizes were kept"
+        ),
+        "a guard's first survey should say how much it sized again that changed since \
+         the sizes it read were kept: {row}"
     );
 }
 

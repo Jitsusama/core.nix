@@ -375,12 +375,7 @@ impl Guard {
         self.say_survey();
         self.say_ledgers();
         self.say_unoffered();
-        // Kept for a plan to read; one that can't be kept only means the
-        // next plan surveys for itself.
-        let kept = crate::surveyed::Surveyed::new(tick.wall, &offers);
-        if let Err(error) = crate::surveyed::save(self.boot.as_deref(), self.state(), &kept) {
-            say!("disk-guard: keeping the survey: {error}");
-        }
+        self.keep_survey(tick.wall, &offers);
         // Kept for the guard after a restart; one that can't be kept only
         // means its first survey walks what changed since the last kept.
         let state = self.state().to_owned();
