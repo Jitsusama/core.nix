@@ -16,21 +16,16 @@ import { type Feed, type Grove, groveOf, KINDS, stepped } from "./model.ts";
 import { UNHEARD, watchMycelium } from "./mycelium.ts";
 import { AT_REST, partsOf } from "./outline.ts";
 import {
-  arrive,
   copyFolder,
   element,
   holdersOf,
-  keepRoom,
-  keepTime,
-  leave,
   markRows,
-  paced,
   pressListed,
   rowOf,
   rowsOf,
-  strengths,
   write,
 } from "./page.ts";
+import { arrive, keepRoom, keepTime, leave, paced, strengths } from "./timing.ts";
 import { footed, USING } from "./using.ts";
 
 const tree = element("#outline", HTMLDivElement);

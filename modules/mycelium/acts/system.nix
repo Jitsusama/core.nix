@@ -32,8 +32,9 @@ let
   # one to sixty-four of them, opening with a letter or digit.
   named = name: builtins.match "[a-z0-9][a-z0-9-]{0,63}" name != null;
   # An account's name as it may stand in a line of sudoers: no space,
-  # comma or sign that would name more accounts or another rule.
-  plain = name: builtins.match "[a-z_][a-z0-9_-]*" name != null;
+  # comma or sign that would name more accounts or another rule. A dot
+  # is none of those, and a Mac's accounts are often named with one.
+  plain = name: builtins.match "[a-z_][a-z0-9_.-]*" name != null;
   unit = name: "mycelium-act-${name}.service";
   # Where the system links its programs, which root alone writes and a
   # switch moves at once. The words below name their program there and
@@ -148,7 +149,7 @@ in
       }
       {
         assertion = cfg.acts == { } || cfg.account == null || plain cfg.account;
-        message = "jitsusama.mycelium.acts needs an account of a-z, 0-9, _ and -, opening with a letter or _, as sudoers takes one.";
+        message = "jitsusama.mycelium.acts needs an account of a-z, 0-9, _, - and ., opening with a letter or _, as sudoers takes one.";
       }
       {
         assertion = lib.all named (lib.attrNames cfg.acts);
