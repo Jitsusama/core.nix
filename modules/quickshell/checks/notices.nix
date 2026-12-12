@@ -68,8 +68,9 @@
   # The knock for a message to Joel is held by what holds the want bell:
   # held notices, his away mark, his locked screen and his keys an hour
   # still, where held notices alone held it; his safe word knocks whatever
-  # holds; and each knock, and each one held, is said once in the journal
-  # with why (modules/quickshell/tests/knocks-said.sh counts the lines), as
+  # holds, a knock held spending no sound's burst; and each knock, and
+  # each one held, is said once in the journal with why
+  # (modules/quickshell/tests/knocks-said.sh reads the lines in order), as
   # modules/quickshell/tests/knocks.qml drives Knocks.qml through
   # Quickshell itself, with niri, the shell's options, held notices and
   # what the sessions say of him stood in for.

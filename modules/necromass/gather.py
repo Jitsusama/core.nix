@@ -91,14 +91,19 @@ on another machine has ended or gone it gathers from that machine alone, once th
 had time to settle. An end whose pass didn't reach its machine or its log is tried twice
 more, a settle apart, and then said and left to the daily pass; so is a machine a pass of
 them all didn't reach, or left logs of for later. An end on a machine with no necromass is
-asked nothing. Each machine's part of a pass is said as that machine is done, so a pass of
-many says how it goes. Each ask of a machine counts there as
+asked nothing. Each pass is said as it begins, by what began it: the watch starting, a day
+gone, a pass that failed, or so many ends the node told of and machines a pass wasn't done
+with, each with which of its passes this is; so whoever reads the watch's journal can hold
+every pass to its cause. Each machine's part of a pass is said as that machine is done, so
+a pass of many says how it goes. Each ask of a machine counts there as
 use, which holds an empty machine from being let go for a while, so a machine nothing ended
 on is asked nothing between the daily passes, and a pass that fails is said and tried again
 in an hour rather than ending the watch, whose restart would ask them all. One that failed
 because the node didn't answer asked no machine anything, and is tried again as soon as the
-node is dialled again. The settle is ten minutes unless said, inside the time a node keeps
-an empty machine it made; a session that ends on a machine let go sooner leaves no line,
+node is dialled again: it is said once while the node stays gone, and once more when the
+node answers, with how many tries went unanswered. The settle is ten minutes unless said,
+inside the time a node keeps an empty machine it made; a session that ends on a machine
+let go sooner leaves no line,
 which is said where a pass had named that machine as this one's. An end the watch reaches
 is judged by its own machine's logs alone, so a cell a log on another machine carries on is
 said to have ended as its record says, not as a septum. Nothing here starts a session or
@@ -124,13 +129,14 @@ import subprocess
 import sys
 import threading
 import time
+from collections import Counter
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, NoReturn
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Callable, Generator
     from types import FrameType
     from typing import IO
 
@@ -314,6 +320,10 @@ SAID_AT_MOST = 400
 RUN_AT_MOST = 8192
 # How long the watch waits before it dials a node that hung up or wasn't there again.
 DIALS_AGAIN = 30.0
+# What begins a pass of every machine, as the watch says it.
+AS_IT_STARTS = "as the watch starts"
+A_DAY_ON = "a day after the last"
+AFTER_ONE_FAILED = "again after one that failed"
 
 # What becomes of a log this pass, as the answer says it. Those in FOR_GOOD are kept, and the
 # log isn't judged again at that size; one that moved is kept only on this machine's own word.
@@ -495,6 +505,8 @@ class Ask:
     bare: set[str] = field(default_factory=set)
     # Whether each machine's part of a pass is said as it is done: the watch's, in words.
     as_it_goes: bool = False
+    # What is told the machines of a pass once the node has named them, before any is asked.
+    named: Callable[[list[str]], None] | None = None
 
 
 @dataclass(frozen=True)
@@ -1190,6 +1202,8 @@ def gather(ask: Ask) -> list[From]:
         # The node didn't answer, so no machine was asked anything.
         failed.unasked = True
         raise
+    if ask.named:
+        ask.named(names)
     ask.taken.clear()
     listings: dict[str, Listing] = {}
     machines: list[From] = []
@@ -1232,11 +1246,12 @@ def in_words(machines: list[From]) -> str:
     return "\n".join(said) if said else "no machine this one made"
 
 
-def tell(ask: Ask, machines: list[From]) -> None:
-    """Print a pass's answer in the form asked for, at once."""
+def tell(ask: Ask, machines: list[From], began: str | None = None) -> None:
+    """Print a pass's answer in the form asked for, at once, with what began it if said."""
     if ask.as_json:
         answer = {"schema": "necromass.gathered/1", "machines": [asdict(one) for one in machines]}
-        print(json.dumps(answer, ensure_ascii=True), flush=True)
+        said = {"began": began} if began else {}
+        print(json.dumps(answer | said, ensure_ascii=True), flush=True)
     else:
         print(in_words(machines), flush=True)
 
@@ -1301,6 +1316,24 @@ class End:
     def whose(self) -> str:
         """Say which it is: the session and where, or the machine."""
         return f"{self.session} on {self.machine}" if self.session else self.machine
+
+
+def begun_by(names: list[str], ripe: list[End]) -> str | None:
+    """Say what begins a pass of the machines named: how many ends and machines, at which pass.
+
+    Of the machines the node names as this one's alone, since an end elsewhere asks no
+    machine anything; with none of them, nothing is said. A machine's first pass was the
+    one of every machine that wasn't done with it, so its count starts a pass on.
+    """
+    ours = [end for end in ripe if end.machine in names]
+    each = Counter((end.session is None, end.tries + 1) for end in ours)
+    kinds = {False: "ends the node told of", True: "machines a pass wasn't done with"}
+    causes = [
+        f"{count} {kinds[left]}, pass {turn} of {TRIES}"
+        for (left, turn), count in sorted(each.items())
+    ]
+    where = ", ".join(sorted({end.machine for end in ours}))
+    return f"a pass of {where}, for {'; '.join(causes)}" if ours else None
 
 
 class Node:
@@ -1449,13 +1482,21 @@ class Watch:
     unanswered: tuple[str, str] | None = None
     # Whether the last pass of every machine reached none of several, which is said once.
     dark: bool = False
+    # What begins the next pass of every machine, and how many tries the node has left
+    # unanswered since it last answered one.
+    began: str = AS_IT_STARTS
+    tries: int = 0
 
     def step(self) -> None:
         """Make the pass that is due, or wait for the node to tell of an end."""
         now = time.monotonic()
         if self.due <= now:
-            machines, after = self.passed(self.ask)
+            began = f"a pass of every machine, {self.began}"
+            machines, after = self.passed(self.ask, lambda _: began)
             self.due = time.monotonic() + after
+            # One the node didn't answer for is the same pass still, when it is tried again.
+            if self.unanswered is None:
+                self.began = AFTER_ONE_FAILED if machines is None else A_DAY_ON
             if machines is not None:
                 # A machine it isn't done with is tried as an end is: this pass was the first.
                 self.ends = [end for end in self.ends if end.session is not None]
@@ -1467,29 +1508,53 @@ class Watch:
         else:
             self.hear(min([self.due, *(end.due for end in self.ends)]) - now)
 
-    def passed(self, ask: Ask) -> tuple[list[From] | None, float]:
-        """Gather and say what was done, or say what failed the pass and give nothing.
+    def passed(
+        self, ask: Ask, cause: Callable[[list[str]], str | None]
+    ) -> tuple[list[From] | None, float]:
+        """Gather, saying what begins the pass, and say what was done or what failed it.
 
-        With it, how long after this a pass of every machine would be due.
+        With it, how long after this a pass of every machine would be due. What begins it
+        is said once the node has named its machines, before any is asked, so a pass the
+        node doesn't answer for begins nothing, and one of no machine of this one's says
+        nothing.
         """
+        began: list[str] = []
+
+        def named(names: list[str]) -> None:
+            self.answers()
+            if said := cause(names):
+                began.append(said)
+                if ask.as_it_goes:
+                    print(said, flush=True)
+
         try:
-            machines = gather(ask)
+            machines = gather(replace(ask, named=named))
         except FailedError as failed:
-            said = (failed.what, failed.why) if failed.unasked else None
-            if said is None or said != self.unanswered:
+            if not failed.unasked:
+                self.answers()
                 failed.say()
-            self.unanswered = said
+                return None, ask.paces.again
+            if (failed.what, failed.why) != self.unanswered:
+                failed.say()
+            self.unanswered, self.tries = (failed.what, failed.why), self.tries + 1
             # A node that didn't answer was asked for no machine, so asking it again holds
             # none from being let go.
-            return None, ask.paces.dials if failed.unasked else ask.paces.again
-        self.unanswered = None
+            return None, ask.paces.dials
+        self.answers()
         # Each machine's part was said as it was done, where the pass is said as it goes.
         if not (ask.as_it_goes and machines) and (machines or not ask.machines):
-            tell(ask, machines)
+            tell(ask, machines, began[0] if began else None)
         self.made |= {one.machine for one in machines}
         if not ask.machines:
             self.reaches(machines)
         return machines, ask.paces.daily
+
+    def answers(self) -> None:
+        """Say, where the node had left a pass unanswered, that it answers, and after how many."""
+        if self.unanswered is not None:
+            said = f"the node answers again, after {self.tries} tries it didn't answer"
+            print(said, file=sys.stderr, flush=True)
+        self.unanswered, self.tries = None, 0
 
     def reaches(self, machines: list[From]) -> None:
         """Say, once while it stands, that a pass of every machine reached none of several.
@@ -1535,7 +1600,8 @@ class Watch:
         if ripe and machines is not None:
             where = sorted({end.machine for end in ripe})
             told = frozenset(end.session for end in ripe if end.session)
-            machines, _ = self.passed(replace(self.ask, machines=where, told=told))
+            named = replace(self.ask, machines=where, told=told)
+            machines, _ = self.passed(named, lambda names: begun_by(names, ripe))
         return self.again(ripe, machines)
 
     def again(self, ripe: list[End], machines: list[From] | None) -> list[End]:

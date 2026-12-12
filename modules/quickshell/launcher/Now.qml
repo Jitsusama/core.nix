@@ -2054,11 +2054,15 @@ Provider {
         const heardNow = LookWants.heardAs(wantLooksHeard, one);
         if (one.want !== undefined && heardNow.unreached === true) {
             if (heardNow.shows !== true || !LookWants.saysSeen(choice)) {
-                // One whose want rides out its machine's redial (Sessions.notReached) keeps
-                // its row, his to press, so its press is answered on the foot as its ask's
-                // own row answers a Return; one gone longer says nothing here, as before.
-                const from = wantingHeard.find(session => session.address === one.want.address);
-                if (from && Sessions.notReached(from) > 0) {
+                // One whose want rides out its machine's redial (lookRides) keeps its row,
+                // his to press, so its press is answered on the foot as its ask's own row
+                // answers a Return. Its session is found as the look is heard now, which
+                // may lead where the row was drawn beside a first, and it's said while
+                // that session is heard at all: its minute just over and the lists not
+                // yet weighed again, a press did nothing and said nothing. One whose
+                // session is heard no longer says nothing here, as before.
+                const from = lookRaisedBy(heardNow);
+                if (from) {
                     provider.launcher?.say([[waitingSaid("notReachedYet",
                         { name: from.title ?? one.want.address }), ""]], true);
                 }
@@ -2657,15 +2661,29 @@ Provider {
         return true;
     }
 
+    // The session a look came from, as For You hears it: led by the look where it raised
+    // it beside its first (ledHeard), else wanting him by it.
+    function lookRaisedBy(one) {
+        const heard = one.besides === true ? ledHeard : wantingHeard;
+        return heard.find(session => session.address === one.want?.address);
+    }
+    // For how many seconds a look rides out its machine's redial, or 0: one a session
+    // leads with as its want does (Sessions.notReached), one raised beside a first by
+    // the ask it came in (ForYouHolds.ridesBeside), which its first's answers say nothing of.
+    function lookRides(one) {
+        const from = lookRaisedBy(one);
+        if (from === undefined)
+            return 0;
+        return one.besides === true ? ForYouHolds.ridesBeside(from) : Sessions.notReached(from);
+    }
     // What a look's side says first of a session out of reach: for how long
     // it hasn't been reached while its want rides out its machine's redial
-    // (Sessions.notReached), as its ask's own row says it, else that it is
+    // (lookRides), as its ask's own row says it, else that it is
     // out of reach; nothing of one in reach.
     function lookAway(one) {
         if (one.unreached !== true)
             return "";
-        const from = wantingHeard.find(session => session.address === one.want?.address);
-        const seconds = from ? Sessions.notReached(from) : 0;
+        const seconds = lookRides(one);
         return seconds > 0 ? waitingSaid("notReached", { seconds })
             : waitingSaid("outOfReach", {});
     }
@@ -3123,14 +3141,15 @@ Provider {
     // a link that drops takes no look to read from his list.
     // One of those he read while its machine was away is listed no longer (looksSeenAway).
     // A look a session raised beside what it leads with is one too, its session as led by
-    // it (ForYouHolds.qml's ledBeside), the same list while none of them moved.
+    // it (ForYouHolds.qml's ledBeside), the same list while none of them moved or turned
+    // the count of a redial it rides, weighed by its own ask.
     readonly property var wantLooksHeard: LookWants.looks(
         wantingHeard.concat(beyondHeard, ledHeard))
     readonly property var ledKept: ({ said: null, held: [] })
-    readonly property var ledHeard: toldAlike(ledKept, ForYouHolds.ledBeside)
+    readonly property var ledHeard: toldAlike(ledKept, ForYouHolds.ledBeside, true)
     readonly property var wantLooks: LookWants.unseen(wantLooksHeard, looksSeenAway)
     readonly property var beyondKept: ({ said: null, held: [] })
-    readonly property var beyondHeard: toldAlike(beyondKept, Sessions.shownBeyondReach)
+    readonly property var beyondHeard: toldAlike(beyondKept, Sessions.shownBeyondReach, false)
     // The sessions wanting Joel, the same list while none of them moved
     // what For You reads (ForYou.js's toldOf), so a session working or
     // stepping, its want the same, weighs, bands and counts nothing again:
@@ -3140,14 +3159,20 @@ Provider {
     // redial says for how long beside what For You reads, so its row is
     // made again as it begins, at each ten seconds and as it ends.
     readonly property var wantingKept: ({ said: null, held: [] })
-    readonly property var wantingHeard: toldAlike(wantingKept, Sessions.wanting)
-    // `sessions`, or the list `kept` holds while each says what that one's said.
-    function toldAlike(kept, sessions) {
+    readonly property var wantingHeard: toldAlike(wantingKept, Sessions.wanting, false)
+    // `sessions`, or the list `kept` holds while each says what that one's said; `led`
+    // where they are led by looks raised beside their firsts. Kept as a list of its own,
+    // so one said anew is another list though the sessions' own list hadn't moved: a count
+    // that turns while no session moves is heard by what reads it. Each says whether its
+    // machine is in reach too: a look that only shows him something rides nothing, and
+    // heard as it stood in reach, its "seen" went out to a machine no link reached.
+    function toldAlike(kept, sessions, led) {
         const said = sessions.map(session => `${ForYou.toldOf(session)} `
-            + `${Sessions.notReached(session)}`).join("\n");
+            + `${led ? ForYouHolds.ridesBeside(session) : Sessions.notReached(session)} `
+            + `${session.reachable !== false}`).join("\n");
         if (said !== kept.said) {
             kept.said = said;
-            kept.held = sessions;
+            kept.held = sessions.slice();
         }
         return kept.held;
     }

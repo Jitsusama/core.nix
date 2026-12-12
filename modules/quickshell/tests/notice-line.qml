@@ -88,19 +88,29 @@ QtObject {
 
         // Whether a knock is due is asked apart from what holds one, so
         // what holds it is read only for one that is.
-        // [what, chimes, alarms, the sound, now, the last knock, due]
+        // [what, chimes, alarms, the sound, due]
         const knocking = [
-            ["a message to Joel is due a knock", true, false, "knock.oga", 10000, 0, true],
-            ["any other notice comes without a sound", false, false, "knock.oga", 10000, 0,
-                false],
-            ["no sound set knocks nothing", true, false, "", 10000, 0, false],
-            ["a burst knocks once", true, false, "knock.oga", 10000, 9000, false],
-            ["two seconds on, it knocks again", true, false, "knock.oga", 11000, 9000, true],
-            ["the safe word is due one", false, true, "knock.oga", 10000, 0, true],
-            ["the safe word with no sound set knocks nothing", false, true, "", 10000, 0, false]
+            ["a message to Joel is due a knock", true, false, "knock.oga", true],
+            ["any other notice comes without a sound", false, false, "knock.oga", false],
+            ["no sound set knocks nothing", true, false, "", false],
+            ["the safe word is due one", false, true, "knock.oga", true],
+            ["the safe word with no sound set knocks nothing", false, true, "", false]
         ];
-        for (const [what, chimes, alarms, sound, now, last, want] of knocking)
-            Expect.same(what, Knock.due({ chimes, alarms, sound }, now, last), want);
+        for (const [what, chimes, alarms, sound, want] of knocking)
+            Expect.same(what, Knock.due({ chimes, alarms, sound }), want);
+        // A burst is of one kind: a knock held stamped the time every
+        // knock was held to, and his safe word behind it made no sound
+        // (a council, 2026-12-12).
+        Expect.same("a knock is of the kind its burst is kept by: his safe word's, one that "
+            + "sounds, or one held, whatever held it",
+            [Knock.kind(true, "knocked"), Knock.kind(false, "knocked"),
+                Knock.kind(false, "locked"), Knock.kind(false, "held")],
+            ["alarm", "knock", "held", "held"]);
+        Expect.same("a burst knocks once, two seconds on it knocks again, and the first of "
+            + "a kind begins one",
+            [Knock.begins(10000, 9000), Knock.begins(11000, 9000), Knock.begins(10000, 0),
+                Knock.begins(10000, undefined)],
+            [false, true, true, true]);
         // What holds one is the want bell's word for a sound, "rung" where
         // it's free: the knock sounded in an empty room while the bell
         // was held, five times inside five minutes on a morning he was

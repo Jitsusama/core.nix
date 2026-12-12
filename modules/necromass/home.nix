@@ -34,7 +34,12 @@
 # are asked one at a time, twenty seconds apart; one answer is taken to
 # two megabytes and a line to 65,536 bytes; and each machine's part of a
 # pass is said in the unit's journal as it is done, with the asks made of
-# it and the bytes they answered. The one program a machine must hold is
+# it and the bytes they answered. Each pass is said there as it begins,
+# by what began it: the watch starting, a day gone, a pass that failed,
+# or so many ends the node told of, with which of an end's three passes
+# this is; so every pass in the journal can be held to its cause, and a
+# node that stops answering is said once, and once more when it answers,
+# with the tries between. The one program a machine must hold is
 # necromass, on its login's path, as its image lays it: one without it is
 # named once and asked nothing more, and none of its logs is brought here
 # in that program's place.
@@ -87,6 +92,10 @@ let
       # costs this machine's drive reads it from the unit and not from
       # guesses: it writes a line a cell and what it keeps of a machine.
       IOAccounting = true;
+      # And held: it writes kilobytes a pass, so a megabyte a second on
+      # the drive under the account's home is a thousand times what it
+      # needs, and all a fault in it could ever write.
+      IOWriteBandwidthMax = "%h 1M";
       # It is given no fence of its own, no NoNewPrivileges and no mounts
       # apart from the account's, since the node takes a program with
       # either for an agent's, whose run reaches no other machine.

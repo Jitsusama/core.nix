@@ -358,6 +358,26 @@ fn moving(key: &KeyEvent) -> Option<char> {
 /// a line can say.
 const MOST: u32 = 99_999;
 
+/// How a buffer was asked for by its number: his editor says of a
+/// number no buffer has what is the asking's own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Counted {
+    /// By a count before Ctrl+^.
+    Key,
+    /// By a count before `:b`.
+    Line,
+}
+
+impl Counted {
+    /// What his editor says where no buffer has `number`.
+    pub fn none(self, number: u32) -> String {
+        match self {
+            Self::Key => format!("E92: Buffer {number} not found"),
+            Self::Line => "E16: Invalid range".to_owned(),
+        }
+    }
+}
+
 /// What a key did.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Does {
@@ -503,8 +523,9 @@ pub enum Does {
     /// The buffer a command named is opened: by its number, its
     /// address, its name or a part of its name.
     Named(String),
-    /// The buffer of a number is opened.
-    Numbered(u32),
+    /// The buffer of a number is opened, or the line says there is
+    /// none in the words of how it was asked for.
+    Numbered(u32, Counted),
     /// The cell a command named is opened, a buffer or not: by its
     /// address, its name or a part of its name.
     Edit(String),
@@ -1383,7 +1404,7 @@ impl Modes {
                 Does::Edge { last: way == ']' }
             }
             (None, KeyCode::Char('^' | '6')) if held == KeyModifiers::CONTROL => {
-                count.map_or(Does::Back, Does::Numbered)
+                count.map_or(Does::Back, |count| Does::Numbered(count, Counted::Key))
             }
             _ => return None,
         };
@@ -3237,7 +3258,7 @@ mod tests {
             pressed(&mut modes, &[letter('1'), letter('2')]);
             assert_eq!(
                 pressed(&mut modes, from_ref(&caret)),
-                [Does::Numbered(12)],
+                [Does::Numbered(12, Counted::Key)],
                 "{code} after a count"
             );
             assert_eq!(

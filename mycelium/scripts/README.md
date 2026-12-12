@@ -453,6 +453,13 @@ Programs run beside the repository rather than built into the command:
   comment, and arrives running reads as moved and passes here;
   until every test of the head's tree is counted, a writer says
   the count of tests listed at main and at the head.
+  A step of tests whose words stop for ten minutes is ended, its
+  process group with it, and is a red, `SILENT IS RED`: the line
+  names each test cargo said ran long that never ended, and what
+  each thread of the step waited in is kept beside the step's words,
+  as `lib.threads`. A process a test started in a group of its own
+  is not ended and stays on the room. It is a fail-safe, and the
+  cure is the test's own.
   It lays the head
   in the checkout it stands in, so it refuses one standing on a
   branch at another commit. Run main's copy; its opening comment
@@ -467,6 +474,9 @@ Programs run beside the repository rather than built into the command:
 - `writers-gate-address-test.sh`: its cases of the address a head's
   commits bear, each refusal read whole, in repositories and with a
   stand-in git of their own, run beside them
+- `writers-gate-silent-test.sh`: its cases of a step of tests that
+  says nothing, with a stand-in cargo that stays, or says a line a
+  second and then nothing for less than the bound, run beside them
 - `red-first-test.sh`: its cases, with a stand-in cargo and flock, which
   `merge-gate-holds` runs, and runs again under the one true awk
 - `red-first-names-test.sh`: its cases of a test whose function's line

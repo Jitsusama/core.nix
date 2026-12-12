@@ -262,6 +262,31 @@ How this repository keeps Joel's repository standard:
   No tip is made of a head, and none is made again where main moves
   under it: `merge-net ready` judges the head at what it lands as, and
   the four checks left for main are built at the main it lands as.
+  Where main moves a file the head touches once its gate has run,
+  the head keeps its gate and its second step if git merges the two
+  with no conflict and each file's change is the same over that
+  merge as it was at the head:
+
+  ```sh
+  git diff --relative=mycelium BASE HEAD -- mycelium/FILE |
+    git patch-id --stable
+  ```
+
+  says one id, and the same call of main and the merge says the
+  same, the merge made in a checkout kept for runs and pushed
+  nowhere. The yes each file's owner gave stands by those ids.
+  Before `merge-net ready` the writer builds that merge's tree on a
+  lent room and runs on it the library's tests whole and every test
+  program the head adds or changes, and the landing line says that
+  tree's id, the main it was made with and the counts, raw. A head
+  that touches no code of the crate has nothing to run there. It says
+  as a known wrong that red-first and the rest of the gate did not
+  run on that tree: the checks left for main judge it there, and a
+  red is the lander's to mend or take back ahead of its other work.
+  A file's id that moves, a conflict, or a red on that tree, and
+  the head is remade on main and gated again. Where main moves once
+  more before the merge, the ids are remade once more, and the run
+  is asked again only where main moved a file the head touches.
   Each commit of a head bears the one address main's commits do,
   author's and committer's alike. The writers' gate holds a head to
   that before its first step, and the landing line says what
@@ -374,9 +399,17 @@ How this repository keeps Joel's repository standard:
   the library's tests, the rest of the tests and the doc tests at
   the head on a lent room, and says each step's end in one log. It
   tests the head alone, not what main gained since it was cut, and
-  takes no tip. It runs no lint and no build in nix: the format
-  check, clippy, the type-check for a Mac, the counts, the tree's
-  rules and the markdown are checks of the repository's flake
+  takes no tip. A step of tests whose words stop for ten minutes is
+  ended, its process group with it, and is red: a line that opens
+  `SILENT IS RED` names each test cargo said ran long that never
+  ended, and what each thread of the step waited in is kept beside
+  the step's words. A process a test started in a group of its own
+  is not ended and stays on the room. Run a test it names alone, at
+  the head and at main: one that hangs at main too is main's fault,
+  said with that file to whoever keeps main's merge rules. It runs
+  no lint and no build in nix: the format check, clippy, the
+  type-check for a Mac, the counts, the tree's rules and the
+  markdown are checks of the repository's flake
   (`mycelium-rust-is-formatted`, `mycelium-passes-clippy`,
   `mycelium-type-checks-for-a-mac`, `mycelium-counts-only-fall`,
   `mycelium-tree-keeps-its-rules`, `mycelium-markdown-is-clean`),
