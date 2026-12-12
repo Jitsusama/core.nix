@@ -1297,14 +1297,14 @@ mod tests {
     /// that takes a count's figure back, the run with the letters
     /// it stands for, and `same`. Left out are the runs Neovim
     /// takes as one and the portal doesn't: a Backspace that goes
-    /// on to the line before, `y` before Ctrl+Home or Ctrl+End,
-    /// and a Delete in a count typed after `y`.
+    /// on to the line before, `y` before Ctrl+End, and a Delete in
+    /// a count typed after `y`.
     const BESIDE: &str = include_str!("modes/beside.neovim.txt");
 
     #[test]
     fn a_key_beside_the_arrows_is_the_letters_neovim_takes_it_as() {
         let as_one = taken_as_neovim_takes_them(BESIDE, |_| false);
-        assert_eq!(as_one, 28, "the runs Neovim takes as one");
+        assert_eq!(as_one, 31, "the runs Neovim takes as one");
     }
 
     /// Neovim's own word on a key that would change a buffer it

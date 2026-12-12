@@ -35,7 +35,7 @@ use std::time::Instant;
 use alacritty_terminal::index::Point;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use super::{Does, Jump, Modes, Motion, Object, Of, moving, named, not_here};
+use super::{Does, Jump, Modes, Motion, Object, Of, controlled, moving, named, not_here};
 use crate::language;
 
 /// What `y` takes from Normal.
@@ -142,6 +142,8 @@ impl Modes {
             (None, KeyCode::Char(again)) if plain && again == self.operator => Some(Taken::Lines),
             (None, KeyCode::Char('G')) if plain => Some(ends(false)),
             (Some('g'), KeyCode::Char('g')) if plain => Some(ends(true)),
+            // His editor's Ctrl+Home is its `g g` after `y` too.
+            (None, KeyCode::Home) if controlled(key) => Some(ends(true)),
             (Some('g'), KeyCode::Char('e')) if plain => Some(Taken::By(Motion::WordEndBack)),
             (Some('g'), KeyCode::Char('E')) if plain => Some(Taken::By(Motion::BigWordEndBack)),
             (Some('g' | '\'' | '`'), _) => None,
