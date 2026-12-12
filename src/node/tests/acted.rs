@@ -379,9 +379,13 @@ async fn an_act_no_declaration_names_is_refused_saying_those_it_does() {
     let undeclared = asked_through(socket.clone(), act_of("wake", "skiff")).await;
     assert_eq!(
         undeclared.err(),
-        Some("skiff declares no act named wake; it declares: mend-clock, says-so".to_owned()),
+        Some(
+            "skiff declares no act named wake; it declares: mend-clock, says-so; ask one \
+             of those by its name, as `mycelium act NAME --on MACHINE`"
+                .to_owned()
+        ),
         "a name it doesn't declare is refused with the names it does, a row out of shape \
-         left out"
+         left out, ending with the ask that works"
     );
     let unnamed = asked_through(socket.clone(), act_of("Says So", "skiff")).await;
     assert_eq!(
@@ -398,7 +402,9 @@ async fn an_act_no_declaration_names_is_refused_saying_those_it_does() {
     assert_eq!(
         empty.err(),
         Some(
-            "skiff declares no act named runs-nothing; it declares: mend-clock, says-so".to_owned()
+            "skiff declares no act named runs-nothing; it declares: mend-clock, says-so; \
+             ask one of those by its name, as `mycelium act NAME --on MACHINE`"
+                .to_owned()
         ),
         "a row that runs no words declares no act"
     );
@@ -444,11 +450,13 @@ async fn an_act_runs_a_program_outside_the_store_and_none_named_by_no_whole_path
             refused.err(),
             Some(format!(
                 "skiff's act {name} runs {program}, which is no whole path, so it isn't \
-                 run. Its declaration is at fault: a session that meets this tells its \
-                 orchestrator, as a finding"
+                 run. What mends it is its declaration naming that program by its whole \
+                 path, in skiff's configuration, which is for whoever keeps skiff to bring \
+                 about. No ask runs {name} there until then: a session that meets this \
+                 tells its orchestrator, as a finding"
             )),
             "a program named by no whole path is never looked for, and the refusal says \
-             whose fault it is and who is told"
+             what mends it, whose that is and who is told"
         );
     }
 }
@@ -476,7 +484,7 @@ async fn one_act_of_a_name_runs_on_a_machine_at_a_time_and_again_once_it_ended()
         second.err(),
         Some(
             "skiff runs waits now, asked by the person: nothing is queued, so ask it again \
-             once that one ends"
+             once that one ends, as `mycelium act waits --on skiff`"
                 .to_owned()
         ),
         "a second of its name is refused while the first runs, saying who asked that one \
@@ -535,7 +543,7 @@ async fn an_act_asked_by_a_session_is_kept_and_refused_by_that_sessions_address(
         second.err(),
         Some(
             "skiff runs waits now, asked by WCJQSG: nothing is queued, so ask it again \
-             once that one ends"
+             once that one ends, as `mycelium act waits --on skiff`"
                 .to_owned()
         ),
         "and whoever asks the name meanwhile is told that address, and the ask that works"
@@ -585,7 +593,8 @@ async fn an_act_asked_of_another_machine_runs_what_that_machine_declares_and_eac
     assert_eq!(
         undeclared.ended,
         Some(Ran::Failed(
-            "kestrel refused the run: kestrel declares no act named wake; it declares: says-so"
+            "kestrel refused the run: kestrel declares no act named wake; it declares: \
+             says-so; ask one of those by its name, as `mycelium act NAME --on MACHINE`"
                 .to_owned()
         )),
         "what the machine named refuses comes back in its own words"

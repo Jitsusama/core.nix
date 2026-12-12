@@ -23,13 +23,14 @@ async fn an_older_nodes_refusal_of_an_act_is_heard_as_what_it_means_and_any_othe
     assert_eq!(
         next_said(&mut says).await,
         Some(Ran::Failed(
-            "kestrel's node is from before named acts, so nothing ran there, and nothing \
-             asked runs one there until it takes a newer node: a session that meets this \
-             tells its orchestrator, as a finding"
+            "kestrel's node is from before named acts, so nothing ran there. What mends \
+             it is a build of mycelium there that has them, which is for whoever keeps \
+             kestrel to bring about. No ask runs an act there until then: a session that \
+             meets this tells its orchestrator, as a finding"
                 .to_owned()
         )),
         "an older node's refusal of a run with no command is said as what it means, \
-         with who is told"
+         with what mends it, whose that is and who is told"
     );
     let mut says = act_asked_of(&shared, "says-so", "tern").await;
     assert_eq!(
@@ -58,21 +59,23 @@ async fn each_refusal_of_an_act_leaves_one_line_in_the_nodes_log_and_names_the_a
     let mut nowhere = act_as_a_run("waits", "skiff");
     nowhere.work.needs.clear();
     let unnamed = act_as_a_run("Says So", "skiff");
-    let again = "nothing is queued, so ask it again once that one ends";
-    let named = "as `mycelium act NAME --on MACHINE`";
-    for (asked, ends, how) in [
+    let again = "skiff runs waits now, asked by K3STR1: nothing is queued, so ask it again \
+                 once that one ends, as `mycelium act waits --on skiff`";
+    let unplaced = "an act names the one machine it runs on, and this ask for waits names \
+                    none or several: ask it as `mycelium act NAME --on MACHINE`";
+    for (asked, says, how) in [
         (act_as_a_run("waits", "skiff"), again, "a name running now"),
-        (unnamed, named, "a name none goes by"),
-        (several, named, "one naming two machines"),
-        (nowhere, named, "one naming no machine"),
+        (unnamed, crate::acts::UNNAMED, "a name none goes by"),
+        (several, unplaced, "one naming two machines"),
+        (nowhere, unplaced, "one naming no machine"),
     ] {
         let before = crate::lines::said().len();
         let Err(why) = shared.run(asked).await else {
             panic!("{how} is refused, and it was begun");
         };
-        assert!(
-            why.ends_with(ends),
-            "{how} is refused ending with the ask that works: {why}"
+        assert_eq!(
+            why, says,
+            "{how} is refused in these words, ending with the ask that works"
         );
         let said = crate::lines::said();
         let logged: Vec<&String> = said[before..]

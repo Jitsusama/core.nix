@@ -304,20 +304,24 @@ mod tests {
         assert_eq!(
             words(&file, "wake", &declarers(), "kestrel"),
             Err(
-                "kestrel declares no act named wake; it declares: mend-clock, wake-watcher"
+                "kestrel declares no act named wake; it declares: mend-clock, wake-watcher; \
+                 ask one of those by its name, as `mycelium act NAME --on MACHINE`"
                     .to_owned()
             ),
-            "a name no act goes by here is refused with the names that are, as they sort"
+            "a name no act goes by here is refused with the names that are, as they sort, \
+             ending with the ask that works"
         );
         let none = format!(
-            "kestrel declares no act named wake; it declares none, and declaring one is \
-             its configuration's: {TELLS}"
+            "kestrel declares no acts, so none named wake. What mends it is kestrel's \
+             configuration declaring one, which is for whoever keeps kestrel to bring \
+             about. No ask runs an act there until then: {TELLS}"
         );
         let empty = declaring(folder.path(), &json!({}));
         assert_eq!(
             words(&empty, "wake", &declarers(), "kestrel"),
             Err(none.clone()),
-            "a machine declaring no act says so, and who is told"
+            "a machine declaring no act says so, what mends it, whose that is and who is \
+             told"
         );
         for unread in [
             json!({"reach": [], "costs_money": false}).to_string(),
@@ -345,12 +349,18 @@ mod tests {
         };
         let sixteen = rows(16);
         assert!(
-            sixteen.ends_with("act-14, act-15"),
+            sixteen.ends_with(
+                "act-14, act-15; ask one of those by its name, as `mycelium act NAME --on \
+                 MACHINE`"
+            ),
             "sixteen names are all said, and no more counted: {sixteen}"
         );
         let seventeen = rows(17);
         assert!(
-            seventeen.ends_with("act-14, act-15, and 1 more"),
+            seventeen.ends_with(
+                "act-14, act-15, and 1 more; ask one of those by its name, as `mycelium \
+                 act NAME --on MACHINE`"
+            ),
             "of seventeen, sixteen are said and the one left is counted: {seventeen}"
         );
     }
@@ -442,7 +452,9 @@ mod tests {
             words(&file, "mend-clock", &declarers(), "kestrel"),
             Err(format!(
                 "kestrel's act mend-clock runs mend, which is no whole path, so it isn't \
-                 run. Its declaration is at fault: {TELLS}"
+                 run. What mends it is its declaration naming that program by its whole \
+                 path, in kestrel's configuration, which is for whoever keeps kestrel to \
+                 bring about. No ask runs mend-clock there until then: {TELLS}"
             )),
             "a program found by where the node stands is never run as an act"
         );
@@ -461,27 +473,27 @@ mod tests {
             folder.path(),
             &json!({"wake-watcher": {"runs": ["/bin/true"]}}),
         );
-        let refused = |said: Result<Vec<String>, String>, how: &str| {
-            let said = said.expect_err("an unsealed declaration names no act");
-            assert!(
-                said.starts_with(&format!(
-                    "what {} declares can't name an act: ",
+        let refused = |declarers: &[u32], how: &str| {
+            let why = crate::declared::sealed(&file, declarers)
+                .expect_err("the declaration is one another account may change");
+            assert_eq!(
+                words(&file, "wake-watcher", declarers, "kestrel"),
+                Err(format!(
+                    "what {} declares can't name an act: {why}. What mends it is \
+                     kestrel's configuration, which lays that file, and that is for \
+                     whoever keeps kestrel to bring about. No ask runs an act there until \
+                     then: {TELLS}",
                     file.display()
-                )) && said.ends_with(TELLS),
-                "{how}: the refusal names the file, why it is unfit and who is told: {said}"
+                )),
+                "{how}: the refusal names the file, why it is unfit, what mends it, whose \
+                 that is and who is told"
             );
         };
         // Sealed by root alone, the file this test's account wrote is one
         // an account that is no declarer can change.
-        refused(
-            words(&file, "wake-watcher", &[0], "kestrel"),
-            "owned by an account that is no declarer",
-        );
+        refused(&[0], "owned by an account that is no declarer");
         fs::set_permissions(&file, fs::Permissions::from_mode(0o666)).expect("it is opened");
-        refused(
-            words(&file, "wake-watcher", &declarers(), "kestrel"),
-            "written by any account",
-        );
+        refused(&declarers(), "written by any account");
     }
 
     #[test]
@@ -494,11 +506,12 @@ mod tests {
             going.begin("wake-watcher", "T3RN22", "kestrel").err(),
             Some(
                 "kestrel runs wake-watcher now, asked by K3STR1: nothing is queued, so \
-                 ask it again once that one ends"
+                 ask it again once that one ends, as `mycelium act wake-watcher --on \
+                 kestrel`"
                     .to_owned()
             ),
             "a second of the name is refused, saying who asked the one that runs and \
-             the ask that works"
+             the ask that works, lettered with the act's own name and its machine's"
         );
         let other = going.begin("mend-clock", "T3RN22", "kestrel");
         assert!(
