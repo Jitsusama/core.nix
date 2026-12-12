@@ -146,11 +146,16 @@ QtObject {
             + "clock says an hour went by, as across a sleep, or was set back, or on; so "
             + "does the wall's clock come round to a stamp the running one is long past, "
             + "and a running clock that stands still once the wall's says two seconds; "
-            + "and where both say inside two seconds it is one burst",
+            + "so does a running clock gone back, and either clock no number or not "
+            + "said, while the other says inside two seconds; and where both say "
+            + "inside two seconds it is one burst",
             [Knock.begins(at(10500, 3610500), began), Knock.begins(at(10500, 5000), began),
                 Knock.begins(at(10500, 99999), began), Knock.begins(at(60000, 10500), began),
-                Knock.begins(at(10000, 12000), began), Knock.begins(at(10500, 10600), began)],
-            [true, true, true, true, true, false]);
+                Knock.begins(at(10000, 12000), began), Knock.begins(at(9500, 10500), began),
+                Knock.begins(at(NaN, 10500), began), Knock.begins(at(10500, NaN), began),
+                Knock.begins({ ran: 10500 }, began), Knock.begins({ wall: 10500 }, began),
+                Knock.begins(at(10500, 10600), began)],
+            [true, true, true, true, true, true, true, true, true, true, false]);
         // Each kind's burst in `freed`, as a moment on both clocks.
         const both = last => Object.keys(last).reduce((made, one) => Object.assign(made, {
             [one]: at(last[one])
