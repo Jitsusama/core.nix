@@ -1,7 +1,9 @@
 //! A join whose own terminal hangs up: how its going is heard
 //! ([`terminal_hung_up`]), once and on no clock, and how what the
-//! join started is ended with it ([`hangs_up`], [`hung_up`]), so
-//! none is left reading the terminal the next join reads.
+//! join started is ended with it ([`hangs_up`]), so none is left
+//! reading the terminal the next join reads. A join that lets what
+//! it started go for another reason, as one that follows its session
+//! to another machine does, ends it the same way ([`hung_up`]).
 
 use std::io;
 use std::time::Duration;

@@ -10,7 +10,8 @@ use std::time::Duration;
 use serde_json::Value;
 use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _};
 
-use super::{Carried, Led, Still, Target, carried, kept_alive, listed_no_more, still};
+use super::carries::{Carried, carried};
+use super::{Led, Still, Target, kept_alive, still};
 use crate::hold;
 use crate::record::{Session, State};
 use crate::wire::{Event, Reply, Request, Response};
@@ -278,6 +279,12 @@ struct Listed {
     /// The account the system says what it watches runs as, none
     /// where it says none: said with a move, for the join to judge.
     by: Option<u32>,
+}
+
+/// What a join that waits says of the session `name`, which the node
+/// has listed on `on` no more for as long as it is given to return.
+fn listed_no_more(name: &str, on: &str) -> String {
+    format!("{name} is listed on {on} no more, so it is taken to have ended.")
 }
 
 impl Listed {

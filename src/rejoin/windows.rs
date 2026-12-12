@@ -11,7 +11,8 @@ use std::time::Duration;
 use notify::Watcher as _;
 use tokio::sync::mpsc;
 
-use super::{Moved, Seat, Still, Target, Watched, still, watch_of};
+use super::listed::{Moved, Seat, Watched, watch_of};
+use super::{Still, Target, still};
 use crate::hold;
 use crate::record::Session;
 use crate::wire::Event;

@@ -1,6 +1,5 @@
-//! This machine's node told which window a join is in ([`Told`]),
-//! and how far a join takes the words its node says reach its
-//! session ([`Takes`]).
+//! This machine's node told which window a join is in ([`Told`],
+//! [`tells`]), for as long as the word is kept.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -11,28 +10,6 @@ use super::listed::Says;
 use super::{Target, Waits};
 use crate::record::Window;
 use crate::wire::{Reply, Request, Response};
-
-/// How far a join takes the words that what answers at its node's
-/// socket says reach its session from here. Either way it takes them
-/// only of a connection whose far end the system says runs as the
-/// join's own account ([`Over::account`](super::over::Over::account)): what a folder's path
-/// says of a socket says nothing of what is connected to there, and
-/// another account could else name a program run as this one
-/// (our council 000103 of 9 December 2026).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Takes {
-    /// At each try, from the first that follows words other than
-    /// those it ran last, and where its session moved to another
-    /// machine.
-    AtEachTry,
-    /// Only where its session moved to another machine. Every try
-    /// at the machine it joins runs the words it was given, as a
-    /// join through a room does: the way to the room may stand where
-    /// no link of the node's own reaches the session's machine, and
-    /// the node says no words once that link goes, so a way swapped
-    /// for them would leave the window on words that reach nothing.
-    WhereItMoved,
-}
 
 /// This machine's node told, by a join here, which window it is in,
 /// for as long as this is kept: let go, the word goes with it.
