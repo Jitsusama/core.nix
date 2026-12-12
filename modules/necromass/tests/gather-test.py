@@ -1179,10 +1179,10 @@ def machines_are_asked_one_at_a_time_a_pause_apart(realm: Realm) -> None:
     machines = ["far-one", "far-three", "far-two"]
     assert turns == [*machines, *machines], ran
     assert took >= 5 * PAUSE, f"three machines were asked twice each in {took} seconds"
-    # One machine alone waits on nothing, and a pause is never less than none.
-    began = time.monotonic()
-    realm.gather(f"--pause={LONG}", "far-one")
-    assert time.monotonic() - began < LONG, "a pass of one machine paused"
+    # One machine alone waits on nothing: a pause twice as long as a run here may take
+    # would end this one unanswered. And a pause is never less than none.
+    alone = realm.gather(f"--pause={2 * LONG}", "far-one")
+    assert list(alone) == ["far-one"], alone
     assert realm.run("--pause=-1").returncode == USAGE
 
 
