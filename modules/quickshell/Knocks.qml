@@ -29,6 +29,9 @@ Singleton {
     // milliseconds since 1970: none of a kind that never was.
     property var last: ({})
 
+    // The time a knock is made at: now, but for a case that says its own.
+    property var clock: () => Date.now()
+
     // The want bell's word for `sound` now. Asked only as a knock is due
     // (chime), so a shell that shows notices alone reads nothing of the
     // sessions until one is.
