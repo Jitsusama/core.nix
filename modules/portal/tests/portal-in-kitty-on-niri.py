@@ -612,8 +612,8 @@ WROTE = "stutter"
 THOUGHT = "The stutter may be the shadow, or the list."
 PRINTED = "bench: stutter 0 of 1000 frames"
 # What else that log holds, a row of each other kind a record has: the
-# moment he typed it, noon of a day that is that day in every zone, and the
-# day its row says; what a call ran; what a call that failed printed; who
+# moment he typed it, noon UTC, which is that day wherever the clock is less
+# than twelve hours from UTC, as the walk's is, and the day its row says; what a call ran; what a call that failed printed; who
 # said a message on the mesh and its row; a job that passed and one that
 # failed, each as the harness reports it and as its row reads; and what a
 # summary was made from, with its note. None holds a word the walk searches
