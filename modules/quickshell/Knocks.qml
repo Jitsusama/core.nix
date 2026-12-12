@@ -5,7 +5,7 @@ pragma Singleton
 // comes without a sound, so this is how he knows one's for him (Joel,
 // 2026-11-12: "the slack sound is the only way i notice"). Never while a
 // call is on, and once for a burst, so three lines sent together knock
-// once. One the daemon says `alarms`, someone stopping his agents with his
+// once, as does one behind his safe word's knock. One the daemon says `alarms`, someone stopping his agents with his
 // safe word, knocks whatever holds, and the calls program isn't asked.
 //
 // It is held by what holds the want bell, read where the bell reads it
@@ -46,8 +46,8 @@ Singleton {
             return;
         const became = Knock.knock(alarms, held(sound));
         const kind = Knock.kind(alarms, became);
-        const now = Date.now();
-        if (!Knock.begins(now, root.last[kind]))
+        const now = root.clock();
+        if (!Knock.free(now, kind, root.last))
             return;
         root.last = Object.assign({}, root.last, { [kind]: now });
         const played = 'exec "$2" --volume=0.4 "$3"';

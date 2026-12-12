@@ -68,12 +68,14 @@
   # The knock for a message to Joel is held by what holds the want bell:
   # held notices, his away mark, his locked screen and his keys an hour
   # still, where held notices alone held it; his safe word knocks whatever
-  # holds, a knock held spending no sound's burst; and each knock, and
-  # each one held, is said once in the journal with why
+  # holds, a knock held or one just made spending no burst of its; a
+  # message behind his safe word's knock makes no second; a clock set
+  # back mutes nothing; and each knock, and each one held, is said once
+  # in the journal with why
   # (modules/quickshell/tests/knocks-said.sh reads the lines in order), as
   # modules/quickshell/tests/knocks.qml drives Knocks.qml through
-  # Quickshell itself, with niri, the shell's options, held notices and
-  # what the sessions say of him stood in for.
+  # Quickshell itself, at a time the cases say, with niri, the shell's
+  # options, held notices and what the sessions say of him stood in for.
   the-knock-is-held-as-the-bell-is =
     let
       standIns = pkgs.linkFarm "the-knock-is-held-as-the-bell-is" {
