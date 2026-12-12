@@ -310,7 +310,7 @@ How this repository keeps Joel's repository standard:
   whoever builds the checks left for main, so a red there is known
   when it comes.
   Of the tests, in `src/` or of the command as its own process, a
-  merge waits for those in `src/main.rs`, `tests/sources.rs` and
+  merge waits for those in `src/main.rs`, `tests/sources/` and
   `tests/written.rs` alone, which clippy's check runs, but one that
   changes `src/share` is held to them all by the gate, and on 7
   December 2026 eight
