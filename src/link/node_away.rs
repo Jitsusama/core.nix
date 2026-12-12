@@ -27,6 +27,15 @@
 //! A node away [`AWAY_MOST`] is not restarting, and nothing is held
 //! for it. Not held, or past its bound, or where [`HELD_MOST`] are
 //! held already, a start is refused in the words it always was.
+//!
+//! A node that comes back may have been started with other networks
+//! to guard than the one that went, and this end judges machines by
+//! what its node guards. So each time a node answers this end's
+//! asking, whether it took the asks or refused them, the first as
+//! the end began among them, the end asks it again what it guards
+//! ([`guards_again`]). An answer it reads is what it judges by from
+//! the next machine it hears or says; where it reads none, the
+//! answer it held stands.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -35,6 +44,8 @@ use std::time::Duration;
 use tokio::sync::{Semaphore, watch};
 
 use super::carried::Node;
+use super::starts::Starting;
+use crate::guarded::{Guarded, Kept};
 
 /// How long a start is held for its node to come back, at the
 /// most, and how long one that names itself is held whose asker
@@ -259,4 +270,41 @@ impl Away {
             true
         }
     }
+}
+
+/// What a link's end keeps of the networks its node guards: what it
+/// is started with, or that none answered where it is started with
+/// nothing of a node's.
+pub(super) fn guards_of(starting: Option<&Starting>) -> Kept {
+    starting.map_or_else(|| Guarded::of_no_node().into(), |one| one.guarded.clone())
+}
+
+/// The asking again of what a node guards, until it is dropped.
+pub(super) struct GuardsAgain(tokio::task::JoinHandle<()>);
+
+impl Drop for GuardsAgain {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
+/// Has the end that keeps `guarded` ask its node again what it
+/// guards each time a node answers that end's asking, as `node`
+/// tells it ([`Node::answered`]), the first answer among them: the
+/// end asked once before its asking began, and a node that went and
+/// came between the two is told from none other by the count. The
+/// ask waits on a socket, so the end puts it apart from the link's
+/// own work. It ends with what it answers, or with the asking.
+pub(super) fn guards_again(guarded: Kept, mut node: watch::Receiver<Node>) -> GuardsAgain {
+    GuardsAgain(tokio::spawn(async move {
+        let mut seen = 0;
+        loop {
+            let anew = node.wait_for(|node| node.answered != seen).await;
+            let Ok(answered) = anew.map(|node| node.answered) else {
+                return;
+            };
+            seen = answered;
+            guarded.ask_again().await;
+        }
+    }))
 }

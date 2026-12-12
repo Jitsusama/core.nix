@@ -16,7 +16,7 @@ use super::*;
 /// what `ask` reads, put as the end is made and each time the end
 /// asks again.
 fn asks_by(starting: &mut Starting, ask: impl Fn() -> Guarded + Send + Sync + 'static) {
-    starting.guarded = ask();
+    starting.guarded = crate::guarded::Kept::asking(ask(), ask);
 }
 
 /// Whether the end started with a copy of `starting` comes to keep
@@ -26,33 +26,40 @@ async fn keeps(starting: &Starting, networks: &[&str]) -> bool {
 }
 
 /// As [`keeps`], within `most` of the link's clock.
-async fn keeps_within(starting: &Starting, networks: &[&str], _most: Duration) -> bool {
-    starting.guarded.said() == networks
+async fn keeps_within(starting: &Starting, networks: &[&str], most: Duration) -> bool {
+    let kept = (starting.guarded).until(|guarded| guarded.said() == networks);
+    tokio::time::timeout(most, kept).await.is_ok()
 }
 
 /// The networks the end started with a copy of `starting` judges a
 /// machine by now.
 fn judges_by(starting: &Starting) -> Vec<String> {
-    starting.guarded.said().to_vec()
+    starting.guarded.now().said().to_vec()
 }
 
 /// Has the end started with a copy of `starting` do what its link
 /// does of this at each keep.
-fn keeps_once(_starting: &Starting) {}
+fn keeps_once(starting: &Starting) {
+    starting.guarded.asks_where_unanswered();
+}
 
 /// Whether an ask of the end started with a copy of `starting` is
 /// on its way.
-fn asks_now(_starting: &Starting) -> bool {
-    false
+fn asks_now(starting: &Starting) -> bool {
+    starting.guarded.asks_now()
 }
 
 /// Waits until no ask of the end started with a copy of `starting`
 /// is on its way and what the last read is kept.
-async fn asks_no_more(_starting: &Starting) {}
+async fn asks_no_more(starting: &Starting) {
+    starting.guarded.idle().await;
+}
 
 /// Has the end started with a copy of `starting` ask its node again,
 /// as it does each time a node answers its asking.
-async fn asks_again(_starting: &Starting) {}
+async fn asks_again(starting: &Starting) {
+    starting.guarded.ask_again().await;
+}
 
 /// Waits for a node of these tests to take a link's asks, as `took`
 /// tells it.

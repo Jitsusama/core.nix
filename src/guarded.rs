@@ -6,12 +6,18 @@
 //! is started with the networks ([`Guarded::started_with`]) and says
 //! them to whoever asks at its own socket
 //! ([`crate::wire::Request::Guarded`]); a process that judges apart
-//! from its node, as the end of a link and a command do, asks once
-//! and keeps what it read, an answer or none, for its life
-//! ([`Guarded::asked`]). One no node stands behind holds that none
-//! answered ([`Guarded::of_no_node`]). A build that runs has those
-//! three makers; a source test holds where each is named, how often
-//! the value is built here and which functions this file gives it.
+//! from its node, as the end of a link and a command do, asks it
+//! and keeps what it read, an answer or none ([`Guarded::asked`]): a
+//! command for its life, and the end of a link another machine
+//! dialled until a node next answers that end's asking of it, when
+//! it asks again, as it does at each keep of its link while its
+//! last ask read no answer, since such an end outlives a start of
+//! its node; an ask of its that reads none leaves standing the
+//! answer it last read ([`Kept`]). One no node stands behind holds
+//! that none answered ([`Guarded::of_no_node`]). A build that runs
+//! has those three makers; a source test holds where each is named,
+//! how often the value is built here and which functions this file
+//! gives.
 //!
 //! A network is guarded where the node said it. One name is guarded
 //! besides, whatever a node said or didn't, until every node is
@@ -22,6 +28,11 @@
 //! standing is given as well as held to: what only a worker is given
 //! opens to it too, so a network that a machine of the person's own
 //! always reaches is named in no start.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use tokio::sync::{Mutex, watch};
 
 use crate::wire::{Request, Response};
 
@@ -134,6 +145,12 @@ impl Guarded {
         Self(Said::Nothing)
     }
 
+    /// Whether the node answered, with networks or with none.
+    #[must_use]
+    pub const fn answered(&self) -> bool {
+        matches!(self.0, Said::Networks(_))
+    }
+
     /// The networks the node said, in its order; none where it said
     /// none or gave no answer.
     #[must_use]
@@ -165,5 +182,171 @@ impl Guarded {
         Self(Said::Networks(
             networks.iter().map(|&one| one.to_owned()).collect(),
         ))
+    }
+}
+
+/// What an end says in the log as an ask of its reads no answer of
+/// its node's, where the ask before read one or as it starts; what
+/// it judges by until one comes follows it.
+const UNANSWERED: &str = "this link's end read no answer from its node of the networks it guards, \
+                          so it asks again at each keep of the link until one comes, and until \
+                          then it";
+
+/// By what an end that has read no answer yet judges.
+const BY_NONE: &str = "guards no network by its node's word";
+
+/// By what an end judges whose ask read none after one that read an
+/// answer.
+const BY_THE_LAST: &str = "judges by the answer it last read";
+
+/// What an end says as an ask reads an answer after one that read
+/// none.
+const ANSWERED: &str = "this link's end now holds its node's answer of the networks it guards";
+
+/// How the end of a link asks its node what it guards: the one ask,
+/// put as that end's maker judges whom it asks.
+type Ask = Arc<dyn Fn() -> Guarded + Send + Sync>;
+
+/// What the end of a link keeps of the networks its node guards for
+/// as long as it stands: the last answer that node gave it, or that
+/// it has given none, and for an end that runs apart from its node
+/// the way to ask it again. Each copy of it reads and renews the one
+/// word. An ask that reads no answer leaves the last answer
+/// standing: a node too busy to answer still guards what it said,
+/// and the end can't tell it from one that won't answer. An ask
+/// whose connect never returns, as to a node that stands and takes
+/// no connection, holds every ask after it until it ends.
+#[derive(Clone)]
+pub struct Kept {
+    /// The last answer the node gave, told to whoever waits on it;
+    /// that it gave none, until an ask reads one.
+    last: Arc<watch::Sender<Guarded>>,
+    /// The ask, for an end that runs apart from its node; none for
+    /// one in its node's own process, whose word can't change while
+    /// that process runs.
+    ask: Option<Ask>,
+    /// Whether the last ask read no answer, so a keep asks again
+    /// ([`Self::asks_where_unanswered`]).
+    unanswered: Arc<AtomicBool>,
+    /// Held by the one ask on its way, so none joins it and what
+    /// each reads is kept in the order they were put.
+    asking: Arc<Mutex<()>>,
+}
+
+impl From<Guarded> for Kept {
+    /// What an end in its node's own process keeps: `guarded`, the
+    /// word that node was started with, and no way to ask again.
+    fn from(guarded: Guarded) -> Self {
+        Self {
+            last: Arc::new(watch::Sender::new(guarded)),
+            ask: None,
+            unanswered: Arc::default(),
+            asking: Arc::default(),
+        }
+    }
+}
+
+impl Kept {
+    /// What an end that runs apart from its node keeps: `first`,
+    /// what its one ask read as the end started, and `again`, the
+    /// ask to put again ([`Self::ask_again`]).
+    pub fn asking(first: Guarded, again: impl Fn() -> Guarded + Send + Sync + 'static) -> Self {
+        let unanswered = !first.answered();
+        if unanswered {
+            said!("{UNANSWERED} {BY_NONE}");
+        }
+        Self {
+            last: Arc::new(watch::Sender::new(first)),
+            ask: Some(Arc::new(again)),
+            unanswered: Arc::new(AtomicBool::new(unanswered)),
+            asking: Arc::default(),
+        }
+    }
+
+    /// The last answer the node gave, or that it has given none, as
+    /// this end judges a machine by it now.
+    #[must_use]
+    pub fn now(&self) -> Guarded {
+        self.last.borrow().clone()
+    }
+
+    /// Asks the node again, once any ask on its way has ended, and
+    /// keeps the answer it reads in place of what it kept; where it
+    /// reads none what it kept stands. An end in its node's own
+    /// process asks nothing. The ask waits on a socket, so it is put
+    /// apart from the runtime's own work and waited on here.
+    pub async fn ask_again(&self) {
+        let Some(ask) = self.ask.clone() else {
+            return;
+        };
+        let _one = self.asking.lock().await;
+        self.keeps(tokio::task::spawn_blocking(move || ask()).await.ok());
+    }
+
+    /// Keeps the answer `read` holds in place of what was kept; where
+    /// it holds none, or the ask stopped before it read, what was
+    /// kept stands. It says in the log when an ask reads none after
+    /// one that read an answer, and when one reads an answer after
+    /// one that read none, so the log shows for how long the end
+    /// judged by a word its node didn't just say.
+    fn keeps(&self, read: Option<Guarded>) {
+        let read = read.filter(Guarded::answered);
+        let was = self.unanswered.swap(read.is_none(), Ordering::SeqCst);
+        match read {
+            Some(read) => {
+                self.last.send_replace(read);
+                if was {
+                    said!("{ANSWERED}");
+                }
+            }
+            None if !was => said!("{UNANSWERED} {BY_THE_LAST}"),
+            None => {}
+        }
+    }
+
+    /// Asks the node again where the last ask read no answer, as a
+    /// node too busy to answer in time leaves an end, and keeps what
+    /// that reads as [`Self::ask_again`] does. It is put apart from
+    /// whoever calls, which waits on nothing, and joins no ask still
+    /// on its way; an end whose last ask read an answer, or that has
+    /// no way to ask, asks nothing. It is called from a task of the
+    /// runtime the end runs on.
+    pub fn asks_where_unanswered(&self) {
+        let Some(ask) = self.ask.clone() else {
+            return;
+        };
+        if !self.unanswered.load(Ordering::SeqCst) {
+            return;
+        }
+        let Ok(one) = Arc::clone(&self.asking).try_lock_owned() else {
+            return;
+        };
+        let kept = self.clone();
+        tokio::spawn(async move {
+            kept.keeps(tokio::task::spawn_blocking(move || ask()).await.ok());
+            drop(one);
+        });
+    }
+
+    /// Whether an ask is on its way, for a test that holds when one
+    /// is put.
+    #[cfg(test)]
+    pub(crate) fn asks_now(&self) -> bool {
+        self.asking.try_lock().is_err()
+    }
+
+    /// Waits until no ask is on its way and what the last read is
+    /// kept, for a test that reads what an ask left.
+    #[cfg(test)]
+    pub(crate) async fn idle(&self) {
+        drop(self.asking.lock().await);
+    }
+
+    /// Waits until what is kept is as `is` says, for a test that
+    /// waits on an end asking again.
+    #[cfg(test)]
+    pub(crate) async fn until(&self, is: impl FnMut(&Guarded) -> bool) {
+        let mut last = self.last.subscribe();
+        let _ = last.wait_for(is).await;
     }
 }

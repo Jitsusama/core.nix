@@ -18258,35 +18258,53 @@ from being taken as ground of the person's own in the cloud, and
 makes none a worker. The node's own judging reads what it was
 started with and puts no ask, and so do a carry's hands the node
 makes. The end of a link the node did not start asks its node at
-its socket once as it starts, of what runs as its own account
-alone, and hands what it read to each carry it runs. A command
-asks at the socket it reaches its node by: one that draws the
-realm's machines or places kept starts again, once each time it
-runs; one that judges a sprout's folders, once, where its machine
-declares something; one that carries a quest, once as its hands
-first judge. What watches whether a shared quest has reached
-another machine asks once, at the first look that judges that
-machine by the node's answer of its machines, and not at all where
-no look of the wait does. Each keeps what it read, an answer or
-none, for as long as it runs: a link's end that stands while its
-node is started again with other networks judges by those it read
-until it is started again itself. No frame of a link carries the
-ask, so no node is asked it by another machine. It says names and
-nothing kept on the machine, so it is answered as `"Keeps"` is, to
-whoever reaches the node's socket. A room's worker socket answers
-it as a read of the realm (The Worker Socket), in the node's own
-words, to a hold that reads the realm, so a command a session held
-in a room runs judges by its node's networks where that answer
-comes whole inside the time a look at a node's health waits, and
-as one whose node gave no answer where it doesn't; a hold refused
-the realm is refused this with it. A node from before it answers
-`not a request: unknown variant` naming it; its asker reads that,
-any other refusal and no answer alike, as a node that named no
-network, and says nothing of it. A judge reads a machine as a
-worker for each network its node named, and for the one network
-every judge read it so for before the ask, whatever a node answers
-or doesn't. Only while that one network is read so is a refusal,
-or no answer, read as a node that named no network.
+its socket as it starts and again each time a node answers that
+end's asking of it, of what runs as its own account alone, and
+hands the last answer it read, or that it has read none, to each
+carry as that begins. A command asks at the socket it reaches its
+node by: one that draws the realm's machines or places kept starts
+again, once each time it runs; one that judges a sprout's folders,
+once, where its machine declares something; one that carries a
+quest, once as its hands first judge. What watches whether a
+shared quest has reached another machine asks once, at the first
+look that judges that machine by the node's answer of its
+machines, and not at all where no look of the wait does. A
+command, and such a watch, keeps what it read, an answer or none,
+for as long as it runs. The end of a link outlives a start of its
+node, and a node started again may guard other networks. So each
+time a node answers the end's asking of it, whether it lets the
+end carry its asks or refuses them, the first answer as the end
+begins among them, the end asks again, one ask at a time. An
+answer it reads takes the place of the one it held: what it next
+says of its own machine, at its next keep, and what it next hears
+another machine say of itself are judged by it, and what it judged
+before stands until then. An ask that reads no answer leaves the
+answer it held standing, since a node too busy to answer still
+guards what it said and the end can't tell it from one that won't
+answer; an end that has read no answer yet judges as one whose
+node named no network. An end whose last ask read no answer, as a
+node too busy to answer in time leaves one, asks once more at each
+keep of its link, apart from the keep, until an ask reads one. No
+frame of a link carries the ask, so no node is asked it by another
+machine. It says names and nothing kept on the machine, so it is
+answered as `"Keeps"` is, to whoever reaches the node's socket. A
+room's worker socket answers it as a read of the realm (The Worker
+Socket), in the node's own words, to a hold that reads the realm,
+so a command a session held in a room runs judges by its node's
+networks where that answer comes whole inside the time a look at a
+node's health waits, and as one whose node gave no answer where it
+doesn't; a hold refused the realm is refused this with it. A node
+from before it answers `not a request: unknown variant` naming it;
+its asker reads that, any other refusal and no answer alike, as no
+answer, and one that holds no earlier answer judges as by a node
+that named no network. A command says nothing of it; the end of a
+link says, in the log of the machine that dialled it, when an ask
+of its reads no answer where the one before read one, or as it
+starts, and when an ask after reads one. A judge reads a machine
+as a worker for each network its node named, and for the one
+network every judge read it so for before the ask, whatever a node
+answers or doesn't. Only while that one network is read so is a
+refusal, or no answer, read as a node that named no network.
 
 `"Fork"` starts a new session from one of this machine's, as
 `mycelium fork <session> [-- words]` asks: `session` names it by its id

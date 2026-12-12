@@ -7,7 +7,7 @@ use super::*;
 /// kestrel's node on `node`, as SSH starts it.
 pub(super) fn dialled_starting(dir: &std::path::Path, node: PathBuf) -> Starting {
     Starting {
-        guarded: Guarded::of(&[]),
+        guarded: Guarded::of(&[]).into(),
         node,
         held: dir.join("held"),
         asking: Some(Asking::Dialled),

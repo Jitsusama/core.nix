@@ -80,9 +80,9 @@ impl std::fmt::Display for Refused {
 impl std::error::Error for Refused {}
 
 /// The longest a link waits before it asks again a node that refuses
-/// to let it carry: long enough that a link refused for good costs its
-/// node two judgements a minute, and short enough that one whose
-/// refusal is mended carries within the half minute.
+/// to let it carry: so that a link refused for good costs its node two
+/// askings a minute, each with a dialled end's ask of what it guards,
+/// and one whose refusal is mended carries within the half minute.
 const REFUSED_AGAIN_WITHIN: Duration = Duration::from_secs(30);
 
 /// How long a link waits before it asks its node again, having waited
