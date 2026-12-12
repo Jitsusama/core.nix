@@ -83,7 +83,10 @@ impl<Out: Write> Window<Out> {
             Does::Along { back } => self.along(back),
             Does::Edge { last } => self.edge(last),
             Does::Named(said) => self.named(&said),
-            Does::Numbered(number) => self.counted(number),
+            Does::Numbered(number) if self.buffers.numbered(number).is_none() => {
+                self.opens_none(&[&format!("E92: Buffer {number} not found")]);
+            }
+            Does::Numbered(number) => self.numbered(number),
             Does::Edit(said) => self.edits(&said),
             Does::Delete(said) => self.deletes(&said),
             Does::Buffers => self.lists_buffers(),
@@ -510,22 +513,10 @@ impl<Out: Write> Window<Out> {
         }
     }
 
-    /// Opens the buffer of the number a count before Ctrl+^ named:
-    /// of a number no buffer has his editor says another thing at
-    /// that key than at `:b`, and so does this.
-    fn counted(&mut self, number: u32) {
-        if self.buffers.numbered(number).is_none() {
-            self.opens_none(&[&format!("E92: Buffer {number} not found")]);
-            return;
-        }
-        self.numbered(number);
-    }
-
-    /// Opens the buffer of a number, as `:b 3` and `3 Ctrl+^` do; a
-    /// number no buffer has is said in his editor's words for it and
-    /// nothing after them, and one the node holds no cell for is said
-    /// by what it was called and why there is none, or gone where
-    /// nothing is known of it.
+    /// Opens the buffer of a number, as `:b 3` and `3 Ctrl+^` do. A
+    /// number no buffer has is said in his editor's words for `:b`
+    /// alone, a buffer the node holds no cell for by what it was
+    /// called and why, or as gone where nothing is known of it.
     fn numbered(&mut self, number: u32) {
         let Some(address) = self.buffers.numbered(number).map(str::to_owned) else {
             self.opens_none(&[&format!("E86: Buffer {number} does not exist")]);
