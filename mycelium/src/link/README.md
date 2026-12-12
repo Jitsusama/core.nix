@@ -46,9 +46,13 @@ name: each case as it stood less the module's indent, and what
 rustfmt lays anew of a line the lesser indent lets fit. A line a
 `\` carries a string onto is set in anew with the rest:
 `scripts/red-first.sh` reads a carried string less the blanks that
-line opens with, as Rust does. It keeps its blanks where the string
-is raw or the carrying line holds `//`, where a case that lost them
-would read as added.
+line opens with, as Rust does. It keeps its blanks where the
+carrying line holds `//`, where a case that lost them would read as
+added, and where the string is raw, where they are the string's own.
+Red-first says so only of a raw string that holds no quote and no
+line's end without a `\` before it: one that holds such a line's end
+it reads as code, every blank out, and in one that holds a quote it
+reads each piece between two quotes as a string of its own.
 
 A folder's module is the file of its name beside it, as `ways.rs` is
 for `ways/`, and a file that has a folder of its own, as `hands.rs`
