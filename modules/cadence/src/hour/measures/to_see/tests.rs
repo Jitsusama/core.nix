@@ -6,6 +6,8 @@ use std::path::Path;
 
 use super::*;
 
+mod words;
+
 /// 10:00 UTC on 6 December 2026, in milliseconds.
 pub(crate) const TEN: i64 = 1_796_551_200_000;
 
@@ -171,6 +173,56 @@ fn a_line_gave_him_nothing_without_the_words_or_where_they_say_none() {
         "what a line gave him wasn't read to its quote's end, its link, its line's end or \
          its signature; a word that only opens as none or no does, or a figure, was read \
          as nothing; or a name his words open with was taken for a quote of them all"
+    );
+}
+
+#[test]
+fn a_change_named_by_its_repositorys_short_name_is_the_same_change() {
+    // The mesh names core's changes `core.nix#N`; a session's own
+    // hand-off of the same merge names it `core#N`.
+    let merged = mesh("GATE01", "core.nix#7", None, true);
+    let own = "WRITER1 landed core#7 «Its Title»; GATE01 gated and merged it. For the person: \
+               A row counts them. https://e.test/7";
+    // Here the session's own note is sent before the mesh's.
+    let first = "GATE01 landed core#8 «Another Title». For the person: none.";
+    let later = mesh("GATE01", "core.nix#8", None, false);
+    // The harness goes by a short name of its own.
+    let harness = mesh("GATE01", "agentic-harness.pi#9", None, false);
+    let short = "GATE01 landed harness#9 «A Third». For the person: A key opens it.";
+    // Other repositories whose names only open the same way, one with a
+    // dot where core's has one.
+    let other = mesh("GATE01", "corelib#7", None, false);
+    let dotted = mesh("GATE01", "core.pi#7", None, false);
+    // A short name no line gives in full, and a name in capitals.
+    let alone = "GATE01 landed harness#11 «A Fourth». For the person: none.";
+    let capital = mesh("GATE01", "Core.nix#12", None, false);
+    let notes = [
+        note(2, "GATE01", &merged),
+        note(3, "GATE01", own),
+        note(5, "GATE01", first),
+        note(6, "GATE01", &later),
+        note(7, "GATE01", &other),
+        note(8, "GATE01", &dotted),
+        note(9, "GATE01", &harness),
+        note(10, "GATE01", short),
+        note(11, "GATE01", alone),
+        note(12, "GATE01", &capital),
+    ];
+    assert_eq!(
+        all(notes),
+        [
+            landing(2, "WRITER1", "core.nix#7", Some("A row counts them")),
+            landing(5, "GATE01", "core.nix#8", None),
+            unsaid(7, "GATE01", "corelib#7"),
+            unsaid(8, "GATE01", "core.pi#7"),
+            landing(9, "GATE01", "agentic-harness.pi#9", Some("A key opens it")),
+            landing(11, "GATE01", "agentic-harness.pi#11", None),
+            unsaid(12, "GATE01", "core.nix#12"),
+        ],
+        "a change the mesh names by its repository's full name and a session by its \
+         short one was landed twice, once unsaid and once said; it wasn't listed by the \
+         full name in small letters; or a repository whose name only opens the same was \
+         taken for it"
     );
 }
 

@@ -51,11 +51,21 @@
 //! was said, in brackets, which is no part of the line (`own_words`): of
 //! 118 landing lines on 6 December, 114 opened so.
 //!
-//! What a landing gave him follows the words `For the person:`, and the
-//! first of its lines to say something settles it. Words that open with
-//! none, nothing, no, not, nil, n/a, na or nope, in whatever marks, say
-//! it gave him nothing, so a landing with something for him says that
-//! first. One read as nothing by how it was worded is said again by
+//! A change is one change by the name its repository is counted under
+//! and its number, a short name read as the full one the causes know it
+//! by. The mesh names core's `core.nix#N`, and a session's own hand-off
+//! of the same merge names it `core#N`: on 12 December eight of a day's
+//! changes were each landed twice so, once unsaid by the mesh's note and
+//! once said by the session's. A repository with no short name there is
+//! only itself.
+//!
+//! What a landing gave him follows the words `For the person:`, read to
+//! their end as `words` says, and the first of its lines to say
+//! something settles it. Words that open with none, nothing, no, not,
+//! nil, n/a, na or nope, in whatever marks, say it gave him nothing, so
+//! a landing with something for him says that first; ones that say he
+//! has nothing to try yet, and go on to what an update brings him, gave
+//! him that. One read as nothing by how it was worded is said again by
 //! whoever landed it, and those words are taken.
 //!
 //! Notes are folded in the order they were sent, by the stamp each
@@ -66,6 +76,11 @@
 
 use std::collections::BTreeMap;
 
+mod words;
+
+use words::gave;
+
+use super::causes::repo_named;
 use super::{Class, Measure, count, unread};
 use crate::hour::owing::address;
 use crate::mesh::{Mesh, stamped_at};
@@ -104,9 +119,6 @@ const SESSIONS_NAMED: usize = 3;
 
 /// How a line passed on from another machine opens.
 const SAID_ON: &str = "[said on ";
-
-/// The words a landing's line says what it gave him after.
-const FOR_HIM: &str = "For the person:";
 
 /// How the mesh signs the note it says for a session.
 const BY_THE_MESH: &str = "Said by the mesh";
@@ -232,82 +244,6 @@ fn said(text: &str) -> Vec<Said<'_>> {
         .collect()
 }
 
-/// The mark that closes words opened with `open`, where it opens a quote.
-fn closes(open: char) -> Option<char> {
-    match open {
-        '"' | '`' => Some(open),
-        '“' => Some('”'),
-        _ => None,
-    }
-}
-
-/// Where a landing's line stops being his words: its link, the mesh's
-/// signature or the line's end.
-const STOPS: [&str; 4] = [" https://", " http://", BY_THE_MESH, "\n"];
-
-/// `after` up to where its line stops being his words.
-fn to_the_stop(after: &str) -> &str {
-    let end = STOPS
-        .iter()
-        .filter_map(|stop| after.find(stop))
-        .min()
-        .unwrap_or(after.len());
-    &after[..end]
-}
-
-/// His words where `after` opens with a quote of them whole, without its
-/// marks. A quote the sentence goes on after, in a small letter, is a
-/// name his words open with, as a command's in backticks, and no quote
-/// of them. One opened and never closed is his words to the line's stop.
-fn quoted(after: &str) -> Option<&str> {
-    let open = after.chars().next()?;
-    let close = closes(open)?;
-    let inside = &after[open.len_utf8()..];
-    let Some((inside, rest)) = inside.split_once(close) else {
-        return Some(to_the_stop(inside));
-    };
-    let goes_on = !STOPS.iter().any(|stop| rest.starts_with(stop))
-        && rest
-            .trim_start()
-            .chars()
-            .next()
-            .is_some_and(char::is_lowercase);
-    (!goes_on).then_some(inside)
-}
-
-/// What a landing's `line` says it gave him, by the words after
-/// `For the person:`: those inside quotes where they're quoted whole,
-/// else up to the line's link, its end or the mesh's signature.
-fn gave(line: &str) -> Gave {
-    let Some((_, after)) = line.split_once(FOR_HIM) else {
-        return Gave::Unsaid;
-    };
-    let after = after.trim_start();
-    let told = quoted(after).unwrap_or_else(|| to_the_stop(after));
-    let words = told.trim().trim_end_matches('.').trim_end();
-    if nothing(words) {
-        Gave::Nothing
-    } else {
-        Gave::Words(words.to_owned())
-    }
-}
-
-/// Whether `words` say a landing gave him nothing: none at all, or words
-/// whose first, whatever marks it stands in, is none, nothing, no, not,
-/// nil, n/a, na or nope. A word joined on with a hyphen is another word,
-/// as `no-reply` is, and so is one that opens with a figure.
-fn nothing(words: &str) -> bool {
-    let bare = words.trim_start_matches(|c: char| !c.is_alphanumeric());
-    let first: String = bare
-        .chars()
-        .take_while(|c| c.is_alphanumeric() || matches!(c, '/' | '-'))
-        .collect();
-    matches!(
-        first.to_lowercase().as_str(),
-        "" | "none" | "nothing" | "no" | "not" | "nil" | "n/a" | "na" | "nope"
-    )
-}
-
 /// What the lines of one landed change say between them.
 struct Lines {
     /// When the note that landed it was sent.
@@ -334,6 +270,16 @@ impl Lines {
     }
 }
 
+/// A change by the name its repository is counted under, by which
+/// `core#7` and `core.nix#7` are one change; as it was said where its
+/// repository's name is none a host would take.
+fn the_same(change: &str) -> String {
+    change
+        .split_once('#')
+        .and_then(|(repo, number)| Some(format!("{}#{number}", repo_named(repo)?)))
+        .unwrap_or_else(|| change.to_owned())
+}
+
 /// The changes landed at `since_ms` or later, each once, oldest first,
 /// from the mesh's `notes` in whatever order they come. A change landed
 /// when the first note to land it was sent. It is the session's that the
@@ -354,17 +300,16 @@ pub fn landings<'a>(notes: impl IntoIterator<Item = Note<'a>>, since_ms: i64) ->
         // own.
         let signed = announces && text.contains(BY_THE_MESH);
         for one in each {
+            let change = the_same(one.change);
             let lands = if signed {
                 one.opens && one.by == note.from
             } else {
                 // A session's own note lands what isn't landed yet, by a
                 // line that says what it gave him: a recap says neither.
-                announces && !read.contains_key(one.change) && one.gave.said()
+                announces && !read.contains_key(&change) && one.gave.said()
             };
             let kept = if lands {
-                let kept = read
-                    .entry(one.change.to_owned())
-                    .or_insert_with(|| Lines::landed(note.at));
+                let kept = read.entry(change).or_insert_with(|| Lines::landed(note.at));
                 kept.landed_by.push(note.from.to_owned());
                 kept
             } else {
@@ -372,7 +317,7 @@ pub fn landings<'a>(notes: impl IntoIterator<Item = Note<'a>>, since_ms: i64) ->
                 // landed change only in a session's own words, and only
                 // from one that landed it.
                 let spoken = read
-                    .get_mut(one.change)
+                    .get_mut(&change)
                     .filter(|kept| !signed && kept.landed_by.iter().any(|by| by == note.from));
                 let Some(kept) = spoken else { continue };
                 kept
