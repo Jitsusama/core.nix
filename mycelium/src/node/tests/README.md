@@ -518,6 +518,9 @@ areas sharing one would hide one from a reader:
 - `runs_where.rs`: a run that names a folder this machine hasn't. An
   agent's that its launcher runs as another account is refused as
   naming a folder that isn't there; any other still begins at home.
+  Such a run reads the home of the account its launcher runs it as:
+  it begins there naming no folder and told no scratch, and a folder
+  it names from home is found under it.
 - `nowhere.rs`: a line that reached nobody. Its sender is told a minute
   after the node kept it, and which it is; one that reached a session
   here or a far end, a group's and the node's own are never told; a
