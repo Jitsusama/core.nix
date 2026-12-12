@@ -22,6 +22,9 @@ use crate::offer::Offer;
 use crate::placement::{Need, Placement, Work};
 use crate::record::{Begins, Cause, Intent, Message, Returning, Session, Window};
 
+mod none_joined;
+pub use none_joined::NoneJoined;
+
 /// How a session stands on the machine asked, as its node can say
 /// it of an id: exactly one of these. Whoever reads it purges what
 /// was held in a session's name, so everything the node can't know
@@ -918,55 +921,6 @@ pub enum Request {
         #[serde(default)]
         recent: usize,
     },
-}
-
-/// What a [`Start`] says of the terminals that ever joined the
-/// session it brings in (`none_joined`): on the wire `true` where it
-/// says none did, and left out where it says nothing.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-#[serde(into = "bool")]
-pub enum NoneJoined {
-    /// Nothing is said of them, so the session is read as one a
-    /// terminal may have joined.
-    #[default]
-    Unsaid,
-    /// None ever joined it.
-    Said,
-}
-
-impl NoneJoined {
-    /// Whether it says none ever joined.
-    #[must_use]
-    pub fn said(&self) -> bool {
-        matches!(self, Self::Said)
-    }
-
-    /// Whether it says nothing, so is left off the wire.
-    fn unsaid(&self) -> bool {
-        !self.said()
-    }
-}
-
-impl From<bool> for NoneJoined {
-    fn from(said: bool) -> Self {
-        if said { Self::Said } else { Self::Unsaid }
-    }
-}
-
-impl<'de> Deserialize<'de> for NoneJoined {
-    /// Reads `true` as said and anything else as unsaid, so a word
-    /// of a shape this build doesn't know costs the start that word
-    /// alone, as what it says of who asked it does.
-    fn deserialize<D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
-        let said = serde_json::Value::deserialize(said)?;
-        Ok(matches!(said, serde_json::Value::Bool(true)).into())
-    }
-}
-
-impl From<NoneJoined> for bool {
-    fn from(word: NoneJoined) -> Self {
-        word.said()
-    }
 }
 
 /// A program to start held, and where.
