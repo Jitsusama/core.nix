@@ -420,11 +420,12 @@ mod tests {
             json!({"model": "Example 14", "system": "linux",
                    "os": "NixOS 26.11 (Zokor)",
                    "disk": 1_023_000_000_000_u64, "disk_free": 169_000_000_000_u64,
-                   "cores": 16, "cpu_busy": 0.9,
+                   "cores": 16, "cpu_busy": 0.875,
                    "memory": 67_000_000_000_u64, "memory_available": 30_000_000_000_u64,
                    "charge": 79, "on_battery": false,
                    "updated_at": "2026-11-17T22:45:18Z", "update_step": "done",
-                   "update_why": null, "costs_money": null, "lent": false})
+                   "update_why": null, "costs_money": null, "lent": false,
+                   "cells_at_most": null})
         );
         let mut odd = laptop();
         odd["model_name"] = json!("\u{1b}[2JExample\u{202e} 14");
@@ -463,6 +464,62 @@ mod tests {
             Value::Null,
             "what the node didn't say is said as unknown"
         );
+    }
+
+    #[test]
+    fn a_processor_is_said_to_the_core_where_it_has_more_than_ten() {
+        let busy = |cores: Value, busy: f64| {
+            let mut machine = laptop();
+            machine["cpu"] = json!({"cores": cores, "busy": busy});
+            super::ties(&machine, None, None, None)["figures"]["cpu_busy"].clone()
+        };
+        assert_eq!(
+            busy(json!(96), 0.0712),
+            json!(7.0 / 96.0),
+            "a room of 96 cores with seven busy read as a tenth busy, or as none"
+        );
+        assert_eq!(
+            busy(json!(96), 0.0755),
+            json!(7.0 / 96.0),
+            "a share that moves no whole core moved what is said"
+        );
+        assert_eq!(
+            busy(json!(8), 0.89),
+            json!(0.9),
+            "a machine of ten cores or fewer is said coarser than the tenth it was"
+        );
+        assert_eq!(
+            busy(Value::Null, 0.89),
+            json!(0.9),
+            "one that says no cores isn't said to the tenth"
+        );
+        assert_eq!(
+            busy(json!(96), 1.0),
+            json!(1.0),
+            "a processor all busy wasn't said so"
+        );
+    }
+
+    #[test]
+    fn a_machine_says_the_cells_it_holds_at_most_only_where_it_declares_them() {
+        let most = |declared: Value| {
+            let mut machine = laptop();
+            machine["declared"] = declared;
+            super::ties(&machine, None, None, None)["figures"]["cells_at_most"].clone()
+        };
+        assert_eq!(
+            most(json!({"costs_money": true, "sessions_at_most": 8})),
+            json!(8),
+            "the most sessions a room declares it holds went unsaid"
+        );
+        for (declared, what) in [
+            (Value::Null, "a machine that declares nothing"),
+            (json!({"costs_money": true}), "one that declares no most"),
+            (json!({"sessions_at_most": "8"}), "a most that is no count"),
+            (json!({"sessions_at_most": -1}), "a most below none"),
+        ] {
+            assert_eq!(most(declared), Value::Null, "{what} takes any number");
+        }
     }
 
     #[test]
@@ -550,7 +607,7 @@ mod tests {
         assert_eq!(
             lent(json!({"name": "spare", "state": "unreachable", "worker": true})),
             json!(true),
-            "a worker whose entry lost what it declared with its link is lent still"
+            "one the node marks a worker is lent, whatever else its entry lost"
         );
         let mut paid = laptop();
         paid["declared"] = json!({"leaves_at": "2026-12-11T00:00:00Z"});
@@ -558,6 +615,88 @@ mod tests {
             super::ties(&paid, None, None, None)["figures"]["costs_money"],
             Value::Null,
             "a time it leaves says nothing of whether it costs money"
+        );
+    }
+
+    /// A room another node made, as this node's answer to `"Machines"` says
+    /// one it can't reach (mycelium's facts.rs and node/mod.rs at the commit
+    /// flake.lock holds): the record its store keeps, so all the room last
+    /// said of itself, what it declared included, and none of the node's
+    /// own marks. `worker` is laid on from the node's memory alone and
+    /// `heard_this_run` is said only once a link has spoken of the room
+    /// since the node began, so after its restart the entry carries neither.
+    fn room_out_of_reach(declared: &Value) -> Value {
+        json!({"name": "tern", "measured_at": "2026-12-09T12:00:00Z",
+               "state": "unreachable", "os": "NixOS 26.11", "system": "linux",
+               "arch": "x86_64", "model": null,
+               "cpu": {"model": null, "cores": 96, "busy": 0.07},
+               "memory": 378_000_000_000_u64, "disk": 492_000_000_000_u64,
+               "disk_free": 440_000_000_000_u64, "accelerators": null,
+               "power": null, "room": null, "declared": declared})
+    }
+
+    #[test]
+    fn a_machine_no_link_reaches_is_lent_or_not_only_where_its_entry_can_say() {
+        let lent =
+            |machine: Value| super::ties(&machine, None, None, None)["figures"]["lent"].clone();
+        let declares = json!({"reach": ["internet"], "outlives": [], "costs_money": true,
+                              "taints": []});
+        assert_eq!(
+            lent(room_out_of_reach(&declares)),
+            json!(true),
+            "a room keeps what it declared through its link's loss, so its cost still says"
+        );
+        let quiet = json!({"reach": ["internet"], "outlives": [], "costs_money": false,
+                           "taints": []});
+        for (declared, what) in [
+            (Value::Null, "a room that declares nothing"),
+            (quiet, "one that declares no cost, as a worker may"),
+        ] {
+            assert_eq!(
+                lent(room_out_of_reach(&declared)),
+                Value::Null,
+                "{what}, lost since its node began, was told as his own: the node's mark of \
+                 a worker is in its memory alone, so nothing says"
+            );
+            let mut stopped = room_out_of_reach(&declared);
+            stopped["state"] = json!("stopped");
+            assert_eq!(
+                lent(stopped),
+                Value::Null,
+                "{what}, stopped, was told so too"
+            );
+            let mut unheard = room_out_of_reach(&declared);
+            unheard["heard_this_run"] = json!(false);
+            assert_eq!(
+                lent(unheard),
+                Value::Null,
+                "{what} said unheard was told so too"
+            );
+            let mut heard = room_out_of_reach(&declared);
+            heard["heard_this_run"] = json!(true);
+            assert_eq!(
+                lent(heard.clone()),
+                json!(false),
+                "{what} a link spoke of this run has the node's marks, so none is a no"
+            );
+            heard["worker"] = json!(true);
+            assert_eq!(
+                lent(heard),
+                json!(true),
+                "{what} marked a worker this run is lent"
+            );
+            let mut back = room_out_of_reach(&declared);
+            back["state"] = json!("ready");
+            assert_eq!(
+                lent(back),
+                json!(false),
+                "{what} in reach is read over a link that stands, so no mark is a no"
+            );
+        }
+        assert_eq!(
+            lent(json!({"name": "spare", "state": "unreachable"})),
+            Value::Null,
+            "an entry that says nothing at all was told as his own"
         );
     }
 
@@ -619,7 +758,7 @@ mod tests {
     fn a_figure_moving_less_than_it_is_said_leaves_the_ties_as_they_were() {
         let mut later = laptop();
         later["disk_free"] = json!(169_301_000_000_u64);
-        later["cpu"]["busy"] = json!(0.91);
+        later["cpu"]["busy"] = json!(0.9);
         later["room"]["memory_available"] = json!(30_112_000_000_u64);
         let mut moved = net();
         moved["devices"][2]["path"]["down"]["room_mbps"] = json!(183.9);
