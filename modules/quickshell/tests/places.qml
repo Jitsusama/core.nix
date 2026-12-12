@@ -1768,6 +1768,9 @@ QtObject {
                         { wants: "approval", since: "2026-12-12T07:00:00.000Z",
                             answers: null })]),
             [1, 2, 3, 4].map(() => ["", {}, {}]));
+        expect("an address of twelve letters, the longest the daemon serves, names its want",
+            WantRaisings.wantTold("abcdefghijkl", piled("approval@pile", 9)),
+            "ABCDEFGHIJKL approval@pile raised:9");
         // An ask that offers no answers says no count and names no want,
         // yet it is the topmost of one: its kind and its start name that
         // want as the daemon does, to the millisecond. Heard before any
@@ -1812,16 +1815,29 @@ QtObject {
                 "LIVE01 question@one": { first: 3, newest: 3, belled: 3 },
                 "LIVE01 approval@new": { first: 5, newest: 5, belled: 5 } }, false,
                 { first: 6, newest: 12, belled: 9 }]);
+        // An ask went by the bell itself where the highest raising of
+        // its want that did is its own. Its names are let go while
+        // another ask of its want stands over it, the daemon serving
+        // the topmost alone: come up again under one that never went
+        // by the bell, it rang a second time (a council, 2026-12-12).
+        expect("an ask went by the bell itself where the highest raising of its session's "
+            + "want that did is its own, and never where that was only heard",
+            [[belled, "LIVE01", 9], [belled, "live01", 9], [belled, "LIVE01", 8],
+                [belled, "LIVE01", 10], [belled, "OTHER1", 9], [belled, "LIVE01", null],
+                [raisings, "LIVE01", 9], [undefined, "LIVE01", 9]].map(([heard, address, at]) =>
+                WantRaisings.wantWent(heard, address, piled("approval@pile", at))),
+            [true, true, false, false, false, false, false, false]);
         // What is kept of asks no record asks now is bounded, the
         // newest staying, and what one asks now is kept whatever its
         // age and put last: an ask whose record leaves for a moment,
         // as a presence replaced by rename does, is then the newest
         // of what is gone and the last let go, however long it stood.
-        // With nothing asked at all nothing is let go: the daemon
-        // serves no record while it doesn't answer, as at each time
-        // it starts again, and every ask standing read as gone at
-        // once, the oldest of many let go and rung for again as the
-        // records came back (HBZALA's reading, 2026-12-12).
+        // With nothing asked at all nothing is let go, and what is
+        // kept is handed back as it is: a whole answer with no want in
+        // it read every ask standing as gone at once, the oldest of
+        // many let go and rung for again as the records came back
+        // (HBZALA's reading, 2026-12-12). A kept name alike a member
+        // every object has is no name that stands.
         const fiveKept = { a: 1, b: 2, c: 3, d: 4, e: 5 };
         const noneAsked = WantRaisings.wantsKept(fiveKept, [], 2);
         expect("of what is kept of asks gone the newest few stay, with whatever stands now, "
@@ -1831,10 +1847,10 @@ QtObject {
                     WantRaisings.wantsKept(fiveKept, ["a"], 4), ["x"], 4)),
                 Object.keys(WantRaisings.wantsKept(fiveKept, ["x"], 4)),
                 WantRaisings.wantsKept(undefined, ["a"], 2),
-                WantRaisings.wantsKept(fiveKept, ["constructor", "e"], 0),
-                noneAsked, noneAsked === fiveKept, WantRaisings.wantsKept(undefined, [], 2)],
+                WantRaisings.wantsKept({ toString: 1, e: 5 }, ["e"], 0),
+                noneAsked === fiveKept, WantRaisings.wantsKept(undefined, [], 2)],
             [{ d: 4, e: 5, a: 1 }, ["c", "d", "e", "a"], ["b", "c", "d", "e"], {}, { e: 5 },
-                fiveKept, false, {}]);
+                true, {}]);
         expect("what stands now is each thing's name, its raising and its want, counted "
             + "or not",
             [WantRaisings.wantNames("live01", Object.assign({ known: "LIVE01 a" },
@@ -1882,6 +1898,46 @@ QtObject {
                     false).says],
             [[true, true, true, true, true, true, true, true, false, false], 8, true, false,
                 true]);
+        // Held under another name, a name said says nothing again and
+        // spends none of the few, nor does one that rang; and the few
+        // are for asks that count no raising: one that counts says its
+        // line by its raising, each a new ask (a council, 2026-12-12).
+        const saidTwice = WantRaisings.wantHushed(WantRaisings.wantHushed({},
+            hushedAsk("LIVE01 q-3", null), "LIVE01 q-0", false).kept,
+            hushedAsk("LIVE01 q-3", null), "LIVE01 q-0", false);
+        const counted = [1, 2, 3, 4, 5, 6, 7, 8, 9].reduce((was, at) => {
+            const next = WantRaisings.wantHushed(was.kept, hushedAsk(`LIVE01 c-${at}`, at),
+                "LIVE01 q-0", false);
+            return { kept: next.kept, said: was.said.concat([next.says]) };
+        }, { kept: {}, said: [] });
+        expect("held under another name, a name said twice says its line once and counts "
+            + "once, one that rang says none and counts nothing, and asks that count a "
+            + "raising each say theirs, past eight, with no count kept",
+            [saidTwice.says, saidTwice.kept[WantRaisings.wantCount("LIVE01 q-0")],
+                WantRaisings.wantHushed({}, hushedAsk("LIVE01 q-3", null), "LIVE01 q-0", true),
+                counted.said.filter(says => says).length,
+                WantRaisings.wantCount("LIVE01 q-0") in counted.kept],
+            [false, 1, { kept: { "LIVE01 q-3": true }, says: false }, 9, false]);
+        // The count stands as long as its ask is put off: no record
+        // names it, so it read as gone from its making and was let go
+        // under the very names it counted, and the line began again
+        // (a council, 2026-12-12). Three hundred names of one ask, each
+        // let go as the next is served, say the line for eight.
+        const renamed = Array.from({ length: 300 }, (_, at) => `LIVE01 q-${at + 1}`)
+            .reduce((was, known) => {
+                const next = WantRaisings.wantHushed(was.kept, hushedAsk(known, null),
+                    "LIVE01 q-0", false);
+                return { said: was.said + (next.says ? 1 : 0),
+                    kept: WantRaisings.wantLinesKept(next.kept, [known], ["LIVE01 q-0"], 2) };
+            }, { kept: {}, said: 0 });
+        expect("the count of an ask still put off stands through every name let go, so "
+            + "three hundred names of it say the line for eight; with nothing asked "
+            + "nothing is let go, and the count of one no longer put off goes as a name does",
+            [renamed.said, renamed.kept,
+                WantRaisings.wantLinesKept(renamed.kept, [], [], 0) === renamed.kept,
+                WantRaisings.wantLinesKept(renamed.kept, ["LIVE01 q-300"], [], 0)],
+            [8, { "LIVE01 q-298": true, "LIVE01 q-299": true, "\nLIVE01 q-0": 8,
+                "LIVE01 q-300": true }, true, { "LIVE01 q-300": true }]);
         expect("an ask is from beneath only where one raised after it went by the bell, of "
             + "its session's want",
             [["LIVE01", "approval@pile", 8], ["live01", "approval@pile", 8],
