@@ -7342,7 +7342,8 @@ reads neither: `links/mycelium.taken` and
 of it, until a build that knows takes starts there. Something
 must count the start
 for that, with the empty file `links/mycelium.started`. Where a
-unit's own script starts the node it counts before it starts
+unit's own script starts the node, and gives it a key to take by,
+it counts before it starts
 anything, so even a build that dies at once is pointed back; it sets
 `MYCELIUM_START_COUNTED` for the node it starts, which then counts
 nothing, and leaves `links/mycelium.pointed-back`, a link to the
@@ -7369,7 +7370,8 @@ by hand beside the node that serves ends there, and leaves the trial
 as it found it.
 
 A node that starts with a build on trial and whose own program is
-not that build's was started by something that reads no link: it
+not that build's was started by something that reads no link, or by
+a unit that gives its node no key to take by (below): it
 points the link back and runs on, saying so as `pointed back`. The
 build on trial asks its own socket what `mycelium health` asks, its
 machines and its sessions, on a thread and a clock apart from the
@@ -7412,9 +7414,15 @@ other two however the trial ends. A node with no link as it took
 the build proves itself by its socket alone.
 
 What starts the node starts what the link names for as long as it
-names it, so a build taken is started over every build the unit
+names it and the unit gives its node a key to take by, so a build
+taken is started over every build the unit
 comes to hold after, by a new configuration or a new image, until
-the link is let go. A unit says its own build, the one it starts
+the link is let go. A unit that gives its node no key starts its
+own build whatever the link names, since such a node takes no
+build. It leaves the link as it stands, so a start given a key again
+goes by it, and where the link names anything but the unit's own
+build it tells the journal so at each start, with the files to
+remove to stay back. A unit says its own build, the one it starts
 where the link names none, as `MYCELIUM_OWN_BUILD` in the
 environment of the node it starts, a store path, which set to
 nothing says none. A node that runs the build its link names, and
