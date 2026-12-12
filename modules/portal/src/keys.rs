@@ -4,6 +4,9 @@
 //! asked for, which are rarely the ones the window's terminal is in. pi
 //! asks for kitty's keyboard protocol and tells Shift+Return from Return
 //! by it; a shell asks for nothing and reads the oldest spellings.
+//!
+//! Long because how each key is spelt in each mode a cell asks for is
+//! tested here beside it, a key's bytes being all a case holds it to.
 
 use alacritty_terminal::term::TermMode;
 use crossterm::event::{
