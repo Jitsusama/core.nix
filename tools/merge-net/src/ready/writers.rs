@@ -160,9 +160,18 @@ pub(super) fn own_run<'a>(commit: &str, left: &'a Left) -> Result<(&'a str, &'a 
 
 /// Whether `left` is a pass of `commit`'s own: what is wrong with it
 /// where it isn't, and where it is, whether its log said the gate ran
-/// as one of `copies`, main's.
+/// as one of `copies`, main's. The harness's gate leaves files of the
+/// same names, and a log holding the line that gate alone writes is
+/// its run and none of this one's (`harness.rs`).
 pub fn passed(commit: &str, left: &Left, copies: &[String]) -> Result<bool, String> {
     let (log, _) = own_run(commit, left)?;
+    let harnesss = super::harness::JUDGES;
+    if log.lines().any(|line| line.starts_with(harnesss)) {
+        return Err(format!(
+            "its log holds a line opening «{harnesss}», which the harness's gate writes, \
+             so it is that gate's run and not the writers'"
+        ));
+    }
     let Some(program) = log.lines().find_map(|line| line.strip_prefix("program ")) else {
         return Ok(false);
     };

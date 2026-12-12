@@ -13,7 +13,8 @@
 //! in the folder its `HARNESS_GATE_OUT` named: `rc.txt`, one line
 //! `rc=N`, and `gate-HEAD8.log`, whose line `head FULLSHA base SHA tip
 //! none` names the head whole and whose last `rc=N` is that run's own
-//! end. A pass is held to all of it, as there and for its reasons.
+//! end. A pass is held to all of it. The gate writes a log only on a
+//! pass and clears what an earlier run left as it begins.
 //!
 //! Three things differ. The folder is not carried: it lies where the
 //! run named it, and `ready` is asked on the room that ran the gate.
@@ -34,7 +35,8 @@
 //! The two gates leave files of the same names, so the log is held to
 //! the line the harness's gate alone writes of what it judged. A
 //! folder the writers' gate left, or one both gates were pointed at,
-//! is so no pass of this one.
+//! is so no pass of this one, and the writers' reading refuses a log
+//! holding that line as no run of its gate's.
 //!
 //! What asks for the gate is a path under `harness/`. Three more its
 //! keeper named when the folder was brought in can have no pass, since
@@ -64,7 +66,7 @@ const JUDGED: &str = "harness";
 
 /// How the line opens that the harness's gate, and no other, writes
 /// in its log of what it judged.
-const JUDGES: &str = "the folder harness, judged";
+pub(super) const JUDGES: &str = "the folder harness, judged";
 
 /// The gate's own text, as the tree keeps it.
 const PROGRAM: &str = "harness/scripts/merge-gate.sh";

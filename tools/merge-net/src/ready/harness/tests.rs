@@ -83,15 +83,83 @@ fn a_twin_of_the_folder_a_top_node_modules_and_the_tops_attributes_have_no_pass(
         (".gitattributes", "lands only by an owner's hand"),
         (".GitAttributes", "lands only by an owner's hand"),
     ] {
-        let files = change(&["harness/a/b.ts", moves]);
         let good = folder("barred", &left(HEAD, BASE, "none", "rc=0"));
-        let said = judged(HEAD, &files, Some(&good), &|| Ok(()), &|_| Ok(()));
+        let said = [
+            judged(
+                HEAD,
+                &change(&["harness/a/b.ts", moves]),
+                Some(&good),
+                &|| Ok(()),
+                &|_| Ok(()),
+            ),
+            judged(
+                HEAD,
+                &change(&["docs/net.md", moves]),
+                None,
+                &|| panic!("main was read for a head no pass lets by"),
+                &|_| panic!("a base was asked after for a head no pass lets by"),
+            ),
+        ];
         fs::remove_dir_all(&good).unwrap();
+        for said in said {
+            assert!(
+                said.as_ref().is_err_and(|why| why.contains(of)
+                    && why.starts_with(&format!("19d3faf73563 moves {moves}, "))
+                    && !why.contains("merge-gate.sh")),
+                "a head moving {moves}, beside a pass or with nothing under harness/, \
+                 wasn't refused outright as {of}: {said:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_pass_read_here_is_held_to_what_git_says_of_main_in_the_repository_named() {
+    let repo = scratch("harness-here");
+    fs::write(repo.join("w"), "").unwrap();
+    fs::create_dir_all(repo.join("harness/a")).unwrap();
+    fs::write(repo.join("harness/a/b.ts"), "a\n").unwrap();
+    git_in(&repo, &["add", "w", "harness"]);
+    let old = commit(&repo, "a");
+    git_in(&repo, &["checkout", "-q", "-b", "behind"]);
+    let behind = commit(&repo, "b");
+    git_in(&repo, &["checkout", "-q", "-"]);
+    fs::write(repo.join("harness/a/b.ts"), "b\n").unwrap();
+    let main = commit(&repo, "c");
+    let files = change(&["harness/a/b.ts"]);
+    let kept = |case: &str, head: &str, base: &str| {
+        let folder = folder(case, &left(head, base, "none", "rc=0"));
+        let log = format!("gate-{}.log", head.get(..8).unwrap());
+        fs::rename(folder.join("gate-19d3faf7.log"), folder.join(log)).unwrap();
+        folder
+    };
+    let folders = [
+        kept("here-pass", &main, &main),
+        kept("here-stale", &main, &old),
+        kept("here-cut", &behind, &main),
+    ];
+    let ask =
+        |head: &str, folder: &PathBuf| here(&repo, head, &main, &files, Some(folder.as_os_str()));
+    let said = [
+        ask(&main, &folders[0]),
+        ask(&main, &folders[1]),
+        ask(&behind, &folders[2]),
+    ];
+    for folder in &folders {
+        fs::remove_dir_all(folder).unwrap();
+    }
+    fs::remove_dir_all(&repo).unwrap();
+    assert!(
+        matches!(said.first(), Some(Ok(Some(_)))),
+        "a pass at main's own head over main wasn't told: {said:?}"
+    );
+    for (said, of) in said.iter().skip(1).zip([
+        "and origin's main has moved harness/ since, so it is a pass over a harness",
+        "origin's main has moved harness/ since the head left it at",
+    ]) {
         assert!(
-            said.as_ref().is_err_and(|why| why.contains(of)
-                && why.starts_with(&format!("19d3faf73563 moves {moves}, "))
-                && !why.contains("merge-gate.sh")),
-            "a head moving {moves} beside a pass wasn't refused outright as {of}: {said:?}"
+            said.as_ref().is_err_and(|why| why.contains(of)),
+            "a pass main's harness has left should hear {of}, and heard: {said:?}"
         );
     }
 }
