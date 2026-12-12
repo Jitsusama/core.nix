@@ -50,8 +50,10 @@ on it acts on the network.
   pairs talk, how many need him, and when it was read; reaching, until
   the node has said who talks with whom, or that no map can be drawn,
   where the node is too old to say. Only while it is so, it names a
-  machine or a builder in trouble, with why, and says that the realm is
-  out of balance. Machines and builders are not drawn on the map.
+  machine or a builder in trouble, with why, or counts them once more
+  than two are, and says that the realm is out of balance. A machine
+  that isn't answering and holds no cell is no trouble. Machines and
+  builders are not drawn on the map.
 - **The same cells stand as an outline,** a key away: a row for each cell
   that needs him or is stuck, a row for a machine or builder in trouble,
   the rest folded by how they stand, and last two closed rows, the

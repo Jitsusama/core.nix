@@ -588,9 +588,11 @@ pub enum Does {
     /// What the row under the bar has told him takes the cell's
     /// place, as a page of every note the oldest first; or, where
     /// `clear` is asked, it is all forgotten, as `:messages clear`
-    /// forgets his editor's.
+    /// forgets his editor's. A count before either makes it the
+    /// `newest` so many that are shown, or that are kept.
     Messages {
         clear: bool,
+        newest: Option<u32>,
     },
 }
 
@@ -1967,7 +1969,7 @@ const HALF_BACK: Move = Move::Half { back: true };
 /// Ctrl (his journal of 2026-12-11 holds it ten times), which told
 /// nobody what he had pressed; it says so now only of a key no key
 /// map spells.
-fn named(key: &KeyEvent) -> String {
+pub(crate) fn named(key: &KeyEvent) -> String {
     let name = match key.code {
         KeyCode::Char(' ') => "Space".to_owned(),
         KeyCode::Char(letter) => letter.to_string(),

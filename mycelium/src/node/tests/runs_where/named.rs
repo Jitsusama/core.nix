@@ -1,0 +1,449 @@
+//! The tests of what a run that names its machine is told where no
+//! machine takes it: that machine's own reasons and no other
+//! machine's, as is one that may wait for its machine while it is
+//! out of reach, ending with the flags that ask again where what
+//! refuses is a taint the run could say it tolerates; and, where no
+//! machine is the one named, that the realm knows none of that name,
+//! with the call that lists those it knows. A start told more after
+//! its reasons ends with that call still, and with its flags
+//! whichever road refuses it: a reopening, asked of no provider,
+//! one relayed to its machine or falling back on it, and one
+//! weighed ahead. A refusal no toleration lifts is said as it was
+//! with no flag, and so are a condition the work would fail under,
+//! a taint whose key isn't one plain word, and what a machine's
+//! room says a session there would lack, whose refusal ends on who
+//! mends it. A run that names two machines, which no machine is,
+//! is told every machine's reasons.
+
+use super::super::begun_later::declares;
+use super::super::carry_failed::{arrival_answered, carried_on};
+use super::*;
+use crate::declared::{Effect, Taint};
+
+/// Why a machine that refuses work by the key `stepping` says it
+/// does.
+const STEPPING: &str = "not yet keyed and at main";
+
+/// A node on tern, asked by the person, its runs kept in `home`,
+/// that knows each of `others` as its room says it now.
+fn tern_knowing(home: &Path, others: &[facts::Machine]) -> Shared<Memory> {
+    let tern = tern_asked_by_the_person(home);
+    for one in others {
+        tern.store.put_machine(one).expect("its word is kept");
+    }
+    tern
+}
+
+/// `machine`, declaring that it takes no work that doesn't tolerate
+/// `key`, since `why`.
+fn refusing(mut machine: facts::Machine, key: &str, why: &str) -> facts::Machine {
+    let declared = machine.declared.as_mut().expect("it declares what it is");
+    declared.taints.push(Taint {
+        key: key.to_owned(),
+        effect: Effect::Never,
+        why: why.to_owned(),
+    });
+    machine
+}
+
+// A run that named one machine, of a realm of 76, was refused in one
+// line of 15,255 bytes and 76 clauses, 75 of them saying that a
+// machine nobody asked about isn't the one named, and the named
+// machine's own reason one clause among them.
+#[tokio::test]
+async fn a_run_that_names_its_machine_is_told_that_machines_reasons_and_no_others() {
+    let home = tempfile::tempdir().expect("a temporary folder");
+    let others = ["osprey", "wren", "heron"].map(saying_two_of_eight);
+    let tern = tern_knowing(home.path(), &others);
+    let mut run = run_of("osprey", "true");
+    run.work.needs.push(cores_free(9));
+    assert_eq!(
+        refused_by(&tern, run).await,
+        "nowhere: osprey lacks 9 cores free",
+        "a run naming osprey is told why osprey doesn't take it, and nothing of tern, wren or \
+         heron, which it never asked about"
+    );
+}
+
+// A run that may wait for its machine while it is out of reach is
+// refused in other words, which say that machine's reason alone
+// as well.
+#[tokio::test]
+async fn a_run_that_may_wait_for_its_machine_away_is_told_of_that_machine_alone() {
+    let home = tempfile::tempdir().expect("a temporary folder");
+    let mut osprey = saying_two_of_eight("osprey");
+    osprey.state = Readiness::Unreachable;
+    let tern = tern_knowing(home.path(), &[osprey, saying_two_of_eight("wren")]);
+    let mut run = run_of("osprey", "true");
+    run.work.may_wait = true;
+    assert_eq!(
+        refused_by(&tern, run).await,
+        "nowhere now, though a machine out of reach would do: osprey is out of reach",
+        "a run that may wait for osprey is told osprey is away, and nothing of tern or wren, \
+         which it never asked about"
+    );
+}
+
+// What changes the answer of a machine that refuses by a taint is
+// the run saying it tolerates that taint, so its refusal ends with
+// the flag that says so, in the flag's own letters.
+#[tokio::test]
+async fn a_run_its_machine_refuses_by_a_taint_is_told_the_flag_that_asks_again() {
+    let home = tempfile::tempdir().expect("a temporary folder");
+    let osprey = refusing(saying_two_of_eight("osprey"), "stepping", STEPPING);
+    let tern = tern_knowing(home.path(), &[osprey, saying_two_of_eight("wren")]);
+    assert_eq!(
+        refused_by(&tern, run_of("osprey", "true")).await,
+        "nowhere: osprey takes only work that tolerates stepping, since not yet keyed and at \
+         main: ask again with --tolerate stepping",
+        "a run osprey refuses by its taint is told the taint's key, why, and the flag that \
+         asks again past it"
+    );
+}
+
+// Two taints end with two flags, and the ending is a promise that
+// the run asked again as it says is taken: so the flags are read
+// back out of the refusal, the run is asked again tolerating each
+// key they name, and it runs to its end.
+#[tokio::test]
+async fn a_run_asked_again_with_the_flags_its_refusal_ends_with_is_taken() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = a_room_sharing(dir.path());
+    declares(&skiff, |said| {
+        for (key, why) in [("stepping", STEPPING), ("on-loan", "lent for a day")] {
+            said.taints.push(Taint {
+                key: key.to_owned(),
+                effect: Effect::Never,
+                why: why.to_owned(),
+            });
+        }
+    });
+    let why = refused(&skiff, run_of("skiff", "true")).await;
+    assert_eq!(
+        why,
+        "nowhere: skiff takes only work that tolerates stepping, since not yet keyed and at \
+         main, and on-loan, since lent for a day: ask again with --tolerate stepping --tolerate \
+         on-loan",
+        "a run skiff refuses by two taints is told each key with its why, and both flags"
+    );
+    let (_, flags) = (why.rsplit_once(": ask again with ")).expect("it ends with its flags");
+    let mut again = run_of("skiff", "true");
+    let mut words = flags.split(' ');
+    while let Some(flag) = words.next() {
+        assert_eq!(
+            flag, "--tolerate",
+            "each word it ends with is the flag or the key that follows one: {why}"
+        );
+        let key = words.next().expect("a key follows its flag");
+        again.work.tolerates.push(key.to_owned());
+    }
+    let (_, said) = (skiff.run(again).await).expect("asked again as its refusal ends, it is taken");
+    let (_, ended) = heard(said).await;
+    assert_eq!(ended, Ran::Exited(0), "and it runs to its end");
+}
+
+// Tolerating its taint would not have osprey take a run it lacks
+// the cores for, so that run is told no flag: asked again with it,
+// it would be refused again.
+#[tokio::test]
+async fn a_run_its_machine_refuses_for_more_than_a_taint_is_told_no_flag() {
+    let home = tempfile::tempdir().expect("a temporary folder");
+    let osprey = refusing(saying_two_of_eight("osprey"), "stepping", STEPPING);
+    let tern = tern_knowing(home.path(), &[osprey]);
+    let mut run = run_of("osprey", "true");
+    run.work.needs.push(cores_free(9));
+    assert_eq!(
+        refused_by(&tern, run).await,
+        "nowhere: osprey lacks 9 cores free, and takes only work that tolerates stepping, since \
+         not yet keyed and at main",
+        "a run osprey lacks the cores for is told that, then its taint in the words a taint \
+         alone is told in, and no flag that would leave it refused"
+    );
+}
+
+// Each machine's reason was that it isn't the one named, which
+// told a run that mistyped its machine nothing of what to do.
+#[tokio::test]
+async fn a_run_that_names_no_machine_of_the_realm_is_told_the_call_that_lists_them() {
+    let home = tempfile::tempdir().expect("a temporary folder");
+    let tern = tern_knowing(home.path(), &[saying_two_of_eight("osprey")]);
+    assert_eq!(
+        refused_by(&tern, run_of("kestrel", "true")).await,
+        "nowhere: the realm knows no machine \"kestrel\"; `mycelium machines` lists each one it \
+         knows",
+        "a run naming a machine the realm knows none of is told so, and the call that lists \
+         those it knows"
+    );
+}
+
+// A start's refusal says more after its machines' reasons, here
+// that no provider offers a machine. The call that lists the
+// realm's machines is said after that, so the refusal ends on what
+// its asker can run.
+#[tokio::test]
+async fn a_start_told_more_after_its_reasons_still_ends_with_the_call() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _session, _began) = carried_on(dir.path(), "K3STR1");
+    let why = (arrival_answered(&skiff).await).expect_err("skiff knows no tern to start it on");
+    assert_eq!(
+        why,
+        "nowhere: the realm knows no machine \"tern\"; and no provider offers a machine; \
+         `mycelium machines` lists each one it knows",
+        "a start at a machine the realm knows none of is told so, then what else refused it, \
+         and ends with the call that lists those it knows"
+    );
+}
+
+/// Skiff, a room that takes no work that doesn't tolerate
+/// `stepping`, its declaration kept under `dir`.
+fn skiff_refusing_by_stepping(dir: &Path) -> Shared<Memory> {
+    let skiff = a_room_sharing(dir);
+    declares(&skiff, |said| {
+        said.taints.push(Taint {
+            key: "stepping".to_owned(),
+            effect: Effect::Never,
+            why: STEPPING.to_owned(),
+        });
+    });
+    skiff
+}
+
+// A reopening starts on its own machine or nowhere, so it is
+// refused before any provider is asked what it offers, by a return
+// of its own: that one ends with the flags as the other does.
+#[tokio::test]
+async fn a_reopening_its_machine_refuses_by_a_taint_is_told_the_flag_too() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_refusing_by_stepping(dir.path());
+    let reopening = Start {
+        command: ["pi", "--session", "s-closed"].map(str::to_owned).to_vec(),
+        ..start_of_skiff()
+    };
+    let at = jiff::Timestamp::now().as_millisecond();
+    let asked = skiff.placed((reopening, at), None, Screen::Ground, true);
+    assert_eq!(
+        asked.await.err().as_deref(),
+        Some(
+            "nowhere: skiff takes only work that tolerates stepping, since not yet keyed and \
+             at main: ask again with --tolerate stepping"
+        ),
+        "a reopening skiff refuses by its taint is told the taint's key, why, and the flag \
+         that asks again past it"
+    );
+}
+
+// A start another machine's node relays to the machine it names,
+// which then doesn't take it, is refused in that machine's own
+// words: they say its reasons and end with the flag the same way.
+#[tokio::test]
+async fn a_start_relayed_to_its_machine_which_doesnt_take_it_is_told_the_flag_too() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_refusing_by_stepping(dir.path());
+    let relayed = skiff.here(start_of_skiff(), None, false, None);
+    assert_eq!(
+        relayed.await.err().as_deref(),
+        Some(
+            "skiff doesn't take it now: skiff takes only work that tolerates stepping, since \
+             not yet keyed and at main: ask again with --tolerate stepping"
+        ),
+        "a start relayed to skiff, which refuses it by its taint, is told the taint's key, \
+         why, and the flag that asks again past it"
+    );
+}
+
+// A start that began nowhere else falls back on the machine it
+// names, by a road of its own that says the same words.
+#[tokio::test]
+async fn a_start_falling_back_on_its_machine_which_doesnt_take_it_is_told_the_flag_too() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_refusing_by_stepping(dir.path());
+    let at = jiff::Timestamp::now().as_millisecond();
+    let admits = skiff.admits().await;
+    let fallen = skiff.placed_here((start_of_skiff(), at), None, Screen::Ground, &admits);
+    assert_eq!(
+        fallen.await.err().as_deref(),
+        Some(
+            "skiff doesn't take it now: skiff takes only work that tolerates stepping, since \
+             not yet keyed and at main: ask again with --tolerate stepping"
+        ),
+        "a start falling back on skiff, which refuses it by its taint, is told the taint's \
+         key, why, and the flag that asks again past it"
+    );
+}
+
+/// What tern, knowing `osprey` and wren, answers a start that names
+/// osprey and is weighed ahead of being asked.
+async fn osprey_weighed_ahead(osprey: facts::Machine) -> Option<String> {
+    let home = tempfile::tempdir().expect("a temporary folder");
+    let tern = tern_knowing(home.path(), &[osprey, saying_two_of_eight("wren")]);
+    let ahead = Taking {
+        starts: vec![Start {
+            work: work(vec![Need::Machine("osprey".to_owned())]),
+            ..start_of_skiff()
+        }],
+        ordered: false,
+        proven: false,
+    };
+    tern.would_take(&ahead).await.err()
+}
+
+// A carry weighs its arrival ahead of asking it, and is told then
+// what the start itself would be.
+#[tokio::test]
+async fn a_start_weighed_ahead_its_machine_refuses_by_a_taint_is_told_the_flag_too() {
+    let osprey = refusing(saying_two_of_eight("osprey"), "stepping", STEPPING);
+    assert_eq!(
+        osprey_weighed_ahead(osprey).await.as_deref(),
+        Some(
+            "nowhere: osprey takes only work that tolerates stepping, since not yet keyed and \
+             at main: ask again with --tolerate stepping"
+        ),
+        "a start weighed ahead that osprey refuses by its taint is told the taint's key, \
+         why, and the flag that asks again past it"
+    );
+}
+
+// A judge lays each of these keys on a machine whatever the work
+// tolerates, so a flag that tolerates one would change nothing and
+// none is told. No ask that names its machine meets one today, each
+// being told plainly before or laid on no machine that was named:
+// each is declared here as a taint of its key, which is read alike.
+#[tokio::test]
+async fn a_refusal_no_toleration_lifts_is_said_as_it_was_and_with_no_flag() {
+    for key in [
+        placement::WORKER,
+        placement::LOOSER_GROUND,
+        placement::RUNS_NOTHING,
+        placement::LIFTS_FENCE,
+        placement::LACKS_FOLDER,
+    ] {
+        let osprey = refusing(saying_two_of_eight("osprey"), key, "its judge laid it");
+        assert_eq!(
+            osprey_weighed_ahead(osprey).await.as_deref(),
+            Some("nowhere: osprey refuses: its judge laid it"),
+            "a refusal keyed {key}, which no toleration lifts, is told a flag that would \
+             leave it refused, or other machines' reasons"
+        );
+    }
+}
+
+// A toleration lifts a battery too low, and a session told the flag
+// follows it: it would land on a machine about to be let sleep.
+#[tokio::test]
+async fn a_battery_too_low_is_said_as_it_was_and_with_no_flag() {
+    let mut low = saying_two_of_eight("osprey");
+    low.power = Some(facts::Power {
+        on_battery: true,
+        charge: Some(awake::LOW_CHARGE - 1),
+    });
+    assert_eq!(
+        osprey_weighed_ahead(low).await,
+        Some(format!(
+            "nowhere: osprey refuses: its battery is below {}%, so it is let sleep",
+            awake::LOW_CHARGE
+        )),
+        "a start osprey refuses for its battery is told a flag that would land it on a \
+         machine about to sleep, or other machines' reasons"
+    );
+}
+
+// A toleration lifts a disk critically full, for work that frees it,
+// which its own why says: a session told the flag follows it, and
+// would land where no write is taken.
+#[tokio::test]
+async fn a_disk_critically_full_is_said_as_it_was_and_with_no_flag() {
+    let mut full = saying_two_of_eight("osprey");
+    full.disk_band = Some(crate::disk::Band::CriticallyFull);
+    assert_eq!(
+        osprey_weighed_ahead(full).await.as_deref(),
+        Some(
+            "nowhere: osprey refuses: its disk guard says its disk is critically full, so \
+             what it starts would fail to write (work that frees it may tolerate disk-full)"
+        ),
+        "a start osprey refuses for its disk is told a flag that would land it where no \
+         write is taken, or other machines' reasons"
+    );
+}
+
+// Nothing holds the key a machine's own node says to a shape. Said
+// after the flag, one with a space in it would read as more words
+// of the call, and one opening with a hyphen as another flag.
+#[tokio::test]
+async fn a_key_that_isnt_one_plain_word_is_said_as_it_was_and_with_no_flag() {
+    for key in ["stepping --in /srv", "-stepping"] {
+        let osprey = refusing(saying_two_of_eight("osprey"), key, STEPPING);
+        assert_eq!(
+            osprey_weighed_ahead(osprey).await.as_deref(),
+            Some("nowhere: osprey refuses: not yet keyed and at main"),
+            "a taint keyed {key:?} is told a flag, whose key would read as more of the \
+             call than a key"
+        );
+    }
+}
+
+/// Why a machine whose room lacks a feed says it refuses a start.
+const LACKS_FEED: &str = "its room says a session there would lack feed (key lacks-feed); no \
+                          run is kept off";
+
+/// Osprey, its room saying a session there would lack a feed.
+fn osprey_lacking_a_feed() -> facts::Machine {
+    let mut osprey = saying_two_of_eight("osprey");
+    osprey.room.as_mut().expect("a room").lacks = Some(vec!["feed".to_owned()]);
+    osprey
+}
+
+// A start that tolerates what a room lacks lands a session there
+// that fails in its first minute, so the flag is told to nobody:
+// the lack is said as it was, its key in its why, and the refusal
+// ends on whose it is to mend, the start that is taken meanwhile
+// and who is told.
+#[tokio::test]
+async fn a_start_its_machines_room_lacks_a_thing_for_is_told_who_mends_it_and_no_flag() {
+    assert_eq!(
+        osprey_weighed_ahead(osprey_lacking_a_feed()).await,
+        Some(format!(
+            "nowhere: osprey refuses: {LACKS_FEED}; what its room lacks is for whoever keeps \
+             osprey to mend, and a start that names no machine goes wherever one takes it: {}",
+            crate::acts::TELLS
+        )),
+        "a start osprey's room lacks a feed for is told the lack as it was, no flag that \
+         would land it there to fail, and what mends it"
+    );
+}
+
+// Beside a taint the start could tolerate, the lack is one of the
+// other reasons: the taint follows it with no flag, and the refusal
+// ends as a lack's does.
+#[tokio::test]
+async fn a_lack_beside_a_taint_is_told_no_flag_and_ends_as_a_lack_does() {
+    let osprey = refusing(osprey_lacking_a_feed(), "stepping", STEPPING);
+    assert_eq!(
+        osprey_weighed_ahead(osprey).await,
+        Some(format!(
+            "nowhere: osprey refuses: {LACKS_FEED}, and takes only work that tolerates \
+             stepping, since not yet keyed and at main; what its room lacks is for whoever \
+             keeps osprey to mend, and a start that names no machine goes wherever one \
+             takes it: {}",
+            crate::acts::TELLS
+        )),
+        "a start osprey refuses by a taint and by what its room lacks is told the lack, the \
+         taint after it with no flag, and what mends the lack"
+    );
+}
+
+// A run that names two machines asks for one that is both, which no
+// machine is: no one machine's reasons are its answer, so it is told
+// every machine's, as a run that names none is.
+#[tokio::test]
+async fn a_run_that_names_two_machines_is_told_every_machines_reasons() {
+    let home = tempfile::tempdir().expect("a temporary folder");
+    let others = ["osprey", "wren"].map(saying_two_of_eight);
+    let tern = tern_knowing(home.path(), &others);
+    let mut run = run_of("osprey", "true");
+    run.work.needs.push(Need::Machine("wren".to_owned()));
+    assert_eq!(
+        refused_by(&tern, run).await,
+        "nowhere: tern isn't osprey, isn't wren; osprey isn't wren; wren isn't osprey",
+        "a run naming osprey and wren is told why each machine of the realm isn't both"
+    );
+}

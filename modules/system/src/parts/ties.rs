@@ -18,8 +18,10 @@ const TENTHS: f64 = 10.0;
 
 /// The most steps a processor's share is said in, more than any room has
 /// cores: the count is the machine's own word, and one that says more is
-/// said no finer, so how often a watch is told a machine stays the
-/// daemon's to say.
+/// said no finer. It bounds how fine a machine's word makes its share,
+/// not how often a machine is told again: a share in steps this fine
+/// moves at nearly every reading of a machine at work, as its other
+/// figures do.
 const STEPS_AT_MOST: f64 = 1024.0;
 
 /// The longest name mycelium-link takes for a machine.
@@ -266,7 +268,7 @@ fn figures(said: &Value) -> Value {
 /// and seven busy read as none or as ten. A machine of ten cores or fewer,
 /// or one that says no cores, keeps the tenth, so none is said coarser than
 /// it was, and one that says more cores than any room has is said in
-/// `STEPS_AT_MOST`, so none is told again at every reading.
+/// `STEPS_AT_MOST`, so no machine's word makes its share finer than that.
 fn busy(said: &Value) -> Value {
     let steps = said
         .pointer("/cpu/cores")
@@ -550,19 +552,26 @@ mod tests {
             json!(1.0),
             "a processor all busy wasn't said so"
         );
-        // A step finer than any view says it would tell every watch of the
-        // machine again at each reading, on the machine's own word.
+        // The count is the machine's own word, and past 1,024 it makes its
+        // share no finer. The share lies between two steps of 1,024, so it
+        // is said as another figure in any other count of steps, one more
+        // or one fewer among them.
         for cores in [json!(4_000_000_000_u32), json!(1e12), json!(100_000)] {
             assert_eq!(
-                busy(cores.clone(), 0.071_234_567),
+                busy(cores.clone(), 73.3 / 1024.0),
                 json!(73.0 / 1024.0),
-                "a machine saying {cores} cores was told finer than a room of 1,024"
+                "a machine saying {cores} cores wasn't said in 1,024 steps"
             );
         }
         assert_eq!(
-            busy(json!(1024), 0.5 + 0.4 / 1024.0),
-            json!(0.5),
-            "a room of 1,024 cores isn't said to the core"
+            busy(json!(1024), 513.0 / 1024.0),
+            json!(513.0 / 1024.0),
+            "a room of 1,024 cores wasn't said to the core"
+        );
+        assert_eq!(
+            busy(json!(1025), 513.0 / 1024.0),
+            json!(513.0 / 1024.0),
+            "a room of 1,025 cores was said finer than 1,024 steps"
         );
     }
 

@@ -93,8 +93,9 @@ pub fn standing(folder: &Path) -> Vec<Standing> {
 /// listed or its listing was cut short, and each record there that
 /// couldn't be read, by its file's name without the `.json`. A record
 /// that isn't there, whose link leads to nothing, or whose bytes are
-/// no record, torn or no text, is none of these: it was read, and
-/// stands for no stop. What is there and gives any other error is
+/// no record, torn, no text or JSON that is no object, is none of
+/// these: it was read, and stands for no stop. What is there and
+/// gives any other error is
 /// unread, something in a record's place that will never read among
 /// them, a folder or a link that loops: no kind of error tells that
 /// from a disk failing, and it is left as it is until someone takes
@@ -203,7 +204,9 @@ fn listed(entries: impl Iterator<Item = io::Result<PathBuf>>) -> (Vec<Standing>,
             }
         };
         unread.read.push(stem.clone());
-        let Ok(record) = serde_json::from_str::<Value>(&text) else {
+        // What isn't JSON, or is JSON and no object, is no record.
+        let record = serde_json::from_str::<Value>(&text).ok();
+        let Some(record) = record.filter(Value::is_object) else {
             continue;
         };
         if !record.get("resumed").is_none_or(Value::is_null) {
@@ -450,9 +453,14 @@ fn resume_among(
         else {
             continue;
         };
-        if let Some(fields) = record.as_object_mut() {
-            fields.insert("resumed".to_owned(), json!({ "at": at, "by": by }));
-        }
+        // What reads there as no object is no record, so not the stop
+        // listed: nothing of it is marked, and it isn't said ended.
+        // A stop listed that says when it was heard is told from it
+        // by `same` above; this holds for one that gives no such time.
+        let Some(fields) = record.as_object_mut() else {
+            continue;
+        };
+        fields.insert("resumed".to_owned(), json!({ "at": at, "by": by }));
         crate::placed::place(&stop.file, &record, crate::placed::Unsynced::Placed)
             .map_err(|error| after(error, &resumed))?;
         resumed.push(stop.id);

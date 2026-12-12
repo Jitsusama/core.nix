@@ -6,10 +6,15 @@
 //! home, as a start begun under its asker's own home does. And of
 //! the home such a run reads: the one of the account its launcher
 //! runs it as, where it begins naming no folder and told no scratch,
-//! and under which a folder it names from home is found.
+//! and under which a folder it names from home is found. And of the
+//! folder an agent's run or the person's would begin in that the
+//! node's own account can't enter, or that is no folder: refused
+//! before anything runs.
 
 use super::runs_beside::{a_room_sharing, heard, refused};
 use super::*;
+
+mod named;
 
 /// A cell's run on skiff of `pwd -P`, asked of its own node and
 /// naming `folder`.
@@ -104,14 +109,42 @@ async fn a_run_no_launcher_runs_as_another_account_still_begins_at_home() {
                 String::from_utf8_lossy(&out)
             );
         }
-        // A build's home is no folder at all, so there it only says
-        // it was refused no folder.
-        (Ok(_), None) => {}
-        (Err(why), _) => assert!(
-            !why.contains("has no folder"),
-            "it is refused no folder it names: {why}"
+        // A build's home is no folder at all, so there the run is
+        // refused the home it would begin in, which no run can.
+        (Ok(_), None) => panic!("it was taken where its home is no folder"),
+        (Err(why), None) => assert_eq!(
+            why,
+            no_folder_at(&std::env::home_dir().expect("a home")),
+            "it is refused the home that is no folder"
         ),
+        (Err(why), Some(_)) => panic!("it begins at home, which is a folder: {why}"),
     }
+}
+
+/// What skiff answers a run that would begin in `folder`, which is no
+/// folder there.
+fn no_folder_at(folder: &Path) -> String {
+    format!(
+        "skiff{}{}, which is no folder there; ask again naming a folder that is: --folder \
+         /tmp names one on every machine",
+        enters::CANT_BEGIN_IN,
+        folder.display()
+    )
+}
+
+/// Whether `why` refuses a run that would begin in `folder`, since
+/// the node's own account can't enter `barred` on its way there, and
+/// ends on the call that works.
+fn bars_its_node(why: &str, folder: &Path, barred: &Path) -> bool {
+    why.starts_with(&format!(
+        "skiff{}{}, since its node starts it as account ",
+        enters::CANT_BEGIN_IN,
+        folder.display()
+    )) && why.contains(&format!(", which can't enter {}; ", barred.display()))
+        && why.ends_with(
+            "ask again naming a folder that account can enter too: --folder /tmp names one \
+             on every machine",
+        )
 }
 
 /// Skiff as a room, whose launcher runs what an agent asks as an
@@ -179,5 +212,86 @@ async fn an_agents_run_finds_the_folder_it_names_under_the_home_its_launcher_run
             theirs.display()
         ),
         "one that isn't there says the home it was looked for under"
+    );
+}
+
+/// An account no machine's records hold, so what a launcher running
+/// as it can enter is never judged, as on a machine whose launcher's
+/// account enters a folder the node's own can't.
+const UNRECORDED: u32 = u32::MAX - 7;
+
+// The node starts a run's process itself, as its own account,
+// standing in the folder the run begins in. Only the account its
+// launcher runs the run as was judged for that folder, so where the
+// node's own couldn't enter it the run was answered as taken and
+// then failed `it didn't start: Permission denied (os error 13)`,
+// which tells its asker nothing to do. It is refused first, naming
+// the folder it would begin in and the one that stops the node's
+// account on its way there, as a start is: an agent's naming none,
+// an agent's held to the folder it names, and the person's alike.
+#[tokio::test]
+async fn a_run_in_a_folder_the_nodes_own_account_cant_enter_is_refused_first() {
+    use std::os::unix::fs::PermissionsExt;
+    // An account that enters every folder is stopped by none.
+    if rustix::process::geteuid().is_root() {
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let theirs = dir.path().join("theirs");
+    let within = theirs.join("within");
+    let mut link = a_room_launching_under(dir.path(), &within);
+    link.launches_as = Some(UNRECORDED);
+    fs::set_permissions(&theirs, fs::Permissions::from_mode(0o600)).expect("closed");
+    let why = refused(&link, a_cells_run(None)).await;
+    assert!(
+        bars_its_node(&why, &within, &theirs),
+        "naming the folder, the account and what stops it: {why}"
+    );
+    let why = refused(&link, a_cells_run_in(&theirs)).await;
+    assert!(
+        bars_its_node(&why, &theirs, &theirs),
+        "an agent's that names the closed folder: {why}"
+    );
+    let persons = Run {
+        folder: Some(theirs.clone()),
+        by: Some(By::Person),
+        ..run_of("skiff", "pwd -P")
+    };
+    let why = refused(&link, persons).await;
+    assert!(
+        bars_its_node(&why, &theirs, &theirs),
+        "the person's that names the closed folder: {why}"
+    );
+    // Opened again, so the folder made here can be cleared away.
+    fs::set_permissions(&theirs, fs::Permissions::from_mode(0o700)).expect("opened");
+    // One it names that the node's account enters runs as ever.
+    assert_eq!(
+        stood(&link, a_cells_run_in(dir.path())).await,
+        dir.path().canonicalize().expect("it resolves"),
+        "in the folder it named"
+    );
+}
+
+// And where the home the machine's records give that account is no
+// folder here, the run was answered as taken and then failed `it
+// didn't start: No such file or directory (os error 2)`. It is
+// refused first, naming the folder that isn't one.
+#[tokio::test]
+async fn a_run_that_would_begin_in_no_folder_is_refused_first() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let theirs = dir.path().join("theirs");
+    let link = a_room_launching_under(dir.path(), &theirs);
+    fs::remove_dir(&theirs).expect("gone");
+    let why = refused(&link, a_cells_run(None)).await;
+    assert_eq!(why, no_folder_at(&theirs), "naming the folder that is none");
+    // A file standing there is no folder either.
+    fs::write(&theirs, "").expect("a file");
+    let why = refused(&link, a_cells_run(None)).await;
+    assert_eq!(why, no_folder_at(&theirs), "naming the file that is none");
+    // One it names that is there runs as ever.
+    assert_eq!(
+        stood(&link, a_cells_run_in(dir.path())).await,
+        dir.path().canonicalize().expect("it resolves"),
+        "in the folder it named"
     );
 }

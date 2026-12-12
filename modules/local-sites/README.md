@@ -67,7 +67,9 @@ kit's `quiet-head.css` says why; Code is the first, the machines' page the
 next, the disk's the third, the network's
 ([`modules/net/site`][network]) the fourth and the mycelium map the fifth)
 draws its own way home on its mark's line, and the build writes no strip
-over it.
+over it. On each of them minus, with nothing left to step out of, follows
+that way home, and the home puts its cursor on the site come up from (the
+kit's [README][kit] says how).
 
 A live site can also be laid out as one folder that stands alone, for a
 host that serves a folder as it is: `site.nix`'s `standalone` puts its

@@ -220,8 +220,9 @@ fn here(host: &str, id: &str, failed: Vec<String>) -> Took {
 }
 
 /// What is said of the machines the stop was given to where what is
-/// under the stop's name here is no record of it: gone, torn or
-/// another stop's. Nothing here asks one anything, at this undo or at
+/// under the stop's name here is no record of it: gone, torn, JSON
+/// that is no object, or another stop's. Nothing here asks one
+/// anything, at this undo or at
 /// a minute's try after it, which reads for the record again, so it
 /// says first what has one asked: the stop's record back here,
 /// resumed, at which the next try asks the machine to resume and this
@@ -255,15 +256,15 @@ pub(super) const NO_RECORD: &str = "the stop's record here is gone or is none of
 /// as a listing would take it: by the id it gives, or else its file's
 /// name, which is this stop's, and so given that id here, since a
 /// machine sent the record names its file by it. Another stop's
-/// record under this one's name is none of this stop.
+/// record under this one's name is none of this stop, and neither is
+/// JSON that is no object, which is no record, as a listing has it.
 fn own(read: &io::Result<String>, id: &str) -> Option<Value> {
     let mut said: Value = serde_json::from_str(read.as_ref().ok()?).ok()?;
-    if let Some(one) = said.get("id").and_then(Value::as_str) {
+    let fields = said.as_object_mut()?;
+    if let Some(one) = fields.get("id").and_then(Value::as_str) {
         return (one == id).then_some(said);
     }
-    if let Some(fields) = said.as_object_mut() {
-        fields.insert("id".to_owned(), json!(id));
-    }
+    fields.insert("id".to_owned(), json!(id));
     Some(said)
 }
 

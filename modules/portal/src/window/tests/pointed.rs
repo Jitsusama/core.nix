@@ -1,6 +1,7 @@
 //! The list of looks: what cells point him at, opened, answered and told seen.
 
 use super::*;
+use crate::looks::whole::{Carried, Kept, Whole};
 
 #[test]
 fn looks_lists_what_cells_point_him_at_and_return_says_what_one_points_at() {
@@ -33,7 +34,8 @@ fn looks_lists_what_cells_point_him_at_and_return_says_what_one_points_at() {
             "s9",
             11,
             json!({"title": "The plan", "kind": "file",
-            "target": "/work/plan.md", "text": "# The plan\n\nfirst the mirror\n"}),
+            "target": "/work/plan.md", "text": "# The plan\n\nfirst the mirror\n",
+            "cut": true}),
         ),
         json!({"key": "session:s1", "wants": {"since": "2026-12-08T11:30:00Z",
             "said": "Which rooms?", "asked": "Which rooms?"}}),
@@ -97,7 +99,8 @@ fn looks_lists_what_cells_point_him_at_and_return_says_what_one_points_at() {
         "{said}"
     );
     assert!(said.contains(pull), "the address isn't said: {said}");
-    // A file's words aren't a page: nothing is handed over.
+    // The start of a file's words isn't a page: nothing is
+    // handed over.
     opened.type_in("k");
     opened.returns(went + Duration::from_secs(4));
     assert_eq!(opened.browsed.try_iter().count(), 0, "a file was opened");
@@ -115,6 +118,64 @@ fn looks_lists_what_cells_point_him_at_and_return_says_what_one_points_at() {
     opened.type_in("-");
     let counted = opened.starting("Looks  ");
     assert!(counted.ends_with("  2"), "two looks: {counted}");
+}
+
+// A short file's look named no copy and carried every word of
+// it, and `g x` said nothing opened a file's words whole: two
+// rooms' looks at his home read so (K205V7, 12 December 2026).
+#[test]
+fn a_file_s_words_carried_to_their_end_are_handed_over_to_be_written_out() {
+    // Wide enough that the line says a why to its end.
+    let mut opened = opened_in("echo ready; sleep 30", (120, 31));
+    opened.until("ready");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    runs(&mut opened, "Looks");
+    let far = "/work/quests/U30BT9/attachments/plan.md";
+    let says = "# The plan\n\nfirst the mirror\n";
+    let look = json!({"title": "The plan", "kind": "file", "target": far, "text": says});
+    let session = json!({"key": "session:s2", "here": false,
+        "wants": {"ask": {"look": look}, "since": "2026-12-08T11:00:00Z"}});
+    let heard = Told::Reach(Answered::Lines(Some(vec![session])));
+    opened.window.hear(heard).expect("it hears");
+    opened.asked();
+    // On a desk the opener's thread is handed the words and how
+    // their file's name ends, and the line calls them by it.
+    let went = Instant::now() + Duration::from_secs(2);
+    opened.window.opener = Some("opens-it");
+    opened.returns(went);
+    let sent: Vec<Open> = opened.browsed.try_iter().collect();
+    let words = Whole::Words(Carried {
+        ending: "md".to_owned(),
+        words: says.to_owned(),
+    });
+    let asked = Open {
+        with: "opens-it",
+        target: far.to_owned(),
+        whole: Some(words),
+    };
+    assert_eq!(sent, [asked]);
+    assert_eq!(under(&opened).trim(), "opening plan.md");
+    assert_eq!(opened.asked(), [""; 0], "its words asked the node");
+    // Words that couldn't be opened are said with why, and with
+    // where they are read all the same.
+    let why = "its words wouldn't open as words to read: they are whole beside the list";
+    let ended = Pointed::Page(opener::Opened {
+        target: far.to_owned(),
+        went: Err(why.to_owned()),
+    });
+    opened.window.hear(Told::Opened(ended)).expect("it hears");
+    let said = under(&opened);
+    assert!(
+        said.trim().starts_with(&format!("couldn't open it: {why}")),
+        "{said}"
+    );
+    // On no desk nothing opens them: the line says where they
+    // are read whole, and nothing is handed over.
+    opened.window.opener = None;
+    opened.returns(went + Duration::from_secs(2));
+    assert_eq!(opened.browsed.try_iter().count(), 0, "a file was opened");
+    let unopened = "nothing here opens a file's words: they are whole beside the list";
+    assert_eq!(under(&opened).trim(), unopened);
 }
 
 #[test]
@@ -586,11 +647,11 @@ fn a_file_on_another_machine_is_copied_here_where_its_look_names_a_copy() {
     opened.window.opener = Some("opens-it");
     opened.returns(went);
     let sent: Vec<Open> = opened.browsed.try_iter().collect();
-    let whole = Some(crate::looks::Whole {
+    let whole = Some(Whole::Copy(Kept {
         quest: "U30BT9".to_owned(),
         path: "attachments/plan.md".to_owned(),
         sum: sum.to_owned(),
-    });
+    }));
     let asked = Open {
         with: "opens-it",
         target: far.to_owned(),

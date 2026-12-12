@@ -5,7 +5,8 @@ web kit, served by the real local-sites server with the kit's scripts and the
 web kit mounted where every site reads them, so a theme or font it can't reach
 there is logged. In headless Chromium j and k, and the arrows, step its cursor
 from site to site and hold it at the ends, g twice (and not once) and G go to
-the first and the last, Return opens the site the cursor is on, ? and F1 open
+the first and the last, Return opens the site the cursor is on and coming back
+up from it finds the cursor on it, ? and F1 open
 its list of keys and Escape closes it, its head shows one "?" and no key or
 switch, a key tapped in the list that "?" opens closes it and steps, the kit's
 script opens the list where the browser has no command for it,
@@ -193,6 +194,19 @@ def test_return_opens_the_site_the_cursor_is_on(tab: Page, home: str) -> None:
     pressing(tab, "j", NAMES[1])
     tab.keyboard.press("Enter")
     expect(tab, "Return didn't open the site under the cursor").to_have_url(f"{home}kestrel/")
+
+
+def test_coming_up_from_a_site_puts_the_cursor_on_the_site_left(tab: Page, home: str) -> None:
+    """A reader come up from a site finds the cursor, and focus with it, on the site they left."""
+    pressing(tab, "j j", NAMES[2])
+    tab.keyboard.press("Enter")
+    expect(tab, "Return didn't open the last site").to_have_url(f"{home}osprey/")
+    tab.evaluate("() => location.assign('../')")
+    expect(tab, "the way up didn't come to the home").to_have_url(home)
+    expect(tab.locator(CURSOR), "the cursor isn't on the site come up from").to_have_text(NAMES[2])
+    here = tab.locator('.sites a[aria-current="true"]')
+    expect(here, "focus didn't come with the cursor").to_be_focused()
+    pressing(tab, "k", NAMES[1])
 
 
 def test_question_mark_and_f1_open_the_keys_and_escape_closes_them(tab: Page) -> None:

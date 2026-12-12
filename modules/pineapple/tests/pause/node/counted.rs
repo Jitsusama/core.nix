@@ -15,7 +15,7 @@ use super::super::{FORKS, Machine, asked_with, machine, scratch};
 use super::every::ALL;
 use super::later::pressed_alone;
 use super::meanwhile::lock_of;
-use super::pressing::Meanwhile;
+use super::pressing::WhenAsked;
 use super::{look, naming, runs_on};
 
 /// The words a look asks its listing of the machines by.
@@ -75,7 +75,7 @@ impl Alone {
         let stop = &self.stop;
         let tear = || fs::write(stop, "{").expect("the stop's record, torn");
         let listed = asked_with(&self.here, LISTING).len();
-        let mut here = Meanwhile {
+        let mut here = WhenAsked {
             machine: std::mem::replace(&mut self.here, machine()),
             at: LISTING,
             then: None,
@@ -173,13 +173,15 @@ fn a_stop_told_of_as_left_alone_is_told_no_second_time_after_a_look_that_asks_no
         told.push(alone.carrier.take_passed_over());
         told.extend(alone.looks(&[63_000, 93_000, 123_000]));
 
+        // A stop kept here no longer and kept again is told of afresh:
+        // `a_stop_kept_again_under_its_name_counts_its_minute_afresh`
+        // (pressing.rs).
         assert_eq!(
             told.iter().map(Vec::len).collect::<Vec<_>>(),
             vec![0, 0, 1, 0, 0, 0, 0],
             "a stop told of as left alone, whose record a look then {case}, \
              keeps when it was told: the three looks on end after the record \
-             reads again last their minute and tell nothing within the hour, \
-             where a stop kept here no longer and kept again is told of afresh"
+             reads again last their minute and tell nothing within the hour"
         );
         alone.done();
     }

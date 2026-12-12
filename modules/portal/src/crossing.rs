@@ -51,7 +51,7 @@ use crate::reach::Reach;
 
 mod runs;
 mod scripts;
-mod sum;
+pub(crate) mod sum;
 mod text;
 
 pub use runs::{Runs, Unrun, ran};

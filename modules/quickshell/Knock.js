@@ -22,7 +22,9 @@ function due({ chimes, alarms, sound }) {
 // so his safe word inside two seconds of a message held made no sound
 // and no line, and neither did a message once the hold lifted (a
 // council, 2026-12-12). His safe word is held to its own burst alone,
-// since it can't wait on a message's.
+// since it can't wait on a message's. A message heard with his safe
+// word is his safe word's knock: the one sound tells him, and where the
+// message's own was held no line says so.
 function kind(alarms, became) {
     if (alarms) {
         return "alarm";
@@ -31,9 +33,32 @@ function kind(alarms, became) {
 }
 
 // Whether a knock at `now` begins a burst, `last` being when the burst
-// before it of its kind began, none for never.
+// before it of its kind began, none for never, both on a clock that
+// can't go back (Knocks.qml's clock). It is written as what a burst is
+// not, so whatever is no burst knocks: a time before the last, or one
+// that is no number, is a fault somewhere, and held to it every knock
+// of the kind, his safe word's too, made no sound and no line (a
+// council, 2026-12-12). Never is none said, and not nought, which is a
+// time like any other on a clock that counts from when the machine
+// came up.
 function begins(now, last) {
-    return now - (last ?? 0) >= APART;
+    if (last === undefined || last === null) {
+        return true;
+    }
+    return !(now >= last && now - last < APART);
+}
+
+// Whether a knock of the kind `sort` at `now` begins a burst, `last`
+// being when the burst before it of each kind began (Knocks.qml's
+// last). A message that sounds is held to his safe word's burst as
+// well as its own: the line that stopped his agents and the stop's own
+// notice come together, and behind his safe word's knock the message
+// made a second, or none, by whether the two were heard as one (a
+// council, 2026-12-12). His safe word is held to its own alone, and so
+// is a knock held, whose burst is of its line.
+function free(now, sort, last) {
+    const bursts = sort === "knock" ? ["knock", "alarm"] : [sort];
+    return bursts.every(one => begins(now, last[one]));
 }
 
 // What becomes of a knock that is due: "knocked" where it sounds, else

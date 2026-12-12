@@ -11,28 +11,27 @@
 //!
 //! One parent is no session's log at all: a snapshot taken for the fork
 //! itself, named `.fork-` and the fork's own id, and gone once the fork
-//! was made of it. No log ever lands at that name. Where the folder the
-//! snapshot is named in is a folder on this machine, the fork was made
-//! here: the snapshot was taken of a log here, which is read as any is,
-//! so what the fork copied is counted there and the fork is taken as
-//! carried. Whoever makes a fork writes that folder resolved, so it is
-//! looked for as written, whatever links lie on the way to the sessions
-//! and wherever the fork's own log is filed, which is by where the fork
-//! started and not by where its source lay. Home's history held fourteen
-//! such forks of 1 December 2026, waiting eleven days on, every turn
-//! each had copied held under another session too. A log of the same
-//! session brought back from a machine it went on at takes what this
-//! machine's own log decided, so what it copied isn't counted again. A
-//! fork whose snapshot is named in a folder this machine doesn't have
-//! was made elsewhere and carried in: the log it was taken of was never
-//! read here, so it waits as any copy does and loses nothing. It waits
-//! for good, its source's log brought here or not, since a snapshot's
-//! name says nothing of the session it was taken of. Two machines that
-//! both have the folder can't be told apart this way, as one person's
-//! two machines of one system are by default: a fork carried from one
-//! to the other reads as made there, and what was spent before it is
-//! lost; none is known. A fork made here whose source's folder was since
-//! cleared away reads as carried in, and waits.
+//! was made of it. No log ever lands at that name, and the name says
+//! nothing of the session the snapshot was taken of, so what counts the
+//! fork's copies is asked of the history: a turn it copied, held under
+//! another session as that session's own (`twins`). Where one is, the
+//! log the snapshot was taken of was read here and the fork is taken as
+//! carried; until one is, it waits as any copy does and loses nothing,
+//! its source's log read later or never. Once it is taken so, that is
+//! kept for its session, so a log of it read again from its start, or
+//! brought back from a machine it went on at, counts none of what it
+//! copied again. Home's history held fourteen such forks of 1 December
+//! 2026, waiting eleven days on, every turn each had copied held under
+//! another session too.
+//!
+//! Nothing on the disk is asked. A spend-watch of 12 December 2026 took
+//! a fork as made here where the folder its snapshot is named in was a
+//! folder on this machine, which a folder made, cleared away or moved
+//! afterwards turned over: a fork carried in lost what it copied once
+//! such a folder was made, and a fork made here was counted twice on a
+//! history built anew once its folder had gone. A log held from then is
+//! settled by that rule once more, as it was read under it, and by the
+//! history alone from then on (`folder_here`).
 
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -44,28 +43,40 @@ use std::path::{Path, PathBuf};
 /// in the same project folder under the same name. `counted` says whether
 /// what it copied is known to be counted already: the history holds any
 /// of the parent's turns from before the fork, or the parent is a
-/// snapshot taken for the fork on this machine (`taken_here`).
+/// snapshot taken for the fork and another session holds what it copied
+/// (`for_itself`). The disk is still asked one thing, each pass a log
+/// waits: whether a file is at the path its parent is named by. No
+/// snapshot is ever there once its fork was made, so a file that came
+/// to be at that name would be taken as the parent landed.
 pub fn carried(header: &Value, brought: Option<&Path>, counted: bool) -> bool {
     parent(header).is_some_and(|parent| counted || here(Path::new(parent), brought).is_file())
 }
 
 /// Whether the parent a header names is a snapshot taken for the fork
-/// itself, in a folder this machine has: a file named `.fork-` and the
-/// id the header says is its own. A snapshot named for another fork is a
-/// log that isn't here, and one named in a folder that isn't here was
-/// taken on another machine.
-pub fn taken_here(header: &Value) -> bool {
+/// itself, wherever it is named: a file named `.fork-` and the id the
+/// header says is its own. A snapshot named for another fork is a log
+/// that isn't here, waited on as any.
+pub fn for_itself(header: &Value) -> bool {
     let own = header.get("id").and_then(Value::as_str).unwrap_or("");
-    let Some(snapshot) = parent(header).map(Path::new) else {
-        return false;
-    };
-    let named_for_it = !own.is_empty()
-        && snapshot
-            .file_stem()
+    !own.is_empty()
+        && parent(header)
+            .map(Path::new)
+            .and_then(Path::file_stem)
             .and_then(|stem| stem.to_str())
             .and_then(|stem| stem.strip_prefix(".fork-"))
-            == Some(own);
-    named_for_it && snapshot.parent().is_some_and(Path::is_dir)
+            == Some(own)
+}
+
+/// Whether the folder a header's parent is named in is a folder on this
+/// machine: what a spend-watch of 12 December 2026 took a fork of a
+/// snapshot as made here by. It is asked once of a log held from then
+/// and of no other, since a folder made or gone afterwards turns it
+/// over.
+pub fn folder_here(header: &Value) -> bool {
+    parent(header)
+        .map(Path::new)
+        .and_then(Path::parent)
+        .is_some_and(Path::is_dir)
 }
 
 /// The session a header names as its parent, by its log's name: pi names

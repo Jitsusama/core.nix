@@ -2,8 +2,10 @@
 // the cursor from site to site, Return opens the one it's on, g twice and G
 // go to the first and the last, ? and F1 list the keys, the keys that list
 // names can be pressed as well as typed, and the theme switch in it keeps
-// its look. The home loads it as /local-sites/kit/home.js; its sites are the
-// links in `.sites`, and its list of keys is the dialog `#keys`.
+// its look. A reader come up from a site, as minus on its page brings them,
+// finds the cursor on the site they left. The home loads it as
+// /local-sites/kit/home.js; its sites are the links in `.sites`, and its
+// list of keys is the dialog `#keys`.
 
 import { listen } from "./keys.ts";
 import { answersAt, closing, onTwice, pressable, stepped } from "./steps.ts";
@@ -42,7 +44,14 @@ function wire(): void {
   } else {
     listen({ actions, answersAt });
   }
-  links[0]?.setAttribute("aria-current", "true");
+  // Come up from a site, the cursor is on the site left, as an editor's view of a folder
+  // puts it on the folder come out of; come from anywhere else, on the first, focus let be.
+  const left = links.findIndex((link) => document.referrer.startsWith(link.href));
+  if (left >= 0) {
+    show(left);
+  } else {
+    links[0]?.setAttribute("aria-current", "true");
+  }
   themeSwitch();
 }
 

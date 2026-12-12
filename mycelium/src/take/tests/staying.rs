@@ -227,6 +227,34 @@ async fn fetching<T>(held: &Path, taking: &tokio::task::JoinHandle<T>) -> rustix
     }
 }
 
+/// How long a take is given to end once the fifo its nix reads is let
+/// go: long, so a machine kept busy fails no take that would end.
+const ENDS_WITHIN: Duration = Duration::from_secs(60);
+
+/// What the take `taking` ends as once the fifo at `held` is let go.
+/// A take that set its nix on a slow path again would find the fifo
+/// held open to write by nothing and wait on it for good: it fails
+/// here inside [`ENDS_WITHIN`], where waiting on the take alone would
+/// hang. Its nix is let go as the case fails, so no reader of the
+/// fifo outlives the case.
+async fn ends<T>(held: &Path, taking: tokio::task::JoinHandle<T>) -> T {
+    use rustix::fs::{Mode, OFlags};
+    let Ok(ended) = tokio::time::timeout(ENDS_WITHIN, taking).await else {
+        // Both ends opened at once wait on nobody, and the name is
+        // taken away before they close, so nothing opens it after.
+        let both = OFlags::RDWR | OFlags::NONBLOCK | OFlags::CLOEXEC;
+        let freed = rustix::fs::open(held, both, Mode::empty());
+        let _ = std::fs::remove_file(held);
+        drop(freed);
+        panic!(
+            "the take hadn't ended {} s after its fifo was let go: it waits on something, as a \
+             nix set to read the fifo again with nothing holding it would",
+            ENDS_WITHIN.as_secs()
+        );
+    };
+    ended.expect("the take ends")
+}
+
 // Our council 000132, 7 December 2026: the mark was read once, before
 // the fetch. It is laid by whoever hears that a build is going round,
 // which may be while this room fetches it, and a fetch takes minutes.
@@ -257,7 +285,7 @@ async fn a_mark_laid_while_a_passed_build_is_fetched_holds_it_too() {
         let mark = marked(&tern.given);
         drop(fetched);
         assert_eq!(
-            taking.await.expect("the take ends"),
+            ends(&held, taking).await,
             Err(format!(
                 "{} is passed on and not taken: {} stands, and keeps this room on the build \
                  it runs until its maker or its own socket asks one of it; nothing held the build before it \
@@ -284,10 +312,7 @@ async fn a_mark_laid_while_a_passed_build_is_fetched_holds_it_too() {
         std::fs::remove_file(&mark).expect("the mark is lifted");
         let taking = passed();
         drop(fetching(&held, &taking).await);
-        let said = taking
-            .await
-            .expect("the take ends")
-            .expect("it is answered");
+        let said = ends(&held, taking).await.expect("it is answered");
         let ended = if revision == "2000\n" {
             "kept its own"
         } else {
@@ -335,7 +360,7 @@ async fn a_mark_laid_while_nix_holds_a_passed_build_holds_it_too() {
     std::fs::create_dir(&mark).expect("the mark is laid");
     drop(holding);
     assert_eq!(
-        taking.await.expect("the take ends"),
+        ends(&held, taking).await,
         Err(format!(
             "{} is passed on and not taken: {} stands, as no file: a hold that can't be read \
              for what it is holds; nothing held the build before nix was asked to keep it",
@@ -361,10 +386,7 @@ async fn a_mark_laid_while_nix_holds_a_passed_build_holds_it_too() {
     std::fs::remove_dir(&mark).expect("the mark is lifted");
     let taking = passed();
     drop(fetching(&held, &taking).await);
-    let said = taking
-        .await
-        .expect("the take ends")
-        .expect("it is answered");
+    let said = ends(&held, taking).await.expect("it is answered");
     assert_eq!(said["ended"], "restarting");
     assert_eq!(
         names(&tern),
@@ -392,7 +414,7 @@ async fn a_mark_laid_while_nix_holds_a_rooms_first_passed_build_leaves_none_held
     let mark = marked(&tern.given);
     drop(holding);
     assert_eq!(
-        taking.await.expect("the take ends"),
+        ends(&held, taking).await,
         Err(format!(
             "{} is passed on and not taken: {} stands, and keeps this room on the build it \
              runs until its maker or its own socket asks one of it; nothing held the build before nix was \

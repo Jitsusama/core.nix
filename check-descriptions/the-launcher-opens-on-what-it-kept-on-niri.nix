@@ -30,5 +30,7 @@
   has each follow by the walk's, while a chord into a place kept has only that place's own
   source and the one asked where its name leads follow before their turn, and an opening
   begun while an act's row is held becoming only that row's source, as a row held while
-  its source still waits has that source follow by the hold's own word
+  its source still waits has that source follow by the hold's own word; and a kept opening
+  nothing is typed into makes no refresh between a slice of its waking and the frame that
+  draws it, and ends its waking a wait after its last slice
 ''

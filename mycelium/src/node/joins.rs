@@ -9,14 +9,18 @@
 //! A join of a conversation a pi host on this machine holds may say
 //! its own too. It places nothing, since a session here keeps the
 //! window its holder or its own presence says, and it takes no
-//! window from a join of a session elsewhere. It is counted
-//! ([`Standing::hosted`]): such a conversation runs in no hold of
-//! its own, so nothing else on its machine counts the terminals on
-//! it.
+//! window from a join of a session elsewhere. It is counted while
+//! it stands ([`Standing::hosted`]): such a conversation runs in no
+//! hold of its own, so nothing else on its machine counts the
+//! terminals on it. Where none stands the node counts nothing: a
+//! view of it from another machine comes through its host and says
+//! no join here, so none here is not nobody.
 //!
 //! A portal showing a cloud room's cell sent the talk line to nobody
 //! on 9 December 2026: the node listed no session of another machine
 //! in any window here, so nothing could say which cell it showed.
+
+use std::num::NonZeroU32;
 
 use crate::record::{Session, Window};
 
@@ -77,24 +81,10 @@ struct Join {
     window: Window,
 }
 
-/// A conversation hosted on this node's machine whose last join
-/// left, and when.
-#[derive(Debug, Clone)]
-struct Left {
-    joins: Joins,
-    at: jiff::Timestamp,
-}
-
 /// The joins that stand now.
 #[derive(Debug, Default)]
 pub struct Standing {
     joins: Vec<Join>,
-    /// Each conversation hosted on this node's machine whose last
-    /// join left since this node began, newest last, [`MOST`] at
-    /// most: the oldest goes first, and of one gone nothing is said
-    /// ([`Standing::hosted`]). One joined again since keeps its
-    /// place, unread while a join of it stands.
-    left: Vec<Left>,
     next: u64,
     /// How many times the joins have changed, so a judgement of the
     /// sessions knows whether those it kept were placed by these.
@@ -133,57 +123,30 @@ impl Standing {
         Ok(key)
     }
 
-    /// Lets go of the join keyed `key`, whose connection closed
-    /// `at`, keeping when it left where it was the last to stand of
-    /// a conversation hosted on `here`, this node's machine. A join
-    /// of a conversation another machine hosts is counted by
-    /// nothing here, and one that goes while others of its
-    /// conversation stand is no last join, so neither leaves a
-    /// time, nor takes the place of one that did.
-    pub fn leaves(&mut self, key: u64, here: &str, at: jiff::Timestamp) {
-        let Some(place) = self.joins.iter().position(|join| join.key == key) else {
-            return;
-        };
-        let Join { on, joins, .. } = self.joins.remove(place);
-        self.changed += 1;
-        let hosted_here = on == here && matches!(joins, Joins::Hosted { .. });
-        let stands = |join: &Join| join.on == on && join.joins == joins;
-        if hosted_here && !self.joins.iter().any(stands) {
-            self.left.retain(|left| left.joins != joins);
-            if self.left.len() >= MOST {
-                self.left.remove(0);
-            }
-            self.left.push(Left { joins, at });
+    /// Lets go of the join keyed `key`, whose connection closed.
+    pub fn leaves(&mut self, key: u64) {
+        let before = self.joins.len();
+        self.joins.retain(|join| join.key != key);
+        if self.joins.len() != before {
+            self.changed += 1;
         }
     }
 
-    /// How the joins said here of `conversation`, which the pi host
-    /// `host` on `here` holds, stand: how many do now, and when the
-    /// last left where none does. None where no join of it has said
-    /// its own since this node began, or more than [`MOST`]
-    /// conversations' last joins have left since its own did: a
-    /// join from before joins said theirs says none, and a node
-    /// can't tell that from no join.
+    /// How many joins said here of `conversation`, which the pi
+    /// host `host` on `here` holds, stand now. None where none
+    /// does: a view of it from another machine comes through its
+    /// host and says no join here, and a join from before joins
+    /// said theirs says none, so a node can't tell none here from
+    /// somebody there.
     #[must_use]
-    pub fn hosted(
-        &self,
-        here: &str,
-        host: &str,
-        conversation: &str,
-    ) -> Option<(u32, Option<jiff::Timestamp>)> {
-        let is = |on: &str, joins: &Joins| {
-            on == here
-                && matches!(joins, Joins::Hosted { host: its, conversation: one }
+    pub fn hosted(&self, here: &str, host: &str, conversation: &str) -> Option<NonZeroU32> {
+        let is = |join: &&Join| {
+            join.on == here
+                && matches!(&join.joins, Joins::Hosted { host: its, conversation: one }
                     if its == host && one == conversation)
         };
-        let stand = (self.joins.iter())
-            .filter(|join| is(&join.on, &join.joins))
-            .count();
-        if stand > 0 {
-            return Some((u32::try_from(stand).unwrap_or(u32::MAX), None));
-        }
-        let left = (self.left.iter().rev()).find(|left| is(here, &left.joins));
-        left.map(|left| (0, Some(left.at)))
+        let stand = self.joins.iter().filter(is).count();
+        NonZeroU32::new(u32::try_from(stand).unwrap_or(u32::MAX))
     }
 
     /// How many times the joins have changed.

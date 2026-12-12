@@ -30,6 +30,7 @@ mycelium-rust-is-formatted
 mycelium-nix-is-clean
 mycelium-toml-is-clean
 mycelium-markdown-is-clean
+mycelium-protocol-reads-as-one
 mycelium-names-stay-out
 mycelium-counts-only-fall
 mycelium-counts-name-their-lines

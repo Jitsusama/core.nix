@@ -446,7 +446,7 @@ pub fn held_from(history: &History) -> Result<f64, String> {
 }
 
 /// Whether the history holds a table or an index, `kind`, named `name`.
-fn holds(history: &History, kind: &str, name: &str) -> Result<bool, String> {
+pub(crate) fn holds(history: &History, kind: &str, name: &str) -> Result<bool, String> {
     history
         .db
         .query_row(

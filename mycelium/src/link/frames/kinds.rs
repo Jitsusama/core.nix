@@ -100,7 +100,7 @@ pub enum Frame {
     /// Sent only to an end that said it takes `patches`, and only of a
     /// session it was said.
     ///
-    /// [`patch`]: crate::link::patch
+    /// [`patch`]: crate::link::presence::told::patch
     Patch {
         /// Its id.
         session: String,

@@ -47,5 +47,6 @@
   begin, only one its node begins or whose row names a hold is asked no start, one left says
   which of three it is, and a boot's walk waits on its node's first
   look only while this machine's own record says it isn't over and one held here says no
-  return
+  return; and he's marked away since the time this machine's own mark of away bears, since
+  nothing where it bears none or another machine's says so
 ''

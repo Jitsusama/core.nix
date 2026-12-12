@@ -1,0 +1,1799 @@
+## A Held Session
+
+`mycelium holds add -- <program>` starts a program on a terminal that
+a holder of its own keeps, so the window it started in can close and
+`mycelium holds <id> attach` take it up again from any terminal on the
+machine. `hold` is the same as `holds`, and the older spellings,
+`hold -- <program>`, `held`, `attach <id>` and `again <id>`, still
+work. The holder is its own process, in a session of its own, rather
+than the node's: restarting the node's service stops everything the node
+started, and a closing window hangs up on its own session only.
+
+`mycelium attach <name>`, where no hold of this login's has or had
+`<name>` as its id, joins a session by its cell's name. It reads the
+node's cells, finds the one `<name>` names as `mycelium cells <name>`
+does, and
+reads that session in the node's `Sessions` and the node's own
+machine in its `Machine` (The Socket). Each of those two answers is
+waited for whole for four seconds, and one that doesn't come is said
+as `it didn't answer within 4s`; the cells are read as `mycelium
+cells` reads them. The words after `attach` are one name, joined by
+a space, so a title needs no quotes. A cell is named by its address
+in either case. Where the name is no cell's address, a cell is named
+by another address its session's presence says it goes by, of those
+its presence is judged by, which a worker may not take (sixty-four
+at most, its own address among them, and of more the ones it says
+last), or by
+words of its title. Whatever else is named so, a cell is named by
+the last eight letters of its session's id too, in either case. One
+cell named so is picked; two or more are several, said as below,
+and none is picked. A session says its own addresses and its own
+title, and what starts it says its id, so a word two cells go by
+picks neither. Only a cell's own address is found before a cell
+that says it as another: each session of a quest may say its
+quest's address, which is one cell's own. A lane that reads its
+machine alone is handed neither another lane's id nor the addresses
+it says, so there a cell is named by its address or its title's
+words alone. A session on another machine is
+joined by becoming its `attach` words, which its node builds, so it
+is joined on whichever machine holds it, once its hold, or its pi
+host and conversation, are judged here as below. One on the node's own
+machine is joined by this command itself and its `attach` is never
+read: a session in a pi host there is given the words its presence
+says view it, which are that session's own text. So one held there
+is joined as `attach <id>` joins its hold, and one in a pi host
+there as `mycelium attach --host <key> --session <conversation>`
+does, ending as that does, 3 once its host releases the
+conversation and 69 where no host answers. Where a session runs is
+what its node says of it, never what its cell's line does. On the
+node's own machine the node reads that from the session's presence,
+which names the process or the wake of the hold that keeps it and
+the pi host and conversation it runs in, so there the hold or host
+joined is one the session chose among those that stand. A hold said
+for a session here is joined only where it is shaped as a hold's id,
+and refused otherwise as `NAME says it is held as "ID", which is no
+hold's id`. It first says which session
+the name picked and what of it is joined, as `mycelium: joining
+FAR001 (Far Harbour) on tern, held as 5e55aaaa` or `..., in its pi
+host work-attended as c0ffee`, since a title, a hold and a
+conversation are a peer's text. A hold's
+id comes first: one held here is joined as before, and one that
+ended here says how, whatever cell goes by the same name. A word
+shaped as a hold's id, eight digits of lower-case hex, names a hold
+alone and is looked for in no cell: the words a node says join a
+hold here are this command with that id, which a window keeps past
+its hold, and a cell's address is said in capitals; where nothing
+is held as such a word, what is said says `a word shaped as a
+hold's id names a hold alone, so no cell was looked for`. Where
+nothing is held as a hold's id and this machine's node says of a
+session that it returns from that hold (`returning`, The Socket),
+the line goes on to name that session, by its address and as far
+as eighty letters of its title, each run of white space within
+it said as one space and none at its ends, its other control
+characters and its backticks left out, and `untitled` where it
+has none, and to say
+how its return stands: begun again and held as another hold, with
+the words that join it, `mycelium attach <hold>`, and no `why`,
+where that row doesn't lead the join on to the hold itself, as
+below;
+or, each with the node's `why` after it where it says one, begun
+again with no hold yet said to resume it; to be begun again; not
+begun again; or begun again by nothing on this machine, with the
+hold that runs it and the same words where the node says one. A
+hold the node says that isn't shaped as a hold's id is said as
+none. The node is asked its sessions once, its answer whole within
+four seconds, and only where it runs as this account; the join
+waits on no return, and a node that doesn't answer, or says no
+such return, leaves the line as it was. Once the node's look has
+kept a session's new hold its row says no `returning` and names
+the old hold among those it stood in before (`held_before`, The
+Socket); between the hold's start and that look it says `asked`
+with its hold. One let go is said so for as long as its node runs.
+Where nothing is held as a word shaped as a hold's id and one row
+alone of that same answer names it, the join goes on from it in
+two cases, each to a hold shaped as a hold's id: where the row
+names it among the holds its session stood in before, to the hold
+the row says as `held`; and otherwise where the row says its
+session returns from it begun again (`asked`) with the hold that
+resumes it, to that hold. Only the rows of the node's own machine
+are read so, as a hold's id names a hold of its machine alone:
+where a row of that answer names the hold typed, the node is asked
+its machine, once and as it was asked its sessions, its answer
+whole within the same four seconds, and a row of another machine
+is then as one not said. It leads nowhere, is counted among no
+rows that name the hold, and what it says of a return is not said.
+A node that doesn't say its machine leads nowhere: one row that
+alone names the hold is then as where no row leads, with no word
+of a lead, and the rest is said by every row it said, of whichever
+machine. The join says first
+`mycelium: joining NEW in place of OLD: its session ADDRESS (TITLE)
+stood in OLD before and its node says it is held as NEW now`, or
+`... was begun again after the boot that ended it in OLD and its
+node says NEW resumes it`, the
+title said as above, and then joins NEW by what every join of a
+hold here comes to, the one judge of it, so an old id opens no
+road past it. What that judge refuses is said in its own words,
+and where they are that nothing is held as NEW either, `; it was
+asked for in place of OLD: ...` follows them with the same words.
+A row names a hold by saying it stood in it before or by returning
+from it; where two rows or more name the one typed, and one of
+them as stood in before, none is chosen and the line says `N
+sessions' rows here name it (ADDRESS held as HOLD, ...), so none is
+joined in its place`: each row by its address and the hold it says
+as `held`, `none` where that is no hold's id, the first four of
+them and then `and M more`. Two rows or more that only return
+from it lead nowhere, and the first's return is said. A row held
+as what is no hold's id leads nowhere, and
+what the node says of a return is said as before. Nothing is
+joined so over a link. KNOWN WRONG: a row says what the node read
+of the files it keeps beside its lines, so an old id leads where a
+file laid ahead by a writer of that folder says, until the node
+holds those files to be its own. An
+address that is another cell's but for its case joins neither,
+whichever was typed: `<name> could be A or B`. A name
+that picks no session to join runs nothing and exits 1, saying why: that
+nothing is held as it and no cell is named it, or why no cell could
+be read; `<name> could be A or B` where several go by it, as every
+session of one quest does by its title; that the cell is a machine,
+a receptor or a builder, and only a session is joined; that the
+session isn't held, so only its own window joins it; that it is
+held, or in a pi host, on a machine no link of this node's reaches
+now; that its machine says it is held as a word no holder gives
+as an id, which is 1 to 64 ASCII letters and digits and never
+`self`, as `tern says ODD001 is held as "--host=x", which is no
+hold's id`, which a node gives no words whatever link reaches that
+machine, and which is joined by none a node says for it; that its
+machine says it is in a pi host that is none of this realm's, as
+`tern says ODD004 is in a pi host that isn't joined:
+"--through-here" is no host of realm work, which are work-attended
+and work-background`, or as a conversation that is no plain word,
+as `tern says ODD005 is in its pi host work-attended as "--help",
+which is no conversation's id`, which a node gives no words either
+and which is joined by none a node says for it; that its
+host says no conversation to join it by, or is no
+host of this realm; that its node didn't say its sessions or its
+machine; that it went as it was read; or that the words that join
+it didn't run, naming them. One picked whose hold has gone says, as
+`attach <id>` does, that nothing is held as it. `holds <name>
+attach` reads the same. An attach asked through a machine's link
+key takes a hold's id alone, and `attach --on` that names neither a
+hold's id nor a host and its conversation is a usage error, 64.
+
+`mycelium attach --through ROOM <name>` joins a cell's session held
+on a machine no link of this node's reaches, through ROOM, a machine
+one does reach that is beside it: the person names the room, and
+nothing picks one for them yet. The session is found as `attach
+<name>` finds it, and is opened so only where it is held, on a
+machine that is neither this one nor ROOM, by a hold's id on a name
+shaped as a machine's (letters, digits and dashes, at most 63,
+beginning with a letter or a digit); any other is refused, saying
+which.
+The way to ROOM is the one this node says: the words it says join a
+session held on ROOM end in that join, and what stands before it,
+SSH to ROOM, is run from this terminal asking ROOM `mycelium
+--realm REALM attach --on MACHINE ID` in its place. Where what
+stands before it is a provider's program, `PROGRAM run PLACE --`,
+that is run from this terminal the same way, and asks ROOM
+`mycelium --realm REALM attach --on MACHINE ID --through-here`:
+ROOM takes it as a plain command (below), under no pinned key. What
+stands before the join is read by the name of its program: one that
+is this program's own is a wrap round a join that this build didn't
+take off, as its node's may be until it is started again, and is
+refused, nothing asked through it.
+Where the node says no such words, as while no
+link of its own reaches ROOM or nothing is held there, it is
+refused as no way to ROOM, saying whether it reads any session on
+ROOM at all. It is joined again each time the way to ROOM drops, as
+`attach --on` is, while this node reads the session as standing;
+anything ROOM refuses ends it, or, where its person is at it and
+this node still lists the session running, keeps its window to be
+joined again at Return, as `attach --on` keeps one. ROOM's own way
+to MACHINE ends, when
+it drops, as a dropped way does, so that is joined again too, but
+only while ROOM's node still says words for the hold: once ROOM's
+link to MACHINE is down its node says none, ROOM says so, and the
+join ends there. A MACHINE that refuses ROOM's login ends the same
+way, so it shows as reconnecting, SSH's own error above each try,
+until Ctrl+C between tries. A ROOM of a build from before this
+ask refuses it as no ask a key makes, so rooms take the build
+before the machine that asks through them.
+
+A provider's program names no code for a way that dropped, as SSH's
+255 is ([A Link](a-link.md#a-link)), so through a ROOM one reaches the join
+is tried again only where the program itself ends 255: its own
+code for it, or ROOM's, handed on, as ROOM's way to MACHINE drops.
+Any other code ends the join or keeps its window so, and where it
+is not 0 the terminal is put back as after a drop, since a way
+that was cut off leaves the session's modes set. A ROOM of a build
+from before `--through-here` ends 64 with its own usage error,
+which keeps no window since asked again it would end the same, and
+this end says after it that ROOM's build may be from before the
+word.
+
+ROOM serves that ask where it comes in under a pinned link key ([A
+Link](a-link.md#a-link)), by becoming the words its own node says join that
+hold: those of the `attach` of the session its node reads as held
+by ID on MACHINE, so MACHINE and ID pick among what its node says
+and no word of the asker's is run. Where its node wraps those words
+to join again (`attach --on MACHINE ID --` before them), ROOM
+becomes what is after the wrap: the end that asked joins again
+itself and hears its person's Ctrl+C, which a second wait on ROOM
+would not. Words that open as `mycelium` and are not that wrap
+round a join are a wrap this build doesn't read, as its node's may
+be until it is started again: they are refused, said whole, and
+not run. Where those words run SSH, ROOM's asks MACHINE no
+terminal, reads no escape among what is typed, asks its person
+nothing and waits five seconds at most for MACHINE to take its
+connection (`-T` for their `-t`, `EscapeChar=none`,
+`BatchMode=yes` and `ConnectTimeout=5`): a pinned key is given
+no terminal on MACHINE,
+and SSH that asks for one and is refused ends with nothing run;
+and a question of SSH's own, for a password or of a host's key,
+would be answered by what the asker types for the session, so a
+MACHINE whose key ROOM doesn't know, or that wants a password, is
+an error of SSH's and no question; and ROOM's terminal is raw by
+then, so a MACHINE that takes no connection would hold the window
+where no Ctrl+C is heard, and ends instead as a way that dropped,
+which the end that asked joins again from, waiting longer each
+time, since five seconds is under what it counts as a join that
+held. Those words were built
+for a
+terminal on ROOM: a key
+file its node's link is given stays named in them, but not the
+agent that link signs with, nor that it offers that key alone. So
+the login a pinned key is given on ROOM must read that file, or
+itself hold a key MACHINE lets in, and find `ssh`, or the program
+the words name, on its path; the words that didn't run are said
+where one isn't found. The same
+words asked of ROOM as a plain command, under a key that isn't
+pinned or through a provider's program, are `attach --on` as ever:
+ROOM dials MACHINE by its name, and nothing here holds of it.
+
+What answers at ROOM's node's socket chooses the record ROOM's
+maker is read from, by the folders it says it keeps, and then the
+words ROOM becomes. So under a key it is judged each time it is
+connected to, before it is asked anything, as a window's join
+judges it ([The Socket](the-socket.md#the-socket)): the system says which
+account the far end runs as, and one that isn't the account the
+key's command runs as, or that the system says no account of, is
+asked nothing.
+The socket's folder is still looked at before the folders are
+read, at each try to connect for them and not again before the
+words are, and where it is there it must be that account's alone;
+one that isn't there is passed over. A folder judged by its path
+says nothing of what is connected to after. Where the folders are
+so refused the ask ends, told to any key alike: `this machine
+opens no session on another now, as its node didn't say where it
+keeps the record of which machine made it: what answers there runs
+as account N and not this one's (M), so it isn't asked`. Where the
+words are so refused its maker's key alone is told: `this
+machine's node didn't say its sessions (what answers there runs as
+account N and not this one's (M), so it isn't asked), so no session
+on MACHINE is opened through it now`, with `its machine` for `its
+sessions` where the second of the two connections the words come
+by is the one refused. An end the system says no account of is
+said in each as `what answers there runs as no account the system
+says (WHY), so it isn't asked`. On a room a key's command runs as
+its node's own account, so nothing a room served is refused by
+this. A link, and a hold laid on one, read where their node keeps
+its folders the same way, of what runs as their own account alone:
+a link so refused ends saying the refusal bare, and the word that
+holds a machine off says it after `nothing is held off, as this
+machine's node wasn't asked:`. What a link asks of its node after
+that read comes by connections of their own, which nothing
+judges: neither the account that answers nor the socket's folder
+is looked at again.
+
+A key so refused, for a link or for a session on another machine,
+is kept on ROOM too, whose person is the one who can end it: a
+line in `refused-keys.jsonl` in the folder the key's line names or
+its login's own, the node's own folder being what went unasked. It
+holds the key's name as `from`, no `asked`, and as `why` all the
+key was told and then `(asked at SOCKET)`, each cut and then
+escaped as that file's lines are. A link refused is
+dialled again within seconds, so no line is kept where an earlier
+one under that key's name, of that socket and that cause, whatever
+the key asked, lies in the file's last 64 kilobytes dated within
+the hour before and not ahead of now. The cause is what was judged
+of what answered, the sentence above that says which account it
+runs as or why the system says none, by its first 256 characters;
+the words a refusal says around it aren't compared. So an account
+that changes at one socket in that hour is kept at once, one that
+answers there again within the hour of a line of it is kept no
+second time, and two asks refused at one moment may each keep
+one. A name is compared as the line holds it, its first 200
+characters and then escaped, so two names alike that far keep
+one line between them, and the socket and the cause are compared
+escaped too. A line kept by a build that did not yet escape them
+holds each unescaped, so a name, a socket or a cause with such a
+character in it is kept once more in that line's hour.
+
+Asked as a plain command with `--through-here` after them, ROOM
+runs those same words of its node's, made ready the same way, and
+ends as they do: so a ROOM its maker reaches by a provider's
+program, which runs a command there as ROOM's own login, opens a
+session as one SSH reaches does. Its terminal is held raw while
+they run, as a key's is, and put back as it was found once they
+end, however they end: a key's terminal is one sshd made for its
+client and goes with it, where this one may be a person's own, or
+one the program lends the command and keeps. A terminate, a
+hangup or an interrupt sent to the command while they run is
+handed on to them and waited out, since whoever lent the terminal
+ends the command so, and it then ends 128 and the signal where
+that ended them; a kill can't be heard, and leaves the terminal
+raw and the words running. No maker is looked
+for and nothing is kept as refused, since no key asked: whoever
+runs a command on ROOM is its login already, and may read those
+words of its node and run them without this. So the node is asked
+only at a socket in a folder that login's alone, as a key's ask
+is: a program that names the command no runtime folder has it
+look in the temporary one, where any account could stand a socket,
+and that is refused, saying the folder, and whose it is where it
+is another account's. A socket named with no folder is in the one
+the command stands in, which is judged the same. What answers at
+the socket is judged too, each time it is connected to: the system
+says which account the far end runs as, and one that isn't this
+login's is asked nothing, since a folder that wasn't there as it
+was looked at may be another's by the time its socket is
+connected to. What it lacks it says as
+it does to its maker's key, the second and third of the three
+below, and a node that doesn't say its sessions is said with the
+socket asked. `--through-here` is said with `--on` and a hold's
+id, and with no words after `--`, no `--host` and no
+`--first-wait`; any other use is a usage error, 64, as it is on a
+ROOM of a build from before the word, which runs nothing. It is a
+room's word and no person's, so `attach --help` doesn't list it,
+and under a pinned key it is refused as no ask a key makes.
+
+ROOM opens none where it lacks one of three. The first is its
+maker's key: the asker's is pinned to a name that isn't the machine
+kept as having made ROOM in `made-by` ([A Shared
+Quest](a-shared-quest.md#a-shared-quest)), where a record that can't be read, or
+one kept on an end's first word (`said-made-by` beside it), names
+none. The record is
+read in the state folder ROOM's node says it keeps, where the
+making laid it and the node reads its home, whatever folder the
+key's line names (`--state`): an end's first word writes the
+record in the folder its line names, so read there, a line could
+name a folder that names its own key the maker's. Such a key is
+refused and the refusal kept in that folder's `refused-keys.jsonl`
+as any a key is refused, with why as any is kept, the mend of a
+first word's record among it; that needn't be the file a key's other
+refusals are kept in, which is in the folder its line names or
+its login's own. The key
+itself is told one sentence, that ROOM opens a session for its
+maker alone and doesn't read the key's machine as that one: nothing
+of the record, not whether it names another or none, and the same
+whatever is held where, since its node is asked of no session for
+it. A ROOM whose node doesn't say its folders, one of a build from
+before it said them or one that answers nothing within 4 seconds,
+reads no record: it says that plainly to any key, the maker's among them,
+and keeps no refusal, since it refused no key for what it is and
+it passes once the node is started or answers. So no room beside
+ROOM is given a road through it,
+but for one case no build can tell apart: a record kept on a first
+word by a build from before the mark (6 December 2026) bears none
+and reads as laid, so a room made before then has its record
+checked against its maker's own record of making it before it
+takes a build that serves this ask, as before its node runs
+`--unattended`. The other two are told to the maker's key alone
+and kept nowhere, as a hold that isn't there is to a key that
+attaches: its node reads no session held by ID on MACHINE, or
+MACHINE is ROOM itself; or its node says no words for it, as while
+no link of its own reaches MACHINE. Ahead of that last, a session
+MACHINE says is held as a word no holder gives as an id is said as
+that and no link is blamed: `MACHINE says a session is held as
+"WORD", which is no hold's id, so no words join it through this
+machine`.
+
+ROOM puts the terminal the ask came with in raw mode before it
+becomes those words and leaves it so: the session is joined on
+MACHINE with no terminal, at 24 rows by 80 columns whatever the
+person's window is, and every key is passed on as typed, a Ctrl+C
+typed before MACHINE answers among them. What ROOM's SSH says of
+its own, as when MACHINE refuses it, lands on that raw terminal,
+so its lines step down without returning to the margin. Where its
+words didn't run, ROOM puts the terminal back as it found it
+before it says so. MACHINE's end of the join, given no terminal,
+hears that ROOM went only as its input ends, and may stay joined
+there until the session next shows something.
+
+`mycelium attach`, with no name, joins the cell that has needed its
+person longest. Of the cells standing `needs-you` (`mycelium cells
+--standing needs-you`), it takes the one whose session's want began
+first, as `wants.since` in the node's `Sessions` says, one that says
+no time after those that do, and of two that began together the one
+whose name sorts first. It joins that session as a name joins it.
+One that can't be joined from here, as a session in a window of its
+own can't, is said, `mycelium: NAME needs you and isn't joined from
+here: WHY`, and passed over for the next, so what is joined is said
+after what was not. It keeps nothing: a cell joined and left
+unanswered is the one joined again. Where no cell needs the person
+it says `nothing needs you`; where none that does is joined from
+here, `no cell that needs you is joined from here`; where the cells
+can't be read, `no cell that needs you is read:` and why; and it
+exits 1 at each, having run nothing.
+
+A holder whose program has ended for good keeps how, beside where its
+record was, as `<id>.ended` (mode 0600): `{"id", "command", "since",
+"at", "code"?, "signal"?, "tail"?, "asked"?, "typed"?, "pid"?,
+"counted"?}`,
+`code` its exit code, `signal` what killed it, neither for one that
+never started, `pid` the process its program last ran as, none for
+one that never started, `asked` true where it was ended as asked,
+`counted` what its record last said of the terminals joined to it,
+`{"joined", "unjoined_since"?}` as the record says both, read as the
+hold ended and before its windows were let go, so one still joined
+then is counted, left out by a holder from before the count and read
+as none where it isn't such an object or says none joined beside a
+time that is no time,
+`command` at most its first
+32 words, each cut to 200 characters, and `tail` at most the last 12
+lines of the last 8 KiB its program showed, never the holder's own
+lines, stripped of escapes and of marks that reorder a line, each cut
+to 200 characters. Once a key is typed in it nothing is kept, not even
+what came before, and `typed` is true, so its tail isn't read as the
+program's last. An escape left open ends at its line's end. A program
+that can't be started again keeps why as its tail. `holds <id> end`
+marks `<id>.ending` with the pid it tells, or nothing for a hold whose
+program isn't running, before it tells the program, never waiting on a
+pipe there, so a program that ends on being told is kept as asked, as
+is a hold ended before its program started. A mark naming another run
+counts for nothing and is taken away as it is read; one naming this
+run stays until the holder's files go, after its record, so a node
+that reads it as the program hangs up finds the mark or no record. A
+terminate signal or hang-up with no mark, as a machine shutting down
+sends, isn't asked. It is written
+before the record goes and again, only over what was written first,
+once the last output is read. `mycelium holds <id>` and its `attach`,
+asked after it, fail saying how it ended, when, and those lines, or
+that they aren't kept as a key was typed, so a
+hold that died as it started says why; one that won't read, or that
+isn't a plain file, is said to have ended. A hold taken again as that id
+forgets it, and one past a week goes, with any left part written, as
+the next hold starts or ends. It lives in the login's runtime folder,
+which a login that lingers keeps until a reboot, or else the temporary
+folder where there is none, or a Mac's cache folder, on disk all week.
+The node sends none of it over a link but the `code` or `signal` of a
+lane that ended with no end asked, which it puts in the finding to the
+cells that started and own it, a message as any other; only what runs
+as this login reads the file. An attach asked through a machine's
+link key is told only that nothing is held, and that the session
+ended, never how.
+
+`mycelium holds <id> end` asks the node `{"End": {"held"}}` to end a
+held session for good, on whichever machine holds it: here, or over the
+link reaching that machine (`End` above), never by SSH. The person's
+own login ends any. A session ends one only on the machine where both
+run, once that node's record of orchestrations proves it orchestrates
+the held session's quest, as an ordered carry is proved; a presence
+naming its orchestrator proves nothing. The held session is the one
+whose presence names the hold's process or its wake file: where
+more than one of this machine's does, the asker must be proved of
+each, but for one the node would answer `ended` of (`Stands`),
+whose presence doesn't say parked and names a process of its own
+that the kernel says runs no more, left out only where the hold's
+record names a running program that is another found there's own
+process by its presence. The
+node's log names each it left out, and how it told it stands, as
+the asker is proved of the rest. A session no open quest's
+record holds is judged by the record of quests that ended, served as
+`ended-quest` (`records` `quests`, `key` `id`), whose one quest
+holding it in `sessions` names its `orchestrator` by address: the asker
+must head that orchestrator's open quest by this node's record and by
+that quest's record, and the mesh must put the ended quest's sessions
+and the asker in that orchestrator's group. Only that orchestrator
+ends them so, never one above it. A session also ends the hold it
+runs in, here, once the kernel shows its process below that hold's
+program; a parked hold runs none. A fenced session, told no hold's id,
+asks `mycelium holds self end`, which asks the worker socket
+`{"EndOwn": {}}` (The Worker Socket) and ends only the hold the kernel
+shows it below. Told no worker socket, as in a hold on the person's
+own machine, that command asks this node `End` of the hold its holder
+named it in `MYCELIUM_HELD`, which is judged as any `End` is; in no
+hold at all it asks nothing and says so. The cell this node's book
+of starts names as the starter
+of a start held here ends it as its starter, orchestrating
+nothing, and the log says whose start it was: a hold whose program
+parked before any session ran has no session and no quest, so no
+orchestrator could be proved of it. But for the starts below that
+bring a carried session in or back, or are shaped as one that
+does, the book names as the starter of an agent's start the cell
+it booked as starting it, where it booked one, and names none of
+the person's start; none is taken of a hold here that two sessions
+claim, so no
+cell ends those so. A carry moves a session and starts none. As a
+node keeps a carry of a session from its machine, the person's or
+one ordered, it keeps on the carry's line, as `starter`, the cell its
+book names as starting the hold of its own that session runs in
+then. An ordered carry, and one a node makes to ease its machine,
+read that hold of the process its presence names as its owner, once
+they prove it so, whatever its presence says of a host or a wake
+file, and keep no starter where that process owns another session
+too, runs in no one hold as far as its forebears can be read, or
+shares that hold with another session's proved process not below
+it. The person's carry reads it so too where it proves that owner
+and that process runs in one hold of its own. Where it proves no
+such hold, as of a room's seat, whose presence names its node as
+its owner, the carry is not refused for it and reads that hold as
+the session's presence names it, as a room's seat's carry of
+itself does. Its look at that process is waited for five seconds
+and no longer: past them the carry goes on and its line is read
+as the session's presence names it, which the log says once,
+naming the session. Where that presence names
+no hold of its own, as one that says a host holds it, a node that
+launches its machine's sessions reads it of the hold its own word
+sees that presence in, if its record seats the session there and
+keeps no other session's seat of that hold, running there or not;
+where it keeps another's, no starter is kept. Of the start that
+brings the session in where it goes, where
+it is that carry's arrival, the book names that cell, in place of
+the cell that asked the carry; where the line keeps none, as of a
+session the person started, the arrival's own line says so
+(`left_with_no_starter`) and the book names no starter of the hold
+it lands in, whichever cell asked it: a carry makes nobody a
+starter who was not one, so the cell that ordered it gains no end
+of that session from this node. Such an arrival is relayed saying
+no starter. A machine that takes the relay as the person's, as one
+from the machine that made it, books it naming none; one that
+takes it as an agent's names whichever cell it counts the start
+toward, which is none where its own end of the link asks the
+relay and no session's claim marks that end. So a room whose
+node writes its seats' presences, naming itself their owner,
+names nobody the starter of such an arrival a room beside relays
+to it.
+The arrival is the person's carry's where the
+person asks it, and an ordered carry's where its command is word
+for word what that carry gives its session, whoever asks it; the
+carry is the newest the node kept of the session, within two
+hours, the longest a carry's line places its arrival. An agent's
+start that has an arrival's shape and is the arrival of no such
+carry, by its words, its time or who asks it, names no starter
+either where this node kept a carry of the session it names from
+its machine, as far back as it looks at its carries, a week: its
+line says so (`arrival_matched_no_carry`) and the log says it.
+Its asker chose its words, so the book names neither that cell,
+which a word changed would else make the starter of a session it
+only moved, nor the starter of a line the start did not match.
+One naming a session this node kept no carry of, or worded as no
+arrival, is its asker's, as new work is.
+The node says that cell on the arrival it relays (a start's
+`starter`), and the node that takes the arrival names it in its own
+book where it keeps that word, so that book says it the starter of
+the hold there to whatever reads it, and a carry on from there keeps
+it on its line in turn. Where sessions run as an account of their
+own it lets no session there ask that hold's end: they ask the
+worker socket, which ends for a session its own hold and a lane it
+sprouted beside (The Worker Socket). Where they run as the node's
+account the word is kept only of a session that node itself carried
+to the machine relaying it, naming that cell, so its book names the
+starter of the hold the session comes back to as its carry's line
+did when it left, to whatever reads it there.
+A session a node brings back itself, once the carry it carried on
+failed with nothing started where it went, runs again in a hold the
+node's own ask starts. Where the line that carry kept names the
+session's starter, the book names that cell the starter of this hold
+too, in place of whichever cell the start is booked as asked by.
+Where the line names none, as of a session the person started, or
+the node reads no line of that carry kept as failed as it asks the
+start, the start's own line says so (`left_with_no_starter`) and
+the book names no starter of this hold, whichever cell the start
+counts toward: that cell gains no end by the bringing back, and is
+told nothing of the hold as its starter.
+The cell the book
+names as the starter of a start that landed on another machine,
+proved to be that cell, ends it there as its starter: the link sends
+it as such, and that machine's node ends it only where its own book
+took that start as relayed from this machine, logging the hold, the
+cell and the machine, the log stamping when: an agent's, or the
+person's where a link its key proved relayed it, since where the
+person works a link's end relays as the person, so an agent's start
+sent from afar lands there as theirs. The asking node sends the end
+only for a start its own book names that cell the starter of, so no
+cell ends one its node booked as the person's but a start that
+brings a carried session in or back, whose carry's line names that
+cell its starter. Nor does it send one of a hold that more than one
+session there claims, by what it last heard of that machine's
+sessions, whether each lives, is parked or is out of reach, since
+its book can't say which of them that cell started, as of a hold
+held here: the cell the book names is refused in words that say so,
+nothing is asked of that machine, and only the person ends it from
+the asking node, whose log says who asked and which sessions claim
+it, the first four by id. Until 9 December 2026 the book was read
+without that for a hold elsewhere. What that machine
+answers is its own word, so a session is answered of the machine and
+the hold this node asked, and refused, naming the hold asked alone,
+where the answer is of another hold; why that machine refused is
+said to it after this node's words, plain and bounded, why no
+answer came is said as this node's own, and an answer that is no
+end is named by none of what it said, each as the worker socket
+says it (`EndStarted`, The Worker Socket). So is an orphan's end
+sent to another machine. The person is answered as that machine
+answered, a refusal as it came and the link's word as it is; an
+answer that is no end reaches the person as
+`<machine> answered the end of <held> with no end`. A machine where the
+person works takes such an end only from its node's own process or an
+asker it judges the person's, so it refuses those an agent asks there.
+The end goes only over a link whose far key proved it, as one this
+machine dials to that machine by ssh is, never over one that machine
+dialled; but between two rooms it goes over the link either dialled,
+where something proved the sibling (see what a worker is asked,
+above). A room's session reaches no node's own socket, so there
+`mycelium holds <id> end` asks the worker socket
+`{"EndStarted": {"held"}}` (The Worker Socket), which ends only the
+lane that session's cell sprouted on a room beside its own, from
+the hold it sprouted it from.
+
+Once the cell the book names as a hold's starter has ended, no
+session on any machine standing at any address it goes by, nor as a
+session its open quest's record attaches, since a carried session
+runs under a new address, that
+hold's end passes to the starter's own orchestrator, and past it
+only to the person, who ends any already. A starter last seen on a
+machine out of reach isn't taken as ended. The orchestrator is the
+one this node's record of orchestrations names first above the one
+open quest whose id ends in the starter's address, never one higher,
+which the quests' record must name too; or, where no open quest goes
+by it, the one the record of ended quests names. Where more than one
+open quest goes by it, or none does and more than one ended quest
+does, nobody but the person ends it. A hold two living sessions
+claim has no one starter, as every reader of the book holds it. Either way the
+asker must be that orchestrator by every record, as an ordered carry's
+is proved: this node's record says its session goes by that address
+and heads that orchestrator's open quest, whose record holds the
+session, and the mesh puts it in that orchestrator's group. The
+asker's word is never taken for who it orchestrates. It must say how
+the hold's tree stands,
+`mycelium holds <id> end --tree handed-back`, `pushed`, `clean` or
+`drop`, and its word is kept only in the end's log line, beside the
+quest the work returns to: the end takes away neither the tree nor
+the session's log. The machine holding it refuses while the starter
+stands there, while no presence there shows the hold, as what it
+does can't then be told, while any session in the hold is at work,
+waiting on a job of its own (as its presence's `waits` says, or a
+background lease or the harness's jobs note there, which the idle
+notice reads too, or while those can't be read), or waiting on the
+person, or steers wait unread in the inbox of any
+address it goes by, or that inbox can't be read, since only there are
+its presences and inboxes at hand. A parked session still bars it by
+its unread steers and its question to the person, since its holder
+starts it again on either; one whose pi quit bars it by its steers.
+The jobs are read between two looks at the sessions: the earlier as
+the node last judged them before the read, the later of a judgement
+begun once the jobs were read. A session in the hold that came
+between the two, or whose state, since when it stands so, or last
+turn's end changed between them, bars the end, since the jobs' read
+may have missed what it took up meanwhile. A presence may say
+`changed`: an ISO time, a string written as `at` is, which a harness
+that says it writes as it first writes the presence and again each
+time its session goes from idle to a run or from a run to idle, and at
+no beat. The node reads it where it reads as a time no later than the
+node's own clock as the later look is made, and a change in it then
+bars the end too. A `changed` that is absent, no such string, or ahead
+of that clock says nothing, and its presence is read as if it said
+none. A session whose presence says none of the three as a time, read
+so, bars the end where that presence was written again, so a beat of
+it between the looks does: a harness may say since when only while a
+run is under way and a turn's end only once a model call has ended, as
+pi's does by its owner's reading, so a lane idle since it started may
+say neither, and is told by `changed` once its harness writes it. Each
+mark is compared as it is written. A change the store's watch hasn't
+told it of by the later look may still be missed. Where the sessions
+aren't judged again within ten seconds of the jobs' read the end is
+refused too, sooner than a node relaying the end stops waiting for its
+answer where the jobs' read itself was short. Either is to be asked
+again.
+Each refusal opens with its word, as a link's answer is
+plain text: `no_word:` where the tree's standing goes unsaid, `busy:`
+(for one at work or waiting on its job, or one that came or changed
+since the node judged its sessions before reading its jobs),
+`unreachable:` (for a starter out of reach, a hold no presence
+shows, or sessions not judged again past the jobs' read),
+`waits_on_person:` and `unread_steers:`. Over a link, the end crosses
+as `{"Orphaned": ...}` (`End` above), and the link hands it to its
+node as `EndOrphan`.
+Anyone else is refused, saying why. An id held here is ended here;
+one held on more than one other machine is refused. Another
+machine's hold is known by the presence of the session running in
+it, or, where none does, by the node's
+book of starts, which keeps the machine each start it holds landed
+on, up to 2048 of them and the newest of each hold that lives, on
+disk, so a node started again knows. The
+book forgets nothing a hold ending does, so an end it routes says so,
+and what that machine answers may be that it holds the id no longer.
+A machine sent an end is waited on for the hold's ten seconds and
+the thirty a steer is answered in; one silent past that may still
+end it. A holder that no longer answers on its socket has
+its stale record taken away, and nothing it names is signalled. One
+whose record is longer than is read (below), so that what it names
+can't be told, stands in no list. Its end signals nothing its
+record names: it ends by its holder alone, the process the kernel
+says listens at its socket, which is told to end (`TERM`), tells
+its own program as a holder told to end does, and is killed past
+the hold's ten seconds; its record and socket go, and the answer's
+`ending` says which. Its own machine's node ends it so for the
+person's own login alone: which session runs in it, started it or
+orchestrates it is judged by what a record names, so a session is
+refused, told that and that the person ends it. An end that reaches
+the hold without the list, a person's over a link, a starter's of a
+start it relayed or that of a sprout never present, ends it the
+same way. Only where the system names no process at a socket is
+such an end refused while anything answers there, nothing
+signalled and nothing of it taken away, and it says which socket's
+listener to end by hand; once nothing answers, such an end takes
+what it left as a stale record goes. A holder is asked for only at
+a socket that stands there itself and under that one name: a link
+there, or a second name of another's socket, would have whoever
+listens elsewhere named, so such a one is as a holder gone, nothing
+signalled and what it left taken away, the link and never what it
+leads to. The number the kernel names is the one of the process
+that began to listen: a listener gone, its socket kept open by a
+child, leaves a number another process may take since, as each
+number a record names may be another's by the time it is signalled.
+What lets a parked hold go
+keeps one whose record is unread, since whether it stands parked
+can't be told. The
+program's process group is told to end (`TERM`) and has ten seconds,
+then its holder is told; what still runs is killed, and the answer's
+`ending` says which, `gently` or `killed`. Its record and socket go,
+and its presence leaves the sessions as its program's ends.
+
+Each holder serves `<id>.sock` in `<runtime>/mycelium/<realm>.held`,
+on macOS for now in the temporary folder (The Socket),
+reachable only by its account, beside
+`<id>.json`, which says what it holds: `id`, `command`, `folder`, the
+`holder`'s and the program's `pid`, `since`, `parked` while it is,
+`joined`, how many terminals are joined to it now, `unjoined_since`
+while that is 0, the time its holder started or the last of them
+left, or none where its holder was started with `--never-joined` and
+none has joined since; a holder whose command comes to name another
+session than the one it ran, with none joined, says the time of that
+start from then, told so or not, since what it counted it counted of
+the session before; and
+the `windows` joined to it that said which they are, the latest last. A
+terminal is counted once it says its size, the first thing each one
+joining says, so what only asks whether the holder answers is never
+counted as somebody there; it leaves the count, and its
+window the record, the moment its connection to the holder closes,
+which for a terminal whose way died unsaid is when its machine's end
+of that way does, and all go
+when the program ends. A record from before the count says no
+`joined`, which is not known, and its holder says none for as long as
+its session lives, since a holder runs as the program it was started
+as. So a join of such a hold keeps the count in its holder's stead.
+Before it says anything to the holder it makes a mark beside the
+record, a file named `<id>.<nonce>.join` that only its account reads:
+made under a dotted name, locked whole (`flock`) and only then named,
+so it is never seen unlocked while its join lives. The join writes
+nothing in it, and the lock is the join's alone, closed in whatever
+its process starts as that runs its own program. The kernel lets the
+lock go the moment the join's process ends, however it ended, so no
+process is asked whether it lives and nothing waits on a clock.
+Whatever lists what is held reads the marks of a hold whose record
+says no count, and of no other, a holder that counts being the one
+word: as many terminals joined as marks are locked, two joins of one
+session counting two; where none is locked, `joined` 0 with, as
+`unjoined_since`, the latest time its marks tell, each the time the
+node wrote in it or, where it says none yet, the time the mark's own
+file was made, which is when its join began, since a lock given says
+the join has gone whether or not anything has yet said when, so no
+time that couldn't be written hides a loss; and no count still where
+it has no mark, or where one can't be read, being no plain file or
+one whose lock ends in an error, which is not known and never nobody
+there. The node, which watches the folder, waits on each mark's
+lock, on at most 256 at a time, and, given it, leaves in the place of
+a mark that says no time one that says it, written whole under a
+name of its own and then named there, the one writer of when a
+terminal left; it then removes the hold's older marks that say a
+time. A wait that ends with no time written is tried again at
+the folder's next change and never before, a mark past the 256 is
+waited on as another wait ends and, at each change of the folder
+until then, asked without waiting whether its join has gone, so 256
+locks held for good bound the waits and never which join's end is
+said. The time a mark so asked comes to say is that of the change
+that asked, later than its join left, since a join's own end changes
+nothing in the folder; one given a place only after its join left
+says the time the place was given, later too; and one given a place
+while its join lives says its leaving as any other does. At each
+change every mark of a hold that lies
+there no more is removed. A mark let go while no
+node watched is stamped as the next starts to, later than its join
+left.
+A join by a build from before the marks makes none, so its hold says
+no count until a later join of it does, and where such a join is
+still joined beside a later one that marked and left, its hold reads
+as having lost a terminal while that one is joined: listed, never
+hidden. A join of a session in a pi host makes none; and a join from
+another machine lives on the session's machine for as long as its
+login there does, so where the person's machine or network goes
+without a close the mark stays locked, and the hold counted, until
+that login ends.
+`mycelium holds` lists every record whose
+holder still runs, and `mycelium holds <id>` prints one. A record is
+read only as a plain file of at most 8 MiB, opened without waiting
+and through no link: a pipe, a link or a file that goes on, left
+among the records, is passed over as one that doesn't parse is,
+wherever what is held is listed. So is a record that names another
+boot than this one, though a process runs under its holder's number:
+a holder writes the boot it runs in into its record, as `boot`, where
+the system names one, and a machine that keeps the holders' folder
+through a boot, as a Mac may, keeps there what that boot ended. A
+record naming this boot is listed whenever it was written. One that
+names no boot, as a holder of an earlier build wrote it, is read as
+this boot's, but on a Mac, where it is passed over if it was last
+written more than two minutes before this boot began; a clock set
+forward by more than that, after such a holder last wrote, reads its
+living hold as ended until it writes again. What is passed over so is
+left where it lies with its socket, and the log names it once, as it
+does one passed over for its length. A record passed over for its
+length is named in the log of whatever read it, once for each
+record's path while that process runs, and not again where it
+comes back within the bound and passes it once more, since its
+holder may well run and stands in no list meanwhile. Each start of
+the program, the first and every one after a park, has the person's
+environment as their service manager has it then (systemd's user
+manager's `Environment`, read with `busctl`), over the one its holder
+was started with, keeping only the holder's `PWD`,
+`OLDPWD`, `SHLVL`, `_` and `TERM`, and its own `PATH` first, with only
+the manager's folders it lacks after it, since the shell it was started
+from puts there what the manager never hears of, such as a developer's
+own tools a program runs as it starts. A holder can be started hours before
+its program, by a node at login or by a hold from a window whose opener
+began long ago, and a variable the person's configuration gained since
+would otherwise never reach it. A manager that doesn't answer within two
+seconds, or a Mac, which has none that lists it, leaves the holder's
+own. The program is told its id in `MYCELIUM_HELD`, and loses
+the variables naming the window it started in. It is in the realm it
+is held in, told in `MYCELIUM_REALM` after the login shell's profile
+runs, since a profile says the machine's own realm: a session started
+in another realm of a machine in two would otherwise join the wrong
+mesh.
+
+A program whose words resume a session, after `--session` or
+`--session-id`, whole or within a shell's words, waits for its turn
+before its first start, so a restart's sessions come back a few at a
+time. Its holder says `held` at once, records it `parked` with a
+`pid` of 0, and asks its realm's node for its turn, as
+`{"Turn": {"session"}}` or told while it waits (below),
+holding the connection open. The node answers `"Turn"` at once for a
+session no record names, which has nothing to resume, and otherwise
+once fewer than 4 resumed sessions are on their first turn. A turn
+ends when its session is heard idle or ended by its new process, one
+that was working only once heard working again or idle for 10
+seconds, or after 60 seconds.
+Those waiting go in order: sessions whose record wants their person
+for a `question` or an `approval`, then those that were busy, then the
+rest, each in the order it asked. Every joined window says it is
+waiting, and a key typed in one starts it at once, leaving the queue.
+Only a key does: `<id>.wake` written beside its record as it waits
+starts nothing, and is taken away once it starts.
+The queue is the node's memory only: a node that restarts, isn't
+there, or doesn't know turns answers or hangs up, and the program
+starts at once, as before.
+
+A holder may ask `{"TurnTold": {"session"}}` instead, and is given
+its turn the same way, told while it waits: where its turn isn't
+given at once the node answers `"Waits"` as the wait begins and again
+each second, and then `"Turn"`. A turn given as it is asked is
+answered `"Turn"` with no `"Waits"` before it, and a second of the
+holder's own that finds its turn given says `"Turn"` in place of
+that second's `"Waits"`. A turn given between its seconds, as by
+another holder's look, an ask or a start weighed, which is most
+turns where more than one holder waits, follows the `"Waits"` its
+last second said, by anything up to a second. A node that took the
+ask and says nothing for many of those seconds won't answer, which a
+holder asking `"Turn"` can't tell from its place in the queue. A
+holder the node can't tell has gone, and leaves the queue as one
+that hangs up does.
+
+A holder asks so first. Once it has heard `"Waits"`, one that then
+hears nothing for 10 seconds starts its program, as it does where
+its node isn't there, and says so on its own log, which is the
+node's where the node started it and nowhere where a terminal did:
+ten of the node's seconds, since a node busy with a hundred holders
+may be late with some, and starting them all then is what turns are
+for stopping. One that has heard nothing at all waits 15 minutes before
+it does, as long as a node started on a build it took has to take
+clients: a node that has just started takes none until it has read
+the messages its store held, which takes minutes on a busy machine,
+and its holders ask meanwhile. A node that refuses the ask as no
+request it knows, as one older than it does, answering
+`not a request: unknown variant` naming `TurnTold`, is asked
+`"Turn"` and waited on however long, as before; refused that too,
+or refused for any other reason, the program starts at once. A
+holder that was running before it could ask so asks `"Turn"` until
+its hold is started anew, and one running keeps the bounds of the
+build it started on.
+
+A parked program (below) that `<id>.wake` or a steer wakes asks for
+its turn the same way before it starts, where the command it starts
+with resumes a session, and stays `parked` in its record until then:
+a word sent to every session wakes every parked one, and they would
+otherwise all start at once. A key or a focus in a joined window
+starts it at once, with no turn, as does a program that restarts
+(below), whoever wrote the wake it restarts by, or one that tries
+its pi host again by itself. A command named in `<id>.next` as it
+waits its turn is left for its next start.
+
+A program that exits with 75 (sysexits' `EX_TEMPFAIL`) is parked, not
+ended, so a session waiting idle can give its memory back. Its holder
+keeps its socket, its terminal and every window joined, says `parked`
+with a `pid` of 0, and starts it again on the same terminal when a key
+is typed in a joined window, the key itself going nowhere, or when
+`<id>.wake` appears beside its record. The program is told that file's
+path in `MYCELIUM_WAKE`, and the holder takes it away once it has woken
+the program. It starts the same command again, unless the program wrote
+`<id>.again` as it parked, a JSON list of a program and its arguments,
+which it is told the path of in `MYCELIUM_AGAIN`: so a session started
+as a bare `pi` comes back to its own conversation. That command is the
+one started, and the one the record says, from then on, and the file is
+taken away once read. A command named from outside, in `<id>.next`,
+wins over it, since a program names itself: a pi held on an old
+conversation would otherwise write that one over a newer one named for
+it while it ran. `mycelium holds <id> again -- <command>` writes that file
+whole and wakes the program if it is parked. A command its node named
+in `<id>.resume`, as a fork's is, is started only where neither of
+those was named, and is taken away once read all the same. Whichever
+it starts, the hold gives the command no sprout's seed of its own,
+though its first command said one (see The Socket, where a sprout's
+seed is said). A program
+may also write
+`<id>.steers` as it parks, whole, told its path in `MYCELIUM_STEERS`:
+`{"inboxes": [<folder>, ...], "wakes": {"acts": [<act>, ...], "talk":
+<bool>, "resumeWithWords": <bool>}}`, the steer inboxes it reads and
+which steers wake it. While it is parked its holder watches each of those
+folders, not recursively, and wakes it as a steer lands there whose `act`
+is one of `acts`, a `resume` with `text` when `resumeWithWords`, or `text`
+with no `act` when `talk`; it looks once as the watch begins, and the
+look a second watches for an inbox made later. The steer stays for the
+program to take, and the file is taken away once it has woken the
+program; a holder that finds none, or can't read it, wakes it as before.
+A program a node started
+runs through the login shell at every start, not only its first, since
+its holder has only the node's environment, where a bare `pi` isn't
+found; the record says the program, not the shell. One that can't
+start again stays parked and says why on its terminal, and the next
+wake tries again, with any command named since. A parked program is no
+work: it keeps no machine awake and holds up no handover.
+
+A program that wrote `<id>.wake` itself before it exited with 75
+restarts: its holder starts it again at once, and it stands parked
+only where that start fails. Its run's end reads in the journal as
+`quit with its wake written, to start again at once (exit 75)`, where
+a park's reads `parked (exit 75)`, since the code alone doesn't tell
+the two apart. The holder goes by a wake it could take away as the
+program exits and doesn't read who wrote it, so a park that a steer's
+or a link's wake landed beside is started again at once too, with no
+turn, and reads the same, whenever in the run that wake landed. The
+words are the holder's, and a holder runs the build that started it
+for as long as its hold stands: one an older build started says
+`parked (exit 75)` or `quit to start again at once (exit 75)` of a
+restart until its hold ends and the session is held again.
+
+A program that exits with 79 quit though nobody asked it to, as a pi
+whose own code gave up does, and is started again at once on the same
+terminal, as one that restarts is, with no parked line shown: its window
+stays rather than closing on the person. Its run's end warns in the
+journal, as `quit unasked (exit 79)`. One killed by `SIGUSR2` quit
+unasked too, as a pi does when a name lookup it can't cut short holds
+its exit, and is started again the same way; it warns too, its
+journal line naming the signal. So does one that exits with 128 and
+that signal's number, 140 on Linux and 159 on a Mac: a session a
+room runs is the child of a first process of its own, which ends so
+where the signal ended its pi, and its holder sees no signal. It is
+started again the same way, its journal line naming the code and
+the signal a first process says by it; a program exiting so of its
+own accord is too. On Linux, where a holder keeps the child end of
+its terminal open from one start to the next, it sets that end's
+modes before every start as they were when it opened it: the ones
+a terminal's own settings hold (`termios`), as whether keys are
+echoed, read by the line and taken for signals. In those a start
+is a fresh terminal, so a program that set some of its own, on
+purpose or not, finds none of them where it is started again,
+but one: at every start after a hold's first the echo is set off,
+whatever the last run left. A program that draws each key itself
+takes a while, started again, to turn the echo off again, and a
+terminal set echoing meanwhile showed each key typed in that
+while in the person's window, as stray words nothing draws over
+(10 December 2026). What the last run left says nothing of it:
+the runtime under a pi sets the modes it found at its own start
+again as it exits, so one that drew its own keys throughout left
+the echo on, and for some hours of that day the echo was kept off
+only where it was left off. A start after the first is most often
+the same hold's program coming back, since a holder starts again
+only after an end it starts again on; but it runs the command its
+program named, or one named for it, where there is one, and that
+one starts with the echo off too. The cost: a program that reads by
+the line and sets no modes of its own, started after the first, a
+shell named to run next among them, reads each line and shows none
+of it until it or a hand turns the echo on (`stty echo`). A hold's
+first start is on the modes as opened, but where its holder was
+started with `--no-echo`: there the echo is set off as the
+terminal is opened and at the first start as at each after. The
+node says that word of each hold it starts whose command names a
+session to resume (`--session` or `--session-id`), as one begun
+again, one a carry brought and a copy of one do: such a program
+is most often a pi coming back, which draws each key itself, and
+by the same reading its first start waits its turn, so what was
+typed until it had set modes of its own showed as stray words too
+(10 December 2026). The node reads those words and not the
+program, so whatever runs first under them starts with the echo
+off as well, the steps of a carry's arrival ahead of its pi among
+them: the cost above is such a hold's from its first start. A
+holder reads no command for it: whoever asks the start
+says it. A holder is the program of the node that starts it, so
+none from before the word is ever given it. A hold begun from a
+terminal (`mycelium hold`) is never told it, whatever it runs,
+nor is one the node starts on a command that names no session;
+the cost above is theirs only from a second start. Where a
+terminal's modes couldn't be read as it was opened none is set
+at any start.
+They are set as a start begins, and the echo alone is set off once
+before that, as the holder takes the end of the program before:
+one that draws each key itself may put the echo back as it ends,
+and what reached the terminal from then until the next start, as
+what is typed behind the key that wakes a parked program, was
+shown as it was typed (10 December 2026). It is kept for the
+program started next, whichever that is, and no longer shown. A
+parked program is given no key, one waiting its turn among them:
+a key wakes it, or starts it now, and is dropped. The echo is set
+off in the modes read at that end, so where a terminal's modes
+couldn't be read as it was opened and can be at an end, it is set
+off there though none is set at a start. Shown still: what is
+typed between a program's putting the echo back and the holder's
+taking its end, and, where the holder was not told `--no-echo`,
+what is typed behind the key that starts a hold whose first
+start waited its turn, which has had no end taken. The holder
+ends nothing the last run left: anything that
+run started that outlives it reads the same terminal still, finds
+its echo off from that end on, and may set modes of its own under
+the program started after it. A holder runs the build that started
+it, as above, so a hold that stood before its machine took this
+starts its program on the modes the last one left, and one begun
+on a build that set them at a start alone leaves the echo as its
+program left it from an end to the next start, each until the
+session is held again.
+What a program asked of its window by what it wrote, as the other
+screen or reports of the mouse, is not among them and stands as
+it did. A program that is killed puts nothing back, and one that
+had the terminal hand each key over as typed, as a join does
+while it hears keys, left the program started after it a terminal
+that echoed nothing and read no line (10 December 2026). Setting
+them drops nothing typed and not yet read, since a person types
+on while a program starts again; from then the terminal takes
+keys as it does at a first start, but for that echo, so a Ctrl+C
+typed before the program has set modes of its own is taken for a
+signal and not read. A Mac's holder opens the child end anew at each start and
+sets no modes on it, at a start or at an end: what was typed
+between two starts may be dropped there, and whether a start
+there finds the modes a killed
+program left has not been run. One such quit with three others in
+the minute before it is parked instead, so a program that quits as it
+starts can't start forever: every window, and each joining while it
+is parked, is told why, and the journal warns that it was parked,
+with `MYCELIUM_PARKED=too-often`. A key in its window starts it
+again, with as many quits as at first, and a wake file left beside
+the quit doesn't. A message doesn't wake it, since nothing marks it
+parked for one to find.
+
+A program that exits with 69 (sysexits' `EX_UNAVAILABLE`) having
+written `<id>.gone`, told its path in `MYCELIUM_GONE`, is kept as a
+parked one is, with its windows, and each window joining meanwhile,
+told the pi host is away; the line is drawn again over anything the
+ended run shows after it. `attach --host` writes it and exits so once
+its pi host stays gone past its patience for a restart, never answers
+its first join, or isn't there to join at all. The file holds the
+writer's pid and `away` or `unseen`, and the holder heeds it only from
+the process it started, so a process under it saying so for its own
+reasons ends the window as any exit does, said on the node's log; one
+holding nothing, as an `attach --host` from before wrote, says `away`.
+It reads at most a few bytes of it, from a plain file only.
+`attach --host` writes `<id>.reached`, told its path in
+`MYCELIUM_REACHED`, naming its pi host, whenever that host answers
+it, and the holder keeps that file until it ends: a socket missing,
+or one nobody listens on, with none written for that host says
+`unseen`, and the window says no
+pi host by that name has run here since it opened, as for a mistyped
+realm or a host taken away, rather than that its host is away; it
+waits and tries again all the same, as one not yet started may come.
+A program exiting 69 with no such file written, as a tool that is
+unavailable may, ends as any other. The program starts again as a
+parked one does, at a key, a focus or `<id>.wake`, with any command
+named since in `<id>.next` or `<id>.again`, and also by itself: 15
+seconds on, doubling after each try that finds the host still away, to
+at most two minutes. So a window held on the machine of the pi host
+it attaches to joins that host again once it is back rather than
+closing. A window on another machine's session, through SSH or
+`attach --on`, carries no `MYCELIUM_GONE` there, so it still closes.
+Before 19 November 2026 a holder ended on 69. It still ends on any
+code but 75 and such a 69, such as 3, an attach whose host let the
+conversation go back to plain pi, even with `<id>.gone` written.
+
+An `attach --host` whose join ends in a fault, as where its terminal
+can't be taken, the host refuses the session or breaks its frames,
+says the fault in its window and ends 1, as before. Its window may
+close on that, as a launcher's does, and until 10 December 2026 the
+fault was said nowhere else. It is now said once more, before the
+window is told: an entry in the journal of the machine the attach
+runs on, which is the one its window is on and not always the
+session's, erring (`PRIORITY=3`), its line `attach to SESSION through
+the pi host HOST of REALM broke: WHY`, and each of the four a field of
+its own: `MYCELIUM_REALM`, `MYCELIUM_HOST`, `MYCELIUM_SESSION` and
+`MYCELIUM_BROKE`, the fault's words. Each is kept to 512 characters,
+its opening and `(and N more characters)` where it was longer, with
+each control and format character escaped as a line of the log is, a
+line break among them, so none ends its field or steers the terminal
+of whoever reads it. A way the host lets a window go, as above, is no
+fault and is not said so, one that can't be reached among them. The
+entry is sent without waiting, since the window is told only after
+it: where the journal won't take it at once, as one whose socket is
+full, or the machine has none, as a Mac, nothing more is said and the
+attach ends as it would have, the window having the line. The longest
+entry is under 40,000 bytes, which one datagram takes. No node's log
+says it, and nothing is tried again.
+
+An `attach --host` opens each join with an attach whose `features`
+say what its viewer can do: `edit`, `suspend` and `direct`, which it
+judges of its own terminal, and none where its input is no terminal.
+A viewer that wraps it, running it on a terminal of its own and
+drawing some of the session itself, says more of itself in
+`MYCELIUM_VIEWER_FEATURES`, a comma list of names that cross in
+those `features` after attach's own, as given and in the order
+given; unset, or set to nothing, it says none. The list is bounded
+as it is read, as a join is asked: 8 names at most, each 1 to 32
+ASCII lowercase letters, digits and dashes, and none of attach's
+three, which a list adds to and never decides, and no name said
+twice, which a host would have to read as one feature or as two.
+One that breaks this is refused whole, no name of it said to a
+host: the join ends in a fault, as above, whose words are
+`MYCELIUM_VIEWER_FEATURES is no list of a viewer's features: it
+takes 8 names at most with a comma between, none said twice, each
+1 to 32 ASCII lowercase letters, digits and dashes, and none of
+edit, suspend and direct, which attach says for itself`. A name
+grants nothing: it is the host's to understand, one
+it doesn't know is passed over, and mycelium only carries it. A join
+of a session held here (`attach <id>`) says no features and never
+reads the variable.
+
+A program may also write `<id>.parked`, empty, just before it quits to
+park, told its path in `MYCELIUM_PARKED`. Its run is then kept parked
+however it ends, a signal's end included, as though it exited 75: a pi
+whose quit hangs, as one on a Mac did on a name lookup, is ended by a
+signal, which says no code, and its holder would otherwise end its
+window. The file is taken away after each run, so a later run's end is
+judged on its own word. A run ended by a signal with no such file
+written ends its holder, as before 21 November 2026. A room's session
+may not write in the folder of holds, so it runs
+`mycelium holds self park`, which asks its node to write the file,
+`{"ParkOwn": {}}` of the worker socket (The Worker Socket), prints
+its answer and fails where it is refused or answered neither; told
+no worker socket it writes the file its holder named it, as the
+program would, over nothing, and prints `{"Ok": "Parked"}`; in no
+hold at all it marks nothing and says so.
+
+A hold whose run began with no tree, the cut of its start's tree
+having failed (see `trees`), is marked `<id>.stood`, empty, by its
+node or by `mycelium holds self stood`. The holder reads only that
+the file stands, before each start of its program, and tells that
+start `MYCELIUM_STOOD=1`; where it doesn't stand the start is told
+no `MYCELIUM_STOOD` at all, whatever the person's environment or the
+holder's own holds under the name. The file is kept from run to run
+and goes with the hold's other files as the hold ends.
+`mycelium holds self stood` asks the node to write it,
+`{"StoodOwn": {}}` of the worker socket, waiting no longer than five
+seconds to send the ask whole and again to read its answer whole,
+however often a little more of either goes or comes, prints the answer
+and fails where it is refused, answered neither or not answered in
+time; told no worker socket it writes the file beside the one
+`MYCELIUM_PARKED` names, over nothing, and prints `{"Ok": "Stood"}`;
+in no hold at all it marks nothing and says so.
+
+A joined terminal sends frames of a tag byte, a two-byte big-endian
+length and what it carries: tag 0 is bytes typed, and tag 1 is its size,
+rows then columns, two bytes each, sent on joining and on each change.
+Tag 2 is the window the terminal is, as JSON in a session's `window`
+shape, once on joining when it can say: `mycelium holds <id> attach` in a kitty
+window says its id and kitty's socket.
+The holder sends back the program's output as it comes. Any number may
+join at once; the program takes the latest size it was told. One joining
+at the size the program already has makes it one column narrower first,
+so the program draws itself again. One that falls so far behind that it
+misses output is caught up the same way, given the modes again and the
+program nudged to draw itself whole, and the holder says so on its log,
+so a window never shows a gap. Leaving is closing the connection;
+the holder closes it once the program has ended.
+
+A hold's record, its socket and its holder are in the machine's
+runtime folder and its memory, so a boot ends every one. The node
+keeps word of them where a boot can't take it: a line for each hold
+here that one session of this machine stands in, a file
+`<id>.json` in the folder `comes-back` of its own state, beside its
+record of carries, made for its account alone and written whole under
+another name first. The line is `{"id", "boot", "since", "folder",
+"session", "address"}`, with `"cwd"` where the session says the folder
+it runs in, `"quest"` where it says one, `"parked": true` while the
+hold is parked, `"ran"` the strictest fence the session said, was seen
+in or was started in, which only tightens while the same session
+stands there, `"flags"`, `"ended"`, and `"stood"`, `{"under",
+"owner", "inode", "kind", "filesystem"}`: of the folder its folder
+lies in, the device it is on as the system numbers it, the number it
+goes by there, the kind of filesystem that is as the system numbers
+kinds (0 on a system that says none) and that filesystem's own id (0
+where it says none); and the account that owns its folder. The
+system is asked once a folder for as long as the node's process
+runs, by a thread no look waits on, so a line keeps it from a look
+after the first and a node started again asks once more. A line of
+a build before 10 December 2026 keeps `"under"` and `"owner"` alone
+until then. It holds no command: a hold's
+command may carry the first words its session was given, so of it the
+line keeps only `--model`, `--models`, `--provider` and `--thinking`
+with the plain name after each, and the session's id is what begins
+it again, and those four are read within the script a shell runs as
+that shell reads its words. A line is read back to 16384 bytes and
+none is written longer: why a session wasn't begun again is kept to
+its first 1024 bytes with how many more the log holds, and a line
+still longer is not written, which the log says once. A file named as
+a hold's line that can't be read back is left where it lies and said
+once in the log with why. A hold nobody stands in keeps the line of
+the one session its command resumes that stands in no hold, as a pi a
+shell runs does, whose process is not its hold's: read as a start
+relayed here reads a command, and only where no other hold nobody
+stands in resumes that session too. Any other hold no session stands
+in, one two sessions claim and a session a host runs have no line; a
+host brings its own back.
+
+A line is kept as its seat is found, and at each look besides. The
+judgement that finds a session of this machine standing where the
+judgement before didn't find it, in a hold or in none, or a hold
+lying here that lay here at none before, keeps the lines of the
+holds sessions stand in then, on no clock; one that finds each seat
+and hold as it stood, or fewer, reads and writes nothing. It keeps a
+line only of a session no other line names, since two lines of an
+earlier boot that name one session begin neither: one an older line
+names, as a session found in a newer hold, keeps that line alone
+until the look, which lays the new one and, where the older hold
+lies here no more, takes the old away in the same pass; where it
+still lies both lines stand from that look, as before this, and a
+boot then begins neither until one stands alone. Until 11 December
+2026 a line was kept at the minute's look alone, so a
+session begun inside the minute before its machine went down had
+none and was never begun again. The look still keeps what a
+judgement missed: a line that couldn't be written then, which no
+later judgement tries again, the line of a session found in another
+hold, and what a line says besides its seat, as an address, a quest
+or a fence. A session says nothing until its program has read its
+log, so a hold begun and not yet named by a presence has no line by
+its seat; the look that begins sessions again lays the line of one
+that resumes a session a line is kept of (below). KNOWN: a hold
+whose command names a session no line names has no line until that
+session stands, and a boot in those seconds brings back nothing of
+it.
+
+A line is taken away, which the log says, at the look that finds its
+hold ended as asked or its session carried from here since that hold
+began, and, once its own hold is gone, as its session is seen
+standing in a newer hold. A session's id is its seat's own word, so
+while two holds that lie here say one id both lines are kept. A carry
+ordered before a hold began is one its session came back from, and
+takes no line of it. Any other end keeps the
+line, with `"ended"` saying when, until the first look two minutes
+or more after it: a machine going down ends every program on it, and
+a node that lived a moment longer would take each for a session that
+ended by itself (RETRIES.md §13). A line of an earlier boot is left
+as it stands: it says what the machine held as it went down.
+
+A line of an earlier boot names a session that boot ended, and the
+node begins it again. At each minute's look, and at no other, it
+reads those lines and asks itself for a start of every one, one
+after another, the sessions that ran before the parked ones and the
+longest held first; its first look comes as the node starts. Until
+10 December 2026 a look asked at most three, a line refused for
+good counting as one, so a laptop that held twenty-eight sessions
+had begun none four minutes in, and its person reopened each by
+hand. Each start is asked as `pi`, on every machine alike, given
+`--session` and the line's session, and `--model` with its name
+where the line keeps one, so each judge of a start reads it as
+pi's bare resume. Its holder is given, in the place of that one
+word, the program the machine declares for its realm, read from
+the declaration the node was started with: a path in the store or
+another name, as a laptop may declare. Until that day the node
+asked by the declared program and then judged its own command by
+that word, as an asker's, so on a machine declaring anything but
+`pi` every line was refused for good. A line whose session is no
+plain id is refused for good, `its line names no session by an
+id's letters alone, so no start of it would be pi's bare resume`;
+so is one whose model word is no one model's plain name, as a list
+with a comma, `its line keeps the model WORD, which is no one
+model's plain name, so no start of it would be pi's bare resume`.
+A start is held as any start is, no window is
+opened, and the node says nothing to the session. The command its
+hold ran is not run again, so a session a shell's script ran is begun
+as the agent itself and never through that script. It begins in the
+folder the session said it ran in where that is the folder its
+hold's program started in or lies within it, and otherwise in that
+folder. A line that says no fence is begun as the person's own; one
+that says a fence is begun as an agent's start in that fence, never
+a looser one, and strictly where it says nothing of a fence; a line
+saying looser than strict is believed only where no other account
+could have written it or its folder. The other flags a line keeps
+are not laid on the start yet.
+
+A line keeps `"starter"` where this node's book of starts names a
+cell as starting its hold: read from the book by that hold, held
+to the holds one session claims, as a carry's line reads it, and
+never from what a session's presence says of itself. Where the
+book names none of a hold, its line keeps the one it said before
+of the same session, and a line laid as a hold resumes a session
+keeps the old line's. The start that begins the session again is
+booked as its coming back with that starter, as a failed carry's
+return is, so the book names that cell the starter of the hold it
+runs in again: it may end that hold and is told of its loss, as
+before the boot. A `"starter"` is believed only where no other
+account could have written the line or its folder. Else, and
+where the line keeps none, the start is booked as a session that
+left with no starter, as every one was until 11 December 2026.
+The quest its starter worked on and who asked for its cell are
+not kept: a session begun again says neither, as one a failed
+carry brought back says neither. A node of an older build reads
+a line that keeps the word, and begins its session naming none.
+
+A line keeps `"unattended": true` where this node's book of starts
+keeps the start of its hold as one nobody attends (a start's
+`unattended`, The Socket), or the line before said so of the same
+session; a line laid as a hold resumes a session keeps it where the
+old line or the book's line of that hold says it. It is read from
+the book by the hold and never from what a session's presence says
+of itself, and it is left out wherever it is not so. The start that
+begins the session again says the word, so the book keeps the hold
+it runs in again as one nobody attends and the line of that hold
+keeps it in turn. A node of an older build reads a line that keeps
+the word and begins its session as one somebody attends.
+
+Where the folder a session is to be begun in is gone, as one a boot
+empties is, the node makes it again before it asks the start: empty,
+its own account's alone, and only where that is no guess. It is the
+folder the hold's program started in; the line keeps `"stood"` and
+no other account could have written it; the folder it lay in is
+reached through no link and is the folder `"stood"` says still, and
+`"stood"` says this node's own account owned the one that went. It
+is that folder where it goes by the kept `"inode"` and, where the
+kept `"kind"` is one a boot makes anew, a tmpfs (`0x01021994`) or a
+ramfs (`0x858458f6`) as Linux numbers them, is on that kind still,
+with neither id nor device asked, since the id is another's at every
+boot and the device may be; else where its filesystem's id is the
+kept one, or, where the kept id is 0, its device is. A line that
+keeps `"under"` and `"owner"` alone is judged by the device alone;
+one that keeps some of the other three and not all, or an `"inode"`
+of 0, makes none. A
+disk laid later in a boot has another folder under its place until
+then, so a folder is never made where its session would stand under
+it; no folder above it is made, and a line that keeps no `"stood"`
+makes none. Known: the number the top folder of a temporary
+filesystem goes by is the kernel's to choose. On the kernels read in
+December 2026 the top of every tmpfs goes by 1, so there the number
+tells no two of them apart: a folder that lay in such a top is made
+in the top of whatever tmpfs lies at that place, though never under
+a disk yet to be laid, whose place goes by another number or kind.
+Older kernels draw the number from one counter every mount shares,
+so it may differ a boot by the order of mounts, and there nothing is
+made. A folder one level below such a top is numbered in the order
+things are made there, so a folder that lay in it is made only where
+that order gives the folder it lay in the kept number again. What a
+node learned of a folder it keeps for as long as its process runs,
+so a folder taken away and made again meanwhile, by another account
+or on another filesystem, and one the node itself made again, keep
+the word they had until the node is started again, or until it
+holds the word of 1024 folders and is asked of one more, when every
+answered one is let go and asked afresh. No real boot has
+shown any of this yet. The log says it once, `the folder FOLDER of
+SESSION, which the boot before this one ended in the hold ID, was
+gone, so it is made again, empty, for SESSION to be begun in`, and
+the session, once begun, is told by a finding that its folder was
+made again empty, when, and that nothing that was in it is there.
+Where a folder that is gone is not made the log says why, `…, is
+gone and isn't made again: WHY`, once a folder while the node runs
+and once more where why has changed, and the start is refused for
+want of it as below. A make is tried before each ask of
+the start, and no ask is added for it.
+
+A start that carries a zone, on a machine that cuts trees (see
+`trees`), runs in a tree its node named, entered by the words the
+start goes within, while its hold's folder is where its launcher
+began. So before such a hold's holder starts its node writes
+`<id>.tree`, `{"name", "zone"}`, where it keeps the lines of its
+holds, over nothing and for its account alone, in that folder
+opened and judged as a line's write opens it. The node alone writes
+and reads it, and reads a tree from nowhere else: a holder never
+touches it, a session is told nothing of it, and it goes at the
+look that finds its hold lying here no longer, ten minutes or more
+after it was written, or at once where its holder never held.
+Until 10 December 2026 it lay beside the
+hold, where on a machine whose sessions write files of their own
+in the holds folder a fenced command of the node's account could
+lay one for any hold, which a boot then believed. Where it can't be
+written the start goes on, and the log says `the tree NAME that the
+hold ID is cut couldn't be kept with the lines of this node's
+holds, so its line keeps none and a boot's return of its session
+begins where its launcher stood: ERROR`: after a boot that session
+is begun at its launcher's folder, where pi asks of nobody whether
+to fork it. A hold's line keeps it as `"tree"`,
+for as long as the same session stands there, and keeps `"treeless":
+true` once the hold is marked `<id>.stood`. A line that keeps a
+tree and no such mark has its session begun again where its hold's
+program started, within the cut by the kept name, so the cut takes
+up the tree that stands and pi resumes in it; the new hold's tree is
+kept in turn. The name is given to the cut as the
+session's account, so it is believed only of a line no other
+account could have written, where it is `sprout-`, digits, `-` and
+eight hex digits and its zone is one a cut may be given. Any other
+line that names a tree is refused for good, why kept on it, and its
+session begins nowhere: anywhere but its tree pi would ask, of a
+terminal nobody is at, whether to fork it. Where the machine cuts no
+tree now the start is refused `MACHINE cuts no tree for a start now,
+so one that resumes a session in the tree NAME begins nowhere: where
+its launcher stands pi would ask whether to fork it`, and is asked
+again as any refusal that may pass. No ask names a tree: the name
+rides only the start the node asks of itself. A carry takes nothing
+of the file and its arrival is begun as before, and `holds kept`
+says nothing of a tree. What the cut makes of a name whose tree is
+gone is the declared program's own. A start is answered as
+started once its holder holds, so where the cut then fails its
+words run no command and end their hold, and the line reads as
+begun. The node can't see the cut fail, so the first look ten
+minutes or more after such a start that finds its session not
+running here reads what this machine's presence of it says. Where
+each was last written before that start and no hold here resumes
+the session, its command never ran: the line is marked as a
+refusal that may pass, why `its tree NAME wasn't entered: ten
+minutes after it was begun again it isn't here, no hold here
+resumes it and its presence here was last written before that, so
+its command never ran`, with one wait more than it was so marked
+before (`"uncut"` on the line counts them, since a begin between
+two marks keeps no count), and is asked again as any such refusal
+is: a minute after the first mark, doubling to sixteen, so by the
+same kept name each 11, 12, 14, 18 and then 26 minutes or more
+while the boot lasts. `holds kept` tells it as waiting with that
+why, and the log says it once for a session and a tree while the
+node runs, in the words of a refusal that may pass. Where a
+presence of it here was written at or after that start, it ran,
+and nothing is marked or said, whatever became of it since: a
+session its person ended is begun by no look. Where no presence of
+it is here, or a time can't be read, the look says once `SESSION,
+begun again at WHEN in the tree NAME cut for ZONE, isn't here ten
+minutes on, and no presence of it here says whether it ran since:
+its command runs only once that tree is entered, so where it
+couldn't be cut nothing ran. It isn't asked again before this
+machine next boots`. Both times are this machine's clock, written
+by two programs: a clock set back between a session's last word
+and the look reads one that ran as not run, and it is asked again,
+which resumes it. Until 10 December 2026 the look read no presence,
+asked nothing again, and said that nothing ran of any such session
+that later ended.
+
+The same is asked of any session begun again, tree or none, whose
+hold ended before it said it was here. Each minute's look reads,
+for a line begun in this boot whose session isn't running here and
+that no hold here resumes, how the hold it was begun in ended: the
+newest end kept here of a hold that resumed the session and ended
+later than a minute before the begin. Where that end is a failure
+(not ended as asked, and not its program ending well) and no
+presence of the session here was written at or after the begin,
+the line is marked as a refusal that may pass, why `its hold HOLD,
+begun as PROGRAM, exited CODE before its session said it was here`
+(or `was killed by signal N`, or `ended before its program
+started`), and the log also says once `the hold HOLD that SESSION
+was begun again in showed last: LINE`, at most 200 characters of
+the last line the hold showed, where it showed one. PROGRAM is the
+word the holder was given, at most 120 characters of it: on a
+machine that declares what starts a session it is the declared
+word, so a machine whose declared word can't run where its holds
+run reads that word here. A hold ended as asked, or whose program
+ended well, is asked nothing: it is its person's. Where no end was
+kept, as of a holder that was killed, a line with a tree is judged
+as above, and a line with none the same way ten minutes after the
+begin, why `ten minutes after it was begun again it isn't here, no
+hold here resumes it and its presence here was last written before
+that, so it never said it was here`; where no presence of it is
+here, that look marks and says nothing. The count is the line's
+`"uncut"`, as above, and the line is asked again a minute after
+the first mark, doubling to sixteen. Meanwhile the session's row
+says `returning` as `waits`, why `it was begun and never said it
+was here, so it is begun once more`, which it says of a tree that
+wasn't entered too. No count ends it: a session
+whose program dies at every start is begun once each time that
+wait is over for as long as the boot lasts. Until 11 December 2026
+a line with no tree was never looked at again once begun: on a
+room booted that day three sessions were each begun in a hold that
+exited within a second, and each read `asked` for the rest of the
+boot, with nothing said.
+
+A line whose session was carried from here since its hold began,
+runs here or stands on another machine, or whose address another
+session stands by, begins nothing and is taken away, which the log
+says with why. So does one whose session a hold here resumes
+already, read by that hold's command as a start relayed here reads
+the holds, a hold whose pi moved on to another session aside: a
+session begun by hand since the boot says no presence until its pi
+has read its log, and is begun by nothing beside it. That hold's
+own line is laid first, where it has none: of this boot, with the
+hold's id, start and folder, the old line's session, address and
+quest, the strictest of the fences the two say and the one the
+session was seen in, and the model's words the hold's command
+names or else the old line's; it names the old hold as `took`.
+Then the old line is taken away. Where the new line can't be kept
+the old one stands, which the log says once, and the look after
+tries again; it stands too where the kept lines can't be listed,
+since whether that hold has a line can't then be told; nothing is
+laid from a line another account could have written, which goes
+as before. Until 11 December
+2026 the old line went and none was laid, so until that pi said a
+presence no line named the session, and a second boot in those
+seconds lost it with no word: where a shell begins each session
+before the node looks, every session.
+A carry ordered before the hold began is one the
+session came back from, and takes no line. A session two lines of
+an earlier boot keep is begun by neither until one stands alone,
+which the log says once, and its row says a hand begins it, `cause`
+`kept-twice`, for as long as both stand. But where one of the two
+names the other
+as the line it took over, a boot fell between the laying of the one
+and the taking of the other: the named line is taken away, what its
+hold held kept first, and the session is begun by the one that took
+it. A line is believed in that only where it is the node's
+account's alone to write, and two that each name the other tell
+nothing: such a pair is begun by neither, as two that name no
+other are. Before each start the node reads the
+machine's memory, and where under a fifth of it is free it begins
+none at that look and says so once (RETRIES.md §14). A session
+begun takes its memory only as its pi reads its log, after its
+holder answers, so that read sees none of it. So each session the
+look itself began that isn't here yet, no presence of it on this
+machine saying it runs, is allowed 512 MiB off what the kernel
+says is free, and the look stops where what it began would leave
+under a fifth: `this machine would have under a fifth of its
+memory free once what this look began took its own (sessions begun
+and not here yet: N, each allowed 512 MiB), so this look begins no
+more: each of the rest waits for a look that finds more free`. A
+machine with memory for every session it held begins every one at
+one look; one that had parked sessions to make room begins what it
+has room for, and the rest at a later look. Until 11 December 2026
+nothing was allowed for, and such a machine was asked to bring up
+every one at once. Where the kernel says no memory, as on a Mac,
+nothing is read and nothing allowed.
+
+A look that began a session asks for the next only once that one
+says it is here, a presence of it on this machine saying it runs,
+or eight seconds on, whichever comes first (RETRIES.md §14). The
+node is told as its sessions move and reads them then; the seconds
+only cap the wait, so a pi that never says a presence holds no
+other back for longer. The wait falls after the holder's answer and
+after the line is marked as asked, so it lengthens no start's own
+going, and a look waits on nothing after the last session it
+begins. A look that waits lasts minutes, and the minute's keeping
+of the lines goes on beside it: each line is read again from its
+folder once the wait before it is over, and asked only where it is
+still kept and still to be asked. Until 11 December 2026 the next
+was asked the moment the holder of the one before answered, and a
+laptop that held twenty-six would have had twenty-six pis starting
+inside a few seconds. KNOWN: a pi a room's node began that day said
+its first presence 24 seconds after its begin, so at that cost
+three are starting at once; and a node started again while a look
+waits asks for its next line at its own first look, whatever was
+begun a moment before.
+
+A session begun again is no new seat: it stood on this machine when
+the boot took it. So its start tolerates every mark the machine
+declares to keep new work off itself, as a room kept for runs does,
+and none of them refuses it. What says the machine could run no
+session now is another matter. Where its room says a session there
+would lack a thing, or a condition of the machine refuses every
+start, the node begins none at that look, marks no line, and says
+once in the log `no session the boot before this one ended is begun
+again at this look, since this machine would run none now: WHY;
+each waits for the look that finds it so no longer`. A room is
+handed what its sessions need some seconds after its node starts,
+so a boot's first look is such a look. The node watches nothing for
+it: the minute's look that reads the room's record saying nothing
+is lacked begins them.
+
+A record that doesn't say is no word that nothing is lacked. A boot
+empties the folder a room's record is kept in, and nothing orders
+its keeper's first write ahead of the node's first look. So where
+the node is told of a record and it isn't there, can't be read as
+one, or wasn't kept within two minutes of now, the node begins none
+and marks no line, as for a lack, and WHY says which of the three
+it is: `its room's record doesn't say what a session there would
+lack, since FAULT`. A room whose keeper never writes begins no
+return until it does, and that one line in the node's log is where
+a hand reads why. A node told of no record asks nothing of one.
+
+What a start came to is kept on its line as `"again"`, `{"boot",
+"at", "waits"}`, with `"why"` where nothing began, which is the
+first 240 characters of a refusal and a count of the rest, and with
+`"state"` where the line waits. A start that began, or was refused
+for its line or because the machine has no folder it names, is
+asked once a boot: it is said in the log once and is not asked
+again until the machine next boots. One refused for anything else
+is asked again while the boot lasts, the fewest times refused
+first: no machine takes it now, as on a machine that holds as many
+sessions as it may; the hour's limits on agents' starts hold it; a
+start of it is still going; or the node couldn't start what holds
+it. It is asked at the first look that
+finds what the machine declares or its room lacks changed since the
+refusal (`"state"` is one word made of both), and else after a wait
+of a minute that doubles with each refusal (`"waits"` counts them)
+to sixteen minutes, and no count ends it. The log says it once for
+a session and a cause, `SESSION, which the boot before this one
+ended in the hold ID, isn't begun again yet, and is asked again
+while this boot lasts: WHY`, and a node started again in the same
+boot takes the pace up from the line. Where a waiting line can't be
+written the node paces it from its own memory for as long as it
+runs, so a disk that refuses one write costs no session its return.
+
+A return names this machine alone, so it begins here or nowhere.
+Where this machine doesn't take it, the node starts no stopped
+machine again for it, makes none, and asks no provider what it
+offers: no machine a provider offers would take it. So an ask this
+machine doesn't take runs nothing but this node's own placement.
+One refused past that, as where the node couldn't start what holds
+the session, ran what such a start runs on this machine and
+nothing far. The start that brings a session back after its carry
+failed is asked the same way.
+
+A session that ran in a fence is begun as an agent's start, which
+the person's stop of agents' starts refuses. While that stop
+stands, or whether it does can't be read, the node asks nothing of
+such a line and marks nothing on it, and says once in the log `no
+session the boot before this one ended that ran in a fence is begun
+again at this look, since the person stopped agents starting
+sessions, or whether they did can't be read: each waits for the
+look that finds agents' starts resumed`. The look after `mycelium
+starts resume` begins them. A session that ran in no fence is begun
+as the person's own start, which no stop holds.
+
+A node's own state does not outlive every boot: a room's is on its
+boot disk, which an image swap replaces. A node told a folder, by
+`--holds-kept DIR` or by `MYCELIUM_HOLDS_KEPT` in its unit's
+environment, which a build from before the flag reads past, keeps the
+lines there instead, and says so as it starts. The name is whole from
+the root; one that isn't is said and left out. The node makes that
+folder and none above it, since a disk that isn't there yet must not
+have a folder made in its place, and reads or writes it only while it
+is a folder of its own account's that no other may enter: another
+account may write beside it, as a room's worker may. Where it can't
+make it, or what stands there is another's or open to others, it
+keeps no line and says why, once, and keeps none in its state either:
+lines in two places would have a later boot begin sessions from
+both.
+
+A node started with `--boot-begins-none`, or with
+`MYCELIUM_BOOT_BEGINS_NONE` in its unit's environment set to any
+word but an empty one, which a build from before the flag reads
+past, begins no session again after a boot. Its look begins none,
+marks no line and reads nothing for it, and the node says once in
+its log, while it runs,
+`this node was started to begin no session again after a boot
+(--boot-begins-none): each one the boot before this one ended is
+kept and told, and none is begun until a hand begins it`. Each such
+row reads `waits` with those words as its why, and the session's
+row says `its machine's node begins no session after a restart: a
+hand begins it`. A hand's start of such a session is taken as any
+start is: no hold is listed for it before, the kept line holds
+nothing back, and the minute's look takes the line away once the
+session stands in its new hold. The bring-back after a carry that
+failed is as it was.
+
+Under the word the lines are kept and told, and fewer leave. The
+minute's look still takes away a line whose session stands in a
+newer hold here, and of this boot's own holds one carried from
+here, one ended as asked and one this machine outlived. A line an
+earlier boot left is let go by nothing else: one whose session was
+carried away before the boot, runs on another machine, runs here
+outside a hold of its own or lost its address to another session
+reads `waits` for as long as the word stands, where a node started
+without it lets each go at its first look.
+
+The word is for one kind of machine: a person's, whose shell brings
+his sessions back itself and can't yet give a window to one the
+node began. It comes off that machine when the shell's press
+reaches a session the node began (core #9604 is cut for that). A
+node started without it then reads, at its first look, the lines of
+every earlier boot that still wait, not the last boot's alone, and
+begins each, one after another: sessions nobody brought back across
+several boots are all begun at once. So before the word comes off a
+machine, `mycelium holds kept` is read there and the lines of boots
+before the last are judged by a hand. No room takes the word: a
+room has no shell, so nothing else would begin its sessions, and no
+line of the program refuses it there.
+
+Wherever the lines lie, the node opens their folder once for each
+thing it does there, as a folder and never through a link, and it is
+the folder it opened that it judges, lists, reads and writes, whatever
+that name is given to meanwhile. A line is written under another name
+first, in a file made new after anything under that name is removed,
+and read only where it is a plain file, so a link laid in the folder
+is followed for nothing.
+
+`mycelium holds kept` asks the node which sessions it keeps a line of
+(`"HoldsKept"`) and prints a line of JSON for each, in the order their
+holds began: `{"session", "address"?, "quest"?, "hold"?, "was"?,
+"folder", "parked"?, "boot"?, "again"?, "state", "begins"?,
+"cause"?}`. The node answers it,
+since the folder may be its account's alone, and asking begins, keeps
+and takes away nothing. `state` is one of five words. `stands`: the
+session stands in its hold in this boot, and `hold` is that hold's id,
+as `mycelium holds ID attach` takes it. The other three are of a line
+an earlier boot left, whose hold's id is `was`. `asked`: the node
+began the session again in this boot, and `hold` names the hold it
+was begun in, said only where exactly one hold here names the session
+by the very word, or by a log's path ending in it, and is no view of
+a host's session. `waits`: it is not
+begun yet, being not asked in this boot, or refused for a cause that
+may pass and asked again while the boot lasts. `failed`: its start
+was refused for good in this boot, so nothing begins it again before
+the machine next boots. Each of the three says `begins`, who begins
+it again, `cause` where that is a hand, and `ran`, the fence it ran
+in, as the session's row says them (The Socket); and one that
+`waits` or `failed` names in
+`hold` the one hold here that names the session so, where another
+began it. `again` is what the line keeps of the node's
+last ask, whole, with `why` where it began nothing. A line not asked
+in this boot is told with `again` as `{"why"}` alone, what it waits
+on: the node's next look (`this node hasn't asked it yet: a look
+comes each minute and begins every session the boot before this one
+ended, one after another`), under a fifth of the machine's memory
+free or what would be once the sessions the last look began took
+theirs, what the machine would run no session for, the person's stop
+for one that ran in a fence, or another line that keeps its session;
+and before any of those, on a node started to begin none (above),
+that it was so started.
+It is read from what the node remembers of its last look, so it is
+that look's word. Until 10 December 2026 such a row said `waits`
+and no why. After those come
+the sessions a boot would not bring back, each `unkept`: a hold here
+holds it and the node keeps no line of that hold, as where two
+sessions stand in one hold or a host runs the session. It is told by
+`hold`, `folder` and the session that stands in the hold, with no
+`boot`. The sessions that stand in holds are told first; only then
+is a hold none stands in told by the session its command resumes,
+with no `address`, where that word is an id by its shape (letters,
+digits and `. _ -`, at most 128) and nothing told that session yet,
+so no hold takes a session's telling by naming it. A session a
+line already tells, and a hold that holds no session, are not told
+so, and a hold begun within the minute is until the next look keeps
+its line. A reader leaves
+alone a line whose `state` is a word it doesn't know. A line of this
+boot whose hold lies here no more is not told, since a look takes it
+away or marks it ended. Where the node can't read this boot's id or
+the folder, or the folder it was told to keep its lines in isn't
+there, it refuses in words, so that no empty answer is read as
+nothing being kept; where the folder beside its carries isn't there
+yet it tells only what is `unkept`. Each refusal ends by what its
+asker does next. The boot's id is read anew at each ask, so that
+one names the ask again, `mycelium --realm REALM holds kept`. The
+other two say what mends them: the folder made again, or held, as
+its node's account's alone, which the node judges anew at each ask.
+All three say that no call of mycelium's mends them and that a
+session that meets it tells its orchestrator, as a finding.
+A session on a room reaches only its worker socket, which doesn't
+answer the ask, and is told so.
+It ends 0 with a line for each session told, and with none where
+nothing is kept or unkept; 69 where no node answers at the socket it
+looked for, which it names on stderr; 77, with nothing asked, where
+what answers there runs as an account that is neither the asker's
+own nor root's, or as none the system says; and 1 for a refusal of
+the node's. Root alone asks a node of another account, and only at
+a place it chose, a socket named with `--socket` or one in a runtime
+folder it was given, never one looked for in the temporary folder:
+so a hand of root's asks as the node's own account, or names the
+place. A runtime folder is given wherever the asker's environment
+names one, its own or one it was started with, and on macOS with
+none named the cache folder stands for it, wherever the system
+says which that is: so root asks whatever answers there, which is
+known. A Mac that won't say its cache folder gives none, and root
+there is refused as on Linux. Only an end of 0 says what is kept:
+a caller takes 69, 77 and 1 each as not known, never as nothing
+kept. Until 10 December 2026 a socket another account laid where
+a node's was looked for was asked and believed. A build from
+before the word reads `kept` as a hold's id and ends 1 saying
+`nothing is held as kept`, which says nothing of what is kept.
