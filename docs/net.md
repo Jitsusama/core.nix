@@ -140,9 +140,11 @@ way is kept as a line of `left.jsonl` in the net's state folder.
 
 A few such heads are weighed as they were before that day: one sharing
 `flake.nix` or `flake.lock` with main's moves, or a list each change
-adds to beside another file; one whose change took a path away, which a
-file main moved may name; one whose own full run at the head failed or
-still goes; and any on a machine that doesn't build the checks' system.
+adds to beside another file; one whose change took a path away that
+what main moved still names once git has merged the two
+(`tools/merge-net/src/ready/hangs.rs`; until 2026-12-12, any path taken
+away); one whose own full run at the head failed or still goes; and any
+on a machine that doesn't build the checks' system.
 For those alone does `ready` build again,
 at what the head lands as, each check the earlier pass's run named, VM
 tests apart: one main's moves don't reach builds nothing, and nothing is
