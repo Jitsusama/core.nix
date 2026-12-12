@@ -63,9 +63,9 @@ What holds it together:
   with theirs: `theme.css`, which the home reads as it is written, the
   home's own `strip.css` and `home.css`, which home.py copies, and the
   pages' few HTML comments, the strip's markers among them.
-- **A live page with a reads-live test holds a budget**: today all seven,
-  the system page, the map, murmurs, Code, the network, forage and the
-  disk's page. The
+- **A live page with a reads-live test holds a budget**: today all six,
+  the system page, the map, Code, the network, forage and the disk's
+  page. The
   test runs in headless Chromium through the real
   server beside a stand-in daemon. It holds a first visit to a number of
   files, kilobytes and elements, and a second to every file answered
@@ -98,7 +98,7 @@ What holds it together:
 ## Adding a Live Page
 
 1. **Write it** two folders below `modules/`, as `modules/system/site/`
-   or `modules/mycelium/murmurs/`, so its imports of
+   or `modules/mycelium/forage/`, so its imports of
    `../../local-sites/kit/` resolve in the tree as they do in the build.
    It's served one folder deep, at `/<name>/` for the name it's mounted
    under, which needn't be its folder's, where the same address lands on
@@ -141,12 +141,11 @@ What holds it together:
    take it there keeps its mount, row and feed in a file of its own that
    `home.nix` imports, as the disk's does in [`disk.nix`][disk].
 3. **Prove it** in [`checks.nix`][checks]: `<page>-site-holds`, named for
-   the page rather than its mount (murmurs, mounted as `web`, has
-   `murmurs-site-holds`), the site built on plain looks, and, in
+   the page rather than its mount, the site built on plain looks, and, in
    [`live-checks.nix`][live-checks], a reads-live test kept in the site's
    own `tests/`, on [`tests/live_page.py`][livepage] beside a stand-in for
    its daemon. Pass
-   it the feed's declared kinds, as the map and murmurs pass `NODE_KINDS`,
+   it the feed's declared kinds, as the map and forage pass `NODE_KINDS`,
    so the server trims as it will here and a field the feed drops fails
    the test; the system page's test still writes its own and isn't the
    one to copy for this. It holds the web-design skill's page checks and
