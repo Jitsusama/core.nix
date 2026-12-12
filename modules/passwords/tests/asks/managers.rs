@@ -1,12 +1,13 @@
 //! What a session's secret ask is told where its reference's manager
 //! can't be asked, each read whole as the session reads it: one that
-//! stops after the person's yes says to ask again once and then tell; one
-//! whose program can't be started, and a listed reference no manager
-//! reads, are refused unseen, before any row asks for a yes that mends
-//! nothing.
+//! stops after the person's yes says to ask again once and then tell,
+//! while his row says what came of his yes and nothing of a session's
+//! to do; one whose program can't be started, and a listed reference no
+//! manager reads, are refused unseen, before any row asks for a yes
+//! that mends nothing.
 
 use super::{LISTED, answer, put_up, row_keys, row_of, saying, stored_bash, yes};
-use crate::common::{Manager, Running, until};
+use crate::common::{Client, Manager, Running, until};
 use serde_json::json;
 
 /// A manager that lists nothing and stops at the first thing asked of it
@@ -22,6 +23,29 @@ while read -r line; do
   esac
 done
 "#;
+
+/// What an ask's row says came of it, once it says it couldn't: asked
+/// as a watch of its own, which is told the rows as they stand and then
+/// each change, so the saying is heard whichever came first.
+fn couldnt(client: &mut Client, id: &str) -> String {
+    let key = format!("row:asks:{id}");
+    client.say(&json!({"id": "f", "ask": "watch", "kind": "row"}));
+    loop {
+        let heard = client.hear();
+        let records = heard["records"].as_array().or(heard["changed"].as_array());
+        let said = records
+            .into_iter()
+            .flatten()
+            .filter(|record| record["key"] == key)
+            .filter_map(|record| record["row"]["drawer"]["facts"].as_array())
+            .flatten()
+            .filter_map(|fact| fact["said"].as_str())
+            .find(|said| said.starts_with("couldn't: "));
+        if let Some(said) = said {
+            return said.to_owned();
+        }
+    }
+}
 
 /// Says no row was drawn for an ask refused unseen.
 fn drew_no_row(running: &Running) {
@@ -51,6 +75,12 @@ fn a_release_whose_manager_stops_says_to_ask_again_once_and_then_tell() {
          minute, so ask again once; if it says this again, tell your orchestrator, as a \
          finding",
         "the answer: {answered}"
+    );
+    assert_eq!(
+        couldnt(&mut client, id),
+        "couldn't: 1password stopped before it answered, so nothing was released; the \
+         session is told to ask again once",
+        "his row says what a session is told, or another thing"
     );
 }
 

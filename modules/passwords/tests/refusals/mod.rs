@@ -6,7 +6,7 @@
 //! telling that is a session's to do. What a session's secret ask is
 //! told of the same is read in asks/managers.rs.
 
-use crate::common::Running;
+use crate::common::{Running, program, until};
 use serde_json::json;
 
 /// A manager that lists nothing and stops at the first thing asked of it
@@ -64,7 +64,8 @@ fn a_manager_naming_no_program_is_refused_at_once_saying_what_mends_it() {
     assert_eq!(refused["error"]["code"], "refused", "{refused}");
     assert_eq!(
         refused["error"]["message"],
-        "empty names no program in passwords' settings, which only a change to them mends",
+        "empty names no program in passwords' settings, which this machine's configuration \
+         sets (jitsusama.passwords.managers); a change there mends it",
         "{refused}"
     );
 }
@@ -79,7 +80,56 @@ fn a_manager_whose_program_isnt_there_is_refused_at_once_with_the_systems_reason
     assert_eq!(
         refused["error"]["message"],
         "gone can't be started (No such file or directory (os error 2)); passwords' settings \
-         name its program, which only a change to them mends",
+         name its program, which this machine's configuration sets \
+         (jitsusama.passwords.managers); a change there mends it",
         "{refused}"
     );
+}
+
+/// A manager that lists nothing and says yes to whatever else is asked
+/// of it, in POSIX sh, as it's run by its path alone. An ask's id is
+/// the last thing on its line.
+const LATE: &str = r#"#!/bin/sh
+echo '{"state":"answering"}'
+while read -r line; do
+  id=${line##*:}
+  id=${id%?}
+  case $line in
+    *'"ask":"list"'*) printf '{"id":%s,"entries":[]}\n' "$id" ;;
+    *) printf '{"id":%s}\n' "$id" ;;
+  esac
+done
+"#;
+
+/// How one manager stands, as hello says it.
+fn standing(running: &Running, manager: &str) -> String {
+    let hello = running.client().ask(&json!({"id": 0, "ask": "hello"}));
+    hello["sources"][manager]["state"]
+        .as_str()
+        .unwrap_or("")
+        .to_owned()
+}
+
+// What kept a manager from starting is forgotten as it starts: the
+// daemon tries its program again, so one put there after is let in, and
+// not refused for the reason that stood before.
+#[test]
+fn a_manager_whose_program_comes_to_be_there_is_let_in_once_it_starts() {
+    // Beside the tests' folders, which are named `passwords-TEST-`, so
+    // under a name none of them takes.
+    let late = std::env::temp_dir().join(format!("a-manager-put-there-{}", std::process::id()));
+    let _ = std::fs::remove_file(&late);
+    let running = Running::run_by("refusals-late", "late", &[late.to_str().unwrap()]);
+    until("the manager is said not to start", || {
+        standing(&running, "late") == "refused"
+    });
+    program(&late, LATE);
+    until("the manager is said to answer", || {
+        standing(&running, "late") == "answering"
+    });
+    let let_in = running
+        .client()
+        .ask(&json!({"id": 1, "ask": "let-in", "manager": "late"}));
+    let _ = std::fs::remove_file(&late);
+    assert_eq!(let_in["let"], true, "{let_in}");
 }
