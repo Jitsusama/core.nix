@@ -131,7 +131,7 @@ pub(super) fn before_unattended() -> io::Error {
 /// sprout itself. The command asks that node for the start it judged
 /// here, which such a node reads without the word, so it is asked
 /// nothing more either.
-pub(super) fn refused_before_unattended(answer: &Answer) -> bool {
+fn refused_before_unattended(answer: &Answer) -> bool {
     let unread = "not a request: unknown field `unattended`";
     let no_sprouts = |why: &str| why.starts_with("not a request") && why.contains("Sprout");
     matches!(answer, Answer::Err(why) if why.starts_with(unread) || no_sprouts(why))
@@ -147,6 +147,21 @@ pub(super) fn below_before_unattended(ask: &serde_json::Value, answer: &serde_js
         && refused
             .and_then(|why| why.strip_prefix(NO_SUCH_ASK))
             .is_some_and(|why| why.starts_with(": unknown field `unattended`"))
+}
+
+/// What refuses a sprout asked at the node's own socket, where
+/// `answer` says its node is from before a word it said and so
+/// refused the whole ask: the quest it names, where the same ask
+/// without it would start a lane making a quest of its own; that
+/// nobody attends it, where the same ask without the word starts a
+/// lane somebody attends. Each is asked only of a sprout that
+/// said the word, but the quest, whose refusal only such a sprout
+/// meets.
+pub(super) fn before_a_word(unattended: bool, answer: &Answer) -> Option<io::Error> {
+    if super::refused_before_quest(answer) {
+        return Some(io::Error::other(super::BEFORE_QUEST));
+    }
+    (unattended && refused_before_unattended(answer)).then(before_unattended)
 }
 
 /// What the sprout `asked` names beside its words and where it

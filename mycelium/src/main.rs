@@ -8939,17 +8939,11 @@ fn sprout(
     // room cuts a tree first.
     tell!("mycelium sprout: asking the node, which answers once a session of it is present");
     let mut answer = sprout_asked(socket, sprouting)?;
-    // A node from before a sprout named its quest refused the whole
+    // A node from before a word the sprout said refused the whole
     // ask, so nothing began, and it is asked nothing more: the same
-    // ask without the quest would start a lane making a quest of its
-    // own where one was named.
-    if refused_before_quest(&answer) {
-        return quest_refused(&asked.output, io::Error::other(BEFORE_QUEST));
-    }
-    // Nor is a node from before a sprout said nobody attends it: the
-    // same ask without the word starts a lane somebody attends.
-    if asked.unattended && sprouting::refused_before_unattended(&answer) {
-        return quest_refused(&asked.output, sprouting::before_unattended());
+    // ask without the word is another (`sprouting::before_a_word`).
+    if let Some(before) = sprouting::before_a_word(asked.unattended, &answer) {
+        return quest_refused(&asked.output, before);
     }
     // A node from before sprouts were its own to judge is asked for the
     // Start judged here, as it was then. It knows nothing of what the
