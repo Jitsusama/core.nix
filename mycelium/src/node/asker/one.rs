@@ -17,12 +17,28 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::{
     Claim, PI, PS, Processes, holds_log, hosts_session, lists_log, named_pi, ran, started, starts,
     tool,
 };
+
+/// The most descriptors of a process that are read for what it
+/// holds, a machine's claim or a session's log: a process holding
+/// very many slows a look by so many reads and no more.
+pub(in crate::node) const FDS_MOST: usize = 4096;
+
+/// What process `pid` in `procs` names each file it holds open, as
+/// the kernel tells it in that process's `fd` folder, [`FDS_MOST`]
+/// descriptors read at most and in the kernel's order: none where
+/// the folder can't be read, and no name for a descriptor whose
+/// link can't be. A file held past that count goes unnamed.
+pub(super) fn names_held(procs: &Path, pid: i32) -> impl Iterator<Item = PathBuf> {
+    let open = fs::read_dir(procs.join(pid.to_string()).join("fd"));
+    let open = open.into_iter().flatten().flatten().take(FDS_MOST);
+    open.filter_map(|file| fs::read_link(file.path()).ok())
+}
 
 /// The process `claim` names, where what the kernel and its host say
 /// back it, its log aside: the process started when it says, as the
@@ -138,5 +154,31 @@ pub fn owned_alone(
             Ok((pid, beside.collect()))
         }
         Processes::Unattended(_) => Err(unproved()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::symlink;
+
+    /// A process holding more files than a look reads has no more
+    /// of their names read than the most a look reads, so one
+    /// session's process slows a look by so many reads and no more.
+    #[test]
+    fn a_process_holding_very_many_files_has_only_the_most_read() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let held = dir.path().join("7003").join("fd");
+        fs::create_dir_all(&held).expect("the folder of the files the process holds");
+        let holds = FDS_MOST + 3;
+        for fd in 0..holds {
+            symlink(format!("/quay/held-{fd}"), held.join(fd.to_string())).expect("a file held");
+        }
+        let read = names_held(dir.path(), 7003).count();
+        assert_eq!(
+            read, FDS_MOST,
+            "a process holding {holds} files had {read} of their names read, where a look \
+             reads {FDS_MOST} at most"
+        );
     }
 }

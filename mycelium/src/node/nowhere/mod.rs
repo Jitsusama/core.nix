@@ -360,9 +360,6 @@ fn links_for(
     (own, apart)
 }
 
-/// The most descriptors of a process that are read for its claim.
-const FDS_MOST: usize = 4096;
-
 /// Whether process `pid` in `procs` holds `claim`, a machine's claim,
 /// as a link's end does while it runs: open, and locked whole through
 /// that opening, as the kernel says of the one that took the lock. That
@@ -376,7 +373,7 @@ fn holds(procs: &Path, pid: i32, claim: &Path) -> bool {
     let Ok(open) = fs::read_dir(process.join("fd")) else {
         return false;
     };
-    open.flatten().take(FDS_MOST).any(|entry| {
+    open.flatten().take(asker::one::FDS_MOST).any(|entry| {
         let same = |held: fs::Metadata| held.dev() == wanted.dev() && held.ino() == wanted.ino();
         let locked = |info: String| info.lines().any(|line| locks(line, wanted.ino()));
         fs::read_to_string(process.join("fdinfo").join(entry.file_name())).is_ok_and(locked)

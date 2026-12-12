@@ -1085,7 +1085,10 @@ session says of itself:
   the process is pi's own, with no other session claiming it. Either
   way, that process must hold the session's log open, as pi does each
   it owns: `<time>_<session>.jsonl` in a folder of pi's `sessions`, by
-  the real path the kernel gives in `/proc/<pid>/fd`. Any process of
+  the real path the kernel gives in `/proc/<pid>/fd`. The node reads
+  4096 of the names there at most, in the kernel's order, so a
+  process holding more files than that may hold its log among the
+  names left unread and back no claim. Any process of
   the person's account may open that file, so this keeps one session
   from being taken for another by confusion, not by a helper set on
   it: the fence is the boundary against that. One filed
