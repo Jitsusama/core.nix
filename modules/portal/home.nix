@@ -16,7 +16,8 @@
 # from whatever runs in its cell (keys.toml says which); and over a portal
 # the launcher lists the portal's keys, not those of the cell's program.
 #
-# It is a program in the launcher too, Portal, which opens a terminal on
+# It is a program in the launcher too, Ostiole, found by the name it
+# had as well, portal, kept among its keywords, which opens a terminal on
 # `portal` with no cell named: the first cell that needs Joel, where
 # none does the cell he was in last, and the finder where that one is
 # gone or none was kept (src/main.rs). The portal is all that runs in
@@ -53,7 +54,8 @@ in
   # one is in the first minutes of a boot (src/coming.rs).
   xdg.desktopEntries = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     portal = {
-      name = "Portal";
+      name = "Ostiole";
+      settings.Keywords = "portal;";
       comment = "The cell of the mycelium that needs you";
       exec = "${lib.getExe portal} --hold --wait";
       terminal = true;

@@ -69,7 +69,7 @@ ShellRoot {
         try {
             const top = map.everything();
             expect("the layers", names(top).join(", ")
-                === "Desktop, Terminal, Neovim, Agents, Processes, Portal, Picture Viewer, Markdown Reader, Document Viewer, Player, Browser, Mail, Calendar, Meet, Docs, Sheets, Slides, Drive, GitHub, Slack, Passwords, Picture Editor, Drawing Editor, Music",
+                === "Desktop, Terminal, Neovim, Agents, Processes, Ostiole, Picture Viewer, Markdown Reader, Document Viewer, Player, Browser, Mail, Calendar, Meet, Docs, Sheets, Slides, Drive, GitHub, Slack, Passwords, Picture Editor, Drawing Editor, Music",
                 names(top).join(", "));
             const desktop = top[0];
             // Counted as rows: two chords for one act are one.
@@ -231,7 +231,7 @@ ShellRoot {
             // Shortcuts opens (KeyMap.qml's opened).
             over("kitty", "\u{1F4DD} notes.md");
             expect("over Neovim, its layers first", names(map.everything()).join(", ")
-                === "Neovim, Terminal, Desktop, Agents, Processes, Portal, Picture Viewer, Markdown Reader, Document Viewer, Player, Browser, Mail, Calendar, Meet, Docs, Sheets, Slides, Drive, GitHub, Slack, Passwords, Picture Editor, Drawing Editor, Music",
+                === "Neovim, Terminal, Desktop, Agents, Processes, Ostiole, Picture Viewer, Markdown Reader, Document Viewer, Player, Browser, Mail, Calendar, Meet, Docs, Sheets, Slides, Drive, GitHub, Slack, Passwords, Picture Editor, Drawing Editor, Music",
                 names(map.everything()).join(", "));
             const lead = map.leading();
             expect("the chord opens on Neovim's", lead !== null && lead.name === "Neovim"
@@ -278,11 +278,11 @@ ShellRoot {
             // whose letter follows the mark; and its chords say where
             // they work.
             over("kitty", `${Theme.glyph.portal} \u03C0 - core.nix`);
-            expect("over the portal, Portal first", names(map.everything()).slice(0, 3).join(", ")
-                === "Portal, Terminal, Desktop", names(map.everything()).join(", "));
+            expect("over the portal, Ostiole first", names(map.everything()).slice(0, 3).join(", ")
+                === "Ostiole, Terminal, Desktop", names(map.everything()).join(", "));
             const portals = map.all.find(one => String(one.key).startsWith("shortcut:portal:"));
             expect("the portal's chord works in it, by its name",
-                (portals?.note ?? "").startsWith("in the portal"), portals?.note ?? "none");
+                (portals?.note ?? "").startsWith("in the ostiole"), portals?.note ?? "none");
             // Kept shut, Shortcuts follows the same reading of a window,
             // so it's drawn again over a portal where pi's terminal was.
             const kept = title => map.keptOver({ app_id: "kitty", title: title });

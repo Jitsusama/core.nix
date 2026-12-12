@@ -283,7 +283,7 @@ fn minus_goes_out_to_what_the_finder_lists_and_return_goes_in_to_what_needs_him(
     // over it and no session watched.
     opened.type_in("-");
     assert_eq!(opened.asked(), ["look away"]);
-    let (titled, needing) = (row(&opened, "Portal  "), row(&opened, "Needs you  "));
+    let (titled, needing) = (row(&opened, "Ostiole  "), row(&opened, "Needs you  "));
     assert!(titled.ends_with("  11 of 11"), "eleven lists: {titled}");
     assert!(needing.ends_with("  1"), "one needs him: {needing}");
     assert!(

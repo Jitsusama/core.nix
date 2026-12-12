@@ -59,7 +59,7 @@ const EMPTY: &str = "E353: Nothing in register +";
 
 /// Why a put puts nothing in a portal that can read no clipboard:
 /// one through ssh, or on no Wayland desktop (clipboard.rs).
-const UNREAD: &str = "the portal reads no clipboard where it runs";
+const UNREAD: &str = "the ostiole reads no clipboard where it runs";
 
 /// What it says while a picture is on its way to a cell's machine,
 /// before that machine's name: which one takes a picture of his is

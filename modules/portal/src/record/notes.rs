@@ -46,7 +46,7 @@ use super::shown::{EDGE, Inks, row};
 
 /// What the page reads where nothing was told yet, so a page asked
 /// for never opens empty with nothing to say why.
-const NONE: &str = "The portal has told you nothing yet.";
+const NONE: &str = "The ostiole has told you nothing yet.";
 
 /// What parts a row's time from its cell, and its cell from what
 /// was said.
@@ -381,7 +381,8 @@ mod tests {
     #[test]
     fn a_page_of_no_notes_says_so_and_one_written_anew_clears_its_terminal_first() {
         let none = Notes::of(&[]).expect("no notes are notes");
-        assert_eq!(read(&none, Some(80)), format!(" {NONE}\n"));
+        let said = " The ostiole has told you nothing yet.\n";
+        assert_eq!(read(&none, Some(80)), said, "what a page of no notes says");
         let cleared = "\u{1b}[1;1H\u{1b}[2J\u{1b}[3J";
         let anew = written(&none, Some(80), true);
         assert!(anew.starts_with(cleared), "not cleared first: {anew:?}");

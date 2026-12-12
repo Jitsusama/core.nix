@@ -137,7 +137,7 @@ impl Lists {
     /// float is given it.
     pub fn title(self) -> &'static str {
         match self {
-            Self::All => "Portal",
+            Self::All => "Ostiole",
             Self::Cells => "Cells",
             Self::Needing => "Needs you",
             Self::Changed => "Changed",
@@ -2868,7 +2868,7 @@ mod tests {
             let gap = " ".repeat(60 - words.len() - end.len());
             format!("{words}{gap}{end}")
         };
-        assert_eq!(rows[3].trim(), across("Portal", "11 of 11"));
+        assert_eq!(rows[3].trim(), across("Ostiole", "11 of 11"));
         assert_eq!(rows[6].trim(), across("Cells", "1,012"));
         assert_eq!(rows[7].trim(), across("Needs you", "2"));
         assert_eq!(rows[8].trim(), across("Changed", "7"));
