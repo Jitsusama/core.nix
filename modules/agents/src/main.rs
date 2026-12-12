@@ -338,8 +338,8 @@ fn own(
         // says, ringing for nothing.
         if let Some(named) = wants.put_off(said) {
             return Some(match named {
-                Ok(known) => {
-                    let _ = told.send(Heard::PutOffWant(known.clone(), now));
+                Ok((known, sum)) => {
+                    let _ = told.send(Heard::PutOffWant(known.clone(), sum, now));
                     json!({"putOff": known, "forMs": u64::try_from(PUT_OFF_FOR_MS).unwrap_or(0)})
                 }
                 Err(why) => json!({"error": {"code": "not-an-ask", "message": why}}),

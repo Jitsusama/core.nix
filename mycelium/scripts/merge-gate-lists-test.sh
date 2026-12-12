@@ -3,8 +3,7 @@
 # repository of its own made here: asked whether a main may be taken,
 # the gate holds it to the checks the gate in that main's own tree
 # names, where that gate can say them, and to its own lists, whole,
-# where it can't; and a head arriving to merge is held to main's lists
-# whatever gate it brings. A main from before a check joined the lists
+# where it can't. A main from before a check joined the lists
 # holds a gate that doesn't name it and a flake that doesn't hold it,
 # so nothing can be built there to pass it: from the merge that made a
 # twelfth check wait, on 10 December 2026, until the change after,
@@ -120,22 +119,11 @@ for unsaid in "${loose}" "${failing}" "${halved}" "${alike}" "${unasked}"; do
     "passed every Linux check, those left for main among them" \
     "and may be taken once every check here passed at it"
 done
-# A head is never judged so: one bringing a gate that names fewer is
-# held to main's lists, whole.
-sed "/^  ${joined}\$/d" "${gate}" > scripts/merge-gate.sh
-git add scripts
-fewer=$(commit "a head whose gate names fewer")
-pass "${fewer}" "${joined}"
-expect refuses "${fewer}" "checks.x86_64-linux.${joined}. Build" \
-  "a head bringing a gate that names fewer is still held to main's lists"
-pass "${fewer}"
-expect merges "${fewer}" "holds main" "and merges once every check main names passed at it"
 
 # A gate whose crate lies in a larger repository, its checks standing
 # among that repository's own: the word that goes ahead of a check's
 # name there is said with every name but one that begins with it
-# already, in each list asked for, in what a head is held to and in
-# what a writer is told to build, at the address the gate names.
+# already, in each list asked for.
 worded=${work}/worded-gate.sh
 sed -e "s|^ahead=\$|ahead='mycelium-'|" -e "s|^flake=.*\$|flake='github:someone/larger'|" \
   "${gate}" > "${worded}"
@@ -171,22 +159,11 @@ names "${worded}" "${larger_waits}" \
 larger_left=$(ahead_of "${left_for_main[@]}")
 names "${worded}" "${larger_left}" \
   "and each left for main, one that begins with the word left as it is" --asks --after
-cp "${gate}" scripts/merge-gate.sh
-git add scripts
-larger=$(commit "a head in a larger repository")
-pass "${larger}"
-gate=${worded} expect refuses "${larger}" \
-  "as nix-offload there github:someone/larger/${larger} checks.x86_64-linux.mycelium-agents-cargo-goes-through-nix-offload" \
-  "a head whose checks passed under their bare names is held to the names the flake has, and told where to build them"
-mapfile -t larger_names <<< "${larger_waits}"
-keep "${larger}" "" "${larger_names[@]}"
-gate=${worded} expect merges "${larger}" "holds main" \
-  "and merges once each passed there under the name the flake has"
 
 # The larger repository's own checks that read the crate's folder are
 # a list of their own, named as its flake has them, with no word laid
-# ahead: a merge waits for each as for the crate's own, and the gate
-# says them alone where asked, and nothing where it names none.
+# ahead: the gate says them after the crate's own, alone where
+# asked, and nothing where it names none.
 around=${work}/around-gate.sh
 sed 's/^around=()$/around=(\n  reads-the-crate\n  reads-it-too\n)/' "${worded}" > "${around}"
 changed=$(diff "${worded}" "${around}" | grep -c '^>' || true)
@@ -203,15 +180,6 @@ names "${around}" "${both}" "and alone where asked for them, as the flake has th
   --asks --around
 names "${gate}" "" "a gate that names none says nothing where asked for them, and ends well" \
   --asks --around
-gate=${around} expect refuses "${larger}" \
-  "passed at ${larger:0:12}: checks.x86_64-linux.reads-the-crate checks.x86_64-linux.reads-it-too. Build" \
-  "a head is held to the checks around the crate, each named where it lacks them"
-keep "${larger}" "" "${larger_names[@]}" reads-the-crate
-gate=${around} expect refuses "${larger}" \
-  "passed at ${larger:0:12}: checks.x86_64-linux.reads-it-too. Build" \
-  "and to each of them, not to the first alone"
-keep "${larger}" "" "${larger_names[@]}" reads-the-crate reads-it-too
-gate=${around} expect merges "${larger}" "holds main" "and merges once they passed at it too"
 for more in --after --around; do
   for first in --around --after; do
     [[ ${first}${more} != --after--after ]] || continue

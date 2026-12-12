@@ -427,3 +427,43 @@ fn a_join_shut_or_opened_is_told_the_loop_by_its_address_alone() {
     assert_eq!(by_address(&json!({"ask": "forget"}), 9, &told), None);
     assert!(heard.try_recv().is_err(), "nothing more was told");
 }
+
+/// His Not Now reaches the loop with the sum of the ask it names, as
+/// the record held of that ask serves it: told with the name alone,
+/// what he put off was kept with no sum, and another ask under its
+/// name was put off with it (wants.rs's `PutOff`).
+#[test]
+fn not_now_tells_the_loop_the_ask_it_names_and_its_sum() {
+    let (told, heard) = mpsc::channel();
+    let wanted = Wants::default();
+    let want = json!({"kind": wants::KIND, "address": "SKIFF1",
+        "known": "SKIFF1 question-1", "sum": "00000000000000a1"});
+    let _ = wanted.hold([&want].into_iter(), 0);
+    let own = own(
+        told,
+        None,
+        Routes::default(),
+        (Landings::default(), wanted),
+        std::env::temp_dir().join("agents-not-now-feedback"),
+    );
+    let answer = own(&json!({"ask": "not-now", "address": "SKIFF1",
+        "known": "SKIFF1 question-1"}));
+    let said: Vec<(String, String)> = heard
+        .try_iter()
+        .filter_map(|one| match one {
+            Heard::PutOffWant(known, sum, _) => Some((known, sum)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        (answer.map(|answer| answer["putOff"].clone()), said),
+        (
+            Some(json!("SKIFF1 question-1")),
+            vec![(
+                "SKIFF1 question-1".to_owned(),
+                "00000000000000a1".to_owned()
+            )]
+        ),
+        "the ask his Not Now is answered to have put off, and what the loop is told of it"
+    );
+}

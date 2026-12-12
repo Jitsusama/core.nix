@@ -637,20 +637,51 @@ impl Modes {
         }
     }
 
-    /// Runs a command a count came before, as his editor does: `:3b`
-    /// opens the buffer of that number, as `:b 3` does, and a command
-    /// that takes no count says so in that editor's words. A command
-    /// it gives a count some other meaning is no command here yet.
-    fn ranged(&mut self, runs: Runs, count: u32, line: &str, after: &str) -> Vec<Does> {
+    /// Runs a command a count came before, as his editor does, or
+    /// gives none where the count changes nothing and the command
+    /// runs as it would alone. `:3b` opens the buffer of that number,
+    /// as `:b 3` does, and `:3bd` takes it off the list. `:3bn` and
+    /// `:3bp` go that many buffers round, and `:3bf` and `:3bl` go
+    /// where they go with none. The count before `:q` is
+    /// a window's, and this window is the first and the only one, so
+    /// nought and one close it and any other is out of range. A
+    /// command that takes no count says so in that editor's words,
+    /// and one it gives a count some other meaning is no command
+    /// here yet.
+    fn ranged(&mut self, runs: Runs, count: u32, line: &str, after: &str) -> Option<Vec<Does>> {
+        let bare = after.is_empty();
         let said = match runs {
-            Runs::Opens if after.is_empty() => return vec![Does::Numbered(count, Counted::Line)],
-            Runs::Closes
-            | Runs::Opens
-            | Runs::Steps { .. }
-            | Runs::Ends { .. }
-            | Runs::Unlists
-            | Runs::Messages => format!("E492: Not an editor command: {line}"),
+            Runs::Opens if bare => return Some(vec![Does::Numbered(count, Counted::Line)]),
+            Runs::Unlists if bare => return Some(vec![Does::Numbered(count, Counted::Unlists)]),
+            Runs::Steps { back } => return Some(self.rounds(back, Some(count), after)),
+            Runs::Ends { .. } => return None,
+            Runs::Closes if count < 2 => return None,
+            Runs::Closes => "E16: Invalid range".to_owned(),
+            Runs::Opens | Runs::Unlists | Runs::Messages => {
+                format!("E492: Not an editor command: {line}")
+            }
             _ => "E481: No range allowed".to_owned(),
+        };
+        self.note = Some(parts(&[&said]));
+        Some(vec![])
+    }
+
+    /// Goes as many buffers round as `:bn` or `:bp` was told: the
+    /// number after it, which his editor takes over a count before
+    /// it, or else that count, nought of which is one, or else one.
+    /// Nought after it, and anything after it but a number, are
+    /// said in that editor's words.
+    fn rounds(&mut self, back: bool, count: Option<u32>, after: &str) -> Vec<Does> {
+        let rest = after.trim_start_matches(|figure: char| figure.is_ascii_digit());
+        let figures = &after[..after.len() - rest.len()];
+        let times = match figures {
+            "" => count.unwrap_or(1).max(1),
+            figures => figures.parse().unwrap_or(u32::MAX),
+        };
+        let said = match times {
+            _ if !rest.is_empty() => format!("E488: Trailing characters: {}", rest.trim_start()),
+            0 => "E939: Positive count required".to_owned(),
+            times => return vec![Does::Along { back, times }],
         };
         self.note = Some(parts(&[&said]));
         vec![]
@@ -682,8 +713,11 @@ impl Modes {
         if let Some(goes) = lined(line, over) {
             return vec![goes];
         }
-        if let (Some(runs), Some((count, _))) = (runs, count) {
-            return self.ranged(runs, count, line, after);
+        let counted = runs.zip(count);
+        if let Some(does) =
+            counted.and_then(|(runs, (count, _))| self.ranged(runs, count, line, after))
+        {
+            return does;
         }
         match runs {
             _ if line.is_empty() => vec![],
@@ -754,6 +788,7 @@ impl Modes {
                 self.mode = Mode::Normal;
                 vec![Does::Record(numbered(after))]
             }
+            Some(Runs::Steps { back }) => self.rounds(back, None, after),
             Some(_) if !after.is_empty() => {
                 // Vim's own words for it.
                 self.note = Some(vec![format!("E488: Trailing characters: {after}")]);
@@ -777,7 +812,6 @@ impl Modes {
             Some(Runs::Lists) => self.floated(Does::Buffers),
             Some(Runs::Browses) => self.floated(Does::Browse),
             Some(Runs::Looks) => self.floated(Does::Looks),
-            Some(Runs::Steps { back }) => vec![Does::Along { back }],
             Some(Runs::Ends { last }) => vec![Does::Edge { last }],
         }
     }
@@ -877,9 +911,10 @@ mod tests {
         both("rest", "restart", &[Does::Restart]);
         assert_eq!(ran(&mut normal(), "res"), [], "what :res does");
         both("noh", "nohlsearch", &[Does::Seek(Seek::Unlights)]);
-        both("bn", "bnext", &[Does::Along { back: false }]);
-        both("bp", "bprevious", &[Does::Along { back: true }]);
-        both("bN", "bNext", &[Does::Along { back: true }]);
+        let (on, back) = (false, true);
+        both("bn", "bnext", &[Does::Along { back: on, times: 1 }]);
+        both("bp", "bprevious", &[Does::Along { back, times: 1 }]);
+        both("bN", "bNext", &[Does::Along { back, times: 1 }]);
         both("ls", "buffers", &[Does::Buffers]);
         both("ls", "files", &[Does::Buffers]);
         both("b gate", "buffer gate", &[Does::Named("gate".to_owned())]);
@@ -1239,8 +1274,20 @@ mod tests {
     #[test]
     fn a_command_that_goes_to_a_cell_asks_for_it_and_leaves_the_list_to_the_window() {
         for (line, does) in [
-            ("bn", Does::Along { back: false }),
-            ("bp", Does::Along { back: true }),
+            (
+                "bn",
+                Does::Along {
+                    back: false,
+                    times: 1,
+                },
+            ),
+            (
+                "bp",
+                Does::Along {
+                    back: true,
+                    times: 1,
+                },
+            ),
             ("b gate", Does::Named("gate".to_owned())),
             ("b#", Does::Back),
             ("bf", Does::Edge { last: false }),
@@ -1273,7 +1320,7 @@ mod tests {
 
     #[test]
     fn a_command_that_takes_nothing_says_what_followed_it_and_does_nothing() {
-        for line in ["q now", "ls all", "bn 2", "noh x", "q!!", "bf 2", "Ex all"] {
+        for line in ["q now", "ls all", "bn x", "noh x", "q!!", "bf 2", "Ex all"] {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), [], "what :{line} does");
             let (_, rest) = line.split_at(line.find([' ', '!']).expect("something follows"));
@@ -1850,7 +1897,121 @@ mod tests {
             assert_eq!(noted(&modes).first(), Some(&message), ":{line}");
             read += 1;
         }
-        assert_eq!(read, 10, "the lines that are the command line's own");
+        assert_eq!(read, 11, "the lines that are the command line's own");
+    }
+
+    #[test]
+    fn a_count_before_bn_or_a_number_after_it_goes_that_many_buffers_round() {
+        let goes = |line: &str, back: bool, times: u32| {
+            let mut modes = normal();
+            let along = [Does::Along { back, times }];
+            assert_eq!(ran(&mut modes, line), along, "what :{line} does");
+            assert_eq!(modes.note, None, "what :{line} says");
+        };
+        // A count before it, nought of which is one, as one is.
+        let before = [
+            ("2bn", 2),
+            ("0bn", 1),
+            ("1bn", 1),
+            ("9bn", 9),
+            ("2bn!", 2),
+            ("2 bn", 2),
+            ("2bnext", 2),
+        ];
+        for (line, times) in before {
+            goes(line, false, times);
+        }
+        for (line, times) in [
+            ("2bp", 2),
+            ("0bp", 1),
+            ("9bp", 9),
+            ("2bN", 2),
+            ("2bprevious", 2),
+        ] {
+            goes(line, true, times);
+        }
+        // A number after it, which is taken over a count before it.
+        let after = [
+            ("bn 2", 2),
+            ("bn 7", 7),
+            ("bnext 2", 2),
+            ("bn2", 2),
+            ("bn! 2", 2),
+            ("2bn 3", 3),
+            ("0bn 3", 3),
+            ("2bn2", 2),
+        ];
+        for (line, times) in after {
+            goes(line, false, times);
+        }
+        goes("bp 7", true, 7);
+        goes("bN 2", true, 2);
+        // Nought after it, and what is no number, in his editor's
+        // words for each, which name what follows a number alone.
+        let nought = "E939: Positive count required";
+        let slips = [
+            ("bn 0", nought),
+            ("bp 0", nought),
+            ("3bn 0", nought),
+            ("bn x", "E488: Trailing characters: x"),
+            ("2bn x", "E488: Trailing characters: x"),
+            ("bn 2 3", "E488: Trailing characters: 3"),
+            ("bn !", "E488: Trailing characters: !"),
+        ];
+        for (line, said) in slips {
+            let mut modes = normal();
+            assert_eq!(ran(&mut modes, line), [], "what :{line} does");
+            assert_eq!(noted(&modes), [said], "what :{line} says");
+        }
+    }
+
+    #[test]
+    fn a_count_before_bd_bf_bl_and_q_is_taken_as_his_editor_takes_each() {
+        // The buffer of that number is the window's to take off the
+        // list, or to say none has it, nought and one too long too.
+        let third = [Does::Numbered(3, Counted::Unlists)];
+        for line in ["3bd", "3bdelete", "3 bd", "3bd!"] {
+            let mut modes = normal();
+            assert_eq!(ran(&mut modes, line), third, "what :{line} does");
+            assert_eq!(modes.note, None, "what :{line} says");
+        }
+        let none = [Does::Numbered(0, Counted::Unlists)];
+        assert_eq!(ran(&mut normal(), "0bd"), none, "what :0bd does");
+        let past = [Does::Numbered(u32::MAX, Counted::Unlists)];
+        let long = "99999999999bd";
+        assert_eq!(ran(&mut normal(), long), past, "what :{long} does");
+        // The first and the last are the same whatever came before.
+        let ends = [
+            ("2bf", false),
+            ("0bf", false),
+            ("9bf", false),
+            ("2br", false),
+            ("2bl", true),
+            ("0bl", true),
+            ("9bl", true),
+        ];
+        for (line, last) in ends {
+            let mut modes = normal();
+            assert_eq!(ran(&mut modes, line), [Does::Edge { last }], ":{line}");
+            assert_eq!(modes.note, None, "what :{line} says");
+        }
+        // The one window is the first: nought and one close it, as
+        // `:q` alone does, and over a list they close the list.
+        for line in ["1q", "0q", "1quit", "1q!", "1 q"] {
+            let mut modes = normal();
+            assert_eq!(ran(&mut modes, line), [Does::Leave], "what :{line} does");
+            assert_eq!(modes.note, None, "what :{line} says");
+        }
+        let mut modes = listing();
+        assert_eq!(ran(&mut modes, "1q"), [], "what :1q does over a list");
+        assert_eq!(modes.mode, Mode::Normal, ":1q over a list");
+        // No window is the second, nor any past it.
+        for line in ["2q", "9q", "99999999999q"] {
+            let mut modes = normal();
+            assert_eq!(ran(&mut modes, line), [], "what :{line} does");
+            let said = ["E16: Invalid range"];
+            assert_eq!(noted(&modes), said, "what :{line} says");
+        }
     }
 
     #[test]
@@ -1874,7 +2035,7 @@ mod tests {
         assert_eq!(modes.mode, Mode::Listed(String::new()), ":2b over a list");
         // A name after it, and a command his editor gives a count
         // another meaning, are no command here yet.
-        for line in ["2b 3", "2bd", "2bn", "2bl", "2q", "2mes", "2w"] {
+        for line in ["2b 3", "2bd 3", "2mes", "2w"] {
             let mut modes = normal();
             assert_eq!(ran(&mut modes, line), [], "what :{line} does");
             let unknown = format!("E492: Not an editor command: {line}");
@@ -1905,6 +2066,7 @@ mod tests {
             assert_eq!(noted(&modes), said, "what :2{named} says");
         }
         assert_eq!(Counted::Line.none(9), "E16: Invalid range", "of :9b");
+        assert_eq!(Counted::Unlists.none(9), "E16: Invalid range", "of :9bd");
         assert_eq!(
             Counted::Key.none(9),
             "E92: Buffer 9 not found",
