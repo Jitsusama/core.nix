@@ -228,10 +228,6 @@ pub struct Held {
     pub now: f64,
     /// How many hours in a row it hasn't moved.
     pub unmoved: u32,
-    /// Whom its figure is laid to, where its measure names them, as his
-    /// rule on landings names each session whose run is past it.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub laid: Vec<String>,
 }
 
 /// The card's line naming the drag and whom it goes to, with no date: it
@@ -270,9 +266,12 @@ fn drag_line(measures: &[Measure]) -> String {
 
 /// Whom the figure of `m` is laid to, to say after whom its line goes
 /// to, or nothing where its measure names no one. His rule on landings
-/// goes to the orchestrator, who steers a session it can't name blind:
-/// on 12 December its line read 52 against at most 2 for ten hours, and
-/// said of no session that the 52 were its own.
+/// goes to the orchestrator, who steers the sessions past it: on 12
+/// December the drag's line read 52 against at most 2 for ten hours, and
+/// neither it nor the line asking the orchestrator to steer it said
+/// whose the 52 were; only the measure's own line, further down, did.
+/// They are this hour's, read from this hour's measure, as the figure
+/// beside them is.
 fn laid(m: &Measure) -> String {
     let to = to_see::laid_to(m);
     if to.is_empty() {
@@ -407,7 +406,6 @@ pub fn compose(
                 .as_ref()
                 .filter(|held| held.key == m.key)
                 .map_or(0, |_| unmoved),
-            laid: to_see::laid_to(m),
         }),
         open,
         // The ledger holds some forty misses; the newest few hundred told
@@ -643,7 +641,6 @@ mod tests {
                 owner: "OWNER".to_owned(),
                 now,
                 unmoved,
-                laid: Vec::new(),
             }),
             ..Kept::default()
         }
@@ -775,7 +772,8 @@ mod tests {
     }
 
     // On 12 December the drag was his rule on landings, 52 against at most
-    // 2, for ten hours, and no line of the card said whose the 52 were.
+    // 2, for ten hours, and neither the drag's line nor the one asking
+    // the orchestrator to steer it said whose the 52 were.
     #[test]
     fn a_drag_on_his_rule_of_landings_names_each_session_it_is_laid_to() {
         use crate::hour::measures::to_see::{self, tests::landing};
@@ -799,11 +797,6 @@ mod tests {
             .drag
             .clone()
             .expect("a measure past its target is the drag");
-        assert_eq!(
-            drag.laid,
-            ["4 in a row by OTHER01", "3 in a row by WRITER1"],
-            "what the hour keeps of its drag didn't name whom it is laid to"
-        );
         let (hour_on, _) = compose("19:10", &measures, &next, &none());
         let (two_on, _) = compose(
             "20:10",
@@ -815,21 +808,26 @@ mod tests {
             &none(),
         );
         let steered = format!(
-            "hasn't moved in 2 hours: still 4, with ORCH01: {laid}. Orchestrator: please \
-             steer it.\n"
+            "{FOLLOWED}landings in a row that gave Joel nothing to see, the most by one \
+             session in the last day, hasn't moved in 2 hours: still 4, with ORCH01: \
+             {laid}.{STEER}"
         );
         assert!(
             hour_on.contains(&format!(
                 "hasn't moved in 1 hour: still 4, with ORCH01: {laid}.\n"
-            )) && two_on.contains(&steered),
-            "a drag that hasn't moved didn't name whom it is laid to, or the line the \
-             orchestrator is asked to steer by didn't end as its own: {hour_on} {two_on}"
+            )),
+            "a drag that hasn't moved didn't name whom it is laid to: {hour_on}"
+        );
+        assert_eq!(
+            own_lines(&two_on).0,
+            [steered.as_str()],
+            "the line the orchestrator is asked to steer by didn't name whom the drag is \
+             laid to, or wasn't sent to it as the card's own: {two_on}"
         );
         let other = [measure("drift", Class::Slip, 3.0, Some(0.0))];
-        let (plain, kept) = compose("18:10", &other, &Kept::default(), &none());
+        let (plain, _) = compose("18:10", &other, &Kept::default(), &none());
         assert!(
-            plain.contains("Drag: drift said, 3 against at most 0, to OWNER.\n")
-                && kept.drag.is_some_and(|d| d.laid.is_empty()),
+            plain.contains("Drag: drift said, 3 against at most 0, to OWNER.\n"),
             "a drag whose measure names no one was laid to someone: {plain}"
         );
     }
