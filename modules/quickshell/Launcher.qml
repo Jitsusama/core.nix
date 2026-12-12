@@ -10285,9 +10285,13 @@ Scope {
     function leaveSaying(word) {
         parting = word;
         fading = false;
-        partingLater.restart();
+        if (!partingHeld)
+            partingLater.restart();
         Report.say(`parted ${word}`);
     }
+
+    // A parting word held where it stands, by a test (holdParting).
+    property bool partingHeld: false
 
     // Long enough to read one word, short of where it would linger.
     Timer {
@@ -10392,6 +10396,20 @@ Scope {
             } else if (root.spotsDue || !root.spotsMade) {
                 root.spotsMadeClosed();
             }
+        }
+
+        // Holds a parting word where it stands (partingLater), for a test
+        // to act while the shut card hasn't kept home yet however long its
+        // own calls take; let go, a word still standing fades at once, as
+        // its time has passed. Only where a test reads reports.
+        function holdParting(held: bool): void {
+            if (!Options.reports)
+                return;
+            root.partingHeld = held;
+            if (held)
+                partingLater.stop();
+            else if (root.parting !== "")
+                partingLater.triggered();
         }
 
         // Holds a closing's spots from coming due (spotsLater), for a test
