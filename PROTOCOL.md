@@ -6414,7 +6414,8 @@ Three seams shape a link:
   to that room it would tell which machine this one keeps as its
   maker. Each refusal ends by what works, one of three: how the
   same run is asked so that it is weighed past what refused it;
-  or, of the person's run, one that says so or that says who asked
+  or, of the person's run asked by a room something proved, one
+  that says so or that says who asked
   it, as their node sends it to a room, that it is asked from the
   machine that made this one; or, where no ask of a room's is,
   that this isn't the person's to do by hand and what a session
@@ -6423,7 +6424,8 @@ Three seams shape a link:
   machine holds or was asked. That last is said of a session and
   not to the reader, since a run doesn't say that a cell asked
   it: a node says an agent asks one wherever it can't tell who
-  does. A
+  does. A room nothing proved is told that last whoever its run
+  says asked it, since what proves a room is weighed first. A
   node that keeps which machine made it takes either mark only of
   a link's end. Where a person works that is an asker it judges the
   person's. Where none does, as a node started `--unattended`
@@ -24025,22 +24027,25 @@ names a worker
 on each line and is read again at each ask, so emptying it or taking
 it away stops them all.
 
-The start's command is exactly `nix-offload answer QUEST COMMIT`,
-with a quest given to that worker and a commit of forty lowercase hex
+The start's command is exactly `nix-offload answer QUEST COMMIT`, with
+a quest given to that worker and a commit of forty lowercase hex
 digits, no folder and no carry. Two run at once at most, one for each
 worker. The node runs `PROGRAM answer QUEST COMMIT` with its own
 environment, reading nothing and saying nothing back, and answers
 `Started` at once, held as `gate-` and the commit's first twelve
-digits; how the run ended goes to the node's log alone. The run
-leads a process group of its own, which is killed with it as it ends,
-so nothing it started outlives it. It runs for 125 minutes at most,
-the two hours the gate's asker waits and the result's crossing: past
-that its group is sent `TERM`, and ten seconds on `KILL`, and its
-place is free again. Anything else is refused, saying why and a word
-for it, such as `unlisted`, and then what works: how the same gate or
-lend is asked so that it is answered, or, where no ask of a worker's
-is, that this isn't the person's to do by hand and that its asker
-tells its orchestrator, as a finding, what was asked.
+digits; how the run ended goes to the node's log alone. The run leads
+a process group of its own, which is killed with it as it ends, so
+nothing it started outlives it. It runs for 125 minutes at most, the
+two hours the gate's asker waits and the result's crossing: past that
+its group is sent `TERM`, and ten seconds on `KILL`, and its place is
+free again. Anything else is refused, saying why and a word for it,
+such as `unlisted`, and then what works: how the same gate or lend is
+asked so that it is answered, or, where no ask of a worker's is, that
+this isn't the person's to do by hand and what a session that meets it
+does, `a session that meets this tells its orchestrator, as a
+finding`, and what was asked. That last is said of a session and not
+to the reader, since a worker's start doesn't say to this machine that
+a cell asked it.
 
 The gate's files are in the quest's scratch, in
 `handover/gates/COMMIT/`. Of a worker the node answers, it asks for
