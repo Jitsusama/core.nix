@@ -917,11 +917,11 @@ fn a_portal_told_it_began_away_says_so_and_one_he_starts_again_is_told_nothing()
     let (node, home) = at_home(cells, session, None);
     // What his login finds as `portal`: it keeps whether it was told
     // that the one before began again away from him, and runs the
-    // one built here told so, as a window that began again of itself
-    // has the next told.
+    // one built here told how that one was left, as a window that
+    // began again of itself has the next told.
     let installed = format!(
         "#!/bin/sh\nprintf '%s\\n' \"${{PORTAL_BEGAN_AWAY-untold}}\" >> \"$HOME/again\"\n\
-        PORTAL_BEGAN_AWAY=1 exec {PORTAL} \"$@\"\n"
+        PORTAL_BEGAN_AWAY=$(cat \"$HOME/left\") exec {PORTAL} \"$@\"\n"
     );
     stands_in(&home, "portal", &installed);
     let socket = node.socket.display().to_string();
@@ -933,19 +933,30 @@ fn a_portal_told_it_began_away_says_so_and_one_he_starts_again_is_told_nothing()
         !first[24].contains(began),
         "said by one he opened: {first:?}"
     );
-    let restarts = |from: &str| {
+    let restarts = |from: &str, left: &str, mode: &str| {
+        std::fs::write(running.home.0.join("left"), left).expect("how it was left");
         running.type_in(":restart");
         running.until("the command typed", |rows| rows[24] == ":restart");
         running.press(KeyCode::Enter, KeyModifiers::NONE);
         let anew = running.until("the one that began away", |rows| {
             joined(rows) && rows[0] != from && rows[24].starts_with(began)
         });
+        assert_eq!(mode_named(&anew[23]), Some(mode), "left {left}: {anew:?}");
         anew[0].clone()
     };
     // The one that says it began away is itself told so, and the
     // one it starts at his word is told nothing by it.
-    let second = restarts(&first[0]);
-    restarts(&second);
+    let second = restarts(&first[0], "window", "NOR");
+    // One told the keys were the cell's has them the cell's: what
+    // he types next is the cell's, as it would have been.
+    restarts(&second, "cell", "INS");
+    running.type_in(":restart");
+    running.until("what he typed, said back by the cell", |rows| {
+        rows[1] == ":restart" && mode_named(&rows[23]) == Some("INS")
+    });
+    running.press(KeyCode::Char('\\'), KeyModifiers::CONTROL);
+    running.press(KeyCode::Char('n'), KeyModifiers::CONTROL);
+    running.until("the line naming Normal", in_normal);
     running.type_in(":q");
     running.until("the command typed", |rows| rows[24] == ":q");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
