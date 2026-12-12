@@ -39,6 +39,10 @@ reader.
   printing a `find` line and then the node's answer, or a `find` line
   that failed with the node's refusal; and an ordered carry to that
   machine, or the person's to another, asking no such carry
+- `calls.md`: each call the sources name in backticks, by its shape,
+  with the case that runs it from where its words are said, or
+  `unrun` and the keeper who owes that case, held to the sources by
+  `sources.rs`
 - `claims.rs`: `mycelium claims` reading a folder of the claims a
   harness keeps of the trees it cut and asking the node at the socket
   named how each session they name stands: a tree said free to go only
@@ -242,9 +246,9 @@ reader.
   Return and closed at Ctrl+C or Ctrl+D
 - `room/`: the `mycelium` command run as a room's process, with no
   node's socket of its own and told a worker socket and its realm,
-  that `tray_roomed.rs`, `tray_roomed_ends.rs`, `roomed_health.rs`,
-  `roomed_networks.rs`, `roomed_sensed.rs`, `roomed_words.rs` and
-  `seat_hold.rs` share
+  that `tray_roomed.rs`, `tray_roomed_ends.rs`, `roomed_cells.rs`,
+  `roomed_health.rs`, `roomed_networks.rs`, `roomed_sensed.rs`,
+  `roomed_words.rs` and `seat_hold.rs` share
 - `roomed.rs`: a session with no node socket, as on a room, reading
   the realm's sessions, machines, balance and placement through the
   worker socket its node named to it; its cells of this machine alone
@@ -252,6 +256,10 @@ reader.
   one it was told never asked of that socket; and a run it asks of a
   room beside its own, asked of that socket where it names the room
   and nothing else, ending 255 with why where it never ran
+- `roomed_cells.rs`: `mycelium cells` asked by a session with no node
+  socket, as on a room, of the worker socket its node named to it:
+  each of thirty-one cells listed by its address where `--all` is
+  asked, and folded without it, saying the call that lists them all
 - `roomed_health.rs`: `mycelium health` asked by a session with no
   node socket, as on a room, of the worker socket its node named to
   it, saying only what that node answered and making no store of its
@@ -342,7 +350,8 @@ reader.
   no line reaching stderr but through the log's writer, the link, the
   exchange and its clones printing only through `said!`, no test
   under `src` reading the source, or `PROTOCOL.md`, and a hang-up
-  notice repeating what `holds` says of a hold its node did not answer.
+  notice repeating what `holds` says of a hold its node did not answer,
+  and each call the sources name with its row in `calls.md`.
   A test that reads the source alone lives here, since the checks a
   merge waits for run this file and no test of the library's
 - `spellings.rs`: each old spelling of a command, and each silent alias
