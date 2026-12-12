@@ -486,13 +486,7 @@ impl<S: Store> Present<'_, S> {
         // park: a mark spent before this left a park no node took up.
         stands::unmark(wake.as_deref(), &session);
         if let Some(was) = was.filter(|was| was.session != session) {
-            self.unlease(&was.session);
-            if let Err(error) = self.shared.store.remove_own_presence(&was.session) {
-                said!(
-                    "a worker's presence of {} couldn't be let go: {error}",
-                    was.session
-                );
-            }
+            self.lets_go_of(&was.session);
         }
         if self.holdings.uncounted_rose(&session, uncounted.count) {
             said!(

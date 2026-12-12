@@ -41,7 +41,10 @@
 //! It is dropped, written nowhere, where the same session presents
 //! again in the hold, which takes over what stood
 //! ([`Present::take_over`]), or says on the same connection a
-//! presence that says no end. The looks are the ones the node
+//! presence that says no end, or where a presence of another
+//! session is kept on that connection in its place, its own let go
+//! ([`Present::lets_go_of`]): one the node doesn't keep leaves the
+//! end held. The looks are the ones the node
 //! already makes ([`Holdings::let_go_ended`]): as what is held here
 //! changes, which a holder's start of its program does, and each
 //! minute. No clock is added.
@@ -156,12 +159,18 @@ impl<S: Store> Present<'_, S> {
     /// already, and the hold `wake` wakes starts it again
     /// ([`starts`]), and the session left for no carry of late
     /// ([`left_for_a_carry`]), which the log says where it did. Any
-    /// other presence drops an end held here; an end said again is
-    /// held since the first, so a program that keeps saying it is
-    /// waited on no longer.
+    /// other presence of that session drops an end held here, as
+    /// does any said while this connection holds none; an end said
+    /// again is held since the first, so a program that keeps
+    /// saying it is waited on no longer. A presence of another
+    /// session than the one this connection holds leaves the end
+    /// held, since the node may yet not keep that presence: the end
+    /// goes once it is kept ([`Self::lets_go_of`]).
     pub(super) fn holds_end(&self, wake: Option<&str>, session: &str, body: &Value) -> bool {
         let says = body.get("ended").is_some_and(|ended| !ended.is_null());
-        let ours = (self.holdings.of(self.id)).is_some_and(|its| its.session == session);
+        let before = self.holdings.of(self.id);
+        let ours = before.as_ref().is_some_and(|its| its.session == session);
+        let anothers = before.is_some() && !ours;
         let again =
             says && ours && wake.is_some_and(|wake| starts(&self.shared.held, wake, session));
         let carried = again && left_for_a_carry(self.shared, session, body);
@@ -176,7 +185,7 @@ impl<S: Store> Present<'_, S> {
                  file says it left for a carry within the last {minutes} min"
             ));
         }
-        if let Some(connection) = self.holdings.lock().connections.get_mut(&self.id) {
+        if !anothers && let Some(connection) = self.holdings.lock().connections.get_mut(&self.id) {
             let since = (connection.ended.take()).map_or_else(Instant::now, |was| was.since);
             connection.ended = held.then(|| Ended {
                 body: body.clone(),
@@ -192,6 +201,20 @@ impl<S: Store> Present<'_, S> {
             ));
         }
         held
+    }
+
+    /// Lets go of `was`, the session this connection held until a
+    /// presence of another was kept in its place: the end held of
+    /// it, if any, which is written nowhere, then its lease and its
+    /// presence.
+    pub(super) fn lets_go_of(&self, was: &str) {
+        if let Some(connection) = self.holdings.lock().connections.get_mut(&self.id) {
+            connection.ended = None;
+        }
+        self.unlease(was);
+        if let Err(error) = self.shared.store.remove_own_presence(was) {
+            said!("a worker's presence of {was} couldn't be let go: {error}");
+        }
     }
 
     /// Writes the end this connection's session said, where one is
