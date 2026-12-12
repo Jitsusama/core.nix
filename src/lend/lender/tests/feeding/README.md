@@ -6,4 +6,7 @@ that shares its helpers:
 
 - `every.rs`: a feed's `every_s` beside a token that says its own
   `exp`. One whose end runs short is minted again, though its feed
-  says a longer while.
+  says a longer while; one whose feed's `every_s` has passed since
+  its mint is minted again, though its `exp` is far off, whenever
+  the file came to say so; and a mint that fails then keeps the
+  token held and waits as any failed mint does.

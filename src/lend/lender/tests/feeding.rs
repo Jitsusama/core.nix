@@ -168,7 +168,7 @@ async fn a_token_with_no_exp_is_minted_again_as_often_as_its_feed_says() {
     let until = dated.feeds.fed(NOW).await.first().map(|fed| fed.until);
     assert_eq!(until, Some(NOW + DAY), "a token's own exp wins");
     dated.feeds.fed(NOW + 600).await;
-    assert_eq!(dated.mints(), 1, "and says when it is minted again");
+    assert_eq!(dated.mints(), 2, "and its every_s bounds it all the same");
 }
 
 #[tokio::test]
