@@ -50,6 +50,9 @@ case "$1" in
       echo "pi-fence: pi-fence --kind fence won't let commands write /, so no command runs." >&2
       exit 126
     fi
+    # It begins where it was asked to, as a machine does, so a script that
+    # named a place by where it began would find nothing there.
+    cd "$5" || exit 255
     # Past `run --need machine=<name> --folder <folder> --` and
     # `sh -c <script> far`.
     shift 6

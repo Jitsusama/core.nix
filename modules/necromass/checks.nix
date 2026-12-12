@@ -54,9 +54,10 @@ onLinux {
   # since let go, watches on past a pass that fails, soon again and
   # said once where the node didn't answer, and a node that refuses, lays
   # each line it writes back once in the humus of the machine its cell
-  # ended on, saying and counting the one it couldn't, and writes every
-  # log's line for a machine being let go, naming who let it go on what
-  # still ran there
+  # ended on, past no link, saying why and counting the one it couldn't,
+  # and writes every log's line for a machine being let go, naming who let
+  # it go on what still ran there, and ending as one owed a line wherever
+  # it can't tell that none is, whoever reads its answer
   # (tests/gather-test.py), as the commands themselves, built, with
   # tests/node-stand-in.sh for the node. The stand-in runs what a machine
   # is asked with GNU's stat and util-linux's flock, as such a machine's
@@ -111,8 +112,7 @@ onLinux {
   # machine, without which it would take every machine for another's and
   # say it made none; and what necromass says first of a humus it couldn't
   # read or write and of a log it couldn't read, by which a failure that
-  # is this machine's to mend is told from one log's; and the day's file
-  # and the line necromass answers it wrote, which is the line laid back.
+  # is this machine's to mend is told from one log's.
   necromass-gathers-by-words-still-said =
     let
       saying = file: words: lib.all (some: lib.hasInfix some (builtins.readFile file)) words;
@@ -203,6 +203,10 @@ onLinux {
         && lib.hasInfix "export MYCELIUM_REALM=strand\n" gathers.strand.text
         && lib.hasInfix "/bin/necromass-gather --mycelium /nix/store/" gathers.harbour.text
         && lib.hasInfix " --necromass /nix/store/" gathers.harbour.text
+        && lib.hasInfix " --humus /home/" gathers.harbour.text
+        && lib.hasInfix "/humus \\\n" gathers.harbour.text
+        && lib.hasInfix "/necromass/gathered \\\n" gathers.harbour.text
+        && lib.hasInfix "/.pi/agent/sessions \\\n" gathers.harbour.text
         && lib.hasInfix " \"$@\"\n" gathers.harbour.text
         && none (account workstation).systemd.user.services
         && none joining.systemd.user.services

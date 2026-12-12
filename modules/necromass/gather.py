@@ -68,7 +68,11 @@ has ended too, and so does a session still running there, whose line names who l
 machine go, which `--by` says. Nothing is laid back on it. Whatever lets a machine go calls
 this before it does, since nothing here can hold one back, and reads how it ends: 0 only
 where every machine named was this one's and reached and each log there has its line here
-or is one that moved or lives elsewhere, and 75 where one is still owed, each said. Whether
+or is one that moved or lives elsewhere, and 75 where one is still owed, each said. It is
+owed too where the node lists a log's session as running and names no machine for it, and
+where a machine lists no log though the humus holds its lines or the node lists a session
+on it: a fence that hides the logs looks no other way. What is owed is worked out before
+anything is said, so a reader that closed costs the answer and never how it ends. Whether
 the machine goes all the same is its caller's to say. It compares the machines named alone,
 so a session carried on to another made machine and ended there, its line not yet home,
 gets one more from the shorter log it left; a reader takes a session's newest, which is the
@@ -136,9 +140,9 @@ EXAMPLES
   necromass-gather once --settled 0 --at-most 0
                              every ended log now, as
                              before a machine is stopped
-  necromass-gather once --leaving a-machine
+  necromass-gather once --leaving a-machine --by me
                              every log there, as before
-                             it is let go for good
+                             I let it go for good
   necromass-gather watch --node <socket>
                              gather as sessions end
 
@@ -181,7 +185,8 @@ EXIT
   64 asked wrongly
   75 --leaving: a machine named would take a line
     with it, or wasn't reached or isn't this one's;
-    each is said, after what was written
+    each is said, after what was written. Only 0
+    says a machine may go: 1 says nothing of it
 """
 
 VERSION = 1
@@ -280,6 +285,8 @@ UNSENT = "unsent"
 FOR_GOOD = frozenset({MOVED, UNREAD})
 # Those that leave a machine being let go owing no line: it is here, or is no end's.
 NONE_OWED = frozenset({WROTE, HELD, MOVED, LIVES})
+# Where a session runs that the node lists with no machine: nowhere this can name.
+UNNAMED = "a machine unnamed"
 # Those an end the node told of is tried again for.
 AGAIN = frozenset({UNSENT, UNSETTLED, LATER, UNWRITTEN})
 # What became of a line written, on the machine its cell ended on: laid back there, held
@@ -532,7 +539,7 @@ def running(ask: Ask) -> dict[str, str]:
     """Give each session the node lists as not ended, with the machine it's on."""
     rows = within(ran(ask, "sessions"), "Sessions")
     return {
-        session: plain(words(within(row, "machine")) or "a machine unnamed")
+        session: plain(words(within(row, "machine")) or UNNAMED)
         for row in (rows if isinstance(rows, list) else [])
         if (session := words(within(row, "id"))) and within(row, "state") != "ended"
     }
@@ -1002,7 +1009,9 @@ def lay_back(ask: Ask, machine: str, log: Log, line: Line | None) -> tuple[str, 
     try:
         said = [next(lines, ""), next(lines, None)]
     except UnreachedError as why:
-        return UNLAID, f"not laid back there: the machine didn't take the line of {log.file}, {why}"
+        # Cut short after `laid`, the line lies there: this says only what was heard.
+        unsaid = f"the machine didn't say it took the line of {log.file}, {why}"
+        return UNLAID, f"not laid back there: {unsaid}"
     finally:
         lines.close()
     if said == [LAID, None]:
@@ -1268,7 +1277,12 @@ def tell(ask: Ask, machines: list[From]) -> None:
 
 
 def owed(ask: Ask, machines: list[From]) -> list[str]:
-    """Say what letting go the machines named would lose, each that still owes a line."""
+    """Say what letting go the machines named would lose, each that still owes a line.
+
+    A session the node lists as running on no machine it names may run on this one, so its
+    log is owed; and a machine that lists no log, though the humus holds its lines or the
+    node lists a session on it, is one whose logs this run wasn't shown.
+    """
     found = {one.machine: one for one in machines}
     said: list[str] = []
     for machine in sorted(set(ask.machines)):
@@ -1277,8 +1291,14 @@ def owed(ask: Ask, machines: list[From]) -> list[str]:
             said.append(f"{machine} is no machine this one made")
         elif not one.reached:
             said.append(f"{machine} wasn't reached")
-        elif left := sum(log.did not in NONE_OWED for log in one.logs):
-            said.append(f"{machine} holds {left} logs with no line here")
+        elif not one.logs:
+            if machine in lines_held(ask.humus) or machine in running(ask).values():
+                said.append(f"{machine} lists no log, though one is known of there")
+        else:
+            if left := sum(log.did not in NONE_OWED for log in one.logs):
+                said.append(f"{machine} holds {left} logs with no line here")
+            if left := sum(log.did == LIVES and log.why.endswith(UNNAMED) for log in one.logs):
+                said.append(f"{machine} holds {left} logs the node lists on no machine it names")
     return said
 
 
@@ -1710,8 +1730,16 @@ def main(arguments: list[str]) -> int:
         if ask.command == "watch":
             watch(ask)
         machines = gather(ask)
-        tell(ask, machines)
-        if ask.leaving and (said := owed(ask, machines)):
+        # Worked out before anything is said, so no reader that closed decides how this ends.
+        said = owed(ask, machines) if ask.leaving else []
+        try:
+            tell(ask, machines)
+        except BrokenPipeError:
+            if not said:
+                raise
+            # Nobody reads the answer, and what is owed is still said, by how this ends.
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        if said:
             fail(OWED, "a machine being let go would take a line with it", "\n  ".join(said))
     except FailedError as failed:
         failed.say()

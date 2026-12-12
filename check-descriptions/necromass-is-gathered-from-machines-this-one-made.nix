@@ -15,6 +15,8 @@
   watches on past a pass that fails, soon again and said once where the node didn't answer,
   says once a pass of every machine that reaches none, lays each line back once, whole or not
   said to be, in a day of its own in the humus of the machine its cell ended on, under that
-  folder's lock, saying and counting the one it couldn't, and writes every log's line for a
-  machine being let go, ending as one owed a line where it couldn't
+  folder's lock and past no link, saying why and counting the one it couldn't, and writes
+  every log's line for a machine being let go, ending as one owed a line where it couldn't,
+  where the node lists a log's session on no machine it names, where a machine known
+  to hold a log lists none, and though nobody reads its answer
 ''
