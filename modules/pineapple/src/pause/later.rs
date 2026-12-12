@@ -201,8 +201,11 @@ pub(super) fn standing(state: &Path, name: &str) -> Option<(Value, Value)> {
 /// Whether the stop kept under `name` beneath `state`, or what its
 /// press paused, is there and can't be read, so that [`standing`]
 /// finding no stop to ask of says nothing of whether it was resumed.
-/// One that is JSON and no record, which no writer here leaves, is
-/// taken as it reads to a resume: a stop that stands no longer. The
+/// What its press paused that is JSON and no record, which no
+/// writer here leaves, is taken as [`standing`] reads it, no stop
+/// to ask of; the stop's own that is JSON and no object reads there
+/// as one that stands (`stands`), so what the machine said is
+/// noted. The
 /// pause's record unread counts whatever the stop's own reads as,
 /// resumed or gone among it: the machine was named as asked in that
 /// record before the ask, and a resume undoes by it. A pause's

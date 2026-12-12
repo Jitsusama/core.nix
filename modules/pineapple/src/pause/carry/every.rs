@@ -28,9 +28,10 @@
 //! and whose run then fails, which waits twice as long each time, up
 //! to an hour ([`Carrier::slowed`]), as a room another machine made
 //! does for as long as it is listed. One asked whose stop's record
-//! here can't be read once it answers is told once, aside from the
-//! look's gives, and the road asks it no more while that reads so
-//! (src/pause/later.rs). A machine the press's record
+//! here, or what its press paused, can't be read once it answers is
+//! told once, aside from the look's gives, and the road asks no
+//! machine of that stop while it reads so (src/pause/later.rs). A
+//! machine the press's record
 //! names as holding the stop is the road's as well in each other
 //! realm it is listed in, for as long as the stop stands: the
 //! carrier's own give leaves such a machine to the press, so nothing
@@ -182,8 +183,8 @@ pub(super) struct Slow {
 /// stop kept under `name` whose record, or what its press paused,
 /// was there and couldn't be read once the machine had answered:
 /// the realm it was asked in, as a failed give says it ([`tried`]),
-/// and, ahead of anything the machine said, that it answered that
-/// it holds the stop or that the ask `failed`, with how last. An
+/// and, ahead of the machine's own words of how it failed, that it
+/// answered that it holds the stop or that the ask `failed`. An
 /// ask fares one way or the other (`Took::recorded`), and nothing
 /// else tells which once the record can't be read. It is no failed
 /// give, which is told as tried again: the road reads whom to ask
@@ -461,8 +462,9 @@ impl Carrier {
     /// what its runs did before says nothing of them once it is back:
     /// out of reach in each realm it asked it in, since one that
     /// answered in another is in reach, and its run failed there.
-    /// Answers each it asked, but one whose stop's record couldn't
-    /// be read once it answered: nothing is noted of how it took the
+    /// Answers each it asked, but one whose stop's record, or what
+    /// its press paused, couldn't be read once it answered: nothing
+    /// is noted of how it took the
     /// stop, so it is told aside ([`unread_now`]), its waits set as
     /// its ask fared and the stop alone waiting the minute for it,
     /// should the record read again within that. A look that then
