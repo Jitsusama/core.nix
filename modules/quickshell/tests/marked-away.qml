@@ -28,8 +28,9 @@
 // no mark is offered none again. The press is his own Return alone: one
 // a walk from outside makes asks nothing of the door and tells the walk
 // why. A press is the press of the mark it was made over: one whose door
-// ends after the mark came off, and one made over a mark since said
-// again, are forgotten. What the journal holds of each press, and of a
+// ends after the mark came off, one made over a mark since said again,
+// and one whose door ends after the mark was said again, are forgotten.
+// What the journal holds of each press, and of a
 // mark with no day to say, is read by tests/marked-away-said.sh. It
 // exits 0 once every case holds, and otherwise 1, saying which didn't.
 import qs
@@ -399,8 +400,26 @@ ShellRoot {
             press({ there: [], says: ["/stood/no-such/say-back", "door"] }, () => {
                 Expect.same("a press whose program can't be started is a fault of the "
                     + "launcher's too, and is offered again", told(), [[act], still, ours]);
-                keepsNone();
+                saidAgain();
             });
+        });
+    }
+
+    // A press belongs to the mark it was made over, by the mark's time.
+    // Only a mark that came off while its door was asked was held: with
+    // the two times never compared, a press whose door ended after the
+    // mark was said again with another time was kept as that mark's,
+    // and every case passed (a hand fault, 2026-12-12). Its end is still
+    // written in the journal.
+    function saidAgain() {
+        Options.backDoor = door(true, 1, "the mark was made again");
+        piece.actions[0].run(root.his);
+        marked(true, new Date(2021, 2, 15, 9, 0).getTime(), answers);
+        root.after(() => !piece.asking, () => {
+            Expect.same("a press whose door ends after the mark was said again with another "
+                + "time is no press of that mark, which is offered one",
+                [piece.press, offers()], [null, [act]]);
+            keepsNone();
         });
     }
 

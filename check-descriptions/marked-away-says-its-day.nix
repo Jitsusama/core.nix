@@ -15,8 +15,8 @@
   is the launcher's where the door was asked wrongly or the press couldn't be started, and
   that he is said back where the door took it, offers no press again on a machine that keeps
   no mark, forgets the press as the mark comes off or is said again with another time, keeps
-  none whose door ends after its mark came off, and writes each press's end in the journal,
-  in the order they were made; the press is his own Return alone, so one a walk from outside
-  makes asks nothing of the door and tells the walk why, and one given no launcher is written
-  in the journal
+  none whose door ends after its mark came off or was said again, and writes each press's
+  end in the journal, in the order they were made; the press is his own Return alone, so one
+  a walk from outside makes asks nothing of the door and tells the walk why, and one given
+  no launcher is written in the journal
 ''

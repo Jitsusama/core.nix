@@ -4,7 +4,8 @@
 # which is all the journal tells of one: a line for each press the door
 # answered, with what it exited with and its own line, in the order the
 # cases press, one for the press whose program couldn't be started, one
-# for the press whose door ended after its mark had come off, and none
+# for the press whose door ended after its mark had come off, one for
+# the press whose door ended after its mark was said again, and none
 # for the press made while one was being asked or for those a walk from
 # outside made. The test's own cases read what the row and its drawer
 # say; a press whose door refused changes nothing else, so only its line
@@ -39,6 +40,7 @@ launcher: said back at the desk: marked here at 2026-12-12T21:00:00.000Z
 launcher: said back at the desk: marked here at 2026-12-12T22:00:00.000Z
 $ended 2: back takes nothing after it
 $ended -1: couldn't be started
+$ended 1: the mark was made again
 $ended 3: this is a cloud machine: press it there
 LINES
   echo "FAIL said the press's lines above marked <, meant those marked >, in that order" >&2
