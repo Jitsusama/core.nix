@@ -28,6 +28,8 @@
 //! end as well, as `acts/apart.rs` counts it.
 
 mod apart;
+#[cfg(test)]
+mod left_out;
 
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
@@ -340,13 +342,13 @@ mod tests {
 
     /// The accounts a test's declaration is sealed by: root, the account a
     /// build's sandbox shows root as, and the test's own, which wrote it.
-    fn declarers() -> Vec<u32> {
+    pub(super) fn declarers() -> Vec<u32> {
         vec![0, 65534, rustix::process::getuid().as_raw()]
     }
 
     /// A machine's declaration in `folder` whose `acts` are `acts`,
     /// beside what a declaration says of its machine already.
-    fn declaring(folder: &Path, acts: &serde_json::Value) -> PathBuf {
+    pub(super) fn declaring(folder: &Path, acts: &serde_json::Value) -> PathBuf {
         let file = folder.join("declared.json");
         let said = json!({
             "reach": [], "outlives": [], "costs_money": false, "taints": [],
@@ -367,6 +369,10 @@ mod tests {
         asked(file, name, declarers, machine).map(|act| act.runs)
     }
 
+    // An act that is only missing says nothing of why, and whoever
+    // declared it reads the node's log on its machine, not this source:
+    // so the line names the row and what its key held, cut so that no
+    // row fills the log.
     #[test]
     fn a_row_left_out_for_its_seconds_apart_is_said_on_the_log_with_what_it_held() {
         let folder = tempfile::tempdir().expect("a temporary folder");
@@ -407,6 +413,9 @@ mod tests {
         );
     }
 
+    // The seconds are the row's to name, and both ends of what a row
+    // may name are read. A row that names none is held apart by
+    // nothing, as every act from before the key is.
     #[test]
     fn an_act_says_how_far_apart_its_runs_are_held_only_where_its_row_names_seconds() {
         let folder = tempfile::tempdir().expect("a temporary folder");
@@ -744,6 +753,10 @@ mod tests {
         );
     }
 
+    // The seconds are read at each ask and the end of every run is
+    // kept whatever it was asked with, so an act that ran before its
+    // machine named any is held from that run once it names them. An
+    // ask refused holds nothing: it is neither queued nor running.
     #[test]
     fn an_act_held_apart_waits_past_its_last_end_and_one_naming_no_seconds_never_does() {
         let going = Arc::new(Going::default());

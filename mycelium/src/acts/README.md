@@ -8,3 +8,7 @@ What `../acts.rs` keeps apart from itself:
   the node started and when each act last ended, and the refusal of
   an ask made sooner, which says what it counts from, when that was
   and the second to ask it again at. Its cases are in the file.
+- `left_out.rs`: the cases of a row left out for a cause its node
+  says, its seconds apart in no shape or a key no row holds: the line
+  the log keeps of it, once for what the row holds, and what whoever
+  asks that act is told.
