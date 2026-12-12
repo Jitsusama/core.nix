@@ -9846,6 +9846,7 @@ mod tests {
     mod holds_before;
     mod judged_alike;
     pub(super) mod makers;
+    mod nobody_attends;
     mod node_away;
     mod nodes_own;
     mod other_words_narrowed;
