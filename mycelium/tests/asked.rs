@@ -205,6 +205,57 @@ fn sprouts_help_says_where_the_words_that_join_it_are() {
     }
 }
 
+/// The help `words` draw, which must end done, with each run of
+/// spaces and line ends in it one space, so words a narrow terminal
+/// broke over lines are read as they were written.
+fn help_of(words: &[&str]) -> String {
+    let ran = mycelium(words, None);
+    assert_eq!(ran.status.code(), Some(0), "{words:?} ends done");
+    said(&ran.stdout)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Work that may wait is refused all the same where it is run or
+/// started, and a placing of it too unless only a machine out of reach
+/// would take it, so the flag's help says what it does do under each
+/// of the three that take it.
+#[test]
+fn may_waits_help_says_what_it_does_for_a_placing_a_run_and_a_start() {
+    for words in [["place", "--help"], ["run", "--help"], ["start", "--help"]] {
+        let help = help_of(&words);
+        assert!(
+            help.contains(
+                "Says a machine out of reach for now would do. Where only such a \
+                 machine would take the work, a placing answers `pending` rather \
+                 than refused; a run or a start is refused all the same, and told \
+                 that such a machine would do"
+            ),
+            "{words:?} says what --may-wait does, and no wait: {help}"
+        );
+    }
+}
+
+/// A machine says what its heavy runs have in hand and what memory it
+/// uses, so the help of the cores and the memory a run needs names the
+/// machine as what says and uses them, under each of the three that
+/// take the flag.
+#[test]
+fn needs_help_names_the_machine_as_what_says_and_uses_its_cores_and_memory() {
+    for words in [["place", "--help"], ["run", "--help"], ["start", "--help"]] {
+        let help = help_of(&words);
+        assert!(
+            help.contains("that many free of the heavy runs the machine says it has in hand"),
+            "{words:?} says whose word the cores in hand are: {help}"
+        );
+        assert!(
+            help.contains("that many GiB free of what those runs said and the machine uses"),
+            "{words:?} says what uses the memory: {help}"
+        );
+    }
+}
+
 #[test]
 fn bare_says_what_it_is_and_where_its_help_is() {
     for realm in REALMS {
