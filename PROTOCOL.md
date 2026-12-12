@@ -16855,7 +16855,7 @@ may say which, and what each is worth:
 | Key | Whose word | Worth | Who is refused it |
 |---|---|---|---|
 | `joined`, `unjoined_since`, and `asked_of`, which answers them to the lane (`StartedOwn`) | the node's own reading of the asking hold | where that hold's terminals stood as its session asked, as far as the node that says so is believed | every session and every client: a worker's `"Sprout"` that says `joined`, `unjoined_since`, `asked_of` or `asked` is refused whole, as one saying any key that socket doesn't take, and of every other ask a node counts itself it drops whatever `asked` was handed, as above |
-| `typed` | the asking session's, handed with its sprout by a process its pi started itself | nothing of a person: no node reads its line, time or changes, and none judges by them | nobody is refused a start for it, and it is dropped, the start begun all the same, where it isn't its shape, says a key of its own twice or, on the line that opens its connection, is itself said twice, and where the node that takes the sprout can't tell its asking process from a command the session fenced, as below (`"Sprout"`); it is never said or answered without the node's `joined` beside it |
+| `typed` | the asking session's, handed with its sprout by a process its pi started itself | nothing of a person: no node reads its line, time or changes, and none judges by them | nobody is refused a start for it, and it is dropped, the start begun all the same, where it isn't its shape, says a key of its own twice or, on the line that opens its connection, is itself said twice, and where the node that takes the sprout can't tell its asking process from a command the session fenced, or reads it at its own socket in a hold that isn't one session's alone, as below (`"Sprout"`); it is never said or answered without the node's `joined` beside it |
 
 Both are left out, and the start begins as it would with neither:
 where the asking hold's record can't be read or counts no terminals,
@@ -17490,14 +17490,29 @@ worker socket does of its own, and says how that hold stood, and
 what was typed, in the `asked` of the start it makes (`"Start"`),
 which says them only of a cell's sprout: of the person's own, and of
 an agent's that counts toward no cell, it keeps none, and of that
-keeping none alone it says nothing. What its reading of the asking
+keeping none alone it says nothing. It says them only where that
+hold is one session's alone, too: where the presences standing on
+its machine name a process on the asker's line, the hold's program
+or one below it and never the node's own, as the owner of one
+session and no more. A pi that session started runs in its hold,
+and so does every session of a pi that hosts several, and a hold's
+terminals tell of none of those: of a hold with more such sessions,
+or with none while a session is owned higher on the asker's line,
+the node keeps neither word. What its reading of the asking
 hold drops it says in its log whoever asks, the person's sprout
 too, once the sprout is judged one it may start and before it is
 known to have begun, and the sprout starts all the same:
 `the asker in HOLD, at the node's own socket,`
 and then the words a worker socket's node says after `ADDRESS in
 HOLD` of a hold that counts no terminals, or of a process it can't
-tell is its pi's own; and, where the node took no process for its
+tell is its pi's own; of a hold that isn't one session's alone,
+`the asker in HOLD, at the node's own socket, asked a sprout from a
+hold that isn't one session's alone: N sessions here are owned, as
+their presences say, by a process on the asker's line in that hold,
+so whose terminals its count tells of can't be said, and nothing is
+kept of how that hold stood`, ending `, nor of what it said was
+typed` where it said that, `N` being how many, 0 among them; and,
+where the node took no process for its
 asker, or that process runs in no one hold here or can't be told
 from one that took its number, `a sprout at the node's own socket
 said what was typed, and none of it is kept: WHY; it goes on as one
