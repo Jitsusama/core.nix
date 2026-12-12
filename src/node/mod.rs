@@ -37295,7 +37295,7 @@ esac
     // an inbox nothing reads.
     #[tokio::test]
     async fn a_node_carries_a_parked_session_only_while_its_holder_keeps_it_parked() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
+        let dir = crate::stand_in::short_folder();
         let mut stand_ins = LetGo::default();
         let mut carried = Vec::new();
         for (case, wakes, program) in [
@@ -39936,7 +39936,7 @@ esac
     // screen, so the look keeps the session and spends nothing.
     #[tokio::test]
     async fn a_look_chooses_a_parked_session_only_while_its_holder_keeps_it_parked() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
+        let dir = crate::stand_in::short_folder();
         let mut stand_ins = LetGo::default();
         let left = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(30);
         let mut looked = Vec::new();
@@ -39991,7 +39991,7 @@ esac
     // joined, leaves it untold as before.
     #[tokio::test]
     async fn a_look_chooses_a_held_session_by_the_terminals_its_holder_counts() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
+        let dir = crate::stand_in::short_folder();
         let mut stand_ins = LetGo::default();
         let left = (jiff::Timestamp::now() - jiff::SignedDuration::from_mins(30)).to_string();
         let mut looked = Vec::new();
