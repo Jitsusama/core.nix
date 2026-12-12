@@ -1,12 +1,13 @@
 //! The tokens a lender feeds the workers it hands to, beside what it hands
 //! them ([`crate::lend::Hands`]): each named in its feeds file with the
 //! command that mints it here, such as a forge's token a worker's git
-//! reads. A token is minted when none is held, or the one held runs out
-//! within [`MINTED_AGAIN_WITHIN`], and is fed only while it stands, as its
-//! own `exp` says. One saying no `exp` is fed only where its feed says
-//! `every_s`, how often it is minted again, and then for twice that, never
-//! for a time made up for it; one whose `exp` isn't whole seconds is
-//! refused. Tokens are held in memory alone, never logged, and written on
+//! reads. A token is minted when none is held, the one held runs out
+//! within [`MINTED_AGAIN_WITHIN`], or its feed's `every_s` has passed
+//! since its mint, whatever `exp` it says, since its maker may drop it
+//! sooner; and it is fed only while it stands, as its own `exp` says. One
+//! saying no `exp` is fed only where its feed says `every_s`, and then for
+//! twice that, never for a time made up for it; one whose `exp` isn't
+//! whole seconds is refused. Tokens are held in memory alone, never logged, and written on
 //! a worker only by [`Folders::write`], which takes away each it wrote
 //! once a take-back carries no token or its token runs out.
 //!
@@ -51,14 +52,14 @@ const NAME_AT_MOST: usize = 32;
 const EVERY_AT_LEAST: i64 = crate::link::hands::EVERY.as_secs().cast_signed();
 
 /// A feed as its file says it: the command that mints its token, from
-/// its program named whole, printing the token alone, and how often one
-/// saying no `exp` is minted again.
+/// its program named whole, printing the token alone, and how often it
+/// is minted again at the least.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Written {
     command: Vec<String>,
-    /// How often a token saying no `exp` of its own is minted again, in
-    /// seconds.
+    /// How often its token is minted again at the least, in seconds,
+    /// whatever `exp` it says; one saying none stands for twice this.
     #[serde(default)]
     every_s: Option<i64>,
 }
@@ -85,9 +86,6 @@ struct Held {
     fed: Option<(Fed, i64)>,
     /// When its last mint failed, in seconds since the epoch, and why.
     failed: Option<(i64, String)>,
-    /// How often its token is minted again, in seconds, where it said
-    /// no `exp` and its feed says `every_s`.
-    every: Option<i64>,
 }
 
 impl Held {
@@ -124,8 +122,9 @@ impl Feeds {
     }
 
     /// What is fed at `now`, in seconds since the epoch: each feed the
-    /// file names, minted first where none is held or the one held runs
-    /// out within [`MINTED_AGAIN_WITHIN`], unless a mint failed within
+    /// file names, minted first where none is held, the one held runs
+    /// out within [`MINTED_AGAIN_WITHIN`] or its feed's `every_s` has
+    /// passed since its mint, unless a mint failed within
     /// [`TRIED_AGAIN_AFTER`]. A token is fed only while it stands. A file
     /// that can't be taken, as one opened to others' writes a while, mints
     /// nothing and feeds only the tokens held still standing, and this
@@ -231,8 +230,8 @@ impl Feeds {
     /// Whether `name` is minted at `now`: none is held, or the one held
     /// runs out within [`MINTED_AGAIN_WITHIN`], or half its life where
     /// that is less, or was minted `every` ago, its feed's `every_s` as the
-    /// file says it now, where it said no `exp`, and no mint failed within
-    /// [`TRIED_AGAIN_AFTER`].
+    /// file says it now, whether or not it says an `exp`, and no mint
+    /// failed within [`TRIED_AGAIN_AFTER`].
     fn due(&self, name: &str, every: Option<i64>, now: i64) -> bool {
         let held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         let Some(one) = held.get(name) else {
@@ -241,32 +240,31 @@ impl Feeds {
         let again = one.life().map_or(MINTED_AGAIN_WITHIN, |life| {
             MINTED_AGAIN_WITHIN.min(life / 2)
         });
-        let runs_short = match (every.filter(|_| one.every.is_some()), &one.fed) {
-            (Some(every), Some((_, minted))) => now - minted >= every,
-            _ => one.left(now).is_none_or(|left| left < again),
-        };
+        let runs_short = one.left(now).is_none_or(|left| left < again);
+        let minted_long_ago = every
+            .zip(one.fed.as_ref())
+            .is_some_and(|(every, (_, minted))| now - minted >= every);
         let rested = one
             .failed
             .as_ref()
             .is_none_or(|(at, _)| now - at >= TRIED_AGAIN_AFTER);
-        runs_short && rested
+        (runs_short || minted_long_ago) && rested
     }
 
     /// Keeps what minting `name` at `now` gave, saying in the log when a
     /// token is minted, and why a mint failed once a change, never the
     /// token. A failed mint leaves the token held standing.
-    fn keep(&self, name: &str, minted: Result<(Fed, Option<i64>), String>, now: i64) {
+    fn keep(&self, name: &str, minted: Result<Fed, String>, now: i64) {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         let one = held.entry(name.to_owned()).or_default();
         match minted {
-            Ok((fed, every)) => {
+            Ok(fed) => {
                 said!(
                     "mycelium: minted the {name} feed, which runs out at {}",
                     stamp(fed.until)
                 );
                 one.fed = Some((fed, now));
                 one.failed = None;
-                one.every = every;
             }
             Err(why) => {
                 if one.failed.as_ref().is_none_or(|(_, said)| *said != why) {
@@ -321,30 +319,28 @@ pub fn fits(name: &str) -> bool {
 }
 
 /// The token `command` mints for `name` at `now`, standing until its own
-/// `exp`, or for twice `every`, in seconds, where it says none, with that
-/// `every` it is minted again by then; why not, saying nothing of what it
-/// printed.
+/// `exp`, or for twice `every`, in seconds, where it says none; why not,
+/// saying nothing of what it printed.
 async fn minted(
     name: &str,
     command: &[String],
     every: Option<i64>,
     now: i64,
-) -> Result<(Fed, Option<i64>), String> {
+) -> Result<Fed, String> {
     let token = super::printed(command).await?;
-    let (until, every) = match (runs_out(&token)?, every) {
-        (Some(until), _) => (until, None),
-        (None, Some(every)) => (now.saturating_add(every.saturating_mul(2)), Some(every)),
+    let until = match (runs_out(&token)?, every) {
+        (Some(until), _) => until,
+        (None, Some(every)) => now.saturating_add(every.saturating_mul(2)),
         (None, None) => return Err("its token says no exp, nor its feed every_s".to_owned()),
     };
     if until <= now {
         return Err(format!("its token ran out at {}", stamp(until)));
     }
-    let fed = Fed {
+    Ok(Fed {
         name: name.to_owned(),
         token: Key(token),
         until,
-    };
-    Ok((fed, every))
+    })
 }
 
 /// When `token`, a JSON web token, runs out, as its claims' `exp` says,
