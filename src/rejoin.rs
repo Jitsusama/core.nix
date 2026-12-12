@@ -72,12 +72,13 @@ use crate::hold;
 use crate::link::dial::{KEPT_ALIVE, named};
 use crate::record::{Session, State, Window};
 use crate::wire::{Reply, Request, Response};
+pub use listed::LEFT_AFTER;
 use listed::{
     Leaves, Moved, Says, Seat, Watched, keeps_none_yet, leaves, led_on, reached_now, said_already,
     watch_of,
 };
-use windows::{Elsewhere, GONE_AT, HUNG_UP, HUNG_UP_WITHIN, joins_line, keeps, spread, waits_line};
-pub use windows::{LEFT_AFTER, Windows};
+pub use windows::Windows;
+use windows::{Elsewhere, GONE_AT, joins_line, keeps, spread, waits_line};
 
 /// The code SSH ends with when it couldn't connect or its connection
 /// dropped, rather than one the command there ended with.
@@ -86,6 +87,15 @@ pub const DROPPED: i32 = 255;
 /// The code a join ends with when the person stops it with Ctrl+C while
 /// it waits to join again: 128 and SIGINT's number, as a shell says it.
 pub const INTERRUPTED: u8 = 130;
+
+/// How long what a join started has to end, once hung up, before the
+/// process it started is killed.
+const HUNG_UP_WITHIN: Duration = Duration::from_secs(2);
+
+/// What a join ends with once its own terminal has hung up, while
+/// it waits for a window, while the words it ran run, or before it
+/// tries again: as a shell says of a process a hang-up ended.
+const HUNG_UP: i32 = 129;
 
 /// What puts a terminal back from the modes a program there set, which
 /// SSH leaves set when its way drops, though it puts back the terminal's
@@ -112,10 +122,6 @@ const ASKED_WITHIN: Duration = Duration::from_secs(5);
 /// window ends as where no row leads: a node whose rows lead round
 /// and round has a join ask no more of the other machine.
 const LED_MOST: usize = 3;
-
-/// The most bytes a join keeps beside its hold of the session it saw
-/// there: as many as are read of it ([`hold::read_small`]).
-const KEPT_MOST: usize = 256;
 
 /// The words that join, from a terminal here, the session that `joins`
 /// joins on the machine `on`, given `there`, the words that run `joins`
@@ -2683,7 +2689,8 @@ mod tests {
     use tokio::sync::mpsc;
     use tokio::time::Instant;
 
-    use super::windows::{FOLLOWED_AFTER_PART, Learnt, listed_in};
+    use super::listed::FOLLOWED_AFTER_PART;
+    use super::windows::{Learnt, listed_in};
     use super::*;
 
     /// A join whose tries end as scripted, each with its code after
