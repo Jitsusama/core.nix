@@ -8,7 +8,7 @@ behind.
 | File          | What it holds                                                   |
 | ------------- | --------------------------------------------------------------- |
 | `site.ts`     | the page: its watches, its own keys, its address and its foot   |
-| `page.ts`     | the page's parts: an element found, the outline written         |
+| `page.ts`     | the page's parts: an element found, the outline set in place    |
 | `model.ts`    | the daemon's records read as the system's parts and machines    |
 | `ties.ts`     | a machine's ties to the other parts, read from its record       |
 | `outline.ts`  | which row a machine falls in, and its square in a row's heap    |

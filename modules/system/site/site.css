@@ -206,6 +206,23 @@ html:not([data-theme="light"]) body {
   text-align: end;
 }
 
+/* What a part's ground measures, in words after its phrase: heard wherever it
+   is drawn, and seen where no pointer can rest on the drawing to be told, or
+   the window is a phone's. */
+@media (max-width: 40rem), (hover: none) {
+  .line .says .most {
+    position: static;
+    display: block;
+    inline-size: auto;
+    block-size: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    font-size: var(--step-small);
+    color: var(--muted);
+  }
+}
+
 /* What no row draws is said where its row would stand, in the names' column,
    and what a landing had to say under the line of the row it landed on. */
 .ol > .empty,

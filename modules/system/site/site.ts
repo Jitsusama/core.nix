@@ -4,12 +4,14 @@
 // a row redraws the moment its owner's answer moves, and the one line at the foot says whether
 // what it shows is live and since when. Nothing under the reader moves unless they moved it:
 // what is open and the cursor stay put through every drawing, a row they have open or are on
-// stays where they have it through a reading, and a row stands by its name, not by how the
-// machines were told. What a landing from an address has to say stands in the outline, under
-// the row it landed on, and is heard at the foot; one that comes with no act of the reader's
-// and no row, as when the wait for a machine runs out, stands at the foot, where it moves
-// nothing. It goes at the reader's next key or press on a row, or once a reading makes it
-// untrue, and stays through a scroll.
+// stays in the row that listed it through a reading, at hand or in the cloud, a row stands by
+// its name, not by how the machines were told, only a reading lists the machines anew, and a
+// drawing sets in place what changed in the rows it draws again (page.ts). What a landing
+// from an address has to say stands in the outline, under the row it landed on, and is heard
+// at the foot; one that comes with no act of the reader's and no row, as when the wait for a
+// machine runs out, stands at the foot, where it moves nothing. It goes at the reader's next
+// key or press on a row, or once a reading makes it untrue, never because the records only
+// stopped coming, and stays through a scroll.
 
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
 import { type Actions, listen } from "../../local-sites/kit/keys.ts";
@@ -71,8 +73,11 @@ const heard = new Map<string, string>();
 
 let system: System | undefined;
 let listed: Listed | undefined;
-// The machines at hand the last reading left where the reader had them (outline.ts's staysOf).
+// The machines the last reading left where the reader had them (outline.ts's staysOf), and
+// whether a watch has told anything since: only a reading lists the machines anew, so a
+// drawing with nothing read, as the minute's or a watch going stale, moves no row.
 let stays: Stays | undefined;
+let readAnew = true;
 // Whether the page has drawn, so there is something under the reader for a move to be made on.
 let drawn = false;
 // The row the reader is on and the rows opened in place are the walk's, the kit's, as every
@@ -80,9 +85,12 @@ let drawn = false;
 const walk = new Walk(tree, { draw: drawRows, follows });
 /** The machine the address asks for, until the outline has opened for it. */
 let asked: string | undefined;
-// When the page began waiting for the machine asked for, so the wait for records that never
-// come ends in a note rather than in silence.
-let askedSince = 0;
+// Whether the page has waited its patience for the machine asked for, so the wait for records
+// that never come ends in a note rather than in silence. The wait's own timer says so, since
+// the clock on the wall may be set back under it.
+let overdue = false;
+// Which ask the wait is for, so a timer set for an earlier one ends nothing.
+let asks = 0;
 /** What the last landing from an address had to say. */
 interface Note {
   readonly words: string;
@@ -157,15 +165,18 @@ function putAway(): void {
 
 /**
  * Takes away what the last landing said once it is no longer so: the machine it was asked of
- * weighed again against what is read now, as the records that may name it then stood. The
- * drawing that follows writes the outline without it, so it costs no drawing of its own.
+ * weighed again against what is read now, as the records that may name it then stood. While
+ * those records are only coming again, a watch not live or a machine named before its record,
+ * nothing says the note is untrue, so it stands. The drawing that follows writes the outline
+ * without it, so it costs no drawing of its own.
  */
 function weigh(): void {
   if (noted === undefined || system === undefined || listed === undefined) {
     return;
   }
   const records = recordsOf(system, machineWatch(), noted.overdue);
-  if (landingOf(listed, system.machine, noted.name, records).note !== noted.words) {
+  const now = landingOf(listed, noted.name, records);
+  if (now.waits !== true && now.note !== noted.words) {
     note(undefined);
   }
 }
@@ -194,8 +205,11 @@ function draw(): void {
   if (system === undefined) {
     return;
   }
-  // A row the reader has open, or is on, stays whole or folded as they have it.
-  stays = staysOf(listed, [...walk.path, walk.cursor]);
+  // A row the reader has open, or is on, stays in the row that lists it, through a reading.
+  if (readAnew || stays === undefined) {
+    stays = staysOf(listed, [...walk.path, walk.cursor]);
+    readAnew = false;
+  }
   listed = listedOf(system, stays);
   document.title = tabOf(worthOf(listed, acrossOf(system)));
   weigh();
@@ -227,16 +241,19 @@ function machineWatch(): Watch {
  */
 function ask(): void {
   asked = askedOf(location.hash);
+  overdue = false;
+  asks += 1;
   if (asked === undefined) {
     return;
   }
   // What the last landing said answers another address, not this one.
   putAway();
-  const since = Date.now();
-  askedSince = since;
+  const mine = asks;
   setTimeout(() => {
-    // Only for the ask it was set for; a later one keeps its own patience.
-    if (askedSince === since) {
+    // Only for the ask it was set for; a later one keeps its own patience, and by then the
+    // wait is over whatever the clock on the wall says.
+    if (asks === mine) {
+      overdue = true;
       landAsked(false);
     }
   }, PATIENCE);
@@ -257,9 +274,8 @@ function landAsked(theirs: boolean): void {
     return;
   }
   const name = asked;
-  const overdue = Date.now() - askedSince >= PATIENCE;
   const records = recordsOf(system, machineWatch(), overdue);
-  const landing = landingOf(listed, system.machine, name, records);
+  const landing = landingOf(listed, name, records);
   if (landing.waits) {
     return;
   }
@@ -310,15 +326,19 @@ function follows(): void {
   }
 }
 
+/** Takes what a watch of `kind` told: its records are in, and the machines are listed anew. */
+function took(kind: string): void {
+  told.add(kind);
+  readAnew = true;
+  draw();
+}
+
 ask();
 for (const kind of KINDS) {
   held[kind] = follow(
     { feed: "system", kind },
     {
-      moved: () => {
-        told.add(kind);
-        draw();
-      },
+      moved: () => took(kind),
       stands: (now) => {
         standings.set(kind, now);
         // A watch that breaks or goes stale first may be the last one the page was waiting on.
@@ -334,7 +354,7 @@ for (const kind of KINDS) {
 
 // The outline says its times from now, so a page left open past midnight draws again each
 // minute rather than saying yesterday's update as today's. A draw that reads the same writes
-// nothing.
+// nothing, and one with nothing read since the last lists no machine anew.
 setInterval(draw, MINUTE);
 
 // A link to another machine's address, once the page is open, opens for it too.

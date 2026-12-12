@@ -3,7 +3,9 @@
 // purpose as one quiet line, and the parts across them as the last row. Each opens in place,
 // under itself: a machine at hand to its readings, a row of many to a row for each machine it
 // names under one line of heads, and a machine inside that to its own readings. A row's
-// children are drawn when it opens, not before, so a hundred machines draw as five rows. Which
+// children are drawn when it opens, not before, so a hundred machines draw as five rows. A
+// machine the reader holds is drawn in the row that listed it, its own row saying how it
+// stands now. Which
 // row a machine falls in is outline.ts's, what each says machine.ts's and rows.ts's, each
 // drawing marks.ts's, and a row's own markup and an opened machine opened.ts's. The cursor is
 // never in the markup: the kit marks it on the rows drawn, so moving it draws nothing. Every
@@ -40,7 +42,6 @@ import {
 import {
   ACROSS,
   AWAY,
-  type Stays,
   IDLE,
   idleNamed,
   type Listed,
@@ -49,6 +50,7 @@ import {
   namedAway,
   rowsOf,
   STOPPED,
+  type Stays,
   squaresOf,
   WORK,
 } from "./outline.ts";
@@ -63,6 +65,7 @@ import {
   daysSaid,
   eachSaid,
   idlePhrase,
+  keptPhrase,
   morePhrase,
   mostAmong,
   nameSaid,
@@ -80,9 +83,9 @@ function said({ said: rest, asks, tone }: Phrase): string {
   return [escaped(rest), asking].filter(Boolean).join(" · ");
 }
 
-/** The four cells of a first-level row: its drawing, its name, its phrase and its figure. */
-function cells(drawing: string, name: string, phrase: Phrase, figure: string): string {
-  return `<span class="sap">${drawing}</span>${name}<span class="says">${said(phrase)}</span><span class="when">${escaped(figure)}</span>`;
+/** The four cells of a first-level row: its drawing, its name, what it says and its figure. */
+function cells(drawing: string, name: string, says: string, figure: string): string {
+  return `<span class="sap">${drawing}</span>${name}<span class="says">${says}</span><span class="when">${escaped(figure)}</span>`;
 }
 
 /** The readings of a machine the node can't reach: none of them read. */
@@ -102,7 +105,7 @@ function handNode(thing: Thing, drawing: Drawing): string {
   const away = lost(thing.ties);
   const readings = away ? UNREAD : readingsOf(thing);
   const screen = laptop(readings, goldOf(thing), (each) => readingSaid(each, readings[each]));
-  const heard = away ? "" : `<span class="sr">${threeSaid(thing)}</span>`;
+  const heard = away ? "" : `<span class="sr">${escaped(threeSaid(thing))}</span>`;
   const name = `<span class="name" translate="no">${escaped(thing.name)}</span>`;
   return node(
     {
@@ -114,7 +117,7 @@ function handNode(thing: Thing, drawing: Drawing): string {
       cells: cells(
         `${screen}${heard}`,
         name,
-        handPhrase(thing, system.machine, now),
+        said(handPhrase(thing, system.machine, now)),
         carried(cellsOn(thing)),
       ),
       inside: (deepest) => machineOpened(thing, { here: system.machine, now, deepest }),
@@ -123,12 +126,28 @@ function handNode(thing: Thing, drawing: Drawing): string {
   );
 }
 
+/** The ground a row's heap stands on: the cells held, the most that could be, and whose. */
+interface Ground {
+  readonly held: number;
+  readonly most: number;
+  /** Who holds them, as the words say: "they", or "those in reach" where some aren't. */
+  readonly who: string;
+}
+
 /**
- * The most cells the machines of a row that could take one hold between them, where every one
- * declares it, and none where the row has no most or none in it is in reach.
+ * The ground of a row: the cells its machines that could take one hold, against the most
+ * those same machines hold between them. None out of reach takes a cell, so none is counted
+ * either side. No ground where any of them declares no most, where none is in reach, or
+ * where any of their cells weren't read, since nothing is said of what wasn't read.
  */
-function mostOf(machines: readonly Thing[]): number | undefined {
-  return mostAmong(machines.filter((each) => !lost(each.ties))) || undefined;
+function groundOf(machines: readonly Thing[]): Ground | undefined {
+  const reached = machines.filter((each) => !lost(each.ties));
+  const most = mostAmong(reached);
+  if (!most || reached.some((each) => cellsOn(each) === undefined)) {
+    return undefined;
+  }
+  const who = reached.length === machines.length ? "they" : "those in reach";
+  return { held: cellsAmong(reached), most, who };
 }
 
 /**
@@ -138,10 +157,10 @@ function mostOf(machines: readonly Thing[]): number | undefined {
 function sharedFacts(machines: readonly Thing[]): string {
   const shared = sharedOf(machines.map((each) => each.name));
   const alike = machines.length > 1 ? eachSaid(machines) : "";
-  const most = mostOf(machines);
+  const ground = groundOf(machines);
   const pairs: Fact[] = [];
-  if (most !== undefined) {
-    pairs.push({ label: "cells", value: againstSaid(cellsAmong(machines), most) });
+  if (ground !== undefined) {
+    pairs.push({ label: "cells", value: againstSaid(ground.held, ground.most, ground.who) });
   }
   if (alike !== "") {
     pairs.push({ label: "each", value: alike });
@@ -177,26 +196,27 @@ interface Group {
 /**
  * One row that stands for many machines, drawn where it holds one. Where every machine in it
  * that could take a cell declares the most it holds, the heap stands on a ground filled as far
- * as the cells held of those it could hold, said in words where the pointer rests on it, to
- * a screen reader, and inside the row once it's open. None out of reach takes a cell.
+ * as the cells those hold of the most they could (`groundOf`), said in words where the pointer
+ * rests on it, after the row's phrase, heard there and seen where no pointer can rest, and
+ * inside the row once it's open.
  */
 function groupNode({ id, name, machines, phrase, inside }: Group, drawing: Drawing): string {
   const held = cellsAmong(machines);
-  const most = id === AWAY ? undefined : mostOf(machines);
-  const words = most === undefined ? "" : againstSaid(held, most);
-  const drawn =
-    most === undefined
-      ? heap(squaresOf(machines))
-      : `${heap(squaresOf(machines), held / most, words)}<span class="sr">${words}</span>`;
+  const ground = id === AWAY ? undefined : groundOf(machines);
+  const words =
+    ground === undefined ? "" : againstSaid(ground.held, ground.most, ground.who, "cells ");
+  const most = words === "" ? "" : `<span class="sr most">${escaped(words)}</span>`;
   return node(
     {
       id,
       level: 1,
       classes: "group",
       cells: cells(
-        drawn,
+        ground === undefined
+          ? heap(squaresOf(machines))
+          : heap(squaresOf(machines), ground.held / ground.most, words),
         `<span class="name">${name}</span>`,
-        phrase,
+        `${said(phrase)}${most}`,
         held === 0 ? "" : cellsSaid(held),
       ),
       inside,
@@ -217,7 +237,7 @@ function counted(words: string): string {
  */
 function moreInside(machines: readonly Thing[], drawing: Drawing, deepest: boolean): string {
   const reached = machines.filter((each) => !lost(each.ties));
-  const named = [...reached, ...namedAway(machines.filter((each) => lost(each.ties)))];
+  const named = namedAway(machines, drawing.listed.held);
   const rest = machines.filter((each) => !named.includes(each));
   const rows = named.map((each) => machineRow(each, drawing));
   const foot = deepest ? `${sharedFacts(machines)}${rest.length === 0 ? "" : ways([THE_MAP])}` : "";
@@ -235,7 +255,7 @@ function workInside(machines: readonly Thing[], drawing: Drawing, deepest: boole
  * hold nothing only where their cells were read.
  */
 function idleInside(machines: readonly Thing[], drawing: Drawing, deepest: boolean): string {
-  const named = idleNamed(machines, new Set(drawing.path));
+  const named = idleNamed(machines, new Set([...drawing.path, ...drawing.listed.held]));
   const rest = machines.filter((each) => !named.includes(each));
   const rows = named.map((each) => machineRow(each, drawing)).join("");
   const foot = deepest ? `${sharedFacts(machines)}${rest.length === 0 ? "" : ways([THE_MAP])}` : "";
@@ -250,8 +270,10 @@ function idleInside(machines: readonly Thing[], drawing: Drawing, deepest: boole
  */
 function awayInside(machines: readonly Thing[], drawing: Drawing, deepest: boolean): string {
   const { now } = drawing;
-  const named = namedAway(machines);
-  const heardAt = heardOf(machines, now);
+  const named = namedAway(machines, drawing.listed.held);
+  // One the reader holds here that is back in reach is drawn, and is none of those unheard.
+  const gone = machines.filter((each) => lost(each.ties));
+  const heardAt = heardOf(gone, now);
   const rest = machines.filter((each) => !named.includes(each));
   const last =
     heardAt.days.length === 0
@@ -262,7 +284,7 @@ function awayInside(machines: readonly Thing[], drawing: Drawing, deepest: boole
           drawn: bars(heardAt.days),
           said: {
             quiet: daysSaid(heardAt, now),
-            figure: (machines.length - heardAt.never).toLocaleString("en-CA"),
+            figure: (gone.length - heardAt.never).toLocaleString("en-CA"),
           },
         });
   const pairs: Fact[] = [];
@@ -277,7 +299,8 @@ function awayInside(machines: readonly Thing[], drawing: Drawing, deepest: boole
   }
   const rows = named.map((each) => machineRow(each, drawing)).join("");
   const nothing = counted(restSaid(rest, "away"));
-  return `${rows}${last}${nothing}${deepest ? `${facts(pairs)}${ways([THE_MAP])}` : ""}`;
+  const heads = gone.length === machines.length ? "" : HEADS;
+  return `${heads}${rows}${last}${nothing}${deepest ? `${facts(pairs)}${ways([THE_MAP])}` : ""}`;
 }
 
 /**
@@ -347,7 +370,7 @@ function acrossNode(drawing: Drawing): string {
       cells: cells(
         across(rows.map((row) => row.tone)),
         '<span class="name">Across them</span>',
-        acrossPhrase(rows),
+        said(acrossPhrase(rows)),
         "",
       ),
       inside: (deepest) => `${lines}${deepest ? acrossWays(system, rows) : ""}`,
@@ -395,33 +418,44 @@ interface Kept {
 function outline(system: System, path: Path, now: number, { noted, stays }: Kept = {}): string {
   const listed = listedOf(system, stays);
   const drawing: Drawing = { system, listed, path, now, noted };
+  // A row says what it says of the machines a reading lists in it. One the reader holds,
+  // which the reading would list elsewhere, says how it stands on its own row (keptPhrase).
+  const phrase = (
+    id: string,
+    machines: readonly Thing[],
+    of: (own: readonly Thing[]) => Phrase,
+  ): Phrase => {
+    const own = machines.filter((each) => !listed.strays.has(each.key));
+    const where = id === AWAY ? "" : "out of reach ";
+    return keptPhrase(of(own), machines.length - own.length, machines, where);
+  };
   const groups: readonly Group[] = [
     {
       id: MORE,
       name: "More at hand",
       machines: listed.more,
-      phrase: morePhrase(listed.more),
+      phrase: phrase(MORE, listed.more, morePhrase),
       inside: (deepest) => moreInside(listed.more, drawing, deepest),
     },
     {
       id: WORK,
       name: "At work in the cloud",
       machines: listed.work,
-      phrase: workPhrase(listed.work),
+      phrase: phrase(WORK, listed.work, workPhrase),
       inside: (deepest) => workInside(listed.work, drawing, deepest),
     },
     {
       id: IDLE,
       name: "Idle in the cloud",
       machines: listed.idle,
-      phrase: idlePhrase(listed.idle),
+      phrase: phrase(IDLE, listed.idle, idlePhrase),
       inside: (deepest) => idleInside(listed.idle, drawing, deepest),
     },
     {
       id: AWAY,
       name: "Out of reach",
       machines: listed.away,
-      phrase: awayPhrase(listed.away),
+      phrase: phrase(AWAY, listed.away, awayPhrase),
       inside: (deepest) => awayInside(listed.away, drawing, deepest),
     },
   ];

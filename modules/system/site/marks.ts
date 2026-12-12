@@ -5,11 +5,19 @@
 // heard is a bar a day. Every one is drawn by class, so the sheet alone names a role, and a
 // reading that wasn't read is drawn hollow, never empty, since an empty meter reads as none in
 // use. Of a machine's three, the one nearest full is drawn brightest, and each says itself in
-// words where the pointer rests on it, so none needs a legend. Nothing here touches the page
-// (tests/marks.test.ts).
+// words where the pointer rests on it, so none needs a legend. Words reach markup only through
+// `escaped`, here as on every row. Nothing here touches the page (tests/marks.test.ts).
 
 import type { Square } from "./outline.ts";
 import { nearestOf, type Readings, THREE, type Tone } from "./readings.ts";
+
+/** `words` made safe to put in markup, as text or an attribute's value. */
+function escaped(words: string): string {
+  return words.replace(
+    /[&<>"']/gu,
+    (character) => `&#${character.codePointAt(0)?.toString() ?? ""};`,
+  );
+}
 
 /** A number as markup holds it: to two places, with no trailing zeros. */
 function at(value: number): string {
@@ -100,16 +108,18 @@ function storey(inside: string): string {
   return `<svg class="storey" viewBox="0 0 ${WIDE} ${TALL}" aria-hidden="true">${inside}</svg>`;
 }
 
-/** Where a heap's ground is drawn: under the drawing's room, and as wide. */
-const GROUND = TALL + 3;
+/** How far under its heap a ground lies: clear of the squares by a stroke's width. */
+const GROUND_UNDER = 2.5;
 
 /**
  * A part of the cloud drawn as its heap, on its ground where `full` is told: a line as wide as
- * the drawing, drawn over as far as the share of the cells its machines could hold that they
- * do hold, which `said` says in words where the pointer rests on the drawing.
+ * the drawing, just under the lowest squares however short the heap stands, drawn over as far
+ * as the share of the cells its machines could hold that they do hold, which `said` says in
+ * words where the pointer rests on the drawing.
  */
 function heap(kinds: readonly Square[], full?: number, said = ""): string {
-  const squares = heapOf(kinds)
+  const placed = heapOf(kinds);
+  const squares = placed
     .map(
       ({ x, y, side, kind }) =>
         `<rect class="${kind}" x="${at(x)}" y="${at(y)}" width="${at(side)}" height="${at(side)}" rx="1"/>`,
@@ -118,10 +128,11 @@ function heap(kinds: readonly Square[], full?: number, said = ""): string {
   if (full === undefined) {
     return storey(squares);
   }
+  const under = at(Math.max(...placed.map(({ y, side }) => y + side)) + GROUND_UNDER);
   const far = at(Math.min(1, full) * (WIDE - 2));
-  const held = full > 0 ? `<path class="held" d="M1 ${GROUND}h${far}"/>` : "";
-  const ground = `<path class="ground" d="M1 ${GROUND}H${WIDE - 1}"/>${held}`;
-  return storey(`<title>${said}</title>${squares}${ground}`);
+  const held = full > 0 ? `<path class="held" d="M1 ${under}h${far}"/>` : "";
+  const ground = `<path class="ground" d="M1 ${under}H${WIDE - 1}"/>${held}`;
+  return storey(`<title>${escaped(said)}</title>${squares}${ground}`);
 }
 
 /**
@@ -153,7 +164,7 @@ function laptop(
       share === undefined
         ? `<rect class="unread" x="${x}" y="9" width="6" height="20" rx="1"/>`
         : `<rect class="dim" x="${x}" y="9" width="6" height="20" rx="1"/><rect class="${filled(tones.get(name), name === nearest)}" x="${x}" y="${at(29 - tall)}" width="6" height="${at(tall)}" rx="1"/>`;
-    return `<g><title>${words(name)}</title>${drawn}</g>`;
+    return `<g><title>${escaped(words(name))}</title>${drawn}</g>`;
   });
   return storey(
     `<rect class="wall" x="8.7" y="4" width="46" height="30" rx="2.5"/><path class="wall" d="M0.7 39h62"/>${three.join("")}`,
@@ -196,7 +207,7 @@ function meter(share: number | undefined, { tone, near, said }: Metered = {}): s
     share === undefined
       ? '<rect class="unread" x="0.4" y="1.4" width="59.2" height="5.2" rx="2"/>'
       : `<rect class="rail" x="0" y="2.5" width="60" height="3" rx="1.5"/><rect class="${filled(tone, near)}" x="0" y="1" width="${at(Math.max(LEAST, 60 * share))}" height="6" rx="2"/>`;
-  const title = said === undefined ? "" : `<title>${said}</title>`;
+  const title = said === undefined ? "" : `<title>${escaped(said)}</title>`;
   return `<svg class="meter" viewBox="0 0 60 8" aria-hidden="true">${title}${inside}</svg>`;
 }
 
@@ -272,4 +283,17 @@ function standing(tone: Tone): string {
 }
 
 export type { Dotted, Placed };
-export { across, bars, dots, dottedOf, HEAP_MOST, heap, heapOf, laptop, MARK, meter, standing };
+export {
+  across,
+  bars,
+  dots,
+  dottedOf,
+  escaped,
+  HEAP_MOST,
+  heap,
+  heapOf,
+  laptop,
+  MARK,
+  meter,
+  standing,
+};

@@ -164,6 +164,24 @@ function shortSaid(thing: Thing): string {
   return nearest === undefined ? "" : readingSaid(nearest, readings[nearest]);
 }
 
+/**
+ * How full the fullest of a machine's three is before its row inside a row of many says so
+ * in words: three quarters, where the disk guard calls a disk filling.
+ */
+const FILLING = 0.75;
+
+/**
+ * The room a machine has left, as its row inside a row of many says it: what its own row
+ * would say at rest, but only of one that is filling, its fullest reading three quarters full
+ * or more, or on battery. Nothing of one with room to spare, which its meters say.
+ */
+function fillingSaid(thing: Thing): string {
+  const readings = readingsOf(thing);
+  const nearest = nearestOf(readings);
+  const full = nearest === undefined ? 0 : (readings[nearest] ?? 0);
+  return thing.ties.figures.onBattery === true || full >= FILLING ? shortSaid(thing) : "";
+}
+
 /** What asks in a machine, as its row says it: the first, and how many more. */
 function asksSaid(thing: Thing): Pick<Phrase, "asks" | "tone"> {
   const asks = asksOf(thing);
@@ -451,6 +469,7 @@ export {
   daySaid,
   factsOf,
   few,
+  fillingSaid,
   handPhrase,
   heldSaid,
   many,

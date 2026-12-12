@@ -8,7 +8,7 @@
 // battery where it has one, the network where it is seen there or is Joel's own, its code
 // where that was read. The outline's first level is draw.ts's; what each line says is
 // machine.ts's and how it's drawn marks.ts's. Every word read from a record is escaped before
-// it reaches the page.
+// it reaches the page, by the one `escaped` the drawings keep.
 
 import { HERE, ownAddress } from "./address.ts";
 import {
@@ -19,16 +19,16 @@ import {
   codeLine,
   type Fact,
   factsOf,
+  fillingSaid,
   networkLine,
   processorSaid,
   readingSaid,
   roomSaid,
   type Said,
-  shortSaid,
   threeSaid,
   whenSaid,
 } from "./machine.ts";
-import { dots, dottedOf, MARK, meter, standing } from "./marks.ts";
+import { dots, dottedOf, escaped, MARK, meter, standing } from "./marks.ts";
 import { isHere, mapName, type System, type Thing } from "./model.ts";
 import type { Listed } from "./outline.ts";
 import {
@@ -45,14 +45,6 @@ import {
   worse,
 } from "./readings.ts";
 import { lost } from "./ties.ts";
-
-/** `words` made safe to put in markup, as text or an attribute's value. */
-function escaped(words: string): string {
-  return words.replace(
-    /[&<>"']/gu,
-    (character) => `&#${character.codePointAt(0)?.toString() ?? ""};`,
-  );
-}
 
 /** What the reader has made of the outline: the rows opened in place, the outermost first. */
 type Path = readonly string[];
@@ -306,11 +298,12 @@ interface Opening {
 
 /**
  * Where a machine meets the network, as a line: its signal as a meter where it has one radio.
- * Nothing for a cloud machine the network names no place for, which was never at home.
+ * A cloud machine has the line only where the network names a place for it: one it names
+ * none for was never at home, and where the network wasn't read nothing says it ever was.
  */
 function networkOf(thing: Thing): { readonly drawn: string; readonly device: string | undefined } {
   const said = networkLine(thing.ties);
-  const none = thing.ties.network?.length === 0 && thing.ties.figures.lent === true;
+  const none = (thing.ties.network ?? []).length === 0 && thing.ties.figures.lent === true;
   const signal = said.signal === undefined ? "" : meter(said.signal);
   return {
     drawn: none ? "" : line({ mark: MARK.network, name: "Network", drawn: signal, said }),
@@ -367,8 +360,10 @@ function tail(thing: Thing): string {
 /**
  * A machine's three readings in three columns, each on the one scale, the one nearest full the
  * brightest; each says itself in words where the pointer rests on it, and all three are heard.
- * After them, where the line has the room, the words its row would say at rest alone: the room
- * it has left, which the sheet lets go where it would take a second line.
+ * After them, for a machine that is filling and where the line has the room, the words its
+ * row would say at rest alone: the room it has left, which the sheet lets go where it would
+ * take a second line. One with room to spare says none, so a column of rows isn't a column of
+ * the same words.
  */
 function columns(thing: Thing): string {
   const shares = readingsOf(thing);
@@ -381,8 +376,10 @@ function columns(thing: Thing): string {
       said: readingSaid(each, shares[each]),
     }),
   );
-  const short = `<span class="quiet short" aria-hidden="true">${escaped(shortSaid(thing))}</span>`;
-  return `<span class="tri">${meters.join("")}</span>${short}<span class="sr">${threeSaid(thing)}</span>`;
+  const filling = fillingSaid(thing);
+  const short =
+    filling === "" ? "" : `<span class="quiet short" aria-hidden="true">${escaped(filling)}</span>`;
+  return `<span class="tri">${meters.join("")}</span>${short}<span class="sr">${escaped(threeSaid(thing))}</span>`;
 }
 
 /** The one line of heads over the three columns. */
