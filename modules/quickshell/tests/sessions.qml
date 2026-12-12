@@ -932,20 +932,35 @@ ShellRoot {
     // beneath, so it rings. One that says no count rings as any new ask
     // does, and one told again rings no second time. What rang for
     // nothing says so in the journal (sessions-heard.sh).
+    //
+    // An ask told again under a later raising, as the same call asked
+    // anew is, is heard as that raising though it rings for nothing, so
+    // one raised between the two comes up from beneath it: heard only
+    // as its name was first told, that one rang (a council, 2026-12-12).
+    // And a want that began before the shell did, whose asks all bear
+    // its stamp: the one standing as the shell began rings for nothing,
+    // as ever, and one raised over it since rings, being told by a
+    // raising after one heard here. It rang for nothing and left no
+    // line, every ask of an old want read as having stood before the
+    // shell (the same council).
     function bellLeavesWhatCameUpFromBeneath(bells) {
         const first = Sessions.wants.LIVE01;
         const rungWas = Sessions.rung;
         const now = new Date().toISOString();
-        const ask = (mark, raised) => ({ known: `LIVE01 approval@pile asks:${mark}`,
-            wants: "approval", since: now, rings: true, putOff: false, said: `Allow ${mark}?`,
-            answers: Object.assign({ want: "approval@pile", own: false, choices: [
+        const ask = (mark, raised, pile = "pile") => ({
+            known: `LIVE01 approval@${pile} asks:${mark}`, wants: "approval",
+            since: pile === "old" ? "2000-01-01T00:00:00.000Z" : now,
+            rings: true, putOff: false, said: `Allow ${mark}?`,
+            answers: Object.assign({ want: `approval@${pile}`, own: false, choices: [
                 { value: "yes", label: "Yes", description: "", recommended: false }] },
                 raised === null ? {} : { raised: raised }) });
         const told = also => Sessions.wantsKind.said(JSON.stringify({ id: "all",
             changed: [also === null ? first : Object.assign({}, first, { also: also })] }));
         const before = bells();
         const heard = [ask("second", 8), ask("first", 7), ask("third", 9),
-            ask("reworded", 9), ask("uncounted", null), ask("second", 8)].map(one => {
+            ask("reworded", 9), ask("uncounted", null), ask("second", 8),
+            ask("second", 12), ask("between", 10), ask("stood", 3, "old"),
+            ask("over", 4, "old"), ask("stood", 3, "old")].map(one => {
             told([one]);
             return bells() - before;
         });
@@ -953,8 +968,11 @@ ShellRoot {
         Sessions.rung = rungWas;
         expect("the bell rings for an ask raised after those heard of its want, for one said "
             + "otherwise at the raising last heard and for one that says no count, and for "
-            + "nothing as one comes up from beneath or is told again",
-            JSON.stringify(heard) === "[1,1,2,3,4,4]", JSON.stringify(heard));
+            + "nothing as one comes up from beneath or is told again; then for nothing as "
+            + "one is told again under a later raising and as one raised between comes up, "
+            + "for nothing for one of a want older than the shell, and for one raised over "
+            + "that since",
+            JSON.stringify(heard) === "[1,1,2,3,4,4,4,4,4,5,5]", JSON.stringify(heard));
     }
 
     function bellAsksTheFocus(live, bells, heardAnew) {

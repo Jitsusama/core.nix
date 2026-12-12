@@ -91,8 +91,9 @@ heard "a bell's line saying no kind for a want whose record says one" 0 \
 # one for a look its session laid while its question stood, rung for by
 # itself and named by its own kind. Then four of a pile of asks under
 # one want: the first heard, one raised after it, one said otherwise at
-# that raising, and one that says no count of its raising.
-heard "the want bell rung for two calls held, a yes marked an answer, a look and four piled" 8 \
+# that raising, and one that says no count of its raising. And one
+# raised over a want that began before the shell did.
+heard "the want bell rung for two calls held, a yes marked an answer, a look and five piled" 9 \
   "sessions: rang the want bell for LIVE01 (approval)"
 heard "the want bell held for an ask for his yes marked an answer, him marked away" 1 \
   "sessions: held the want bell for LIVE01 (approval), since his desktop marks him away"
@@ -117,14 +118,15 @@ heard "a sound held by an hour of still keys, the four above and no other" 4 \
 # bell that failed can be told from one kept quiet: twice where the window
 # with his keys showed it, its own and a portal on its cell, and once for
 # an ask he put off, however often its session raised it anew after that.
-# And once for an ask that came up from beneath one heard before it.
+# And twice for an ask that came up from beneath one heard before it,
+# the second beneath one told again under a later raising.
 heard "no bell rung as the window with his keys shows the want, said each time" 2 \
   "sessions: rang no want bell for LIVE01 (question), since the window with his keys shows it"
 heard "no bell rung for an ask he put off, said once" 1 \
   "sessions: rang no want bell for OUTRCH (approval), since he put its ask off"
-heard "no bell rung for an ask come up from beneath one heard before it" 1 \
+heard "no bell rung for an ask come up from beneath one heard before it, said each time" 2 \
   "sessions: rang no want bell for LIVE01 (approval), since an ask raised after it was heard first"
-heard "a bell not rung, the four above and no other" 4 "sessions: rang no want bell for "
+heard "a bell not rung, the five above and no other" 5 "sessions: rang no want bell for "
 unbelieved="sessions: the portal's file FARAWY isn't believed, "
 heard "a portal's line that is no line, once, though another reason came between" 1 \
   "${unbelieved}its line being no cell, a space, a pid and its end, so its window shows no cell"
