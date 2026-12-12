@@ -9,3 +9,5 @@ What `../sensing.rs` keeps apart from itself, each a module of it:
   gathering holds as parked is asked once by the node when a record of
   its own moves, and woken by its park's wake file: 0 to 30 s after the
   move, and at most once in 120 s, naming every unit that moved since.
+- `tests/`: cases of `../sensing.rs`'s tests kept apart from it, each a
+  module of them that reads their helpers.
