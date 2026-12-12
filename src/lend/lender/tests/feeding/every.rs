@@ -203,3 +203,41 @@ async fn a_mint_failed_for_a_feed_saying_no_every_s_isnt_said_while_its_token_st
         "more than an hour of it is left, so health says nothing yet"
     );
 }
+
+// A feed says `every_s` because its token's maker may drop the token
+// long before the `exp` it says. A mint that fails once that while
+// has passed leaves a token that may be dead already, fed on for as
+// long as its `exp` says, and health said nothing of it till that
+// end's last hour. So health says it from the first mint that
+// fails, with how long the token held says it stands and why the
+// mint failed, and says nothing more of it once a mint stands.
+#[tokio::test]
+async fn a_mint_that_fails_at_its_every_s_is_said_by_health_while_the_token_stands() {
+    let feeding = Feeding::printing(&lasting(NOW + DAY));
+    feeding.names(&every(&feeding.command, 600));
+    feeding.feeds.fed(NOW).await;
+    feeding.names(&every(&failing(&feeding), 600));
+    assert_eq!(
+        feeding.health(NOW + 600),
+        ("answering".to_owned(), String::new()),
+        "the control: no mint has failed yet"
+    );
+    feeding.feeds.fed(NOW + 600).await;
+    assert_eq!(
+        feeding.health(NOW + 600),
+        (
+            "refused".to_owned(),
+            "delta stands 85800 s more, and its mint failed: its command ended exit status: 1"
+                .to_owned()
+        ),
+        "the first mint that fails is said, with how long the token says it stands"
+    );
+    feeding.names(&every(&feeding.command, 600));
+    feeding.feeds.fed(NOW + 900).await;
+    assert_eq!(feeding.mints(), 3, "five minutes on a mint stands");
+    assert_eq!(
+        feeding.health(NOW + 900),
+        ("answering".to_owned(), String::new()),
+        "and health says nothing more of the one that failed"
+    );
+}

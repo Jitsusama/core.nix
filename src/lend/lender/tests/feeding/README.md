@@ -13,4 +13,6 @@ that shares its helpers:
   later counts from the mint by what the file says now; a clock set
   back mints nothing and health says nothing of it; and a feed that
   says no `every_s` has health say nothing of a failed mint while
-  its token stands long.
+  its token stands long. One that says `every_s` has health say the
+  first mint that fails, with how long the token held stands, till
+  a mint stands.
