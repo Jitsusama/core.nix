@@ -134,6 +134,23 @@ impl Place {
 /// the folder of a rebuild (see [`rebuild`]).
 const REBUILT: char = '+';
 
+/// Whether the version at `dir` was made as the settings no longer say:
+/// the whole repository where the package is now a folder of it, or a
+/// folder's files where it is now the whole. A whole version is a clone
+/// and holds a repository, and a folder's holds none ([`lay`]). A commit
+/// names a version whichever it was made as, so without this a package
+/// turned at a commit it already has would keep what it had. One folder
+/// turned to another of the same repository is not seen: it is laid at
+/// the new folder's next move.
+#[must_use]
+pub fn laid_otherwise(package: &Package, dir: &Path) -> bool {
+    dir.is_dir() && dir.join(".git").exists() == package.folder.is_some()
+}
+
+/// Every branch and tag of a repository, into a mirror's own of the same
+/// name, as a mirror fetches its origin.
+const EVERY_REF: &str = "+refs/*:refs/*";
+
 /// The variables that name pnpm's store, which the module sets.
 const STORE: [&str; 2] = ["npm_config_store_dir", "pnpm_config_store_dir"];
 
@@ -246,7 +263,9 @@ fn run(
 /// # Errors
 ///
 /// Says why the mirror could not be made or read; a fetch that fails
-/// is not one, since the mirror still knows the last commit it saw.
+/// is not one, since the mirror still knows the last commit it saw,
+/// unless what it saw is another repository's: a package turned to a
+/// repository that has yet to be fetched once is not updated at all.
 pub fn fetch(
     config: &Config,
     package: &Package,
@@ -258,25 +277,36 @@ pub fn fetch(
     let mut unfetched = None;
     if mirror.exists() {
         // A package whose repository moved keeps its mirror, which is
-        // pointed where the package is fetched from now. What it held
-        // of the old repository stays reachable where the new one holds
-        // that history, as one merged in whole does.
+        // pointed where the package is fetched from now once that has
+        // been fetched, and not before: until then its branches are
+        // the repository's it left, and say nothing of this one. What
+        // it held of the old repository stays reachable where the new
+        // one holds that history, as one merged in whole does.
+        let last = run(&config.git, &["remote", "get-url", "origin"], &mirror, env)?;
         let fetched = run(
             &config.git,
-            &["remote", "set-url", "origin", &package.url],
+            &["fetch", "--quiet", "--prune", &package.url, EVERY_REF],
             &mirror,
             env,
-        )
-        .and_then(|_| {
-            run(
-                &config.git,
-                &["fetch", "--quiet", "--prune", "origin"],
-                &mirror,
-                env,
-            )
-        });
-        if let Err(why) = fetched {
-            unfetched = Some(why);
+        );
+        match fetched {
+            Ok(_) if last != package.url => {
+                run(
+                    &config.git,
+                    &["remote", "set-url", "origin", &package.url],
+                    &mirror,
+                    env,
+                )?;
+            }
+            Ok(_) => {}
+            Err(why) if last != package.url => {
+                return Err(format!(
+                    "{} has not been fetched yet, and the mirror still holds {last}, \
+                     so nothing was built: {why}",
+                    package.url
+                ));
+            }
+            Err(why) => unfetched = Some(why),
         }
     } else {
         let into = mirror.to_string_lossy().into_owned();
@@ -304,7 +334,10 @@ pub fn fetch(
 /// the rest of the repository is no new version. Read along first
 /// parents: a writer's commit that a merge brought in sits off the line
 /// and carries the writer's time, and named by it a version could fall
-/// behind the one before.
+/// behind the one before. That holds for a commit on the branch's own
+/// line, which a landing's merge is; one named from off it is read along
+/// its own first parents, and the next update names the same files by
+/// the merge that brought them in.
 ///
 /// # Errors
 ///
@@ -319,13 +352,23 @@ pub fn named_by(
     let Some(folder) = &package.folder else {
         return Ok(commit.to_owned());
     };
+    // The folder is a path and never a pattern, here as where it is laid.
+    let mut env = env.to_vec();
+    env.push(("GIT_LITERAL_PATHSPECS".to_owned(), "1".to_owned()));
+    let mirror = place.mirror();
     let moved = run(
         &config.git,
         &["rev-list", "-1", "--first-parent", commit, "--", folder],
-        &place.mirror(),
-        env,
+        &mirror,
+        &env,
     )?;
-    if moved.is_empty() {
+    // The commit that took the folder away moved it too, and so did one
+    // that put a file or a link where it was.
+    let held = format!("{moved}:{folder}");
+    let is_folder = !moved.is_empty()
+        && run(&config.git, &["cat-file", "-t", &held], &mirror, &env)
+            .is_ok_and(|kind| kind == "tree");
+    if !is_folder {
         return Err(format!(
             "{} has no folder {folder} on {}'s line, so nothing was built",
             package.url, package.branch
@@ -384,8 +427,10 @@ pub fn build(
 }
 
 /// Build `commit` again, into a folder of its own named for the commit
-/// and `now`, for a version whose dependencies resolve where they no
-/// longer should ([`links_elsewhere`]). The version it replaces is left
+/// and `now`, or the first second after it no folder is named for, for
+/// a version whose dependencies resolve where they no longer should
+/// ([`links_elsewhere`]) or that was made as the settings no longer say
+/// ([`laid_otherwise`]). The version it replaces is left
 /// where it is, for the pis that run it, until a sweep finds nothing does.
 /// Says the new folder and its name, which [`swap`] takes.
 ///
@@ -400,10 +445,16 @@ pub fn rebuild(
     now: SystemTime,
     env: &[(String, String)],
 ) -> Result<(PathBuf, String), String> {
-    let seconds = now
+    let mut seconds = now
         .duration_since(SystemTime::UNIX_EPOCH)
         .map_or(0, |since| since.as_secs());
-    let name = format!("{commit}{REBUILT}{seconds}");
+    let name = loop {
+        let name = format!("{commit}{REBUILT}{seconds}");
+        if !place.versions().join(&name).exists() {
+            break name;
+        }
+        seconds += 1;
+    };
     let built = build_as(config, package, place, commit, &name, env)?;
     Ok((built, name))
 }
@@ -518,7 +569,14 @@ fn lay(
     // An index of its own, beside the versions and never in one: the
     // mirror is bare and keeps none, and one build runs at a time.
     let index = place.dir.join(".laying.index");
-    let _ = fs::remove_file(&index);
+    // Git writes an index through a lock beside it, and one killed as it
+    // wrote leaves that lock, which the next git would stop at. The
+    // package's own lock is held, so no other lay owns either.
+    let clear = || {
+        let _ = fs::remove_file(&index);
+        let _ = fs::remove_file(place.dir.join(".laying.index.lock"));
+    };
+    clear();
     let mut env = env.to_vec();
     for (name, path) in [
         ("GIT_DIR", place.mirror()),
@@ -530,7 +588,7 @@ fn lay(
     let tree = format!("{commit}:{folder}");
     let laid = run(&config.git, &["read-tree", &tree], &place.dir, &env)
         .and_then(|_| run(&config.git, &["checkout-index", "--all"], &place.dir, &env));
-    let _ = fs::remove_file(&index);
+    clear();
     laid.map(|_| ())
 }
 

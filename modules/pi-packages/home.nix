@@ -77,6 +77,30 @@ let
       key = lib.removePrefix "git:" source;
     }
     // lib.optionalAttrs (held != null) { inherit (held) folder; };
+  # The names in `folders` that are no git package of `sources`: each
+  # would turn nothing, and its package go on being fetched whole from
+  # where it was.
+  strays = builtins.filter (source: !builtins.elem source gitPackages) (
+    builtins.attrNames cfg.folders
+  );
+  # Whether `path` is names alone, as the program asks of a folder
+  # (src/config.rs, `named_folders`).
+  named =
+    path:
+    lib.all (part: part != "" && part != "." && part != "..") (
+      lib.splitString "/" (lib.removeSuffix "/" path)
+    );
+  # The names in `folders` whose repository or folder the program would
+  # refuse, or fetch from somewhere other than was meant.
+  misnamed = builtins.attrNames (
+    lib.filterAttrs (
+      _: held:
+      lib.hasPrefix "git:" held.repository
+      || lib.hasInfix "://" held.repository
+      || !named held.repository
+      || !named held.folder
+    ) cfg.folders
+  );
   # Where each package's pis say what they loaded (src/loaded.rs).
   loadedDirs = map (source: "${cfg.root}/${lib.removePrefix "git:" source}/loaded") gitPackages;
   # Where pnpm keeps what the versions install, what it read of the
@@ -148,6 +172,14 @@ in
         new version, and the package keeps the place and the link its own
         name gives it, so one whose repository moved into a folder of
         another turns only this.
+
+        The mirror kept at that place is the holding repository's from
+        then on, so what reads it as the package's own history turns
+        with this. A commit an update is told to take is weighed against
+        the one installed, so the holding repository must hold the
+        package's history, as one that merged it in does. One folder
+        turned to another of the same repository is installed at the
+        new folder's next move.
       '';
       type = lib.types.attrsOf (
         lib.types.submodule {
@@ -232,6 +264,19 @@ in
   };
 
   config = lib.mkIf (gitPackages != [ ]) {
+    assertions = [
+      {
+        assertion = strays == [ ];
+        message = "jitsusama.pi-packages.folders names ${lib.concatStringsSep ", " strays}, which jitsusama.pi-packages.sources has no git: source of.";
+      }
+      {
+        # The program refuses these as it starts, which would stop every
+        # package's update and not this one's alone.
+        assertion = misnamed == [ ];
+        message = "jitsusama.pi-packages.folders gives ${lib.concatStringsSep ", " misnamed} a repository that isn't a host and path alone, or a folder that isn't names inside it.";
+      }
+    ];
+
     home.packages = [ configured ];
 
     # Before pi's settings name the links: a package with no version yet is

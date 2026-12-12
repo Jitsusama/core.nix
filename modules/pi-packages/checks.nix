@@ -112,6 +112,9 @@
   # that repository and installed from that folder, and stays under its own
   # name: pi's link to it, and so every pi following that link, is where it
   # was. The program's own tests (tests/folder.rs) prove what it then does.
+  # A name that is none of the account's packages, which would turn
+  # nothing, and a repository or a folder the program would refuse, which
+  # would stop every package's update, are refused as the account is built.
   a-folder-keeps-its-packages-place =
     let
       source = "git:example.org/someone/package";
@@ -119,19 +122,43 @@
         repository = "example.org/someone/larger";
         folder = "inside";
       };
-      whole = account workstation;
-      home = account (
-        workstation.extendModules {
-          modules = [
-            {
-              home-manager.users.someone.jitsusama.pi-packages = {
-                harness = { inherit source; };
-                folders.${source} = held;
-              };
-            }
-          ];
-        }
-      );
+      # An account whose harness is that package, saying `folders` of it.
+      saying =
+        folders:
+        account (
+          workstation.extendModules {
+            modules = [
+              {
+                home-manager.users.someone.jitsusama.pi-packages = {
+                  harness = { inherit source; };
+                  inherit folders;
+                };
+              }
+            ];
+          }
+        );
+      home = saying { ${source} = held; };
+      refused =
+        folders:
+        lib.any (
+          check: !check.assertion && lib.hasInfix "jitsusama.pi-packages.folders" check.message
+        ) (saying folders).assertions;
+      mistaken = {
+        "a name with no git: before it"."example.org/someone/package" = held;
+        "a repository with git: before it".${source} = held // {
+          repository = "git:${held.repository}";
+        };
+        "a repository with a scheme before it".${source} = held // {
+          repository = "https://${held.repository}";
+        };
+        "a folder outside its repository".${source} = held // {
+          folder = "../elsewhere";
+        };
+        "a folder from the root".${source} = held // {
+          folder = "/inside";
+        };
+      };
+      taken = lib.attrNames (lib.filterAttrs (_: folders: !refused folders) mistaken);
       start = lib.concatStringsSep " " (
         lib.toList home.systemd.user.services.pi-packages.Service.ExecStart
       );
@@ -142,9 +169,13 @@
       (
         lib.head home.jitsusama.pi-packages.links == link
         && home.jitsusama.pi-packages.harness.install == "${home.jitsusama.pi-packages.root}/${key}"
-        && whole.jitsusama.pi-packages.folders == { }
       )
-      "A package said to be a folder of another repository is given to pi somewhere other than under its own name, or an account that says nothing has one.";
+      "A package said to be a folder of another repository is given to pi somewhere other than under its own name.";
+    assert lib.assertMsg (
+      !refused { ${source} = held; }
+    ) "An account is refused a folder said as the option's description says one.";
+    assert lib.assertMsg (taken == [ ])
+      "An account is built though jitsusama.pi-packages.folders says ${lib.concatStringsSep ", " taken}.";
     pkgs.runCommandLocal "a-folder-keeps-its-packages-place" { nativeBuildInputs = [ pkgs.jq ]; } ''
       bash ${./tests/a-folder-keeps-its-packages-place.sh} ${
         lib.escapeShellArgs [

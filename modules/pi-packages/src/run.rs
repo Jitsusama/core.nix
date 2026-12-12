@@ -51,6 +51,11 @@ pub enum Done {
     /// again and swapped in, since its dependencies resolved outside the
     /// root (version.rs, `links_elsewhere`).
     Rebuilt { commit: String },
+    /// `current` stayed at the commit, but its version was made again
+    /// and swapped in, since the settings turned the package between a
+    /// whole repository and a folder of one (version.rs,
+    /// `laid_otherwise`).
+    Relaid { commit: String },
     /// Another update holds this package's lock, so this one left it.
     Busy,
     /// The branch has moved, but the last swap was within [`SPACING`], so
@@ -226,9 +231,17 @@ fn update_to(
     let commit = version::named_by(config, package, &place, &commit, &env)?;
     let from = place.current_commit();
     let mut unwarmed = Vec::new();
-    let stale = from.as_deref() == Some(commit.as_str())
-        && version::links_elsewhere(config, &place.current());
-    let done = if from.as_deref() == Some(commit.as_str()) && !stale {
+    let installed = from.as_deref() == Some(commit.as_str());
+    let stale = installed && version::links_elsewhere(config, &place.current());
+    // What already goes by the commit's name, which a build would hand
+    // back as it is: `current`, or a version kept from before.
+    let named = if installed {
+        place.current()
+    } else {
+        place.versions().join(&commit)
+    };
+    let turned = version::laid_otherwise(package, &named);
+    let done = if installed && !stale && !turned {
         Done::Current { commit }
     } else if let (Some(_), Some(wait)) = (&from, wait) {
         match wait {
@@ -242,7 +255,7 @@ fn update_to(
             },
         }
     } else {
-        let built = if stale {
+        let built = if stale || turned {
             version::rebuild(config, package, &place, &commit, now, &env)
         } else {
             version::build(config, package, &place, &commit, &env)
@@ -260,6 +273,8 @@ fn update_to(
                     mark_swap(config, now)?;
                     if stale {
                         Done::Rebuilt { commit }
+                    } else if installed {
+                        Done::Relaid { commit }
                     } else {
                         Done::Moved { from, to: commit }
                     }
