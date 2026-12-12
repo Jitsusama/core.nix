@@ -8,7 +8,7 @@
 # link to an anchor no page holds, a page the list doesn't name and a
 # page it names that isn't there are each said; and a cut into a folder
 # that holds pages, of a page whose heading has no blank line before
-# it, or of two headings that name one page, is refused.
+# it, or of two headings or two parts that name one page, is refused.
 #
 #   protocol-pages-test.sh SCRIPT CRATE
 set -euo pipefail
@@ -225,6 +225,19 @@ elif [[ ${said} == *"line 48 opens protocol/coming-next/next-part.md, which line
   echo "PASS two headings that name one page are refused, naming both lines"
 else
   fail "two headings that name one page are refused as: ${said}"
+fi
+
+# Two parts that name one page.
+{
+  cat "${made}/one.md"
+  printf '\n## First part!\n\nNamed as the first is.\n'
+} > "${made}/again.md"
+if said=$(bash "${pages}" cut "${made}/again.md" "${made}/again" 2>&1); then
+  fail "two parts that name one page were cut, the later over the earlier"
+elif [[ ${said} == *"line 44 opens protocol/first-part.md, which line 5 opened"* ]]; then
+  echo "PASS two parts that name one page are refused, naming both lines"
+else
+  fail "two parts that name one page are refused as: ${said}"
 fi
 
 exit "${failed}"
