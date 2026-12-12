@@ -13155,7 +13155,7 @@ mod tests {
         // however many frames show them after.
         runs(&mut opened, "nonesuch");
         let unknown = "E492: Not an editor command: nonesuch";
-        notes(&opened, &[unknown, ":q closes"]);
+        notes(&opened, &[unknown]);
         assert_eq!(
             journal::tests::next(&heard),
             None,
@@ -13165,7 +13165,7 @@ mod tests {
         opened.window.draw().expect("it draws");
         let said = journal::tests::next(&heard).expect("the note");
         assert!(
-            said.ends_with(&format!("\nPORTAL_SAID={unknown} \u{b7} :q closes\n")),
+            said.ends_with(&format!("\nPORTAL_SAID={unknown}\n")),
             "the line's note was said as {said:?}"
         );
         assert_eq!(journal::tests::next(&heard), None, "a note said twice");
