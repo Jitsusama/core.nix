@@ -1186,7 +1186,8 @@ areas sharing one would hide one from a reader:
   node begins it by the newer line's own; the cause is written as
   the word a reader is told; a row is judged again where only who
   keeps its session moved; and its row is made of the line whose
-  hold began last, by its id where both began at once.
+  hold began last, by its id where both began at once, a line that
+  says no time counting as begun first.
 - `held_before.rs`: the holds a session stood in before, said on its
   row once it is back. What an old hold held is kept before its line
   is taken away, where the node began the session and where a hand
@@ -1243,9 +1244,9 @@ areas sharing one would hide one from a reader:
   look. A machine marked to take no new seat begins it all the same;
   one whose room says a session would lack a thing begins none,
   marks no line, says so once, and begins them all at the look
-  after the room lacks nothing; and one no machine takes now keeps
-  the opening
-  of its refusal and a count on its line, is asked again when its
+  after the room lacks nothing, thirty of them each once the one
+  before says it is here; and one no machine takes now keeps the
+  opening of its refusal and a count on its line, is asked again when its
   doubling wait is over, and at once when what the machine declares
   changes.
 - `no_repository.rs`: a sprout asked for no repository, as the node

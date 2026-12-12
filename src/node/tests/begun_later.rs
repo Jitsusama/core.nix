@@ -11,6 +11,7 @@
 //! the pace its line keeps, where no machine takes it now.
 
 use super::begins_again::{asked, begun, booted, left_by_a_boot, line, looks_and_begins_none};
+use super::begun_paced::says_here;
 use super::*;
 
 /// Has skiff feel its room by a kernel's words kept in `dir`, calm
@@ -200,7 +201,11 @@ async fn a_return_held_back_for_what_its_room_lacks_is_begun_once_the_room_lacks
 
 // A machine that held thirty sessions owes thirty returns when what
 // held them back passes. The look that finds the cause gone begins
-// all thirty, one after another, the longest held first.
+// all thirty, one after another, the longest held first. Each says
+// it is here as it is begun, as its pi would, so the look asks for
+// the next on that word. Until 12 December 2026 none said it, the
+// look waited its two seconds out before each, and this one case
+// ran a minute on every machine.
 #[tokio::test]
 async fn thirty_returns_held_back_are_all_begun_at_the_look_that_finds_the_cause_gone() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -219,10 +224,14 @@ async fn thirty_returns_held_back_are_all_begun_at_the_look_that_finds_the_cause
     );
     room_lacks(&told, "");
     skiff.settle_carries();
-    let (given, _let_go) = begun(dir.path(), 30).await;
-    let resumed: Vec<String> = (given.iter())
-        .map(|given| given_after(given, "--session").to_owned())
-        .collect();
+    let (mut resumed, mut let_go) = (Vec::new(), Vec::new());
+    for held in 0..30 {
+        let (given, one) = begun(dir.path(), 1).await;
+        let session = given_after(&given[0], "--session").to_owned();
+        says_here(&skiff, &session, &format!("MANY{held:02}"));
+        resumed.push(session);
+        let_go.push(one);
+    }
     let held: Vec<String> = (0..30).map(|held| format!("s-{held:02}")).collect();
     assert_eq!(resumed, held, "all thirty at that look, in the order held");
 }

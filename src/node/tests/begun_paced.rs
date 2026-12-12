@@ -19,7 +19,7 @@ fn two_left(skiff: &Shared<Memory>, dir: &Path) {
 
 /// Has `session`, addressed `address`, say it is here on skiff, and
 /// skiff's node judge its sessions.
-fn says_here(skiff: &Shared<Memory>, session: &str, address: &str) {
+pub(super) fn says_here(skiff: &Shared<Memory>, session: &str, address: &str) {
     let runs = json!({"session": session, "addresses": [address], "groups": [],
                       "busy": false, "state": "listening",
                       "at": jiff::Timestamp::now().to_string()});
