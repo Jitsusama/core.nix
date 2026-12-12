@@ -44340,10 +44340,12 @@ mod tests {
 
     /// How a refusal ends where no ask of a worker's does what was
     /// asked, and where none of a room's does, each ahead of what is
-    /// told. A room's run doesn't say that a cell asked it, so its
-    /// asker is told what a session does and never to do it.
+    /// told. Neither a worker's start nor a room's run says that a
+    /// cell asked it, so its asker is told what a session does and
+    /// never to do it.
     const NO_WORKERS: &str = "no ask of a worker's lifts that, and that isn't the person's to do \
-                              by hand: tell your orchestrator, as a finding, that ";
+                              by hand: a session that meets this tells its orchestrator, as a \
+                              finding, that ";
     const NO_ROOMS: &str = "no ask of a room's lifts that, and that isn't the person's to do by \
                             hand: a session that meets this tells its orchestrator, as a \
                             finding, that ";
