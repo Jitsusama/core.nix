@@ -24,16 +24,19 @@ use super::{
     tool,
 };
 
-/// The most descriptors of a process that are read for its claim.
+/// The most descriptors of a process that are read for what it
+/// holds, a machine's claim or a session's log: a process holding
+/// very many slows a look by so many reads and no more.
 pub(in crate::node) const FDS_MOST: usize = 4096;
 
 /// What process `pid` in `procs` names each file it holds open, as
-/// the kernel tells it in that process's `fd` folder: none where
+/// the kernel tells it in that process's `fd` folder, [`FDS_MOST`]
+/// descriptors read at most and in the kernel's order: none where
 /// the folder can't be read, and no name for a descriptor whose
-/// link can't be.
+/// link can't be. A file held past that count goes unnamed.
 pub(super) fn names_held(procs: &Path, pid: i32) -> impl Iterator<Item = PathBuf> {
     let open = fs::read_dir(procs.join(pid.to_string()).join("fd"));
-    let open = open.into_iter().flatten().flatten();
+    let open = open.into_iter().flatten().flatten().take(FDS_MOST);
     open.filter_map(|file| fs::read_link(file.path()).ok())
 }
 

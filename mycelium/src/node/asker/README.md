@@ -7,4 +7,6 @@ What `../asker.rs` keeps apart from itself:
   proof by a listing both judge it; and the proof of one session's
   claim alone, which reads the names of the files that session's
   process holds open and counts the claims beside it by what backs
-  them, reading no file their processes hold.
+  them, reading no file their processes hold. The names a process
+  holds, where the kernel tells them, are read here, to the most a
+  look reads.
