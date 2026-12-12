@@ -14,6 +14,7 @@ import qs
 import Quickshell
 import QtQuick
 import "Hearing.js" as Hearing
+import "launcher/ForYouAsks.js" as ForYouAsks
 import "launcher/LookWants.js" as LookWants
 import "pieces/Holding.js" as Holding
 
@@ -72,5 +73,12 @@ Singleton {
         Hearing.read(() => "For You's holding after", from);
         return held;
     }
-    readonly property int count: Holding.count(holds, out)
+    // How many things sessions ask him beside their first, each a row of its own in
+    // For You (launcher/Now.qml's besideAsks), so each counts as one: a session whose
+    // first ask only shows him something, or is put off, isn't among those wanting,
+    // and For You's own row said nothing waits while a question of its own did.
+    readonly property int beside: Sessions.running.concat(Sessions.parked)
+        .reduce((sum, session) => sum
+            + ForYouAsks.beside(Sessions.things(session), session.presence).length, 0)
+    readonly property int count: Holding.count(holds, out) + beside
 }

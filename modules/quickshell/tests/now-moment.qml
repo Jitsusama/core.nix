@@ -5409,6 +5409,16 @@ ShellRoot {
         expect("its first ask off his list, what it asks beside it stands there still",
             JSON.stringify(alone) === JSON.stringify(["on:heading:cell:WANTB", besideKey]),
             JSON.stringify(alone));
+        // Each count he reads counts that row as the list does: what needs him now, which
+        // his bar says, what For You's head says, and what For You's own row is marked by
+        // (WCJQSG, 2026-12-12: the tray and the head say the list's count).
+        const countedWith = [now.needsNow, now.toDoCount, now.waitsNow];
+        Sessions.beside = {};
+        const countedBare = [now.needsNow, now.toDoCount, now.waitsNow];
+        Sessions.beside = { WANTB: [pushIt] };
+        root.same("the row for what stands beside counts as one in what needs him now, at "
+            + "For You's head and in what For You holds",
+            countedWith.map((count, at) => count - countedBare[at]), [1, 1, 1]);
         Sessions.wanting = wantedThen;
         // A look laid beside is its own row among the looks, so none is made of it here.
         Sessions.running = [Object.assign({}, movedB, { presence: Object.assign({},
