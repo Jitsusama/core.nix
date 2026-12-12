@@ -133,6 +133,8 @@
       '';
       source = singleton "PiSource.qml" ''property var markKind: ({ state: "answering" })'';
     in
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # cases, or sets what Quickshell runs with.
     pkgs.runCommandLocal "marked-away-says-its-day" { } ''
       mkdir -p launcher pieces runtime && chmod 700 runtime
       ${copied [

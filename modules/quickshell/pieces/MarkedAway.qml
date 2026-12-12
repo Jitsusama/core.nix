@@ -1,30 +1,54 @@
 // Whether this desktop marks Joel away from it (Sessions.qml's markedAway),
 // and since when. While the mark stands the want bell and the knock make
-// no sound, and only a word that he's back takes it off: one said at
-// night held every sound through the next day at the desk, with nothing
-// on the screen to say so. It's a mode, so it never holds unseen.
+// no sound, his safe word's apart, and only a word that he's back takes it
+// off: one said at night held every sound through the next day at the
+// desk, with nothing on the screen to say so. It's a mode, so it never
+// holds unseen: its mark stands in the margin, and Now's row says since
+// when.
 import qs
+import Quickshell
 import QtQuick
+import "AwayMark.js" as AwayMark
 import "Drawers.js" as Drawers
 
 Piece {
     id: piece
 
-    // The day with the time, since a mark stands over a night or a
-    // weekend as often as an hour: "Fri 22:10". Nothing where the mark
-    // bears no time.
-    readonly property string since: Sessions.markedSince > 0
-        ? Qt.formatDateTime(new Date(Sessions.markedSince), "ddd HH:mm") : ""
+    // The mark's words, none where the vocabulary has no such thing, as one
+    // a machine sets whole may not: the piece still says the mark stands.
+    readonly property var said: Words.of("on:away").said ?? ({})
+    readonly property var tells: Words.of("on:away").tells ?? ({})
+    // Whether the node that says the mark isn't answering. The mark is kept
+    // as last read through that (PiSource's markKind), so it may have come
+    // off since, and the drawer says so.
+    readonly property bool unheard: PiSource.markKind?.state === "not answering"
+    // Its side and its drawer's fact (AwayMark.js), made again as the
+    // minute turns while it's lit, so "yesterday" is said from midnight.
+    readonly property var line: AwayMark.line(Sessions.markedSince, clock.date.getTime(), {
+        on: String(said.on ?? ""),
+        since: String(said.since ?? "{when}"),
+        yesterday: String(said.yesterday ?? ""),
+        date: (date, format) => Qt.formatDate(date, format)
+    })
 
     active: Sessions.markedAway
-    value: since === "" ? "on" : `since ${since}`
+    value: line.value
     title: Words.name("on:away")
-    hint: since === "" ? title : `${title} since ${since}`
-    context: Words.of("on:away").said.holds
-    // Since when and what the mark holds, under Now's row (Drawers.js).
-    drawer: () => Object.assign({ title: piece.title }, Drawers.away({ since: piece.since }, {
+    context: String(said.holds ?? "")
+    // The whole day it has stood since and how it comes off, under Now's
+    // row, which says what it holds as the row's note (Drawers.js).
+    drawer: () => Object.assign({ title: piece.title }, Drawers.away({
+        since: piece.line.whole,
+        unheard: piece.unheard
+    }, {
         named: id => Words.name(id),
-        said: Words.of("on:away").said,
-        tells: Words.of("on:away").tells
+        said: piece.said,
+        tells: piece.tells
     }))
+
+    SystemClock {
+        id: clock
+        enabled: piece.active
+        precision: SystemClock.Minutes
+    }
 }

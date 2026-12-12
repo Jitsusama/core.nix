@@ -531,6 +531,9 @@
     "pieces/Drawers.js"
   ];
   "pieces/Drawers.js" = [ "FileFacts.js" ];
-  "pieces/MarkedAway.qml" = [ "pieces/Drawers.js" ];
+  "pieces/MarkedAway.qml" = [
+    "pieces/AwayMark.js"
+    "pieces/Drawers.js"
+  ];
   "pieces/Waiting.qml" = [ "pieces/Drawers.js" ];
 }
