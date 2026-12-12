@@ -3578,7 +3578,7 @@ onLinux {
   # of this age could be, as one in milliseconds is, is refused as the
   # machine is read, never laid for a kit to outrank every other by.
   # That the node reads the file is held by lines of the locked
-  # mycelium's src/facts.rs, not by a run: `made_at` opens `made` at a
+  # mycelium's src/facts/kit.rs, not by a run: `made_at` opens `made` at a
   # kit's root, takes its first line and wants digits alone, and one
   # line fills a kit's `made` from it. A lock whose file lacks one of
   # the five stops here, for its reader to be read again.
@@ -3613,7 +3613,7 @@ onLinux {
             self.lib.mycelium // { lastModified = dated; }
         );
       refused = !(builtins.tryEval (kitOf null 1800000000000)).success;
-      reads = lib.all (line: lib.elem line (lockedLines "facts.rs")) [
+      reads = lib.all (line: lib.elem line (lockedLines "facts/kit.rs")) [
         "    fn made_at(root: &Path) -> Option<i64> {"
         "        let file = root.join(\"made\");"
         "        let line = said.split('\\n').next()?;"
