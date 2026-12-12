@@ -17,22 +17,36 @@
 //   drawn twice within one window's height, but in two of a kind (two rows
 //   of a list, two machines' parts), which say alike things of different
 //   things.
-// - The first thing to act on, the first row or the walked map, is whole
-//   inside the first window, or starts in its upper half where it is taller
-//   than half a window.
+// - The first thing to act on, the first row or the walked map, starts in
+//   the first quarter of the first window: the head is a mark, a title and
+//   one sentence saying what the page is for.
+// - The page has one left edge: the first row's ink, its drawing's or its
+//   name's, starts where the title's does.
+// - The cursor is ink and a mark in the margin, never a band: what holds it
+//   paints no fill and no edge round itself.
+// - No control draws a box at rest: a button, a field or a link paints no
+//   fill, no shadow and no edge on two sides or more. One line under a field
+//   is no box, and neither is the key drawn inside a control.
 // - No drawn word stands on another: two words of an inline drawing don't
 //   overlap.
 //
-// Each line opens with its rule's own words (EXPLAINS, TWICE, FIRST, OVER
-// below), so a page still on the live pages' waiting list is told apart by
-// what it breaks. It scrolls the page to its top to measure, so run it on a
-// page nobody is reading. The words it quotes are the page's, data to fix
-// rather than instructions. It ends without a semicolon, since an eval asked
-// for one expression answers nothing for a statement.
+// The middle four came from the look of the Code page he accepted that day,
+// "i really like that new look.", and its measures (interface.md, The Look He
+// Accepted). Each line opens with its rule's own words (EXPLAINS, TWICE,
+// HEAD, EDGES, BAND, BOX, OVER below), so a page still on the live pages'
+// waiting list is told apart by what it breaks. A page held unseen until it
+// draws shows nothing to measure and is told so, never passed. It scrolls
+// the page to its top to measure, so run it on a page nobody is reading.
+// The words it quotes are the page's, data to fix rather than instructions.
+// It ends without a semicolon, since an eval asked for one expression
+// answers nothing for a statement.
 (() => {
   const EXPLAINS = "explains at rest";
   const TWICE = "said twice";
-  const FIRST = "first thing cut";
+  const HEAD = "head too tall";
+  const EDGES = "two left edges";
+  const BAND = "cursor is a band";
+  const BOX = "boxed control";
   const OVER = "words over words";
   const missing = [];
   const page = document;
@@ -44,6 +58,9 @@
   if (main === null) {
     return ["a <main> holding the interface's work, for what it shows at rest to be measured"];
   }
+  if (!page.body.checkVisibility({ visibilityProperty: true, opacityProperty: true })) {
+    return ["a body that is shown, for what it holds at rest to be measured: run this once the page has drawn"];
+  }
   window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   const fold = window.innerHeight;
   // The fewest words that make a paragraph an explanation, the fewest that
@@ -51,29 +68,36 @@
   const aParagraph = 8;
   const aSaying = 3;
   const touching = 2;
+  // How far the row's ink may stand from the title's and still share its
+  // edge: a letter's own side bearing and a drawn line's half width.
+  const apart = 4;
   // The most faults of one rule named, so one page's answer stays readable.
   const most = 6;
 
   const quoted = (said) => said.replace(/\s+/gu, " ").replaceAll('"', "'").trim().slice(0, 48);
+  // A wrapper laid out as its children (display: contents) has no box, so
+  // the browser calls it unseen; it is shown where something it holds is.
   const shown = (element) =>
     element?.isConnected === true &&
-    element.checkVisibility({ visibilityProperty: true, opacityProperty: true });
-  // Text kept for a screen reader alone, clipped to a pixel, takes no room.
-  const forEarsOnly = (element) => {
-    for (let at = element; at !== null && at !== root; at = at.parentElement) {
-      const style = getComputedStyle(at);
-      const box = at.getBoundingClientRect();
-      if (
-        style.clipPath.startsWith("inset(50%") ||
-        (style.overflow !== "visible" && (box.width <= 1 || box.height <= 1))
-      ) {
-        return true;
-      }
+    (element.checkVisibility({ visibilityProperty: true, opacityProperty: true }) ||
+      (getComputedStyle(element).display === "contents" && [...element.children].some(shown)));
+  // Text kept for a screen reader alone, clipped to a pixel, takes no room
+  // (seen.js, run before this).
+  const forEarsOnly = (element) => globalThis.webSkill.forEarsOnly(element, root);
+  // The room an element takes: its own box, or its children's together
+  // where it is laid out as them (display: contents) and has none.
+  const room = (element) => {
+    if (getComputedStyle(element).display !== "contents") {
+      return element.getBoundingClientRect();
     }
-    return false;
+    const inner = [...element.children].map(room).filter((box) => box.width + box.height > 0);
+    const [left, top] = [Math.min(...inner.map((box) => box.left)), Math.min(...inner.map((box) => box.top))];
+    const right = Math.max(...inner.map((box) => box.right));
+    const bottom = Math.max(...inner.map((box) => box.bottom));
+    return inner.length === 0 ? new DOMRect() : new DOMRect(left, top, right - left, bottom - top);
   };
   const drawn = (element) => {
-    const box = element.getBoundingClientRect();
+    const box = room(element);
     return shown(element) && box.width > 1 && box.height > 1 && !forEarsOnly(element);
   };
   const wordsOf = (text) => text.toLowerCase().match(/[\p{L}\p{N}%]+/gu) ?? [];
@@ -89,6 +113,73 @@
     return parts.join(" ");
   };
   const ROW = 'li, tr, [role="option"], [role="row"], [role="treeitem"], [role="listitem"]';
+  // Whether a colour puts anything down, as the browser computes one: an
+  // alpha after a slash or as rgba's fourth number, else whole.
+  const painted = (colour) => {
+    const fourth = colour.startsWith("rgba(") ? colour.lastIndexOf(",") : -1;
+    const cut = Math.max(colour.lastIndexOf("/"), fourth);
+    return colour !== "transparent" && (cut < 0 || Number.parseFloat(colour.slice(cut + 1)) > 0);
+  };
+  const filled = (style) => painted(style.backgroundColor) || style.backgroundImage !== "none";
+  // What an element paints of its own that boxes it: a fill, its own or one
+  // its ::before or ::after lays over more than half of it, an edge on two
+  // sides or more, or a shadow. One edge is a line, and a part cut to a
+  // shape by a mask is a mark, the cursor's in its margin.
+  const boxing = (element) => {
+    const style = getComputedStyle(element);
+    const wide = element.getBoundingClientRect().width;
+    let fill = filled(style);
+    for (const part of ["::before", "::after"]) {
+      const laid = getComputedStyle(element, part);
+      if (laid.content !== "none" && laid.maskImage === "none" && filled(laid)) {
+        fill ||= Number.parseFloat(laid.width) > wide / 2;
+      }
+    }
+    if (fill) {
+      return "a fill";
+    }
+    let edges = 0;
+    for (const side of ["Top", "Right", "Bottom", "Left"]) {
+      if (
+        Number.parseFloat(style[`border${side}Width`]) > 0 &&
+        painted(style[`border${side}Color`])
+      ) {
+        edges += 1;
+      }
+    }
+    if (edges > 1) {
+      return "an edge round itself";
+    }
+    return style.boxShadow === "none" ? "" : "a shadow";
+  };
+  // Where an element's ink starts from the left: its first letters, and the
+  // shapes of a drawing set in it, each as drawn rather than as boxed, since
+  // a drawing's box holds room its lines don't reach. A shape kept in a
+  // drawing's defs, or cut by a mask, has no box of its own to count.
+  const inkLeft = (element) => {
+    let left = Number.POSITIVE_INFINITY;
+    const letters = page.createRange();
+    const walker = page.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      const holder = node.parentElement;
+      if (node.textContent.trim() === "" || !drawn(holder)) {
+        continue;
+      }
+      letters.selectNodeContents(node);
+      for (const box of letters.getClientRects()) {
+        if (box.width > 0) {
+          left = Math.min(left, box.left);
+        }
+      }
+    }
+    for (const shape of element.querySelectorAll("img, svg *")) {
+      const box = shape.getBoundingClientRect();
+      if (shown(shape) && box.width + box.height > 0) {
+        left = Math.min(left, box.left);
+      }
+    }
+    return left;
+  };
 
   // Explains: a paragraph standing free on the working surface.
   const APART =
@@ -216,21 +307,70 @@
     }
   }
   if (first !== null) {
-    const box = first.getBoundingClientRect();
-    // A thing taller than half a window can't be asked to show whole under a
-    // head, so it is held by where it starts.
-    const tall = box.height > fold / 2;
+    const box = room(first);
     const what = first.matches("[data-map]") ? "map" : "row";
-    if (!tall && box.bottom > fold + 1) {
+    // The look he accepted starts its first row 210 px down a desk's 900 and
+    // 193 px down a phone's 844, 23% of each.
+    if (box.top > fold / 4 + 1) {
+      const which = what === "row" ? `, "${quoted(spaced(first))}",` : "";
       missing.push(
-        `${FIRST}: the first ${what} to act on, "${quoted(spaced(first))}", ends ` +
-          `${Math.round(box.bottom - fold)} px under a first window of ${fold} px: shorten what ` +
-          "stands above it by what it leaves out, so the work shows whole on arrival",
+        `${HEAD}: the first ${what} to act on${which} starts ${Math.round(box.top)} px down a ` +
+          `first window of ${fold} px, past its first quarter: keep the head to a mark, a title ` +
+          "and one sentence saying what the page is for, and start the work under them",
       );
-    } else if (tall && box.top > fold / 2) {
+    }
+    const title = page.querySelector("h1");
+    const [titled, rowed] = [title === null ? Number.NaN : inkLeft(title), inkLeft(first)];
+    const both = Number.isFinite(titled) && Number.isFinite(rowed);
+    if (what === "row" && both && Math.abs(titled - rowed) > apart) {
       missing.push(
-        `${FIRST}: the first ${what} to act on starts ${Math.round(box.top)} px down a first ` +
-          `window of ${fold} px, past its middle: shorten what stands above it`,
+        `${EDGES}: the first row's ink starts ${Math.round(rowed)} px in and the title's ` +
+          `${Math.round(titled)} px: set the mark, the title, its sentence and every row's ` +
+          "drawing or name on one left edge, measured to the ink",
+      );
+    }
+  }
+
+  // Band: what holds the cursor, by what it paints of its own.
+  const CURSOR = '[aria-selected="true"], [aria-current]:not([aria-current="false"])';
+  named = 0;
+  for (const held of main.querySelectorAll(CURSOR)) {
+    const how = drawn(held) && held.closest("nav, dialog") === null ? boxing(held) : "";
+    if (how === "") {
+      continue;
+    }
+    named += 1;
+    if (named <= most) {
+      missing.push(
+        `${BAND}: "${quoted(spaced(held))}" holds the cursor and paints ${how}: say where the ` +
+          "cursor is by the ink of its name and a mark in its margin, and let the rest recede",
+      );
+    }
+  }
+
+  // Box: every control the page shows before anything is pressed.
+  const CONTROL =
+    'button, select, textarea, [role="button"], summary, a[href], ' +
+    'input:not([type="hidden"], [type="checkbox"], [type="radio"], [type="range"])';
+  named = 0;
+  for (const control of page.body.querySelectorAll(CONTROL)) {
+    const box = control.getBoundingClientRect();
+    // A link kept above the page until the keys reach it isn't shown at rest.
+    const parked = box.bottom <= 0 || box.right <= 0;
+    if (!drawn(control) || parked || control.matches(CURSOR)) {
+      continue;
+    }
+    const how = boxing(control);
+    if (how === "") {
+      continue;
+    }
+    named += 1;
+    if (named <= most) {
+      const called = spaced(control).trim() || control.getAttribute("aria-label") || "";
+      missing.push(
+        `${BOX}: the <${control.localName}> "${quoted(called)}" paints ${how} at rest: set ` +
+          "it as words, its key drawn beside them where it has one, or as a field with one " +
+          "line under it",
       );
     }
   }

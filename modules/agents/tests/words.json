@@ -214,7 +214,7 @@
         "refusedCount": "{count} refused",
         "someone": "an agent",
         "asking": "{by} asked for {program}",
-        "outside": "agents start again only from your own Return in the launcher",
+        "outside": "agents start again only at your own word: Return on Let Them Start in the launcher, or `mycelium starts resume` at your own prompt \u00b7 no walk and no session starts them",
         "unanswered": "the node didn't answer in time, so they may start already"
       },
       "tells": {
@@ -459,9 +459,16 @@
         "folderGone": "folder gone",
         "foldersGone": "folders gone",
         "byNode": "its node brings it back",
+        "byHold": "runs already, so Reopen only opens its window",
         "byPress": "ran in a fence, so only your Reopen brings it back",
-        "fenceUnsaid": "can't be reopened here: its node doesn't say the fence it ran in",
-        "fenceDiffers": "can't be reopened here: its node and its record disagree on its fence"
+        "byUnsaid": "its node doesn't say who begins it, so only your Reopen brings it back",
+        "byUnknown": "its node says {word}, so only your Reopen brings it back",
+        "fenceUnsaid": "can't be reopened here: its node doesn't say the fence it ran in \u00b7 Forget It clears its row",
+        "fenceDiffers": "can't be reopened here: its node and its record disagree on its fence \u00b7 Forget It clears its row",
+        "unknownUnsaid": "can't be reopened here: its node says {word}, and no fence it ran in \u00b7 Forget It clears its row",
+        "unknownDiffers": "can't be reopened here: its node says {word}, and its record names another fence \u00b7 Forget It clears its row",
+        "wordNamed": "{word}, a word this launcher doesn't know",
+        "wordUnnamed": "a word this launcher doesn't know"
       }
     },
     {
@@ -498,7 +505,7 @@
         "didNot": "didn't talk",
         "leadless": "a network has no one lead",
         "answerAsk": "your answer?",
-        "answerWalked": "what {name} asks is answered only from your own Return in the launcher",
+        "answerWalked": "what {name} asks is answered by you alone, at your own Return here or in its own window \u00b7 no walk answers it, and no session answers for you",
         "answeredAlready": "you answered this already, and {name} takes only your first answer",
         "answerMoved": "{name} asks something else now, so your answer to what it asked wasn't sent",
         "asks": "{name} asks you",
@@ -538,7 +545,7 @@
         "unread": "its refusal couldn't be read",
         "unasked": "its row named no carry to send",
         "already": "its quest is already being carried home",
-        "outside": "a quest is carried only from your own Return in the launcher"
+        "outside": "the launcher carries a quest only at your own Return \u00b7 from outside, `mycelium carry QUEST --to MACHINE --why REASON` carries it for its orchestrator's session, and with `--itself` a session carries itself"
       }
     },
     {

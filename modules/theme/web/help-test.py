@@ -21,11 +21,13 @@ import os
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from probe_browser import text_of
+
 if TYPE_CHECKING:
     from playwright.sync_api import Page
 
 PROBE = (Path(os.environ["WEB_SKILL"]) / "help.js").read_text()
-GATE = (Path(os.environ["WEB_SKILL"]) / "gate.js").read_text()
+GATE = text_of("gate.js")
 ORIGIN = "http://help.test/"
 # What the keys probe says, each line's opening.
 SWITCH_OUT = "the switch inside the Keys list, not drawn on the page: "
@@ -196,6 +198,16 @@ def test_a_mark_that_opens_nothing_is_named(tab: Page) -> None:
 def test_a_page_with_no_mark_or_two_is_named(tab: Page) -> None:
     assert probed(tab, read(head="")) == [f"{CONTROLS}0"]
     assert probed(tab, read(head=CONTROL, foot=CONTROL)) == [f"{CONTROLS}2"]
+
+
+def test_the_word_keys_beside_its_key_is_the_one_control(tab: Page) -> None:
+    """The head accepted on 11 December 2026 says "Keys" and draws the key beside it."""
+    worded = CONTROL.replace(">?</button>", ">Keys <kbd>?</kbd></button>")
+    assert probed(tab, read(head=worded)) == []
+    wordy = CONTROL.replace(">?</button>", ">Every key <kbd>?</kbd></button>")
+    assert probed(tab, read(head=wordy)) == [f"{CONTROLS}0"]
+    other = CONTROL.replace(">?</button>", ">Keys <kbd>k</kbd></button>")
+    assert probed(tab, read(head=other)) == [f"{CONTROLS}0"]
 
 
 def test_a_button_inside_the_keys_list_is_not_the_mark(tab: Page) -> None:

@@ -1115,6 +1115,18 @@ fn merge_to_on(
     measured
 }
 
+/// His apps' figures for the hour, from beside `state_home`, with when
+/// the hour they came from was written kept in `kept` for the hour after
+/// to tell a reading it has had from a new one. A look by hand, which
+/// `keeps` nothing, is told of no hour read before, so it never says a
+/// reading is no new one on the word of a card it didn't write.
+fn apps_of(state_home: &Path, kept: &mut Kept, keeps: bool) -> Vec<Measure> {
+    let seen = kept.apps_at.filter(|_| keeps);
+    let (apps, at) = measures::apps::read(state_home, seen);
+    kept.apps_at = at;
+    apps
+}
+
 /// Reads every measure from the machine: the orchestrator's misses, the
 /// work system's findings on the mesh, the net's quarantine,
 /// reverts and results, the tick's card, the three mains, code health's
@@ -1181,7 +1193,7 @@ fn gather(
     all.extend(measures::clean(&health));
     all.extend(measures::clean_age(&health, now));
     all.extend(measures::clean_left_out(&health));
-    all.extend(measures::apps::read(state_home));
+    all.extend(apps_of(state_home, kept, keeps));
     all.extend(measures::apps::timer::read());
     all.extend(measures::load::hour(state_home, now));
     all.extend(measures::wear::hour(folder, now, keeps));
@@ -1914,6 +1926,49 @@ mod tests {
         assert!(
             sessions.at >= answered.get(),
             "the sessions were judged at a moment before they were read"
+        );
+    }
+
+    /// The timer's hour keeps when his apps' hour was written and tells
+    /// the same hour, met again, as read before; a look by hand is told
+    /// of none read before, and reads it as new.
+    #[test]
+    fn the_timers_hour_knows_an_app_hour_it_read_and_a_look_by_hand_reads_it_as_new() {
+        let home = tempfile::tempdir().expect("a state home for the test");
+        let file = home.path().join(measures::apps::FILE);
+        fs::create_dir_all(file.parent().expect("its folder")).expect("the folder is made");
+        let at = crate::now_ms() / 1000 - 60;
+        let hour = format!(
+            r#"{{"at": {at}, "measures": [{{"measure": "launcher usable ms p99", "now": 107.0,
+            "target": 30.0, "lower_is_better": true}}]}}"#
+        );
+        fs::write(&file, hour).expect("the hour is written");
+        let mut kept = Kept::default();
+        let first = apps_of(home.path(), &mut kept, true);
+        assert_eq!(
+            (
+                first.len(),
+                measures::apps::read_before(&first),
+                kept.apps_at
+            ),
+            (1, false, Some(at)),
+            "an hour no card had read wasn't read as new, or when it was written isn't kept"
+        );
+        let again = apps_of(home.path(), &mut kept, true);
+        assert_eq!(
+            (
+                again.len(),
+                measures::apps::read_before(&again),
+                kept.apps_at
+            ),
+            (2, true, Some(at)),
+            "the same hour met again wasn't told as read before"
+        );
+        let by_hand = apps_of(home.path(), &mut kept, false);
+        assert_eq!(
+            (by_hand.len(), measures::apps::read_before(&by_hand)),
+            (1, false),
+            "a look by hand took a card's word that the hour was read before"
         );
     }
 

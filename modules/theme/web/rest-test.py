@@ -9,31 +9,34 @@ as a page's gate does, and reads what it answers. The cases pin each rule
 from both sides: a legend standing free on the working surface or a fact, a
 row's words, a drawer's and an empty place's; the same words drawn twice
 within a window or in two of a kind, a window apart or for ears only; the
-first row whole in the first window or cut by it, and a map above its middle
-or below; and two drawn words overlapping, touching or one drawn twice. The
+first row or map starting inside the first quarter of the window or past it;
+the first row's ink on the title's edge or off it; the cursor's row painting
+a fill or only its mark; a control boxed or set as words; and two drawn
+words overlapping, touching or one drawn twice. The four in the middle came
+from the look of the Code page he accepted that day, "i really like that new
+look.", whose first row starts 210 px down a desk's window and 193 px down a
+phone's. The
 probe's path comes from WEB_SKILL, as the check running this sets it, and
 its browser, its two windows and the page it opens from probe_browser.py,
 loaded as a plugin.
 """
 
-import os
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from probe_browser import PHONE, answered
+from probe_browser import PHONE, answered, text_of
 
 if TYPE_CHECKING:
     from playwright.sync_api import Page
 
-PROBE = (Path(os.environ["WEB_SKILL"]) / "rest.js").read_text()
+PROBE = text_of("rest.js")
 # Every part a block of a set height, so a case says where each thing ends.
 STYLE = """
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { font: 16px/20px serif; }
 header, main, aside, section, figure, nav, p, h1, h2, ol, ul, li { display: block; }
-header { height: 300px; }
-li, [role="option"] { height: 60px; }
+header { height: 200px; }
+li, [role="option"], [role="treeitem"] { height: 60px; }
 [hidden] { display: none; }
 figure svg { display: block; width: 600px; height: 200px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden;
@@ -49,9 +52,21 @@ LEGEND = (
     '<p class="legend">Whole is a purpose written, hollow is none yet, and a dotted arc joins '
     "a cell to one serving it.</p>"
 )
+# A control with nothing of the browser's own drawn on it, then one way each to box it.
+BARE = """
+.bare { appearance: none; border: 0; background: none; box-shadow: none; padding: 0; }
+.ring { border: 1px solid; }
+.lift { box-shadow: 0 1px 2px #0006; }
+.line { border-bottom: 1px solid; }
+.pill { background: #eee; border-radius: 1em; padding: 0 0.5em; }
+kbd { border: 1px solid; border-radius: 0.4em; padding: 0 0.35em; }
+"""
 EXPLAINS = "explains at rest: "
 TWICE = "said twice: "
-FIRST = "first thing cut: "
+HEAD_TALL = "head too tall: "
+EDGES = "two left edges: "
+BAND = "cursor is a band: "
+BOX = "boxed control: "
 OVER = "words over words: "
 
 
@@ -85,6 +100,18 @@ def test_an_interface_with_no_main_is_told_so(desk: Page) -> None:
     ]
 
 
+@pytest.mark.parametrize("unseen", ["opacity: 0", "visibility: hidden"])
+def test_a_page_not_yet_shown_is_told_so(desk: Page, unseen: str) -> None:
+    """A page held unseen until it draws would pass every rule, with nothing to measure."""
+    found = probed(desk, worked(LEGEND + ROWS), style=f"body {{ {unseen}; }}")
+    assert found == [
+        (
+            "a body that is shown, for what it holds at rest to be measured: run this once the "
+            "page has drawn"
+        )
+    ]
+
+
 def test_a_legend_beside_the_rows_is_named(desk: Page) -> None:
     """Five live pages stood one under a drawing or a list on 11 December 2026."""
     found = probed(desk, worked(LEGEND + ROWS))
@@ -105,8 +132,9 @@ def test_a_caption_under_a_drawing_outside_main_is_named_too(desk: Page) -> None
         "from it.</figcaption></figure></section>"
     )
     found = probed(desk, f"{HEAD}{grove}<main id='main'>{ROWS}</main>")
-    assert len(found) == 1, found
-    assert found[0].startswith(f'{EXPLAINS}"Each tree is a repository'), found
+    said, head = found
+    assert said.startswith(f'{EXPLAINS}"Each tree is a repository'), found
+    assert head.startswith(f"{HEAD_TALL}the first row to act on"), found
 
 
 @pytest.mark.parametrize(
@@ -160,7 +188,7 @@ def test_a_legend_shown_on_approach_passes_at_rest(desk: Page) -> None:
     """What a mark means may show once its drawing has focus; the probe reads a page at rest."""
     style = "figure .legend { display: none; } figure:focus-within .legend { display: block; }"
     drawing = f'<figure tabindex="0"><svg viewBox="0 0 600 200"></svg>{LEGEND}</figure>'
-    assert probed(desk, worked(drawing + ROWS), style=style) == []
+    assert probed(desk, worked(ROWS + drawing), style=style) == []
 
 
 def test_a_rows_words_drawn_again_in_its_drawer_are_named(desk: Page) -> None:
@@ -217,25 +245,26 @@ def test_words_for_ears_only_repeat_nothing(desk: Page) -> None:
     assert probed(desk, worked(rows)) == []
 
 
-def test_a_first_row_cut_by_the_window_is_named(phone: Page) -> None:
-    """Forage's first row began at 93% of a phone's window and Murmurs' at 92%."""
-    found = probed(phone, worked(), style="header { height: 800px; }")
+def test_a_first_row_past_the_first_quarter_is_named(phone: Page) -> None:
+    """The Code page's first row began 675 px down a phone's 844, and the look he took 193."""
+    found = probed(phone, worked(), style="header { height: 213px; }")
     assert found == [
         (
-            f'{FIRST}the first row to act on, "KESTRL hovers over one field", ends 16 px under a '
-            "first window of 844 px: shorten what stands above it by what it leaves out, so the "
-            "work shows whole on arrival"
+            f'{HEAD_TALL}the first row to act on, "KESTRL hovers over one field", starts 213 px '
+            "down a first window of 844 px, past its first quarter: keep the head to a mark, a "
+            "title and one sentence saying what the page is for, and start the work under them"
         )
     ]
-    assert probed(phone, worked(), style="header { height: 784px; }") == []
+    assert probed(phone, worked(), style="header { height: 211px; }") == []
 
 
-def test_a_first_row_under_the_window_is_named(desk: Page) -> None:
-    """The Disk page's first row began under the window at both sizes."""
+def test_a_desks_first_quarter_is_its_own(desk: Page) -> None:
+    """A quarter of a desk's 900 is 225 px: the Disk page's first row began 914 px down."""
+    assert probed(desk, worked(), style="header { height: 225px; }") == []
     found = probed(desk, worked(), style="header { height: 914px; }")
     assert len(found) == 1, found
-    assert found[0].startswith(f"{FIRST}the first row to act on"), found
-    assert "ends 74 px under a first window of 900 px" in found[0], found
+    assert found[0].startswith(f"{HEAD_TALL}the first row to act on"), found
+    assert "starts 914 px down a first window of 900 px" in found[0], found
 
 
 def test_a_listbox_row_is_a_row_by_its_role(phone: Page) -> None:
@@ -243,7 +272,19 @@ def test_a_listbox_row_is_a_row_by_its_role(phone: Page) -> None:
     rows = '<div role="listbox" tabindex="0"><div role="option">KESTRL hovers</div></div>'
     found = probed(phone, worked(rows), style="header { height: 800px; }")
     assert len(found) == 1, found
-    assert found[0].startswith(f'{FIRST}the first row to act on, "KESTRL hovers"'), found
+    assert found[0].startswith(f'{HEAD_TALL}the first row to act on, "KESTRL hovers"'), found
+
+
+def test_a_row_laid_out_as_its_parts_is_measured_by_them(phone: Page) -> None:
+    """A row set on its list's own grid has no box, and is where what it holds is."""
+    rows = (
+        '<div role="tree"><div role="treeitem" style="display: contents">'
+        '<a href="#repo=core" style="display: block; height: 60px">core</a></div></div>'
+    )
+    assert probed(phone, worked(rows)) == []
+    found = probed(phone, worked(rows), style="header { height: 400px; }")
+    assert len(found) == 1, found
+    assert found[0].startswith(f'{HEAD_TALL}the first row to act on, "core", starts 400 px'), found
 
 
 def test_rows_that_only_say_and_a_navs_are_not_the_first_thing(phone: Page) -> None:
@@ -255,17 +296,218 @@ def test_rows_that_only_say_and_a_navs_are_not_the_first_thing(phone: Page) -> N
     assert '"KESTRL hovers over one field"' in found[0], found
 
 
-def test_a_map_taller_than_what_is_left_starts_above_the_middle(desk: Page) -> None:
-    """A walked map fills the window, so it is held by where it starts."""
+def test_a_walked_map_starts_in_the_first_quarter_too(desk: Page) -> None:
+    """A walked map fills the window, and is held by where it starts, as a row is."""
     walked = '<div data-map tabindex="0" style="height: 700px"></div>'
     assert probed(desk, worked(walked)) == []
     found = probed(desk, worked(walked), style="header { height: 460px; }")
+    assert len(found) == 1, found
+    assert found[0].startswith(
+        f"{HEAD_TALL}the first map to act on starts 460 px down a first window of 900 px, past "
+        "its first quarter"
+    ), found
+
+
+def test_a_walked_map_keeps_its_own_edges(desk: Page) -> None:
+    """A map runs the window's width, so what it draws is held to no title's edge."""
+    walked = (
+        '<div data-map tabindex="0" style="height: 600px"><a href="#cell=kestrl">KESTRL</a></div>'
+    )
+    assert probed(desk, worked(walked), style="header { margin-left: 60px; }") == []
+
+
+def test_a_row_hung_left_of_the_title_or_set_in_from_it_is_named(desk: Page) -> None:
+    """The third redraw hung each row's tree in a gutter: "different margins", he said."""
+    gutter = "header, main { margin-left: 60px; } li { margin-left: -44px; }"
+    found = probed(desk, worked(), style=gutter)
     assert found == [
         (
-            f"{FIRST}the first map to act on starts 460 px down a first window of 900 px, past "
-            "its middle: shorten what stands above it"
+            f"{EDGES}the first row's ink starts 16 px in and the title's 60 px: set the mark, the "
+            "title, its sentence and every row's drawing or name on one left edge, measured to "
+            "the ink"
         )
     ]
+    found = probed(desk, worked(), style="li { padding-left: 5px; }")
+    assert len(found) == 1, found
+    assert found[0].startswith(f"{EDGES}the first row's ink starts 5 px in and the title's 0"), (
+        found
+    )
+    assert probed(desk, worked(), style="li { padding-left: 4px; }") == []
+
+
+def test_a_rows_edge_is_its_drawings_ink_and_not_its_box(desk: Page) -> None:
+    """A drawing's box holds room its lines don't reach; the eye lines up what is drawn."""
+    tree = (
+        '<svg viewBox="0 0 80 60" width="80" height="60" aria-hidden="true" '
+        'style="margin-left: -{shift}px"><path d="M0 0h80" visibility="hidden"/>'
+        '<path d="M10 50h60" stroke="currentColor"/></svg>'
+    )
+    rows = '<ul><li style="display: flex">{tree}<a href="#repo=core">core</a></li></ul>'
+    held = rows.format(tree=tree.format(shift=10))
+    assert probed(desk, worked(held)) == []
+    boxed = rows.format(tree=tree.format(shift=0))
+    found = probed(desk, worked(boxed))
+    assert len(found) == 1, found
+    assert found[0].startswith(f"{EDGES}the first row's ink starts 10 px in"), found
+
+
+def test_words_for_ears_and_a_page_with_no_title_set_no_edge(desk: Page) -> None:
+    """A label kept for a screen reader starts nowhere, and nor does a title that isn't there."""
+    rows = (
+        '<ul><li style="padding-left: 40px"><span class="sr" style="left: 0">Repository</span>'
+        '<a href="#repo=core">core</a></li></ul>'
+    )
+    found = probed(desk, worked(rows))
+    assert len(found) == 1, found
+    assert found[0].startswith(f"{EDGES}the first row's ink starts 40 px in"), found
+    untitled = f'<header></header><main id="main">{rows}</main>'
+    assert probed(desk, untitled) == []
+    wordless = (
+        '<ul><li style="padding-left: 40px"><a href="#repo=core"><span class="sr">core</span></a>'
+        "</li></ul>"
+    )
+    assert probed(desk, worked(wordless)) == [], "a row with no ink has no edge"
+
+
+CURSOR = '<ul role="listbox"><li role="option" aria-selected="true"{more}>KESTRL hovers</li></ul>'
+
+
+@pytest.mark.parametrize(
+    ("paint", "how"),
+    [
+        ("[aria-selected] { background: rgb(0 0 0 / 6%); }", "a fill"),
+        ("[aria-selected] { background-image: linear-gradient(90deg, #eee, #fff); }", "a fill"),
+        (
+            (
+                "[aria-selected] { position: relative; } [aria-selected]::before { content: ''; "
+                "position: absolute; inset: 0; background: #eee; }"
+            ),
+            "a fill",
+        ),
+        ("[aria-selected] { border: 1px solid; }", "an edge round itself"),
+        ("[aria-selected] { border-block: 1px solid; }", "an edge round itself"),
+        ("[aria-selected] { box-shadow: inset 0 0 0 1px; }", "a shadow"),
+    ],
+    ids=["tint", "gradient", "laid under", "frame", "two rules", "ring"],
+)
+def test_a_cursor_drawn_as_a_band_or_a_frame_is_named(desk: Page, paint: str, how: str) -> None:
+    """Code, Forage and Murmurs each filled the cursor's row; he likes "the ink and sprig"."""
+    found = probed(desk, worked(CURSOR.format(more="")), style=paint)
+    assert found == [
+        (
+            f'{BAND}"KESTRL hovers" holds the cursor and paints {how}: say where the cursor is by '
+            "the ink of its name and a mark in its margin, and let the rest recede"
+        )
+    ]
+
+
+@pytest.mark.parametrize(
+    "paint",
+    [
+        "[aria-selected] { color: green; }",
+        "[aria-selected] { background: rgb(0 0 0 / 0%); }",
+        "[aria-selected] { background: transparent; border-left: 2px solid; }",
+        "[aria-selected] { border: 1px solid transparent; }",
+        (
+            "[aria-selected] { position: relative; } [aria-selected]::before { content: ''; "
+            "position: absolute; left: -24px; width: 16px; height: 10px; background: green; }"
+        ),
+        (
+            "[aria-selected] { position: relative; } [aria-selected]::before { content: ''; "
+            "position: absolute; inset: 0; background: green; "
+            "mask-image: linear-gradient(#000, #000); mask-size: 16px 10px; "
+            "mask-repeat: no-repeat; }"
+        ),
+    ],
+    ids=["ink", "clear", "one line", "clear frame", "a small mark", "a masked mark"],
+)
+def test_a_cursor_said_by_its_ink_and_a_mark_passes(desk: Page, paint: str) -> None:
+    """The home's cursor is the tint on its name and a sprig cut by a mask in the margin."""
+    assert probed(desk, worked(CURSOR.format(more="")), style=paint) == []
+
+
+def test_a_band_is_the_cursors_and_not_a_navs_or_a_hidden_rows(desk: Page) -> None:
+    """The place a nav marks as this page isn't the cursor, and a row not drawn paints nothing."""
+    style = "[aria-current], [aria-selected] { background: #eee; }"
+    places = '<nav><a href="/" aria-current="page">Your Sites</a></nav>'
+    assert probed(desk, worked(places + ROWS), style=style) == [], "a nav's place"
+    assert probed(desk, worked(ROWS + CURSOR.format(more=" hidden")), style=style) == [], "hidden"
+    off = CURSOR.replace('"true"', '"false"').format(more="")
+    assert probed(desk, worked(off), style=style) == [], "not the cursor"
+    current = ROWS.replace("<li>", '<li aria-current="true">', 1)
+    found = probed(desk, worked(current), style=style)
+    assert len(found) == 1, found
+    assert found[0].startswith(f'{BAND}"KESTRL hovers over one field" holds the cursor'), found
+
+
+@pytest.mark.parametrize(
+    ("control", "how"),
+    [
+        ('<button type="button">Open them</button>', "a fill"),
+        ('<button type="button" class="bare ring">Copy</button>', "an edge round itself"),
+        ('<button type="button" class="bare lift">Copy</button>', "a shadow"),
+        ('<input type="search" aria-label="Find a repository">', "a fill"),
+        ('<select aria-label="Order"><option>Newest</option></select>', "a fill"),
+        ('<a href="mycelium:repository/core" class="pill">Open in the Launcher</a>', "a fill"),
+        ('<span role="button" tabindex="0" class="pill">Zoom in</span>', "a fill"),
+        ('<details><summary class="pill">Resting</summary></details>', "a fill"),
+    ],
+    ids=["button", "ringed", "lifted", "field", "select", "link", "by role", "summary"],
+)
+def test_a_control_boxed_at_rest_is_named(desk: Page, control: str, how: str) -> None:
+    """He despised "the buttons on all of the pages": Code, Network and System each boxed one."""
+    found = probed(desk, worked(ROWS + control), style=BARE)
+    assert len(found) == 1, found
+    assert found[0].startswith(f"{BOX}the <"), found
+    assert found[0].endswith(
+        f"paints {how} at rest: set it as words, its key drawn beside them where it has one, "
+        "or as a field with one line under it"
+    ), found
+
+
+def test_a_boxed_control_is_named_by_its_words_or_its_label(desk: Page) -> None:
+    """A line says which control, by what it shows or what it is called."""
+    found = probed(desk, worked(ROWS + '<button type="button">Open them</button>'))
+    assert found[0].startswith(f'{BOX}the <button> "Open them" paints a fill'), found
+    field = '<input type="search" aria-label="Find a repository">'
+    found = probed(desk, worked(ROWS + field))
+    assert found[0].startswith(f'{BOX}the <input> "Find a repository" paints a fill'), found
+
+
+@pytest.mark.parametrize(
+    "control",
+    [
+        '<button type="button" class="bare">Keys <kbd>?</kbd></button>',
+        '<a href="/">Your Sites</a>',
+        '<input type="search" class="bare line" aria-label="Find a repository">',
+        '<button type="button" hidden>Open them</button>',
+        '<button type="button" style="visibility: hidden">Open them</button>',
+        '<a href="#main" class="pill" style="position: absolute; top: -80px">Skip to the page</a>',
+        '<dialog><button type="button">Close</button></dialog>',
+        '<label><input type="checkbox"> Resting too</label>',
+    ],
+    ids=[
+        "words and a key",
+        "link",
+        "one line",
+        "hidden",
+        "unseen",
+        "parked",
+        "in a list shut",
+        "tick",
+    ],
+)
+def test_a_control_set_as_words_passes(desk: Page, control: str) -> None:
+    """The look he took sets each way out as words, its key drawn beside them."""
+    assert probed(desk, worked(ROWS + control), style=BARE) == []
+
+
+def test_a_cursor_that_is_a_link_is_the_bands_and_not_a_box(desk: Page) -> None:
+    """One thing wrong is said once: a filled row that is its own link is a band."""
+    link = '<a href="#cell=kestrl" aria-current="true" style="background: #eee">KESTRL hovers</a>'
+    found = probed(desk, worked(f"<ul><li>{link}</li></ul>"))
+    assert len(found) == 1, found
+    assert found[0].startswith(BAND), found
 
 
 def test_an_interface_with_nothing_to_act_on_yet_passes(desk: Page) -> None:
@@ -293,8 +535,8 @@ def test_drawn_words_apart_and_a_word_drawn_twice_pass(desk: Page) -> None:
     """Words on lines of their own don't meet, and a halo is its word drawn under itself."""
     apart = drawing(("10", "40", "1122 days ago"), ("10", "80", "up"))
     halo = drawing(("10", "40", "Modem"), ("10", "40", "Modem"))
-    assert probed(desk, worked(apart + ROWS)) == []
-    assert probed(desk, worked(halo + ROWS)) == []
+    assert probed(desk, worked(ROWS + apart)) == []
+    assert probed(desk, worked(ROWS + halo)) == []
 
 
 def test_a_drawn_word_not_shown_overlaps_nothing(desk: Page) -> None:
@@ -303,4 +545,4 @@ def test_a_drawn_word_not_shown_overlaps_nothing(desk: Page) -> None:
     texts = f'<text x="10" y="40">1122 days ago</text>{unseen}'
     style = 'style="font: 16px monospace"'
     hidden = f'<figure><svg viewBox="0 0 600 200" {style}>{texts}</svg></figure>'
-    assert probed(desk, worked(hidden + ROWS)) == []
+    assert probed(desk, worked(ROWS + hidden)) == []

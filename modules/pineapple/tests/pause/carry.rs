@@ -61,6 +61,7 @@ pub(super) fn gave(name: &str, machine: &str, gift: Gift) -> Carried {
         machine: machine.to_owned(),
         gift,
         failed: None,
+        by_hand: None,
     }
 }
 

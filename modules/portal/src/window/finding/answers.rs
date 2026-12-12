@@ -124,10 +124,19 @@ impl<Out: Write> Window<Out> {
     /// answer that comes once the finder is put away is of a list
     /// nobody reads and is let go, though it come between the two
     /// keys that float the next: that one holds nothing as old.
+    /// Where no finder floats and a key of his came to the cell
+    /// shown, the answer is what that cell
+    /// points him at (finding/pointing.rs), read once.
     fn gathered(&mut self, sessions: Option<Vec<Value>>) {
-        if let Some(sessions) = sessions.filter(|_| self.sought().is_some()) {
+        let came = self.beheld.came.take();
+        let Some(sessions) = sessions else {
+            return;
+        };
+        if self.sought().is_some() {
             self.finding.lines = Some(sessions);
             self.found_again();
+        } else if came.as_deref() == Some(&self.cell.address) {
+            self.sees_what_it_came_for(&sessions);
         }
     }
 

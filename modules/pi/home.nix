@@ -328,6 +328,24 @@ in
     };
   };
 
+  options.jitsusama.pi.notes = lib.mkOption {
+    type = lib.types.lines;
+    default = "";
+    example = "Source lives under ~/src on this machine.";
+    description = ''
+      A machine's own notes for pi, which every session of the account
+      reads before any project's: they stand first in
+      `~/.pi/agent/AGENTS.md`, a blank line after them, and the standard
+      for writing to Joel follows whole. Blank lines before and after
+      them are dropped, and with nothing else said the file is the
+      standard alone. A switch writes that file over whatever stands
+      there, so a machine's notes are said here or are moved aside at
+      its next switch, which says where they went. What is said here is
+      kept in the Nix store, which every account of the machine reads,
+      so it holds nothing secret.
+    '';
+  };
+
   options.jitsusama.pi.program = lib.mkOption {
     type = lib.types.nullOr (lib.types.pathWith { absolute = true; });
     default = null;
@@ -361,6 +379,38 @@ in
     ];
 
     home.file.".pi/agent/themes/jitsusama.json".text = builtins.toJSON theme;
+
+    # What a pi of the account reads before any project's own notes,
+    # unless it is started with no context files, as the launcher's Ask
+    # is: how to write for Joel. The text is the standard's, byte for
+    # byte, kept whole in a file of its own so a change to it is one
+    # diff, and a .txt since its long lines are the standard's own, which
+    # the Markdown rules would have wrapped.
+    # pi-s-own-notes-are-the-speaking-standard pins its hash, so it moves
+    # only with the pin. A machine's own notes (jitsusama.pi.notes) stand
+    # before it, a blank line between, so a machine says what is its own
+    # without a file of its own there. It is declared so that no hand
+    # lays it, and written over whatever stands there, since a file a
+    # hand laid would otherwise stop the first switch that carries this.
+    # Notes a hand wrote that are not what is declared are first kept
+    # beside it and said (keeps-notes.sh), once the switch's own checks
+    # have passed and before its links are laid, so a switch that is
+    # refused has moved nothing.
+    home.file.".pi/agent/AGENTS.md" = {
+      text =
+        let
+          own = lib.trim config.jitsusama.pi.notes;
+        in
+        lib.optionalString (own != "") (own + "\n\n") + builtins.readFile ./speaking-to-joel.txt;
+      force = true;
+    };
+    home.activation.piKeepsNotesLaidByHand =
+      lib.hm.dag.entryBetween [ "linkGeneration" ] [ "writeBoundary" ]
+        ''
+          run ${lib.getExe pkgs.bash} ${./keeps-notes.sh} \
+            ${lib.escapeShellArg "${config.home.homeDirectory}/.pi/agent/AGENTS.md"} \
+            ${lib.escapeShellArg config.home.file.".pi/agent/AGENTS.md".source}
+        '';
 
     # What pi compiles its TypeScript into, shared by every pi here. Each
     # install of a package compiles its changed files afresh and nothing

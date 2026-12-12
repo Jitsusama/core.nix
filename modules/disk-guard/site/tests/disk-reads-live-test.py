@@ -19,7 +19,9 @@ none as that and a socket that refuses as a daemon not answering, with why and
 no path, stand live and as it opens once a daemon answers there with no disk
 yet, and draw the account once it tells one, keep what it said
 of a machine that runs none while the server is away, say why with no path
-where the server comes back to a daemon gone, say a record it can't
+where the server comes back to a daemon gone, having moved nothing under its
+standing line as that went stale and then broken, nor on the narrowest phone
+as it went stale, its glyph at its words' first line, say a record it can't
 read and name the disk it shows beside one, name a disk that stands where the
 root's would, say a line of the feed it couldn't take until the records come
 whole again, draw a record's words as words and never as markup, say a record
@@ -45,7 +47,8 @@ and isolated, with the account off the page until a link back is followed, forge
 such a name once its address holds no fragment and keep it through the skip link's,
 keep a told disk the one shown through Back to the plain address and say it by name,
 with no account, once it goes under that address,
-say a disk asked for whose record it can't read as unread and never as untold,
+say a disk asked for whose record it can't read as unread and never as untold, and
+forget it, the first disk shown, once Back leaves its address no fragment,
 say a disk asked for and no longer told, keep to its budget, and pass
 the web-design skill's page checks at a phone's width and a desk's in both
 looks. Anything the page logs fails it. The server, the browser and the tab
@@ -125,27 +128,91 @@ ONE_WILL = (
 HOSTILE = "Mend the <b>Hull</b> & \"oars\" ' onmouseover='x' <img src=x>"
 # The page's address made to name the disk at a mount, as a link to it does.
 NAMED_IN_THE_ADDRESS = "mount => { location.hash = `#disk=${encodeURIComponent(mount)}`; }"
-# The same, answering only once the page has heard the address change and a frame has
-# been drawn after it, with the address as it then stands: what the page made of the
-# name is on it by then, and no later address has drawn over it.
-HEARD_IN_THE_ADDRESS = """(mount) => new Promise((heard) => {
-  addEventListener("hashchange", () => requestAnimationFrame(() => heard(location.hash)), {
-    once: true,
-  });
-  location.hash = `#disk=${encodeURIComponent(mount)}`;
-})"""
+# The longest a move of the address may go unheard, or heard with no frame drawn after
+# it, in milliseconds: what the suite's plugin gives a wait that ends on a frame
+# (`CAPPED_MS`, live_page.py), since a loaded builder's frames come late. It is the ceiling
+# on a wait for an event and measures nothing: a move the page hears answers as it is
+# heard, and one it never hears fails its case in words, where a promise nothing settles
+# would hold the build until something outside ended it. The page's own clock counts it,
+# so the helpers under it are for a tab whose clock no test has taken: in one that has,
+# the ceiling comes only as the test moves the clock.
+UNHEARD_MS = 10_000
+# What the two helpers under it wait by. It makes `move` and answers `answer` once the
+# page has heard its address change and a frame has been drawn after it. A move that
+# refuses, or that no such change and frame follow inside UNHEARD_MS, rejects instead,
+# saying what was `asked`, which of the two never came, the address as it stands, to 160
+# characters, and how many entries the tab's history holds.
+ONCE_HEARD = """(asked, move, answer) => new Promise((heard, refused) => {
+  let changed = false;
+  const refuse = (why) => {
+    clearTimeout(unheard);
+    const stood = `the address opens ${location.href.slice(0, 160)}`;
+    const held = `the tab's history holds ${history.length}`;
+    refused(new Error(`${asked} was asked and ${why}: ${stood} and ${held}`));
+  };
+  const unheard = setTimeout(
+    () => refuse(
+      changed
+        ? "the page heard its address change and drew no frame after it in UNHEARD_MS ms"
+        : "the page heard no change of address in UNHEARD_MS ms",
+    ),
+    UNHEARD_MS,
+  );
+  addEventListener("hashchange", () => {
+    changed = true;
+    requestAnimationFrame(() => {
+      clearTimeout(unheard);
+      heard(answer());
+    });
+  }, { once: true });
+  move(refuse);
+})""".replace("UNHEARD_MS", str(UNHEARD_MS))
+# The same as NAMED_IN_THE_ADDRESS, answering only once the page has heard the address
+# change and a frame has been drawn after it, with the address as it then stands: what
+# the page made of the name is on it by then, and no later address has drawn over it.
+HEARD_IN_THE_ADDRESS = (
+    "(mount) => ("
+    + ONCE_HEARD
+    + """)(
+  `The address #disk=${encodeURIComponent(mount).slice(0, 80)}`,
+  () => { location.hash = `#disk=${encodeURIComponent(mount)}`; },
+  () => location.hash,
+)"""
+)
 # The page's address moved with no load, to the fragment `to` or back one entry of the
 # tab's history, answering as that does: once the page has heard it and drawn a frame.
-MOVED_IN_THE_ADDRESS = """(to) => new Promise((heard) => {
-  addEventListener("hashchange", () => requestAnimationFrame(() => heard(location.href)), {
-    once: true,
-  });
-  if (to === "back") {
-    history.back();
-  } else {
-    location.hash = to;
-  }
-})"""
+# Back is refused at once where the entry behind is not this page's own, another address
+# of the same document: the tab opens on a blank page before the one under test, so Back
+# from the page's first entry unloads it, and nothing it then said would name the cause.
+MOVED_IN_THE_ADDRESS = (
+    "(to) => ("
+    + ONCE_HEARD
+    + """)(
+  to === "back" ? "Back" : `The fragment ${JSON.stringify(to)}`,
+  (refuse) => {
+    if (to !== "back") {
+      location.hash = to;
+    } else if (navigation.entries()[navigation.currentEntry.index - 1]?.sameDocument) {
+      history.back();
+    } else {
+      refuse("no entry of this page's lies behind to go back to");
+    }
+  },
+  () => location.href,
+)"""
+)
+# Where what lies under the standing line's words stands on the page, to a tenth of a
+# pixel: the line of stamps and the hold. A sentence that takes more lines than the one
+# before it must move neither. Read once the page's faces are in, as STANDS is, so two
+# readings held equal don't straddle a face's swap. After them, how far the glyph's top
+# stands from the top of the words beside it: it marks their first line, however many
+# they are kept room for.
+UNDER_THE_STANDING = """async () => {
+  await document.fonts.ready;
+  const top = (part) => document.querySelector(part).getBoundingClientRect().top + scrollY;
+  const tenths = (edge) => Math.round(edge * 10) / 10;
+  return [tenths(top("#stamps")), tenths(top("#hull")), tenths(top(".glyph") - top("#standing"))];
+}"""
 # What the page counts of its own layout shift from when this runs, in a tab whose
 # clock a test moves, where the skill's own probe would wait on that clock.
 SHIFT_WATCHED = """() => {
@@ -234,7 +301,9 @@ PRESSED_AT = """(nth) => {
 # hold's crates and the twenty-two rows with their gauges and folds are most of
 # its elements, and its five sheets, seven modules and the theme's parts.css,
 # for the log's and the stores' counts, thirteen of its files.
-BUDGET = Budget(files=30, kilobytes=475, elements=1113)
+BUDGET = Budget(files=30, kilobytes=476, elements=1113)
+# A window narrower than the suite's phone, inside the sheet's narrowest rule (22.5rem).
+NARROWEST = (344, 844)
 
 
 def the_day() -> Record:
@@ -623,14 +692,25 @@ def test_a_server_back_while_the_daemon_is_away_says_why_over_the_account_withou
     try:
         opened.first(drawn)
         page = opened.page
+        under = page.evaluate(UNDER_THE_STANDING)
+        assert abs(under[2]) < 1, f"the glyph stands {under[2]} px off its words' first line"
         # The sites' server restarts while the daemon is gone, as a switch may leave them:
         # the page keeps its account, and the server, never having reached the daemon,
         # says why with the socket's whole path first.
         opened.loses(server)
         the_page_stands(page, "stale")
+        # The stale sentence is the longest the kit says and takes lines the live one
+        # doesn't at a phone's width. The head keeps their room, so nothing under moves:
+        # held by where things stand, which no timing decides, where the probe below
+        # counts moves a second apart and passed or failed by how the frames fell.
+        stale = page.evaluate(UNDER_THE_STANDING)
+        moved = f"what lies under the standing line stood at {under} live and stands at"
+        assert stale == under, f"going stale moved it: {moved} {stale}"
         accounting_daemon.leave()
         with serving_again(tmp_path, root):
             the_page_stands(page, "broken", BACK_MS)
+            broken = page.evaluate(UNDER_THE_STANDING)
+            assert broken == under, f"coming back broken moved it: {moved} {broken}"
             the_page_says(page, SAID, "the page lost its disk as the server came back")
             expect(page.locator("#manifest > li"), "the page lost its rows").to_have_count(ROWS)
             expect(
@@ -643,6 +723,27 @@ def test_a_server_back_while_the_daemon_is_away_says_why_over_the_account_withou
             )
             opened.holds_every_pixel()
             opened.passes_the_skills_checks()
+    finally:
+        opened.close()
+
+
+def test_the_narrowest_phone_keeps_the_stale_sentences_three_lines(
+    browser: Browser, disk_served: Served
+) -> None:
+    root, server = disk_served
+    # Narrower than the suite's phone, where the kit's stale sentence takes three lines
+    # beside the glyph and the sheet's narrowest rule keeps them. Only where things stand
+    # is read: the skill's probes are set for the suite's two sizes.
+    opened = Opened(browser, f"{root}disk/", NARROWEST, "dark")
+    try:
+        opened.first(drawn)
+        page = opened.page
+        under = page.evaluate(UNDER_THE_STANDING)
+        opened.loses(server)
+        the_page_stands(page, "stale")
+        stale = page.evaluate(UNDER_THE_STANDING)
+        moved = f"what lies under the standing line stood at {under} live and stands at"
+        assert stale == under, f"going stale moved it at {NARROWEST[0]} px: {moved} {stale}"
     finally:
         opened.close()
 
@@ -1925,10 +2026,12 @@ def test_a_told_disk_stays_through_back_to_the_plain_address_and_is_said_by_name
 
 
 def test_a_disk_asked_for_whose_record_cant_be_read_is_said_as_unread_and_never_as_untold(
-    disk_opened: Opened, accounting_daemon: StandIn, day: Record
+    disk_opened: Opened, disk_served: Served, accounting_daemon: StandIn, day: Record
 ) -> None:
+    root, _ = disk_served
     page = disk_opened.page
     the_page_says(page, SAID, "the page missaid the day's disk")
+    page.evaluate("() => { window.openedOnce = true; }")
     # A second disk told with no size, as a daemon half started tells one, and asked for
     # by the page's address, as a bookmark to it does.
     half: Record = {"key": "disk-account:/home", "read_at": day["read_at"]}
@@ -1939,10 +2042,11 @@ def test_a_disk_asked_for_whose_record_cant_be_read_is_said_as_unread_and_never_
         unread, timeout=PACE_MS
     )
     page.evaluate(NAMED_IN_THE_ADDRESS, "/home")
-    expect(page.locator("#lede"), "a disk told and unread wasn't said so").to_have_text(
+    couldnt = (
         "Couldn't read the account of /home. Its daemon tells of the disk this address names, "
         "in a record this page couldn't read. It tells of / too."
     )
+    expect(page.locator("#lede"), "a disk told and unread wasn't said so").to_have_text(couldnt)
     expect(standing, "the standing line stopped saying what couldn't be read").to_contain_text(
         unread
     )
@@ -1950,6 +2054,25 @@ def test_a_disk_asked_for_whose_record_cant_be_read_is_said_as_unread_and_never_
     expect(page.locator("#parts"), "another disk was drawn in its place").to_be_hidden()
     expect(page.locator("#disks a"), "the disk that reads wasn't the one place").to_have_text(
         ["1 / 69.2%"]
+    )
+    # The page holds no account of that disk, so its name goes with the address that asked
+    # for it, as a name no disk has does: Back to the entry the page opened on shows the
+    # first disk with no load, the standing line still saying what went unread. Held as
+    # the page does it: what keeps a name is an account held, not a record told.
+    assert page.evaluate(MOVED_IN_THE_ADDRESS, "back") == f"{root}disk/"
+    the_page_says(page, SAID, "a disk told and unread outlived the address that asked for it")
+    expect(page.locator("#parts"), "Back left the account off the page").to_be_visible()
+    expect(
+        page.locator("#disks [aria-current]"), "the one place marked after Back wasn't the root's"
+    ).to_have_text(["1 / 69.2%"])
+    expect(standing, "Back took what couldn't be read off the standing line").to_contain_text(
+        unread
+    )
+    assert page.evaluate("() => window.openedOnce"), "the page was loaded anew, which forgets all"
+    # Asked for again, it is said as unread again.
+    page.evaluate(HEARD_IN_THE_ADDRESS, "/home")
+    expect(page.locator("#lede"), "the disk asked for again wasn't said as unread").to_have_text(
+        couldnt
     )
     # Told whole, it is the disk shown, since it is the one asked for.
     accounting_daemon.tell("disk-account", changed=[mounted(day, "/home")])

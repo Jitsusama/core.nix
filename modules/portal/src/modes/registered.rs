@@ -73,10 +73,9 @@ impl Modes {
                     None => self.yanking(None, key, times, now).unwrap_or_default(),
                 });
             }
-            (name, code) => {
-                let control = key.modifiers == KeyModifiers::CONTROL;
+            (name, _) => {
                 let waiting = name.map_or_else(|| "\"".to_owned(), |name| format!("\" {name}"));
-                let pressed = named(code, control, plain);
+                let pressed = named(key);
                 self.note = Some(self.not_here(&format!("{waiting} {pressed}")));
                 return Some(vec![]);
             }

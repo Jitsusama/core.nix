@@ -894,7 +894,7 @@ def test_new_work_from_a_link_opens_its_session_focused(desktop: Desktop) -> Non
             )
         )
         assert status != 0, f"launcher do sprouted: {status} {said}"
-        assert "new work starts only from your own Return" in said, (
+        assert "`mycelium sprout WORDS` starts it" in said, (
             f"launcher do wasn't told why: {status} {said}"
         )
         # Watched for a while, since a sprout that went would reach the stand-in in seconds.

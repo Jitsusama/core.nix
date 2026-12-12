@@ -6,24 +6,34 @@ the list keeps every rule, a page on it shows exactly the rules of its entry
 at that width, a rule listed as broken only at times may show and isn't
 owed, and a test that opened the page with nothing feeding it owes none of
 them. The lists here are the case's own, so these hold as the real ones
-shrink.
+shrink. Two more give the tab a page standing in for the browser's: one
+that never shows fails naming its window and look, a probe is run after
+what the probes share (the skill's seen.js), as one text, and a probe
+that answers no list of lines fails naming itself.
 """
+
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 import live_page
 import pytest
-from live_page import EXPLAINS, FIRST_CUT, OVER, SIZES, TWICE, Opened
+from live_page import BAND, BOX, EDGES, EXPLAINS, HEAD_TALL, OVER, SIZES, TWICE, Opened
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 PHONE, DESK = SIZES[0], SIZES[-1]
 LEGEND = f'{EXPLAINS}: "Whole is a purpose written" stands on the working surface'
 REPEAT = f'{TWICE}: "KESTRL learns to hover" is drawn twice within one window'
-CUT = f"{FIRST_CUT}: the first row to act on ends 43 px under a first window of 844 px"
+CUT = f"{HEAD_TALL}: the first row to act on starts 773 px down a first window of 844 px"
 MET = f'{OVER}: the drawn words "up" and "1122 days, 23 hours ago" overlap by 9 px'
 
 
 @pytest.fixture(autouse=True)
 def listed(monkeypatch: pytest.MonkeyPatch) -> None:
     """List one page breaking two rules on a phone and one at a desk, and one at times."""
-    still = {"forage": {PHONE[0]: frozenset({EXPLAINS, FIRST_CUT}), DESK[0]: frozenset({EXPLAINS})}}
+    still = {"forage": {PHONE[0]: frozenset({EXPLAINS, HEAD_TALL}), DESK[0]: frozenset({EXPLAINS})}}
     monkeypatch.setattr(live_page, "AT_REST_STILL", still)
     monkeypatch.setattr(live_page, "AT_REST_AT_TIMES", {"network": {DESK[0]: frozenset({OVER})}})
 
@@ -42,7 +52,7 @@ def rests(under: str, size: tuple[int, int], found: list[str], *, fed: bool = Tr
 
 
 def test_a_page_not_on_the_list_keeps_every_rule() -> None:
-    """The home, at the root, and a page that joins later have no entry to lean on."""
+    """A page with no entry, at the root or one that joins later, has nothing to lean on."""
     rests("", DESK, [])
     rests("tides/", PHONE, [])
     with pytest.raises(AssertionError, match=r"rest\.js at \(1440, 900\) in the dark look found"):
@@ -63,7 +73,7 @@ def test_a_fault_not_in_a_pages_entry_fails_naming_only_what_is_new() -> None:
         rests("forage/", PHONE, [LEGEND, REPEAT, CUT])
     assert "said twice" in str(new.value)
     assert "explains at rest" not in str(new.value)
-    with pytest.raises(AssertionError, match="first thing cut"):
+    with pytest.raises(AssertionError, match="head too tall"):
         rests("forage/", DESK, [LEGEND, CUT])
 
 
@@ -72,7 +82,7 @@ def test_a_rule_a_page_now_keeps_comes_off_its_entry() -> None:
     with pytest.raises(AssertionError) as mended:
         rests("forage/", PHONE, [LEGEND])
     said = str(mended.value)
-    assert "the page under /forage no longer shows ['first thing cut']" in said, said
+    assert "the page under /forage no longer shows ['head too tall']" in said, said
     assert "take that off its entry at this width in live_page.py's AT_REST_STILL" in said, said
 
 
@@ -96,13 +106,72 @@ def test_a_page_opened_with_nothing_feeding_it_owes_no_rule_and_gains_none() -> 
 
 def test_the_real_list_names_only_the_probes_rules_at_the_two_windows() -> None:
     """A rule misspelt, or a width no test opens, would excuse nothing and hide nothing."""
-    rules = {EXPLAINS, TWICE, FIRST_CUT, OVER}
+    rules = {EXPLAINS, TWICE, HEAD_TALL, EDGES, BAND, BOX, OVER}
     for real in REAL:
         for mount, widths in real.items():
             assert set(widths) <= {PHONE[0], DESK[0]}, mount
             for width, still in widths.items():
                 assert still, f"{mount} at {width} lists nothing: leave the width out"
                 assert still <= rules, f"{mount} at {width} lists {sorted(still - rules)}"
+
+
+@dataclass
+class StandIn:
+    """A page in the browser's place: it keeps what it was asked to run, and may never show."""
+
+    shown: bool
+    answers: object = field(default_factory=list)
+    ran: list[str] = field(default_factory=list)
+
+    def wait_for_function(self, _expression: str, *, timeout: float) -> None:
+        """Wait for nothing where the page is shown, and run out of time where it isn't."""
+        if not self.shown:
+            late = f"Timeout {timeout}ms exceeded."
+            raise PlaywrightTimeoutError(late)
+
+    def evaluate(self, expression: str) -> object:
+        """Keep `expression` and answer as told, which is as a probe that found nothing."""
+        self.ran.append(expression)
+        return self.answers
+
+
+def test_a_page_never_shown_fails_naming_its_window_and_look(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A bare timeout names neither, and which of a page's four tabs stayed unseen is the lead."""
+    opened = tab("forage/", PHONE)
+    monkeypatch.setattr(opened, "page", StandIn(shown=False), raising=False)
+    unseen = r"still unseen past its cap, 10000 ms, at \(390, 844\) in the dark look"
+    with pytest.raises(AssertionError, match=unseen):
+        opened.passes_the_skills_checks()
+
+
+def test_a_probe_is_run_after_what_the_probes_share(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Each file ends as an expression, so the two go as one text with a semicolon between."""
+    (tmp_path / "seen.js").write_text("(() => { globalThis.webSkill = {}; })()\n")
+    (tmp_path / "rest.js").write_text("(() => [])()\n")
+    monkeypatch.setenv("WEB_SKILL", str(tmp_path))
+    opened, page = tab("forage/", PHONE), StandIn(shown=True)
+    monkeypatch.setattr(opened, "page", page, raising=False)
+    assert opened.probed("rest.js") == []
+    assert page.ran == ["(() => { globalThis.webSkill = {}; })()\n;\n(() => [])()\n"]
+
+
+def test_a_probe_answering_no_list_fails_naming_itself(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A string read as a list is its letters, and nothing at all fails far from its probe."""
+    for name in ("seen.js", "rest.js"):
+        (tmp_path / name).write_text("(() => undefined)()\n")
+    monkeypatch.setenv("WEB_SKILL", str(tmp_path))
+    for answer in ("no main", None):
+        opened = tab("forage/", DESK)
+        monkeypatch.setattr(opened, "page", StandIn(shown=True, answers=answer), raising=False)
+        said = rf"rest\.js at \(1440, 900\) in the dark look answered {answer!r}, not a list"
+        with pytest.raises(AssertionError, match=said):
+            opened.probed("rest.js")
 
 
 # The lists as live_page.py holds them, read before any case replaces them.

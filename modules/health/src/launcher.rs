@@ -19,8 +19,12 @@ use serde::{Deserialize, Serialize};
 /// What the shell writes its journal as.
 pub const IDENTIFIER: &str = "quickshell";
 
-/// What `journalctl --grep` follows for these lines.
-pub const FOLLOWED: &str = "launcher: (opening (presented|usable) |.* presented a median )";
+/// What `journalctl --grep` follows for these lines. An opening's frame
+/// line (`opening took`) and the line of one never told usable (`opening
+/// not usable`) time nothing here, and are followed only so that an
+/// opening over a viewer is known for one (see `Launcher::took`).
+pub const FOLLOWED: &str =
+    "launcher: (opening (presented|usable|not usable|took) |.* presented a median )";
 
 /// The day's launcher, a part at a time, read again from the journal on
 /// each start, so never resumed.
@@ -39,6 +43,11 @@ pub struct Launcher {
     pub usable: Timed,
     /// Searches, from the launcher's trials.
     pub searches: Searches,
+    /// Whether the last frame's line said its opening was over a viewer,
+    /// until the line that tells that opening usable or not spends it.
+    /// Never written: the day is read again from the journal on each start.
+    #[serde(skip)]
+    over_viewer: bool,
 }
 
 /// The day's searches: the openings Joel typed a letter in, and those he
@@ -169,6 +178,15 @@ impl Timed {
 
 impl Launcher {
     /// Take one of the shell's lines, saying whether it was one of these.
+    ///
+    /// An opening over a viewer isn't counted as one taking keys, though
+    /// its line on screen is counted as an opening shown, as before: the
+    /// command line of a picture or video viewer isn't his chord for the
+    /// launcher, which is what that bar is for. Its frame's line comes
+    /// before the line that tells the same opening usable or not and
+    /// says which it is, so the next such line is the viewer's, as
+    /// cadence's day (modules/cadence/src/speed.rs) and the hour
+    /// (modules/call-under-load/src/launcher.rs) pair them.
     pub fn took(&mut self, message: &str) -> bool {
         let Some((_, said)) = message.split_once("launcher: ") else {
             return false;
@@ -176,8 +194,17 @@ impl Launcher {
         if let Some(rest) = said.strip_prefix("opening presented ") {
             return once(&mut self.shown, rest, SHOWN_MS);
         }
+        if let Some(rest) = said.strip_prefix("opening took ") {
+            self.over_viewer = over_a_viewer(rest);
+            return true;
+        }
         if let Some(rest) = said.strip_prefix("opening usable ") {
-            return once(&mut self.usable, rest, USABLE_MS);
+            return std::mem::take(&mut self.over_viewer)
+                || once(&mut self.usable, rest, USABLE_MS);
+        }
+        if said.starts_with("opening not usable ") {
+            self.over_viewer = false;
+            return true;
         }
         let Some((before, after)) = said.split_once(" presented a median ") else {
             return false;
@@ -354,6 +381,24 @@ fn once(part: &mut Timed, rest: &str, bar: u64) -> bool {
     true
 }
 
+/// Whether a frame's line, past `opening took `, says its opening was
+/// over a viewer: `, over VIEWER` after the rows it made, which the line
+/// names in brackets, and before the first `;` (Launcher.qml). Looked
+/// for only there, so no row's name and nothing past the `;` stands for
+/// it; a line that names no rows made is an older launcher's and says
+/// none.
+fn over_a_viewer(rest: &str) -> bool {
+    let Some((_, made)) = rest.split_once(" rows made (") else {
+        return false;
+    };
+    let Some((_, past)) = made.split_once(')') else {
+        return false;
+    };
+    past.split(';')
+        .next()
+        .is_some_and(|said| said.contains(", over "))
+}
+
 /// The first whole number in `text`.
 fn number(text: &str) -> Option<u64> {
     text.split(|c: char| !c.is_ascii_digit())
@@ -495,6 +540,74 @@ mod tests {
             Some(1),
             "the shell's warning wasn't counted as its own, or its timing was"
         );
+    }
+
+    // On 11 December six openings past the bar were the command line over
+    // a viewer; the frame's line says which an opening is.
+    #[test]
+    fn an_opening_over_a_viewer_is_no_opening_taking_keys() {
+        let mut launcher = Launcher::default();
+        let said = [
+            "  INFO qml: launcher: opening took 52 ms to its frame, 9 ms working (searching 4), \
+             then 2 settling, 30 waiting for a frame and 11 drawing it, 32 rows made \
+             (Applications 12, Windows 9), into programs, over swayimg; 60 ms from the chord, \
+             heard 3 ms after it",
+            "  INFO qml: launcher: opening presented 60 ms from the chord",
+            "  INFO qml: launcher: opening usable 107 ms from the chord, its longest stall 40 ms",
+            "  INFO qml: launcher: opening usable 22 ms from the chord",
+            "  INFO qml: launcher: opening took 9 ms to its frame, 1 ms working (x), then 0 \
+             settling, 3 waiting for a frame and 2 drawing it, 3 rows made (a, over b 3); 20 ms \
+             from the chord, heard 1 ms after it; its working ran x, over y",
+            "  INFO qml: launcher: opening usable 21 ms from the chord",
+            "  INFO qml: launcher: opening took 40 ms to its frame, 0 rows made (), over mpv",
+            "  INFO qml: launcher: opening not usable 900 ms from the chord, its longest stall 0 ms",
+            "  INFO qml: launcher: opening usable 25 ms from the chord",
+            "  INFO qml: launcher: opening took 40 ms to its frame",
+            "  INFO qml: launcher: opening usable 28 ms from the chord",
+            // A viewer's opening whose own line was lost, then his chord's.
+            "  INFO qml: launcher: opening took 41 ms to its frame, 0 rows made (), over mpv",
+            "  INFO qml: launcher: opening took 8 ms to its frame, 2 rows made (a 2); 19 ms from \
+             the chord",
+            "  INFO qml: launcher: opening usable 27 ms from the chord",
+        ];
+        for line in said {
+            assert!(
+                launcher.took(line),
+                "one of the launcher's lines wasn't taken: {line}"
+            );
+        }
+        assert_eq!(
+            (
+                launcher.usable.count,
+                launcher.usable.late,
+                launcher.usable.slowest_ms
+            ),
+            (5, 0, 28),
+            "an opening over a viewer was counted as one taking keys, a row's name or a \
+             span's past the `;` was read as a viewer, or a viewer's mark outlived the line \
+             that told its opening usable or not, or the next frame's line that names none"
+        );
+        assert_eq!(
+            launcher.shown.count, 1,
+            "a viewer's opening on screen wasn't counted as an opening shown, as it was before"
+        );
+    }
+
+    // The daemon hears only what its journal pattern lets through, so a
+    // head `took` reads that the pattern leaves out is never read at all.
+    #[test]
+    fn the_journal_is_followed_for_each_head_an_opening_is_read_by() {
+        let heads: Vec<&str> = FOLLOWED
+            .split_once("opening (")
+            .and_then(|(_, rest)| rest.split_once(") "))
+            .map(|(heads, _)| heads.split('|').collect())
+            .unwrap_or_default();
+        for head in ["presented", "usable", "not usable", "took"] {
+            assert!(
+                heads.contains(&head),
+                "the journal isn't followed for `opening {head} `, which `took` reads: {FOLLOWED}"
+            );
+        }
     }
 
     #[test]

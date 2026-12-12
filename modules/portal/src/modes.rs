@@ -384,6 +384,9 @@ pub enum Does {
     /// What was last selected on the cell's screen is selected again,
     /// as his editor's `gv` selects its last area again.
     Reselect,
+    /// What the look he came to the cell shown for points at is
+    /// opened, as his editor's `gx` opens what is under its cursor.
+    Opens,
     /// A selection of the finder's rows begins at its choice.
     Pick,
     /// The rows of the finder's list last selected are selected
@@ -1338,7 +1341,6 @@ impl Modes {
         // as Vim's own pairs do: only a key he mapped gives up after
         // his `timeoutlen`, and none of these is one.
         let first = self.pair.take().map(|(first, _)| first);
-        let control = key.modifiers == KeyModifiers::CONTROL;
         let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         let scrolls = scrolls(key, count);
         let between = self.aside(first, key, count, now);
@@ -1363,7 +1365,7 @@ impl Modes {
                 self.floated(Does::Keys)
             }
             (Some(' '), code) if code != KeyCode::Char(' ') || !plain => {
-                let not_here = format!("Space {} not here", named(code, control, plain));
+                let not_here = format!("Space {} not here", named(key));
                 self.note = Some([not_here].into_iter().chain(verbs::on_a_line()).collect());
                 vec![]
             }
@@ -1382,6 +1384,9 @@ impl Modes {
             // And its pair for the last selection again, which takes
             // no count there either: one typed is spent.
             (Some('g'), KeyCode::Char('v')) if plain => vec![Does::Reselect],
+            // And its pair for what is under the cursor, which here
+            // is what the cell shown points him at.
+            (Some('g'), KeyCode::Char('x')) if plain => vec![Does::Opens],
             // Every key of Vim's that begins typing on a line types
             // here, since a cell has one place to type (`types`).
             _ if self.types(first, key) => self.gives(key.code, now),
@@ -1407,7 +1412,7 @@ impl Modes {
             (Some(pair @ ('g' | 'Z' | 'z' | ']' | '[')), code)
                 if !plain || code != KeyCode::Char(pair) =>
             {
-                self.spends(pair, code, &named(code, control, plain));
+                self.spends(pair, code, &named(key));
                 vec![]
             }
             // Space held, or pressed again, is the leader waiting still.
@@ -1454,8 +1459,8 @@ impl Modes {
                 self.note = Some(parts(&["q does nothing", ":q closes"]));
                 vec![]
             }
-            (_, code) => {
-                self.note = Some(self.not_here(&named(code, control, plain)));
+            _ => {
+                self.note = Some(self.not_here(&named(key)));
                 vec![]
             }
         }
@@ -1629,8 +1634,8 @@ impl Modes {
                 self.asked = Some((KeyCode::Char('Z'), now, Pressed::Once));
                 return self.unlisted(Mode::Normal);
             }
-            (Some(pair), code) => {
-                let not_here = format!("{pair} {} not here", named(code, control, plain));
+            (Some(pair), _) => {
+                let not_here = format!("{pair} {} not here", named(key));
                 self.note = Some(parts(&[&not_here, "i types", ":q closes"]));
                 return vec![];
             }
@@ -1707,8 +1712,8 @@ impl Modes {
                 self.rows = false;
                 return vec![Does::Open];
             }
-            (_, code) => {
-                let not_here = format!("{} not here", named(code, control, plain));
+            _ => {
+                let not_here = format!("{} not here", named(key));
                 self.note = Some(parts(&[&not_here, "i types", ":q closes"]));
                 return vec![];
             }
@@ -1840,15 +1845,57 @@ fn scrolls(key: &KeyEvent, count: Option<u32>) -> Option<Move> {
 const HALF_ON: Move = Move::Half { back: false };
 const HALF_BACK: Move = Move::Half { back: true };
 
-/// A key by the name a note says it in.
-fn named(code: KeyCode, control: bool, plain: bool) -> String {
-    match code {
-        KeyCode::Char(' ') if control => "Ctrl+Space".to_owned(),
-        KeyCode::Char(' ') if plain => "Space".to_owned(),
-        KeyCode::Char(letter) if control => format!("Ctrl+{letter}"),
-        KeyCode::Char(letter) if plain => letter.to_string(),
-        _ => "that key".to_owned(),
-    }
+/// A key by the name a note says it in, which is the name the key
+/// map spells it by: what's held with it, then the key. A letter
+/// says its own Shift, and a terminal says Shift+Tab as one key. A
+/// note said "that key" of every key but a letter, alone or with
+/// Ctrl (his journal of 2026-12-11 holds it ten times), which told
+/// nobody what he had pressed; it says so now only of a key no key
+/// map spells.
+fn named(key: &KeyEvent) -> String {
+    let name = match key.code {
+        KeyCode::Char(' ') => "Space".to_owned(),
+        KeyCode::Char(letter) => letter.to_string(),
+        KeyCode::F(number) => format!("F{number}"),
+        code => match spelled(code) {
+            Some(name) => name.to_owned(),
+            None => return "that key".to_owned(),
+        },
+    };
+    let letter = matches!(key.code, KeyCode::Char(_));
+    let shifted = key.code == KeyCode::BackTab || key.modifiers.contains(KeyModifiers::SHIFT);
+    let held = [
+        (key.modifiers.contains(KeyModifiers::CONTROL), "Ctrl+"),
+        (key.modifiers.contains(KeyModifiers::ALT), "Alt+"),
+        (key.modifiers.contains(KeyModifiers::SUPER), "Super+"),
+        (shifted && !letter, "Shift+"),
+    ];
+    let held: String = held
+        .iter()
+        .filter_map(|(is, word)| is.then_some(*word))
+        .collect();
+    format!("{held}{name}")
+}
+
+/// A key that types no letter, by the name the key map spells.
+fn spelled(code: KeyCode) -> Option<&'static str> {
+    Some(match code {
+        KeyCode::Enter => "Return",
+        KeyCode::Esc => "Escape",
+        KeyCode::Backspace => "Backspace",
+        KeyCode::Tab | KeyCode::BackTab => "Tab",
+        KeyCode::Delete => "Delete",
+        KeyCode::Insert => "Insert",
+        KeyCode::Home => "Home",
+        KeyCode::End => "End",
+        KeyCode::PageUp => "Page_Up",
+        KeyCode::PageDown => "Page_Down",
+        KeyCode::Up => "Up",
+        KeyCode::Down => "Down",
+        KeyCode::Left => "Left",
+        KeyCode::Right => "Right",
+        _ => return None,
+    })
 }
 
 fn parts(words: &[&str]) -> Vec<String> {
@@ -1860,7 +1907,7 @@ mod tests {
     use std::slice::from_ref;
 
     use super::*;
-    use crate::pressed::{CONTROL, NONE, SHIFT, key, pressed};
+    use crate::pressed::{ALT, CONTROL, NONE, SHIFT, key, pressed};
 
     pub(super) fn letter(letter: char) -> Event {
         let modifiers = if letter.is_uppercase() { SHIFT } else { NONE };
@@ -3090,7 +3137,8 @@ mod tests {
         assert_eq!(modes.mode, listed, "erasing past the line's start");
         pressed(&mut modes, &[letter(':'), letter('x')]);
         pressed(&mut modes, &[key(KeyCode::Enter, NONE)]);
-        assert_eq!(noted(&modes), ["no command x", ":q closes"]);
+        let unknown = "E492: Not an editor command: x";
+        assert_eq!(noted(&modes), [unknown, ":q closes"]);
         assert_eq!(modes.mode, listed, "a command nobody knows left the list");
     }
 
@@ -3303,7 +3351,8 @@ mod tests {
         pressed(&mut modes, &[letter(':'), letter('x')]);
         modes.take(&enter, pi(), now);
         assert!(modes.still_held(&enter, now), "a command's repeated");
-        assert_eq!(noted(&modes), ["no command x", ":q closes"]);
+        let unknown = "E492: Not an editor command: x";
+        assert_eq!(noted(&modes), [unknown, ":q closes"]);
         let mut modes = normal();
         pressed(&mut modes, &[letter('i')]);
         assert!(!modes.still_held(&enter, now), "i held a Return back");
@@ -4202,6 +4251,39 @@ mod tests {
         assert_eq!(noted(&modes), ["x not here", "i types", ":q closes"]);
         pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
         assert_eq!(modes.note, None);
+    }
+
+    #[test]
+    fn a_key_that_types_no_letter_is_said_by_the_name_the_key_map_spells_it_by() {
+        // His journal of 2026-12-11 holds ten notes of "that key",
+        // and nothing there says which keys he pressed.
+        for (code, held, name) in [
+            (KeyCode::Backspace, NONE, "Backspace"),
+            (KeyCode::Delete, NONE, "Delete"),
+            (KeyCode::Insert, NONE, "Insert"),
+            (KeyCode::BackTab, SHIFT, "Shift+Tab"),
+            (KeyCode::BackTab, NONE, "Shift+Tab"),
+            (KeyCode::F(5), NONE, "F5"),
+            (KeyCode::Delete, CONTROL, "Ctrl+Delete"),
+            (KeyCode::Char('x'), ALT, "Alt+x"),
+            (KeyCode::Char('X'), CONTROL | SHIFT, "Ctrl+X"),
+            (KeyCode::Backspace, ALT | SHIFT, "Alt+Shift+Backspace"),
+        ] {
+            let mut modes = normal();
+            assert_eq!(pressed(&mut modes, &[key(code, held)]), [], "{name}");
+            assert_eq!(noted(&modes)[0], format!("{name} not here"));
+        }
+        // After the leader, and after a key that waits for its pair.
+        let mut modes = normal();
+        pressed(&mut modes, &[letter(' '), key(KeyCode::Backspace, NONE)]);
+        assert_eq!(noted(&modes)[0], "Space Backspace not here");
+        let mut modes = normal();
+        pressed(&mut modes, &[letter('g'), key(KeyCode::Delete, NONE)]);
+        assert_eq!(noted(&modes)[0], "g Delete not here");
+        // A key no key map spells has no name to be said by.
+        let mut modes = normal();
+        pressed(&mut modes, &[key(KeyCode::CapsLock, NONE)]);
+        assert_eq!(noted(&modes)[0], "that key not here");
     }
 
     #[test]

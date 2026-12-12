@@ -38,7 +38,7 @@
 use std::collections::HashMap;
 
 use serde_json::Value;
-use terminal_kit::layout::{cut, one_line};
+use terminal_kit::layout::one_line;
 
 use crate::wrote;
 
@@ -58,6 +58,10 @@ pub use shown::{Inks, Shown};
 /// may be a script of a thousand lines, and its start says which.
 const CALL: usize = 200;
 
+/// What a tool that reads, writes or edits a file is told the file
+/// by.
+const PATH: &str = "path";
+
 /// What a page that starts later than the talk did says first.
 const MISSING: &str = "The talk before this is in a log that wasn't read here.";
 
@@ -69,10 +73,12 @@ const COMING: &str = "The talk before this is still being read.";
 /// What it says first where the node went on giving none of it.
 const UNREAD: &str = "The talk before this couldn't be read, and is asked for again.";
 
-/// What it says first while a record is said from its start: a
-/// node or a reader from before the words that ask for the newest
-/// says the whole log, and he waits on all of it for where the
-/// session is, so the page says why rather than only being slow.
+/// What it says under its last line while a record is said from
+/// its start: a node or a reader from before the words that ask
+/// for the newest says the whole log, and he waits on all of it
+/// for where the session is, so the page says why rather than only
+/// being slow. He reads such a page at its newest rows as they
+/// come, so it is said there and not over the talk's first word.
 const WHOLE: &str = "This talk is still being read, oldest first: a machine it comes through \
     can't give its newest first yet.";
 
@@ -142,6 +148,8 @@ pub struct Page {
     /// What the page says of the talk before the first entry given,
     /// while that is being read.
     coming: Option<&'static str>,
+    /// Whether the record is still being said from its start.
+    whole: bool,
 }
 
 impl Page {
@@ -207,11 +215,16 @@ impl Page {
     }
 
     /// Says that the record is being said from its start, its newest
-    /// last, or that it no longer is: the page's first line says so
-    /// while it is `still` read.
+    /// last, or that it no longer is.
     pub fn comes_whole(&mut self, still: bool) {
-        self.coming = still.then_some(WHOLE);
-        self.lines = self.branch();
+        self.whole = still;
+    }
+
+    /// What the page says of itself under its last line, which is
+    /// no line of the talk's: that it is `still` being read whole,
+    /// while it is.
+    pub fn foot(&self) -> Option<&'static str> {
+        self.whole.then_some(WHOLE)
     }
 
     /// The lines of the branch the newest entry ends, from the first
@@ -347,11 +360,13 @@ fn compacted(entry: &Value) -> String {
 }
 
 /// Words as one line of the page, cut at a word: each run of spaces
-/// and line ends in them is one space.
+/// and line ends in them is one space. A word too long for what is
+/// left of the line is shortened as its row would shorten it, so a
+/// path longer than the line still says the file.
 fn one(words: &str) -> String {
     // No more words than squares are read of a wall of them.
     let words: Vec<&str> = words.split_whitespace().take(CALL).collect();
-    cut(&words.join(" "), CALL)
+    broken::fitted(&words.join(" "), CALL)
 }
 
 /// The lines of a turn of the model's: what it wrote and each tool it
@@ -376,12 +391,16 @@ fn said(kind: Kind, text: &str) -> Vec<(Kind, String)> {
 
 /// A call as one line: the tool's name, then each string it was
 /// called with, which is a command, a path or the words sent, and no
-/// number or switch beside them.
+/// number or switch beside them. The path it was called with is the
+/// first of them, as pi says a call: what a call wrote to a file is
+/// longer than the line, which then never said which file.
 fn called(call: &Value) -> String {
     let name = call["name"].as_str().unwrap_or_default();
+    let path = call["arguments"][PATH].as_str();
     let given = call["arguments"].as_object().into_iter().flatten();
+    let given = given.filter(|(key, _)| *key != PATH);
     let given = given.filter_map(|(_, value)| value.as_str());
-    let line: Vec<&str> = std::iter::once(name).chain(given).collect();
+    let line: Vec<&str> = std::iter::once(name).chain(path).chain(given).collect();
     one(&line.join(" "))
 }
 
@@ -663,6 +682,11 @@ mod tests {
                 "bash",
                 json!({"command": script, "background": false}),
             ),
+            call(
+                "e7",
+                "write",
+                json!({"content": "//! A new file.", "path": "/src/new.rs"}),
+            ),
         ];
         let read = page(&entries);
         let short = [
@@ -678,7 +702,19 @@ mod tests {
             .expect("the script's line");
         let starts = "bash cat > notes <<'EOF' a line of the notes a line";
         assert!(long.starts_with(starts), "a script's line: {long}");
-        assert_eq!(read.len(), 6, "a script of forty lines is one line");
+        assert_eq!(read.len(), 7, "a script of forty lines is one line");
+        let wrote = "Tool e7: write /src/new.rs //! A new file.";
+        assert_eq!(read[6], wrote, "the file ahead of what was written");
+        // A path longer than the line keeps its end, which names
+        // the file: left out whole, the line said `write`.
+        let deep = format!("/src{}/new.rs", "/deeper".repeat(40));
+        let arguments = json!({"content": "//! A new file.", "path": deep});
+        let read = page(&[call("e8", "write", arguments)]);
+        let line = read[0].strip_prefix("Tool e8: ").expect("its line");
+        assert!(line.chars().count() <= CALL, "cut all the same: {line}");
+        let starts = line.starts_with("write /\u{2026}/deeper/");
+        let ends = line.ends_with("/deeper/new.rs\u{2026}");
+        assert!(starts && ends, "a long path by its end: {line}");
         assert!(long.chars().count() <= CALL, "a long call is cut: {long}");
         assert!(
             long.ends_with('\u{2026}'),

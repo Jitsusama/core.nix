@@ -30,9 +30,10 @@ say where anything is:
 - no `name` of a root in the store's `other_roots` nor of an owner in
   its `owners`, and no `store`, the store's own path;
 - no `item` of a budget, the folder it is on;
-- `count_notes` as how many notes the count had, and `budgets_unread` as
-  true or false, where the command's answer holds sentences that open on
-  a path.
+- `count_notes` as how many notes the count had, and `budgets_unread`
+  and the store's `quests_unread` and `trees_unread` as true or false,
+  where the command's answer holds sentences that name a config, a
+  folder, a quest's README or a tree's record.
 
 It keeps each class's name with who makes it and what it's for, each
 kind of root's name, and the kernel's name for each drive in `written`.
@@ -84,7 +85,10 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
   yes to that left stale; the count's notes as how many; a record it
   can't read said, one whose mount opens on no slash, or is empty, read
   into no account however whole it is, one whose mount ends on a slash
-  read into an account whose own address names another mount, and a
+  read into an account whose own address names another mount, one
+  whose mount the address refuses, for a tab, a joiner of no width, a
+  line separator or its length, read into an account whose own address
+  names none, and a
   disk whose record read into no account told
   from one no record names; two disks with `/` first; and each drive
   kept under its name.
@@ -126,10 +130,12 @@ drawn nowhere. That the daemon tells none is its own suite's to hold.
   than a path can be or by one holding a control, a mark of format or a
   line break; words from the root that a link chose naming one all the
   same, since the rule bounds an address and refuses it nothing; a
-  name's trailing slashes dropped and the root's own kept; the
-  disk asked for once the address changes, a name no told disk has
-  going where the address holds no fragment and staying through the
-  skip link's, a told disk staying through both; and a
+  name ending on a variation selector or on a space named as written;
+  a name's trailing slashes dropped and the root's own kept; the
+  disk asked for once the address changes, a name of no disk the page
+  holds an account of going where the address holds no fragment and
+  staying through the skip link's, a disk whose account it holds
+  staying through both; and a
   mount the address names said back whole to 64 characters and cut past
   them, never inside one.
 - `hold.test.ts` tries the hold: each crate's area its share of the disk,
@@ -198,7 +204,10 @@ Each of those needs no browser and no daemon.
   once that disk goes, the page of a machine that runs none
   keeping what it said while the sites' server is away and back, never
   as how it stood, the server back while the daemon is gone said over
-  the account with why and no socket's path, a record it can't read
+  the account with why and no socket's path, with nothing under the
+  standing line moved as it went stale and then broken, nor at 344 px
+  as it went stale, and the glyph at its words' first line, a record
+  it can't read
   with the disk
   shown named beside it, a disk named where it stands in place of the
   root's, a line of the feed the page couldn't take said until the
@@ -248,7 +257,9 @@ Each of those needs no browser and no daemon.
   the plain address, and said by name with no account once it goes
   under that address, a disk
   asked for whose record can't be read said as unread and never as
-  untold, a disk asked for and no longer told, said as how it
+  untold, and forgotten with the first disk shown once Back leaves
+  the address no fragment, a disk asked for and no longer told, said
+  as how it
   stood while the daemon and then the sites' server are away, its
   budget, and the web-design skill's page checks
   (`disk-site-reads-live`). The sites' server hands the page

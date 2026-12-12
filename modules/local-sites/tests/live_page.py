@@ -97,6 +97,7 @@ MOST_DRAWN = """() => {
 # long, since a loaded builder's frames come late, and says nothing of when the cap came.
 UNSEEN_MS = 1000
 CAPPED_MS = 10_000
+BODY_SHOWN = "() => document.body.checkVisibility({ opacityProperty: true })"
 # A page's cap held still, so only what a test does can show a page held unseen, however
 # slowly a loaded builder runs it, and a page shown anyway was shown by the act and not the
 # clock. Kept on the document itself, so it holds from the first paint.
@@ -153,30 +154,41 @@ requestAnimationFrame(seeing);"""
 PAGE_CHECKS = ["gate.js", "help.js", "first.js", "layout.js", "svgtext.js"]
 # The rules of the skill's rest.js, by the words its lines open with: what an interface shows
 # before anything is pressed that it shouldn't.
-EXPLAINS, TWICE, FIRST_CUT, OVER = (
+EXPLAINS, TWICE, HEAD_TALL, EDGES, BAND, BOX, OVER = (
     "explains at rest",
     "said twice",
-    "first thing cut",
+    "head too tall",
+    "two left edges",
+    "cursor is a band",
+    "boxed control",
     "words over words",
 )
 PHONE, DESK = SIZES[0][0], SIZES[-1][0]
-# The rules each live page still broke when all eight were first measured, on 11 December
-# 2026, by the name its test mounts it under and the window's width; the home, mounted at
-# the root, broke none. A page is held to exactly its entry: a fault not listed fails, and
-# so does a rule listed that the page now keeps, so take each off as its page is mended,
-# and a mended page can't slip back. Nothing joins the list: a page not named keeps every
-# rule, and a rule put back is a way past the hold that review alone catches.
+# The rules each live page still broke when all eight were measured, on 11 December 2026,
+# by the name its test mounts it under and the window's width: first against the rules of
+# that morning, then against the four drawn from the look of the Code page he accepted that
+# night (a head a quarter of the window at most, one left edge, a cursor that is no band, no
+# control boxed), which every page breaks somewhere, the home at the root among them. A
+# page is held to exactly its entry: a fault not listed fails, and so does a rule listed
+# that the page now keeps, so take each off in the change that redraws its page, and a
+# mended page can't slip back. Nothing joins the list but with a rule that is new: a page
+# keeps every rule its entry doesn't name, and a rule put back is a way past the hold that
+# review alone catches.
+# Code left the list when it was redrawn as one outline, the first page to wear that look.
+_DISK = frozenset({EXPLAINS, HEAD_TALL, EDGES})
+_FORAGE = frozenset({EXPLAINS, TWICE, HEAD_TALL, EDGES, BAND})
+_MURMURS = frozenset({EXPLAINS, HEAD_TALL, EDGES, BAND})
+_SYSTEM = frozenset({EXPLAINS, TWICE, HEAD_TALL, EDGES, BOX})
 AT_REST_STILL: dict[str, dict[int, frozenset[str]]] = {
-    "code": {PHONE: frozenset({EXPLAINS}), DESK: frozenset({EXPLAINS})},
-    "disk": {PHONE: frozenset({EXPLAINS, FIRST_CUT}), DESK: frozenset({EXPLAINS, FIRST_CUT})},
-    "forage": {
-        PHONE: frozenset({EXPLAINS, TWICE, FIRST_CUT}),
-        DESK: frozenset({EXPLAINS, TWICE}),
-    },
-    "mycelium": {PHONE: frozenset({TWICE}), DESK: frozenset({TWICE})},
-    "system": {PHONE: frozenset({EXPLAINS, TWICE}), DESK: frozenset({EXPLAINS, TWICE})},
+    # The home: its title is centred, and at a desk's width starts where its rows do.
+    "": {PHONE: frozenset({HEAD_TALL, EDGES}), DESK: frozenset({HEAD_TALL})},
+    "disk": {PHONE: _DISK, DESK: _DISK},
+    "forage": {PHONE: _FORAGE, DESK: _FORAGE},
+    "mycelium": {PHONE: frozenset({TWICE, HEAD_TALL}), DESK: frozenset({TWICE})},
+    "network": {PHONE: frozenset({BOX}), DESK: frozenset({BOX})},
+    "system": {PHONE: _SYSTEM, DESK: _SYSTEM},
     # Murmurs, as its test mounts it.
-    "web": {PHONE: frozenset({EXPLAINS, FIRST_CUT}), DESK: frozenset({EXPLAINS})},
+    "web": {PHONE: _MURMURS, DESK: _MURMURS},
 }
 # A rule a page breaks only at times, which it may show and doesn't owe, so its test is
 # neither red by the clock nor excused for good. The network's drawing sets how long ago
@@ -189,9 +201,27 @@ AT_REST_AT_TIMES: dict[str, dict[int, frozenset[str]]] = {
 # Where the head's "?" stands with the page at its top: said empty when it is in the page's
 # top corner, at the top edge and a target's width or less from the far one, and otherwise
 # said where it is. A head under a mark or in a narrow column once kept it in its own corner,
-# which on four of the seven pages was the middle of the page.
+# which on four of the seven pages was the middle of the page. A redrawn page's head
+# (kit/quiet-head.css) says "Keys ?" at the far end of its mark's line instead, the line the page
+# opens on, and is held to that: the line no more than a target's third down, and the words
+# ending where the line does, inside its height.
 HELP_CORNER = """() => {
   window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  const line = document.querySelector(".page-head > .crest-line");
+  if (line !== null) {
+    const keys = line.querySelector(".way-keys");
+    if (keys === null) {
+      return "the mark's line holds no Keys";
+    }
+    const [box, held] = [keys.getBoundingClientRect(), line.getBoundingClientRect()];
+    const short = Math.round(held.right - box.right);
+    const inside = box.top >= held.top - 1 && box.bottom <= held.bottom + 1;
+    return Math.round(held.top) <= 16 && Math.abs(short) <= 1 && inside
+      ? ""
+      : `Keys ends ${short} px short of its line, which is ${Math.round(held.top)} px down, ` +
+          `and spans ${Math.round(box.top)} to ${Math.round(box.bottom)} px of the line's ` +
+          `${Math.round(held.top)} to ${Math.round(held.bottom)}`;
+  }
   const help = document.querySelector(".page-head > .help");
   if (help === null) {
     return "the head holds no ?";
@@ -205,7 +235,8 @@ HELP_CORNER = """() => {
 }"""
 # Which keys in the list of keys wear a keycap's edge: said empty when the ones that act when
 # pressed do and the rest don't, so a finger is told what it can tap, and when a tap on the
-# "?" draws no block of the browser's own over it. Read from the list's styles, shut or open.
+# "?", or on a redrawn page's "Keys ?", draws no block of the browser's own over it. Read from
+# the list's styles, shut or open.
 KEYS_EDGED = """() => {
   const edged = (key) => Number.parseFloat(getComputedStyle(key).borderTopWidth) > 0;
   const acts = (key) => key.getAttribute("role") === "button";
@@ -215,7 +246,7 @@ KEYS_EDGED = """() => {
   if (wrong.length > 0) {
     return `keys in the list edged apart from whether they act: ${wrong.join(" ")}`;
   }
-  const help = document.querySelector(".page-head > .help");
+  const help = document.querySelector(".page-head > .help, .page-head .way-keys");
   const flash = help === null ? "" : (getComputedStyle(help).webkitTapHighlightColor ?? "");
   // A colour's fourth part is how solid it is, and one of none draws nothing.
   const parts = flash.match(/[0-9.]+/g) ?? [];
@@ -741,15 +772,36 @@ class Opened:
         the same place on every page, and its list to edging the keys that act when pressed
         and no others.
         """
-        skill = Path(os.environ["WEB_SKILL"])
+        where = f"at {self.size} in the {self.look} look"
         self.unfolded = True
-        self.holds_at_rest(self.page.evaluate((skill / "rest.js").read_text()), fed=fed)
+        # A page held unseen until it draws (index.html's `waits`) can hold what a test
+        # waited for before it is shown, and rest.js measures only what is.
+        try:
+            self.page.wait_for_function(BODY_SHOWN, timeout=CAPPED_MS)
+        except PlaywrightTimeoutError:
+            message = f"the page was still unseen past its cap, {CAPPED_MS} ms, {where}"
+            raise AssertionError(message) from None
+        self.holds_at_rest(self.probed("rest.js"), fed=fed)
         for held in (HELP_CORNER, KEYS_EDGED):
             astray = self.page.evaluate(held)
-            assert astray == "", f"{astray} at {self.size} in the {self.look} look"
+            assert astray == "", f"{astray} {where}"
         for check in PAGE_CHECKS:
-            found = self.page.evaluate((skill / check).read_text())
-            assert found == [], f"{check} at {self.size} in the {self.look} look found {found}"
+            found = self.probed(check)
+            assert found == [], f"{check} {where} found {found}"
+
+    def probed(self, probe: str) -> list[str]:
+        """Give what the skill's `probe` answers in the page, run after what the probes share.
+
+        seen.js holds the one answer seven of them ask for, so it goes before each as one
+        text with it, a semicolon between, since each file ends as an expression. An
+        answer that is no list of lines fails here, naming the probe, rather than as its
+        letters or as nothing further on.
+        """
+        parts = [Path(os.environ["WEB_SKILL"], part).read_text() for part in ("seen.js", probe)]
+        found = self.page.evaluate(";\n".join(parts))
+        where = f"at {self.size} in the {self.look} look"
+        assert isinstance(found, list), f"{probe} {where} answered {found!r}, not a list of lines"
+        return found
 
     def holds_at_rest(self, found: list[str], *, fed: bool) -> None:
         """Hold the page to what rest.js `found` on it: no rule but its listed ones, and those owed.
@@ -788,7 +840,7 @@ class Opened:
             "every fold, so the shift it would count is theirs: call it first"
         )
         for probe in ("pixels.js", "floor.js", "words.js", "names.js"):
-            found = self.page.evaluate((Path(os.environ["WEB_SKILL"]) / probe).read_text())
+            found = self.probed(probe)
             assert found == [], f"{probe} at {self.size} in the {self.look} look found {found}"
 
     def keeps_to(self, budget: Budget) -> None:

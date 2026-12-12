@@ -159,12 +159,13 @@ pub(super) fn asked(
     paused["machines"] = json!(kept);
     paused[HELD] = json!(held);
     // The stop is done by now, so failing to note this keeps the record
-    // above, where every machine is resumed until it can be and none
-    // is named as holding the stop, so the carrier gives it to each
+    // above, where every machine is named as asked, for a resume to
+    // undo, and none as holding the stop, so the carrier gives it to each
     // whose own node keeps its stops.
     if let Err(why) = keep(paused) {
         failed.push(format!(
-            "couldn't note which machines it reached, so each is resumed until it can be: {why}"
+            "couldn't note which machines it reached, so each stays named as asked, which a \
+             resume undoes: {why}"
         ));
     }
     took

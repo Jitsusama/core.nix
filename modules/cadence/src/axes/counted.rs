@@ -161,8 +161,8 @@ pub fn crashes(s: &Sources) -> Reading {
 }
 
 /// What the machine held, from health's day file: the fullest disk, held to
-/// the disk guard's nearly-full band, and the most pi and the shell held at
-/// once. The memory peaks carry no bar until the split of resources sets
+/// the disk guard's nearly-full band, the most pi held at once and the
+/// most one shell held. The memory peaks carry no bar until the split of resources sets
 /// one, so they're shown and never in spec.
 #[must_use]
 pub fn held(s: &Sources) -> Vec<Reading> {
@@ -184,9 +184,11 @@ pub fn held(s: &Sources) -> Vec<Reading> {
             "80ECO2",
         )
         .from(from),
+        // One copy's most: two shells stand for a moment at a hand-over,
+        // and health's most-mib is their sum.
         Reading::new(
-            "the most the shell held at once {}",
-            figure("health.memory.quickshell.most-mib"),
+            "the most one shell held {}",
+            figure("health.memory.quickshell.copy-most-mib"),
             " MiB",
             "80ECO2",
         )
@@ -426,6 +428,40 @@ mod tests {
             ])),
             ..Sources::default()
         };
+        // Two shells stand for a moment as one hands over to the next,
+        // and their sum, 863 MiB on 11 December, isn't what a shell held.
+        let both = Sources {
+            health: Some(BTreeMap::from([
+                ("health.memory.quickshell.most-mib".to_owned(), 863.0),
+                ("health.memory.quickshell.copy-most-mib".to_owned(), 478.0),
+            ])),
+            ..Sources::default()
+        };
+        // A day health wrote before it kept one copy's most holds the
+        // sum alone, which is never read in its place.
+        let summed = Sources {
+            health: Some(BTreeMap::from([(
+                "health.memory.quickshell.most-mib".to_owned(),
+                863.0,
+            )])),
+            ..Sources::default()
+        };
+        let shell = |s: &Sources| {
+            held(s)
+                .iter()
+                .map(Reading::words)
+                .find(|words| words.starts_with("the most one shell held"))
+        };
+        assert_eq!(
+            shell(&both).as_deref(),
+            Some("the most one shell held 478 MiB"),
+            "the shell's row reads every copy's sum, not the most one held"
+        );
+        assert_eq!(
+            shell(&summed).as_deref(),
+            Some("the most one shell held: no reading yet"),
+            "the shell's row fell back to every copy's sum where no copy's most was kept"
+        );
         let read = held(&s);
         let words: Vec<String> = read.iter().map(Reading::words).collect();
         assert_eq!(
@@ -433,7 +469,7 @@ mod tests {
             [
                 "the fullest disk 93% in use, at most 90%",
                 "the most pi held at once 4,096 MiB",
-                "the most the shell held at once: no reading yet",
+                "the most one shell held: no reading yet",
                 "the most defunct children under one parent: no reading yet",
             ]
         );

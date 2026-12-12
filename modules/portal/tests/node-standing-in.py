@@ -43,7 +43,8 @@ lists it until a steer answers, by that look's id and raising, with one of
 those labels letter for letter: that he saw it is refused, as is any word
 the look never offered. The session of the work the check starts
 lists in its presence its own screen as a look, which nothing but its own
-cell shows and no answer here lowers. Every session works in a worktree but the
+cell shows, and lists it until a steer says, by that look's id, that he
+saw it. Every session works in a worktree but the
 steward's, which works in a folder, and every one ran under no fence but
 the launcher's, which ran strict. The stand-in for the desktop's shell
 (shell-standing-in.py) says here which sessions it brought back and the
@@ -63,7 +64,9 @@ here, by two more asks no node has, that the machine has just booted, from
 when a watch of cells is answered the receptors alone, as a node holds no
 session's cell until it has begun one again, and then that the sessions are
 begun: every watch of cells still open is told each cell, all at once,
-which a node that begins them one at a time isn't held to. It serves until
+which a node that begins them one at a time isn't held to. By one more
+such ask it says that the cell that needs him wants its page seen again,
+as a session raises a want anew once he has answered it. It serves until
 it's ended.
 """
 
@@ -222,6 +225,8 @@ LOOKED = dt.datetime.now(dt.UTC) - WAITED
 LOOK_SINCE = LOOKED.strftime("%Y-%m-%dT%H:%M:%SZ")
 LOOK_WANT = LOOKED.strftime("look@%Y-%m-%dT%H:%M:%S.000Z")
 LOOK_SEEN: set[str] = set()
+# What the walk says here so that page is wanted seen once more.
+WANTS_AGAIN = "standing-in-wants-again"
 # The file another session points him at in its presence alone, raising no
 # want: the session, the look as its entry says it, older than the page so
 # it is listed under it, and the ids of such looks he has seen. The file is
@@ -308,8 +313,9 @@ SEEN = ["seen"]
 STOOD_TAKES = {str(WHICH["id"]): [label for label, _ in WHICH_OFFERS]}
 # The look the session of the work the check starts says in its presence:
 # its own screen, which is on its machine and nowhere else, so nothing is
-# opened for it and no word that he saw it is taken.
-SCREEN = {
+# opened for it: it is read in that session's cell, and that he saw it is
+# taken as any look's is.
+SCREEN: dict[str, object] = {
     "id": "the-old-room-s-screen",
     "title": "The old room, as it is tidied",
     "kind": "terminal",
@@ -317,6 +323,7 @@ SCREEN = {
     "state": "waiting",
     "at": LOOK_SINCE,
 }
+STOOD[str(SCREEN["id"])] = (SPROUT, SCREEN)
 # The three lines every session keeps above its prompt: what it does now is
 # the first of the two when a watch of it opens and the second MOVES seconds
 # on, no key pressed.
@@ -465,8 +472,7 @@ def lines() -> list[dict[str, object]]:
 
     One that has ended keeps none, and is listed by its key alone; every
     other runs here but one, and four say a look their presence alone
-    points him at, each until he has answered it but the one no answer
-    lowers.
+    points him at, each until he has answered it.
     """
 
     def strip(address: str) -> dict[str, object]:
@@ -474,7 +480,7 @@ def lines() -> list[dict[str, object]]:
             return {}
         kept = presence(DOING.get(address, NOW[0]), address)
         unseen = [(by, look) for seen, (by, look) in STOOD.items() if seen not in STOOD_SEEN]
-        said = [look for by, look in [*unseen, (SPROUT, SCREEN)] if by == address]
+        said = [look for by, look in unseen if by == address]
         looks = {"looks": said} if said else {}
         return {"here": address != WHOLE_BY, "presence": {"strip": kept["strip"]} | looks}
 
@@ -642,6 +648,10 @@ def recalled(sessions: object) -> dict[str, object]:
     return {"recalled": found, "unread": unread}
 
 
+# What the walk says of the node itself, by asks no node has, and what each does here.
+TOLD = {BOOTED: HOLDS.clear, BEGUN: HOLDS.set, WANTS_AGAIN: LOOK_SEEN.clear}
+
+
 def besides(asked: dict[str, object]) -> dict[str, object]:
     """Give the answer to what is asked of no cell: a recall, or what the stand-in shell says."""
     if asked.get("ask") == "recall":
@@ -650,12 +660,9 @@ def besides(asked: dict[str, object]) -> dict[str, object]:
         return {"reopened": len(shut(asked.get("sessions")))}
     if asked.get("ask") == SPROUTED and isinstance(asked.get("work"), str):
         return {"sprouted": {"machine": MACHINE, "held": f"h-{SPROUT}"}}
-    if asked.get("ask") == BOOTED:
-        HOLDS.clear()
-        return {BOOTED: True}
-    if asked.get("ask") == BEGUN:
-        HOLDS.set()
-        return {BEGUN: True}
+    if (does := TOLD.get(str(asked.get("ask")))) is not None:
+        does()
+        return {str(asked.get("ask")): True}
     return {"error": "not here"}
 
 

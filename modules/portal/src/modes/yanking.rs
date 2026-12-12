@@ -160,9 +160,8 @@ impl Modes {
             _ => None,
         };
         let Some(taken) = taken else {
-            let control = key.modifiers == KeyModifiers::CONTROL;
             let waiting = way.map_or_else(|| "y".to_owned(), |way| format!("y {way}"));
-            let pressed = named(key.code, control, plain);
+            let pressed = named(key);
             self.note = Some(self.not_here(&format!("{waiting} {pressed}")));
             return Some(vec![]);
         };
@@ -480,7 +479,7 @@ mod tests {
         assert_eq!(noted(&modes), [""; 0], "Escape after yf said something");
         pressed(&mut modes, &typed("yt"));
         assert_eq!(pressed(&mut modes, &[key(KeyCode::Enter, NONE)]), []);
-        assert_eq!(noted(&modes)[0], "y t that key not here");
+        assert_eq!(noted(&modes)[0], "y t Return not here");
         assert!(!modes.flashes(), "a letter untyped lit something");
     }
 

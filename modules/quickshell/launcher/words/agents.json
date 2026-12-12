@@ -30,9 +30,16 @@
         "folderGone": "folder gone",
         "foldersGone": "folders gone",
         "byNode": "its node brings it back",
+        "byHold": "runs already, so Reopen only opens its window",
         "byPress": "ran in a fence, so only your Reopen brings it back",
-        "fenceUnsaid": "can't be reopened here: its node doesn't say the fence it ran in",
-        "fenceDiffers": "can't be reopened here: its node and its record disagree on its fence"
+        "byUnsaid": "its node doesn't say who begins it, so only your Reopen brings it back",
+        "byUnknown": "its node says {word}, so only your Reopen brings it back",
+        "fenceUnsaid": "can't be reopened here: its node doesn't say the fence it ran in \u00b7 Forget It clears its row",
+        "fenceDiffers": "can't be reopened here: its node and its record disagree on its fence \u00b7 Forget It clears its row",
+        "unknownUnsaid": "can't be reopened here: its node says {word}, and no fence it ran in \u00b7 Forget It clears its row",
+        "unknownDiffers": "can't be reopened here: its node says {word}, and its record names another fence \u00b7 Forget It clears its row",
+        "wordNamed": "{word}, a word this launcher doesn't know",
+        "wordUnnamed": "a word this launcher doesn't know"
       }
     },
     {
@@ -328,7 +335,7 @@
         "busy": "still starting the last one; once that's done, say it again, or follow a page's link again",
         "again": "started at {at} with these words; Go To in Agents opens it, or Return again starts it once more",
         "againUnanswered": "asked at {at} with these words, and nothing answered, so it may have started; look in Agents, or Return again asks once more",
-        "outside": "new work starts only from your own Return in the launcher",
+        "outside": "the launcher starts new work only at your own Return \u00b7 from outside, `mycelium sprout WORDS` starts it",
         "offered": "a page offered this work; read it to its end, then Return starts it",
         "offeredFrom": "a page offered this work, saying it's from {cell}; read it to its end, then Return starts it"
       }
@@ -536,7 +543,7 @@
         "unread": "its refusal couldn't be read",
         "unasked": "it named no carry to send",
         "already": "its quest is already being carried",
-        "outside": "a quest is carried only from your own Return in the launcher"
+        "outside": "the launcher carries a quest only at your own Return \u00b7 from outside, `mycelium carry QUEST --to MACHINE --why REASON` carries it for its orchestrator's session, and with `--itself` a session carries itself"
       }
     },
     {
@@ -565,7 +572,7 @@
         "refusedCount": "{count} refused",
         "someone": "an agent",
         "asking": "{by} asked for {program}",
-        "outside": "agents start again only from your own Return in the launcher",
+        "outside": "agents start again only at your own word: Return on Let Them Start in the launcher, or `mycelium starts resume` at your own prompt \u00b7 no walk and no session starts them",
         "unanswered": "the node didn't answer in time, so they may start already"
       },
       "tells": {
@@ -736,7 +743,7 @@
         "didNot": "didn't talk",
         "leadless": "a network has no one lead",
         "answerAsk": "your answer?",
-        "answerWalked": "what {name} asks is answered only from your own Return in the launcher",
+        "answerWalked": "what {name} asks is answered by you alone, at your own Return here or in its own window \u00b7 no walk answers it, and no session answers for you",
         "answeredAlready": "you answered this already, and {name} takes only your first answer",
         "answerMoved": "{name} asks something else now, so your answer to what it asked wasn't sent",
         "answerMovedWhy": "it asked something else by then",
@@ -786,7 +793,7 @@
         "unread": "its refusal couldn't be read",
         "unasked": "its row named no carry to send",
         "already": "its quest is already being carried home",
-        "outside": "a quest is carried only from your own Return in the launcher",
+        "outside": "the launcher carries a quest only at your own Return \u00b7 from outside, `mycelium carry QUEST --to MACHINE --why REASON` carries it for its orchestrator's session, and with `--itself` a session carries itself",
         "unlisted": "the link named a session whose Carry Home no step reaches",
         "unlistedWhy": "its acts are listed on no row a step reaches, as where it has sessions under it",
         "unoffered": "the link named a session with no Carry Home to open",

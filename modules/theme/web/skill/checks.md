@@ -19,9 +19,14 @@ or for a deadline ([gates.md](gates.md#what-must-pass)).
 The browser tool's names are given; another browser runs the same checks
 through axe-core and its own console.
 
-1. **The parts and the guard.** Run `gate.js`, beside this file, in the
-   page: read the file and pass it whole as `browser_do`'s eval expression,
-   or paste it into the console. It answers with what the page lacks or gets
+1. **The parts and the guard.** Run `seen.js`, beside this file, in the
+   page first, and again after every load: read the file and pass it whole
+   as `browser_do`'s eval expression, or paste it into the console. It
+   answers nothing, and leaves on the page what seven of the probes below
+   ask about words kept for a screen reader; a probe run without it stops
+   on `forEarsOnly` of undefined. A script that runs a probe sends the two
+   as one text, `seen.js`, a semicolon, then the probe. Then run `gate.js`
+   the same way. It answers with what the page lacks or gets
    wrong: the favicon, the head's names, the mark, one title,
    the Keys list (opened by ? and shut by Escape with focus
    back where it was), the switch, in that list or on an interface's
@@ -33,7 +38,8 @@ through axe-core and its own console.
    It asks no page for a line of key help. Run `help.js` beside it on a
    page of either kind, the same way: the Keys list waiting for ? and never
    drawn at rest, no line of key help anywhere on the page, one quiet
-   control showing "?" that opens the list when pressed, the switch
+   control showing "?", bare or as its key beside the one word Keys,
+   that opens the list when pressed, the switch
    inside that list and not on the page, and the list closing when asked.
    Key help is any keycap, or line of the kit's `.keys`, in a head, a nav,
    a foot or outside the main part, and among the page's own words a line
@@ -61,7 +67,8 @@ through axe-core and its own console.
    read shows no row of stops there, links to its own parts, wherever on
    that screen it stands, and one run of links at most, and a run wraps
    to two lines at most wherever it sits; the "?" control is no larger
-   than 48 px each way; and at 1280 px and wider a page to read's widest
+   than 48 px each way, or is its key beside the one word Keys, 48 px
+   high at most; and at 1280 px and wider a page to read's widest
    row spans half the window or more, measured as drawn: a drawing or a
    table by its own box, the page's words by the lines they set, things
    side by side together, and a head's lines not at all. An interface's
@@ -74,12 +81,20 @@ through axe-core and its own console.
    head, the close and an empty place's own line; no three words or more
    are drawn twice within one window's height, but in two of a kind, as
    two rows of a list; the first row to act on, one that is or holds
-   something to press or that its list's keys reach, ends inside the
-   first window, and a walked map or a row taller than half a window
-   starts above its middle; and no two words of a drawing overlap by
-   more than 2 px each way. Each of its lines opens with its rule's
-   words, `explains at rest`, `said twice`, `first thing cut` or `words
-   over words`. It answers nothing for a page to read. Run `floor.js`
+   something to press or that its list's keys reach, or the walked map,
+   starts in the first quarter of the first window; that row's ink,
+   its letters and its drawing's lines as drawn, starts within 4 px of
+   the title's; what holds the cursor in the main part, by
+   `aria-selected` or `aria-current`, paints no fill of its own or its
+   `::before`'s or `::after`'s over half its width, no shadow and no
+   edge on two sides or more, a part cut to a shape by a mask being its
+   mark; no button, field or link anywhere on the page paints any of
+   those three, one parked above the page until the keys reach it
+   aside; and no two words of a drawing overlap by more than 2 px each
+   way. Each of its lines opens with its rule's words, `explains at
+   rest`, `said twice`, `head too tall`, `two left edges`, `cursor is a
+   band`, `boxed control` or `words over words`. It answers nothing for
+   a page to read. Run `floor.js`
    beside it: no text under 12 px on screen, a drawing's label under 12 px
    only where it's marked `data-enlarges` and a zoom, hover or focus shows
    it at 12 px or more, nothing under 9 px. Run `orphans.js` beside it, at

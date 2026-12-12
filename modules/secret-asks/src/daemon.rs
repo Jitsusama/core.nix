@@ -29,7 +29,7 @@ use ready_rows::kept::Kept;
 use serde_json::json;
 
 use crate::ask::Ask;
-use crate::engine::{self, Engine, Releaser, Secret, Setting};
+use crate::engine::{self, Engine, Releaser, Secret, Setting, Unread};
 use crate::words::Words;
 
 pub use crate::engine::{now_ms, write_whole};
@@ -97,8 +97,9 @@ impl Releaser for Experiment {
     }
 
     /// The one item's value, read by op, which asks Joel through
-    /// 1Password when it must.
-    fn read_value(&self, _: &Ask) -> Result<Secret, String> {
+    /// 1Password when it must. Why it couldn't is said one way to both
+    /// who read it.
+    fn read_value(&self, _: &Ask) -> Result<Secret, Unread> {
         let mut op = Command::new(&self.op);
         op.arg("read").arg("--no-newline");
         if let Some(account) = &self.account {
@@ -112,11 +113,11 @@ impl Releaser for Experiment {
         if !ran.status.success() {
             let said = String::from_utf8_lossy(&ran.stderr);
             let line = said.lines().last().unwrap_or("").trim();
-            return Err(format!("1Password said: {line}"));
+            return Err(format!("1Password said: {line}").into());
         }
         String::from_utf8(ran.stdout)
             .map(Secret::new)
-            .map_err(|_| "the value isn't text".to_owned())
+            .map_err(|_| "the value isn't text".to_owned().into())
     }
 
     /// The checker, with the value as its one variable.

@@ -43,20 +43,22 @@ use std::sync::{Mutex, PoisonError};
 
 use regex_lite::Regex;
 use secret_asks::ask::Ask;
-use secret_asks::engine::{self, Releaser, Secret};
+use secret_asks::engine::{self, Releaser, Secret, Unread};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::{Shared, ask_of, asking};
+use crate::{Shared, ask_of, asking, lock};
 
 mod apart;
 mod emptied;
 mod history;
 mod npmrc;
 mod sweep;
+mod words;
 
 use history::history;
 use sweep::Gits;
+use words::{NO_READER, NOT_IN_A_PROFILE, NOT_LISTED, NOT_ROOTS, UNFENCED, UNREAD};
 
 /// How long a release waits on its manager, which may be waiting on Joel
 /// to let it in, as `let-in` does.
@@ -65,23 +67,6 @@ const RELEASE_PATIENCE: u64 = 120_000;
 /// The most links a path is followed through, as the kernel's own limit
 /// is 40, so a loop of links ends.
 const MOST_LINKS: usize = 40;
-
-/// Why an ask to run a program through a path root didn't choose is
-/// refused.
-const NOT_ROOTS: &str = "not a root-owned program";
-
-/// Why an ask naming what no profile holds is refused, saying how to ask
-/// for a project's own tools: through its dev shell, which direnv, a
-/// profile's program, opens.
-const NOT_IN_A_PROFILE: &str =
-    "not in a profile; ask for direnv exec . <cmd> to use the project's own tools";
-
-/// Why an ask is refused while there's no fence list.
-const UNFENCED: &str = "no fence list to hide by";
-
-/// Why an ask is refused while the fence's list is there but unread, as
-/// one from a harness newer than this daemon, told apart from none.
-const UNREAD: &str = "a fence list this daemon can't read";
 
 /// The fence's list's forms this reads; any other is refused as unread,
 /// since what it hides may have moved. Version 2 is version 1 naming
@@ -227,16 +212,17 @@ pub struct Passwords {
 }
 
 impl Passwords {
-    /// The manager that reads a reference, if it's listed and some
-    /// manager reads references of its kind.
-    fn manager_of(&self, item: &str) -> Option<&str> {
+    /// The manager that reads a reference, or why none does: it isn't
+    /// listed, or it is and no manager reads references of its kind.
+    fn manager_of(&self, item: &str) -> Result<&str, &'static str> {
         if !self.releases.iter().any(|listed| listed == item) {
-            return None;
+            return Err(NOT_LISTED);
         }
         self.references
             .iter()
             .find(|(_, prefix)| item.starts_with(prefix.as_str()))
             .map(|(manager, _)| manager.as_str())
+            .ok_or(NO_READER)
     }
 
     /// The program an ask's command names, resolved: a bare name the
@@ -590,8 +576,14 @@ fn chosen_by_root(path: &Path) -> Option<PathBuf> {
 
 impl Releaser for Passwords {
     fn refused(&self, ask: &Ask) -> Option<String> {
-        if self.manager_of(&ask.item).is_none() {
-            return Some("not listed".to_owned());
+        let manager = match self.manager_of(&ask.item) {
+            Ok(manager) => manager,
+            Err(why) => return Some(why.to_owned()),
+        };
+        // One whose manager can't be started is refused before a row
+        // asks the person for a yes that could only fail.
+        if let Some(stuck) = lock(&self.shared).stuck.get(manager) {
+            return Some(stuck.to_session(manager));
         }
         let named = ask.argv.first().map_or("", String::as_str);
         if let Err(why) = self.program(named) {
@@ -621,20 +613,25 @@ impl Releaser for Passwords {
     }
 
     /// The value, asked of its manager as Joel's own ask, which has the
-    /// manager ask him through its app where it must.
-    fn read_value(&self, ask: &Ask) -> Result<Secret, String> {
-        let Some(manager) = self.manager_of(&ask.item) else {
-            return Err("not listed".to_owned());
-        };
+    /// manager ask him through its app where it must. A manager lost
+    /// is said to the session as what it can do, and on his row as what
+    /// came of his yes.
+    fn read_value(&self, ask: &Ask) -> Result<Secret, Unread> {
+        let manager = self
+            .manager_of(&ask.item)
+            .map_err(|why| Unread::from(why.to_owned()))?;
         let asked = asking(
             "release",
             &[("reference", json!(ask.item)), ("asked", json!(true))],
         );
-        let mut answer = ask_of(&self.shared, manager, asked, RELEASE_PATIENCE)
-            .map_err(|(_, why)| format!("{manager} said: {why}"))?;
+        let mut answer =
+            ask_of(&self.shared, manager, asked, RELEASE_PATIENCE).map_err(|(_, lost)| Unread {
+                session: lost.to_session(manager),
+                person: lost.on_his_row(manager),
+            })?;
         match answer.remove("value") {
             Some(serde_json::Value::String(value)) => Ok(Secret::new(value)),
-            _ => Err(format!("{manager} gave no value")),
+            _ => Err(Unread::from(format!("{manager} gave no value"))),
         }
     }
 

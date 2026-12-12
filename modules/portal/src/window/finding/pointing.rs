@@ -17,8 +17,26 @@
 //! has opened, as his launcher answers one it opens
 //! (looks/answer.rs): its session stops needing him and the look
 //! leaves the list, whether a want stands behind it or only its
-//! session's presence says it. One nothing here opened is
-//! answered nothing.
+//! session's presence says it. One that led to its session's cell
+//! is answered so as Return shows that cell, where it is read. One
+//! nothing here opened or showed is answered nothing.
+//!
+//! A key of his that goes to a cell comes to it with no list open:
+//! the key to the next that needs him, `:e` and `:b` of one he
+//! names, `:bn` and `:bp`, the key back to the one before and
+//! Return on a cell's row. Where that cell points him at a look
+//! that asks only to be seen, its session is told so as the cell
+//! is shown, since he came to it, whichever key it was, and
+//! nothing is opened: a key that goes to a cell throws no page or
+//! file up over his terminal. A look is told so once. A cell shown
+//! where a session ended, or as the window starts, is none he went
+//! to, and is told nothing.
+//! The line says the look and that `g x` opens what it points at,
+//! his editor's pair for what is under its cursor, which opens it
+//! as Return on its row would and tells nobody more. A look that
+//! asks more than to be seen is his to answer and is told nothing
+//! on any road; the line says it the same, with what answers it,
+//! and the pair opens it and leaves it waiting on him.
 //!
 //! Return on a look that offers choices goes a level in instead
 //! (levels.rs): its first row opens it as above and each row under
@@ -34,6 +52,7 @@
 
 use std::io::Write;
 
+use serde_json::Value;
 use terminal_kit::layout::cut;
 
 use super::super::Window;
@@ -42,22 +61,176 @@ use crate::finder::Found;
 use crate::looks::answer::{self, Lowered, Pointed, Tell, Unsent};
 use crate::looks::{self, Kind, Look};
 use crate::opener::Open;
+use crate::reach::Asked;
 
 /// The most squares of a choice's label a note says, so the name of
 /// the cell told and how it went keep the rest of a narrow line.
 const PICKED: usize = 32;
 
+/// The most looks kept as told he saw them, and the most kept
+/// for `g x`: more than the node lists of looks its sessions have
+/// yet to hear were seen, and than the cells he goes between.
+const TOLD: usize = 32;
+
+/// What a window keeps of the looks he came to cells for. It is
+/// the window's and no finder's, whose own is forgotten as it is
+/// put away.
+#[derive(Debug, Default)]
+pub(in crate::window) struct Beheld {
+    /// The address of the cell a key of his came to, until the node
+    /// says what its sessions point him at.
+    pub(super) came: Option<String>,
+    /// The look he last came to each cell for, its session told he
+    /// saw it, kept for `g x` in that cell to open what it points
+    /// at, whatever other cells he has been to since.
+    kept: Vec<Look>,
+    /// What the sessions of the last looks he saw were told, so a
+    /// look the node still lists as he comes again is told once.
+    told: Vec<answer::Answer>,
+}
+
 impl<Out: Write> Window<Out> {
     /// The cell of the session that points at a look on its own
     /// machine, where nothing of the look is handed to an opener
     /// here and the node holds that cell: the one Return on such a
-    /// look shows. Its session is told nothing by that, so the look
-    /// stays listed until its session lowers it.
+    /// look shows.
     pub(super) fn led_by(&self, look: &Look) -> Option<Cell> {
         let copied = self.opener.is_some() && look.whole.is_some();
         let leads = look.kind == Kind::There && !copied;
         let address = look.address.as_deref().filter(|_| leads)?;
         cells::at(&self.held, address)
+    }
+
+    /// Tells the session of a look Return led to its cell for that
+    /// he saw it, where being seen is all it asks, as his launcher's
+    /// Return on such a row does: what it points at is read in that
+    /// cell, which the window shows now. Told nothing, it stayed
+    /// listed and wanting him however often he went to it (Joel, 11
+    /// December 2026: "i visit this, 20 times, and it doesn't go
+    /// away"). How telling it went is said as for one opened.
+    pub(super) fn seen_there(&mut self, look: &Look) {
+        let by = look.by.clone();
+        let Some(answer) = look.answer.clone() else {
+            return;
+        };
+        let told = answer.clone();
+        // A thread that has gone tells nobody: the look stays.
+        if self.lowers.send(Tell { answer, by }).is_ok() {
+            // The node lists it until its session has heard: coming
+            // to its cell again before then tells it nothing more.
+            let all = &mut self.beheld.told;
+            all.push(told);
+            all.drain(..all.len().saturating_sub(TOLD));
+        }
+    }
+
+    /// Asks the node what its sessions point him at, as a key of
+    /// his comes to a cell: that cell may point him at a look,
+    /// which no list is open to read.
+    pub(super) fn comes_for_its_look(&mut self) {
+        // A thread that has gone opens nothing: its ask stays said.
+        if self.gathers.send(Asked::Lines).is_ok() {
+            self.beheld.came = Some(self.cell.address.clone());
+        }
+    }
+
+    /// Tells the session of the look the cell shown points him at,
+    /// among what the node's `sessions` say, that he saw it, where
+    /// being seen is all it asks and it wasn't told so already: a
+    /// key of his came to its cell, and a cell that only says its look
+    /// needed him still however often he came (Joel, 11 December
+    /// 2026: "i visit this, 20 times, and it doesn't go away").
+    /// Nothing is opened by a key that only goes on. What something
+    /// here would open is kept for `g x`, and the line says so. One
+    /// that asks more of him is his to answer and is told nothing:
+    /// it is kept for the pair and said the same, with what answers
+    /// it where its choices are answered from here, so the pair
+    /// that opens one look opens the other (he pressed it over a
+    /// picture with three choices, 12 December 2026, and nothing
+    /// opened). Where the cell waits on him for more looks than
+    /// one, it is the newest, whatever that asks.
+    pub(super) fn sees_what_it_came_for(&mut self, sessions: &[Value]) {
+        let all = cells::sessions(&self.held);
+        let by = |id: &str| {
+            let cell = all.iter().find(|cell| cell.session == id)?;
+            Some((cell.address.clone(), cell.name.clone()))
+        };
+        let here = Some(self.cell.address.as_str());
+        let looks = looks::among(sessions, cells::now(), by);
+        let untold = |answer: &answer::Answer| !self.beheld.told.contains(answer);
+        let its = |look: &&Look| look.address.as_deref() == here;
+        // The newest of this cell's that waits on him, whatever it
+        // asks: one told he saw it waits on him no more.
+        let waits = |look: &&Look| its(look) && look.answer.as_ref().is_none_or(untold);
+        let Some(look) = looks.iter().find(waits) else {
+            return;
+        };
+        // One that asks more than to be seen is told nothing.
+        self.seen_there(look);
+        if self.led_by(look).is_some() {
+            return;
+        }
+        // Its session is told already, or isn't to be: what opens
+        // it later tells nobody.
+        let mut kept = look.clone();
+        kept.answer = None;
+        let mut opens = self.opens_by(&kept);
+        if answer::offered(&kept) {
+            opens.push_str(" · :Looks answers it");
+        }
+        self.modes.note = Some(vec![format!("Look: {}", kept.title), opens]);
+        // One look is kept for a cell, the last he came to it for.
+        let all = &mut self.beheld.kept;
+        all.retain(|look| look.address != kept.address);
+        all.push(kept);
+        all.drain(..all.len().saturating_sub(TOLD));
+    }
+
+    /// What the line says `g x` does with a look he came for:
+    /// what it opens, a page by its address and a file by its
+    /// name, as its opening is said, so he reads where a page is
+    /// before he asks for it. Where nothing here opens it the pair
+    /// only says where it is, and the line says that.
+    fn opens_by(&self, look: &Look) -> String {
+        match self.handed(look) {
+            Some(open) => format!("g x opens {}", looks::called(look, open.whole.as_ref())),
+            None => "g x says where it is".to_owned(),
+        }
+    }
+
+    /// What of a look the desktop's opener is handed, where one
+    /// serves this window and something of the look opens here.
+    fn handed(&self, look: &Look) -> Option<Open> {
+        // What is the same on every machine or lies on this one is
+        // handed over as it is; a file on another is copied out of
+        // its quest's folder here first, where its look names one.
+        let as_it_is = looks::opens(look).map(|target| (target.to_owned(), None));
+        let copied = || Some((look.target.clone(), Some(look.whole.clone()?)));
+        let open = self.opener.zip(as_it_is.or_else(copied));
+        open.map(|(with, (target, whole))| Open {
+            with,
+            target,
+            whole,
+        })
+    }
+
+    /// The look he came to the cell shown for, which `g x` opens.
+    fn beheld_here(&self) -> Option<&Look> {
+        let here = Some(self.cell.address.as_str());
+        let shown = |look: &&Look| look.address.as_deref() == here;
+        self.beheld.kept.iter().find(shown)
+    }
+
+    /// Opens what the look he came to this cell for points at, at
+    /// his `g x`, as Return on its row would; with none, the line
+    /// says so and what lists every cell's.
+    pub(in crate::window) fn opens_what_it_beheld(&mut self) {
+        let Some(look) = self.beheld_here().cloned() else {
+            let none = "no look to open here".to_owned();
+            self.modes.note = Some(vec![none, ":Looks lists them".to_owned()]);
+            return;
+        };
+        self.points(&look);
     }
 
     /// Tells the session of each look on rows of the finder's list,
@@ -155,18 +328,7 @@ impl<Out: Write> Window<Out> {
     /// says so; or says what it points at where nothing here opens
     /// it.
     pub(super) fn points(&mut self, look: &Look) {
-        // What is the same on every machine or lies on this one is
-        // handed over as it is; a file on another is copied out of
-        // its quest's folder here first, where its look names one.
-        let as_it_is = looks::opens(look).map(|target| (target.to_owned(), None));
-        let copied = || Some((look.target.clone(), Some(look.whole.clone()?)));
-        let open = self.opener.zip(as_it_is.or_else(copied));
-        let open = open.map(|(with, (target, whole))| Open {
-            with,
-            target,
-            whole,
-        });
-        let Some(open) = open else {
+        let Some(open) = self.handed(look) else {
             self.modes.note = Some(vec![looks::said(look)]);
             return;
         };
@@ -207,11 +369,20 @@ impl<Out: Write> Window<Out> {
                     || "saw it".to_owned(),
                     |label| format!("picked \"{}\"", cut(&label, PICKED)),
                 );
+                let told = went.is_ok();
+                if !told {
+                    // A look whose session wasn't told stays listed,
+                    // and his next coming to its cell tells it.
+                    self.beheld.told.clear();
+                }
                 let said = match went {
                     Ok(()) => format!("{by} is told you {did}"),
                     Err(why) => format!("couldn't tell {by} you {did}: {why}"),
                 };
-                self.modes.note = Some(vec![said]);
+                // A look he came for still says what opens it.
+                let opens = self.beheld_here().filter(|look| told && look.by == by);
+                let opens = opens.map(|look| self.opens_by(look));
+                self.modes.note = Some([said].into_iter().chain(opens).collect());
                 return;
             }
         };

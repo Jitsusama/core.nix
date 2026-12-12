@@ -87,6 +87,8 @@
         "ended": "not said"
       }
     ],
+    "quests_unread": true,
+    "trees_unread": true,
     "unrooted_paths": 2,
     "unrooted_bytes": 3,
     "shared_bytes": 5,

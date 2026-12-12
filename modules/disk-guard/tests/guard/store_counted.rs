@@ -415,9 +415,11 @@ mod said {
              than one kind 6.0 GiB no root 16.0 GiB Of the other roots, each owner as its \
              links' paths alone tell it: the quest one names, else the tree it lies under, \
              else its folder. Alone is what no kind and no other owner keeps, and an owner \
-             has ended where this account's quests say so: OWNER OF OTHER ROOTS BY ITS ROOTS \
-             ALONE WITH OTHERS ENDED /home/u/src/00 folder 1 9.0 GiB 2.0 GiB not said \
-             /home/u/src/01 folder 1 1.0 GiB 2.0 GiB not said",
+             has ended where this account's quests say they are over, a tree only where \
+             no session holds it, which isn't to say nobody works there: OWNER OF OTHER \
+             ROOTS BY ITS ROOTS ALONE WITH OTHERS ENDED \
+             /home/u/src/00 folder 1 9.0 GiB 2.0 GiB not said /home/u/src/01 folder 1 \
+             1.0 GiB 2.0 GiB not said",
             "/home/u/src/41 folder 1 512.0 MiB 0 B not said Of the other roots, those that \
              keep most alone, each by its link, with what no other root at all keeps and \
              what another root keeps too: OTHER ROOT ALONE WITH ANOTHER ROOT \

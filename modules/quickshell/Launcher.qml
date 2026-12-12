@@ -5845,6 +5845,8 @@ Scope {
         // thing named for the drawer that holds the viewer's commands
         // rather than being an act of its own (Catalogue.kindOf).
         over = {
+            // Whose line it is, which the opening's line in the journal says.
+            viewer,
             things: name ? [{ name, nested: true }] : [],
             surface,
             goes: line.goes ?? "",
@@ -5853,21 +5855,49 @@ Scope {
                 carry("goto", String(to));
             }
         };
-        // Home is found under it only when none was held, since the line
-        // hides every row: searched all the same, each source home names
-        // that changed while the card was shut made its rows for nothing,
-        // as Joel's over swayimg made 40 and settled 50 ms, 114 to its
-        // frame (2026-12-03). Held, home stands under it as the closed
-        // card kept it, and is kept again as it closes (keepHome). Its
-        // rows may be a while old by then, which nothing shows under the
-        // line, and the next opening of home fills them in after its
-        // frame, as any kept opening does.
-        const homeStood = homeHeld;
-        open = true;
-        if (!homeStood) {
-            held = [];
-            restart("");
+        // No source follows its opening (Provider.qml's followsOpen), since
+        // the line hides every row. Following, each asked again for what it
+        // reads only while the card is up, as Windows asks its daemon, and
+        // made its rows as the answer came: Joel's two over swayimg, each
+        // seconds after a pick opened a picture in it, made 32 and 34 rows,
+        // Applications' 12 and 11 the most, and took 52 and 60 ms to their
+        // frames (2026-12-11). They wait as a kept opening's do, so its
+        // closing lets them follow the next (wakeRest): the line closes the
+        // launcher before a command of its runs (commandLeft), so :help
+        // opens Shortcuts afresh. An open launcher's follow already. A
+        // kept card still opening, a chord's shown before its fill, is
+        // left as it was on purpose: nothing has queued its sources yet
+        // (filled does), so all follow in the turn the line opens it, as
+        // they did before the line spared any. A line reaches a viewer
+        // then only in the frames before the card has the keys.
+        if (!open && !opening) {
+            wakeQueue = sources.slice();
+            for (const source of wakeQueue)
+                source.followsOpen = false;
         }
+        // Nor is home searched for under it. It was wherever home wasn't
+        // held, as in the turn after a closing, before the card is put
+        // back (keepHome), and each source home names that changed while
+        // the card was shut made its rows for nothing, as Joel's over
+        // swayimg made 40 and settled 50 ms, 114 to its frame (2026-12-03).
+        // Home stands under the line as it was kept, or as an open launcher
+        // left it, and is kept again as it closes; its rows may be a while
+        // old by then, which nothing shows under the line, and the next
+        // opening of home fills them in after its frame, as any kept
+        // opening does. With none kept yet the opening finds it, the
+        // card's height being home's (onOpenChanged).
+        //
+        // A shut launcher that hasn't put home back yet still stands in
+        // the place it closed in, as it does while a parting word shows
+        // after a copy from inside one. The opening empties its steps and
+        // searches nothing, so the place's rows stood under an empty line,
+        // and the line's closing kept them as home (keepHome takes what's
+        // found there): the next chord drew that place's rows as home
+        // until its fill found home again (a council, 2026-12-12). So the
+        // kept rows are put back first, as a closed card holds them.
+        if (!open && !opening && !homeHeld && homeKept.length > 0)
+            homePut(homeKept);
+        open = true;
         commandLine(over);
     }
 
@@ -10271,9 +10301,13 @@ Scope {
     function leaveSaying(word) {
         parting = word;
         fading = false;
-        partingLater.restart();
+        if (!partingHeld)
+            partingLater.restart();
         Report.say(`parted ${word}`);
     }
+
+    // A parting word held where it stands, by a test (holdParting).
+    property bool partingHeld: false
 
     // Long enough to read one word, short of where it would linger.
     Timer {
@@ -10378,6 +10412,20 @@ Scope {
             } else if (root.spotsDue || !root.spotsMade) {
                 root.spotsMadeClosed();
             }
+        }
+
+        // Holds a parting word where it stands (partingLater), for a test
+        // to act while the shut card hasn't kept home yet however long its
+        // own calls take; let go, a word still standing fades at once, as
+        // its time has passed. Only where a test reads reports.
+        function holdParting(held: bool): void {
+            if (!Options.reports)
+                return;
+            root.partingHeld = held;
+            if (held)
+                partingLater.stop();
+            else if (root.parting !== "")
+                partingLater.triggered();
         }
 
         // Holds a closing's spots from coming due (spotsLater), for a test
@@ -10615,6 +10663,14 @@ Scope {
         // knows the closed launcher heard one before counting what it made.
         function changes(name: string): string {
             return String(root.changesIn[name] ?? 0);
+        }
+
+        // The sources that follow the launcher's open now, by name
+        // (Provider.qml's launcherOpen), for the check that none follows a
+        // viewer's line, whose rows come whenever what each asks answers.
+        function following(): string {
+            return JSON.stringify(root.sources.filter(source => source.launcherOpen === true)
+                .map(source => source.settings?.name ?? ""));
         }
 
         // How many changes each source has said since the shell started,
@@ -12602,6 +12658,14 @@ Scope {
     // a frame showing only the last: 43 of a 108 ms opening went on the
     // place alone (2026-11-25, 23:04).
     function into(name, way) {
+        // Gone into while the launcher is a viewer's, as by a chord pressed
+        // over what its command line said, it shuts first, as :help on the
+        // line does, so the place opens as it does from closed. What makes
+        // it a viewer's goes only as it shuts, so the place stood under it:
+        // its rows hidden, only its own source woken, and its first key
+        // shutting the launcher (a council, 2026-12-12).
+        if (open && over !== null)
+            open = false;
         // Put in a place from outside, as a chord does while the launcher
         // is open, it's no landing a leave guessed (walkTo).
         guessed = Held.unguessed();
@@ -13369,6 +13433,12 @@ Scope {
             // is coming.
             afterFramesDue();
             over = null;
+            // What a command said goes with the launcher, as the line does.
+            // It stood until a key was counted, and the key that lets a
+            // viewer's launcher go is counted as none, so the next opening
+            // and the viewer's next line said it again (a council,
+            // 2026-12-12).
+            commandSaid = "";
             lastVisual = null;
             rowChanges = Changes.changes();
             lastChange = null;
@@ -14661,8 +14731,14 @@ Scope {
         // Whatever the key does, it does to sources that have followed the
         // open: the line, a mode, an act and a step each read a row's
         // source, some before anything says rows are wanted (a round's
-        // findings, 2026-12-08).
-        followRest("a key");
+        // findings, 2026-12-08). Not under a viewer's line, which left
+        // them waiting for its closing: a command that fails there keeps
+        // the launcher up to be read, and the key after it, the : to try
+        // again included, had every source follow at once behind rows the
+        // line hides, the cost the line's opening was spared (a council,
+        // 2026-12-12).
+        if (!viewing)
+            followRest("a key");
         fillFound("key");
         cursorTaken();
     }
@@ -15220,6 +15296,13 @@ Scope {
         homeKeptSpell = Wanted.spellKept(home, { rows: homeKept, spell: homeKeptSpell },
             { rows: foundRows, spell: foundSpell });
         homeKept = home;
+        homePut(home);
+        homeHeld = true;
+    }
+
+    // Home's rows put under an empty line with nothing held, as a closed
+    // card holds them, searching nothing.
+    function homePut(home) {
         keeping = true;
         try {
             held = [];
@@ -15236,7 +15319,6 @@ Scope {
         } finally {
             keeping = false;
         }
-        homeHeld = true;
     }
 
     // Once a closing is drawn, the shell's garbage is collected, so the
@@ -15778,7 +15860,8 @@ Scope {
             unsaid: toldOnOpen.length,
             verbs: kept ? 0 : openVerbsWeighed, first, kept, felt,
             frames: kept ? openFramesWaited : 1, woke: kept ? {} : openWoke,
-            into: openChord, thread, collecting: Math.round(collecting) };
+            into: openChord, over: over?.viewer ?? "", thread,
+            collecting: Math.round(collecting) };
         if (kept)
             Object.assign(timed, { shown: rowsSaid() }, wokeEarly ?? {});
         wokeEarly = null;
@@ -15794,6 +15877,7 @@ Scope {
                 + ` and ${after.sizing} ms` : "")
             + (first ? ", the first since the shell started" : "")
             + (openChord === "" ? "" : `, into ${openChord}`)
+            + (over === null ? "" : `, over ${over.viewer}`)
             + (felt < 0 ? "" : `; ${felt} ms from the chord, heard ${heard} ms after it`)
             + workingSaid);
         // Once its record is made, so niri's answer, which may already
@@ -17174,6 +17258,17 @@ Scope {
                         narrowed: root.typed === "" ? ""
                             : Found.foundSaid(root.matches, root.foundPast, Words.field)
                         onPressing: root.keyPressing()
+                        // Up over a viewer with its command line gone,
+                        // there is only what its last command said to
+                        // read, home's rows hidden behind it and one of
+                        // them selected still: a key acted on that row
+                        // unseen, as Return walked into Now (a run,
+                        // 2026-12-12). As at Vim's hit-enter prompt, :
+                        // goes back to the line and any other key lets go,
+                        // back to the viewer. The command line takes its
+                        // own keys while it's up, so none of them is one.
+                        dismisses: root.viewing
+                        onDismissed: root.open = false
                         // A talk's caret is kept with its words, moved by
                         // a vi motion as much as by typing, as insert would
                         // take it back: as it moves, and as i or I types

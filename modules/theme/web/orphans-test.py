@@ -13,14 +13,14 @@ this sets it, and its browser and tab from probe_browser.py, loaded as a
 plugin, the tab set to a phone's width.
 """
 
-import os
-from pathlib import Path
 from typing import TYPE_CHECKING
+
+from probe_browser import text_of
 
 if TYPE_CHECKING:
     from playwright.sync_api import Page, ViewportSize
 
-PROBE = (Path(os.environ["WEB_SKILL"]) / "orphans.js").read_text()
+PROBE = text_of("orphans.js")
 PHONE: ViewportSize = {"width": 390, "height": 844}
 ORIGIN = "http://orphans.test/"
 STYLE = (

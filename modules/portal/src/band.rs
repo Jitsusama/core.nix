@@ -32,6 +32,11 @@
 //!
 //! A portal killed outright asks nothing back, and the terminal it ran
 //! in keeps the smaller padding until its window closes.
+//!
+//! What came of asking is kept in words for the journal, beside the size
+//! the window opened at: whether the row under the line sits in the band
+//! on his own desktop could be read by nobody but him, and a bottom that
+//! stayed as it was said nothing of why.
 
 use std::fs;
 use std::io::{self, Read, Write};
@@ -57,6 +62,36 @@ struct Kitty {
     listens: String,
     window: String,
     padding: Number,
+}
+
+/// What a kitty that was asked did, by its answer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Answer {
+    /// It said it did as asked.
+    Did,
+    /// It said it didn't, and why in its own words.
+    Refused(String),
+    /// It said nothing whole in the time it was waited on.
+    Nothing,
+}
+
+impl Answer {
+    /// What kitty's answer says, read from all that came of it: one
+    /// that isn't whole, or isn't kitty's form, says nothing.
+    fn of(answer: &[u8]) -> Self {
+        let said = answer
+            .strip_prefix(b"\x1bP@kitty-cmd")
+            .and_then(|answer| answer.strip_suffix(b"\x1b\\"))
+            .and_then(|said| serde_json::from_slice::<serde_json::Value>(said).ok());
+        match said {
+            Some(said) if said["ok"] == true => Self::Did,
+            Some(said) => {
+                let why = said["error"].as_str().unwrap_or("it didn't say why");
+                Self::Refused(why.to_owned())
+            }
+            None => Self::Nothing,
+        }
+    }
 }
 
 impl Kitty {
@@ -105,9 +140,9 @@ impl Kitty {
     /// Asks kitty for the padding, or `back` for its own, and where it
     /// `answers` waits for its answer, which it gives once the window
     /// is laid out again: the size read after it is the one the window
-    /// comes to. An answer that doesn't come in time is left, and what
-    /// it says isn't read for more than its end.
-    fn asked(&self, back: bool, answers: bool) -> io::Result<()> {
+    /// comes to. An answer that doesn't come in time is left, and is
+    /// said to be nothing.
+    fn asked(&self, back: bool, answers: bool) -> io::Result<Answer> {
         let mut kitty = reached(&self.listens)?;
         kitty.set_write_timeout(Some(PATIENCE))?;
         kitty.set_read_timeout(Some(PATIENCE))?;
@@ -120,7 +155,7 @@ impl Kitty {
                 _ => break,
             }
         }
-        Ok(())
+        Ok(Answer::of(&answer))
     }
 }
 
@@ -162,22 +197,67 @@ fn said<Value: AsRef<str>>(var: impl Fn(&str) -> Option<Value>) -> Option<String
 /// The band, taken for as long as this is held, and given back when it
 /// is dropped, however the window ends.
 #[derive(Debug)]
-pub struct Band(Option<Kitty>);
+pub struct Band {
+    /// The kitty to ask for its own padding back.
+    kitty: Option<Kitty>,
+    /// What came of asking, as the journal is told it.
+    came: String,
+}
 
 impl Band {
     /// Asks the kitty the login's variables name, each read by `var`,
     /// for the smaller padding its files say, and waits for it to say
     /// the window is laid out again. A kitty that couldn't be asked is
     /// asked nothing back.
-    pub fn take<Value: AsRef<str>>(var: impl Fn(&str) -> Option<Value>) -> Self {
-        let kitty = said(&var).and_then(|padding| Kitty::of(var, &padding));
-        Self(kitty.filter(|kitty| kitty.asked(false, true).is_ok()))
+    pub fn take<Named: AsRef<str>>(var: impl Fn(&str) -> Option<Named>) -> Self {
+        let unasked = |why: &str| Self {
+            kitty: None,
+            came: format!("kitty was asked nothing: {why}"),
+        };
+        // Read with a padding that is one, so what's missing is told
+        // apart: the kitty to ask, or what to ask it for.
+        if Kitty::of(&var, "0").is_none() {
+            return unasked("none listening on a socket here is named");
+        }
+        let Some(padding) = said(&var) else {
+            return unasked("its files say no padding that leaves a row");
+        };
+        let Some(kitty) = Kitty::of(var, &padding) else {
+            return unasked("its files say a padding that isn't figures");
+        };
+        let points = &kitty.padding;
+        let came = match kitty.asked(false, true) {
+            Ok(Answer::Did) => format!("kitty pads its bottom {points} points"),
+            Ok(Answer::Refused(why)) => format!("kitty refused {points} points: {why}"),
+            Ok(Answer::Nothing) => {
+                let waited = PATIENCE.as_millis();
+                format!("kitty said nothing in {waited} ms of {points} points")
+            }
+            Err(why) => {
+                return Self {
+                    kitty: None,
+                    came: format!("kitty couldn't be asked for {points} points: {why}"),
+                };
+            }
+        };
+        Self {
+            kitty: Some(kitty),
+            came,
+        }
+    }
+
+    /// What came of asking for the band, in words for the journal:
+    /// that kitty pads the window's bottom by so much, which is the row
+    /// under the line sitting in the band, or why it doesn't.
+    #[must_use]
+    pub fn came(&self) -> &str {
+        &self.came
     }
 }
 
 impl Drop for Band {
     fn drop(&mut self) {
-        if let Some(kitty) = self.0.take() {
+        if let Some(kitty) = self.kitty.take() {
             // Nothing can be said of a kitty that has gone, and its
             // window went with it.
             let _ = kitty.asked(true, false);
@@ -196,7 +276,7 @@ mod tests {
     use std::thread;
     use std::time::{Duration, Instant};
 
-    use super::{Band, Kitty, PATIENCE, said};
+    use super::{Answer, Band, Kitty, PATIENCE, said};
 
     /// An account's configuration whose kitty's files say 2.25 points of
     /// padding leave a window a row more, written once for every case.
@@ -224,10 +304,19 @@ mod tests {
         Kitty::of(names(listens), "2.25")
     }
 
+    /// What kitty answers once it has done as asked.
+    const DID: &str = "\u{1b}P@kitty-cmd{\"ok\":true}\u{1b}\\";
+
     /// A kitty standing in at a socket in a folder of its own: it gives
     /// each thing it is sent, whole, and answers each as kitty does
     /// where `answers`.
     fn listening(named: &str, answers: bool) -> (PathBuf, Receiver<String>) {
+        answering(named, answers.then_some(DID))
+    }
+
+    /// The same, answering each thing that wants an answer with
+    /// `answer`, or with nothing for longer than it is waited on.
+    fn answering(named: &str, answer: Option<&'static str>) -> (PathBuf, Receiver<String>) {
         let folder = std::env::temp_dir().join(format!("band-{}-{named}", std::process::id()));
         let _ = fs::remove_dir_all(&folder);
         fs::create_dir_all(&folder).expect("a folder for the socket");
@@ -250,8 +339,8 @@ mod tests {
                 if tell.send(sent).is_err() {
                     return;
                 }
-                if answers && wants {
-                    let _ = asking.write_all(b"\x1bP@kitty-cmd{\"ok\":true}\x1b\\");
+                if let (Some(answer), true) = (answer, wants) {
+                    let _ = asking.write_all(answer.as_bytes());
                 } else if wants {
                     // Held open and unanswered for longer than it is waited on.
                     thread::sleep(PATIENCE * 3);
@@ -346,7 +435,10 @@ mod tests {
             "HOME" => Some("/nowhere/at/all"),
             _ => None,
         });
-        assert_eq!(band.0, None, "nothing is held of a kitty that says none");
+        assert_eq!(
+            band.kitty, None,
+            "nothing is held of a kitty that says none"
+        );
         drop(band);
         assert!(
             told.recv_timeout(Duration::from_millis(100)).is_err(),
@@ -429,11 +521,105 @@ mod tests {
     }
 
     #[test]
+    fn what_came_of_asking_is_kept_in_words_for_the_journal() {
+        let at = |socket: &PathBuf| Band::take(names(&format!("unix:{}", socket.display())));
+        let (socket, _told) = listening("came-did", true);
+        assert_eq!(
+            at(&socket).came(),
+            "kitty pads its bottom 2.25 points",
+            "a kitty that did as asked"
+        );
+        let refuses = "\u{1b}P@kitty-cmd{\"ok\":false,\"error\":\"No matching windows\"}\u{1b}\\";
+        let (socket, told) = answering("came-refused", Some(refuses));
+        let band = at(&socket);
+        assert_eq!(
+            band.came(),
+            "kitty refused 2.25 points: No matching windows",
+            "a kitty that said it didn't"
+        );
+        // Its window is asked for kitty's own padding all the same:
+        // what a kitty that refused did meanwhile isn't known here.
+        let _ = told.recv_timeout(PATIENCE * 10);
+        drop(band);
+        assert!(
+            told.recv_timeout(PATIENCE * 10).is_ok(),
+            "a kitty that refused wasn't asked back"
+        );
+        let (socket, _told) = listening("came-nothing", false);
+        assert_eq!(
+            at(&socket).came(),
+            "kitty said nothing in 300 ms of 2.25 points",
+            "a kitty that never answered"
+        );
+        let folder = std::env::temp_dir().join(format!("band-{}-deaf", std::process::id()));
+        let came = at(&folder.join("kitty")).came().to_owned();
+        assert!(
+            came.starts_with("kitty couldn't be asked for 2.25 points: "),
+            "a socket nobody listens on: {came}"
+        );
+        assert_eq!(
+            Band::take(|_| None::<String>).came(),
+            "kitty was asked nothing: none listening on a socket here is named",
+            "a terminal that isn't kitty"
+        );
+        let files = |home: &'static str| {
+            move |name: &str| match name {
+                "KITTY_LISTEN_ON" => Some("unix:@kitty-1".to_owned()),
+                "KITTY_WINDOW_ID" => Some("7".to_owned()),
+                "HOME" => Some(home.to_owned()),
+                _ => None,
+            }
+        };
+        assert_eq!(
+            Band::take(files("/nowhere/at/all")).came(),
+            "kitty was asked nothing: its files say no padding that leaves a row",
+            "a kitty whose files say none"
+        );
+        let home = std::env::temp_dir().join(format!("band-{}-worded", std::process::id()));
+        fs::create_dir_all(home.join(".config/kitty")).expect("a folder for kitty's files");
+        fs::write(home.join(".config/kitty/portal-band"), "2.25pt").expect("written");
+        let home = home.display().to_string();
+        let worded = move |name: &str| match name {
+            "HOME" => Some(home.clone()),
+            name => files("")(name),
+        };
+        assert_eq!(
+            Band::take(worded).came(),
+            "kitty was asked nothing: its files say a padding that isn't figures",
+            "a padding with a word in it"
+        );
+    }
+
+    #[test]
+    fn an_answer_is_read_only_where_it_is_whole_and_kitty_s() {
+        assert_eq!(Answer::of(DID.as_bytes()), Answer::Did, "done as asked");
+        let unsaid = b"\x1bP@kitty-cmd{\"ok\":false}\x1b\\";
+        assert_eq!(
+            Answer::of(unsaid),
+            Answer::Refused("it didn't say why".to_owned()),
+            "refused with no word of why"
+        );
+        for unread in [
+            &b""[..],
+            b"\x1bP@kitty-cmd{\"ok\":tr",
+            b"\x1bP@kitty-cmd{\"ok\":true}",
+            b"{\"ok\":true}\x1b\\",
+            b"\x1bP@kitty-cmdyes\x1b\\",
+        ] {
+            assert_eq!(
+                Answer::of(unread),
+                Answer::Nothing,
+                "{unread:?} says nothing"
+            );
+        }
+    }
+
+    #[test]
     fn a_kitty_that_is_not_listening_is_asked_nothing_back() {
         let folder = std::env::temp_dir().join(format!("band-{}-nobody", std::process::id()));
         let band = Band::take(names(&format!("unix:{}", folder.join("kitty").display())));
         assert_eq!(
-            band.0, None,
+            band.kitty, None,
             "nothing is held of a socket nobody listens on"
         );
         let (socket, told) = listening("later", true);

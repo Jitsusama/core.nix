@@ -14,6 +14,13 @@ use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use std::time::UNIX_EPOCH;
 
+mod holds;
+mod quests;
+
+pub use holds::{Holds, holds};
+pub use quests::{Quest, Standing, finished, standing};
+use quests::{frontmatters, listed};
+
 /// A quest's workspace and what the quest's README says of it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Workspace {
@@ -225,20 +232,6 @@ pub fn finished_trees(quests: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// The trees a README's frontmatter lists.
-fn listed(frontmatter: &str) -> Vec<PathBuf> {
-    let mut found = Vec::new();
-    let mut listing = false;
-    for line in frontmatter.lines() {
-        if !line.starts_with(' ') {
-            listing = line.trim_end() == "trees:";
-        } else if listing && let Some(path) = line.trim_start().strip_prefix("- path:") {
-            found.push(PathBuf::from(path.trim()));
-        }
-    }
-    found
-}
-
 /// A process a tree broker's record names as holding its tree, and when it
 /// started, in wall milliseconds.
 #[derive(Deserialize)]
@@ -283,7 +276,7 @@ pub fn unheld_trees(
     running: impl Fn(u32, f64) -> bool,
 ) -> Vec<PathBuf> {
     let hosted = resting(rosters, parks);
-    let going: Vec<PathBuf> = quest_frontmatters(quests)
+    let going: Vec<PathBuf> = frontmatters(quests)
         .iter()
         .filter(|(_, frontmatter, over)| !over && !parked(frontmatter))
         .flat_map(|(_, frontmatter, _)| listed(frontmatter))
@@ -599,7 +592,7 @@ pub fn idle_trees(
         .collect();
     live.extend(rosters.map_or_default(hosted));
     live.extend(parks.quests.iter().cloned());
-    let going: Vec<(bool, Vec<PathBuf>)> = quest_frontmatters(quests)
+    let going: Vec<(bool, Vec<PathBuf>)> = frontmatters(quests)
         .into_iter()
         .filter(|(_, _, over)| !over)
         .map(|(id, frontmatter, _)| (live.contains(&id), listed(&frontmatter)))
@@ -626,82 +619,6 @@ fn parked(frontmatter: &str) -> bool {
     FIELD
         .captures_iter(frontmatter)
         .any(|field| &field[1] == "priority" && matches!(&field[2], "bench" | "someday"))
-}
-
-/// Each concluded or retired quest, by its id, with its README's
-/// frontmatter. A README that can't be read is no quest's.
-pub fn finished(quests: &Path) -> Vec<(String, String)> {
-    quest_frontmatters(quests)
-        .into_iter()
-        .filter(|(_, _, over)| *over)
-        .map(|(id, frontmatter, _)| (id, frontmatter))
-        .collect()
-}
-
-/// What a quest's README says of it: whether the quest is over, and
-/// the trees it lists.
-pub type Standing = (bool, Vec<PathBuf>);
-
-/// Each quest, by its id, with whether it's over and the trees its
-/// README lists, or neither where its README won't read as one: what
-/// says whether the owner of a store's roots has ended
-/// (`crate::cli::store`). They come in the order of their ids, so what
-/// they say together never turns on how their folder lists them.
-pub fn standing(quests: &Path) -> Vec<(String, Option<Standing>)> {
-    let said = |frontmatter: String| (ended(&frontmatter), listed(&frontmatter));
-    let mut standing: Vec<_> = quest_readmes(quests)
-        .into_iter()
-        .map(|(id, frontmatter)| (id, frontmatter.map(said)))
-        .collect();
-    standing.sort_by(|one, other| one.0.cmp(&other.0));
-    standing
-}
-
-/// Each quest, by its id, with its README's frontmatter and whether it's
-/// over: concluded or retired. One whose README won't read as one is
-/// left out, so nothing of it is taken and no tree waits on it.
-fn quest_frontmatters(quests: &Path) -> Vec<(String, String, bool)> {
-    quest_readmes(quests)
-        .into_iter()
-        .filter_map(|(id, frontmatter)| {
-            let frontmatter = frontmatter?;
-            let over = ended(&frontmatter);
-            Some((id, frontmatter, over))
-        })
-        .collect()
-}
-
-/// Whether a README's frontmatter says its quest is concluded or
-/// retired.
-fn ended(frontmatter: &str) -> bool {
-    FIELD
-        .captures_iter(frontmatter)
-        .any(|field| &field[1] == "status" && matches!(&field[2], "concluded" | "retired"))
-}
-
-/// Each quest, by its id, with its README's frontmatter, or none where
-/// the README can't be read or opens with none.
-fn quest_readmes(quests: &Path) -> Vec<(String, Option<String>)> {
-    let Ok(entries) = fs::read_dir(quests) else {
-        return Vec::new();
-    };
-    let mut found = Vec::new();
-    for entry in entries.filter_map(Result::ok) {
-        let name = entry.file_name();
-        let Some(id) = name.to_str().filter(|name| QUEST_ID.is_match(name)) else {
-            continue;
-        };
-        // A README that can't be read says nothing of its quest, which
-        // is kept by its id with no frontmatter: whoever asks decides
-        // what a quest that said nothing means.
-        let text = fs::read_to_string(entry.path().join("README.md")).ok();
-        let frontmatter = text
-            .as_deref()
-            .and_then(|text| text.strip_prefix("---\n"))
-            .and_then(|rest| rest.split("\n---").next());
-        found.push((id.to_owned(), frontmatter.map(str::to_owned)));
-    }
-    found
 }
 
 /// Whether the workspace's quest is over, which a workspace has to be for

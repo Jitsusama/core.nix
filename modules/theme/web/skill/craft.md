@@ -273,6 +273,11 @@ one quiet control, the first thing in its head:
 - **It is a target's size and no larger**, in the muted colour with no box
   round it, and it scrolls away with the head: never fixed over the page,
   never a bar. On a site with a line of pages it may end that line instead.
+  On an interface it is the word with its key, `Keys <kbd>?</kbd>`, at the
+  far end of the mark's line and as wide as that sets, since he found the
+  bare mark there not "pleasant and obvious" enough (2026-12-11;
+  `interface.md`, The Look He Accepted). `help.js` and `first.js` take
+  either as the one control.
 - **Its name starts with the mark it shows and says what it opens**, "?
   Keys and look", which `names.js` allows for this control alone.
 - **It is the touch way in.** A phone has no keys, so the page shows one

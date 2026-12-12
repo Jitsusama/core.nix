@@ -25,7 +25,8 @@
 //! them having said nothing, and is asked once more without. Either
 //! way he waits on the whole log for where the session is, so once
 //! more entries have come than the newest asked for, the page says
-//! first that it is read oldest first and why, until it is read.
+//! under its last line that it is read oldest first and why, until
+//! it is read: there, since that is where he reads as it comes.
 
 use std::io;
 
@@ -109,12 +110,12 @@ impl Far {
     }
 
     /// Keeps `entry`, one the page was given, while it may be among
-    /// the record's newest alone, and says whether the page's first
-    /// line changed. More than the newest asked for, of a reader
-    /// that answered no ask for less, is a log said whole from its
-    /// start, by a node or a reader from before the words: none of
-    /// it is kept twice, and the page says first why its newest
-    /// comes last, as he would else only wait.
+    /// the record's newest alone, and says whether what the page
+    /// says of itself changed. More than the newest asked for, of a
+    /// reader that answered no ask for less, is a log said whole
+    /// from its start, by a node or a reader from before the words:
+    /// none of it is kept twice, and the page says under its last
+    /// line why its newest comes last, as he would else only wait.
     pub(super) fn keeps(&mut self, entry: String) -> bool {
         let Some(given) = &mut self.given else {
             return false;
@@ -239,11 +240,10 @@ mod tests {
         out(&lines.collect::<String>())
     }
 
-    /// Whether `page` says first that it comes whole, and how many
-    /// lines it holds.
+    /// Whether `page` says under its last line that it comes whole,
+    /// and how many lines it holds.
     fn whole(page: &Page) -> (bool, usize) {
-        let said = said(page);
-        (said[0] == format!("Missing : {WHOLE}"), said.len())
+        (page.foot() == Some(WHOLE), said(page).len())
     }
 
     #[test]
@@ -414,6 +414,37 @@ mod tests {
     }
 
     #[test]
+    fn a_block_the_node_cut_short_leaves_the_newest_entry_read_as_it_was() {
+        let (two, three) = (entry(&typed("e2", "Two")), entry(&replied("e3", "Three")));
+        let four = entry(&typed("e4", "Four"));
+        // The node names the last entry it said of the block, which
+        // is older than every entry the page shows.
+        let cut = json!({"Cut": {"after": "e2", "why": "32 MiB an answer: ask again"}});
+        // It is cut after a piece of the block, or before any.
+        for (at, piece) in [Some(out(&two)), None].into_iter().enumerate() {
+            let mut block = vec![entering()];
+            block.extend(piece);
+            block.push(cut.to_string());
+            let newest = [three.clone(), four.clone(), caught("e3", true)];
+            let answers = vec![answer(&newest), block, answer(&[])];
+            let node = Node::of(&format!("record-far-block-cut-{at}"), answers);
+            let mut far = read(&node.socket()).expect("the node says the record's newest");
+            let why = far.more().expect_err("no whole block was read").to_string();
+            let unread = "the node said none of the entries before those read";
+            assert_eq!(why, unread, "cut {at}: the block is none");
+            let coming = format!("Missing : {COMING}");
+            let newest = [&coming, "Model e3: Three", "Person e4: Four"];
+            assert_eq!(said(far.page()), newest, "cut {at}: the page stands");
+            let asked = [
+                json!({"lean": true, "last": NEWEST}),
+                json!({"lean": true, "last": BLOCK, "before": "e3"}),
+                json!({"lean": true, "after": "e4"}),
+            ];
+            assert_eq!(node.asked(), asked, "cut {at}: its gain, after its newest");
+        }
+    }
+
+    #[test]
     fn a_record_with_nothing_before_its_newest_is_whole_at_once() {
         let lines = [entry(&typed("e1", "One")), caught("e1", false)];
         let node = Node::of("record-far-short", vec![answer(&lines), answer(&[])]);
@@ -509,8 +540,8 @@ mod tests {
         });
         let far = far.expect("the node says the record");
         // More than the newest asked for is a log said from its
-        // start, which the page says first from that entry on.
-        let pieces = [(false, NEWEST), (true, NEWEST + 2), (true, NEWEST + 3)];
+        // start, which the page says under it from that entry on.
+        let pieces = [(false, NEWEST), (true, NEWEST + 1), (true, NEWEST + 2)];
         assert_eq!(shown, pieces, "at each piece, and why its newest is last");
         assert!(!far.owed(), "nothing is owed of a log said whole");
         let read = (false, NEWEST + 2);
@@ -534,7 +565,7 @@ mod tests {
             Ok(())
         });
         let far = far.expect("the node says the record");
-        let pieces = [(false, NEWEST), (true, NEWEST + 2)];
+        let pieces = [(false, NEWEST), (true, NEWEST + 1)];
         assert_eq!(shown, pieces, "said once more came than a newest holds");
         let read = (false, NEWEST + 1);
         assert_eq!(whole(far.page()), read, "and no more once it is read");
