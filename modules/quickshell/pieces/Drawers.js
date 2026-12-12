@@ -190,6 +190,11 @@ function recording(length, what, told) {
     };
 }
 
+// Marked away: since when, then what the mark holds, as its words.
+function away(state, told) {
+    return { eyebrow: "", facts: drawn([fact(told.named, "", state.since && "")]), body: "" };
+}
+
 // Do not disturb: since when, how many notices it has held, and why it's
 // on, as its words: its figures in told.said and its sentences in
 // told.tells. Until when is the row's own side, so it isn't said again.

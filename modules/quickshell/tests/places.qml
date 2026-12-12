@@ -2004,6 +2004,20 @@ QtObject {
                 marked([], "dory")],
             [true, true, true, false, false, false, false, false, false, false, false, false,
                 false, false, false]);
+        // Since when is when that mark's word was said, as the node carries
+        // it, and nothing where no mark says him away or its time is none:
+        // the margin says it, and never a day in 1970.
+        const since = (records, machine) => SessionLines.markedSince(records, machine);
+        const dory = written => ({ name: "dory", here: true,
+            here_mark: { mark: "away", written } });
+        expect("he's marked away since the mark that says so was written, or since nothing",
+            [since([{ name: "dory", here: true, here_mark: mark("away") }], ""),
+                since([{ name: "reef", here_mark: mark("away") }, dory(7)], "dory"),
+                since([{ name: "dory", here: true, here_mark: mark("here") }], "dory"),
+                since([{ name: "reef", here_mark: mark("away") }], "dory"),
+                since([dory(undefined)], "dory"), since([dory("soon")], "dory"),
+                since([dory(-1)], "dory"), since([dory(0)], "dory"), since([], "dory")],
+            [1796879175938, 7, 0, 0, 0, 0, 0, 0, 0]);
         // The bell rings unless he's marked away, his screen is locked or
         // the shell itself says his keys an hour still: the mark's word
         // first where several do, then the lock's, which is certain where

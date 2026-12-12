@@ -65,6 +65,7 @@
           "notices"
           "forYou"
           "google"
+          "markedAway"
           "meeting"
           "quiet"
           "disk"

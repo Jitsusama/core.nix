@@ -250,6 +250,26 @@ QtObject {
             said(unshared), ["[session:quiet:60] until 14:05", "[on:quiet:sharing] stays off"]);
     }
 
+    // Marked away holds the bell and the knock, so its drawer says since
+    // when and what it holds, which its line has no room for: a line in
+    // Now gives more than itself (Joel, 2026-11-15).
+    function markedAway() {
+        const told = {
+            named,
+            said: { eyebrow: "on this desktop \u00b7 marked away" },
+            tells: { silent: "Nothing rings or knocks until you're back." }
+        };
+        const marked = Drawers.away({ since: "Fri 22:10" }, told);
+        expect("marked away says since when, then what it holds",
+            [marked.eyebrow].concat(said(marked), marked.body), [
+                "on this desktop \u00b7 marked away", "[on:away:since] Fri 22:10",
+                "Nothing rings or knocks until you're back."
+            ]);
+        const undated = Drawers.away({ since: "" }, told);
+        expect("marked away by a mark that bears no time says what it holds alone",
+            said(undated).concat(undated.body), ["Nothing rings or knocks until you're back."]);
+    }
+
     function run() {
         disks();
         waiting();
@@ -257,6 +277,7 @@ QtObject {
         shared();
         recorded();
         quieted();
+        markedAway();
 
         // Said as warnings, since Qt keeps ordinary logging quiet.
         for (const failure of failures)

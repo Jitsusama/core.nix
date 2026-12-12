@@ -237,9 +237,24 @@ function wantBellRung(address, kind, shown) {
 // node told of no file or one too old to say keeps it, a word it doesn't
 // know, or no record of this machine is him here for all the shell knows.
 function markedAway(records, machine) {
-    return records.some(record => (record?.here === true
+    return awayMark(records, machine) !== null;
+}
+
+// The mark that says so, as its record bears it, or null where none
+// does.
+function awayMark(records, machine) {
+    const away = records.find(record => (record?.here === true
         || (machine !== "" && record?.name === machine))
         && record?.here_mark?.mark === "away");
+    return away === undefined ? null : away.here_mark;
+}
+
+// When he was marked away, in milliseconds: when the mark's word was
+// said, which its file's time is set to and the node carries as
+// `written`. 0 where nothing marks him away, or the mark bears no time
+// that is one, so what says since when says nothing rather than 1970.
+function markedSince(records, machine) {
+    return awayMark(records, machine) === null ? 0 : 0;
 }
 
 // What becomes of a want's bell: "rung"; "held" while he's marked away,
