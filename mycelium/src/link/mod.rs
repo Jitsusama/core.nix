@@ -1777,9 +1777,9 @@ fn waited_before(store: &impl Store, machine: &str) -> waiting::Waiting {
     // the oldest then go, said, as when too many wait on one link.
     let let_go: Vec<String> = (store.take_waited(machine, None).into_iter())
         .filter_map(|(came, id, body)| waiting.hold(came, id, body))
-        .map(|id| cut(&id))
+        .map(|id| id_said(&id))
         .collect();
-    let ids: Vec<String> = waiting.ids().iter().map(|id| cut(id)).collect();
+    let ids: Vec<String> = waiting.ids().iter().map(|id| id_said(id)).collect();
     if !ids.is_empty() {
         said!(
             "the link with {machine} takes up {} of its messages that waited for a presence \
@@ -1914,15 +1914,23 @@ fn cut(word: &str) -> String {
     word.chars().take(WORD_SHOWN).collect()
 }
 
-/// A waiting message's `id` as a line says it: whole where the mesh
-/// could have written it ([`quoted`]), so a search finds each line of
-/// its story, and otherwise cut as any word another end says is, and
-/// said to be cut, so two that begin alike aren't read as one.
+/// An `id` as a line of the log says it, a message's, a session's or
+/// a hold's, whoever wrote it: whole and bare where a mesh or a
+/// node could have written it ([`mesh_shaped`]), so a search finds
+/// each line of its story, and otherwise cut as any word another end
+/// says is, with how long it was after it. Where the cut left some of
+/// it out that is said as a cut, so two that begin alike aren't read
+/// as one; where all of it is there its length alone is said, so the
+/// line still shows an id no mesh wrote and where it stops.
 fn id_said(id: &str) -> String {
-    if quoted(id) {
-        id.to_owned()
+    if mesh_shaped(id) {
+        return id.to_owned();
+    }
+    let shown = cut(id);
+    if shown.len() == id.len() {
+        format!("{shown} ({} bytes)", id.len())
     } else {
-        format!("{} (cut from {} bytes)", cut(id), id.len())
+        format!("{shown} (cut from {} bytes)", id.len())
     }
 }
 
@@ -3889,7 +3897,10 @@ impl<S: Store> End<S> {
     /// reads at its next turn. One held already is answered as held
     /// and never put: a put would lay it, and wake for it, were the
     /// line let go, or moved to its day's folder, between the look
-    /// and the put. One sent before anything this link could bring
+    /// and the put. One whose id no store keeps a record under is
+    /// refused here, in this machine's words: the store's own quote
+    /// the id whole, and the line that says a word refused says its
+    /// id as any line does ([`id_said`]). One sent before anything this link could bring
     /// ([`Self::brings_none_so_old`]) is filed in its day's folder
     /// and is no line this frame kept either: nobody is woken for
     /// it, the log counts it ([`Self::say_filed`]), and the name it
@@ -3911,6 +3922,12 @@ impl<S: Store> End<S> {
                 return false;
             }
             "only this machine's node speaks under its name, and this machine holds no such line"
+        } else if store::folders::safe(id).is_err() {
+            // Said here and not left to the store, whose refusal of
+            // a name quotes it whole, as long as the worker chose.
+            // Another of the store's refusals may still name the
+            // record's file below, which a file's name bounds.
+            "its id is not a mesh name: use letters, digits, -, _ and @"
         } else {
             let filed = self.brings_none_so_old(id);
             let kept = if filed {
@@ -3928,10 +3945,11 @@ impl<S: Store> End<S> {
                 self.late.kept(id, now());
                 self.wake_parked(id, body).await;
             }
-            self.kept(id, kept.map(drop));
+            self.kept(&id_said(id), kept.map(drop));
             return new && !filed;
         };
-        self.kept(id, Err(io::Error::new(io::ErrorKind::InvalidData, refused)));
+        let refused = io::Error::new(io::ErrorKind::InvalidData, refused);
+        self.kept(&id_said(id), Err(refused));
         false
     }
 
@@ -4637,7 +4655,7 @@ impl<S: Store> End<S> {
         body: &Value,
         presences: &[store::Presence],
     ) -> Option<Untaken> {
-        let other = &self.other;
+        let (other, shown) = (&self.other, id_said(id));
         if let Some(held) = self.store.message(id) {
             let (whose, own) = (kept_as(&held), said_on(&held) == Some(other.as_str()));
             // Read before the mark is struck: a word this machine heard
@@ -4657,13 +4675,14 @@ impl<S: Store> End<S> {
             let cant = "which a worker can't write over";
             return Some(if said_back(&held, body, here) {
                 Untaken::SaidBack(format!(
-                    "{other} said {id} back as it was told it, kept here as {whose}, {cant}"
+                    "{other} said {shown} back as it was told it, kept here as {whose}, {cant}"
                 ))
             } else if own {
-                Untaken::Dropped(format!("{other} said {id} again, {cant}"))
+                Untaken::Dropped(format!("{other} said {shown} again, {cant}"))
             } else {
-                let line =
-                    format!("{other} said {id} again in other words, kept here as {whose}, {cant}");
+                let line = format!(
+                    "{other} said {shown} again in other words, kept here as {whose}, {cant}"
+                );
                 if bare_of_its_label(&held, body) {
                     Untaken::OtherWords(line)
                 } else {
@@ -4673,12 +4692,12 @@ impl<S: Store> End<S> {
         }
         if let Some(steers) = mesh::steers(body, |earlier| self.store.message(earlier)) {
             return Some(Untaken::Dropped(format!(
-                "{other} said {id}, {steers}, which a worker can't say here"
+                "{other} said {shown}, {steers}, which a worker can't say here"
             )));
         }
         let Some(from) = body.get("from").and_then(Value::as_str) else {
             return Some(Untaken::Dropped(format!(
-                "{other} said {id} from no session, which a worker can't"
+                "{other} said {shown} from no session, which a worker can't"
             )));
         };
         // What the worker's own node refuses its sessions, judged
@@ -4686,18 +4705,19 @@ impl<S: Store> End<S> {
         // what it says it is.
         if let Some((target, why)) = mesh::goes_beyond_a_worker(body) {
             return Some(Untaken::Dropped(format!(
-                "{other} said {id} to {}, {why}",
+                "{other} said {shown} to {}, {why}",
                 cut(&target)
             )));
         }
         if mesh::withdraws_anothers(body) {
             return Some(Untaken::Dropped(format!(
-                "{other} said {id} as {from}, withdrawing a message {from} didn't say, \
-                 which a worker can't"
+                "{other} said {shown} as {signer}, withdrawing a message {signer} didn't say, \
+                 which a worker can't",
+                signer = cut(from)
             )));
         }
         if let Err(why) = mesh::omni(body.get("omni")) {
-            return Some(Untaken::Dropped(format!("{other} said {id}, but {why}")));
+            return Some(Untaken::Dropped(format!("{other} said {shown}, but {why}")));
         }
         if self.said_by_its_node(id, from) {
             return None;
@@ -4709,9 +4729,10 @@ impl<S: Store> End<S> {
                 format!(", each other only once for the name, since {why}")
             });
             let why = format!(
-                "{} said {id} as {from}, which a session living elsewhere answers to, so a \
+                "{} said {shown} as {}, which a session living elsewhere answers to, so a \
                  worker can't; {told} of its sessions' addresses were told of it{how}",
-                self.other
+                self.other,
+                cut(from)
             );
             return Some(Untaken::Dropped(why));
         }
@@ -4730,7 +4751,7 @@ impl<S: Store> End<S> {
                  gone from it within the week answered to, so it is taken as that \
                  session's last words, as each more it signs so over this link is, unsaid",
                 self.other,
-                id_said(id),
+                shown,
                 cut(from)
             );
         }
@@ -4856,7 +4877,7 @@ impl<S: Store> End<S> {
             return Vec::new();
         }
         let came: Vec<tokio::time::Instant> = waited.iter().map(|(came, _, _)| *came).collect();
-        let ids: Vec<String> = waited.iter().map(|(_, id, _)| cut(id)).collect();
+        let ids: Vec<String> = waited.iter().map(|(_, id, _)| id_said(id)).collect();
         said!(
             "the link with {} ended with {} of its messages waiting for a presence, which \
              this node keeps while it runs, for its next link, until {} s from when each \
@@ -4886,8 +4907,9 @@ impl<S: Store> End<S> {
                 "{}",
                 refusal_said(
                     &format!(
-                        "{} said {let_go}, which waited for its sender's presence behind {} more",
+                        "{} said {}, which waited for its sender's presence behind {} more",
                         self.other,
+                        id_said(&let_go),
                         waiting::MOST
                     ),
                     "so it isn't taken"
@@ -4974,9 +4996,10 @@ impl<S: Store> End<S> {
             match self.message_refused(&id, &body, &reading.presences) {
                 None => {
                     said!(
-                        "{} said {id}, which waited {} ms for its sender's presence, \
+                        "{} said {}, which waited {} ms for its sender's presence, \
                          which stands now",
                         self.other,
+                        id_said(&id),
                         now.saturating_duration_since(came).as_millis()
                     );
                     // What waited is kept without the path it was
@@ -4988,9 +5011,10 @@ impl<S: Store> End<S> {
                 // when it was said again and taken while a reading failed:
                 // said, since each that waited says how its wait ended.
                 Some(Untaken::Held) => said!(
-                    "{} said {id}, which waited {} ms for its sender's presence and is \
+                    "{} said {}, which waited {} ms for its sender's presence and is \
                      held already in these words, so it waits no more",
                     self.other,
+                    id_said(&id),
                     now.saturating_duration_since(came).as_millis()
                 ),
                 // Each that waited says how its wait ended, one said
@@ -7465,7 +7489,8 @@ impl<S: Store> End<S> {
 /// a reading that isn't there.
 fn unread_presences(other: &str, what: &str, error: &io::Error) -> Refused {
     Refused::Dropped(format!(
-        "{other} said {what}, which a worker can't while the presences held go unread: {error}"
+        "{other} said {}, which a worker can't while the presences held go unread: {error}",
+        id_said(what)
     ))
 }
 
@@ -7807,6 +7832,18 @@ const ID_MOST: usize = 96;
 /// id and kept as told.
 fn quoted(id: &str) -> bool {
     id.len() <= ID_MOST && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+}
+
+/// Whether a mesh or a node could have written the id `id`, which a
+/// line of the log then says whole and bare ([`id_said`]): one a
+/// store keeps a record under ([`store::folders::safe`]), as those a
+/// session's mesh writes are ([`quoted`]) and those a node writes
+/// under its own name, which hold `@` and `_` besides, and no longer
+/// than a refusal quotes ([`ID_MOST`]). A node's own id is within
+/// that while its machine's name and the digits of its process's
+/// number are 63 bytes or fewer together.
+fn mesh_shaped(id: &str) -> bool {
+    id.len() <= ID_MOST && store::folders::safe(id).is_ok()
 }
 
 /// Whether `presence` lists `name` among its addresses, its session's
@@ -8192,6 +8229,7 @@ mod tests {
     mod entries;
     mod fed_runs;
     mod guards_again;
+    mod have_living;
     mod here_mark;
     mod holds_before;
     mod judged_alike;
@@ -8202,6 +8240,7 @@ mod tests {
     mod other_words_narrowed;
     mod other_words_paced;
     mod person_ends;
+    mod refused_ids;
     mod refused_roads;
     mod returns_asked;
     mod returns_said;
@@ -11006,240 +11045,6 @@ mod tests {
         assert!(
             said.len() == 1 && said[0].contains("the rest left unnamed: 1,"),
             "which the log says: {said:?}"
-        );
-    }
-
-    // The same ruling, for the rest of a Have: the sessions it names
-    // as living had no most, so its line grew with all its machine
-    // ran. The most is 8 MiB of their ids, counted as a message's
-    // are and held here to the byte from both sides: eight ids counted
-    // a MiB each are all named, in the order of their ids however
-    // they started, and of nine as long the first eight are, as a
-    // worker telling few tells the first by their ids. The one left
-    // unnamed, which the other end takes as ended, is the first it
-    // is told lives.
-    #[tokio::test]
-    async fn a_have_names_the_living_that_fit_its_most_and_of_ids_as_long_the_first() {
-        let mut ids: Vec<String> = (1..=8).map(|n| long_id(n, "s", MIB - 3)).collect();
-        assert_eq!(
-            ids.iter().map(|id| counted(id.len())).sum::<usize>(),
-            8 * MIB
-        );
-        let started: Vec<String> = ids.iter().rev().cloned().collect();
-        let (named, said) = living_in_a_have(&started).await;
-        assert!(
-            named == ids,
-            "sessions that fit the most are all named, by their ids: {} of {}",
-            named.len(),
-            ids.len()
-        );
-        assert_eq!(said, Vec::<String>::new(), "and nothing is said of it");
-
-        ids.push(long_id(9, "s", MIB - 3));
-        let started: Vec<String> = ids.iter().rev().cloned().collect();
-        let opened = opens_with(skiff_running(&started), 1).await;
-        assert!(
-            opened.living == ids[..8],
-            "of nine as long the first eight by their ids are named: {} named",
-            opened.living.len()
-        );
-        let said = opened.said;
-        assert_eq!(said.len(), 1, "which the log says once: {said:?}");
-        assert!(
-            said[0].contains("8 sessions living here") && said[0].contains("left unnamed: 1,"),
-            "with how many it named and how many it left: {} bytes",
-            said[0].len()
-        );
-        assert!(
-            opened.told == ids[8..],
-            "the one left unnamed is the first whose presence follows the Have"
-        );
-    }
-
-    // Which are left is a matter of how long their ids are, never of
-    // where they sort: taken in the order of their ids until one
-    // didn't fit, one long id left out every session after it, and
-    // taken from the last back, every one before it. With seven ids
-    // counted a MiB each, one a byte longer that sorts before them
-    // and one two bytes longer that sorts after, the seven are named
-    // and the two longest left, and their presences are the first
-    // two sent. The log says how many and the longest id among them,
-    // cut, so an id of a MiB, which no mesh writes, is seen for what
-    // it is.
-    #[tokio::test]
-    async fn a_have_leaves_the_longest_ids_unnamed_and_tells_of_them_first() {
-        let fitting: Vec<String> = (1..=7).map(|n| long_id(n, "s", MIB - 3)).collect();
-        let longer = long_id(0, "s", MIB - 2);
-        let longest = long_id(9, "s", MIB - 1);
-        let mut started = fitting.clone();
-        started.extend([longest.clone(), longer.clone()]);
-        let opened = opens_with(skiff_running(&started), 2).await;
-        assert!(
-            opened.living == fitting,
-            "the seven that fit are named, by their ids: {} named",
-            opened.living.len()
-        );
-        assert!(
-            opened.told == [longer.clone(), longest.clone()],
-            "the two left are the first told, by their ids: {} told",
-            opened.told.len()
-        );
-        let said = opened.said;
-        assert_eq!(
-            said.len(),
-            1,
-            "which the log says once: {} lines",
-            said.len()
-        );
-        assert!(
-            said[0].contains("7 sessions living here") && said[0].contains("left unnamed: 2,"),
-            "with how many it named and how many it left: {} bytes",
-            said[0].len()
-        );
-        let cut = |id: &str| format!("{} (cut from {} bytes)", &id[..40], id.len());
-        assert!(
-            said[0].contains(&cut(&longest)) && said[0].len() < 1024,
-            "and the longest id among them, cut, in a line of no MiB: {} bytes",
-            said[0].len()
-        );
-        assert!(
-            said[0].contains(&cut(&longer)),
-            "and the first of them, from which on every one was left: {} bytes",
-            said[0].len()
-        );
-    }
-
-    // An id is whatever a presence's file says, so one can be too
-    // long to fit a Have at all: here 2 MiB of quotes, each counted
-    // the six bytes it could be written as. It leaves out only
-    // itself, is told first, and the log says how long it is.
-    #[tokio::test]
-    async fn a_session_too_long_for_a_have_leaves_out_only_itself() {
-        let ids = [
-            "a-s".to_owned(),
-            format!("m-{}", "\"".repeat(2 * MIB)),
-            "z-s".to_owned(),
-        ];
-        let opened = opens_with(skiff_running(&ids), 1).await;
-        assert_eq!(
-            opened.living,
-            [ids[0].clone(), ids[2].clone()],
-            "those either side of it by their ids are named"
-        );
-        assert!(
-            opened.told == ids[1..2],
-            "and its presence is the first to follow the Have"
-        );
-        let said = opened.said;
-        let long = format!("(cut from {} bytes)", ids[1].len());
-        assert!(
-            said.len() == 1 && said[0].contains("left unnamed: 1,") && said[0].contains(&long),
-            "and the log says the one left and how long its id is: {} lines",
-            said.len()
-        );
-    }
-
-    // Shortest is by what an id could take in the line, which is what
-    // the most is counted in, and not by its bytes: an id of a quarter
-    // MiB of quotes is counted a MiB and a half. Beside eight plain
-    // ids counted a MiB each it is the one left, though it is the
-    // shortest in bytes; taken first for its bytes, it had left two
-    // of them out. The log names it as the longest of those left,
-    // and as where they begin.
-    #[tokio::test]
-    async fn a_have_takes_the_shortest_ids_by_what_each_could_take_in_its_line() {
-        let plain: Vec<String> = (1..=8).map(|n| long_id(n, "s", MIB - 3)).collect();
-        let quoted = format!("0-{}", "\"".repeat(MIB / 4));
-        let mut started = plain.clone();
-        started.push(quoted.clone());
-        let opened = opens_with(skiff_running(&started), 1).await;
-        assert!(
-            opened.living == plain,
-            "the eight counted a MiB each are named: {} named",
-            opened.living.len()
-        );
-        assert!(
-            opened.told == [quoted.clone()],
-            "and the one counted longer is left, and told first"
-        );
-        let said = opened.said;
-        let cut = format!("(cut from {} bytes)", quoted.len());
-        assert!(
-            said.len() == 1 && said[0].matches(&cut).count() == 2,
-            "which the log names as the first left and the longest of them: {} lines",
-            said.len()
-        );
-    }
-
-    // A worker tells an end it has yet to hear no more than 64 of its
-    // sessions, the first by their ids, so those its Have left
-    // unnamed may not be among them: here 66 short ids come before
-    // nine counted a MiB each, of which the last two don't fit. They
-    // keep their place until this end tells of them: as the other end
-    // says it is a lasting machine, which is told every session,
-    // their presences are the first to follow, ahead of the two short
-    // ones and the seven long ones that were named. The opening pass
-    // spent the place of every one left whether or not it told of it,
-    // so those the other end had ended were the last it heard of.
-    #[tokio::test]
-    async fn a_worker_tells_those_its_have_left_unnamed_first_when_it_tells_of_them() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let most = stubs::MOST_FROM;
-        let short: Vec<String> = (0..most + 2).map(|n| format!("0-t{n:03}")).collect();
-        let long: Vec<String> = (1..=9).map(|n| long_id(n, "s", MIB - 3)).collect();
-        let skiff = skiff_running(&[short.clone(), long.clone()].concat());
-        let (near, far) = tokio::io::duplex(1 << 16);
-        let _skiff_end = declaring_end(
-            (&skiff, "skiff"),
-            near,
-            (dir.path(), true),
-            places_in(dir.path()),
-        );
-        let (far_reading, mut far_writing) = tokio::io::split(far);
-        says(&mut far_writing, &[Frame::Hello(realm("tern").hello())]).await;
-        let mut lines = BufReader::new(far_reading).lines();
-        let (_, living, _) = have_heard(&mut lines).await;
-        assert!(
-            living == [short.clone(), long[..7].to_vec()].concat(),
-            "the Have names all but the last two of the long ids: {} named",
-            living.len()
-        );
-        assert!(
-            presences_heard(&mut lines, most).await == short[..most],
-            "an end yet to be heard is told the first {most} by their ids"
-        );
-        let tern = facts::measure("tern", &facts::Sources::nowhere());
-        says(&mut far_writing, &[Frame::Machine(Box::new(tern))]).await;
-        assert!(
-            presences_heard(&mut lines, 2).await == long[7..],
-            "heard a lasting machine, it tells first of the two its Have left unnamed"
-        );
-    }
-
-    // The two mosts and what wraps them are the length PROTOCOL.md
-    // states of a Have's line: with a MiB more than the most of each
-    // to name, it is under 57 MiB.
-    #[tokio::test]
-    async fn a_have_at_both_its_mosts_is_a_line_under_57_mib() {
-        let at = now() - 60_000;
-        let sessions: Vec<String> = (1..=9).map(|n| long_id(n, "s", MIB - 3)).collect();
-        let skiff = skiff_running(&sessions);
-        for n in 0..49 {
-            skiff.send_here(&long_id(at + n, "m", MIB - 3), json!({"text": "said"}));
-        }
-        skiff
-            .mark_linked("kestrel", now() - 60 * 60_000)
-            .expect("a memory store marks");
-        let opened = opens_with(skiff, 0).await;
-        assert_eq!(
-            (opened.messages.len(), opened.living.len()),
-            (48, 8),
-            "each is named to its most"
-        );
-        assert!(
-            opened.long < 57 * MIB && opened.long > 56 * MIB,
-            "and the line is the 56 MiB of them and what wraps them: {}",
-            opened.long
         );
     }
 
