@@ -75,8 +75,9 @@ impl Tray {
     ///
     /// # Errors
     ///
-    /// When [`MOST_WAITING`] of its asks wait already.
-    fn wait(&self, reader: &Reader, cell: &str) -> Result<Waiting<'_>, String> {
+    /// When [`MOST_WAITING`] of its asks wait already: the why names
+    /// the read that answers at once in `realm`, the node's own.
+    fn wait(&self, reader: &Reader, realm: &str, cell: &str) -> Result<Waiting<'_>, String> {
         let counted = Counted::of(reader);
         let mut waiting = self.waiting.lock().unwrap_or_else(PoisonError::into_inner);
         let count = waiting.entry(counted.clone()).or_default();
@@ -89,8 +90,8 @@ impl Tray {
             };
             return Err(format!(
                 "{MOST_WAITING} asks of {whose} to move: one that ends, answered or hung up, \
-                 makes room for another, and the same ask with no `--wait`, `mycelium sensed \
-                 --cell {cell}`, reads at once"
+                 makes room for another, and the same ask with no `--wait`, `mycelium --realm \
+                 {realm} sensed --cell {cell}`, reads at once"
             ));
         }
         *count += 1;
@@ -134,7 +135,7 @@ impl<S: Store> Shared<S> {
     /// what it was kept from ([`Tray::answered`]).
     pub(super) async fn waited(&self, reader: &Reader, cell: &str, after: u64, wait: u32) -> Reply {
         let tray = &self.sensing.tray;
-        let _waiting = tray.wait(reader, cell)?;
+        let _waiting = tray.wait(reader, &self.realm, cell)?;
         let mut told = tray.told.subscribe();
         let within = Duration::from_secs(u64::from(wait.min(LONGEST_WAIT)));
         let until = tokio::time::Instant::now() + within;
