@@ -340,7 +340,7 @@ impl Carrier {
         // Before anything ends the look, so a stop kept here no longer
         // is forgotten though it was the last.
         self.ask_again(&state.join("stops"), at);
-        self.passed_still(&state.join("stops"));
+        self.passed_still(&state.join("stops"), &stops);
         let mut gone = gone(state);
         // A stop whose note couldn't be written is taken away as one
         // noted is, once it is kept here no longer.

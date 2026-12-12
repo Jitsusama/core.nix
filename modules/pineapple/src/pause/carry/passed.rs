@@ -293,14 +293,21 @@ impl Carrier {
     }
 
     /// Forgets each stop left alone that is kept in `stops` no
-    /// longer. One whose record is there is kept, whatever it reads
-    /// as: a record that can't be read says nothing of the stop
-    /// being taken away, and its looks counted afresh once it reads
-    /// would be told of again within the hour.
-    pub(super) fn passed_still(&mut self, stops: &Path) {
-        self.passed
-            .counts
-            .retain(|name, _| !kept_no_longer(stops, name));
+    /// longer. One whose record is there keeps when it was told,
+    /// whatever it reads as: a record that can't be read says
+    /// nothing of the stop being taken away, and counted afresh once
+    /// it reads it would be told of again within the hour. Its looks
+    /// on end are ended where it isn't among `live`, the stops this
+    /// look read: such a look asks no lock for it, so the looks
+    /// before it and after aren't on end.
+    pub(super) fn passed_still(&mut self, stops: &Path, live: &[(String, Value)]) {
+        let counts = &mut self.passed.counts;
+        counts.retain(|name, _| !kept_no_longer(stops, name));
+        for (name, count) in counts {
+            if !live.iter().any(|(read, _)| read == name) {
+                count.run = None;
+            }
+        }
     }
 
     /// Each stop on everything left alone for a minute since this was
@@ -500,7 +507,7 @@ mod tests {
     }
 
     #[test]
-    fn a_stop_since_gone_is_forgotten_with_when_it_was_told() {
+    fn a_stop_unread_ends_its_looks_on_end_and_keeps_when_it_was_told_and_one_gone_is_forgotten() {
         let mut carrier = Carrier::default();
         let stops =
             std::env::temp_dir().join(format!("pineapple-passed-still-{}", std::process::id()));
@@ -508,21 +515,33 @@ mod tests {
         std::fs::create_dir_all(&stops).expect("a folder of stops");
         let record = stops.join(format!("{NAME}.json"));
         std::fs::write(&record, "{").expect("the stop's record, torn");
+        let read = [(NAME.to_owned(), serde_json::json!({}))];
+        let looks =
+            |passed: &mut Passed, at: &[u64]| told_at(passed, Gift::Stop, at.iter().copied());
 
-        let first = told_at(&mut carrier.passed, Gift::Stop, [0, 30_000, 60_000]);
-        carrier.passed_still(&stops);
-        let torn = told_at(&mut carrier.passed, Gift::Stop, [70_000, 100_000, 130_000]);
+        let before = looks(&mut carrier.passed, &[0, 30_000]);
+        carrier.passed_still(&stops, &[]);
+        let unread = looks(&mut carrier.passed, &[60_000]);
+        let counted = looks(&mut carrier.passed, &[90_000, 120_000]);
+        carrier.passed_still(&stops, &[]);
+        let torn = looks(&mut carrier.passed, &[130_000, 160_000, 190_000]);
         std::fs::remove_file(&record).expect("the stop taken away");
-        carrier.passed_still(&stops);
-        let again = told_at(&mut carrier.passed, Gift::Stop, [140_000, 170_000, 200_000]);
+        carrier.passed_still(&stops, &[]);
+        let again = looks(&mut carrier.passed, &[200_000, 230_000]);
+        std::fs::write(&record, "{}").expect("the stop's record, whole");
+        carrier.passed_still(&stops, &read);
+        let read_on = looks(&mut carrier.passed, &[260_000]);
 
         assert_eq!(
-            (first, torn, again),
-            (vec![60_000], vec![], vec![200_000]),
-            "a stop whose record is there and can't be read is kept with when it \
-             was told, so it is told no second time in the hour; one kept here no \
-             longer is forgotten, so the name left alone again counts afresh and \
-             is told within the hour"
+            (before, unread, counted, torn, again, read_on),
+            (vec![], vec![], vec![120_000], vec![], vec![], vec![260_000]),
+            "a stop whose record is there and wasn't read by a look ends its looks \
+             on end, that look having asked no lock for it, so the third look a \
+             minute in isn't told and the looks after count their own three and \
+             minute; it keeps when it was told, so it is told no second time in \
+             the hour; one kept here no longer is forgotten, so the name left \
+             alone again counts afresh and is told within the hour; and one a \
+             look read keeps its looks on end, the third a minute in being told"
         );
         let _ = std::fs::remove_dir_all(&stops);
     }

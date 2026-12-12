@@ -37,8 +37,8 @@
 //! which is left to its resume and told of no more. Records that
 //! leave it unsure by then that a resume undoes the machine
 //! (src/pause/both.rs), one that can't be read or a pause that is
-//! there no longer or names the stop no longer, leave nothing to
-//! note it in, so the machine is told once, aside from the look's
+//! there no longer or names the stop no longer, have nothing noted
+//! under them, so the machine is told once, aside from the look's
 //! gives, as asked with nothing noted of how it took it, and the
 //! stop waits the minute for it as after a give that failed
 //! (src/pause/carry/every.rs).

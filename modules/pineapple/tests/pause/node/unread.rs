@@ -5,14 +5,17 @@
 //! its waits set as its ask fared, and the road asks no machine of
 //! that stop while the records read so.
 
+use std::cell::Cell;
 use std::fs;
 use std::path::Path;
 
+use pineapple::pause;
 use pineapple::pause::carry::{AGAIN_MS, Gift};
+use serde_json::json;
 
-use super::super::{Machine, resumed, scratch};
+use super::super::{Machine, asked_with, machine, resumed, scratch};
 use super::every::{ALL, keeps_at};
-use super::later::{holding, pressed_alone};
+use super::later::{holding, pressed, pressed_alone, record};
 use super::meanwhile::{Meanwhile, look_through, shut};
 use super::{look, naming, runs_on};
 
@@ -206,7 +209,7 @@ fn a_pause_that_cant_be_read_is_told_though_its_stop_was_resumed_meanwhile() {
 fn a_pause_that_names_the_machine_no_longer_once_it_answers_is_told_as_one_no_resume_undoes() {
     let gone = "is kept here no longer";
     let nameless = "names the stop no longer";
-    let rows: [(&str, &str, Option<&str>, &str); 7] = [
+    let rows: [(&str, &str, Option<&str>, &str); 9] = [
         ("gone", "stands", None, gone),
         (
             "no-id",
@@ -224,6 +227,8 @@ fn a_pause_that_names_the_machine_no_longer_once_it_answers_is_told_as_one_no_re
         ("gone-resumed", "resumed", None, gone),
         ("empty-resumed", "resumed", Some("{}"), nameless),
         ("gone-with-the-stop", "gone", None, gone),
+        ("gone-under-a-torn-stop", "torn", None, gone),
+        ("empty-under-a-torn-stop", "torn", Some("{}"), nameless),
     ];
     for (case, stop, left, how) in rows {
         let state = scratch(&format!("node-unread-pause-{case}"));
@@ -235,6 +240,10 @@ fn a_pause_that_names_the_machine_no_longer_once_it_answers_is_told_as_one_no_re
                 "gone" => {
                     fs::remove_file(state.join(format!("stops/{ALL}.json")))
                         .expect("the stop taken away");
+                }
+                "torn" => {
+                    fs::write(state.join(format!("stops/{ALL}.json")), "{")
+                        .expect("the stop's record, torn");
                 }
                 _ => {}
             }
@@ -257,7 +266,7 @@ fn a_pause_that_names_the_machine_no_longer_once_it_answers_is_told_as_one_no_re
                 again,
                 carrier.take_aside(),
                 runs_on(&here.machine, "bare"),
-                left.is_none() && pause.exists()
+                fs::read_to_string(&pause).ok()
             ),
             (
                 vec![],
@@ -265,14 +274,67 @@ fn a_pause_that_names_the_machine_no_longer_once_it_answers_is_told_as_one_no_re
                 vec![],
                 vec![],
                 1,
-                false
+                left.map(str::to_owned)
             ),
             "{case}: the press named the machine as asked in what it paused before \
              it asked, and a resume undoes by that, marking the stop as resumed \
              first, so a pause that isn't there or names the stop no longer once \
              the machine answers is told once by its path, as no give, whatever \
-             the stop's own record reads as by then, the machine is asked no run \
-             more while it is so, and nothing writes the pause anew"
+             the stop's own record reads as by then, resumed, gone or torn, and \
+             nothing writes the pause anew; the look two minutes on speaks for \
+             the rows whose stop stands, where the machine is asked no run more \
+             while the pause is so: a stop resumed, gone or unread is asked of \
+             none whatever its pause"
+        );
+        let _ = fs::remove_dir_all(&state);
+    }
+}
+
+#[test]
+fn a_pause_lost_that_named_the_machine_as_asked_has_a_resume_typed_after_ask_it_nothing() {
+    let gone = "is kept here no longer";
+    let nameless = "names the stop no longer";
+    for (case, how) in [("gone", gone), ("no-id", nameless), ("anothers", nameless)] {
+        let state = scratch(&format!("node-unread-settled-{case}"));
+        let pause = state.join(format!("paused/{ALL}.json"));
+        let (fake, mut carrier) = pressed_alone(&state, 1);
+        let named = naming(&["bare"]);
+        let asked = Cell::new(None);
+        let mut here = doing(fake, || {
+            asked.set(pressed(&state, "bare"));
+            let mut kept = record(&state);
+            match case {
+                "gone" => return fs::remove_file(&pause).expect("the pause taken away"),
+                "no-id" => {
+                    let fields = kept.as_object_mut().expect("the press's record");
+                    fields.remove("id").expect("the id it gave");
+                }
+                _ => kept["id"] = json!("stop-all-2"),
+            }
+            fs::write(&pause, kept.to_string()).expect("the pause written over");
+        });
+
+        let gives = look_through(&mut carrier, &named, &state, 1_000, &mut here);
+        let told = carrier.take_aside();
+        resumed(&state, 2_000);
+        let mut other = machine();
+        pause::settle(&named, &state, "here", 2_000, &mut other)
+            .expect("a resume typed after settles");
+
+        let resumes = asked_with(&other, "mycelium run --need machine=bare --");
+        assert_eq!(
+            (gives, told, asked.get(), resumes.len()),
+            (
+                vec![],
+                vec![format!("{HELD_THERE}{}", lost(&pause, how))],
+                Some(true),
+                0
+            ),
+            "{case}: a pause that names the machine as asked still, and is gone or \
+             gives the stop's id no longer once the machine answers, is one no \
+             resume of the stop asks the machine by, as the line told says: a \
+             resume typed after runs nothing on the machine, where one that finds \
+             the pause whole asks it a resume: {resumes:?}"
         );
         let _ = fs::remove_dir_all(&state);
     }

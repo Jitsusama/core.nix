@@ -4,8 +4,9 @@
 //! press's later road asks by them (src/pause/later.rs), and the
 //! carrier reads by them whom that road is to ask
 //! (src/pause/carry/every.rs), so each takes a record's state the same
-//! way: a stop to ask of, one that is its resume's and nothing more
-//! is noted of, or records that leave it unsure a resume undoes a
+//! way: a stop to ask of, one ended beside a pause that names it,
+//! which the undo by that pause answers for and nothing more is
+//! noted of, or records that leave it unsure a resume undoes a
 //! machine asked under them ([`Unsure`]).
 
 use std::fs;
@@ -26,8 +27,11 @@ pub(super) enum Unsure {
     /// The record at `path` is there and can't be read, and `why`:
     /// it isn't to be opened, is no JSON, or is JSON that is no
     /// object, as the stops' keeper reads one (src/record.rs). The
-    /// stop's own is said ahead of what its press paused, and either
-    /// whatever the other reads as.
+    /// stop's own is said where neither can be read, and after a
+    /// pause that isn't there or names the stop no longer: nothing
+    /// says such a pause again once the stop's record reads, while
+    /// a record that can't be read is told of by each look that
+    /// meets it.
     Unread {
         /// Where the record is kept.
         path: PathBuf,
@@ -59,8 +63,11 @@ pub(super) enum NoStop {
     /// Both records read and the pause names this stop, and the
     /// stop's own isn't there, is resumed or gives another id than
     /// the pause's, which is none of this stop as a resume reads it
-    /// (src/pause/undoing.rs), or its pause is undone: what follows
-    /// is its resume's, which has the pause to undo by.
+    /// (src/pause/undoing.rs), or its pause is undone. What follows
+    /// is the undo's by that pause: it asks each machine named in it
+    /// a resume once the stop is resumed, and where the stop's own
+    /// record isn't there or is another's it asks none and tells so
+    /// at each try (`NO_RECORD`), so nothing more is noted here.
     Ended,
     /// The records leave that unsure.
     Unsure(Unsure),
@@ -79,22 +86,27 @@ pub(super) fn read(state: &Path, name: &str) -> Result<(Value, Value), NoStop> {
     let at = |folder: &str| state.join(folder).join(format!("{name}.json"));
     let (stop, pause) = (at("stops"), at(PAUSED));
     let unsure = |why: Unsure| Err(NoStop::Unsure(why));
-    let said = match kept(&stop) {
-        Ok(said) => said,
-        Err(why) => return unsure(Unsure::Unread { path: stop, why }),
-    };
+    let said = kept(&stop);
+    // The pause ahead of what the stop reads as: a stop that reads
+    // as resumed, isn't there or can't be read says nothing of a
+    // machine named in a pause no resume of it can read.
     let paused = match kept(&pause) {
-        Ok(paused) => paused,
-        Err(why) => return unsure(Unsure::Unread { path: pause, why }),
-    };
-    // The pause ahead of whether the stop stands: a stop that reads
-    // as resumed, or isn't there, says nothing of a machine named in
-    // a pause no resume of it can read.
-    let Some(paused) = paused else {
-        return unsure(Unsure::Gone(pause));
+        Ok(Some(paused)) => paused,
+        Ok(None) => return unsure(Unsure::Gone(pause)),
+        Err(why) => {
+            let (path, why) = match said {
+                Err(why) => (stop, why),
+                Ok(_) => (pause, why),
+            };
+            return unsure(Unsure::Unread { path, why });
+        }
     };
     let Some(id) = paused["id"].as_str().filter(|id| file_of(id) == name) else {
         return unsure(Unsure::Nameless(pause));
+    };
+    let said = match said {
+        Ok(said) => said,
+        Err(why) => return unsure(Unsure::Unread { path: stop, why }),
     };
     let Some(mut said) = said.filter(stands) else {
         return Err(NoStop::Ended);
@@ -243,7 +255,8 @@ mod tests {
                  to ask of; another stop's under its name is none of it, as a resume \
                  reads it, nor is one resumed, one that isn't there, one whose id is \
                  the pause's only as a file's name flattens it, or one whose pause \
-                 is undone: each is its resume's, which has the pause to undo by"
+                 is undone: each is ended beside a pause that names it, which the \
+                 undo by that pause answers for"
             );
         }
         keep(&state, "stops", &json!({"at": 1}));
@@ -267,6 +280,7 @@ mod tests {
         let pause = state.join(PAUSED).join("n-1.json");
         let stands = json!({"id": "n-1", "at": 1});
         let resumed = json!({"id": "n-1", "at": 1, "resumed": {"at": 2, "by": "joel"}});
+        let torn = json!("{");
         let nameless = || Err(NoStop::Unsure(Unsure::Nameless(pause.clone())));
         let gone = || Err(NoStop::Unsure(Unsure::Gone(pause.clone())));
         let rows = [
@@ -291,9 +305,11 @@ mod tests {
             ),
             ("empty, resumed", resumed.clone(), json!({}), nameless()),
             ("empty, no stop", Value::Null, json!({}), nameless()),
+            ("empty, a torn stop", torn.clone(), json!({}), nameless()),
             ("gone", stands, Value::Null, gone()),
             ("gone, resumed", resumed, Value::Null, gone()),
             ("gone, no stop", Value::Null, Value::Null, gone()),
+            ("gone, a torn stop", torn, Value::Null, gone()),
         ];
 
         for (case, said, paused, wanted) in rows {
@@ -305,8 +321,10 @@ mod tests {
                 "{case}: a pause that gives no id, or another than its file is named \
                  by, and one that isn't there, is one no resume of the stop finds a \
                  machine by, so nothing is asked under it and it is said by its \
-                 path, though the stop's own record reads as resumed or isn't there: \
-                 a resume marks the stop first and undoes by the pause after"
+                 path, though the stop's own record reads as resumed, isn't there \
+                 or can't be read: a resume marks the stop first and undoes by the \
+                 pause after, and nothing says such a pause again once a stop's \
+                 record that couldn't be read reads"
             );
         }
         let _ = fs::remove_dir_all(&state);
@@ -363,14 +381,8 @@ mod tests {
             (
                 "a torn pause, no stop",
                 Value::Null,
-                torn.clone(),
-                unread(&pause, TORN),
-            ),
-            (
-                "a torn stop, no pause",
                 torn,
-                Value::Null,
-                unread(&stop, TORN),
+                unread(&pause, TORN),
             ),
         ];
 
@@ -382,8 +394,8 @@ mod tests {
                 wanted,
                 "{case}: a record that is there and no JSON, or JSON and no object, \
                  says nothing of its stop, so it is said by its path with why, the \
-                 stop's own first, and the pause's though the stop beside it reads \
-                 as resumed or isn't there"
+                 stop's own where neither reads, and the pause's though the stop \
+                 beside it reads as resumed or isn't there"
             );
         }
         keep(&state, PAUSED, &Value::Null);
