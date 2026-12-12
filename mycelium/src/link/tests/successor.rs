@@ -34,6 +34,7 @@ use std::sync::atomic::Ordering;
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
+use super::successor_stands::kept_by;
 use super::taken_over::{carries, taken_over, watched};
 use super::*;
 use crate::link::budget::IN_FLIGHT;
@@ -43,34 +44,38 @@ use crate::link::successor::{self, AGAIN_FIRST, IDLE_WITHIN, SPREAD, SUCCEEDED_A
 
 /// How a dial of [`Piped`] goes.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Goes {
+pub(super) enum Goes {
     /// Kestrel's end of a link runs at its far end.
     Answered,
     /// It fails, as a tunnel that won't open.
     Refused,
     /// It opens, and nothing is ever said at its far end.
     Silent,
+    /// It opens over a pipe that holds a few bytes at once, its far
+    /// end left to whoever plays it: a link whose far end reads
+    /// nothing is held in what it next writes.
+    Narrow,
 }
 
 /// A way from skiff to kestrel over pipes: each dial makes a pipe of
 /// its own, as a fresh tunnel would be, and goes as `goes` says of
 /// it, by how many came before, or is answered where that says
 /// nothing.
-struct Piped {
-    kestrel: Memory,
+pub(super) struct Piped {
+    pub(super) kestrel: Memory,
     goes: Vec<Goes>,
     /// Whether what carries the way ends it at an age of its own.
     ends: bool,
     dialled: watch::Sender<usize>,
     /// Kestrel's end of each dial answered, oldest first.
     far: Mutex<Vec<JoinHandle<io::Result<()>>>>,
-    /// The far end of each dial left silent, held open.
+    /// The far end of each dial left silent or narrow, held open.
     silent: Mutex<Vec<DuplexStream>>,
 }
 
 impl Piped {
     /// A way its provider ends by age, as a tunnel is.
-    fn to(kestrel: &Memory, goes: &[Goes]) -> Arc<Self> {
+    pub(super) fn to(kestrel: &Memory, goes: &[Goes]) -> Arc<Self> {
         Self::ended(kestrel, goes, true)
     }
 
@@ -104,7 +109,7 @@ impl Piped {
     }
 
     /// Waits until the way has been dialled `times` times in all.
-    async fn dialled(&self, times: usize) {
+    pub(super) async fn dialled(&self, times: usize) {
         assert!(
             self.is_dialled(times).await,
             "the way wasn't dialled {times} times within {:?}: it was dialled {} times",
@@ -114,12 +119,12 @@ impl Piped {
     }
 
     /// Kestrel's end of the way's first link.
-    fn first_far(&self) -> JoinHandle<io::Result<()>> {
+    pub(super) fn first_far(&self) -> JoinHandle<io::Result<()>> {
         self.far.lock().expect("the far ends").remove(0)
     }
 
-    /// The far end of the first dial left silent.
-    fn first_silent(&self) -> DuplexStream {
+    /// The far end of the first dial left silent or narrow.
+    pub(super) fn first_silent(&self) -> DuplexStream {
         self.silent.lock().expect("the silent ends").remove(0)
     }
 
@@ -134,8 +139,9 @@ impl Piped {
         if goes == Goes::Refused {
             return Err(io::Error::other("the tunnel wouldn't open"));
         }
-        let (near, far) = tokio::io::duplex(1 << 16);
-        if goes == Goes::Silent {
+        let holds = if goes == Goes::Narrow { 16 } else { 1 << 16 };
+        let (near, far) = tokio::io::duplex(holds);
+        if matches!(goes, Goes::Silent | Goes::Narrow) {
             self.silent.lock().expect("the silent ends").push(far);
         } else {
             let far = end(&self.kestrel, "kestrel", far);
@@ -173,29 +179,16 @@ impl Dial for Piped {
 /// the link stands, each carrying the other's session. The third is
 /// skiff's keeping of the way, which ends only as its last link does.
 async fn kept(way: &Arc<Piped>, dir: &std::path::Path) -> (Memory, Memory, Keeping) {
-    let (skiff, kestrel) = (Memory::default(), way.kestrel.clone());
-    skiff.start_here("harbor", json!({"session": "harbor"}), true);
-    kestrel.start_here("walgit", json!({"session": "walgit"}), true);
-    let (store, starting, way) = (skiff.clone(), starting_in(dir), Arc::clone(way));
-    let keeping = tokio::spawn(async move {
-        let first = way.dial("work").await.expect("the way's first dial");
-        let (skiff, refusals) = (member("skiff"), Refusals::default());
-        let (ended, _said) =
-            successor::run(&*way, (store, &skiff), first, (None, starting), &refusals).await;
-        ended.map(|_ending| ())
-    });
-    until(&skiff, |store| carries(store, "walgit", "kestrel")).await;
-    until(&kestrel, |store| carries(store, "harbor", "skiff")).await;
-    (skiff, kestrel, keeping)
+    kept_by(way, dir, Refusals::default()).await
 }
 
 /// Skiff's keeping of a way, as [`kept`] began it.
-type Keeping = JoinHandle<io::Result<()>>;
+pub(super) type Keeping = JoinHandle<io::Result<()>>;
 
 /// How skiff's keeping of a way ended, waited on no longer than
 /// [`PATIENCE`] of the machine's own clock, which a keeping that
 /// never ends would otherwise hold its run for.
-async fn ended(keeping: Keeping) -> io::Result<()> {
+pub(super) async fn ended(keeping: Keeping) -> io::Result<()> {
     let Some(ended) = within_patience(keeping).await else {
         panic!("skiff's keeping of the way didn't end within {PATIENCE:?} of the machine's clock");
     };

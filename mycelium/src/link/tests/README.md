@@ -173,6 +173,13 @@ grow no further. An area of more than one file is a folder, and
   the link. The log says what may still end a link not
   handed on; a way's name alone says when its link moves, and the link
   of a way nothing ends by age is never handed on.
+- `successor_stands.rs`: when a link is said handed on and its newer
+  link's dial counted as one heard: as the newer link stands and no
+  sooner. Neither is where another link took the older one over and
+  the newer never stood, which the log says with when the older
+  ended, nor where the newer took the older's claim and, the older
+  over, ended before it stood, which the log says in a line of its
+  own.
 - `taken_over.rs`: what a link a newer one takes over leaves of its
   machine. It lays no mark of a drop at either machine; a newer link
   that ends before it stands lays them, and so does an older one whose
