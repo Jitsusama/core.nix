@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 
 /// How long what was read stands before it is read again: an update
 /// is minutes in the making, and a read is a few folders looked in.
-const EVERY: Duration = Duration::from_secs(60);
+pub(crate) const EVERY: Duration = Duration::from_secs(60);
 
 /// The name the program is found by in the login's folders.
 const NAME: &str = "portal";
