@@ -48,7 +48,9 @@
   # credential, a repository's settings, protection and rulesets written,
   # and a mutation off the list, judged by its fields through aliases and
   # fragments, never its name, with a mutation over GET, a batch, a stored
-  # query or a document that won't parse refused too; a credential other
+  # query or a document that won't parse refused too; of commit statuses
+  # only merge-net's answer on one whole commit carried, and one under
+  # another name never reaching GitHub; a credential other
   # than the placeholder refused; the token read again on a 401 and tried
   # once; git's fetch passed with the token; another host tunnelled
   # untouched and unsaid; one session's bundle not trusting another's

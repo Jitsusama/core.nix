@@ -71,7 +71,7 @@ REDRAWN_PARTS = [("p", "crest-line"), ("h1", None), ("p", "purpose")]
 # The pages that waited for the head when the gate began. A page that joins
 # the sites opens with the head, so it never waits. This only shrinks, as the
 # waiting list does: a name added here is a way past the gate, review's alone.
-FIRST_WAITING = {"Code", "Forage", "Home", "Machines", "Map", "Murmurs", "Network"}
+FIRST_WAITING = {"Code", "Forage", "Home", "Machines", "Map", "Network"}
 
 # Where HTML gives way to another language's elements, all they hold read as theirs.
 FOREIGN = {"svg", "math"}

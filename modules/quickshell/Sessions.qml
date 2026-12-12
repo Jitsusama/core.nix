@@ -1290,6 +1290,10 @@ Singleton {
         return again.kept;
     }
 
+    // Read by its case, which tells a want's record anew as the daemon
+    // does.
+    readonly property alias wantsKind: reopenKind
+
     // The sessions the last boot's end took away, to reopen after a cold
     // boot (Joel, 2026-10-26: one act brings back every session live at
     // shutdown, each in its own window and folder, never one from before
@@ -1754,23 +1758,26 @@ Singleton {
     // otherwise is held to that name alone. What the one standing says
     // and offers is kept with it as a mark, so an ask its session raises
     // after that offers other answers is known for a new one
-    // (WantsLeft.js's another).
+    // (WantsLeft.js's another). Each thing a session asks is put off by
+    // itself, the first it asks or one standing beside that, and what
+    // else he put off there stays put off.
     function putOffWant(address, known) {
         // Asked just now, so not again until the daemon has said it's put
         // off: held before the ask is kept, which looks for what to ask,
         // and before it's asked, which says at once where nothing heard.
         if (String(known ?? "") !== "")
             wantsAgain = Object.assign({}, wantsAgain,
-                { [String(address).toUpperCase()]: String(known) });
+                { [String(known)]: String(address).toUpperCase() });
         wantsAsk(String(address), String(known ?? ""));
-        const stands = wantRecords[String(address).toUpperCase()];
-        const named = String(stands?.known ?? "") === String(known ?? "") ? stands : null;
+        const named = everyAsked(address)
+            .find(one => String(one.known ?? "") === String(known ?? "")) ?? null;
         wantsLeave(WantsLeft.left(wantsLeft, address, { known: known,
             wants: named?.wants ?? "", said: named?.said, answers: named?.answers },
             wantsClock()));
     }
     // The asks he put off that the daemon was asked to put off and hasn't
-    // yet said are, a name by address: once its hour for one is over it
+    // yet said are, each name with its session's address: once its hour
+    // for one is over it
     // says so, and is asked again, so Agents' own row for that ask stays
     // as quiet as For You is (WantsLeft.js's again says why). Looked for
     // as the daemon's records move and as the asks put off do, though
@@ -1882,6 +1889,19 @@ Singleton {
             wantsLeftFile.setText(JSON.stringify(root.wantsLeft));
         }
     }
+    // Everything the session at `address` asks him, as the daemon serves
+    // it: the first it asks, then what stands beside that, whether or not
+    // each rings. Each says whether it's put off (`putOff`), by the
+    // daemon's hour or as one he put off whose ask still stands, so what
+    // lists them shows each by itself (For You's rows).
+    function everyAsked(address) {
+        const record = wantRecords[String(address).toUpperCase()];
+        if (record === undefined)
+            return [];
+        return WantsLeft.everyAsked(record).map(one => Object.assign({}, one, {
+            putOff: one.putOff === true
+                || WantsLeft.isLeft(wantsLeft, record.address, one, record) }));
+    }
     // Who the daemon says the want of the session at `address` is, or "".
     function wantKnown(address) {
         return String(wantRecords[String(address).toUpperCase()]?.known ?? "");
@@ -1903,12 +1923,12 @@ Singleton {
     }
     // The addresses whose wants are put off, in capitals: those the daemon
     // says are, for their hour, and those Joel put off whose ask still
-    // stands as he saw it (wantsLeft).
+    // stands as he saw it (wantsLeft). A session is put off by the first
+    // it asks, read as everyAsked reads each, so the two can't differ.
     readonly property var putOff: {
         const by = {};
         for (const address of Object.keys(wantRecords)) {
-            const one = wantRecords[address];
-            if (one.putOff === true || WantsLeft.isLeft(wantsLeft, address, one))
+            if (everyAsked(address)[0].putOff)
                 by[address] = true;
         }
         return by;
@@ -6493,27 +6513,47 @@ Singleton {
     // rename leaves its folder for a moment, which would otherwise make a
     // want that never ended look new. Each ring is said in the journal,
     // so the sounds can be counted by where they came from.
+    //
+    // It rings for each thing a session asks him, not once for the
+    // session: the daemon serves what stands beside the want a session
+    // leads with (`also`), and a look laid while a question stood made no
+    // sound, had no notice and left no line (WantsLeft.js's ringing has
+    // the day).
     readonly property real began: Date.now()
     property var told: ({})
+    // The newest raising heard of each want, so an ask that comes up from
+    // beneath one heard before it rings for nothing (SessionLines'
+    // wantBeneath).
+    property var raisings: ({})
     // The newest want the bell rang for, by its key, while it stands and
     // Joel hasn't gone to its window.
     property string rung: ""
     // The wants that ring, as the daemon serves them, by their session's
-    // address: none while it doesn't answer, so the shell judges none.
+    // address, each session's oldest first: none while it doesn't answer,
+    // so the shell judges none.
     readonly property var rings: {
         void reopenKind.revision;
         const by = {};
         for (const one of Object.values(reopenKind.held)) {
             // One Joel put off rings for nothing while its ask stands,
             // past the daemon's hour too (putOffWant).
-            if (one.kind === "want" && one.rings === true
-                && !WantsLeft.isLeft(wantsLeft, one.address, one))
-                by[String(one.address).toUpperCase()] = one;
+            const things = one.kind === "want" ? WantsLeft.ringing(one, wantsLeft) : [];
+            if (things.length > 0)
+                by[String(one.address).toUpperCase()] = things;
         }
         return by;
     }
+    // Those of a session's that ring and that he can act on from here, each judged by the
+    // answers the daemon serves of it (Waiting.js's reachable).
+    function things(session) {
+        return (rings[String(session?.address ?? "").toUpperCase()] ?? [])
+            .filter(one => Waiting.reachable(session, one.answers ?? null));
+    }
+    // The one of a session's the bell last rang for, while that stands, and otherwise its
+    // oldest that rings: what its notice says (pieces/Pi.qml).
     function rang(session) {
-        return rings[String(session?.address ?? "").toUpperCase()] ?? null;
+        const all = things(session);
+        return all.find(one => String(one.known ?? "") === rung) ?? all[0] ?? null;
     }
     // The wants the daemon says ring that ring for nothing here, their ask
     // being one he put off, by the daemon's name for each. Each is said
@@ -6526,9 +6566,8 @@ Singleton {
         void reopenKind.revision;
         const by = {};
         for (const one of Object.values(reopenKind.held)) {
-            if (one.kind === "want" && one.rings === true
-                && WantsLeft.isLeft(wantsLeft, one.address, one))
-                by[String(one.known ?? "")] = one;
+            for (const thing of one.kind === "want" ? WantsLeft.hushed(one, wantsLeft) : [])
+                by[String(thing.known ?? "")] = thing;
         }
         return by;
     }
@@ -6579,8 +6618,8 @@ Singleton {
     }
     // Those that ring, the oldest want first, as `wanting` lists them, of those he can act on.
     readonly property var stopped: running.concat(parked)
-        .filter(session => rang(session) !== null && reachable(session))
-        .sort((a, b) => String(rang(a).since).localeCompare(String(rang(b).since)))
+        .filter(session => things(session).length > 0)
+        .sort((a, b) => String(things(a)[0].since).localeCompare(String(things(b)[0].since)))
     readonly property var ringing: stopped.find(session => key(session) === rung) ?? null
     function key(session) {
         return String(rang(session)?.known ?? "");
@@ -6590,45 +6629,58 @@ Singleton {
         // for a want that is new: a file's read, so never in a binding.
         let cell = null;
         for (const session of stopped) {
-            const known = key(session);
-            if (told[known])
-                continue;
-            told[known] = true;
-            const since = Date.parse(rang(session).since ?? "");
-            if (since < began)
-                continue;
-            // He's looking at it: in its own window, or in a portal that
-            // shows its cell, which a session of a room has no other way
-            // to be looked at here (Joel, 2026-12-10: "cloud machines and
-            // non cloud machines need to be treated the same"). Asked
-            // of the window alone, a room's want rang while its words
-            // stood before him, where a session's of this machine did not.
-            cell = cell ?? focusCell();
-            if (focusShows(session, cell)) {
-                console.info(SessionLines.wantBellUnrung(session.address, rang(session).wants,
-                    wordsShown, "shown"));
-                continue;
+            for (const thing of things(session)) {
+                const known = String(thing.known ?? "");
+                if (told[known])
+                    continue;
+                told[known] = true;
+                const beneath = SessionLines.wantBeneath(raisings, session.address, thing);
+                raisings = SessionLines.wantHeard(raisings, session.address, thing);
+                if (Date.parse(thing.since ?? "") < began)
+                    continue;
+                if (beneath) {
+                    console.info(SessionLines.wantBellUnrung(session.address, thing.wants,
+                        wordsShown, "beneath"));
+                    continue;
+                }
+                // He's looking at it: in its own window, or in a portal that
+                // shows its cell, which a session of a room has no other way
+                // to be looked at here (Joel, 2026-12-10: "cloud machines and
+                // non cloud machines need to be treated the same"). Asked
+                // of the window alone, a room's want rang while its words
+                // stood before him, where a session's of this machine did not.
+                cell = cell ?? focusCell();
+                if (focusShows(session, cell)) {
+                    console.info(SessionLines.wantBellUnrung(session.address, thing.wants,
+                        wordsShown, "shown"));
+                    continue;
+                }
+                rung = known;
+                root.sounds(session, thing);
             }
-            rung = known;
-            // Never while notices are held, and Arrivals holds its card; nor while his
-            // desktop marks him away, his screen is locked or his keys have been still
-            // an hour (Still.qml), when the row stands as ever and only the sound is
-            // held.
-            // An answer he didn't wait for makes its own softer sound, held the same way,
-            // where the presence speaks of the want that rang (SessionLines' wantRung).
-            const wants = SessionLines.wantRung(session.presence?.wants, rang(session).since);
-            const sound = SessionLines.wantSound(wants, Options.sounds);
-            const bell = SessionLines.wantBell(sound, Quiet.on, markedAway,
-                SessionLines.shellSays(root.behindTheLock, root.stillAnHour));
-            if (bell === "rung")
-                Niri.spawn([Options.sounds.player, "--volume=0.5", sound]);
-            if (bell !== "")
-                console.info(SessionLines.wantSounded(bell, session.address, wants, wordsShown));
-            // What had the keys as it sounded, so a ring for a cell on his
-            // screen can be told from one for a cell that wasn't.
-            if (bell === "rung")
-                console.info(SessionWindows.keysSaid(focusSaw));
         }
+    }
+    // The sound of one thing a session asks him, new and not before him, and its line.
+    // Never while notices are held, and Arrivals holds its card; nor while his desktop marks
+    // him away, his screen is locked or his keys have been still an hour (Still.qml), when
+    // the row stands as ever and only the sound is held.
+    // An answer he didn't wait for makes its own softer sound, held the same way, where the
+    // presence speaks of the want that rang (SessionLines' wantRung, of what the presence
+    // says of that very thing: wantStood).
+    function sounds(session, thing) {
+        const wants = SessionLines.wantRung(SessionLines.wantStood(session.presence, thing),
+            thing.since);
+        const sound = SessionLines.wantSound(wants, Options.sounds);
+        const bell = SessionLines.wantBell(sound, Quiet.on, markedAway,
+            SessionLines.shellSays(root.behindTheLock, root.stillAnHour));
+        if (bell === "rung")
+            Niri.spawn([Options.sounds.player, "--volume=0.5", sound]);
+        if (bell !== "")
+            console.info(SessionLines.wantSounded(bell, session.address, wants, wordsShown));
+        // What had the keys as it sounded, so a ring for a cell on his
+        // screen can be told from one for a cell that wasn't.
+        if (bell === "rung")
+            console.info(SessionWindows.keysSaid(focusSaw));
     }
     // Whether his desktop marks him away from it, as the node says of this machine's own
     // record (PiSource's markKind): false until a node has answered and while it says no

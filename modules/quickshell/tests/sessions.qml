@@ -410,6 +410,8 @@ ShellRoot {
             `${lockedHeard} rung`);
         bellAsksTheFocus(live, bells, heardAnew);
         answerSoundsSofter(live, bells, marked);
+        bellRingsForEachThing(live, bells);
+        bellLeavesWhatCameUpFromBeneath(bells);
         // Away again, as the check's Away began, for what waits for him to go, and his
         // keys still as they began, so nothing after rings.
         Away.now = true;
@@ -434,7 +436,7 @@ ShellRoot {
         // Asked of the daemon just now, so the shell asks it nothing more
         // of that ask until it has said it's put off (WantsLeft.js's again).
         expect("an ask just put off is held as asked of the daemon, so it's asked once",
-            Sessions.wantsAgain.LIVE01 === "LIVE01 question-1",
+            Sessions.wantsAgain["LIVE01 question-1"] === "LIVE01",
             JSON.stringify(Sessions.wantsAgain));
         Sessions.wantsLeave({ LIVE01: "LIVE01 question-0" });
         const otherAsk = [Sessions.putOff.LIVE01 === true,
@@ -815,6 +817,120 @@ ShellRoot {
                 [true, false, ["OUTRCH approval-1"]], [false, true, []], [false, true, []],
                 [true, false, ["OUTRCH approval-1"]], [true, false, ["STOOD9 question-0"]]]),
             JSON.stringify(heard));
+    }
+
+    // The bell rings for each thing a session asks him, never once for the
+    // session: a look laid while its question stood made no sound, had no
+    // notice and left no line (his desktop, 2026-12-12). The daemon serves
+    // what stands beside the want a session leads with (`also`), told here
+    // as the daemon tells a record anew. The look rings once, its line
+    // naming it (sessions-heard.sh), and is what the notice says while it
+    // stands; what only waits beside it rings for nothing. Put off, the
+    // look rings no more and the notice goes, the question still his to
+    // go to. Told gone and told again, it rings no second time. And where
+    // he can't act on the session from here, it is rung for only by the
+    // thing whose answers the daemon serves. Each is put off by itself:
+    // the look by his key, then the question, and both stay put off,
+    // each kept with its kind; held one to a session, the question's
+    // put-off let the look go and its notice came back.
+    function bellRingsForEachThing(live, bells) {
+        const first = Sessions.wants.LIVE01;
+        const rungWas = Sessions.rung;
+        const now = new Date().toISOString();
+        const look = { known: "LIVE01 approval-2", wants: "approval", since: now, rings: true,
+            putOff: false, said: "Look: The tide table at three depths",
+            answers: { offers: [{ label: "Yes" }], own: false, choices: [
+                { value: "keep", label: "Keep It", description: "", recommended: false }] } };
+        const stuck = { known: "LIVE01 blocked-3", wants: "blocked", since: now, rings: false,
+            putOff: false, said: "no road on" };
+        const told = also => Sessions.wantsKind.said(JSON.stringify({ id: "all",
+            changed: [also === null ? first : Object.assign({}, first, { also: also })] }));
+        const stands = () => [bells(), Sessions.key(live), Sessions.ringing === live,
+            String(Sessions.rang(live)?.said ?? ""),
+            Sessions.stopped.filter(session => session.address === "LIVE01").length];
+        const before = bells();
+        told([look, stuck]);
+        const laid = stands();
+        const far = Sessions.things({ address: "live01", here: false, attach: null })
+            .map(one => one.known);
+        Sessions.wantsLeave({ LIVE01: { known: look.known, kind: "", visited: false,
+            at: Date.now() } });
+        const putOff = stands();
+        Sessions.wantsLeave({});
+        told([]);
+        told([look, stuck]);
+        const again = stands();
+        Sessions.putOffWant("live01", look.known);
+        Sessions.putOffWant("live01", first.known);
+        const bothOff = [Sessions.rings.LIVE01 === undefined,
+            Sessions.everyAsked("live01").map(one => [one.known, one.putOff]),
+            [].concat(Sessions.wantsLeft.LIVE01).map(one => [one.known, one.kind])];
+        // A newer ask of the question's kind beside it, silent here so no
+        // bell is counted: the question he put off stands under its own
+        // name, so the newer is none he put off.
+        const newer = { known: "LIVE01 question-9", wants: "question", since: now,
+            rings: false, putOff: false, said: "And which depth?" };
+        told([look, stuck, newer]);
+        const besideOff = [Sessions.putOff.LIVE01 === true, Sessions.everyAsked("live01")
+            .filter(one => one.known === newer.known).map(one => one.putOff)];
+        Sessions.wantsLeave({});
+        told(null);
+        Sessions.rung = rungWas;
+        expect("each thing a session asks is put off by itself, and all it asks is said "
+            + "with what he put off",
+            JSON.stringify(bothOff) === JSON.stringify([true,
+                [["LIVE01 question-1", true], [look.known, true], [stuck.known, false]],
+                [[look.known, "approval"], ["LIVE01 question-1", "question"]]]),
+            JSON.stringify(bothOff));
+        expect("a newer ask of a kind he put off is none he put off while the one put off "
+            + "stands beside it under its own name, and its session stays put off by its first",
+            JSON.stringify(besideOff) === "[true,[false]]", JSON.stringify(besideOff));
+        expect("the bell rings once for each thing a session asks, and its notice says the one "
+            + "rung for",
+            JSON.stringify([laid, far, putOff, again]) === JSON.stringify([
+                [before + 1, look.known, true, look.said, 1], [look.known],
+                [before + 1, "LIVE01 question-1", false, "Which tide?", 1],
+                [before + 1, look.known, true, look.said, 1]]),
+            JSON.stringify([before, laid, far, putOff, again]));
+    }
+
+    // The harness keeps every ask of a kind under one want and says the
+    // topmost, so an ask answered gives the want back to the one beneath
+    // it, which the daemon serves under that ask's own name. The bell
+    // rings for an ask raised after every one it has heard of that want,
+    // and for nothing as one comes up from beneath: he has just answered
+    // there, and a pile of held calls he works through rang once, as it
+    // did while they shared a name. Each is told by the count of its
+    // raising (`answers.raised`), which the harness counts on across
+    // its session's every want and from the clock at each start, so a
+    // later raising always counts higher. One that says or offers
+    // otherwise at the raising last heard is another ask and no ask from
+    // beneath, so it rings. One that says no count rings as any new ask
+    // does, and one told again rings no second time. What rang for
+    // nothing says so in the journal (sessions-heard.sh).
+    function bellLeavesWhatCameUpFromBeneath(bells) {
+        const first = Sessions.wants.LIVE01;
+        const rungWas = Sessions.rung;
+        const now = new Date().toISOString();
+        const ask = (mark, raised) => ({ known: `LIVE01 approval@pile asks:${mark}`,
+            wants: "approval", since: now, rings: true, putOff: false, said: `Allow ${mark}?`,
+            answers: Object.assign({ want: "approval@pile", own: false, choices: [
+                { value: "yes", label: "Yes", description: "", recommended: false }] },
+                raised === null ? {} : { raised: raised }) });
+        const told = also => Sessions.wantsKind.said(JSON.stringify({ id: "all",
+            changed: [also === null ? first : Object.assign({}, first, { also: also })] }));
+        const before = bells();
+        const heard = [ask("second", 8), ask("first", 7), ask("third", 9),
+            ask("reworded", 9), ask("uncounted", null), ask("second", 8)].map(one => {
+            told([one]);
+            return bells() - before;
+        });
+        told(null);
+        Sessions.rung = rungWas;
+        expect("the bell rings for an ask raised after those heard of its want, for one said "
+            + "otherwise at the raising last heard and for one that says no count, and for "
+            + "nothing as one comes up from beneath or is told again",
+            JSON.stringify(heard) === "[1,1,2,3,4,4]", JSON.stringify(heard));
     }
 
     function bellAsksTheFocus(live, bells, heardAnew) {
@@ -1988,12 +2104,13 @@ ShellRoot {
         const stands = { A: { known: "A ask-1", wants: "question" } };
         const held = { A: { known: "A ask-1", putOff: true } };
         const left = { A: { known: "A ask-1", kind: "question", visited: false, at: 1 } };
-        const named = { A: "A ask-1" };
+        const named = { "A ask-1": "A" };
+        const bare = { A: "A ask-1" };
         expect("an ask put off that the daemon says isn't is asked of it again, once",
             JSON.stringify([asks(left, stands, {}), asks(left, stands, named)])
                 === JSON.stringify([
-                    '{"ask":[{"address":"A","known":"A ask-1"}],"asked":{"A":"A ask-1"}}',
-                    '{"ask":[],"asked":{"A":"A ask-1"}}']),
+                    '{"ask":[{"address":"A","known":"A ask-1"}],"asked":{"A ask-1":"A"}}',
+                    '{"ask":[],"asked":{"A ask-1":"A"}}']),
             JSON.stringify([asks(left, stands, {}), asks(left, stands, named)]));
         // One of its kind raised anew stays out of For You until he has
         // been to its session, yet is asked of nothing, as the one
@@ -2008,24 +2125,41 @@ ShellRoot {
             B: { known: "B ask-1", kind: "question", visited: false, at: 1 } };
         const others = Object.assign({ B: { known: "B ask-1", wants: "question" } }, stands);
         expect("an ask due is asked for and one of another session asked already is not again",
-            JSON.stringify([asks(both, others, { B: "B ask-1" }), asks(both, others, {})])
+            JSON.stringify([asks(both, others, { "B ask-1": "B" }), asks(both, others, {})])
                 === JSON.stringify([
                     '{"ask":[{"address":"A","known":"A ask-1"}],'
-                        + '"asked":{"A":"A ask-1","B":"B ask-1"}}',
+                        + '"asked":{"A ask-1":"A","B ask-1":"B"}}',
                     '{"ask":[{"address":"A","known":"A ask-1"},{"address":"B","known":"B ask-1"}],'
-                        + '"asked":{"A":"A ask-1","B":"B ask-1"}}']),
-            JSON.stringify([asks(both, others, { B: "B ask-1" }), asks(both, others, {})]));
+                        + '"asked":{"A ask-1":"A","B ask-1":"B"}}']),
+            JSON.stringify([asks(both, others, { "B ask-1": "B" }), asks(both, others, {})]));
+        // Each thing a session asks is its own too: the first he put
+        // off and a look beside it, the daemon's hour over for the look
+        // alone, and the look alone is asked for.
+        const pair = { A: [left.A,
+            { known: "A look-1", kind: "approval", visited: false, at: 2 }] };
+        const beside = { A: { known: "A ask-1", wants: "question", putOff: true,
+            also: [{ known: "A look-1", wants: "approval", putOff: false }] } };
+        expect("of two things he put off of one session, the one the daemon says isn't "
+            + "put off is asked for, by its own name",
+            asks(pair, beside, {})
+                === '{"ask":[{"address":"A","known":"A look-1"}],"asked":{"A look-1":"A"}}',
+            asks(pair, beside, {}));
         // One the daemon wasn't there to hear is held as asked no longer,
         // by its session in either case and by that name alone.
-        const unheard = [WantsLeft.unheard({ A: "A ask-1", B: "B ask-1" }, "a", "A ask-1"),
-            WantsLeft.unheard({ A: "A ask-2" }, "A", "A ask-1"), WantsLeft.unheard(null, "A", "")];
-        expect("an ask unheard is held as asked no longer, and one of another name still is",
-            JSON.stringify(unheard) === '[{"B":"B ask-1"},{"A":"A ask-2"},{}]',
+        const unheard = [
+            WantsLeft.unheard({ "A ask-1": "A", "B ask-1": "B" }, "a", "A ask-1"),
+            WantsLeft.unheard({ "A ask-2": "A" }, "A", "A ask-1"),
+            WantsLeft.unheard({ "A ask-1": "B" }, "A", "A ask-1"),
+            WantsLeft.unheard(null, "A", "")];
+        expect("an ask unheard is held as asked no longer, and one of another name, or "
+            + "another session's, still is",
+            JSON.stringify(unheard)
+                === '[{"B ask-1":"B"},{"A ask-2":"A"},{"A ask-1":"B"},{}]',
             JSON.stringify(unheard));
         const quiet = [asks(left, held, named), asks(left, anew, {}),
             asks(left, {}, named), asks({}, stands, named),
             WantsLeft.isLeft(left, "A", anew.A) ? none : "not held",
-            asks(been, stands, {}), asks(named, stands, {})];
+            asks(been, stands, {}), asks(bare, stands, {})];
         expect("one the daemon says is put off, one whose session asks something else or "
             + "nothing, one he didn't put off, one raised anew, one whose session he has "
             + "been to and one kept by name alone are asked of nothing, and forgotten",
@@ -2068,14 +2202,19 @@ ShellRoot {
             expect("Not Now asks the daemon to put the last boot off",
                 asked[1].ask === "put-off" && Sessions.lastBoot.length === 0,
                 JSON.stringify(asked[1]));
-            // Asked before that on the same socket, so heard by now: his
-            // own three, then the one the shell asked again as the daemon's
-            // records moved, and no second for their moving twice.
+            // Asked before that on the same socket, so heard by now: the
+            // look beside the question, kept as put off and asked of the
+            // daemon as any ask kept so is, whichever of its session's it
+            // is; the look and the question put off each by itself; his
+            // own three; then the one the shell asked again as the
+            // daemon's records moved, and no second for their moving twice.
             expect("the shell asks the daemon to put off again the ask he put off, once",
-                JSON.stringify(notNowAsked) === JSON.stringify(["live01 LIVE01 question-1",
+                JSON.stringify(notNowAsked) === JSON.stringify(["LIVE01 LIVE01 approval-2",
+                    "live01 LIVE01 approval-2",
+                    "live01 LIVE01 question-1", "live01 LIVE01 question-1",
                     "live01 LIVE01 question-0", "outrch OUTRCH approval-1",
                     "LIVE01 LIVE01 question-1"])
-                    && Sessions.wantsAgain.LIVE01 === "LIVE01 question-1",
+                    && Sessions.wantsAgain["LIVE01 question-1"] === "LIVE01",
                 JSON.stringify([notNowAsked, Sessions.wantsAgain]));
             // Had the daemon not been there to hear that, as it isn't
             // while it starts again, the ask is held as asked no longer
@@ -2094,12 +2233,12 @@ ShellRoot {
 
     // The daemon's next words have the ask it didn't hear asked again.
     function unheard() {
-        if (notNowAsked.length < 6)
+        if (notNowAsked.length < 9)
             return;
         expect("the daemon speaking again is asked what it wasn't there to hear, once",
-            JSON.stringify(notNowAsked.slice(4)) === JSON.stringify(["nobody NOBODY ask",
+            JSON.stringify(notNowAsked.slice(7)) === JSON.stringify(["nobody NOBODY ask",
                 "LIVE01 LIVE01 question-1"]) && !Sessions.wantsUnheard
-                && Sessions.wantsAgain.LIVE01 === "LIVE01 question-1",
+                && Sessions.wantsAgain["LIVE01 question-1"] === "LIVE01",
             JSON.stringify([notNowAsked, Sessions.wantsAgain, Sessions.wantsUnheard]));
         Sessions.wantsLeave({});
         stage = "forgotten";
@@ -2116,7 +2255,7 @@ ShellRoot {
         // so the next he puts off there is asked of it anew.
         expect("the daemon's records moving again asks nothing more of an ask asked again, "
             + "and one let go is held as asked no longer",
-            notNowAsked.length === 6 && JSON.stringify(Sessions.wantsAgain) === "{}",
+            notNowAsked.length === 9 && JSON.stringify(Sessions.wantsAgain) === "{}",
             JSON.stringify([notNowAsked, Sessions.wantsAgain]));
         // Told only that it's working now, it keeps the rest of what the
         // node said of it: running here, now in kitty 600's first window,
