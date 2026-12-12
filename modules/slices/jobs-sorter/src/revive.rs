@@ -226,9 +226,14 @@
 //! cache was asked for, as a group or by its own count: both are
 //! writes to its one file, so a short answer to either leaves it
 //! alone for both, and doubles the time alone the other began. That
-//! row ends at an ask it meets by its own count and at no ask it
-//! meets as a group: as a group it is asked for what it holds above
-//! the floors, often little and met, and ended there each short
+//! row ends at an ask it meets by its own count, and at an ask it
+//! meets as a group that leaves nothing to ask by its own count,
+//! all that was wanted given or under a mebibyte left of what it
+//! counted: where no floor holds its ask as a group that is every
+//! ask it meets, and a row only its own count ended would double
+//! across any number of them. It ends at no other ask it meets as
+//! a group: held by the floors, that one is for what it holds
+//! above them, often little and met, and ended there each short
 //! answer by its own count would be the first of a row, so a
 //! give-up that lasts would wait on it at every ask. A floor in it
 //! taken from keeps a row apart, which leaves it unasked as a group

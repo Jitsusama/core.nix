@@ -459,6 +459,12 @@ impl Slice {
             // left alone among them.
             own.leads.retain(|lead| !first.leads.contains(lead));
             first.leads.append(&mut own.leads);
+        } else if left.is_some() {
+            // The jobs slice met its ask as a group, and the groups
+            // gave all that was wanted between them, so its own
+            // count is asked for nothing: what an ask met was
+            // before any group was asked, which ends the row.
+            self.left_alone = None;
         }
         first
     }
@@ -472,6 +478,17 @@ impl Slice {
     /// may be the less, the kernel having taken what was given off
     /// it, and then holds. Where a group `gave`, little left of the
     /// jobs slice's own is not said: the ask was for cache first.
+    ///
+    /// The row of the jobs slice's short answers ends here at an ask
+    /// it meets by this count, and where it met one as a group at
+    /// this ask that leaves under a mebibyte to ask by this count.
+    /// As a group under a user's service with no floor it is asked
+    /// for all it counts as idle, or all that is wanted, so a row
+    /// that only an ask by this count ended would never end there,
+    /// and would double across any number of asks met. It doesn't
+    /// end where this count is asked after an ask met as a group
+    /// and answers short: that ask was for what the floors left,
+    /// often little.
     fn own(&mut self, bytes: u64, left: Option<u64>, gave: bool, now: Instant) -> First {
         // An ask this soon after the cache gave less would wait on the
         // kernel for the same answer, whichever way that ask was made.
@@ -491,6 +508,12 @@ impl Slice {
             Err(why) => return First::none(Some(unread(&why))),
         };
         if mib(cache) == 0 {
+            // Where it met an ask as a group at this ask, that left
+            // nothing to ask by this count, and ends the row its
+            // short answers began as an ask met by this count does.
+            if left.is_some() {
+                self.left_alone = None;
+            }
             let little = "and under a mebibyte of the jobs slice's cache reads as surely idle";
             return First::none((!gave).then(|| little.to_owned()));
         }
@@ -499,9 +522,9 @@ impl Slice {
         match (self.tell)(&reclaim, &format!("{cache} swappiness=0")) {
             Ok(()) => {
                 // An ask the cache meets by this count ends the row
-                // its short answers began, and no other ask does. The
-                // row a floor in the jobs slice began is the groups'
-                // and stands: this ask read no floor.
+                // its short answers began. The row a floor in the
+                // jobs slice began is the groups' and stands: this
+                // ask read no floor.
                 self.left_alone = None;
                 First {
                     own: cache,

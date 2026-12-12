@@ -9,6 +9,8 @@
 use super::cache::{ASKED, MIB, REST, short};
 use super::wide::{Answer, asking, cache, events, floors, loose, plain, service};
 use super::*;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// A user's service that holds 100 MiB above its own floor, so the
 /// jobs slice, the one group under it, is asked for that much as a
@@ -185,6 +187,70 @@ fn met_as_a_group_and_short_by_its_own_count(from_under_a_floor: bool) {
          the third of the old row, four minutes alone: such an ask ends the row, so the \
          next short answer is the first of a new one, a minute: {last}"
     );
+}
+
+#[test]
+fn an_ask_the_jobs_slice_meets_as_a_group_that_leaves_its_own_count_nothing_ends_its_short_row() {
+    // What the jobs slice counts as idle above no floor, in MiB,
+    // under a user's service with no floor, so as a group it is
+    // asked for all that is wanted or all it counts; and the look,
+    // in seconds, at which its second short answer comes, the
+    // first being at 0 s and each ask for cache between them met.
+    for (idle, second) in [(8192, 156), (8192, 616), (300, 156)] {
+        let own = service("group-met-all");
+        loose(&own.0.join("jobs.slice"), idle * MIB);
+        let shortly = Arc::new(AtomicBool::new(true));
+        let answers = Arc::clone(&shortly);
+        let answer = of_cache(move |_, _, _| {
+            if answers.load(Ordering::Relaxed) {
+                short()
+            } else {
+                Ok(())
+            }
+        });
+        let (mut reviver, heard) = asking(&own.0, &[], answer);
+        let began = Instant::now();
+        let looks = [0, 1, 6, 16, 36, 76, 156, 316, 616];
+        for seconds in looks.into_iter().take_while(|at| *at <= second) {
+            shortly.store(seconds == 0 || seconds == second, Ordering::Relaxed);
+            asked_at(&mut reviver, began, &[seconds]);
+        }
+        shortly.store(false, Ordering::Relaxed);
+        assert!(
+            !reviver.step(&laptop(461_199, 0), began + Duration::from_secs(second + 1)),
+            "cleared: no ask"
+        );
+        // The same trouble, come back 3 s on and asked as its
+        // spacing doubles, the last time 79 s after that answer.
+        let after = [4, 9, 19, 39, 79].map(|seconds| second + seconds);
+        let lines = asked_at(&mut reviver, began, &after);
+        assert!(
+            lines[0].contains(
+                ", and the jobs slice's idle cache gave less 4 s ago and is left alone for 60 s \
+                 from then, so the jobs slice gave back 570 MiB off cache and programs alike"
+            ),
+            "the jobs slice's short answer {second} s in was taken for the second of the \
+             row its first began, at 0 s, though it met every ask between as a group with \
+             nothing left to ask by its own count ({idle} MiB idle): such an ask is what \
+             an ask met was before any group was asked, and ends the row, so this short \
+             answer is the first of one, a minute: {}",
+            lines[0]
+        );
+        let gives = (idle * MIB).min(WHOLE);
+        let mut wanted = vec![plain(ASKED), plain(ASKED), plain(WHOLE), plain(WHOLE)];
+        wanted.push(cache("jobs.slice", gives));
+        wanted.extend((gives < WHOLE).then(|| plain(WHOLE - gives)));
+        let heard = heard.lock().unwrap();
+        assert_eq!(
+            heard[heard.len() - wanted.len()..],
+            wanted,
+            "79 s after that short answer the jobs slice's cache was left alone still, and \
+             the ask went the plain way, off its programs: a row that no ask met as a \
+             group ends doubles across any number of them, where an ask of the jobs slice \
+             alone began each short answer after a met ask at a minute ({idle} MiB idle, \
+             short again {second} s in)"
+        );
+    }
 }
 
 #[test]

@@ -559,13 +559,15 @@ impl Groups {
             (Ok(()), None) => {
                 // An ask the group meets ends its row: of the jobs
                 // slice, the one a floor in it began. Its row of
-                // short answers ends at an ask it meets by its own
-                // count, which is for all it counts as idle, where
-                // this one was for what it holds above the floors,
-                // often little and met. Ended here, each short
-                // answer by its own count would be the first of a
-                // row, and a give-up that lasts would wait on the
-                // kernel for it at every ask.
+                // short answers is ended by whoever asks it by its
+                // own count next, which is for all it counts as
+                // idle, where this ask may have been for what the
+                // floors left, often little and met: at an ask met
+                // by that count, or where this one left nothing to
+                // ask by it. Ended here whatever follows, each
+                // short answer by its own count would be the first
+                // of a row, and a give-up that lasts would wait on
+                // the kernel for it at every ask.
                 self.rows.remove(name);
                 Took::All(None)
             }
