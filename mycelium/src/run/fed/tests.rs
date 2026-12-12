@@ -112,6 +112,48 @@ async fn input_that_stops_coming_before_its_end_is_said_stops_the_command_which_
     );
 }
 
+// A `feed` that let go of the command's input as its pieces stopped
+// coming would pass every other case, since each of them stops the
+// command in the same breath as that input would close. Nothing
+// stops this command: what `feed` hands back is all that keeps it
+// from reading an end.
+#[tokio::test]
+async fn pieces_that_stop_short_hand_the_commands_input_back_open_so_it_reads_no_end() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let read_its_end = dir.path().join("read-its-end");
+    let mut child = tokio::process::Command::new("/bin/sh")
+        .args(["-c", r#"cat > /dev/null; : > "$0""#])
+        .arg(&read_its_end)
+        .stdin(Stdio::piped())
+        .spawn()
+        .expect("the command starts");
+    let (feeder, pieces) = pieces();
+    let feeding = tokio::spawn(feed(child.stdin.take(), pieces));
+    let some = feeder.send(Some(b"some of it".to_vec())).await;
+    assert!(some.is_ok(), "a piece is taken while the feeding stands");
+    drop(feeder);
+    let short = tokio::time::timeout(PATIENCE, feeding)
+        .await
+        .expect("the feeding ends once its pieces stop coming")
+        .expect("the feeding ran to its end");
+    assert!(
+        matches!(short, Err(Some(_))),
+        "the command's input is handed back open: {short:?}"
+    );
+    assert!(
+        !read_its_end.exists(),
+        "the command read an end while its input was held open"
+    );
+    drop(short);
+    let ended = tokio::time::timeout(PATIENCE, child.wait())
+        .await
+        .expect("the command ends once its input is let go");
+    assert!(
+        read_its_end.exists(),
+        "the command read its end only as what was handed back was let go: {ended:?}"
+    );
+}
+
 #[tokio::test]
 async fn a_command_that_reads_none_of_its_input_ends_as_it_would_have() {
     let input = input_of(1024 * 1024);
