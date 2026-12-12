@@ -1269,6 +1269,30 @@ mod tests {
             "what is told of a want whose machine's clock runs ahead of this one's, and of \
              one that says no time"
         );
+        let kindless = json!({"id": "odd-1", "said": "And this?",
+            "since": "2026-12-12T01:06:00.000Z"});
+        let odd = served(&[asking_all(
+            "REEF",
+            &question,
+            &[standing(&question, true), standing(&kindless, true)],
+        )]);
+        let row = json!({"kind": "session", "address": "BUOY", "known": "BUOY row",
+            "wants": "question", "since": "2026-12-12T01:06:00.000Z"});
+        assert_eq!(
+            [
+                Wants::default().hold(odd.iter(), began + 5),
+                Wants::default().hold(std::iter::once(&row), began + 5),
+            ],
+            [
+                vec![
+                    "agents: a want of REEF (question) reached here 5 ms after it began",
+                    "agents: a want of REEF (a want) reached here 5 ms after it began",
+                ],
+                vec![],
+            ],
+            "what is told of a session's first and a thing beside it that says no kind, \
+             and of a record that is no want's"
+        );
     }
 
     #[test]
