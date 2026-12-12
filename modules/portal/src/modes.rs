@@ -387,6 +387,9 @@ pub enum Does {
     /// What the look he came to the cell shown for points at is
     /// opened, as his editor's `gx` opens what is under its cursor.
     Opens,
+    /// The line says which cell is shown and how far down its lines
+    /// his cursor is, as his editor's Ctrl+G says it of a buffer.
+    Names,
     /// A selection of the finder's rows begins at its choice.
     Pick,
     /// The rows of the finder's list last selected are selected
@@ -1387,6 +1390,9 @@ impl Modes {
             // And its pair for what is under the cursor, which here
             // is what the cell shown points him at.
             (Some('g'), KeyCode::Char('x')) if plain => vec![Does::Opens],
+            // His editor's key for which file he is in: no bar need
+            // name the cell for him to know it.
+            (None, KeyCode::Char('g')) if controlled(key) => vec![Does::Names],
             // Every key of Vim's that begins typing on a line types
             // here, since a cell has one place to type (`types`).
             _ if self.types(first, key) => self.gives(key.code, now),
@@ -1813,6 +1819,11 @@ fn placed(at: Option<Put>, count: Option<u32>) -> Vec<Does> {
     (line.into_iter().chain(at.map(Move::Put)))
         .map(Does::Scroll)
         .collect()
+}
+
+/// Whether `key` is pressed with Control held and nothing else.
+fn controlled(key: &KeyEvent) -> bool {
+    key.modifiers == KeyModifiers::CONTROL
 }
 
 /// Where a key that moves normal's view moves it, as Vim's own do,

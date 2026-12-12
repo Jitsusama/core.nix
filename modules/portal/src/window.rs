@@ -7598,6 +7598,36 @@ mod tests {
     }
 
     #[test]
+    fn ctrl_g_says_which_cell_is_shown_and_how_far_down_its_lines_his_cursor_is() {
+        let mut opened = opened("printf 'at the gate'; sleep 30");
+        opened.until("at the gate");
+        let at = Instant::now();
+        // A window of nine rows gives the cell seven, and its one
+        // line is the first of them.
+        opened.struck_at(KeyCode::Char('g'), KeyModifiers::CONTROL, at);
+        notes(&opened, &["\"Gate on a Room\" [GATE01] 7 lines --14%--"]);
+        opened.struck_at(KeyCode::Char('j'), KeyModifiers::NONE, at);
+        notes(&opened, &[]);
+        opened.struck_at(KeyCode::Char('g'), KeyModifiers::CONTROL, at);
+        notes(&opened, &["\"Gate on a Room\" [GATE01] 7 lines --28%--"]);
+        // With another key held beside Control it is another chord,
+        // which names nothing.
+        opened.struck_at(
+            KeyCode::Char('g'),
+            KeyModifiers::CONTROL | KeyModifiers::ALT,
+            at,
+        );
+        let said = opened
+            .window
+            .modes
+            .note
+            .clone()
+            .unwrap_or_default()
+            .concat();
+        assert!(!said.contains("GATE01"), "it named the cell: {said}");
+    }
+
+    #[test]
     fn d_d_over_the_list_of_buffers_takes_its_row_off_the_list_and_closes_no_cell() {
         let mut opened = among_turns();
         // The gate, the rooms, the mirror and the lanes: one to four.
