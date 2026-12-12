@@ -12,6 +12,7 @@
 use std::os::unix::fs::PermissionsExt as _;
 
 use super::beside::{a_room, fenced_by, skiff_beside_rooms, sprouts};
+use super::what_works::WITHIN_ITS_TREE;
 use super::*;
 
 /// What a lane asked for by `folder`, and nothing else beside its
@@ -201,10 +202,17 @@ async fn a_path_ending_in_the_word_names_a_folder_still() {
     fs::create_dir(dir.path().join("below")).expect("a folder in its tree");
     for folder in ["./none", "below/none"] {
         match sprouts_in(&room, folder).await {
-            Err(why) => assert!(
-                why.contains("none isn't there") && why.ends_with("sprouts nothing there"),
-                "{folder} is a folder its tree hasn't: {why}"
-            ),
+            Err(why) => {
+                assert!(
+                    why.contains("none isn't there"),
+                    "{folder} is a folder its tree hasn't: {why}"
+                );
+                let ending = format!("sprouts nothing there{WITHIN_ITS_TREE}");
+                assert!(
+                    why.ends_with(&ending),
+                    "{folder} is refused ending on the sprout that works: {why}"
+                );
+            }
             Ok(started) => panic!("{folder} names a folder it hasn't: {started:?}"),
         }
     }
