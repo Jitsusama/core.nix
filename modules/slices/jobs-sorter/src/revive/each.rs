@@ -9,7 +9,7 @@
 
 use super::asked::JOBS;
 use super::asks::{Clock, Tell};
-use super::floors::{self, Unread};
+use super::floors::{self, Unread, WIDEST};
 use super::mib;
 use super::once::Once;
 use super::rows::{Floor, Row};
@@ -319,6 +319,8 @@ impl Groups {
     ) -> Weighed {
         let mut groups = Vec::new();
         let mut alone = Vec::new();
+        // How many groups this ask's walk may still read.
+        let mut still = WIDEST;
         for (name, path) in under {
             if self.never.contains(&name) || self.refused.contains(&name) {
                 continue;
@@ -351,6 +353,10 @@ impl Groups {
                     continue;
                 }
             }
+            if still == 0 {
+                self.once.wider(&name, said);
+                continue;
+            }
             // A group that doesn't count how often a floor in it is
             // taken from is asked for none: an ask of it couldn't
             // tell when it took from under one.
@@ -362,8 +368,11 @@ impl Groups {
                     continue;
                 }
             }
-            match floors::weigh(&path, 0) {
+            match floors::weigh(&path, 0, &mut still) {
                 Ok(group) => {
+                    if group.past {
+                        self.once.wider(&name, said);
+                    }
                     if group.deeper {
                         self.once.deeper(&name, said);
                     }

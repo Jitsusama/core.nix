@@ -4,7 +4,7 @@
 //! own line says the rest. `src/revive.rs` says why each is so, and
 //! `src/revive/each.rs` finds them.
 
-use super::floors::DEEPEST;
+use super::floors::{DEEPEST, WIDEST};
 use std::collections::BTreeSet;
 use std::io;
 
@@ -75,6 +75,22 @@ impl Once {
             format!(
                 "The groups inside {name} go more than {DEEPEST} deep, so the idle cache of \
                  those past that counts as kept by a floor and none of it is asked for."
+            ),
+            said,
+        );
+    }
+
+    /// Says once that an ask's walk stopped at the group named
+    /// `name`, having read all it may.
+    pub(super) fn wider(&mut self, name: &str, said: &mut Vec<String>) {
+        self.once(
+            "wider",
+            "",
+            format!(
+                "The look at the groups under the user's service reads no more than \
+                 {WIDEST} at one ask and stopped at {name}, so the idle cache of {name} and \
+                 of each group after it by name counts as kept by a floor at such an ask \
+                 and none of it is asked for, which is said once."
             ),
             said,
         );

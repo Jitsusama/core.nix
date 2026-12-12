@@ -14,6 +14,7 @@ mod over;
 mod own;
 mod reads;
 mod stops;
+mod walk;
 mod wide;
 
 /// A fresh folder of the test's own, standing in for the jobs slice.

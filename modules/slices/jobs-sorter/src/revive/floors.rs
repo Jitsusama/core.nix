@@ -17,6 +17,24 @@ use std::path::{Path, PathBuf};
 /// asked for.
 pub(super) const DEEPEST: usize = 8;
 
+/// How many groups one ask's walk reads in all, under every group
+/// asked between them. Each costs four files read, a folder listed
+/// and a look for a file in each folder there, on the thread whose
+/// asks bring kswapd back, as memory is short; and any process of the
+/// account may make groups under its own. The module's own notes
+/// count 83 sessions open on one day and 33 of the account's daemons
+/// on another (modules/slices/nixos.nix), and the sorter gives each
+/// piece of work in the jobs' a scope of its own, so a few hundred
+/// is an ordinary tree and this leaves it whole, where tens of
+/// thousands would hold every ask back. How long a walk of that
+/// many takes on a machine isn't known. What the walk doesn't reach
+/// counts as kept by a floor, as what lies past [`DEEPEST`] does:
+/// the group it stops in, and each group over that one, is asked for
+/// none of its idle cache at that ask, and a group it never reaches
+/// is not asked. So a group is asked for less by this, never for
+/// more.
+pub(super) const WIDEST: usize = 512;
+
 /// Linux's «no such device»: what a file of a cgroup removed since
 /// the file was opened answers a read or a write with, as our
 /// council's finding reasons from kernfs; no kernel was asked here.
@@ -59,6 +77,9 @@ pub(super) struct Weighed {
     pub(super) figure: u64,
     /// Whether groups past [`DEEPEST`] were left out.
     pub(super) deeper: bool,
+    /// Whether the walk stopped at [`WIDEST`] groups read before it
+    /// had read this one and all inside it.
+    pub(super) past: bool,
 }
 
 /// The text of `file` in the group at `folder`.
@@ -143,7 +164,9 @@ fn inside(folder: &Path) -> Result<Vec<PathBuf>, Unread> {
     })
 }
 
-/// Weighs the group at `folder`, `depth` groups under the one asked.
+/// Weighs the group at `folder`, `depth` groups under the one asked,
+/// while the ask's walk may `still` read so many groups, this one
+/// among them.
 ///
 /// A group with none inside may give the lesser of its idle cache and
 /// what it holds above its own floors. A group with groups inside
@@ -161,7 +184,14 @@ fn inside(folder: &Path) -> Result<Vec<PathBuf>, Unread> {
 /// the figure counts as kept what an ask could have had. That errs
 /// one way only: the figure may ask too little there, which leaves
 /// that cache to the plain part sooner, and never too much.
-pub(super) fn weigh(folder: &Path, depth: usize) -> Result<Weighed, Unread> {
+pub(super) fn weigh(folder: &Path, depth: usize, still: &mut usize) -> Result<Weighed, Unread> {
+    let Some(left) = still.checked_sub(1) else {
+        return Ok(Weighed {
+            past: true,
+            ..Weighed::default()
+        });
+    };
+    *still = left;
     let spare = spare(folder)?;
     let idle = idle(&text(folder, "memory.stat")?).map_err(Unread::Why)?;
     let inside = inside(folder)?;
@@ -169,20 +199,31 @@ pub(super) fn weigh(folder: &Path, depth: usize) -> Result<Weighed, Unread> {
         return Ok(Weighed {
             idle,
             figure: idle.min(spare),
-            deeper: false,
+            ..Weighed::default()
         });
     }
     if depth >= DEEPEST {
         return Ok(Weighed {
             idle,
-            figure: 0,
             deeper: true,
+            ..Weighed::default()
         });
     }
     let mut kept = 0u64;
     let mut deeper = false;
     for group in inside {
-        let under = match weigh(&group, depth + 1) {
+        let under = match weigh(&group, depth + 1, still) {
+            // What a group not read to its end keeps isn't known, and
+            // is in this group's count, so all this one counts as
+            // idle counts as kept.
+            Ok(under) if under.past => {
+                return Ok(Weighed {
+                    idle,
+                    deeper,
+                    past: true,
+                    ..Weighed::default()
+                });
+            }
             Ok(under) => under,
             Err(Unread::Gone) => continue,
             Err(Unread::Why(why)) => {
@@ -197,6 +238,7 @@ pub(super) fn weigh(folder: &Path, depth: usize) -> Result<Weighed, Unread> {
         idle,
         figure: idle.saturating_sub(kept).min(spare),
         deeper,
+        past: false,
     })
 }
 

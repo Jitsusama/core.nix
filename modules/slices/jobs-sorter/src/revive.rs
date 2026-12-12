@@ -188,6 +188,16 @@
 //! spreads over every group by size where these asks reach the
 //! account alone, so their share is left to it.
 //!
+//! Weighing the groups is a walk of every group under each that may
+//! be asked, four files read of each before the ask's first write,
+//! where at first an ask read one file. It is made on the thread
+//! whose asks bring kswapd back, as memory is short, and how many
+//! groups there are is the account's to choose. So one ask's walk
+//! reads no more than `WIDEST` groups in all, and what lies past that
+//! counts as kept by a floor, as what lies past `DEEPEST` does: the
+//! group the walk stops in is asked for none at that ask, and one it
+//! doesn't reach isn't asked. That is said once, where it happens.
+//!
 //! The kernel's own count is the test of the floors inside a group:
 //! its `memory.events` counts each time a soft floor in it is taken
 //! from, and is read straight before and straight after the write.

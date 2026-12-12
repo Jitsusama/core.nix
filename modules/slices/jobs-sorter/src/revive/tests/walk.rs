@@ -1,0 +1,72 @@
+//! What the look at the groups under the user's service costs before
+//! an ask's first write, and what bounds it: how many groups one
+//! ask's walk reads, where it stops, and what the ask's line says of
+//! the time it took, with each line the reviver says held word for
+//! word.
+
+use super::cache::{ASKED, MIB};
+use super::wide::{asking, cache, loose, meets, plain, service};
+use super::*;
+
+/// The most groups one ask's walk reads, which the trees here are
+/// built to.
+const WIDEST: usize = 512;
+
+/// Makes `folder` a group with no floor whose own count is `idle`
+/// bytes of idle cache, with so many `scopes` inside it that hold
+/// none.
+fn holding(folder: &Path, idle: u64, scopes: usize) {
+    loose(folder, idle);
+    for scope in 0..scopes {
+        loose(&folder.join(format!("run-{scope}.scope")), 0);
+    }
+}
+
+#[test]
+fn a_walk_reads_no_more_groups_than_its_bound_and_counts_what_is_past_it_as_kept() {
+    // How many groups agents.slice holds inside it, the group the
+    // walk stops at, and what is asked of agents.slice, in MiB.
+    for (scopes, stopped, asked) in [
+        (WIDEST - 1, "background.slice", Some(100)),
+        (WIDEST, "agents.slice", None),
+    ] {
+        let own = service("widest");
+        holding(&own.0.join("agents.slice"), 100 * MIB, scopes);
+        loose(&own.0.join("background.slice"), 300 * MIB);
+        let (mut reviver, heard) = asking(&own.0, &[], meets());
+        let began = Instant::now();
+        assert!(reviver.step(&laptop(23_044, 1), began), "asked at once");
+        let mut wanted: Vec<_> = asked
+            .map(|asked| cache("agents.slice", asked * MIB))
+            .into_iter()
+            .collect();
+        wanted.push(plain(ASKED - asked.unwrap_or(0) * MIB));
+        assert_eq!(
+            *heard.lock().unwrap(),
+            wanted,
+            "one ask's walk read more than {WIDEST} groups, or asked for cache it didn't \
+             reach: with {scopes} groups inside agents.slice the walk stops at {stopped}, \
+             and that group and each after it by name is asked for none, what the walk \
+             left unread counting as kept by a floor"
+        );
+        assert!(
+            reviver.step(&laptop(23_044, 1), began + Duration::from_secs(1)),
+            "still standing at the next look: asked for the rest"
+        );
+        let stops: Vec<&String> = reviver
+            .said
+            .iter()
+            .filter(|line| line.starts_with("The look at the groups"))
+            .collect();
+        assert_eq!(
+            stops,
+            [&format!(
+                "The look at the groups under the user's service reads no more than \
+                 {WIDEST} at one ask and stopped at {stopped}, so the idle cache of \
+                 {stopped} and of each group after it by name counts as kept by a floor at \
+                 such an ask and none of it is asked for, which is said once."
+            )],
+            "where the walk stopped is said once across two asks, naming the group"
+        );
+    }
+}
