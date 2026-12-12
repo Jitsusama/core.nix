@@ -2,6 +2,8 @@
 //! harness carries beside the message's text, and the bounds a node
 //! holds one to.
 
+use std::fmt;
+
 use serde_json::Value;
 
 /// How many bytes a worker's message's `omni` may take, as a node
@@ -32,33 +34,62 @@ const OMNI_DEEPEST: usize = 8;
 ///
 /// # Errors
 ///
-/// Anything but an object, and one past either bound, saying the
-/// bound and nothing it held, which is a session's to write. Its own
+/// Anything but an object, and one past either bound ([`OmniRefused`]),
+/// which says the bound and nothing it held, which is a session's to
+/// write. One past both is refused for how deep it nests. Its own
 /// node refuses the message so as it is said, rather than send it
 /// short of what its text counts on, and the home end of its link
 /// judges it again, since a worker's node may be older than the rule
 /// or not what it says it is.
-pub fn omni(said: Option<&Value>) -> Result<Option<&Value>, String> {
+pub fn omni(said: Option<&Value>) -> Result<Option<&Value>, OmniRefused> {
     match said {
         None | Some(Value::Null) => Ok(None),
         Some(object @ Value::Object(_)) => {
             let deep = depth(object);
             if deep > OMNI_DEEPEST {
-                return Err(format!(
-                    "its omni nests {deep} deep, and a worker says one at most \
-                     {OMNI_DEEPEST} deep"
-                ));
+                return Err(OmniRefused::Deep(deep));
             }
             let bytes = written_in(object);
             if bytes > OMNI_AT_MOST {
-                return Err(format!(
-                    "its omni is {bytes} bytes as the node writes it, and a worker says \
-                     one of at most {OMNI_AT_MOST}"
-                ));
+                return Err(OmniRefused::Long(bytes));
             }
             Ok(Some(object))
         }
-        Some(_) => Err("its omni isn't an object".to_owned()),
+        Some(_) => Err(OmniRefused::NoObject),
+    }
+}
+
+/// Why a worker's message's `omni` is refused ([`omni`]), said as the
+/// home end of a link writes it in its log. Which of these it is
+/// says whose the mending is, and so how the refusal ends where a
+/// session is told it ([`omni_said`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OmniRefused {
+    /// It is something other than an object.
+    NoObject,
+    /// It nests this many objects and lists deep, deeper than a
+    /// worker may say one.
+    Deep(usize),
+    /// A node writes it in this many bytes, more than a worker may
+    /// say one in.
+    Long(usize),
+}
+
+impl fmt::Display for OmniRefused {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::NoObject => f.write_str("its omni isn't an object"),
+            Self::Deep(deep) => write!(
+                f,
+                "its omni nests {deep} deep, and a worker says one at most {OMNI_DEEPEST} \
+                 deep"
+            ),
+            Self::Long(bytes) => write!(
+                f,
+                "its omni is {bytes} bytes as the node writes it, and a worker says one of \
+                 at most {OMNI_AT_MOST}"
+            ),
+        }
     }
 }
 
@@ -68,40 +99,52 @@ pub fn omni(said: Option<&Value>) -> Result<Option<&Value>, String> {
 /// is neither the session's nor the person's, so it is a finding for
 /// whoever orchestrates the session. It names no command: which send
 /// of a harness's leaves an `omni` out is that harness's to say.
-pub const OMNI_FOR_A_SESSION: &str = "A message that says no omni isn't refused so; where its harness \
+const NO_OBJECT_FOR_A_SESSION: &str = "A message that says no omni isn't refused so; where its harness \
      writes the omni and not the session, mending that is neither the session's nor the \
      person's: tell your orchestrator, as a finding";
 
-/// How the refusal of one past a bound ends as its session is told
-/// it. A harness builds an `omni` from what its session said, as a
-/// question's record holds its title and choices, so one past a bound
-/// may be the session's own doing: it is told that one within the
-/// bound isn't refused for it, that saying less is its to do where
-/// its own words made it so, and whom to tell where its harness did.
-/// One within that bound may yet be past the other. It says
-/// nothing of a message with no `omni`, which beside a bound reads as
-/// leave to send the text without the record it counts on.
-pub const OMNI_PAST_FOR_A_SESSION: &str = "One within the bound isn't refused so. Where what the \
+/// How the refusal of one past its most bytes ends as its session is
+/// told it. A harness builds an `omni` from what its session said, as
+/// a question's record holds its title and choices, so one past that
+/// bound may be the session's own doing: it is told that one within
+/// the bound isn't refused for it, that saying less is its to do
+/// where its own words made it so, and whom to tell where its harness
+/// did. It says nothing of a message with no `omni`, which beside a
+/// bound reads as leave to send the text without the record it counts
+/// on.
+const LONG_FOR_A_SESSION: &str = "One within the bound isn't refused so. Where what the \
      session itself said made it so, saying that in less is the session's to do; where its \
      harness made it so, mending that is neither the session's nor the person's: tell your \
      orchestrator, as a finding";
 
+/// How the refusal of one that nests past its bound ends as its
+/// session is told it. How deep a record nests is its harness's
+/// making and nothing its session said, so the session is told of
+/// nothing to do itself, where saying less would be refused the same:
+/// what isn't refused so, and that it is a finding for whoever
+/// orchestrates it.
+const DEEP_FOR_A_SESSION: &str = "One that nests no deeper than the bound isn't refused so; how \
+     deep an omni nests is its harness's making, and mending that is neither the session's \
+     nor the person's: tell your orchestrator, as a finding";
+
 /// As [`omni`], refusing in the words a worker's own session is told:
-/// why, then [`OMNI_PAST_FOR_A_SESSION`] of an object, which only a
-/// bound refuses, and [`OMNI_FOR_A_SESSION`] of anything else, so the
-/// refusal ends by saying what isn't refused so and whom to tell.
-/// The home end of a link says [`omni`]'s own words in its log,
-/// where no session reads them.
+/// why, then how a refusal for that ends, so each says what isn't
+/// refused so and whom to tell, and the one a session's own words may
+/// have caused says what the session does. The ending is chosen by
+/// what refused it, never by what was said, so a refusal [`omni`]
+/// gains has no ending until one is written for it. The home end of a
+/// link says [`omni`]'s own words in its log, where no session reads
+/// them.
 ///
 /// # Errors
 ///
 /// What [`omni`] refuses, ended so.
 pub fn omni_said(said: Option<&Value>) -> Result<Option<&Value>, String> {
     omni(said).map_err(|why| {
-        let ends = if said.is_some_and(Value::is_object) {
-            OMNI_PAST_FOR_A_SESSION
-        } else {
-            OMNI_FOR_A_SESSION
+        let ends = match why {
+            OmniRefused::NoObject => NO_OBJECT_FOR_A_SESSION,
+            OmniRefused::Long(_) => LONG_FOR_A_SESSION,
+            OmniRefused::Deep(_) => DEEP_FOR_A_SESSION,
         };
         format!("{why}. {ends}")
     })

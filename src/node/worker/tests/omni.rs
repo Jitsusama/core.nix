@@ -46,8 +46,8 @@ const ENDS: &str = "A message that says no omni isn't refused so; where its harn
      omni and not the session, mending that is neither the session's nor the person's: tell \
      your orchestrator, as a finding";
 
-/// How the refusal of one past a bound ends: what isn't refused so,
-/// what the session does where its own words made it so, as a long
+/// How the refusal of one past its most bytes ends: what isn't refused
+/// so, what the session does where its own words made it so, as a long
 /// question does of the record its harness keeps, and whom to tell
 /// where they didn't. Ended as one that is no object is, it sent a
 /// session that could have said less to its orchestrator, and read
@@ -57,6 +57,16 @@ const ENDS_PAST: &str = "One within the bound isn't refused so. Where what the s
      said made it so, saying that in less is the session's to do; where its harness made it \
      so, mending that is neither the session's nor the person's: tell your orchestrator, as \
      a finding";
+
+/// How the refusal of one that nests past its bound ends: what isn't
+/// refused so, and whom to tell. How deep a record nests is nothing a
+/// session said, so it is told of nothing to do itself. Ended as one
+/// past its bytes is, it told a session that saying less was its to
+/// do, and one that said less was refused the same (round 000315 on
+/// #2823, F3, F8 and F13).
+const ENDS_DEEP: &str = "One that nests no deeper than the bound isn't refused so; how deep an \
+     omni nests is its harness's making, and mending that is neither the session's nor the \
+     person's: tell your orchestrator, as a finding";
 
 /// What a worker is told of `said`, a message its node refuses.
 fn refused(said: &Value) -> String {
@@ -161,8 +171,16 @@ fn an_omni_that_is_no_object_or_past_a_bound_refuses_the_message() {
     for deep in [of_depth(9), json!({"deep": of_depth(8), "z": "leaf"})] {
         assert_eq!(
             refused(&carrying(deep)),
-            format!("its omni nests 9 deep, and a worker says one at most 8 deep. {ENDS_PAST}"),
+            format!("its omni nests 9 deep, and a worker says one at most 8 deep. {ENDS_DEEP}"),
             "it says how deep it nests and its bound, and nothing of what it held"
         );
     }
+    // Past both bounds, it is told of the one that saying less
+    // doesn't mend.
+    let both = json!({"deep": of_depth(9), "pad": "x".repeat(8 * 1024)});
+    assert_eq!(
+        refused(&carrying(both)),
+        format!("its omni nests 10 deep, and a worker says one at most 8 deep. {ENDS_DEEP}"),
+        "one past both is refused for how deep it nests"
+    );
 }
