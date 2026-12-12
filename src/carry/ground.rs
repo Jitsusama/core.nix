@@ -1294,9 +1294,10 @@ mod tests {
     }
 
     /// What two judges make of `network`, each handed in turn what a
-    /// node started to guard `moorage` says, what a node started to
-    /// guard nothing says, that no node stands behind it and that its
-    /// node gave no answer: whether a machine that declares it always
+    /// node started to guard `moorage` says, what a node that answered
+    /// `moorage` and `cove` says, what a node started to guard nothing
+    /// says, that no node stands behind it and that its node gave no
+    /// answer: whether a machine that declares it always
     /// reaches `network`, and nothing else of itself, is a worker by
     /// its own word ([`Declared::is_worker`]); and what a room its
     /// node names for agents is ([`Lent::at`]) that reaches it
@@ -1318,8 +1319,10 @@ mod tests {
         )]);
         reached.reached = BTreeMap::from([(network.to_owned(), true)]);
         let rooms = [always, probed, reached];
+        let answered = vec!["moorage".to_owned(), "cove".to_owned()];
         [
             Guarded::started_with(vec!["moorage".to_owned()]),
+            Guarded::asked(|_| Some(crate::wire::Response::Guarded(answered))),
             Guarded::started_with(Vec::new()),
             Guarded::of_no_node(),
             Guarded::asked(|_| None),
@@ -1332,27 +1335,41 @@ mod tests {
         .collect()
     }
 
-    // The first step of a lead's ruling of 11 December 2026 hands each
-    // judge what its node guards and changes no judgement: the one
-    // name these two judges held a machine to a worker's rules for is
-    // held whatever a judge is handed, and no other name is, one a
-    // node was started to guard among them. Our councils on this
-    // change (000002 of that day, F1 and F14; 000005, F2 and F5): no
-    // case judged through no answer, and none handed a judge a list.
-    // Not run here: the other judges, which reach these two or are
-    // handed an empty list by every case that calls them.
+    // A lead's ruling of 11 December 2026, its second step: a node is
+    // started with the networks it guards, and a judge holds a machine
+    // to a worker's rules for each its node named, by its start or by
+    // its answer, and for the one name whatever it is handed. A judge
+    // whose node named none, or gave no answer, holds the one name
+    // alone until that name leaves the source, so a network a node
+    // was never started with judges nothing there. Not run here: the
+    // other judges, which reach these two or are handed an empty list
+    // by every case that calls them.
     #[test]
-    fn the_one_name_makes_a_worker_whatever_a_judge_is_handed_and_no_other_name_does() {
+    fn a_network_its_node_named_makes_a_worker_as_the_one_name_does_and_no_other_does() {
+        let (held, free) = ((true, [Lent::TakesNone; 3]), (false, [Lent::Not; 3]));
         assert_eq!(
             judged("aquifer"),
-            vec![(true, [Lent::TakesNone; 3]); 4],
+            vec![held; 5],
             "the one name: a worker by its word, and a room that stays a worker each way"
         );
         assert_eq!(
             judged("moorage"),
-            vec![(false, [Lent::Not; 3]); 4],
-            "a name the first of the four was started to guard, which judges nothing yet"
+            vec![held, held, free, free, free],
+            "a name the first was started with and the second answered, and no other was"
         );
+        assert_eq!(
+            judged("cove"),
+            vec![free, held, free, free, free],
+            "the second name of an answer, which the node started with one never said"
+        );
+        for near in ["basin", "moor", "Moorage", "moorage2"] {
+            let all = judged(near);
+            assert_eq!(
+                all,
+                vec![free; 5],
+                "{near}: no node said it, letter for letter"
+            );
+        }
     }
 
     #[test]
