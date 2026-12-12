@@ -29362,6 +29362,27 @@ attach ends as it would have, the window having the line. The longest
 entry is under 40,000 bytes, which one datagram takes. No node's log
 says it, and nothing is tried again.
 
+An `attach --host` opens each join with an attach whose `features`
+say what its viewer can do: `edit`, `suspend` and `direct`, which it
+judges of its own terminal, and none where its input is no terminal.
+A viewer that wraps it, running it on a terminal of its own and
+drawing some of the session itself, says more of itself in
+`MYCELIUM_VIEWER_FEATURES`, a comma list of names that cross in
+those `features` after attach's own, as given and in the order
+given; unset, or set to nothing, it says none. The list is bounded
+as it is read, as a join is asked: 8 names at most, each 1 to 32
+ASCII lowercase letters, digits and dashes, and none of attach's
+three, which a list adds to and never decides. One that breaks this
+is refused whole, no name of it said to a host: the join ends in a
+fault, as above, whose words are `MYCELIUM_VIEWER_FEATURES is no
+list of a viewer's features: it takes 8 names at most with a comma
+between, each 1 to 32 ASCII lowercase letters, digits and dashes,
+and none of edit, suspend and direct, which attach says for
+itself`. A name grants nothing: it is the host's to understand, one
+it doesn't know is passed over, and mycelium only carries it. A join
+of a session held here (`attach <id>`) says no features and never
+reads the variable.
+
 A program may also write `<id>.parked`, empty, just before it quits to
 park, told its path in `MYCELIUM_PARKED`. Its run is then kept parked
 however it ends, a signal's end included, as though it exited 75: a pi
