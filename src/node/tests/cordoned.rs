@@ -69,6 +69,54 @@ fn idle_cordoned_and_loaded(shared: &Shared<Memory>, idle: &str, loaded: &str) {
     }
 }
 
+/// Each machine `shared` weighs as cordoned, as it weighs the others
+/// of its realm, with how the mark refuses.
+fn weighed_cordoned(shared: &Shared<Memory>) -> Vec<(String, Effect)> {
+    (shared.others().into_iter())
+        .flat_map(|one| {
+            let taints = one.declared.map(|said| said.taints).unwrap_or_default();
+            taints
+                .into_iter()
+                .map(move |taint| (one.name.clone(), taint))
+        })
+        .filter(|(_, taint)| taint.key == CORDONED)
+        .map(|(name, taint)| (name, taint.effect))
+        .collect()
+}
+
+// Our councils on the pack loop's leaving (000310 and 000311, 11 and
+// 12 December 2026): with the loop's file gone, its maker's marks are
+// the one way a node gives a machine the mark where the machine says
+// nothing of it, and no case gave it so. By hand: the marks' taints
+// dropped as a node weighs the others, or given to each machine, and
+// this fails.
+#[test]
+fn a_machine_its_makers_marks_cordon_is_weighed_so_by_the_node_that_made_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = a_node(dir.path());
+    idle_and_loaded(&shared, "harbour", "tern");
+    assert_eq!(
+        weighed_cordoned(&shared),
+        [],
+        "neither says it of itself, and no mark is held yet"
+    );
+    let mut made = made_by("/usr/bin/lend", "harbour", a_day_out());
+    made.marks = Some(made::Marks {
+        reach: Vec::new(),
+        taints: vec![Taint {
+            key: CORDONED.to_owned(),
+            effect: Effect::PreferNot,
+            why: "its maker empties it".to_owned(),
+        }],
+    });
+    shared.demand.booked(&made);
+    assert_eq!(
+        weighed_cordoned(&shared),
+        [("harbour".to_owned(), Effect::PreferNot)],
+        "harbour alone is weighed as cordoned, which only prefers not"
+    );
+}
+
 // KP0L6A's ruling on the packer's acting loop (2026-12-06): the machine
 // a held verdict names is cordoned, so nothing new lands there while
 // another machine fits, and no session is moved. DU4LUY's council on
@@ -200,18 +248,10 @@ fn work_only_a_cordoned_machine_fits_is_placed_on_it_and_not_past_its_room() {
     let shared = a_node(dir.path());
     idle_cordoned_and_loaded(&shared, "harbour", "tern");
 
-    let weighed = shared.others();
-    let effects: Vec<_> = weighed
-        .iter()
-        .filter_map(|one| one.declared.as_ref().map(|said| (&one.name, said)))
-        .flat_map(|(name, said)| said.taints.iter().map(move |taint| (name, taint)))
-        .filter(|(_, taint)| taint.key == CORDONED)
-        .map(|(name, taint)| (name.as_str(), taint.effect))
-        .collect();
     assert_eq!(
-        effects,
-        [("harbour", Effect::PreferNot)],
-        "harbour alone is weighed as cordoned, which only prefers not"
+        weighed_cordoned(&shared),
+        [("harbour".to_owned(), Effect::PreferNot)],
+        "what harbour says of itself is weighed as it said it, and of no other"
     );
 
     // Tern refuses the work outright, so only harbour fits it.
