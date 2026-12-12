@@ -407,7 +407,7 @@ mod tests {
                    "memory": 67_000_000_000_u64, "memory_available": 30_000_000_000_u64,
                    "charge": 79, "on_battery": false,
                    "updated_at": "2026-11-17T22:45:18Z", "update_step": "done",
-                   "update_why": null, "costs_money": null})
+                   "update_why": null, "costs_money": null, "lent": false})
         );
         let mut odd = laptop();
         odd["model_name"] = json!("\u{1b}[2JExample\u{202e} 14");
@@ -484,6 +484,63 @@ mod tests {
             super::ties(&worker, None, None, None)["figures"]["costs_money"],
             Value::Null,
             "a machine made to hold cells isn't said to cost money for it"
+        );
+    }
+
+    #[test]
+    fn a_machine_is_lent_where_any_of_its_nodes_three_signs_says_so() {
+        let lent =
+            |machine: Value| super::ties(&machine, None, None, None)["figures"]["lent"].clone();
+        let entry = |extra: Value| {
+            let mut machine = laptop();
+            for (key, value) in extra.as_object().into_iter().flatten() {
+                machine[key] = value.clone();
+            }
+            machine
+        };
+        for (extra, what) in [
+            (
+                json!({"worker": true}),
+                "one its node reached as a worker, declaring nothing",
+            ),
+            (
+                json!({"worker": true, "declared": {"costs_money": false}}),
+                "a worker that declares no cost",
+            ),
+            (
+                json!({"declared": {"costs_money": true}}),
+                "one that declares a cost, made by another node",
+            ),
+            (
+                json!({"declared": {"leaves_at": "2026-12-11T00:00:00Z"}}),
+                "one that declares a time it leaves",
+            ),
+        ] {
+            assert_eq!(lent(entry(extra)), json!(true), "{what} is lent");
+        }
+        for (extra, what) in [
+            (json!({}), "an entry that says none of the three"),
+            (json!({"declared": null}), "one that declares nothing"),
+            (
+                json!({"worker": false,
+                       "declared": {"costs_money": false, "leaves_at": null}}),
+                "one that says no to each",
+            ),
+            (json!({"worker": "yes"}), "a mark that is no yes"),
+        ] {
+            assert_eq!(lent(entry(extra)), json!(false), "{what} is his own");
+        }
+        assert_eq!(
+            lent(json!({"name": "spare", "state": "unreachable", "worker": true})),
+            json!(true),
+            "a worker whose entry lost what it declared with its link is lent still"
+        );
+        let mut paid = laptop();
+        paid["declared"] = json!({"leaves_at": "2026-12-11T00:00:00Z"});
+        assert_eq!(
+            super::ties(&paid, None, None, None)["figures"]["costs_money"],
+            Value::Null,
+            "a time it leaves says nothing of whether it costs money"
         );
     }
 
