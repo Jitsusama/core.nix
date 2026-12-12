@@ -79,7 +79,9 @@ pub enum Code {
     NeedsFolder,
     /// A sprout says no work.
     NoWork,
-    /// The cell a sprout says it came from isn't one.
+    /// The cell a sprout says it came from isn't one, or the quest it
+    /// names for its session to work is no quest's id, which is a
+    /// cell's name too.
     NotACell,
     /// The folder a sprout names isn't one here.
     NotHere,

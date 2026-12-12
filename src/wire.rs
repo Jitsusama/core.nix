@@ -1865,6 +1865,17 @@ pub struct Sprout {
         deserialize_with = "Typed::or_none"
     )]
     pub typed: Option<Typed>,
+    /// The quest its session works, by that quest's id, where it
+    /// names one ([`crate::sprout::a_quests_id`]): its session is told
+    /// to load that quest and make none
+    /// ([`crate::sprout::works_in`]), and its seed says so. It is told
+    /// to the session and nothing more: no node shares a quest or
+    /// judges whose it is. Left out where it names none. A node from
+    /// before it refuses a sprout that says it, as any field it
+    /// doesn't know, so none begins making a quest of its own where
+    /// one was named.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quest: Option<String>,
 }
 
 /// The model a sprout's session runs on, as pi names one: a provider's

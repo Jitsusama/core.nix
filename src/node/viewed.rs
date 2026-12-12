@@ -336,6 +336,7 @@ mod tests {
             cwd: None,
             model: None,
             typed: None,
+            quest: None,
         }
     }
 
