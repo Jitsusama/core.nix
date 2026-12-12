@@ -4,11 +4,9 @@
 //! hand faults of 12 December 2026 that the cases of the library
 //! passed over, each named by its number where its case stands.
 
-use super::super::starter_said::seats_in_its_hold;
+use super::super::carried_beside::{as_its_links_end, skiff_seated_saying_a_host, tells_its_seat};
+use super::super::starter_said::{seats_in_its_hold, starter_kept_first};
 use super::*;
-use crate::node::worker::Holdings;
-use crate::node::worker::tests::Client;
-use crate::node::worker::tests::reads::client_with;
 
 // Fault 11. A hold that resumes a session a boot ended is given a
 // line before that session stands there, of the old line's words
@@ -161,33 +159,6 @@ async fn the_log_says_a_start_was_marked_by_its_askers_hold_only_where_the_node_
     }
 }
 
-/// Skiff as a room's node, all it keeps in `dir`, with its seat 01b2
-/// present through its worker socket as a seat's pi presents it, but
-/// saying a pi host holds it, so its presence names no hold of its
-/// own; and the connection that keeps it present. As the rig of
-/// `starter_said.rs` lays it.
-async fn seated_saying_a_host(dir: &Path, store: &Memory) -> (Shared<Memory>, Client) {
-    let room = skiff_room(dir, store);
-    let door = room.clone();
-    let (seat, said) = tokio::task::spawn_blocking(move || {
-        let mut seat = client_with(&door, &Holdings::default());
-        let mut says = presence("01b2", "7WRKR1");
-        says["fence"] = json!("none");
-        says["hosted"] = json!({"host": "work-background", "conversation": "c-native"});
-        let said = seat.ask(&json!({"Presence": {"presence": says}}));
-        (seat, said)
-    })
-    .await
-    .expect("it presents");
-    assert_eq!(
-        said,
-        json!({"Ok": "Present"}),
-        "its node keeps its presence"
-    );
-    room.read_sessions();
-    (room, seat)
-}
-
 // Fault 31. A session that says a pi host holds it names no hold of
 // its own, so the hold it runs in is read off this node's own
 // record of seats, where the node launches its machine's sessions.
@@ -199,7 +170,7 @@ async fn seated_saying_a_host(dir: &Path, store: &Memory) -> (Shared<Memory>, Cl
 async fn a_seat_saying_a_host_holds_it_leaves_as_one_nobody_attends_where_its_seat_is_kept_so() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (mut room, _seat) = seated_saying_a_host(dir.path(), &store).await;
+    let (mut room, _seat) = skiff_seated_saying_a_host(dir.path(), &store).await;
     seats_in_its_hold(&mut room, &[("01b2", true)]);
     booked_here(&room, &asked_just_now(true));
     let seat = listed(&room, "01b2");
@@ -221,5 +192,42 @@ async fn a_seat_saying_a_host_holds_it_leaves_as_one_nobody_attends_where_its_se
         Some(&json!(true)),
         "its carry's line keeps that nobody attends it, by the hold its node's record \
          seats it in: {line}"
+    );
+}
+
+/// The line skiff's node keeps of the person's carry of its seat
+/// 01b2 to tern, told to that seat by the end of the link of the
+/// machine that made the room: a seat that says a host holds it,
+/// in a hold whose start the book keeps as one nobody attends
+/// where `unattended`.
+async fn persons_carry_kept(unattended: bool) -> Value {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (mut room, _seat) = skiff_seated_saying_a_host(dir.path(), &store).await;
+    seats_in_its_hold(&mut room, &[("01b2", true)]);
+    let asked = as_its_links_end(dir.path(), &room);
+    booked_here(&asked, &asked_just_now(unattended));
+    let told = tells_its_seat(&asked, "tern").await;
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(
+        matches!(&told, Answer::Ok(Response::Steered { .. })),
+        "its seat is told the person's carry: {told:?}"
+    );
+    starter_kept_first(dir.path()).1
+}
+
+// The word is the hold's start's, as the book keeps it: the line of
+// the person's carry of a session whose hold somebody attends says
+// nothing of who attends it, as a seat's own carry's line says
+// nothing there.
+#[tokio::test]
+async fn a_session_the_person_carries_from_a_hold_somebody_attends_keeps_no_such_word() {
+    let line = Box::pin(persons_carry_kept(false)).await;
+    assert_eq!(
+        line.get("unattended"),
+        None,
+        "the line of the person's carry of a seat whose hold somebody attends says \
+         nothing of who attends it: {line}"
     );
 }

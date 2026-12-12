@@ -92,8 +92,7 @@ mod tests {
     // tell once. By hand: with that return taken out, this fails.
     #[test]
     fn a_refusal_that_ends_on_who_is_told_gains_no_second_ending() {
-        let told =
-            format!("{NOWHERE}: a session that meets this tells its orchestrator, as a finding");
+        let told = format!("{NOWHERE}: {}", crate::acts::TELLS);
         assert_eq!(
             ended(told.clone(), &[tern_for_the_word()], "skiff"),
             told,

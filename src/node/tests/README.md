@@ -388,7 +388,9 @@ areas sharing one would hide one from a reader:
   quest its seat says it runs. A carry home, one bound for a machine
   the maker never named, and one of a seat beside another session of
   its quest are told and carried as they were; a room started as one
-  no person works on refuses it before its seat is told.
+  no person works on refuses it before its seat is told. It lays the
+  rig of a seat that says a pi host holds it, for the cases of
+  `starter_said.rs` and of `nobody_attends/kept.rs`.
 - `asked_carry.rs`: a carry of a room's one seat to a room beside
   that a program on the machine that made the room asks, handed to the
   node by its own end of that machine's link. The node tells the seat
@@ -1019,7 +1021,9 @@ areas sharing one would hide one from a reader:
   carry's line that says `false` brings its session back attended;
   the log says a start was marked by its asker's hold only where
   the node marked it; and a seat saying a host holds it leaves as
-  one nobody attends where its seat is kept so.
+  one nobody attends where its seat is kept so. Beside them, the
+  line of the person's carry of a session whose hold somebody
+  attends says nothing of who attends it.
 - `secret.rs`: a secret's value handed to a node. A room takes one
   only from the end of its link with the machine its record says made
   it, refuses one past a bound in fixed words, and, having no place

@@ -15,4 +15,6 @@ each a module of it:
   somebody attends (27); the log says a start was marked by the hold
   it was asked from only where the node marked it (30); and a seat
   that says a host holds it leaves as one nobody attends where the
-  hold its node's record seats it in is kept so (31).
+  hold its node's record seats it in is kept so (31). Beside them,
+  the person's carry of a seat: its line says nothing of who attends
+  the session where somebody attends its hold.

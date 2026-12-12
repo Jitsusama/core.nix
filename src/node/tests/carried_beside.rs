@@ -6,7 +6,10 @@
 //! and its seat runs again here; a carry bound anywhere else, or
 //! asked on a room where no person works, goes as it did.
 
-use super::carries_itself::{listed, told_its_seat};
+use super::super::worker::Holdings;
+use super::super::worker::tests::reads::client_with;
+use super::super::worker::tests::{Client, presence};
+use super::carries_itself::{listed, skiff_room, told_its_seat};
 use super::seated::QUEST;
 use super::weighed::skiff_seated;
 use super::*;
@@ -53,6 +56,35 @@ pub(super) async fn tells_its_seat(asked: &Shared<Memory>, to: &str) -> Answer {
         proven: true,
     };
     answered(asked, Ok(steer)).await
+}
+
+/// Skiff as a room's node ([`skiff_room`]), all it keeps in `dir`,
+/// with its seat 01b2 present through its worker socket as a seat's
+/// pi presents it, but saying a pi host holds it, and the connection
+/// that keeps it present.
+pub(super) async fn skiff_seated_saying_a_host(
+    dir: &Path,
+    store: &Memory,
+) -> (Shared<Memory>, Client) {
+    let room = skiff_room(dir, store);
+    let door = room.clone();
+    let (seat, said) = tokio::task::spawn_blocking(move || {
+        let mut seat = client_with(&door, &Holdings::default());
+        let mut says = presence("01b2", "7WRKR1");
+        says["fence"] = json!("none");
+        says["hosted"] = json!({"host": "work-background", "conversation": "c-native"});
+        let said = seat.ask(&json!({"Presence": {"presence": says}}));
+        (seat, said)
+    })
+    .await
+    .expect("it presents");
+    assert_eq!(
+        said,
+        json!({"Ok": "Present"}),
+        "its node keeps its presence"
+    );
+    room.read_sessions();
+    (room, seat)
 }
 
 /// Whether `told` says skiff's seat was told, and that its node
