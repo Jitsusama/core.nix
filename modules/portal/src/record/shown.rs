@@ -457,9 +457,11 @@ impl Shown {
             let his = line.kind == Kind::Person;
             let opens = his && !above.is_some_and(boxed);
             let closes = his && !gained.get(at + 1).is_some_and(boxed);
-            // When he typed a thing stands on the box it is said of.
+            // When he typed a thing stands on the box it is said of,
+            // and apart from a note over it, which is muted as it is.
             let dated = above.is_some_and(|above| above.kind == Kind::When);
-            let apart = |above: &Line| Set::of(above.kind) != Set::of(line.kind) || opens;
+            let dates = line.kind == Kind::When;
+            let apart = |above: &Line| Set::of(above.kind) != Set::of(line.kind) || opens || dates;
             let apart = !dated && above.is_some_and(apart);
             if apart {
                 queue!(out, Print("\r\n"))?;
@@ -874,6 +876,20 @@ mod tests {
             "Welcome.",
         ];
         assert_eq!(said, parted, "each part of the page");
+        // A note over it is muted on the plain ground too: with no
+        // row between them the two read as one.
+        let noted = [
+            json!({"type": "compaction", "id": "e1", "tokensBefore": 1200}),
+            entries[1].clone(),
+        ];
+        let read = written(&mut Shown::default(), &page(&noted), &INKS);
+        let rows = [
+            format!("\u{1b}[38;5;7m Compacted from 1,200 tokens{END}"),
+            "\r\n".to_owned(),
+            format!("\u{1b}[38;5;7m {when}{END}"),
+            format!("{PAD}\u{1b}[48;5;8m Thanks \u{1b}[K{END}{PAD}"),
+        ];
+        assert_eq!(read, rows.concat(), "a row between a note and when");
     }
 
     #[test]
