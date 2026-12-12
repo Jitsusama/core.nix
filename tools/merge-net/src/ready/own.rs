@@ -2,7 +2,9 @@
 //! of changed-checks ends: its pull request no draft that says it
 //! isn't to merge (any other the ask marks ready as it says its yes,
 //! `draft.rs`), `needs` asked of
-//! the change, and each VM test it named passed at the head. `ready`
+//! the change, each VM test it named passed at the head, and, of a
+//! head that moves a folder with a gate of its writers' own, that gate
+//! passed at it (`writers.rs`). `ready`
 //! asks them before it says a head may merge, and says them beside a
 //! run it starts again (`stale.rs`). They were a function in `main.rs`
 //! among calls to git and GitHub, whose last line decides whether
@@ -32,6 +34,10 @@ pub trait Own {
     /// What the VM tests `heard` named came to at the head, saying why
     /// where a pass is owed.
     fn each_passed(&self, heard: &Heard) -> Tests;
+    /// Whether the gate of its writers' own passed at the head, where
+    /// the head moves a folder that has one, saying why where it is
+    /// owed.
+    fn gated(&self) -> Result<(), String>;
     /// Mark the head for the net to compare a Mac's checks at its
     /// merge.
     fn mark_macs(&self);
@@ -46,8 +52,8 @@ pub struct Stands {
     /// Its pull request is a draft this ask left one, which its owner
     /// marks ready.
     pub draft: bool,
-    /// Something is to be run at the head before it merges: `needs`, or
-    /// a VM test it named.
+    /// Something is to be run at the head before it merges: `needs`, a
+    /// VM test it named, or its writers' gate.
     pub owed: bool,
     /// Its writer was told to run something at the head.
     pub asked: bool,
@@ -91,6 +97,9 @@ pub fn standing(own: &dyn Own) -> Stands {
             (true, None)
         }
     };
+    // Its writers' gate is said whatever else stands, so a writer
+    // hears of it beside the VM tests and not after them.
+    let ungated = own.gated().map_err(|owed| own.tell(&owed)).is_err();
     let heard = match own.heard() {
         Ok(heard) => heard,
         Err(unasked) => {
@@ -104,7 +113,7 @@ pub fn standing(own: &dyn Own) -> Stands {
         }
     };
     let tests = own.each_passed(&heard);
-    let owed = tests == Tests::Owed;
+    let owed = ungated || tests == Tests::Owed;
     if !owed {
         own.mark_macs();
     }
@@ -113,7 +122,7 @@ pub fn standing(own: &dyn Own) -> Stands {
     Stands {
         draft,
         owed,
-        asked: tests != Tests::Passed,
+        asked: ungated || tests != Tests::Passed,
         lifts,
     }
 }
@@ -183,6 +192,16 @@ impl Own for At<'_> {
         super::passes::each_passed(self.commit, self.main, heard)
     }
 
+    /// A pass that stands is told, with whether its log named the
+    /// gate's copy.
+    fn gated(&self) -> Result<(), String> {
+        let named = std::env::var_os(super::writers::FOLDER);
+        super::writers::here(self.commit, self.main, self.files, named.as_deref())?
+            .iter()
+            .for_each(|passed| self.tell(passed));
+        Ok(())
+    }
+
     /// The mark is kept when a record speaking for the head, its own or
     /// one of its passes', kept a Mac's comparison skipped (`macs.rs`).
     /// A mark for a head that never merges is never read.
@@ -221,6 +240,7 @@ mod tests {
         lifts: Option<u64>,
         needs_asked: bool,
         tests: Tests,
+        ungated: bool,
         did: RefCell<Vec<String>>,
     }
 
@@ -232,6 +252,7 @@ mod tests {
                 lifts: None,
                 needs_asked: true,
                 tests: Tests::Passed,
+                ungated: false,
                 did: RefCell::default(),
             }
         }
@@ -275,6 +296,13 @@ mod tests {
             self.does("each passed");
             self.tests
         }
+        fn gated(&self) -> Result<(), String> {
+            if self.ungated {
+                Err("its writers' gate is owed".to_owned())
+            } else {
+                Ok(())
+            }
+        }
         fn mark_macs(&self) {
             self.does("mark macs");
         }
@@ -299,6 +327,47 @@ mod tests {
             Head::whole().stands().0,
             Stands::default(),
             "a head with each step done was said to have something to run"
+        );
+    }
+
+    #[test]
+    fn a_head_whose_writers_gate_is_owed_is_refused_and_still_hears_its_tests() {
+        let ungated = || Head {
+            ungated: true,
+            ..Head::whole()
+        };
+        assert_eq!(
+            ungated().judged(),
+            (
+                false,
+                did(&["tell: its writers' gate is owed", "each passed"])
+            ),
+            "a head whose writers' gate is owed was passed, wasn't told, was marked for \
+             a Mac, or didn't hear of its VM tests beside it"
+        );
+        assert_eq!(
+            ungated().stands().0,
+            Stands {
+                owed: true,
+                asked: true,
+                ..Stands::default()
+            },
+            "a head whose writers' gate is owed wasn't said to have something to run"
+        );
+        let unasked = Head {
+            needs_asked: false,
+            ..ungated()
+        };
+        assert_eq!(
+            unasked.judged(),
+            (
+                false,
+                did(&[
+                    "tell: its writers' gate is owed",
+                    "tell: needs wasn't asked"
+                ])
+            ),
+            "a head that owes its writers' gate and never asked needs wasn't told both"
         );
     }
 
