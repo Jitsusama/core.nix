@@ -284,6 +284,10 @@ QtObject {
                 WantsLeft.unvisited(been),
                 WantsLeft.visited(been, "SKIFF", pair, putAt) === been],
             [[[second.known, true], [look.known, true]], ["SKIFF"], [], true]);
+        expect("been to while the one he put off stands under its own name beside a newer "
+            + "of its kind, it keeps that name, so the newer still needs him",
+            WantsLeft.visited(one, "SKIFF", record(second, [question]), putAt + 900000)
+                .SKIFF.known, question.known);
         let many = {};
         for (let n = 0; n < 10; n += 1)
             many = WantsLeft.left(many, "SKIFF",
