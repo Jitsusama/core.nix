@@ -2851,6 +2851,9 @@ def test_an_answer_refused_a_walk_from_outside_waits_for_no_opening(shell: Shell
         assert "at your own Return here or in its own window" in str(did.get("said")), (
             f"a walk's answer to what a session asks was refused without its why: {did}"
         )
+        assert "no walk answers it, and no session answers for you" in str(did.get("said")), (
+            f"a walk's answer refused wasn't told that none of its own answers: {did}"
+        )
         after = shell.showing()
         assert not after["open"], f"a walk's answer refused opened the launcher: {after['held']}"
         assert after["toldWaiting"] == before, (
