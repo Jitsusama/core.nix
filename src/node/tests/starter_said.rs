@@ -10,10 +10,8 @@
 //! starter, or name none, is a case of its own, on the nodes and the
 //! room its helpers share.
 
-use super::super::worker::Holdings;
-use super::super::worker::tests::reads::client_with;
-use super::super::worker::tests::{Client, presence};
-use super::carried_beside::{as_its_links_end, tells_its_seat};
+use super::super::worker::tests::presence;
+use super::carried_beside::{as_its_links_end, skiff_seated_saying_a_host, tells_its_seat};
 use super::carries_itself::{listed, skiff_room};
 use super::carry_failed::{carried_on, carry_fails};
 use super::far::{skiff_asking_tern, tern_keeping_what_it_is_asked};
@@ -1465,32 +1463,6 @@ async fn the_persons_carry_of_a_rooms_seat_says_the_starter_the_rooms_book_names
     );
 }
 
-/// Skiff as a room's node ([`skiff_room`]), all it keeps in `dir`,
-/// with its seat 01b2 present through its worker socket as a seat's
-/// pi presents it, but saying a pi host holds it, and the connection
-/// that keeps it present.
-async fn skiff_seated_saying_a_host(dir: &Path, store: &Memory) -> (Shared<Memory>, Client) {
-    let room = skiff_room(dir, store);
-    let door = room.clone();
-    let (seat, said) = tokio::task::spawn_blocking(move || {
-        let mut seat = client_with(&door, &Holdings::default());
-        let mut says = presence("01b2", "7WRKR1");
-        says["fence"] = json!("none");
-        says["hosted"] = json!({"host": "work-background", "conversation": "c-native"});
-        let said = seat.ask(&json!({"Presence": {"presence": says}}));
-        (seat, said)
-    })
-    .await
-    .expect("it presents");
-    assert_eq!(
-        said,
-        json!({"Ok": "Present"}),
-        "its node keeps its presence"
-    );
-    room.read_sessions();
-    (room, seat)
-}
-
 /// Has `room` be a node that launches its machine's sessions as an
 /// account, as a room's does, and its own record seat each of
 /// `sessions` in its hold 5e551011, saying a host holds it or not,
@@ -1530,7 +1502,7 @@ pub(super) fn seats_in_its_hold(room: &mut Shared<Memory>, sessions: &[(&str, bo
 
 /// The starter the first line `dir`'s carries keep names, and the
 /// line.
-fn starter_kept_first(dir: &Path) -> (Option<Value>, Value) {
+pub(super) fn starter_kept_first(dir: &Path) -> (Option<Value>, Value) {
     let kept = fs::read_to_string(dir.join("carries.jsonl")).expect("the carry is kept");
     let first = kept.lines().next().expect("the carry's own line");
     let line: Value = serde_json::from_str(first).expect("a JSON line");
