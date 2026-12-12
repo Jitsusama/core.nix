@@ -28,6 +28,20 @@ use std::time::{Duration, Instant};
 use terminal_kit::layout::{cut, one_line, width};
 
 use super::{UNDER, Window};
+
+/// What his editor's Ctrl+G says of a buffer, said of a cell: its
+/// name between quotes, how many lines it holds and how far down
+/// them the cursor's `line` is, in whole hundredths as his editor
+/// counts them. The cell's address stands in square brackets where
+/// his editor says what kind a buffer is, and a cell of no name is
+/// said as a buffer of none.
+fn which(name: &str, address: &str, line: usize, lines: usize) -> String {
+    let name = one_line(name);
+    let name = if name.is_empty() { "[No Name]" } else { &*name };
+    let along = line.saturating_mul(100) / lines.max(1);
+    let counted = if lines == 1 { "line" } else { "lines" };
+    format!("\"{name}\" [{address}] {lines} {counted} --{along}%--")
+}
 use crate::cells;
 use crate::frame::{Frame, Looks};
 
@@ -70,6 +84,15 @@ impl<Out: Write> Window<Out> {
         if let Some(asks) = asks {
             self.modes.note = Some(vec![asks]);
         }
+    }
+
+    /// Says which cell is shown, at his Ctrl+G, as his editor says
+    /// which file he is in: so he knows it wherever the bar names
+    /// none. Under a record it is still the cell that is said.
+    pub(super) fn says_which(&mut self) {
+        let (line, lines) = self.joined.placed();
+        let said = which(&self.cell.name, &self.cell.address, line, lines);
+        self.modes.note = Some(vec![said]);
     }
 
     /// When the window is to be woken with nothing else heard: when
@@ -138,5 +161,35 @@ impl<Out: Write> Window<Out> {
             let at = middle(&address);
             frame.write(at, name + 1, &address, style, self.columns);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::which;
+
+    #[test]
+    fn a_cell_is_said_as_his_editor_says_a_buffer_at_ctrl_g() {
+        // His editor, of a terminal's buffer of 22 lines, said
+        // `"NAME" 22 lines --4%--` on its first line and 9% on its
+        // second (Neovim 0.12.6): hundredths, cut down.
+        let gate = |line, lines| which("Gate on a Room", "GATE01", line, lines);
+        assert_eq!(gate(1, 22), "\"Gate on a Room\" [GATE01] 22 lines --4%--");
+        assert_eq!(gate(2, 22), "\"Gate on a Room\" [GATE01] 22 lines --9%--");
+        assert_eq!(
+            gate(22, 22),
+            "\"Gate on a Room\" [GATE01] 22 lines --100%--"
+        );
+        assert_eq!(gate(1, 1), "\"Gate on a Room\" [GATE01] 1 line --100%--");
+        // A cell of no name is said as his editor says a buffer of
+        // none, and a name of two lines is said on one.
+        assert_eq!(
+            which("", "GATE01", 3, 4),
+            "\"[No Name]\" [GATE01] 4 lines --75%--"
+        );
+        let split = which("Gate\non a Room", "GATE01", 3, 4);
+        assert_eq!(split.lines().count(), 1, "{split:?}");
+        // Nothing held, as a cell not yet drawn, divides by nothing.
+        assert_eq!(gate(0, 0), "\"Gate on a Room\" [GATE01] 0 lines --0%--");
     }
 }

@@ -235,12 +235,16 @@ impl<Out: Write> Window<Out> {
     /// what the window told him, which is no cell's.
     /// It says nothing was cancelled only of the Escape that would
     /// have cancelled, and of anything else that nothing was sent.
+    ///
+    /// What asks which cell is shown is answered here too, and of
+    /// the cell whether a record is shown over it or none.
     pub(super) fn recording(&mut self, does: Vec<Does>) -> Vec<Does> {
         let mut rest = Vec::with_capacity(does.len());
         for does in does {
             match does {
                 Does::Record(of) => self.records(of),
                 Does::Messages { clear } => self.messages(clear),
+                Does::Names => self.says_which(),
                 Does::Leave | Does::Back if self.recorded.shown.is_some() => self.unrecords(),
                 Does::Send(bytes) => match &self.recorded.shown {
                     Some(shown) if shown.whose == Whose::TheCell => shown.under.write(bytes),

@@ -50,6 +50,7 @@ use crate::watched::Watched;
 use crate::words::{self, Word};
 
 mod jumped;
+mod placed;
 mod read;
 
 /// The lines a cell's screen keeps once they've scrolled off its top.

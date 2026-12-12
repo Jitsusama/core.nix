@@ -645,8 +645,8 @@ mod tests {
     /// the act to a bracket's other end, one that takes a word or
     /// the code between backticks into a selection, or one that
     /// copies a line, a paragraph or to a paragraph's end `from`
-    /// Normal, or one through the places jumped from; none for any
-    /// other act.
+    /// Normal, one through the places jumped from, or the one that
+    /// says which cell is shown; none for any other act.
     fn meant_on_the_line(act: &str, from: &Mode) -> Option<Outcome> {
         let took = |around, of| Does::Object(Object { around, of }, 1);
         let (word, code) = (Of::Word(Word::Small), Of::Quote('`'));
@@ -669,6 +669,7 @@ mod tests {
             "letter-again" => to_the_letter(false, true),
             "letter-again-backward" => to_the_letter(true, true),
             "bracket" => Does::Go(Motion::Match, 1),
+            "name-cell" => Does::Names,
             "jump-back" | "jump-forward" => Does::Jump(Jump::Walk {
                 back: act == "jump-back",
                 times: 1,
