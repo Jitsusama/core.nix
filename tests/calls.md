@@ -29,6 +29,7 @@ row of a call no source names, a case no test declares, and a count of
 | `holds self end` | `a_hold_told_a_worker_socket_asks_it_to_end_the_hold_it_runs_in_and_names_none` | Said to a cell told a worker socket; from one told none, `a_hold_told_no_worker_socket_ends_itself_by_its_node_as_the_hold_it_was_named` runs it. |
 | `hyphae list` | `a_quest_that_is_no_id_is_refused_by_the_command_before_either_socket_is_asked` | Said by the command; run as a room's session told a worker socket, which a stand-in answers. |
 | `machines` | `a_session_with_no_node_socket_reads_the_realm_through_its_worker_socket` | |
+| `node --guards _` | `a_node_started_to_guard_networks_says_them_at_its_socket_and_in_its_journal` | Said to whoever starts a node; the case starts one with the word three times and reads its networks answered. |
 | `node --take-key` | `a_node_given_its_flag_again_takes_mycelium_by_each_key_and_says_which` | |
 | `places` | unrun WT3NC4 | No case runs it. |
 | `sessions` | `a_session_with_no_node_socket_reads_the_realm_through_its_worker_socket` | |

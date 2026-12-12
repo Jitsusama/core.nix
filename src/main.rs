@@ -1566,6 +1566,15 @@ struct Node {
     /// reads and how its agents run, so the journal shows it too.
     #[arg(long)]
     declared: Option<PathBuf>,
+    /// A network this node guards, by its name, once for each: to a
+    /// judge with this node's word a machine that always reaches one
+    /// is a worker, held to a worker's rules and given a worker's
+    /// standing. The node says them in its journal as it starts and
+    /// to whoever asks at its socket, one given again once. A name
+    /// is the letters a to z in either case, digits, dots, dashes and
+    /// underscores, begun by a letter or a digit; another is refused.
+    #[arg(long, value_name = "NETWORK")]
+    guards: Vec<String>,
     /// No person works on this machine: the person reaches it only
     /// over a link. The node takes whoever asks it for an agent, a
     /// link's end too, since there it runs as fenced as the agents
@@ -5475,7 +5484,9 @@ fn kit_checked_and_said(kit: &Path, declarers: &[u32]) -> hold::start::Kit {
 /// to stop.
 fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     node.keeper_held()?;
+    mycelium::guarded::each_named(&node.guards).map_err(asked_wrongly_by)?;
     started_with_what_its_unit_said(&node)?;
+    mycelium::guarded::says_at_start(&node.guards);
     process_readied(&node)?;
     let state = node.here.state.clone().unwrap_or_else(place::state);
     let mut builds = builds_given(&node, &state, &realm);
@@ -5540,7 +5551,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         logs: place::logs(),
         words: mycelium::words::Book::at(state.join("said.jsonl")),
         declared: declared.clone(),
-        guards: Guarded::started_with(Vec::new()),
+        guards: Guarded::started_with(node.guards),
         receptors: Some(mycelium::receptor::folder(&state)),
         stimuli: node.stimuli,
         senses: node.senses,

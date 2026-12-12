@@ -17972,10 +17972,38 @@ and answers nothing, as one still reading its sessions as it starts
 answers nothing until it has.
 
 `"Guarded"` says the networks the node was started to guard, each
-by its name, in the order the node was given them, and an empty
-list where it was given none. A machine says what it reaches and
-never which networks are guarded: that is the word of the node of
-whoever judges it. The node's own judging reads what it was
+by its name, in the order the node was given them, one given again
+once, and an empty list where it was given none. A node is started
+to guard a network by `--guards NETWORK`, once for each. A name is
+one of the letters a to z in either case or a digit, then those,
+dots, dashes and underscores; a start line that names one
+otherwise, as two in one word or one with a blank do, is refused
+as the node starts, in words that show the name and end by the
+start that works. A word of a dash and more that stands apart from
+its `--guards` never reaches that refusal: the start line's own
+reader takes it for a flag, and refuses it or reads it as that
+flag in its own words. A dash alone is refused as any other wrong
+name is. The shape is the start line's own rule, and a machine's
+word of what it reaches is held to none, so a network a machine
+says by a name of another shape is guarded by no start. A node
+started to guard a network says each in its journal as it starts,
+once, after it has started itself again where its unit's words
+have it do so; one started to guard none says nothing of it. A
+build from before the word ends at it as at any word it doesn't
+know, so a unit's line says it only where every build that unit
+may start knows it. A machine says what it reaches and never which
+networks are guarded: that is the word of the node of whoever
+judges it. To a judge, a machine that says it always reaches a
+guarded network is a worker, as one lent or paid for is: it is
+held to a worker's rules and it is given a worker's standing,
+which opens what only a worker is given, as a room's fence for a
+session begun below a hold there and its maker's word for a start
+are. So a start line names no network that a machine of the
+person's own always reaches. A network a machine only probes for,
+or was last found to reach, counts only where a carry's ground is
+judged: it keeps a worker, and a room its node names for agents,
+from being taken as ground of the person's own in the cloud, and
+makes none a worker. The node's own judging reads what it was
 started with and puts no ask, and so do a carry's hands the node
 makes. The end of a link the node did not start asks its node at
 its socket once as it starts, of what runs as its own account
@@ -17988,21 +18016,25 @@ first judge. What watches whether a shared quest has reached
 another machine asks once, at the first look that judges that
 machine by the node's answer of its machines, and not at all where
 no look of the wait does. Each keeps what it read, an answer or
-none, for as long as it runs. No frame of a link carries the ask,
-so no node is asked it by another machine. It says names and
+none, for as long as it runs: a link's end that stands while its
+node is started again with other networks judges by those it read
+until it is started again itself. No frame of a link carries the
+ask, so no node is asked it by another machine. It says names and
 nothing kept on the machine, so it is answered as `"Keeps"` is, to
-whoever reaches the node's socket. A room's worker socket does not
-answer it, so a command that reaches its node by that socket, as
-one a session held in a room runs to draw the machines or to place
-kept starts again does, reads none. A node from before it answers
+whoever reaches the node's socket. A room's worker socket answers
+it as a read of the realm (The Worker Socket), in the node's own
+words, to a hold that reads the realm, so a command a session held
+in a room runs judges by its node's networks where that answer
+comes whole inside the time a look at a node's health waits, and
+as one whose node gave no answer where it doesn't; a hold refused
+the realm is refused this with it. A node from before it answers
 `not a request: unknown variant` naming it; its asker reads that,
 any other refusal and no answer alike, as a node that named no
-network, and says nothing of it. Nothing a node is started with
-names a network yet, so a node that knows the ask answers an empty
-list, and every judge holds a machine to a worker's rules for the
-one network it did before the ask, whatever a node answers. Only
-while that is so is a refusal, or no answer, read as a node that
-named no network.
+network, and says nothing of it. A judge reads a machine as a
+worker for each network its node named, and for the one network
+every judge read it so for before the ask, whatever a node answers
+or doesn't. Only while that one network is read so is a refusal,
+or no answer, read as a node that named no network.
 
 `"Fork"` starts a new session from one of this machine's, as
 `mycelium fork <session> [-- words]` asks: `session` names it by its id
@@ -22677,9 +22709,10 @@ session's asks wait already. No such line holds a word of the ask.
 A room's session reads the realm through the worker socket as well,
 since it has no node socket to ask. A connection opening with
 `"Sessions"`, `"Machines"`, `"Builders"`, `"HereMark"`,
+`{"Guarded": {}}`,
 `{"Place": {...}}` or `{"Stood": {"machine"}}`, each the line the
 node's own socket takes, is answered as that socket answers it,
-`{"Ok": {"Sessions": [...]}}` and so on, and takes those six again
+`{"Ok": {"Sessions": [...]}}` and so on, and takes those seven again
 until it hangs up. Any other
 line on it is answered `{"Err": "not a read of the realm: ..."}`,
 which closes it. How a take went (`Stood`, Taking a Build) is the one

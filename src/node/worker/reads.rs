@@ -124,6 +124,9 @@ pub(super) enum Wire {
         /// The machine asked of, this one or one a link reaches.
         machine: String,
     },
+    /// The networks its node was started to guard, which a seat's
+    /// command judges a machine by as one beside the node does.
+    Guarded {},
     /// The latest messages this node holds to the groups `groups`
     /// hears, oldest first, as `mycelium messages` asks them: every
     /// seat's, whole, but those a receptor said ([`fed::latest`]),
@@ -150,6 +153,7 @@ impl Wire {
             Self::Machines => Some("the realm's machines"),
             Self::HereMark => Some("whether the person is at the machine that made this one"),
             Self::Builders => Some("the realm's builders"),
+            Self::Guarded {} => Some("the networks its node guards"),
             Self::Place(_) => Some("where work would go"),
             Self::Messages { .. } => Some("the latest messages its node holds"),
             Self::Stood { .. } => None,
@@ -642,6 +646,7 @@ pub(super) async fn keep<S: Store>(
             }
             Wire::Builders => Some(as_line(&node.answer(Request::Builders))),
             Wire::HereMark => Some(as_line(&node.answer(Request::HereMark))),
+            Wire::Guarded {} => Some(as_line(&node.answer(Request::Guarded {}))),
             Wire::Place(work) => Some(as_line(&node.place_asked(&work, Counts::Never).await)),
             Wire::Stood { machine } => {
                 let reads = (held.as_str(), kind);
