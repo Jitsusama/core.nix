@@ -14,13 +14,18 @@
   would fold the open row moving none, a drawing with nothing read folding none, a cloud
   room the reader holds staying in its part while it takes a cell or goes out of reach, a
   part's rows standing by name, a reading setting what changed in an open row in place,
-  taking no selection and no press with it, a machine turning,
+  taking no selection and no press with it, a row that goes taking only itself and moving
+  no row that stays, a selection or focus in one after it kept, a note that goes leaving
+  the block open under it, a way out that goes making no other link into it, a reorder
+  moving the fewest rows, the outline reading through each as its last drawing written
+  fresh, a drawing that fails part-way made whole by the next, a machine turning,
   going out of reach with what it still carries
   and going, broken while the daemon is away and live once it's back, stale once the server
   goes, shown at a reader's first key, press or Tab while it waits and at its cap unfed, still as
   it draws, and at the scale it was drawn at, 107 machines, only the open rows drawn, a machine
   at rest saying the room it has left with that reading the brightest, a part of the cloud on
-  the ground just under it, said in words on a phone, a room's fullest reading said in words
+  the ground just under it, said in words on a phone and where no pointer can rest, a
+  room's fullest reading said in words
   only where it is filling and seen whole, a room's processor said in cores, and each of
   the drawing's states, the line naming those stopped and a machine named before its record
   keeping the skill's rules at rest, its words' contrast, every mark on its words' first line

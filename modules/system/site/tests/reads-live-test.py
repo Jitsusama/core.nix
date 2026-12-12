@@ -26,7 +26,12 @@ the first drawing, and never leave the address naming a machine that isn't
 open; leave the rows and the one open where the reader has them through a
 reading, at hand and in a part of the cloud, whose rows stand by name, and
 list none anew where nothing was read; set what a reading changed in place,
-under a selection and a press; follow a machine that turns, one that goes out of reach with what it
+under a selection and a press, a row that goes taking only itself, so a
+selection or focus in a row after it stays, a note that goes leaving the
+block open under it, a way out that goes making no other link into it, a
+reorder moving the fewest rows, the outline reading through all of it as its
+last drawing written fresh, and a drawing that fails part-way made whole by
+the next; follow a machine that turns, one that goes out of reach with what it
 still carries, one that goes, a builder on its own watch and a part read from
 a kept answer;
 say broken when the daemon stops and live again when it's back, and stale when
@@ -35,7 +40,8 @@ press or Tab while it waits, the press only showing it, and at its cap when
 nothing draws; keep to its budget; at the scale it was drawn at, draw only the
 rows that are open, say at rest the room a machine has left and stand a part of
 the cloud on the cells it could hold, its ground just under it and said in
-words on a phone, say a room's fullest reading in words only where it is
+words on a phone and where no pointer can rest, say a room's fullest reading
+in words only where it is
 filling, hold each of the drawing's six states, the line naming
 those stopped and a machine named before its record to the skill's rules at
 rest and its words to their contrast at a phone's width and a desk's, with
@@ -99,14 +105,19 @@ RETRY_MS = 35000
 # A clock time, which moves each minute, and so never in a live region a reader hears.
 CLOCK = re.compile(r"\d\d:\d\d")
 # What a first visit to the page may cost, drawn from system.json's two machines at hand and
-# the parts across them, as measured on 12 December 2026 once a reading set what changed in
-# place and a held room stayed in its part: 31 files, 484.8 KB (496,486 bytes) and 195
-# elements, where the page that first said and drew the room a machine has left was held to
+# the parts across them, as measured on 12 December 2026 once a row going moved no row that
+# stays: 31 files, 485.0 KB (496,610 bytes) and 195 elements, where the page that first set
+# a reading in place was held to the same 31 files, 485 KB and 195 elements and cost 484.8 KB
+# (496,486 bytes), the page that first said and drew the room a machine has left to
 # 31 files, 481 KB and 195 elements and cost 480.4 KB (491,938 bytes), the outline that said
 # what it read to 30 files, 475 KB and 182 elements, and the page before it, of bridges and
-# boxes, to 26 files, 462 KB and 420 elements. The 4,548 bytes more are the page's own
-# modules and sheets: 1,802 of them the outline set in place, node by node, where it was
-# written whole, so a reading takes no selection and no press with it; the rest a machine
+# boxes, to 26 files, 462 KB and 420 elements. The 124 bytes more are page.js: what is drawn
+# no more taken out before anything moves, a row and a way out known again by name and
+# anything else by its kind and class, and a reorder moving the fewest, less the lines that
+# found a way out again to give it back its focus, which it now keeps. The 4,548 before them
+# are the page's own modules and sheets: 1,802 of them the outline set in place, node by
+# node, where it was written whole, so a reading takes no selection and no press with it;
+# the rest a machine
 # kept in the row the reader holds it in, at hand or in the cloud, a part's ground counted
 # over its machines in reach and said in words on a phone, a room's fullest reading said
 # only where it is filling, a link to the launcher held to its row's name, and words made
@@ -115,7 +126,7 @@ CLOCK = re.compile(r"\d\d:\d\d")
 # the sprig. Four of them are what every outline reads of the kit: its outline.ts and
 # walk.ts, the steps.ts the walk steps by, and the sprig the head and the cursor are masked
 # with, a file since a site carried off as a folder loads no data: address. The kilobytes
-# are those files' bodies, 332 of them the three faces, with 154 bytes of room. The elements
+# are those files' bodies, 332 of them the three faces, with 30 bytes of room. The elements
 # are the list of keys and its switch, the document's head, the page's head, the outline's
 # three rows with their drawings, each of a machine's three bars in a group with its words
 # and what is heard of them, and the foot's two parts, the one seen and the one heard, with
@@ -1243,7 +1254,7 @@ def test_a_press_with_a_note_standing_still_grows_and_folds_its_row(
 def test_focus_on_a_way_out_stays_through_a_drawing_and_keeps_the_keys_its_own(
     system_page: Page, daemon: StandIn
 ) -> None:
-    """Focus on a way out is put back where a record redraws it, and Return there follows it.
+    """Focus on a way out stays where a record draws over it, and Return there follows it.
 
     A link in focus keeps the keys, as every control does, so the outline's own do nothing
     until focus is the outline's again.
@@ -1579,19 +1590,39 @@ def test_a_parts_rows_stand_by_name_through_another_rooms_cells_or_trouble(
         opened.close()
 
 
-# Keeps the row `name` as it is drawn and selects the words `selector` finds in it, as a reader
-# dragging over a name to copy it does; and says whether that row is still the one drawn, and
-# what is still selected.
+# Keeps the row `name` as it is drawn, with what it holds open, and selects the words
+# `selector` finds in it, as a reader dragging over a name to copy it does; and says whether
+# that row and what it holds open are still the ones drawn, and what is still selected.
 ROW_KEPT = """([name, selector]) => {
   const row = document.querySelector(`#outline [role=treeitem][data-id="${name}"]`);
   globalThis.keptRow = row;
+  globalThis.keptBlock = row.querySelector(":scope > [role=group]");
   getSelection().selectAllChildren(row.querySelector(selector));
 }"""
-ROW_STANDS = """(name) => ({
-  same:
-    document.querySelector(`#outline [role=treeitem][data-id="${name}"]`) === globalThis.keptRow,
-  selected: getSelection().toString(),
-})"""
+ROW_STANDS = """(name) => {
+  const row = document.querySelector(`#outline [role=treeitem][data-id="${name}"]`);
+  const block = row?.querySelector(":scope > [role=group]") ?? null;
+  return {
+    same: row === globalThis.keptRow && block === globalThis.keptBlock,
+    selected: getSelection().toString(),
+  };
+}"""
+# Keeps each row and each way out a drawing takes out of the outline from now on, by its
+# name or its key, and answers them when asked, the list begun again: those `moved`, taken
+# out and put back, apart from those `gone`, drawn no more.
+NAMED_TAKEN = """() => {
+  const taken = [];
+  const watching = new MutationObserver((records) => taken.push(...records));
+  watching.observe(document.querySelector("#outline"), { childList: true, subtree: true });
+  const name = (node) => node.dataset?.id ?? node.dataset?.way;
+  globalThis.namedTaken = () => {
+    const named = [...taken.splice(0), ...watching.takeRecords()]
+      .flatMap((record) => [...record.removedNodes])
+      .filter((node) => name(node) !== undefined);
+    const still = (drawn) => named.filter((node) => node.isConnected === drawn).map(name);
+    return { moved: still(true), gone: still(false) };
+  };
+}"""
 
 
 def test_a_reading_sets_what_changed_in_place_and_takes_no_selection_or_press(
@@ -1635,6 +1666,268 @@ def test_a_reading_sets_what_changed_in_place_and_takes_no_selection_or_press(
         expect(full, "a reading under a press took the press with it").not_to_have_class(OPEN)
     finally:
         opened.close()
+
+
+def test_a_row_going_moves_no_row_that_stays_nor_a_selection_or_focus_in_one(
+    browser: Browser, fleet_served: tuple[Served, StandIn]
+) -> None:
+    """A room leaving an open part takes its own row out and no other, so those after it stand.
+
+    A name selected in a later room, and focus on that room's line, as a press with a key
+    held leaves it, are both where the reader had them.
+    """
+    (root, _), daemon = fleet_served
+    opened = Opened(browser, f"{root}system/", SIZES[-1], "dark")
+    page = opened.page
+    names = sorted(digits for digits, *_ in AT_WORK)
+    middle, last = names[len(names) // 2], names[-1]
+    try:
+        opened.first(reads_whole)
+        work = pressed_open(row(page, WORK), "the cloud at work")
+        settled(page)
+        page.evaluate(ROW_KEPT, [f"machine:{CLOUD}{last}", ".tail"])
+        line(machine(page, f"{CLOUD}{last}")).evaluate(
+            "(line) => { globalThis.keptLine = line; line.focus(); }"
+        )
+        page.evaluate(NAMED_TAKEN)
+        # A room earlier by name lets its last cell go, which makes it one of the idle.
+        tells_again(daemon, f"{CLOUD}{middle}", cells={"busy": 0, "idle": 0, "ended": 0})
+        stayed = [each for each in names if each != middle]
+        expect(
+            held_by(work).locator(".tail"), "the room holding no cell stayed among those at work"
+        ).to_have_text(stayed, timeout=PACE_MS)
+        stands = page.evaluate(ROW_STANDS, f"machine:{CLOUD}{last}")
+        stands["focused"] = page.evaluate("() => document.activeElement === globalThis.keptLine")
+        assert stands == {"same": True, "selected": last, "focused": True}, (
+            f"a room leaving its part took the selection or the focus in a room after it: {stands}"
+        )
+        taken = page.evaluate("() => globalThis.namedTaken()")
+        assert taken == {"moved": [], "gone": [f"machine:{CLOUD}{middle}"]}, (
+            f"a room leaving its part took out more rows than its own: {taken}"
+        )
+    finally:
+        opened.close()
+
+
+def test_a_note_going_leaves_the_block_open_under_it_and_a_selection_in_it(
+    system_page: Page, daemon: StandIn
+) -> None:
+    """A note a reading takes from under an open row's line leaves what the row holds as it was."""
+    pressed_open(machine(system_page, "osprey"), "osprey")
+    settled(system_page)
+    heard(system_page, "#machine=heron")
+    note = system_page.locator('#outline [data-id="machine:osprey"] > .landed')
+    expect(note, "the note didn't stand under the open row's line").to_have_text(
+        "No machine here is called heron."
+    )
+    system_page.evaluate(ROW_KEPT, ["machine:osprey", ":scope > [role=group] .what"])
+    system_page.evaluate(NAMED_TAKEN)
+    # A machine by that name is read, which makes the note untrue, and its row comes above.
+    daemon.tell("machine", changed=[machine_called("heron")])
+    named_by_the_part(daemon, "heron")
+    expect(machine(system_page, "heron"), "heron's record never came").to_be_visible(
+        timeout=PACE_MS
+    )
+    expect(note, "the note outlived the reading that made it untrue").to_have_count(0)
+    stands = system_page.evaluate(ROW_STANDS, "machine:osprey")
+    assert stands == {"same": True, "selected": "Processor"}, (
+        f"a note going wrote the open block under it anew, or took the selection in it: {stands}"
+    )
+    taken = system_page.evaluate("() => globalThis.namedTaken()")
+    assert taken == {"moved": [], "gone": []}, f"a note going and a row coming took rows: {taken}"
+
+
+# The way out that has focus, by the key it wears, and whether it is the link kept; no key
+# where focus is on no way out.
+WAY_FOCUSED = """() => [
+  document.activeElement === globalThis.keptWay,
+  document.activeElement?.dataset.way ?? null,
+]"""
+
+
+def test_a_way_out_going_leaves_each_other_way_the_link_it_was(
+    system_page: Page, daemon: StandIn
+) -> None:
+    """A way out taken away makes no other link into it: focus stays on its link, or on none."""
+    kestrel = pressed_open(machine(system_page, "kestrel"), "kestrel")
+    ways = held_by(kestrel).locator(".ways a[data-way]")
+    expect(ways, "kestrel's ways out weren't all five").to_have_count(len(KESTREL_WAYS))
+    held_by(kestrel).locator(".ways a[data-way=c]").evaluate(
+        "(way) => { globalThis.keptWay = way; way.focus(); }"
+    )
+    system_page.evaluate(NAMED_TAKEN)
+    # The network names no device of kestrel's now, so the way before the one in focus goes.
+    tells_again(daemon, "kestrel", network=[])
+    expect(ways, "the way to the network outlived its device").to_have_count(
+        len(KESTREL_WAYS) - 1, timeout=PACE_MS
+    )
+    focused = system_page.evaluate(WAY_FOCUSED)
+    assert focused == [True, "c"], (
+        f"a way out going before the one in focus made another link of it: {focused}"
+    )
+    taken = system_page.evaluate("() => globalThis.namedTaken()")
+    assert taken == {"moved": [], "gone": ["n"]}, (
+        f"a way out going took out more than itself, the words between them kept: {taken}"
+    )
+    # Then the way in focus goes itself, its code read no more: the next is not made into it.
+    tells_again(daemon, "kestrel", code=None)
+    expect(ways, "the way to the code outlived its reading").to_have_count(
+        len(KESTREL_WAYS) - 2, timeout=PACE_MS
+    )
+    focused = system_page.evaluate(WAY_FOCUSED)
+    assert focused == [False, None], (
+        f"focus on a way out that went is on another way now, which Return follows: {focused}"
+    )
+
+
+# Keeps the markup of each drawing from now on: the page writes its outline through a
+# template, so the last markup read into one is the outline as it was last drawn.
+DRAWINGS_KEPT = """() => {
+  const inner = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+  Object.defineProperty(Element.prototype, "innerHTML", {
+    ...inner,
+    set(markup) {
+      if (this instanceof HTMLTemplateElement) {
+        globalThis.lastDrawn = markup;
+      }
+      inner.set.call(this, markup);
+    },
+  });
+}"""
+# Where the outline as it stands, set in place through every drawing, reads other than its
+# last drawing does written fresh: each node's kind, its attributes in any order and what it
+# holds, without what the kit sets on a row and the markup never writes. Nothing where they
+# read alike.
+SET_AS_DRAWN = """() => {
+  const read = (node) => {
+    if (!(node instanceof Element)) {
+      return node.nodeValue;
+    }
+    const row = node.getAttribute("role") === "treeitem";
+    const attributes = [...node.attributes]
+      .filter((each) => !(row && each.name === "id"))
+      .map((each) => {
+        const marks = row && each.name === "class" ? /\\s+(here|still)\\b/g : /^$/;
+        const selected = row && each.name === "aria-selected";
+        return `${each.name}=${selected ? "false" : each.value.replace(marks, "")}`;
+      });
+    return [node.nodeName, attributes.sort(), [...node.childNodes].map(read)];
+  };
+  const fresh = document.createElement("template");
+  fresh.innerHTML = globalThis.lastDrawn;
+  const held = (by) => JSON.stringify([...by.childNodes].map(read));
+  const drawn = held(fresh.content);
+  const stands = held(document.querySelector("#outline"));
+  if (stands === drawn) {
+    return "";
+  }
+  const from = Math.max(0, [...drawn].findIndex((letter, at) => letter !== stands[at]) - 80);
+  return `drawn ${drawn.slice(from, from + 240)} but stands ${stands.slice(from, from + 240)}`;
+}"""
+
+
+def test_the_outline_set_in_place_reads_as_its_last_drawing_written_fresh(
+    system_page: Page, daemon: StandIn
+) -> None:
+    """Through readings that add, take away, reorder and change rows and notes, nothing drifts.
+
+    A reorder moves the fewest rows: the one that changed its place, focus kept in it.
+    """
+    page = system_page
+    page.evaluate(DRAWINGS_KEPT)
+    page.evaluate(NAMED_TAKEN)
+    rows = page.locator("#outline > [role=treeitem]")
+
+    def reads_as_drawn(after: str) -> None:
+        differs = page.evaluate(SET_AS_DRAWN)
+        assert differs == "", (
+            f"after {after} the outline no longer reads as it was drawn: {differs}"
+        )
+
+    def read_on(name: str) -> None:
+        """Tell the summary as read on the machine `name`, whose row then stands first."""
+        daemon.tell("summary", changed=[{"key": "summary", "machine": name}])
+        expect(rows.first, f"{name}, read on, didn't stand first").to_have_attribute(
+            "data-id", f"machine:{name}", timeout=PACE_MS
+        )
+
+    pressed_open(machine(page, "osprey"), "osprey")
+    settled(page)
+    reads_as_drawn("a row opened")
+    heard(page, "#machine=heron")
+    expect(page.locator("#outline .landed"), "the note never stood").to_have_count(1)
+    reads_as_drawn("a note stood under a row's line")
+    # wren comes as one the sites say is at home on this page, which its row then says.
+    homed = machine_called("wren") | {"address": "system/#machine=wren"}
+    daemon.tell("machine", changed=[homed])
+    named_by_the_part(daemon, "wren")
+    wren = machine(page, "wren")
+    expect(wren, "wren's record never came").to_have_attribute(
+        "data-home", "system/#machine=wren", timeout=PACE_MS
+    )
+    reads_as_drawn("a machine came")
+    calmed: Record = {"key": "machine:kestrel", "side": [], "health": "good"}
+    daemon.tell("machine", changed=[calmed, {"key": "machine:wren", "address": None}])
+    titled(page, "Your Machines: 3 worth a look")
+    reads_as_drawn("a row's words changed and another's home went")
+    read_on("wren")
+    reads_as_drawn("a row moved up")
+    page.evaluate("() => globalThis.namedTaken()")
+    line(wren).focus()
+    read_on("kestrel")
+    taken = page.evaluate("() => globalThis.namedTaken()")
+    assert taken == {"moved": ["machine:wren"], "gone": []}, (
+        f"one row going back down under two that stay moved more than itself: {taken}"
+    )
+    expect(line(wren), "a row a reorder moved lost the focus on its line").to_be_focused()
+    reads_as_drawn("a row moved down")
+    daemon.tell("machine", changed=[machine_called("heron")])
+    named_by_the_part(daemon, "wren", "heron")
+    expect(machine(page, "heron"), "heron's record never came").to_be_visible(timeout=PACE_MS)
+    reads_as_drawn("a note went and a row came above it")
+    daemon.tell("machine", gone=["machine:osprey"])
+    expect(machine(page, "osprey"), "the gone machine was still drawn").to_have_count(
+        0, timeout=PACE_MS
+    )
+    reads_as_drawn("the open row went")
+
+
+# Makes the next node put into the outline fail, once, as a setting that throws part-way
+# does; a node put anywhere else goes in as ever.
+FAILS_ONCE = """() => {
+  const put = Node.prototype.insertBefore;
+  Node.prototype.insertBefore = function (...given) {
+    if (!(this instanceof Element && this.closest("#outline"))) {
+      return put.apply(this, given);
+    }
+    Node.prototype.insertBefore = put;
+    throw new Error("a node the test refused, once");
+  };
+}"""
+
+
+def test_a_drawing_that_fails_part_way_is_made_whole_by_the_next(
+    system_opened: Opened, daemon: StandIn
+) -> None:
+    """A drawing that throws as it is set isn't taken for drawn: the same one comes again whole."""
+    page = system_opened.page
+    reads_whole(page)
+    # Named before its record, on the part's own watch, so the record's drawing is the next.
+    named_by_the_part(daemon, "wren")
+    awaits_one(page)
+    page.evaluate(FAILS_ONCE)
+    daemon.tell("machine", changed=[machine_called("wren")])
+    page.wait_for_function("() => Node.prototype.insertBefore.name === 'insertBefore'")
+    # The throw is this test's own, so it isn't held against the page.
+    thrown = ["thrown: a node the test refused, once"]
+    logged = system_opened.logged
+    assert logged == thrown, f"the drawing didn't fail as the test told it to: {logged}"
+    system_opened.logged.clear()
+    # The record is told again as it stands, which draws the same outline.
+    daemon.tell("machine", changed=[machine_called("wren")])
+    expect(
+        machine(page, "wren"), "a drawing that failed part-way was taken for drawn, and left torn"
+    ).to_be_visible(timeout=PACE_MS)
 
 
 def test_a_builder_comes_on_its_own_watch(system_page: Page, daemon: StandIn) -> None:
@@ -2012,6 +2305,20 @@ def test_at_rest_a_machine_says_the_room_it_has_left_and_a_part_its_cells_agains
             held_by(full).locator(":scope > p.kid", has_text="Cells").locator(".num"),
             "its cells weren't said against the most it declares it holds",
         ).to_have_text(f"6 of {CELLS_AT_MOST}")
+        # At a desk's width the ground's words are seen too where no pointer can rest, as on
+        # a screen that is touched: last, since the tab stays told so.
+        assert not page.evaluate(SEEN_WHOLE, words.element_handle()), (
+            "back at a desk the ground's words stayed in the row"
+        )
+        opened.context.new_cdp_session(page).send(
+            "Emulation.setTouchEmulationEnabled", {"enabled": True}
+        )
+        assert page.evaluate("() => matchMedia('(hover: none)').matches"), (
+            "the browser, told its screen is touched, still says a pointer can rest"
+        )
+        assert page.evaluate(SEEN_WHOLE, words.element_handle()), (
+            "where no pointer can rest nothing says what the ground under a part measures"
+        )
     finally:
         opened.close()
 

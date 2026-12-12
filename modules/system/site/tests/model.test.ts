@@ -258,6 +258,14 @@ it("takes the launcher's link only to the row of the machine its own row is draw
       `${name} names no machine mycelium-link would take, and its row led to the launcher`,
     );
   }
+  // The longest name the daemon links is 64 letters (its ties.rs), so one that long is led.
+  for (const name of ["a".repeat(63), "a".repeat(64)]) {
+    assert.equal(
+      way(`mycelium:machine/${name}?from=system`, name),
+      `mycelium:machine/${name}?from=system`,
+      `a name of ${name.length} letters, which the daemon links, lost its way to the launcher`,
+    );
+  }
 });
 
 it("a machine is counted once: in reach unless its record says otherwise, stopped only out of it", () => {
