@@ -436,3 +436,52 @@ fn no_room_beside(here: &str, other: &str, homed: &Homed) -> Option<String> {
         )),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::{Homed, Reached};
+    use super::*;
+    use crate::declared::Declared;
+    use crate::guarded::Guarded;
+
+    // Our councils 000016 and 000017: a worker's end asked a build by
+    // name told whoever asked that the other machine had yet to say
+    // what it declares, of one that had said it in full and is held
+    // by its reach for want of an answer from this end's own node.
+    // The refusal names that answer and who to ask where none
+    // comes; and so does that of an end that is itself held, which
+    // our council 000018 found ending on «ask again» alone.
+    #[test]
+    fn a_build_asked_by_name_of_a_machine_held_by_its_reach_is_refused_by_whose_answer_waits() {
+        let unanswered = Guarded::of_no_node();
+        let held = Declared {
+            reach: vec!["cove".to_owned()],
+            ..Declared::default()
+        };
+        let paid = Declared {
+            costs_money: true,
+            ..Declared::default()
+        };
+        let refused = |own: &Declared, other: &Declared| {
+            let mut skiff = crate::placement::tests::machine("skiff", "linux", 60, &[]);
+            skiff.declared = Some(own.clone());
+            let (here, there) = (Here::Asking, There::Unheard);
+            let mut homed = Homed::new(true, here, there, false, Reached::AsItDeclares);
+            homed.said(&skiff, &unanswered);
+            homed.heard(Some(other), false, &unanswered);
+            no_room_beside("skiff", "tern", &homed).unwrap_or_default()
+        };
+        let of_held = refused(&paid, &held);
+        assert!(
+            of_held.contains("skiff's node has given no answer of the networks it guards")
+                && of_held.ends_with("where none comes ask whoever started skiff's node"),
+            "a worker's end, of a held machine: {of_held}"
+        );
+        let by_held = refused(&held, &paid);
+        assert!(
+            by_held.contains("skiff's node has given that end no answer of the networks it guards")
+                && by_held.ends_with("where none comes ask whoever started skiff's node"),
+            "a held end, of a worker: {by_held}"
+        );
+    }
+}

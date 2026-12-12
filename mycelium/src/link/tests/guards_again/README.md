@@ -1,0 +1,25 @@
+# What a Dialled End Keeps of Its Node's Guards, Past One File
+
+The cases of `../guards_again.rs` that file has no room for, each a
+module of it that shares its helpers:
+
+- `held.rs`: a machine held by its reach. An end that has read no
+  answer of what its node guards serves a machine that says a reach
+  as a worker that never said it is one: it is sent only the quests
+  given to it and nothing of a quest above, is told no title of a
+  quest kept home, which the log says, and the log says whose answer
+  is waited on. Once an ask reads an answer that makes it a worker
+  or one of the person's own the end leaves the link to begin again,
+  after its part of ten seconds. A worker's end that has read none
+  refuses what such a machine asks by whose answer is waited on and
+  who to ask where none comes.
+- `taken.rs`: what an end takes such a machine for, asked by hand
+  of what it keeps of the two machines. A link leaves spread only
+  where an answer took a machine out of its hold and the judging
+  that followed ends the link, the end's own machine or the other's;
+  and what the words an end keeps are said to wait on is the answer
+  that holds a machine, with who to ask, wherever one is held. The
+  line a keep says of the words that wait, and the one a link's end
+  says of those it lets go, each whole. Which ends a held end
+  refuses the asks of, and what it says where it asks or answers
+  no quest.
