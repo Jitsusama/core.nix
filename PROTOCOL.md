@@ -17185,7 +17185,9 @@ As a node keeps a carry of a session from its machine it keeps the
 word on the carry's line (`"unattended": true`), as its book says it
 of the hold that session runs in then, read as that line's `starter`
 is, and never as a caller's word: one handed in makes no session
-unattended and takes the word from none. The arrival that carry asks
+unattended and takes the word from none. It keeps the word so whoever
+asked the carry, the person among them: a move changes the machine a
+session runs on, never who answers it. The arrival that carry asks
 says it off that line, and so does the start by which the node
 brings the session back where the carry failed with nothing
 started. The line a node keeps of a hold for what comes back after a
