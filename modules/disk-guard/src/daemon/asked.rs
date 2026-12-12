@@ -83,7 +83,7 @@ impl Guard {
     /// An ask ends once its pass has, so until then the status says the
     /// folder is clearing.
     pub(super) fn clear_asked(&mut self, tick: &Tick) -> io::Result<bool> {
-        let asks = self.asks_unmade()?;
+        let asks = self.asks_unmade(tick.wall)?;
         if asks.is_empty() {
             return Ok(false);
         }
@@ -126,6 +126,10 @@ impl Guard {
         }
         // A clear that found nothing inside its folder ran no pass to end
         // the telling, and its disk would say it clears until the next.
+        // Before a pass that failed ends the step, which writes no
+        // status after: no case holds that order, the one failure left
+        // to a pass here being its disk's room refusing to read, which
+        // none can stage.
         self.end_survey(tick, "clear", surveyed);
         ended?;
         Ok(true)
@@ -142,20 +146,21 @@ impl Guard {
     /// seconds, and said one error a step that named neither. It is
     /// tried listed or not: kept only while listed, one that stood
     /// and didn't read at a step was forgotten, and its clear made
-    /// again by the step that read it next.
-    fn asks_unmade(&mut self) -> io::Result<Vec<(PathBuf, crate::clears::Ask)>> {
+    /// again by the step that read it next. One that stays is said
+    /// again a day on, at `now` in wall seconds, with why it stays
+    /// by then.
+    fn asks_unmade(&mut self, now: f64) -> io::Result<Vec<(PathBuf, crate::clears::Ask)>> {
         let mut asks = crate::clears::asked(self.state())?;
         let made = self.remeasure.stayed().clone();
         asks.retain(|(file, _)| !made.contains(file));
         // One gone by another hand is let go of as one here is.
         let mut stays = BTreeSet::new();
         for file in made {
-            if self.remeasure.let_go(&file).is_err() {
+            if let Err(error) = self.remeasure.let_go(&file) {
+                self.remeasure.stays_still(&file, &error, now);
                 stays.insert(file);
             } else {
-                let gone = crate::quoted(&file);
-                let line = format!("the file {gone} of a clear's ask, which stayed, is gone");
-                self.remeasure.says("", &line);
+                self.remeasure.says_gone(&file);
             }
         }
         // Set whole, so no beat between reads a file as an ask unmade.
@@ -180,22 +185,12 @@ impl Guard {
         self.saved_or_told(now);
         // Its file staying, the clear is made and asks for its
         // measure as any does: this guard makes it no more, and what
-        // stands is said the once, by its file, since only another
-        // hand can end it. The file is the ask by itself, so a guard
-        // started while it stands makes the clear once more.
+        // stands is said by its file, now and each day it stands,
+        // since a hand ends it where what refuses doesn't pass. The
+        // file is the ask by itself, so a guard started while it
+        // stands makes the clear once more.
         if let Err(error) = self.remeasure.let_go(file) {
-            // Quoted, since any process of the account may name
-            // either, and a warning: only a person ends it.
-            let line = format!(
-                "the clear asked of {} is made, and its ask's file {} can't be removed \
-                 ({error}): this guard clears it no more and tries the file at each step, \
-                 the status says the folder clears no longer, and a guard started while \
-                 the file stands makes the clear again, and asks for its measure again, \
-                 so remove it to end the ask",
-                crate::quoted(folder),
-                crate::quoted(file)
-            );
-            self.remeasure.says(crate::WARNING_LEVEL, &line);
+            self.remeasure.says_stays((folder, file), &error, now);
             self.remeasure.stayed().insert(file.to_owned());
         }
     }

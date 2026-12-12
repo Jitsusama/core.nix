@@ -151,7 +151,10 @@ fn a_folder_whose_name_isnt_utf8_is_kept_cleared_and_let_go_by_its_name() {
         "{}",
         cleared.2
     );
-    assert_eq!(disk_guard::clears::clearing(&machine.env.state), [odd]);
+    assert_eq!(
+        disk_guard::clears::clearing_around(&machine.env.state, None).0,
+        [odd]
+    );
     let told = holders(&machine);
     assert_eq!(
         (&told[0]["clearing"], &told[1]["clearing"]),

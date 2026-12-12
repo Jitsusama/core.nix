@@ -286,9 +286,11 @@ pub(super) fn footprint(
     Ok(())
 }
 
-/// Marks the status file's holders with the keeps and clears as they are
-/// now. The daemon marks each status it writes the same way, so whichever
-/// writes last, the file says what's kept and what's clearing.
+/// Marks the status file's holders with the keeps as they are now and
+/// with each clear asked since the guard wrote the file, leaving what
+/// the file says of a folder asked before it: the guard marks each
+/// status it writes with the asks it knows it made, which the command
+/// can't tell from their files (`holders::mark_beside`).
 fn marked(env: &Env) -> Result<(), Failure> {
     let refused = |error: io::Error| {
         Failure::new(Exit::Failed, "the status couldn't be marked").because(error.to_string())
@@ -303,8 +305,9 @@ fn marked(env: &Env) -> Result<(), Failure> {
     };
     let keeps = crate::keeps::load(&env.state).map_err(refused)?;
     let home = std::env::var_os("HOME").map(PathBuf::from);
-    let clearing = crate::clears::clearing(&env.state);
-    crate::holders::mark(&mut holders, &keeps, &clearing, home.as_deref());
+    let written = status["heartbeat"].as_f64();
+    let (since, before) = crate::clears::clearing_around(&env.state, written);
+    crate::holders::mark_beside(&mut holders, &keeps, (&since, &before), home.as_deref());
     status["holders"] =
         serde_json::to_value(holders).map_err(|error| refused(io::Error::other(error)))?;
     crate::state::share(&env.status, &status).map_err(refused)

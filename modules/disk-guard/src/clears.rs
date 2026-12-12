@@ -2,8 +2,10 @@
 //! wants gone without waiting for the disk to fill or for them to sit idle.
 //! `disk-guard clear` leaves an ask in the guard's state, one file per ask
 //! so two asks never race over one file, and the daemon takes each on its
-//! next step. An ask stays until its pass ends, so whoever writes the
-//! status file sees the folder as clearing until then.
+//! next step. An ask stays until its pass ends, and its folder is said
+//! as clearing until then: by the guard, which leaves out an ask whose
+//! clear it made and whose file it couldn't let go of, and by a
+//! command, which marks only what was asked since the guard wrote.
 
 use crate::state;
 use serde::{Deserialize, Serialize};
@@ -66,9 +68,23 @@ pub fn asked(state: &Path) -> io::Result<Vec<(PathBuf, Ask)>> {
     Ok(asks)
 }
 
-/// The folders being cleared, for marking holders.
-pub fn clearing(state: &Path) -> Vec<PathBuf> {
-    clearing_but(state, &BTreeSet::new())
+/// The folders asked cleared, in two: those asked since `written`,
+/// when the status file was last written, and those asked before. A
+/// guard wrote that status with every ask before it in hand, and only
+/// it knows which of them it made and couldn't let go of, so of a
+/// folder asked before only the file says whether it clears still. A
+/// status that says no time is no word on any ask, and each is one
+/// asked since.
+pub fn clearing_around(state: &Path, written: Option<f64>) -> (Vec<PathBuf>, Vec<PathBuf>) {
+    // Asks that can't be listed mark nothing, and the guard's own step
+    // says why as it takes them.
+    let asks = asked(state).unwrap_or_default();
+    let (since, before): (Vec<_>, Vec<_>) = asks
+        .into_iter()
+        .map(|(_, ask)| ask)
+        .partition(|ask| written.is_none_or(|written| ask.at >= written));
+    let folders = |asks: Vec<Ask>| asks.into_iter().map(|ask| ask.path).collect();
+    (folders(since), folders(before))
 }
 
 /// The folders being cleared but those of the asks in the files

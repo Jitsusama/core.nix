@@ -46,7 +46,7 @@ pub struct Cleared {
 /// clear is `late`, it says what that one waits for and not that it
 /// comes: on a machine asleep through its hours each night, «sized
 /// again at the next measure» stood untrue for as long as the disks
-/// stayed healthy, on the one line the account and the page show.
+/// stayed healthy, on the one line of it the account shows.
 pub(super) fn cleared_since(said: String, on: Option<String>, late: Option<&str>) -> String {
     match (on, late) {
         (Some(on), Some(late)) => {
@@ -334,10 +334,12 @@ impl Owed {
     /// the step after. A folder cleared before the measure began is
     /// sized since; one cleared as it read may not be, and stays as
     /// it was, as each does where nothing kept says when the measure
-    /// began. One kept so asks for the one more whether or not the
-    /// ask is kept as made: a guard from before this lowered the ask
-    /// of a clear whose file stayed, and taken only from what was
-    /// asked, its folder stood marked with nothing owed.
+    /// began. One kept so asks for the one more whether or not an
+    /// ask stands: on healthy disks the step after a clear made as a
+    /// measure reads ends its ask for the hours' one (`notes`), and
+    /// taken only from what was asked, the measure's end let go of
+    /// what the hours were owed and left its folder marked with no
+    /// measure to come.
     pub fn ends(&mut self, now: f64, read: AsRead) {
         self.asked |= self.began.is_some_and(|began| {
             self.cleared.retain(|cleared| cleared.at >= began);

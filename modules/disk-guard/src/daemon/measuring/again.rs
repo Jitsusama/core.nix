@@ -6,9 +6,9 @@
 //! what lets go of one.
 
 use super::says;
-use crate::holders::{Clears, Taken};
-use std::collections::BTreeSet;
-use std::path::PathBuf;
+use crate::holders::{Clears, RESTS, Taken};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 
@@ -67,6 +67,9 @@ pub(in crate::daemon) struct Again {
     /// until it goes: this guard made its clear, and makes it no
     /// second time.
     pub(in crate::daemon) stayed: Stayed,
+    /// When each of those files was last said to stay, in wall
+    /// seconds: it is said again a day on.
+    stays_said: BTreeMap<PathBuf, f64>,
     /// Each path a clear took from within the day, with when. A place
     /// one lies in, or under, is sized whatever rest its last walk
     /// earned where the clear is no older than the walk, so no holder
@@ -85,7 +88,7 @@ impl Again {
 
     /// Lets go of `file`, a clear's ask, by the guard's own removal
     /// or by what a case handed it in its place.
-    pub(in crate::daemon) fn let_go(&self, file: &std::path::Path) -> std::io::Result<()> {
+    pub(in crate::daemon) fn let_go(&self, file: &Path) -> std::io::Result<()> {
         match &self.lets_go {
             Some(lets_go) => lets_go(file),
             None => crate::clears::done(file),
@@ -106,6 +109,40 @@ impl Again {
         if let Some(hears) = &self.hears {
             hears(line);
         }
+    }
+
+    /// Says that the `file` of the ask whose clear of `folder` is
+    /// made stays, for `error`, at `now` in wall seconds.
+    pub(in crate::daemon) fn says_stays(
+        &mut self,
+        (folder, file): (&Path, &Path),
+        error: &std::io::Error,
+        now: f64,
+    ) {
+        let (level, line) = says::stays(folder, file, error);
+        self.says(level, &line);
+        self.stays_said.insert(file.to_owned(), now);
+    }
+
+    /// Says that the `file` of a clear's ask stays still, for the
+    /// `error` it gave at `now`, in wall seconds, where a day has
+    /// gone since it was last said, or the clock reads before then:
+    /// tried at each step, it isn't said at each.
+    pub(in crate::daemon) fn stays_still(&mut self, file: &Path, error: &std::io::Error, now: f64) {
+        let said = self.stays_said.get(file).copied();
+        if said.is_some_and(|said| (0.0..RESTS).contains(&(now - said))) {
+            return;
+        }
+        let (level, line) = says::stays_still(file, error);
+        self.says(level, &line);
+        self.stays_said.insert(file.to_owned(), now);
+    }
+
+    /// Says that the `file` of a clear's ask, which stayed, is gone.
+    pub(in crate::daemon) fn says_gone(&mut self, file: &Path) {
+        let (level, line) = says::gone(file);
+        self.says(level, &line);
+        self.stays_said.remove(file);
     }
 
     /// Notes that a clear took `taken` at `at`, in wall seconds,
