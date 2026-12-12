@@ -12,33 +12,48 @@ anything; what can be done goes through the launcher.
 ## How to Read It
 
 - **A machine at hand:** its drawing is a screen with three bars, how
-  busy its processor is and how full its memory and its disk are; then
-  its name, that it is this machine or what it is, how it is powered,
-  and at the far edge the cells it carries. The machine the page is read
-  on is always at hand, and so is any machine its node's entry doesn't
-  say is lent: one the node reached as a worker, or one that declares a
-  cost or a time it leaves, is the cloud's, as the launcher and cadence
-  read it. Opened, it has a line for its processor, memory, disk and
-  battery, each a meter with what is free at the far edge; its cells as
-  dots, filled for busy and hollow for idle; where it meets the network;
-  its code; then its model, system and last update, and its ways out.
+  busy its processor is and how full its memory and its disk are, in
+  that order, the one nearest full the brightest; then its name, that
+  it is this machine, and the room it has left, which of the three is
+  nearest full and how near ("disk 64% full"), or how far it is charged
+  while it is on battery; and at the far edge the cells it carries.
+  Resting the pointer on a bar says which it is. The machine the page
+  is read on is always at hand, and so is any machine its node's entry
+  doesn't say is lent: one the node reached as a worker, or one that
+  declares a cost or a time it leaves, is the cloud's, as the launcher
+  and cadence read it. The rows stand by name, this machine first.
   One out of reach keeps its row, saying when it was last heard and
   what it still carries, a low battery or a disk nearly full.
+- **Any machine, opened:** a line for its processor, memory and disk,
+  each a meter with what is free at the far edge, cores for a
+  processor ("of 96 cores", "89 free"); its battery where it has one;
+  its cells as dots, filled for busy and hollow for idle, against the
+  most it declares it holds where it declares one; where it meets the
+  network, with a radio's signal as a meter, said of a cloud machine
+  only where the network sees it; its code, where that was read; then
+  its model, system and last update, and its ways out. A machine at
+  hand and a cloud machine open to the same.
 - **More at hand:** eight machines at hand are drawn whole, this one
   and then those in reach; the rest are folded into one row, a square a
   machine. Opened, each in reach and each out of reach that asks is a
-  row, and the rest are counted. Against a system daemon that doesn't
-  tell the cloud's machines apart yet, every machine is at hand until
-  it does, and the row says so.
+  row, and the rest are counted. A machine whose node's entry can't say
+  whether it is lent is folded here however few there are, and the row
+  says how many aren't told from the cloud's: one out of reach or
+  stopped since its node began, which no link has spoken of, and any
+  machine against a system daemon too old to tell the word, unless its
+  record says it costs money, which makes it the cloud's.
 - **At work in the cloud:** the cloud's machines holding cells, drawn as
   a heap of squares, a square a machine, brighter when its processor is
-  busy. Opened, each is a row under one line of heads: its processor,
-  memory and disk in three columns on one scale, and its cells at the
-  far edge. A cloud machine goes by the last six digits of its name;
-  the part every name shares, and the cores, memory and disk they all
-  have, are said once under the rows. A machine opens inside the row to
-  the same readings, its whole name, and the ways into the launcher and
-  the map.
+  busy. Where every machine in it declares the most cells it holds, the
+  heap stands on a ground filled as far as the cells held of those it
+  could hold, which resting the pointer on it says. Opened, each is a
+  row under one line of heads: its processor, memory and disk in three
+  columns on one scale, the one nearest full the brightest and, where
+  the line has room, said in words, and its cells at the far edge. A
+  cloud machine goes by the last six digits of its name; the cells they
+  hold of the most they could, the part every name shares, and the
+  cores, memory and disk they all have, are said once under the rows. A
+  machine opens inside the row as any machine does.
 - **Idle in the cloud:** those ready and holding nothing. Opened, nine
   are named, in the same three columns, and the rest counted.
 - **Out of reach:** the cloud's machines the mycelium can't reach,
@@ -108,12 +123,15 @@ here. Its address for one is `#machine=` and its name, as in
 the cursor on it, a cloud machine's inside its part of the cloud. A
 machine that is only counted, out of reach and holding nothing, or one
 stopped, lands on the row that counts or names it, saying so, and a
-name the page doesn't have is said. What a landing has to say stands
-under the row the cursor is on, and stays through a scroll until your
-next key or press. While a machine's record may still be coming, the
-page waits for it up to five seconds, or until you move. The address
-follows what is open, so a reload opens it again, and it never names a
-machine that isn't open.
+name the page doesn't have is said, where it reads as a host's name.
+What a landing has to say stands under the row the cursor is on, and
+stays through a scroll until your next key or your press on a row, or
+until a reading makes it untrue. While a machine's record may still be
+coming, the page waits for it up to five seconds, or until you move on
+the drawn page; when that wait runs out it says so at the foot, where
+it moves no row. The address follows what is open, so a reload opens it
+again, and it never names a machine that isn't open. A row you have
+open, or are on, stays where you have it through every reading.
 
 ## What the Data Holds
 
@@ -129,7 +147,9 @@ root) and `launcher` (its path there). Each `machine:<name>` has
 `address`, and `ties`: its cells, network, code, figures and acts, as
 the system skill says them. Among its figures, `lent` is true for a
 machine its node's entry says is lent or paid for, which the page draws
-in the cloud.
+in the cloud, false for one it says is Joel's own, and null where the
+entry can't say; `cpu_busy` is a share told to the core; and
+`cells_at_most` is the most cells it declares it holds, or null.
 A tie that is null wasn't read. Each
 `builder:<name>`, a builder the machines send Nix builds to, is in
 the machines part after them and has `name`, `health`, `says` and

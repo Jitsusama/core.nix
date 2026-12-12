@@ -1,7 +1,8 @@
 // The page's address for a machine: the name it asks for, the rows it opens and where the
-// cursor lands, for a machine at hand, one folded past the eight drawn whole, one in each part
-// of the cloud, one only counted, one stopped and one the page doesn't have, as the records
-// that may name it stand; and the address that says what is open, by the node's own name.
+// cursor lands, for a machine at hand, one folded past the eight drawn whole or for want of
+// the word that tells it from the cloud's, one in each part of the cloud, one only counted,
+// one stopped and one the page doesn't have, as the records that may name it stand; and the
+// address that says what is open, by the node's own name.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
@@ -15,6 +16,7 @@ import {
   lentUntold,
   machineTold,
   NEARLY_FULL,
+  own,
   systemTold,
 } from "./told.ts";
 
@@ -85,7 +87,7 @@ it("opens one out of reach that carries a look of its own, as one that still hol
 });
 
 it("opens a machine folded past the eight inside the row that folds them", () => {
-  const listed = listedOf(systemTold(fleetTold().map(lentUntold)));
+  const listed = listedOf(systemTold(fleetTold().map(own)));
   const folded = `machine:${CLOUD}700031`;
   assert.deepEqual(
     landingOf(listed, "kestrel", `${CLOUD}700031`, "in"),
@@ -105,6 +107,27 @@ it("opens a machine folded past the eight inside the row that folds them", () =>
   assert.deepEqual(landingOf(listed, "kestrel", "kestrel", "in"), {
     path: ["machine:kestrel"],
     row: "machine:kestrel",
+  });
+});
+
+it("opens a machine not told from the cloud's inside the row that folds it, however few", () => {
+  const gone = { reached: false, health: "bad", side: ["out of reach"] };
+  const listed = listedOf(
+    systemTold([
+      machineTold("kestrel"),
+      machineTold("osprey", { figures: { lent: null } }),
+      machineTold("wren", { ...gone, figures: { lent: null } }),
+    ]),
+  );
+  assert.deepEqual(
+    landingOf(listed, "kestrel", "osprey", "in"),
+    { path: [MORE, "machine:osprey"], row: "machine:osprey" },
+    "a machine in reach that isn't told from the cloud's had no row to land on",
+  );
+  assert.deepEqual(landingOf(listed, "kestrel", "wren", "in"), {
+    path: [MORE],
+    row: MORE,
+    note: "wren is out of reach and holds no cells, so it is only counted here; the map has it.",
   });
 });
 
@@ -156,7 +179,14 @@ it("takes the machine the page is read on for one at hand, though it's the cloud
 it("the rows a landing names are the rows the page draws", () => {
   const now = new Date(2026, 11, 12, 2, 47).getTime();
   const halted = cloudTold("000042", { reached: false, stopped: true });
-  for (const told of [fleetTold(), fleetTold().map(lentUntold)]) {
+  const unsaid = (machine: ReturnType<typeof cloudTold>) =>
+    machineTold(machine.key.slice("machine:".length), { figures: { lent: null } });
+  for (const told of [
+    fleetTold(),
+    fleetTold().map(lentUntold),
+    fleetTold().map(own),
+    fleetTold().slice(0, 12).map(unsaid),
+  ]) {
     const system = systemTold([...told, halted]);
     const listed = listedOf(system);
     const all = [...listed.hand, ...listed.more, ...listed.work, ...listed.idle, ...listed.away];
@@ -206,7 +236,7 @@ it("goes by the node's own name for a machine the daemon shows by a plain one", 
   const key = "machine:kite%E2%80%8B";
   const kite = { ...machineTold("kite", { address: null }), key, called: "kite\u200b" };
   const listed = listedOf(systemTold([machineTold("kestrel"), kite, machineTold("kite")]));
-  const [, shown] = listed.hand;
+  const shown = listed.hand.find((each) => each.key === key);
   assert.ok(shown, "the machine called otherwise is at hand");
   assert.deepEqual([shown.name, shown.called], ["kite", "kite\u200b"]);
   assert.equal(

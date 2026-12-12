@@ -192,7 +192,7 @@ Singleton {
     }
     // Each record marked out of reach with its mark, as last heard (relive).
     property string redialMarks: ""
-    readonly property bool riding: running.concat(parked)
+    readonly property bool riding: riddenBeside !== "" || running.concat(parked)
         .some(session => asks(session) && notReached(session) > 0)
     Timer {
         interval: 10000
@@ -6626,6 +6626,32 @@ Singleton {
         return (asksStanding[String(session?.address ?? "").toUpperCase()] ?? [])
             .filter(one => Waiting.reachable(session, one.answers ?? null));
     }
+    // For how many seconds, in tens, a thing a session asks keeps its row while its machine's
+    // link is being made again, or 0: weighed as its first is (notReached), but by the
+    // answers the daemon serves of that thing, and whatever its first is, since a session
+    // whose first only shows him something may ask a question beside it.
+    function besideNotReached(session, one) {
+        if (session?.reachable !== false)
+            return 0;
+        const now = redialNow > 0 ? redialClock() : 0;
+        return Waiting.ridesOut(session, one?.answers ?? null, now,
+            joinedBy.held[String(session.address ?? "")] ?? null);
+    }
+    // Those he can act on from here and, for the minute of a redial, those he could before
+    // its machine was marked out of reach: what For You gives rows beside a session's first
+    // (ForYouHolds.qml's besideOf), so a link made again takes no such row and puts it back.
+    function standingThrough(session) {
+        return (asksStanding[String(session?.address ?? "").toUpperCase()] ?? [])
+            .filter(one => Waiting.reachable(session, one.answers ?? null)
+                || besideNotReached(session, one) > 0);
+    }
+    // The sessions with a thing asked beside their first that rides a redial, by address:
+    // while one does, each is weighed again every ten seconds (`riding`).
+    readonly property string riddenBeside: running.concat(parked)
+        .filter(session => session.reachable === false
+            && (asksStanding[String(session.address ?? "").toUpperCase()] ?? [])
+                .some(one => one.beside === true && besideNotReached(session, one) > 0))
+        .map(session => String(session.address)).sort().join(" ")
     // The one of a session's the bell last rang for, while that stands, and otherwise its
     // oldest that rings: what its notice says (pieces/Pi.qml).
     function rang(session) {
@@ -6648,8 +6674,14 @@ Singleton {
         void reopenKind.revision;
         const by = {};
         for (const one of Object.values(reopenKind.held)) {
+            // Each with the name of the ask he put off it is held to
+            // be, worked out here from the record in hand: asked again
+            // where the line is said, of what another binding had made
+            // of the same answer, it could be weighed against the
+            // record before (a council, 2026-12-12).
             for (const thing of one.kind === "want" ? WantsLeft.hushed(one, wantsLeft) : [])
-                by[String(thing.known ?? "")] = thing;
+                by[String(thing.known ?? "")] = { thing: thing,
+                    held: WantsLeft.leftAs(wantsLeft, one.address, thing, one) };
         }
         return by;
     }
@@ -6661,19 +6693,21 @@ Singleton {
             // already said it again (a council, 2026-12-12). And for
             // a few names of the ask he put off, where it counts no
             // raising (WantRaisings.js's wantHushed).
-            const one = hushed[known];
+            const one = hushed[known].thing;
             const raising = WantRaisings.wantTold(one.address, one);
             const rang = told[known] === true || (raising !== "" && told[raising] === true);
-            const held = WantsLeft.leftAs(wantsLeft, one.address, one,
-                wants[String(one.address).toUpperCase()]);
-            const line = WantRaisings.wantHushed(unrung, one, held, rang);
-            unrung = line.kept;
             // One that stood before the shell began would have rung for
             // nothing, but not one raised over an ask heard here, as
             // the bell has it (below): asked of its want's stamp
-            // alone, that one made no sound and left no line.
-            if (line.says && (!(Date.parse(one.since ?? "") < began)
-                || WantRaisings.wantOver(raisings, one.address, one)))
+            // alone, that one made no sound and left no line. Asked
+            // before the line is counted, so no name of the few is
+            // spent on a line never said.
+            const stood = Date.parse(one.since ?? "") < began
+                && !WantRaisings.wantOver(raisings, one.address, one);
+            const line = WantRaisings.wantHushed(unrung, one, hushed[known].held,
+                rang || stood);
+            unrung = line.kept;
+            if (line.says)
                 console.info(SessionLines.wantBellUnrung(one.address, one.wants, wordsShown,
                     "put off"));
         }
@@ -6698,10 +6732,14 @@ Singleton {
             }
         }
         // What is kept of asks no record asks now is let go, the oldest
-        // first, past the newest few; what one asks now is kept.
+        // first, past the newest few; what one asks now is kept, and
+        // the count of the lines said for each ask still put off.
+        let held = [];
+        for (const kept of Object.values(wantsLeft))
+            held = held.concat(WantsLeft.entriesOf(kept).map(entry => entry.known));
         raisings = WantRaisings.wantsKept(heard, standing);
         told = WantRaisings.wantsKept(told, standing);
-        unrung = WantRaisings.wantsKept(unrung, standing);
+        unrung = WantRaisings.wantLinesKept(unrung, standing, held);
     }
     // Whether Joel can act on a session's want from here (Waiting.js's reachable): one he
     // can't neither waits on him nor rings.
@@ -6747,10 +6785,14 @@ Singleton {
                 const raising = WantRaisings.wantTold(session.address, thing);
                 const beneath = WantRaisings.wantBeneath(raisings, session.address, thing);
                 const over = WantRaisings.wantOver(raisings, session.address, thing);
+                // Whether it went by the bell itself before, where its
+                // names were let go while another ask of its want stood
+                // over it (WantRaisings.js's wantWent).
+                const went = WantRaisings.wantWent(raisings, session.address, thing);
                 // Gone by the bell, whatever comes of it below: what
                 // comes up from beneath this one is asked of that.
                 raisings = WantRaisings.wantBelled(raisings, session.address, thing);
-                const was = told[known] || (raising !== "" && told[raising]);
+                const was = told[known] || (raising !== "" && told[raising]) || went;
                 told[known] = true;
                 if (raising !== "")
                     told[raising] = true;

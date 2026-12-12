@@ -285,7 +285,7 @@ fn bd_takes_a_buffer_off_the_list_and_asks_the_node_nothing_of_its_cell() {
     shows_in_normal(&opened, "ROOMS1");
     // What names no buffer, or more than one, unlists none.
     runs(&mut opened, "bd 9");
-    notes(&opened, &["E86: Buffer 9 does not exist"]);
+    notes(&opened, &["E516: No buffers were deleted"]);
     runs(&mut opened, "bd zebra");
     said_in_normal(&opened, "E94: No matching buffer for zebra");
     runs(&mut opened, "bd lanes");

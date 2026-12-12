@@ -65,6 +65,45 @@
       touch $out
     '';
 
+  # The knock for a message to Joel is held by what holds the want bell:
+  # held notices, his away mark, his locked screen and his keys an hour
+  # still, where held notices alone held it; his safe word knocks whatever
+  # holds; and each knock, and each one held, is said once in the journal
+  # with why (modules/quickshell/tests/knocks-said.sh counts the lines), as
+  # modules/quickshell/tests/knocks.qml drives Knocks.qml through
+  # Quickshell itself, with niri, the shell's options, held notices and
+  # what the sessions say of him stood in for.
+  the-knock-is-held-as-the-bell-is =
+    let
+      standIns = pkgs.linkFarm "the-knock-is-held-as-the-bell-is" {
+        "shell.qml" = ../tests/knocks.qml;
+        "Expect.js" = ../../../tests/lib/Expect.js;
+        "Niri.qml" = singleton "Niri.qml" ''
+          property var spawns: []
+          function spawn(command) { spawns = spawns.concat([command]); }
+        '';
+        "Options.qml" = singleton "Options.qml" ''
+          property var sounds: ({ addressed: "knock.oga", calls: "on-a-call", player: "play" })
+        '';
+        "Quiet.qml" = singleton "Quiet.qml" "property bool on: false";
+        "Sessions.qml" = singleton "Sessions.qml" ''
+          property bool markedAway: false
+          property bool behindTheLock: false
+          property bool stillAnHour: false
+        '';
+      };
+    in
+    pkgs.runCommandLocal "the-knock-is-held-as-the-bell-is" { } ''
+      cp -L ${standIns}/* .
+      ${copied [ "Knocks.qml" ]}
+      mkdir -m 700 runtime
+      export HOME=$TMPDIR XDG_RUNTIME_DIR=$PWD/runtime
+      export LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      ${lib.getExe pkgs.bash} ${../tests/knocks-said.sh} ${qs}
+      touch $out
+    '';
+
   # Every program an account lists in the launcher, each desktop entry it
   # shows, wears a mark of its own in ProgramGlyphs.js's table, its logo or
   # the theme's mark for it, never the program mark the rest share, and

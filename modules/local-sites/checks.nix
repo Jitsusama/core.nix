@@ -21,10 +21,10 @@ let
   webKit = (account workstation).xdg.dataFile."jitsusama/web".source;
 
   # An account on a machine in a realm. Its feeds are what the live checks
-  # (live-checks.nix) hand their servers, and what forage's feed passes is
-  # what forage-feed-passes-what-its-page-reads holds to the page, on every
-  # system. Each call of bareNixos evaluates a whole system, so every check
-  # here and there shares this one.
+  # (live-checks.nix) hand their servers, and what its node's feed passes of
+  # a forage is what forage-feed-passes-only-what-the-map-reads holds to the
+  # map, on every system. Each call of bareNixos evaluates a whole system, so
+  # every check here and there shares this one.
   inRealm = account (bareNixos [
     self.nixosModules.workstation
     {
@@ -88,15 +88,17 @@ let
   };
 
   # The machines' page as one not yet redrawn is built: its own way home
-  # taken off its mark's line, so the build writes the strip over it, which
+  # taken off its mark's line whole, since such a page draws none and the
+  # strip is its one link home, so the build writes the strip over it, which
   # the strip's checks read. It stands in for a page still wearing the
   # first head, whichever those are as each is redrawn, and goes with the
   # strip once none is left.
   stripSource = pkgs.runCommandLocal "system-site-without-its-way-home" { } ''
     cp -r ${../system/site} $out
     chmod -R u+w $out
-    sed -i 's|<a class="way-home" href="../">|<a class="home" href="../">|' $out/index.html
-    grep -q '<a class="home" href="../">' $out/index.html
+    sed -i 's|<a class="way-home" href="../">[^<]*</a>||' $out/index.html
+    ! grep -q 'href="../"' $out/index.html
+    grep -q 'class="way-keys"' $out/index.html
   '';
   stripSite = sites.localSite {
     name = "system";
@@ -173,25 +175,6 @@ import ./ask-checks.nix args
     inherit (inRealm.jitsusama.local-sites) mounts;
   };
 
-  # The forage page typechecks on the kit and builds, its tests passing
-  # (modules/mycelium/forage/tests), on the same plain looks.
-  forage-site-holds = sites.localSite {
-    name = "forage";
-    src = ../mycelium/forage;
-    webKit = pkgs.emptyDirectory;
-    tint = "program";
-    looks = {
-      dark = {
-        background = "black";
-        program = "white";
-      };
-      light = {
-        background = "white";
-        program = "black";
-      };
-    };
-  };
-
   # The disk's page typechecks on the kit and builds, its tests passing
   # (modules/disk-guard/site/tests), on the same plain looks. Among them
   # the page reads and draws the record the disk-account daemon's own
@@ -216,30 +199,29 @@ import ./ask-checks.nix args
     };
   };
 
-  # The node's feed passes every field the forage page reads off a forage
-  # record (modules/mycelium/forage/model.ts), as a machine in a realm
-  # declares it, so nothing the page draws goes missing live. The page's
-  # own tests hand it records whole, so they can't see a field the feed
-  # drops. A record's key is always passed.
-  forage-feed-passes-what-its-page-reads =
+  # The node's feed passes every field the map reads off a forage record,
+  # and no other, as a machine in a realm declares it: a field the feed
+  # dropped would leave an opened cell without its purpose or its plans
+  # live, where the map's own tests hand it records whole and can't see it,
+  # and a field the map doesn't read is one more of a quest's words on a
+  # feed any page here can open. The map reads a forage's record in one
+  # file, modules/mycelium/site/forage.ts, which reads no other record. A
+  # record's key is always passed.
+  forage-feed-passes-only-what-the-map-reads =
     let
-      passed = [ "key" ] ++ inRealm.jitsusama.local-sites.feeds.node.kinds.forage.fields;
-      read = lib.unique (readOffARecord (builtins.readFile ../mycelium/forage/model.ts));
-      dropped = lib.subtractLists passed read;
+      passed = inRealm.jitsusama.local-sites.feeds.node.kinds.forage.fields;
+      read = lib.unique (readOffARecord (builtins.readFile ../mycelium/site/forage.ts));
+      dropped = lib.subtractLists ([ "key" ] ++ passed) read;
+      unread = lib.subtractLists read passed;
     in
-    pkgs.runCommandLocal "forage-feed-passes-what-its-page-reads" { } (
-      if read == [ ] then
-        ''
-          echo "no field read off a forage record was found in model.ts"
-          exit 1
-        ''
-      else if dropped != [ ] then
-        ''
-          echo "the forage page reads ${lib.concatStringsSep ", " dropped}, which its feed drops"
-          exit 1
-        ''
-      else
-        "touch $out"
+    saysEach "forage-feed-passes-only-what-the-map-reads" (
+      lib.optional (read == [ ]) "no field read off a forage record was found in forage.ts"
+      ++ lib.optional (
+        dropped != [ ]
+      ) "the map reads ${lib.concatStringsSep ", " dropped} of a forage, which its feed drops"
+      ++
+        lib.optional (unread != [ ])
+          "the node's feed passes ${lib.concatStringsSep ", " unread} of a forage, which the map doesn't read"
     );
 
   # The disk's feed decides each field the disk-account daemon's record
@@ -651,7 +633,7 @@ import ./ask-checks.nix args
     let
       # Stands in for pytest and the browser: says what was beside the test
       # and what had been said on the way before it was opened, then answers,
-      # for the layout by quest unless MAP_CHECK_BY names another, or with
+      # for the layout by talk unless MAP_CHECK_BY names another, or with
       # MAP_CHECK_SAYS whole where a test sets it, so an answer that names
       # no layout, or is no reading at all, can be given too.
       slowly = pkgs.writeShellScript "slow-map-test" ''
@@ -661,7 +643,7 @@ import ./ask-checks.nix args
         if [[ -n ''${MAP_CHECK_SAYS:-} ]]; then
           printf '%s' "$MAP_CHECK_SAYS" > "$MAP_CHECK_SAID"
         else
-          printf '%s%s%s' '{"at":"2026-01-02T14:09:54.139Z","by":"' "''${MAP_CHECK_BY:-quests}" \
+          printf '%s%s%s' '{"at":"2026-01-02T14:09:54.139Z","by":"' "''${MAP_CHECK_BY:-talk}" \
             '","cells":3,"count":0,"failures":[]}' > "$MAP_CHECK_SAID"
         fi
       '';
@@ -682,12 +664,15 @@ import ./ask-checks.nix args
   );
 
   # The machines' page, laid out as a folder that stands alone, loads
-  # nothing from outside it and leads nowhere out of it: as it ships,
-  # redrawn, with no way home on its mark's line, and as one not yet redrawn
-  # (stripSource), with no strip. A site that still loads something from
-  # outside fails its build, saying which file and address; and a link to
-  # another site stays (tests/a-live-site-stands-alone-as-a-folder.sh). Its
-  # web kit is the Linux workstation's, so it builds only here too.
+  # nothing from outside it and holds no link to the sites' home: as it
+  # ships, redrawn, with no way home on its mark's line, and as one not yet
+  # redrawn (stripSource), with no strip. A site that still loads something
+  # from outside, or links home under any name, fails its build, saying
+  # which file and address. A link to another of the sites stays, as do the
+  # ways out the modules draw, which lead where the host serving the folder
+  # says (tests/a-live-site-stands-alone-as-a-folder.sh, and standalone.sh's
+  # header for what it doesn't read). Its web kit is the Linux workstation's,
+  # so it builds only here too.
   a-live-site-stands-alone-as-a-folder =
     let
       # Built on the real web kit, as a folder that leaves would be, so the

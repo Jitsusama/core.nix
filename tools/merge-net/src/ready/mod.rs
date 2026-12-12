@@ -9,8 +9,11 @@
 //! so, and then the merge-net asked is the one
 //! main builds (`built.rs`), or builds that one and hands it the ask
 //! (`handed.rs`), and after it, each VM test `needs` named
-//! passed at the head (`passes.rs`) and the checks that judge the whole
-//! tree pass at what the head lands as (`merged.rs`).
+//! passed at the head (`passes.rs`), the gate of its writers' own
+//! passed there where it moves mycelium's folder (`writers.rs`), each
+//! commit it brings bears main's own address (`address.rs`), and the
+//! checks that judge the whole tree pass at what the head lands as
+//! (`merged.rs`).
 //!
 //! On 8 November four checks were red on main by 11:00. changed-checks
 //! named each at its merge, but one branch was built before main gained
@@ -21,6 +24,7 @@
 //! for each changed-checks run sent that passed, with its arguments.
 
 pub mod added;
+pub mod address;
 pub mod brought;
 pub mod built;
 pub mod carried;
@@ -39,6 +43,7 @@ pub mod stands;
 pub mod turn;
 pub mod unchanged;
 pub mod weighed;
+pub mod writers;
 
 use std::env;
 use std::fs;

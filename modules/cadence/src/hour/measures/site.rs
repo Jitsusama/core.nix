@@ -1,13 +1,14 @@
 //! How long the node's site takes to come live, from the samples
 //! cadence-site (site.sh) writes every ten minutes: each watch the page
-//! opens, timed to its first records. The page lays its map once the four
-//! watches it waits on have answered, the rest filling in after, so a
-//! sample's wait is the slowest of those four's,
-//! and the hour's median of those is held to a ceiling, an unanswered
-//! watch or a failed sample counting as the probe's whole wait. On 26
-//! November at 22:40 the message watch took 3.5 s and the cell watch
-//! 2.8 s, where seven minutes before both took under 1 s; it came back
-//! through the night, so a watch slow again is the node's to move.
+//! opens, timed to its first records. The page lays its map, by its
+//! cells' talk, once the three watches it waits on have answered, the
+//! rest filling in after, so a sample's wait is the slowest of those
+//! three's, and the hour's median of those is held to a ceiling, an
+//! unanswered watch or a failed sample counting as the probe's whole
+//! wait. On 26 November at 22:40 the message watch, which the page
+//! waited on then, took 3.5 s and the cell watch 2.8 s, where seven
+//! minutes before both took under 1 s; it came back through the night,
+//! so a watch slow again is the node's to move.
 
 use std::fs;
 use std::path::Path;
@@ -32,11 +33,13 @@ pub const LIVE_AT_MOST: f64 = 2.0;
 /// which an unanswered watch and a failed sample count as.
 pub const PROBE_WAIT: f64 = 20.0;
 
-/// The watches the site's page waits on before it lays its map
-/// (modules/mycelium/site/site.ts's `KINDS`); those it watches apart fill
-/// in once they come, so they're sampled but hold no page. site.sh's
-/// `WAITED` names them too, to watch them first under its cap.
-const WAITED_ON: [&str; 4] = ["network", "cell", "machine", "message"];
+/// The watches the site's page waits on before it lays its map: its
+/// cells and machines (modules/mycelium/site/feeds.ts's `KINDS`), and the
+/// ties the web is laid out by, which that file watches apart and holds
+/// the web for. The rest it watches apart fill in once they come, so
+/// they're sampled but hold no page. site.sh's `WAITED` names them too,
+/// to watch them first under its cap.
+const WAITED_ON: [&str; 3] = ["cell", "machine", "tie"];
 
 /// The fewest samples an hour judges by: the probe takes six.
 const SAMPLES_AT_LEAST: usize = 3;
@@ -260,17 +263,12 @@ mod tests {
         serde_json::json!({"at": NOW - ago, "kinds": kinds}).to_string()
     }
 
-    /// A sample of each watch the page waits on, answered as `message`
-    /// says and the rest quicker.
-    fn waited(ago: i64, message: Option<f64>) -> String {
+    /// A sample of each watch the page waits on, answered as `tie` says
+    /// and the rest quicker.
+    fn waited(ago: i64, tie: Option<f64>) -> String {
         sampled(
             ago,
-            &[
-                ("network", Some(0.1)),
-                ("cell", Some(0.5)),
-                ("machine", Some(0.2)),
-                ("message", message),
-            ],
+            &[("cell", Some(0.5)), ("machine", Some(0.2)), ("tie", tie)],
         )
     }
 
@@ -288,7 +286,7 @@ mod tests {
         );
         assert_eq!(m.past(), None, "a quick hour read as past: {m:?}");
         assert_eq!(
-            m.behind[0], "slowest watch message, median 0.90 s",
+            m.behind[0], "slowest watch tie, median 0.90 s",
             "the slowest watch wasn't named"
         );
     }
@@ -305,7 +303,7 @@ mod tests {
         );
         assert!(m.past().is_some(), "a slow hour read as in: {m:?}");
         assert_eq!(
-            m.behind[0], "slowest watch message, median 3.10 s",
+            m.behind[0], "slowest watch tie, median 3.10 s",
             "the slow watch wasn't named"
         );
     }
@@ -352,11 +350,10 @@ mod tests {
             sampled(
                 ago,
                 &[
-                    ("network", Some(0.1)),
                     ("cell", Some(0.2)),
                     ("machine", Some(0.3)),
-                    ("message", Some(0.4)),
-                    ("tie", Some(6.0)),
+                    ("tie", Some(0.4)),
+                    ("balance", Some(6.0)),
                 ],
             )
         };
@@ -366,23 +363,14 @@ mod tests {
             "a watch apart held the page: {m:?}"
         );
         assert_eq!(
-            m.behind[0], "slowest watch message, median 0.40 s",
+            m.behind[0], "slowest watch tie, median 0.40 s",
             "a watch apart was named as the slowest"
         );
     }
 
     #[test]
     fn a_watch_the_page_waits_on_left_out_counts_the_whole_wait() {
-        let short = |ago| {
-            sampled(
-                ago,
-                &[
-                    ("network", Some(0.1)),
-                    ("cell", Some(0.2)),
-                    ("message", Some(0.4)),
-                ],
-            )
-        };
+        let short = |ago| sampled(ago, &[("cell", Some(0.2)), ("tie", Some(0.4))]);
         let m = site(&[short(60), short(660), short(1260)].join("\n"), NOW);
         assert!(
             (m.now - PROBE_WAIT).abs() < 1e-9,
@@ -403,24 +391,23 @@ mod tests {
             let mut v: Value = serde_json::from_str(&sampled(
                 ago,
                 &[
-                    ("network", Some(0.1)),
                     ("cell", None),
                     ("machine", Some(0.2)),
-                    ("message", None),
                     ("tie", None),
+                    ("balance", None),
                 ],
             ))
             .expect("a sample");
             v["why"] = serde_json::json!({
                 "cell": long,
-                "message": long,
-                "tie": "error: a watch apart",
+                "tie": long,
+                "balance": "error: a watch apart",
             });
             v.to_string()
         };
         let apart_only = |ago| {
             let mut v: Value = serde_json::from_str(&quick(ago)).expect("a sample");
-            v["why"] = serde_json::json!({"tie": "error: a watch apart"});
+            v["why"] = serde_json::json!({"balance": "error: a watch apart"});
             v.to_string()
         };
         let m = site(&[apart_only(60), broken(660), broken(1260)].join("\n"), NOW);

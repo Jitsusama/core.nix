@@ -99,26 +99,6 @@
         "type": "github"
       }
     },
-    "mycelium": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1797040923,
-        "narHash": "sha256-P32Lemrf6abzghwShSPoasEzZ6XJhaD6baN9Bi/EtJo=",
-        "owner": "Jitsusama",
-        "repo": "mycelium",
-        "rev": "9239eae0e18f9787c717c9a560faeecb4d471ec9",
-        "type": "github"
-      },
-      "original": {
-        "owner": "Jitsusama",
-        "repo": "mycelium",
-        "type": "github"
-      }
-    },
     "neovim-pi": {
       "flake": false,
       "locked": {
@@ -211,7 +191,6 @@
         "home-manager": "home-manager",
         "lanzaboote": "lanzaboote",
         "lufa": "lufa",
-        "mycelium": "mycelium",
         "neovim-pi": "neovim-pi",
         "nix-darwin": "nix-darwin",
         "nixpkgs": "nixpkgs",

@@ -6,7 +6,6 @@ import { keyOf, mapName, type System, type Thing } from "./model.ts";
 import {
   AWAY,
   asking,
-  cellsOn,
   IDLE,
   type Listed,
   MORE,
@@ -15,6 +14,7 @@ import {
   STOPPED_NAMED,
   WORK,
 } from "./outline.ts";
+import { cellsOn } from "./readings.ts";
 import { lost } from "./ties.ts";
 
 /** The page's address for a machine, its name still encoded. */

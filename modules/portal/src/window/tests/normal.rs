@@ -14,13 +14,17 @@ fn a_slip_over_a_cell_is_said_in_neovim_s_own_letters() {
         let said = REFUSALS.lines().find_map(of);
         said.unwrap_or_else(|| panic!("no line of the file is of {keys}"))
     };
-    // A buffer no number has, and one no name answers.
+    // A buffer no number has, one no name answers, and a number
+    // that is none, which is said the same of going and of deleting.
     let mut among = among_turns();
     buffered(&mut among, &["MIRROR", "NEARBY"]);
     let lines = [
         ("b 9", ":b<Space>9<CR>"),
         ("b zebra", ":b<Space>zebra<CR>"),
         ("bd zebra", ":bd<Space>zebra<CR>"),
+        ("bd 9", ":bd<Space>9<CR>"),
+        ("b 0", ":b<Space>0<CR>"),
+        ("bd 0", ":bd<Space>0<CR>"),
     ];
     for (line, keys) in lines {
         runs(&mut among, line);
@@ -38,6 +42,10 @@ fn a_slip_over_a_cell_is_said_in_neovim_s_own_letters() {
         opened.press(KeyCode::Char('^'), KeyModifiers::CONTROL);
         assert_eq!(under(&opened), neovim(keys), "{keys}");
     }
+    // `#` after `:e` with no buffer before, which his editor says
+    // otherwise than it says that key.
+    runs(&mut opened, "e#");
+    assert_eq!(under(&opened), neovim(":e#<CR>"), ":e#");
     // A mark not set, nothing sought before, and a pattern the
     // cell holds nowhere.
     for keys in ["'a", "y'a", "n"] {
@@ -47,7 +55,7 @@ fn a_slip_over_a_cell_is_said_in_neovim_s_own_letters() {
     opened.type_in("/zz");
     opened.press(KeyCode::Enter, KeyModifiers::NONE);
     assert_eq!(under(&opened), neovim("/zz<CR>"), "/zz");
-    assert_eq!(REFUSALS.lines().count(), 16, "a line no case reads");
+    assert_eq!(REFUSALS.lines().count(), 20, "a line no case reads");
 }
 
 #[test]
@@ -153,6 +161,29 @@ fn a_count_before_capital_g_or_g_g_goes_to_the_line_of_that_number_in_its_column
     assert_eq!(stands(&opened), (0, 6), "G");
     opened.type_in("gg");
     assert_eq!(stands(&opened), (6, 0), "g g");
+    // A number alone on the command line is its line too, and `$`
+    // the last, as his editor's: nought is the first, and a number
+    // no line has is the last. A sign and a number is that many
+    // lines on or back, in the column `j` and `k` keep, and of
+    // two with a comma between it is the second.
+    let lines = [
+        ("3", (3, 2)),
+        ("4", (8, 3)),
+        ("99999999999", (0, 6)),
+        ("0", (6, 0)),
+        ("$", (0, 6)),
+        ("1", (6, 0)),
+        ("+2", (3, 2)),
+        ("-", (9, 1)),
+        ("2,4", (8, 3)),
+        ("-99", (6, 0)),
+        ("1,$", (0, 6)),
+    ];
+    for (line, stood) in lines {
+        runs(&mut opened, line);
+        assert_eq!(stands(&opened), stood, ":{line}");
+        assert_eq!(under(&opened), "", "what :{line} says");
+    }
 }
 
 #[test]

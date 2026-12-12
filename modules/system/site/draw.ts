@@ -10,19 +10,26 @@
 // word read from a record is escaped before it reaches the page.
 
 import { ownAddress } from "./address.ts";
-import { cellsSaid, type Fact, handPhrase, type Phrase, whenSaid } from "./machine.ts";
+import {
+  cellsSaid,
+  type Fact,
+  handPhrase,
+  type Phrase,
+  readingSaid,
+  threeSaid,
+  whenSaid,
+} from "./machine.ts";
 import { across, bars, heap, laptop, MARK, standing } from "./marks.ts";
 import { capital, ended, mapName, numbered, type System, type Thing, thingsOf } from "./model.ts";
 import {
   carried,
-  cloudOpened,
   type Drawing,
   escaped,
   facts,
   HEADS,
-  handOpened,
   line,
   looksOf,
+  machineOpened,
   machineRow,
   type Noted,
   node,
@@ -33,33 +40,31 @@ import {
 import {
   ACROSS,
   AWAY,
-  cellsOn,
-  goldOf,
-  heardOf,
+  type Stays,
   IDLE,
   idleNamed,
   type Listed,
   listedOf,
   MORE,
   namedAway,
-  type Readings,
-  readingsOf,
   rowsOf,
   STOPPED,
-  sharedOf,
   squaresOf,
   WORK,
 } from "./outline.ts";
+import { cellsOn, goldOf, heardOf, type Readings, readingsOf, sharedOf } from "./readings.ts";
 import {
   type Across,
   acrossOf,
   acrossPhrase,
+  againstSaid,
   awayPhrase,
   cellsAmong,
   daysSaid,
   eachSaid,
   idlePhrase,
   morePhrase,
+  mostAmong,
   nameSaid,
   restSaid,
   stoppedAsks,
@@ -88,11 +93,16 @@ const UNREAD: Readings = {
   battery: undefined,
 };
 
-/** A machine at hand: its screen, its name, its phrase and the cells it carries. */
+/**
+ * A machine at hand: its screen, its name, its phrase and the cells it carries. Its three
+ * readings are heard in words, as they are drawn.
+ */
 function handNode(thing: Thing, drawing: Drawing): string {
   const { system, now } = drawing;
   const away = lost(thing.ties);
-  const screen = laptop(away ? UNREAD : readingsOf(thing), goldOf(thing));
+  const readings = away ? UNREAD : readingsOf(thing);
+  const screen = laptop(readings, goldOf(thing), (each) => readingSaid(each, readings[each]));
+  const heard = away ? "" : `<span class="sr">${threeSaid(thing)}</span>`;
   const name = `<span class="name" translate="no">${escaped(thing.name)}</span>`;
   return node(
     {
@@ -101,18 +111,38 @@ function handNode(thing: Thing, drawing: Drawing): string {
       classes: `hand${away ? " lost" : ""}`,
       href: ownAddress(thing),
       home: thing,
-      cells: cells(screen, name, handPhrase(thing, system.machine, now), carried(cellsOn(thing))),
-      inside: (deepest) => handOpened(thing, { here: system.machine, now, deepest }),
+      cells: cells(
+        `${screen}${heard}`,
+        name,
+        handPhrase(thing, system.machine, now),
+        carried(cellsOn(thing)),
+      ),
+      inside: (deepest) => machineOpened(thing, { here: system.machine, now, deepest }),
     },
     drawing,
   );
 }
 
-/** What every machine of a row shares and how each is named, said once under them. */
+/**
+ * The most cells the machines of a row that could take one hold between them, where every one
+ * declares it, and none where the row has no most or none in it is in reach.
+ */
+function mostOf(machines: readonly Thing[]): number | undefined {
+  return mostAmong(machines.filter((each) => !lost(each.ties))) || undefined;
+}
+
+/**
+ * What every machine of a row shares and how each is named, said once under them, with the
+ * cells they hold against the most they could, where they declare it, as their ground draws.
+ */
 function sharedFacts(machines: readonly Thing[]): string {
   const shared = sharedOf(machines.map((each) => each.name));
   const alike = machines.length > 1 ? eachSaid(machines) : "";
+  const most = mostOf(machines);
   const pairs: Fact[] = [];
+  if (most !== undefined) {
+    pairs.push({ label: "cells", value: againstSaid(cellsAmong(machines), most) });
+  }
   if (alike !== "") {
     pairs.push({ label: "each", value: alike });
   }
@@ -144,16 +174,27 @@ interface Group {
   readonly inside: (deepest: boolean) => string;
 }
 
-/** One row that stands for many machines, drawn where it holds one. */
+/**
+ * One row that stands for many machines, drawn where it holds one. Where every machine in it
+ * that could take a cell declares the most it holds, the heap stands on a ground filled as far
+ * as the cells held of those it could hold, said in words where the pointer rests on it, to
+ * a screen reader, and inside the row once it's open. None out of reach takes a cell.
+ */
 function groupNode({ id, name, machines, phrase, inside }: Group, drawing: Drawing): string {
   const held = cellsAmong(machines);
+  const most = id === AWAY ? undefined : mostOf(machines);
+  const words = most === undefined ? "" : againstSaid(held, most);
+  const drawn =
+    most === undefined
+      ? heap(squaresOf(machines))
+      : `${heap(squaresOf(machines), held / most, words)}<span class="sr">${words}</span>`;
   return node(
     {
       id,
       level: 1,
       classes: "group",
       cells: cells(
-        heap(squaresOf(machines)),
+        drawn,
         `<span class="name">${name}</span>`,
         phrase,
         held === 0 ? "" : cellsSaid(held),
@@ -169,33 +210,23 @@ function counted(words: string): string {
   return words === "" ? "" : `<p class="fact more">${escaped(words)}</p>`;
 }
 
-/** A cloud machine as a row inside its part of the cloud, opening to its own readings. */
-function cloudRow(thing: Thing, drawing: Drawing): string {
-  return machineRow(thing, drawing, (each, deepest) => cloudOpened(each, drawing.now, deepest));
-}
-
 /**
- * The machines at hand past the eight drawn whole, opened: a row for each in reach under the
- * heads and for each out of reach that asks, the rest out of reach counted, then what they
- * share and the way to the map, which has every one. Each opens to what a machine at hand holds.
+ * The machines at hand folded into one row, opened: a row for each in reach under the heads
+ * and for each out of reach that asks, the rest out of reach counted, then what they share and
+ * the way to the map, which has every one. Each opens to what any machine holds.
  */
 function moreInside(machines: readonly Thing[], drawing: Drawing, deepest: boolean): string {
-  const { system, now } = drawing;
   const reached = machines.filter((each) => !lost(each.ties));
   const named = [...reached, ...namedAway(machines.filter((each) => lost(each.ties)))];
   const rest = machines.filter((each) => !named.includes(each));
-  const rows = named.map((each) =>
-    machineRow(each, drawing, (thing, deep) =>
-      handOpened(thing, { here: system.machine, now, deepest: deep, tailed: true }),
-    ),
-  );
+  const rows = named.map((each) => machineRow(each, drawing));
   const foot = deepest ? `${sharedFacts(machines)}${rest.length === 0 ? "" : ways([THE_MAP])}` : "";
   return `${reached.length === 0 ? "" : HEADS}${rows.join("")}${counted(restSaid(rest, "more"))}${foot}`;
 }
 
 /** The cloud's machines at work, opened: a row each under the heads, then what they share. */
 function workInside(machines: readonly Thing[], drawing: Drawing, deepest: boolean): string {
-  const rows = machines.map((each) => cloudRow(each, drawing)).join("");
+  const rows = machines.map((each) => machineRow(each, drawing)).join("");
   return `${HEADS}${rows}${deepest ? sharedFacts(machines) : ""}`;
 }
 
@@ -206,7 +237,7 @@ function workInside(machines: readonly Thing[], drawing: Drawing, deepest: boole
 function idleInside(machines: readonly Thing[], drawing: Drawing, deepest: boolean): string {
   const named = idleNamed(machines, new Set(drawing.path));
   const rest = machines.filter((each) => !named.includes(each));
-  const rows = named.map((each) => cloudRow(each, drawing)).join("");
+  const rows = named.map((each) => machineRow(each, drawing)).join("");
   const foot = deepest ? `${sharedFacts(machines)}${rest.length === 0 ? "" : ways([THE_MAP])}` : "";
   return `${HEADS}${rows}${counted(restSaid(rest, "idle"))}${foot}`;
 }
@@ -244,7 +275,7 @@ function awayInside(machines: readonly Thing[], drawing: Drawing, deepest: boole
   if (heardAt.never > 0) {
     pairs.push({ label: "never heard here", value: heardAt.never.toLocaleString("en-CA") });
   }
-  const rows = named.map((each) => cloudRow(each, drawing)).join("");
+  const rows = named.map((each) => machineRow(each, drawing)).join("");
   const nothing = counted(restSaid(rest, "away"));
   return `${rows}${last}${nothing}${deepest ? `${facts(pairs)}${ways([THE_MAP])}` : ""}`;
 }
@@ -347,13 +378,22 @@ function bareOf(system: System, listed: Listed): string {
   return words === "" ? "" : `<p class="empty">${escaped(words)}</p>`;
 }
 
+/** What the reader has made of the page, beside what is open, which a drawing keeps. */
+interface Kept {
+  /** What the last landing had to say, and the row whose line it stands under. */
+  readonly noted?: Noted | undefined;
+  /** The machines at hand a reading left where the reader has them. */
+  readonly stays?: Stays | undefined;
+}
+
 /**
- * The outline: each machine at hand, those past the eight drawn whole, the cloud's three rows,
- * those stopped and the parts. What the last landing had to say stands under the line of the
- * row `noted` names, or first of all where that row isn't drawn.
+ * The outline: each machine at hand, those folded past them, the cloud's three rows, those
+ * stopped and the parts, the machines `kept` names left where the reader has them. What the
+ * last landing had to say stands under the line of the row it names, or first of all where
+ * that row isn't drawn.
  */
-function outline(system: System, path: Path, now: number, noted?: Noted): string {
-  const listed = listedOf(system);
+function outline(system: System, path: Path, now: number, { noted, stays }: Kept = {}): string {
+  const listed = listedOf(system, stays);
   const drawing: Drawing = { system, listed, path, now, noted };
   const groups: readonly Group[] = [
     {

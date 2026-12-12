@@ -10,12 +10,11 @@ use serde_json::Value;
 /// what follows it, the one recommended, whether his own words are
 /// taken, and a look's kind, target, title and carried text), sixteen
 /// hex digits and none of its letters. "" where it can't be written
-/// out, which no reader takes for a sum, and where it says nothing: no
-/// line, no whole question and nothing offered. Such a want summed by
-/// its kind alone, so every one of a kind summed alike, and the shell,
-/// which takes an equal sum to show the very ask he put off, had the
-/// next one quieted in Agents' row too, whatever it was about (a
-/// council, 2026-12-12).
+/// out, which no reader takes for a sum, and where it says nothing
+/// (`says_nothing`). Such a want summed by its kind alone, so every
+/// one of a kind summed alike, and the shell, which takes an equal
+/// sum to show the very ask he put off, had the next one quieted in
+/// Agents' row too, whatever it was about (a council, 2026-12-12).
 ///
 /// Not when it was raised: its id, its start and the count of its
 /// raising change each time its session says it again, and the sum is
@@ -37,23 +36,37 @@ use serde_json::Value;
 /// which its session could have had by not asking. Nor is it a lock on
 /// what it sums: it is keyed by nothing, so whoever reads a record, or
 /// the file the shell keeps sums in, can check a guess at a held-back
-/// ask against it, as with the name an ask is known by (`known`).
+/// ask against it, and can work a short value between parts that are
+/// known out of it, as with the name an ask is known by (`known`).
 pub(super) fn summed(wants: &Value) -> String {
+    if says_nothing(wants) {
+        return String::new();
+    }
     let offered = wants["ask"].as_object().map(|ask| {
         ask.iter()
             .filter(|(part, _)| *part != "raised")
             .collect::<Vec<_>>()
     });
-    let wordless = |part: &Value| part.is_null() || part.as_str() == Some("");
-    let nothing = offered.iter().flatten().next().is_none();
-    if wordless(&wants["said"]) && wordless(&wants["asked"]) && nothing {
-        return String::new();
-    }
     let said = (&wants["kind"], &wants["said"], &wants["asked"], offered);
     serde_json::to_string(&said).map_or_else(
         |_| String::new(),
         |written| format!("{:016x}", super::sum(&written)),
     )
+}
+
+/// Whether `wants` says nothing, as this daemon serves it: no word in
+/// its line or its whole question, no answer to give (`answers`), and
+/// no look. Read as empty to the letter, a want of blanks, one whose
+/// line is no text, and one whose `ask` held a part but no answer to
+/// give were each served with no word and no answer, and summed by
+/// their kind and those empty parts, alike (a council, 2026-12-12).
+/// A line held back is words, and is summed.
+fn says_nothing(wants: &Value) -> bool {
+    let blank = |part: &Value| part.as_str().unwrap_or("").trim().is_empty();
+    let look = wants["ask"]["look"]
+        .as_object()
+        .is_some_and(|look| !look.is_empty());
+    blank(&wants["said"]) && blank(&wants["asked"]) && super::answers(wants).is_null() && !look
 }
 
 #[cfg(test)]
@@ -119,6 +132,11 @@ mod tests {
     /// since the shell keeps sums on file past a daemon's switch: were
     /// an ask written out another way, every ask he put off would ring
     /// once more with each case here passing (a council, 2026-12-12).
+    /// Pinned for each way an ask is written out: one that offers all
+    /// a look does, one with no `ask` and no whole question, and one
+    /// whose `ask` only counts its raising. The look alone was pinned,
+    /// so the two ways most asks are written could move unseen (a
+    /// later council, the same day).
     #[test]
     fn an_ask_is_summed_by_all_it_says_and_not_by_when_it_was_raised() {
         let first = look();
@@ -130,6 +148,16 @@ mod tests {
         assert_eq!(
             sum, "b93304f1ac165254",
             "an ask sums the same at every making, on every machine"
+        );
+        assert_eq!(
+            [
+                json!({"kind": "question", "said": "Which tide?"}),
+                json!({"kind": "question", "said": "Which tide?", "ask": {"raised": 2}}),
+            ]
+            .map(|want| sum_of(&want)),
+            ["e6991da31cbcc8df", "4bc9f0d7536838d4"],
+            "the sums of a question that offers no answer, said with no ask and then with \
+             one that only counts its raising"
         );
         let anew = [
             but(&first, "/ask/raised", json!(4)),
@@ -214,17 +242,35 @@ mod tests {
     /// the daemon quiet the next one too, whatever it was about (a
     /// council, 2026-12-12). It says no sum, and the shell goes by its
     /// name alone, as it did before there were sums.
+    ///
+    /// Nothing is what this daemon serves as nothing. Read as empty
+    /// to the letter, a want of blanks, one whose line is no text, and
+    /// one whose `ask` held a part but no answer to give were each
+    /// served with no word and no answer, and still summed by their
+    /// kind and those empty parts, alike (a later council, the same
+    /// day).
     #[test]
     fn a_want_that_says_nothing_says_no_sum() {
+        let since = "2026-12-12T09:00:00.000Z";
         let wordless = [
-            json!({"kind": "approval", "since": "2026-12-12T09:00:00.000Z"}),
+            json!({"kind": "approval", "since": since}),
             json!({"kind": "question", "said": "", "asked": "", "ask": {"raised": 2}}),
             json!({"kind": "question", "said": null, "ask": {}}),
+            json!({"kind": "question", "said": "  ", "asked": "\n"}),
+            json!({"kind": "question", "said": 7}),
+            json!({"kind": "question", "since": since, "ask": {"choices": []}}),
+            json!({"kind": "question",
+                "ask": {"allowOther": true, "recommended": "", "look": {}}}),
+            json!({"kind": "approval", "since": since,
+                "ask": {"choices": [{"label": "Yes"}], "look": null}}),
         ];
         let worded = [
             json!({"kind": "question", "said": "Which tide?"}),
             json!({"kind": "question", "asked": "Which tide?"}),
-            json!({"kind": "question", "ask": {"allowOther": true}}),
+            json!({"kind": "approval", "since": since,
+                "ask": {"choices": [{"value": "yes"}]}}),
+            json!({"kind": "approval", "ask": {"look": {"kind": "file",
+                "target": "/work/report.md"}}}),
         ];
         assert_eq!(
             (
@@ -234,9 +280,9 @@ mod tests {
                     .map(|want| sum_of(want).len())
                     .collect::<Vec<_>>()
             ),
-            (vec![String::new(); 3], vec![16; 3]),
-            "the sums of three wants that say nothing, then how long those of three that say \
-             a line, a whole question or a thing offered"
+            (vec![String::new(); 8], vec![16; 4]),
+            "the sums of eight wants that say nothing, then how long those of four that say \
+             a line, a whole question, an answer to give or a look"
         );
     }
 

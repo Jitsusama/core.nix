@@ -589,6 +589,27 @@ QtObject {
                 WantsLeft.standing(off, { SKIFF: record(call(8, { sum: OTHER })) }).SKIFF
                     === off.SKIFF],
             [off.SKIFF, [true, due(eighth, ninth)], unsummed, been, true]);
+        // The taking for a list of them and for an ask standing beside
+        // the first (`also`), each unheld while every case kept one
+        // entry and served one ask. And none is taken where the ask
+        // under the name weighs otherwise by the marks kept: a name is
+        // kept through every ask of its kind where a harness counts no
+        // raising, so a sum taken by the name alone was that other
+        // ask's, and quieted it under other names after (a later
+        // council, the same day).
+        const beside = call(3, { known: "SKIFF approval@look raised:3", sum: OTHER });
+        const both = WantsLeft.left(off, "SKIFF",
+            Object.assign({}, beside, { sum: undefined }), putAt);
+        const pair = { SKIFF: Object.assign(record(eighth), { also: [beside] }) };
+        const each = WantsLeft.standing(both, pair);
+        expect("of two kept for a session, the one kept with no sum takes its own from "
+            + "the ask standing beside the first, in its place, and a pass after changes "
+            + "nothing; and one whose name stands over an ask that weighs otherwise by "
+            + "the marks kept takes none",
+            [each.SKIFF, WantsLeft.standing(each, pair).SKIFF === each.SKIFF,
+                WantsLeft.standing(unsummed,
+                    { SKIFF: record(call(8, { whole: "It is long." })) })],
+            [[off.SKIFF, Object.assign({}, both.SKIFF[1], { sum: OTHER })], true, unsummed]);
         // An ask that offers no answers is held by its kind whatever it
         // says, so a question worded anew at a turn's end rings for
         // nothing; it is shown to be the one put off only where the

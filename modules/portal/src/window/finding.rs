@@ -483,6 +483,18 @@ impl<Out: Write> Window<Out> {
         }
     }
 
+    /// Opens the cell shown before this one as `:e#` asks for it, and
+    /// where the window has shown no other says what his editor says
+    /// of a `#` that names no file, which isn't what it says of
+    /// Ctrl+^.
+    pub(super) fn alternate(&mut self) {
+        if self.before.is_some() {
+            self.back();
+        } else {
+            self.opens_none(&["E194: No alternate file name to substitute for '#'"]);
+        }
+    }
+
     /// Says why a key or a command that names a cell opened none.
     /// Over a list the list stays, and the keys with it, as his
     /// editor's list stays under an error; with none floating the

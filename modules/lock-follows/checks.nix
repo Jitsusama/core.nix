@@ -71,13 +71,13 @@ onLinux {
         touch $out
       '';
 
-  # An account importing lock-follows runs it every 15 minutes in the
-  # background, catching up on a quarter slept through, for mycelium
-  # alone unless it names more, following its upstream's green branch
+  # An account importing lock-follows and naming an input runs it every
+  # 15 minutes in the background, catching up on a quarter slept
+  # through, for that input alone, following its upstream's green branch
   # with ready pull requests it lands itself, stopped after three hours,
   # as a gate takes; one saying it merges none, or opens drafts, is
-  # given no --merge and stopped after 10 minutes; one naming no input
-  # is refused.
+  # given no --merge and stopped after 10 minutes; one naming no input,
+  # as by default, is given no unit and no timer.
   lock-follows-runs-every-quarter-hour =
     let
       importing =
@@ -91,34 +91,33 @@ onLinux {
             ];
           }
         ]);
-      followed = importing { };
+      naming = {
+        jitsusama.lock-follows.inputs = [ "some-input" ];
+      };
+      followed = importing naming;
       service = followed.systemd.user.services.lock-follows.Service;
-      serviceOf = settings: (importing settings).systemd.user.services.lock-follows.Service;
+      serviceOf =
+        settings:
+        (importing (lib.recursiveUpdate naming settings)).systemd.user.services.lock-follows.Service;
       unmerged = serviceOf { jitsusama.lock-follows.merge = false; };
       drafted = serviceOf { jitsusama.lock-follows.ready = false; };
+      unnamed = (importing { }).systemd.user;
       endsWith = suffix: service: lib.all (lib.hasSuffix suffix) (lib.toList service.ExecStart);
       timer = followed.systemd.user.timers.lock-follows.Timer;
-      refused =
-        home:
-        lib.any (
-          check: !check.assertion && lib.hasPrefix "jitsusama.lock-follows.inputs" check.message
-        ) home.assertions;
     in
     holds "lock-follows-runs-every-quarter-hour"
-      "lock-follows runs other than every 15 minutes, misses a quarter slept through, runs outside background.slice, runs past three hours, follows more than mycelium by default, follows other than its green branch with ready pull requests it merges itself by default, is given --merge or over 10 minutes where it merges none or opens drafts, or takes no input unrefused."
+      "lock-follows runs other than every 15 minutes, misses a quarter slept through, runs outside background.slice, runs past three hours, follows more than the input named, follows other than its green branch with ready pull requests it merges itself by default, is given --merge or over 10 minutes where it merges none or opens drafts, or makes a unit or a timer where no input is named."
       (
         timer.OnCalendar == "*:0/15"
         && timer.Persistent
         && service.Slice == "background.slice"
         && service.TimeoutStartSec == "3h"
-        && endsWith " --green refs/heads/green --ready --merge -- mycelium" service
+        && endsWith " --green refs/heads/green --ready --merge -- some-input" service
         && unmerged.TimeoutStartSec == "10min"
-        && endsWith " --green refs/heads/green --ready -- mycelium" unmerged
+        && endsWith " --green refs/heads/green --ready -- some-input" unmerged
         && drafted.TimeoutStartSec == "10min"
-        && endsWith " --green refs/heads/green -- mycelium" drafted
-        && !refused followed
-        && refused (importing {
-          jitsusama.lock-follows.inputs = [ ];
-        })
+        && endsWith " --green refs/heads/green -- some-input" drafted
+        && !(unnamed.services ? lock-follows)
+        && !(unnamed.timers ? lock-follows)
       );
 }

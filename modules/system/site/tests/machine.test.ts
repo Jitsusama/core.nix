@@ -1,5 +1,7 @@
-// The words one machine is said in: the phrase after its name, what asks apart from the rest,
-// each of its readings with its figure, its pairs, and its times, today, yesterday or a date.
+// The words one machine is said in: the phrase after its name, the room it has left or what
+// asks apart from it, each of its readings with what is free as its figure, its cells against
+// the most it holds, its signal where it has one, its pairs, and its times, today, yesterday
+// or a date.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
@@ -12,7 +14,9 @@ import {
   many,
   networkLine,
   processorSaid,
+  readingSaid,
   roomSaid,
+  threeSaid,
   whenSaid,
 } from "../machine.ts";
 import type { Thing } from "../model.ts";
@@ -37,39 +41,67 @@ function hand(told: Told = {}, name = "kestrel"): Thing {
   return thing;
 }
 
-it("says a machine at hand is this one and how it's powered", () => {
-  const plugged = hand({ figures: { on_battery: false, charge: 74 } });
-  assert.deepEqual(handPhrase(plugged, "kestrel", NOW), {
-    said: "this machine · plugged in",
-    asks: "",
-    tone: "well",
-  });
-  const other = hand(
-    { figures: { model: "Example 14", system: "macos", on_battery: true } },
-    "osprey",
+/** Figures with `busy` of a processor, `held` of 64 GB of memory and `full` of a 1 TB disk. */
+function used(busy: number, held: number, full: number): object {
+  return {
+    cores: 16,
+    cpu_busy: busy,
+    memory: 64 * GB,
+    memory_available: Math.round(64 * (1 - held)) * GB,
+    disk: 1000 * GB,
+    disk_free: Math.round(1000 * (1 - full)) * GB,
+  };
+}
+
+it("says a machine at hand is this one and which of its three is nearest full, and how near", () => {
+  const disk = hand({ figures: { ...used(0.1, 0.54, 0.64), on_battery: false, charge: 74 } });
+  assert.deepEqual(
+    handPhrase(disk, "kestrel", NOW),
+    { said: "this machine · disk 64% full", asks: "", tone: "well" },
+    "a machine at rest didn't say the room it has left",
   );
-  assert.equal(handPhrase(other, "kestrel", NOW).said, "Example 14 · on battery");
-  const bare = hand({ figures: { system: "macos" } }, "osprey");
-  assert.equal(
-    handPhrase(bare, "kestrel", NOW).said,
-    "macOS",
-    "a machine with no model says its system",
-  );
-  const odd = hand({ figures: { system: "constructor" } }, "osprey");
-  assert.equal(
-    handPhrase(odd, "kestrel", NOW).said,
-    "constructor",
-    "a system named as an object's own key wasn't said as itself",
-  );
+  for (const [figures, said] of [
+    [used(0.9, 0.54, 0.64), "processor 90% busy"],
+    [used(0.1, 0.75, 0.64), "memory 75% in use"],
+    [used(0.5, 0.5, 0.5), "processor 50% busy"],
+    [{ cores: 16, cpu_busy: 0.25 }, "processor 25% busy"],
+    [{ model: "Example 14", system: "macos" }, ""],
+  ] as const) {
+    const other = hand({ figures }, "osprey");
+    assert.equal(handPhrase(other, "kestrel", NOW).said, said, "another machine's row");
+  }
   assert.equal(many(1234, "machine"), "1,234 machines", "thousands aren't grouped");
 });
 
-it("says what asks on the row it belongs to, in its tone, in place of its power", () => {
+it("says how far a machine on battery is charged in place of its three, since that runs out first", () => {
+  const away = hand({ figures: { ...used(0.1, 0.5, 0.9), on_battery: true, charge: 74 } });
+  assert.equal(handPhrase(away, "kestrel", NOW).said, "this machine · on battery at 74%");
+  const unsaid = hand({ figures: { ...used(0.1, 0.5, 0.9), on_battery: true } }, "osprey");
+  assert.equal(handPhrase(unsaid, "kestrel", NOW).said, "on battery");
+  const over = hand({ figures: { on_battery: true, charge: 104 } }, "osprey");
+  assert.equal(handPhrase(over, "kestrel", NOW).said, "on battery at 100%");
+});
+
+it("says each of a machine's three in words, as they are heard and as the pointer finds them", () => {
+  assert.equal(readingSaid("disk", 0.64), "disk 64% full");
+  assert.equal(readingSaid("memory", undefined), "memory not read");
+  const thing = hand({
+    figures: { cores: 16, cpu_busy: 0.25, disk: 1000 * GB, disk_free: 40 * GB },
+  });
+  assert.equal(threeSaid(thing), "processor 25% busy, memory not read, disk 96% full");
+});
+
+it("says what asks on the row it belongs to, in its tone, in place of its room", () => {
   const looks = [
     NEARLY_FULL,
     { side: "booted 3 hours ago after a firmware error", matters: "", health: "watch" },
   ];
-  const thing = hand({ health: "bad", side: looks.map((look) => look.side), looks });
+  const thing = hand({
+    health: "bad",
+    side: looks.map((look) => look.side),
+    looks,
+    figures: used(0.1, 0.5, 0.98),
+  });
   assert.deepEqual(handPhrase(thing, "kestrel", NOW), {
     said: "this machine",
     asks: "nearly full disk, 20 GB free, and 1 more",
@@ -153,9 +185,23 @@ it("says a machine that wasn't read is not read", () => {
 
 it("says each reading with what is free at its far edge", () => {
   const { figures } = hand({
-    figures: { cores: 16, cpu_busy: 0.1, charge: 74, on_battery: false },
+    figures: { cores: 16, cpu_busy: 0.875, charge: 74, on_battery: false },
   }).ties;
-  assert.deepEqual(processorSaid(figures), { quiet: "16 cores", figure: "10%" });
+  assert.deepEqual(
+    processorSaid(figures),
+    { quiet: "of 16 cores", figure: "2 free" },
+    "a processor didn't say what is free of it, as memory and a disk do",
+  );
+  const room = hand({ figures: { cores: 96, cpu_busy: 7 / 96 } }).ties.figures;
+  assert.deepEqual(
+    processorSaid(room),
+    { quiet: "of 96 cores", figure: "89 free" },
+    "a room of 96 cores with seven busy didn't say the 89 it has free",
+  );
+  const coreless = hand({ figures: { cpu_busy: 0.2 } }).ties.figures;
+  assert.deepEqual(processorSaid(coreless), { quiet: "", figure: "80% free" });
+  const unread = hand({ figures: { cores: 16 } }).ties.figures;
+  assert.deepEqual(processorSaid(unread), { quiet: "of 16 cores · not read", figure: "" });
   assert.deepEqual(roomSaid(67 * GB, 31 * GB), { quiet: "of 67 GB", figure: "31 GB free" });
   assert.deepEqual(roomSaid(1023 * GB, 369 * GB), { quiet: "of 1 TB", figure: "369 GB free" });
   assert.deepEqual(batterySaid(figures), { quiet: "plugged in", figure: "74%" });
@@ -169,6 +215,12 @@ it("says a machine's cells, and that they weren't read when the mycelium's healt
   });
   const ended = hand({ ties: { cells: { busy: 4, idle: 5, ended: 2 } } });
   assert.deepEqual(cellsLine(ended.ties), { quiet: "4 busy, 2 ended", figure: "9" });
+  const capped = hand({ cells: [6, 9], figures: { cells_at_most: 20 } });
+  assert.deepEqual(
+    cellsLine(capped.ties),
+    { quiet: "6 busy", figure: "15 of 20" },
+    "the most cells a machine declares it holds went unsaid beside those it holds",
+  );
   const kept = hand({ cells: null, ties: { kept: { cells: "as read at 00:19" } } });
   assert.deepEqual(cellsLine(kept.ties), {
     quiet: "not read: the mycelium's health couldn't be had · as read at 00:19",
@@ -179,16 +231,28 @@ it("says a machine's cells, and that they weren't read when the mycelium's healt
 it("says where a machine meets the network, a figure for one place and each its own for two", () => {
   const wifi = { device: "mac:0a", by: "5 GHz", point: "Hall", bars: 4, room_mbps: 180 };
   const wired = { device: "mac:0b", by: "wired", point: "Den", room_mbps: 900 };
-  assert.deepEqual(networkLine(hand({ ties: { network: [wifi] } }).ties), {
-    quiet: "Wi-Fi to the Hall point, 5 GHz, strong",
-    figure: "180 Mb/s",
-    device: "mac:0a",
-  });
+  assert.deepEqual(
+    networkLine(hand({ ties: { network: [wifi] } }).ties),
+    {
+      quiet: "Wi-Fi to the Hall point, 5 GHz, strong",
+      figure: "180 Mb/s",
+      device: "mac:0a",
+      signal: 0.8,
+    },
+    "a radio's four bars of five weren't its signal's share",
+  );
   assert.deepEqual(networkLine(hand({ ties: { network: [wifi, wired] } }).ties), {
     quiet: "Wi-Fi to the Hall point, 5 GHz, strong, 180 Mb/s; wired to the Den point, 900 Mb/s",
     figure: "",
     device: "mac:0a",
+    signal: undefined,
   });
+  assert.equal(
+    networkLine(hand({ ties: { network: [wired] } }).ties).signal,
+    undefined,
+    "a wire was drawn a signal",
+  );
+  assert.equal(networkLine(hand({ ties: { network: [{ ...wifi, bars: 9 }] } }).ties).signal, 1);
   assert.equal(networkLine(hand().ties).quiet, "not seen on the home network");
   assert.equal(
     networkLine(hand({ ties: { network: null } }).ties).quiet,

@@ -1,0 +1,27 @@
+:7<CR>	7 G	same
+:3<CR>	3 G	same
+:1<CR>	1 G	same
+:0<CR>	1 G	same
+:007<CR>	7 G	same
+:30<CR>	3 0 G	same
+:31<CR>	3 1 G	same
+:99<CR>	9 9 G	same
+:$<CR>	G	same
+:7<Space><CR>	7 G	same
+:<Space>7<CR>	7 G	same
+:+3<CR>	3 j	same
+:-2<CR>	2 k	same
+:+<CR>	j	same
+:-<CR>	k	same
+:+25<CR>	2 5 j	same
+:-7<CR>	7 k	same
+:-9<CR>	9 k	same
+:-10<CR>	1 0 k	same
+:+3<Space><CR>	3 j	same
+:<Space>+3<CR>	3 j	same
+:3,5<CR>	5 G	same
+:0,5<CR>	5 G	same
+:3,3<CR>	3 G	same
+:20,99<CR>	9 9 G	same
+:1,$<CR>	G	same
+:3,<Space>5<CR>	5 G	same

@@ -86,23 +86,38 @@ QtObject {
         Expect.same("an artist's name reads as written", Line.escaped("Simon & <Garfunkel>"),
             "Simon &amp; &lt;Garfunkel&gt;");
 
-        // [what, chimes, alarms, the sound, held, now, the last knock, knocks]
+        // Whether a knock is due is asked apart from what holds one, so
+        // what holds it is read only for one that is.
+        // [what, chimes, alarms, the sound, now, the last knock, due]
         const knocking = [
-            ["a message to Joel knocks", true, false, "knock.oga", false, 10000, 0, true],
-            ["any other notice comes without a sound", false, false, "knock.oga", false, 10000,
-                0, false],
-            ["no sound set knocks nothing", true, false, "", false, 10000, 0, false],
-            ["held, it never knocks", true, false, "knock.oga", true, 10000, 0, false],
-            ["a burst knocks once", true, false, "knock.oga", false, 10000, 9000, false],
-            ["two seconds on, it knocks again", true, false, "knock.oga", false, 11000, 9000,
-                true],
-            ["the safe word knocks", false, true, "knock.oga", false, 10000, 0, true],
-            ["the safe word knocks even held", false, true, "knock.oga", true, 10000, 0, true],
-            ["the safe word with no sound set knocks nothing", false, true, "", true, 10000, 0,
-                false]
+            ["a message to Joel is due a knock", true, false, "knock.oga", 10000, 0, true],
+            ["any other notice comes without a sound", false, false, "knock.oga", 10000, 0,
+                false],
+            ["no sound set knocks nothing", true, false, "", 10000, 0, false],
+            ["a burst knocks once", true, false, "knock.oga", 10000, 9000, false],
+            ["two seconds on, it knocks again", true, false, "knock.oga", 11000, 9000, true],
+            ["the safe word is due one", false, true, "knock.oga", 10000, 0, true],
+            ["the safe word with no sound set knocks nothing", false, true, "", 10000, 0, false]
         ];
-        for (const [what, chimes, alarms, sound, held, now, last, want] of knocking)
-            Expect.same(what, Knock.knocks({ chimes, alarms, sound, held }, now, last), want);
+        for (const [what, chimes, alarms, sound, now, last, want] of knocking)
+            Expect.same(what, Knock.due({ chimes, alarms, sound }, now, last), want);
+        // What holds one is the want bell's word for a sound, "rung" where
+        // it's free: the knock sounded in an empty room while the bell
+        // was held, five times inside five minutes on a morning he was
+        // away (his desktop's journal, 2026-12-12), since held notices
+        // alone held it. One held becomes the word of what held it, and
+        // the safe word knocks whatever holds.
+        Expect.same("a knock sounds where the bell would, and is held by what holds the bell",
+            ["rung", "hushed", "held", "locked", "stilled"].map(held => Knock.knock(false, held)),
+            ["knocked", "hushed", "held", "locked", "stilled"]);
+        Expect.same("the safe word knocks whatever holds",
+            ["rung", "hushed", "held", "locked", "stilled"].map(held => Knock.knock(true, held)),
+            ["knocked", "knocked", "knocked", "knocked", "knocked"]);
+        Expect.same("a knock is said for whom it was, and one held with why",
+            [Knock.said("knocked", false, ""), Knock.said("knocked", true, ""),
+                Knock.said("locked", false, "since his screen is locked")],
+            ["notices: knocked for a message to Joel", "notices: knocked for Joel's safe word",
+                "notices: held the knock for a message to Joel, since his screen is locked"]);
 
         // A line waiting on its frame asks again for one niri dropped for
         // ten seconds from when it began asking, and then stops, as on a

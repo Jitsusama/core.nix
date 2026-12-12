@@ -35,7 +35,10 @@ interface Machine {
   readonly ties: { readonly figures: object };
 }
 
-/** A machine's record, as the daemon tells one named `name`. */
+/**
+ * A machine's record, as the daemon tells one named `name`: one of Joel's own, its node's
+ * entry saying it isn't lent, unless the figures `told` gives say otherwise.
+ */
 function machineTold(name: string, told: Told = {}): Machine {
   const cells = told.cells === undefined ? [0, 0] : told.cells;
   return {
@@ -55,7 +58,7 @@ function machineTold(name: string, told: Told = {}): Machine {
       cells: cells === null ? null : { busy: cells[0], idle: cells[1], ended: 0 },
       network: [],
       code: null,
-      figures: told.figures ?? {},
+      figures: { lent: false, ...told.figures },
       acts: { link: `mycelium:machine/${name}?from=system`, commands: [] },
       ...told.ties,
     },
@@ -209,10 +212,19 @@ function fleetTold(heardAt = "2026-12-09T12:00:00Z"): readonly Machine[] {
 
 /**
  * `machine` as a daemon that hasn't restarted since the page learned the word would tell it:
- * the same record with no `lent` among its figures.
+ * the same record with no `lent` among its figures, and what it costs still said.
  */
 function lentUntold(machine: Machine): Machine {
   const { lent: _, ...figures } = machine.ties.figures as { readonly lent?: boolean };
+  return { ...machine, ties: { ...machine.ties, figures } };
+}
+
+/**
+ * `machine` as its node's entry says one of Joel's own: not lent, and costing nothing. A fleet
+ * of them is more than eight at hand, so it draws the fold.
+ */
+function own(machine: Machine): Machine {
+  const figures = { ...machine.ties.figures, lent: false, costs_money: false };
   return { ...machine, ties: { ...machine.ties, figures } };
 }
 
@@ -220,7 +232,14 @@ function lentUntold(machine: Machine): Machine {
 function thingOf(told: Told, cloud = true): Thing {
   const record = cloud ? cloudTold("417287", told) : machineTold("osprey", told);
   const listed = listedOf(systemTold([record]));
-  const [thing] = [listed.hand, listed.work, listed.idle, listed.away, listed.stopped].flat();
+  const [thing] = [
+    listed.hand,
+    listed.more,
+    listed.work,
+    listed.idle,
+    listed.away,
+    listed.stopped,
+  ].flat();
   assert.ok(thing, "the record made no machine");
   return thing;
 }
@@ -273,6 +292,7 @@ export {
   lentUntold,
   machineTold,
   NEARLY_FULL,
+  own,
   partTold,
   pattern,
   read,

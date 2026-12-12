@@ -325,8 +325,9 @@ fn asked_and_noted(
         return (asked, noted);
     }
     let asked = String::new();
+    let quest = text(presence, "/questInfo/id").unwrap_or("");
     let working = about(
-        text(presence, "/worksOn").unwrap_or(""),
+        crate::kept_titles::works(text(presence, "/worksOn").unwrap_or(""), quest),
         &[title, text(presence, "/questInfo/title").unwrap_or("")],
     );
     (asked, terminal_kit::layout::spaced(&working))
@@ -649,7 +650,7 @@ fn machine_shaped(name: &str) -> bool {
 }
 
 /// A cell's place on the realm's map, as the map reads one from its
-/// address (modules/mycelium/site/view.js's fromHash): the cell's address
+/// address (modules/mycelium/site/address.ts's landing): the cell's address
 /// after `#cell=`, as it stands: a session's address is letters and
 /// digits (address.rs), none of which a link reads as its own. None
 /// where the daemon was told of no map, or for a name that's no address,
@@ -1613,6 +1614,18 @@ mod tests {
     fn about_drops_only_a_title_that_leads() {
         assert_eq!(about("Reef: mends it", &["", "Reef"]), "mends it");
         assert_eq!(about("mends Reef: it", &["Reef"]), "mends Reef: it");
+    }
+
+    #[test]
+    fn a_session_on_a_quest_kept_home_notes_nothing_of_its_id() {
+        let mut record = working();
+        record["presence"]["questInfo"] = json!({"id": "QEST-HOME", "title": "QEST-HOME"});
+        record["presence"]["worksOn"] = json!("QEST-HOME");
+        let row = made(&record, Place::default(), &given());
+        assert_eq!(
+            row.note, "",
+            "what it works on is its quest's id alone, which says nothing under its title"
+        );
     }
 
     #[test]

@@ -139,33 +139,39 @@ onLinux {
   } "${./tests}/home-answers-its-keys-test.py";
   # The map, built on the theme's own web kit as a machine builds it, read in
   # headless Chromium through the server beside a stand-in node
-  # (modules/mycelium/site/tests/map-reads-live-test.py): live with the realm
-  # drawn, a cell moving, two sharing a title moving and another going,
-  # broken while the node is away
-  # with the realm kept and live once it's back, stale once the server goes
-  # with the realm kept, a cell's title drawn as words and never as markup,
-  # what each spent today, what waits on a cell and what holds stand as the
-  # drawer says them, every cell drawn until too small to read, every line
-  # thinned as the map steps out past its own size, the talk between two
-  # networks one line until it or a cell it touches opens, the builders
-  # standing under the machines in a shape of their own, the
-  # web-design skill's page checks and the map's own (site-checks.js)
-  # passing at two widths in both looks, nothing logged but what a test
-  # causes, and every cell reached (reach.ts) there and on a twin of 10,000.
-  # Those read the layout by quest the map had first (?by=quests), the
-  # twin, its reach and the count of elements among them: the layout a
-  # visit gets is drawn here on the stand-in's eight cells and no more. Of the
-  # layout by its cells it proves: a cell standing by the cell that made it
-  # or the one it talks with most, one line for each making and one arc for
-  # each two that talk, no cell moved when every quest is taken away or a
-  # little more talk goes elsewhere, no line to a machine shown, the
-  # drawer saying which cell a cell stands by and why, a node serving no
-  # ties never read as cells that talk with none, an address naming a
-  # network landing on its cells, every cell reached, and the same page
-  # checks passing.
-  # Chromium builds only on Linux.
+  # (modules/mycelium/site/tests/map-reads-live-test.py): reaching until the
+  # node says who talks with whom, then the whole web at once, a mark for
+  # each cell and a line for each pair, making and feeding, which the test
+  # reads off the canvas's own pixels; no name over another or over a line
+  # on a realm the size of a day; every mark kept where it is through a
+  # reading, a tie heard again, a cell that comes or goes, a window resized
+  # and a reload; the keys and the pointer, each doing what the list of keys
+  # says, the arrows landing only on marks in sight; a cell opened where it
+  # lies with what it is for, cut by the page at two lines, a row for each
+  # plan it keeps, its steps a strip of bars, its rows, its facts and its
+  # ways out, the ground cleared under its outline, which on a phone never
+  # covers its own cell; the same cells as an outline, walked by the kit's walk as
+  # Code's is, the balance and what was spent today its last two rows; the
+  # addresses other pages link landing where they say; the foot naming a
+  # machine or a builder in trouble and a realm out of balance only while it
+  # is so, never losing the end of what it says at a desk, and kept inside
+  # its room there and on a phone; broken while the node is away with the
+  # web kept and live once it's back, stale once the server goes, a node too
+  # old to tell its ties said so once in plain words; a record's words drawn
+  # as words; a
+  # day's keys drawn inside what a key may take and a thousand cells laid
+  # out in slices within their bound, each cost said past pytest's capture;
+  # a glide that ends at the cell's seat, and none where less motion is
+  # asked for; the web-design skill's page checks and the map's walk
+  # (map.js) passing at two widths in both looks, at rest, with a cell open
+  # and as an outline; the page opened as mycelium-map-check opens it
+  # reaching every cell; its budget kept; and nothing logged but what a test
+  # causes. It runs no accessibility audit beyond those probes, since the
+  # harness carries none. Chromium builds only on Linux.
   # The node's feed is the one home.nix declares for a machine in a realm, so
-  # the server under test passes the page exactly what a machine's does.
+  # the server under test passes the page exactly what a machine's does, and
+  # dropping a field of a forage the map draws (its cell, purpose, documents
+  # or lineage) fails here.
   mycelium-site-reads-live =
     let
       map = sites.localSite {
@@ -180,38 +186,12 @@ onLinux {
     readsLive "mycelium-site-reads-live" {
       MYCELIUM_SITE = "${map}";
       NODE_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.kinds;
+      # What stands the page up, map_live.py, is beside the test, which
+      # imports it by name and takes its fixtures from it as a plugin,
+      # loaded after live_page, which it imports.
+      PYTHONPATH = "${./tests}:${../mycelium/site/tests}";
+      PYTEST_ADDOPTS = "-p live_page -p map_live";
     } "${../mycelium/site/tests}/map-reads-live-test.py";
-  # The forage page, built on the theme's own web kit as a machine builds it,
-  # read in headless Chromium through the server beside a stand-in node
-  # (modules/mycelium/forage/tests/forage-reads-live-test.py): live with
-  # every cell drawn in order, a started or split cell under the one it grew
-  # from, what waits on its person and the plan furthest to go in its lede,
-  # plans, quest, needs and splits in its panel, its keys, on 60 cells the
-  # floor following the cursor past its first 48 and a find matching nothing
-  # keeping it, a cell opened by its link, a purpose written followed and
-  # drawn as words, a wait answered, a cell going and the crest drawn again
-  # once every cell has, broken while the node is away and live once it's
-  # back, stale once the server goes with its cells kept, a first visit
-  # holding still at a phone's width and a desk's and a long link never
-  # widening the page, within its budget, and the web-design skill's page
-  # checks passing at two widths in both looks with nothing logged. The
-  # node's feed is the one home.nix declares for a machine in a realm, so
-  # dropping a field the page draws (cell, machine, quest, purpose, status,
-  # documents, lineage, waits, serves or relies) fails here. Chromium builds
-  # only on Linux.
-  forage-site-reads-live =
-    let
-      forage = sites.localSite {
-        name = "forage";
-        src = ../mycelium/forage;
-        inherit webKit;
-        tint = "program";
-      };
-    in
-    readsLive "forage-site-reads-live" {
-      FORAGE_SITE = "${forage}";
-      NODE_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.kinds;
-    } "${../mycelium/forage/tests}/forage-reads-live-test.py";
   # The disk's page, built on the theme's own web kit as a machine builds it,
   # read in headless Chromium through the server beside a stand-in
   # disk-account daemon (modules/disk-guard/site/tests/disk-reads-live-test.py):
@@ -294,13 +274,16 @@ onLinux {
   # The network page, built on the theme's own web kit as a machine builds
   # it, read in headless Chromium through the server beside a stand-in net
   # and a stand-in node (modules/net/site/tests/network-reads-live-test.py):
-  # live with every device drawn in its tree and on its map, a name from
-  # the Wi-Fi drawn as words, one going with its link, a machine mycelium
-  # runs on following the node and linked to its place on the map, broken
-  # while net is away and live once it's back, stale once the server goes,
-  # every device within a phone's width as each floor stacks there,
-  # within its budget, the web-design skill's page checks passing at two
-  # widths in both looks, and nothing logged. Both feeds are the ones
+  # live with the house drawn as one outline, a storey a row, then the
+  # line in, each row opened in place, a device to its trace out to the
+  # internet, a source that stopped answering said where the reader looks,
+  # Find turned into what is typed, a name from the Wi-Fi drawn as words,
+  # a device going with its link, a machine mycelium runs on
+  # following the node and linked to its place on the map, broken while net
+  # is away and live once it's back, stale once the server goes, the
+  # drawing's measures kept at a phone's window and a desk's, within its
+  # budget, the web-design skill's page checks and pixels probes passing at
+  # two widths in both looks, and nothing logged. Both feeds are the ones
   # home.nix declares for a machine in a realm, so the server under test
   # passes the page what a machine's does. Chromium builds only on Linux.
   network-site-reads-live =

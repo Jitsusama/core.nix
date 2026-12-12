@@ -1,0 +1,12 @@
+# A Cell's Cases
+
+What `../cell.rs` keeps apart from itself:
+
+- `tests.rs`: the cases of a cell's `footer`, the status line a
+  session's presence says in parts for a viewer to draw. Each goes
+  through `records`, the road a watch on the `cell` kind reads: the
+  footer is said whole where it holds its shape, each side of every
+  bound (twelve parts a side, eighty characters a part, a rank from 0
+  to 255, text a terminal draws as plain text, no other key), one past
+  a bound costs its cell nothing else, and the networks are read again
+  when it moves.

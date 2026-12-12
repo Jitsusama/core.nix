@@ -14,6 +14,7 @@
 //! WINDOWS --spend SPEND --orchestrators ORCHESTRATORS --restore RESTORE
 //! --kept KEPT --landed LANDED --steer STEER --shells SHELLS [--switched
 //! SWITCHED --clone CLONE] [--harness HARNESS] [--switches SWITCHES]
+//! [--quests QUESTS]
 //! --socket SOCKET`, where
 //! WORDS is the launcher's
 //! words.json, NODE the mycelium node's socket, TODO the to-do daemon's,
@@ -34,7 +35,9 @@
 //! where pi-packages installs the harness, which says the same of its
 //! landings; SWITCHES the
 //! integration's record of switches, a line each, which says when each
-//! of core's merges reached the machine. A machine with no realm runs no node,
+//! of core's merges reached the machine; QUESTS the folder of the quests'
+//! own, where a quest kept home is read for its title (`kept_titles`).
+//! A machine with no realm runs no node,
 //! so it's started with none, and serves the sessions to reopen alone.
 //! Its help, its failures and its exits take the terminal kit's shape
 //! (`help()`).
@@ -132,6 +135,10 @@ fn help() -> Help {
         .option("--clone FOLDER", "core's bare clone, with --switched")
         .option("--harness FOLDER", "where the harness is installed")
         .option("--switches FILE", "the switches made, with --clone")
+        .option(
+            "--quests FOLDER",
+            "the quests' own folders, where kept here",
+        )
         .option("--map URL", "the realm's map, where the machine serves one")
         .option("--socket FILE", "where it serves the rows")
         .exit(Exit::Failed, "it couldn't serve or hear its sources")
@@ -165,6 +172,7 @@ struct Args {
     clone: Option<PathBuf>,
     harness: Option<PathBuf>,
     switches: Option<PathBuf>,
+    quests: Option<PathBuf>,
     map: Option<String>,
     socket: PathBuf,
 }
@@ -201,6 +209,7 @@ fn args(args: &[String]) -> Result<Args, Failure> {
         clone: named("--clone"),
         harness: named("--harness"),
         switches: named("--switches"),
+        quests: named("--quests"),
         map: said("--map"),
         socket: needed("--socket")?,
     })
@@ -636,6 +645,9 @@ fn listening(shared: &Arc<Shared>, socket: &Path) -> Result<(), Failure> {
 /// its socket or hear the files it reads.
 fn serve(args: Args) -> Result<(), Failure> {
     let words = vocabulary(&args.vocabulary)?;
+    if let Some(quests) = args.quests.clone() {
+        agents::kept_titles::kept_in(quests);
+    }
     let (to, heard) = mpsc::channel();
     // What the poll and Let Them Start last told of agents' starts, so
     // each tells only what moved since either.

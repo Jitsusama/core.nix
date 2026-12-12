@@ -19,3 +19,4 @@ allow-loose-continuation = true
 [per-file-ignores]
 # Claude's instructions file only points at AGENTS.md, as Claude reads it.
 "CLAUDE.md" = ["MD041"]
+"mycelium/CLAUDE.md" = ["MD041"]
