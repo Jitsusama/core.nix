@@ -4,15 +4,14 @@
 
 use super::*;
 
-// The same ruling, for the rest of a Have: the sessions it names
-// as living had no most, so its line grew with all its machine
-// ran. The most is 8 MiB of their ids, counted as a message's
-// are and held here to the byte from both sides: eight ids counted
-// a MiB each are all named, in the order of their ids however
-// they started, and of nine as long the first eight are, as a
-// worker telling few tells the first by their ids. The one left
-// unnamed, which the other end takes as ended, is the first it
-// is told lives.
+// With no most, the line of a Have would grow with all its
+// machine ran. The most is 8 MiB of the ids of the sessions it
+// names as living, counted as a message's are and held here to
+// the byte from both sides: eight ids counted a MiB each are all
+// named, in the order of their ids however they started, and of
+// nine as long the first eight are, as a worker telling few tells
+// the first by their ids. The one left unnamed, which the other
+// end takes as ended, is the first it is told lives.
 #[tokio::test]
 async fn a_have_names_the_living_that_fit_its_most_and_of_ids_as_long_the_first() {
     let mut ids: Vec<String> = (1..=8).map(|n| long_id(n, "s", MIB - 3)).collect();
