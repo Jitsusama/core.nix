@@ -9134,6 +9134,8 @@ impl Exchange {
             if passed || self.told.contains_key(id) || !self.watch.to_begin(id) {
                 continue;
             }
+            #[cfg(test)]
+            BATCH_LOOKED.with_borrow_mut(|looked| looked.push(id.clone()));
             let Ok(ledger) = ledgers.look(id) else {
                 continue;
             };
@@ -16532,6 +16534,27 @@ thread_local! {
 #[cfg(test)]
 pub(crate) fn ended_read_here() -> Vec<String> {
     ENDED_READ.with_borrow_mut(std::mem::take)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The quest of each ledger this thread asked for to put a look's
+    /// new quests to the watcher together, since last asked
+    /// ([`batch_looked_here`]).
+    static BATCH_LOOKED: std::cell::RefCell<Vec<String>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The quest of each ledger the thread that calls it asked for to put
+/// a look's new quests to the watcher together
+/// ([`Exchange::served_watching`]), since this was last asked: so a
+/// test can hold that batch to asking for no ledger of a quest passed
+/// over. What the look asks for after, as it looks at each quest, is
+/// not among them.
+#[cfg(test)]
+#[must_use]
+pub fn batch_looked_here() -> Vec<String> {
+    BATCH_LOOKED.with_borrow_mut(std::mem::take)
 }
 
 #[cfg(test)]
