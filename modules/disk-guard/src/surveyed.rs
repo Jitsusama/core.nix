@@ -68,9 +68,17 @@ pub fn path(folder: &Path) -> PathBuf {
 /// kept in `state` as it was before any was kept for the boot: left
 /// as it stood there, a survey a guard before this one made answered
 /// every plan for as long as the folder refused, whatever its age.
-/// The one `boot` took before goes then, once `state` holds this one:
-/// a folder with no room left still lets a file go, and one left there
-/// answered every plan after a clock set back, being the later.
+///
+/// A write is made beside the file it replaces, so a folder with
+/// room for one survey and not for two refuses each after its first.
+/// The one `boot` took before goes then, a folder with no room left
+/// still letting a file go, and the write is made once more: let go
+/// only after `state` took this one, the room it freed took the next
+/// survey, whose keeping freed none, and a folder short of room was
+/// said as refusing and as mended by turns, at every whole survey. A
+/// plan asked between the two finds neither, and surveys for itself
+/// as after a boot. One left there where `boot` refuses still would
+/// answer every plan after a clock set back, being the later.
 ///
 /// # Errors
 ///
@@ -79,23 +87,35 @@ pub fn path(folder: &Path) -> PathBuf {
 /// what became of the survey, in words that stay the same from one
 /// survey to the next while the cause does, so a guard says it once.
 pub fn save(boot: Option<&Path>, state: &Path, surveyed: &Surveyed) -> io::Result<()> {
+    save_by(crate::state::save, boot, state, surveyed)
+}
+
+/// `save`, each file written by `write`.
+fn save_by(
+    mut write: impl FnMut(&Path, &Surveyed) -> io::Result<()>,
+    boot: Option<&Path>,
+    state: &Path,
+    surveyed: &Surveyed,
+) -> io::Result<()> {
     let within = |folder: &Path, error: &io::Error| format!("{}: {error}", folder.display());
     let Some(boot) = boot else {
-        return crate::state::save(&path(state), surveyed)
+        return write(&path(state), surveyed)
             .map_err(|error| io::Error::other(within(state, &error)));
     };
-    if let Err(refused) = crate::state::save(&path(boot), surveyed) {
+    let refused = write(&path(boot), surveyed).err().and_then(|refused| {
+        // One that won't go is read only where it is the later of
+        // the two, as after a clock set back.
+        let freed = fs::remove_file(path(boot)).is_ok();
+        let again = freed.then(|| write(&path(boot), surveyed));
+        again.map_or(Some(refused), Result::err)
+    });
+    if let Some(refused) = refused {
         let refused = within(boot, &refused);
-        let said = match crate::state::save(&path(state), surveyed) {
-            Ok(()) => {
-                // One that won't go is read only where it is the later
-                // of the two, as after a clock set back.
-                let _ = fs::remove_file(path(boot));
-                format!(
-                    "{refused}; kept in {} instead, written to its disk at each whole survey",
-                    state.display()
-                )
-            }
+        let said = match write(&path(state), surveyed) {
+            Ok(()) => format!(
+                "{refused}; kept in {} instead, written to its disk at each whole survey",
+                state.display()
+            ),
             Err(error) => format!(
                 "{refused}; nor in {}; a plan reads the last one kept",
                 within(state, &error)
@@ -132,14 +152,26 @@ pub fn forget<'a>(folders: impl IntoIterator<Item = &'a Path>) {
 /// reads the older until the clock passes it or `boot` next takes one.
 /// `state` is read first, and once more where neither held one: a
 /// guard keeping one writes `boot` before it clears `state`, and
-/// where `boot` refuses writes `state` before it clears `boot`, so a
-/// plan asked between the two finds one of them.
+/// where `boot` refuses twice clears `boot` before it writes
+/// `state`, so a plan asked between the two finds one of them once
+/// `state` is written.
 pub fn load(boot: Option<&Path>, state: &Path) -> Option<Surveyed> {
     // One that won't read is as none: the plan surveys for itself.
-    let kept =
-        |folder: &Path| -> Option<Surveyed> { crate::state::load(&path(folder)).ok().flatten() };
+    load_by(
+        |folder| crate::state::load(&path(folder)).ok().flatten(),
+        boot,
+        state,
+    )
+}
+
+/// `load`, the survey each folder keeps read by `kept`.
+fn load_by(
+    mut kept: impl FnMut(&Path) -> Option<Surveyed>,
+    boot: Option<&Path>,
+    state: &Path,
+) -> Option<Surveyed> {
     let beside = kept(state);
-    let boot = boot.and_then(kept);
+    let boot = boot.and_then(&mut kept);
     let state = beside.or_else(|| boot.is_none().then(|| kept(state)).flatten());
     let later = state
         .as_ref()
@@ -147,3 +179,6 @@ pub fn load(boot: Option<&Path>, state: &Path) -> Option<Surveyed> {
         .is_some_and(|(state, boot)| state.at > boot.at);
     if later { state } else { boot.or(state) }
 }
+
+#[cfg(test)]
+mod tests;

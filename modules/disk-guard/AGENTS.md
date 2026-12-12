@@ -137,9 +137,12 @@ or launchd, and [`home.nix`][2] the account's.
   next boot and takes no write to the disk, in the folder under `/run`
   an account's guard keeps its status in, and beside the memory on a
   Mac, which has none, or where that folder refuses the write: the
-  guard says so once while it stands, the one the folder took before
-  goes, and no write that fails leaves a part of itself behind. What a
-  writer killed mid-write left is cleared as a guard starts. An
+  one the folder took before goes and the write is made once more,
+  so a folder with room for one survey and not two keeps each; one
+  that refuses still is said once while it stands, and no write
+  that fails leaves a part of itself behind. What a writer killed
+  mid-write left is cleared as a guard starts, from its state, its
+  folder for the boot and beside its status. An
   account's lasts while the account has a session or lingers. The
   machine's guard keeps none, since no plan reads it, and clears those
   a guard before it kept beside its memory and its status.
@@ -2634,6 +2637,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/store_holders/owners.rs` | who owns each root no kind names, by its link's shape |
 | `src/store_kept.rs`       | the store's holders as read of Nix, kept for every account |
 | `src/surveyed.rs`         | the last pass's survey, kept a boot long for `disk-guard plan` |
+| `src/surveyed/tests.rs`   | its cases of a folder short of room and a plan's reads   |
 | `src/state.rs`            | what the guard keeps between runs, each file written whole |
 | `src/state/paths.rs`      | a path as those files keep it, and as the status tells it |
 | `src/sizes.rs`            | what surveys sized, by each entry's stamp, kept on disk  |

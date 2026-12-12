@@ -139,12 +139,12 @@ fn a_survey_nothing_takes_leaves_the_one_beside_the_memory() {
 }
 
 // What refuses on a machine is a folder full part way through a write,
-// the survey it took before still there to read. The one kept beside
-// the memory answers because the folder's own goes, whatever the clock
-// says of the two, and nothing part-written stays to hold the room the
-// folder lacks.
+// the survey it took before still there to read. That one goes and
+// the write is made once more, whatever the clock says of the two,
+// and nothing part-written stays to hold the room the folder lacks:
+// here the second write finds room, as in a folder with room for one.
 #[test]
-fn a_survey_a_full_folder_refuses_leaves_there_neither_the_one_before_nor_a_part() {
+fn a_survey_a_full_folder_refuses_is_kept_there_once_the_one_before_goes_and_no_part_stays() {
     let home = tempfile::tempdir().unwrap();
     let (boot, state) = (
         dir(&home.path().join("run")),
@@ -155,17 +155,16 @@ fn a_survey_a_full_folder_refuses_leaves_there_neither_the_one_before_nor_a_part
     let part = format!("{}.{}.new", surveyed::FILE, std::process::id());
     std::os::unix::fs::symlink("/dev/full", boot.join(".writing").join(part)).unwrap();
     // Its clock set back since, so the one refused is the earlier.
-    let said = surveyed::save(Some(&boot), &state, &survey(1.0))
-        .expect_err("a survey a full folder cut short isn't said as refused")
-        .to_string();
-    assert!(
-        said.contains("(os error 28)"),
-        "it wasn't for want of room that the folder refused: {said}"
-    );
+    let kept = surveyed::save(Some(&boot), &state, &survey(1.0));
+    assert!(kept.is_ok(), "with room once the one before went: {kept:?}");
     assert_eq!(
         surveyed::load(Some(&boot), &state),
         Some(survey(1.0)),
         "the survey the folder took before answers a plan after one it refused"
+    );
+    assert!(
+        !surveyed::path(&state).exists(),
+        "a survey the folder for the boot took went to the disk too"
     );
     assert_eq!(
         fs::read_dir(boot.join(".writing")).unwrap().count(),
@@ -272,6 +271,10 @@ fn the_machines_guard_keeps_no_survey() {
     let mut daemon = booted(&home, config);
     daemon.step(&tick(), &CALM).unwrap();
     drop(daemon);
+    let journal = home.journal();
+    let offered = journal.iter().filter(|line| line["event"] == "pass");
+    let offered: Vec<_> = offered.map(|pass| pass["offered"].as_u64()).collect();
+    assert_eq!(offered, [Some(1)], "the step made no whole survey to keep");
     for folder in ["run", "state"] {
         assert!(
             !home.root.join(folder).join(surveyed::FILE).exists(),
@@ -315,10 +318,12 @@ fn a_guard_that_keeps_no_survey_forgets_those_kept_before_and_nothing_else() {
 /// was, and its entry read as changed before the survey.
 fn stamps_pass(wall: f64) {
     let probe = tempfile::NamedTempFile::new().unwrap();
-    // Far more writes than a tick of the clock takes: a moment that
-    // isn't the real clock's, which no stamp passes, fails the case
-    // where it would have hung it.
-    for _ in 0..10_000_000 {
+    // Far more ticks than the stamps' clock runs behind by: a moment
+    // that isn't the real clock's, which no stamp passes, fails the
+    // case where it would have hung it. Counted on the clock that
+    // only runs forward, since the wall's is the one in doubt.
+    let began = std::time::Instant::now();
+    while began.elapsed() < std::time::Duration::from_secs(5) {
         fs::write(probe.path(), "written").unwrap();
         let stamp = fs::metadata(probe.path()).unwrap().modified().unwrap();
         if stamp.duration_since(UNIX_EPOCH).unwrap().as_secs_f64() > wall {
