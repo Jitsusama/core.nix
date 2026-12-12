@@ -1,10 +1,16 @@
 # The Paced Carries' Tests, Kept Apart
 
 The tests of `../came_back_paced.rs` kept apart from it, each a
-module of it: two hold the count on the roads past a session's own
-carry, and one holds what a session's own carry is answered before a
-return is noted.
+module of it: three hold the count on the roads past a session's
+own carry, and one holds what a session's own carry is answered
+before a return is noted.
 
+- `among.rs`: which session a look of several at their count names,
+  and in whose words. With the asker's own session among them, the
+  look is refused in its own carry's words where its own wait ends
+  last, and in an order's where another's does; and of two whose
+  waits end at one minute, the one whose id sorts last is named,
+  though its carry began first. Each is asked in both orders.
 - `asked.rs`: an agent's order of a session at its count, and the
   carry a program on a room's maker asks of a seat at its count. Two
   sessions of one quest at their count are each refused an order by
@@ -22,7 +28,8 @@ return is noted.
   first among those asked; a session's own look is refused in its
   own carry's words; and a look nobody ordered, the person's look of
   a carry said ordered, and an agent's of sessions below their count
-  are each answered word for word as with nothing counted. No case
+  are each answered word for word as with nothing counted, once
+  that answer is held to take every start on tern. No case
   here runs the command: that a refused look tells no session is
   held by `src/carry/mod.rs`'s own cases.
 - `unnoted.rs`: a session's own carry asked after its own holder

@@ -15654,11 +15654,11 @@ would wait longer than a minute from when the one before it would have
 gone. With `ordered`, an agent's start that is word for word a carry's
 arrival is weighed uncounted, as the carry line its order keeps would
 free it; that line is kept only after the ask, and the start itself is
-still held to it. With `ordered`, an agent's look is refused first
-where a session whose arrival it names ran on this node again after
-three failed carries of an agent's begun within the hour, as an order
-of that session would be (Carrying a Quest). At most 128 starts are
-weighed in one ask. It weighs
+still held to it. With `ordered`, an agent's look is refused, before
+any start is weighed, where a session whose arrival it names ran on
+this node again after three failed carries of an agent's begun within
+the hour, as an order of that session would be (Carrying a Quest).
+At most 128 starts are weighed in one ask. It weighs
 the realm's machines alone, never a machine made from an offer. It
 holds no room either: the carry's starts follow it by as long as its
 sessions take to end, up to 15 minutes, and other starts in that time
