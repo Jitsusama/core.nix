@@ -585,20 +585,12 @@ pub fn idle_trees(
     if !quests.unread.is_empty() {
         return Vec::new();
     }
-    let mut live: HashSet<String> = entries
-        .filter_map(Result::ok)
-        .filter_map(|entry| Session::recorded(&entry))
-        .filter(|session| {
-            session.rests(parks)
-                || session.process.as_ref().is_some_and(|process| {
-                    process.boot.as_deref() == Some(boot)
-                        && process.ticks.is_none_or(|ticks| alive(process.pid, ticks))
-                })
-        })
-        .filter_map(|session| session.quest)
-        .collect();
-    live.extend(rosters.map_or_default(hosted));
-    live.extend(parks.quests.iter().cloned());
+    let live = lived_on(
+        entries.filter_map(Result::ok),
+        (rosters, parks),
+        boot,
+        alive,
+    );
     let going: Vec<(bool, &Vec<PathBuf>)> = quests
         .read
         .iter()
@@ -616,6 +608,66 @@ pub fn idle_trees(
         .flat_map(|(_, trees)| *trees)
         .filter(|tree| !kept.contains(tree))
         .cloned()
+        .collect();
+    found.sort();
+    found.dedup();
+    found
+}
+
+/// The quests a session lives on, by the session records in `entries`,
+/// the hosts' rosters and the markers of the parked, as `idle_trees`
+/// says a session lives.
+fn lived_on(
+    entries: impl IntoIterator<Item = fs::DirEntry>,
+    (rosters, parks): (Option<&Path>, &Parks),
+    boot: &str,
+    alive: impl Fn(u32, u64) -> bool,
+) -> HashSet<String> {
+    let mut live: HashSet<String> = entries
+        .into_iter()
+        .filter_map(|entry| Session::recorded(&entry))
+        .filter(|session| {
+            session.rests(parks)
+                || session.process.as_ref().is_some_and(|process| {
+                    process.boot.as_deref() == Some(boot)
+                        && process.ticks.is_none_or(|ticks| alive(process.pid, ticks))
+                })
+        })
+        .filter_map(|session| session.quest)
+        .collect();
+    live.extend(rosters.map_or_default(hosted));
+    live.extend(parks.quests.iter().cloned());
+    live
+}
+
+/// The trees quests still going list while a session of theirs lives,
+/// as `idle_trees` says one does: each its session's working set, by
+/// the best sign there is of where a session builds, which a plan
+/// keeps longer than a tree nobody works in (`plan::windows`). A quest
+/// whose README won't read lists what nobody can say, so its trees
+/// are told from no others. Session records that are there and won't
+/// list rule no quest out, so every quest going is taken as lived on,
+/// which keeps for a while and loses nothing; a machine with no
+/// folder of them has only what its hosts hold and what is parked.
+pub fn session_trees(
+    quests: &Quests,
+    sessions: &Path,
+    resting: (Option<&Path>, &Parks),
+    boot: &str,
+    alive: impl Fn(u32, u64) -> bool,
+) -> Vec<PathBuf> {
+    let recorded = match fs::read_dir(sessions) {
+        Ok(entries) => Some(entries.filter_map(Result::ok).collect()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Some(Vec::new()),
+        Err(_) => None,
+    };
+    let live = recorded.map(|entries: Vec<_>| lived_on(entries, resting, boot, alive));
+    let lived = |id: &String| live.as_ref().is_none_or(|live| live.contains(id));
+    let mut found: Vec<PathBuf> = quests
+        .read
+        .iter()
+        .filter(|(id, quest)| !quest.over && lived(id))
+        .flat_map(|(_, quest)| quest.trees.iter().cloned())
         .collect();
     found.sort();
     found.dedup();
@@ -653,6 +705,7 @@ pub fn candidate(
         idle,
         size,
         occupied: false,
+        session_keeps: None,
         spent: false,
         checkout: None,
     })

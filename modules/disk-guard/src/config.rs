@@ -253,6 +253,12 @@ pub enum Source {
     /// the machine joins, each holding a JSON file per shared quest naming
     /// the folders of its scratch it shares: none of those is offered, nor
     /// a whole workspace sharing any.
+    /// `session_keeps` is how long unused a build or a store root in a
+    /// tree a live session works in is kept on a disk that fills, where
+    /// a tree nobody works in keeps one two hours or six: a first
+    /// figure, to lengthen where a build goes and is made again inside
+    /// it, and to shorten where a pass that kept builds only for
+    /// sessions left its disk as full (`plan::windows`).
     Workspaces {
         path: PathBuf,
         quests: PathBuf,
@@ -266,6 +272,8 @@ pub enum Source {
         parked: Option<PathBuf>,
         #[serde(default)]
         shared: Vec<PathBuf>,
+        #[serde(default = "a_day")]
+        session_keeps: Span,
     },
     /// A temporary directory's per-run leftovers: the one named, or the
     /// account's own, which on a Mac is a folder of its own under
@@ -344,6 +352,10 @@ fn nearly_full() -> Band {
 
 fn middle_rank() -> u8 {
     50
+}
+
+fn a_day() -> Span {
+    Span(Duration::from_hours(24))
 }
 
 /// The running account's own temporary folder: on a Mac the one the system
@@ -432,6 +444,7 @@ impl Source {
                 rosters,
                 parked,
                 shared,
+                session_keeps: _,
             } => [path, quests]
                 .into_iter()
                 .chain(trees)

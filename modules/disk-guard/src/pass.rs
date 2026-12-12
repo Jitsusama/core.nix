@@ -258,6 +258,54 @@ pub fn told(report: &Report, seconds: f64, when: &str) -> Option<String> {
     })
 }
 
+/// What a pass left only because a session that lives keeps it: the
+/// builds, with their bytes, and the store roots, whose bytes are the
+/// store's and no link tells.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SessionKept {
+    pub builds: usize,
+    pub bytes: u64,
+    pub roots: usize,
+}
+
+/// What among `candidates` a pass that reaches for space in `band`
+/// leaves only for a session that lives (`plan::kept_for_a_session`).
+#[must_use]
+pub fn session_kept(candidates: &[Candidate], band: Band) -> SessionKept {
+    let mut kept = SessionKept::default();
+    let left = |candidate: &&Candidate| crate::plan::kept_for_a_session(candidate, band);
+    for candidate in candidates.iter().filter(left) {
+        if matches!(candidate.class, Class::StoreRoot { .. }) {
+            kept.roots += 1;
+        } else {
+            kept.builds += 1;
+            kept.bytes = kept.bytes.saturating_add(candidate.size);
+        }
+    }
+    kept
+}
+
+/// The line that says what a pass in `band` left only for a session
+/// that lives, at `when`: the sign by which the time a session keeps
+/// a build is set. A disk no fuller for it after such a pass wants
+/// the time shorter; a build gone and made again inside it, longer.
+#[must_use]
+pub fn session_kept_line(kept: &SessionKept, band: Band, when: &str) -> String {
+    let counted = |count: usize, one: &str| match count {
+        1 => format!("1 {one}"),
+        count => format!("{count} {one}s"),
+    };
+    format!(
+        "disk-guard: at {when} a pass {} left {} of {} and {} only because a session \
+         that lives works in their trees; each goes once unused as long as its source's \
+         session_keeps says",
+        while_band(band),
+        counted(kept.builds, "build"),
+        crate::units::shown(kept.bytes),
+        counted(kept.roots, "store root"),
+    )
+}
+
 /// The line a pass on a nearly full disk leaves, said at `when`, when its
 /// deletes took only garbage the listing sized at `listed`, the last in
 /// `took` seconds, so the next delete waits at least `rest` seconds, and

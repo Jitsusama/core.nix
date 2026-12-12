@@ -104,6 +104,7 @@ pub fn candidate(snapshot: &Snapshot, size: u64, awake: &Awake, now: f64) -> Can
         idle: awake.since(snapshot.born.min(now), now).max(0.0),
         size,
         occupied: false,
+        session_keeps: None,
         spent: false,
         checkout: None,
     }

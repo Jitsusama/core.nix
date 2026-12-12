@@ -200,7 +200,29 @@ or launchd, and [`home.nix`][2] the account's.
   each band, and counts only time the machine was awake. Even while healthy,
   waste goes, and so does what nobody has used for long: a build after a
   week, an install after two, a replaced build after three days, a core
-  after a week. What belongs to something that has ended goes once it
+  after a week. A build in a tree a live session works in, and a
+  development shell's link there, waits a day unused on a filling
+  disk and a nearly full one (`session_keeps` on the workspaces
+  source), where a tree nobody works in keeps one six hours and two:
+  the tree is one a quest still going lists while a session lives on
+  it, as a session lives for a quest's scratch, or one a broker's
+  record names a running holder or a parked session of. On 11
+  December a disk nearly full all day took each build two hours
+  unused, and the session that wanted it built it again, which freed
+  nothing that lasted. A critically full disk waits for neither, a
+  link is kept no longer than its own source keeps one, and a tree
+  must lie in a folder walked for builds or searched for links, as
+  one a README spends must. A quest whose README won't read lists
+  what nobody can say, so its trees keep the shorter clocks; sessions'
+  records that won't list rule no quest out, so every quest going
+  keeps its trees so. A pass that reaches for room says in the log
+  how many builds, with their bytes, and how many links it left only
+  for a session, each time the count on a disk changes
+  (`pass::session_kept_line`). That line and the journal set the day:
+  a build that goes and is made again inside it wants it longer, and
+  a pass that left builds only for sessions yet left its band as full
+  wants it shorter, towards six hours. What belongs to something that
+  has ended goes once it
   rests: a concluded or retired quest's scratch ten minutes after its last
   write, and the builds in every tree its README lists, at once, whatever
   the band. So do the builds in a tree the tree broker's records say no

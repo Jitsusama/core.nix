@@ -143,6 +143,7 @@ fn targets(count: usize, idle: f64) -> Vec<Candidate> {
             idle: idle + float(u64::try_from(count - n).unwrap()),
             size: GIB,
             occupied: false,
+            session_keeps: None,
             spent: false,
             checkout: None,
         })
@@ -218,6 +219,7 @@ fn a_command_is_measured_before_anything_more_is_taken() {
         idle: f64::INFINITY,
         size: 0,
         occupied: false,
+        session_keeps: None,
         spent: false,
         checkout: None,
     };
@@ -242,6 +244,7 @@ fn a_command_is_measured_alone_so_what_it_frees_is_no_one_elses() {
         idle: f64::INFINITY,
         size: 0,
         occupied: false,
+        session_keeps: None,
         spent: false,
         checkout: None,
     };
@@ -401,6 +404,7 @@ fn temps(count: usize, size: u64) -> Vec<Candidate> {
             idle: 30.0 * 86_400.0 + float(u64::try_from(count - n).unwrap()),
             size,
             occupied: false,
+            session_keeps: None,
             spent: false,
             checkout: None,
         })
@@ -536,6 +540,7 @@ fn upkeep_takes_everything_due_on_a_healthy_disk() {
         idle: 2.0 * 86400.0,
         size: GIB,
         occupied: false,
+        session_keeps: None,
         spent: false,
         checkout: None,
     });
@@ -558,6 +563,7 @@ fn temps_of_two_days(count: usize) -> Vec<Candidate> {
             idle: 2.0 * 86400.0,
             size: GIB,
             occupied: false,
+            session_keeps: None,
             spent: false,
             checkout: None,
         })
@@ -655,6 +661,7 @@ fn a_stop_ends_a_pass_before_its_next_candidate() {
             idle: 2.0 * 86400.0,
             size: GIB,
             occupied: false,
+            session_keeps: None,
             spent: false,
             checkout: None,
         })

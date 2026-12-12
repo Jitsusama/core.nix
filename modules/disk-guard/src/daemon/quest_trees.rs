@@ -5,8 +5,21 @@ use super::Guard;
 use crate::clock::Tick;
 use crate::config::{Config, Source};
 use crate::parks::Parks;
+use crate::plan::Class;
+use crate::survey::Offer;
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+/// What the workspaces sources say of the trees quests list.
+pub(super) struct Trees {
+    /// Those whose builds are spent.
+    pub(super) spent: Vec<PathBuf>,
+    /// Why each quest that said nothing did.
+    pub(super) unread: Vec<crate::workspaces::Unread>,
+    /// Those a session that lives works in, each with how long
+    /// unused, in seconds, its source keeps what is built there.
+    pub(super) lived: Vec<(PathBuf, f64)>,
+}
 
 /// The trees whose builds are spent: every tree a finished quest lists,
 /// every tree whose broker record names no holder still `running`, unless a
@@ -17,25 +30,31 @@ use std::path::PathBuf;
 /// no source clears a tree as nobody's or as an idle quest's. A tree a
 /// README lists is spent only inside a folder walked for builds
 /// (`workspaces::cut_under`); one a broker's record names is the
-/// broker's word, and is taken as it stands.
+/// broker's word, and is taken as it stands. With them too, the
+/// trees a session that lives works in, held to the same folders
+/// and those searched for store roots: a README that lists a home
+/// folder would keep every build beneath it as it would spend them.
 pub(super) fn spent_trees(
     config: &Config,
     running: impl Fn(u32, f64) -> bool + Copy,
     (boot, clock): (&str, &crate::snapshots::Boot),
     parks: &Parked,
-) -> (Vec<PathBuf>, Vec<crate::workspaces::Unread>) {
+) -> Trees {
     // A session keeps when it started in clock ticks since boot.
     let alive =
         |pid: u32, ticks: u64| running(pid, clock.wall + crate::units::float(ticks) / clock.ticks);
     let (mut spent, mut left, mut unread) = (Vec::new(), Vec::new(), Vec::new());
-    let walked = walked(config);
+    let mut lived = Vec::new();
+    let (walked, searched) = (walked(config, false), walked(config, true));
     let cut = |tree: &PathBuf| crate::workspaces::cut_under(tree, &walked);
+    let worked_in = |tree: &PathBuf| crate::workspaces::cut_under(tree, &searched);
     for (name, source) in &config.sources {
         let Source::Workspaces {
             quests,
             trees,
             sessions,
             rosters,
+            session_keeps,
             ..
         } = source
         else {
@@ -58,6 +77,14 @@ pub(super) fn spent_trees(
         if let Some(sessions) = sessions.as_deref() {
             let idle = crate::workspaces::idle_trees(&quests, sessions, resting, boot, alive);
             left.extend(idle.into_iter().filter(cut));
+            let keeps = session_keeps.0.as_secs_f64();
+            let worked = crate::workspaces::session_trees(&quests, sessions, resting, boot, alive);
+            lived.extend(
+                worked
+                    .into_iter()
+                    .filter(worked_in)
+                    .map(|tree| (tree, keeps)),
+            );
         }
         unread.extend_from_slice(quests.unread());
     }
@@ -66,14 +93,55 @@ pub(super) fn spent_trees(
     if unread.is_empty() {
         spent.extend(left);
     }
-    (spent, unread)
+    Trees {
+        spent,
+        unread,
+        lived,
+    }
+}
+
+/// Marks each build and store root among `offers` that lies in a tree
+/// a session that lives works in with how long that keeps it
+/// (`plan::windows`): a tree of `lived`, and one of `held`, which a
+/// broker's record names a running holder of, kept the longest any
+/// source of `config` says, since a record is of no one source. A
+/// build is its checkout's, as a finished tree's is.
+pub(super) fn mark_lived(
+    config: &Config,
+    offers: &mut [Offer],
+    lived: &[(PathBuf, f64)],
+    held: &[PathBuf],
+) {
+    let longest = config.sources.values().filter_map(|source| match source {
+        Source::Workspaces { session_keeps, .. } => Some(session_keeps.0.as_secs_f64()),
+        _ => None,
+    });
+    let longest = longest.reduce(f64::max);
+    let held = held.iter().filter_map(|tree| Some((tree, longest?)));
+    let trees: Vec<(&PathBuf, f64)> = lived
+        .iter()
+        .map(|(tree, keeps)| (tree, *keeps))
+        .chain(held)
+        .collect();
+    for offer in offers {
+        let candidate = &mut offer.candidate;
+        let place: &Path = match candidate.class {
+            Class::Target => candidate.checkout.as_deref().unwrap_or(&candidate.path),
+            Class::StoreRoot { .. } => &candidate.path,
+            _ => continue,
+        };
+        let keeps = trees.iter().filter(|(tree, _)| place.starts_with(tree));
+        candidate.session_keeps = keeps.map(|(_, keeps)| *keeps).reduce(f64::max);
+    }
 }
 
 /// The folders `config` has walked for builds, each as it resolves,
-/// which is how the builds found beneath it are named.
-fn walked(config: &Config) -> Vec<PathBuf> {
+/// which is how the builds found beneath it are named; with those
+/// searched for store roots where `roots_too`.
+fn walked(config: &Config, roots_too: bool) -> Vec<PathBuf> {
     let roots = config.sources.values().filter_map(|source| match source {
         Source::Cargo { roots, .. } | Source::Installs { roots, .. } => Some(roots),
+        Source::StoreRoots { roots, .. } if roots_too => Some(roots),
         _ => None,
     });
     roots

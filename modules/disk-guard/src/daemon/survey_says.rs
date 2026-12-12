@@ -33,6 +33,41 @@ pub(super) struct Said {
     pub(super) quests: Unread,
     /// Of keeping the whole survey for a plan, each change of how it went.
     pub(super) keeping: Keeping,
+    /// Of what a pass left only for a session that lives, each change
+    /// of how many on a disk.
+    pub(super) sessions: SessionsKept,
+}
+
+/// How many builds and store roots a pass on each disk left only for
+/// a session that lives, as last said, by the disk's device.
+#[derive(Default)]
+pub(super) struct SessionsKept(BTreeMap<u64, (usize, usize)>);
+
+impl SessionsKept {
+    /// The line the guard's log wants of what a pass on `device` in
+    /// `band`, at `when`, left only for a session that lives, and none
+    /// while it is as many as last said there: a disk that stays full
+    /// has a pass every few minutes, and the same builds kept is one
+    /// fact. Their bytes grow as they are built in, so they are said
+    /// and not held to. A pass that left none says nothing, and the
+    /// next that leaves any says so anew.
+    pub(super) fn changed(
+        &mut self,
+        device: u64,
+        kept: &crate::pass::SessionKept,
+        band: crate::band::Band,
+        when: &str,
+    ) -> Option<String> {
+        let many = (kept.builds, kept.roots);
+        if many == (0, 0) {
+            self.0.remove(&device);
+            return None;
+        }
+        if self.0.insert(device, many) == Some(many) {
+            return None;
+        }
+        Some(crate::pass::session_kept_line(kept, band, when))
+    }
 }
 
 /// What went wrong keeping the last whole survey, as last said.

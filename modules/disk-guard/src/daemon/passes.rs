@@ -568,6 +568,33 @@ impl Guard {
         }
     }
 
+    /// Says how the pass on `device` that took `seconds` went, as
+    /// `say_pass` does, and what one that reached for space left among
+    /// `candidates` only for a session that lives, where that isn't as
+    /// last said. Only a reach plans by a band a session moves: upkeep
+    /// and producers take as a healthy disk does, and a clear as a
+    /// critically full one.
+    fn say_pass(
+        &mut self,
+        tick: &Tick,
+        (device, goal): (u64, Goal),
+        (report, candidates): (&crate::pass::Report, &[crate::plan::Candidate]),
+        scan: &Scan,
+        seconds: f64,
+    ) -> Option<crate::pass::Failing> {
+        let when = crate::clock::stamp(tick.wall);
+        let failing = say_pass(report, scan, seconds, &when);
+        if goal != Goal::Reach {
+            return failing;
+        }
+        let kept = crate::pass::session_kept(candidates, report.band);
+        let said = &mut self.said.sessions;
+        if let Some(line) = said.changed(device, &kept, report.band, &when) {
+            say!("{line}");
+        }
+        failing
+    }
+
     /// Runs a pass over what lies on the watched filesystem `device` and
     /// journals it.
     pub(super) fn pass_on(
@@ -654,7 +681,7 @@ impl Guard {
         self.note_actions(here, &report.actions, (tick.wall, &given_up), &held);
         let end = self.ended(device, why, &report.end, scan);
         let seconds = started.elapsed().as_secs_f64();
-        let failing = say_pass(&report, scan, seconds, &crate::clock::stamp(tick.wall));
+        let failing = self.say_pass(tick, (device, goal), (&report, &candidates), scan, seconds);
         // A journal on a full disk is told of and the step goes on, as each
         // action's line already does, so the other disks still get their
         // passes and this one's rest is still noted.

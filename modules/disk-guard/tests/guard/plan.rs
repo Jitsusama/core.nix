@@ -89,6 +89,7 @@ impl Draw {
                 + float(self.below(2)) * float(self.below(14 * whole(DAY))),
             size: self.below(4 * GIB),
             occupied: self.below(4) == 0,
+            session_keeps: None,
             spent: self.below(4) == 0,
             checkout: None,
         }
@@ -106,6 +107,7 @@ fn candidate(name: &str, class: Class, idle: f64) -> Candidate {
         idle,
         size: GIB,
         occupied: false,
+        session_keeps: None,
         spent: false,
         checkout: None,
     }

@@ -125,6 +125,7 @@ mod sandbox;
 mod scratch;
 #[cfg(target_os = "linux")]
 mod serve;
+mod session_keeps;
 mod shared_scratch;
 mod sizes;
 mod snapshots;

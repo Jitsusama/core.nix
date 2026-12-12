@@ -76,6 +76,7 @@ pub fn candidate(link: &Link, unused: f64, awake: &Awake, now: f64) -> Candidate
         idle: awake.since(link.written.min(now), now).max(0.0),
         size,
         occupied: false,
+        session_keeps: None,
         spent: false,
         checkout: None,
     }

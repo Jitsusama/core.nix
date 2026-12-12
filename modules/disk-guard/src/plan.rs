@@ -176,6 +176,11 @@ pub struct Candidate {
     pub size: u64,
     /// A shell or agent sits in its tree.
     pub occupied: bool,
+    /// How long, in idle seconds, a session that lives keeps it on a
+    /// disk that fills, where its tree is one that session's quest
+    /// lists or its broker's record holds: none where no session does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_keeps: Option<f64>,
     /// Its tree is finished or gone, or it's a pinned snapshot's build
     /// nobody has used for an hour, one of its older builds an hour unused,
     /// its incremental session while nobody sits in it, or a build past
@@ -321,6 +326,7 @@ pub fn calm_window(class: Class) -> Option<f64> {
         idle: 0.0,
         size: 0,
         occupied: false,
+        session_keeps: None,
         spent: false,
         checkout: None,
     };
@@ -342,9 +348,52 @@ pub fn group(candidate: &Candidate, band: Band) -> Option<Group> {
 }
 
 /// The group a candidate goes in, and how long it must have been idle
-/// before each band takes it. This is the plan's table; a tree someone
-/// sits in goes only as occupied, however finished it is.
+/// before each band takes it: the plan's table, as `unheld` gives it,
+/// with what a session that lives keeps.
+///
+/// A build or a store root in a tree a live session's quest lists is
+/// that session's working set, by the best sign there is: on a disk
+/// that sat nearly full all day each was taken two hours unused and
+/// built again by the session that wanted it, which freed nothing
+/// that lasts and wrote the same bytes twice. So a filling disk and a
+/// nearly full one wait for it as long as its session keeps it, where
+/// their own clock is shorter. Sessions live for weeks, so the keeping
+/// is bounded, by a day unless its source says otherwise: past that
+/// unbuilt or unwritten it is no working set, and goes as any would.
+/// A critically full disk waits for nothing it wouldn't anyway.
 pub fn windows(candidate: &Candidate) -> (Group, Windows) {
+    let (group, mut windows) = unheld(candidate);
+    let kept = match candidate.class {
+        Class::Target => !candidate.occupied && !candidate.spent,
+        Class::StoreRoot { .. } => true,
+        _ => false,
+    };
+    if let Some(keeps) = candidate.session_keeps.filter(|_| kept) {
+        for band in [Band::Filling, Band::NearlyFull] {
+            let window = &mut windows[band as usize];
+            // A store root's source may keep it less long than a
+            // session does, and what its source lets go, goes.
+            let longest = match candidate.class {
+                Class::StoreRoot { unused } => unused,
+                _ => f64::INFINITY,
+            };
+            *window = window.map(|window| window.max(keeps.min(longest)));
+        }
+    }
+    (group, windows)
+}
+
+/// Whether a session that lives is all that keeps `candidate` from
+/// `band`: one the band would take were no session keeping it.
+pub fn kept_for_a_session(candidate: &Candidate, band: Band) -> bool {
+    let window = |(_, windows): (Group, Windows)| windows[band as usize];
+    let ripe = |window: Option<f64>| window.is_some_and(|window| candidate.idle >= window);
+    ripe(window(unheld(candidate))) && !ripe(window(windows(candidate)))
+}
+
+/// The plan's table for a candidate no session keeps; a tree someone
+/// sits in goes only as occupied, however finished it is.
+fn unheld(candidate: &Candidate) -> (Group, Windows) {
     let tree = matches!(candidate.class, Class::Target | Class::Install);
     let (group, windows): (Group, Windows) = match candidate.class {
         Class::Target | Class::Install if candidate.occupied => match candidate.class {

@@ -236,6 +236,7 @@ pub(crate) fn offer(path: &Path, class: Class, action: Action) -> Offer {
             idle: 0.0,
             size: 0,
             occupied: false,
+            session_keeps: None,
             spent: false,
             checkout: None,
         },
