@@ -5518,17 +5518,45 @@ ShellRoot {
             JSON.stringify(besideDid));
         Sessions.steered = Sessions.steered.slice(0, besideSteers);
         Sessions.putOffAsked = [];
+        // Where the daemon serves answers of it, its row gives them first, each naming
+        // that ask's own want and held to what that ask says, never its session's first:
+        // the row gave none, so a session he could reach by answers alone had no row.
+        const pushAnswers = { want: "want-push", raised: 7, own: false, choices: [
+            { value: "yes", label: "Push", recommended: true }, { value: "no", label: "Hold" }] };
+        Sessions.beside = { WANTB: [Object.assign({}, pushIt,
+            { answers: pushAnswers, whole: "Push it?\n\nTo main." })] };
+        const answersRow = forYou().find(row => row.key === besideKey);
+        const answersFrom = agents.answered.length;
+        const answersFoot = theLauncher.said;
+        answersRow?.verbs().find(act => act.key.startsWith("verb:on:waiting:answer:0:"))?.run();
+        answersRow?.verbs().find(act => act.key.startsWith("verb:on:waiting:notNow:"))?.run();
+        root.same("with answers served its row gives them, each to that ask's own want and "
+            + "what it says, says its line and whole question, and puts off that ask alone",
+            [answersRow?.note, actsOf(answersRow ?? { verbs: () => [] }),
+                agents.answered.slice(answersFrom).map(one =>
+                    [one.address, one.fields, one.want, one.says]),
+                Sessions.putOffAsked, answersRow?.drawer().body],
+            ["Push it?", ["verb:on:waiting:answer:0", "verb:on:waiting:answer:1",
+                "verb:on:waiting:deal", "verb:on:waiting:go", "verb:on:waiting:notNow"],
+                [["WANTB", { want: "want-push", raised: 7, value: "yes" }, "want-push",
+                    "{\"raised\":7}"]],
+                ["WANTB WANTB approval@2"], "Push it?\n\nTo main."]);
+        agents.answered = agents.answered.slice(0, answersFrom);
+        theLauncher.said = answersFoot;
+        Sessions.beside = { WANTB: [pushIt] };
+        Sessions.putOffAsked = [];
         Sessions.knowns = {};
         Sessions.wentTo = null;
         // Said again as it was, its row is the one kept; saying another line, made again.
+        const besidePlain = forYou().find(row => row.key === besideKey);
         Sessions.beside = { WANTB: [Object.assign({}, pushIt)] };
         const besideAgain = forYou().find(row => row.key === besideKey);
         Sessions.beside = { WANTB: [Object.assign({}, pushIt, { said: "Push it now?" })] };
         const besideAnew = forYou().find(row => row.key === besideKey);
         expect("said again as it was its row is kept, and saying another line it is made again",
-            besideAgain === besideRow && besideAnew !== besideRow
-                && besideAnew?.note === "Push it now?",
-            JSON.stringify([besideAgain === besideRow, besideAnew?.note]));
+            besidePlain !== undefined && besideAgain === besidePlain
+                && besideAnew !== besidePlain && besideAnew?.note === "Push it now?",
+            JSON.stringify([besideAgain === besidePlain, besideAnew?.note]));
         // Gone from his list its row is let go, and back saying the same it is made anew,
         // as its session's first is: kept on, each ask ever laid beside held its row,
         // and its session as it was then, for as long as the shell ran.
@@ -5601,21 +5629,16 @@ ShellRoot {
         Sessions.running = [Object.assign({}, movedB, { presence: Object.assign({},
             movedB.presence, { wants: { kind: "approval", since: besideAt } }) })];
         const leadsNow = besideKeys();
-        // A session he could act on by the daemon's answers alone has no such row, since
-        // the row gives none.
-        Sessions.running = [Object.assign({}, movedB, { here: false, window: null })];
-        const farOff = besideKeys();
         Sessions.running = [movedB];
         Sessions.beside = { WANTB: [Object.assign({}, pushIt, { beside: false })] };
         const itsFirst = besideKeys();
         Sessions.beside = {};
         const noneBeside = besideKeys();
-        expect("a look listed among its looks, the ask it now leads with, one out of his "
-            + "reach, the first ask itself and nothing beside make no such row, and a look "
-            + "listed nowhere keeps it",
-            JSON.stringify([laysLook, leadsNow, farOff, itsFirst, noneBeside, laysUnlisted])
-                === JSON.stringify([[], [], [], [], [], [besideKey]]),
-            JSON.stringify([laysLook, leadsNow, farOff, itsFirst, noneBeside, laysUnlisted]));
+        expect("a look listed among its looks, the ask it now leads with, the first ask "
+            + "itself and nothing beside make no such row, and a look listed nowhere keeps it",
+            JSON.stringify([laysLook, leadsNow, itsFirst, noneBeside, laysUnlisted])
+                === JSON.stringify([[], [], [], [], [besideKey]]),
+            JSON.stringify([laysLook, leadsNow, itsFirst, noneBeside, laysUnlisted]));
         Sessions.running = [];
         // Two asking stand together in Agents, never loose among the
         // to-dos (Joel, 2026-11-18 10:18), ahead of them, since each blocks

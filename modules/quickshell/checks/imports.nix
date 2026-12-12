@@ -330,7 +330,6 @@
     "Hearing.js"
     "Kept.js"
     "Marks.js"
-    "Waiting.js"
     "When.js"
     "launcher/ActsSaid.js"
     "launcher/Ago.js"

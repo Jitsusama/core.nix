@@ -153,16 +153,14 @@ function wantNamed(address, kind, since) {
 // want it came in, as the session's `presence` lists everything standing
 // (`wanting`), found by its kind and since when, and by its target among
 // `presence.looks`: one its session lists nowhere there has no look's row,
-// so it keeps this one. None where `plain` is false, his having no way to
-// act on its session but the answers the daemon serves (Waiting.js's
-// reachable), since these rows give none yet. A session that asked a
-// question while a look of its own stood first rang for the question and
-// listed it nowhere, and so did one whose first ask he had put off
-// (Y2YBTS's council on the bell, 2026-12-12).
-function beside(things, presence, plain) {
+// so it keeps this one. A session that asked a question while a look of
+// its own stood first rang for the question and listed it nowhere, and so
+// did one whose first ask he had put off (Y2YBTS's council on the bell,
+// 2026-12-12).
+function beside(things, presence) {
     const standing = Array.isArray(presence?.wanting) ? presence.wanting : [];
     const lays = one => standing.some(want => sameAsk(want, one) && lookListed(want, presence));
-    return (Array.isArray(things) && plain !== false ? things : [])
+    return (Array.isArray(things) ? things : [])
         .filter(one => one?.beside === true && String(one.known ?? "") !== ""
             && !sameAsk(presence?.wants, one) && !lays(one));
 }
@@ -183,6 +181,18 @@ function lookListed(want, presence) {
     }
     return (Array.isArray(presence?.looks) ? presence.looks : [])
         .some(listed => String(listed?.target ?? "") === String(look.target ?? ""));
+}
+
+// The thing an answer naming `want` is to, among what a session asks as the
+// agents daemon serves it (`record`, its want record): one beside its first
+// (`also`) where that one's answers say that want, else its first, as the
+// daemon finds what an answer is for (wants.rs's offered). His answer is
+// held to what that thing asks: held to the first's, one given on a row
+// beside it was refused as asking something else than he was shown.
+function answersTo(record, want) {
+    const also = Array.isArray(record?.also) ? record.also : [];
+    return also.find(one => typeof want === "string" && one?.answers?.want === want)
+        ?? record ?? null;
 }
 
 // The key such a row stands under: its session's, then the kind of ask and

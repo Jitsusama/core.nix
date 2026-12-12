@@ -1437,6 +1437,18 @@ QtObject {
         expect("a name says its session in capitals, the kind and since when",
             [Asks.wantNamed("a", "blocked", "2026-12-07T14:34:00.000Z"), Asks.wantNamed("a")],
             ["want:A:blocked:2026-12-07T14:34:00.000Z", "want:A::"]);
+        // An answer is held to the thing its want names: one its session asks beside its
+        // first where it names that one's, else its first, as the daemon finds it.
+        const firstOf = { answers: { want: "w-first" },
+            also: [{ answers: null }, { answers: { want: "w-beside" } }] };
+        expect("an answer is held to the thing its want names, beside its first or the first",
+            [Asks.answersTo(firstOf, "w-beside") === firstOf.also[1],
+                Asks.answersTo(firstOf, "w-first") === firstOf,
+                Asks.answersTo(firstOf, "w-gone") === firstOf,
+                Asks.answersTo(firstOf, undefined) === firstOf,
+                Asks.answersTo({ answers: { want: "w-first" } }, "w-beside")?.answers.want,
+                Asks.answersTo(null, "w-first")],
+            [true, true, true, true, "w-first", null]);
         expect("a since read whole: each later spell stays out, and been to at one, only it",
             [stays(stamped, spells),
                 stays(Gone.visited(stamped, agents, "A", [spells[0]]), spells)],
