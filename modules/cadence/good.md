@@ -198,10 +198,13 @@ holding a space, as one broken across two lines does, is counted too.
 - Measures: `landings-nothing-to-see`
 - Target: 2 landings in a row, by one session in the last day, that gave him nothing to see; a
   landing gave him something where its line says what after `For the person:`, and words there
-  that open with none, nothing, no, not, nil, n/a, na or nope say it gave him nothing. A
+  that open with none, nothing, no, not, nil, n/a, na or nope say it gave him nothing. Words
+  that open so and say he has nothing to try yet, or until something, then a colon and what an
+  update brings him, gave him that: they are judged as the change lands, by its words alone. A
   landing whose lines don't say what it gave him, as a merge's note with no such words, is in
   no run and ends none, and is counted below. A landing is the session's that merged it unless
-  that one names its writer. The card's line for the drag names each session past the rule.
+  that one names its writer, and a change named by its repository's short name and by its full
+  one is one landing. The card's line for the drag names each session past the rule.
 - Joel, 6 Dec 16:10: "we need to mix delivering plubming with delivering stuff i can seea nd
   work with."
 - Over costs him: work landing change after change that he can't see, try or steer, with

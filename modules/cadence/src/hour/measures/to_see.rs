@@ -51,23 +51,28 @@
 //! was said, in brackets, which is no part of the line (`own_words`): of
 //! 118 landing lines on 6 December, 114 opened so.
 //!
-//! A change is one change by its repository's name up to the first dot
-//! and its number. The mesh names core's `core.nix#N`, and a session's
-//! own hand-off of the same merge names it `core#N`: on 12 December
-//! eight of a day's changes were each landed twice so, once unsaid by
-//! the mesh's note and once said by the session's. It is listed by the
-//! fullest name any of its lines gave it.
+//! A change is one change by the name its repository is counted under
+//! and its number, a short name read as the full one the causes know it
+//! by. The mesh names core's `core.nix#N`, and a session's own hand-off
+//! of the same merge names it `core#N`: on 12 December eight of a day's
+//! changes were each landed twice so, once unsaid by the mesh's note and
+//! once said by the session's. A repository with no short name there is
+//! only itself.
 //!
 //! What a landing gave him follows the words `For the person:` where a
 //! line says them, and not where it quotes them, a closing mark straight
 //! after: a hand-off that spoke of a note with no «For the person:» was
-//! read as giving him the rest of that sentence. His words run to the
-//! line's link, its end or the mesh's signature, and in a hand-off
-//! written on one line to its next heading, a sentence that opens in
-//! capitals as `KNOWN WRONG FIRST:`, `REVERT:` and `MERGE 1a2b3c4d` do:
-//! three of that day's ran two and three thousand characters on. A
-//! heading in small letters isn't seen, nor one the sentence before
-//! doesn't end with a full stop.
+//! read as giving him the rest of that sentence. A mark that opens a
+//! quote as it closes one closes it where no letter or figure follows,
+//! so a line that sets the words themselves in such marks and goes on
+//! to what it gave him reads as not saying. His words run to the line's
+//! link, its end or the mesh's signature, and in a hand-off written on
+//! one line to its next heading, a sentence that opens in capitals as
+//! `KNOWN WRONG FIRST:`, `REVERT:` and `MERGE 1a2b3c4d` do: three of
+//! that day's ran two and three thousand characters on. A heading in
+//! small letters isn't seen, nor one the sentence before doesn't end
+//! with a full stop; and words of his that open a sentence as a heading
+//! does, as `OK: it's saved` would, end there.
 //!
 //! The first of a landing's lines to say something settles what it gave
 //! him. Words that open with none, nothing, no, not, nil, n/a, na or
@@ -75,17 +80,20 @@
 //! something for him says that first. One read as nothing by how it was
 //! worded is said again by whoever landed it, and those words are taken.
 //!
-//! Words that open so, say before their first colon that he has nothing
-//! to try yet, or until something, and then go on, name what an update
-//! brings him, as `Nothing to try yet: after the next update and a
-//! :restart, :3b opens buffer 3` does. They gave him that: of a day's
-//! landings on 12 December, 39 were worded so, most of them the
-//! portal's and the desktop's, and read as nothing they laid runs of 14
-//! and 11 to the sessions building what he asked for. Such a landing is
-//! judged as it lands and not when an update carries it, which the
-//! hour's merge-to-on line watches. One that says he sees nothing yet,
-//! as ten that day did of groundwork, gave him nothing, and so does a
-//! plain `Nothing to try:` with what follows it.
+//! Words that open so, say in one sentence before their first colon
+//! that he has nothing to try yet, or until something, and then go on
+//! to more than another nothing, name what an update brings him, as
+//! `Nothing to try yet: after the next update and a :restart, :3b opens
+//! buffer 3` does. They gave him that: of a day's landings on 12
+//! December, 39 were worded so, most of them the portal's and the
+//! desktop's, and read as nothing they laid runs of 14 and 11 to the
+//! sessions building what he asked for. Such a landing is judged as it
+//! lands, by its words alone: nothing here reads whether an update
+//! carried what it named, or whether what its `until` waits on is an
+//! update at all. The hour's merge-to-on line times a merge to core's
+//! main to home's switch, and that only. One that says he sees nothing
+//! yet, as ten that day did of groundwork, gave him nothing, and so
+//! does a plain `Nothing to try:` with what follows it.
 //!
 //! Notes are folded in the order they were sent, by the stamp each
 //! message's id opens with, whatever order the folder lists them in. They
@@ -95,6 +103,7 @@
 
 use std::collections::BTreeMap;
 
+use super::causes::repo_named;
 use super::{Class, Measure, count, unread};
 use crate::hour::owing::address;
 use crate::mesh::{Mesh, stamped_at};
@@ -280,40 +289,60 @@ const SENTENCE_ENDS: &str = ". ";
 /// The fewest letters and figures a commit is named by.
 const COMMIT_AT_LEAST: usize = 7;
 
-/// Whether `word` is a commit as a hand-off names one: letters and
-/// figures of a hash, a figure among them, whatever mark follows it.
+/// `word` without the marks it stands in, as `**REVERT:**` does.
+fn bare(word: &str) -> &str {
+    word.trim_matches(|c: char| !c.is_ascii_alphanumeric())
+}
+
+/// Whether `word` is a commit as a hand-off names one: the letters and
+/// figures of a hash, both among them, whatever marks it stands in. A
+/// date's figures are none.
 fn a_commit(word: &str) -> bool {
-    let bare = word.trim_end_matches(|c: char| !c.is_ascii_alphanumeric());
+    let bare = bare(word);
     bare.len() >= COMMIT_AT_LEAST
         && bare.chars().all(|c| c.is_ascii_hexdigit())
         && bare.chars().any(|c| c.is_ascii_digit())
+        && bare.chars().any(|c| c.is_ascii_alphabetic())
 }
 
-/// Whether `word` is in capitals, whatever mark follows it.
-fn in_capitals(word: &str) -> bool {
-    let bare = word.trim_end_matches(|c: char| !c.is_ascii_alphanumeric());
-    !bare.is_empty() && bare.chars().all(|c| c.is_ascii_uppercase())
+/// How many capitals `word` is written in where it is in capitals
+/// throughout, whatever marks it stands in and with an apostrophe or a
+/// hyphen within, as `WHAT'S` and `KNOWN-WRONG:` are; none where it
+/// isn't.
+fn capitals(word: &str) -> usize {
+    let bare = bare(word);
+    let throughout = bare
+        .chars()
+        .all(|c| c.is_ascii_uppercase() || matches!(c, '\'' | '’' | '-'));
+    if throughout {
+        bare.chars().filter(char::is_ascii_uppercase).count()
+    } else {
+        0
+    }
 }
 
-/// Whether `sentence` opens a hand-off's next heading: with a word in
-/// capitals and a colon, as `REVERT:` does, or with one of two letters
-/// or more that another follows, as in `KNOWN WRONG FIRST:`, or a
-/// commit, as in `MERGE 1a2b3c4d`. A word in capitals that plain words
-/// follow is his, as `JSON output` is.
+/// The marks a heading's colon may stand inside, as in `**REVERT:**`.
+const SET_IN: [char; 3] = ['*', '_', '`'];
+
+/// Whether `sentence` opens a hand-off's next heading: with a word of
+/// two capitals or more and a colon, as `REVERT:` does, or with one
+/// that another such follows, as in `KNOWN WRONG FIRST:`, or a commit,
+/// as in `MERGE 1a2b3c4d`. A word in capitals that plain words follow
+/// is his, as `JSON output` is, and so are a letter and a colon, as in
+/// `A: the first`, and a letter after a word, as in `USB C`.
 fn opens_a_heading(sentence: &str) -> bool {
     let mut words = sentence.split_whitespace();
     let Some(first) = words.next() else {
         return false;
     };
-    if !in_capitals(first) {
+    if capitals(first) < 2 {
         return false;
     }
-    let named = first.ends_with(':');
-    let goes_on = first.chars().filter(char::is_ascii_uppercase).count() > 1
-        && words
+    let named = first.trim_end_matches(SET_IN).ends_with(':');
+    named
+        || words
             .next()
-            .is_some_and(|next| in_capitals(next) || a_commit(next));
-    named || goes_on
+            .is_some_and(|next| capitals(next) > 1 || a_commit(next))
 }
 
 /// Where in `after` a sentence ends and the next opens a heading.
@@ -356,16 +385,32 @@ fn quoted(after: &str) -> Option<&str> {
     (!goes_on).then_some(inside)
 }
 
-/// The marks that close a quote of the words `For the person:`
-/// themselves, straight after them, where a line only speaks of them.
-const QUOTE_ENDS: [char; 6] = ['»', '”', '"', '`', '\'', '’'];
+/// The marks that only close a quote.
+const CLOSES: [char; 3] = ['»', '”', '’'];
+
+/// The marks that open a quote as they close one.
+const EITHER: [char; 3] = ['"', '`', '\''];
+
+/// Whether a line only quotes the words `For the person:` that `after`
+/// follows: a mark that closes a quote comes straight after them, or
+/// one that might open one with no letter or figure after it. A mark a
+/// letter follows opens what the line gave him, as in `For the
+/// person:"A key"`.
+fn quotes_the_words(after: &str) -> bool {
+    let mut chars = after.chars();
+    match chars.next() {
+        Some(mark) if CLOSES.contains(&mark) => true,
+        Some(mark) if EITHER.contains(&mark) => !chars.next().is_some_and(char::is_alphanumeric),
+        _ => false,
+    }
+}
 
 /// What follows the words `For the person:` where `line` says them, the
 /// first time it does, and not where it quotes them.
 fn after_the_words(line: &str) -> Option<&str> {
     line.match_indices(FOR_HIM)
         .map(|(at, words)| &line[at + words.len()..])
-        .find(|after| !after.starts_with(QUOTE_ENDS))
+        .find(|after| !quotes_the_words(after))
 }
 
 /// What a landing's `line` says it gave him, by the words after
@@ -410,10 +455,11 @@ const TO_TRY: &str = "try";
 const FOR_NOW: [&str; 2] = ["yet", "until"];
 
 /// Whether `words` that open as nothing does name what an update brings
-/// him: their opening, up to its first colon, says he has nothing to
-/// try yet, or until something, and words follow it, as in `Nothing to
-/// try yet: after the next update a key opens it`. One that says he
-/// sees nothing yet names groundwork, and gave him nothing.
+/// him: their opening, one sentence up to its first colon, says he has
+/// nothing to try yet, or until something, and what follows it is more
+/// than another nothing, as in `Nothing to try yet: after the next
+/// update a key opens it`. One that says he sees nothing yet names
+/// groundwork, and gave him nothing.
 fn comes_later(words: &str) -> bool {
     words.split_once(": ").is_some_and(|(opening, brings)| {
         let says = |word: &str| {
@@ -421,7 +467,10 @@ fn comes_later(words: &str) -> bool {
                 .split(|c: char| !c.is_alphanumeric())
                 .any(|said| said.eq_ignore_ascii_case(word))
         };
-        !brings.trim().is_empty() && says(TO_TRY) && FOR_NOW.iter().any(|now| says(now))
+        !opening.contains(SENTENCE_ENDS)
+            && says(TO_TRY)
+            && FOR_NOW.iter().any(|now| says(now))
+            && !nothing(brings)
     })
 }
 
@@ -429,8 +478,6 @@ fn comes_later(words: &str) -> bool {
 struct Lines {
     /// When the note that landed it was sent.
     at: i64,
-    /// Its name, the fullest any of its lines gave it.
-    named: String,
     /// Who merged it, by the mesh's note.
     merged: Option<String>,
     /// Whose a line of a session that landed it says it was.
@@ -442,10 +489,9 @@ struct Lines {
 }
 
 impl Lines {
-    fn landed(at: i64, named: &str) -> Self {
+    fn landed(at: i64) -> Self {
         Lines {
             at,
-            named: named.to_owned(),
             merged: None,
             whose: None,
             gave: Gave::Unsaid,
@@ -454,15 +500,14 @@ impl Lines {
     }
 }
 
-/// A change's name without what follows the first dot of its
-/// repository's, by which `core#7` and `core.nix#7` are one change.
+/// A change by the name its repository is counted under, by which
+/// `core#7` and `core.nix#7` are one change; as it was said where its
+/// repository's name is none a host would take.
 fn the_same(change: &str) -> String {
-    let (repo, number) = change.split_once('#').unwrap_or((change, ""));
-    let short = match repo.split_once('.') {
-        Some((short, _)) if !short.is_empty() => short,
-        _ => repo,
-    };
-    format!("{short}#{number}")
+    change
+        .split_once('#')
+        .and_then(|(repo, number)| Some(format!("{}#{number}", repo_named(repo)?)))
+        .unwrap_or_else(|| change.to_owned())
 }
 
 /// The changes landed at `since_ms` or later, each once, oldest first,
@@ -494,9 +539,7 @@ pub fn landings<'a>(notes: impl IntoIterator<Item = Note<'a>>, since_ms: i64) ->
                 announces && !read.contains_key(&change) && one.gave.said()
             };
             let kept = if lands {
-                let kept = read
-                    .entry(change)
-                    .or_insert_with(|| Lines::landed(note.at, one.change));
+                let kept = read.entry(change).or_insert_with(|| Lines::landed(note.at));
                 kept.landed_by.push(note.from.to_owned());
                 kept
             } else {
@@ -515,19 +558,16 @@ pub fn landings<'a>(notes: impl IntoIterator<Item = Note<'a>>, since_ms: i64) ->
                 kept.whose.get_or_insert_with(|| one.by.to_owned());
             }
             kept.gave.hear(one.gave);
-            if one.change.len() > kept.named.len() {
-                one.change.clone_into(&mut kept.named);
-            }
         }
     }
     let mut landings: Vec<Landing> = read
         .into_iter()
         .filter(|(_, lines)| lines.at >= since_ms)
-        .filter_map(|(_, lines)| {
+        .filter_map(|(change, lines)| {
             Some(Landing {
                 at: lines.at,
                 by: lines.whose.or(lines.merged)?,
-                change: lines.named,
+                change,
                 gave: lines.gave,
             })
         })

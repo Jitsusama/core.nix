@@ -6,6 +6,8 @@ use std::path::Path;
 
 use super::*;
 
+mod words;
+
 /// 10:00 UTC on 6 December 2026, in milliseconds.
 pub(crate) const TEN: i64 = 1_796_551_200_000;
 
@@ -175,148 +177,31 @@ fn a_line_gave_him_nothing_without_the_words_or_where_they_say_none() {
 }
 
 #[test]
-fn a_line_that_says_nothing_to_try_yet_and_names_what_an_update_brings_gave_him_that() {
-    let of = |words: &str| gave(&format!("ABC123 landed core.nix#1, A Title. {words}"));
-    let later = [
-        "Nothing to try yet: after the next update and a :restart, :3b opens buffer 3",
-        "Nothing to try until an update carries it: finishing a quest then removes its trees",
-        "Nothing to try yet: :2bn goes two buffers round; on main and in no update",
-        "nothing to TRY YET: a row says who merged it",
-    ];
-    assert_eq!(
-        later.map(|words| of(&format!("For the person: {words}. https://e.test/1"))),
-        later.map(|words| Gave::Words(words.to_owned())),
-        "words that open as nothing does, say he has nothing to try yet, or until \
-         something, before their first colon and go on to name what an update brings \
-         him were read as giving him nothing"
-    );
-    for words in [
-        "For the person: Nothing to try yet.",
-        "For the person: Nothing to try yet: ",
-        "For the person: Nothing to try yet: https://e.test/1",
-        "For the person: Nothing to try: a test now holds the row until a later change.",
-        "For the person: Nothing he can see until the next switch.",
-        "For the person: Nothing to try, as yet",
-        "For the person: Nothing to retry in the yeti's den: a test moved.",
-        "For the person: Nothing you see yet: the portal asks a far record newest first.",
-        "For the person: Not yet: once an update carries it, a key opens the drawer.",
-    ] {
-        assert_eq!(
-            of(words),
-            Gave::Nothing,
-            "{words:?} doesn't say he has nothing to try yet and go on to what an update \
-             brings him, and was read as giving him something"
-        );
-    }
-}
-
-#[test]
-fn what_a_line_gave_him_is_read_where_it_says_so_not_where_it_quotes_the_words() {
-    let of = |words: &str| gave(&format!("ABC123 landed core.nix#1 «A Title». {words}"));
-    assert_eq!(
-        [
-            of(
-                "KNOWN WRONG: a landing whose note has no «For the person:» is passed over. \
-                 For the person: The card names who merges."
-            ),
-            of("A note with no \"For the person:\" says nothing. For the person: \"A key\"."),
-            of(
-                "It reads `For the person:` and what follows. For the person: `cadence \
-                 landed` lists them."
-            ),
-            of("A note with no “For the person:” says nothing. For the person: 2 new keys."),
-        ],
-        [
-            "The card names who merges",
-            "A key",
-            "`cadence landed` lists them",
-            "2 new keys",
-        ]
-        .map(|words| Gave::Words(words.to_owned())),
-        "a line that quotes the words `For the person:` before it says them was read from \
-         the quote, so what followed the quote was taken for what it gave him"
-    );
-    assert_eq!(
-        [
-            of(
-                "KNOWN WRONG: a note with no «For the person:» is passed over. For the person: \
-                 none."
-            ),
-            of("KNOWN WRONG: a note with no «For the person:» is passed over."),
-        ],
-        [Gave::Nothing, Gave::Unsaid],
-        "a line that quotes the words and then says none, or never says them, was read \
-         as giving him what follows the quote"
-    );
-}
-
-#[test]
-fn what_a_line_gave_him_ends_where_a_hand_off_goes_on_to_its_next_heading() {
-    let of = |words: &str| gave(&format!("ABC123 landed core#1 «A Title». {words}"));
-    assert_eq!(
-        [
-            of(
-                "For the person: a change written under another address no longer merges; \
-                 nothing on your machines changes. WHAT EVERY WRITER MEETS from main 3fbec5e8 \
-                 on: ready refuses it."
-            ),
-            of(
-                "For the person: The map draws its cells by their talk. MERGE 80bea5ea1492, \
-                 13:53:17Z, parents 1a2b3c4d and 5e6f7a8b."
-            ),
-            of(
-                "For the person: The card names who merges. KNOWN WRONG FIRST: (1) no gate \
-                 ran it."
-            ),
-            of("For the person: The card names who merges. REVERT: `git revert -m 1 83e02325`."),
-            of("For the person: \"A key opens it\". THE FIVE TERMS. (1) merge-net, raw."),
-            of("For the person: Press Return. JSON output is as it was."),
-            of("For the person: The page loads in half the time. VM tests ran whole."),
-            of("For the person: A row says OK. As main 1a2b at 05:16Z."),
-            of("For the person: MERGE opens the merge's page. It closes on q."),
-        ],
-        [
-            "a change written under another address no longer merges; nothing on your \
-             machines changes",
-            "The map draws its cells by their talk",
-            "The card names who merges",
-            "The card names who merges",
-            "A key opens it",
-            "Press Return. JSON output is as it was",
-            "The page loads in half the time. VM tests ran whole",
-            "A row says OK. As main 1a2b at 05:16Z",
-            "MERGE opens the merge's page. It closes on q",
-        ]
-        .map(|words| Gave::Words(words.to_owned())),
-        "what a line gave him ran on into the hand-off's next heading, a sentence that \
-         opens with words in capitals, a word in capitals and a colon or one and a commit; \
-         or words of his that only hold a word in capitals were cut short"
-    );
-    assert_eq!(
-        of("For the person: nothing on his machines changes. KNOWN WRONG FIRST: (1) no gate."),
-        Gave::Nothing,
-        "a line that says nothing and goes on to a heading was read as giving him words"
-    );
-}
-
-#[test]
-fn a_change_named_without_its_repositorys_ending_is_the_same_change() {
+fn a_change_named_by_its_repositorys_short_name_is_the_same_change() {
     // The mesh names core's changes `core.nix#N`; a session's own
     // hand-off of the same merge names it `core#N`.
     let merged = mesh("GATE01", "core.nix#7", None, true);
     let own = "WRITER1 landed core#7 «Its Title»; GATE01 gated and merged it. For the person: \
-               A row counts them. MERGE 1a2b3c4d5e6f, 10:02Z.";
+               A row counts them. https://e.test/7";
     // Here the session's own note is sent before the mesh's.
     let first = "GATE01 landed core#8 «Another Title». For the person: none.";
     let later = mesh("GATE01", "core.nix#8", None, false);
-    // Another repository whose name only opens the same way.
+    // The harness goes by a short name of its own.
+    let harness = mesh("GATE01", "agentic-harness.pi#9", None, false);
+    let short = "GATE01 landed harness#9 «A Third». For the person: A key opens it.";
+    // Other repositories whose names only open the same way, one with a
+    // dot where core's has one.
     let other = mesh("GATE01", "corelib#7", None, false);
+    let dotted = mesh("GATE01", "core.pi#7", None, false);
     let notes = [
         note(2, "GATE01", &merged),
         note(3, "GATE01", own),
         note(5, "GATE01", first),
         note(6, "GATE01", &later),
         note(7, "GATE01", &other),
+        note(8, "GATE01", &dotted),
+        note(9, "GATE01", &harness),
+        note(10, "GATE01", short),
     ];
     assert_eq!(
         all(notes),
@@ -324,10 +209,12 @@ fn a_change_named_without_its_repositorys_ending_is_the_same_change() {
             landing(2, "WRITER1", "core.nix#7", Some("A row counts them")),
             landing(5, "GATE01", "core.nix#8", None),
             unsaid(7, "GATE01", "corelib#7"),
+            unsaid(8, "GATE01", "core.pi#7"),
+            landing(9, "GATE01", "agentic-harness.pi#9", Some("A key opens it")),
         ],
-        "a change the mesh names with its repository's ending and a session without it \
-         was landed twice, once unsaid and once said; it wasn't named the fuller way; or \
-         a repository whose name only opens the same was taken for it"
+        "a change the mesh names by its repository's full name and a session by its \
+         short one was landed twice, once unsaid and once said; it wasn't listed by the \
+         full name; or a repository whose name only opens the same was taken for it"
     );
 }
 
