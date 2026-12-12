@@ -1251,7 +1251,7 @@ def test_a_purpose_written_and_a_step_ticked_follow_the_node_and_go_with_its_for
 
 
 def test_on_a_phone_an_opened_cell_stays_in_sight_over_an_outline_that_scrolls_to_its_ways(
-    browser: Browser, served: Served
+    browser: Browser, served: Served, node: StandIn
 ) -> None:
     with visiting(browser, home(served), PHONE_SIZE) as tab:
         tab.first(lambda page: drawn_whole(page, MARKS))
@@ -1274,6 +1274,15 @@ def test_on_a_phone_an_opened_cell_stays_in_sight_over_an_outline_that_scrolls_t
         reached = ways.bounding_box()
         assert reached is not None, "its last way out isn't drawn"
         assert reached["y"] + reached["height"] <= room, "its ways out can't be scrolled to"
+        # A reading draws the opened cell again, and leaves its reader where they scrolled to.
+        scrolled = hung.evaluate("(panel) => panel.scrollTop")
+        assert scrolled > 0, "the outline fit its room, so nothing was scrolled"
+        node.tell("cell", changed=[WORKING])
+        expect(mark(page, "TERN03").locator(".cell"), "the reading was never drawn").to_have_class(
+            re.compile(r"\bmoving\b"), timeout=SOON_MS
+        )
+        again = hung.evaluate("(panel) => panel.scrollTop")
+        assert again == scrolled, f"a reading scrolled the outline from {scrolled} px to {again}"
 
 
 def test_a_row_inside_an_opened_cell_leads_to_its_cell(page: Page) -> None:

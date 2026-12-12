@@ -77,6 +77,17 @@ it("never hangs a narrow window's outline over its own cell, however tall: it sc
   assert.equal(seen({ x: 195, y: seat + 30 }, PHONE, cleared), true, "and its ring's room");
 });
 
+// A phone on its side, or a small tile: narrow enough to hang the outline under its cell, and
+// too short to leave it any room there.
+it("hangs a short narrow window's outline over its cell sooner than leave it no room", () => {
+  const side: Frame = { ...DESK, width: 844, height: 390 };
+  const { y } = hangOf(side, 400);
+  assert.equal(y, keepOf(side).y1 + 8, "risen to just under the head's words");
+  assert.ok(side.height - 56 - y >= 120, `its room is ${side.height - 56 - y} px`);
+  const tile: Frame = { ...DESK, width: 900, height: 500 };
+  assert.equal(hangOf(tile, 400).y, keepOf(tile).y1 + 8, "and in a tile as short");
+});
+
 it("clears the ground under every row of an outline taller than the room the drawing gave it", () => {
   assert.equal(roomOf(DESK, hangOf(DESK, 200)).y1, 670, "a short one keeps the drawing's room");
   assert.equal(roomOf(DESK, hangOf(DESK, 288)).y1, 430 + 288 + 30, "a taller one, past its foot");
