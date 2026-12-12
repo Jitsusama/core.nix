@@ -4121,17 +4121,15 @@ async fn linking(
         let dialling = dial.dial(&membership.hello().realm).await;
         let dialled = dialling.is_ok();
         let (ended, said) = match dialling {
-            Ok(mut connection) => {
-                let said = connection.said.take();
-                let _minding = refusals.moved.minds(&mut connection, &starting);
-                let ended = link::run(
-                    store.clone(),
-                    &membership,
-                    connection,
-                    shares.clone(),
-                    Some(starting.clone()),
-                )
-                .await;
+            Ok(connection) => {
+                // The link, and each it is handed on to before its way
+                // grows old ([`link::successor`]).
+                let (carried, kept) = (
+                    (store.clone(), &membership),
+                    (shares.clone(), starting.clone()),
+                );
+                let (ended, said) =
+                    link::successor::run(&*dial, carried, connection, kept, &refusals).await;
                 (ended, said_why(said).await)
             }
             Err(error) => (Err(error), None),
