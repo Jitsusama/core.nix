@@ -37,6 +37,8 @@ use crate::joels::{self, JoelCan};
 use crate::receipts;
 use crate::session::{Lives, Session};
 
+mod summed;
+
 /// The kind of a session's want record.
 pub const KIND: &str = "want";
 
