@@ -272,6 +272,15 @@ function realm(scale = 1, seed = 7): Realm {
     ties: [...ties.values()].sort((one, other) => other.strength - one.strength),
     fed,
     made,
+    // The drawing's own: what the cell the keys rest on is for, and the plan it keeps.
+    forages: [
+      {
+        cell: addressOf(cursor),
+        purpose:
+          "Mends the torn seam of the mainsail and its two patches before the boats go out in spring.",
+        documents: [{ kind: "plan", title: "Mend the Seam", ticked: 7, steps: 12 }],
+      },
+    ],
   };
   return {
     now,

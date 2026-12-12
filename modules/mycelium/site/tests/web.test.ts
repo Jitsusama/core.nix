@@ -51,6 +51,7 @@ const reading = (more: Partial<Now>): Now => ({
   ties: [],
   fed: [],
   made: [],
+  forages: [],
   ...more,
 });
 

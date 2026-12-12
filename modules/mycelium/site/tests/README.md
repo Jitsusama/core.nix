@@ -9,6 +9,7 @@ What proves the map, each in the cheapest tier that can show it.
 | `builders.test.ts`         | the builders read from their own records, never as cells   | `mycelium-site-holds`      |
 | `fed.test.ts`              | what is kept of a receptor feeding a cell, and how long    | `mycelium-site-holds`      |
 | `lineage.test.ts`          | which cell made which, and a cell two machines list once   | `mycelium-site-holds`      |
+| `forage.test.ts`           | a forage read: a purpose, cut or none, and plans' steps    | `mycelium-site-holds`      |
 | `cells.test.ts`            | each cell's record read into what the page holds of it     | `mycelium-site-holds`      |
 | `names.test.ts`            | what each cell is called                                   | `mycelium-site-holds`      |
 | `web.test.ts`              | the web: radii, widths, freshness, husks, receptors        | `mycelium-site-holds`      |
@@ -18,7 +19,7 @@ What proves the map, each in the cheapest tier that can show it.
 | `said.test.ts`             | which names are said, and where each stands                | `mycelium-site-holds`      |
 | `lines.test.ts`            | a line knocked out round a name, and the lines as said     | `mycelium-site-holds`      |
 | `walk.test.ts`             | where each arrow lands: in sight, and the opposite back    | `mycelium-site-holds`      |
-| `opened.test.ts`           | an opened cell's rows, its facts and its ways out          | `mycelium-site-holds`      |
+| `opened.test.ts`           | an opened cell's purpose, plans, rows, facts and ways out  | `mycelium-site-holds`      |
 | `rows.test.ts`             | an opened cell and the outline's rows as safe markup       | `mycelium-site-holds`      |
 | `foot.test.ts`             | the foot's words: trouble, and a node too old for a map    | `mycelium-site-holds`      |
 | `outline.test.ts`          | the outline's rows, and its two last: balance and spend    | `mycelium-site-holds`      |
@@ -32,7 +33,7 @@ What proves the map, each in the cheapest tier that can show it.
 | `map_live.py`              | what stands the page up for that test: realms, server, tab | `mycelium-site-reads-live` |
 | `live-reach-test.py`       | the page this machine serves, asked whether it reaches all | `mycelium-map-check`       |
 | `realm.ts`, `cell.ts`      | a made-up realm of 243 cells, and one cell, for the tests  |                            |
-| `node.json`                | the stand-in node's small realm                            | `mycelium-site-reads-live` |
+| `node.json`                | the stand-in node's small realm, three forages in it       | `mycelium-site-reads-live` |
 
 The node tests run in Node's own runner, with no browser, as the site
 builds; the live test serves the page Nix builds through the real local
