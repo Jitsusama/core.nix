@@ -122,10 +122,14 @@ def test_prose_under_the_reading_size_is_named(tab: Page) -> None:
 
 
 def test_small_prose_held_by_a_wrapper_with_no_box_is_still_read(tab: Page) -> None:
-    """A display: contents wrapper has no box to clip to, so its overflow hides nothing."""
+    """A display: contents wrapper has no box to clip to, so its overflow hides nothing.
+
+    The words sit in a block, whose width is the page's: a check's sandbox has no font, and a
+    run of words in line has no width there.
+    """
     words = (
         '<p style="display: contents; overflow: hidden">'
-        '<span style="font-size: 12px">Twelve</span></p>'
+        '<span style="display: block; font-size: 12px">Twelve</span></p>'
     )
     assert small_prose(tab, words) == ['prose set at 12.0 px ("Twelve")']
 
