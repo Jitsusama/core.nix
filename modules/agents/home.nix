@@ -100,6 +100,11 @@ in
             # installed.
             "--harness"
             config.jitsusama.pi-packages.harness.install
+            # The quests' own folders, each with its README: a quest that keeps
+            # its documents home is said by its id alone where every machine
+            # reads, so its rows take its title from its README here.
+            "--quests"
+            "${config.xdg.dataHome}/pi/agentic-harness.pi/quest-workflow/quests"
             # The integration's record of switches, a line each saying when
             # and the core it ran, so a landing of core's says since when the
             # machine has had it. Where it isn't there, no landing says.
