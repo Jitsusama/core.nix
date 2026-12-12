@@ -307,10 +307,20 @@ impl<S: Store> Shared<S> {
         if writes {
             return Ok(());
         }
+        if !crate::share::ledger::is_quest(quest) {
+            return Err(format!(
+                "{said} is no quest's id, so no room is given it to write and its carry is \
+                 asked of no room. No program's ask carries a seat whose sessions say such \
+                 a word as their quest: {tells}, that a session in reach says {said} as its \
+                 quest",
+                said = crate::sprout::said_back(quest),
+                tells = crate::acts::TELLS
+            ));
+        }
         Err(format!(
             "{quest} isn't given to {to} to write on {}, whole or as a seat, so what a session \
-             wrote of it on {to} wouldn't come here, and its carry is asked of no room: \
-             `mycelium share {quest} --to {to} --seat` gives the seat first",
+             wrote of it on {to} wouldn't come here, and its carry is asked of no room: a \
+             person gives the seat first, with `mycelium share {quest} --to {to} --wait --seat`",
             self.machine
         ))
     }

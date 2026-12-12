@@ -35,11 +35,10 @@ row of a call no source names, a case no test declares, and a count of
 | `node --take-key` | `a_node_given_its_flag_again_takes_mycelium_by_each_key_and_says_which` | |
 | `places` | unrun WT3NC4 | No case runs it. |
 | `sessions` | `a_session_with_no_node_socket_reads_the_realm_through_its_worker_socket` | |
-| `share` | unrun G2E0EI | A command's name: alone, it is refused for want of a quest. |
-| `share _` | unrun G2E0EI | No case runs it as the node's account. |
-| `share _ --to _ --seat` | unrun G2E0EI | Refused as written: `--to` is taken only with `--wait`. |
+| `share _` | unrun G2E0EI | No case runs a plain share that lifts a person's stop. |
 | `share _ --to _ --wait` | `a_share_takes_the_writing_back_only_when_asked_by_name` | |
 | `share _ --to _ --wait --read` | `a_share_takes_the_writing_back_only_when_asked_by_name` | |
+| `share _ --to _ --wait --seat` | `a_share_seats_a_machine_and_says_the_gift_as_it_stands` | Its case runs it with `--within 1` beside. |
 | `sprout -- _` | `a_node_from_before_a_sprout_named_its_quest_is_asked_once_and_the_command_says_what_works` | Run as a room's session told a worker socket, which a stand-in from before the key answers. |
 | `ssh --acts` | `the_acts_are_listed_with_no_realm_said` | |
 | `ssh --from` | unrun 20JEF4 | No case runs it and reads it answered. |

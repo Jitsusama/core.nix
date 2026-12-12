@@ -975,7 +975,7 @@ pub fn origin_cell(from: &str) -> Result<&str, String> {
 /// backtick in a refusal marks a call to run, so one the word holds
 /// would set a call of the asker's making ahead of the call that
 /// works.
-fn said_back(word: &str) -> String {
+pub(crate) fn said_back(word: &str) -> String {
     format!("{word:?}").replace('`', "\\u{60}")
 }
 

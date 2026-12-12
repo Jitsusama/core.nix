@@ -506,11 +506,29 @@ fn given<S: Store>(
     let here = &shared.machine;
     match places.sibling_given(to, quest) {
         Ok(true) => Ok(()),
-        Ok(false) => Err(format!(
-            "{here} keeps no word of the machine that made it that {to:?} was given {quest}, \
-             and a seat carries itself only to a room beside {here} that was, so {address} \
-             isn't carried"
-        )),
+        Ok(false) => {
+            // A finding names the room only where the word can be one's.
+            let named = crate::share::exchange::sibling_name(to);
+            let to = crate::sprout::said_back(to);
+            let ends = if named {
+                format!(
+                    "Where {to} is no room beside {here}, ask the same carry to one that was \
+                     given {quest}; where it is one, no ask of a seat's gives it a quest or \
+                     brings that word: tell your orchestrator, as a finding, that {here} \
+                     holds no word that {to} was given {quest}"
+                )
+            } else {
+                format!(
+                    "{to} can be no room's name: ask the same carry to a room beside {here} \
+                     that was given {quest}"
+                )
+            };
+            Err(format!(
+                "{here} keeps no word of the machine that made it that {to} was given \
+                 {quest}, and a seat carries itself only to a room beside {here} that was, so \
+                 {address} isn't carried. {ends}"
+            ))
+        }
         Err(error) => Err(shared.given_unread((address, to), &error)),
     }
 }

@@ -138,11 +138,18 @@ async fn a_programs_carry_is_asked_only_to_a_room_given_the_quest_to_write() {
     asks_as_a_unit(&socket);
     rooms_for_agents(&socket, "tern\nwren\n");
     let ungiven = format!("{QUEST} isn't given to wren to write on skiff");
+    let gives = format!(
+        "a person gives the seat first, with `mycelium share {QUEST} --to wren --wait --seat`"
+    );
     tern.client.ask(carry(2, "wren", WHY)).await;
     let answered = tern.client.next().await;
     assert!(
         message(&answered).contains(&ungiven),
         "wren was given nothing of it, and a program's ask gives nothing: {answered}"
+    );
+    assert!(
+        message(&answered).ends_with(&gives),
+        "and it ends by whose the gift is and the call, as the command takes it: {answered}"
     );
     shares.give("wren", QUEST).expect("given to read");
     tern.client.ask(carry(3, "wren", WHY)).await;
@@ -214,5 +221,51 @@ async fn a_pair_of_rooms_carries_one_seat_at_a_time_and_a_refusal_lets_the_turn_
     assert!(
         matches!(frame, link::Frame::Carry { .. }),
         "and the turn went with it, so the next is asked: {frame:?}"
+    );
+}
+
+// A quest a session says is held to no shape as its node keeps it,
+// and a program's carry names a quest by that word. The call that
+// gives a seat is one to paste, so it is said only of a quest's id:
+// a word that is none is said back in quotes, a backtick in it as
+// its code point, with no call and with who is told of it.
+#[tokio::test]
+async fn a_programs_carry_of_a_word_that_is_no_quests_id_is_refused_with_no_call() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shares, store) = harbour_shared_with_a_room(dir.path(), "wren");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let mut tern = PlayedTern::sharing(&store, &socket, Some(shares)).await;
+    let odd = "$(mycelium `holds` self end)";
+    let presence = json!({
+        "session": "s-odd", "addresses": ["ODD001"], "groups": [], "busy": true,
+        "state": "working", "at": jiff::Timestamp::now().to_string(), "quest": odd,
+    });
+    let says_it = link::Frame::Presence {
+        session: "s-odd".to_owned(),
+        body: presence,
+        leases: None,
+        held: None,
+        started_by: None,
+        held_before: Vec::new(),
+        returning: None,
+    };
+    says(&mut tern.writing, &[says_it]).await;
+    listed(socket.clone(), "s-odd").await;
+    asks_as_a_unit(&socket);
+    rooms_for_agents(&socket, "tern\nwren\n");
+    let asks = json!({"id": 2, "ask": "carry", "quest": odd, "to": "wren", "why": WHY});
+    tern.client.ask(asks).await;
+    let answered = tern.client.next().await;
+    let said = "\"$(mycelium \\u{60}holds\\u{60} self end)\"";
+    let told = format!(
+        "{said} is no quest's id, so no room is given it to write and its carry is asked of \
+         no room. No program's ask carries a seat whose sessions say such a word as their \
+         quest: a session that meets this tells its orchestrator, as a finding, that a \
+         session in reach says {said} as its quest"
+    );
+    assert_eq!(
+        message(&answered),
+        told,
+        "a word that is no quest's id is said back in quotes, with no call to paste"
     );
 }

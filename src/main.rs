@@ -12395,8 +12395,8 @@ fn carry_own(worker: &Path, (quest, to): (&str, &str), why: &str) -> io::Result<
 /// with its handover alone and gives it to no machine. It prints
 /// what the node answered, and fails with the node's why where
 /// nothing is shared: a node started before it took one says so in
-/// words of its own, which this reads as that and says what shares
-/// the quest meanwhile.
+/// words of its own, which this reads as that and says the build
+/// that node wants and who to tell.
 fn share_own(worker: &Path, sharing: &Sharing) -> io::Result<()> {
     if !sharing.scratch.is_empty() {
         return Err(io::Error::other(
@@ -12408,11 +12408,7 @@ fn share_own(worker: &Path, sharing: &Sharing) -> io::Result<()> {
     asked_of_worker(worker, &ask).map_err(|error| {
         let why = error.to_string();
         if why.starts_with(NO_SUCH_ASK) {
-            io::Error::other(format!(
-                "the node here was started before it took a seat's share of a quest through \
-                 its worker socket, so nothing is shared: until it runs a build that does, \
-                 `mycelium share` asked by the node's account on this room shares it ({why})"
-            ))
+            io::Error::other(mycelium::share::exchange::SeatShared::untaken(&why))
         } else {
             error
         }
