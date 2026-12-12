@@ -23,15 +23,18 @@ use sprout_before::{
 
 /// What the command says where its node is from before a sprout said
 /// what it tolerates, whole: what would mend it and whose that is,
-/// that no call sprouts such a lane until then, and who is told.
-const BEFORE_TOLERATE: &str = "the node here is older than a sprout's --tolerate, so nothing \
-                               was started: without the word it would weigh each machine as \
-                               for work that tolerates nothing. What mends it is a build of \
-                               mycelium here that reads the word, this command's build or a \
-                               later, which is for whoever keeps this machine to bring about. \
-                               No call sprouts a lane that tolerates a taint from this machine \
-                               until then: a session that meets this tells its orchestrator, \
-                               as a finding";
+/// that until then no call asked of that node sprouts such a lane,
+/// and who is told, read where the command reads it.
+fn before_tolerate() -> String {
+    format!(
+        "the node here is older than a sprout's --tolerate, so nothing was started: without \
+         the word it would weigh each machine as for work that tolerates nothing. What mends \
+         it is a build of mycelium here that reads the word, this command's build or a later, \
+         which is for whoever keeps this machine to bring about. Until then no call asked of \
+         the node here sprouts a lane that tolerates a taint: {}",
+        mycelium::acts::TELLS
+    )
+}
 
 /// Two keys, as an asker says them to the command.
 const TOLERATING: [&str; 4] = ["--tolerate", "stepping", "--tolerate", "on-battery"];
@@ -177,7 +180,7 @@ fn a_node_from_before_the_word_is_asked_once_and_the_command_says_what_would_men
 
         assert!(!ran, "nothing started at {at:?}: {said}");
         assert!(
-            said.trim_end().ends_with(BEFORE_TOLERATE),
+            said.trim_end().ends_with(&before_tolerate()),
             "it ends on what would mend it and who is told, at {at:?}: {said}"
         );
         let ask = the_one_ask(&node.asked);
@@ -198,7 +201,7 @@ fn a_node_from_before_the_word_is_asked_once_and_the_command_says_what_would_men
         );
         assert_eq!(
             answer,
-            json!({"Err": BEFORE_TOLERATE}),
+            json!({"Err": before_tolerate()}),
             "with -o json, as a socket answers a failure, at {at:?}"
         );
         assert_eq!(node.asks().len(), 1, "and asked once, at {at:?}");
