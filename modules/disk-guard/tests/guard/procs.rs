@@ -261,17 +261,17 @@ fn a_process_whose_stat_or_status_wont_read_is_there_and_cant_be_judged() {
 /// may run short of descriptors without starving the suite's.
 const SHORT: &str = "DISK_GUARD_TEST_PROCS_SHORT_OF_DESCRIPTORS";
 
-// Descriptors run out part way through a scan and are there again as
-// the listing lets its own go. Each stat that wouldn't open then is
-// read once more: kept as it first read, a kernel thread and a zombie
-// were unreadable for the life of the scan, which nobody vouches for,
-// and a process of the account's own had none of its files. The
-// listing here takes the last descriptor its process may have.
+// The listing lets its descriptor go before a process is read. Held
+// across them, it took the one a stat wanted: a kernel thread and a
+// zombie were then unreadable for the life of the scan, which nobody
+// vouches for, and a process of the account's own had none of its
+// files. The listing here takes the last descriptor its process may
+// have.
 #[test]
-fn a_stat_that_wouldnt_open_for_want_of_a_descriptor_is_read_once_more() {
+fn a_listing_that_took_the_last_descriptor_leaves_each_stat_its_own() {
     use std::os::fd::AsRawFd;
     if std::env::var_os(SHORT).is_none() {
-        let case = "procs::a_stat_that_wouldnt_open_for_want_of_a_descriptor_is_read_once_more";
+        let case = "procs::a_listing_that_took_the_last_descriptor_leaves_each_stat_its_own";
         crate::quests_unread::said_in(case, SHORT, "1");
         return;
     }
@@ -315,7 +315,7 @@ fn a_stat_that_wouldnt_open_for_want_of_a_descriptor_is_read_once_more() {
     assert_eq!(
         read,
         [(100, true, false), (200, false, false)],
-        "a stat that opens again wasn't read again, or one that never opened was"
+        "a stat went without the descriptor its listing held"
     );
 }
 

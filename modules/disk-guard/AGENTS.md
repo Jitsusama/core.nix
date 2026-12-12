@@ -468,9 +468,9 @@ or launchd, and [`home.nix`][2] the account's.
   start won't read is vouched for and found exited by its pid alone,
   the scan having no start to hold it to, so the system daemon is
   asked of it at every scan and no kept answer is taken for its own.
-  A stat that wouldn't open while the processes were listed, as when
-  descriptors run out part way, is read once more as the listing
-  ends, so a kernel thread or a zombie among them drops out; a mapped
+  The listing of processes lets its descriptor go before any is
+  read, so a stat never goes without the one its listing held and a
+  kernel thread or a zombie drops out; a mapped
   file's name is read as the bytes it is. An entry of Go's build cache
   isn't judged: Go trims it
   by age alone, and a process reading one keeps reading it once it's gone.

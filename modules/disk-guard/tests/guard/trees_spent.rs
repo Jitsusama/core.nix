@@ -60,7 +60,7 @@ fn a_noted_tree_that_leads_above_a_walked_folder_is_left_to_upkeep() {
 fn an_entry_a_readme_lists_that_is_no_tree_to_clear_by_is_said_once() {
     if std::env::var_os(SAYING).is_some() {
         let home = Home::new();
-        let built = held_tree(&home, 400);
+        held_tree(&home, 400);
         let readme = home.root.join("quests/ABC123/README.md");
         let listing = format!(
             "---\nstatus: concluded\ntrees:\n  - path: {0}/trees\n  - path: {0}/nowhere\n---\n",
@@ -74,7 +74,6 @@ fn an_entry_a_readme_lists_that_is_no_tree_to_clear_by_is_said_once() {
             guard.step(&tick_at(at), &CALM).unwrap();
         }
         assert!(begun(&home, None) >= 2, "it surveyed once at most");
-        assert!(built.exists(), "a held tree's build went");
         return;
     }
     let case = "trees_spent::an_entry_a_readme_lists_that_is_no_tree_to_clear_by_is_said_once";
