@@ -16126,10 +16126,10 @@ impl<S: Store> Shared<S> {
     /// its socket can bring about, still tells a file that stands
     /// from none, and a file that is whole on a second look is never
     /// said to give no declaration. Only a file that read and gave
-    /// none is said so.
+    /// none is said so. A pipe in its place is never waited on.
     fn declares(&self) -> Result<Option<crate::declared::Declared>, crate::take::passed::Unread> {
         let unread = |why: String| Err(crate::take::passed::Unread(why));
-        let text = match fs::read(&self.declared) {
+        let text = match crate::plain_file::read(&self.declared) {
             Ok(text) => text,
             // A name that leads nowhere stands, and says nothing.
             Err(error) if error.kind() == io::ErrorKind::NotFound => {

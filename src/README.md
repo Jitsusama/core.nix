@@ -80,7 +80,7 @@ reader finds the file before reading any.
 - `hyphae.rs`, `forage.rs`: quests, and each cell's purpose, as read.
 - `web.rs`, `murmur/`: a quest's web, and what cells murmured into it.
 - `watching.rs`: a watch of folders that hears only changes.
-- `plain_file.rs`: a file read whole, so that nothing standing in its
+- `plain_file.rs`: a file read whole, so that no pipe standing in its
   place holds the reader.
 
 ## Networks and What Waits

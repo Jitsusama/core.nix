@@ -25,7 +25,6 @@
 //! Nothing is queued and nothing is asked again, here or anywhere.
 
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -103,7 +102,7 @@ struct Said {
 /// name is looked at. A row whose name is
 /// none ([`named`]), that isn't in this shape or that runs no words is
 /// left out, never the others; a file that says no `acts`, or isn't
-/// JSON, declares none.
+/// JSON, declares none. A pipe in the file's place is never waited on.
 ///
 /// # Errors
 ///
@@ -112,7 +111,8 @@ struct Said {
 /// mend, which whoever asks for an act's words knows ([`words`]).
 pub fn declared(file: &Path, declarers: &[u32]) -> Result<BTreeMap<String, Act>, String> {
     crate::declared::sealed(file, declarers)?;
-    let text = fs::read(file).map_err(|error| format!("it can't be read: {error}"))?;
+    let text =
+        crate::plain_file::read(file).map_err(|error| format!("it can't be read: {error}"))?;
     let said =
         serde_json::from_slice::<Said>(&text).map_or_else(|_| BTreeMap::new(), |said| said.acts);
     Ok(said
@@ -243,6 +243,7 @@ impl Drop for Held {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
     use std::os::unix::fs::PermissionsExt as _;
     use std::path::PathBuf;
 
