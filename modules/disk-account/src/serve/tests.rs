@@ -41,7 +41,6 @@ fn places(root: &Path) -> Env {
         system_socket: root.join("system.sock"),
         processes: root.join("proc"),
         boot: None,
-        system_boot: None,
     }
 }
 
