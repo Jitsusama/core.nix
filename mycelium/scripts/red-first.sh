@@ -873,7 +873,9 @@ named() {
 # backslash carries over a line's end is kept as Rust reads it, less
 # the backslash, the line's end and the blanks the next line opens
 # with, so one set in anew as its test moves reads the same; where
-# the line holds `//` those blanks stay, behind its end's byte. A file
+# the line holds `//` those blanks stay, behind its end's byte, and
+# a string straight after an `r` or a `#`, which may be raw and so
+# hold all three as its own, is kept as written. A file
 # whose tests are read less surely says none, and a name a side
 # holds twice there is said once, its tests' lines one after
 # another.
@@ -921,7 +923,7 @@ stood_by() {
     out = ""
     while (match(words, /"([^"\\\n]|\\.)*"/)) {
       kept = substr(words, RSTART, RLENGTH)
-      gsub(/\\\n[ \t\r]*/, "", kept)
+      if (RSTART < 2 || substr(words, RSTART - 1, 1) !~ /[r#]/) gsub(/\\\n[ \t\r]*/, "", kept)
       gsub(/\n/, "\034", kept)
       gsub(/\t/, "\035", kept)
       out = out bare(substr(words, 1, RSTART - 1)) kept

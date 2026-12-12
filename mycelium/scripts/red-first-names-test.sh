@@ -319,9 +319,7 @@ expect 0 main moved "adds no test" \
   "a test cut whole and laid over a cut one's line further down is no test added"
 
 # A function of the name cut from the file that was no test says
-# nothing of a test: until the change after 10 December 2026 a new
-# test that took the name of a function the change gave other words
-# stayed unnamed. The line asked of here holds such a function at
+# nothing of a test. The line asked of here holds such a function at
 # its file's end.
 git checkout -q -b helped main
 echo 'fn sends() {}' >> src/tests.rs
@@ -1110,8 +1108,7 @@ expect 0 "${taken}" back "HEAD only takes back what main held" \
 unsaid "${taken}" back "isn't read as one" "and is told of nothing it fell short by"
 unsaid main over "isn't read as one" "nor is a change that says nothing of taking back"
 # The line that passes it names the main it read, the name asked and
-# the commit it gave: until the change after 10 December 2026's
-# third it named neither, and whoever runs the check names main.
+# the commit it gave, since whoever runs the check names main.
 expect 0 "${taken}" back "what main held, main read as lined at ${taken:0:12}:" \
   "and the line that passes it names the main it read"
 
@@ -1263,9 +1260,8 @@ judged "${taken}" back-joined "${joined:0:12} has more than one parent; it is ju
 # another's takes main in by a merge of its own and reaches main in
 # a merge; a head cut on that branch has the branch's first parents
 # for its own, and its taking back of the merge that took main in
-# lays down again the test main cut: until the change after 10
-# December 2026's second that was read as a taking back of main and
-# passed. A merge of main's own line under such a head is taken back
+# lays down again the test main cut, which is no taking back of
+# main. A merge of main's own line under such a head is taken back
 # as under any; one that isn't under the head at all is not, though
 # the commit that says so holds what git would make of it, nothing.
 git checkout -q -b theirs main
@@ -1292,9 +1288,7 @@ expect 0 "${taken}" back-ahead "HEAD adds no test over BASE" \
 
 # Main is the one the writers' gate fetches where nothing names
 # another, and a head is judged where the one asked names no
-# commit. Each is told the one name asked and no other: until the
-# change after 10 December 2026's third it was told neither name
-# gave a commit.
+# commit. Each is told the one name asked and no other.
 # Where both name one, the one named to the check is read.
 RED_FIRST_MAIN=nowhere judged "${taken}" back \
   "since nowhere names no commit to read as main; it is judged" \
@@ -2374,18 +2368,23 @@ expect 0 from-said to-spaced "Cases that only changed file: 1." \
 # Rust reads it, less the backslash, the line's end and the blanks
 # the next line opens with: a case whose carried string is set in
 # less as it moves is moved, and one that lost a blank before the
-# backslash arrives in other words.
-git checkout -q -b from-carried main
-printf '%s\n' 'mod a {' '    #[test]' '    fn upper() {' $'        let _ = "no such \\' \
-  '            cell";' '    }' '}' > tests/from.rs
-echo 'plain weak calm still spare upper twin' > src/lib.rs
-commit 'feat(tests): one stands that reads a carried string'
-git checkout -q -b to-carried from-carried
-printf '%s\n' 'mod a {' '}' > tests/from.rs
-printf '%s\n' '#[test]' 'fn upper() {' $'    let _ = "no such \\' '      cell";' '}' > tests/to.rs
-commit 'refactor(tests): move a case that reads a carried string'
+# backslash arrives in other words. So does one whose string is
+# raw, which holds all three as its own.
+for raw in '' r; do
+  git checkout -q -b "from-carried${raw}" main
+  printf '%s\n' 'mod a {' '    #[test]' '    fn upper() {' "        let _ = ${raw}\"no such \\" \
+    '            cell";' '    }' '}' > tests/from.rs
+  echo 'plain weak calm still spare upper twin' > src/lib.rs
+  commit 'feat(tests): one stands that reads a carried string'
+  git checkout -q -b "to-carried${raw}" "from-carried${raw}"
+  printf '%s\n' 'mod a {' '}' > tests/from.rs
+  printf '%s\n' '#[test]' 'fn upper() {' "    let _ = ${raw}\"no such \\" '      cell";' '}' > tests/to.rs
+  commit 'refactor(tests): move a case that reads a carried string'
+done
 expect 0 from-carried to-carried "Cases that only changed file: 1." \
   "a case whose carried string is set in less as it moves is moved"
+judged from-carriedr to-carriedr "prove nothing of HEAD's change: upper" \
+  "a case whose raw string holds a backslash at a line's end and is set in less is a test added"
 git checkout -q -b to-uncarried from-carried
 printf '%s\n' 'mod a {' '}' > tests/from.rs
 printf '%s\n' '#[test]' 'fn upper() {' $'    let _ = "no such\\' '      cell";' '}' > tests/to.rs
