@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { IDLE_PER_DRAW, MOST_IDLE_MS, UNDRAWN, waitBeforeDrawing } from "../pace.ts";
+import { IDLE_PER_DRAW, MOST_IDLE_MS, UNDRAWN, waitBeforeDrawing } from "../timing.ts";
 
 const GAP = 500;
 

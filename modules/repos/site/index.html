@@ -21,7 +21,7 @@
   } catch (_error) {
     // A browser that keeps nothing shows the system's theme, as it should.
   }
-  // A visit with no room kept waits unseen until the repositories draw (page.ts), so its
+  // A visit with no room kept waits unseen until the repositories draw (timing.ts), so its
   // first sight is the page whole rather than one that drops as each part arrives.
   document.documentElement.classList.add("waits");
   // site.css alone says how long it may wait, showing it then, and the mark goes as it does.
@@ -96,7 +96,7 @@
     }
   }
   // The room the outline took when the page was last left at this width, held until the
-  // feeds draw again (page.ts), so the page doesn't shift as they arrive. Only a visit that
+  // feeds draw again (timing.ts), so the page doesn't shift as they arrive. Only a visit that
   // kept its room is seen at once: one that kept none, as when a reload won't draw the
   // outline as it stood, draws from nothing, so it waits.
   try {
