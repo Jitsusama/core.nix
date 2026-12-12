@@ -85,7 +85,7 @@ pub struct Ledger {
     /// The file beside the ledger that its journey and its forgotten
     /// deletions stand in, where a build wrote them apart
     /// ([`apart`]): none once read, and written by this build never.
-    #[serde(default, skip_serializing)]
+    #[serde(default, deserialize_with = "apart::named", skip_serializing)]
     pub apart: Option<u64>,
     /// The folders of the quest's scratch that are shared, by name.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]

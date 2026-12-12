@@ -49,7 +49,7 @@ use std::io;
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 
 use super::super::version::Version;
 use super::Ledger;
@@ -75,6 +75,14 @@ struct Parts {
     /// Each file deleted and forgotten ([`Ledger::forgotten`]).
     #[serde(default)]
     forgotten: BTreeMap<String, Version>,
+}
+
+/// The file a ledger names by its key ([`Ledger::apart`]). A key
+/// that is there says a whole number: one that says nothing fails
+/// the ledger's parse, and isn't read as a ledger with no key, which
+/// is whole.
+pub(super) fn named<'de, D: Deserializer<'de>>(key: D) -> Result<Option<u64>, D::Error> {
+    u64::deserialize(key).map(Some)
 }
 
 /// Where the file the ledger at `path` names `file` stands.
