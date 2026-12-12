@@ -140,7 +140,13 @@ async fn a_start_the_persons_stop_refused_is_kept_as_a_failure_arisen_here() {
 /// of them as many as one cell may and each begun to nothing, so
 /// the next agent's start is paced whatever cell it counts toward.
 fn agents_started_their_most(skiff: &Shared<Memory>) {
-    let at = jiff::Timestamp::now().as_millisecond();
+    agents_started_their_most_at(skiff, jiff::Timestamp::now());
+}
+
+/// [`agents_started_their_most`], each start booked at `at`, so the
+/// limits have room an hour after it.
+pub(super) fn agents_started_their_most_at(skiff: &Shared<Memory>, at: jiff::Timestamp) {
+    let at = at.as_millisecond();
     let by = By::Agent(crate::declared::Kind::Fence);
     for nth in 0..starts::NODE_AN_HOUR {
         let asked = starts::Kept {
