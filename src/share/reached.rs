@@ -29,6 +29,7 @@ use super::settle::State;
 use super::version::Standing;
 use crate::client::Client;
 use crate::facts::Readiness;
+use crate::guarded::Guarded;
 use crate::wire::{Reply, Request, Response};
 
 /// How long a wait gives a link to reach the machine before saying none
@@ -704,6 +705,9 @@ pub struct Node {
     /// Whether the node last said the machine waited on is a worker,
     /// if it has said.
     worker: Option<bool>,
+    /// The networks the node guards, by its answer to one ask, put to
+    /// it at the first look that judges a machine and kept from then.
+    guarded: Option<Guarded>,
 }
 
 impl Node {
@@ -715,6 +719,7 @@ impl Node {
             begun: Instant::now(),
             withheld: None,
             worker: None,
+            guarded: None,
         }
     }
 }
@@ -758,9 +763,16 @@ impl Watching for Node {
         let Ok(Ok(Response::Machines(machines))) = self.machines() else {
             return self.withheld.unwrap_or(false);
         };
+        let guarded = self.guarded.get_or_insert_with(|| {
+            Guarded::asked(|request| {
+                let mut node = Client::connect_within(&self.socket, ANSWERS_WITHIN).ok()?;
+                node.ask(request).ok()?.ok()
+            })
+        });
         // As the link judges it: unknown, or a worker, is withheld.
         let withheld = !machines.iter().skip(1).any(|one| {
-            one.name == machine && one.declared.as_ref().is_some_and(|said| !said.is_worker())
+            one.name == machine
+                && (one.declared.as_ref()).is_some_and(|said| !said.is_worker(guarded))
         });
         self.withheld = Some(withheld);
         withheld

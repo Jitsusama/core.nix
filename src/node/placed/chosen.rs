@@ -391,7 +391,10 @@ impl<S: Store> Shared<S> {
         }
         self.as_carried(self.others())
             .iter()
-            .find(|one| arriving.contains(&one.name.as_str()) && ground::starts_no_carried(one))
+            .find(|one| {
+                arriving.contains(&one.name.as_str())
+                    && ground::starts_no_carried(one, &self.guarded)
+            })
             .map(|one| carried_starts_nowhere(&one.name))
     }
 

@@ -675,6 +675,9 @@ areas sharing one would hide one from a reader:
   with none; what it weighed; only machines a link of its own process
   carries, in the order of their names; and answered apart from the
   node's one thread.
+- `guards.rs`: which networks a node says it was started to guard, to
+  whoever asks at its socket. Those it was given, in the order given,
+  and an empty list where it was given none.
 - `rest_kept.rs`: what keeps a rest honest. A rest goes with the way
   that waited on it, none is taken while something is asked of its
   machine, and a start dials a machine at rest though its link also

@@ -4584,6 +4584,7 @@ pub(crate) mod tests {
                 &[],
                 now,
                 &Weights::STARTING,
+                &crate::guarded::Guarded::of(&[]),
             )
             .placement
         };

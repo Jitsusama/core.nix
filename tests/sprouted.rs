@@ -51,9 +51,10 @@ fn sprout_ran(home: &Path, socket: &Path, cwd: &Path, args: &[&str]) -> std::pro
         // on a room: a socket named is the one asked whatever is told,
         // and these tests say nothing of that. Nor the agents' runtime
         // folder a session at home is told, which is read ahead of the
-        // one set here.
+        // one set here. Nor what the tests' own machine declares.
         .env_remove("MYCELIUM_WORKER_SOCKET")
         .env_remove("AGENTS_RUNTIME_DIR")
+        .env_remove("XDG_CONFIG_HOME")
         .output()
         .expect("mycelium runs")
 }

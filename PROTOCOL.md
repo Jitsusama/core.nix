@@ -12114,6 +12114,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "model", "typed"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
+| `{"Guarded": {}}` | `{"Guarded": [network]}`, the networks the node was started to guard, in the order given, an empty list where it was given none |
 | `{"Hypha": {"quest", "document", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](#hyphae)); `asked_by`, `{"machine", "by"}`, is who asked as the end of a link says, for the log alone, and absent where a client asks for itself |
 | `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened", "fences"?}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a room this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first, named in any list of the table where `fences` says its cell runs in `"fence"` or `"none"`, open to every cell where it says `"strict"` or nothing; answered only to the node's own process and for a machine a link it keeps in that process reaches; one that would tell nothing is held until something it asks of moves, an hour at most, or its asker hangs up |
 | `{"Recall": {"from", "asked", "proven", "made"}}` | `{"Recalled": {"recalled", "unread", "unread_why"}}`, what this machine's reader found of a recall the machine that made this one asked, as the end of its link says (A `recall` searches what sessions wrote); every other asker is refused |
@@ -17914,6 +17915,39 @@ that knows the ask and can't answer, which gives its asker no leave
 to work the folders out for itself. Nor does a node that is reached
 and answers nothing, as one still reading its sessions as it starts
 answers nothing until it has.
+
+`"Guarded"` says the networks the node was started to guard, each
+by its name, in the order the node was given them, and an empty
+list where it was given none. A machine says what it reaches and
+never which networks are guarded: that is the word of the node of
+whoever judges it. The node's own judging reads what it was
+started with and puts no ask, and so do a carry's hands the node
+makes. The end of a link the node did not start asks its node at
+its socket once as it starts, of what runs as its own account
+alone, and hands what it read to each carry it runs. A command
+asks at the socket it reaches its node by: one that draws the
+realm's machines or places kept starts again, once each time it
+runs; one that judges a sprout's folders, once, where its machine
+declares something; one that carries a quest, once as its hands
+first judge. What watches whether a shared quest has reached
+another machine asks once, at the first look that judges that
+machine by the node's answer of its machines, and not at all where
+no look of the wait does. Each keeps what it read, an answer or
+none, for as long as it runs. No frame of a link carries the ask,
+so no node is asked it by another machine. It says names and
+nothing kept on the machine, so it is answered as `"Keeps"` is, to
+whoever reaches the node's socket. A room's worker socket does not
+answer it, so a command that reaches its node by that socket, as
+one a session held in a room runs to draw the machines or to place
+kept starts again does, reads none. A node from before it answers
+`not a request: unknown variant` naming it; its asker reads that,
+any other refusal and no answer alike, as a node that named no
+network, and says nothing of it. Nothing a node is started with
+names a network yet, so a node that knows the ask answers an empty
+list, and every judge holds a machine to a worker's rules for the
+one network it did before the ask, whatever a node answers. Only
+while that is so is a refusal, or no answer, read as a node that
+named no network.
 
 `"Fork"` starts a new session from one of this machine's, as
 `mycelium fork <session> [-- words]` asks: `session` names it by its id

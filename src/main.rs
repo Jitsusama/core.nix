@@ -24,6 +24,7 @@ use mycelium::carry::through::Through;
 use mycelium::client::Client;
 use mycelium::flow::Flows;
 use mycelium::group::{Group, Pattern};
+use mycelium::guarded::Guarded;
 use mycelium::hold::environment::ServiceManager;
 use mycelium::hold::journal::{Broke, SystemJournal};
 use mycelium::hold::start::{Scope, Starter, login_shell};
@@ -4660,7 +4661,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         }
         Action::Balance(asked) => balance(reads, &realm, asked),
         Action::Pack(asked) => pack(reads, asked),
-        Action::Placements(asked) => placements(asked),
+        Action::Placements(asked) => placements(reads, asked),
         Action::Timings(asked) => timings(&asked),
         Action::Swarm {
             words,
@@ -5022,7 +5023,7 @@ fn machines_drawn(socket: &Path, name: Option<&str>) -> io::Result<()> {
     let drawn = match name {
         None => match reply {
             Ok(Response::Machines(machines)) => {
-                mycelium::machines::table(&machines, &builders, &look)
+                mycelium::machines::table(&machines, &builders, &look, &guarded_by(socket))
             }
             Ok(_) => {
                 return Err(io::Error::other(
@@ -5494,6 +5495,17 @@ fn holds_kept_said(node: &Node) -> Option<PathBuf> {
     Some(named.to_owned())
 }
 
+/// The realm's `kit` as it is checked against `declarers` as the node
+/// starts, which the node's log is told.
+fn kit_checked_and_said(kit: &Path, declarers: &[u32]) -> hold::start::Kit {
+    let checked = mycelium::declared::kit_checked(kit, declarers);
+    tell!(
+        "mycelium: {}",
+        mycelium::declared::kit_said_at_start(&checked)
+    );
+    checked
+}
+
 /// Runs this machine's node on `socket`, as `node` says, until it is asked
 /// to stop.
 fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
@@ -5563,6 +5575,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         logs: place::logs(),
         words: mycelium::words::Book::at(state.join("said.jsonl")),
         declared: declared.clone(),
+        guards: Guarded::started_with(Vec::new()),
         receptors: Some(mycelium::receptor::folder(&state)),
         stimuli: node.stimuli,
         senses: node.senses,
@@ -5591,12 +5604,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     tell!("mycelium: {said}");
     given.lend = Lender::named(node.lend, node.feeds, &given.runs.declarers);
     if let (Some(kit), Some(starter)) = (node.kit, given.starter.as_mut()) {
-        let checked = mycelium::declared::kit_checked(&kit, &given.runs.declarers);
-        tell!(
-            "mycelium: {}",
-            mycelium::declared::kit_said_at_start(&checked)
-        );
-        starter.kit = Some(checked);
+        starter.kit = Some(kit_checked_and_said(&kit, &given.runs.declarers));
     }
     let runtime = runtime()?;
     let ran = runtime.block_on(async {
@@ -6133,8 +6141,10 @@ fn unserved(error: &io::Error) -> bool {
 /// to say where it keeps its folders ([`kept_by_node`]), then, for what
 /// is left of that, to settle its realm. It asks that only of what
 /// runs as `account`, its own. What it asks of its node after comes
-/// by connections of their own, which nothing judges: neither the
-/// account that answers nor the socket's folder is looked at again.
+/// by connections of their own. The ask for the networks its node
+/// guards is put only to what runs as `account`
+/// ([`guarded_by_its_node`]); nothing judges the others, and the
+/// socket's folder is looked at again for none.
 fn run_link(
     mut here: Here,
     realm: String,
@@ -6184,7 +6194,13 @@ fn run_link(
             state,
         }),
     };
+    // What is left of the time this link waits on its node in, or one
+    // look of that wait where less is left: half for the ask and half
+    // for its answer, so the two end inside it.
+    let each = awaited.0.saturating_sub(began.elapsed()).max(awaited.1) / 2;
+    let guarded = guarded_by_its_node(&socket, account, each);
     let starting = link::starts::Starting {
+        guarded,
         node: socket,
         held,
         asking: Some(link::starts::Asking::Dialled),
@@ -7793,8 +7809,9 @@ fn balance_over(realm: &str, hours: u16, state: Option<PathBuf>, json: bool) -> 
 
 /// Prints what hindsight says of the placements kept over the last
 /// `hours`, judged by the balance kept beside them, or, given a file of
-/// weights to `replay`, what placing them again under those says.
-fn placements(asked: PlacementsAsked) -> io::Result<()> {
+/// weights to `replay`, what placing them again under those says, each
+/// machine judged by what the node read through `reads` guards now.
+fn placements(reads: &Path, asked: PlacementsAsked) -> io::Result<()> {
     let PlacementsAsked {
         hours,
         replay,
@@ -7836,7 +7853,12 @@ fn placements(asked: PlacementsAsked) -> io::Result<()> {
         })
         .collect();
     match weights {
-        Some(weights) => print_line(&mycelium::replay::replay(&records, &readings, &weights)),
+        Some(weights) => {
+            let guarded = guarded_by(reads);
+            print_line(&mycelium::replay::replay(
+                &records, &readings, &weights, &guarded,
+            ))
+        }
         None => print_line(&mycelium::hindsight::judge(&records, &readings)),
     }
 }
@@ -9171,7 +9193,7 @@ fn sprout(
     };
     taken_as(&mut sprouting, judged.took.as_deref());
     let unhoused = with_none(&mut sprouting, &judged, (&cwd, &home, &here));
-    let (folders, zone) = judged_folders(&judged, &sprouting, &home);
+    let (folders, zone) = judged_folders(&judged, &sprouting, &home, socket);
     if let Some(whole) = zones_own_folder(&judged, &sprouting, zone.as_ref(), (&home, &here)) {
         sprouting.folder = Some(whole);
     }
@@ -9570,11 +9592,14 @@ fn zones_own_folder(
 /// as a folder the machine lacked; and where within the tree it works in
 /// that move tells its session to work
 /// ([`mycelium::sprout::Sprouted::cut`]), beside the folder it moves it
-/// to.
+/// to. Only a machine that declares something has such a rule, so only
+/// there is the node at `socket` asked which networks it guards
+/// ([`guarded_by`]).
 fn judged_folders(
     judged: &mycelium::sprout::Sprouted,
     asked: &Sprout,
     home: &Path,
+    socket: &Path,
 ) -> (Vec<PathBuf>, Option<(PathBuf, PathBuf)>) {
     let mut ruled = judged.clone();
     if let Some(declared) = mycelium::declared::read(&place::declared()) {
@@ -9582,7 +9607,7 @@ fn judged_folders(
             &mut ruled,
             asked,
             home,
-            declared.sprouts_ruled_by(),
+            declared.sprouts_ruled_by(&guarded_by(socket)),
             &mycelium::sprout::ThisDisk,
         );
     }
@@ -11014,6 +11039,40 @@ fn stands_of(socket: &Path, account: u32) -> Result<Stands, (&'static str, io::E
         Err(error) => return Err(("its machine", why(error))),
     };
     Ok(Stands { sessions, here })
+}
+
+/// The most bytes an answer naming the networks a node guards is read
+/// to: names, a few to a node, so one longer is no such answer.
+const GUARDED_AT_MOST: u64 = 64 << 10;
+
+/// The networks the node at `socket` guards, by one ask of it as a
+/// command that judges a machine does ([`Guarded::asked`]): that none
+/// answered, where none serves there, and where what serves there
+/// doesn't take the ask whole, or answer it whole in no more than
+/// [`GUARDED_AT_MOST`] bytes, each within the time a look at its
+/// health waits, however little at a time either moves.
+fn guarded_by(socket: &Path) -> Guarded {
+    Guarded::asked(|request| {
+        let mut node = Client::connect_whole_within(socket, HEALTH_WITHIN, GUARDED_AT_MOST).ok()?;
+        node.ask(request).ok()?.ok()
+    })
+}
+
+/// As [`guarded_by`], for a link's dialled end as it starts: asked
+/// only of what runs as `account`, which is judged on the connection
+/// the ask is then put on; the socket's folder, looked at before the
+/// link asked where its node keeps its folders ([`kept_by_node`]), is
+/// not looked at again. What runs as another account is asked nothing
+/// and read as none answered, and nothing is said of it. The ask is
+/// waited on whole no longer than `each`, and its answer no longer
+/// than that again, nor either than a look at its health is.
+fn guarded_by_its_node(socket: &Path, account: u32, each: std::time::Duration) -> Guarded {
+    Guarded::asked(|request| {
+        let within = each.min(HEALTH_WITHIN);
+        let mut node = Client::connect_whole_within(socket, within, GUARDED_AT_MOST).ok()?;
+        runs_as(&node, account).ok()?;
+        node.ask(request).ok()?.ok()
+    })
 }
 
 /// Checks that what `node` reached runs as `account`, by the account
@@ -17656,6 +17715,141 @@ mod tests {
                 heard_until_now(socket, heard),
                 [None],
                 "what answers there is connected to once and asked nothing"
+            );
+        }
+
+        /// A socket under `dir`, which is made this account's alone as
+        /// [`hearing`]'s is; what answers there says of each
+        /// connection what it heard, as [`hearing`]'s does, and
+        /// answers each line it was asked with `answer`.
+        fn answering(dir: &Path, answer: &'static str) -> (PathBuf, Heard) {
+            use std::os::unix::fs::PermissionsExt as _;
+
+            let alone = std::fs::Permissions::from_mode(0o700);
+            std::fs::set_permissions(dir, alone).expect("a folder of its own");
+            let socket = dir.join("node.sock");
+            let listener = UnixListener::bind(&socket).expect("a socket");
+            let (says, heard) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                for asking in listener.incoming().map_while(Result::ok) {
+                    let mut line = String::new();
+                    let mut asking = BufReader::new(asking);
+                    let read = asking.read_line(&mut line);
+                    let asked = read.is_ok_and(|read| read > 0).then_some(line);
+                    if asked.is_some() {
+                        let _ = writeln!(asking.get_mut(), "{answer}");
+                    }
+                    if says.send(asked).is_err() {
+                        break;
+                    }
+                }
+            });
+            (socket, heard)
+        }
+
+        /// The networks that a command, and then a link's dialled end
+        /// run as `account`, each read the node at `socket` guards.
+        fn guarded_read(socket: &Path, account: u32) -> (Vec<String>, Vec<String>) {
+            let command = super::super::guarded_by(socket);
+            let end = super::super::guarded_by_its_node(socket, account, PATIENCE);
+            (command.said().to_vec(), end.said().to_vec())
+        }
+
+        /// The one line an asker puts for the networks its node guards.
+        const GUARDED_ASKED: &str = "{\"Guarded\":{}}\n";
+
+        // A lead's ruling of 11 December 2026: which networks are
+        // guarded is the word of the node of whoever judges a machine,
+        // which a process apart from its node asks at its socket. Our
+        // council on the first cut of that change (000001 of that day,
+        // F1, F10 and F14): nothing held that an asker reads what its
+        // node answers.
+        #[test]
+        fn a_command_and_a_dialled_end_each_read_the_networks_their_node_answers_in_its_order() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let answer = r#"{"Ok":{"Guarded":["moorage","basin"]}}"#;
+            let (socket, heard) = answering(dir.path(), answer);
+
+            let (command, end) = guarded_read(&socket, accounts().0);
+
+            let said = ["moorage".to_owned(), "basin".to_owned()];
+            assert_eq!(
+                command, said,
+                "a command reads what its node answers, or the stand-in was four seconds answering"
+            );
+            assert_eq!(
+                end, said,
+                "and so does a dialled end run as its node is, or the stand-in was four seconds answering"
+            );
+            let asked = Some(GUARDED_ASKED.to_owned());
+            assert_eq!(
+                heard_until_now(&socket, &heard),
+                [asked.clone(), asked],
+                "each on a connection of its own, asking the one line"
+            );
+        }
+
+        #[test]
+        fn a_dialled_end_asks_nothing_of_what_answers_as_another_account_and_reads_no_network() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let answer = r#"{"Ok":{"Guarded":["moorage","basin"]}}"#;
+            let (socket, heard) = answering(dir.path(), answer);
+
+            let (command, end) = guarded_read(&socket, accounts().1);
+
+            let none: [String; 0] = [];
+            assert_eq!(end, none, "the end reads no network of another account's");
+            assert_eq!(
+                command.len(),
+                2,
+                "where a command, which judges none, read two, or the stand-in was four seconds answering"
+            );
+            assert_eq!(
+                heard_until_now(&socket, &heard),
+                [Some(GUARDED_ASKED.to_owned()), None],
+                "the command asked its line, and the end connected and asked nothing"
+            );
+        }
+
+        #[test]
+        fn an_asker_reads_a_refusal_another_answer_a_hang_up_and_no_node_as_no_network() {
+            let none: [String; 0] = [];
+            let asked = Some(GUARDED_ASKED.to_owned());
+            for (what, answer) in [
+                (
+                    "refused",
+                    r#"{"Err":"not a request: unknown variant `Guarded`, expected one of"}"#,
+                ),
+                ("answered something else", r#"{"Ok":"Present"}"#),
+                ("answered a line that is no answer", "moorage"),
+            ] {
+                let dir = tempfile::tempdir().expect("a temporary folder");
+                let (socket, heard) = answering(dir.path(), answer);
+                let (command, end) = guarded_read(&socket, accounts().0);
+                assert_eq!((command, end), (none.to_vec(), none.to_vec()), "{what}");
+                assert_eq!(
+                    heard_until_now(&socket, &heard),
+                    [asked.clone(), asked.clone()],
+                    "{what}: each asked the one line, once"
+                );
+            }
+
+            let silent = tempfile::tempdir().expect("a temporary folder");
+            let (socket, heard) = hearing(silent.path());
+            let (command, end) = guarded_read(&socket, accounts().0);
+            assert_eq!((command, end), (none.to_vec(), none.to_vec()), "hung up on");
+            assert_eq!(
+                heard_until_now(&socket, &heard),
+                [asked.clone(), asked],
+                "and one that hangs up unanswering was asked it by each, once"
+            );
+
+            let nowhere = silent.path().join("no-node.sock");
+            let (command, end) = guarded_read(&nowhere, accounts().0);
+            assert_eq!(
+                (command, end),
+                (none.to_vec(), none.to_vec()),
+                "where nothing serves at the socket"
             );
         }
 

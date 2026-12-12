@@ -595,9 +595,9 @@ impl<S: Store> End<S> {
             ", for the person"
         };
         said!("{}", asked_said(&self.other, &self.here, &asked, outcome));
-        let here = self.here.clone();
+        let (here, guarded) = (self.here.clone(), self.guarded.clone());
         tokio::spawn(async move {
-            let reply = starts::carry(node, places, here, (quest, to, vouched)).await;
+            let reply = starts::carry(node, places, here, (quest, to, vouched), guarded).await;
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });

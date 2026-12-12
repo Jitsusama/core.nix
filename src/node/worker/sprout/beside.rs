@@ -161,7 +161,7 @@ impl Known {
             return Some(Lacks::told("this node keeps no record of such a machine"));
         };
         let declares = record.declared.as_ref();
-        if !declares.is_some_and(crate::declared::Declared::is_worker) {
+        if !declares.is_some_and(|said| said.is_worker(&shared.guarded)) {
             return Some(Lacks::told(
                 "its record doesn't declare it a worker, as one lent or paid for is declared",
             ));
@@ -454,8 +454,9 @@ pub(super) fn fenced_as<S: Store>(
 fn is_a_room<S: Store>(shared: &Shared<S>) -> bool {
     shared.processes.is_unattended()
         || shared.reads_its_maker().is_ok()
-        || crate::declared::read(&shared.declared)
-            .is_some_and(|said| said.is_worker() && said.holds_no_agent(Kind::Strict))
+        || crate::declared::read(&shared.declared).is_some_and(|said| {
+            said.is_worker(&shared.guarded) && said.holds_no_agent(Kind::Strict)
+        })
 }
 
 /// What `room` lacks to be a room beside this one that what `asks`

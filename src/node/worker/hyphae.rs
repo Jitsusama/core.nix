@@ -357,7 +357,7 @@ enum Hung {
 async fn is_a_room<S: Store>(shared: &Shared<S>) -> bool {
     let file = shared.declared.clone();
     let read = tokio::task::spawn_blocking(move || crate::declared::read(&file));
-    (read.await.ok().flatten()).is_some_and(|declared| declared.is_worker())
+    (read.await.ok().flatten()).is_some_and(|declared| declared.is_worker(&shared.guarded))
 }
 
 /// Where `quest` is asked for in this node's place: of the machine it

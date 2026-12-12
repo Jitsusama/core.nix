@@ -108,6 +108,7 @@ fn tern_runs(socket: &Path) -> mpsc::UnboundedReceiver<Run> {
 fn linked(skiff: (&Memory, &Path, &Path), tern: &Path, shares: Places) {
     let (near, far) = tokio::io::duplex(1 << 16);
     let starting = |node: &Path, held: &Path, asking| Starting {
+        guarded: Guarded::of(&[]),
         sources: Some(facts::Sources::declaring(
             node.with_file_name("declared.json"),
         )),

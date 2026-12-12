@@ -28,6 +28,7 @@ use crate::feed;
 use crate::flow::{self, Flows};
 use crate::forage;
 use crate::group::{Group, Pattern, Routes};
+use crate::guarded::Guarded;
 use crate::handover::{self, Sleeping, Told};
 use crate::hold::{self, start, start::Starter};
 use crate::hosted_attach;
@@ -2010,13 +2011,16 @@ fn sprouted(
     processes: &Processes,
     home: &Path,
     here: &str,
-    declared: Option<&crate::declared::Declared>,
+    (declared, guarded): (Option<&crate::declared::Declared>, &Guarded),
 ) -> Result<(sprout::Sprouted, Option<String>), Answer> {
     #[cfg(target_os = "linux")]
     let unseen = match (connected, processes.kernel()) {
         (Some((pid, ticks)), Processes::Folder(procs)) => {
             match viewed::Viewed::of(procs, pid, ticks) {
-                Ok(view) => return judged_on(asked, view.cwd(), (home, here), &view, declared),
+                Ok(view) => {
+                    let declared = (declared, guarded);
+                    return judged_on(asked, view.cwd(), (home, here), &view, declared);
+                }
                 Err(why) => why,
             }
         }
@@ -2030,7 +2034,13 @@ fn sprouted(
     match by {
         By::Person => {
             let cwd = asked.cwd.as_deref().unwrap_or(home);
-            judged_on(asked, cwd, (home, here), &sprout::ThisDisk, declared)
+            judged_on(
+                asked,
+                cwd,
+                (home, here),
+                &sprout::ThisDisk,
+                (declared, guarded),
+            )
         }
         By::Agent(_) => Err(Answer::Err(format!(
             "an agent's sprout is judged on the disk as it sees it, and {unseen}; \
@@ -2048,11 +2058,12 @@ fn judged_on(
     cwd: &Path,
     (home, here): (&Path, &str),
     disk: &impl sprout::Disk,
-    declared: Option<&crate::declared::Declared>,
+    (declared, guarded): (Option<&crate::declared::Declared>, &Guarded),
 ) -> Result<(sprout::Sprouted, Option<String>), Answer> {
     let mut judged = sprout::starting(asked, cwd, home, here, disk).map_err(Answer::Refused)?;
     let moved = declared.and_then(|declared| {
-        sprout::as_declared(&mut judged, asked, home, declared.sprouts_ruled_by(), disk)
+        let ruled_by = declared.sprouts_ruled_by(guarded);
+        sprout::as_declared(&mut judged, asked, home, ruled_by, disk)
     });
     Ok((judged, moved))
 }
@@ -2827,6 +2838,8 @@ pub struct Given {
     /// Where this machine's configuration declares it, whose fences say
     /// what ground a carry ordered from here may land on.
     pub declared: PathBuf,
+    /// The networks it guards, as it was started with them.
+    pub guards: Guarded,
     /// The folder its receptors each say how they stand in, if it serves
     /// any (`receptor`).
     pub receptors: Option<PathBuf>,
@@ -4736,7 +4749,7 @@ fn beside(
 ) -> bool {
     let works = |machine: &facts::Machine| {
         let declared = machine.declared.as_ref();
-        declared.is_some_and(crate::declared::Declared::is_worker)
+        declared.is_some_and(|said| said.is_worker(&starting.guarded))
     };
     let made_by_another = || {
         let kept = shares.map(Places::maker);
@@ -7361,6 +7374,9 @@ struct Shared<S> {
     talks: Arc<words::Talks>,
     /// Where this machine's configuration declares it.
     declared: PathBuf,
+    /// The networks this node guards, as it was started with them,
+    /// which it judges by and says to whoever asks at its socket.
+    guarded: Arc<Guarded>,
     /// Where it keeps each placement it makes, if it does.
     placements: Option<Arc<placements::Log>>,
     /// Where it keeps how long each carry it carried on took.
@@ -10807,6 +10823,7 @@ impl<S: Store> Shared<S> {
             logs,
             words,
             declared,
+            guards,
             receptors,
             stimuli,
             senses,
@@ -10939,6 +10956,7 @@ impl<S: Store> Shared<S> {
             words: Arc::new(words),
             talks: Arc::default(),
             declared,
+            guarded: Arc::new(guards),
             placements: placements.map(Arc::new),
             node,
             shares: sharing.clone().map(Arc::new),
@@ -15405,7 +15423,7 @@ impl<S: Store> Shared<S> {
         refused.extend(passed.iter().cloned());
         // This machine is measured first, so work asked on a worker stays
         // there unless it names another.
-        let work = &placement::asked_on(work, &machines[0], &machines);
+        let work = &placement::asked_on(work, &machines[0], &machines, &self.guarded);
         let (run, machines) = as_weighed(counts, work, machines);
         let now = jiff::Timestamp::now();
         let (loads, decision, start, unkept) = {
@@ -15451,7 +15469,8 @@ impl<S: Store> Shared<S> {
             } else {
                 placement::decide_newest_as_of
             };
-            let decision = decide(work, &machines, &loads, &refused, &inner.kits, now);
+            let guarded = &self.guarded;
+            let decision = decide(work, &machines, &loads, &refused, &inner.kits, now, guarded);
             let counted = counts
                 .counted(&decision.placement, &self.machine)
                 .inspect(|machine| inner.starts.placed(machine, now))
@@ -15732,6 +15751,7 @@ impl<S: Store> Shared<S> {
             Request::Places {} => Err("places are answered by `places`".to_owned()),
             Request::Hypha { .. } => Err("a quest's document is answered by `hypha`".to_owned()),
             Request::Keeps {} => self.keeps().map(|keeps| Response::Keeps(Box::new(keeps))),
+            Request::Guarded {} => Ok(Response::Guarded(self.guarded.said().to_vec())),
             Request::Run(_) | Request::Act(_) => Err("a run is answered by `run`".to_owned()),
             Request::Lend(_) | Request::LendBeside { .. } => {
                 Err("a lend is answered by `lend`".to_owned())
@@ -15924,6 +15944,7 @@ impl<S: Store> Shared<S> {
         // handed before any session here borrows of it.
         self.sees_its_lender();
         Starting {
+            guarded: (*self.guarded).clone(),
             node: node.to_owned(),
             held: self.held.clone(),
             asking: Some(Asking::Kept(self.asks.clone(), {
@@ -16210,6 +16231,7 @@ impl<S: Store> Shared<S> {
             declared: declared.as_ref().map(Option::as_ref),
             maker: maker.map_err(|error| error.to_string()),
             built_for: (facts::SYSTEM, std::env::consts::ARCH),
+            guarded: &self.guarded,
         };
         crate::take::passed::whom(take, &here, &self.others(), &self.asks.reached())
     }
@@ -16293,7 +16315,7 @@ impl<S: Store> Shared<S> {
         let here = &self.machine;
         let held = match self.declares() {
             Ok(declared) => {
-                if !declared.is_some_and(|said| said.is_worker()) {
+                if !declared.is_some_and(|said| said.is_worker(&self.guarded)) {
                     return Ok(false);
                 }
                 if take.kind == crate::take::Kind::Mycelium && take.onward.names(machine) {
@@ -16507,8 +16529,9 @@ impl<S: Store> Shared<S> {
             .ok_or_else(|| format!("{} shares no quests, so it carries none", self.machine))?;
         let (node, here) = (self.node.clone(), self.machine.clone());
         let (quest, to) = (quest.to_owned(), to.to_owned());
+        let guarded = (*self.guarded).clone();
         tokio::task::spawn_blocking(move || {
-            through::for_the_person(node, (*shares).clone(), (&quest, &here, &to))
+            through::for_the_person(node, (*shares).clone(), (&quest, &here, &to), guarded)
         })
         .await
         .map_err(|error| format!("its carry stopped: {error}"))?
@@ -16576,9 +16599,9 @@ impl<S: Store> Shared<S> {
         let Some(there) = self.others().into_iter().find(|one| one.name == to) else {
             return Ok(false);
         };
-        let asked = (quest.to_owned(), from.to_owned());
+        let (asked, guarded) = ((quest.to_owned(), from.to_owned()), self.guarded.clone());
         tokio::task::spawn_blocking(move || {
-            through::seat_for_asked(&shares, (&asked.0, &asked.1), &there)
+            through::seat_for_asked(&shares, (&asked.0, &asked.1), &there, &guarded)
         })
         .await
         .map_err(|error| format!("its seat couldn't be given: {error}"))?
@@ -16593,9 +16616,9 @@ impl<S: Store> Shared<S> {
             return Ok(());
         };
         let there = self.others().into_iter().find(|one| one.name == from);
-        let carry = (quest.to_owned(), from.to_owned());
+        let (carry, guarded) = ((quest.to_owned(), from.to_owned()), self.guarded.clone());
         tokio::task::spawn_blocking(move || {
-            through::takes_home(&shares, (&carry.0, &carry.1), there.as_ref())
+            through::takes_home(&shares, (&carry.0, &carry.1), there.as_ref(), &guarded)
         })
         .await
         .map_err(|error| format!("its handover couldn't be marked as taken: {error}"))?
@@ -16619,8 +16642,10 @@ impl<S: Store> Shared<S> {
         };
         let there = self.others().into_iter().find(|one| one.name == from);
         let carry = (quest.to_owned(), from.to_owned(), listed.clone());
+        let guarded = self.guarded.clone();
         let kept = tokio::task::spawn_blocking(move || {
-            through::keeps_asked_back(&shares, (&carry.0, &carry.1), &carry.2, there.as_ref())
+            let (carry, listed) = ((&carry.0[..], &carry.1[..]), &carry.2);
+            through::keeps_asked_back(&shares, carry, listed, there.as_ref(), &guarded)
         });
         match kept.await {
             Ok(kept) => kept,
@@ -19701,7 +19726,7 @@ impl<S: Store> Shared<S> {
         if let Some(only) = only {
             machines.retain(|one| one.name == self.machine || only.contains(&one.name));
         }
-        let here = ease::Here::of(&self.machine, &machines, &loads, onto);
+        let here = ease::Here::of(&self.machine, &machines, &loads, onto, &self.guarded);
         easing.doubt(orchestrators.err());
         easing.on_way(on_way, now);
         easing.kept_from(kept_from);
@@ -20405,7 +20430,7 @@ impl<S: Store> Shared<S> {
             .as_carried(self.others())
             .into_iter()
             .find(|machine| machine.name == to);
-        if there.as_ref().is_some_and(ground::starts_no_carried) {
+        if (there.as_ref()).is_some_and(|one| ground::starts_no_carried(one, &self.guarded)) {
             return Err(carried_starts_nowhere(to));
         }
         // A carry the node makes to ease itself asks no machine
@@ -20450,7 +20475,7 @@ impl<S: Store> Shared<S> {
             }
         };
         let here = crate::declared::read(&self.declared);
-        ground::firm(kind, here.as_ref(), to, there.as_ref())?;
+        ground::firm(kind, here.as_ref(), to, there.as_ref(), &self.guarded)?;
         // The start that brings it back there is an agent's, so it is
         // refused unless its fence runs a command there, and on a Mac
         // whose node fences no held start unless the session is shown
@@ -20940,7 +20965,7 @@ impl<S: Store> Shared<S> {
             return Answer::Err("the node has no home folder".to_owned());
         };
         let here = self.machine.clone();
-        let declared_at = self.declared.clone();
+        let (declared_at, guarded) = (self.declared.clone(), self.guarded.clone());
         let (client, started, processes) =
             (self.client, self.client_started, self.processes.clone());
         let (held, typed) = (self.held.clone(), asked.typed.take());
@@ -20952,7 +20977,7 @@ impl<S: Store> Shared<S> {
             // Read as it starts, so a switch's new word counts from then.
             let declared = crate::declared::read(&declared_at);
             let connected = client.zip(started);
-            let declared = declared.as_ref();
+            let declared = (declared.as_ref(), &*guarded);
             let judged = sprouted(&asked, by, connected, &processes, &home, &here, declared);
             let asking = client.map(|client| (client, started));
             (
@@ -22287,7 +22312,7 @@ impl<S: Store> Shared<S> {
         let worker = self
             .as_carried(self.others())
             .into_iter()
-            .any(|one| one.name == started.machine && ground::kept_as_lent(&one));
+            .any(|one| one.name == started.machine && ground::kept_as_lent(&one, &self.guarded));
         if worker {
             said!(
                 "mycelium: carried {arriving} to {}, a worker",
@@ -24264,7 +24289,8 @@ impl<S: Store> Shared<S> {
     fn keeps_a_maker(&self) -> bool {
         let kept = self.shares.as_deref().map(Places::maker);
         kept.is_some_and(|maker| !matches!(maker, Ok(None)))
-            && crate::declared::read(&self.declared).is_none_or(|said| said.is_worker())
+            && crate::declared::read(&self.declared)
+                .is_none_or(|said| said.is_worker(&self.guarded))
     }
 
     /// Whether a relay or a run that came said `made`, the word of
@@ -24389,7 +24415,8 @@ impl<S: Store> Shared<S> {
             }
             Ok(false) => {}
         }
-        let a_workers = crate::declared::read(&self.declared).is_some_and(|said| said.is_worker());
+        let a_workers =
+            crate::declared::read(&self.declared).is_some_and(|said| said.is_worker(&self.guarded));
         (!a_workers).then(|| "what this machine declares wasn't read as a worker's".to_owned())
     }
 
@@ -28297,6 +28324,8 @@ mod tests {
     mod sprout_present_as;
     // And what a node says it has on each machine it links itself.
     mod business;
+    // And which networks it says it was started to guard.
+    mod guards;
     // And which of those links it says it would let rest.
     mod rests;
     mod rests_asked;
@@ -28723,6 +28752,7 @@ mod tests {
             logs: "/nowhere/sessions".into(),
             words: words::Book::at("/nowhere/said.jsonl".into()),
             declared: "/nowhere/declared.json".into(),
+            guards: Guarded::of(&[]),
             receptors: None,
             stimuli: None,
             senses: None,
@@ -29163,6 +29193,7 @@ mod tests {
             logs,
             words,
             declared,
+            guards: Guarded::of(&[]),
             receptors,
             stimuli,
             senses: None,
@@ -29343,6 +29374,7 @@ mod tests {
                     machine: machine.to_owned(),
                 };
                 let starting = Starting {
+                    guarded: Guarded::of(&[]),
                     sources: Some(facts::Sources::declaring(
                         node.with_file_name("declared.json"),
                     )),
@@ -29723,6 +29755,7 @@ mod tests {
     /// What a link's far end starts sessions through, all of it in `dir`.
     fn starting_in(dir: &Path) -> Starting {
         Starting {
+            guarded: Guarded::of(&[]),
             node: dir.join("work.sock"),
             held: dir.join("work.held"),
             asking: None,
@@ -31881,6 +31914,7 @@ mod tests {
             ..Refusals::default()
         };
         let starting = Starting {
+            guarded: Guarded::of(&[]),
             node: dir.path().join("work.sock"),
             held: dir.path().join("work.held"),
             asking: None,
@@ -32041,7 +32075,7 @@ mod tests {
         };
         let placed = |sessions: &[Session]| {
             let loads = placement::Starts::default().loads(&machines, running(sessions), now);
-            match placement::place(&work(Vec::new()), &machines, &loads) {
+            match placement::place(&work(Vec::new()), &machines, &loads, &Guarded::of(&[])) {
                 Placement::Placed { machine, .. } => machine,
                 missed => panic!("placed nowhere: {missed:?}"),
             }
@@ -44010,7 +44044,7 @@ esac
         };
         // What an ask leaves where its node stops before tern answers.
         let asked_and_stopped = || {
-            let gave = through::seat_for_asked(&shares, (QUEST, "tern"), &room);
+            let gave = through::seat_for_asked(&shares, (QUEST, "tern"), &room, &Guarded::of(&[]));
             assert_eq!(gave, Ok(true), "the ask gives osprey the carry's seat");
         };
         let mark = shares.state.join("asking").join("osprey").join(QUEST);
@@ -60230,12 +60264,12 @@ exec sleep 30 >/dev/null 2>&1
             "its make's end stands for the leaving it doesn't declare"
         );
         assert_ne!(
-            ground::Lent::of(&tern),
+            ground::Lent::of(&tern, &Guarded::of(&[])),
             ground::Lent::Not,
             "made to live an hour, it is no full place for a carried session"
         );
         assert_eq!(
-            ground::Lent::of(&seen("wren")),
+            ground::Lent::of(&seen("wren"), &Guarded::of(&[])),
             ground::Lent::Not,
             "kept for good, it is one of the person's own"
         );
@@ -60533,7 +60567,7 @@ exec sleep 30 >/dev/null 2>&1
             "the book's end stands for the leaving it doesn't declare"
         );
         assert_ne!(
-            ground::Lent::of(tern),
+            ground::Lent::of(tern, &Guarded::of(&[])),
             ground::Lent::Not,
             "made to live an hour, it is no full place for a carried session"
         );
@@ -61126,8 +61160,12 @@ exec sleep 30 >/dev/null 2>&1
                 record.decision.placement,
                 Placement::Placed { ref machine, .. } if machine == "wren"
             );
-            let replayed =
-                crate::replay::replay(std::slice::from_ref(&record), &[], &record.decision.weights);
+            let replayed = crate::replay::replay(
+                std::slice::from_ref(&record),
+                &[],
+                &record.decision.weights,
+                &Guarded::of(&[]),
+            );
             let lacks = (record.machines.iter())
                 .find(|one| one.name == "wren")
                 .and_then(|one| one.room.as_ref())
@@ -61310,7 +61348,15 @@ exec sleep 30 >/dev/null 2>&1
     fn told_first(realm: &[facts::Machine], needs: Vec<Need>) -> &'static str {
         let now = jiff::Timestamp::now();
         let (loads, weights) = (placement::Loads::new(), placement::Weights::for_a_run());
-        let decided = placement::decide_as(&work(needs), realm, &loads, &[], now, &weights);
+        let decided = placement::decide_as(
+            &work(needs),
+            realm,
+            &loads,
+            &[],
+            now,
+            &weights,
+            &Guarded::of(&[]),
+        );
         match decided.placement {
             Placement::Placed { machine, .. } => panic!("{machine} takes it"),
             Placement::Pending { misses } | Placement::Refused { misses } => {
@@ -62559,7 +62605,7 @@ exec sleep 30 >/dev/null 2>&1
                 .others()
                 .into_iter()
                 .find(|one| one.name == "tern")
-                .map(|one| Lent::of(&one))
+                .map(|one| Lent::of(&one, &Guarded::of(&[])))
         };
         assert_eq!(
             lent(),
@@ -66771,6 +66817,7 @@ exec sleep 30 >/dev/null 2>&1
         // left to ask a node that never answers it would stay one yet
         // to say what it declares, of which a worker takes no start.
         let starting = |node: PathBuf, asking: Option<Asking>| Starting {
+            guarded: Guarded::of(&[]),
             node,
             held: dir.join("held"),
             sources: (asking.is_some())
@@ -77613,7 +77660,7 @@ esac
             &Processes::Listed("/".into()),
             place.path(),
             "osprey",
-            None,
+            (None, &Guarded::of(&[])),
         );
 
         assert_eq!(
@@ -77640,7 +77687,7 @@ esac
             &Processes::Listed("/".into()),
             &home,
             "osprey",
-            None,
+            (None, &Guarded::of(&[])),
         )
         .expect("it starts")
         .0
@@ -77673,7 +77720,7 @@ esac
             &Processes::Listed("/".into()),
             &home,
             "osprey",
-            Some(&declared),
+            (Some(&declared), &Guarded::of(&[])),
         )
         .expect("it starts");
 
@@ -77718,7 +77765,7 @@ esac
             &Processes::Listed("/".into()),
             &home,
             "osprey",
-            Some(&declared),
+            (Some(&declared), &Guarded::of(&[])),
         )
         .expect("it starts");
 
@@ -77762,7 +77809,7 @@ esac
             &rows,
             (&home, "osprey"),
             &seen,
-            Some(&declared),
+            (Some(&declared), &Guarded::of(&[])),
         )
         .expect("it starts");
 
@@ -77792,15 +77839,25 @@ esac
         let named = rows.to_str().expect("a folder named in UTF-8");
         let seen = sprout::tests::Held::of(&[named], &[named]);
         let mut asked = sprout_here(Some(&rows));
-        judged_on(&asked, &rows, (&home, "osprey"), &seen, None)
-            .map(|_| ())
-            .map_err(|_| ())
-            .expect("it starts where it names no cell");
+        judged_on(
+            &asked,
+            &rows,
+            (&home, "osprey"),
+            &seen,
+            (None, &Guarded::of(&[])),
+        )
+        .map(|_| ())
+        .map_err(|_| ())
+        .expect("it starts where it names no cell");
         for from in ["--how", "-h", "A B"] {
             asked.from = Some(from.to_owned());
-            let Err(Answer::Refused(refused)) =
-                judged_on(&asked, &rows, (&home, "osprey"), &seen, None)
-            else {
+            let Err(Answer::Refused(refused)) = judged_on(
+                &asked,
+                &rows,
+                (&home, "osprey"),
+                &seen,
+                (None, &Guarded::of(&[])),
+            ) else {
                 panic!("{from:?} names no cell, so nothing starts");
             };
             assert_eq!(

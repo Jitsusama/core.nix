@@ -28,6 +28,7 @@ async fn asked_over(dir: &Path, held: &Path, named: &str, by_a_key: bool) -> Rep
         gates: None,
         relays: false,
         shown: None,
+        guarded: Guarded::of(&[]),
     };
     let (near, far) = tokio::io::duplex(1 << 16);
     let (reading, writing) = tokio::io::split(near);

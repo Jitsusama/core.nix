@@ -75,6 +75,7 @@ use tokio::sync::{mpsc, watch};
 use super::{Given, Kind, Onward, Take, told, word};
 use crate::declared::Declared;
 use crate::facts::Machine;
+use crate::guarded::Guarded;
 use crate::wire::Reply;
 
 /// The mark beside a node's link that holds the build it proves to its
@@ -293,6 +294,9 @@ pub struct Here<'a> {
     /// The kind of system and the architecture the build it proved
     /// runs on, which are its own, as a machine's facts name them.
     pub built_for: (&'a str, &'a str),
+    /// The networks its node guards, by which it and each machine
+    /// beside it is judged a room or not.
+    pub guarded: &'a Guarded,
 }
 
 /// How a take of mycelium a room beside this one passed on ended where
@@ -370,7 +374,7 @@ pub fn whom(
             told::plain(why)
         ))
     })?;
-    if !declared.is_some_and(Declared::is_worker) {
+    if !declared.is_some_and(|said| said.is_worker(here.guarded)) {
         return Err(Unpassed::Never(format!(
             "{name} doesn't declare itself a worker, and only a room passes a build on to the \
              rooms beside it"
@@ -389,7 +393,7 @@ pub fn whom(
     let beside = |room: &&Machine| {
         maker.as_deref() != Some(room.name.as_str())
             && !room.worker
-            && room.declared.as_ref().is_some_and(Declared::is_worker)
+            && (room.declared.as_ref()).is_some_and(|said| said.is_worker(here.guarded))
     };
     let failed = others
         .iter()
