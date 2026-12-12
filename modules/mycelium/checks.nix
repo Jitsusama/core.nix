@@ -16477,6 +16477,29 @@ onLinux {
         "frame Ran"
         "frame Taken"
         "frame Unrun"
+        # A linked end feeding a run it asked here its input, a piece at a
+        # time, and an end saying it takes one more. Read in mycelium/ as
+        # the change that brings them in holds it, whole: `fed_here`,
+        # `feed_taken` and `feeding` of src/link/asks/feeding.rs, `Fed` and
+        # `feed` of src/link/runs.rs, and the arm of
+        # src/link/asks/running.rs that hands a fed run to this machine's
+        # node. A `Feed` is taken only for a run that same link was let ask
+        # here with `fed` said in its `Run`, by that link's own ask number,
+        # so it reaches no run another link asked; one piece against each
+        # `FeedTaken` this end said, a piece out of turn stopping its run;
+        # one for a run that isn't fed, or that ended, is dropped. The
+        # run's node refuses a count past 16 MiB before anything starts and
+        # holds what it takes to the count its ask said (`Counted` of
+        # src/run/fed.rs, read). A fed run a room beside this one asks is
+        # refused before the node is handed anything. A `FeedTaken` lets
+        # this machine say one more piece of the input of a run it asked of
+        # that end itself, and nothing else. So a pinned key that could ask
+        # a run and read what it said can also give that run its input, and
+        # no more than that.
+        # Not read: how the node writes a piece to the command
+        # (src/node/run_asked.rs past `afar` and `named`), and the tests.
+        "frame Feed"
+        "frame FeedTaken"
         "frame Lend"
         "frame Lent"
         "frame Unlend"
