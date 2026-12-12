@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use crate::config::{Config, Package};
+use crate::environment;
 use crate::hold::{self, Hold};
 use crate::version::{self, Place};
 use crate::{jiti, loaded, warm};
@@ -225,7 +226,7 @@ fn update_to(
             unwarmed: Vec::new(),
         });
     };
-    let env = version::build_env(config);
+    let env = environment::build_env(config);
     let (head, unfetched) = version::fetch(config, package, &place, &env)?;
     let commit = chosen(config, package, &place, head, named, &env)?;
     let commit = version::named_by(config, package, &place, &commit, &env)?;
