@@ -19,3 +19,5 @@ each a module of it:
   the person's carry of a seat: its line says nothing of who attends
   the session where somebody attends its hold, and keeps the word
   where the book keeps that hold's start as one nobody attends.
+  The same two of a session in a hold of its own, which its node
+  reads off the session's own process and no record of seats.

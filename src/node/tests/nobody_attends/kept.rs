@@ -6,6 +6,7 @@
 
 use super::super::carried_beside::{as_its_links_end, skiff_seated_saying_a_host, tells_its_seat};
 use super::super::starter_said::{seats_in_its_hold, starter_kept_first};
+use super::super::weighed::skiff_seated;
 use super::*;
 
 // Fault 11. A hold that resumes a session a boot ended is given a
@@ -247,5 +248,71 @@ async fn a_session_the_person_carries_keeps_that_nobody_attends_it() {
         Some(&json!(true)),
         "the line of the person's carry of a seat whose hold nobody attends keeps that \
          nobody attends it: {line}"
+    );
+}
+
+/// The line skiff's node keeps of the person's carry of its seat
+/// 01b2 to tern, as [`persons_carry_kept`] reads it, but of a seat
+/// that says no host holds it: one in a hold of its own, which its
+/// node reads off the seat's own process and off no record of
+/// seats, the book keeping that hold's start as one nobody attends
+/// where `unattended`.
+async fn persons_carry_of_its_own_hold_kept(unattended: bool) -> Value {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store).await;
+    let seat = listed(&room, "01b2");
+    assert_eq!(
+        seat.held.as_deref(),
+        Some(HELD),
+        "its seat is read in a hold of its own: {:?}",
+        seat.presence
+    );
+    assert!(
+        !room.seats.sits("01b2", HELD),
+        "its node's record of seats seats it nowhere, so that record answers for no hold \
+         of it"
+    );
+    let asked = as_its_links_end(dir.path(), &room);
+    booked_here(&asked, &asked_just_now(unattended));
+    let told = tells_its_seat(&asked, "tern").await;
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(
+        matches!(&told, Answer::Ok(Response::Steered { .. })),
+        "its seat is told the person's carry: {told:?}"
+    );
+    starter_kept_first(dir.path()).1
+}
+
+// The lead's row of 12 December 2026: the person's carry was held
+// for a seat that says a host holds it alone, whose hold is read
+// off its node's record of seats. A session in a hold of its own,
+// as each is on a machine where a person works, is read by the
+// other arm, and no case held that arm of the person's carry: its
+// line keeps the word where the book keeps that hold's start as
+// one nobody attends.
+#[tokio::test]
+async fn a_session_in_its_own_hold_that_the_person_carries_keeps_that_nobody_attends_it() {
+    let line = Box::pin(persons_carry_of_its_own_hold_kept(true)).await;
+    assert_eq!(
+        line.get("unattended"),
+        Some(&json!(true)),
+        "the line of the person's carry of a session in a hold of its own that nobody \
+         attends keeps that nobody attends it: {line}"
+    );
+}
+
+// And the word is that hold's start's, as the book keeps it: where
+// somebody attends the hold, the line says nothing of who attends
+// the session.
+#[tokio::test]
+async fn a_session_in_its_own_hold_that_the_person_carries_keeps_no_word_somebody_attends() {
+    let line = Box::pin(persons_carry_of_its_own_hold_kept(false)).await;
+    assert_eq!(
+        line.get("unattended"),
+        None,
+        "the line of the person's carry of a session in a hold of its own that somebody \
+         attends says nothing of who attends it: {line}"
     );
 }
