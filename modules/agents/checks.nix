@@ -179,7 +179,7 @@ onLinux {
       );
     in
     holds "agents-runs-in-each-account"
-      "The agents daemon lacks a source, its socket, a realm's node or map, reads the harness where it isn't installed, or outlives a switch."
+      "The agents daemon lacks a source, its socket, a realm's node or map, the quests' folder, reads the harness where it isn't installed, or outlives a switch."
       (
         lib.hasInfix "--node %t/mycelium/harbour.sock" started
         && lib.hasInfix "--map http://sites.localhost:8484/mycelium/ --to-do" mapped
@@ -187,6 +187,7 @@ onLinux {
         && !lib.hasInfix "--map" alone
         && lib.hasInfix "--to-do %t/daemons/to-do.sock" started
         && lib.hasInfix "--windows %t/daemons/windows.sock" started
+        && lib.hasInfix "/pi/agentic-harness.pi/quest-workflow/quests --restore " started
         && lib.hasInfix "-words.json" started
         && lib.hasInfix "--socket %t/daemons/agents.sock" started
         && lib.hasInfix "/quickshell/by-shell --socket" started
