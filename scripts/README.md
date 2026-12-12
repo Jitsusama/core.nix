@@ -43,7 +43,8 @@ Programs run beside the repository rather than built into the command:
   own copy, so a branch can't loosen the gate it's judged by. It also
   runs main's `nix/counts.sh` over the head, and refuses a head whose
   lists of what
-  waits hold a line or a count main's don't. It refuses as well a head
+  waits hold a line or a count main's don't, each said by main's
+  `nix/counts.sh --name-raised`. It refuses as well a head
   that lengthens a code file past 800 lines, or brings one, whether
   or not the file says why it is long or waits in a list: it writes
   main's tree out beside the head's, asks main's
@@ -113,9 +114,12 @@ Programs run beside the repository rather than built into the command:
   is built at yet only whether a head it lays owes the tests a change
   under `src/share` waits for: it ends 1 where one does, naming the
   head and the command that builds them there, and 0 where none
-  does. It reads no count and no check, so that 0 is no yes, and it
-  reads the tip against the main it was made on where main has moved
-  since.
+  does. With them it names each code file past 800 lines the tip
+  lengthens or brings, in the words it says as the tip lands, and
+  ends 5 where that alone refuses the tip, since 1 says tests are
+  owed. It reads no other count and no check, so that 0 is no yes,
+  and it reads the tip against the main it was made on where main
+  has moved since, by the rule main has now.
 - `merge-train.sh`: how a writer merges its own change, the head named
   by its full sha. `make` lays it onto main as a merge commit and pushes
   the tip as `train/<sha>`; `land` moves main to that tip once main's own
@@ -124,7 +128,10 @@ Programs run beside the repository rather than built into the command:
   `--owes` says, and makes no train where one does, saying the
   command that builds them at the head: until 9 December 2026 they
   were first said as the tip landed, once its checks had been built,
-  and no build at a tip answers them. Where the gate can't be read,
+  and no build at a tip answers them. Nor is a train made of a tip
+  that lengthens a code file past 800 lines or brings one, which
+  `--owes` names too: until the change after 12 December 2026 that
+  was first said as the tip landed. Where the gate can't be read,
   or ends without saying, no train is made either. Where main moved
   under the tip first, `land` lays its
   heads again onto main as it is and asks the gate whether the pass
@@ -711,14 +718,15 @@ Programs run beside the repository rather than built into the command:
   is judged by, its own gate's where that gate can say them, run
   beside them
 - `merge-gate-grows-test.sh`: the gate's cases for the files it lets
-  no head lengthen, a code file past 800 lines, run beside them
+  no head lengthen, a code file past 800 lines, and the train's for
+  the tip it makes of no such head, run beside them
 - `merge-gate-suites-test.sh`: the gate's cases for the tests a change
   under `src/share`, or to either file named with it, waits for
   before it merges, run beside them
 - `merge-gate-back-test.sh`: the gate's cases for a head that takes
   back one merge of main's, run beside them
 - `gate-test-kit.sh`: what the ten share, sourced by each: their folder,
-  git's settings, the checks kept as passed, and `expect`; it sets
+  git's settings, the checks kept as passed, `expect` and `owed`; it sets
   aside what a shell holds of a repository, as `red-first-test.sh`
   does, so neither commits in a repository a hook named
 - `crate-under-kit.sh`: what each suite here needs to ask its cases
@@ -806,7 +814,8 @@ git ls-tree -r --name-only HEAD | grep '\.rs$' |
 What the gate would say of a head's long files is said in a checkout
 of the head by the rule itself, a line for each file that grew, its
 lines on main before and at the head after, and nothing where none
-did:
+did; `merge-train.sh make` says the same of the tip it lays, and
+pushes none that lengthens one:
 
 ```sh
 was=$(mktemp -d) && git archive origin/main | tar -x -C "${was}" &&

@@ -14,7 +14,9 @@ How the repository is built and checked, read by `flake.nix`:
   `suppressions-waiting.txt`, lists that only shrink; with `--name-lines`
   it names each line it counts as turning a lint off, for the merge gate,
   and with `--name-grown FOLDER` each code file past 800 lines that is
-  longer than FOLDER, a copy of the tree as it was, has it
+  longer than FOLDER, a copy of the tree as it was, has it, and with
+  `--name-raised FOLDER` each line of the two lists FOLDER's lack or
+  count lower
 - `cargo-for-agents.nix` and `cargo-for-agents.sh`: the dev shell's cargo,
   which sends an agent's whole suite to a lent builder through
   `nix-offload`, and `cargo-for-agents-test.sh`, its cases
