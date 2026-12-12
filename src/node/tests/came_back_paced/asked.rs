@@ -145,7 +145,7 @@ pub(super) fn lifts(began: jiff::Timestamp) -> String {
 }
 
 /// How many steers the session going by `address` was handed.
-pub(super) fn told(socket: &Path, address: &str) -> usize {
+fn told(socket: &Path, address: &str) -> usize {
     fs::read_dir(inboxes(socket).join(address)).map_or(0, Iterator::count)
 }
 

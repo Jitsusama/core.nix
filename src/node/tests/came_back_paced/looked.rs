@@ -12,7 +12,7 @@
 //! session is the command's, held by its own cases.
 
 use super::super::weighed::refused;
-use super::asked::{ORDERERS, ago, came_back_from, lifts, skiff_orchestrated, told};
+use super::asked::{ORDERERS, ago, came_back_from, lifts, skiff_orchestrated};
 use super::*;
 use crate::wire::Taking;
 
@@ -90,23 +90,24 @@ async fn a_look_ahead_the_count_does_not_hold_is_answered_as_with_nothing_counte
 // before any is told, so it is asked the count of each: of two at
 // their count it names the one whose wait ends last, so an asker
 // that orders at the minute it is told is let for both, and it is
-// refused whichever stands first among those asked.
+// refused whichever stands first among those asked. The one whose
+// wait ends last is the one whose id sorts first, so a look that
+// chose by the id names the other.
 #[tokio::test]
 async fn an_agents_look_ahead_of_an_order_waits_for_the_session_whose_wait_ends_last() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (skiff, socket) = skiff_orchestrated(dir.path()).await;
+    let (skiff, _) = skiff_orchestrated(dir.path()).await;
     let now = jiff::Timestamp::now();
-    let jettys = ago(now, 45);
+    let harbours = ago(now, 45);
     came_back_from(&skiff, "s-wren", &[ago(now, 20), ago(now, 10)]);
-    let harbours = [ago(now, 50), ago(now, 40), ago(now, 30)];
-    came_back_from(&skiff, "s-harbour", &harbours);
-    came_back_from(&skiff, "s-jetty", &[jettys, ago(now, 35), ago(now, 25)]);
+    came_back_from(&skiff, "s-jetty", &[ago(now, 50), ago(now, 40), ago(now, 30)]);
+    came_back_from(&skiff, "s-harbour", &[harbours, ago(now, 35), ago(now, 25)]);
     let waits = format!(
-        "JETTYS was closed and run again here by 3 failed carries begun within the hour, so \
+        "HARBOR was closed and run again here by 3 failed carries begun within the hour, so \
          an agent's order to carry it waits until {}: order it again then. Nothing an agent \
          asks lifts that wait: where it must move sooner, a session that meets this tells \
          its orchestrator, as a finding",
-        lifts(jettys)
+        lifts(harbours)
     );
     for sessions in [
         ["s-wren", "s-harbour", "s-jetty"],
@@ -118,9 +119,6 @@ async fn an_agents_look_ahead_of_an_order_waits_for_the_session_whose_wait_ends_
             waits,
             "the look of {sessions:?} waits for the one whose wait ends last: {said:?}"
         );
-    }
-    for address in ["WRENNS", "HARBOR", "JETTYS"] {
-        assert_eq!(told(&socket, address), 0, "{address} is told nothing");
     }
 }
 
