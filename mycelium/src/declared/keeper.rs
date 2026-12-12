@@ -24,7 +24,7 @@ use super::raw::Raw;
 /// than any machine that runs its cases is slow, since none of their
 /// files is silent and a reading given up on there would read as a
 /// file that declares nothing.
-const ANSWERS_WITHIN: Duration = Duration::from_secs(if cfg!(test) { 120 } else { 5 });
+pub(super) const ANSWERS_WITHIN: Duration = Duration::from_secs(if cfg!(test) { 120 } else { 5 });
 
 /// How long a file stays silent before the log, kept only so long,
 /// is told of it again.
@@ -209,7 +209,7 @@ thread_local! {
 
 /// What `look` makes of this process's keeper, held for as long as it
 /// looks: a reading is asked, kept and said as one step.
-fn keeper_held<T>(look: impl FnOnce(&mut Keeper<Raw>) -> T) -> T {
+pub(super) fn keeper_held<T>(look: impl FnOnce(&mut Keeper<Raw>) -> T) -> T {
     #[cfg(not(test))]
     return look(
         &mut KEEPER
@@ -230,16 +230,32 @@ fn keeper_held<T>(look: impl FnOnce(&mut Keeper<Raw>) -> T) -> T {
 #[must_use]
 pub fn kept(file: &Path) -> Option<Declared> {
     keeper_held(|keeper| {
-        for line in keeper.reads(file, Raw::of, ANSWERS_WITHIN, Instant::now()) {
-            said!("{line}");
-        }
-        let raw = keeper.kept(file)?;
+        let raw = asked(keeper, file, Raw::of, ANSWERS_WITHIN, Instant::now())?;
         super::takes_fault_kept(|fault| raw.declared(file, fault))
     })
 }
 
+/// What `keeper` keeps of `file` once it is asked a reading by
+/// `reads` at `now`, waited on `within` ([`Keeper::reads`]), with the
+/// lines that owes its log said.
+pub(super) fn asked<'k, F>(
+    keeper: &'k mut Keeper<Raw>,
+    file: &Path,
+    reads: F,
+    within: Duration,
+    now: Instant,
+) -> Option<&'k Raw>
+where
+    F: Fn(&Path) -> Raw + Clone + Send + 'static,
+{
+    for line in keeper.reads(file, reads, within, now) {
+        said!("{line}");
+    }
+    keeper.kept(file)
+}
+
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex, mpsc};
 
@@ -250,17 +266,17 @@ mod tests {
 
     /// Long past any reading that answers at all, so a case that
     /// wants its answer never gives up on it however busy its machine.
-    const PATIENT: Duration = Duration::from_secs(120);
+    pub(in crate::declared) const PATIENT: Duration = Duration::from_secs(120);
 
     /// No time at all: a reading that hasn't answered as it is asked
     /// is given up on at once.
-    const AT_ONCE: Duration = Duration::ZERO;
+    pub(in crate::declared) const AT_ONCE: Duration = Duration::ZERO;
 
     /// How long a reader that is never let go waits before it answers
     /// by itself, so a keeper that waits on it fails its case, never
     /// hangs it: a minute, so a room that stalls a case for seconds
     /// has no held reader answer in the middle of it.
-    const HELD: Duration = Duration::from_secs(60);
+    pub(in crate::declared) const HELD: Duration = Duration::from_secs(60);
 
     /// A reader that answers `said` at once.
     fn answering(said: &'static str) -> impl Fn(&Path) -> String + Clone + Send + 'static {

@@ -24,9 +24,12 @@ use crate::hold::start::Kit;
 use crate::placement::Need;
 
 mod keeper;
+mod kept_sealed;
 mod raw;
 
 pub use keeper::kept;
+use kept_sealed::kept_sealed;
+pub(crate) use kept_sealed::text_sealed;
 
 /// Whether a machine is kept: never software's to drain or stop. Said
 /// as `true`; nothing is said of one that isn't.
@@ -1451,23 +1454,28 @@ fn launcher_of(
     declarers: &[u32],
     of: impl FnOnce(Doors) -> Vec<String>,
 ) -> Result<Vec<String>, String> {
-    sealed(file, declarers).map_err(|why| {
+    // The words and where their program leads, of the one reading.
+    let taken = kept_sealed(file, declarers, |raw| {
+        let runs = takes_fault_kept(|fault| raw.declared(file, fault))
+            .and_then(|declared| declared.fence)
+            .and_then(|mut fences| fences.remove(&kind))
+            .map(of)
+            .unwrap_or_default();
+        let led = runs.first().map(|program| raw.led(program));
+        (runs, led)
+    });
+    let (runs, led) = taken.map_err(|why| {
         format!(
             "what {} declares can't say how a {kind} command runs: {why}",
             file.display()
         )
     })?;
-    let runs = read(file)
-        .and_then(|declared| declared.fence)
-        .and_then(|mut fences| fences.remove(&kind))
-        .map(of)
-        .unwrap_or_default();
     let declares_none =
         || format!("this machine declares no way to run a command as its {kind} sessions run");
-    let Some(program) = runs.first() else {
+    let (Some(program), Some(led)) = (runs.first(), led) else {
         return Err(declares_none());
     };
-    let found = fs::canonicalize(program)
+    let found = led
         .map_err(|error| format!("its {kind} sessions' launcher {program} isn't there: {error}"))?;
     if !found.starts_with(STORE) {
         return Err(format!(

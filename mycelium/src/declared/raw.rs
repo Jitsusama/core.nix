@@ -5,8 +5,8 @@
 //! given up on, where the second runs on the reader's own thread,
 //! which keeps the lines a reading says.
 
-use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::{fs, io};
 
 use super::{CARRY_TAKES, Declared, Kept, TakesFault, carry_takes_beside, takes_fault_told, whole};
 
@@ -26,10 +26,28 @@ impl Raw {
     /// pipe in the place of either is never waited on
     /// (`crate::plain_file::read`).
     pub(super) fn of(file: &Path) -> Self {
-        let text = crate::plain_file::read(file);
+        Self::between(file, crate::plain_file::read)
+    }
+
+    /// As [`Self::of`], the file itself read by `read`.
+    pub(super) fn between(file: &Path, read: impl FnOnce(&Path) -> io::Result<Vec<u8>>) -> Self {
+        let text = read(file);
         let takes = (text.as_ref().ok())
             .and_then(|_| carry_takes_beside(&file.with_file_name(CARRY_TAKES)));
         Self { text, takes }
+    }
+
+    /// Where `program`, a fence's launcher as a file that gave its
+    /// bytes names it, leads as this is asked, or why it leads
+    /// nowhere.
+    pub(super) fn led(&self, program: &str) -> Result<PathBuf, String> {
+        self.text()?;
+        fs::canonicalize(program).map_err(|error| error.to_string())
+    }
+
+    /// What the file held, or why it gave nothing.
+    pub(super) fn text(&self) -> Result<&[u8], String> {
+        (self.text.as_deref()).map_err(|error| format!("it can't be read: {error}"))
     }
 
     /// What this reading of `file` declares, or nothing known where it
