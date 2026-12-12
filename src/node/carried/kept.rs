@@ -127,6 +127,13 @@ impl<S: Store> Shared<S> {
         }
     }
 
+    /// Stands in for the look the next commit hands its time, so
+    /// its cases build on the code they start from and are red there.
+    #[cfg(test)]
+    pub(in crate::node) fn failed_untold_at(&self, _: jiff::Timestamp) {
+        todo!()
+    }
+
     /// Tells of each carry from here an earlier run of this node kept
     /// as failed and never said it told of ([`kept::untold`]), once,
     /// and keeps that it did. A node tells of a failed carry in the

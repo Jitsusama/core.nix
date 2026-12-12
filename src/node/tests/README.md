@@ -633,6 +633,12 @@ areas sharing one would hide one from a reader:
   so is that of a carry one of whose starts placement here
   answered nowhere before the stop refused the next, and that of
   one whose start the limits pacing agents refused.
+- `paced_asked_again.rs`: a carry whose session's return here the
+  limits pacing agents refused too. It is kept as owed that start
+  with the whole minute the limits said there is room; a look
+  before then asks nothing and tells nobody; the look at it brings
+  the session back and asks it to go on; and one paced again as it
+  is asked is kept owed again and told to nobody twice.
 - `back_listed.rs`: where a session its node still lists comes
   back after its carry failed. A carry's line kept before it kept
   the folder its session ran in names none, so the start that
