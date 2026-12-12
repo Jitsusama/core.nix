@@ -233,3 +233,74 @@ async fn a_desks_session_below_anothers_pi_that_the_person_carries_keeps_the_wor
          hold nobody attends, keeps that nobody attends it: {line}"
     );
 }
+
+/// What a session says besides that says a pi host holds it, so
+/// that it names no hold of its own.
+fn a_host_holds_it(_held: &Path) -> Value {
+    json!({"hosted": {"host": "x-background", "conversation": "c7"}})
+}
+
+/// What a session says besides that says it is parked by the wake
+/// file of [`OTHER`], the hold beside its own.
+fn parked_by_anothers_wake(held: &Path) -> Value {
+    json!({"state": "parked", "wake": hold::wake(held, OTHER)})
+}
+
+// The security register's thin of 12 December 2026: the person's
+// carry proved no owner of the session it carries, so its line's
+// words were read of the hold the session's own presence leads its
+// node to. A session nobody attends that said a pi host holds it
+// named no hold, and a desk's node keeps no record of seats to read
+// one off, so it left as one somebody attends. The person's carry
+// reads the hold that the process proved to own the session runs
+// in, as a judged carry does.
+#[tokio::test]
+async fn a_desks_session_saying_a_host_holds_it_leaves_with_the_word_of_the_hold_it_runs_in() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (desk, _let_go) = a_desk(dir.path(), a_host_holds_it, None).await;
+    booked_here(&desk, &asked_just_now(true));
+    let line = Box::pin(persons_carry_kept(dir.path(), &desk)).await;
+    assert_eq!(
+        line.get("unattended"),
+        Some(&json!(true)),
+        "the line of the person's carry of a session that says a host holds it keeps that \
+         nobody attends it, by the hold its process runs in: {line}"
+    );
+}
+
+// And one that said it was parked by the wake file of the hold
+// beside its own, which the book names no start of, left by that
+// hold's word: as one somebody attends.
+#[tokio::test]
+async fn a_desks_session_saying_anothers_wake_leaves_with_the_word_of_the_hold_it_runs_in() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (desk, _let_go) = a_desk(dir.path(), parked_by_anothers_wake, Some(OTHER)).await;
+    booked_here(&desk, &asked_just_now(true));
+    let line = Box::pin(persons_carry_kept(dir.path(), &desk)).await;
+    assert_eq!(
+        line.get("unattended"),
+        Some(&json!(true)),
+        "the line of the person's carry of a session that says another hold's wake keeps \
+         that nobody attends it, by the hold its process runs in: {line}"
+    );
+}
+
+// Its starter is read of the same hold: the cell the book names as
+// starting the hold its process runs in, where by its presence's
+// word it left with the starter of the hold beside, here none.
+#[tokio::test]
+async fn a_desks_session_saying_anothers_wake_leaves_with_the_starter_of_the_hold_it_runs_in() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (desk, _let_go) = a_desk(dir.path(), parked_by_anothers_wake, Some(OTHER)).await;
+    let at = jiff::Timestamp::now().as_millisecond();
+    let agents = json!({"at": at, "by": By::Agent(crate::declared::Kind::Fence),
+                        "started_by": "KESTRL"});
+    booked_here(&desk, &agents);
+    let line = Box::pin(persons_carry_kept(dir.path(), &desk)).await;
+    assert_eq!(
+        line.get("starter"),
+        Some(&json!("KESTRL")),
+        "the line of the person's carry of a session that says another hold's wake names \
+         the cell its book says started the hold its process runs in: {line}"
+    );
+}
