@@ -860,22 +860,27 @@ fn rings(wants: &Value) -> bool {
 /// zone is none, and nothing yet says in the journal that one was
 /// refused (a later council, the same day).
 ///
-/// An ask that offers answers says a mark of what it says and offers
-/// after all that (`offering`). The harness keeps one want a kind,
-/// under one id, through every ask of the kind raised while another
-/// stands, and says the topmost (read in its source at 659a251e,
-/// 2026-12-12), so by the id alone an ask raised over one he had put
-/// off was the one put off, silent for its hour, and one raised over
-/// an ask that had rung never rang. The harness's own count of a
-/// raising (`ask.raised`) would tell them apart too, but it is counted
-/// anew from the clock by wants made anew, as after a park or a
-/// host's restart, and every ask standing would then be another and
-/// ring again. A mark is the same however often the ask is said: the
-/// harness rewords only a want that offers no answers, which says no
-/// mark and is known as it was. Two asks under one want that say and
-/// offer the same are one still. And as with a held line's mark, an
-/// ask put off under the name it had before this is put off no longer
-/// once the daemon starts on it.
+/// An ask that offers answers says which raising it is after all that
+/// (`offering`). The harness keeps one want a kind, under one id,
+/// through every ask of the kind raised while another stands, and
+/// says the topmost (read in its source at 659a251e, 2026-12-12), so
+/// by the id alone an ask raised over one he had put off was the one
+/// put off, silent for its hour, and one raised over an ask that had
+/// rung never rang. The harness counts each raising (`ask.raised`),
+/// and that count is the name: two asks under one want are two, the
+/// same call asked anew among them. A mark of what an ask says and
+/// offers stood here in the count's place, since wants made anew, as
+/// after a park or a host's restart, count anew from the clock; but
+/// they say again only a question and a block (the harness's
+/// internal/session/kept-wants.ts, read at the same commit), which
+/// offer no answers and say no count, and under the mark a call
+/// asked anew was the call before it, put off with it and silent
+/// where that one had rung (a council, 2026-12-12). A session whose
+/// harness counts none says a mark still, of everything the ask
+/// says. A want that offers no answers says neither and is known as
+/// it was. And as with a held line's mark, an ask put off under the
+/// name it had before this is put off no longer once the daemon
+/// starts on it.
 fn known(address: &str, wants: &Value) -> String {
     let said = |field: &str| wants[field].as_str().filter(|said| !said.is_empty());
     let named = said("id").map_or_else(
@@ -905,19 +910,34 @@ fn marked(held: &str) -> String {
     format!("held:{:016x}", sum(held))
 }
 
-/// The mark of an ask that offers answers in who its want is, none
-/// where it offers none (`answers`): a sum of its line as its session
-/// said it and of each answer's value and label in the order served,
-/// each set off by a control character, so two asks that part their
-/// words otherwise don't run together into one sum. None of its
+/// Which ask an ask that offers answers is, in who its want is, none
+/// where it offers none (`answers`): the count of its raising where
+/// its session says one, else a mark, a sum of its line and its whole
+/// question as its session said them, whether his own words are
+/// taken, and each answer's value, label and description in the order
+/// served. Each is led by its length, so no ask can be worded to sum
+/// as another whose words fall otherwise, which a character set
+/// between them, one an ask may hold itself, let through. None of its
 /// letters are written, as with a held line's.
 fn offering(wants: &Value) -> Option<String> {
     let offered = answers(wants);
-    let mut summed = wants["said"].as_str().unwrap_or("").to_owned();
-    for one in offered["choices"].as_array()? {
-        for (ahead, field) in [('\u{1f}', "value"), ('\u{1e}', "label")] {
-            summed.push(ahead);
-            summed.push_str(one[field].as_str().unwrap_or(""));
+    let choices = offered["choices"].as_array()?;
+    if let Some(raised) = offered["raised"].as_u64() {
+        return Some(format!("raised:{raised}"));
+    }
+    let mut summed = String::new();
+    let mut add = |text: &str| {
+        summed.push_str(&text.len().to_string());
+        summed.push(':');
+        summed.push_str(text);
+    };
+    for field in ["said", "asked"] {
+        add(wants[field].as_str().unwrap_or(""));
+    }
+    add(if offered["own"] == true { "own" } else { "" });
+    for one in choices {
+        for field in ["value", "label", "description"] {
+            add(one[field].as_str().unwrap_or(""));
         }
     }
     Some(format!("asks:{:016x}", sum(&summed)))
@@ -1329,7 +1349,8 @@ mod tests {
         };
         let offers = json!([{"value": "yes", "label": "Yes", "description": "runs it"},
             {"value": "no"}]);
-        let call = ask("Allow bash?", "Allow bash?\n\nls", offers.clone(), false);
+        let (line, whole) = ("Allow bash?", "Allow bash?\n\nls");
+        let call = ask(line, whole, offers.clone(), false);
         let who = |want: &Value| known("SKIFF", want);
         let mark = who(&call);
         assert!(
@@ -1342,43 +1363,47 @@ mod tests {
         let other = |field: usize, with: Value| {
             let mut offers = offers.clone();
             offers[field / 3][["value", "label", "description"][field % 3]] = with;
-            ask("Allow bash?", "Allow bash?\n\nls", offers, false)
+            ask(line, whole, offers, false)
         };
+        let others = [
+            ask(line, whole, offers.clone(), false),
+            counted,
+            ask(line, "Allow bash?\n\nrm -r .", offers.clone(), false),
+            ask("Allow sh?", whole, offers.clone(), false),
+            ask(line, whole, offers.clone(), true),
+            other(0, json!("aye")),
+            other(1, json!("Yes, run it")),
+            other(2, json!("runs it once")),
+            other(3, json!("nay")),
+            ask(line, whole, json!([offers[0]]), false),
+            ask(line, whole, json!([offers[1], offers[0]]), false),
+        ];
+        let mut same = vec![true, true];
+        same.resize(others.len(), false);
         assert_eq!(
-            [
-                who(&ask("Allow bash?", "Allow bash?\n\nls", offers.clone(), false)),
-                who(&counted),
-                who(&ask("Allow bash?", "Allow bash?\n\nrm -r .", offers.clone(), false)),
-                who(&ask("Allow sh?", "Allow bash?\n\nls", offers.clone(), false)),
-                who(&ask("Allow bash?", "Allow bash?\n\nls", offers.clone(), true)),
-                who(&other(0, json!("aye"))),
-                who(&other(1, json!("Yes, run it"))),
-                who(&other(2, json!("runs it once"))),
-                who(&other(3, json!("nay"))),
-                who(&ask("Allow bash?", "Allow bash?\n\nls", json!([offers[0]]), false)),
-                who(&ask(
-                    "Allow bash?",
-                    "Allow bash?\n\nls",
-                    json!([offers[1], offers[0]]),
-                    false
-                )),
-            ]
-            .map(|other| other == mark),
-            [true, true, false, false, false, false, false, false, false, false, false],
+            others
+                .iter()
+                .map(|other| who(other) == mark)
+                .collect::<Vec<_>>(),
+            same,
             "whether it is the same ask: made again, and saying a count that is none; \
              then with another whole question, another line, his own words taken, \
              and another value, label, description, second value, one answer fewer \
              and the answers the other way round"
         );
         let parted = |said: &str, choices: Value| who(&ask(said, "", choices, false));
+        let two = json!([{"value": "a", "label": "b"}, {"value": "c", "label": "d"}]);
         assert_ne!(
-            parted(
-                "p",
-                json!([{"value": "a", "label": "b"}, {"value": "c", "label": "d"}])
-            ),
+            parted("p", two),
             parted("p\u{1f}a\u{1e}b", json!([{"value": "c", "label": "d"}])),
             "an ask worded with the marks that set fields apart was known as another \
              whose fields fall otherwise"
+        );
+        assert_ne!(
+            parted("ab", json!([{"value": "c", "label": "d"}])),
+            parted("a", json!([{"value": "bc", "label": "d"}])),
+            "an ask whose line ends as another's first answer begins was known as that \
+             other, their letters run together"
         );
     }
 
