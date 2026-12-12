@@ -429,10 +429,25 @@ fn no_room_beside(here: &str, other: &str, homed: &Homed) -> Option<String> {
             "{other} has yet to say what it declares, so whether it is a room beside {here} \
              isn't known and it is asked no build by name yet; ask again"
         )),
+        (Here::Worker, There::Held) => Some(format!(
+            "{other} says it always reaches a network and {here}'s node has given no answer \
+             of the networks it guards, so whether it is a room beside {here} isn't known and \
+             it is asked no build by name yet; ask again once that node answers, which \
+             {here}'s end asks of it at each keep of the link until an answer comes, and where \
+             none comes ask whoever started {here}'s node"
+        )),
+        (Here::Held, _) => Some(format!(
+            "{here}'s end of its link to {other} holds {here} by its reach, as {here}'s node \
+             has given that end no answer of the networks it guards, so whether {other} is a \
+             room beside {here} isn't known and {other} is asked no build by name yet; ask \
+             again once that node answers, which {here}'s end asks of it at each keep of the \
+             link until an answer comes, and where none comes ask whoever started {here}'s \
+             node"
+        )),
         (Here::Unjudged | Here::Asking | Here::Unsaid | Here::Lasting, _) => Some(format!(
             "{here}'s end of its link to {other} has yet to say that {here} is a worker, as \
-             {here}'s node read that it is, so whether {other} is a room beside it isn't \
-             known and {other} is asked no build by name yet; ask again"
+                 {here}'s node read that it is, so whether {other} is a room beside it isn't \
+                 known and {other} is asked no build by name yet; ask again"
         )),
     }
 }
