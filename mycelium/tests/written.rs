@@ -713,3 +713,34 @@ fn what_is_written_of_a_viewers_name_said_twice_is_what_an_attach_refuses_it_by(
         assert!(protocol.contains(&said), "PROTOCOL.md says: {said}");
     }
 }
+
+// A program that reads a session's share reads the word beside its
+// sentence, and is written from the page. So the page names each of
+// the three words a node says (src/node/tests/shares_quest/how.rs
+// holds a node to them) where it tells the answer, before it tells
+// the sentence, and the letters a reader that knows no word falls
+// back to (tests/share_read.rs holds each sentence to them, with
+// the space before them that follows the id).
+#[test]
+fn what_is_written_of_a_sessions_share_names_each_word_its_answer_says() {
+    let protocol = protocol();
+    let answer = r#"`{"Ok": {"Shared": {"quest", "said", "how"}}}`"#;
+    let (_, after) = protocol
+        .split_once(answer)
+        .unwrap_or_else(|| panic!("no page tells a session's share's answer as {answer}"));
+    let sentence = "Of one shared by the ask the sentence says";
+    let (tells, _) = after
+        .split_once(sentence)
+        .unwrap_or_else(|| panic!("no page goes on, after that answer: {sentence}"));
+    for said in [
+        "`now` says the quest was shared by this ask",
+        "`already`, that it was shared here before the ask in its own right",
+        "`above`, that it was shared here before the ask only as a quest above another",
+        "which beside any word holds `is shared here` after the quest's id",
+    ] {
+        assert!(
+            tells.contains(said),
+            "PROTOCOL.md says, where it tells the answer: {said}"
+        );
+    }
+}

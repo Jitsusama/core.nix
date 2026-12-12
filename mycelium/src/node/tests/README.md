@@ -387,7 +387,8 @@ areas sharing one would hide one from a reader:
   file or runs past its bound, one under a quest whose record is a
   link, and one whose record waits to move aside; a ledger or a
   record of the room's maker that can't be read is a fault the log
-  says.
+  says. `shares_quest/how.rs` holds the word the answer says beside
+  its sentence.
 - `carried_beside.rs`: the person's carry of a room's seat to a room
   beside it, said by the room's own end of its maker's link. The
   node carries it on itself and keeps it as the person's, in the
