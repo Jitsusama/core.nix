@@ -2,13 +2,34 @@
 // the reader is on, whether a hand of theirs put them there, and the way
 // down to what is open, with each step that moves them: a row opened in
 // place or shut, a level stepped out, the cursor stepped, and the keys that
-// do so. A page makes one of its outline's element and what only it knows,
-// reads the cursor and the way from it as it draws, and tells it once it
-// has drawn. The rows themselves are outline.ts's.
+// do so. The rows themselves are outline.ts's, whose opening says the
+// markup a page draws them in and what its sheet gives each mark.
+//
+// The port a page keeps to, the README beside this saying it at length:
+// - It makes one walk of its outline's element and what only it knows
+//   (Walking, below), and keeps no cursor and no way down of its own: it
+//   reads `cursor` and `path` here as it draws.
+// - Its `draw` writes the outline's markup, whole, before it returns, and
+//   does nothing else: it marks no row, follows no address and asks
+//   nothing of the walk but `path` and `cursor`. It says false where it
+//   has nothing to draw from yet, and the walk then leaves all as it was.
+// - It never calls `draw` itself. Whatever moved (a record, an address
+//   landed on, a fold, a name found), it calls `redraw`, and the walk holds
+//   the order: `draw`; where a row on the way is drawn no more and the page
+//   hides none, the way cut short of it, `draw` again, then `follows`; a
+//   block still folding away settled; has-open said; the cursor settled,
+//   then marked.
+// - A press, a step and every walking key go through the walk, which
+//   follows a way a press changed before it draws it. `follows`, `unfold`
+//   and `letGo` are the page's own; of them only `unfold` and `letGo` may
+//   call `redraw`.
+// - One outline to a document: the rows are named row-0, row-1 and on in
+//   the document's one space of ids, so a second outline would repeat them.
 
 import type { Action, Actions } from "./keys.ts";
 import {
   arrive,
+  type Folding,
   holdersOf,
   leave,
   type Marking,
@@ -22,11 +43,17 @@ import { stepped } from "./steps.ts";
 
 /** What a page hands the walk of its outline: its own drawing, and what only it knows. */
 interface Walking {
-  /** Draws the outline again as it stands, ending in the walk's `drawn` with this marking. */
-  readonly redraw: (marking: Marking) => void;
+  /**
+   * Writes the outline's markup as the way down and the page's own state stand, at once and
+   * nothing more. False where the page has nothing to draw from yet, which leaves the outline,
+   * the way and the cursor as they were.
+   */
+  readonly draw: () => boolean;
+  /** Whether rows still there may be drawn no more, as while a name is found: none is gone. */
+  readonly hides?: () => boolean;
   /** What a press on the fold named does; without it a fold opens in place as any row does. */
   readonly unfold?: (id: string) => void;
-  /** What follows the way down as a press changes it, as an address does, before the drawing. */
+  /** What follows the way down once a press or a row's going changed it, as an address does. */
   readonly follows?: () => void;
   /** The part of a row that steps back as another opens: its line, unless the page says. */
   readonly part?: Part;
@@ -41,6 +68,8 @@ class Walk {
   #cursor: string | null = null;
   #put = false;
   #path: readonly string[] = [];
+  /** The row whose block still folds away, until the outline is next drawn. */
+  #folding: { readonly id: string; readonly block: Folding } | null = null;
 
   /** The walk of `outline`, on no row and with nothing open, drawn and followed as `page` says. */
   constructor(outline: HTMLElement, page: Walking) {
@@ -63,7 +92,7 @@ class Walk {
     return this.#path;
   }
 
-  /** Sets what is open without a press, as landing on an address does; the page draws after. */
+  /** Sets what is open without a press, as landing on an address does; the page redraws after. */
   set path(rows: readonly string[]) {
     this.#path = rows;
   }
@@ -87,28 +116,36 @@ class Walk {
   }
 
   /**
-   * Shuts the first row on the way down that is drawn no more, and with it what it held open,
-   * so the row holding it is the one open deepest again. Says whether one was, for the page to
-   * draw again without it.
+   * Draws the outline as it stands, in the one order every page needs. The page writes its
+   * rows. A row on the way down that is drawn no more is shut, with what it held open, so the
+   * row holding it is the one open deepest again: the page writes its rows without it and the
+   * way is followed. A block still folding away is stood back whole where its row is open
+   * again, and left to fold where it isn't. Then the outline says whether anything is open,
+   * and the cursor is marked as `marking` says: it stays on its row, or goes to the innermost
+   * open row still drawn, or the first, when its row is drawn no more or no hand has put it.
    */
-  shutGone(): boolean {
-    const gone = this.#path.findIndex((each) => rowOf(this.#outline, each) === undefined);
+  redraw(marking: Marking): void {
+    const { draw, hides, follows } = this.#page;
+    if (!draw()) {
+      return;
+    }
+    const drawn = (id: string): boolean => rowOf(this.#outline, id) !== undefined;
+    const gone = hides?.() === true ? -1 : this.#path.findIndex((each) => !drawn(each));
     if (gone !== -1) {
       this.#path = this.#path.slice(0, gone);
+      draw();
+      follows?.();
     }
-    return gone !== -1;
-  }
-
-  /**
-   * Takes the outline as the page has just drawn it: says on it whether anything is open, and
-   * marks the cursor as `marking` says, which stays on its row, or goes to the innermost open
-   * row still drawn, or the first, when its row is drawn no more or no hand has put it anywhere.
-   */
-  drawn(marking: Marking): void {
+    const folding = this.#folding;
+    this.#folding = null;
+    if (folding !== null && this.#path.includes(folding.id)) {
+      folding.block.undo();
+    } else {
+      folding?.block.forget();
+    }
     this.#outline.classList.toggle("has-open", this.#path.length > 0);
-    if (!this.put || rowOf(this.#outline, this.#cursor) === undefined) {
-      const kept = this.#path.toReversed().find((each) => rowOf(this.#outline, each) !== undefined);
-      this.#cursor = kept ?? rowsOf(this.#outline)[0]?.dataset["id"] ?? null;
+    if (!this.put || this.#cursor === null || !drawn(this.#cursor)) {
+      this.#cursor = this.#path.findLast(drawn) ?? rowsOf(this.#outline)[0]?.dataset["id"] ?? null;
     }
     this.mark(marking);
   }
@@ -117,7 +154,8 @@ class Walk {
    * Opens the row named `id` in place, or shuts it when it's the one open deepest; the cursor
    * goes to it. Opening sets the way down to the rows holding it and itself, so one thing is
    * open at each level and what was open beside it shuts, the rows off the way stepping back.
-   * A fold is the page's to open, where it says how.
+   * A row pressed while its own block folds away opens again, whole. A fold is the page's to
+   * open, where it says how.
    */
   toggle(id: string): void {
     const row = rowOf(this.#outline, id);
@@ -125,44 +163,65 @@ class Walk {
       return;
     }
     this.putOn(id);
-    const { redraw, unfold, follows, part } = this.#page;
+    const { unfold, follows, part } = this.#page;
     if (unfold !== undefined && row.classList.contains("fold")) {
       unfold(id);
-      return;
-    }
-    const before = strengths(this.#outline, part);
-    if (this.#path.at(-1) === id) {
-      this.#path = this.#path.slice(0, -1);
+    } else if (this.#path.at(-1) === id) {
+      this.#shut();
+    } else {
+      const before = strengths(this.#outline, part);
+      this.#path = [...holdersOf(row), id];
       follows?.();
-      leave(row, () => {
-        redraw({ arriving: false, scroll: false });
-        arrive(this.#outline, null, before, part);
-      });
-      return;
+      this.redraw({ arriving: false, scroll: true });
+      arrive(this.#outline, id, before, part);
     }
-    this.#path = [...holdersOf(row), id];
-    follows?.();
-    redraw({ arriving: false, scroll: true });
-    arrive(this.#outline, id, before, part);
   }
 
   /**
-   * Shuts the row open deepest, the cursor going to it, so each press steps one level out; with
-   * nothing open it's the page's own way out, where it has one.
+   * Shuts the row open deepest: the way is followed at once, its block folds away where it's
+   * drawn, and only then is the outline drawn without it, the window left where it is and the
+   * rows that stepped back coming forward. A block already folding away inside it folds on.
+   */
+  #shut(): void {
+    const { follows, part } = this.#page;
+    const id = this.#path.at(-1) ?? null;
+    const before = strengths(this.#outline, part);
+    this.#path = this.#path.slice(0, -1);
+    follows?.();
+    this.#folding?.block.forget();
+    const block = leave(rowOf(this.#outline, id), () => {
+      this.redraw({ arriving: false, scroll: false });
+      arrive(this.#outline, null, before, part);
+    });
+    this.#folding = block === null || id === null ? null : { id, block };
+  }
+
+  /**
+   * Shuts the row open deepest, the cursor going to it, so each press steps one level out. A
+   * row drawn no more, as one a find hides, is shut all the same, the cursor going to the
+   * nearest row above it still drawn, or staying where none is. With nothing open it's the
+   * page's own way out, where it has one.
    */
   stepOut(): void {
     const deepest = this.#path.at(-1);
+    const drawn = (id: string): boolean => rowOf(this.#outline, id) !== undefined;
     if (deepest === undefined) {
       this.#page.letGo?.();
-    } else {
+    } else if (drawn(deepest)) {
       this.toggle(deepest);
+    } else {
+      const above = this.#path.findLast(drawn);
+      if (above !== undefined) {
+        this.putOn(above);
+      }
+      this.#shut();
     }
   }
 
   /**
    * Steps the cursor by `by` through the rows drawn, in the order the eye reads them, held to
-   * the first and the last, which an endless step goes to. From no row, or from one drawn no
-   * more, a step lands on the first.
+   * the first and the last, which an endless step goes to, as g and G ask. From no row, or
+   * from one drawn no more, a step lands on the first.
    */
   step(by: number): void {
     const ids = rowsOf(this.#outline).map((each) => each.dataset["id"] ?? "");
@@ -189,10 +248,14 @@ class Walk {
     }
   }
 
-  /** Follows the way out wearing `key` on the row open deepest, when it has one. */
+  /**
+   * Follows the way out wearing `key` on the row open deepest, when it has one. The key is
+   * matched by its value, as a row's id is, so one no selector could hold is found too.
+   */
   way(key: string): void {
-    this.#outline
-      .querySelector<HTMLAnchorElement>(`.deepest > [role=group] > .ways a[data-way="${key}"]`)
+    const ways = ".deepest > [role=group] > .ways a[data-way]";
+    [...this.#outline.querySelectorAll<HTMLAnchorElement>(ways)]
+      .find((each) => each.dataset["way"] === key)
       ?.click();
   }
 

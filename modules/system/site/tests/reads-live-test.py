@@ -82,17 +82,18 @@ RETRY_MS = 35000
 CLOCK = re.compile(r"\d\d:\d\d")
 # What a first visit to the page may cost, drawn from system.json's two machines at hand and
 # the parts across them, as measured on 12 December 2026 once the page was one outline walked
-# by the kit: 30 files, 466.6 KB (477,792 bytes) and 178 elements, where the page before it,
+# by the kit: 30 files, 467.7 KB (478,971 bytes) and 178 elements, where the page before it,
 # of bridges and boxes, was held to 26 files, 462 KB and 420 elements. The files are the
 # page, three faces, the theme's two sheets, the kit's two and the page's two, eight of the
 # kit's modules, the page's eleven and the sprig. Four of them are what every outline reads
 # of the kit, and the reason the count rose from 26: its outline.ts and walk.ts, the steps.ts
 # the walk steps by, and the sprig the head and the cursor are masked with, a file since a
 # site carried off as a folder loads no data: address. The kilobytes are those files' bodies,
-# 332 of them the three faces, with under half of one of room. The elements are the list of
+# 332 of them the three faces, with a quarter of one of room: the walk and the outline grew
+# by one kilobyte when the walk took the order of a drawing. The elements are the list of
 # keys and its switch, the document's head, the page's head and the outline's three rows
 # with their drawings, with four of room.
-BUDGET = Budget(files=30, kilobytes=467, elements=182)
+BUDGET = Budget(files=30, kilobytes=468, elements=182)
 # How far the page may shift unasked: a tenth of the web's "good" bound, which a font
 # swapping in stays under, and a row arriving doesn't.
 STILL = 0.01

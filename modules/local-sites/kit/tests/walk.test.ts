@@ -1,84 +1,35 @@
-// The walk of an outline: where the cursor stands and goes, what a press
-// opens and shuts, what stepping out leaves, and the keys that do each,
-// against rows that stand in for a page's (outlined.ts) and a page that
-// draws them as the walk says they stand.
+// The walk of an outline: where the cursor steps, what a press opens and
+// shuts, what stepping out leaves, the ways out and the keys that do each,
+// on a page that stands in for one drawn as an outline (walked.ts), its
+// rows answering a selector as a browser's do (outlined.ts). What a
+// drawing does is walk-drawing.test.ts's.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import type { Marking } from "../outline.ts";
-import { Walk, type Walking } from "../walk.ts";
-import { Drawn, nth, outlineOf, Row, THEME, TIMING, windowed } from "./outlined.ts";
+import type { Walk } from "../walk.ts";
+import { Drawn, THEME, waysOf, windowed } from "./outlined.ts";
+import { walked } from "./walked.ts";
 
 /**
- * A walk of rows named `ids`, on a page that draws each row on the way down open, a block under
- * it, and each row off it fainter while anything is open; `said` is what else the page hands
- * the walk. `told` keeps, in order, each time the way was followed and each drawing.
+ * Presses each of `keys` on `walk`, as a page that spread its keys hears them, and says where
+ * that leaves the cursor and what it leaves open.
  */
-function walked(ids: readonly string[], said: Partial<Walking> = {}) {
-  const stood = outlineOf(...ids);
-  const told: unknown[] = [];
-  const redraw = (marking: Marking): void => {
-    const { path } = walk;
-    for (const row of stood.rows) {
-      const on = path.includes(String(row.dataset["id"]));
-      row.setAttribute("aria-expanded", String(on));
-      row.block = on ? new Drawn() : null;
-      row.firstElementChild.opacity = path.length > 0 && !on ? "0.45" : "1";
-      row.drawing.opacity = path.length > 0 && !on ? "0.3" : "0.6";
-    }
-    told.push(marking);
-    walk.drawn(marking);
-  };
-  const follows = (): void => {
-    told.push(`follows ${walk.path.join(" ")}`);
-  };
-  const walk: Walk = new Walk(stood.outline, { redraw, follows, ...said });
-  redraw({ arriving: false, scroll: false });
-  told.length = 0;
-  return { ...stood, walk, told };
+function pressed(walk: Walk, ...keys: string[]): [string | null, readonly string[]] {
+  for (const key of keys) {
+    const act = walk.keys()[key];
+    assert.ok(act !== undefined, `the walk has no key ${key}`);
+    act();
+  }
+  return [walk.cursor, walk.path];
 }
-
-/** Which rows of `rows` are drawn open, by the ids they're named by. */
-function openOf(rows: readonly Row[]): string[] {
-  return rows
-    .filter((each) => each.said.get("aria-expanded") === "true")
-    .map((each) => each.dataset["id"] ?? "");
-}
-
-it("until a hand puts the cursor anywhere it stands on the first row, whichever is drawn first", () => {
-  const { rows, walk } = walked(["a", "b"]);
-  assert.deepEqual([walk.cursor, walk.put], ["a", false]);
-  rows.unshift(new Row("z"));
-  walk.drawn({ arriving: false, scroll: false });
-  assert.equal(walk.cursor, "z", "the cursor no hand put stayed off the first row");
-  assert.equal(nth(rows, 0).marks.has("here"), true, "the first row wasn't marked");
-});
-
-it("a cursor a hand put on a row stays on it through a drawing", () => {
-  const { rows, walk } = walked(["a", "b"]);
-  walk.putOn("b");
-  assert.deepEqual([walk.cursor, walk.put], ["b", true]);
-  rows.unshift(new Row("z"));
-  walk.drawn({ arriving: false, scroll: false });
-  assert.equal(walk.cursor, "b", "a drawing moved the reader's cursor");
-  assert.equal(nth(rows, 2).marks.has("here"), true, "the cursor's row wasn't marked");
-});
-
-it("a cursor whose row is drawn no more goes to the first row where nothing is open", () => {
-  const { rows, walk } = walked(["a", "b", "c"]);
-  walk.putOn("c");
-  rows.pop();
-  walk.drawn({ arriving: false, scroll: false });
-  assert.equal(walk.cursor, "a");
-});
 
 it("a step puts the cursor a row on by the reader's hand, its sprig coming in, in the window", () => {
-  const { rows, said, walk } = walked(["a", "b"]);
+  const { row, said, walk } = walked(["a", "b"]);
   walk.step(1);
   assert.deepEqual([walk.cursor, walk.put], ["b", true]);
-  const on = nth(rows, 1);
+  const on = row("b");
   assert.deepEqual([on.marks.has("here"), on.marks.has("still")], [true, false]);
-  assert.equal(on.firstElementChild.scrolled, 1, "the row stepped to wasn't brought in");
+  assert.equal(on.line.scrolled, 1, "the row stepped to wasn't brought in");
   assert.equal(said.get("aria-activedescendant"), "row-1", "a screen reader wasn't told");
 });
 
@@ -117,13 +68,14 @@ it("a step from a row drawn no more lands on the first, and on nothing where no 
 
 it("a press opens the cursor's row in place, and a second press shuts it", () => {
   windowed(THEME, true);
-  const { rows, marks, walk } = walked(["a", "b"]);
+  const { open, marks, row, walk } = walked(["a", "b"]);
   walk.putOn("b");
   walk.press();
-  assert.deepEqual([walk.path, openOf(rows)], [["b"], ["b"]]);
+  assert.deepEqual([walk.path, open()], [["b"], ["b"]]);
   assert.equal(marks.has("has-open"), true, "the outline didn't say a row is open");
+  assert.equal(row("b").marks.has("still"), true, "the cursor's mark came in on a row opened");
   walk.press();
-  assert.deepEqual([walk.path, openOf(rows)], [[], []]);
+  assert.deepEqual([walk.path, open()], [[], []]);
   assert.equal(marks.has("has-open"), false, "the outline still said a row is open");
 });
 
@@ -137,13 +89,13 @@ it("a press with the cursor on no row opens nothing", () => {
 
 it("one row is open at each level, and what was open beside it shuts", () => {
   windowed(THEME, true);
-  const { rows, walk } = walked(["a", "a/x", "a/y", "b"]);
+  const { open, walk } = walked(["a", "a/x", "a/y", "b"]);
   walk.toggle("a");
   walk.toggle("a/x");
   assert.deepEqual(walk.path, ["a", "a/x"], "a row inside an open row shut the row holding it");
   walk.toggle("a/y");
   assert.deepEqual(
-    [walk.path, openOf(rows)],
+    [walk.path, open()],
     [
       ["a", "a/y"],
       ["a", "a/y"],
@@ -151,26 +103,28 @@ it("one row is open at each level, and what was open beside it shuts", () => {
   );
   assert.equal(walk.cursor, "a/y", "the cursor didn't go to the row opened");
   walk.toggle("b");
-  assert.deepEqual([walk.path, openOf(rows)], [["b"], ["b"]]);
+  assert.deepEqual([walk.path, open()], [["b"], ["b"]]);
 });
 
 it("a press on an open row holding the one open deepest shuts what it holds, and it stays open", () => {
   windowed(THEME, true);
-  const { rows, told, walk } = walked(["a", "a/x", "a/x/y"]);
+  const { open, row, told, walk } = walked(["a", "a/x", "a/x/y"]);
   walk.toggle("a");
   walk.toggle("a/x");
   walk.toggle("a/x/y");
   told.length = 0;
+  row("a").line.scrolled = 0;
   walk.toggle("a");
-  assert.deepEqual([walk.path, openOf(rows)], [["a"], ["a"]]);
-  assert.deepEqual(told, ["follows a", { arriving: false, scroll: true }], "drawn as a shutting");
+  assert.deepEqual([walk.path, open()], [["a"], ["a"]]);
+  assert.deepEqual(told, ["follows a", "draws a"], "drawn other than at once");
+  assert.equal(row("a").line.scrolled, 1, "drawn as a shutting, the row not brought in");
 });
 
 it("a press on a fold is the page's to answer, the cursor on it and nothing opened", () => {
   windowed(THEME, true);
   const unfolded: string[] = [];
-  const { rows, told, walk } = walked(["a", "f"], { unfold: (id) => unfolded.push(id) });
-  nth(rows, 1).marks.add("fold");
+  const { row, told, walk } = walked(["a", "f"], { unfold: (id) => unfolded.push(id) });
+  row("f").marks.add("fold");
   walk.toggle("f");
   assert.deepEqual(unfolded, ["f"]);
   assert.deepEqual([walk.cursor, walk.put, walk.path, told], ["f", true, [], []]);
@@ -180,22 +134,51 @@ it("a press on a fold is the page's to answer, the cursor on it and nothing open
 
 it("a page that folds nothing has a row marked as a fold open as any other", () => {
   windowed(THEME, true);
-  const { rows, walk } = walked(["a", "f"]);
-  nth(rows, 1).marks.add("fold");
+  const { row, walk } = walked(["a", "f"]);
+  row("f").marks.add("fold");
   walk.toggle("f");
   assert.deepEqual(walk.path, ["f"]);
 });
 
 it("stepping out shuts a level at a press, the cursor going to the row it shut", () => {
   windowed(THEME, true);
-  const { walk } = walked(["a", "a/x", "b"]);
+  const { row, walk } = walked(["a", "a/x", "b"]);
   walk.toggle("a");
   walk.toggle("a/x");
-  walk.putOn("b");
+  walk.step(1);
+  assert.equal(walk.cursor, "b");
   walk.stepOut();
   assert.deepEqual([walk.path, walk.cursor], [["a"], "a/x"]);
+  assert.equal(row("a/x").marks.has("still"), true, "the cursor's mark came in on a row shut");
   walk.stepOut();
   assert.deepEqual([walk.path, walk.cursor], [[], "a"]);
+});
+
+it("stepping out shuts a row open deepest that is drawn no more, as one a find hides", () => {
+  windowed(THEME, true);
+  const { hidden, told, walk, again } = walked(["a", "a/x", "a/x/y", "b"]);
+  walk.toggle("a");
+  walk.toggle("a/x");
+  walk.toggle("a/x/y");
+  walk.putOn("b");
+  hidden.add("a/x/y");
+  again();
+  assert.deepEqual(walk.path, ["a", "a/x", "a/x/y"], "a row only hidden was taken for gone");
+  told.length = 0;
+  walk.stepOut();
+  assert.deepEqual(walk.path, ["a", "a/x"], "the row open deepest, not drawn, stayed open");
+  assert.deepEqual(told, ["follows a a/x", "draws a a/x"], "the way wasn't followed, then drawn");
+  assert.equal(walk.cursor, "a/x", "the cursor didn't go to the nearest row above still drawn");
+  hidden.add("a/x");
+  again();
+  walk.putOn("b");
+  walk.stepOut();
+  assert.deepEqual([walk.path, walk.cursor], [["a"], "a"], "the nearest above was passed over");
+  hidden.add("a");
+  again();
+  walk.putOn("b");
+  walk.stepOut();
+  assert.deepEqual([walk.path, walk.cursor], [[], "b"], "a cursor with no row above it moved");
 });
 
 it("stepping out with nothing open is the page's own way out, where it has one", () => {
@@ -231,52 +214,41 @@ it("open opens the cursor's row when it's shut, and does nothing on an open one"
 });
 
 it("a way out is followed by the key it wears on the row open deepest, and nowhere else", () => {
-  const { found, walk } = walked(["a", "a/x"]);
-  const [deepest, elsewhere] = [new Drawn(), new Drawn()];
-  found.set('.deepest > [role=group] > .ways a[data-way="o"]', deepest);
-  found.set('.open > [role=group] > .ways a[data-way="r"]', elsewhere);
-  found.set('a[data-way="r"]', elsewhere);
+  windowed(THEME, true);
+  const { row, walk } = walked(["a", "a/x"]);
+  walk.toggle("a");
+  walk.toggle("a/x");
+  // The open row holding the deepest wears the same key's way out, and one more; a link among
+  // the deepest row's facts wears a key too, and is no way out of it.
+  const [deepest] = waysOf(row("a/x"), "o");
+  const [holding, other] = waysOf(row("a"), "o", "r");
+  const fact = new Drawn("a");
+  fact.said.set("data-way", "m");
+  row("a/x").block?.append(fact);
   walk.way("o");
-  assert.equal(deepest.clicked, 1, "the deepest row's way out wasn't followed");
-  walk.way("r");
-  assert.deepEqual([deepest.clicked, elsewhere.clicked], [1, 0], "a way out was followed unasked");
+  assert.deepEqual([deepest?.clicked, holding?.clicked], [1, 0], "the deepest row's way wasn't");
+  for (const key of ["r", "m", "w"]) {
+    walk.way(key);
+  }
+  assert.deepEqual(
+    [deepest?.clicked, holding?.clicked, other?.clicked, fact.clicked],
+    [1, 0, 0, 0],
+    "a way out was followed from a row that isn't the one open deepest, or from no way out",
+  );
 });
 
-it("a row that went away takes what it held open with it, the cursor going to the row holding it", () => {
+it("a way out is followed whatever key it wears, one no selector could hold among them", () => {
   windowed(THEME, true);
-  const { rows, walk } = walked(["a", "a/x", "a/x/y", "b"]);
+  const { row, walk } = walked(["a"]);
   walk.toggle("a");
-  walk.toggle("a/x");
-  walk.toggle("a/x/y");
-  assert.equal(walk.shutGone(), false, "a row shut while every open row is drawn");
-  assert.deepEqual(walk.path, ["a", "a/x", "a/x/y"]);
-  rows.splice(1, 1);
-  assert.equal(walk.shutGone(), true, "the row that went wasn't said to have");
-  assert.deepEqual(walk.path, ["a"], "the row inside the one that went stayed open, unseen");
-  rows.splice(1, 1);
-  walk.drawn({ arriving: false, scroll: false });
-  assert.equal(walk.cursor, "a", "the cursor didn't go to the innermost open row still drawn");
-});
-
-it("a cursor whose row is drawn no more goes to the innermost open row still drawn", () => {
-  windowed(THEME, true);
-  const { rows, walk } = walked(["a", "a/x", "b"]);
-  walk.toggle("a");
-  walk.toggle("a/x");
-  walk.putOn("b");
-  rows.pop();
-  walk.drawn({ arriving: false, scroll: false });
-  assert.equal(walk.cursor, "a/x", "the cursor went to the first row, or the outermost open");
-  assert.deepEqual(walk.path, ["a", "a/x"], "a cursor's row going shut a row");
-});
-
-it("a page sets what is open without a press, as landing on an address does", () => {
-  windowed(THEME, true);
-  const { told, walk } = walked(["a", "a/x"]);
-  walk.path = ["a", "a/x"];
-  assert.deepEqual([walk.path, told], [["a", "a/x"], []], "setting what's open drew or followed");
-  walk.stepOut();
-  assert.deepEqual(walk.path, ["a"], "the row set open deepest wasn't the one stepped out of");
+  const links = waysOf(row("a"), '"', "\\", "]", "o");
+  for (const key of ['"', "\\", "]"]) {
+    walk.way(key);
+  }
+  assert.deepEqual(
+    links.map((each) => each.clicked),
+    [1, 1, 1, 0],
+  );
 });
 
 it("starting over leaves nothing open and the cursor no hand's", () => {
@@ -288,93 +260,41 @@ it("starting over leaves nothing open and the cursor no hand's", () => {
   assert.deepEqual([walk.path, walk.cursor, walk.put, told], [[], null, false, []]);
 });
 
-it("an opening is followed, then drawn with its row in the window, and the rows off the way step back", () => {
-  windowed(THEME, false);
-  const { rows, told, walk } = walked(["a", "b"]);
-  walk.toggle("a");
-  assert.deepEqual(told, ["follows a", { arriving: false, scroll: true }]);
-  const [grew] = (nth(rows, 0).block?.moved ?? []) as { frames: { opacity: number }[] }[];
+it("the keys every outline answers alike step, open and shut on the walk they're made from", () => {
+  windowed(THEME, true);
+  const { walk } = walked(["a", "a/x", "b", "c"]);
+  assert.deepEqual(pressed(walk, "j"), ["b", []], "j didn't step a row down");
+  assert.deepEqual(pressed(walk, "ArrowDown"), ["c", []], "the down arrow didn't step down");
+  assert.deepEqual(pressed(walk, "k"), ["b", []], "k didn't step a row up");
+  assert.deepEqual(pressed(walk, "ArrowUp"), ["a", []], "the up arrow didn't step a row up");
+  assert.deepEqual(pressed(walk, "G"), ["c", []], "G didn't go to the last row");
+  assert.deepEqual(pressed(walk, "g"), ["a", []], "g didn't go to the first row");
+  assert.deepEqual(pressed(walk, "End"), ["c", []], "End didn't go to the last row");
+  assert.deepEqual(pressed(walk, "Home"), ["a", []], "Home didn't go to the first row");
+  assert.deepEqual(pressed(walk, "Enter"), ["a", ["a"]], "Return didn't open the cursor's row");
+  assert.deepEqual(pressed(walk, "Enter"), ["a", []], "Return didn't shut the cursor's open row");
+  assert.deepEqual(pressed(walk, "ArrowRight"), ["a", ["a"]], "the right arrow didn't open");
+  assert.deepEqual(pressed(walk, "ArrowRight"), ["a", ["a"]], "the right arrow shut an open row");
+  for (const out of ["-", "ArrowLeft", "Escape"]) {
+    assert.deepEqual(pressed(walk, "j", "Enter", "G"), ["c", ["a", "a/x"]]);
+    assert.deepEqual(pressed(walk, out), ["a/x", ["a"]], `${out} didn't step out a level`);
+    assert.deepEqual(pressed(walk, out), ["a", []], `${out} didn't step out of the last level`);
+    assert.deepEqual(pressed(walk, "ArrowRight"), ["a", ["a"]]);
+  }
   assert.deepEqual(
-    grew?.frames.map((each) => each.opacity),
-    [0, 1],
-    "the block under the opened row didn't come in",
-  );
-  assert.deepEqual(
-    nth(rows, 1).firstElementChild.moved,
-    [{ frames: [{ opacity: "1" }, { opacity: "0.45" }], timing: TIMING }],
-    "the row off the way didn't step back from where it stood before the drawing",
-  );
-});
-
-it("a shutting is followed at once, and drawn once its block has folded, the window left where it is", () => {
-  windowed(THEME, false);
-  const { rows, told, walk } = walked(["a", "b"]);
-  walk.toggle("a");
-  const block = nth(rows, 0).block;
-  const off = nth(rows, 1).firstElementChild;
-  told.length = 0;
-  off.moved.length = 0;
-  walk.toggle("a");
-  assert.deepEqual(told, ["follows "], "the outline was drawn before the block had folded away");
-  assert.deepEqual(walk.path, []);
-  block?.heard.get("finish")?.();
-  block?.heard.get("cancel")?.();
-  assert.deepEqual(told, ["follows ", { arriving: false, scroll: false }], "drawn other than once");
-  assert.deepEqual(
-    off.moved,
-    [{ frames: [{ opacity: "0.45" }, { opacity: "1" }], timing: TIMING }],
-    "the row that stepped back didn't come forward",
-  );
-});
-
-it("the part of a row a page says steps back is the one that does, opening and shutting", () => {
-  windowed(THEME, false);
-  const part = (row: HTMLElement): Element => (row as unknown as Row).drawing as unknown as Element;
-  const { rows, walk } = walked(["a", "b"], { part });
-  const off = nth(rows, 1);
-  walk.toggle("a");
-  const stepsBack = { frames: [{ opacity: "0.6" }, { opacity: "0.3" }], timing: TIMING };
-  assert.deepEqual([off.firstElementChild.moved, off.drawing.moved], [[], [stepsBack]]);
-  const block = nth(rows, 0).block;
-  walk.toggle("a");
-  block?.heard.get("finish")?.();
-  const comesBack = { frames: [{ opacity: "0.3" }, { opacity: "0.6" }], timing: TIMING };
-  assert.deepEqual([off.firstElementChild.moved, off.drawing.moved], [[], [stepsBack, comesBack]]);
-});
-
-it("the keys every outline answers alike do the walk's own step, press, open and step out", () => {
-  const { walk } = walked(["a"]);
-  const did: unknown[] = [];
-  Object.assign(walk, {
-    step: (by: number) => did.push(by),
-    press: () => did.push("press"),
-    open: () => did.push("open"),
-    stepOut: () => did.push("out"),
-  });
-  const keys = walk.keys();
-  const wanted: Readonly<Record<string, unknown>> = {
-    j: 1,
-    ArrowDown: 1,
-    k: -1,
-    ArrowUp: -1,
-    g: Number.NEGATIVE_INFINITY,
-    Home: Number.NEGATIVE_INFINITY,
-    G: Number.POSITIVE_INFINITY,
-    End: Number.POSITIVE_INFINITY,
-    Enter: "press",
-    ArrowRight: "open",
-    "-": "out",
-    ArrowLeft: "out",
-    Escape: "out",
-  };
-  assert.deepEqual(
-    new Set(Object.keys(keys)),
-    new Set(Object.keys(wanted)),
+    new Set(Object.keys(walk.keys())),
+    new Set("j ArrowDown k ArrowUp g Home G End Enter ArrowRight - ArrowLeft Escape".split(" ")),
     "other keys than these",
   );
-  for (const [key, does] of Object.entries(wanted)) {
-    did.length = 0;
-    keys[key]?.();
-    assert.deepEqual(did, [does], `${key} did other than it says`);
+});
+
+it("G and g at an end stay there, and on an outline with no row land on none", () => {
+  const { said, walk } = walked(["a", "b", "c"]);
+  assert.deepEqual([pressed(walk, "g"), walk.put], [["a", []], true], "g on the first left it");
+  assert.deepEqual(pressed(walk, "G", "G"), ["c", []], "G on the last row left it");
+  assert.equal(said.get("aria-activedescendant"), "row-2", "a screen reader wasn't told the last");
+  const none = walked([]).walk;
+  for (const key of ["G", "g", "End", "Home"]) {
+    assert.deepEqual([pressed(none, key), none.put], [[null, []], false], `${key} on no rows`);
   }
 });

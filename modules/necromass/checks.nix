@@ -51,12 +51,16 @@ onLinux {
   # when the node says a session on it ended, one the node alone vouches
   # for included, tries an end it couldn't fetch and a machine a pass
   # wasn't done with so often and says each it gives up, says an end on a machine
-  # since let go, and watches on past a pass that fails, soon again and
-  # said once where the node didn't answer, and a node that refuses
+  # since let go, watches on past a pass that fails, soon again and
+  # said once where the node didn't answer, and a node that refuses, lays
+  # each line it writes back once in the humus of the machine its cell
+  # ended on, saying and counting the one it couldn't, and writes every
+  # log's line for a machine being let go, naming who let it go on what
+  # still ran there
   # (tests/gather-test.py), as the commands themselves, built, with
   # tests/node-stand-in.sh for the node. The stand-in runs what a machine
-  # is asked with GNU's stat, as such a machine's login does, so it runs on
-  # Linux.
+  # is asked with GNU's stat and util-linux's flock, as such a machine's
+  # login does, so it runs on Linux.
   necromass-is-gathered-from-machines-this-one-made =
     let
       package = pkgs.callPackage ./package.nix { };
@@ -66,6 +70,7 @@ onLinux {
       {
         nativeBuildInputs = [
           pkgs.python3
+          pkgs.util-linux
           pkgs.zstd
         ];
       }
@@ -106,7 +111,8 @@ onLinux {
   # machine, without which it would take every machine for another's and
   # say it made none; and what necromass says first of a humus it couldn't
   # read or write and of a log it couldn't read, by which a failure that
-  # is this machine's to mend is told from one log's.
+  # is this machine's to mend is told from one log's; and the day's file
+  # and the line necromass answers it wrote, which is the line laid back.
   necromass-gathers-by-words-still-said =
     let
       saying = file: words: lib.all (some: lib.hasInfix some (builtins.readFile file)) words;
@@ -133,8 +139,9 @@ onLinux {
   # fails, more slowly each time, a stop it was asked for being no
   # failure, and with no fence of its own, which the
   # node would take for an agent's, and one for each further realm it
-  # joins whose node may; a machine whose node makes none, in a realm or
-  # in none, runs no gatherer.
+  # joins whose node may, and gives whatever lets one of them go each such
+  # realm's gatherer as a program with both in place; a machine whose node
+  # makes none, in a realm or in none, runs no gatherer and gives none.
   necromass-is-gathered-as-cells-end-elsewhere =
     let
       making = account (bareNixos [
@@ -156,6 +163,7 @@ onLinux {
       gatherer = services.necromass-gather-harbour;
       further = services.necromass-gather-strand.Service;
       started = lib.concatStringsSep " " (lib.toList gatherer.Service.ExecStart);
+      inherit (making.jitsusama.necromass) gathers;
       none = name: lib.all (unit: !lib.hasPrefix "necromass-gather" unit) (lib.attrNames name);
       fences = [
         "NoNewPrivileges"
@@ -166,7 +174,7 @@ onLinux {
       ];
     in
     holds "necromass-is-gathered-as-cells-end-elsewhere"
-      "A machine whose node makes others doesn't watch that node for cells ending on them, or a further realm's node that does, runs its gatherer outside background.slice, with no bound or no ceiling on its memory, ended with a necromass that ceiling ends, unstarted, restarted as fast each time, failed by a stop it was asked for or in a fence of its own, which the node takes for an agent's, or a machine whose node makes none, in a realm or in none, runs one."
+      "A machine whose node makes others doesn't watch that node for cells ending on them, or a further realm's node that does, runs its gatherer outside background.slice, with no bound or no ceiling on its memory, ended with a necromass that ceiling ends, unstarted, restarted as fast each time, failed by a stop it was asked for or in a fence of its own, which the node takes for an agent's, gives whatever lets a machine go no gatherer of such a realm with the node's command and necromass in place, or a machine whose node makes none, in a realm or in none, runs or gives one."
       (
         lib.hasInfix "/bin/necromass-gather watch --node %t/mycelium/harbour.sock" started
         && lib.hasInfix " --mycelium /nix/store/" started
@@ -187,8 +195,19 @@ onLinux {
         )
         && further.Environment == [ "MYCELIUM_REALM=strand" ]
         && !(services ? necromass-gather-shoal)
+        &&
+          lib.attrNames gathers == [
+            "harbour"
+            "strand"
+          ]
+        && lib.hasInfix "export MYCELIUM_REALM=strand\n" gathers.strand.text
+        && lib.hasInfix "/bin/necromass-gather --mycelium /nix/store/" gathers.harbour.text
+        && lib.hasInfix " --necromass /nix/store/" gathers.harbour.text
+        && lib.hasInfix " \"$@\"\n" gathers.harbour.text
         && none (account workstation).systemd.user.services
         && none joining.systemd.user.services
+        && (account workstation).jitsusama.necromass.gathers == { }
+        && joining.jitsusama.necromass.gathers == { }
       );
 
   # A machine Joel writes code on sweeps every quarter of an hour, in the
