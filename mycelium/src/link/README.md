@@ -45,14 +45,12 @@ past the bar leaves them in a file of their own, in a folder of its
 name: each case as it stood less the module's indent, and what
 rustfmt lays anew of a line the lesser indent lets fit. A line a
 `\` carries a string onto is set in anew with the rest:
-`scripts/red-first.sh` reads a carried string less the blanks that
-line opens with, as Rust does. It keeps its blanks where the
-carrying line holds `//`, where a case that lost them would read as
-added, and where the string is raw, where they are the string's own.
-Red-first says so only of a raw string that holds no quote and no
-line's end without a `\` before it: one that holds such a line's end
-it reads as code, every blank out, and in one that holds a quote it
-reads each piece between two quotes as a string of its own.
+`scripts/red-first.sh` reads a carried string by its value, as Rust
+does, so one set in or wrapped anew is the same string, whether or not
+a line of it holds `//`. A raw string it keeps as written, a quote in
+it and all, since the blanks a line of it opens with are the string's
+own: one set in anew reads as added. Code laid again after a raw
+string that holds a quote reads as the same code.
 
 A folder's module is the file of its name beside it, as `ways.rs` is
 for `ways/`, and a file that has a folder of its own, as `hands.rs`

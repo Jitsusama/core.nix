@@ -100,7 +100,8 @@ let
         scripts/crate-under-kit.sh \
         scripts/writers-gate.sh scripts/writers-gate-test.sh scripts/red-first-names-test.sh \
         scripts/merge-gate-grows-test.sh scripts/writers-gate-stand-ins.sh \
-        scripts/writers-gate-address-test.sh scripts/writers-gate-silent-test.sh
+        scripts/writers-gate-address-test.sh scripts/writers-gate-silent-test.sh \
+        scripts/red-first-words-cases.sh
       under() {
         echo "GATE_TEST_UNDER='held in/the crate' bash $*"
         GATE_TEST_UNDER='held in/the crate' bash "$@"
