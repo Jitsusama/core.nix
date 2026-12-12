@@ -5,5 +5,7 @@ in its own `tests`, under `tests/`, and:
 
 - `ended_here.rs`: whether a quest has ended on this machine, as its
   README and its ledger say.
+- `kept_word.rs`: what a worker says it holds of a quest, kept on its
+  link to hear at a later look.
 - `seat_shared.rs`: how a quest stands once a seat of its room asked
   the room's node to share it, and what that seat is told of it.

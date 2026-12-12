@@ -1566,7 +1566,16 @@ A change found while hearing the other end is said at the next look:
   write says it holds is kept, said in the node's log once a wait,
   counted as waited on so a worker leaving isn't let go with it, and
   heard again at the first look that finds the record moved and that
-  copy's README here. The record moves at the copy's first file, a
+  copy's README here. So is what it says it holds of a quest whose
+  ledger on this machine is there and can't be read, of which whether
+  its record waits so isn't known: kept, said in the node's log once a
+  wait, and heard again at the first look that finds the ledger read
+  and its record not waiting so, one found waiting so kept on as
+  above; let go unheard at the look that finds the ledger gone, the
+  quest shared here no longer; and where the worker was given the
+  quest to write, counted as waited on meanwhile, so it isn't let go
+  holding the only copy while the ledger is there. The record moves
+  at the copy's first file, a
   journey before a README, so the wait runs on until the README has
   come. What a worker writes is weighed against this machine's, file
   by file, and a record moved aside first, or one moved whose README
