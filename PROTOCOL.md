@@ -12679,12 +12679,24 @@ command in now, by what the machine declares as each judgement
 reads it and by no refusal's words, so it is begun in that fence or
 not at all, and no wait mends it. `refused`: its start was refused
 for good in this boot. `begins-none`: its node was started to begin
-no session after a boot. Where more than one holds, `fence` is said
-before `refused`, and that before `begins-none`. One let go says
+no session after a boot. `kept-twice`: two lines its node keeps
+each name it as theirs and neither took the other over, so they are
+one session and one that took its name, and no look begins either
+while both stand (A Held Session); a hold a hand begins it in is
+named as `hold`, and the look that finds that hold lets both lines
+go. It is read from the lines as each row is told, so it is said
+from the node's first judgement, before any look. Until 12 December
+2026 such a row said `node`, and a shell that left it to its node
+waited on a session nothing brought back. Where more than one
+holds, `fence` is said before `refused`, that before `begins-none`,
+and that before `kept-twice`. One let go says
 neither word, and one asked says `node` whatever the machine
 declares since. `ran` is the fence it ran in as its line keeps it,
 `none`, `fence` or `strict`, and `strict` where the line says none,
-as its node would begin it: said wherever `begins` is. One that
+as its node would begin it: said wherever `begins` is. Where more
+lines than one keep a session, it is the strictest any of them
+says, since nothing tells which hold the session stood in; until
+12 December 2026 it was whichever line was read last. One that
 begins a session a hand begins lays that fence on its start, or a
 stricter one, and never a looser. A READER THAT READS NO `ran`
 beside `hand`, or a word of it that it doesn't know, BEGINS NOTHING
@@ -29642,7 +29654,9 @@ before the node looks, every session.
 A carry ordered before the hold began is one the
 session came back from, and takes no line. A session two lines of
 an earlier boot keep is begun by neither until one stands alone,
-which the log says once. But where one of the two names the other
+which the log says once, and its row says a hand begins it, `cause`
+`kept-twice`, for as long as both stand. But where one of the two
+names the other
 as the line it took over, a boot fell between the laying of the one
 and the taking of the other: the named line is taken away, what its
 hold held kept first, and the session is begun by the one that took
