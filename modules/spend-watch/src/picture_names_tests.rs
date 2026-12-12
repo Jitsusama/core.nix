@@ -2,6 +2,8 @@
 //! session spends in many hours and a model in most, and each of 263,634
 //! hour rows held its nine names as text of its own, which with a window's
 //! turns held twice stood a test's process at 372 MB after one pass.
+//! Each budget's hours are kept under its name copied once, so they are
+//! held here to every piece of it, the first and the ones after.
 
 use super::Picture;
 use super::tests::store;
@@ -25,8 +27,14 @@ fn config() -> Config {
 }
 
 /// A reviewer's `session` on another machine, with a turn of a dollar in
-/// each of `hours`, on a quest and a budget its log names.
+/// each of `hours`, on a quest and the team's budget, which its log names.
 fn spent_in(history: &History, session: &str, hours: &[i64]) {
+    logged_on(history, session, "delta", hours);
+}
+
+/// A reviewer's `session` on another machine, with a turn of a dollar in
+/// each of `hours`, on a quest and on `budget`, which its log names.
+fn logged_on(history: &History, session: &str, budget: &str, hours: &[i64]) {
     history
         .db
         .execute(
@@ -40,8 +48,8 @@ fn spent_in(history: &History, session: &str, hours: &[i64]) {
             .db
             .execute(
                 "INSERT INTO turns VALUES (?1, ?2, ?3, 'opus', 'anthropic', 'agent', 'a-quest',
-                 0, 0, 0, 0, 0, 1.0, 0, 0, NULL, 0, 0, NULL, 'delta')",
-                rusqlite::params![session, crate::time::hour_start(*hour), hour],
+                 0, 0, 0, 0, 0, 1.0, 0, 0, NULL, 0, 0, NULL, ?4)",
+                rusqlite::params![session, crate::time::hour_start(*hour), hour, budget],
             )
             .unwrap();
     }
@@ -70,15 +78,20 @@ fn billed_in(history: &History, tool: &str, session: Option<&str>, hours: &[i64]
     );
 }
 
-/// A council's run `run`, begun from `parent` in `hour`, of five dollars
-/// no log covers.
-fn ran(history: &History, run: &str, parent: &str, hour: i64) {
+/// A council's run `run`, begun from `parent` in `hour`, of five dollars,
+/// its agent's sessions `logs`: none where the agent kept no log.
+fn ran(history: &History, run: &str, parent: &str, hour: i64, logs: &[&str]) {
     history
         .db
         .execute(
             "INSERT INTO runs VALUES (?1, 'a1', 'council', 'sonnet', 'critic', ?2, ?3, NULL,
-             5.0, 0, 0, 0, 0, '[]')",
-            rusqlite::params![run, parent, crate::time::hour_start(hour)],
+             5.0, 0, 0, 0, 0, ?4)",
+            rusqlite::params![
+                run,
+                parent,
+                crate::time::hour_start(hour),
+                serde_json::json!(logs).to_string()
+            ],
         )
         .unwrap();
 }
@@ -191,7 +204,7 @@ fn two_hours_of_a_bill_hold_its_names_once() {
     billed_in(&history, "cursor", None, &[hour - 3, hour - 2]);
     let picture = Picture::read(&history, &config(), NOW).unwrap();
     let pieces = picked(&picture, |piece| piece.model == "haiku");
-    let [another, one, later, other] = pieces.as_slice() else {
+    let [another, one, another_later, later] = pieces.as_slice() else {
         panic!(
             "two tools' bills in two hours made {} pieces, not four",
             pieces.len()
@@ -203,7 +216,7 @@ fn two_hours_of_a_bill_hold_its_names_once() {
         "another tool's piece isn't called what its bill says"
     );
     assert_eq!(
-        held_twice(another, later),
+        held_twice(another, another_later),
         Vec::<&str>::new(),
         "two hours of another tool's bill each hold text of their own for these names"
     );
@@ -213,7 +226,7 @@ fn two_hours_of_a_bill_hold_its_names_once() {
         "a bill's piece isn't called what its bill and its session say"
     );
     assert_eq!(
-        held_twice(one, other),
+        held_twice(one, later),
         Vec::<&str>::new(),
         "two hours of one bill each hold text of their own for these names"
     );
@@ -228,8 +241,8 @@ fn two_runs_of_one_session_hold_their_names_once() {
     let history = History::memory();
     let hour = crate::time::hour_of(NOW);
     spent_in(&history, "s1", &[hour - 1, hour]);
-    ran(&history, "run-a", "s1", hour - 1);
-    ran(&history, "run-b", "s1", hour);
+    ran(&history, "run-a", "s1", hour - 1, &[]);
+    ran(&history, "run-b", "s1", hour, &[]);
     let picture = Picture::read(&history, &config(), NOW).unwrap();
     let pieces = picked(&picture, |piece| piece.persona == "critic");
     let [one, other] = pieces.as_slice() else {
@@ -254,5 +267,91 @@ fn two_runs_of_one_session_hold_their_names_once() {
         held_twice(one, other),
         Vec::<&str>::new(),
         "two runs of one session each hold text of their own for these names"
+    );
+}
+
+// A run's agent that keeps a log has its turns shown as the run's: under
+// the session that began the run, as the run's kind and persona, and on
+// the budget the agent's own log names, not the one that session draws
+// on. That budget is read from each turn as it is labelled, so an agent
+// spending in two hours makes two pieces that hold one text for each
+// name, the budget's among them.
+#[test]
+fn two_hours_of_a_run_s_agent_hold_its_names_once() {
+    let history = History::memory();
+    let hour = crate::time::hour_of(NOW);
+    spent_in(&history, "s1", &[hour - 1, hour]);
+    logged_on(&history, "its-agent", "proxy", &[hour - 1, hour]);
+    ran(&history, "run-a", "s1", hour - 1, &["its-agent"]);
+    let picture = Picture::read(&history, &config(), NOW).unwrap();
+    let pieces = picked(&picture, |piece| {
+        piece.persona == "critic" && piece.model == "opus"
+    });
+    let [one, later] = pieces.as_slice() else {
+        panic!(
+            "a run's agent in two hours made {} pieces, not two",
+            pieces.len()
+        );
+    };
+    assert_eq!(
+        said(one),
+        [
+            "pi",
+            "opus",
+            "s1",
+            "a-quest",
+            "a-repo",
+            "subagent:council",
+            "critic",
+            "proxy",
+            "ochre"
+        ],
+        "an agent's piece isn't called what its run, its log and the run's session say"
+    );
+    assert_eq!(
+        held_twice(one, later),
+        Vec::<&str>::new(),
+        "two hours of a run's agent each hold text of their own for these names"
+    );
+}
+
+// Every hour's dollars are summed, and each budget's apart. Two sessions
+// on the team's budget in the same two hours make two pieces an hour of
+// it: the first piece of the budget brings its name, the three after find
+// it there, one of them in an hour the budget already holds, and each of
+// its hours holds both sessions' dollars. A bill on the default budget in
+// two other hours is in that budget's hours alone.
+#[test]
+fn a_budget_s_hours_hold_every_piece_of_it() {
+    let history = History::memory();
+    let hour = crate::time::hour_of(NOW);
+    spent_in(&history, "s1", &[hour - 1, hour]);
+    spent_in(&history, "s2", &[hour - 1, hour]);
+    billed_in(&history, "cursor", None, &[hour - 3, hour - 2]);
+    let picture = Picture::read(&history, &config(), NOW).unwrap();
+    let ago = |hours: &std::collections::BTreeMap<i64, f64>| -> Vec<(i64, f64)> {
+        hours
+            .iter()
+            .map(|(at, dollars)| (hour - at, *dollars))
+            .collect()
+    };
+    let mut budgets: Vec<(&str, Vec<(i64, f64)>)> = picture
+        .budget_hours
+        .iter()
+        .map(|(budget, hours)| (budget.as_str(), ago(hours)))
+        .collect();
+    budgets.sort_by_key(|(budget, _)| *budget);
+    assert_eq!(
+        budgets,
+        [
+            ("delta", vec![(1, 2.0), (0, 2.0)]),
+            ("proxy", vec![(3, 4.0), (2, 4.0)]),
+        ],
+        "a budget's hours, as hours ago and dollars, aren't every piece of it and no other's"
+    );
+    assert_eq!(
+        ago(&picture.hours),
+        [(3, 4.0), (2, 4.0), (1, 2.0), (0, 2.0)],
+        "an hour's dollars aren't every piece's in it"
     );
 }
