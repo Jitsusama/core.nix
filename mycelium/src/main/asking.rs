@@ -9,13 +9,13 @@ use super::need;
 pub(super) struct Asked {
     /// What a machine must be, as `kind=value`: `machine`, `system`,
     /// `arch`, `reach`, `accelerator`, `tool` (one the realm's kit
-    /// holds), `cores` (that many free of the heavy runs its room says
-    /// it has in hand), `memory` (that many GiB free of what those runs
-    /// said and its room uses; each a run's need alone, which a start is
-    /// refused for naming) or `other` (any machine but the one named),
-    /// such as `system=linux`, `tool=gcloud`, `cores=12` or `memory=64`,
-    /// or `cloud` alone for a machine that costs money; given again for
-    /// each.
+    /// holds), `cores` (that many free of the heavy runs the machine
+    /// says it has in hand), `memory` (that many GiB free of what those
+    /// runs said and the machine uses; each a run's need alone, which a
+    /// start is refused for naming) or `other` (any machine but the one
+    /// named), such as `system=linux`, `tool=gcloud`, `cores=12` or
+    /// `memory=64`, or `cloud` alone for a machine that costs money;
+    /// given again for each.
     #[arg(long = "need", value_parser = need)]
     pub(super) needs: Vec<Need>,
     /// What a machine had rather be, in the same words, most wanted first.
