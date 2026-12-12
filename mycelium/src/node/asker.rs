@@ -36,6 +36,8 @@ use crate::placement::DeclaredFence;
 use crate::steer::claims_the_person;
 use crate::wire::By;
 
+pub mod one;
+
 /// How the names of the units the machine runs its agents in begin, below
 /// the person's service manager's own unit: pi's hosts, the scope each
 /// held session runs in, and the queues agents' commands wait their turn
@@ -736,25 +738,11 @@ pub fn proved(
             );
         }
     };
-    let unhosted = |pid: i32| {
-        claims
-            .iter()
-            .filter(|claim| claim.host.is_none() && claim.pid == Some(pid))
-            .count()
-    };
     Ok(claims
         .iter()
         .filter_map(|claim| {
-            let (pid, ticks) = (claim.pid?, claim.start_ticks?);
-            if started(procs, pid)? != ticks {
-                return None;
-            }
-            let held = match &claim.host {
-                Some(host) => hosts_session(hosts, host, pid, ticks, &claim.session),
-                None => named_pi(procs, pid) && unhosted(pid) == 1,
-            };
-            (held && holds_log(procs, pid, &logs, &claim.session))
-                .then(|| (claim.session.clone(), pid))
+            let pid = one::backed(claim, claims, procs, hosts)?;
+            holds_log(procs, pid, &logs, &claim.session).then(|| (claim.session.clone(), pid))
         })
         .collect())
 }
@@ -2788,34 +2776,12 @@ fn left_at_its_time(
 /// forger; the day a session there runs fenced, they are shut as
 /// the fence's readers are.
 fn proved_listed(claims: &[Claim], root: &Path, logs: &Path) -> Result<Vec<(String, i32)>, String> {
-    let listed = tool(root, PS)
-        .and_then(|mut ps| {
-            ps.args(["-axo", "pid=,lstart=,comm="])
-                .env("TZ", "UTC")
-                .env("LC_ALL", "C");
-            ran(ps)
-        })
-        .map(|listed| starts(&String::from_utf8_lossy(&listed)))
-        .ok_or_else(|| {
-            "this machine's processes can't be listed, so who owns a session can't be \
-             proved and no carry is ordered"
-                .to_owned()
-        })?;
-    let alone = |pid: i32| {
-        let its = |claim: &&Claim| claim.host.is_none() && claim.pid == Some(pid);
-        claims.iter().filter(its).count() == 1
-    };
+    let listed = one::listed(root)?;
     Ok(claims
         .iter()
         .filter_map(|claim| {
-            let (pid, at) = (claim.pid?, claim.started_at?);
-            let (second, name) = listed.get(&pid)?;
-            let backed = claim.host.is_none()
-                && *second == at.div_euclid(1000)
-                && name == PI
-                && alone(pid)
-                && lists_log(root, pid, logs, &claim.session);
-            backed.then(|| (claim.session.clone(), pid))
+            let pid = one::backed_as_listed(claim, claims, &listed)?;
+            lists_log(root, pid, logs, &claim.session).then(|| (claim.session.clone(), pid))
         })
         .collect())
 }

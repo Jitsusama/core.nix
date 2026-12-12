@@ -1064,9 +1064,13 @@ areas sharing one would hide one from a reader:
   session saying a host holds it leaves with the word of the hold
   its process runs in, and one saying another hold's wake with that
   hold's word and its starter; one below another's pi keeps the
-  word; and one whose process the kernel never tells of is carried
-  with its presence's word and starter once that look is at its
-  read, the log saying once that the look gave no answer.
+  word; one whose process the kernel never tells of is carried
+  with no word and no starter once that look is at its read, the
+  log saying once why; one whose environment is never told leaves
+  by what its process proves, since that look reads no fence; and
+  one whose process holds no log of it, or that runs below a pi
+  that only claims another session, is read as its presence names
+  it.
 - `secret.rs`: a secret's value handed to a node. A room takes one
   only from the end of its link with the machine its record says made
   it, refuses one past a bound in fixed words, and, having no place
