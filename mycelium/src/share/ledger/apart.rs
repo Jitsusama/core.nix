@@ -44,6 +44,7 @@
 //! has that file read and parsed again, by each process that reads it.
 
 use std::collections::BTreeMap;
+use std::fmt::Display;
 use std::fs;
 use std::io;
 use std::ops::ControlFlow;
@@ -95,24 +96,34 @@ fn unread(why: String) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, why)
 }
 
-/// The parts the file at `beside` holds, which the ledger at `path`
-/// names. They are read from an object alone: a reader of two parts
-/// that may each be absent would take a list of none as neither.
-fn parts_in(path: &Path, beside: &Path) -> io::Result<Parts> {
+/// The ledger at `path` names the file at `beside`, which `how`
+/// says isn't read, for `why`.
+fn failed(path: &Path, beside: &Path, how: &str, why: &dyn Display) -> io::Error {
+    let (path, beside) = (path.display(), beside.display());
+    unread(format!(
+        "the ledger {path} says its journey and forgotten deletions stand in {beside}, \
+         which {how}: {why}"
+    ))
+}
+
+/// The text of the file at `beside`, which the ledger at `path`
+/// names.
+fn text_in(path: &Path, beside: &Path) -> io::Result<Vec<u8>> {
     #[cfg(test)]
     super::tests::kept_apart::as_sought();
-    let failed = |how: &str, why: &dyn std::fmt::Display| {
-        let (path, beside) = (path.display(), beside.display());
-        unread(format!(
-            "the ledger {path} says its journey and forgotten deletions stand in {beside}, \
-             which {how}: {why}"
-        ))
-    };
-    let text = fs::read(beside).map_err(|error| failed("can't be read", &error))?;
+    fs::read(beside).map_err(|error| failed(path, beside, "can't be read", &error))
+}
+
+/// The parts `text` holds, read from the file at `beside`, which the
+/// ledger at `path` names. They are read from an object alone: a
+/// reader of two parts that may each be absent would take a list of
+/// none as neither.
+fn parts_of(path: &Path, beside: &Path, text: &[u8]) -> io::Result<Parts> {
+    let unlike = |why: &dyn Display| failed(path, beside, "doesn't read as them", why);
     if text.iter().find(|byte| !byte.is_ascii_whitespace()) != Some(&b'{') {
-        return Err(failed("doesn't read as them", &"it holds no object"));
+        return Err(unlike(&"it holds no object"));
     }
-    serde_json::from_slice(&text).map_err(|error| failed("doesn't read as them", &error))
+    serde_json::from_slice(text).map_err(|error| unlike(&error))
 }
 
 /// `ledger`, parsed from the file at `path` as it stood at `stamp`,
@@ -123,10 +134,12 @@ fn parts_in(path: &Path, beside: &Path) -> io::Result<Parts> {
 /// The stamp is read again after the file, never before: a ledger
 /// written between the two would be handed back with a newer write's
 /// parts. And the caller holds the ledger's file open until this
-/// returns, so the inode `stamp` names is given to no later write
-/// meanwhile, which is what makes a stamp found standing the same
-/// ledger's. A ledger that names no file is whole, and no file is
-/// opened for it.
+/// returns, which borrows it for that alone: the inode `stamp` names
+/// is then given to no later write meanwhile, which is what makes a
+/// stamp found standing the same ledger's. The file's text is parsed
+/// only once the stamp stood, so a read that is to be made again has
+/// parsed none of it. A ledger that names no file is whole, and no
+/// file is opened for it.
 ///
 /// # Errors
 ///
@@ -135,7 +148,12 @@ fn parts_in(path: &Path, beside: &Path) -> io::Result<Parts> {
 /// saying which file: read without its parts the ledger would hold no
 /// deletion forgotten, and a stale copy of a deleted file would be
 /// taken as new.
-pub(super) fn joined(path: &Path, stamp: &Stamp, mut ledger: Ledger) -> io::Result<Option<Ledger>> {
+pub(super) fn joined(
+    path: &Path,
+    _open: &fs::File,
+    stamp: &Stamp,
+    mut ledger: Ledger,
+) -> io::Result<Option<Ledger>> {
     let Some(file) = ledger.apart.take() else {
         return Ok(Some(ledger));
     };
@@ -147,11 +165,12 @@ pub(super) fn joined(path: &Path, stamp: &Stamp, mut ledger: Ledger) -> io::Resu
         );
         return Err(unread(why));
     }
-    let parts = parts_in(path, &beside(path, file));
+    let beside = beside(path, file);
+    let text = text_in(path, &beside);
     if !fs::metadata(path).is_ok_and(|now| Stamp::of(&now) == *stamp) {
         return Ok(None);
     }
-    let parts = parts?;
+    let parts = parts_of(path, &beside, &text?)?;
     ledger.journey = parts.journey;
     ledger.forgotten = parts.forgotten;
     Ok(Some(ledger))

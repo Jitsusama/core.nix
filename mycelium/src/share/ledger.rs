@@ -1401,7 +1401,8 @@ fn read_once(path: &Path) -> io::Result<ControlFlow<Option<Arc<Ledger>>>> {
     if before.is_some() {
         return Ok(ControlFlow::Break(before));
     }
-    Ok(match apart::joined(path, &stamp, parsed(&mut file)?)? {
+    let ledger = parsed(&mut file)?;
+    Ok(match apart::joined(path, &file, &stamp, ledger)? {
         Some(ledger) => ControlFlow::Break(Some(read_as(path, stamp, ledger))),
         None => ControlFlow::Continue(()),
     })
