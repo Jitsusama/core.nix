@@ -3274,6 +3274,7 @@ mod tests {
     use crate::timings::{Clock, Took};
     use crate::wire::{Start, Started, Taking};
 
+    mod framed;
     mod told;
 
     const QUEST: &str = "QEST-20261107-HARBOR";

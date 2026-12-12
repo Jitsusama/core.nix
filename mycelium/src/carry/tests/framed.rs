@@ -1,0 +1,90 @@
+//! What a carry asked for the person answers once it failed: the
+//! step that failed, behind words naming the quest and the machine,
+//! and then the carry's last line.
+//!
+//! Each case asks the carry as a command does, of a node on a socket
+//! that names skiff and wren as its machines and no session, so the
+//! answer is read as the person is given it.
+
+use std::io::{BufRead as _, BufReader, Write as _};
+use std::os::unix::net::{UnixListener, UnixStream};
+
+use super::*;
+use crate::carry::through;
+use crate::guarded::Guarded;
+use crate::share::exchange::Places;
+use crate::wire::{Reply, Request, Response};
+
+/// What a node answers a carry's ask where a case says nothing of
+/// it: skiff and wren as its machines, and no session.
+fn plainly(request: &Request) -> Reply {
+    let nowhere = crate::facts::Sources::nowhere();
+    match request {
+        Request::Machines => Ok(Response::Machines(
+            ["skiff", "wren"]
+                .iter()
+                .map(|name| crate::facts::measure(name, &nowhere))
+                .collect(),
+        )),
+        Request::Sessions => Ok(Response::Sessions(Vec::new())),
+        other => Err(format!("asked {other:?}")),
+    }
+}
+
+/// Why a carry of the quest from skiff to wren, asked for the person,
+/// went no further, where its node answers each ask as `says` does
+/// and, where that says nothing, plainly ([`plainly`]).
+fn refused(says: fn(&Request) -> Option<Reply>) -> String {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("node.sock");
+    let listener = UnixListener::bind(&socket).expect("the node listens");
+    let node = std::thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let mut line = String::new();
+            // An asker that says nothing ends the node.
+            if BufReader::new(&stream).read_line(&mut line).unwrap_or(0) == 0 {
+                break;
+            }
+            let reply = match serde_json::from_str(&line) {
+                Ok(request) => says(&request).unwrap_or_else(|| plainly(&request)),
+                Err(error) => Err(format!("not a request: {error}")),
+            };
+            let mut said = serde_json::to_vec(&reply).expect("a reply");
+            said.push(b'\n');
+            (&stream).write_all(&said).expect("the node answers");
+        }
+    });
+    let places = Places {
+        quests: dir.path().join("quests"),
+        scratch: dir.path().join("scratch"),
+        home: dir.path().join("home"),
+        state: dir.path().join("state"),
+    };
+    let names = (QUEST, "skiff", "wren");
+    let why = through::for_the_person(socket.clone(), places, names, Guarded::of(&[]))
+        .expect_err("no carry here ends well");
+    drop(UnixStream::connect(&socket).expect("the node is reached"));
+    node.join().expect("the node ends");
+    why
+}
+
+// The node can't say its sessions, and its refusal quotes how a
+// find's own line opens. The answer keeps that line whole behind the
+// step's words: only a line's opening is ever a find's.
+#[test]
+fn a_last_line_that_only_quotes_a_finds_opening_is_answered_whole() {
+    let why = refused(|request| {
+        matches!(request, Request::Sessions).then(|| {
+            Err(format!(
+                "a session said: {QUEST} isn't carried to wren now: no"
+            ))
+        })
+    });
+    assert_eq!(
+        why,
+        format!(
+            "{QUEST} wasn't carried to wren: its find failed: a session said: {QUEST} \
+             isn't carried to wren now: no"
+        )
+    );
+}
