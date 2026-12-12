@@ -27,7 +27,7 @@ import {
   TABLE,
   WATER,
 } from "./marks.ts";
-import { type Account, atLine, type Cargo, TWENTIETH } from "./model.ts";
+import { type Account, atLine, type Cargo, type Mark, TWENTIETH } from "./model.ts";
 import { inAHundred, lineSet, NIX_STORE } from "./outline.ts";
 import { capital, counted, countedSaid, dayOf, inWords, moment, sinceSaid, size } from "./words.ts";
 
@@ -147,7 +147,22 @@ function notesSaid(account: Account): string {
   return `The count had ${had} on what this machine declares. ${COMMAND} says ${notes === 1 ? "it" : "them"}.`;
 }
 
-/** When the disk was read and its classes counted, and what the guard holds its use to. */
+/**
+ * The guard's budget for the disk's use, and by how much the disk is past it, in gold as
+ * anything past a line is: an account that states a budget says when the disk is past it.
+ */
+function budgetSaid(budget: Mark | null): string {
+  if (budget === null) {
+    return "";
+  }
+  const past = budget.over > 0 ? `, <span class="past">over by ${size(budget.over)}</span>` : "";
+  return `${size(budget.may)}${past}`;
+}
+
+/**
+ * When the disk was read and its classes counted, the disk's whole size, and what the
+ * guard holds its use to.
+ */
 function holdFacts(account: Account, now: number): readonly Pair[] {
   const count: Pair =
     account.countedAt === null
@@ -161,7 +176,8 @@ function holdFacts(account: Account, now: number): readonly Pair[] {
   return [
     ["disk read", account.readAt === null ? "" : moment(account.readAt, now)],
     count,
-    ["the guard's budget", account.budget === null ? "" : size(account.budget.may)],
+    ["the disk", size(account.size)],
+    ["the guard's budget", budgetSaid(account.budget)],
     ...lines,
   ];
 }
@@ -338,9 +354,10 @@ function keeperSaid(whatFor: string, name: string): string {
 }
 
 /**
- * What keeps the Nix store: what no root keeps first, as the one worth a look where it
- * keeps anything, then a row for each kind of root with what it alone keeps, all to one
- * scale; then the store's own figures. The sizes are Nix's own, of each path unpacked.
+ * What keeps the Nix store: what no root keeps first, then a row for each kind of root
+ * with what it alone keeps, all to one scale; then the store's own figures. What no root
+ * keeps is plain however much it is: it is kept a day on purpose, and the account tells
+ * no line for it. The sizes are Nix's own, of each path unpacked.
  */
 function storeInside(store: Store, now: number): string {
   const most = Math.max(store.unrooted, ...store.keepers.map((keeper) => keeper.alone));
@@ -348,11 +365,10 @@ function storeInside(store: Store, now: number): string {
     `${counted(store.unrootedPaths)} path${store.unrootedPaths === 1 ? "" : "s"}`,
   );
   const unrooted = kid({
-    mark: store.unrooted > 0 ? LOOK : LINK,
+    mark: LINK,
     what: "No root keeps",
     says: `${shareOf(store.unrooted, most)}${paths}`,
     figure: size(store.unrooted),
-    worth: store.unrooted > 0,
   });
   const kinds = store.keepers.map((keeper) =>
     kid({
@@ -365,8 +381,8 @@ function storeInside(store: Store, now: number): string {
   const pairs: readonly Pair[] = [
     ["unpacked", size(store.bytes)],
     ["paths", counted(store.paths)],
-    ["a sweep frees", `${size(store.unrooted)} at most`],
-    ["kept twice over", store.shared > 0 ? size(store.shared) : ""],
+    ["a collection frees", `${size(store.unrooted)} at most`],
+    ["kept by more than one kind", store.shared > 0 ? size(store.shared) : ""],
     ["read", moment(store.at, now)],
   ];
   return `${unrooted}${kinds.join("")}${facts(pairs)}`;

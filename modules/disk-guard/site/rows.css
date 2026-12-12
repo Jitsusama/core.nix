@@ -169,6 +169,11 @@
   font: var(--step-small) / 1.5rem var(--serif);
 }
 
+/* By how much the disk is past the guard's budget, among the hold's facts. */
+.facts .past {
+  color: var(--gold-word);
+}
+
 .fact {
   grid-column: 2 / -1;
   margin: var(--tie) 0;
