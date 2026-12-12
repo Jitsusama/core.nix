@@ -1200,10 +1200,14 @@ mod tests {
 
     /// What he puts off is kept with the sum said of it, held here and
     /// in its file: kept with none, another ask under its name was put
-    /// off with it (wants.rs's `PutOff`).
+    /// off with it (wants.rs's `PutOff`). In a folder no other case
+    /// names: it shared one with a case of wants.rs, both threads of
+    /// one process, and each removed it whole under the other (a
+    /// council, 2026-12-12).
     #[test]
     fn a_want_put_off_is_kept_with_the_sum_said_of_it() {
-        let folder = std::env::temp_dir().join(format!("agents-put-off-{}", std::process::id()));
+        let folder =
+            std::env::temp_dir().join(format!("agents-put-off-heard-{}", std::process::id()));
         let _ = fs::remove_dir_all(&folder);
         let paths = paths_in(&folder);
         let mut inputs = Inputs::default();
