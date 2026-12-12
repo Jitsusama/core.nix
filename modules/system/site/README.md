@@ -11,12 +11,13 @@ behind.
 | `page.ts`     | the page's parts: an element found, the outline written         |
 | `model.ts`    | the daemon's records read as the system's parts and machines    |
 | `ties.ts`     | a machine's ties to the other parts, read from its record       |
-| `outline.ts`  | which row a machine falls in, its square, readings and name     |
-| `machine.ts`  | the words one machine is said in: its phrase, readings, pairs   |
+| `outline.ts`  | which row a machine falls in, and its square in a row's heap    |
+| `readings.ts` | what is read of one machine: its readings, looks, name and days |
+| `machine.ts`  | the words one machine is said in: its room, readings and pairs  |
 | `rows.ts`     | the words of the rows for many, and of the parts across them    |
-| `marks.ts`    | the drawings: a screen, a heap of squares, meters, dots, bars   |
+| `marks.ts`    | the drawings: a screen, a heap on its ground, meters and dots   |
 | `draw.ts`     | the outline drawn, each row opened in place under itself        |
-| `opened.ts`   | a row's own markup, a machine inside a row of many, one opened  |
+| `opened.ts`   | a row's own markup, a machine in a row of many, any one opened  |
 | `address.ts`  | the page's address for a machine, and where it lands            |
 | `index.html`  | the page; `site.css` its styles and `marks.css` its drawings'   |
 | `index.md`    | its Markdown twin, with `llms.txt` for a model                  |

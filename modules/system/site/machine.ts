@@ -5,16 +5,28 @@
 // and nothing is said of what wasn't read but that it wasn't.
 
 import { isHere, type Thing } from "./model.ts";
-import { asksOf, cellsOn, dayOf, daysBack, type Tone, tailOf, worse } from "./outline.ts";
+import {
+  asksOf,
+  cellsOn,
+  dayOf,
+  daysBack,
+  nearestOf,
+  readingsOf,
+  THREE,
+  type Tone,
+  tailOf,
+  worse,
+} from "./readings.ts";
 import { type Figures, lost, type Place, type Ties } from "./ties.ts";
 
 /** A gigabyte and a terabyte, as a node counts bytes. */
 const GIGABYTE = 1e9;
 const TERABYTE = 1e12;
 
-/** The bars at or over which a radio's signal is said strong, and fair. */
+/** The bars at or over which a radio's signal is said strong, and fair, and the most it has. */
 const STRONG_BARS = 4;
 const FAIR_BARS = 3;
+const BARS_MOST = 5;
 
 /** A full charge, and a whole as a share of a hundred. */
 const FULL = 100;
@@ -116,6 +128,42 @@ function powerSaid(figures: Figures): string {
   return figures.onBattery === false ? "plugged in" : "";
 }
 
+/** A share as a figure says it: a whole number in a hundred. */
+function percent(share: number): string {
+  return `${Math.round(share * FULL)}%`;
+}
+
+/** How each of a machine's three is said in use. */
+const IN_USE = { processor: "busy", memory: "in use", disk: "full" } as const;
+
+/** One of a machine's three in words, as "disk 64% full", or that it wasn't read. */
+function readingSaid(reading: (typeof THREE)[number], share: number | undefined): string {
+  return share === undefined
+    ? `${reading} ${NOT_READ}`
+    : `${reading} ${percent(share)} ${IN_USE[reading]}`;
+}
+
+/** A machine's three in words, as a drawing of them is heard and a row of them says them. */
+function threeSaid(thing: Thing): string {
+  const readings = readingsOf(thing);
+  return THREE.map((each) => readingSaid(each, readings[each])).join(", ");
+}
+
+/**
+ * The room a machine has left, as its row says it at rest: which of its processor, memory and
+ * disk is nearest full, and how near. One on battery says how far it is charged instead, since
+ * that is what runs out first. Nothing where its node says none of them.
+ */
+function shortSaid(thing: Thing): string {
+  const { onBattery, charge } = thing.ties.figures;
+  if (onBattery === true) {
+    return charge === undefined ? "on battery" : `on battery at ${Math.min(FULL, charge)}%`;
+  }
+  const readings = readingsOf(thing);
+  const nearest = nearestOf(readings);
+  return nearest === undefined ? "" : readingSaid(nearest, readings[nearest]);
+}
+
 /** What asks in a machine, as its row says it: the first, and how many more. */
 function asksSaid(thing: Thing): Pick<Phrase, "asks" | "tone"> {
   const asks = asksOf(thing);
@@ -131,14 +179,13 @@ function asksSaid(thing: Thing): Pick<Phrase, "asks" | "tone"> {
 }
 
 /**
- * What the row of a machine at hand says: that it's this machine, or what it is, then what
- * asks, else how it's powered. One out of reach says so and when it was last heard, with the
- * cells still on it and anything else it carries as what asks, since the tab counts both; one
- * not read says so.
+ * What the row of a machine at hand says: that it's this machine, then what asks, else the
+ * room it has left. What it is, its model and system, is said once, inside it. One out of
+ * reach says so and when it was last heard, with the cells still on it and anything else it
+ * carries as what asks, since the tab counts both; one not read says so.
  */
 function handPhrase(thing: Thing, here: string, now: number): Phrase {
-  const { figures, heardAt } = thing.ties;
-  const lead = isHere(thing, here) ? "this machine" : (figures.model ?? systemSaid(figures) ?? "");
+  const { heardAt } = thing.ties;
   if (lost(thing.ties)) {
     const heard =
       heardAt === undefined ? "not heard here yet" : `last heard ${whenSaid(heardAt, now)}`;
@@ -153,25 +200,30 @@ function handPhrase(thing: Thing, here: string, now: number): Phrase {
     };
   }
   const asked = asksSaid(thing);
-  const rest = thing.health === "unread" ? NOT_READ : powerSaid(figures);
+  const rest = thing.health === "unread" ? NOT_READ : shortSaid(thing);
   return {
-    said: [lead, asked.asks === "" ? rest : ""].filter(Boolean).join(" · "),
+    said: [isHere(thing, here) ? "this machine" : "", asked.asks === "" ? rest : ""]
+      .filter(Boolean)
+      .join(" · "),
     ...asked,
   };
 }
 
-/** A share as a figure says it: a whole number in a hundred. */
-function percent(share: number): string {
-  return `${Math.round(share * FULL)}%`;
-}
-
-/** A machine's processor: how many cores, and how busy they are. */
+/**
+ * A machine's processor: how many cores it has, and how many of them are free, or the share
+ * that is where its node says no cores.
+ */
 function processorSaid(figures: Figures): Said {
-  const cores = figures.cores === undefined ? "" : many(figures.cores, "core");
-  if (figures.cpuBusy === undefined) {
-    return { quiet: [cores, NOT_READ].filter(Boolean).join(" · "), figure: "" };
+  const { cores, cpuBusy } = figures;
+  const of = cores === undefined ? "" : `of ${many(cores, "core")}`;
+  if (cpuBusy === undefined) {
+    return { quiet: [of, NOT_READ].filter(Boolean).join(" · "), figure: "" };
   }
-  return { quiet: cores, figure: percent(figures.cpuBusy) };
+  const free =
+    cores === undefined
+      ? percent(1 - cpuBusy)
+      : Math.max(0, cores - Math.round(cpuBusy * cores)).toLocaleString("en-CA");
+  return { quiet: of, figure: `${free} free` };
 }
 
 /** Something held by the byte: how much there is of it, and how much is free. */
@@ -196,7 +248,16 @@ function keptSaid(said: Said, note: string | undefined): Said {
     : { ...said, quiet: [said.quiet, note].filter(Boolean).join(" · ") };
 }
 
-/** A machine's cells: how many are busy and how many have ended, and all of them as a figure. */
+/** Cells held, against the `most` that could be where that is told: "15 of 20". */
+function heldSaid(held: number, most: number | undefined): string {
+  const count = held.toLocaleString("en-CA");
+  return most === undefined ? count : `${count} of ${most.toLocaleString("en-CA")}`;
+}
+
+/**
+ * A machine's cells: how many are busy and how many have ended, and all of them as a figure,
+ * against the most it declares it holds where it declares one.
+ */
 function cellsLine(ties: Ties): Said {
   const { cells } = ties;
   if (cells === undefined) {
@@ -210,7 +271,7 @@ function cellsLine(ties: Ties): Said {
   return keptSaid(
     {
       quiet: [busy, ended].filter(Boolean).join(", "),
-      figure: (cells.busy + cells.idle).toLocaleString("en-CA"),
+      figure: heldSaid(cells.busy + cells.idle, ties.figures.cellsAtMost),
     },
     ties.kept.cells,
   );
@@ -242,25 +303,34 @@ function roomOf(place: Place): string {
   return place.room === undefined ? "" : `${Math.round(place.room)} Mb/s`;
 }
 
+/** Where a machine meets the network, as its line says and draws it. */
+interface Met extends Said {
+  /** The first place's device, to go to. */
+  readonly device: string | undefined;
+  /** How strong its one radio's signal is, as a share of the most bars; none on a wire. */
+  readonly signal: number | undefined;
+}
+
 /**
  * Where a machine meets the network: each place the network names for it, in its order, and
  * the room of the one place as the figure; two places or more each say their own room, since
- * one figure would be said of both. Its device is the first place's, to go to.
+ * one figure would be said of both, and one signal drawn. Its device is the first place's.
  */
-function networkLine(ties: Ties): Said & { readonly device: string | undefined } {
+function networkLine(ties: Ties): Met {
   const places = ties.network;
+  const none = { device: undefined, signal: undefined };
   if (places === undefined) {
     return {
       ...keptSaid(
         { quiet: `${NOT_READ}: the network's answer couldn't be had`, figure: "" },
         ties.kept.network,
       ),
-      device: undefined,
+      ...none,
     };
   }
   const [only] = places;
   if (only === undefined) {
-    return { quiet: "not seen on the home network", figure: "", device: undefined };
+    return { quiet: "not seen on the home network", figure: "", ...none };
   }
   const said =
     places.length === 1
@@ -271,7 +341,12 @@ function networkLine(ties: Ties): Said & { readonly device: string | undefined }
             .join("; "),
           figure: "",
         };
-  return { ...keptSaid(said, ties.kept.network), device: only.device };
+  const bars = places.length === 1 && only.by !== "wired" ? only.bars : undefined;
+  return {
+    ...keptSaid(said, ties.kept.network),
+    device: only.device,
+    signal: bars === undefined ? undefined : Math.min(1, bars / BARS_MOST),
+  };
 }
 
 /** `count` of a thing as `many` says it, and no `one` for none. */
@@ -377,11 +452,15 @@ export {
   factsOf,
   few,
   handPhrase,
+  heldSaid,
   many,
   NOT_READ,
   networkLine,
   processorSaid,
+  readingSaid,
   roomSaid,
+  shortSaid,
   size,
+  threeSaid,
   whenSaid,
 };
