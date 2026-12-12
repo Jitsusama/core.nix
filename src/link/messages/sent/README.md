@@ -45,5 +45,5 @@ back from it, a file for each part of it.
 The end's file still holds how a message is kept and labelled as it
 is heard or sent on, which the taking of messages reads too, and
 whether a node said a line under its own name. The files the map in
-the folder above the one above names for this folder move in once a
-file that holds a case may move.
+the folder above the one above names for this folder have not moved
+in yet.

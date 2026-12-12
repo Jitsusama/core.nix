@@ -26,7 +26,7 @@ largest pieces.
 | `dialling/` | How, when and whether another machine is dialled | `dial.rs`, `dial/`, `discovery.rs`, `budget.rs`, `refused.rs`, `at_rest.rs`, `aside.rs`, `moved.rs`, `successor.rs` | none |
 | `machines/` | What each machine declares and is: measured, said, kept, and whose links stand | `build_said.rs`, `declared_heard.rs`, `here_watch.rs` | `Homed`, `keep_machine`, `say_machine`, `relink` |
 | `presence/heard/` | What is kept of the other end's sessions | `before.rs`, `twice.rs`, `shown.rs`, `other_words.rs`, `said_again.rs` | `hear_presence`, `names_back`, `put_unkept`, `settle_left` |
-| `presence/told/` | What is told of this machine's sessions | `interest.rs`, `paced.rs`, `patch.rs`, `stubs.rs`, `started.rs`, `returns.rs`, `held_once.rs`, `left_out.rs`, `built.rs` | `send_presence`, `fewer`, `retell` |
+| `presence/told/` | What is told of this machine's sessions | `paced.rs`, `patch.rs`, `stubs.rs`, `started.rs`, `returns.rs`, `held_once.rs`, `left_out.rs`, `built.rs` | `send_presence`, `fewer`, `retell` |
 | `messages/heard/` | The messages the other end sends | `waiting.rs`, `last_words.rs`, `filed.rs`, `late.rs`, `set_aside.rs` | `hear_message`, `message_refused`, `take_waiting`, `tell_refused` |
 | `messages/sent/` | The messages sent and those held back | `usable.rs`, `ahead.rs`, `fared.rs` | `send_messages`, `HeldBack`, `take_have`, `read_its_own_back` |
 | `asks/` | What one machine's node asks of another's over a link, both halves, a file or a folder for each thing asked: starts, runs, carries, lends, builds, quests, senses and talks | `starts.rs`, `carried.rs`, `node_away.rs`, `steers.rs`, `runs.rs`, `entries.rs`, `hands.rs`, `secret.rs`, `stands.rs`, `unbegun.rs`, `weigh.rs`, `stops.rs`, `starts_of.rs`, `brake.rs`, `beside.rs`, `stood.rs`, `too_old.rs`, `hyphae.rs`, `stand_in.rs` | `ask`, `Handing`, `answer_arrival`, `Runs`, `take_build`, `senses_here`, `follow_again` |
@@ -40,7 +40,13 @@ changes no token of any. New in such a head are only these: a `mod`
 line; `use` lines; a word of visibility on what the file a piece left
 still names; the new file's opening comment; the `impl` block an
 end's methods stand in; a folder's note; and what rustfmt lays anew
-of a line a word of visibility made too long.
+of a line a word of visibility made too long. A file its tests keep
+past the bar leaves them in a file of their own, in a folder of its
+name: each case as it stood less the module's indent, and what
+rustfmt lays anew of a line the lesser indent lets fit. A line that
+carries a string on after a `\` keeps its blanks all the same:
+`scripts/red-first.sh` reads them as the string's own, and a case
+that lost them would read as added.
 
 A folder's module is the file of its name beside it, as `ways.rs` is
 for `ways/`, and a file that has a folder of its own, as `hands.rs`
@@ -49,8 +55,10 @@ has `hands/`, moves with it.
 A piece has moved once its file stands in its folder and the folder's
 note names it. What else a move must see to:
 
-- A file that holds a case moves once the proof for moved cases is
-  main, so code moves first and the files above follow.
+- A file that holds a case may move: the proof for moved cases is
+  main, where `scripts/red-first.sh` reads a case that only changed
+  file as moved and `scripts/writers-gate.sh` holds that a test of
+  its name passed where the tests ran.
 - A case of `mod.rs` reaches a moved item through its `use super::*`
   only while `mod.rs` itself still names the item: the head greps
   the cases for each name it moves, and gives their own `use` block
@@ -72,8 +80,8 @@ note names it. What else a move must see to:
   tree for its old path and renames each.
 - Nothing the tree runs holds a move to its rule, so the head's
   description carries the proof: the added and the removed lines of
-  its Rust diff, each sorted, and of them every line that is new,
-  said by its kind.
+  its Rust diff, each sorted with its leading blanks out, and of
+  them every line that is new, said by its kind.
 - A file on `nix/long-files-waiting.txt`, or one with a count in
   `nix/suppressions-waiting.txt`, can't move as it is: each list is
   keyed by path and only shrinks. It is brought under the bar first.
