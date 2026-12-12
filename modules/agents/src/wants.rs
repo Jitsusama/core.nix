@@ -151,6 +151,20 @@ const SAID_FOR_MS: i64 = 3_600_000;
 /// hour, and nine can stand at once (its first and `ALSO_AT_MOST`).
 const LINES_AN_HOUR: usize = 32;
 
+/// The most lines every session's wants together are given in an hour,
+/// after which one says no more will be: a session's own count is
+/// kept by its address, a word its presence picks, so one spelling
+/// its address anew was given `LINES_AN_HOUR` more each time. Sixteen
+/// sessions' worth, more than ask him anything in an hour.
+const LINES_AN_HOUR_IN_ALL: usize = 512;
+
+/// The most things kept as come here (`Said::stood`) that no line
+/// said, lines being held back when they came: a session renaming
+/// its want at every making adds one each time, and each is kept an
+/// hour. Past it one that comes is kept nowhere, and is said as come
+/// when lines are given again.
+const UNSAID_AT_MOST: usize = 4_096;
+
 /// The longest kind a line says, in letters: the harness's longest is
 /// ten (`secret-ask`).
 const KIND_AT_MOST: usize = 24;
@@ -159,15 +173,22 @@ const KIND_AT_MOST: usize = 24;
 /// said once and a presence can't fill the journal.
 #[derive(Default)]
 struct Said {
-    /// When the first making was held: this daemon's beginning, near
-    /// enough, since it makes as it starts.
-    began: Option<i64>,
-    /// Each thing said, by who it is (`known`), with when it was last
-    /// seen standing.
+    /// When this daemon began, near enough, and when its last making
+    /// was held: its beginning is its first making's time, since it
+    /// makes as it starts, moved back as far as the clock was wherever
+    /// a making finds the clock behind the making before.
+    made: Option<(i64, i64)>,
+    /// Each thing come here, by who it is (`known`), with when it was
+    /// last seen standing: those said, and those that came while
+    /// lines were held back, up to `UNSAID_AT_MOST` of them.
     stood: BTreeMap<String, i64>,
     /// Each session's lines in its hour running, by its address: when
-    /// the hour began and how many were given.
+    /// the hour began and how many were given. Sessions of no address
+    /// share one count.
     lines: BTreeMap<String, (i64, usize)>,
+    /// Every session's lines together in the hour running: when it
+    /// began and how many were given.
+    all: (i64, usize),
 }
 
 impl Said {
@@ -183,20 +204,36 @@ impl Said {
     /// each ring parts itself.
     ///
     /// One is said once while it stands and for an hour after the
-    /// making that found it gone, as the shell's bell keeps it: one
-    /// that left and came back was said as one come late, a line of
-    /// minutes that matched no ring. What stood in `before` stood until
+    /// making that found it gone: one that left and came back was said
+    /// as one come late, a line of minutes that matched no ring. The
+    /// shell's bell keeps what it rang for longer, for the shell's
+    /// whole life, so one back after its hour here is said again
+    /// though no ring answers it. What stood in `before` stood until
     /// now, however long ago that making was, since one is made only
     /// as something moves. A session is given `LINES_AN_HOUR` lines an
     /// hour and told of once more, so one renaming its want at every
-    /// making writes no more than that (a council, 2026-12-12).
+    /// making writes no more than that, and all of them together
+    /// `LINES_AN_HOUR_IN_ALL`, so one spelling its address anew
+    /// doesn't either (two councils, 2026-12-12).
+    ///
+    /// One that comes while lines are held back is kept as come and
+    /// never said: kept nowhere, it was said when the hour turned as
+    /// one come that late. And what is kept is let go by how far the
+    /// clock stands from it, behind as ahead: let go only as the clock
+    /// ran on, a clock set back kept a name said and a session silent
+    /// until it caught up, and each new want was marked as begun
+    /// before the daemon, whose beginning stood where the old clock
+    /// had it.
     ///
     /// The time is the making's, so up to the second this daemon
     /// keeps between makings (floor.rs) is inside the figure, and it is this
     /// machine's clock against the stamp the session wrote on its own:
     /// across machines it holds their clocks' difference too.
     fn reached(&mut self, before: &[Value], held: &[Value], now_ms: i64) -> Vec<String> {
-        let began = *self.began.get_or_insert(now_ms);
+        let began = self
+            .made
+            .map_or(now_ms, |(began, last)| began + (now_ms - last).min(0));
+        self.made = Some((began, now_ms));
         for (_, thing) in things(before) {
             if let Some(at) = thing["known"]
                 .as_str()
@@ -205,9 +242,12 @@ impl Said {
                 *at = now_ms;
             }
         }
-        self.stood.retain(|_, at| now_ms - *at < SAID_FOR_MS);
-        self.lines
-            .retain(|_, (hour, _)| now_ms - *hour < SAID_FOR_MS);
+        let near = |at: i64| (now_ms - at).abs() < SAID_FOR_MS;
+        self.stood.retain(|_, at| near(*at));
+        self.lines.retain(|_, (hour, _)| near(*hour));
+        if !near(self.all.0) {
+            self.all = (now_ms, 0);
+        }
         let mut lines = Vec::new();
         for (address, thing) in things(held) {
             let Some(who) = thing["known"].as_str() else {
@@ -216,23 +256,54 @@ impl Said {
             if self.stood.contains_key(who) {
                 continue;
             }
-            let (_, given) = self.lines.entry(address.to_owned()).or_insert((now_ms, 0));
-            if *given > LINES_AN_HOUR {
-                continue;
+            match self.given(address, now_ms) {
+                Ok(()) => {
+                    self.stood.insert(who.to_owned(), now_ms);
+                    lines.push(reaching(address, thing, now_ms, began));
+                }
+                Err(no_more) => {
+                    if self.stood.len() < UNSAID_AT_MOST {
+                        self.stood.insert(who.to_owned(), now_ms);
+                    }
+                    lines.extend(no_more);
+                }
             }
-            *given += 1;
-            if *given > LINES_AN_HOUR {
-                lines.push(format!(
-                    "agents: says no more this hour of wants of {} reaching here, \
-                     {LINES_AN_HOUR} said",
-                    whose(address)
-                ));
-                continue;
-            }
-            self.stood.insert(who.to_owned(), now_ms);
-            lines.push(reaching(address, thing, now_ms, began));
         }
         lines
+    }
+
+    /// Counts a line for a thing of the session at `address` at
+    /// `now_ms`, where one is still given this hour; else the line
+    /// that says no more will be, the once it is said, and after it
+    /// nothing. The hour of all runs from its first line, as a
+    /// session's does.
+    fn given(&mut self, address: &str, now_ms: i64) -> Result<(), Option<String>> {
+        if self.all.1 > LINES_AN_HOUR_IN_ALL {
+            return Err(None);
+        }
+        let (_, given) = self.lines.entry(address.to_owned()).or_insert((now_ms, 0));
+        if *given > LINES_AN_HOUR {
+            return Err(None);
+        }
+        if self.all.1 == 0 {
+            self.all.0 = now_ms;
+        }
+        *given += 1;
+        self.all.1 += 1;
+        if self.all.1 > LINES_AN_HOUR_IN_ALL {
+            return Err(Some(format!(
+                "agents: says no more this hour of wants reaching here, \
+                 {LINES_AN_HOUR_IN_ALL} said"
+            )));
+        }
+        if *given > LINES_AN_HOUR {
+            return Err(Some(format!(
+                "agents: says no more this hour of wants of {} reaching here, \
+                 {LINES_AN_HOUR} said",
+                whose(address)
+            )));
+        }
+        Ok(())
     }
 }
 
@@ -1596,8 +1667,9 @@ mod tests {
     /// started, was said in the same words as one come late, a line
     /// of minutes or hours that matched no ring (a council,
     /// 2026-12-12). So one is said once while it stands and for an
-    /// hour after it last did, as the shell's bell keeps it, and one
-    /// begun before this daemon says so.
+    /// hour after it last did, and one begun before this daemon says
+    /// so. The shell's bell keeps what it rang for longer, for the
+    /// shell's whole life.
     #[test]
     fn a_want_says_how_long_after_it_began_it_reached_here() {
         let question = json!({"kind": "question", "id": "question@2026-12-12T01:06:00.000Z",
@@ -1840,6 +1912,209 @@ mod tests {
             ],
             "what is told of another session's want meanwhile, of the renaming one's a \
              millisecond short of an hour after its first line, and at the hour"
+        );
+    }
+
+    /// The hour's lines were counted by a session's address alone, a
+    /// word its presence picks, so one spelling its address anew at
+    /// each making was given a line each time with no end, and what is
+    /// kept of lines grew with it (a council, 2026-12-12). So every
+    /// session's lines together are held to so many an hour and told
+    /// of once more, and what is kept is bounded whatever is spelt.
+    #[test]
+    fn every_sessions_lines_together_are_held_to_so_many_an_hour() {
+        let since = "2026-12-12T01:06:00.000Z";
+        let began = clock::ms_of(&json!(since)).expect("a time");
+        let question = json!({"kind": "question", "id": "question-1", "said": "And this?",
+            "since": since});
+        let respelt = |at: i64| served(&[asking(&format!("KELP{at}"), "running", &question)]);
+        let none: Vec<Value> = Vec::new();
+        let held = Wants::default();
+        let _ = held.hold(none.iter(), began - 5_000);
+        let said: Vec<Vec<String>> = (0..5_000)
+            .map(|at| held.hold(respelt(at).iter(), began + at))
+            .collect();
+        assert_eq!(
+            (
+                said.iter().map(Vec::len).sum::<usize>(),
+                said[511..=512].concat(),
+            ),
+            (
+                513,
+                vec![
+                    "agents: a want of KELP511 (question) reached here 511 ms after it began"
+                        .to_owned(),
+                    "agents: says no more this hour of wants reaching here, 512 said".to_owned(),
+                ],
+            ),
+            "how many lines a session spelling its address anew at each of five thousand \
+             makings is given, its five hundred and twelfth and the one after it"
+        );
+        let kept = {
+            let kept = held.0.lock().unwrap_or_else(PoisonError::into_inner);
+            (kept.said.lines.len(), kept.said.stood.len())
+        };
+        assert_eq!(
+            kept,
+            (513, 4_096),
+            "how many sessions' counts and how many things come are kept after them"
+        );
+        assert_eq!(
+            [
+                held.hold(respelt(5_000).iter(), began + 3_599_999),
+                held.hold(respelt(5_001).iter(), began + 3_600_000),
+            ]
+            .map(|lines| lines.len()),
+            [0, 1],
+            "how many lines one more spelling is given a millisecond short of an hour \
+             after the first line, and at the hour"
+        );
+    }
+
+    /// A want that reached here while its session's lines were held
+    /// back was kept nowhere, so the hour's turn said it as one come
+    /// that late, a line of an hour that matched no ring (a council,
+    /// 2026-12-12). It is kept as come, unsaid. And a session held
+    /// back costs the one beside it in a making nothing, nor does one
+    /// of no address go unnamed in the line that says no more.
+    #[test]
+    fn a_want_come_while_lines_are_held_back_is_never_said_as_late() {
+        let since = "2026-12-12T01:06:00.000Z";
+        let began = clock::ms_of(&json!(since)).expect("a time");
+        let of = |address: &str, id: &str| {
+            let want = json!({"kind": "question", "id": id, "said": "And this?", "since": since});
+            asking(address, "running", &want)
+        };
+        let none: Vec<Value> = Vec::new();
+        let renaming = |address: &str, times: i64| {
+            let held = Wants::default();
+            let _ = held.hold(none.iter(), began - 5_000);
+            let told: Vec<String> = (0..times)
+                .flat_map(|at| {
+                    let again = served(&[of(address, &format!("again-{at}"))]);
+                    held.hold(again.iter(), began + at)
+                })
+                .collect();
+            (held, told)
+        };
+        let line = |whose: &str, ms: i64| {
+            format!("agents: a want of {whose} (question) reached here {ms} ms after it began")
+        };
+        let no_more = |whose: &str| {
+            format!("agents: says no more this hour of wants of {whose} reaching here, 32 said")
+        };
+        let (held, _) = renaming("KELP", 32);
+        let last = served(&[of("KELP", "last"), of("SKIFF", "one")]);
+        let late = served(&[of("KELP", "late"), of("SKIFF", "two")]);
+        assert_eq!(
+            [
+                held.hold(last.iter(), began + 40),
+                held.hold(late.iter(), began + 50),
+                held.hold(late.iter(), began + 3_599_999),
+                held.hold(late.iter(), began + 3_600_000),
+                held.hold(late.iter(), began + 7_300_000),
+            ],
+            [
+                vec![no_more("KELP"), line("SKIFF", 40)],
+                vec![line("SKIFF", 50)],
+                vec![],
+                vec![],
+                vec![],
+            ],
+            "what is told as a session's thirty-third want comes beside another \
+             session's, then of a want of each come after, and of those two standing \
+             still a millisecond short of the hour, at it, and an hour on"
+        );
+        let (_, nameless) = renaming("", 34);
+        assert_eq!(
+            (nameless.len(), nameless.last()),
+            (33, Some(&no_more("a session of no address"))),
+            "how many lines a session of no address renaming its want thirty-four times \
+             is given, and the last of them"
+        );
+    }
+
+    /// What is kept of lines was let go by how far the clock had run
+    /// on, and the daemon's beginning was its first making's time for
+    /// good: a clock set back kept a name said and a session silent
+    /// until it caught up, and marked each new want as begun before
+    /// the daemon (a council, 2026-12-12). So each is let go by how
+    /// far the clock stands from it either way, and the beginning is
+    /// moved back as far as the clock was. With it, the mark of one
+    /// begun before the daemon where it comes at a later making than
+    /// the first, as after a restart it does.
+    #[test]
+    fn what_is_kept_of_lines_is_let_go_by_how_far_the_clock_stands_from_it() {
+        let since = "2026-12-12T01:06:00.000Z";
+        let began = clock::ms_of(&json!(since)).expect("a time");
+        let asked = |address: &str, id: &str, at: i64| {
+            let want = json!({"kind": "question", "id": id, "said": "And this?",
+                "since": clock::text_of(at)});
+            served(&[asking(address, "running", &want)])
+        };
+        let none: Vec<Value> = Vec::new();
+        let held = Wants::default();
+        let _ = held.hold(none.iter(), began);
+        let back = began - 7_200_000;
+        assert_eq!(
+            [
+                held.hold(asked("SKIFF", "old", began - 60_000).iter(), began + 10_000),
+                held.hold(asked("SKIFF", "new", began + 9_000).iter(), began + 10_000),
+                held.hold(asked("REEF", "newer", back + 5).iter(), back + 10),
+            ],
+            [
+                vec![
+                    "agents: a want of SKIFF (question) reached here 70000 ms after it began, \
+                     having begun before this daemon did"
+                ],
+                vec!["agents: a want of SKIFF (question) reached here 1000 ms after it began"],
+                vec!["agents: a want of REEF (question) reached here 5 ms after it began"],
+            ],
+            "what is told of a want begun before the daemon that comes at a later making, \
+             of one begun since, and, the clock set back two hours, of one begun then"
+        );
+        let gone_and_back = |to: i64| {
+            let held = Wants::default();
+            let _ = held.hold(none.iter(), began - 5_000);
+            let _ = held.hold(asked("SKIFF", "one", began).iter(), began + 10);
+            let _ = held.hold(none.iter(), began + 20);
+            held.hold(asked("SKIFF", "one", began).iter(), to)
+        };
+        assert_eq!(
+            [
+                gone_and_back(began + 20 - 3_599_999),
+                gone_and_back(began + 20 - 3_600_000),
+            ],
+            [
+                vec![],
+                vec![
+                    "agents: a want of SKIFF (question) reached here 3599980 ms before the \
+                     time it says it began"
+                ],
+            ],
+            "what is told of a want gone and back with the clock set back a millisecond \
+             short of an hour from when it was found gone, and an hour"
+        );
+        let past_its_lines = |to: i64| {
+            let held = Wants::default();
+            let _ = held.hold(none.iter(), began - 5_000);
+            for at in 0..33 {
+                let _ = held.hold(
+                    asked("KELP", &format!("again-{at}"), began).iter(),
+                    began + at,
+                );
+            }
+            held.hold(asked("KELP", "after", to).iter(), to).len()
+        };
+        assert_eq!(
+            [
+                past_its_lines(began + 40),
+                past_its_lines(began - 3_599_999),
+                past_its_lines(began - 3_600_000),
+            ],
+            [0, 0, 1],
+            "how many lines a session past its hour's lines is given at once, with the \
+             clock set back a millisecond short of an hour from its first line, and an hour"
         );
     }
 
