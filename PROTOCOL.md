@@ -23096,7 +23096,14 @@ the words, joined by spaces and at most 8 KiB, and at most a folder,
 or a room beside this one with a zone, as below, and with either at
 most a name for its start, a model, what the machine it begins on
 must be and the cell its work comes from, each as a `"Sprout"` of the
-node's own says it. Asked again under its name, the lane that began
+node's own says it. Words past that are refused saying how many
+bytes they were, and a folder named that isn't there, isn't a folder
+or isn't within its asker's tree is refused saying which; each such
+line ends on the call that works from where its asker stands,
+`mycelium --realm REALM sprout WORDS`, a sprout of its words alone,
+which begins in that tree. A hold whose own tree is gone is refused
+with no call named, since that one would find it gone too.
+Asked again under its name, the lane that began
 is answered and no second begins, here as on a room. A model named
 is the one its `pi` runs on, and the machine's own choice only where
 none is. Its needs are judged as any start's beside the machine it
@@ -23630,6 +23637,9 @@ forty lowercase hex digits, where the process runs in no hold here or
 in more than one or can't be told from one that took its number,
 where the node lists no session or more than one in
 that hold, or where that session's presence names another quest.
+That last says a builder is lent only for the quest its session is
+present on, that no call here lends one for another, and ends on who
+to tell: `tell your orchestrator, as a finding`.
 Otherwise the node asks the machine `--lends-from` names, over the
 link it dialled, to start exactly `nix-offload lend QUEST ID`, with
 no folder and no carry, and answers as it does, one line:
