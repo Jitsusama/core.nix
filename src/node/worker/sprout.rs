@@ -90,7 +90,11 @@ pub(super) async fn sprout<S: Store>(
     }
     if words.len() > WORDS_MOST {
         return Err(format!(
-            "a sprout's words may be {WORDS_MOST} bytes at most, so nothing was started"
+            "a sprout's words may be {WORDS_MOST} bytes at most and these are {}, so nothing \
+             was started: say what the lane is for in fewer, with `mycelium --realm {} sprout \
+             WORDS`",
+            words.len(),
+            shared.realm
         ));
     }
     // Told to the lane in a command it runs, so held to a cell's name.
