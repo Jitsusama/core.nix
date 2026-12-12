@@ -80,9 +80,10 @@ async fn rooms_named_past_the_most_or_by_no_name_are_refused() {
     );
     // Our council 000150 (F16), 7 December 2026: a room was named by
     // anything with no space or control character in it, up to 255
-    // bytes, and said back in the refusal. It is named as a take's
-    // word names a machine (`node/demand/name.rs`), and the refusal
-    // says how many aren't, and none of them.
+    // bytes, and said back in the refusal. It is named as a machine
+    // is, by the rule a take's word is held to
+    // (`node/demand/name.rs`), and the refusal says how many aren't,
+    // and none of them.
     let long = "r".repeat(65);
     for no_name in ["a room", long.as_str(), "os\u{202e}prey", "wren,osprey"] {
         let refused = ask(
