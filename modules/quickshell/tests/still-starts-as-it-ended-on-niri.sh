@@ -41,14 +41,24 @@ started() {
   says "Configuration Loaded"
 }
 
-# Fails unless the line the shell wrote matches: `reads <pattern> <of what start>`.
+# Fails unless the line the shell wrote comes to match: `reads <pattern>
+# <of what start>`. The shell says a thing in its journal and writes its
+# line after (Still.qml's take), so as `says` returns the line may still
+# be the one the check laid for it, which no pattern here matches. Read
+# once, a start that had said the right thing failed at a gate where the
+# write came a moment later, the line it printed being the one it asked
+# for (2026-12-12). The line is given as long to say a thing as the shell
+# is, and looked at each tenth of a second, as `says` looks at the log.
 reads() {
-  if ! grep -qE "$1" "$line"; then
-    echo "quickshell-still doesn't say $1 for $2:" >&2
-    cat "$line" >&2 || true
-    cat "$said" >&2
-    exit 1
-  fi
+  local tries
+  for tries in $(seq "$saying"); do
+    grep -qE "$1" "$line" 2> /dev/null && return 0
+    sleep 0.1
+  done
+  echo "quickshell-still doesn't say $1 for $2, in $((tries / 10)) s:" >&2
+  cat "$line" >&2 || true
+  cat "$said" >&2
+  exit 1
 }
 
 # Fails unless the shell last said the hour so: `hour <gone|not gone> <of what start>`.
