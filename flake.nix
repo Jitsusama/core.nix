@@ -254,7 +254,10 @@
         merge-ready = ./modules/merge-ready/home.nix;
         model-relay = ./modules/model-relay/home.nix;
         mpv = ./modules/mpv/home.nix;
-        mycelium = moduleFrom ./modules/mycelium/home.nix { inherit mycelium; };
+        mycelium = moduleFrom ./modules/mycelium/home.nix {
+          inherit mycelium;
+          coreMade = self.lastModified or null;
+        };
         name-lookups = ./modules/name-lookups/home.nix;
         necromass = moduleFrom ./modules/necromass/home.nix {
           inherit (self.homeModules) omni;
