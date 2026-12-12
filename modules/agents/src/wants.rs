@@ -1193,6 +1193,26 @@ mod tests {
             ),
             "a newer ask than the one he saw still needs him"
         );
+        let question = json!({"id": "question-1", "kind": "question", "said": "which tide?"});
+        let look = json!({"id": "approval-2", "kind": "approval", "said": "Look: the chart",
+            "ask": {"choices": [{"value": "Keep It"}]}});
+        let all = [standing(&question, true), standing(&look, true)];
+        let both = Wants::default();
+        both.hold(served(&[asking_all("BUOY", &question, &all)]).iter());
+        assert_eq!(
+            ["BUOY question-1", "BUOY approval-2", "BUOY approval-3"].map(|known| {
+                both.put_off(&json!({"ask": "not-now", "address": "BUOY", "known": known}))
+            }),
+            [
+                Some(Ok("BUOY question-1".to_owned())),
+                Some(Ok("BUOY approval-2".to_owned())),
+                Some(Err(
+                    "BUOY asks something new, which still needs Joel".to_owned()
+                )),
+            ],
+            "each thing a session asks him is put off by itself, its first or one beside \
+             it, and one it doesn't ask is refused as ever"
+        );
         assert!(
             matches!(held.put_off(&json!({"ask": "not-now"})), Some(Err(_))),
             "and one naming no session is refused"

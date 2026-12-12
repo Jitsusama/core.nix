@@ -91,8 +91,11 @@ QtObject {
             [WantsLeft.unvisited(leftOff), WantsLeft.unvisited(been)], [["SKIFF"], []]);
         const twice = WantsLeft.left(WantsLeft.left(been, "BUOY", ask("b", "x", ""), putAt),
             "SKIFF", first, putAt);
-        expect("put off again, a session's ask takes its last place and is not been to",
-            [Object.keys(twice), twice.SKIFF.visited], [["BUOY", "SKIFF"], false]);
+        expect("put off again, a session's ask takes its last place, not been to, beside the "
+            + "one he had been to, which goes once its session asks it no longer",
+            [Object.keys(twice), twice.SKIFF.map(one => [one.known, one.visited]),
+                WantsLeft.standing(twice, { SKIFF: first }).SKIFF.known],
+            [["BUOY", "SKIFF"], [[again.known, true], [first.known, false]], first.known]);
         // One kept before kinds were: a name alone.
         const bare = { SKIFF: first.known };
         expect("one kept as a name alone is held to that name, as it was",
@@ -232,6 +235,70 @@ QtObject {
             [[question.known], [look.known], [question.known]]);
     }
 
+    // Each thing a session asks is put off by itself. Held one to a
+    // session, putting off a look laid beside a question let the question
+    // go, and a second ask of the kind put off read as the one put off
+    // while that one still stood there under its own name, so it rang for
+    // nothing. A kind stands for the ask put off only while nothing its
+    // session asks bears the name he put off.
+    function eachThingIsPutOffByItself(expect) {
+        const thing = (kind, since) => ({ known: `SKIFF ${kind}@${since}`, wants: kind,
+            since: since, rings: true, said: `a ${kind}` });
+        const question = thing("question", "2026-12-12T01:06:10.000Z");
+        const look = thing("approval", "2026-12-12T01:26:11.000Z");
+        const second = thing("question", "2026-12-12T01:40:00.000Z");
+        const record = (first, also) => Object.assign({ key: "want:agents:SKIFF",
+            kind: "want", address: "SKIFF", also: also }, first);
+        const knowns = things => [].concat(things).map(one => one.known);
+        const putAt = Date.parse("2026-12-12T01:30:00Z");
+        const one = WantsLeft.left({}, "SKIFF", question, putAt);
+        const both = WantsLeft.left(one, "SKIFF", look, putAt + 1000);
+        expect("a second thing put off of one session is kept beside the first, the last put "
+            + "off last; one alone is kept as it always was, and one put off twice once",
+            [knowns(both.SKIFF), Array.isArray(one.SKIFF),
+                knowns(WantsLeft.left(both, "SKIFF", question, putAt + 2000).SKIFF)],
+            [[question.known, look.known], false, [look.known, question.known]]);
+        const pair = record(question, [look]);
+        expect("so both ring for nothing, and neither lets the other go",
+            [knowns(WantsLeft.ringing(pair, both)), knowns(WantsLeft.hushed(pair, both))],
+            [[], [question.known, look.known]]);
+        expect("with the one he put off standing under its own name, another of its kind "
+            + "beside it is a new ask and rings; once that one is gone, one of its kind "
+            + "is it raised anew, as ever",
+            [knowns(WantsLeft.ringing(record(question, [second]), one)),
+                knowns(WantsLeft.hushed(record(question, [second]), one)),
+                knowns(WantsLeft.ringing(record(second, []), one))],
+            [[second.known], [question.known], []]);
+        expect("each stands while its session asks it, or says nothing, and is let go by "
+            + "itself once it doesn't",
+            [WantsLeft.standing(both, { SKIFF: pair }),
+                WantsLeft.standing(both, { SKIFF: record(question, []) }),
+                WantsLeft.standing(both, { SKIFF: record(look, []) }),
+                WantsLeft.standing(both, {}),
+                WantsLeft.standing(both, { SKIFF: record(thing("blocked", look.since), []) })],
+            [both, one, { SKIFF: both.SKIFF[1] }, both, {}]);
+        const been = WantsLeft.visited(both, "SKIFF", record(second, [look]), putAt + 900000);
+        expect("once he has been to its session each is the name standing for it then, and "
+            + "only a session with one not been to is looked for",
+            [been.SKIFF.map(each => [each.known, each.visited]), WantsLeft.unvisited(both),
+                WantsLeft.unvisited(been),
+                WantsLeft.visited(been, "SKIFF", pair, putAt) === been],
+            [[[second.known, true], [look.known, true]], ["SKIFF"], [], true]);
+        let many = {};
+        for (let n = 0; n < 10; n += 1)
+            many = WantsLeft.left(many, "SKIFF",
+                thing("approval", `2026-12-12T02:0${n}:00.000Z`), putAt);
+        expect("of one session's the newest eight are kept",
+            [many.SKIFF.length, many.SKIFF[0].known, many.SKIFF[7].known],
+            [8, "SKIFF approval@2026-12-12T02:02:00.000Z",
+                "SKIFF approval@2026-12-12T02:09:00.000Z"]);
+        expect("its file is read back as it was written, and of a list anyone wrote only "
+            + "what is an ask is kept, one alone as itself",
+            [WantsLeft.read(JSON.stringify(both)),
+                WantsLeft.read("{\"SKIFF\":[7,{\"known\":\"x\"},\"\"],\"BUOY\":[]}")],
+            [both, { SKIFF: { known: "x", kind: "", visited: true, at: 0 } }]);
+    }
+
     function run() {
         const failures = [];
         const expect = (name, got, want) => {
@@ -241,6 +308,7 @@ QtObject {
         putOffHolds(expect);
         putOffKnowsANewAsk(expect);
         eachThingAskedRings(expect);
+        eachThingIsPutOffByItself(expect);
         for (const failure of failures)
             console.warn(`FAIL ${failure}`);
         Qt.exit(failures.length === 0 ? 0 : 1);
