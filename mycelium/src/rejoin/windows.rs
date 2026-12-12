@@ -283,7 +283,7 @@ impl Windows {
     /// held program started, which inherits that program's names but
     /// is no child of its holder; of a hold whose holder is from
     /// before the count, whatever marks its joins left beside the
-    /// record; or of a record not there within [`RECORDED_WITHIN`],
+    /// record; or of a record not there within `RECORDED_WITHIN`,
     /// waited for by the watch set before it was first read, or one
     /// that can't be read: each joins as it did before.
     pub async fn counts(&mut self) -> bool {
@@ -308,7 +308,7 @@ impl Windows {
         recorded(&self.dir, &self.id).is_none_or(|held| held.joined != Some(0))
     }
 
-    /// Waits until [`Self::open`] answers `open`, reading the record
+    /// Waits until `Self::open` answers `open`, reading the record
     /// again at each change of it, and for good once the watch ends.
     pub async fn turns(&mut self, open: bool) {
         while self.open() != open {
