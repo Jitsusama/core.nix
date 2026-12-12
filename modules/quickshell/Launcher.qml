@@ -12167,6 +12167,8 @@ Scope {
                 drawn: card.height - listBox.height
             },
             commandSaid: root.commandSays ? root.commandSaid : "",
+            // The place a line from outside told it open in, while that stands.
+            toldInto: root.toldInto,
             // How a start stands under the words that began it, and how long it's waited.
             start: { says: root.startSays, mark: root.startMark,
                 waited: StartSaid.waited(root.startSince, root.startNow) },
@@ -12663,9 +12665,16 @@ Scope {
         // line does, so the place opens as it does from closed. What makes
         // it a viewer's goes only as it shuts, so the place stood under it:
         // its rows hidden, only its own source woken, and its first key
-        // shutting the launcher (a council, 2026-12-12).
-        if (open && over !== null)
+        // shutting the launcher (a council, 2026-12-12). What told it open
+        // from outside is kept across that shut, which forgets it as any
+        // shut does: the doors set it just before they go in, and a place
+        // told open over a viewer opened as his own, Passwords listing as
+        // him for what another process opened (a council, 2026-12-12).
+        if (open && over !== null) {
+            const told = toldInto;
             open = false;
+            toldInto = told;
+        }
         // Put in a place from outside, as a chord does while the launcher
         // is open, it's no landing a leave guessed (walkTo).
         guessed = Held.unguessed();

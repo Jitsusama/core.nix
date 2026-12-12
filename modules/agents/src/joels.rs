@@ -11,16 +11,50 @@ use std::collections::HashSet;
 use serde_json::Value;
 
 use crate::address::shaped;
-use crate::session::is_set;
+use crate::session::{Session, is_set};
 
 /// Who has something Joel can do now, by every name a session's presence
-/// might give them: a quest, or a session's own address (Waiting.standing).
+/// might give them: a quest, or a session's own address (Waiting.standing);
+/// and the instant that is judged at, which a want riding out its machine's
+/// redial is weighed by (`Session::rides`), with the sessions elsewhere he
+/// could join before their machines went out of reach (`joined_still`).
 #[derive(Debug, Default)]
-pub struct JoelCan(pub HashSet<String>);
+pub struct JoelCan {
+    names: HashSet<String>,
+    at: i64,
+    joined: HashSet<String>,
+}
 
 impl JoelCan {
     pub fn contains(&self, name: &str) -> bool {
-        self.0.contains(name)
+        self.names.contains(name)
+    }
+
+    /// The same, judged at `now_ms`, in milliseconds since 1970. One never
+    /// given an instant is judged at none, where no want rides anything.
+    #[must_use]
+    pub fn at(mut self, now_ms: i64) -> Self {
+        self.at = now_ms;
+        self
+    }
+
+    /// The instant it's judged at, or 0 where it was given none.
+    pub fn now(&self) -> i64 {
+        self.at
+    }
+
+    /// The same, knowing the sessions elsewhere that could be joined from
+    /// here before their machines went out of reach, by address.
+    #[must_use]
+    pub fn joining(mut self, joined: &HashSet<String>) -> Self {
+        self.joined.clone_from(joined);
+        self
+    }
+
+    /// Whether the session at `address` could be joined from here before
+    /// its machine went out of reach.
+    pub fn joined(&self, address: &str) -> bool {
+        self.joined.contains(address)
     }
 
     /// Who has something Joel can do now, from the to-do daemon's
@@ -42,8 +76,37 @@ impl JoelCan {
                 names.insert(owner.to_owned());
             }
         }
-        Self(names)
+        Self {
+            names,
+            at: 0,
+            joined: HashSet::new(),
+        }
     }
+}
+
+/// The sessions elsewhere that can be joined from here, by address: each
+/// the node gives words to attach to while its machine is in reach, and
+/// each `earlier` held whose machine is out of reach now, when the node
+/// gives none (mycelium says how to attach only while a link reaches the
+/// machine). One no longer among `sessions` is held no more. The shell
+/// keeps the same (Waiting.js's joinedStill), so a want rides a redial in
+/// the Agents row exactly where it rides in For You.
+pub fn joined_still<'a, S: std::hash::BuildHasher>(
+    earlier: &HashSet<String, S>,
+    sessions: impl IntoIterator<Item = Session<'a>>,
+) -> HashSet<String> {
+    sessions
+        .into_iter()
+        .filter(|one| !one.here() && !one.address().is_empty())
+        .filter(|one| {
+            if one.reachable() {
+                one.windowed()
+            } else {
+                earlier.contains(one.address())
+            }
+        })
+        .map(|one| one.address().to_owned())
+        .collect()
 }
 
 /// The kind of want a secret ask is, as the harness says it and mycelium's
@@ -139,7 +202,56 @@ mod tests {
     use super::*;
 
     fn can(names: &[&str]) -> JoelCan {
-        JoelCan(names.iter().map(|name| (*name).to_owned()).collect())
+        JoelCan {
+            names: names.iter().map(|name| (*name).to_owned()).collect(),
+            ..JoelCan::default()
+        }
+    }
+
+    #[test]
+    fn a_session_elsewhere_stays_joined_through_its_machines_redial_and_no_longer() {
+        let far = |address: &str, state: &str, attach: Value| {
+            json!({"here": false, "state": state, "attach": attach,
+                "presence": {"addresses": [address]}})
+        };
+        let words = || json!(["mycelium", "attach", "s"]);
+        let held = |earlier: &[&str], records: &[Value]| {
+            let earlier: HashSet<String> = earlier.iter().map(|one| (*one).to_owned()).collect();
+            let mut still: Vec<String> = joined_still(&earlier, records.iter().map(Session))
+                .into_iter()
+                .collect();
+            still.sort();
+            still.join(" ")
+        };
+        let reached = [
+            far("JOIN", "running", words()),
+            far("BARE", "running", Value::Null),
+            json!({"here": true, "presence": {"addresses": ["HOME"]}}),
+        ];
+        assert_eq!(
+            held(&[], &reached),
+            "JOIN",
+            "in reach, each elsewhere the node gives words to attach to; none here"
+        );
+        let lost = [
+            far("JOIN", "unreachable", Value::Null),
+            far("BARE", "unreachable", Value::Null),
+        ];
+        assert_eq!(
+            held(&["JOIN"], &lost),
+            "JOIN",
+            "out of reach, the node giving no words, one held before is held still"
+        );
+        assert_eq!(
+            held(&[], &lost),
+            "",
+            "one never held, as after the daemon started mid-redial, is not"
+        );
+        assert_eq!(
+            held(&["JOIN", "GONE"], &[far("JOIN", "running", Value::Null)]),
+            "",
+            "back in reach with no words it is held no more, nor is one heard no longer"
+        );
     }
 
     #[test]

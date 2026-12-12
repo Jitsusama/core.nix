@@ -48,6 +48,7 @@ mod log;
 mod marked;
 mod notes;
 mod shown;
+mod told;
 
 pub use far::Far;
 pub use log::Log;
@@ -269,9 +270,7 @@ fn held(entry: &Value) -> Vec<(Kind, String)> {
         (Some("message"), Some("toolResult")) if message["isError"] == true => failed(message),
         // What an extension said to the model is on his screen only
         // where it says so: the rest is the model's alone to read.
-        (Some("custom_message"), _) if entry["display"] == true => {
-            line(Kind::Heard, &text(&entry["content"]))
-        }
+        (Some("custom_message"), _) if entry["display"] == true => heard(&text(&entry["content"])),
         (Some("compaction"), _) => vec![(Kind::Compacted, compacted(entry))],
         _ => Vec::new(),
     }
@@ -329,6 +328,17 @@ fn line(kind: Kind, words: &str) -> Vec<(Kind, String)> {
     let line = one(words);
     let line = (!line.is_empty()).then_some((kind, line));
     line.into_iter().collect()
+}
+
+/// What an extension said to the session: a line for each message
+/// the mesh delivered, of who said it and what (`told`), and else
+/// its words as the one line.
+fn heard(words: &str) -> Vec<(Kind, String)> {
+    let Some(rows) = told::told(words) else {
+        return line(Kind::Heard, words);
+    };
+    let lines = rows.iter().flat_map(|row| line(Kind::Heard, row));
+    lines.collect()
 }
 
 /// A call that failed as one line: its tool's name and the start of
@@ -627,7 +637,9 @@ mod tests {
             told(
                 "e2",
                 true,
-                json!("Mesh message [c8fa49b9] (fyi) from PUR3W9:\n\nYour room waits."),
+                json!(
+                    "Mesh message [c8fa49b9] (fyi) from PUR3W9 to @W7JUQY at 19:38:\n\nIt waits."
+                ),
             ),
             told("e3", true, json!([{"type": "text", "text": wall}])),
             // What pi tells the model alone is on no screen of his.
@@ -637,7 +649,7 @@ mod tests {
         let read = page(&entries);
         let short = [
             "Heard e1: [Automated message, no human input: work is reporting.] [j1] exited 0",
-            "Heard e2: Mesh message [c8fa49b9] (fyi) from PUR3W9: Your room waits.",
+            "Heard e2: 19:38 PUR3W9 fyi: It waits.",
         ];
         assert_eq!(read[..2], short, "each thing said is one line");
         let long = read[2].strip_prefix("Heard e3: ").expect("a wall's line");

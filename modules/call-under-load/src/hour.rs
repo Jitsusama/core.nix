@@ -25,6 +25,12 @@ const USABLE: &str = "launcher usable ms p99";
 /// so a launcher whose words it has stopped reading is owed as a figure
 /// and not said in a note beside two that read as fine.
 const UNTIMED: &str = "launcher lines the hour couldn't time";
+/// How many openings over a viewer hung, held to none: another road in
+/// than his chord, with another cause when it hangs, so it is no part
+/// of his chord's figures and answers to who keeps that command line.
+const VIEWER_HANGS: &str = "launcher hangs under a viewer's command line";
+/// Who answers for a viewer's command line.
+const VIEWERS: &str = "Y2YBTS";
 /// The one sound figure cadence always reads, higher being better.
 const HEARD: &str = "call sound heard and counted";
 /// Each app's wait figure: the p99 across the hour's 10 s windows of each
@@ -192,19 +198,23 @@ fn sound(call: &Call) -> Vec<Measure> {
     ]
 }
 
-/// The launcher's three figures from the openings `read` in the shell's
+/// The launcher's four figures from the openings `read` in the shell's
 /// journal: the hour's p99 until on screen and until it could be used,
-/// which is its slowest in an hour of under a hundred openings, and how
-/// many lines gave the hour no time (see `untimed`); each note says
+/// which is its slowest in an hour of under a hundred openings, how
+/// many lines gave the hour no time (see `untimed`), and how many
+/// openings over a viewer hung (see `viewers_hung`); each note says
 /// when the journal wasn't read whole, and why. An opening the
 /// launcher never told usable counts as the earliest its line says it
 /// could have been, where that is past the bar: it was at least that
-/// late. A journal read in part still files what it gave, beside why: a file
+/// late. A viewer's command line is counted apart and held to no bar:
+/// the first three are his chord's alone, the figures the launcher's
+/// own work is judged by, and a viewer's hang is the fourth's.
+/// A journal read in part still files what it gave, beside why: a file
 /// journalctl skips is skipped each hour until it's removed, and a
 /// figure unread for as long would hold a mended launcher's ask open.
 /// Lines journalctl gave that the reader took for no opening's are
 /// counted in both notes, so a figure of part of them says so.
-fn launcher(read: &Opened) -> [Measure; 3] {
+fn launcher(read: &Opened) -> [Measure; 4] {
     let p99 = |took: &[f64]| crate::figures::percentile(took, 99);
     let noted = |mut behind: Vec<String>| {
         if let Some(why) = &read.unread {
@@ -231,27 +241,78 @@ fn launcher(read: &Opened) -> [Measure; 3] {
             crate::launcher::LONGEST / 1000.0
         ));
     }
-    if !read.viewer_shown.is_empty() {
-        let slowest = read.viewer_shown.iter().copied().fold(0.0, f64::max);
-        shown.push(format!(
-            "{} more were a viewer's command line, not his chord's, and are counted apart, \
-             held to no bar here: the slowest on screen in {slowest} ms",
-            read.viewer_shown.len()
-        ));
-    }
+    shown.extend(viewers_shown(read));
+    shown.extend(frames_said(read));
     let shown = noted(shown);
     let late = read.untold.iter().filter(|least| **least > USABLE_WITHIN);
     let timed: Vec<f64> = read.usable.iter().chain(late).copied().collect();
     let usable = noted(usable_said(read, timed.len() - read.usable.len()));
+    let mut hangs = viewers_hung(read);
+    hangs.behind = noted(std::mem::take(&mut hangs.behind));
+    let of = |owner, figure| Measure { owner, ..figure };
     [
-        measure(ON_SCREEN, p99(&on_screen), 50.0, true, shown),
-        measure(USABLE, p99(&timed), USABLE_WITHIN, true, usable),
-        untimed(read),
+        of(
+            LAUNCHER,
+            measure(ON_SCREEN, p99(&on_screen), 50.0, true, shown),
+        ),
+        of(
+            LAUNCHER,
+            measure(USABLE, p99(&timed), USABLE_WITHIN, true, usable),
+        ),
+        of(LAUNCHER, untimed(read)),
+        of(VIEWERS, hangs),
     ]
-    .map(|figure| Measure {
-        owner: LAUNCHER,
-        ..figure
-    })
+}
+
+/// How many openings over a viewer hung among those `read`: a second
+/// or more until usable, told so or by the earliest its line says, or
+/// never told usable a second or more in, or behind a stall, with no
+/// earliest time of a second or more. With it the worst time of those
+/// that gave one and the first line of those that gave none past a
+/// second, so what hung shows, and how many of a viewer's lines the
+/// reader couldn't read, which are counted with the lines not timed.
+/// A journal not read whole that shows none can't say there were
+/// none, and reads as unread; why is said by the launcher's notes.
+fn viewers_hung(read: &Opened) -> Measure {
+    let timed = read.viewer_hangs();
+    let count = timed.len() + read.viewer_slow;
+    let mut behind = vec![format!(
+        "{count} of the {} openings over a viewer in the last hour hung, his chord's \
+         counted in no part of this",
+        read.viewer.len() + read.viewer_untold
+    )];
+    if let Some(worst) = timed.iter().copied().reduce(f64::max) {
+        behind.push(format!(
+            "{} took a second or more until usable, told so or by the earliest its line \
+             says, the worst {worst} ms{}",
+            timed.len(),
+            past_the_longest(read.viewer_over)
+        ));
+    }
+    if read.viewer_slow > 0 {
+        behind.push(format!(
+            "{} were never told usable a second or more in, or behind a stall of {STALLED} \
+             ms or more, and said no earliest time of a second or more",
+            read.viewer_slow
+        ));
+    }
+    if let Some(line) = &read.first_viewer_slow {
+        // Words from outside the launcher, their own quotes turned.
+        behind.push(format!(
+            "the first that said no such time: \"{}\"",
+            line.replace(['"', '`'], "'")
+        ));
+    }
+    if read.viewer_unread > 0 {
+        behind.push(format!(
+            "{} more of a viewer's lines gave no time the hour could read, and are counted \
+             in «{UNTIMED}»",
+            read.viewer_unread
+        ));
+    }
+    let told = count > 0 || read.unread.is_none();
+    let now = told.then(|| f64::from(u32::try_from(count).unwrap_or(u32::MAX)));
+    measure(VIEWER_HANGS, now, 0.0, true, behind)
 }
 
 /// How many of the lines journalctl gave as an opening's the hour took
@@ -286,11 +347,6 @@ fn untimed(read: &Opened) -> Measure {
         (read.usable_over, past.as_str()),
         (read.hung, long.as_str()),
         (read.stalled, stalled.as_str()),
-        (
-            read.viewer_slow,
-            "were a viewer's command line never told usable, a second or more in or \
-             behind such a stall",
-        ),
     ] {
         if many > 0 {
             behind.push(format!("{many} {what}"));
@@ -380,8 +436,9 @@ fn usable_said(read: &Opened, late: usize) -> Vec<String> {
     said.extend(viewers_said(read));
     // One opening may be on screen, and not yet said, as the hour is read.
     // A viewer's is in neither count: its line on screen is kept apart
-    // as its usable one is.
+    // as its usable one is, one the reader couldn't read among them.
     let told = read.usable.len() + read.untold.len() + read.unshaped + read.usable_over;
+    let told = told.saturating_sub(read.viewer_unread);
     if read.opens.len() > told + 1 {
         said.push(format!(
             "{} openings were on screen, and only {told} said whether they could be used",
@@ -391,12 +448,52 @@ fn usable_said(read: &Opened, late: usize) -> Vec<String> {
     said
 }
 
+/// What the figure on screen leaves out as a viewer's command line
+/// among the openings `read`, with how many of those times were past
+/// the longest an opening is counted as taking, each read as that.
+fn viewers_shown(read: &Opened) -> Option<String> {
+    let slowest = read.viewer_shown.iter().copied().reduce(f64::max)?;
+    let over = past_the_longest(read.viewer_shown_over);
+    Some(format!(
+        "{} more were a viewer's command line, not his chord's, and are counted apart, \
+         held to no bar here: the slowest on screen in {slowest} ms{over}",
+        read.viewer_shown.len()
+    ))
+}
+
+/// What ends a note of a viewer's times where `many` of them said one
+/// past the longest an opening is counted as taking, and nothing where
+/// none did.
+fn past_the_longest(many: usize) -> String {
+    if many == 0 {
+        return String::new();
+    }
+    format!(
+        ", {many} of them saying a time past {} s, a hang's or a stepped clock's, each \
+         read as that",
+        crate::launcher::LONGEST / 1000.0
+    )
+}
+
+/// How many frame's lines among those `read` couldn't say whether
+/// theirs was a viewer's opening, each read as his chord's: reworded,
+/// every viewer's opening would be, on screen and usable alike.
+fn frames_said(read: &Opened) -> Option<String> {
+    (read.frames_unsaid > 0).then(|| {
+        format!(
+            "{} of the lines of an opening's first frame named no rows made, so none could \
+             say whether its opening was a viewer's, and each was read as his chord's: the \
+             launcher's words there may have changed",
+            read.frames_unsaid
+        )
+    })
+}
+
 /// What the usable figure leaves out as a viewer's command line among
-/// the openings `read`, and what of those still shows: one never told
-/// usable a second or more in, or behind a stall, is a hang of the
-/// shell's whatever the launcher was opened over. With it, how many
-/// frame's lines couldn't say whether theirs was a viewer's, each read
-/// as his chord's: reworded, every viewer's opening would be.
+/// the openings `read`, and where those that hung are counted: in a
+/// figure of their own (`viewers_hung`), and in no figure of his
+/// chord's. With it, how many frame's lines couldn't say whether
+/// theirs was a viewer's.
 fn viewers_said(read: &Opened) -> Vec<String> {
     let mut said = Vec::new();
     let viewers = read.viewer.len() + read.viewer_untold;
@@ -410,27 +507,28 @@ fn viewers_said(read: &Opened) -> Vec<String> {
              apart, held to no bar here: {slowest}"
         ));
     }
-    if read.viewer_slow > 0 {
+    if let Some(latest) = read.viewer_late.iter().copied().reduce(f64::max) {
         said.push(format!(
-            "{} of those were never told usable a second or more in, or behind a stall of \
-             {STALLED} ms or more: the shell hung under a viewer's line as under his \
-             chord's, and each is counted among the lines that gave the hour no time",
-            read.viewer_slow
+            "{} of those were never told usable and could have been no sooner than their \
+             lines say, the latest {latest} ms{}",
+            read.viewer_late.len(),
+            past_the_longest(read.viewer_over)
         ));
     }
-    if read.frames_unsaid > 0 {
+    let hung = read.viewer_hangs().len() + read.viewer_slow;
+    if hung > 0 {
         said.push(format!(
-            "{} of the lines of an opening's first frame named no rows made, so none could \
-             say whether its opening was a viewer's, and each was read as his chord's: the \
-             launcher's words there may have changed",
-            read.frames_unsaid
+            "{hung} of the viewer's openings hung, a second or more until usable or never \
+             told usable that long in or behind a stall: each is counted in «{VIEWER_HANGS}» \
+             and in no figure of his chord's"
         ));
     }
+    said.extend(frames_said(read));
     said
 }
 
 /// The hour's figures: the call's, the apps' waits and the launcher's
-/// three, from the openings `opened` in the shell's journal.
+/// four, from the openings `opened` in the shell's journal.
 pub fn measures(
     call: &Call,
     stand_in: &str,
@@ -681,3 +779,7 @@ mod tests;
 #[cfg(test)]
 #[path = "hour_slow_tests.rs"]
 mod slow_tests;
+
+#[cfg(test)]
+#[path = "hour_viewer_tests.rs"]
+mod viewer_tests;

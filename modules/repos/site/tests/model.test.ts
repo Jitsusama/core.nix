@@ -3,8 +3,8 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { Held } from "../../../local-sites/kit/records.ts";
-import { cellsOf, type Feed, groveOf, growing, seasonOf, stepped } from "../model.ts";
+import { cellsOf, groveOf, growing, seasonOf, stepped } from "../model.ts";
+import { told } from "./told.ts";
 
 // A season is told by the reader's own day, so the cases are read in one zone, wherever they run.
 process.env.TZ = "UTC";
@@ -14,23 +14,6 @@ const HOUR = 60 * MINUTE;
 
 const DAY = 24 * HOUR;
 const at = (ago: number): string => new Date(NOW - ago).toISOString();
-
-/** A watch per kind, each told its kind's records whole. */
-function told(these: readonly { readonly key: string; readonly kind: string }[]): Feed {
-  const kept = (kind: string): Held => {
-    const held = new Held();
-    held.took({ records: these.filter((record) => record.kind === kind) });
-    return held;
-  };
-  return {
-    reading: kept("reading"),
-    repository: kept("repository"),
-    checkout: kept("checkout"),
-    tree: kept("tree"),
-    change: kept("change"),
-    using: kept("using"),
-  };
-}
 
 const reading = {
   key: "reading",

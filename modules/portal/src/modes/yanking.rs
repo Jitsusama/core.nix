@@ -13,16 +13,22 @@
 //! copies those to the line that percent of the way down, where
 //! the cursor's own `%` goes after one. A count before
 //! the `y` and one after it are multiplied, as his editor
-//! multiplies them, and the keys waiting are said where a count is,
-//! as its `showcmd` says them. Any other key is spent with those
-//! waiting and said not to be here, Escape aside. An arrow is the
-//! letter whose motion it is (modes.rs, `moving`). A `'` or a
+//! multiplies them, and nothing is said of the keys waiting, as it
+//! says nothing of them with its `showcmd` off. Any other key is
+//! spent with those waiting and said not to be here, Escape aside.
+//! An arrow is the letter whose motion it is (modes.rs, `moving`).
+//! A `'` or a
 //! backtick after the `y` waits for a mark's letter or the same
 //! key again, and copies up to that place: by `'` the whole lines
 //! from the cursor's to its line, by the backtick what stands
 //! before the later of the two squares, and a count is spent as
 //! his editor spends one to a mark (jumping.rs). What was copied
 //! is lit a moment, as his editor lights what it yanked.
+//!
+//! An operator that would change what it works on, `d` or `c` or
+//! one that shifts or lays out lines, waits by the same keys, and
+//! once it has what to work on says that nothing here can be
+//! changed and copies nothing (changing.rs).
 
 use std::time::Instant;
 
@@ -81,7 +87,8 @@ impl Modes {
     ) -> Option<Vec<Does>> {
         let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         let (before, way) = match (first, key.code) {
-            (None, KeyCode::Char('y')) if plain => {
+            (None, KeyCode::Char(works)) if plain && self.operates(works) => {
+                self.operator = works;
                 self.waits_to_yank((count, None), None, now);
                 return Some(vec![]);
             }
@@ -97,6 +104,10 @@ impl Modes {
         if let Some(mark @ ('\'' | '`')) = way
             && let Some(to) = Jump::after(mark, key.code).filter(|_| plain)
         {
+            if self.operator != 'y' {
+                self.changes_nothing();
+                return Some(vec![]);
+            }
             self.flash = Some(now + language::yank_flash());
             return Some(vec![Does::YanksTo(to)]);
         }
@@ -127,7 +138,8 @@ impl Modes {
                 self.waits_to_yank((before, Some(way)), count, now);
                 return Some(vec![]);
             }
-            (None, KeyCode::Char('y')) if plain => Some(Taken::Lines),
+            // An operator's own key again works on whole lines.
+            (None, KeyCode::Char(again)) if plain && again == self.operator => Some(Taken::Lines),
             (None, KeyCode::Char('G')) if plain => Some(ends(false)),
             (Some('g'), KeyCode::Char('g')) if plain => Some(ends(true)),
             (Some('g'), KeyCode::Char('e')) if plain => Some(Taken::By(Motion::WordEndBack)),
@@ -160,22 +172,25 @@ impl Modes {
             _ => None,
         };
         let Some(taken) = taken else {
-            let waiting = way.map_or_else(|| "y".to_owned(), |way| format!("y {way}"));
+            let works = self.operator;
+            let waiting = way.map_or_else(|| works.to_string(), |way| format!("{works} {way}"));
             let pressed = named(key);
             self.note = Some(self.not_here(&format!("{waiting} {pressed}")));
             return Some(vec![]);
         };
+        if self.operator != 'y' {
+            self.changes_nothing();
+            return Some(vec![]);
+        }
         self.flash = Some(now + language::yank_flash());
         Some(vec![Does::Yanks(taken, times)])
     }
 
-    /// Has a `y` wait for its next key, said as his editor says the
-    /// keys of a command half typed: the count before it, the `y`,
-    /// the count after it and the key that waits for one more.
+    /// Has a `y` wait for its next key, and says nothing of the keys
+    /// of a command half typed, as his editor says nothing of them:
+    /// the count before it, the `y`, the count after it and the key
+    /// that waits for one more are kept and drawn nowhere.
     fn waits_to_yank(&mut self, (before, way): Waiting, count: Option<u32>, now: Instant) {
-        let said = |count: Option<u32>| count.map_or_else(String::new, |count| count.to_string());
-        let after = way.map_or_else(String::new, String::from);
-        self.note = Some(vec![format!("{}y{}{after}", said(before), said(count))]);
         self.yank = (before, way);
         self.count = count;
         self.pair = Some(('y', now));
@@ -210,8 +225,9 @@ mod tests {
     fn y_waits_for_what_to_copy_and_yy_copies_the_cursor_s_line() {
         let mut modes = normal();
         assert_eq!(pressed(&mut modes, &[letter('y')]), [], "y alone");
-        // The key waiting is said as his editor says one.
-        assert_eq!(noted(&modes), ["y"], "y waiting");
+        // Nothing is said of the key waiting, as his editor says
+        // nothing of one.
+        assert_eq!(noted(&modes), [""; 0], "y was said while it waits");
         assert_eq!(
             pressed(&mut modes, &[letter('y')]),
             [Does::Yanks(Taken::Lines, 1)]
@@ -231,7 +247,7 @@ mod tests {
             let keys = typed(&format!("y{named}"));
             assert_eq!(pressed(&mut modes, &keys[..2]), [], "y{named} half typed");
             let way = &named[..1];
-            assert_eq!(noted(&modes), [format!("y{way}")], "y{way} waiting");
+            assert_eq!(noted(&modes), [""; 0], "y{way} was said while it waits");
             assert_eq!(
                 pressed(&mut modes, &keys[2..]),
                 [Does::Yanks(object(named), 1)],
@@ -254,19 +270,20 @@ mod tests {
     }
 
     #[test]
-    fn a_count_before_y_and_one_after_it_are_multiplied_and_said_as_typed() {
+    fn a_count_before_y_and_one_after_it_are_multiplied_and_none_is_said() {
         let mut modes = normal();
         assert_eq!(pressed(&mut modes, &typed("3y")), []);
-        assert_eq!(noted(&modes), ["3y"], "a count before it");
+        assert_eq!(noted(&modes), [""; 0], "a count before it was said");
         assert_eq!(
             pressed(&mut modes, &[letter('y')]),
             [Does::Yanks(Taken::Lines, 3)]
         );
-        // One after it is said after it, figure by figure, a 0 too.
+        // One after it is kept figure by figure, a 0 too, and none
+        // of it is said.
         assert_eq!(pressed(&mut modes, &typed("2y1")), []);
-        assert_eq!(noted(&modes), ["2y1"], "a count after it");
+        assert_eq!(noted(&modes), [""; 0], "a count after it was said");
         assert_eq!(pressed(&mut modes, &typed("0a")), []);
-        assert_eq!(noted(&modes), ["2y10a"], "and the a after that");
+        assert_eq!(noted(&modes), [""; 0], "and the a after that");
         assert_eq!(
             pressed(&mut modes, &[letter('w')]),
             [Does::Yanks(object("aw"), 20)]
@@ -353,10 +370,10 @@ mod tests {
         let to = |back| [Does::Yanks(Taken::End { back }, 1)];
         assert_eq!(pressed(&mut modes, &typed("yG")), to(false));
         assert!(modes.flashes(), "what yG copied isn't lit");
-        // The g waits for its second, said as his editor says it.
+        // The g waits for its second, and nothing is said of it.
         let mut modes = normal();
         assert_eq!(pressed(&mut modes, &typed("yg")), [], "y and one g");
-        assert_eq!(noted(&modes), ["yg"]);
+        assert_eq!(noted(&modes), [""; 0], "y g was said while it waits");
         assert!(!modes.flashes(), "a g that waits lit something");
         assert_eq!(pressed(&mut modes, &typed("g")), to(true));
         assert_eq!(noted(&modes), [""; 0], "ygg still said");
@@ -408,10 +425,10 @@ mod tests {
             assert_eq!(noted(&modes), [""; 0], "{keys} still said");
             assert!(modes.flashes(), "what {keys} copied isn't lit");
         }
-        // The keys waiting are said with their counts.
+        // Nothing is said of the keys waiting or of their counts.
         let mut modes = normal();
         assert_eq!(pressed(&mut modes, &typed("2y3g")), [], "2y3g");
-        assert_eq!(noted(&modes), ["2y3g"]);
+        assert_eq!(noted(&modes), [""; 0], "2y3g was said while it waits");
         // A count that names no line, typed and then let go by a
         // key that isn't the y's, copies nothing.
         assert_eq!(pressed(&mut modes, &typed("x")), [], "2y3gx");
@@ -429,7 +446,7 @@ mod tests {
         for way in ['f', 'F', 't', 'T'] {
             let mut modes = normal();
             assert_eq!(pressed(&mut modes, &typed(&format!("2y3{way}"))), []);
-            assert_eq!(noted(&modes), [format!("2y3{way}")], "{way} waiting");
+            assert_eq!(noted(&modes), [""; 0], "2y3{way} was said while it waits");
             let again = Letter {
                 letter: 'i',
                 back: way.is_uppercase(),

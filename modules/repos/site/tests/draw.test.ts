@@ -4,10 +4,10 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { Held } from "../../../local-sites/kit/records.ts";
 import { outline, type Shown } from "../draw.ts";
-import { cellsOf, type Feed, type Grove, groveOf } from "../model.ts";
+import { cellsOf, type Grove, groveOf } from "../model.ts";
 import { AT_REST, idOf } from "../outline.ts";
+import { told } from "./told.ts";
 
 process.env.TZ = "UTC";
 const NOW = Date.parse("2026-11-16T15:00:00Z");
@@ -15,23 +15,6 @@ const at = (ago: number): string => new Date(NOW - ago).toISOString();
 
 // Markup a name could carry, with a quote to close an attribute it's put in.
 const HOSTILE = '<img src=x onerror="alert(1)">';
-
-/** A watch per kind, each told its kind's records whole. */
-function told(these: readonly { readonly key: string; readonly kind: string }[]): Feed {
-  const kept = (kind: string): Held => {
-    const held = new Held();
-    held.took({ records: these.filter((record) => record.kind === kind) });
-    return held;
-  };
-  return {
-    reading: kept("reading"),
-    repository: kept("repository"),
-    checkout: kept("checkout"),
-    tree: kept("tree"),
-    change: kept("change"),
-    using: kept("using"),
-  };
-}
 
 const repository = `github:owl/${HOSTILE}`;
 const checkout = `/home/ada/src/${HOSTILE}`;

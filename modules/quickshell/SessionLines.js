@@ -66,6 +66,16 @@ function leftOff(addresses, shown) {
 function noLongerLeftOff(addresses, shown) {
     return addressLines("sessions: no longer left off what waits on Joel: ", addresses, shown);
 }
+// A want that keeps its place while its machine's link is made again (Sessions.qml's
+// notReached), said as it begins to and as it no longer does, back in reach or left off.
+function keptThrough(addresses, shown) {
+    return addressLines("sessions: kept in what waits on Joel, its machine's link being made "
+        + "again: ", addresses, shown);
+}
+function keptNoLonger(addresses, shown) {
+    return addressLines("sessions: kept so no longer, in reach again or its minute over: ",
+        addresses, shown);
+}
 
 // What of a session's record's `env` it's started with again (Sessions's
 // startedWith): each name in `passed` whose value is a plain word, as
@@ -338,6 +348,21 @@ function wantRung(wants, since) {
         return wants;
     }
     return Object.assign({}, wants, { answer: false });
+}
+
+// What a session's presence says of one thing it asks him, as the bell
+// takes them (WantsLeft.js's everyAsked): of what it leads with, its `wants`,
+// as ever; of one standing beside that, the one it lists with that
+// thing's stamp and kind (`wanting`), and where it lists none such, as
+// when the daemon's record is a pace ahead of the presence read here,
+// the kind and stamp alone, which sounds as an ask does.
+function wantStood(presence, thing) {
+    if (thing?.beside !== true) {
+        return presence?.wants;
+    }
+    const standing = Array.isArray(presence?.wanting) ? presence.wanting : [];
+    return standing.find(one => one?.since === thing.since && one?.kind === thing.wants)
+        ?? { kind: thing.wants, since: thing.since };
 }
 
 // The sound a new want makes, of those the machine sets (`sounds`): the

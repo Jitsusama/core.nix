@@ -1190,5 +1190,43 @@ QtObject {
                     .waiting.length,
                 LookStands.besideWants(listed([again]), wanted("ANOTHR", "World's branches"))
                     .waiting.length], [0, 0, 1]);
+        // Answered as its session's want, the look its presence says under that title is
+        // kept by its own id with the instant its session said it as, his clock read
+        // nowhere; one kept before that no presence says so any more is let go, as is
+        // one its session has said anew.
+        const saidAt = Date.parse(said({}).at);
+        const stoodId = "stood:2AF2DH:5ae5c14b2d1778af";
+        const saidLater = said({ at: new Date(saidAt + 2000).toISOString() });
+        const answered = LookStands.answeredAs({ "stood:GONE01:0ld": 1 }, listed([again]),
+            aWant(" World's  branches ", "2AF2DH"));
+        expect("a want's look he answered is kept by its presence's id and instant, one no "
+            + "presence says as it stood any more let go, and a look that is no want or "
+            + "another session's kept by nothing",
+            [answered, LookStands.answeredAs(answered, listed([again]), one),
+                LookStands.answeredAs(answered, listed([seat("2AF2DH", [saidLater])]), null),
+                LookStands.answeredAs(answered, listed([]), null),
+                LookStands.answeredAs({}, listed([again]), one),
+                LookStands.answeredAs({}, listed([again]), aWant("World's branches", "ANOTHR"))],
+            [{ [stoodId]: saidAt }, { [stoodId]: saidAt }, {}, {}, {}, {}]);
+        // Left out then, however long its presence says it waits, where he had its
+        // choices to press a second time; one its session said anew since, at another
+        // instant or under another id, is another showing and stays, as does another
+        // session's under that id and title.
+        const otherId = said({ id: "0123456789abcdef" });
+        expect("one answered as its session's want is left out while its presence says it "
+            + "as it stood; one said anew at another instant, earlier or later, or under "
+            + "another id, another session's, and any with none answered stay",
+            [LookStands.besideAnswers(listed([again]), answered).waiting.length,
+                LookStands.besideAnswers(listed([seat("2AF2DH", [saidLater])]), answered)
+                    .waiting.length,
+                LookStands.besideAnswers(listed([again]), { [stoodId]: saidAt + 2000 })
+                    .waiting.length,
+                LookStands.besideAnswers(listed([seat("2AF2DH", [otherId])]), answered)
+                    .waiting.length,
+                LookStands.besideAnswers(listed([seat("ANOTHR", [said({})])]), answered)
+                    .waiting.length,
+                LookStands.besideAnswers(listed([again]), {}).waiting.length,
+                LookStands.besideAnswers(listed([again]), null).waiting.length],
+            [0, 1, 1, 1, 1, 1, 1]);
     }
 }

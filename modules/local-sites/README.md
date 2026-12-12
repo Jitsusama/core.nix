@@ -47,9 +47,8 @@ disk, so the repos daemon writes its `homes.json` into the documents each
 time a reading changes them, and a mount without its own `homes.json`
 answers with the documents' one under its name. The forage page
 ([`modules/mycelium/forage`][forage]), served at `/forage/`, sits
-beside the mycelium module it reads, since `/mycelium/` is the map's, and
-so does the murmurs page ([`modules/mycelium/murmurs`][murmurs]), served at
-`/web/`, where the home has always listed it. The disk's page
+beside the mycelium module it reads, since `/mycelium/` is the map's.
+The disk's page
 ([`modules/disk-guard/site`][disk]), served at `/disk/`, accounts for every
 gigabyte on a disk, fed by the disk-account daemon. It is declared on
 every machine that imports the local sites, in [`disk.nix`][disk-nix],
@@ -96,6 +95,7 @@ builds, each document still loading a script file of its own.
 | [`package.nix`][package]            | the server's build, its tests run as it builds          |
 | [`rows-homes.nix`][rows-homes]      | what a switch refuses in the declared rows' homes       |
 | [`site.nix`][site]                  | how the kit and a live site are built and tested        |
+| [`kit.sh`][kit-build]               | the kit's build: typechecked, tested, its sheets bare   |
 | [`standalone.sh`][standalone]       | a built live site laid out as a folder standing alone   |
 | [`kept-comments.sh`][kept]          | what fails a script still holding a comment to stay     |
 | [`headless-browsers.nix`][browsers] | the one browser a headless launch opens                 |
@@ -126,9 +126,9 @@ head that replaces it where the page is named redrawn.
 [daemons]: ../../docs/daemons.md
 [forage]: ../mycelium/forage
 [map]: ../mycelium/site
-[murmurs]: ../mycelium/murmurs
 [home]: ./home
 [kept]: ./kept-comments.sh
+[kit-build]: ./kit.sh
 [kit]: ./kit
 [main]: ./src/main.rs
 [module]: ./home.nix

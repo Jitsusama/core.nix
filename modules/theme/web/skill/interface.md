@@ -154,7 +154,7 @@ First Screen), and where he has called room wasted it cost an eye's jump or
 a scroll, as a row whose facts sat far from its title "wastes way too much
 horizontal space" (2026-11-05).
 
-Five more are his and no probe holds them, so judge them by eye against
+Seven more are his and no probe holds them, so judge them by eye against
 the look he accepted:
 
 - **Nothing frames the work.** "frames" is his word, and the look he took
@@ -180,6 +180,21 @@ the look he accepted:
   icon for its kind, since a name alone "feels weird, what about smmaller
   images next to eeeach to represent them better" (2026-12-11); and each
   page's cursor mark is its own iteration of the home's sprig.
+- **A mark stands on its words' first line.** "i do see some alignment
+  issues with icons and text on opened items" (2026-12-12), of rows whose
+  marks were centred on two lines of words or hung a little above one.
+  Inside an opened row every mark is one size, in one column, centred on
+  the first line of the words beside it, at a phone's width too, where
+  the phrase drops under the name.
+- **Data is drawn, and a figure keeps one edge.** "some views are heavy on
+  text. i would like to use strong iconography and text that lands quick
+  and well and the ability to cleanly bring out data that never looks
+  messy" (2026-12-12). An opened row says a thing in a mark, a name, a
+  few words and one figure, the figure in the mono and ending at the
+  column's far edge with every other. A share is a meter, a set of like
+  readings a strip of bars with the odd one standing out, and what is
+  left a short pair of a label and a value. A sentence written to explain
+  a row is the prose he named.
 
 ## The Look He Accepted
 
@@ -215,7 +230,10 @@ the picture:
   words' edge.
 - **The cursor** is the name in the page's tint and the sprig in the
   margin, left of the edge. Once something is open, every row not on the
-  way to it drops to 45%.
+  way to it steps back: in the picture the whole row dropped to 45%, which
+  leaves its words at 2.74 to 1 and `words.js` refuses. Build it as the
+  two pages drawn after it were: the words go to the quiet colour, which
+  passes, and only the drawing fades.
 - **Ways out are words**, each with its key: "open in the launcher o,
   GitHub g", and "the map m" from a cell. He wants to "ultimately engage
   with things whether through the luancher, the portal or otherwise"
@@ -251,9 +269,33 @@ nothing else changes on hover, no fill, no rule and no lift; an opening
 row's block grows to its height while the rows below ride down and the
 others recede, and the page scrolls only as far as shows the row's first
 line and its ways out; with reduced motion nothing travels or fades, and
-each is there at once. Find, the Keys list, the light and more-contrast
-looks, and a page that isn't a list (a walked map) weren't drawn either:
-build each from the kit, and say in the change that he hasn't seen it.
+each is there at once. The Keys list and the light and more-contrast
+looks weren't drawn either: build each from the kit, and say in the
+change that he hasn't seen it.
+
+Two pages that aren't lists were drawn in the look on 12 December 2026,
+and he took both (`rulings.md`, The Local Pages):
+
+- **The Mycelium map.** The map is the page's ground and the head stands
+  in its corner. Each cell sits where its talk puts it, with no group
+  drawn; talk is a green line a pair and making a gold one, and the
+  sentence under the title is the key to them, its words "green" and
+  "gold" set in the lines' colours, so no legend stands. A cell is named
+  only where it is the cursor, needs him, is stuck, or is among the
+  busiest few. Opening a cell goes in to it and the cells it talks with,
+  and its detail is the outline of the Code page, ways out and all.
+- **The Network page.** The drawing is the outline (`rulings.md`, What
+  He's Loved): a storey a row, opened to its devices. An opened row is a
+  mark, a name, a few words and a figure. What is worth a look is a row of
+  its own, a gold diamond where a device's mark would stand, with a meter.
+  Finding is a word on the mark's line ("Find", its key `/`) that turns
+  into what is typed, and the outline becomes what matches. A device
+  opened shows its trace (`rulings.md`, A Network, and the Ways Into It).
+
+In both, gold means one thing. A page whose data runs out draws less and
+says nothing false: a link with no measured rate shows no figure, a device
+with no known way out no trace, and a reading that is missing a hollow bar
+in its place. He hasn't seen those three.
 
 ## Replays
 
