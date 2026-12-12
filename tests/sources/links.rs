@@ -146,7 +146,7 @@ fn names_the_kind(body: &str, kind: &str) -> bool {
 // kind the link has is named, and none is answered for unnamed.
 #[test]
 fn every_kind_of_frame_is_named_where_a_link_of_copies_asks_what_crosses_it() {
-    let link = std::fs::read_to_string(src().join("link/mod.rs")).expect("the link");
+    let link = std::fs::read_to_string(src().join("link/frames/kinds.rs")).expect("the link");
     let from = link
         .find("\npub enum Frame {\n")
         .expect("the link's frames");

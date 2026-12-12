@@ -132,10 +132,9 @@ mod tests {
     use tokio::sync::mpsc::UnboundedReceiver;
     use tokio::task::JoinHandle;
 
+    use crate::link::frames::lines::Reader;
     use crate::link::membership::{Hello, Membership as _, Realm};
-    use crate::link::{
-        Connection, Ending, Frame, Reader, failure_said, never_stood, read_frames, run,
-    };
+    use crate::link::{Connection, Ending, Frame, failure_said, never_stood, read_frames, run};
     use crate::store::memory::Memory;
 
     use super::HELLO_MOST;
