@@ -118,11 +118,11 @@ by its deadline:
   its moment; once the stand-in node is told the cell that needs him wants
   its page seen again, Space and n have the window titled by that cell and
   the row under the line say its session is told he saw it and that g and x
-  open it, nothing handed to the desktop's opener until g and x hand it that
-  page once, and Ctrl and 6 go back, which takes the portal telling a look
-  seen as the key to the next cell that needs him comes to it, and opening
-  nothing by a key that only goes on; and after i the keys are the chosen
-  cell's;
+  open that page, by its address whole, nothing handed to the desktop's
+  opener until g and x hand it that page once, and Ctrl and 6 go back,
+  which takes the portal telling a look seen as the key to the next cell
+  that needs him comes to it, and opening nothing by a key that only goes
+  on; and after i the keys are the chosen cell's;
 - after niri is told to go to the workspace below and back, the name is
   pictured again where a look comes in time, the window having heard the
   desktop's focus come back to it, and is gone with no key pressed, the
@@ -454,12 +454,12 @@ SAW_IT = "The Mirror Builds Every Hour is told you saw it"
 # What the stand-in node is told so that cell wants its page seen once
 # more, by an ask no node has; the key after Space that goes to the next
 # cell that needs him; the keys that open what the look he came to points
-# at; and how the row under the line says so beside what it says of the
-# look.
+# at; and how the row under the line says what they open, beside what it
+# says of the look.
 WANTS_AGAIN = "standing-in-wants-again"
 TO_THE_NEXT = "n"
 OPENS_ITS_LOOK = "gx"
-OPENED_BY = "g x opens"
+OPENED_BY = f"g x opens {ITS_PAGE}"
 # What `:Looks` lists of a session that needs nothing of him and says a look
 # in its presence alone, which is the title of a file in his home; that
 # file's name and what it says, words a desktop opens and runs none of; and
@@ -1112,7 +1112,7 @@ def by_the_next_key(desk: Desk, pictures: Path, socket: Path, came_to: str) -> N
     held(
         told,
         "a look the next-cell key came to wasn't told seen, or the row under the line didn't "
-        "say so with the keys that open it",
+        "say so with the keys that open it and the page they open",
     )
     held(
         lambda: pages.read_text().splitlines() == handed,
