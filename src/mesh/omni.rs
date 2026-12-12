@@ -186,3 +186,77 @@ fn depth(value: &Value) -> usize {
         _ => 0,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    //! What [`omni`] says of one it refuses, as it is written: the why
+    //! and no more, which the home end of a worker's link says in its
+    //! log, and which bound refuses one past its bytes that nests deep.
+
+    use serde_json::{Value, json};
+
+    use super::{OMNI_AT_MOST, OMNI_DEEPEST, OmniRefused, omni};
+
+    /// An object that nests `deep` objects, itself counted.
+    fn nesting(deep: usize) -> Value {
+        (1..deep).fold(json!({}), |within, _| json!({"in": within}))
+    }
+
+    /// An object one deep that a node writes in exactly `bytes`.
+    fn taking(bytes: usize) -> Value {
+        let bare = json!({"pad": ""}).to_string().len();
+        json!({"pad": "x".repeat(bytes - bare)})
+    }
+
+    /// What [`omni`] refuses `said` for.
+    fn refused(said: &Value) -> OmniRefused {
+        omni(Some(said)).expect_err("an omni a worker may not say")
+    }
+
+    // How a refusal ends is a session's to read, and the home end of a
+    // link writes these in a log no session reads, where an ending would
+    // say «tell your orchestrator» to nobody (round 000318 on #2846,
+    // F11).
+    #[test]
+    fn one_that_is_no_object_is_written_as_that_and_no_more() {
+        assert_eq!(
+            refused(&json!(["a list"])).to_string(),
+            "its omni isn't an object"
+        );
+    }
+
+    #[test]
+    fn one_past_its_depth_is_written_as_its_depth_and_the_bound_and_no_more() {
+        assert_eq!(
+            refused(&nesting(OMNI_DEEPEST + 1)).to_string(),
+            "its omni nests 9 deep, and a worker says one at most 8 deep"
+        );
+    }
+
+    #[test]
+    fn one_past_its_bytes_is_written_as_its_bytes_and_the_bound_and_no_more() {
+        assert_eq!(
+            refused(&taking(OMNI_AT_MOST + 1)).to_string(),
+            "its omni is 8193 bytes as the node writes it, and a worker says one of at most \
+             8192"
+        );
+    }
+
+    // Which bound refuses it decides what its session is told to do, so
+    // the order is held where nothing ahead of it can fail first (round
+    // 000318 on #2846, F13).
+    #[test]
+    fn one_past_both_bounds_is_refused_for_how_deep_it_nests() {
+        let mut both = taking(OMNI_AT_MOST + 1);
+        both["deep"] = nesting(OMNI_DEEPEST);
+        assert_eq!(refused(&both), OmniRefused::Deep(OMNI_DEEPEST + 1));
+    }
+
+    #[test]
+    fn one_past_its_bytes_that_nests_as_deep_as_one_may_is_refused_for_its_bytes() {
+        let mut long = nesting(OMNI_DEEPEST);
+        long["pad"] = json!("x".repeat(OMNI_AT_MOST));
+        let bytes = long.to_string().len();
+        assert_eq!(refused(&long), OmniRefused::Long(bytes));
+    }
+}
