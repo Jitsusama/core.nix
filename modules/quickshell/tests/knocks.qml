@@ -54,6 +54,16 @@ ShellRoot {
         return Niri.spawns.slice(before);
     }
 
+    // What `run` answers, or what it threw as a word, so a case whose
+    // knock throws fails by what it holds and the cases after it run.
+    function tried(run) {
+        try {
+            return run();
+        } catch (error) {
+            return `threw: ${error.message}`;
+        }
+    }
+
     // The same with one thing holding it: `set` holds and lets go.
     function heldBy(set) {
         set(true);
@@ -68,8 +78,13 @@ ShellRoot {
     // round again, passed them all (a council, 2026-12-12). This one
     // knock is made on them: the burst it begins is kept from a moment
     // on the shell's running clock and on the wall's, and the running
-    // clock has moved on by the time it is read again, where one read
-    // once and kept would hold every knock after the first.
+    // clock has moved on by the time it is read again: one read once
+    // and kept is inside every burst, so a burst is told by the wall's
+    // clock alone, and a stamp left ahead of that holds his safe word
+    // again. The wall's half is not held to move on (a council,
+    // 2026-12-12): it steps in whole milliseconds, so two reads in one
+    // turn may be the same, and a case that waited for the next would
+    // be tied to time.
     function ownClock() {
         const before = [KeyTimes.now(), Date.now()];
         const spawned = chimed(true, false);
@@ -102,9 +117,16 @@ ShellRoot {
         root.ahead -= 5000;
         Expect.same("and where the wall's clock was set back between",
             [set, chimed(false, true, 1), chimed(false, true, 1)], [[alarm], [alarm], []]);
-        Expect.same("a running clock gone back knocks, and the burst that begins is kept "
-            + "from where it went back to",
-            [chimed(false, true), chimed(false, true, -5000), chimed(false, true, 1)],
+        // The wall's clock goes on as the running one goes back, so it
+        // reads the same moment and says a burst: both gone back
+        // together, the wall's alone made this knock, and no case held
+        // the running clock's own going back (a council, 2026-12-12).
+        const ahead = chimed(false, true);
+        root.ahead += 5000;
+        Expect.same("a running clock gone back alone knocks, the wall's standing at the "
+            + "burst's own moment, and the burst that begins is kept from where it "
+            + "went back to",
+            [ahead, chimed(false, true, -5000), chimed(false, true, 1)],
             [[alarm], [alarm], []]);
         const still = chimed(false, true);
         root.ahead += 2000;
@@ -114,6 +136,15 @@ ShellRoot {
         Knocks.clock = () => undefined;
         Expect.same("a clock that answers nothing knocks every time",
             [chimed(false, true, 0), chimed(false, true, 0)], [[alarm], [alarm]]);
+        // Thrown out of the knock, a clock's fault left no sound and no
+        // line, and what the notice does after its knock went undone (a
+        // council, 2026-12-12).
+        Knocks.clock = () => {
+            throw new Error("no clock");
+        };
+        Expect.same("and so does one whose read throws",
+            [tried(() => chimed(false, true, 0)), tried(() => chimed(false, true, 0))],
+            [[alarm], [alarm]]);
     }
 
     function cases() {

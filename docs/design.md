@@ -2404,9 +2404,12 @@ works the same way everywhere.
   seconds by both the shell's running clock, which nothing sets but
   which stands still while the machine sleeps, and the wall's, which a
   sleep moves on but which is set: where the two disagree the knock
-  sounds, so neither a clock set back or on nor a sleep takes one. A
-  message inside two
-  seconds of that knock makes no second one. The desktop
+  sounds, so neither a clock set back or on nor a sleep takes one by
+  itself. A sleep the wall's clock was set back across by its length,
+  or wasn't moved on by at the wake, still does, and a wall's clock
+  stepped inside a burst knocks a second time. A clock that can't be
+  read knocks, and the journal says so. A message inside two seconds
+  of that knock makes no second one. The desktop
   makes one other sound, softly, and it means something needs him now: when a
   pi session first stands stopped on his keys, a question or a yes
   (`sounds.wants`), never for a run that ended blocked while he was away
