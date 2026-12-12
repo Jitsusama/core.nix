@@ -93,7 +93,8 @@ fn cut_short(home: &Home, guard: &mut Guard, mark: &Path, wall: f64) {
         began(home).is_some_and(|began| began <= wall + 5.0),
         "no measure began at once"
     );
-    fs::write(mark, "").unwrap();
+    // Each step named: a failure in here is told at the case's line.
+    fs::write(mark, "").expect("writing the writers' mark");
     stepped(guard, wall + 30.0);
     let writing = || {
         fs::File::options()
@@ -111,11 +112,11 @@ fn cut_short(home: &Home, guard: &mut Guard, mark: &Path, wall: f64) {
         (1, &serde_json::json!(true)),
         "the hold didn't cut the measure short: {walked:?}"
     );
-    fs::remove_file(mark).unwrap();
+    fs::remove_file(mark).expect("taking the writers' mark away");
     // The pipe, where the measure cut short kept nothing in its place:
     // the next measure's thread would wait on it for good.
     if fs::metadata(&kept).is_ok_and(|kept| !kept.is_file()) {
-        fs::remove_file(&kept).unwrap();
+        fs::remove_file(&kept).expect("taking the pipe out of the sizes' place");
     }
 }
 
