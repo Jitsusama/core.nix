@@ -14098,6 +14098,17 @@ that reads it each run a build that has it, and where one doesn't the
 reading node counts what it heard itself, as before. It is as old as
 the machine's last word, a minute while its link stands.
 
+Its `keeps_unattended` is `true` where its node keeps a start that
+says nobody attends its session as one nobody attends (`"unattended":
+true`, below). The program that would begin the start says it, by its
+own build, as it measures the machine: the node, of its own record,
+and a link's end where it measures alone, as while its node restarts.
+So the word is that program's build's, never read from how the node
+runs, and between a take's new form and its node's restart the two may
+differ for seconds, where the link's refusal is the net (below). It is
+absent from a node too old to say, and any word but `true` reads as
+absent, so a newer node's word costs a record only this.
+
 Its `fences_held` is `true` where its node starts an agent's held
 session through the launcher the session's fence declares there, as a
 Mac's node does, since pi lifts its own fence on a Mac. It is absent
@@ -14933,7 +14944,8 @@ what it is.
 its `needs` and `prefers`, each one of `{"machine": name}`,
 `{"system": "linux"}`, `{"arch": "x86_64"}`, `{"reach": network}`,
 `{"accelerator": "gpu"}`, `{"tool": name}`, `{"cores": count}`,
-`{"memory": gib}`, `{"other": name}`, `"cloud"` or `"trees"`,
+`{"memory": gib}`, `{"other": name}`, `"cloud"`, `"trees"` or
+`"keeps_unattended"`,
 the earliest preference most wanted (a machine is a cloud one where it
 declares it `costs_money`, as an offer does, and cuts trees where it
 declares `trees`; a machine reaches a network it
@@ -14947,7 +14959,10 @@ where that much of its memory is, as below; it is `other` where it is
 any machine but the one
 named, which no machine not yet made is shown to be, so none is made
 for it, and that need is met where the work is placed and never asked
-of the machine chosen); the
+of the machine chosen; it is `keeps_unattended` where its record says
+so, hasn't said so where it doesn't, and that need is the placing
+node's own, as below, met where the work is placed and never asked of
+the machine chosen, and read as met by a machine not yet made); the
 keys of the taints it `tolerates`; whether it `may_wait` for a machine
 out of reach; how long it `lasts`, as an ISO 8601 duration such as
 `PT2H` (`2h` reads too); and, where its asker says, the `fence` a
@@ -17150,6 +17165,37 @@ it, a start's, its book's or one kept of a hold, as it reads any
 word it doesn't know, and writes the line again without it: a
 machine taken back to such a build keeps the word of no session, and
 a session that reads `StartedOwn` there is told nothing of it.
+
+A node placing a start that says the word passes over each machine
+whose record doesn't say `keeps_unattended`, so the start goes to a
+machine that keeps the word where one would take it, in place of the
+link's refusal once a machine is chosen. It does so by a need of its
+own, `"keeps_unattended"`, which it adds to the work it places and
+which no asker says: a placement's record shows it, and the work asked
+of the machine chosen never names it. A machine so passed over reads
+`tern hasn't said its node keeps a start as one nobody attends` among
+the reasons, never that it doesn't keep the word, since a record not
+heard since its node began says nothing either. Where only that word
+kept the start from a machine, its refusal goes on after whatever else
+it says: `Only the word that nobody attends it kept this start from
+tern and skiff: neither has said its node keeps that word, and a node
+that doesn't would read the start without it and start a session that
+asks as an attended one does, so none was asked. What mends it is a
+node there that says it keeps the word, as a build of mycelium at
+kestrel's or later does, which is for whoever keeps that machine to
+bring about. No call starts it there until then: a session that meets
+this tells its orchestrator, as a finding`. It names the machine
+placing where that says `kestrel`, says `tern hasn't said` of one such
+machine and `none of tern, skiff and wren has said` of three or more,
+and a refusal that ends on who is told already is left as it is. An
+offer to make a machine is read as meeting the need: what a machine
+not yet made runs is unknown, and the link to one made refuses the
+start where its node proves too old, so a machine may be made and then
+refuse. A carry's arrival that says the word is placed by the need as
+any start is. `mycelium carry`'s own choice of a machine weighs no
+such need, and the arrivals it asks whether a machine would take say
+no word yet, so that ask weighs none either: the link's refusal stays
+their net.
 
 A session's record says `asked_by`, who the node that counted its
 start found asking it, in the shape a `made_by` is said: `"person"` or
