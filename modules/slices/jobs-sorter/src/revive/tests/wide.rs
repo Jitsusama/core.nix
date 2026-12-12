@@ -86,7 +86,7 @@ pub(super) fn meets() -> Answer {
 
 /// A kernel that answers its asks with `answers` in turn, whichever
 /// group each is of, and meets them once those run out.
-fn in_turn(answers: Vec<io::Result<()>>) -> Answer {
+pub(super) fn in_turn(answers: Vec<io::Result<()>>) -> Answer {
     let mut answers = VecDeque::from(answers);
     Box::new(move |_, _| answers.pop_front().unwrap_or(Ok(())))
 }
@@ -586,8 +586,9 @@ fn the_jobs_slices_own_ask_is_sized_by_its_own_count_whatever_its_floors() {
         [
             format!(
                 "jobs.slice doesn't say how often a floor in it is taken from (its \
-                 memory.events can't be read: {gone}), so none of its idle cache is asked \
-                 for while that is so, which is said once."
+                 memory.events can't be read: {gone}), so it is not asked as a group above \
+                 its floors while that is so, and is asked by its own count all the same, \
+                 which is said once."
             )
             .as_str(),
             NONE,

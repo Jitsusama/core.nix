@@ -247,11 +247,11 @@ impl Groups {
     pub(super) fn new(service: PathBuf, jobs: String, never: &[String]) -> Groups {
         Groups {
             service,
+            once: Once::new(&jobs),
             jobs,
             never: never.to_vec(),
             rows: BTreeMap::new(),
             refused: BTreeSet::new(),
-            once: Once::default(),
         }
     }
 

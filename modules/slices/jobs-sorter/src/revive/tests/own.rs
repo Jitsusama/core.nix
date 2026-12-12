@@ -6,11 +6,14 @@
 //! jobs slice idle cache by its own count, so the two would differ,
 //! and holds each line the reviver says word for word.
 
-use super::cache::{ASKED, MIB, short};
+use super::cache::{ASKED, MIB, denied, short};
 use super::held::short_by;
 use super::over::gives;
 use super::stops::of_agents;
-use super::wide::{Answer, asking, cache, events, floors, group, loose, meets, plain, service};
+use super::walk::holding;
+use super::wide::{
+    Answer, asking, cache, events, floors, group, in_turn, loose, meets, plain, service,
+};
 use super::*;
 
 /// Makes `folder` a group that counts `idle` bytes as idle cache, all
@@ -156,8 +159,9 @@ fn groups_with_under_a_mebibyte_each_leave_the_ask_to_the_jobs_slices_own_cache(
 #[test]
 fn a_jobs_slice_out_of_the_groups_asking_is_asked_by_its_own_count_all_the_same() {
     let muted = "jobs.slice doesn't say how often a floor in it is taken from (its \
-                 memory.events counts no low), so none of its idle cache is asked for while \
-                 that is so, which is said once.";
+                 memory.events counts no low), so it is not asked as a group above its \
+                 floors while that is so, and is asked by its own count all the same, which \
+                 is said once.";
     let unread = "The idle cache jobs.slice holds above its floors can't be read (its \
                   memory.low says \"soft\", no count of bytes), so none of it is asked for \
                   while that is so, which is said once.";
@@ -188,10 +192,91 @@ fn a_jobs_slice_out_of_the_groups_asking_is_asked_by_its_own_count_all_the_same(
                  mebibyte of each group's cache reads as surely idle above its floors, so \
                  the jobs slice gave back 180 MiB of idle cache to bring it back.",
             ],
-            "why the jobs slice is no group to ask is said once, and the ask's line says \
-             its idle cache gave"
+            "why the jobs slice is no group to ask is said once, in words that don't say \
+             none of its idle cache is asked for a line before the line that says it gave \
+             180 MiB of it, and the ask's line says its idle cache gave"
         );
     }
+}
+
+#[test]
+fn a_line_said_once_of_the_jobs_slice_as_a_group_says_its_own_count_is_asked_all_the_same() {
+    // What every such line ends its reason with.
+    let all_the_same = "is asked by its own count all the same";
+    // More groups inside the jobs slice than half of what one ask's
+    // walk may weigh, which is all one group may spend of it.
+    let own = service("jobs-wider");
+    holding(&own.0.join("jobs.slice"), 400 * MIB, 1100);
+    let (heard, said) = asked_once(&own.0, &short_by(90), meets());
+    assert_eq!(
+        (heard, said),
+        (
+            vec![cache("jobs.slice", 180 * MIB)],
+            vec![
+                format!(
+                    "The look at the groups under the user's service weighs no more than \
+                     2048 at one ask, and inside each group right under it no more than \
+                     half of what is then left of that: jobs.slice holds more inside it, so \
+                     at such an ask it is not asked as a group above its floors, and \
+                     {all_the_same}, which is said once."
+                ),
+                "kswapd gave up reclaiming, 90 MiB short of its high marks, and the look at \
+                 the groups read no further into the jobs slice than its share of the 2048 \
+                 one ask reads, which leaves it asked for none above its floors, so the \
+                 jobs slice gave back 180 MiB of idle cache to bring it back."
+                    .to_owned(),
+            ]
+        ),
+        "a jobs slice the walk read no further into than its share is said once to have \
+         none of its idle cache asked for, and gave 180 MiB of it by its own count at that \
+         very ask"
+    );
+    // Groups inside the jobs slice nine deep, one past what the walk
+    // reads, each counting the same 400 MiB under no floor.
+    let own = service("jobs-deeper");
+    let mut folder = own.0.join("jobs.slice");
+    loose(&folder, 400 * MIB);
+    for link in 1..=9 {
+        folder = folder.join(format!("link-{link}.slice"));
+        loose(&folder, 400 * MIB);
+    }
+    let (heard, said) = asked_once(&own.0, &short_by(90), meets());
+    assert_eq!(
+        (heard, &said[0]),
+        (
+            vec![cache("jobs.slice", 180 * MIB)],
+            &format!(
+                "The groups inside jobs.slice go more than 8 deep, so the idle cache of \
+                 those past that counts as kept by a floor: as a group above its floors \
+                 jobs.slice is asked for none of it, and {all_the_same}."
+            )
+        ),
+        "a jobs slice whose groups go deeper than the walk is said once to have none of \
+         that idle cache asked for, and gave 180 MiB of it by its own count at that ask"
+    );
+    // The kernel refuses the jobs slice's first ask for want of
+    // leave, the one made of it as a group, and meets the rest.
+    let own = service("jobs-refused");
+    loose(&own.0.join("jobs.slice"), 400 * MIB);
+    let (heard, said) = asked_once(&own.0, &short_by(90), in_turn(vec![denied()]));
+    let refused = io::Error::from_raw_os_error(13);
+    assert_eq!(
+        (heard, &said[0]),
+        (
+            vec![
+                cache("jobs.slice", 180 * MIB),
+                cache("jobs.slice", 180 * MIB)
+            ],
+            &format!(
+                "jobs.slice took no ask for 180 MiB of idle cache ({refused}), so it is not \
+                 asked as a group above its floors until the sorter starts again, and \
+                 {all_the_same}."
+            )
+        ),
+        "a jobs slice that refused an ask as a group is said once to be asked for none \
+         until the sorter starts again, and is asked through the same file by its own \
+         count at that very ask"
+    );
 }
 
 #[test]

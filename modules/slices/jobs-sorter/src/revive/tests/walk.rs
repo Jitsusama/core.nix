@@ -27,7 +27,7 @@ const NEXT: usize = (WIDEST - 3 - SHARE) / 2;
 /// Makes `folder` a group with no floor whose own count is `idle`
 /// bytes of idle cache, with so many `scopes` inside it that hold
 /// none.
-fn holding(folder: &Path, idle: u64, scopes: usize) {
+pub(super) fn holding(folder: &Path, idle: u64, scopes: usize) {
     loose(folder, idle);
     for scope in 0..scopes {
         loose(&folder.join(format!("run-{scope}.scope")), 0);

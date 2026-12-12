@@ -1,8 +1,10 @@
 //! What the reviver says once of the groups under the user's service,
 //! each in a line of its own, for as long as the sorter runs: a group
 //! that can't be read or asked, and why no group is asked. Each ask's
-//! own line says the rest. `src/revive.rs` says why each is so, and
-//! `src/revive/each.rs` finds them.
+//! own line says the rest. A line said of the folder that is the
+//! jobs slice says it is not asked as a group, since by its own
+//! count it is asked all the same. `src/revive.rs` says why each is
+//! so, and `src/revive/each.rs` finds them.
 
 use super::floors::{DEEPEST, WIDEST};
 use std::collections::BTreeSet;
@@ -18,12 +20,41 @@ fn weighs() -> String {
 }
 
 /// What has been said once already, each by what it is of.
-#[derive(Default)]
 pub(super) struct Once {
     told: BTreeSet<String>,
+    /// The name of the group that is the jobs slice. A line that
+    /// says a group is not asked says so of that one as a group
+    /// alone: by its own count it is asked at that very ask and
+    /// each after, and a line that said none of its idle cache is
+    /// asked for would be followed by one that says it gave some.
+    jobs: String,
 }
 
 impl Once {
+    /// Nothing said yet, of groups of which the one named `jobs` is
+    /// the jobs slice.
+    pub(super) fn new(jobs: &str) -> Once {
+        Once {
+            told: BTreeSet::new(),
+            jobs: jobs.to_owned(),
+        }
+    }
+
+    /// What a line says is not asked of the group named `name`:
+    /// `other`, or, of the jobs slice, that it is not asked as a
+    /// group, with `at` before that and `till` after it for when,
+    /// and is by its own count.
+    fn spared(&self, name: &str, (at, till): (&str, &str), other: &str) -> String {
+        if self.jobs == name {
+            format!(
+                "{at}it is not asked as a group above its floors{till}, and is asked by its \
+                 own count all the same"
+            )
+        } else {
+            other.to_owned()
+        }
+    }
+
     /// Adds `line` to `said` unless a line of this `kind` was said of
     /// `name` before, while this sorter ran. A line of what may
     /// clear and come back says it is said once: the journal gets no
@@ -78,12 +109,22 @@ impl Once {
     /// Says once that the groups inside the group named `name` go
     /// deeper than the walk does.
     pub(super) fn deeper(&mut self, name: &str, said: &mut Vec<String>) {
+        // The jobs slice may still be asked as a group for what it
+        // holds outside them.
+        let spared = if self.jobs == name {
+            format!(
+                ": as a group above its floors {name} is asked for none of it, and is asked \
+                 by its own count all the same"
+            )
+        } else {
+            " and none of it is asked for".to_owned()
+        };
         self.once(
             "deeper",
             name,
             format!(
                 "The groups inside {name} go more than {DEEPEST} deep, so the idle cache of \
-                 those past that counts as kept by a floor and none of it is asked for."
+                 those past that counts as kept by a floor{spared}."
             ),
             said,
         );
@@ -92,13 +133,18 @@ impl Once {
     /// Says once that an ask's walk read no further into the group
     /// named `name` than its share of the groups it may weigh.
     pub(super) fn wider(&mut self, name: &str, said: &mut Vec<String>) {
+        let spared = self.spared(
+            name,
+            ("at such an ask ", ""),
+            "at such an ask its idle cache counts as kept by a floor and none of it is asked \
+             for",
+        );
         self.once(
             "wider",
             name,
             format!(
                 "{}, and inside each group right under it no more than half of what is \
-                 then left of that: {name} holds more inside it, so at such an ask its idle \
-                 cache counts as kept by a floor and none of it is asked for, which is said \
+                 then left of that: {name} holds more inside it, so {spared}, which is said \
                  once.",
                 weighs()
             ),
@@ -139,12 +185,17 @@ impl Once {
     /// Says once that the group named `name` doesn't count its floor
     /// taken from, and `why`.
     pub(super) fn mute(&mut self, name: &str, why: &str, said: &mut Vec<String>) {
+        let spared = self.spared(
+            name,
+            ("", " while that is so"),
+            "none of its idle cache is asked for while that is so",
+        );
         self.once(
             "mute",
             name,
             format!(
-                "{name} doesn't say how often a floor in it is taken from ({why}), so none of \
-                 its idle cache is asked for while that is so, which is said once."
+                "{name} doesn't say how often a floor in it is taken from ({why}), so \
+                 {spared}, which is said once."
             ),
             said,
         );
@@ -159,13 +210,15 @@ impl Once {
         error: &io::Error,
         said: &mut Vec<String>,
     ) {
+        let spared = self.spared(
+            name,
+            ("", " until the sorter starts again"),
+            "it is asked for none until the sorter starts again",
+        );
         self.once(
             "refused",
             name,
-            format!(
-                "{name} took no ask for {size} MiB of idle cache ({error}), so it is asked \
-                 for none until the sorter starts again."
-            ),
+            format!("{name} took no ask for {size} MiB of idle cache ({error}), so {spared}."),
             said,
         );
     }
