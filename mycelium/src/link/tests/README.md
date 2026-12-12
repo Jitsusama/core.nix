@@ -2,7 +2,8 @@
 
 The link's tests past those in `../mod.rs`, one file to an area, each
 a module of its `tests` that shares its helpers, so that file's tests
-grow no further:
+grow no further. An area of more than one file is a folder, and
+`../README.md` says which file is its module:
 
 - `copies_alone.rs`: a link with the machine that keeps copies of the
   quests this machine shares. Nothing crosses it either way but a
@@ -51,6 +52,14 @@ grow no further:
 - `have_living.rs`: the sessions a Have names as living, held to
   its most. Which it names where their ids are long, which it leaves
   and says so of, and that those left are told of first.
+- `held_twice/`: a session this machine holds that another says
+  lives there. In `kept.rs`, what the node keeps of a link's word of
+  those it holds twice, the least to the bound and a count of the
+  rest, least first by machine, and that a word kept before its while
+  counts its while anew; in `said.rs`, a far machine's living word of
+  a session this machine holds, living or parked here: one refused
+  past the while a link waits on a moving word is said to the node,
+  as a set, as it changes.
 - `here_mark.rs`: whether the person is at a machine, as it says with
   its machine. It is kept only of the machine that made this one, over
   a link a key proved, with when this end heard it. A word its node
@@ -171,14 +180,6 @@ grow no further:
   newer link asked too long ago to be waiting yet. And the older end,
   run apart from its node, asks that node no more once it let its
   machine's claim go.
-- `twice_kept.rs`: what the node keeps of a link's word of those it
-  holds twice, the least to the bound and a count of the rest, least
-  first by machine; and that a word kept before its while counts its
-  while anew.
-- `twice_said.rs`: a far machine's living word of a session this
-  machine holds, living or parked here. One refused past the while a
-  link waits on a moving word is said to the node, as a set, as it
-  changes.
 - `ways_counted.rs`: which machine a way is counted to among those
   that may yet bring a link dialled out of its rest: by the name the
   way itself gives, by the kept one only until then and for its

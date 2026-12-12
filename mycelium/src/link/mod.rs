@@ -8202,7 +8202,7 @@ fn refusal(reason: String) -> io::Error {
 
 #[cfg(test)]
 mod tests {
-    // The tests past this file's, by area, a file each.
+    // The tests past this file's, by area, a file or a folder each.
     mod catch_up_left;
     mod copies_alone;
     mod copies_in;
@@ -8214,6 +8214,7 @@ mod tests {
     mod fed_runs;
     mod guards_again;
     mod have_living;
+    mod held_twice;
     mod here_mark;
     mod holds_before;
     mod judged_alike;
@@ -8237,8 +8238,6 @@ mod tests {
     mod stops_kept;
     mod successor;
     mod taken_over;
-    mod twice_kept;
-    mod twice_said;
     mod ways_counted;
     mod weighed;
 

@@ -56,7 +56,11 @@ reads each piece between two quotes as a string of its own.
 
 A folder's module is the file of its name beside it, as `ways.rs` is
 for `ways/`, and a file that has a folder of its own, as `hands.rs`
-has `hands/`, moves with it.
+has `hands/`, moves with it. One kind of folder departs from it:
+where files of `tests/` are folded into a folder to keep `tests/`
+within the forty entries a folder may hold, the folder's module is
+its own `mod.rs`, since a file beside it would be the entry the fold
+saved.
 
 A piece has moved once its file stands in its folder and the folder's
 note names it. What else a move must see to:
