@@ -29,8 +29,8 @@
   main file, read here and below as one with the ten files its code was moved to, each
   mounted and its names brought by lines of the main file read as one run, none of the eleven
   marking a test of its own, the three of them that took the main file's line bringing a
-  word's spelling each bringing it by one line read whole in its own file, and the file that looks at what a machine is handed each name
-  that function in
+  word's spelling each bringing it by one line read whole in its own file, and the file
+  that looks at what a machine is handed each name that function in
   one line, asking it of the name the function that line stands in is given, and read the
   lends it holds in none and a lend's prefix or name in one line each, which asks only whether
   the lend names the machine whole, the first refusing the request,

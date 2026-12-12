@@ -2112,9 +2112,15 @@ onLinux {
   # main.rs holds the line, and where it doesn't the switch warns or
   # is refused, one of the two, by what that source guards by itself:
   # the lock at 9239eae0 holds one network there by name and lacks
-  # the word, so naming two others is refused, where the lock before
-  # it was warned. So the lock taking the word changes what a
-  # machine's node hears and not whether this passes; that the locked
+  # the word, by its main.rs searched for the field and for the
+  # flag's name, so naming two others is refused, where the lock
+  # before it was warned. What such a source guards by itself is
+  # read here from its `const ALWAYS` line by a looser eye than the
+  # module's: named alone it is warned of by its name, and named
+  # beside another the switch is refused by the other's name, so a
+  # line the module stops reading fails here. So the lock taking the
+  # word changes what a machine's node hears and not whether this
+  # passes; that the locked
   # node takes the word once told is mycelium-node-takes-its-flags'. A
   # machine that names the mycelium its nodes start as is judged by that
   # source and not core's. The warning says such a source guards one
@@ -2161,6 +2167,17 @@ onLinux {
             ) home.assertions;
           locked = linux (naming two);
           lockedKnows = lib.elem "    guards: Vec<String>," (lockedLines "main.rs");
+          # The network the locked source guards by itself: what its
+          # one `const ALWAYS` line holds between its first quotes,
+          # however the line opens, as a name and no longer a piece
+          # of a file in the store.
+          lockedAlways = lib.concatMap (
+            line:
+            lib.optional (lib.hasInfix "const ALWAYS" line) (
+              builtins.unsafeDiscardStringContext (lib.elemAt (lib.splitString "\"" line) 1)
+            )
+          ) (lockedLines "guarded.rs");
+          ofLocked = aloneOf "here" self.inputs.mycelium;
           # A machine whose nodes start as a source that parts from
           # core's on the word, whichever way core's lock stands.
           apart = linux (
@@ -2219,6 +2236,19 @@ onLinux {
             warns locked == [ ] && !(refused locked)
           else
             (warns locked == [ ]) == refused locked
+        )
+        && lib.length lockedAlways == 1
+        && allowed (ofLocked lockedAlways)
+        && (
+          if lockedKnows then
+            (ofLocked lockedAlways).warnings == [ ]
+          else
+            map (lib.hasInfix "guards ${lib.head lockedAlways} by itself") (ofLocked lockedAlways).warnings
+            == [ true ]
+            &&
+              map (lib.hasInfix "guards none of a.net_2 by itself") (
+                refusals (ofLocked (lockedAlways ++ [ "a.net_2" ]))
+              ) == [ true ]
         )
         && says (byUnit apart "mycelium") == !lockedKnows
         && allowed (alone "flagless" two)
@@ -6061,10 +6091,14 @@ onLinux {
           # read as one in this order, as the link's files are below:
           # a run is held whole wherever of the eleven it stands, and
           # a count is of all eleven. Which of them a line stands in
-          # is not held, but
-          # for the lines that mount each and bring its names to the
-          # main file, read whole in `besides`, and for `pub(super)`,
-          # which the main file alone (`mainAlone`) says nowhere.
+          # is not held, but for these: the lines that mount each and
+          # bring its names to the main file, read whole in `besides`;
+          # `pub(super)`, which the main file alone (`mainAlone`) says
+          # nowhere; the lender's `impl` of written.rs and of cuts.rs,
+          # each read from its opening line to its close in that file
+          # (`parses`); `Vm` and `Written` of written.rs (`says`); and
+          # the three lines that bring a word's spelling, each in its
+          # own file.
           lenderMoved = [
             "allowed.rs"
             "answering.rs"
@@ -8734,6 +8768,33 @@ onLinux {
             "sending/handover.rs"
             "sending/share.rs"
             "ways/crossing.rs"
+          ]
+          # And those the lock at 9239eae0 moved 3,977 more of its
+          # lines to: what a link's end sends and takes of the other
+          # machine, and what it keeps and tells of the sessions on
+          # the two.
+          ++ [
+            "messages.rs"
+            "messages/sent.rs"
+            "messages/sent/catching_up.rs"
+            "messages/sent/have.rs"
+            "messages/sent/held_back.rs"
+            "messages/sent/owed.rs"
+            "messages/sent/paths.rs"
+            "messages/sent/read_back.rs"
+            "messages/sent/theirs.rs"
+            "messages/sent/whole.rs"
+            "presence.rs"
+            "presence/heard.rs"
+            "presence/heard/elsewhere.rs"
+            "presence/heard/ended.rs"
+            "presence/heard/few.rs"
+            "presence/heard/kept.rs"
+            "presence/heard/left.rs"
+            "presence/heard/moving.rs"
+            "presence/heard/names.rs"
+            "presence/heard/refusals.rs"
+            "presence/heard/unkept.rs"
           ];
           movedLines = lib.concatMap (file: lockedLines "link/${file}") movedOut;
           # src/link/mod.rs whole, tests and all, with those files.
@@ -8929,7 +8990,6 @@ onLinux {
             && runsIn mainFile lines answersPlain
             && runsIn mainFile lines answersBeside
             && runsIn mainFile lines answersHanded
-            && runsIn mainFile lines cuts
             && runsIn "looked.rs" looking [ "use super::named::{Named, Vm, Whom};" ]
             && runsIn "looked.rs" looking looksPlain
             && runsIn "looked.rs" looking hands
@@ -9320,9 +9380,11 @@ onLinux {
             # and `pinned` of src/link/mod.rs and `dials`, the
             # two `held` and the two `given` of src/main.rs the
             # same lines, each function set beside itself by a
-            # script. So no file or function the reading at
-            # a305ba31 names changed, and that reading is taken
-            # to stand here on that alone. src/lend changes in
+            # script. So of what the reading at a305ba31
+            # names, those files and functions are as they
+            # were, and src/lend, which it names too, is
+            # not: that reading is taken to stand here for
+            # the first alone. src/lend changes in
             # 19 files, 1,377 lines in and 1,121 out: the
             # lender's methods left its main file for handed.rs,
             # held.rs and past.rs ("move a lender's methods by
@@ -9330,8 +9392,9 @@ onLinux {
             # check now reads joined to that file; what the move
             # did to a line is held where a hold names the line
             # and not otherwise. src/link/mod.rs loses 3,977
-            # lines and gains 70, its code gone to files beside
-            # it. Of the 41,313 lines of src the two locks
+            # lines and gains 70, its code gone to 21 files
+            # beside it, which this check now reads joined to
+            # it (`movedOut`). Of the 41,313 lines of src the two locks
             # differ in, 126 say `booked` and 57 a word that
             # opens `pin`, lines moved among them, and none of
             # those was read: whether one of the 182 files of
@@ -13112,11 +13175,14 @@ onLinux {
         # src/record.rs gains four lines, read: `KeptTwice` of
         # `Cause`, for a session two of its node's lines each
         # name as theirs, which no look begins while both stand.
-        # src/node/returning.rs gains 89 lines and loses 32, and
-        # was not read, so whether the node sets a return's
-        # three words as it did is not known here; nor was any
-        # other of the 182 files of src this lock changes read
-        # for them.
+        # src/node/returning.rs gains 89 lines and loses 32,
+        # read: a session two of its node's lines each name is
+        # told apart (`kept_twice`) and begun by no node
+        # (`KeptTwice`), a session's fence is the strictest any
+        # of its lines ran in, and `returns_told`, which sets a
+        # return's words to none for another machine, is the
+        # same 32 lines. No other of the 182 files of src this
+        # lock changes was read for them.
         "frame Presence"
         "frame Patch"
         "frame Ended"
@@ -15309,10 +15375,12 @@ onLinux {
         # older main, and by its lead's word no Mac
         # had built it when this was written.
         # At 9239eae0, 51 mains past 376b1744: `Frame`
-        # is the same 478 lines, 41 names, so no word
-        # one link's end sends another changed its
-        # shape. src/wire.rs gains 221 lines and loses
-        # none, read above its tests. A program may
+        # is the same 478 lines, 41 names, so no frame
+        # came, went or was named anew; what one
+        # carries moved where src/wire.rs did, which
+        # gains 221 lines and loses none, read above
+        # its tests, as the next sentences say. A
+        # program may
         # ask a node which networks it guards
         # (`Guarded`, answered by their names). It may
         # ask for an act (`Act`, a name and the
@@ -15322,7 +15390,16 @@ onLinux {
         # own words a node or an end from before the
         # word reads past it and refuses the run, so
         # an act asked of an older machine runs
-        # nothing. An ask for a session's entries may
+        # nothing. What a machine at this lock lets
+        # of one is said over src/acts.rs, whose code
+        # was not read: an act is a name and nothing
+        # else, the words it runs the machine's own,
+        # read from the declaration only root writes,
+        # and one of a name runs at a time. What a
+        # machine declares is core's
+        # (modules/mycelium/acts), run by
+        # vm-a-node-does-only-its-machine-s-named-acts.
+        # An ask for a session's entries may
         # say `last`, `before` and `lean`, each left
         # out where unsaid, so an older node reads an
         # ask for the whole; and a sprout may say
@@ -16301,8 +16378,10 @@ onLinux {
         # asks `crate::link::secret::named_in` whether a line
         # names a secret's value before the line is read as a
         # sprout's. So no line that makes the frame came or
-        # went, and the node's refusal of every secret stands
-        # in a file that is as it was.
+        # went, and the file the node's refusal of every
+        # secret stands in is as it was; what reaches that
+        # refusal from the files that changed was read no
+        # further than the lines said here.
         "frame Secret"
         # Another machine asking this node to take a build. A node told no
         # key by its unit refuses every take of mycelium before nix runs.
