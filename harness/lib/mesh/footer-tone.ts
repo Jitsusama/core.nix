@@ -201,6 +201,11 @@ export interface ToneTrying {
 	node(): string | undefined;
 	/** Runs `run` once `afterMs` have passed; the answer takes that back. */
 	later(afterMs: number, run: () => void): () => void;
+	/**
+	 * The node a trier of this process last read to take tones, kept
+	 * here by each that passes: at that node no trier tries again.
+	 */
+	passes?: Set<string>;
 }
 
 /** What says a session's footer with its tones only where a try passed. */
