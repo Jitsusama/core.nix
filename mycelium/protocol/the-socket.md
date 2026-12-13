@@ -691,13 +691,26 @@ no more and no fewer, a key written twice read by its last value,
 since a presence is read as JSON before its mission is judged.
 `purpose` is one line of at most 240 bytes of
 UTF-8, not empty, with no control character and no line or paragraph
-separator in it, and no character that hides or turns its line: one
-that turns a line's direction (U+061C, U+200E, U+200F, U+202A to
-U+202E, U+2066 to U+2069), a tag character (U+E0000 to U+E007F), one
-nothing draws (U+00AD, U+180E, U+200B to U+200D, U+2060 to U+2064,
-U+FEFF), or any other of Unicode's format characters, its category
-Cf, where an Arabic number sign is, each of which the node's log
-escapes, so an emoji joined by U+200D is refused with them. `end` is
+separator in it, and no character that hides or turns its line, each
+refused in words that name its kind and never the character:
+a direction-turning character (U+061C, U+200E, U+200F, U+202A to
+U+202E, U+2066 to U+2069), a tag character (U+E0000 to U+E007F),
+an unseen character, which is any other that draws as nothing, a
+filler and a variation selector among them (U+00AD, U+034F, U+115F,
+U+1160, U+17B4, U+17B5, U+180B to U+180F, U+200B to U+200D, U+2060
+to U+2065, U+206A to U+206F, U+3164, U+FE00 to U+FE0F, U+FEFF,
+U+FFA0, U+FFF0 to U+FFFB, U+1BCA0 to U+1BCA3, U+1D173 to U+1D17A,
+U+E0080 to U+E0FFF), or a format character, which is any other of
+Unicode's category Cf, where an Arabic number sign is (U+0600 to
+U+0605, U+06DD, U+070F, U+0890, U+0891, U+08E2, U+110BD, U+110CD,
+U+13430 to U+1343F). Of two kinds in one line the first in that
+order is the one said, after a control character and a separator.
+A variation selector of U+FE00 to U+FE0F is refused only where it
+follows no character it could draw: at a line's start, after an
+ASCII character, a space, a braille blank (U+2800) or a
+noncharacter, or after another selector. So an emoji drawn by
+U+FE0F is kept, unless it is a keycap, whose digit is ASCII, and
+an emoji joined by U+200D is refused with them. `end` is
 an object of exactly one key, in one of two
 forms: `{"when": TEXT}`, TEXT a line held as `purpose` is, or
 `{"standing": "keeper"}`, `{"standing": "owner"}` or
@@ -720,20 +733,28 @@ session failing the same way again says nothing more, and failing
 another way says that way once, for as long as the node holds that
 session's presence: once it holds it no more, the session ended and
 its presence let go or a link having dropped it, a session that
-comes back failing is said anew, as each is by a node started again.
+comes back failing is said anew, though no sooner than ten minutes
+from the last line said of it, so one whose presence leaves and
+returns at every reading says a way once in ten minutes. A node
+keeps what it said of 1,024 sessions that left, at the most, each
+for those ten minutes, and of more forgets first the one said
+longest ago. Each is said anew by a node started again.
 The line names the session by its id and the way in the
 node's own words, which name the key, as `mission.end holds two
 keys`, and never what the mission held: of a line too long it says
 only that it is longer than 240 bytes. A node keeps what it said of
 1,024 sessions at once and no more: while it keeps that many it says
 no other session's, saying so once, and again only after it has had
-room and filled again; a session among them is still said a way it
+room and filled again, ten minutes or more from when it last said
+so; a session among them is still said a way it
 has not failed in before, and one that went unsaid is said once a
 presence has gone and left it room. What a node said of a session
-goes, and leaves that room, only at a judgement of the sessions that
+leaves that room only at a judgement of the sessions that
 read every presence there was to read and held that session's no
-more: one that came up short says nothing of the presences it left
-out, so it lets nothing go, and while judgements come up short a
+more: one that came up short, or that read a presence's file still
+there as no presence, as one caught while it is written again, says
+nothing of the presences it lacks, so it lets nothing go, and while
+judgements come so a
 node that keeps 1,024 goes on saying no other session's. Each node that
 lists a session judges its mission so, from the presence it holds of
 it: a link carries a presence's words as its session wrote them, and
@@ -756,6 +777,19 @@ when it draws.
 A wider mission, a sixth key or a longer line, is a change every
 reader and writer takes together, since an older node refuses the
 whole mission.
+
+A narrower one, a character more that a line may not hold, is no
+such change: nodes take it one at a time, in any order. Each node
+judges the presence it holds by its own build, a link carrying the
+presence as it was written, and what this crate reads a record's
+text with, as `mycelium networks` does, judges its `mission` again
+by its own. So while builds differ, a
+session whose line holds a character only the newer refuses is
+listed with its mission by an older node and with none by a newer,
+whose log alone says why; a newer reader of an older node's record
+reads no mission, and no log says so; and nothing but that mission
+is refused by either. A reader rests on a line holding no such
+character once the node it asks is of the newer build.
 
 A session a boot ended says `returning` while its own machine's
 node keeps a line of the hold the boot ended it in (A Held Session),
