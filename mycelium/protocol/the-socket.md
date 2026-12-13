@@ -698,19 +698,26 @@ refused in words that name its kind and never the character:
 a direction-turning character (U+061C, U+200E, U+200F, U+202A to
 U+202E, U+2066 to U+2069), a tag character (U+E0000 to U+E007F),
 an unseen character, which is any other that draws as nothing, a
-filler and a variation selector among them (U+00AD, U+034F, U+115F,
+filler and a variation selector among them, and any of Unicode's
+66 noncharacters, which no font draws (U+00AD, U+034F, U+115F,
 U+1160, U+17B4, U+17B5, U+180B to U+180F, U+200B to U+200D, U+2060
-to U+2065, U+206A to U+206F, U+3164, U+FE00 to U+FE0F, U+FEFF,
-U+FFA0, U+FFF0 to U+FFFB, U+1BCA0 to U+1BCA3, U+1D173 to U+1D17A,
-U+E0080 to U+E0FFF), or a format character, which is any other of
+to U+2065, U+206A to U+206F, U+3164, U+FDD0 to U+FDEF, U+FE00 to
+U+FE0F, U+FEFF, U+FFA0, U+FFF0 to U+FFFB, U+FFFE, U+FFFF, U+1BCA0
+to U+1BCA3, U+1D173 to U+1D17A, U+E0080 to U+E0FFF, and the last two
+points of each plane past the first, U+1FFFE, U+1FFFF, U+2FFFE,
+U+2FFFF, U+3FFFE, U+3FFFF, U+4FFFE, U+4FFFF, U+5FFFE, U+5FFFF,
+U+6FFFE, U+6FFFF, U+7FFFE, U+7FFFF, U+8FFFE, U+8FFFF, U+9FFFE,
+U+9FFFF, U+AFFFE, U+AFFFF, U+BFFFE, U+BFFFF, U+CFFFE, U+CFFFF,
+U+DFFFE, U+DFFFF, U+EFFFE, U+EFFFF, U+FFFFE, U+FFFFF, U+10FFFE,
+U+10FFFF), or a format character, which is any other of
 Unicode's category Cf, where an Arabic number sign is (U+0600 to
 U+0605, U+06DD, U+070F, U+0890, U+0891, U+08E2, U+110BD, U+110CD,
 U+13430 to U+1343F). Of two kinds in one line the first in that
 order is the one said, after a control character and a separator.
 A variation selector of U+FE00 to U+FE0F is refused only where it
 follows no character it could draw: at a line's start, after an
-ASCII character, a space, a braille blank (U+2800) or a
-noncharacter, or after another selector. So an emoji drawn by
+ASCII character, a space or a braille blank (U+2800), or after
+another selector. So an emoji drawn by
 U+FE0F is kept, unless it is a keycap, whose digit is ASCII, and
 an emoji joined by U+200D is refused with them. `end` is
 an object of exactly one key, in one of two
