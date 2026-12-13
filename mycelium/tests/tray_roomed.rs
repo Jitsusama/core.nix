@@ -281,7 +281,7 @@ fn a_worker_socket_that_says_no_cover_fails_the_run_and_prints_nothing() {
     assert!(why.contains(COVER_SHUT), "the node's own reason: {why}");
     let why = said(older("Wanted"));
     assert!(
-        why.contains("restart it on this build") && why.contains("unknown variant `Wanted`"),
+        why.contains("a session starts no node") && why.contains("unknown variant `Wanted`"),
         "what to do, and then the node's own words: {why}"
     );
     for unsound in [
@@ -485,7 +485,7 @@ fn a_reading_cut_short_says_what_the_node_took_before_it() {
     assert!(why.contains(SHUT) && untaken(&why), "one refused: {why}");
     let why = cut(Some(older("Found")));
     assert!(
-        why.contains("restart it on this build") && untaken(&why),
+        why.contains("a session starts no node") && untaken(&why),
         "one a node from before can't read: {why}"
     );
     // With no ninth answer to give, the stand-in hangs up on the ask.
@@ -543,7 +543,7 @@ fn a_worker_socket_that_takes_no_saying_fails_the_run_saying_why() {
     assert!(why.contains(SHUT), "{why}");
     let why = said(older("Found"));
     assert!(
-        why.contains("restart it on this build") && why.contains("unknown variant `Found`"),
+        why.contains("a session starts no node") && why.contains("unknown variant `Found`"),
         "{why}"
     );
 }
@@ -610,7 +610,7 @@ fn a_lane_refused_ends_77_and_a_node_that_says_no_senses_there_ends_69() {
     let (code, why) = ended(older("Sensed"));
     assert_eq!(code, Some(69), "{why}");
     assert!(
-        why.contains("restart it on this build") && why.contains("unknown variant `Sensed`"),
+        why.contains("a session starts no node") && why.contains("unknown variant `Sensed`"),
         "{why}"
     );
 }

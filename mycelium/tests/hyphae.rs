@@ -544,7 +544,7 @@ fn an_answer_that_is_none_fails_in_words() {
         (b"", "hung up before it answered"),
         (b"{\"Ok\": {\"Hyphae\": {\"records\": [", "hung up part way"),
         (&long, "which is more than any page or document"),
-        (older, "through its worker socket: restart it"),
+        (older, "worker socket, and a session starts no node"),
     ];
     for (at, (said, why)) in cases.iter().enumerate() {
         let socket = home.path().join(format!("{at}.sock"));
