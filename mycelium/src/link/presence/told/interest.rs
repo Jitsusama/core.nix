@@ -255,15 +255,15 @@ impl Interest {
         interest
     }
 
-    /// What the sessions of `room`, a room beside this one, work
+    /// What the sessions of `machine`, a room beside this one, work
     /// in, and who they are. A hub on one room starts lanes on those
     /// beside it and its node watches each, so its room reads whole a
     /// session that names one of the room's own as leading it too.
     #[must_use]
-    pub fn beside(reading: &Reading, room: &str) -> Self {
-        let mut interest = Self::of(reading, room);
+    pub fn beside(reading: &Reading, machine: &str) -> Self {
+        let mut interest = Self::of(reading, machine);
         for presence in &reading.presences {
-            if presence.elsewhere.as_deref() == Some(room) {
+            if presence.elsewhere.as_deref() == Some(machine) {
                 interest.own.extend(
                     strings(&presence.body["addresses"])
                         .chain([presence.session.as_str()])
