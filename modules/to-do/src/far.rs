@@ -9,9 +9,11 @@
 //! which the daemon reads itself, and a key that folder says is the
 //! folder's ([`beside`]). A session says only what it raised for the
 //! quest it has loaded, so an item that names another quest is passed
-//! over, and so are those past the first [`MOST`] one presence says.
-//! Both quests are that session's own word, so this holds one presence
-//! to one quest at a time, the one Agents shows for it, and proves
+//! over, and so are those past the first [`MOST`] one presence says and
+//! those past the first [`MOST_IN_ALL`] all of them say. An item's words
+//! are held to the bounds its harness says them in ([`worded`]), since
+//! they are its session's own. Both quests are that session's own word,
+//! so this holds one presence to one quest at a time, the one Agents shows for it, and proves
 //! nothing of a session that says another's quest as the one it has
 //! loaded: only the folder's keys are safe from one.
 //!
@@ -21,10 +23,12 @@
 //! this machine gives, judged here as a file's item's is, and only one
 //! of the three that are something Joel does at it: a boot, a switch
 //! or a sign-in here, and only of an item that names this machine as
-//! where he does it, by the name the node gives it: one that names
+//! where he does it, by the name the node gives this machine in its
+//! watch of the realm's machines ([`Said::named`]): one that names
 //! another machine, or none, waits on that machine's boot, not this
-//! one's. That reads what an item means and fences nothing: a session
-//! that knows this machine's name can say it. A file, a device and a
+//! one's, and so does every one until the node has named this machine.
+//! That reads what an item means and fences nothing: a session that
+//! knows this machine's name can say it. A file, a device and a
 //! switch to a commit are not among them: a path is its sayer's machine's, and judged here
 //! each would tell a session elsewhere what this machine holds (a file
 //! at a path, a device by part of its name, a commit in its core) and
@@ -48,8 +52,8 @@ use serde_json::{Map, Value, json};
 
 use crate::todo::{self, Signal, ToDo, signal_of};
 
-/// What an item says as a waiting file's item does, taken as it's said;
-/// nothing else it says is read. `said` counts how often its session
+/// What an item says as a waiting file's item does, each laid as
+/// [`worded`] holds it; nothing else it says is read. `said` counts how often its session
 /// has said it anew, kept for the answer that session reads.
 const AS_SAID: [&str; 12] = [
     "id",
@@ -71,6 +75,23 @@ const AS_SAID: [&str; 12] = [
 /// at most that many rows.
 const MOST: usize = 16;
 
+/// The most to-dos listed of all the sessions on other machines at
+/// once, sixteen sessions' worth: those past them, in the order of
+/// their keys, are passed over, so however many sessions a realm holds
+/// they lay at most that many rows here.
+const MOST_IN_ALL: usize = 256;
+
+/// The most characters of a name or a line an item says, of why it
+/// waits, and of a time; the most steps; and the most minutes, a week:
+/// each as its harness holds what it says (the harness's
+/// `lib/mesh/presence-to-dos.ts`), held again here since a presence is
+/// its session's own word.
+const NAME_MOST: usize = 200;
+const WHY_MOST: usize = 400;
+const TIME_MOST: usize = 64;
+const STEPS_MOST: usize = 8;
+const MINUTES_MOST: u64 = 7 * 24 * 60;
+
 /// The most letters an address has, as the agents daemon holds one
 /// (modules/agents/src/address.rs): one longer, or of anything but ASCII letters and
 /// digits, is a session's own word and never said to the journal.
@@ -80,16 +101,28 @@ const ADDRESS_MOST: usize = 12;
 /// so sessions elsewhere can't fill it by saying more each.
 const TOLD_MOST: usize = 64;
 
+/// An answer of one of the two watches of the node's that are read
+/// here: of its sessions, or of the realm's machines.
+pub enum Heard {
+    Sessions(Value),
+    Machines(Value),
+}
+
 /// The node's sessions as its watch last said them, and the to-dos
 /// those on other machines say.
 #[derive(Default)]
 pub struct Said {
     sessions: Held,
+    /// The realm's machines as the node's watch last said them.
+    machines: Held,
     todos: Vec<ToDo>,
-    /// This machine's name, as the node last said it of a session here:
-    /// kept once heard, so a far to-do's signals don't come and go with
-    /// the sessions of this machine.
+    /// This machine's name, as the node last said it of the machine it
+    /// says is here: kept once heard, so a far to-do's signals don't
+    /// come and go with what the node says of its machines.
     home: Option<String>,
+    /// Whether the journal was told that more than [`MOST_IN_ALL`] are
+    /// said in all, once a run of the daemon.
+    told_all: bool,
     /// The sessions the journal was told say more than [`MOST`], by
     /// address, each once a run of the daemon; one whose address has no
     /// address's shape is told of as none, once for them all.
@@ -99,6 +132,15 @@ pub struct Said {
 }
 
 impl Said {
+    /// Takes an answer of either watch, and says whether the to-dos read
+    /// otherwise by it.
+    pub fn took(&mut self, heard: &Heard) -> bool {
+        match heard {
+            Heard::Sessions(answer) => self.heard(answer),
+            Heard::Machines(answer) => self.named(answer),
+        }
+    }
+
     /// Takes an answer of the node's watch, and says whether the to-dos
     /// read otherwise by it. A session's presence is written every few
     /// seconds, and the node says the session again each time: one that
@@ -106,14 +148,42 @@ impl Said {
     /// that moves a session is judged for only where a to-do reads
     /// otherwise.
     pub fn heard(&mut self, answer: &Value) -> bool {
-        if !self.sessions.took_moving(answer) {
+        self.sessions.took_moving(answer) && self.weighed()
+    }
+
+    /// Takes an answer of the node's watch of the realm's machines, and
+    /// says whether the to-dos read otherwise by it: this machine's name
+    /// is the name of the one the node says is here, and a to-do's
+    /// signals are judged only of an item that names it.
+    pub fn named(&mut self, answer: &Value) -> bool {
+        let _ = self.machines.took(answer);
+        let here = |one: &&Value| one.get("here") == Some(&Value::Bool(true));
+        let name = |one: &Value| {
+            let name = one.get("name")?.as_str()?;
+            Some(name.to_owned()).filter(|name| !name.is_empty())
+        };
+        let named = (self.machines.records().map(|(_, one)| one))
+            .filter(here)
+            .find_map(name);
+        if named.is_none() || named == self.home {
             return false;
         }
+        self.home = named;
+        self.weighed()
+    }
+
+    /// Reads the to-dos again of the sessions held, by this machine's
+    /// name as held, telling the journal what there is to tell, and says
+    /// whether they read otherwise.
+    fn weighed(&mut self) -> bool {
         let sessions: Vec<&Value> = self.sessions.records().map(|(_, one)| one).collect();
-        if let Some(name) = home_of(&sessions) {
-            self.home = Some(name.to_owned());
+        let (todos, over, more) = todos(&sessions, self.home.as_deref());
+        if more && !std::mem::replace(&mut self.told_all, true) {
+            self.lines.push(format!(
+                "sessions on other machines say more than {MOST_IN_ALL} to-dos in all, and \
+                 those past the first {MOST_IN_ALL}, in the order of their keys, aren't listed"
+            ));
         }
-        let (todos, over) = todos(&sessions, self.home.as_deref());
         for address in over {
             if self.told.len() > TOLD_MOST || !self.told.insert(address.clone()) {
                 continue;
@@ -142,7 +212,8 @@ impl Said {
 
     /// What there is to tell the journal since this was last asked: a
     /// line for each session first saying more than are listed, said
-    /// once a run of the daemon, of [`TOLD_MOST`] sessions at most.
+    /// once a run of the daemon, of [`TOLD_MOST`] sessions at most, and
+    /// one, once a run, where more than are listed are said in all.
     pub fn told(&mut self) -> Vec<String> {
         std::mem::take(&mut self.lines)
     }
@@ -159,9 +230,11 @@ impl Said {
 /// by its record's key, the order [`Said`] holds them in, so whose is
 /// heard never moves with the order a node says its sessions in. With
 /// them, the addresses of the sessions that said more than [`MOST`],
-/// each as it may be said: nothing for one that has no address's shape.
-/// `home` is this machine's name as the node says it.
-fn todos(sessions: &[&Value], home: Option<&str>) -> (Vec<ToDo>, BTreeSet<String>) {
+/// each as it may be said: nothing for one that has no address's shape;
+/// and whether more than [`MOST_IN_ALL`] were said in all, those past
+/// them, by key, left out. `home` is this machine's name as the node
+/// says it.
+fn todos(sessions: &[&Value], home: Option<&str>) -> (Vec<ToDo>, BTreeSet<String>, bool) {
     let mut said: BTreeMap<String, (bool, ToDo)> = BTreeMap::new();
     let mut over = BTreeSet::new();
     let far = |session: &&&Value| session.get("here") == Some(&Value::Bool(false));
@@ -179,23 +252,14 @@ fn todos(sessions: &[&Value], home: Option<&str>) -> (Vec<ToDo>, BTreeSet<String
             }
         }
     }
-    (said.into_values().map(|(_, todo)| todo).collect(), over)
+    let more = said.len() > MOST_IN_ALL;
+    let listed = said.into_values().take(MOST_IN_ALL);
+    (listed.map(|(_, todo)| todo).collect(), over, more)
 }
 
 /// The words at `at` in a session's record, or none.
 fn text_at<'a>(session: &'a Value, at: &str) -> &'a str {
     session.pointer(at).and_then(Value::as_str).unwrap_or("")
-}
-
-/// This machine's name as the node says it: the machine of the first
-/// session here that names one.
-fn home_of<'a>(sessions: &[&'a Value]) -> Option<&'a str> {
-    let here = |session: &&&Value| session.get("here") == Some(&Value::Bool(true));
-    let named = |session: &&'a Value| {
-        let name = session.get("machine")?.as_str()?;
-        Some(name).filter(|name| !name.is_empty())
-    };
-    sessions.iter().filter(here).find_map(named)
 }
 
 /// Whether `address` has an address's shape: ASCII letters and digits,
@@ -241,8 +305,12 @@ fn said_by(session: &Value, gone: bool, home: Option<&str>) -> (Vec<ToDo>, bool)
     let Some(items) = session.pointer("/presence/toDos").and_then(Value::as_array) else {
         return (Vec::new(), false);
     };
-    let text = |at: &str| text_at(session, at);
-    let mut owner = json!({"session": text("/presence/session"), "address": text("/address")});
+    // Its session's own words too, so each is held as an item's are: an
+    // address that has no address's shape is said as none.
+    let text = |at: &str| lined(text_at(session, at), NAME_MOST);
+    let address = Some(text_at(session, "/address")).filter(|one| shaped(one));
+    let mut owner = json!({"session": text("/presence/session"),
+        "address": address.unwrap_or_default()});
     if !text("/machine").is_empty() {
         owner["machine"] = json!(text("/machine"));
     }
@@ -262,16 +330,23 @@ fn said_by(session: &Value, gone: bool, home: Option<&str>) -> (Vec<ToDo>, bool)
 
 /// One item laid as a waiting file's is, owned by its sayer's session;
 /// none where it names another quest than that session has loaded, or
-/// neither an id nor a title. Its signals are laid only where it names
-/// this machine as where Joel acts on it.
+/// neither an id nor a title, or a quest or an id that is no name
+/// ([`names`]). What it says is laid as [`worded`] holds it. Its signals are laid
+/// only where it names this machine as where Joel acts on it.
 fn laid(item: &Value, sayer: &Sayer<'_>) -> Option<ToDo> {
     let said = item.as_object()?;
     let text = |name: &str| {
         said.get(name)
             .and_then(Value::as_str)
-            .filter(|text| !text.is_empty())
+            .filter(|text| !text.is_empty() && names(text, NAME_MOST))
     };
     let quest = text("quest").filter(|quest| *quest == sayer.quest)?;
+    // An id it says that can't be one names nothing: the item isn't
+    // known by its title in that id's place.
+    let id = said.get("id").filter(|id| !id.is_null());
+    if id.is_some_and(|id| worded("id", id).is_none()) {
+        return None;
+    }
     let owner = &sayer.owner;
     let at_home = text("machine")
         .zip(sayer.home)
@@ -279,7 +354,7 @@ fn laid(item: &Value, sayer: &Sayer<'_>) -> Option<ToDo> {
     let known = |word: &str| known(word, at_home);
     let mut whole: Map<String, Value> = AS_SAID
         .iter()
-        .filter_map(|name| Some(((*name).to_owned(), said.get(*name)?.clone())))
+        .filter_map(|name| Some(((*name).to_owned(), worded(name, said.get(*name)?)?)))
         .collect();
     whole.insert("v".to_owned(), json!(2));
     whole.insert("owner".to_owned(), owner.clone());
@@ -293,6 +368,50 @@ fn laid(item: &Value, sayer: &Sayer<'_>) -> Option<ToDo> {
         whole.insert("readyWhen".to_owned(), ready);
     }
     todo::of(&Value::Object(whole), quest)
+}
+
+/// One of [`AS_SAID`]'s fields as it is laid, held to what its harness
+/// says there, or nothing where it is of another kind or past its
+/// bound: a line of words is cut to its most, a name or a time that is
+/// none ([`names`]) and a count past its most say nothing, and only the
+/// first [`STEPS_MOST`] steps that are words are kept.
+fn worded(name: &str, said: &Value) -> Option<Value> {
+    let within = |most: usize| {
+        let fits = |text: &&str| names(text, most);
+        said.as_str().filter(fits).map(|_| said.clone())
+    };
+    let line = |most: usize| said.as_str().map(|text| json!(lined(text, most)));
+    match name {
+        "id" if said.is_number() => Some(said.clone()),
+        "id" => within(NAME_MOST),
+        "title" | "when" => line(NAME_MOST),
+        "why" => line(WHY_MOST),
+        "at" | "deadline" | "raisedAt" | "checkedAt" => within(TIME_MOST),
+        "minutes" => {
+            (said.as_u64().filter(|minutes| *minutes <= MINUTES_MOST)).map(|_| said.clone())
+        }
+        "said" => said.as_u64().map(|_| said.clone()),
+        "ready" => said.as_bool().map(Value::Bool),
+        "steps" => said.as_array().map(|steps| {
+            let words = steps.iter().filter_map(Value::as_str).take(STEPS_MOST);
+            words.map(|step| json!(lined(step, NAME_MOST))).collect()
+        }),
+        _ => None,
+    }
+}
+
+/// Whether `text` may name a thing: `most` characters at most, and no
+/// control character among them, since a name is taken whole or not at
+/// all and one goes into a to-do's key.
+fn names(text: &str, most: usize) -> bool {
+    text.chars().count() <= most && !text.chars().any(char::is_control)
+}
+
+/// `text` as one line of `most` characters at most: each control
+/// character in it a space, and cut between characters.
+fn lined(text: &str, most: usize) -> String {
+    let plain = |one: char| if one.is_control() { ' ' } else { one };
+    text.chars().take(most).map(plain).collect()
 }
 
 /// How an item's one word says it will be known, as a waiting file's
