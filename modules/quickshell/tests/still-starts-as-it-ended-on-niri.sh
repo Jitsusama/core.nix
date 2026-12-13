@@ -232,9 +232,8 @@ ended
 # minute's own saying of the line, a lock asked for, from whose asking
 # the stillness would begin were the lock weighed first, and a key,
 # which weighed first finds him here from before the sleep and says
-# nothing. The key says him here again from then in the same word, the
-# stillness the sleep was kept beside it: keys in use as the gap is
-# found are his, whether the machine slept or its clock was set on.
+# nothing. The key then says him here again, from when it came, with
+# the stillness the sleep was kept beside it.
 unsaid="the line went unsaid ten minutes or more"
 for heard in tick lock key; do
   of="a shell whose line went unsaid eleven minutes before a $heard"
@@ -256,12 +255,12 @@ for heard in tick lock key; do
     locked=true
   fi
   slept="^\{\"word\":\"still\",\"since\":$last,\"said\":[0-9]+,\"locked\":$locked\}$"
+  looked "$unsaid" "$slept" "$of"
   if [ "$heard" = key ]; then
-    says "; they are in use as it is found, so Joel is at the machine again"
+    says "a key, so Joel is at the machine again"
     slept="^\{\"word\":\"here\",\"since\":[1-9][0-9]*,\"still_from\":$last,\"said\":[0-9]+"
     slept="$slept,\"locked\":false\}$"
   fi
-  looked "$unsaid" "$slept" "$of"
   reads "$slept" "$of"
   hour "not gone" "$of"
 done
