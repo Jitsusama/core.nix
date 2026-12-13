@@ -35,6 +35,10 @@ pub enum Outcome {
     Locked,
     /// Its time ran out unanswered.
     Expired,
+    /// A yes came to an ask that may no longer be served, which ended
+    /// there with nothing released: shown to Joel, as an unseen one
+    /// never was.
+    Withheld,
     /// Refused before it was drawn, for an item or a command the daemon
     /// doesn't serve, so Joel never saw it.
     Unseen,
@@ -50,6 +54,7 @@ impl Outcome {
             Outcome::Changed => "changed",
             Outcome::Locked => "locked",
             Outcome::Expired => "expired",
+            Outcome::Withheld => "withheld",
             Outcome::Unseen => "unseen",
         }
     }

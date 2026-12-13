@@ -10,8 +10,8 @@ use std::os::unix::fs::symlink;
 use std::path::Path;
 
 use super::{
-    LISTED, answer, beside, found, holds, put_up, put_up_in, release_in, released, row_of, saying,
-    stored_bash, yes,
+    LISTED, answer, beside, found, holds, managers::couldnt, put_up, put_up_in, release_in,
+    released, row_of, saying, stored_bash, yes,
 };
 use crate::common::{Manager, Running, until};
 
@@ -134,7 +134,9 @@ fn a_row_under_a_cache_every_command_writes_refuses_every_ask_unseen() {
 fn a_row_led_into_a_cache_once_its_ask_is_drawn_has_its_yes_refused() {
     // The yes may come minutes after the ask was judged, and a place can
     // be led elsewhere between: the ask is judged again at the yes, and
-    // the manager is asked for nothing.
+    // the manager is asked for nothing. The ask ends there, its asker
+    // told which row: said only as gone, the asker waited out its ten
+    // minutes and nobody was told a row (a council, 2026-12-13).
     let row = ".own-later/token";
     let running = Running::releasing_hiding("asks-steered-later", &[LISTED], &[row]);
     let home = running.folder.join("home");
@@ -147,9 +149,27 @@ fn a_row_led_into_a_cache_once_its_ask_is_drawn_has_its_yes_refused() {
     let drawn = row_of(&mut client, id);
     symlink(home.join(".cache/tool"), home.join(".own-later")).unwrap();
     let said = client.ask(&yes(&drawn, 812));
+    let cache = std::fs::canonicalize(home.join(".cache")).unwrap();
+    let why = movable(row, &cache);
     assert_eq!(
-        said["error"]["code"], "refused",
+        (
+            said["error"]["code"].as_str(),
+            said["error"]["message"].as_str()
+        ),
+        (Some("refused"), Some(why.as_str())),
         "a yes to an ask whose row was led into a cache since it was drawn: {said}"
+    );
+    let answered = answer(&running, id);
+    assert_eq!(
+        (answered["state"].as_str(), answered["why"].as_str()),
+        (Some("refused"), Some(why.as_str())),
+        "the asker isn't told which row its ask was refused over at the yes: {answered}"
+    );
+    assert_eq!(
+        couldnt(&mut client, id),
+        "couldn't: it may no longer be released, so nothing was released; the session is told \
+         why",
+        "his row says what a session is told of a yes refused, or another thing"
     );
     assert!(!released(&running), "the manager was asked to release");
     assert_eq!(
@@ -184,6 +204,14 @@ fn a_row_led_into_a_cache_once_the_yes_is_said_runs_no_command() {
         (answered["state"].as_str(), answered["why"].as_str()),
         (Some("failed"), Some(movable(row, &cache).as_str())),
         "the answer over a row led into a cache once the yes was said: {answered}"
+    );
+    // His row says what came of his yes, and never the sentence written
+    // for the session, which ends on what a session does about it.
+    assert_eq!(
+        couldnt(&mut client, id),
+        "couldn't: its command couldn't be run, so nothing was released; the session is told \
+         why",
+        "his row says what a session is told of a command not made, or another thing"
     );
     assert_eq!(
         running.bwrapped(),
