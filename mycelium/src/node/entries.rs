@@ -82,9 +82,11 @@ use crate::wire::{Entered, Entries, EntriesFor, Reply, Request, Response};
 
 mod carried;
 mod last_word;
+mod untaken;
 
 use carried::Carried;
 use last_word::LastWord;
+use untaken::offered;
 
 /// How many asks for entries this node answers at once.
 pub const HERE_AT_ONCE: usize = 4;
@@ -719,34 +721,6 @@ async fn hand_on_for<S: Store>(
 
 /// What an asker says on its connection, a line at a time.
 type Asking = tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>;
-
-/// Writes `line` of an answer to its asker, and answers whether it
-/// was written whole. A line of an answer that stands, to the ask
-/// `stands` holds, has [`LAST_WITHIN`] to be taken, since no clock
-/// ends that answer: past it the asker is hung up on, within the
-/// line, and the log says so, once, as the answer ends there, and
-/// names the asker by what it asked alone.
-async fn offered(
-    writing: &mut tokio::net::unix::OwnedWriteHalf,
-    line: &impl serde::Serialize,
-    stands: Option<&Entries>,
-) -> bool {
-    let Some(asked) = stands else {
-        return write(writing, line).await.is_ok();
-    };
-    let taken = tokio::time::timeout(LAST_WITHIN, write(writing, line)).await;
-    if taken.is_err() {
-        let after = asked.after.as_ref().map(|after| format!("entry {after}"));
-        said!(
-            "a follow of session {}, asked after {}, was hung up on: its asker took no line \
-             within {} seconds",
-            asked.session,
-            after.as_deref().unwrap_or("no entry"),
-            LAST_WITHIN.as_secs()
-        );
-    }
-    taken.is_ok_and(|wrote| wrote.is_ok())
-}
 
 /// Writes the answer to an ask for entries that `begun` holds, as
 /// [`hand_on`] says it is written: its refusal, or which machine's

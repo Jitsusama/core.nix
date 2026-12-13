@@ -14,3 +14,7 @@ What `../entries.rs` keeps apart from itself, each a module of it:
   such an end the stream's end is waited for one second at the most,
   since what the reader started may hold it open for good, and all
   the stream holds by then is read.
+- `untaken.rs`: an asker of a follow that stands, held to taking
+  what it is written. Each line the node writes it has 30 seconds to
+  be taken in, and the asker that leaves one longer is hung up on,
+  the log saying so once by what it asked.
