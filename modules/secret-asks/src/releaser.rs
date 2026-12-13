@@ -39,7 +39,10 @@ pub struct Unread {
     /// What the person's row says.
     pub person: String,
     /// The fault of the machine's own it went unread for, where it was
-    /// one, in words fixed as the releaser was built.
+    /// one, in words fixed as the releaser was built: the journal says
+    /// them at warning, and nothing else of why, so its type keeps a
+    /// manager's words out. None is an everyday end, as a prompt left
+    /// alone is, said at notice.
     pub fault: Option<&'static str>,
 }
 
@@ -71,14 +74,17 @@ pub trait Releaser: Send + Sync {
     /// # Errors
     ///
     /// Where it can't be read, saying why to the session and to the
-    /// person.
+    /// person, neither of which reaches the journal, and the fault of
+    /// the machine's own it was, where it was one, which does.
     fn read_value(&self, ask: &Ask) -> Result<Secret, Unread>;
     /// The command an ask runs, given the value; its standard input,
     /// output and error are the engine's to set.
     ///
     /// # Errors
     ///
-    /// Where it can't be made, saying why.
+    /// Where it can't be made, saying why to the session. The journal
+    /// is told the why whole, at warning, so it's worded without the
+    /// value and without a manager's own words.
     fn command(&self, ask: &Ask, value: &Secret) -> Result<Command, String>;
     /// The program an ask's command comes to, as this releaser resolves
     /// it, which a standing yes is to as much as the command's words;

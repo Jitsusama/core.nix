@@ -36,6 +36,10 @@
 //! `failed`: answered `refused`, its session was told he saw nothing
 //! of an ask he had said yes to (a council, 2026-12-13).
 //!
+//! Each line it says to the journal goes through one door (told.rs),
+//! which holds it to one line, since a line names what an ask's file
+//! says and that is its asker's to write.
+//!
 //! An ask from another machine has no tree here, so no yes to it lasts
 //! and none standing covers it: each is put to Joel, and only by a
 //! releaser that runs it kept from this machine's home
@@ -90,34 +94,45 @@ const TAGS_ONLY: &str =
 const NO_HISTORY: &str = "Commits: can't from here, nor tags, since its .git is a link or names \
      a worktree that doesn't name it back. Ask again from a worktree (pi's work tool).";
 
-/// The journal's line for a release of the ask `id` names that came to
-/// nothing, for whoever keeps the machine: his row's words are fixed and the answer is the
-/// session's, so a fault of the machine's own was said nowhere he
-/// reads. A command that couldn't be made or run is that fault, said
-/// with why at warning, each character that isn't a line's made a
-/// space, since a why may name a path, and a line break in one would
-/// begin a journal line of its own with no mark. A value that couldn't be
-/// read (`unread`) is an everyday end, as a manager's prompt left
-/// alone is, said at notice with no why: written whole at warning it
-/// put a manager's own words in the journal and counted against the
-/// machine's day (a council, 2026-12-13). A release a grant made
-/// (`granted`) had no yes of its own and is said so.
-#[must_use]
-pub fn journalled(id: &str, granted: bool, unread: bool, why: &Unread) -> String {
+/// How a release came to nothing, as the journal is told of it. A
+/// value unread carries no why, so its line can't say one: a
+/// releaser's why for it may be its manager's own words, which the
+/// manager keeps out of every log, since an answer of its may carry a
+/// secret.
+enum Came<'a> {
+    /// Its value wasn't read, for the fault of the machine's own its
+    /// releaser names in fixed words, where it names one.
+    Unread(Option<&'static str>),
+    /// Its command couldn't be made or run, with the releaser's why.
+    Unrun(&'a str),
+}
+
+/// The level and words of the journal's line for a release of the ask
+/// `id` names that came to nothing, for whoever keeps the machine: his
+/// row's words are fixed and the answer is the session's, so a fault
+/// of the machine's own was said nowhere he reads. A command that
+/// couldn't be made or run is that fault, said with why at warning,
+/// and so is a value unread for a fault its releaser names, as a
+/// manager that stopped is. A value unread for none is an everyday
+/// end, as a manager's prompt left alone is, said at notice with no
+/// why: written whole at warning it put a manager's own words in the
+/// journal and counted against the machine's day (a council,
+/// 2026-12-13). A release a grant made (`granted`) had no yes of its
+/// own and is said so.
+fn journalled(id: &str, granted: bool, came: &Came) -> (u8, String) {
     let after = if granted {
         "after a grant released it"
     } else {
         "after its yes"
     };
-    if unread {
-        return format!("<5>secret-asks: {id} failed {after}: {UNREAD}");
+    match came {
+        Came::Unread(None) => (5, format!("{id} failed {after}: {UNREAD}")),
+        Came::Unread(Some(fault)) => (
+            4,
+            format!("{id} failed {after}: its value wasn't read: {fault}"),
+        ),
+        Came::Unrun(why) => (4, format!("{id} failed {after}: {why}")),
     }
-    let said: String = why
-        .session
-        .chars()
-        .map(|one| if one.is_control() { ' ' } else { one })
-        .collect();
-    format!("<4>secret-asks: {id} failed {after}: {said}")
 }
 
 /// What an agent is told of what a release can't write of its history,
@@ -140,12 +155,12 @@ const WITHHELD: &str =
 /// What his row says of a yes whose command couldn't be made or run,
 /// the why left to the session's answer as a withheld ask's is.
 const UNRUN: &str = "its command couldn't be run, so nothing was released; the session is told why";
-/// What the journal says of a release whose value couldn't be read,
-/// in place of why: a releaser's why for that may be its manager's
-/// own words, which the manager keeps out of every log, since an
-/// answer of its may carry a secret.
-const UNREAD: &str =
-    "its value wasn't read; why is in the ask's answer and on its row, and kept from the journal";
+/// What the journal says of a release whose value couldn't be read
+/// for no fault its releaser names, in place of why. It names nowhere
+/// to read the why: the ask's answer and its row are gone in minutes,
+/// and neither is the machine's keeper's to read.
+const UNREAD: &str = "its value wasn't read, by no fault of the machine's that its releaser \
+     names; why is kept from the journal";
 /// What an agent is told of a release a grant made, with no row.
 const GRANTED: &str = "Released by a standing grant from Joel's yes to this same ask, without \
      asking him again; he can revoke it in Asks.";
@@ -871,7 +886,7 @@ impl Engine {
         // A command that couldn't be made or run is said to the session
         // as it failed, and to the person as what came of his yes.
         let value = self.releaser.read_value(ask);
-        let unread = value.is_err();
+        let unread = value.as_ref().err().map(|why| why.fault);
         let ran = value.and_then(|value| {
             self.ran(ask, &value).map_err(|session| Unread {
                 session,
@@ -884,7 +899,9 @@ impl Engine {
             // session can do about it, and the journal that it failed,
             // for whoever keeps the machine.
             Err(why) => {
-                (self.told)(&journalled(&ask.id, granted, unread, &why));
+                let came = unread.map_or(Came::Unrun(&why.session), Came::Unread);
+                let (level, said) = journalled(&ask.id, granted, &came);
+                self.tell(level, &said);
                 (
                     State::Failed { why: why.person },
                     json!({"state": "failed", "why": why.session}),

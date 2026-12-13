@@ -3,5 +3,7 @@
   an ask for another item reads nothing and draws no row; a yes for a line that changed since it
   was drawn is refused and drawn again; an ask put under another's id while a yes reads that one
   is left waiting, whatever the yes read; a yes while locked reads nothing; a yes past the ask's
-  wait ends it as unanswered and tells its watchers; and a no refuses
+  wait ends it as unanswered and tells its watchers; a no refuses; and each line it says to the
+  journal is one line whatever an ask's file says, a value unread said at warning in its
+  releaser's fixed words for a fault of the machine's, and at notice with no why for none
 ''

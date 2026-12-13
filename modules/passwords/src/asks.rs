@@ -644,8 +644,8 @@ impl Releaser for Passwords {
 
     /// The value, asked of its manager as Joel's own ask, which has the
     /// manager ask him through its app where it must. A manager lost
-    /// is said to the session as what it can do, and on his row as what
-    /// came of his yes.
+    /// is said to the session as what it can do, on his row as what came
+    /// of his yes, and to the journal as the machine's fault where it's one.
     fn read_value(&self, ask: &Ask) -> Result<Secret, Unread> {
         let manager = self
             .manager_of(&ask.item)
@@ -658,11 +658,14 @@ impl Releaser for Passwords {
             ask_of(&self.shared, manager, asked, RELEASE_PATIENCE).map_err(|(_, lost)| Unread {
                 session: lost.to_session(manager),
                 person: lost.on_his_row(manager),
-                fault: None,
+                fault: lost.fault(),
             })?;
         match answer.remove("value") {
             Some(serde_json::Value::String(value)) => Ok(Secret::new(value)),
-            _ => Err(Unread::from(format!("{manager} gave no value"))),
+            _ => Err(Unread {
+                fault: Some("its password manager answered with no value"),
+                ..Unread::from(format!("{manager} gave no value"))
+            }),
         }
     }
 
