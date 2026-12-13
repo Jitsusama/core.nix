@@ -16,7 +16,8 @@
  * (sprout-tree.ts's `treeMoved`); and only once
  * nothing would be lost: no
  * run under way, no prompt open, no background job out, no reload
- * waiting, no work being carried. Only the seat itself follows: a pi
+ * waiting, no work being carried, and its person not at its window
+ * in the last ten minutes. Only the seat itself follows: a pi
  * started from a seat's command is not its hold's program, and one run
  * from a tree runs no harness its node laid. An idle
  * seat waits its place in the spread the install's follower keeps, so a
@@ -84,7 +85,9 @@ import {
 import { heldByRun, whatHolds } from "../../lib/internal/session/free.ts";
 import { moveWaiting } from "../../lib/internal/session/move-waiting.ts";
 import {
+	PARK_UNDONE,
 	PARKED_EXIT,
+	PARKING,
 	RESTART_ASK,
 	type RestartAsk,
 	restartCommand,
@@ -129,10 +132,8 @@ const LOOK_EVERY_MS = 30_000;
 const BEGINS_KEPT_MS = 5 * 60_000;
 
 /**
- * How long after its person was last at its window a seat keeps the
- * code it runs: a start made again blanks the window they are at, and
- * ends what shows it to them (Joel, 13 December 2026, of a session
- * that went as he typed in it).
+ * How long a seat stays after its person was last at its window
+ * (Joel, 13 December 2026, of a session that went as he typed in it).
  */
 export const AT_ITS_WINDOW_MS = 10 * 60_000;
 
@@ -216,11 +217,7 @@ export interface RoomOptions {
 	readonly underWay?: () => boolean;
 	/** Whether a prompt is open for the person. */
 	readonly prompting?: () => boolean;
-	/**
-	 * When its person was last at this pi's window, in epoch
-	 * milliseconds: a key, a click or focus arriving. Nothing where
-	 * they have not been since this runtime began.
-	 */
+	/** When its person was last at its window: a key, a click, focus. */
 	readonly presentAt?: () => number | undefined;
 	/**
 	 * Say something to the session itself, which reads it with its next
@@ -256,6 +253,7 @@ export function followLaid(
 		quit = quitAsParked,
 		underWay = () => false,
 		prompting = () => false,
+		presentAt = () => undefined,
 		tell = () => {},
 	}: RoomOptions = {},
 ): RoomFollower | undefined {
@@ -334,10 +332,21 @@ export function followLaid(
 		}
 	};
 
+	// Whether its person may be at its window, which a start blanks
+	// for half a minute. Known wrong: one they only watch, touching
+	// nothing, goes after the bound all the same.
+	const watched = (): string | undefined => {
+		const at = presentAt();
+		return at !== undefined && now() - at < AT_ITS_WINDOW_MS
+			? "its person was at its window in the last ten minutes"
+			: undefined;
+	};
+
 	// What starting again now would lose, if anything: a run, a message
 	// not yet read, a job out, a prompt open, words typed, a reload
-	// waiting, work carried or moving. A settle is said before pi counts
-	// itself idle, so a run begun since is read from the run's own events.
+	// waiting, work carried or moving, their eyes on it. A settle is said
+	// before pi counts itself idle, so a run begun since is read from the
+	// run's own events.
 	// `afterRun` reads it as the run under way would leave it: the run
 	// reads the messages that wait and answers the prompt it opened.
 	const held = (settled: boolean, afterRun = false): string | undefined =>
@@ -349,7 +358,8 @@ export function followLaid(
 			typed: ctx.ui.getEditorText().trim() !== "",
 		}) ??
 		heldHere() ??
-		heldElsewhere(session);
+		heldElsewhere(session) ??
+		watched();
 
 	// Asks its node to start it again and quits as parked, running
 	// `before` just ahead of the quit; answers why it stays, where it does.
@@ -514,11 +524,14 @@ export function followLaid(
 				at: new Date().toISOString(),
 			});
 			// Said for the mesh, which then keeps the seat's talks for the
-			// start to carry on with, as for a restart in place; its presence
-			// still says it ended, until the start says it again. Nothing
+			// start to carry on with, as for a restart in place. Nothing
 			// else answers it.
 			const restart: RestartAsk = { session, sessionFile, restarting: true };
 			pi.events.emit(RESTART_ASK, restart);
+			// And as a park, which for these seconds it is, so its presence
+			// says parked, not ended, to whatever lists it meanwhile. Its
+			// node wakes its hold itself, so no wake file is said.
+			pi.events.emit(PARKING, { session, addresses: [] });
 			leaving = true;
 			quit(ctx, () => {
 				// The quit didn't hold: it is up after all, follows again later,
@@ -526,6 +539,7 @@ export function followLaid(
 				done = false;
 				leaving = false;
 				restart.restarting = false;
+				pi.events.emit(PARK_UNDONE, { session });
 				retryAt = now() + heldMs;
 				void takeBack(socket).then((back) => {
 					clear = back.ok;

@@ -145,6 +145,8 @@ function seat(quits = true) {
 	const tools = new Map<string, Tool>();
 	// Words typed in its editor and not yet sent.
 	const typed = { text: "" };
+	// What listens to its terminal, as pi hands it each key.
+	const hearing: ((data: string) => unknown)[] = [];
 	const pi = {
 		events: createEventBus(),
 		on: (name: string, handler: Handler) => {
@@ -179,6 +181,12 @@ function seat(quits = true) {
 			setStatus: () => undefined,
 			notify: () => undefined,
 			getEditorText: () => typed.text,
+			onTerminalInput: (hear: (data: string) => unknown) => {
+				hearing.push(hear);
+				return () => {
+					hearing.splice(hearing.indexOf(hear), 1);
+				};
+			},
 			theme: { fg: (_colour: string, text: string) => text },
 		},
 		// pi's quit ends the process; here it only reads the code the seat
@@ -217,6 +225,10 @@ function seat(quits = true) {
 		told,
 		toldWith,
 		typed,
+		/** A key pressed at its window. */
+		press: (key: string) => {
+			for (const hear of [...hearing]) hear(key);
+		},
 		reload,
 		/** How many exit listeners the seat has armed and not taken back. */
 		armed: () =>
@@ -350,6 +362,23 @@ describe("a room's seat, from its start to its quit", () => {
 			await until("the seat to quit", () => room.exits.length > 0);
 		},
 	);
+
+	it("holds once its person presses a key at its window", LANDS, async () => {
+		const heard = await node(taking);
+		vi.stubEnv("MYCELIUM_WORKER_SOCKET", join(nodeDir, "worker.sock"));
+		vi.stubEnv("PI_ROOM_KEEPS_SESSIONS", "1");
+		vi.stubEnv("PI_ROOM_BEGINS_WHERE_HELD", "1");
+		const room = seat();
+		await room.fire("session_start", { reason: "startup" });
+
+		room.press("a");
+		await room.fire("agent_settled");
+
+		// any time: long enough for an ask to reach the node, had one gone.
+		await quietFor(20, 5);
+		expect(heard.connections, "held").toEqual([]);
+		expect(room.exits).toEqual([]);
+	});
 
 	it(
 		"holds through a run that began before its node answered",

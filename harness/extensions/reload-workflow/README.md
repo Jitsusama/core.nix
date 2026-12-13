@@ -286,7 +286,13 @@ loads the install and the install is `main`.
   - It goes at a moment that loses nothing: with no run under way, no
     message waiting, no background job out, no prompt open, nothing
     typed, no reload waiting and no carry or move of its work under
-    way. An idle seat waits its place in the ten-minute spread; one
+    way. And not under its person's eyes: a key, a click or focus
+    arriving at its window holds it ten minutes, since a start blanks
+    the window for half a minute (Joel, 13 December 2026, of one
+    that went under a session he was shown). Known wrong: a window
+    he only watches, touching nothing, goes after the ten minutes
+    all the same, and a window joined again says nothing a seat
+    reads. An idle seat waits its place in the ten-minute spread; one
     whose run just ended goes at once. A run that began while the node
     was asked keeps the seat, which asks again as that run ends.
   - What it named and didn't leave by, it asks its node to take back
@@ -346,9 +352,13 @@ loads the install and the install is `main`.
     follows again ten minutes later.
   - It says the start on the bus (`session:restart-ask:v1`, already
     `restarting`) so the mesh keeps its talks for the start to carry
-    on with, as for a restart in place. Its presence still says it
-    ended until the start says it again. The park watch leaves such
-    an ask alone.
+    on with, as for a restart in place, and says it as a park too
+    (`session:parking:v1`, no wake file), so its presence says
+    parked, not ended, while it is away, and a quit that didn't
+    hold takes that back (`session:park-undone:v1`). Not proved:
+    that a machine reading it over a link keeps the session listed
+    across the gap; only a read of home across a seat's own start
+    says so. The park watch leaves such an ask alone.
   - Only the seat itself, running a harness its node laid: not a
     hosted conversation, a subagent, a pi with no screen, a pi started
     from another pi's command, or one run from a tree, and
