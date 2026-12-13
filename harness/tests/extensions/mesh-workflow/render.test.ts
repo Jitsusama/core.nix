@@ -8,6 +8,7 @@ import {
 	holdsOver,
 	MOST_GLANCES,
 	noted,
+	personsPath,
 } from "../../../extensions/mesh-workflow/delivery.ts";
 import { meshLines } from "../../../extensions/mesh-workflow/render.ts";
 import type { Message } from "../../../lib/mesh/message.ts";
@@ -229,6 +230,15 @@ describe("the mesh on screen", () => {
 			grants("the person, said to you or passed on by WCJQSG"),
 		);
 		expect(marked).not.toContain("passed on by 5GV2AH");
+	});
+
+	// One fallen to is named by other sessions' word, not by a quest's
+	// own field: it is told what is laid for the person and no more.
+	it("has a steward a session only fell to pass on no yes of the person's", () => {
+		expect([
+			personsPath({ stewardedBy: "WCJQSG" }),
+			personsPath({ stewardedBy: "WCJQSG", stewardFell: true }),
+		]).toEqual([{ steward: "WCJQSG" }, undefined]);
 	});
 
 	// The steward's own session ends the person's path: its orchestrator

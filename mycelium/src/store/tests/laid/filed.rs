@@ -84,7 +84,7 @@ fn each_store_files_a_message_in_its_day_and_answers_as_a_put_does() {
         "it lies at the top, or not in its day's folder as it was said"
     );
 
-    let (_dir, store, messages, own) = room();
+    let (_dir, store, messages, own) = worker_store();
     let (answers, filed) = filed_and_put(&store);
     assert_eq!(answers, wanted, "a folder other accounts may write in");
     assert_eq!(
@@ -145,7 +145,7 @@ fn a_message_held_already_is_filed_no_second_time_and_one_held_nowhere_is() {
         "and is written nowhere again"
     );
 
-    let (_dir, store, messages, own) = room();
+    let (_dir, store, messages, own) = worker_store();
     let before = sent_by("OSPREY01", HOURS, "m2");
     let said = says(&before, "OSPREY01", "held before the close");
     lay(&messages, &before, &said, true);
@@ -186,7 +186,7 @@ fn a_message_held_already_is_filed_no_second_time_and_one_held_nowhere_is() {
 // saying so was heard on its own machine and sent by no link.
 #[test]
 fn a_file_another_account_laid_saying_it_was_filed_is_no_message() {
-    let (_dir, store, messages, _own) = room();
+    let (_dir, store, messages, _own) = worker_store();
     hold_here(&store, "s-osprey", "OSPREY01");
     let plain = sent_by("OSPREY01", 8_000, "f0");
     let id = sent_by("OSPREY01", 8_000, "f1");
@@ -214,7 +214,7 @@ fn a_file_another_account_laid_saying_it_was_filed_is_no_message() {
 // copy says it was filed, as the link filed it.
 #[test]
 fn a_file_with_no_copy_that_says_a_filed_lines_words_is_filed_once_and_filed_still() {
-    let (_dir, store, messages, own) = room();
+    let (_dir, store, messages, own) = worker_store();
     let before = sent_by("OSPREY01", HOURS, "f2");
     let said = says(&before, "OSPREY01", "laid before the link said it");
     lay(&messages, &before, &said, true);
@@ -247,7 +247,7 @@ fn a_file_with_no_copy_that_says_a_filed_lines_words_is_filed_once_and_filed_sti
 // id and in its day's file, and is listed.
 #[test]
 fn a_line_filed_anew_reads_back_as_filed_and_is_listed() {
-    let (_dir, closed, messages, _own) = room();
+    let (_dir, closed, messages, _own) = worker_store();
     let (_alone_dir, alone, alone_messages) = alone();
     for (store, messages) in [(&closed, &messages), (&alone, &alone_messages)] {
         let id = sent_by("OSPREY01", HOURS, "f5");

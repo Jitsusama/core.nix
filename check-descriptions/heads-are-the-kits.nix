@@ -23,5 +23,8 @@
   and a page named redrawn is held instead to the head that replaces it, its mark's line with
   the way home and the keys, and one find between them where the page finds by name, its title
   and one sentence, nothing in it live and its one status at its foot, a page wearing either
-  head under the other's name failing
+  head under the other's name failing; and every page named redrawn writes its list of keys
+  as one dialog of the kit's sheet that bears autofocus, so it holds focus itself when it
+  opens, one that doesn't ask, isn't that sheet, is written twice or is missing being told
+  so, as is autofocus on anything outside a dialog or a popover
 ''

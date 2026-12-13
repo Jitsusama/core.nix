@@ -21,8 +21,8 @@ reader.
   another account: a read that socket takes, what the holds ask of
   it and what asks no node each asked as before and refused
   nothing, and an act, and `holds kept`, asked where the worker
-  socket is the asker's own each asked of its node's socket; an act
-  a node alone does refused
+  socket is the asker's own, or its holder can't be told, each asked
+  of its node's socket; an act a node alone does refused
   whole, by each word of the command and whichever realm it is held
   in, saying whose the node is and who can ask it; a share, a carry
   and a run in a shape that socket doesn't take refused naming the
@@ -234,7 +234,8 @@ reader.
   no mask at all, alone in its process since a mask is a process's
 - `named.rs`: a node given `--machine` recording the name, before its
   realm and only in a realm it joins, and a command with none going by
-  it rather than the system's
+  it rather than the system's; one given a name it refuses ending on
+  that, having said and made nothing of where its holds are kept
 - `names_refused.rs`: `mycelium cells` and `mycelium networks` asked
   for a name nothing goes by, or several do, and `mycelium attach`
   for a name no cell goes by, against a stand-in node by a worker

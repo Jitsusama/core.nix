@@ -11256,7 +11256,7 @@ mod tests {
     /// in, as a worker machine's are, with its leases folder and the
     /// one of the account's own that keeps a copy of each holding it
     /// writes there.
-    fn room() -> (tempfile::TempDir, Folders, PathBuf, PathBuf) {
+    fn worker_store() -> (tempfile::TempDir, Folders, PathBuf, PathBuf) {
         use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().expect("a temporary folder");
         let mesh = dir.path().join("mesh");
@@ -11272,10 +11272,10 @@ mod tests {
         (dir, folders, mesh.join("leases"), claims.join("leases-own"))
     }
 
-    /// A room's store ([`room`]) opened `ago`.
+    /// A room's store ([`worker_store`]) opened `ago`.
     fn room_opened(ago: Duration) -> (tempfile::TempDir, Folders, PathBuf, PathBuf) {
         OPENED_AGO.set(ago);
-        let room = room();
+        let room = worker_store();
         OPENED_AGO.set(Duration::ZERO);
         room
     }
@@ -11397,7 +11397,7 @@ mod tests {
     // all the same, so a lease let go crosses no more.
     #[tokio::test]
     async fn a_holding_let_go_while_its_name_holds_nothing_crosses_no_more() {
-        let (_dir, store, leases, _own) = room();
+        let (_dir, store, leases, _own) = worker_store();
         let change = json!({"kind": "change", "subject": "core.nix:flake.nix"});
         (store.put_own_presence("s-own", &json!({"session": "s-own"}))).expect("kept");
         (store.put_own_leases("s-own", std::slice::from_ref(&change))).expect("its leases kept");
@@ -11465,7 +11465,7 @@ mod tests {
     // it holds none, so a file laid there keeps no session for good.
     #[test]
     fn anothers_holding_reads_as_at_work_for_ten_minutes_or_until_its_session_says() {
-        let (dir, store, leases, _own) = room();
+        let (dir, store, leases, _own) = worker_store();
         let change = json!({"kind": "change", "subject": "core.nix:flake.nix"});
         let before = json!({"session": "s-old", "leases": [change]});
         lay(&leases, "s-old", &before, true);
@@ -11501,7 +11501,7 @@ mod tests {
     #[test]
     fn the_copies_of_holdings_go_once_the_leases_folder_is_the_accounts_own_again() {
         use std::os::unix::fs::PermissionsExt;
-        let (dir, store, leases, own) = room();
+        let (dir, store, leases, own) = worker_store();
         let mode = |mode: u32| {
             fs::set_permissions(&leases, fs::Permissions::from_mode(mode)).expect("its mode");
         };
@@ -11529,7 +11529,7 @@ mod tests {
     // runs writes one, and is said once.
     #[test]
     fn the_accounts_own_holding_with_no_copy_is_read_only_where_it_says_what_one_does() {
-        let (_dir, store, leases, _own) = room();
+        let (_dir, store, leases, _own) = worker_store();
         let change = json!({"kind": "change", "subject": "core.nix:flake.nix"});
         let own = json!({"session": "s-before", "leases": [change]});
         lay(&leases, "s-before", &own, false);
@@ -11635,7 +11635,7 @@ mod tests {
             assert_ne!(leases_moved(&store), moved, "{list:?} moves the count");
         }
 
-        let (_dir, store, leases, own) = room();
+        let (_dir, store, leases, own) = worker_store();
         let hear = |list: &[Value]| (store.put_leases("s-far", "osprey", list)).expect("kept");
         hear(std::slice::from_ref(&flake));
         for list in &lists {
@@ -11725,7 +11725,7 @@ mod tests {
     #[test]
     fn in_a_shared_folder_a_carried_holding_whose_file_or_copy_fell_is_written_by_the_same_list() {
         use std::os::unix::fs::PermissionsExt;
-        let (_dir, store, leases, own) = room();
+        let (_dir, store, leases, own) = worker_store();
         let flake = json!({"kind": "change", "subject": "core.nix:flake.nix"});
         let lock = json!({"kind": "change", "subject": "core.nix:flake.lock"});
         let hear = || store.put_leases("s-far", "osprey", std::slice::from_ref(&flake));
@@ -11846,7 +11846,7 @@ mod tests {
     // fell holds.
     #[test]
     fn in_a_shared_folder_a_carried_holding_heard_again_as_it_stands_is_written_by_nothing() {
-        let (_dir, store, leases, own) = room();
+        let (_dir, store, leases, own) = worker_store();
         let list = [json!({"kind": "change", "subject": "core.nix:flake.nix"})];
         (store.put_leases("s-far", "osprey", &list)).expect("kept");
         let files = || (holding_file(&leases, "s-far"), holding_file(&own, "s-far"));
@@ -11938,7 +11938,7 @@ mod tests {
             (Vec::new(), true, "a holding let go"),
         ];
         let (_own, own, _) = own_leases();
-        let (_room, shared, _, _) = room();
+        let (_room, shared, _, _) = worker_store();
         for (store, folder) in [(&own, "its own"), (&shared, "shared")] {
             let presence = store.presence_moved();
             for (list, moves, what) in &heard {
@@ -12022,7 +12022,7 @@ mod tests {
     async fn a_watched_store_tells_a_carried_holding_kept_and_leaves_the_count_of_presence() {
         let flake = json!({"kind": "change", "subject": "core.nix:flake.nix"});
         let (_own, own, _) = own_leases();
-        let (_room, shared, _, _) = room();
+        let (_room, shared, _, _) = worker_store();
         for (store, folder) in [(&own, "its own"), (&shared, "shared")] {
             let mut changes = store.changes().expect("the store tells its changes");
             let presence = store.presence_moved();
@@ -12206,7 +12206,7 @@ mod tests {
     #[test]
     fn in_a_shared_folder_a_link_a_second_name_or_a_copy_a_byte_off_is_written_over() {
         use std::os::unix::fs::{MetadataExt, PermissionsExt};
-        let (_dir, store, leases, own) = room();
+        let (_dir, store, leases, own) = worker_store();
         let flake = json!({"kind": "change", "subject": "core.nix:flake.nix"});
         let hear = || store.put_leases("s-far", "osprey", std::slice::from_ref(&flake));
         hear().expect("kept");
@@ -12280,7 +12280,7 @@ mod tests {
     // it.
     #[test]
     fn in_a_shared_folder_a_store_opened_again_leaves_a_carried_holding_and_its_copy() {
-        let (dir, store, leases, own) = room();
+        let (dir, store, leases, own) = worker_store();
         let list = [json!({"kind": "change", "subject": "core.nix:flake.nix"})];
         (store.put_leases("s-far", "osprey", &list)).expect("kept");
         let files = || (holding_file(&leases, "s-far"), holding_file(&own, "s-far"));

@@ -19,7 +19,7 @@ use super::super::super::Shared;
 use super::super::Holdings;
 use super::asker::{asked, present};
 use super::leases::refuses;
-use super::reads::{client_with, room, room_below, started};
+use super::reads::{client_with, room_below, started, worker_machine};
 use crate::node::ended::seats;
 use crate::node::starts::Kept;
 use crate::store::memory::Memory;
@@ -35,7 +35,7 @@ const TAKEN: &str = "can't be told from one that took its number since";
 #[tokio::test]
 async fn a_machines_session_marks_its_hold_parked_through_the_node() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), None);
+    let room = worker_machine(dir.path(), None);
     let held = dir.path().join("held");
     let mark = crate::hold::parked(&held, "5e551011");
     let others = crate::hold::parked(&held, "b0b0d1ce");
@@ -112,7 +112,7 @@ async fn a_process_in_no_hold_marks_none_parked() {
 #[tokio::test]
 async fn a_process_that_took_an_askers_number_marks_no_hold_parked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), None);
+    let room = worker_machine(dir.path(), None);
     let mark = crate::hold::parked(&dir.path().join("held"), "5e551011");
     let client = client_with(&room, &Holdings::default());
     // The node has read who connected once its task waits on a line,
@@ -159,7 +159,7 @@ async fn told(machine: &Shared<Memory>) -> Value {
 #[tokio::test]
 async fn a_machines_session_is_told_which_cell_its_nodes_book_says_started_its_hold() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), None);
+    let room = worker_machine(dir.path(), None);
     let unknown = json!({"Ok": {"StartedOwn": {"held": "5e551011", "by": "unknown"}}});
     assert_eq!(told(&room).await, unknown, "the book holds no start of it");
 
@@ -225,7 +225,7 @@ async fn a_machines_node_says_of_no_start_that_the_person_asked_it() {
         (unclaimed, None),
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = room(dir.path(), None);
+        let room = worker_machine(dir.path(), None);
         booked(&room, line.clone(), "skiff", "5e551011");
         let mut unknown = json!({"Ok": {"StartedOwn": {
             "held": "5e551011",
@@ -259,7 +259,7 @@ async fn a_machines_session_is_told_who_its_makers_node_said_asked_its_start() {
     let mut told_asked = asked.clone();
     told_asked["from"] = json!("kestrel");
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let relaying = room(dir.path(), None);
+    let relaying = worker_machine(dir.path(), None);
     booked(&relaying, relayed.clone(), "skiff", "5e551011");
     assert_eq!(
         told(&relaying).await,
@@ -276,7 +276,7 @@ async fn a_machines_session_is_told_who_its_makers_node_said_asked_its_start() {
     let mut unrelayed = relayed;
     unrelayed["relayed_from"] = Value::Null;
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let naming_none = room(dir.path(), None);
+    let naming_none = worker_machine(dir.path(), None);
     booked(&naming_none, unrelayed, "skiff", "5e551011");
     assert_eq!(
         told(&naming_none).await,
@@ -296,7 +296,7 @@ async fn a_machines_session_is_told_who_its_makers_node_said_asked_its_start() {
 #[tokio::test]
 async fn a_session_in_a_hold_that_named_its_next_program_is_told_of_no_asker() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let session = room(dir.path(), Some("\"fence\""));
+    let session = worker_machine(dir.path(), Some("\"fence\""));
     booked(&session, vouched(), "skiff", "5e551011");
     session.named_own("b0b0d1ce");
     let first = told(&session).await;
@@ -412,7 +412,7 @@ async fn a_naming_of_more_than_its_holds_own_session_leaves_it_told_of_no_asker(
         ),
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let mut seat = room(dir.path(), Some("\"fence\""));
+        let mut seat = worker_machine(dir.path(), Some("\"fence\""));
         booked(&seat, vouched(), "skiff", "5e551011");
         if let Some((session, hosted)) = session_of {
             seated(&mut seat, session, hosted);
@@ -448,7 +448,7 @@ async fn a_naming_of_more_than_its_holds_own_session_leaves_it_told_of_no_asker(
 #[tokio::test]
 async fn a_seat_that_names_its_own_session_again_is_still_told_who_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut session = room(dir.path(), Some("\"fence\""));
+    let mut session = worker_machine(dir.path(), Some("\"fence\""));
     booked(&session, vouched(), "skiff", "5e551011");
     seated(&mut session, "01a1", false);
     let before = told(&session).await;
@@ -520,7 +520,7 @@ async fn each_flag_of_a_model_said_twice_leaves_its_hold_told_of_no_asker() {
         ]);
         for command in [beside, apart] {
             let dir = tempfile::tempdir().expect("a temporary folder");
-            let mut session = room(dir.path(), Some("\"fence\""));
+            let mut session = worker_machine(dir.path(), Some("\"fence\""));
             booked(&session, vouched(), "skiff", "5e551011");
             seated(&mut session, "01a1", false);
             let before = told(&session).await;
@@ -550,7 +550,7 @@ async fn each_flag_of_a_model_said_twice_leaves_its_hold_told_of_no_asker() {
 #[tokio::test]
 async fn a_naming_of_a_session_seated_in_another_hold_leaves_it_told_of_no_asker() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut seat = room(dir.path(), Some("\"fence\""));
+    let mut seat = worker_machine(dir.path(), Some("\"fence\""));
     booked(&seat, vouched(), "skiff", "5e551011");
     seat.seats = Arc::new(seats::Seats::keeping_in(None, false));
     let command = ["pi", "--session", "01b2"].map(str::to_owned);
@@ -599,7 +599,7 @@ async fn a_naming_of_a_session_seated_in_another_hold_leaves_it_told_of_no_asker
 #[tokio::test]
 async fn a_naming_refused_as_no_command_of_pis_leaves_its_hold_told_of_no_asker() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let session = room(dir.path(), Some("\"fence\""));
+    let session = worker_machine(dir.path(), Some("\"fence\""));
     booked(&session, vouched(), "skiff", "5e551011");
     let naming = json!({"AgainOwn": {"command": ["bash"]}});
     let (_, refused) = asked(client_with(&session, &Holdings::default()), naming).await;
@@ -622,7 +622,7 @@ async fn a_naming_refused_as_no_command_of_pis_leaves_its_hold_told_of_no_asker(
 #[tokio::test]
 async fn a_naming_taken_back_leaves_its_hold_told_of_no_asker() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let session = room(dir.path(), Some("\"fence\""));
+    let session = worker_machine(dir.path(), Some("\"fence\""));
     booked(&session, vouched(), "skiff", "5e551011");
     let naming = json!({"AgainOwn": {"command": ["pi", "--session", "01a2-ab"]}});
     let (_, named) = asked(client_with(&session, &Holdings::default()), naming).await;
@@ -648,7 +648,7 @@ async fn a_naming_taken_back_leaves_its_hold_told_of_no_asker() {
 #[tokio::test]
 async fn a_naming_refused_before_its_hold_is_found_takes_no_asker_from_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let session = room(dir.path(), Some("\"fence\""));
+    let session = worker_machine(dir.path(), Some("\"fence\""));
     booked(&session, vouched(), "skiff", "5e551011");
     let before = told(&session).await;
     assert_eq!(
@@ -680,7 +680,7 @@ async fn a_naming_refused_before_its_hold_is_found_takes_no_asker_from_it() {
 #[tokio::test]
 async fn a_node_whose_sessions_cant_be_read_tells_no_session_who_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut unread = room(dir.path(), None);
+    let mut unread = worker_machine(dir.path(), None);
     let folder = dir.path().join("seats-unread.jsonl");
     fs::create_dir(&folder).expect("a folder where the seats are kept");
     unread.seats = Arc::new(seats::kept_in(&folder));
@@ -706,7 +706,7 @@ async fn a_process_in_no_hold_or_another_by_then_is_told_of_no_start() {
     );
 
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), None);
+    let room = worker_machine(dir.path(), None);
     let client = client_with(&room, &Holdings::default());
     // The node has read who connected once its task waits on a line,
     // which one yield runs it to on this runtime's one thread.
@@ -728,7 +728,7 @@ async fn a_process_in_no_hold_or_another_by_then_is_told_of_no_start() {
 async fn a_machines_session_reads_the_record_of_its_own_hold_and_no_others() {
     for said in [None, Some("\"fence\""), Some("\"strict\"")] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = room(dir.path(), said);
+        let room = worker_machine(dir.path(), said);
         let kept = crate::hold::held(&dir.path().join("held"));
         assert!(kept.len() > 1, "another hold stands beside its own");
         let own = kept.iter().find(|one| one.id == "5e551011");
@@ -747,7 +747,7 @@ async fn a_machines_session_reads_the_record_of_its_own_hold_and_no_others() {
 
     // Asked on the connection that holds its presence, which goes on.
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), None);
+    let room = worker_machine(dir.path(), None);
     let session = present(&room, &Holdings::default(), "01c3").await;
     let (session, read) = asked(session, json!({"HeldOwn": {}})).await;
     assert_eq!(read["Ok"]["HeldOwn"]["id"], "5e551011", "its own: {read}");
@@ -769,7 +769,7 @@ async fn a_process_in_no_hold_or_another_by_then_reads_no_record() {
     );
 
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), None);
+    let room = worker_machine(dir.path(), None);
     let client = client_with(&room, &Holdings::default());
     // The node has read who connected once its task waits on a line,
     // which one yield runs it to on this runtime's one thread.

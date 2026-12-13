@@ -20,13 +20,13 @@ fn persons_carry(to: &str) -> Value {
     json!({"act": "carry", "to": to, "from": "person"})
 }
 
-/// `room` as it answers this process once `dir`'s stand-in for
+/// `machine` as it answers this process once `dir`'s stand-in for
 /// `/proc` says it is the end of a link another machine dialled:
 /// `mycelium ssh`, under the ssh daemon's session for the account,
 /// in its login session. A node on a machine where a person may work
 /// tells such an end as the person's own login, and every room's
 /// node is started so.
-pub(super) fn as_its_links_end(dir: &Path, room: &Shared<Memory>) -> Shared<Memory> {
+pub(super) fn as_its_links_end(dir: &Path, machine: &Shared<Memory>) -> Shared<Memory> {
     let procs = dir.join("proc");
     let own = procs.join(std::process::id().to_string());
     let sshd = procs.join(P7100.to_string());
@@ -42,7 +42,7 @@ pub(super) fn as_its_links_end(dir: &Path, room: &Shared<Memory>) -> Shared<Memo
         )
         .expect("its group is written");
     }
-    let mut asked = room.clone();
+    let mut asked = machine.clone();
     asked.client = Some(std::process::id().cast_signed());
     asked
 }
@@ -66,8 +66,8 @@ pub(super) async fn skiff_seated_saying_a_host(
     dir: &Path,
     store: &Memory,
 ) -> (Shared<Memory>, Client) {
-    let room = skiff_room(dir, store);
-    let door = room.clone();
+    let machine = skiff_room(dir, store);
+    let door = machine.clone();
     let (session, said) = tokio::task::spawn_blocking(move || {
         let mut session = client_with(&door, &Holdings::default());
         let mut says = presence("01b2", "7WRKR1");
@@ -83,8 +83,8 @@ pub(super) async fn skiff_seated_saying_a_host(
         json!({"Ok": "Present"}),
         "its node keeps its presence"
     );
-    room.read_sessions();
-    (room, session)
+    machine.read_sessions();
+    (machine, session)
 }
 
 /// Whether `told` says skiff's seat was told, and that its node
@@ -110,11 +110,12 @@ fn told_carrying(told: &Answer, carries_on: bool) -> bool {
 async fn a_machine_carries_on_the_persons_carry_of_its_session_to_the_room_beside() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let asked = as_its_links_end(dir.path(), &room);
+    let machine = skiff_seated(dir.path(), &store).await;
+    let asked = as_its_links_end(dir.path(), &machine);
     let told = tells_its_session(&asked, "tern").await;
     // Whatever follows, the carry it may have begun ends with the test.
-    room.stopped
+    machine
+        .stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
     assert!(
         told_carrying(&told, true),
@@ -166,11 +167,12 @@ async fn a_machine_carries_on_the_persons_carry_of_its_session_to_the_room_besid
 async fn a_session_told_the_persons_carry_again_is_carried_on_again() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let asked = as_its_links_end(dir.path(), &room);
+    let machine = skiff_seated(dir.path(), &store).await;
+    let asked = as_its_links_end(dir.path(), &machine);
     let first = tells_its_session(&asked, "tern").await;
     let again = tells_its_session(&asked, "tern").await;
-    room.stopped
+    machine
+        .stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
     assert!(
         told_carrying(&first, true) && told_carrying(&again, true),
@@ -204,11 +206,12 @@ async fn a_session_told_the_persons_carry_again_is_carried_on_again() {
 async fn the_carry_a_machine_says_it_carries_on_runs_here_to_its_end() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let asked = as_its_links_end(dir.path(), &room);
+    let machine = skiff_seated(dir.path(), &store).await;
+    let asked = as_its_links_end(dir.path(), &machine);
     let told = tells_its_session(&asked, "tern").await;
     if !told_carrying(&told, true) {
-        room.stopped
+        machine
+            .stopped
             .store(true, std::sync::atomic::Ordering::Relaxed);
         panic!("its node says it carries the carry on: {told:?}");
     }
@@ -241,7 +244,8 @@ async fn the_carry_a_machine_says_it_carries_on_runs_here_to_its_end() {
         }
     })
     .await;
-    room.stopped
+    machine
+        .stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
     let line = ended.expect("the carry it carries on ends in time");
     assert_eq!(line["step"], json!("push"), "at its push: {line}");
@@ -263,19 +267,20 @@ async fn the_carry_a_machine_says_it_carries_on_runs_here_to_its_end() {
 async fn a_carry_home_or_past_the_machines_beside_or_of_one_session_of_several_goes_as_it_did() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let asked = as_its_links_end(dir.path(), &room);
+    let machine = skiff_seated(dir.path(), &store).await;
+    let asked = as_its_links_end(dir.path(), &machine);
     let home = tells_its_session(&asked, "kestrel").await;
     let past = tells_its_session(&asked, "wren").await;
     let other = json!({"session": "01b3", "addresses": ["8WRKR2"], "groups": [],
                        "busy": false, "state": "listening", "quest": QUEST,
                        "at": jiff::Timestamp::now().to_string()});
     store.start_here("01b3", other, true);
-    room.read_sessions();
+    machine.read_sessions();
     let told = tells_its_session(&asked, "tern").await;
     // Before any is read: a node that carried one of them on would
     // wait on its seat for an hour, and a failed assertion with it.
-    room.stopped
+    machine
+        .stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
     for (to, why, told) in [
         ("kestrel", "the machine that made this room", &home),
@@ -311,11 +316,12 @@ async fn a_carry_home_or_past_the_machines_beside_or_of_one_session_of_several_g
 async fn a_machine_where_no_person_works_refuses_the_persons_carry_to_the_room_beside() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let mut asked = as_its_links_end(dir.path(), &room);
+    let machine = skiff_seated(dir.path(), &store).await;
+    let mut asked = as_its_links_end(dir.path(), &machine);
     asked.processes = Arc::new((*asked.processes).clone().unattended());
     let told = tells_its_session(&asked, "tern").await;
-    room.stopped
+    machine
+        .stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
     assert!(
         matches!(&told, Answer::Err(why) if why.contains("an agent can't speak as the person")),
@@ -337,15 +343,16 @@ async fn a_machine_where_no_person_works_refuses_the_persons_carry_to_the_room_b
 async fn an_unmarked_tell_of_the_persons_carry_is_carried_on_as_a_marked_one_is() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let asked = as_its_links_end(dir.path(), &room);
+    let machine = skiff_seated(dir.path(), &store).await;
+    let asked = as_its_links_end(dir.path(), &machine);
     let steer = Request::Steer {
         address: "7wrkr1".to_owned(),
         steer: persons_carry("tern"),
         proven: false,
     };
     let told = answered(&asked, Ok(steer)).await;
-    room.stopped
+    machine
+        .stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
     assert!(
         told_carrying(&told, true),
@@ -368,8 +375,8 @@ async fn an_unmarked_tell_of_the_persons_carry_is_carried_on_as_a_marked_one_is(
 async fn why_a_carry_isnt_carried_on_is_said_once_for_a_session_and_a_cause() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let asked = as_its_links_end(dir.path(), &room);
+    let machine = skiff_seated(dir.path(), &store).await;
+    let asked = as_its_links_end(dir.path(), &machine);
     // Heron too is a room beside by its maker's word, and the person's
     // carry of this seat is bound there in no other test, so the
     // lines read below are this test's alone.
@@ -381,10 +388,11 @@ async fn why_a_carry_isnt_carried_on_is_said_once_for_a_session_and_a_cause() {
                        "busy": false, "state": "listening", "quest": QUEST,
                        "at": jiff::Timestamp::now().to_string()});
     store.start_here("01b3", other, true);
-    room.read_sessions();
+    machine.read_sessions();
     let first = tells_its_session(&asked, "heron").await;
     let again = tells_its_session(&asked, "heron").await;
-    room.stopped
+    machine
+        .stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
     assert!(
         told_carrying(&first, false) && told_carrying(&again, false),
@@ -427,8 +435,8 @@ fn left_said(address: &str) -> Vec<String> {
 async fn why_a_carry_isnt_carried_on_is_said_again_ten_minutes_on_and_at_once_of_another() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let asked = as_its_links_end(dir.path(), &room);
+    let machine = skiff_seated(dir.path(), &store).await;
+    let asked = as_its_links_end(dir.path(), &machine);
     // Gull too is a room beside by its maker's word, and the person's
     // carry is bound there in no other test, so the lines read below
     // are this test's alone.
@@ -448,7 +456,7 @@ async fn why_a_carry_isnt_carried_on_is_said_again_ten_minutes_on_and_at_once_of
                        "busy": false, "state": "listening", "quest": QUEST,
                        "at": jiff::Timestamp::now().to_string()});
     store.start_here("01b3", other, true);
-    room.read_sessions();
+    machine.read_sessions();
     for _ in 0..3 {
         let told = tells(&asked, "7wrkr1", "gull").await;
         assert!(
@@ -487,9 +495,10 @@ async fn why_a_carry_isnt_carried_on_is_said_again_ten_minutes_on_and_at_once_of
                       "busy": false, "state": "listening", "quest": QUEST,
                       "at": jiff::Timestamp::now().to_string()});
     store.start_here("01b4", twin, true);
-    room.read_sessions();
+    machine.read_sessions();
     drop(tells(&asked, "7wrkr1", "gull").await);
-    room.stopped
+    machine
+        .stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
     let said = left_said("7WRKR1");
     assert_eq!(
@@ -512,31 +521,31 @@ async fn why_a_carry_isnt_carried_on_is_said_again_ten_minutes_on_and_at_once_of
 async fn a_node_remembers_why_it_left_64_carries_and_paces_the_rest_by_their_cause() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_seated(dir.path(), &store).await;
     for seat in 0..64 {
         assert_eq!(
-            room.beside_left_said(&format!("SEAT{seat:02}"), "several"),
+            machine.beside_left_said(&format!("SEAT{seat:02}"), "several"),
             Some(0),
             "each of the first 64 is said as it comes"
         );
     }
     assert_eq!(
-        room.beside_left_said("SEAT64", "several"),
+        machine.beside_left_said("SEAT64", "several"),
         Some(0),
         "the first past them is said, under no address"
     );
     assert_eq!(
-        room.beside_left_said("SEAT65", "several"),
+        machine.beside_left_said("SEAT65", "several"),
         None,
         "and the next of that cause goes unsaid with it"
     );
     assert_eq!(
-        room.beside_left_said("SEAT66", "asker"),
+        machine.beside_left_said("SEAT66", "asker"),
         Some(0),
         "another cause past them is said by itself"
     );
     assert_eq!(
-        room.beside_left_said("SEAT00", "several"),
+        machine.beside_left_said("SEAT00", "several"),
         None,
         "and a seat it remembers is paced as it was"
     );
@@ -544,16 +553,17 @@ async fn a_node_remembers_why_it_left_64_carries_and_paces_the_rest_by_their_cau
     tokio::time::advance(Duration::from_secs(601)).await;
     tokio::time::resume();
     assert_eq!(
-        room.beside_left_said("SEAT67", "several"),
+        machine.beside_left_said("SEAT67", "several"),
         Some(0),
         "ten minutes on the old are let go, and a new seat has a place of its own"
     );
     assert_eq!(
-        room.beside_left_said("SEAT67", "several"),
+        machine.beside_left_said("SEAT67", "several"),
         None,
         "by which it is paced from there"
     );
-    room.stopped
+    machine
+        .stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
@@ -577,13 +587,13 @@ fn refused(told: &Answer) -> &str {
 async fn the_persons_carry_its_node_leaves_to_its_steps_is_held_to_what_its_room_declares() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let asked = as_its_links_end(dir.path(), &room);
+    let machine = skiff_seated(dir.path(), &store).await;
+    let asked = as_its_links_end(dir.path(), &machine);
     let other = json!({"session": "01b3", "addresses": ["8WRKR2"], "groups": [],
                        "busy": false, "state": "listening", "quest": QUEST,
                        "at": jiff::Timestamp::now().to_string()});
     store.start_here("01b3", other, true);
-    room.read_sessions();
+    machine.read_sessions();
     // Tern says nothing of what its launcher makes of an arrival, as
     // a room of an image from before the word says nothing.
     let machines = store.machines();
@@ -597,7 +607,8 @@ async fn the_persons_carry_its_node_leaves_to_its_steps_is_held_to_what_its_room
     tern.declared = Some(serde_json::from_value(said).expect("read again"));
     store.put_machine(&tern).expect("what it said is kept");
     let told = tells_its_session(&asked, "tern").await;
-    room.stopped
+    machine
+        .stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
     assert!(
         refused(&told).contains(
@@ -623,10 +634,10 @@ async fn the_persons_carry_its_node_leaves_to_its_steps_is_held_to_what_its_room
 async fn a_carry_refused_for_a_record_it_cant_read_is_said_once_for_a_session_and_a_cause() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_seated(dir.path(), &store).await;
     let state = dir.path().join("places").join("state");
     fs::write(state.join("siblings-unkept"), "").expect("the fault's mark");
-    let asked = as_its_links_end(dir.path(), &room);
+    let asked = as_its_links_end(dir.path(), &machine);
     // Wren is asked of in no other line this test's thread says.
     let unread = "7WRKR1 isn't carried to wren: whether wren is a room beside this one \
                   couldn't be read";
@@ -643,8 +654,8 @@ async fn a_carry_refused_for_a_record_it_cant_read_is_said_once_for_a_session_an
         "naming what couldn't be read, and that it is paced: {lines:?}"
     );
     let again = tells_its_session(&asked, "wren").await;
-    let session = listed(&room, "01b2");
-    let kept = room
+    let session = listed(&machine, "01b2");
+    let kept = machine
         .weighed_there(
             &session,
             "7WRKR1",
@@ -660,7 +671,7 @@ async fn a_carry_refused_for_a_record_it_cant_read_is_said_once_for_a_session_an
         )],
         vec![("wren".to_owned(), true)],
     );
-    let look = room.eased_to_no_more(&bound, &BTreeMap::new(), false);
+    let look = machine.eased_to_no_more(&bound, &BTreeMap::new(), false);
     assert!(
         refused(&again).contains(unread)
             && kept.is_err_and(|why| why.contains("couldn't be read"))
@@ -679,7 +690,8 @@ async fn a_carry_refused_for_a_record_it_cant_read_is_said_once_for_a_session_an
     tokio::time::advance(Duration::from_secs(601)).await;
     tokio::time::resume();
     drop(tells_its_session(&asked, "wren").await);
-    room.stopped
+    machine
+        .stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
     let said = crate::lines::said();
     let last = said.iter().rev().find(|line| line.contains(unread));

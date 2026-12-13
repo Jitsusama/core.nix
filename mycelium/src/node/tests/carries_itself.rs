@@ -105,18 +105,18 @@ pub(super) async fn asks(room: &Seated, asked: Value) -> Value {
     asks_among(&room.room, &room.holdings, asked).await
 }
 
-/// A connection to `room`'s worker socket, kept among `holdings`, on
+/// A connection to `machine`'s worker socket, kept among `holdings`, on
 /// which the session `id` that answers to `address` is presented as
 /// a seat's pi presents it, and what it is answered. The kernel names
 /// this process at its other end.
 async fn presents(
-    room: &Shared<Memory>,
+    machine: &Shared<Memory>,
     holdings: &Holdings,
     (id, address): (&'static str, &'static str),
 ) -> (Client, Value) {
-    let (room, holdings) = (room.clone(), holdings.clone());
+    let (machine, holdings) = (machine.clone(), holdings.clone());
     tokio::task::spawn_blocking(move || {
-        let mut session = client_with(&room, &holdings);
+        let mut session = client_with(&machine, &holdings);
         let mut says = presence(id, address);
         // As a room's seat said of itself on 8 December 2026: none.
         says["fence"] = json!("none");
@@ -128,10 +128,10 @@ async fn presents(
 }
 
 /// What `asked` is answered as the first ask of a connection of its
-/// own to `room`'s worker socket, kept among `holdings`.
-async fn asks_among(room: &Shared<Memory>, holdings: &Holdings, asked: Value) -> Value {
-    let (room, holdings) = (room.clone(), holdings.clone());
-    tokio::task::spawn_blocking(move || client_with(&room, &holdings).ask(&asked))
+/// own to `machine`'s worker socket, kept among `holdings`.
+async fn asks_among(machine: &Shared<Memory>, holdings: &Holdings, asked: Value) -> Value {
+    let (machine, holdings) = (machine.clone(), holdings.clone());
+    tokio::task::spawn_blocking(move || client_with(&machine, &holdings).ask(&asked))
         .await
         .expect("it asks")
 }
@@ -412,8 +412,8 @@ async fn a_session_its_node_never_took_from_a_hold_isnt_carried_as_its_seat() {
 }
 
 /// The session `id` as skiff's node lists it.
-pub(super) fn listed(room: &Shared<Memory>, id: &str) -> Session {
-    let mut sessions = room.lock().state.sessions().into_iter();
+pub(super) fn listed(machine: &Shared<Memory>, id: &str) -> Session {
+    let mut sessions = machine.lock().state.sessions().into_iter();
     sessions
         .find(|one| one.id == id)
         .expect("its node lists it")
@@ -422,7 +422,7 @@ pub(super) fn listed(room: &Shared<Memory>, id: &str) -> Session {
 /// The fence skiff's node carries `id`, standing as `address`, in as
 /// the seat of a hold started in `started`, saying `fence` if any.
 async fn sessions_fence(
-    (room, store): (&Shared<Memory>, &Memory),
+    (machine, store): (&Shared<Memory>, &Memory),
     (id, address): (&str, &str),
     (started, fence): (crate::declared::Kind, Option<Value>),
 ) -> Option<crate::declared::Kind> {
@@ -431,10 +431,10 @@ async fn sessions_fence(
         says["fence"] = fence;
     }
     store.start_here(id, says, true);
-    room.read_sessions();
+    machine.read_sessions();
     let session = ForWhom::ASeat(None, started);
-    let leaving = listed(room, id);
-    let judged = room.fence_carried_in(&leaving, session, address).await;
+    let leaving = listed(machine, id);
+    let judged = machine.fence_carried_in(&leaving, session, address).await;
     judged.expect("its fence is judged").0
 }
 
@@ -446,11 +446,11 @@ async fn sessions_fence(
 async fn a_session_saying_a_fence_this_build_cant_read_is_carried_strict() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_room(dir.path(), &store);
+    let machine = skiff_room(dir.path(), &store);
     for unread in [json!("tighter"), json!(3), json!({"kind": "strict"})] {
         let says = (crate::declared::Kind::Fence, Some(unread.clone()));
         assert_eq!(
-            sessions_fence((&room, &store), ("01b2", "7WRKR1"), says).await,
+            sessions_fence((&machine, &store), ("01b2", "7WRKR1"), says).await,
             Some(crate::declared::Kind::Strict),
             "{unread} is read as strict"
         );
@@ -590,14 +590,14 @@ async fn a_sessions_fence_is_its_holds_and_no_looser_than_it_says_or_was_seen_in
 async fn a_carrys_line_keeps_no_starter_its_caller_hands_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_room(dir.path(), &store);
+    let machine = skiff_room(dir.path(), &store);
     store.start_here("01b2", presence("01b2", "7WRKR1"), true);
-    room.read_sessions();
-    let target = listed(&room, "01b2");
+    machine.read_sessions();
+    let target = listed(&machine, "01b2");
     let by = ("7WRKR1", ForWhom::ASeat(None, crate::declared::Kind::Fence));
     let said = json!({"act": ordered::ACT, "to": "tern", "why": WHY});
     let extra = json!({"starter": "KESTRL", "itself": true});
-    let judged = room.carry_judged_from_here(&target, "7WRKR1", &said, by, extra);
+    let judged = machine.carry_judged_from_here(&target, "7WRKR1", &said, by, extra);
     let (_, _, kept) = judged.await.expect("the carry is judged");
     assert_eq!(
         kept["itself"],

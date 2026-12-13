@@ -54,6 +54,27 @@
     in
     holds "every-check-weighed-at-the-merge-exists" said (named != [ ] && gone == [ ]);
 
+  # Each check left-to-the-gate.txt has changed-checks leave unbuilt for a
+  # change its writers' gate speaks for is a check the flake holds. The
+  # list is matched against the names changed-checks compares, which are
+  # the flake's attributes and never a derivation's own name: a line that
+  # names none, as one written from a build's log would, leaves nothing,
+  # with no word. An empty list is no fault: it leaves nothing, and says
+  # so by naming nothing.
+  every-check-left-to-the-gate-exists =
+    let
+      list = builtins.readFile ./left-to-the-gate.txt;
+      lines = map lib.trim (lib.splitString "\n" list);
+      named = lib.filter (line: line != "" && !lib.hasPrefix "#" line) lines;
+      gone = lib.filter (name: !(self.checks.x86_64-linux ? ${name})) named;
+    in
+    holds "every-check-left-to-the-gate-exists" (
+      "tools/merge-net/left-to-the-gate.txt names ${lib.concatStringsSep ", " gone}, and the "
+      + "flake holds no check of that name: give each line a check's attribute, as "
+      + "`nix flake show` names it, or take the line off, since changed-checks leaves "
+      + "unbuilt only a check it compares by that name."
+    ) (gone == [ ]);
+
   # A gate's first line names `nix run .#merge-net -- needs --touched` for
   # a machine whose own merge-net is older than the tree's and refuses the
   # option (NEEDS_BESIDE in tools/changed-checks/src/command.rs). That

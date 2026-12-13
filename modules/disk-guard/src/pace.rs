@@ -79,6 +79,56 @@ impl Strain {
     }
 }
 
+/// What a pacer did over its pass, so the pace can be judged from what
+/// a pass says: on 13 December an upkeep rested 1,142 of its 1,252
+/// seconds, and nothing said how many rests that was, over how many
+/// unlinks, or whether strain had lengthened any.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Paced {
+    /// The seconds it rested in all.
+    pub rested: f64,
+    /// The seconds of those it waited on a strained disk, counted from
+    /// the end of each rest's own length. Only a sync feels strain, so
+    /// with none answered this is nothing, and is said as unknown.
+    pub strained: f64,
+    /// The rests it slept in, a rest a hurry or a stop cut among them;
+    /// one ended at its first look is none.
+    pub rests: usize,
+    /// The entries it unlinked, whether or not it rested after any.
+    pub unlinks: usize,
+    /// The middle and the slowest of its probe's syncs, in seconds, where
+    /// one answered at all: only a rest probes, and an even count's
+    /// middle is the slower of its two.
+    pub synced: Option<(f64, f64)>,
+}
+
+impl Paced {
+    /// What follows how long the pass rested, in its line and its row
+    /// alike, each saying seconds as `span` does.
+    pub fn said(&self, span: impl Fn(f64) -> String) -> String {
+        let counted = |count: usize, one: &str| match count {
+            1 => format!("1 {one}"),
+            count => format!("{count} {one}s"),
+        };
+        // With no sync answered nothing felt the disk: a wait on strain
+        // of nothing would read as a disk felt and found calm.
+        let strain = self.synced.map_or_else(String::new, |(middle, slowest)| {
+            format!(
+                " ({} of it waiting out strain, a sync taking {:.1} ms at the middle and \
+                 {:.1} ms at worst)",
+                span(self.strained),
+                middle * 1e3,
+                slowest * 1e3
+            )
+        });
+        format!(
+            " in {} over {}{strain}",
+            counted(self.rests, "rest"),
+            counted(self.unlinks, "unlink")
+        )
+    }
+}
+
 /// How a pass waits for what it deleted to show as free.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Settling {
@@ -119,7 +169,10 @@ pub struct Pacer {
     /// Whether the disk is nearly full.
     pressed: Box<dyn FnMut() -> bool>,
     beaten: f64,
-    rested: f64,
+    /// What it has done so far, but for its probe's syncs.
+    done: Paced,
+    /// How long each of its probe's syncs took.
+    synced: Vec<Duration>,
     /// How long the item being reclaimed has waited on strain.
     strained_for: f64,
 }
@@ -144,7 +197,8 @@ impl Pacer {
             beat,
             pressed,
             beaten,
-            rested: 0.0,
+            done: Paced::default(),
+            synced: Vec::new(),
             strained_for: 0.0,
         }
     }
@@ -164,6 +218,7 @@ impl Pacer {
     /// One entry was just unlinked.
     pub fn unlinked(&mut self) {
         self.unlinked += 1;
+        self.done.unlinks += 1;
         if !self.hurried && self.unlinked >= self.pacing.files {
             self.rest();
         } else {
@@ -185,6 +240,8 @@ impl Pacer {
         self.unlinked = 0;
         let began = self.clock.now();
         let rest = self.pacing.rest.0.as_secs_f64();
+        // Whether strain kept it going once the rest's own length was over.
+        let mut strained = false;
         loop {
             let at = self.clock.now();
             let waited = at - began - rest;
@@ -198,13 +255,25 @@ impl Pacer {
                 self.hurried = true;
                 break;
             }
+            strained |= waited >= 0.0;
             self.clock.sleep(LOOK_EVERY);
             if let Some(took) = self.probe.as_mut().and_then(|probe| probe.sync()) {
                 self.strain.felt(self.clock.now(), took);
+                self.synced.push(took);
             }
             self.beat_when_due();
         }
-        self.rested += self.clock.now() - began;
+        let ended = self.clock.now();
+        // A rest a hurry or a stop ended at its first look slept none,
+        // and counted as one would pull the length of a rest down.
+        self.done.rests += usize::from(ended > began);
+        self.done.rested += ended - began;
+        // From the rest's own length, as the item's four minutes are
+        // counted, and not from the look that found it over: a look is a
+        // second and a sync, which is slowest on a strained disk.
+        if strained {
+            self.done.strained += ended - began - rest;
+        }
     }
 
     /// Runs `work` on a thread of its own and waits for it, beating while
@@ -244,9 +313,17 @@ impl Pacer {
             .unwrap_or_else(|panic| std::panic::resume_unwind(panic)))
     }
 
-    /// The seconds this pacer has rested.
-    pub fn rested(&self) -> f64 {
-        self.rested
+    /// What this pacer has done so far.
+    pub fn so_far(&self) -> Paced {
+        let mut synced = self.synced.clone();
+        synced.sort_unstable();
+        let middle = synced.get(synced.len() / 2);
+        Paced {
+            synced: middle
+                .zip(synced.last())
+                .map(|(middle, slowest)| (middle.as_secs_f64(), slowest.as_secs_f64())),
+            ..self.done
+        }
     }
 
     fn beat_when_due(&mut self) {

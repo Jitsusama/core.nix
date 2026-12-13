@@ -2500,17 +2500,17 @@ fn size_of(size: Size) -> pty_process::Size {
 
 #[cfg(test)]
 mod tests {
+    mod named_again;
     mod viewers;
 
     use std::cell::RefCell;
     use std::path::PathBuf;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     use rustix::process::Signal;
     use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
     use tokio::sync::{mpsc, oneshot};
     use tokio::task::JoinHandle;
-
-    use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::super::environment::Given;
     use super::super::journal::SystemJournal;

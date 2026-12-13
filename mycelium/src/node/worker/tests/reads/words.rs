@@ -11,7 +11,7 @@ use serde_json::json;
 use super::super::super::Holdings;
 use super::super::presence;
 use super::needs::fed;
-use super::{answered, client_of, client_with, refused, room};
+use super::{answered, client_of, client_with, refused, worker_machine};
 use crate::group::Pattern;
 use crate::node::Shared;
 use crate::store::memory::Memory;
@@ -42,7 +42,7 @@ fn asked(machine: &Shared<Memory>) -> String {
 #[tokio::test]
 async fn a_fenced_hold_on_a_machine_reads_the_words_its_node_holds() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     let id = asked(&room);
     let everything = Request::Messages {
         groups: Pattern::everything(),
@@ -107,7 +107,7 @@ async fn a_strict_hold_reads_no_words_of_another_sessions_and_is_told_why() {
         (None, "said no fence"),
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = room(dir.path(), said);
+        let room = worker_machine(dir.path(), said);
         asked(&room);
         let refusal = refused(&room, json!({"Messages": {"groups": ">", "limit": 20}})).await;
         assert!(
@@ -121,7 +121,7 @@ async fn a_strict_hold_reads_no_words_of_another_sessions_and_is_told_why() {
         );
     }
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let strict = room(dir.path(), Some("\"strict\""));
+    let strict = worker_machine(dir.path(), Some("\"strict\""));
     for ask in [
         json!({"Messages": {"groups": ">", "limit": 20}}),
         json!({"id": 1, "ask": "hello"}),
@@ -140,7 +140,7 @@ async fn a_strict_hold_reads_no_words_of_another_sessions_and_is_told_why() {
 #[tokio::test]
 async fn a_limit_far_past_what_the_node_keeps_answers_what_it_keeps() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     let id = asked(&room);
     let kept = answered(
         &room,
@@ -176,7 +176,7 @@ async fn a_limit_far_past_what_the_node_keeps_answers_what_it_keeps() {
 #[tokio::test]
 async fn a_fenced_hold_on_a_machine_reads_no_message_a_receptor_fed_a_cell() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     let asked = asked(&room);
     fed(&room, "OTHER1");
     let everything = Request::Messages {
@@ -217,7 +217,7 @@ async fn a_fenced_hold_on_a_machine_reads_no_message_a_receptor_fed_a_cell() {
 #[tokio::test]
 async fn a_fed_cells_own_watch_at_a_machines_door_is_sent_its_feeding() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let room = worker_machine(dir.path(), Some("\"fence\""));
     let holdings = Holdings::default();
     let (mut present, mut watch) = (client_with(&room, &holdings), client_with(&room, &holdings));
     let present = tokio::task::spawn_blocking(move || {

@@ -84,7 +84,7 @@ fn a_copy_is_kept_by_a_second_name_where_nothing_renames_without_replacing() {
 /// it read itself, and refuses nothing.
 #[test]
 fn a_file_another_process_kept_a_copy_of_first_is_taken_as_that_copy() {
-    let (_dir, store, messages, _own) = room();
+    let (_dir, store, messages, _own) = worker_store();
     hold_here(&store, "s-gull", "GULL0001");
     let id = sent_by("GULL0001", 1_000, "e1");
     let first = says(&id, "GULL0001", "as the first to judge it read it");
@@ -124,7 +124,7 @@ fn a_laid_files_stamp_is_held_to_the_millisecond() {
 /// a burst is told though nothing like it is refused again.
 #[test]
 fn what_a_cause_refused_within_the_hour_is_said_an_hour_on() {
-    let (_dir, store, messages, _own) = room();
+    let (_dir, store, messages, _own) = worker_store();
     let ids: Vec<String> = ["g1", "g2", "g3"]
         .iter()
         .map(|tail| sent_by("GULL0001", 2_000, tail))
@@ -175,7 +175,7 @@ fn what_a_cause_refused_within_the_hour_is_said_an_hour_on() {
 /// for good. The file is left for the next ask.
 #[test]
 fn a_file_is_left_for_the_next_ask_while_a_presence_copy_cant_be_read() {
-    let (dir, store, messages, _own) = room();
+    let (dir, store, messages, _own) = worker_store();
     if opens_anything(dir.path()) {
         return;
     }
@@ -196,7 +196,7 @@ fn a_file_is_left_for_the_next_ask_while_a_presence_copy_cant_be_read() {
 /// the whole machine's would be taken and kept.
 #[test]
 fn an_answer_is_left_for_the_next_ask_while_what_it_answers_cant_be_read() {
-    let (dir, store, messages, own) = room();
+    let (dir, store, messages, own) = worker_store();
     if opens_anything(dir.path()) {
         return;
     }
@@ -231,7 +231,7 @@ fn an_answer_is_left_for_the_next_ask_while_what_it_answers_cant_be_read() {
 /// no stamp of its own would ever let it go.
 #[test]
 fn a_copy_under_a_name_no_tidy_stamps_goes_a_week_after_it_was_written() {
-    let (_dir, store, _messages, own) = room();
+    let (_dir, store, _messages, own) = worker_store();
     let (aged, fresh) = ("1-OSPREY01-1-k1", "2-OSPREY01-1-k2");
     for id in [aged, fresh] {
         store
@@ -260,7 +260,7 @@ fn a_copy_under_a_name_no_tidy_stamps_goes_a_week_after_it_was_written() {
 /// copy goes, and with one standing those a week old do.
 #[test]
 fn a_copy_goes_by_a_message_standing_once_the_folder_is_the_accounts_alone() {
-    let (_dir, store, messages, own) = room();
+    let (_dir, store, messages, own) = worker_store();
     let old = sent_by("OSPREY01", WEEK + 60_000, "x1");
     let said = says(&old, "OSPREY01", "word");
     store.put_message(&old, &said).expect("put");
@@ -290,7 +290,7 @@ fn a_copy_goes_by_a_message_standing_once_the_folder_is_the_accounts_alone() {
 /// afresh: left, it would hide its message for the week.
 #[test]
 fn a_copy_cut_short_is_let_go_and_its_file_judged_afresh() {
-    let (_dir, store, messages, own) = room();
+    let (_dir, store, messages, own) = worker_store();
     let id = sent_by("OSPREY01", 1_000, "z1");
     let said = says(&id, "OSPREY01", "as it was said");
     store.put_message(&id, &said).expect("put");
@@ -352,7 +352,7 @@ fn a_copy_cut_short_is_let_go_and_its_file_judged_afresh() {
 /// that can't be opened is put again, which is the lesser harm.
 #[test]
 fn a_put_lands_whatever_stands_under_its_days_name_or_its_own() {
-    let (dir, store, messages, own) = room();
+    let (dir, store, messages, own) = worker_store();
     if opens_anything(dir.path()) {
         return;
     }

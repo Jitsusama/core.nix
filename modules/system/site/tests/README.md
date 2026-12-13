@@ -119,8 +119,11 @@ draws them as one outline.
   page's stands for all five: a quiet sheet on the page's ground over
   the page dimmed, each key and its meaning on one line in two columns
   at a desk and a phone, its name and headings quiet and apart, its way
-  out the Esc key in its corner, its rows scrolling inside it, and a
-  press outside it closing it. `system-site-reads-live` runs it too.
+  out the Esc key in its corner, its rows scrolling inside it, a press
+  outside it closing it, the list itself holding focus while it is open,
+  with nothing in it ringed until Tab goes in and focus back where it
+  was once it closes, and a row fading into the ground as it goes under
+  the list's name. `system-site-reads-live` runs it too.
 - `system.json` is that stand-in's records, under test names.
 
 That the page and the daemon find each other on a real account is the VM

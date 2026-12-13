@@ -24,7 +24,7 @@ use crate::store::memory::Memory;
 
 /// Skiff as a room that hangs from no machine: the asking process in
 /// hold 5e551011, which its node started in the fence `said` names.
-fn room(dir: &Path) -> Shared<Memory> {
+fn worker_machine(dir: &Path) -> Shared<Memory> {
     room_below(dir, Some("\"fence\""), Some(P4242))
 }
 
@@ -109,7 +109,7 @@ fn nth(nth: i32) -> u32 {
 #[tokio::test]
 async fn a_machines_node_says_how_its_own_cells_stand_in_the_views_fields_alone() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path());
+    let room = worker_machine(dir.path());
     let long = "t".repeat(200);
     let rich = json!({
         "addresses": ["7WRKR1", "not an address, it says", "7WRKR1"],
@@ -197,7 +197,7 @@ async fn a_machines_node_says_how_its_own_cells_stand_in_the_views_fields_alone(
 #[tokio::test]
 async fn cells_are_said_running_first_each_name_plain_and_256_at_most() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path());
+    let room = worker_machine(dir.path());
     let keyed = format!("kes_{}", "a1B2c3".repeat(6));
     living(&room, (&keyed, "7WRKR1"), &json!({}));
     let titled = json!({"title": format!("the key is {keyed}")});
@@ -237,7 +237,7 @@ async fn cells_are_said_running_first_each_name_plain_and_256_at_most() {
 #[tokio::test]
 async fn a_process_is_said_only_of_a_holds_program_the_kernel_calls_its_holders_child() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path());
+    let room = worker_machine(dir.path());
     let holder = std::process::id();
     // 5e551011's program and two below it, and one of no hold.
     runs(dir.path(), P4242, holder, 2048);
@@ -432,7 +432,7 @@ async fn a_strict_hold_and_a_process_in_no_hold_read_no_cells_and_a_fenced_one_d
 #[tokio::test]
 async fn a_hold_says_only_the_one_session_that_runs_in_it_and_none_a_host_runs() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path());
+    let room = worker_machine(dir.path());
     let holder = std::process::id();
     // A hold that joins a host's conversation to a window, which a
     // session says is its own, naming no host.
@@ -495,7 +495,7 @@ async fn a_hold_says_only_the_one_session_that_runs_in_it_and_none_a_host_runs()
 #[tokio::test]
 async fn what_a_node_cant_read_of_a_cells_process_is_unsaid_never_said_gone() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path());
+    let room = worker_machine(dir.path());
     let holder = std::process::id();
     holds(&room, "a0000005", nth(5500), &["pi"]);
     let unread = dir.path().join("proc").join(nth(5500).to_string());
@@ -529,7 +529,7 @@ async fn what_a_node_cant_read_of_a_cells_process_is_unsaid_never_said_gone() {
 #[tokio::test]
 async fn a_look_at_cells_takes_a_turn_and_is_told_to_ask_again_where_none_comes() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut room = room(dir.path());
+    let mut room = worker_machine(dir.path());
     let none = document::Documents::of(None, Arc::clone(&room.hyphae));
     room.documents = Arc::new(none.with_no_turn_within(Duration::from_millis(50)));
     assert_eq!(

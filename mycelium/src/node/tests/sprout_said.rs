@@ -275,9 +275,10 @@ async fn a_sprout_naming_32_taints_is_asked_and_one_naming_33_is_refused_and_say
             ),
             "33 keys are refused for their count, in words that end on the call"
         );
-        assert!(
-            !logged.contains("tolerating"),
-            "the log says no key of a sprout refused so: {logged}"
+        assert_eq!(
+            logged,
+            format!("a sprout is refused at the node's socket: {why}\n"),
+            "the log says one line of a sprout refused so, the socket and why, and no key"
         );
     }
 }
@@ -305,8 +306,41 @@ async fn a_key_of_64_characters_is_said_whole_and_one_of_65_is_refused_and_said_
         ),
         "a key of 65 characters is refused, in words that end on the call"
     );
+    assert_eq!(
+        logged,
+        format!("a sprout is refused at the node's socket: {why}\n"),
+        "the log says one line of a sprout refused so, the socket and why, and no key"
+    );
+}
+
+// A quest that is no id is refused before who asks is read, in words
+// that say the word back. The log says one line of it: the socket,
+// and a clause in the refusal's place, so no letter its asker typed
+// is kept.
+#[tokio::test]
+async fn a_sprout_refused_for_its_quest_says_one_line_and_no_letter_of_the_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = forking_skiff(dir.path(), &[], By::Person);
+    let logged = logged_by(&mut skiff);
+    let mut asked = serde_json::to_value(sprout_on_skiff(dir.path())).expect("a sprout said");
+    asked["quest"] = json!("Typed;By its asker");
+    let asked: Sprout = serde_json::from_value(asked).expect("a sprout may name its quest");
+
+    let answered = skiff.sprout(asked).await;
+
+    let Answer::Refused(refused) = answered else {
+        panic!("a quest that is no id is refused by a code: {answered:?}");
+    };
     assert!(
-        !logged.contains("tolerating"),
-        "the log says no key of a sprout refused so: {logged}"
+        refused
+            .why
+            .starts_with("\"Typed;By its asker\" isn't a quest's id"),
+        "its asker is told the word back: {}",
+        refused.why
+    );
+    assert_eq!(
+        logged(),
+        "a sprout is refused at the node's socket: the quest it names isn't a quest's id\n",
+        "the log says one line, the socket and a clause, and no letter of the word"
     );
 }

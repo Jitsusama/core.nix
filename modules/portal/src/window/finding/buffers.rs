@@ -130,15 +130,29 @@ impl<Out: Write> Window<Out> {
     /// Notes what the node says of each buffer's cell at each thing
     /// it says, so a buffer the node lets go still says what it was
     /// (`crate::buffers`). Asked before the node is said to answer
-    /// again: one that was silent until now is noted as just back.
+    /// again: one that was silent until now is noted as just back,
+    /// and the journal is told after how long.
     pub(in crate::window) fn buffers_heard(&mut self) {
+        let now = (self.clock)();
         if !self.answering {
-            self.buffers.came_back((self.clock)());
+            self.buffers.came_back(now);
         }
+        self.journal.answers(now);
         self.follows_sessions();
         self.notes_buffers();
         self.asks_what_became(false);
         self.opens_wanted();
+    }
+
+    /// Hears that the node hung up. No count is known now, which
+    /// the line says in a note's place once the note speaks of them,
+    /// and the journal is told once, as the silence begins: a node
+    /// still silent is heard so at each ask it leaves unanswered.
+    pub(in crate::window) fn node_silent(&mut self) {
+        if std::mem::take(&mut self.answering) {
+            self.modes.counted();
+            self.journal.silent((self.clock)());
+        }
     }
 
     /// Whether a cell the node doesn't hold may only be yet to come

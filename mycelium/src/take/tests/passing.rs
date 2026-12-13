@@ -130,7 +130,7 @@ fn said_as_never_left(machine: &str, take: &Take, why: &str) -> String {
 }
 
 /// A machine named `name` that declares itself a worker, as a room does.
-fn room(name: &str) -> Machine {
+fn worker_machine(name: &str) -> Machine {
     Machine {
         declared: Some(a_workers()),
         ..facts::measure(name, &facts::Sources::nowhere())
@@ -167,25 +167,25 @@ fn a_machine_passes_a_build_on_to_the_machines_beside_it_that_it_reaches_and_no_
     // A machine that declares nothing, and one that is no worker.
     let unsaid = Machine {
         declared: None,
-        ..room("crane")
+        ..worker_machine("crane")
     };
     let lasting = Machine {
         declared: Some(Declared::default()),
-        ..room("heron")
+        ..worker_machine("heron")
     };
     // One skiff reached as a worker of its own, which is no sibling.
     let borrowed = Machine {
         worker: true,
-        ..room("finch")
+        ..worker_machine("finch")
     };
     let others = [
-        room("tern"),
-        room("wren"),
-        room("kestrel"),
+        worker_machine("tern"),
+        worker_machine("wren"),
+        worker_machine("kestrel"),
         unsaid,
         lasting,
         borrowed,
-        room("osprey"),
+        worker_machine("osprey"),
     ];
     let reached = [
         "crane", "finch", "heron", "kestrel", "skiff", "tern", "wren",
@@ -224,15 +224,15 @@ fn a_machine_that_says_it_was_asked_the_build_is_not_asked_it_again() {
     let others = [
         Machine {
             taken: ended(&take.path, LET_GO),
-            ..room("tern")
+            ..worker_machine("tern")
         },
         Machine {
             taken: ended(&take.path, "took"),
-            ..room("osprey")
+            ..worker_machine("osprey")
         },
         Machine {
             taken: ended(Path::new("/nix/store/another"), "took"),
-            ..room("wren")
+            ..worker_machine("wren")
         },
     ];
     assert_eq!(
@@ -250,7 +250,7 @@ fn a_machine_that_says_it_was_asked_the_build_is_not_asked_it_again() {
 
 #[test]
 fn only_a_machine_passes_a_build_on_and_only_one_of_mycelium() {
-    let (others, reached) = ([room("tern")], ["tern"]);
+    let (others, reached) = ([worker_machine("tern")], ["tern"]);
     let passed = |take: &Take, declared: Option<&Declared>, maker| {
         whom(take, declared, maker, (&others, &reached))
     };
@@ -619,18 +619,18 @@ fn a_room_of_another_kind_of_machine_is_passed_nothing() {
     let others = [
         Machine {
             arch: another.to_owned(),
-            ..room("tern")
+            ..worker_machine("tern")
         },
         Machine {
             system: Some("another".to_owned()),
-            ..room("wren")
+            ..worker_machine("wren")
         },
         // One too old to say its system may be any.
         Machine {
             system: None,
-            ..room("heron")
+            ..worker_machine("heron")
         },
-        room("osprey"),
+        worker_machine("osprey"),
     ];
     assert_eq!(
         whom(

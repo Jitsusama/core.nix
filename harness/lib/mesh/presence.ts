@@ -97,6 +97,7 @@ import { type Footer, footerSaid } from "./presence-footer.ts";
 import { looksSaid, type SaidLook } from "./presence-looks.ts";
 import { missionKey } from "./presence-mission.ts";
 import { personSaid } from "./presence-person.ts";
+import { type Roles, rolesSaid } from "./presence-roles.ts";
 import { type QuestRead, refusesRoomsSaid } from "./presence-rooms.ts";
 import { type ScreenFocus, screenSaid } from "./presence-screen.ts";
 import { questShared, type Share, sharesSaid } from "./presence-shares.ts";
@@ -138,8 +139,8 @@ function landingsFrom(value: unknown): Landing[] {
 	return Array.isArray(value) ? value.filter(isLanding) : [];
 }
 
-/** One peer, as it is seen on the mesh. */
-export interface Presence {
+/** One peer, as it is seen on the mesh, with the roles it says. */
+export interface Presence extends Roles {
 	/** The pi session id, which outlives the process. */
 	readonly session: string;
 	/** The addresses it answers to, the one it signs with first. */
@@ -287,26 +288,6 @@ export interface Presence {
 	 * driver knows, and from an older presence.
 	 */
 	readonly terminal?: TerminalSessionHandle;
-	/**
-	 * The address of the orchestrator its quest answers to, when one is
-	 * above it (see internal/quest/fields/orchestration.ts). The mesh resolves
-	 * "the orchestrator" from this alone.
-	 */
-	readonly orchestratedBy?: string;
-	/**
-	 * The address of the orchestration it heads, when its quest
-	 * orchestrates and it is the session playing the role: the one that
-	 * signs with the quest's address, which is the one that had it first.
-	 */
-	readonly orchestrates?: string;
-	/**
-	 * The address of the person's steward above its quest, while a live
-	 * session signs with it (see internal/quest/fields/orchestration.ts).
-	 * Said for others to see, and trusted by nobody: a peer writes its own
-	 * presence, so a send reads `person` from its own quest walk, kept
-	 * only while another live presence signs with the steward's address.
-	 */
-	readonly stewardedBy?: string;
 	/** Its window's niri workspace, by name (windowWorkspaceOf). */
 	readonly workspace?: string;
 	/**
@@ -1305,8 +1286,6 @@ export function presenceFrom(value: unknown): Presence | undefined {
 	const hostUnread =
 		one.hosted !== undefined && one.hosted !== null && !hostedFrom(one.hosted);
 	if (hostUnread && !elsewhere) return undefined;
-	const shaped = (value: unknown): value is string =>
-		typeof value === "string" && isAddress(value);
 	const said = (value: unknown): string | undefined =>
 		typeof value === "string" ? oneLine(value) : undefined;
 	const title = said(one.title);
@@ -1350,11 +1329,7 @@ export function presenceFrom(value: unknown): Presence | undefined {
 		...(hostedFrom(one.hosted) ? { hosted: hostedFrom(one.hosted) } : {}),
 		...(title !== undefined ? { title } : {}),
 		...(isTerminalHandle(one.terminal) ? { terminal: one.terminal } : {}),
-		...(shaped(one.orchestratedBy)
-			? { orchestratedBy: one.orchestratedBy }
-			: {}),
-		...(shaped(one.orchestrates) ? { orchestrates: one.orchestrates } : {}),
-		...(shaped(one.stewardedBy) ? { stewardedBy: one.stewardedBy } : {}),
+		...rolesSaid(one),
 		...(typeof one.workspace === "string" && one.workspace !== ""
 			? { workspace: one.workspace }
 			: {}),

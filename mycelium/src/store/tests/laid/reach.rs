@@ -10,7 +10,7 @@ use super::*;
 /// node's watchers and links hear of it.
 #[test]
 fn a_laid_file_says_no_more_than_a_workers_session_may() {
-    let (_dir, store, messages, _own) = room();
+    let (_dir, store, messages, _own) = worker_store();
     hold_here(&store, "s-osprey", "OSPREY01");
     let others = sent_by("GULL0001", 9_000, "j0");
     let beyond = [

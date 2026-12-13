@@ -16,6 +16,13 @@ button still, named Close and a whole target, under a finger a target's size its
 close at a press on it; keep that key and its name in sight while its rows scroll inside it
 in a window too short for them, the page behind staying where it was; and close at a press
 outside the sheet but not at one on its edge, on a row, or dragged off one.
+
+Opened, by "?" or by the head's Keys, the list itself must hold focus and ring nothing, the
+sheet's own edge being its ring, until Tab reaches its first control, which is ringed as any
+is; however it closes, focus must go back to what held it; and in a window too short it must
+open at its top. A row going under the band its name stands on must fade into the ground
+over half a rem, by a soft edge that lies on bare ground while nothing has scrolled, is
+drawn under the Esc key, takes no press, and is gone under forced colours as the band is.
 """
 
 import json
@@ -39,6 +46,8 @@ HERE = Path(__file__).parent
 PACE_MS = 6000
 # How far two measures may stand apart and still be one: a box's edge lands on part of a pixel.
 WITHIN = 1
+# The same for a measure of a few pixels, where a whole one would be an eighth of it.
+HAIR = 0.25
 # The widest a sheet may be, in rem: a column of meanings about 66 characters long.
 MEASURE_REM = 36
 # A window too short for the list, so its rows must scroll inside it.
@@ -46,6 +55,14 @@ SHORT = (390, 420)
 # How long a scroll the sheet handed on would take to move the page: it is watched this long
 # for nothing to happen.
 HANDED_ON_MS = 500
+# The page's outline, which holds focus while its rows are walked, and the head's way to the
+# list of keys.
+OUTLINE, KEYS = "#outline", ".page-head .way-keys"
+# The ways the list opens: the key, which the kit's script answers, and the head's Keys at a
+# press and at Return, which the browser answers itself where it has the commands.
+WAYS_IN = ["?", "a press on Keys", "Return on Keys"]
+# The ways it closes, the last a press on the page dimmed beside the sheet.
+WAYS_OUT = ["Escape", "?", "a press outside"]
 # What the list is measured by, in pixels from the window's top left. A box of words is where
 # their letters are, which a heading's own box, a whole line or more, says nothing of.
 MEASURED = """() => {
@@ -99,6 +116,23 @@ MEASURED = """() => {
     below: box(heading.nextElementSibling).top,
   }));
   const name = list.querySelector("h2");
+  // The band's soft edge: the shadow under the way out's line, as [x, y, blur, spread],
+  // where its box stands, and how far short of its line the band's own ground is cut.
+  const band = list.querySelector("form");
+  const soft = getComputedStyle(band, "::after");
+  const shadow = soft.content === "none" || soft.boxShadow === "none" ? null : soft.boxShadow;
+  const lengths = (said) => (said.match(/-?[0-9.]+px/g) ?? []).map(Number.parseFloat);
+  // Where focus is: what Tab stops at in the list, in order, is each control that takes
+  // it, and of a switch's marks only the chosen one, its group's one stop.
+  const held = document.activeElement;
+  const told = (element) => (element.id || element.value || element.textContent).slice(0, 40);
+  const ring = (element) => {
+    const { outlineStyle, outlineWidth } = getComputedStyle(element);
+    return outlineStyle === "none" ? 0 : Number.parseFloat(outlineWidth);
+  };
+  const stops = [...list.querySelectorAll("a[href], button, input, [tabindex]")].filter(
+    (control) => control.tabIndex >= 0 && (control.type !== "radio" || control.checked),
+  );
   return {
     window: [document.documentElement.clientWidth, innerHeight],
     rem: px("1rem"),
@@ -121,6 +155,24 @@ MEASURED = """() => {
     pageWide: document.documentElement.scrollWidth,
     pageTall: document.documentElement.scrollHeight,
     scrolled: scrollY,
+    rowsScrolled: list.scrollTop,
+    focus: {
+      holder: told(held),
+      ringed: [...list.querySelectorAll(":focus-visible")].map(told),
+      sheetRing: ring(list),
+      heldRing: ring(held),
+      first: told(stops[0]),
+      onFirst: held === stops[0],
+    },
+    softEdge: {
+      shadow: shadow === null ? null : lengths(shadow.slice(shadow.lastIndexOf(")") + 1)),
+      ink: shadow === null ? null : painted(shadow.slice(0, shadow.lastIndexOf(")") + 1)),
+      at: box(band).bottom - Number.parseFloat(soft.bottom),
+      tall: Number.parseFloat(soft.height),
+      under: Number.parseInt(soft.zIndex, 10) < 0,
+      cut: lengths(getComputedStyle(name).clipPath)[2] ?? 0,
+      bandEnds: box(band).bottom,
+    },
     inside: Number.parseFloat(drawn.paddingRight) + Number.parseFloat(drawn.borderRightWidth),
     name: { box: box(letters(name)), type: type(name) },
     headings,
@@ -159,8 +211,8 @@ def served(tmp_path: Path) -> Iterator[Served]:
             yield both
 
 
-def lists_its_keys(page: Page) -> None:
-    """Read the page live and shown, its faces loaded, then open its list of keys with "?"."""
+def stands_live(page: Page) -> None:
+    """Read the page live and shown, its faces loaded."""
     expect(page.locator("#asof"), "the page never said it was live").to_have_attribute(
         "data-state", "live", timeout=PACE_MS
     )
@@ -168,8 +220,27 @@ def lists_its_keys(page: Page) -> None:
         re.compile(r"\bwaits\b"), timeout=PACE_MS
     )
     page.evaluate("document.fonts.ready.then(() => true)")
+
+
+def lists_its_keys(page: Page) -> None:
+    """Read the page live and shown, its faces loaded, then open its list of keys with "?"."""
+    stands_live(page)
     page.keyboard.press("?")
     is_open(page, "? didn't open the list of keys")
+
+
+def opens_by(page: Page, way: str) -> str:
+    """Open the list of keys by `way`, one of WAYS_IN, and say what held focus as it opened."""
+    if way == "?":
+        page.locator(OUTLINE).focus()
+        page.keyboard.press("?")
+        return OUTLINE
+    if way == "a press on Keys":
+        page.locator(KEYS).click()
+    else:
+        page.locator(KEYS).focus()
+        page.keyboard.press("Enter")
+    return KEYS
 
 
 def is_open(page: Page, why: str, *, still: bool = True) -> None:
@@ -462,5 +533,148 @@ def test_a_press_outside_the_sheet_closes_the_list_and_a_press_on_it_does_not(
         is_open(page, "? didn't open the list again after a press outside closed it")
         page.keyboard.press("Escape")
         is_open(page, "Escape left the list open", still=False)
+    finally:
+        opened.close()
+
+
+@pytest.mark.parametrize("way", WAYS_IN)
+def test_opened_the_list_holds_focus_and_rings_nothing_until_tab_reaches_its_first_control(
+    browser: Browser, served: Served, way: str
+) -> None:
+    root, _ = served
+    opened = Opened(browser, f"{root}system/", SIZES[-1], "dark")
+    page = opened.page
+    try:
+        opened.first(stands_live)
+        holder = opens_by(page, way)
+        is_open(page, f"{way} didn't open the list of keys")
+        expect(
+            page.locator("#keys"), f"opened by {way}, the list of keys doesn't hold focus itself"
+        ).to_be_focused()
+        focus = page.evaluate(MEASURED)["focus"]
+        assert focus["ringed"] == [], f"opened by {way}, the list rings {focus['ringed']}"
+        assert focus["sheetRing"] == 0, (
+            f"opened by {way}, the sheet draws a ring of {focus['sheetRing']} px round itself"
+        )
+        page.keyboard.press("Tab")
+        focus = page.evaluate(MEASURED)["focus"]
+        assert focus["onFirst"], (
+            f"Tab from the list went to {focus['holder']}, not its first control, {focus['first']}"
+        )
+        assert focus["ringed"] == [focus["first"]], (
+            f"Tab put focus on {focus['first']} and the list rings {focus['ringed']}"
+        )
+        assert focus["heldRing"] > 0, f"{focus['first']} holds focus and draws no ring"
+        page.keyboard.press("Escape")
+        is_open(page, "Escape left the list open", still=False)
+        expect(
+            page.locator(holder), f"opened by {way} and closed, focus isn't back on {holder}"
+        ).to_be_focused()
+    finally:
+        opened.close()
+
+
+def test_however_the_list_closes_focus_goes_back_to_what_held_it(
+    browser: Browser, served: Served
+) -> None:
+    root, _ = served
+    opened = Opened(browser, f"{root}system/", SIZES[-1], "dark")
+    page = opened.page
+    try:
+        opened.first(stands_live)
+        for way in WAYS_OUT:
+            holder = opens_by(page, "?")
+            is_open(page, "? didn't open the list of keys")
+            said = page.evaluate(MEASURED)
+            assert said["focus"]["ringed"] == [], (
+                f"opened to be closed by {way}, the list rings {said['focus']['ringed']}"
+            )
+            if way == "a press outside":
+                sheet = said["sheet"]
+                page.mouse.click(sheet["left"] / 2, sheet["top"] + sheet["height"] / 2)
+            else:
+                page.keyboard.press(way)
+            is_open(page, f"{way} left the list open", still=False)
+            expect(
+                page.locator(holder), f"closed by {way}, focus isn't back on {holder}"
+            ).to_be_focused()
+    finally:
+        opened.close()
+
+
+def test_in_a_window_too_short_the_list_opens_at_its_top(browser: Browser, served: Served) -> None:
+    root, _ = served
+    opened = Opened(browser, f"{root}system/", SHORT, "dark")
+    try:
+        opened.first(lists_its_keys)
+        said = opened.page.evaluate(MEASURED)
+        assert said["words"][3] > said["words"][2], "the list's rows have nowhere to scroll"
+        assert said["rowsScrolled"] == 0, (
+            f"the list opened {said['rowsScrolled']} px down its rows, where the browser put "
+            "focus first, and not at its first key"
+        )
+    finally:
+        opened.close()
+
+
+def test_a_row_going_under_the_band_fades_into_the_ground_over_half_a_rem(
+    browser: Browser, served: Served
+) -> None:
+    root, _ = served
+    opened = Opened(browser, f"{root}system/", SHORT, "dark")
+    page = opened.page
+    try:
+        opened.first(lists_its_keys)
+        said = page.evaluate(MEASURED)
+        edge, half = said["softEdge"], said["rem"] / 2
+        assert edge["shadow"] is not None, (
+            "the band ends at a hard line: no shadow is drawn under the way out's line"
+        )
+        assert same_ink(edge["ink"], said["pageGround"]), (
+            f"the band's edge fades into {edge['ink']}, not the ground {said['pageGround']}"
+        )
+        across, down, blur, spread = edge["shadow"]
+        ends = edge["bandEnds"]
+        assert near(edge["cut"], half, HAIR), (
+            f"the band's own ground is cut {edge['cut']} px short of its line, not half a rem, "
+            f"{half}, so its edge has no room that is bare while nothing has scrolled"
+        )
+        assert (across, down) == (0, 0), (
+            f"the edge's shadow is moved {across} px across and {down} down from its box"
+        )
+        assert near(edge["at"], ends - half, HAIR), (
+            f"the edge's shadow stands at {edge['at']} px, not on the band's cut edge at "
+            f"{ends - half}"
+        )
+        assert blur > 0, f"the edge's shadow is hard: its blur is {blur} px"
+        assert near(blur + spread, half, HAIR), (
+            f"the edge fades over {blur + spread} px, {blur} of them soft, not over half a "
+            f"rem, {half}, to end where the band's line does"
+        )
+        assert spread >= blur, (
+            f"the edge's shadow spreads {spread} px under a blur of {blur}, so the band's cut "
+            "edge shows a row through it"
+        )
+        first = said["headings"][0]["box"]["top"]
+        assert first >= ends, (
+            f"the first heading stands at {first} px, inside the edge that ends at {ends}, "
+            "so the edge dims it while nothing has scrolled"
+        )
+        assert said["name"]["box"]["bottom"] <= ends - half, (
+            f"the list's name ends at {said['name']['box']['bottom']} px, under the band's "
+            f"cut edge at {ends - half}"
+        )
+        assert edge["under"], (
+            "the edge is drawn over the Esc key, whose foot stands in it under a finger"
+        )
+        assert edge["tall"] == 0, f"the edge is a box {edge['tall']} px tall that takes presses"
+        assert said["words"][0] == said["words"][1], (
+            f"the edge makes the sheet scroll sideways: {said['words']}"
+        )
+        page.emulate_media(forced_colors="active")
+        forced = page.evaluate(MEASURED)["softEdge"]
+        assert forced["shadow"] is None, (
+            f"under forced colours, where no band is drawn, its edge still is: {forced['shadow']}"
+        )
     finally:
         opened.close()
