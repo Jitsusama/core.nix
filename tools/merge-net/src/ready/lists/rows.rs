@@ -13,26 +13,31 @@
 //! folder came here, and that comparison left with its copy of the
 //! rule.
 //!
-//! `ready` has both trees, so it compares, for every folder. Of the
-//! rows a head changes in one list, from the commit it left main at
-//! to the head, the lines they hold at the head, summed, must not be
-//! more than main holds in the same rows. A row
-//! that moves with its file is one row gone and one come that holds
-//! the same, and goes by. So does a line put into one listed file as
-//! one is taken out of another, which the lists' own notes count a
-//! wrong taken with a row that holds a count and not the lines. In
-//! the dated list no day moves later either: a row that stood keeps
-//! its day or takes an earlier one, and a row that comes takes a day
-//! no later than the latest among the rows the head takes out or
-//! lowers. A row whose words alone it changes lends no day.
+//! `ready` has both trees, so it compares, for every folder: main,
+//! and what the head lands as, the tree git merges it into main as.
+//! Of the rows that differ between the two in one list, the lines
+//! they hold as the head lands, summed, must not be more than main
+//! holds in them. A row that moves with its file is one row gone and
+//! one come that holds the same, and goes by. So does a line put
+//! into one listed file as one is taken out of another, which the
+//! lists' own notes count a wrong taken with a row that holds a
+//! count and not the lines.
 //!
-//! The rows are those the head itself changes, and each is held to
-//! what main holds now, which is what the merge takes it from. So a
-//! row main lowered since the head left it, which the head leaves
-//! alone, is none of the head's; and a head that lowers a row as
-//! main already did is credited nothing for it, where held to the
-//! commit it left main at it could spend main's lowering on a row of
-//! its own. A row both moved apart is a conflict git refuses.
+//! In the dated list no line's day moves later either. For each day
+//! a changed row holds as the head lands, the lines due that day or
+//! later must be no more than main holds due that day or later. So a
+//! row keeps its day or takes an earlier one, a row that moves keeps
+//! its day, and a row lowered by a line lends its day to one line of
+//! another and no more.
+//!
+//! What lands is weighed, and not the head, for three reasons. Main's
+//! own moves since the head left it are on both sides and so no
+//! change. A head that lowers a row as main already did changes
+//! nothing, where held to the commit it left main at it could spend
+//! main's lowering on a row of its own. And git merges main's edit
+//! and the head's to the lines of one dated row with no conflict, so
+//! only the merge holds the row that lands. A head git can't merge
+//! into main isn't weighed, and is refused until it takes main in.
 //!
 //! A row is read as the lists write one, a file's name and its count,
 //! or its count, day and head. Anything else is refused as a row
@@ -66,8 +71,8 @@ pub struct Row {
     pub by: Option<String>,
 }
 
-/// A row's file a head changes: what main holds in it, and what it
-/// holds at the head, each none where no file is.
+/// A row's file that differs as a head lands: what main holds in it,
+/// and what the merge does, each none where no file is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Changed {
     pub file: String,
@@ -189,9 +194,15 @@ fn day(row: Option<&Row>) -> Option<&str> {
     row?.by.as_deref()
 }
 
-/// Whether the rows a head `changed` in one list hold no more than
-/// main holds in them, and no day later: the lines main holds and
-/// the head does, or what rose.
+/// The lines `row` holds that are due on the day `by` or later.
+fn due(row: Option<&Row>, by: &str) -> u64 {
+    row.filter(|row| row.by.as_deref() >= Some(by))
+        .map_or(0, |row| row.lines)
+}
+
+/// Whether the rows `changed` in one list as a head lands hold no
+/// more than main holds in them, and none due later: the lines main
+/// holds and the merge does, or what rose.
 pub fn held(changed: &[Changed]) -> Result<(u64, u64), String> {
     let was = lines(changed, |row| row.was.as_ref());
     let is = lines(changed, |row| row.is.as_ref());
@@ -210,47 +221,43 @@ pub fn held(changed: &[Changed]) -> Result<(u64, u64), String> {
             rose.join(", ")
         ));
     }
-    let gave = |row: &&Changed| {
-        row.is
-            .as_ref()
-            .is_none_or(|is| row.was.as_ref().is_some_and(|was| is.lines < was.lines))
-    };
-    let latest = changed
-        .iter()
-        .filter(gave)
-        .filter_map(|row| day(row.was.as_ref()))
-        .max();
-    for row in changed {
-        let Some(by) = day(row.is.as_ref()) else {
-            continue;
+    for by in changed.iter().filter_map(|row| day(row.is.as_ref())) {
+        let side = |side: fn(&Changed) -> Option<&Row>| {
+            changed
+                .iter()
+                .map(|row| due(side(row), by))
+                .fold(0, u64::saturating_add)
         };
-        let bound = day(row.was.as_ref()).or(latest);
-        if bound.is_none_or(|bound| by > bound) {
+        let (stood, lands) = (side(|row| row.was.as_ref()), side(|row| row.is.as_ref()));
+        if lands > stood {
+            let later: Vec<String> = changed
+                .iter()
+                .filter(|row| due(row.is.as_ref(), by) > due(row.was.as_ref(), by))
+                .take(NAMED)
+                .map(|row| plainly(&row.file))
+                .collect();
             return Err(format!(
-                "{} takes the day {by}, later than {}",
-                plainly(&row.file),
-                bound.map_or_else(
-                    || "any row it takes out or lowers, since it does neither".to_owned(),
-                    |bound| format!("{bound}, the latest it may")
-                )
+                "the rows it changes there hold {lands} lines due on {by} or later where \
+                 main holds {stood}, more in {}",
+                later.join(", ")
             ));
         }
     }
     Ok((was, is))
 }
 
-/// The rows of the list at `folder` that differ between `left` and
-/// `commit` in the repository at `repo`, each read at `main` and at
-/// `commit`. The folder is named from the top of the tree, since
-/// `ready` may be asked from a folder under it, where a path named
-/// plainly matches nothing and every head would go by.
+/// The rows of the list at `folder` that differ between `main` and
+/// the tree `lands` in the repository at `repo`, each read at both.
+/// The folder is named from the top of the tree, since `ready` may
+/// be asked from a folder under it, where a path named plainly
+/// matches nothing and every head would go by.
 fn changed_in(
     repo: &Path,
-    (left, commit, main): (&str, &str, &str),
+    (main, lands): (&str, &str),
     (folder, dated): (&str, bool),
 ) -> Result<Vec<Changed>, String> {
     let top = format!(":(top){folder}");
-    let asked = ["diff", "--name-only", "--no-renames", "-z", left, commit];
+    let asked = ["diff", "--name-only", "--no-renames", "-z", main, lands];
     let said = crate::said_at(repo, &[&asked[..], &["--", &top]].concat())?;
     let row_at = |rev: &str, file: &str| {
         let text = text_at(repo, rev, file)?;
@@ -272,7 +279,7 @@ fn changed_in(
             Ok(Changed {
                 file: file.to_owned(),
                 was: row_at(main, file)?,
-                is: row_at(commit, file)?,
+                is: row_at(lands, file)?,
             })
         })
         .collect()
@@ -280,9 +287,10 @@ fn changed_in(
 
 /// Whether the lists that only shrink let `commit`, whose change past
 /// `main` is `files`, merge, by what git holds in the repository at
-/// `repo`: what is told where the rows it changes hold no more than
-/// main's, nothing where it changes none, and the refusal where they
-/// hold more, a day moves later or a row couldn't be read.
+/// `repo`: what is told where the rows that change as it lands hold
+/// no more than main's, nothing where none changes, and the refusal
+/// where they hold more, a line is due later, a row couldn't be read
+/// or git can't merge the head into main.
 pub fn here(
     repo: &Path,
     commit: &str,
@@ -297,8 +305,8 @@ pub fn here(
     let no = |folder: &str, why: &str| {
         format!(
             "{head} moves {folder}, a list that only shrinks, and {why}; take the line \
-             out in place of raising its row, and a rise that is meant lands by the \
-             lists' keeper's hand alone"
+             out in place of raising its row or moving its day, and a rise that is \
+             meant lands by the lists' keeper's hand alone"
         )
     };
     let unread = |what: &str, why: &str| {
@@ -307,19 +315,25 @@ pub fn here(
              rows is found or ruled out: {what}: {why}"
         )
     };
-    let left = crate::git_at(repo, &["merge-base", main, commit])
-        .map_err(|why| unread("where it left main wasn't read", &why))?;
+    let lands = crate::ready::which::merge_of(repo, main, commit)
+        .map_err(|why| unread("what it lands as wasn't made", &why))?
+        .ok_or_else(|| {
+            unread(
+                "what it lands as",
+                "git can't merge it into main as it stands, so take main in",
+            )
+        })?;
     let mut told = Vec::new();
     for (folder, dated) in LISTS {
-        let changed = changed_in(repo, (&left, commit, main), (folder, dated))
+        let changed = changed_in(repo, (main, &lands), (folder, dated))
             .map_err(|why| unread(folder, &why))?;
         if changed.is_empty() {
             continue;
         }
         let (was, is) = held(&changed).map_err(|why| no(folder, &why))?;
         told.push(format!(
-            "the rows it changes in {folder}, {} in all, hold {is} lines where main \
-             holds {was}",
+            "the rows that change in {folder} as it lands, {} in all, hold {is} lines \
+             where main holds {was}",
             changed.len()
         ));
     }
@@ -429,7 +443,7 @@ mod tests {
     }
 
     #[test]
-    fn a_day_moved_later_is_refused_and_one_kept_or_moved_earlier_goes_by() {
+    fn a_line_due_later_is_refused_and_a_day_kept_or_moved_earlier_goes_by() {
         let kept = [
             changed("a.nix", Some((2, "2026-12-27")), Some((1, "2026-12-27"))),
             changed("b.nix", Some((2, "2026-12-20")), Some((2, "2026-12-19"))),
@@ -438,16 +452,16 @@ mod tests {
             changed("old.nix", Some((2, "2026-12-27")), None),
             changed("new.nix", None, Some((2, "2026-12-27"))),
         ];
-        let of_the_latest = [
+        let lent_a_line = [
             changed("old.nix", Some((1, "2026-12-20")), None),
             changed("low.nix", Some((2, "2026-12-25")), Some((1, "2026-12-25"))),
-            changed("new.nix", None, Some((2, "2026-12-25"))),
+            changed("new.nix", None, Some((1, "2026-12-25"))),
         ];
         assert_eq!(
-            [held(&kept), held(&moved), held(&of_the_latest)],
-            [Ok((4, 3)), Ok((2, 2)), Ok((3, 3))],
+            [held(&kept), held(&moved), held(&lent_a_line)],
+            [Ok((4, 3)), Ok((2, 2)), Ok((3, 2))],
             "a day kept, one moved earlier, a row that moved with its day, or a row come \
-             with the latest day among those taken out or lowered was refused"
+             with the one line and the day a row lowered by a line gave up was refused"
         );
         let later = [changed(
             "a.nix",
@@ -458,31 +472,45 @@ mod tests {
             changed("old.nix", Some((2, "2026-12-20")), None),
             changed("new.nix", None, Some((2, "2026-12-27"))),
         ];
-        let from_nothing = [changed("new.nix", None, Some((0, "2026-12-27")))];
+        let lent_two = [
+            changed("old.nix", Some((1, "2026-12-20")), None),
+            changed("low.nix", Some((2, "2026-12-25")), Some((1, "2026-12-25"))),
+            changed("new.nix", None, Some((2, "2026-12-25"))),
+        ];
+        let raised_late = [
+            changed("a.nix", Some((1, "2026-12-30")), Some((2, "2026-12-30"))),
+            changed("b.nix", Some((3, "2026-12-20")), Some((2, "2026-12-20"))),
+        ];
         let lent_by_words = [
             changed("old.nix", Some((2, "2026-12-20")), None),
             changed("said.nix", Some((2, "2026-12-30")), Some((2, "2026-12-30"))),
             changed("new.nix", None, Some((2, "2026-12-27"))),
         ];
-        let lent = held(&lent_by_words);
+        let refused = [
+            held(&later),
+            held(&past_the_latest),
+            held(&lent_two),
+            held(&lent_by_words),
+            held(&raised_late),
+        ];
+        let wanted = [
+            "hold 1 lines due on 2026-12-28 or later where main holds 0, more in a.nix",
+            "hold 2 lines due on 2026-12-27 or later where main holds 0, more in new.nix",
+            "hold 3 lines due on 2026-12-25 or later where main holds 2, more in new.nix",
+            "hold 4 lines due on 2026-12-27 or later where main holds 2, more in new.nix",
+            "hold 2 lines due on 2026-12-30 or later where main holds 1, more in a.nix",
+        ];
+        let missed: Vec<_> = refused
+            .iter()
+            .zip(wanted)
+            .filter(|(said, wanted)| !said.as_ref().is_err_and(|why| why.contains(wanted)))
+            .collect();
         assert!(
-            lent.as_ref().is_err_and(
-                |why| why.contains("new.nix takes the day 2026-12-27, later than 2026-12-20")
-            ),
-            "a row come took a day from a later row the head neither took out nor \
-             lowered, so changing a row's words would move a day later: {lent:?}"
-        );
-        let refused = [held(&later), held(&past_the_latest), held(&from_nothing)];
-        assert!(
-            refused[0].as_ref().is_err_and(
-                |why| why.contains("a.nix takes the day 2026-12-28, later than 2026-12-27")
-            ) && refused[1].as_ref().is_err_and(
-                |why| why.contains("new.nix takes the day 2026-12-27, later than 2026-12-20")
-            ) && refused[2]
-                .as_ref()
-                .is_err_and(|why| why.contains("since it does neither")),
-            "a day moved later, a row come with a later day than any that went, or a \
-             dated row come from nothing wasn't refused: {refused:?}"
+            missed.is_empty(),
+            "a day moved later, a row come with a later day than the one that went, a \
+             row lowered by a line lending its day to two, a reworded later row lending \
+             its day, or a late row raised as an early one fell wasn't refused with the \
+             day and the row named: {missed:?}"
         );
     }
 
@@ -506,32 +534,36 @@ mod tests {
         named.iter().map(|&file| file.to_owned()).collect()
     }
 
+    /// A dated row as its list writes one, its day, head and count a
+    /// line each, so git merges an edit to one beside an edit to
+    /// another.
+    fn dated_row(by: &str, lines: u64) -> String {
+        format!(
+            "{{\n  \"a/b.ts\" = {{\n    by = \"{by}\";\n    head = \"h\";\n    \
+             lines = {lines};\n  }};\n}}\n"
+        )
+    }
+
     /// A repository holding a row of two lines, one of two more, a
-    /// dated row and the plain list's note, with the commit the heads
-    /// leave main at, and main, which lowers the first row after.
+    /// dated row of two and the plain list's note, with the commit
+    /// the heads leave main at, and main, which lowers the first row
+    /// and the dated one by a line each after.
     fn stood(name: &str) -> (std::path::PathBuf, String, String) {
         let repo = scratch(name);
         let (plain, dated) = (LISTS[0].0, LISTS[1].0);
-        lay(
-            &repo,
-            &format!("{plain}a+b.ts.nix"),
-            "{ \"a/b.ts\" = 2; }\n",
-        );
+        let (row, late) = (format!("{plain}a+b.ts.nix"), format!("{dated}a+b.ts.nix"));
+        lay(&repo, &row, "{ \"a/b.ts\" = 2; }\n");
         lay(&repo, &format!("{plain}e.ts.nix"), "{ \"e.ts\" = 2; }\n");
-        let day = "{ \"a/b.ts\" = { by = \"2026-12-20\"; head = \"h\"; lines = 1; }; }\n";
-        lay(&repo, &format!("{dated}a+b.ts.nix"), day);
+        lay(&repo, &late, &dated_row("2026-12-20", 2));
         let left = lay(&repo, &format!("{plain}README.md"), "The rows.\n");
-        let main = lay(
-            &repo,
-            &format!("{plain}a+b.ts.nix"),
-            "{ \"a/b.ts\" = 1; }\n",
-        );
+        lay(&repo, &row, "{ \"a/b.ts\" = 1; }\n");
+        let main = lay(&repo, &late, &dated_row("2026-12-20", 1));
         git_in(&repo, &["checkout", "-q", &left]);
         (repo, left, main)
     }
 
     #[test]
-    fn the_rows_a_head_changes_are_held_to_what_main_holds_in_them() {
+    fn the_rows_that_change_as_a_head_lands_are_held_to_what_main_holds() {
         let (repo, left, main) = stood("rows-sums");
         let plain = LISTS[0].0;
         let (row, other) = (format!("{plain}a+b.ts.nix"), format!("{plain}e.ts.nix"));
@@ -570,7 +602,7 @@ mod tests {
         assert!(
             said[2]
                 .as_ref()
-                .is_err_and(|why| why.contains("hold 2 lines where main holds 1, more in")),
+                .is_err_and(|why| why.contains("hold 1 lines where main holds 0, more in")),
             "a head that lowered a row as main already had was credited with it, and \
              its new row let by: {:?}",
             said[2]
@@ -586,37 +618,79 @@ mod tests {
     }
 
     #[test]
-    fn a_dated_row_a_note_and_a_row_unread_each_get_their_own_answer() {
-        let (repo, left, main) = stood("rows-kinds");
+    fn a_dated_row_is_weighed_as_git_merges_it_with_mains_edit_to_it() {
+        let (repo, left, main) = stood("rows-dated");
         let late = format!("{}a+b.ts.nix", LISTS[1].0);
-        let note = format!("{}README.md", LISTS[0].0);
-        let day = "{ \"a/b.ts\" = { by = \"2026-12-21\"; head = \"h\"; lines = 1; }; }\n";
-        let later = lay(&repo, &late, day);
+        // Each head keeps the two lines the row held where it left
+        // main and moves its day; main's lowering merges beside it.
+        let later = lay(&repo, &late, &dated_row("2026-12-21", 2));
         git_in(&repo, &["checkout", "-q", &left]);
-        let unread = lay(&repo, &late, "{ \"a/b.ts\" = 2 - 1; }\n");
+        let sooner = lay(&repo, &late, &dated_row("2026-12-19", 2));
+        git_in(&repo, &["checkout", "-q", &left]);
+        let clashed = lay(&repo, &late, "{ \"a/b.ts\" = 2 - 1; }\n");
+        let said = [
+            here(&repo, &later, &main, &change(&[&late])),
+            here(&repo, &sooner, &main, &change(&[&late])),
+            here(&repo, &clashed, &main, &change(&[&late])),
+        ];
+        std::fs::remove_dir_all(&repo).unwrap();
+        assert!(
+            said[0]
+                .as_ref()
+                .is_err_and(|why| why
+                    .contains("hold 1 lines due on 2026-12-21 or later where main holds 0")),
+            "a head that moved a dated row's day later wasn't refused by the one line \
+             the row lands with: {:?}",
+            said[0]
+        );
+        assert!(
+            said[1].as_ref().is_ok_and(|told| told
+                .as_ref()
+                .is_some_and(|told| told.contains("1 in all, hold 1 lines where main holds 1"))),
+            "a head that moved a day earlier on a row main lowered since was weighed \
+             by its own stale count and not by the row that lands: {:?}",
+            said[1]
+        );
+        assert!(
+            said[2]
+                .as_ref()
+                .is_err_and(|why| why.contains("take main in")
+                    && why.contains("wasn't weighed")
+                    && !why.contains("take the line out")),
+            "a head git can't merge into main wasn't told to take main in: {:?}",
+            said[2]
+        );
+    }
+
+    #[test]
+    fn a_note_a_row_unread_and_a_git_that_fails_each_get_their_own_answer() {
+        let (repo, left, main) = stood("rows-kinds");
+        let come = format!("{}c.ts.nix", LISTS[1].0);
+        let note = format!("{}README.md", LISTS[0].0);
+        let unread = lay(&repo, &come, "{ \"c.ts\" = 2 - 1; }\n");
         git_in(&repo, &["checkout", "-q", &left]);
         let noted = lay(&repo, &note, "The rows, said again.\n");
         let said = [
-            here(&repo, &later, &main, &change(&[&late])),
-            here(&repo, &unread, &main, &change(&[&late])),
+            here(&repo, &unread, &main, &change(&[&come])),
+            here(&repo, &"0".repeat(40), &main, &change(&[&come])),
             here(&repo, &noted, &main, &change(&[&note])),
         ];
         std::fs::remove_dir_all(&repo).unwrap();
         assert!(
             said[0]
                 .as_ref()
-                .is_err_and(|why| why.contains("takes the day 2026-12-21, later than 2026-12-20")),
-            "a head that moved a dated row's day later wasn't refused, so the dated \
-             list isn't read as dated: {:?}",
-            said[0]
-        );
-        assert!(
-            said[1]
-                .as_ref()
                 .is_err_and(|why| why.contains("is no row as its list writes one")
                     && !why.contains("take the line out")),
             "a head whose row is written as a sum wasn't refused as unread, or was \
              told to take a line out: {:?}",
+            said[0]
+        );
+        assert!(
+            said[1].as_ref().is_err_and(
+                |why| why.contains("wasn't weighed") && !why.contains("take the line out")
+            ),
+            "a commit git doesn't know was told as a rise judged, not as a head that \
+             wasn't weighed: {:?}",
             said[1]
         );
         assert_eq!(

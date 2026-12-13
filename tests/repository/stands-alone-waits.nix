@@ -6,7 +6,7 @@
 # a file that says more or a new one fails, and one that says fewer fails
 # until its entry is lowered. This check passes a change that raises an
 # entry with its file, so `merge-net ready` refuses a head where the
-# entries it changes hold more lines together than main holds in them
+# entries that change as it lands hold more lines than main holds in them
 # (tools/merge-net/src/ready/lists/rows.rs). The names are held in the
 # spellings below, in any case; the repository's bare name is too common
 # a word to refuse. A word joins stands-alone's list in checks.nix once

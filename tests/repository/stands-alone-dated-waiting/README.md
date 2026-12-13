@@ -12,8 +12,8 @@ red from the first merge built after a row's day until the lines go.
 
 The list only shrinks: never add a row, raise one's lines or move its day
 later. No check of the tree refuses a change that does, so `merge-net ready`
-refuses a head where the rows it changes here hold more lines together than
-main holds in them, or that moves a day later
+refuses a head where the rows that change here as it lands hold more lines
+together than main holds in them, or more due on any day or later
 (`tools/merge-net/src/ready/lists/rows.rs`). A row holds a count, not the lines
 themselves, so one such line put in a listed file as another is taken out
 passes: a wrong taken with the list, since the other way was to hold a tree

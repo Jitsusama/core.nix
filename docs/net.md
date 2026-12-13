@@ -204,11 +204,15 @@ which neither gate judges, lands only by an owner's hand.
 
 A head that changes a row of the two lists that only shrink,
 `tests/repository/stands-alone-waiting/` and
-`tests/repository/stands-alone-dated-waiting/`, merges where the rows it
-changes in each hold no more lines together than main holds in those rows,
-and in the dated list no day moves later. The rows are those the head itself
-changes since it left main, so a row main lowered since is none of its, and a
-head that lowers a row as main already did is credited nothing for it. The checks that read
+`tests/repository/stands-alone-dated-waiting/`, merges where the rows that
+change in each as it lands hold no more lines together than main holds in
+those rows. What lands is the tree git merges the head into main as, so a row
+main lowered since is no change, a head that lowers a row as main already did
+is credited nothing for it, and a head git can't merge into main is refused
+until it takes main in. In the dated list no line's day moves later either:
+for each day a changed row holds, the lines due that day or later are no more
+than main holds due then, so a row lowered by a line lends its day to one line
+and no more. The checks that read
 those lists fail a file that says more than its row, so until 13 December
 2026 a head that added such a line and raised its own row passed every
 program. A row that moves with its file goes by, as one row gone and one come
