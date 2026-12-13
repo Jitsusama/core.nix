@@ -95,9 +95,20 @@ const MOST_KEPT_OF_HELD: usize = 4 * 1024 * 1024;
 /// What a link judges a message it holds back by.
 #[derive(Debug)]
 enum HeldBy {
-    /// Its file, read as this link first judges it: one the last link
-    /// held, or one set aside past the hour that is judged again.
+    /// Its file, read at its next judging: one this link held by what
+    /// it kept of it and reads again, or one set aside past the hour
+    /// that never waited and is judged again.
     Unread,
+    /// Its file, as no catch-up of this link has judged a word it
+    /// was handed: one the last link's record names, or one that
+    /// waited, was set aside and is held again. Read as one
+    /// [`Self::Unread`] is, and never set aside past its hour
+    /// ([`HeldBack::age`]): a link that ends before a catch-up of its
+    /// own keeps each in hand, so the record names it for the next,
+    /// and one that moved nothing leaves the last record as it
+    /// stood. Once a catch-up has judged all held, each still handed
+    /// is read as any ([`HeldBack::caught_up`]).
+    Handed,
     /// What was kept of it as this link held it, so judging it again
     /// reads no file.
     Aim(usable::Aim),
@@ -117,7 +128,7 @@ impl HeldBack {
     /// What the last link kept as held back, `ids`, held back again.
     pub(in crate::link) fn of(ids: HashSet<String>) -> Self {
         Self {
-            held: (ids.into_iter().map(|id| (id, HeldBy::Unread))).collect(),
+            held: (ids.into_iter().map(|id| (id, HeldBy::Handed))).collect(),
             ..Self::default()
         }
     }
@@ -174,7 +185,7 @@ impl HeldBack {
     ) -> Option<bool> {
         match self.held.get_mut(id)? {
             HeldBy::Aim(aim) => Some(lives.aimed(aim, earlier)),
-            HeldBy::Unread | HeldBy::Whole | HeldBy::Waits => None,
+            HeldBy::Unread | HeldBy::Handed | HeldBy::Whole | HeldBy::Waits => None,
         }
     }
 
@@ -289,7 +300,7 @@ impl HeldBack {
         match &by {
             Some(HeldBy::Aim(aim)) => self.kept -= aim.weight(),
             Some(HeldBy::Waits) => self.waiting -= 1,
-            Some(HeldBy::Unread | HeldBy::Whole) | None => {}
+            Some(HeldBy::Unread | HeldBy::Handed | HeldBy::Whole) | None => {}
         }
         by
     }
@@ -310,9 +321,13 @@ impl HeldBack {
     /// ([`Self::judge_aged_again`]), and forgets each let go that
     /// wasn't sent since `since`. Counts each it set aside in `aside`,
     /// for the log: one judged again and set aside again is counted
-    /// again.
+    /// again. None this link was handed and no catch-up of its has
+    /// judged ([`HeldBy::Handed`]) is set aside: it stays held, for
+    /// the record to name.
     fn age(&mut self, held_since: i64, since: i64, aside: &mut set_aside::Gathered) {
-        let aged: Vec<String> = (self.held.keys())
+        let aged: Vec<String> = (self.held.iter())
+            .filter(|(_, by)| !matches!(by, HeldBy::Handed))
+            .map(|(id, _)| id)
             .filter(|id| !store::folders::sent_since(id, held_since))
             .cloned()
             .collect();
@@ -333,12 +348,35 @@ impl HeldBack {
     }
 
     /// Holds back again, to be judged, what was set aside past the
-    /// hour.
+    /// hour: each that waited and is still in hand for the link's
+    /// end as one this link is handed ([`HeldBy::Handed`]), so a
+    /// link that ends before a catch-up judges it keeps it still,
+    /// in a record written anew, since none written while it was set
+    /// aside names it.
     pub(in crate::link) fn judge_aged_again(&mut self) {
-        self.waited.clear();
+        let waited: HashSet<String> = std::mem::take(&mut self.waited).into_iter().collect();
         self.set_aside = 0;
         for id in std::mem::take(&mut self.aged) {
-            self.held.entry(id).or_insert(HeldBy::Unread);
+            let by = if waited.contains(&id) {
+                self.changed = true;
+                HeldBy::Handed
+            } else {
+                HeldBy::Unread
+            };
+            self.held.entry(id).or_insert(by);
+        }
+    }
+
+    /// Has each word this link was handed read as any held is from
+    /// here on ([`HeldBy::Unread`]), a catch-up of this link having
+    /// judged all held: what it left held is past its hour by this
+    /// link's own judging, and is set aside as one a link held
+    /// itself is.
+    pub(super) fn caught_up(&mut self) {
+        for by in self.held.values_mut() {
+            if matches!(by, HeldBy::Handed) {
+                *by = HeldBy::Unread;
+            }
         }
     }
 
@@ -522,7 +560,7 @@ mod tests {
     /// Has `held` be as it is once a catch-up of its link has judged
     /// all it holds.
     fn catches_up(held: &mut HeldBack) {
-        held.read_again();
+        held.caught_up();
     }
 
     /// How many words that waited and were set aside `held` keeps
