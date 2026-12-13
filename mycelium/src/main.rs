@@ -11049,9 +11049,9 @@ fn attach(dir: &Path, id: &str, joining: Joining) -> io::Result<()> {
         return Err(ended_for(dir, id, joining));
     }
     let runtime = runtime()?;
-    let joined = runtime.block_on(hold::attach::join_here(&socket));
-    // Typing is read on a thread of its own, waiting on a key nobody will
-    // press now.
+    let named = hold::attach::viewer_here(matches!(joining, Joining::Here));
+    let joined = runtime.block_on(hold::attach::join_here(&socket, named.as_deref()));
+    // Typing is read on a thread of its own, waiting on a key nobody presses now.
     runtime.shutdown_background();
     match joined {
         Err(error) if gone_before_joining(&error) => return Err(ended_for(dir, id, joining)),
