@@ -44,7 +44,19 @@ counted (`tools/look-refused.ts`). The line is written when a run
 ends, never before the answer, and a refusal met again before
 then adds to its line's count; a quest whose log can't be
 written is tried once a run, so a held lock costs the run's end
-one wait, and a session on no quest leaves none. A look
+one wait, and a session on no quest leaves none. A look whose
+every choice says only when or whether to begin (Tonight, Not
+Yet, Go Ahead) asks his go, and work he asked for needs none
+(Joel, 13 December 2026: "you don't need my go for shit on the
+move"): it is refused, and the call it ends on names the two ways
+on, a `stake` of one sentence saying what he would notice or what
+can't be undone, read after why it matters and within its bound,
+or choices that each name what they do. One kept for its stake
+leaves `show_person passed: a look that asks his go, by its
+stake` in the same log, so how often the rule is passed by is
+counted beside how often it refuses. Known wrong: it reads the
+choices' words alone, so a go asked in other words passes, and a
+real choice said as Yes and No is sent back to name each. A look
 says whether it `asks` for
 something back: it does when it has choices, wants his own words,
 or has an act other than Just See, and a look kept without the

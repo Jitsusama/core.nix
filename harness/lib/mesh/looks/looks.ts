@@ -333,7 +333,7 @@ export interface Pointing {
 export function inBothForms(pointing: Pointing): Pointing {
 	if (pointing.happened === undefined) return pointing;
 	const happened = sentence(pointing.happened);
-	const matters = sentence(pointing.matters ?? "");
+	const matters = sentence(mattersOf(pointing));
 	const labels = (pointing.choices ?? []).map((one) => one.trim());
 	const act = (pointing.act ?? "").trim();
 	return {
@@ -341,6 +341,17 @@ export function inBothForms(pointing: Pointing): Pointing {
 		why: [happened, matters].join(" ").trim(),
 		ask: labels.length > 0 ? `${act}: ${labels.join(", or ")}.` : act,
 	};
+}
+
+/**
+ * Why a pointing matters with its stake after it, where it says one:
+ * no reader knows a stake, so each reads it where it reads why the
+ * look matters, and the two share that part's bound.
+ */
+function mattersOf(pointing: Pointing): string {
+	const matters = (pointing.matters ?? "").trim();
+	const stake = sentence(pointing.stake ?? "");
+	return stake === "" ? matters : `${sentence(matters)} ${stake}`;
 }
 
 /** `text` trimmed, ending as a sentence ends. */
@@ -439,7 +450,7 @@ function secondForm(pointing: Pointing): Partial<Look> {
 	};
 	return {
 		happened: pointing.happened.trim(),
-		matters: (pointing.matters ?? "").trim(),
+		matters: mattersOf(pointing),
 		act: (pointing.act ?? "").trim(),
 		...(wants.choices || wants.words ? { wants } : {}),
 		about: {
@@ -482,9 +493,61 @@ export function refusalOf(said: Pointing): string | undefined {
 	if (talk) return talk;
 	const choices = choiceRefusal(pointing.choices ?? []);
 	if (choices) return choices;
+	if (asksOnlyAGo(pointing) && !saysAStake(pointing)) return GO_ASKED;
 	const opens = targetRefusal(pointing.kind, pointing.target);
 	return opens ? `${opens} ${targetCall(pointing.kind)}` : undefined;
 }
+
+/**
+ * The words a choice says when or whether to begin in, and no more:
+ * a label made only of these names nothing that its pick does.
+ */
+const GO_WORDS: ReadonlySet<string> = new Set(
+	`go ahead start begin proceed continue approve ok okay yes no not yet
+	hold off wait do run now tonight today tomorrow later soon first then
+	morning afternoon evening night week weekend next this monday tuesday
+	wednesday thursday friday saturday sunday it on the at a in and or`.split(
+		/\s+/,
+	),
+);
+
+/**
+ * Whether every choice of `pointing` says only when or whether to
+ * begin. Such a look asks his go, and work he asked for needs none
+ * (Joel, 13 December 2026, of one that offered Tonight, Sunday
+ * Afternoon and Not Yet): the session decides, does it and says what
+ * it decided. It is read off the choices alone, so a go asked in
+ * other words passes, and a real choice said as Yes and No is sent
+ * back to name what each does.
+ */
+function asksOnlyAGo(pointing: Pointing): boolean {
+	const labels = pointing.choices ?? [];
+	return (
+		labels.length > 0 &&
+		labels.every((label) =>
+			label
+				.toLowerCase()
+				.split(/[^a-z]+/)
+				.every((word) => word === "" || GO_WORDS.has(word)),
+		)
+	);
+}
+
+function saysAStake(pointing: Pointing): boolean {
+	return (pointing.stake ?? "").trim() !== "";
+}
+
+/**
+ * Whether `pointing` asks his go and is kept for the stake it says:
+ * what the tool counts beside the refusals, since a door every look
+ * passes by is no rule.
+ */
+export function goByStake(pointing: Pointing): boolean {
+	return asksOnlyAGo(pointing) && saysAStake(pointing);
+}
+
+/** What a look that asks only his go, and says no stake, is told. */
+const GO_ASKED = `A look whose every choice says only when or whether to begin asks his go for work he asked for, which needs none (Joel, 13 December 2026: "you don't need my go for shit on the move"): decide it, do it, and say what you decided. ${CALL_AGAIN} stake set to one sentence of what he would notice or what can't be undone, only where there is such a thing, or with choices that each name what it does, such as Keep It and Roll It Back.`;
 
 /** What a look that names the agents' own talk is told of writing. */
 const PLAIN =
@@ -567,6 +630,7 @@ function agentTalkIn(pointing: Pointing): string | undefined {
 function secondFormRefusal(pointing: Pointing): string | undefined {
 	const happened = (pointing.happened ?? "").trim();
 	const matters = (pointing.matters ?? "").trim();
+	const stake = (pointing.stake ?? "").trim();
 	const act = (pointing.act ?? "").trim();
 	if (happened === "")
 		return `A look needs what happened, in a sentence written for him. ${CALL_AGAIN} happened set to that sentence.`;
@@ -578,8 +642,12 @@ function secondFormRefusal(pointing: Pointing): string | undefined {
 		return `A look's happened is at most ${HAPPENED_CHARACTERS} characters; it is ${happened.length}. ${CALL_AGAIN} happened as ${ONE_SENTENCE}, in at most ${HAPPENED_CHARACTERS} characters, and ${THE_REST}.`;
 	if (moreThanASentence(happened))
 		return `A look's happened is one plain sentence, since its why reads it beside what matters. ${CALL_AGAIN} happened as ${ONE_SENTENCE}, and ${THE_REST}.`;
-	if (matters.length > MATTERS_CHARACTERS)
-		return `A look's matters is at most ${MATTERS_CHARACTERS} characters; it is ${matters.length}. ${CALL_AGAIN} matters cut to at most ${MATTERS_CHARACTERS} characters.`;
+	if (moreThanASentence(stake))
+		return `A look's stake is one sentence of what he would notice or what can't be undone. ${CALL_AGAIN} stake as ${ONE_SENTENCE}.`;
+	const whole = mattersOf(pointing).length;
+	const both = stake === "" ? "matters" : "matters with its stake";
+	if (whole > MATTERS_CHARACTERS)
+		return `A look's ${both} is at most ${MATTERS_CHARACTERS} characters; it is ${whole}. ${CALL_AGAIN} ${both} cut to at most ${MATTERS_CHARACTERS} characters.`;
 	if (wordsIn(act) > ACT_WORDS || !titleCased(act))
 		return `A look's act is a button: at most ${ACT_WORDS} words in Title Case, such as Review It. ${CALL_AGAIN} act so written.`;
 	const labels = pointing.choices ?? [];
@@ -593,6 +661,7 @@ function secondFormRefusal(pointing: Pointing): string | undefined {
 	const parts: readonly (readonly [string, string])[] = [
 		["happened", happened],
 		["matters", matters],
+		...(stake === "" ? [] : [["stake", stake] as const]),
 		["act", act],
 		...follows.map((one) => ["follows", one] as const),
 	];
