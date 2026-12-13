@@ -257,12 +257,20 @@ Provider {
     }
 
     // Running first, then in line, those at one place in the order the
-    // queue said them.
-    readonly property var all: provider.launcher?.open ?? true ? listed() : []
+    // queue said them. Listed as it follows the launcher's open
+    // (launcherOpen), so a kept opening reads them in the queue's own
+    // slice, felt as its own: on the launcher's own open every job was
+    // read in the turn that opening's list waits on, named by nothing.
+    readonly property var all: provider.launcherOpen ? listed() : []
     onAllChanged: changedTo(all)
 
+    // Asked in an open launcher it hasn't followed yet, as Agents' place
+    // asks its parts while its chord fills it in, the jobs are listed for
+    // that ask: `all` says none then, which Agents' row would read as a
+    // queue holding none, and keep so for its next chord. A row made for
+    // the ask is kept, so the queue's own slice makes none of them again.
     function everything() {
-        return all;
+        return provider.launcher?.open === true && !provider.launcherOpen ? listed() : all;
     }
 
     // Its row at Agents: how many run and how many wait.
@@ -334,12 +342,19 @@ Provider {
         printErrors: false
     }
 
-    // Once a minute while the launcher's open, and as it opens.
+    // Once a minute while the launcher's open. As it opens the minute
+    // turns as the queue follows, in its own slice of a kept opening and
+    // felt as its opening: started by the timer, that first turn came in
+    // an event after the slice, each running job's memory read and the
+    // jobs listed twice more under no name.
     Timer {
         interval: 60000
         repeat: true
-        triggeredOnStart: true
         running: provider.launcherOpen
         onTriggered: provider.tick()
+    }
+    onLauncherFollowed: {
+        if (provider.launcherOpen)
+            provider.feltOpening(() => provider.tick());
     }
 }
