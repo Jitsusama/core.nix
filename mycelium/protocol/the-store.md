@@ -995,7 +995,11 @@ one that must waits until a watch sends it.
 
 A node reads the newest of the messages its store holds as it starts,
 apart from what asks of it, and takes its clients while it does, once
-its sessions are judged. Until that read is over it answers six words
+its sessions are judged. Where it lacks 512 of them or more it reads
+them by 16 readers at once, each taking the next that none has taken,
+and what they read is taken in the order of the ids, whichever reader
+answered first; fewer are read one after another.
+Until that read is over it answers six words
 and no other. On its own socket: `Present`, which counts the asking
 process present, and a link end's four: `Keeps` and `Guarded`, the
 folders the node keeps and the networks it guards, each as the node

@@ -66,6 +66,7 @@ use crate::{unanswered, words};
 use run_asked::hand_on_run;
 use turns::{Asked, Turns};
 
+mod abreast;
 mod acted;
 mod arrival;
 mod asked_carry;
@@ -11020,13 +11021,13 @@ impl<S: Store> Shared<S> {
 
     /// Reads the messages the store holds that the node doesn't yet, the
     /// newest [`crate::state::KEPT_MESSAGES`] at most, since the node
-    /// keeps no more and would let go of the oldest as it read them. A
-    /// message is written once by its id and never changes, so one
-    /// already held isn't read again: a rescan after a watch overflowed
-    /// lists the messages rather than reading them all, whose every open
-    /// a Linux watch hears, which would overflow it again. The node holds
-    /// far more messages than the mesh keeps, its week, so none it let go
-    /// is read again.
+    /// keeps no more and would let go of the oldest as it read them, by
+    /// several readers where they are many ([`abreast::read`]). A message
+    /// is written once by its id and never changes, so one held isn't read
+    /// again: a rescan after a watch overflowed lists the messages rather
+    /// than reading them all, whose every open a Linux watch hears, which
+    /// would overflow it again. The node holds far more messages than the
+    /// mesh keeps, its week, so none it let go is read again.
     fn read_messages(&self) {
         let began = std::time::Instant::now();
         // This node's clock before it lists: a line the list holds
@@ -11059,10 +11060,8 @@ impl<S: Store> Shared<S> {
         // F4, F9). Held nowhere, it is opened again by each read of
         // the store whole, as a line for a realm this one sends
         // nothing to is, for as long as the store keeps it.
-        let (filed, read): (Vec<serde_json::Value>, Vec<serde_json::Value>) = unread
-            .iter()
-            .filter_map(|id| self.store.message(id))
-            .partition(link::is_filed);
+        let read = abreast::read(&self.store, &unread).into_iter();
+        let (filed, read): (Vec<_>, Vec<serde_json::Value>) = read.partition(link::is_filed);
         let taken = |said: &serde_json::Value| {
             mesh::message(said).filter(|message| self.takes_read(message))
         };
@@ -27876,6 +27875,7 @@ mod tests {
     // And the node's lock, free while a fold reads the day's messages.
     mod fold_unlocked;
     mod from_demand;
+    mod read_abreast;
     // And a room saying how the take of the build it runs went.
     mod starts_of;
     // And the person's stop of agents' starts reaching the rooms.
@@ -57355,16 +57355,7 @@ esac
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("mycelium").join("work.sock");
         let store = Memory::default();
-        let draft = Draft {
-            from: "joel".to_owned(),
-            groups: vec![Group::new("peer.4uhc5q").expect("a valid group")],
-            intent: None,
-            text: "held".to_owned(),
-            re: None,
-            realm: None,
-            proposes: false,
-        };
-        let (id, body) = mesh::written(&draft, 1);
+        let (id, body) = read_abreast::written_held();
         store.send_here(&id, body);
         // Let go by the test once kestrel is dialled, or by itself after
         // a while: a node reading on its one thread would otherwise hold
