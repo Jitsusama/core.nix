@@ -519,6 +519,15 @@ mod tests {
         (held.to_keep().unwrap_or_default(), let_go)
     }
 
+    /// What `held` keeps for the next link as its link ends at
+    /// `hour`, before which a word held back is set aside, and how
+    /// many words that waited it lets go: aged first, as the end's
+    /// own keep ages it.
+    fn ends_at(held: &mut HeldBack, hour: i64) -> (BTreeSet<String>, usize) {
+        held.age(hour, 0, &mut set_aside::Gathered::default());
+        ends(held)
+    }
+
     /// How many words that waited and were set aside `held` keeps
     /// in hand for its link's end.
     fn in_hand(held: &HeldBack) -> usize {
@@ -705,11 +714,12 @@ mod tests {
         for n in 1..MOST + 2 {
             waits(&mut held, word(hour, n));
         }
-        let (kept, let_go) = ends(&mut held);
+        let (kept, let_go) = ends_at(&mut held, hour);
         assert_eq!(
             (kept.len(), let_go),
-            (MOST + 1, 1),
-            "the one judged again is held as any, the most wait, and the one past them is let go"
+            (MOST, 2),
+            "the most wait and are kept, and the one judged again, past its hour and judged by \
+             nothing since, is let go with the one past the most"
         );
 
         let mut next = HeldBack::default();
@@ -727,6 +737,42 @@ mod tests {
             (MOST, MOST + 5, true),
             "a link opened on the most, each an hour old, keeps the most that wait and lets go \
              each set aside"
+        );
+    }
+
+    // A word the last link kept for this one to judge is an hour old
+    // as this one opens. Where this link ended in order before its
+    // opening catch-up judged it, the end set it aside as one that
+    // never waited: it was held again by nothing, counted in no
+    // line, and left out of the record wherever that was written
+    // again. A link drops unjudged no word it was handed: it keeps
+    // each for the next, as many as a minute reads again, and counts
+    // the others as let go.
+    #[test]
+    fn a_word_the_last_link_kept_that_this_one_never_judged_is_kept_again_or_counted_let_go() {
+        let hour = SENT + 1;
+        let handed = (0..MOST + 3).map(|n| word(SENT, n)).collect();
+        let mut held = HeldBack::of(handed);
+        let (kept, let_go) = ends_at(&mut held, hour);
+        assert_eq!(
+            (kept.len(), let_go),
+            (MOST, 3),
+            "each handed word is kept again or counted, none dropped unsaid"
+        );
+        let (again, let_go) = ends_at(&mut held, hour + 1);
+        assert_eq!(
+            (again, let_go),
+            (kept, 0),
+            "and what an end holds again it holds as handed, so an end asked again keeps the same"
+        );
+
+        let mut judged = HeldBack::of([word(SENT, 0)].into());
+        judged.hold(word(SENT, 0), None);
+        let (kept, let_go) = ends_at(&mut judged, hour);
+        assert_eq!(
+            (kept.len(), let_go),
+            (0, 0),
+            "one this link judged and held for want of a peer ages as before"
         );
     }
 
