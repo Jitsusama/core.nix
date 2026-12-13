@@ -11,10 +11,10 @@ use std::collections::{HashMap, HashSet};
 /// adds no line to a record that every look reads whole. A node
 /// started since holds none of this: it reads the minute the record
 /// keeps, which is past by then, asks once at its first look, and
-/// holds what the limits say then. A minute held rests here until
-/// the node stops, a name and a time for each carry paced again,
-/// and is read only while the record says its carry is owed a
-/// start the limits paced.
+/// holds what the limits say then. A minute is held, a name and a
+/// time, for each carry paced again, is read only while the record
+/// says its carry is owed a start the limits paced, and is let go
+/// of by the first look that reads it at or after its time.
 #[derive(Debug, Default)]
 pub(in crate::node) struct OwnFailed {
     /// Those this run kept as failed, or took as one an earlier run
@@ -47,8 +47,14 @@ impl OwnFailed {
     }
 
     /// Whether the limits paced `id` again until a time after `now`.
-    pub(super) fn paced_past(&self, id: &str, now: jiff::Timestamp) -> bool {
-        self.paced.get(id).is_some_and(|room| *room > now)
+    /// A minute at or before `now` holds nothing back any more, and
+    /// is let go of as it is read.
+    pub(super) fn paced_past(&mut self, id: &str, now: jiff::Timestamp) -> bool {
+        let past = self.paced.get(id).is_some_and(|room| *room > now);
+        if !past {
+            self.paced.remove(id);
+        }
+        past
     }
 
     /// How many are this run's own: what a case reads to see whether

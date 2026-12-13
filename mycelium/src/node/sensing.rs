@@ -3121,7 +3121,7 @@ mod tests {
             "open": [TERN],
             "unfenced": [SKIFF, "threads/harbour"],
             "sources": {"threads": {
-                "units": [[["harbour"], ["rooms"], "id"]],
+                "units": [[["harbour"], ["channels"], "id"]],
                 "fields": {"latest": "stamp", "replies": "count"},
             }},
         });
@@ -3130,8 +3130,8 @@ mod tests {
         assert_eq!(why, None, "a table saying a source is taken");
         let said = [
             &format!("{SKIFF}/3")[..],
-            "threads/harbour/rooms/C0123ABCD on=latest",
-            "threads/harbour/rooms/C0123ABCD on=title",
+            "threads/harbour/channels/C0123ABCD on=latest",
+            "threads/harbour/channels/C0123ABCD on=title",
         ];
         let session = cell("AAAAAA", "skiff", "idle", &said);
         let judged = |fence| taken_by(sense::asked(&session.presence), "AAAAAA", &open, fence);
@@ -4188,7 +4188,7 @@ mod tests {
         let text = json!({
             "open": [TERN, "threads/harbour", "vault/pages"],
             "sources": {"threads": {
-                "units": [[["harbour"], ["rooms"], "id"]],
+                "units": [[["harbour"], ["channels"], "id"]],
                 "fields": {"latest": "stamp", "replies": "count"},
             }},
         });
@@ -4196,10 +4196,10 @@ mod tests {
         let (open, why) = Open::read(Some(&file), &declarers());
         assert_eq!(why, None, "a table saying a source is taken");
         let said = [
-            "threads/harbour/rooms/C0123ABCD on=latest",
-            "threads/harbour/rooms/general",
-            "threads/harbour/rooms/C0123ABCD on=title",
-            "threads/harbour/rooms/C0123ABCD replies=many",
+            "threads/harbour/channels/C0123ABCD on=latest",
+            "threads/harbour/channels/general",
+            "threads/harbour/channels/C0123ABCD on=title",
+            "threads/harbour/channels/C0123ABCD replies=many",
             "threads/harbour",
             "vault/pages/12 on=title",
         ];
@@ -4209,7 +4209,7 @@ mod tests {
         assert_eq!(
             units(&cell),
             [
-                "threads/harbour/rooms/C0123ABCD",
+                "threads/harbour/channels/C0123ABCD",
                 "threads/harbour",
                 "vault/pages/12"
             ],
@@ -4820,7 +4820,7 @@ mod tests {
         let shared = sensing_node(dir.path());
         let file = shared.sensing.file.clone().expect("the node's table");
         let text = json!({"sources": {"threads": {
-            "units": [[["harbour"], ["rooms"], "id"]],
+            "units": [[["harbour"], ["channels"], "id"]],
             "fields": {"latest": "stamp"},
         }}});
         fs::write(&file, text.to_string()).expect("written");
@@ -4832,18 +4832,18 @@ mod tests {
         assert!(open.sources().says("threads"), "and says its source");
         let owner = (58, 500);
         runs_pi(dir.path(), owner, "aaaaaa", "PI_SANDBOX=fence\0");
-        let room = "threads/harbour/rooms/C0123ABCD";
-        let body = presence("AAAAAA", Some(owner), &[room]);
+        let channel = "threads/harbour/channels/C0123ABCD";
+        let body = presence("AAAAAA", Some(owner), &[channel]);
         shared.store.start_here("aaaaaa", body, true);
         shared.gather_senses_once(&open).await;
         assert_eq!(covered(&shared.sensing), [""; 0], "nothing is taken");
         assert_eq!(
             crate::lines::said(),
             [format!(
-                "mycelium: a sense of AAAAAA (sense@0) isn't taken: {room} isn't open on this \
+                "mycelium: a sense of AAAAAA (sense@0) isn't taken: {channel} isn't open on this \
                  machine, where no unit is open: no ask of a cell opens it; a unit is opened in \
                  this node's table of senses, a file it is started with, and that isn't the \
-                 person's to do by hand: tell your orchestrator, as a finding, naming {room}"
+                 person's to do by hand: tell your orchestrator, as a finding, naming {channel}"
             )],
             "each sense is refused as under a table that says nothing"
         );
@@ -5050,7 +5050,7 @@ mod tests {
         let text = json!({
             "open": [TERN, "slack/harbour"],
             "sources": {"slack": {
-                "units": [[["harbour"], ["rooms"], "id"]],
+                "units": [[["harbour"], ["channels"], "id"]],
                 "fields": {"latest": "stamp"},
             }},
         });
@@ -5059,11 +5059,11 @@ mod tests {
         assert_eq!(why, None, "a table may say a source one of the seven is of");
         shared.sensing.tray.opened(&open);
         receptors_of(&shared, &["mail", "slack"]);
-        let room = "slack/harbour/rooms/C0123ABCD";
-        let body = presence("AAAAAA", None, &[room]);
+        let channel = "slack/harbour/channels/C0123ABCD";
+        let body = presence("AAAAAA", None, &[channel]);
         shared.store.start_here("aaaaaa", body, true);
         shared.gather_senses_once(&open).await;
-        assert_eq!(covered(&shared.sensing), [format!("wanted:{room}")]);
+        assert_eq!(covered(&shared.sensing), [format!("wanted:{channel}")]);
         assert_eq!(
             wanted_of_each(&shared),
             [
@@ -5149,7 +5149,7 @@ mod tests {
         let text = json!({
             "open": [TERN, "threads/harbour"],
             "sources": {"threads": {
-                "units": [[["harbour"], ["rooms"], "id"]],
+                "units": [[["harbour"], ["channels"], "id"]],
                 "fields": {"latest": "stamp"},
             }},
         });
@@ -5256,7 +5256,7 @@ mod tests {
         let shared = sensing_node(dir.path());
         let file = shared.sensing.file.clone().expect("the node's table");
         let text = json!({"sources": {"threads": {
-            "units": [[["harbour"], ["rooms"], "id"]],
+            "units": [[["harbour"], ["channels"], "id"]],
             "fields": {"latest": "stamp"},
         }}});
         fs::write(&file, text.to_string()).expect("written");
@@ -5289,7 +5289,7 @@ mod tests {
         let shared = sensing_node(dir.path());
         let file = shared.sensing.file.clone().expect("the node's table");
         let text = json!({"sources": {"threads": {
-            "units": [[["harbour"], ["rooms"], "id"]],
+            "units": [[["harbour"], ["channels"], "id"]],
             "fields": {"latest": "stamp"},
         }}});
         fs::write(&file, text.to_string()).expect("written");

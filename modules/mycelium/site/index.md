@@ -43,6 +43,9 @@ on it acts on the network.
   names keep their size, and more cells in sight say their names, every
   one from three times in, each where it stands clear. The view goes
   from the whole web to six times in; it is not kept in the address.
+  Closer, the view follows the keys: where they land on a cell out of
+  sight, by an arrow past the window's edge, a find or stepping out of
+  a cell, it moves just far enough to show that cell and its name.
 - **A cell opens where it lies.** The map goes in to it and the cells it
   talks with, the rest falls back, and its outline hangs beside it: its
   name, what it says and when; what it is for; each plan it keeps; who
@@ -76,7 +79,7 @@ on it acts on the network.
 
 | Key              | Does                                                         |
 | ---------------- | ------------------------------------------------------------ |
-| Arrows, h j k l  | Walk to the nearest cell in sight that way                   |
+| Arrows, h j k l  | Walk to the nearest cell that way; closer, the view follows  |
 | Return           | Go in to the cell the keys are on, or back out of it         |
 | +                | Go closer to the web, about the cell the keys are on         |
 | 0                | Show the whole web again                                     |
@@ -91,8 +94,11 @@ on it acts on the network.
 | s                | Start new work, from the open cell unless its tick is cleared |
 | ?, F1            | The list of keys                                             |
 
-An arrow lands on the nearest cell within 45 degrees of it, or stays and
-says so at the foot, and the opposite arrow comes straight back. With a
+An arrow lands on the nearest cell in sight within 45 degrees of it, and
+the opposite arrow comes straight back. In a closer view, where none in
+sight lies that way, it steps on to the nearest past the window's edge
+and the view follows; it stays, and says so at the foot, only where the
+web ends. Plus at the closest view says so too. With a
 cell open the arrows walk it and the cells it talks with that can be
 seen; one off the window or under its outline is reached by a find or by
 its address. As an outline the page answers the keys every outline of

@@ -1157,8 +1157,8 @@ Any other source is said by the machine's table of senses, under
 ```json
 {"fenced": ["threads/harbour"],
  "sources": {"threads": {
-   "units": [[["harbour"], ["rooms"], "id"],
-             [["harbour"], ["rooms"], "id", "stamp"]],
+   "units": [[["harbour"], ["channels"], "id"],
+             [["harbour"], ["channels"], "id", "stamp"]],
    "fields": {"latest": "stamp", "replies": "count"}}}}
 ```
 

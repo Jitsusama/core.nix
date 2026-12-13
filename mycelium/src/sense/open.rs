@@ -478,7 +478,7 @@ mod tests {
         )
     }
 
-    const THREADS: &str = r#"{"units": [[["harbour"], ["rooms"], "id"]],
+    const THREADS: &str = r#"{"units": [[["harbour"], ["channels"], "id"]],
         "fields": {"latest": "stamp", "replies": "count"}}"#;
 
     #[test]
@@ -489,9 +489,9 @@ mod tests {
             "a table saying a source within its bounds is taken"
         );
         assert!(open.sources().says("threads"), "and says it");
-        let room = unit("threads/harbour/rooms/C0123ABCD");
+        let channel = unit("threads/harbour/channels/C0123ABCD");
         assert_eq!(
-            [Kind::None, Kind::Fence, Kind::Strict].map(|fence| open.opens(&room, fence)),
+            [Kind::None, Kind::Fence, Kind::Strict].map(|fence| open.opens(&channel, fence)),
             [true, true, false],
             "its units are open only as a list opens them"
         );
@@ -502,7 +502,7 @@ mod tests {
         );
         assert!(unopened.sources().says("threads"), "the source is said");
         assert!(
-            !unopened.opens(&room, Kind::None),
+            !unopened.opens(&channel, Kind::None),
             "and saying it opens no unit of it, to any cell"
         );
         let (plain, _) = table(TERN);

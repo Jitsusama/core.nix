@@ -2,10 +2,12 @@
 // the cursor: an arrow, or h, j, k or l, lands on the nearest mark whose
 // middle lies within 45 degrees of it, by how far along the arrow it is, or
 // stays where it is; and the opposite arrow comes straight back, even to a
-// mark outside its own cone, so a step is never a trap. The keys land only
-// on a mark a person can see: one off the window, or under an opened cell's
-// outline, is walked past, though a find or an address may still put the
-// keys on it, and they walk on from there.
+// mark outside its own cone, so a step is never a trap. With a cell open
+// the keys land only on a mark a person can see: one off the window, or
+// under the opened cell's outline, is walked past, though a find or an
+// address may still put the keys on it, and they walk on from there. With
+// nothing open the view follows the keys, and where no mark in sight lies
+// an arrow's way they step on to one out of it (follow.ts).
 
 /** A step across the map, as columns and rows. */
 type Way = readonly [number, number];
@@ -86,6 +88,17 @@ function nearestThatWay(from: Reached, way: Way, marks: Iterable<Reached>): stri
 }
 
 /**
+ * The mark the step `last` left, where `way` is that step's opposite and
+ * the cursor, on `from`, still stands where it landed: the step a press of
+ * the opposite arrow retraces.
+ */
+function retraced(way: Way, from: string, last: Step | undefined): string | undefined {
+  const before = last === undefined ? undefined : wayOf(last.key);
+  const back = before !== undefined && opposite(way, before) && last?.to === from;
+  return back ? last?.from : undefined;
+}
+
+/**
  * Where `key` takes the cursor from `from` among `marks`: back along the
  * step `last` took where `key` is its opposite, the cursor still stands
  * where that step landed and the mark it left is in sight, else the nearest
@@ -102,13 +115,12 @@ function walked(
   if (way === undefined || here === undefined) {
     return null;
   }
-  const before = last === undefined ? undefined : wayOf(last.key);
-  const back = before !== undefined && opposite(way, before) && last?.to === from;
-  if (back && marks.some((mark) => mark.id === last?.from && mark.unseen !== true)) {
-    return last?.from ?? null;
+  const back = retraced(way, from, last);
+  if (marks.some((mark) => mark.id === back && mark.unseen !== true)) {
+    return back ?? null;
   }
   return nearestThatWay(here, way, marks);
 }
 
 export type { Reached, Step, Way };
-export { nearestThatWay, walked, wayOf, wayWords };
+export { nearestThatWay, retraced, walked, wayOf, wayWords };
