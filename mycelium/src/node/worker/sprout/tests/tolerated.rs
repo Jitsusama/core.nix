@@ -93,7 +93,7 @@ async fn a_sprout_beside_that_tolerates_its_machines_taint_is_asked_of_it_saying
     );
     assert!(
         tolerating.ends_with(&format!(
-            " sprouted {} on tern, tolerating stepping",
+            " sprouted {} on tern, tolerating \"stepping\"",
             sprouted.held
         )),
         "the log says the key the sprout that was taken said: {tolerating}"
@@ -150,7 +150,7 @@ async fn a_key_no_toleration_lifts_lifts_nothing_said_from_a_workers_session() {
     assert!(
         refused.ends_with(&format!(
             " sprouted nothing, tolerating {}: {tolerant}",
-            never.join(", ")
+            never.map(|key| format!("{key:?}")).join(", ")
         )),
         "the log says each key a refused sprout said, before why it was refused: {refused}"
     );
