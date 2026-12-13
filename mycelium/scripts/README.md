@@ -489,6 +489,25 @@ Programs run beside the repository rather than built into the command:
   in the checkout it stands in, so it refuses one standing on a
   branch at another commit. Run main's copy; its opening comment
   says the rest.
+
+  THE ADDRESS. Before any step, the head's commits bear one address,
+  author's and committer's alike, and that one is the address most
+  of main's last commits bear, or the run ends in a line that opens
+  `ADDRESS IS RED`, says no address and names the call that does.
+
+  WHAT IT LEAVES. The lints, clippy, the type-check for a Mac and every
+  build in nix's sandbox are checks of the flake at the checkout's top.
+  Whatever builds that flake's checks for a head builds them, and
+  nothing here does: a pass of this run says nothing of them.
+
+  WHAT IT CAN'T SEE. Nix runs the tests with git, openssh and
+  util-linux alone on its path, a home it can't write, no node's socket
+  and no network, where this run has the dev shell's programs and the
+  machine's home; so a test leaning on either passes here and may fail
+  in the flake's check. The tests run at the head, so they hold no
+  test main gained since it was cut. And the tests under tests/ run
+  while the library's test program still builds beside them, so a
+  test holding a bar of time may fail here and nowhere else.
 - `writers-gate-test.sh`: its cases, with stand-ins for nix,
   nix-offload and cargo that keep what they were asked, which
   `merge-gate-holds` runs

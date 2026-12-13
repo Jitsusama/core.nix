@@ -29,11 +29,6 @@
 # own text, as a run read from stdin can't, or where git's list of its
 # own names is empty or holds a line that is no name of git's.
 #
-# THE ADDRESS. Before any step, the head's commits bear one address,
-# author's and committer's alike, and that one is the address most
-# of main's last commits bear, or the run ends in a line that opens
-# `ADDRESS IS RED`, says no address and names the call that does.
-#
 # THE STEPS. First what the head's `scripts/red-first.sh --pins` reads
 # ahead of any build, where its copy has the word: a no ends the run,
 # nothing built, in a line that opens `AHEAD IS RED`. Then, beside one
@@ -47,19 +42,8 @@
 # its process group with it, and is red by a line that opens `SILENT
 # IS RED`; WRITERS_GATE_QUIET names a shorter bound, in seconds.
 #
-# WHAT IT LEAVES. The lints, clippy, the type-check for a Mac and every
-# build in nix's sandbox are checks of the flake at the checkout's top.
-# Whatever builds that flake's checks for a head builds them, and
-# nothing here does: a pass of this run says nothing of them.
-#
-# WHAT IT CAN'T SEE. Nix runs the tests with git, openssh and
-# util-linux alone on its path, a home it can't write, no node's socket
-# and no network, where this run has the dev shell's programs and the
-# machine's home; so a test leaning on either passes here and may fail
-# in the flake's check. The tests run at the head, so they hold no
-# test main gained since it was cut. And the tests under tests/ run
-# while the library's test program still builds beside them, so a
-# test holding a bar of time may fail here and nowhere else.
+# THE ADDRESS, WHAT IT LEAVES and WHAT IT CAN'T SEE: its row in
+# scripts/README.md.
 set -uo pipefail
 # What git reads from the shell that asked this in place of the folder
 # it is asked in, or of the settings its files hold, is taken from it:
