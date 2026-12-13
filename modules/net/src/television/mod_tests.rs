@@ -319,7 +319,10 @@ fn a_wake_is_sent_again_before_each_ask_until_the_tv_is_heard() {
         },
         || agains += 1,
     );
-    assert!(heard);
+    assert!(
+        heard,
+        "a TV that answered the third ask wasn't told as heard"
+    );
     assert_eq!((asks, agains), (3, 2));
 }
 
@@ -335,9 +338,12 @@ fn a_tv_never_heard_is_sent_its_wake_before_every_ask_but_the_first() {
         },
         || agains += 1,
     );
-    assert!(!heard);
+    assert!(!heard, "a TV that never answered was told as heard");
     assert!(asks >= 2, "asked {asks} times in 1.5 s");
-    assert!(agains == asks || agains + 1 == asks, "{agains} wakes for {asks} asks");
+    assert!(
+        agains == asks || agains + 1 == asks,
+        "{agains} wakes for {asks} asks"
+    );
 }
 
 #[test]
