@@ -312,9 +312,6 @@ pub fn unread(inboxes: &Path, address: &str) -> io::Result<usize> {
         .count())
 }
 
-/// Why an answer isn't one, if it isn't: it names the want or the look it
-/// answers, never both, and gives a choice's value or, to a want only, the
-/// person's words, as the harness's `steerFrom` reads it.
 /// Whether `said` claims to be from the person, as the harness reads a
 /// steer's `from`: naming nobody, Joel, or the person, in any case.
 #[must_use]
