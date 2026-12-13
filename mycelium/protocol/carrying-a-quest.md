@@ -2187,8 +2187,13 @@ session it chose within the day ([A Machine Easing
 Itself](#a-machine-easing-itself)). The wait ends an hour after the
 earliest of the last three such carries began, said as the whole
 minute at or after that in UTC, with its `Z` and no day, so one that
-ends past midnight reads as an earlier time than now. The count is
-the session's own, by its id, kept in the node's memory alone, so a
+ends past midnight reads as an earlier time than now. A noted carry
+dated ahead of the node's clock, as a clock set back leaves one, is
+counted until an hour past its date, for as long as its note stands
+and fewer than three noted began after it: no carry begun before it
+puts it behind the three, however many are noted after, so for that
+long two more begun within the hour hold an agent's carry. The count
+is the session's own, by its id, kept in the node's memory alone, so a
 node started again has counted nothing, and one stopped between a
 note and its word left no note: where its record keeps the failure
 as told to nobody, the node started again does of the carry what its
