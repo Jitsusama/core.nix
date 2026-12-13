@@ -37,7 +37,7 @@ interface Row {
 interface Named {
   readonly name: string;
   readonly href: string;
-  /** What resting on it says: the folder a cell works in, which no line holds. */
+  /** What resting on it says: the folder a cell works in, said under its place too. */
   readonly title?: string;
 }
 
@@ -189,8 +189,8 @@ function treeName(branch: string): string {
 
 /**
  * The line of the repository and tree `cell` works in, or none where it
- * names none: the repository, then the tree. The folder is in no line: it
- * is longer than any, so it is what resting on the place says.
+ * names none: the repository, then the tree. The folder is what resting
+ * on the place says, and the line under it (rows.ts).
  */
 function placeAside(cell: Cell): Aside[] {
   const { repository } = cell;
