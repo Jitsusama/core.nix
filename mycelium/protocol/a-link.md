@@ -5600,9 +5600,15 @@ Three seams shape a link:
   Where it runs as that same build and comes to end for that same
   build, ending changed nothing: what starts an end of that link
   names a build by a path of its own, whatever the search path
-  names. Its log says so, naming both builds and what mends it,
-  that the link key's command, or the program that starts the end,
-  name the build installed, and it ends as the one before it did.
+  names. Its log says so once, naming both builds, how long it stays and
+  what mends it, that the link key's command, or the program that starts
+  the end, name the build installed. It then stays: two minutes from its
+  start after one such end, twice that after each more in a row, an hour
+  at the most, ending for that build at the first look past that, and at
+  once at a look that hears any other build installed. So a link whose
+  key names another build than its machine's search path ends at 2, 4,
+  8, 16 and 32 minutes and then once an hour, until the key's command is
+  mended, which the end started after the next ending runs.
   An end that can't write the file says that in its log and ends
   all the same, and a file that isn't there, can't be read or holds
   anything else is read as none.
