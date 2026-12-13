@@ -7,15 +7,22 @@ import {
 	loadPackageConfig,
 	loadPackageConfigSync,
 } from "../../../../lib/internal/config/loader.ts";
+import {
+	LATE_MS,
+	type LateWriter,
+	lateWriter,
+} from "../../../support/late-writer.ts";
 
 describe("loadPackageConfig", () => {
 	let dir: string;
+	const writers: LateWriter[] = [];
 
 	beforeEach(async () => {
 		dir = await mkdtemp(join(tmpdir(), "pkg-config-"));
 	});
 
 	afterEach(async () => {
+		for (const writer of writers.splice(0)) writer.stop();
 		await rm(dir, { recursive: true, force: true });
 	});
 
@@ -135,10 +142,51 @@ describe("loadPackageConfig", () => {
 	});
 
 	it("says a file it can't open failed at the read, with the system's code", () => {
-		expect(loadPackageConfigSync(dir)).toMatchObject({
+		const path = join(dir, "osprey", "config.json");
+		writeFileSync(join(dir, "osprey"), "a file where a folder goes");
+
+		expect(loadPackageConfigSync(path)).toMatchObject({
 			ok: false,
 			how: "read",
-			code: "EISDIR",
+			code: "ENOTDIR",
 		});
+	});
+
+	// A folder opens, and reads as nothing a config is: it is said as
+	// what it is, not as a file the system wouldn't open.
+	it("says a folder where the file goes isn't a plain file, at once as well", async () => {
+		const atOnce = loadPackageConfigSync(dir);
+
+		expect(atOnce).toEqual({
+			ok: false,
+			path: dir,
+			error: `Could not read package config at ${dir}: it isn't a plain file`,
+			how: "kind",
+		});
+		expect(await loadPackageConfig(dir)).toEqual(atOnce);
+	});
+
+	// A pipe has no end until its writer closes it, and a command that
+	// may write where a config is read can lay one: a reader that waited
+	// on it would hang every session that reads the config.
+	it("says a pipe where the file goes isn't a plain file, waiting on no writer", async () => {
+		const path = join(dir, "config.json");
+		writers.push(lateWriter(path, JSON.stringify({ sections: {} })));
+		const started = performance.now();
+
+		const atOnce = loadPackageConfigSync(path);
+		const inTime = await loadPackageConfig(path);
+		const tookMs = performance.now() - started;
+
+		expect(atOnce).toEqual({
+			ok: false,
+			path,
+			error: `Could not read package config at ${path}: it isn't a plain file`,
+			how: "kind",
+		});
+		expect(inTime).toEqual(atOnce);
+		expect(tookMs, "neither read may wait for the pipe's writer").toBeLessThan(
+			LATE_MS / 2,
+		);
 	});
 });

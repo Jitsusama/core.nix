@@ -225,7 +225,8 @@ export const FENCE_HIDDEN = readFenceHidden(
  * the file that told it, or why nothing fenced runs there. A refusal
  * made after the home's rows were read carries them as `read`, for
  * the one caller that judges by them all the same
- * (`../sandbox/session-file-fence.ts`).
+ * (`../sandbox/session-file-fence.ts`); a link's refusal carries
+ * none, since rows read through such a link may be a command's own.
  */
 export type MachineHidden =
 	| { readonly places: readonly HiddenPlace[]; readonly from: string }
@@ -293,6 +294,8 @@ function howFailed(loaded: ConfigLoadResult): string {
 			return loaded.code !== undefined && /^E[A-Z0-9]+$/u.test(loaded.code)
 				? `: it couldn't be opened (${loaded.code})`
 				: ": it couldn't be opened";
+		case "kind":
+			return ": it isn't a plain file";
 		case "empty":
 			return ": it holds nothing, where a config that names nothing holds {}";
 		case "parse":
@@ -483,8 +486,10 @@ function standsAt(path: string): boolean {
  * there, hides none. Every fenced run is refused, in fixed words naming
  * the file, the way it failed and who mends it, since no fenced session
  * can, where: the config tried to name rows and can't be read, or is
- * reached through a link that leads nowhere, or out of the home's
- * settings to a config that is there, the link named; a row and
+ * reached through a link that leads nowhere or can't be followed, or,
+ * to a config that is there, out of the home's settings, on through a
+ * second link or back out of a folder its target names, the link
+ * named; a row and
  * the disk part, by its closing stroke, a link at its place or its
  * spelling, since the fence would hide nothing sure there; or the
  * config home this pi was started with
@@ -511,17 +516,15 @@ export function machineHidden(
 	// nothing reads as none does, and leaves nothing to take. A file
 	// that couldn't be opened said nothing: it is refused below as
 	// unread, in words that don't send the person after a config that
-	// may not be there.
+	// may not be there. The rows just read ride no such refusal: the
+	// links passed at the first look, so what was read past one refused
+	// now is what a command made or moved since, and its rows are that
+	// command's own.
 	const opened = loaded.ok || loaded.how !== "read";
 	const said =
 		settled.unread !== undefined ? opened : settled.places.length > 0;
 	const strayed = strayedLink(own, home, links, said);
-	if (strayed !== undefined) {
-		return linkRefused(
-			strayed,
-			settled.unread === undefined ? settled.places : undefined,
-		);
-	}
+	if (strayed !== undefined) return linkRefused(strayed);
 	if (settled.unread !== undefined) {
 		return {
 			refused: `${whyUnhidden(settled.unread)}${howFailed(loaded)} (${loaded.path}), ${NOTHING_RUNS}. ${MENDED_OUTSIDE}`,
@@ -563,17 +566,12 @@ export function machineHidden(
 
 /**
  * The refusal for a link the rows can't be trusted through, ending by
- * what mends it. `read` is the rows read before the link was found,
- * where the links passed as the file was opened and it settled some:
- * they can only add to what is hidden.
+ * what mends it. It carries no rows, read or not: none read through
+ * such a link judges anything.
  */
-function linkRefused(
-	strayed: Strayed,
-	read?: readonly HiddenPlace[],
-): MachineHidden {
+function linkRefused(strayed: Strayed): MachineHidden {
 	return {
 		refused: `a link on the way to this machine's package config ${strayed.does} (${strayed.at}), ${NOTHING_RUNS}. ${strayed.mend} ${mendedOutside("link")}`,
-		...(read === undefined ? {} : { read }),
 	};
 }
 

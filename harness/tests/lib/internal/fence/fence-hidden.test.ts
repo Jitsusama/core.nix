@@ -9,6 +9,7 @@ import {
 	mkdtempSync,
 	renameSync,
 	rmSync,
+	statSync,
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
@@ -405,7 +406,8 @@ describe("the places a machine hides of its own", () => {
 
 	// A command that makes a config where a link out leads, after the
 	// links were judged and before the file was read, has its rows read
-	// through that link: the links are judged again once it is read.
+	// through that link: the links are judged again once it is read, and
+	// the rows, which are that command's own, ride no refusal.
 	it("refuse a config made where a link out leads while the file was read", () => {
 		const linked = `${HOME}/.config/pi`;
 		let made = false;
@@ -423,7 +425,6 @@ describe("the places a machine hides of its own", () => {
 
 		expect(hidden).toEqual({
 			refused: `a link on the way to this machine's package config ${LEADS_OUT} (${linked}), ${STRAYED_UNTOLD}`,
-			read: [TOOL],
 		});
 	});
 
@@ -584,6 +585,10 @@ describe("the places a machine hides of its own", () => {
 			symlinkSync(kept, join(home, ".config"));
 			chmodSync(join(kept, "pi"), 0o000);
 			try {
+				expect(
+					() => statSync(join(kept, "pi", "agentic-harness.pi")),
+					"the folder must be one this account can't search, or the case proves nothing: run the suite as an account other than root",
+				).toThrow(/EACCES/u);
 				expect(machineHidden(home, { env: {} })).toEqual({
 					refused: `a link on the way to this machine's package config ${LEADS_OUT} (${join(home, ".config")}), ${STRAYED_UNTOLD}`,
 				});
@@ -606,6 +611,36 @@ describe("the places a machine hides of its own", () => {
 
 			expect(machineHidden(home, { env: {} })).toEqual({
 				refused: `a link on the way to this machine's package config ${CLIMBS_BACK} (${configOf(home)}), ${STRAYED_UNTOLD}`,
+			});
+		});
+
+		// A target written from where the link lies is followed from the
+		// folder that holds the link, and a climb that leads it names no
+		// folder to climb out of.
+		it.each([
+			["beside it", "osprey"],
+			["up from its folder within the settings", "../../osprey"],
+		])(
+			"read through a link whose target is written from where it lies, %s",
+			(_where, to) => {
+				naming(join(home, ".config"), [TOOL]);
+				renameSync(configOf(home), join(dirname(configOf(home)), to));
+				symlinkSync(to, configOf(home));
+
+				expect(machineHidden(home, { env: {} })).toEqual({
+					places: [TOOL],
+					from: configOf(home),
+				});
+			},
+		);
+
+		it("refuse a link whose target, written from where it lies, climbs out of the settings", () => {
+			naming(join(home, ".config"), [TOOL]);
+			renameSync(configOf(home), join(home, "osprey"));
+			symlinkSync("../../../osprey", configOf(home));
+
+			expect(machineHidden(home, { env: {} })).toEqual({
+				refused: `a link on the way to this machine's package config ${LEADS_OUT} (${configOf(home)}), ${STRAYED_UNTOLD}`,
 			});
 		});
 
@@ -751,6 +786,16 @@ describe("the places a machine hides of its own", () => {
 				});
 			},
 		);
+
+		// What stands there is no config and was never read as one, so
+		// it is said as what it is.
+		it("refuse where a folder stands at the file's place, saying it isn't a plain file", () => {
+			mkdirSync(configOf(home));
+
+			expect(machineHidden(home, { env: {} })).toEqual({
+				refused: `this machine's package config couldn't be read: it isn't a plain file (${configOf(home)}), ${UNTOLD}`,
+			});
+		});
 
 		it("refuse where the file is cut short, saying it isn't JSON", () => {
 			writeFileSync(configOf(home), '{ "sections": { "workplace"');
