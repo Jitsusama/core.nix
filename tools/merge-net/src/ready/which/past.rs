@@ -10,7 +10,7 @@
 //! wrong.
 //!
 //! The writer names the main its run was made with in [`RAN_WITH`],
-//! and what main moved since is read from there; with none named it
+//! by its whole id, and what main moved since is read from there; with none named it
 //! is read since the head's base, which asks more. Where main moved
 //! none of the head's files since, a named run stands as it is.
 //!
@@ -89,6 +89,11 @@ fn under(repo: &Path, older: &str, newer: &str) -> Result<bool, String> {
 /// Where `commit`'s terms are read from, `named` being what
 /// [`RAN_WITH`] holds: a main at or under the head's base is read as
 /// that base, and one off main's line is no main a tree was run with.
+/// Only a commit's whole id names one: a name that moves, as a
+/// branch's does, reads as main itself, past which nothing moved.
+/// And only a commit of main's own line since the base is one: a
+/// pull's own commit, which main holds too, would leave that pull's
+/// lines out of what main moved since.
 fn since(met: &Meeting, commit: &str, named: Option<&str>) -> Result<Since, String> {
     let head = short(commit);
     let base = short(&met.base);
@@ -101,6 +106,12 @@ fn since(met: &Meeting, commit: &str, named: Option<&str>) -> Result<Since, Stri
             ),
         });
     };
+    if !matches!(named.len(), 40 | 64) || !named.bytes().all(|letter| letter.is_ascii_hexdigit()) {
+        return Err(format!(
+            "{RAN_WITH} names {named}, which isn't a commit's whole id: a name can move, so \
+             the main a tree was run with is named by its id"
+        ));
+    }
     let asked = format!("{named}^{{commit}}");
     let ran = crate::git_at(&met.repo, &["rev-parse", "--verify", &asked])?;
     if !under(&met.repo, &ran, &met.main)? {
@@ -119,6 +130,16 @@ fn since(met: &Meeting, commit: &str, named: Option<&str>) -> Result<Since, Stri
             ),
             at: met.base.clone(),
         });
+    }
+    let line = format!("{}..{}", met.base, met.main);
+    let mains = crate::git_at(&met.repo, &["rev-list", "--first-parent", &line])?;
+    if !mains.lines().any(|main| main == ran) {
+        return Err(format!(
+            "{RAN_WITH} names {}, which main holds off its own line from {base} to {}: a \
+             pull's own commit is no main a tree was run with",
+            short(&ran),
+            short(&met.main)
+        ));
     }
     Ok(Since {
         said: format!(
@@ -157,11 +178,11 @@ fn apart(one: (usize, usize), other: (usize, usize)) -> usize {
     }
 }
 
-/// The first term: the tree git merges the two as, where it does
-/// with no conflict and each shared file's change stands over it;
-/// what failed, where one doesn't.
-fn same(met: &Meeting) -> Result<&str, String> {
-    let Some(tree) = met.tree.as_deref() else {
+/// The first term: `tree`, which git merges the two as, where it
+/// does with no conflict and each shared file's change stands over
+/// it; what failed, where one doesn't.
+fn same<'a>(met: &Meeting, tree: Option<&'a str>) -> Result<&'a str, String> {
+    let Some(tree) = tree else {
         return Err("git merges the two only with a conflict".to_owned());
     };
     match met.shared.iter().find(|shared| !super::stands(shared)) {
@@ -341,7 +362,15 @@ fn read(
     if both.is_empty() {
         return Ok(named.map(|_| format!("{opens}, so a run made on that merge's tree stands")));
     }
-    let tree = match same(&met) {
+    // The road asks git for the merge only where main moved a file of
+    // the head's since their base. One main moved before the run and
+    // put back since is none of those, so its merge is asked here: no
+    // tree there is no conflict.
+    let made = match met.tree.clone() {
+        None if met.shared.is_empty() => super::merge_of(&met.repo, &met.main, commit)?,
+        made => made,
+    };
+    let tree = match same(&met, made.as_deref()) {
         Ok(tree) => tree,
         Err(failed) => {
             return Ok(Some(format!(

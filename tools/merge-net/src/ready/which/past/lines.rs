@@ -10,9 +10,16 @@ use std::path::Path;
 
 /// The diff asked for: each change alone, both sides named as git
 /// names them unasked, and nothing of the asker's colour, external
-/// diff, `textconv` or renames.
-const SHAPE: [&str; 9] = [
+/// diff, `textconv`, renames, diff algorithm or indent heuristic,
+/// which move where a change is said to lie. Every file is read as
+/// text: one git takes for no text, or an attribute marks as none,
+/// has lines main and the head changed all the same, and a diff
+/// that names none of them would pass the terms on nothing.
+const SHAPE: [&str; 12] = [
     "diff",
+    "--text",
+    "--diff-algorithm=myers",
+    "--no-indent-heuristic",
     "--no-color",
     "--no-ext-diff",
     "--no-textconv",
@@ -117,7 +124,8 @@ fn span(said: &str) -> Option<(usize, usize)> {
 
 /// The file a line naming a side of a diff names: nothing of a line
 /// that names none, or names the side a file isn't on. A name git
-/// quotes is kept as it quotes it.
+/// quotes is kept as it quotes it; one that holds a space git ends
+/// with a tab, which is no letter of the name and is cut.
 fn side(line: &str) -> Option<String> {
     let named = line
         .strip_prefix("+++ ")
@@ -126,5 +134,9 @@ fn side(line: &str) -> Option<String> {
         .strip_prefix("a/")
         .or_else(|| named.strip_prefix("b/"))
         .unwrap_or(named);
+    let file = file
+        .strip_suffix('\t')
+        .filter(|name| name.contains(' '))
+        .unwrap_or(file);
     (named != "/dev/null").then(|| file.to_owned())
 }
