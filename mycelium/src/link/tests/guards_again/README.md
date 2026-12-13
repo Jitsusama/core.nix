@@ -31,19 +31,40 @@ module of it that shares its helpers:
   says and takes none for a sibling, and that an end whose own
   machine is held tells and keeps as one yet to learn what its
   machine declares.
-- `told.rs`: what a worker's end tells and sends a machine held by
-  its reach, and what an end whose own machine is held tells and
-  keeps of a worker that didn't make it, each a whole end run behind
-  a node that gives no answer until its case has it give one. A held
-  machine is told no more of a worker's sessions than a worker is,
-  each as a worker beside reads one; once an ask reads an answer
-  that makes it one of the person's own it is told each session
-  whole, with nothing of it moved. One told each session and then
-  held is said none ended until an answer makes it a worker that
-  keeps a worker's few, and a held machine is sent each line as it
-  was before any reach held one, a line held from it while it had
-  yet to say its machine going as it says its reach. An end whose own
-  machine is held tells a worker each session it has, whole, and
-  keeps each the worker tells it with what it holds, and has said
+- `held_lines.rs`: what a worker's end sends a machine held by its
+  reach, each a whole end run behind a node that gives no answer until
+  its case has it give one. A line a worker can't use is held from a
+  held machine until an answer judges it, sent then to one judged the
+  person's own and never to one judged a worker, a person working at
+  the held machine or none, by an end that passes each word on as by
+  one that doesn't, a word that end heard over another link with it.
+  One held before the machine said its reach, and one two hours old,
+  is kept for the link after, one a keep had set aside among them, and
+  for the one after that where the hold outlasts a link; an end killed
+  past a keep has kept such a line, the log told what was held as the
+  hold began and who to ask, and the link after sends it, as it does
+  one said since the last
+  keep, which no record names, and one a keep had set aside where the
+  end is killed as the hold begins. A line whose sayer a held machine
+  is left untold of is held too, past the two minutes a far end waits
+  for a sayer's presence, and goes behind that presence as the hold
+  lifts; so is one whose sayer lives nowhere. The log says, as a hold
+  begins, what the machine is told and sent and who to ask, and a keep
+  says how many lines are held and how many beside the most, and
+  nothing once the hold has lifted. Two things stay as they were: a
+  worker by its way in is held from by the hour whatever reach it
+  says, and an end no reach holds is sent the line of a session it is
+  left untold of. `held_lines/` holds its cases of a hold's turns.
+- `told.rs`: what a worker's end tells a machine held by its reach,
+  and what an end whose own machine is held tells and keeps of a
+  worker that didn't make it, each a whole end run behind a node that
+  gives no answer until its case has it give one. A held machine is
+  told no more of a worker's sessions than a worker is, each as a
+  worker beside reads one; once an ask reads an answer that makes it
+  one of the person's own it is told each session whole, with nothing
+  of it moved. One told each session and then held is said none ended
+  until an answer makes it a worker that keeps a worker's few. An end
+  whose own machine is held tells a worker each session it has, whole,
+  and keeps each the worker tells it with what it holds, and has said
   none ended and let none go once it is judged one of the person's
   own.

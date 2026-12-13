@@ -1,0 +1,241 @@
+//! What a hold's turns do with the lines an end holds: one the link
+//! keeps nothing of is held as a hold begins, a hold the machine
+//! leaves by its own word sends what was held and one begun again
+//! says no second line, and an end whose lift was cut short says of
+//! no hold that it stands. And what turns nothing: a presence of the
+//! held machine's that moves has no line held for the hold read.
+
+use super::*;
+
+/// Says `id` on `store` to one group more than a link keeps of a
+/// line it holds, each heard by a session of skiff's and by none
+/// of tern's, so the link keeps nothing of it and judges it by its
+/// file alone.
+fn says_to_many(store: &Memory, id: &str) {
+    let to: Vec<String> = (0..=64).map(|n| format!("#crew{n}")).collect();
+    let hears = json!({"session": "many01", "addresses": ["MANY01"], "groups": to});
+    store.start_here("many01", hears, true);
+    store.send_here(id, json!({"id": id, "to": to, "text": "said"}));
+}
+
+// A line that names more than sixty-four is held with nothing kept
+// of it, and no presence that moves has it judged again: the
+// minute's reading does. The record written as a hold begins came
+// before that minute, and set such a line aside by its hour, since
+// nothing had yet held it for the hold: no record named it from
+// then, and a link that ended with the hold standing lost a line
+// that was sent before to a machine yet to be judged. Each line
+// held is judged as a hold begins, so this one is held for the hold
+// from then, named by that record and by each after, and sent by
+// the link after once skiff's node guards nothing.
+#[tokio::test]
+async fn a_line_a_link_keeps_nothing_of_is_held_as_a_hold_begins_and_kept_for_the_link_after() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (store, answers) = (Memory::default(), Arc::new(AtomicBool::new(false)));
+    tide_speaks(&store);
+    let (mut lines, mut far, _starting, ended) =
+        skiff_in(dir.path(), "first", &store, &answers).await;
+    let (many, one) = (
+        recent(TWO_HOURS, "TIDE01", 1),
+        recent(TWO_HOURS, "TIDE01", 2),
+    );
+    says_to_many(&store, &many);
+    let mut early = says_to_the_crew(&store, &mut lines, &one, 3).await;
+    says(&mut far, &[tern_reaching_cove(), a_steer()]).await;
+    early.extend(heard_until(&mut lines, answers_the_steer).await);
+    let kept = store.held_back("tern", 0);
+    assert!(
+        !went(&early, &[&many]) && kept.contains(&many) && kept.contains(&one),
+        "tern, unheard and then held, is sent neither line, and the record written as \
+         its hold began names both, two hours old, the one that names sixty-five groups \
+         among them: {kept:?} {early:?}"
+    );
+
+    // The link's clock alone runs on, past two keeps.
+    tokio::time::pause();
+    tokio::time::sleep(3 * KEEP_EVERY).await;
+    tokio::time::resume();
+    leaves_in_order(lines, far, ended).await;
+    let kept = store.held_back("tern", 0);
+    assert!(
+        kept.contains(&many),
+        "no keep since set it aside, and the link keeps it for the next: {kept:?}"
+    );
+
+    answers.store(true, Ordering::SeqCst);
+    let (mut lines, mut far, _starting, _ended) =
+        skiff_in(dir.path(), "second", &store, &answers).await;
+    says(&mut far, &[tern_reaching_cove()]).await;
+    hears_each(&mut lines, &[&many, &one]).await;
+}
+
+/// Tern's machine, declaring that it reaches no network and costs
+/// nothing: one no reach holds, whatever skiff's node answers.
+fn tern_reaching_none() -> Frame {
+    let mut tern = tern_undeclared();
+    tern.declared = Some(declares(false));
+    Frame::Machine(Box::new(tern))
+}
+
+// A hold lifts by the machine's own word too: one that declares it
+// reaches no network is held by no reach, though skiff's node has
+// answered nothing, and is sent what was held from it. Where it
+// says a reach again it is held again, and the link, which had
+// begun to share quests with it as with one of the person's own,
+// ends in order to begin again. The log, told what a held machine
+// is told and sent as the first hold of the link began, is told so
+// no second time: an end that says a reach and none in turn would
+// otherwise have this one say a line each time.
+#[tokio::test]
+async fn a_hold_left_by_the_machines_own_word_sends_what_was_held_and_begins_again_unsaid() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (store, answers) = (Memory::default(), Arc::new(AtomicBool::new(false)));
+    tide_speaks(&store);
+    let (mut lines, mut far, _starting, ended) =
+        skiff_in(dir.path(), "first", &store, &answers).await;
+    says(&mut far, &[tern_reaching_cove(), a_steer()]).await;
+    heard_until(&mut lines, answers_the_steer).await;
+    let grouped = recent(0, "TIDE01", 1);
+    let early = says_to_the_crew(&store, &mut lines, &grouped, 2).await;
+    assert!(
+        !went(&early, &[&grouped]),
+        "tern is held by its reach, so it is sent no line a worker can't use: {early:?}"
+    );
+
+    says(&mut far, &[tern_reaching_none(), a_steer_numbered(3)]).await;
+    let answers_the_second = |frame: &Frame| matches!(frame, Frame::Started { ask: 3, .. });
+    let late = heard_until(&mut lines, answers_the_second).await;
+    assert!(
+        went(&late, &[&grouped]),
+        "tern declares that it reaches no network, so no reach holds it and it is sent \
+         what was held from it, with no answer of skiff's node: {late:?}"
+    );
+
+    says(&mut far, &[tern_reaching_cove(), a_steer_numbered(4)]).await;
+    let answers_the_third = |frame: &Frame| matches!(frame, Frame::Started { ask: 4, .. });
+    let last = heard_until(&mut lines, answers_the_third).await;
+    let ended = tokio::time::timeout(PATIENCE, ended).await;
+    assert!(
+        last.iter().any(answers_the_third) && matches!(ended, Ok(Ok(Ok(_)))),
+        "tern says a reach again and is held again: skiff's end answers what it asked \
+         next, and then ends in order to begin again: {ended:?} {last:?}"
+    );
+    assert_eq!(
+        crate::lines::said_holding("so tern is held by its reach").len(),
+        1,
+        "and the log is told no second time what a held machine is told and sent"
+    );
+    drop((lines, far));
+}
+
+/// How many lines the case below holds for tern, and how long each
+/// is: together they are more than a link's pipe holds unread, so
+/// an end that sends them all to a far end that reads none waits
+/// part way through.
+const LONG_LINES: usize = 12;
+const LONG: usize = 160 << 10;
+
+// A lift judges each line held again and sends what it may, and a
+// far end that takes nothing part way through cuts that short:
+// what was yet to be judged is held for a hold still, though none
+// stands. The record names each for the next link. The log's line
+// of what a hold holds, said by a keep and by the keep an end
+// leaves with, went by the count alone, and so said, of a machine
+// its node had just answered of, that the node had given no
+// answer. It is said only while a hold stands. So skiff holds
+// lines for tern, says so at a keep, and eight minutes on reads its
+// node's answer; tern says its reach again and reads nothing more,
+// and skiff's end, three minutes into sending what it held, gives
+// up on tern and ends: more than ten minutes after it last said
+// what the hold holds, when a keep would say so again.
+#[tokio::test]
+async fn an_end_whose_lift_was_cut_short_says_of_no_hold_that_it_stands() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (store, answers) = (Memory::default(), Arc::new(AtomicBool::new(false)));
+    tide_speaks(&store);
+    let (mut lines, mut far, starting, ended) =
+        skiff_in(dir.path(), "first", &store, &answers).await;
+    says(&mut far, &[tern_reaching_cove(), a_steer()]).await;
+    heard_until(&mut lines, answers_the_steer).await;
+    let text = "s".repeat(LONG);
+    for n in 0..LONG_LINES {
+        let id = recent(0, "TIDE01", n);
+        store.send_here(&id, json!({"id": id, "to": ["#crew"], "text": text}));
+    }
+    let last = recent(0, "TIDE01", LONG_LINES);
+    says_to_the_crew(&store, &mut lines, &last, LONG_LINES + 1).await;
+    assert!(
+        keeps_until_said("skiff keeps from tern").await,
+        "a keep says what the hold holds while it stands"
+    );
+
+    // Eight minutes, inside the ten a keep says that line once in.
+    tokio::time::pause();
+    tokio::time::sleep(8 * KEEP_EVERY).await;
+    tokio::time::resume();
+    answers.store(true, Ordering::SeqCst);
+    keeps_until_answered(&starting).await;
+    tokio::time::pause();
+    says(&mut far, &[tern_reaching_cove()]).await;
+    tokio::time::sleep(4 * KEEP_EVERY).await;
+    tokio::time::resume();
+    let ended = tokio::time::timeout(PATIENCE, ended).await;
+    assert!(
+        matches!(ended, Ok(Ok(Err(_)))),
+        "skiff's end gives up on tern, which takes nothing, part way through sending \
+         what it held: {ended:?}"
+    );
+    assert_eq!(
+        crate::lines::said_holding("skiff keeps from tern").len(),
+        1,
+        "the keep the end leaves with says of no hold that it stands, more than ten \
+         minutes after a keep last said so, though lines are held for one still"
+    );
+    let kept = store.held_back("tern", 0);
+    assert!(
+        kept.contains(&last),
+        "and its record names what the lift left unsent, for the next link: {kept:?}"
+    );
+    drop((lines, far));
+}
+
+// As many as 4096 lines are held for a hold, each read from its
+// file where it is judged, so none is read as a presence of the
+// held machine's moves: a machine that says a session a second
+// would otherwise cost this end a reading of each. The minute's
+// keep reads them. So a line held from tern for a group none of
+// its sessions hears stays held as tern says a session that hears
+// that group, and goes at the next keep, the hold still standing,
+// as a line a worker can use does.
+#[tokio::test]
+async fn a_line_held_for_a_hold_is_read_at_the_minute_and_at_no_move_of_a_presence() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (store, answers) = (Memory::default(), Arc::new(AtomicBool::new(false)));
+    tide_speaks(&store);
+    let (mut lines, mut far, _starting, _ended) =
+        skiff_in(dir.path(), "first", &store, &answers).await;
+    says(&mut far, &[tern_reaching_cove(), a_steer()]).await;
+    heard_until(&mut lines, answers_the_steer).await;
+    let grouped = recent(0, "TIDE01", 1);
+    let mut early = says_to_the_crew(&store, &mut lines, &grouped, 2).await;
+
+    let joins = [
+        terns("gust01", &["GUST01"], &["#crew"]),
+        a_steer_numbered(3),
+    ];
+    says(&mut far, &joins).await;
+    let answers_the_second = |frame: &Frame| matches!(frame, Frame::Started { ask: 3, .. });
+    early.extend(heard_until(&mut lines, answers_the_second).await);
+    assert!(
+        !went(&early, &[&grouped]),
+        "tern is held, and a session of its that comes to hear the line's group has no \
+         line held for the hold read: {early:?}"
+    );
+
+    // The link's clock alone runs on, past a keep, which reads the
+    // line and sends tern, held still, what a worker can use.
+    tokio::time::pause();
+    tokio::time::sleep(2 * KEEP_EVERY).await;
+    tokio::time::resume();
+    hears_each(&mut lines, &[&grouped]).await;
+}
