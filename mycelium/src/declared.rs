@@ -1732,6 +1732,7 @@ mod standing;
 
 #[cfg(test)]
 mod tests {
+    mod fells;
     mod on_no_pipe;
     use std::os::unix::fs::PermissionsExt;
 
