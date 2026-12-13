@@ -138,7 +138,7 @@ the drawn page; when that wait runs out it says so at the foot, where
 it moves no row. The address follows what is open, so a reload opens it
 again, and it never names a machine that isn't open. A row you have
 open, or are on, stays where you have it through every reading: whole
-or folded at hand, and in its part of the cloud. A room you are
+or folded at hand, and in its part of the cloud. A machine you are
 reading that takes a cell or goes out of reach is still there, its
 own row saying so, until you leave it and the next reading lists it
 where it falls; a part that lists no other says it keeps it. Only one
