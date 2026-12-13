@@ -57356,16 +57356,7 @@ esac
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("mycelium").join("work.sock");
         let store = Memory::default();
-        let draft = Draft {
-            from: "joel".to_owned(),
-            groups: vec![Group::new("peer.4uhc5q").expect("a valid group")],
-            intent: None,
-            text: "held".to_owned(),
-            re: None,
-            realm: None,
-            proposes: false,
-        };
-        let (id, body) = mesh::written(&draft, 1);
+        let (id, body) = read_abreast::written_held();
         store.send_here(&id, body);
         // Let go by the test once kestrel is dialled, or by itself after
         // a while: a node reading on its one thread would otherwise hold

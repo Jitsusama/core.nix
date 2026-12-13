@@ -50,16 +50,7 @@ impl Held {
 /// reads go too, so no node's read outlives its test.
 fn read_for_long() -> (Memory, Held) {
     let store = Memory::default();
-    let draft = Draft {
-        from: "joel".to_owned(),
-        groups: vec![Group::new("peer.4uhc5q").expect("a valid group")],
-        intent: None,
-        text: "held".to_owned(),
-        re: None,
-        realm: None,
-        proposes: false,
-    };
-    let (id, body) = mesh::written(&draft, 1);
+    let (id, body) = read_abreast::written_held();
     store.send_here(&id, body);
     let reads = store.hold_reads();
     let (letting_go, let_go) = std::sync::mpsc::channel::<()>();

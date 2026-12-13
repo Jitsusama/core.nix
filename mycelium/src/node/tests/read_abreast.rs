@@ -16,10 +16,10 @@ const LONG: usize = 512;
 /// How many readers a long read is made by.
 const READERS: usize = 16;
 
-/// Lays `many` messages in `store`, told to nobody, as those a store
-/// held before its node began, each sent a millisecond after the one
-/// before: their ids, in the order they were sent.
-fn held_before(store: &Memory, many: usize) -> Vec<String> {
+/// A message told to nobody, as the mesh writes one: its id and what
+/// it says. What a store held before its node began is made of it,
+/// here and wherever a node's read at start is held.
+pub(super) fn written_held() -> (String, Value) {
     let draft = Draft {
         from: "joel".to_owned(),
         groups: vec![Group::new("peer.4uhc5q").expect("a valid group")],
@@ -29,7 +29,14 @@ fn held_before(store: &Memory, many: usize) -> Vec<String> {
         realm: None,
         proposes: false,
     };
-    let (_, body) = mesh::written(&draft, 1);
+    mesh::written(&draft, 1)
+}
+
+/// Lays `many` messages in `store`, told to nobody, as those a store
+/// held before its node began, each sent a millisecond after the one
+/// before: their ids, in the order they were sent.
+fn held_before(store: &Memory, many: usize) -> Vec<String> {
+    let (_, body) = written_held();
     let first = jiff::Timestamp::now().as_millisecond() - 60_000;
     (0..many)
         .map(|nth| {
