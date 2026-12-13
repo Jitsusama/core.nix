@@ -1813,7 +1813,7 @@ async fn a_failed_carry_a_stopped_node_told_nobody_of_is_told_by_the_node_starte
     };
     assert_eq!(told.intent, Some(Intent::Finding), "as a finding");
     let words = format!(
-        "This machine's node was stopped before it told of a carry it kept as failed at \
+        "skiff's node was stopped before it told of a carry it kept as failed at \
          {said}, and tells of it now that it runs again. The carry of HARBOR \
          ({QUEST}, which you orchestrate) to tern, ordered by HARBOR, failed at its push \
          step, and skiff's node carries it no further: it failed.{UNBROUGHT}"
@@ -1851,7 +1851,7 @@ async fn whoever_ordered_a_failed_carry_a_stopped_node_told_nobody_of_hears_too(
     assert!(told.text.ends_with(&words), "{words}: {}", told.text);
     assert!(
         told.text
-            .starts_with("This machine's node was stopped before it told of a carry"),
+            .starts_with("skiff's node was stopped before it told of a carry"),
         "it says the node was stopped: {}",
         told.text
     );
@@ -2048,7 +2048,7 @@ async fn the_cell_that_started_a_session_hears_of_a_failed_carry_a_stop_left_unt
         panic!("its starter is told once, however many looks follow: {told:?}");
     };
     let words = format!(
-        "This machine's node was stopped before it told of a carry it kept as failed at \
+        "skiff's node was stopped before it told of a carry it kept as failed at \
          {said}, and tells of it now that it runs again. You are told this as the \
          cell that started HARBOR, whose carry ({QUEST}) to tern, ordered by HARBOR, failed \
          at its push step, and skiff's node carries it no further: it \
@@ -2257,7 +2257,7 @@ async fn a_carry_a_cell_ordered_left_untold_across_a_stop_brings_none_back_and_s
         panic!("its orderer is told once: {told:?}");
     };
     let words = format!(
-        "This machine's node was stopped before it told of a carry it kept as failed at \
+        "skiff's node was stopped before it told of a carry it kept as failed at \
          {said}, and tells of it now that it runs again. The carry of HARBOR ({QUEST}) to \
          tern that you ordered failed at its push step, and skiff's node carries it \
          no further: it failed.{UNBROUGHT}"
@@ -2389,7 +2389,7 @@ async fn a_look_that_finds_nothing_to_do_here_says_the_session_may_rest_closed()
         panic!("its orchestrator is told once: {told:?}");
     };
     let words = format!(
-        "This machine's node was stopped before it told of a carry it kept as failed at \
+        "skiff's node was stopped before it told of a carry it kept as failed at \
          {said}, and tells of it now that it runs again. The carry of HARBOR ({QUEST}, which \
          you orchestrate) to tern, ordered by skiff's node, failed at \
          its push step, and skiff's node carries it no further: it failed. HARBOR may \
@@ -2927,7 +2927,7 @@ async fn a_carry_a_cell_ordered_left_untold_across_a_stop_brings_its_session_bac
         panic!("its orderer is told once, however many looks follow: {told:?}");
     };
     for words in [
-        "This machine's node was stopped before it told of a carry it kept as failed at",
+        "skiff's node was stopped before it told of a carry it kept as failed at",
         "HARBOR runs again here, on skiff",
     ] {
         assert!(told.text.contains(words), "{words}: {}", told.text);

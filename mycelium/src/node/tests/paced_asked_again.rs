@@ -650,6 +650,91 @@ async fn whoever_ordered_a_carry_is_told_whole_of_a_return_held_while_the_stop_c
     );
 }
 
+/// Has WCJQSG's carry of HARBOR's session fail at its share on
+/// skiff, whose node then does what it does of a failed carry.
+async fn share_fails(skiff: &Shared<Memory>, session: &Session, began: jiff::Timestamp) {
+    let failing = carry_fails(skiff, (session, began), "WCJQSG", ("share", UNSHARED));
+    tokio::time::timeout(PATIENCE, Box::pin(failing))
+        .await
+        .expect("what the node does of its failing ends in time");
+}
+
+/// What skiff's node tells WCJQSG late of the carry ordered at
+/// `began`, once it has brought HARBOR's session back and kept
+/// that it told: the opening up to the time its record keeps the
+/// carry as failed at, and what follows that time.
+async fn told_late(skiff: &Shared<Memory>, dir: &Path, began: jiff::Timestamp) -> (String, String) {
+    let telling = Box::pin(told_times(skiff, began, 2));
+    let (_given, _let_go) = given_and_held(dir, telling).await;
+    let said = said_to(skiff, "WCJQSG");
+    let [_, late] = said.as_slice() else {
+        panic!("whoever ordered the carry is told a second time, once: {said:?}");
+    };
+    let (opening, rest) = (late.text.split_once(" failed at "))
+        .unwrap_or_else(|| panic!("it says when the carry was kept as failed: {}", late.text));
+    let (_at, after) = (rest.split_once(", and "))
+        .unwrap_or_else(|| panic!("and what became of what held it: {}", late.text));
+    (opening.to_owned(), after.to_owned())
+}
+
+// What whoever ordered the carry hears late, once what held the
+// return is gone, opens by saying what held it and on which
+// machine. Whoever reads it may run on another, where «this
+// machine» is its own, so the machine is said by its name. The
+// person's stop, let go: the next look of a node started since,
+// which knows no failure as its own to tell of, brings the
+// session back.
+#[tokio::test]
+async fn whoever_ordered_a_carry_hears_on_which_machine_the_persons_stop_held_its_return() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, session, began) = eases(dir.path(), carried_on(dir.path(), "WCJQSG"));
+    skiff
+        .starts
+        .stop()
+        .expect("the person stops agents' starts");
+    share_fails(&skiff, &session, began).await;
+    skiff.kept_failed = Arc::default();
+    skiff.starts.resume().expect("the person lets the stop go");
+    skiff.settle_carries();
+    let (opening, after) = told_late(&skiff, dir.path(), began).await;
+    assert_eq!(
+        opening,
+        "The person's stop of agents' starts on skiff kept closed the session of a carry its \
+         node kept as",
+        "it opens by what held the return, and on which machine"
+    );
+    assert!(
+        after.starts_with("is let go now. The carry of HARBOR ("),
+        "then that the stop is let go, before what it would have told: {after}"
+    );
+}
+
+// The same of the limits: the look is handed a time two hours on,
+// past the hour they count, and a book that has counted nothing,
+// as the node's is by then.
+#[tokio::test]
+async fn whoever_ordered_a_carry_hears_on_which_machine_the_limits_paced_its_return() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, session, began) = eases(dir.path(), carried_on(dir.path(), "WCJQSG"));
+    agents_resumed_their_most(&skiff);
+    agents_started_their_most_at(&skiff, jiff::Timestamp::now());
+    share_fails(&skiff, &session, began).await;
+    skiff.kept_failed = Arc::default();
+    skiff.starts = Arc::new(starts::Starts::at(dir.path().join("starts-two-hours-on")));
+    skiff.failed_untold_at(jiff::Timestamp::now() + jiff::SignedDuration::from_hours(2));
+    let (opening, after) = told_late(&skiff, dir.path(), began).await;
+    assert_eq!(
+        opening,
+        "The limits pacing agents' starts on skiff kept closed the session of a carry its node \
+         kept as",
+        "it opens by what held the return, and on which machine"
+    );
+    assert!(
+        after.starts_with("have room now. The carry of HARBOR ("),
+        "then that the limits have room, before what it would have told: {after}"
+    );
+}
+
 // A return owed since the limits paced it, asked again as the
 // person's stop is made, is refused by the stop. Told of once
 // more then, it would be in words that say the limits have room
