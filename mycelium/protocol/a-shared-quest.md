@@ -827,7 +827,8 @@ machine holds each file the worker does, so it ends `behind` where the
 worker holds a harness log or a file past 16 MiB, though the rest is
 here.
 
-A machine that declares itself a worker, as a worker machine does, shares quests
+A machine that declares itself a worker, as one whose sessions reach
+their node through a worker socket does, shares quests
 only over a link whose other end has declared itself none, as the
 machine it works for does, whichever end dialled, or whose other end
 made it: the end that dialled it and said in its hello that it
@@ -1008,7 +1009,7 @@ with its maker given it to write. Where the maker declares a cost,
 or has yet
 to say what it declares, both ends must run a build with this rule:
 against an end on an older one, the newer end shares and the older
-takes none of it, and a leaving worker machine stands until its make runs out.
+takes none of it, and a leaving made machine stands until its make runs out.
 Elsewhere an end
 that declares itself a worker, or speaks of a quest
 having never said what it declares, is served as a worker is, though
