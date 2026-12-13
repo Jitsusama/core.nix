@@ -379,6 +379,7 @@ export function waitOnPerson(
 	const window = waiting.window();
 	const machine = params.machine?.trim();
 	const owner = waiting.owner?.();
+	const fenceNow = waiting.fence?.() ?? "";
 	const { before, items, item } = locked(() => {
 		const before = waitingOf(waiting.folder, quest);
 		const was = before.find((one) => one.id === id);
@@ -404,7 +405,9 @@ export function waitOnPerson(
 					}
 				: {}),
 			steps,
-			...(owner ? { owner } : {}),
+			...(owner
+				? { owner, wrote: { session: owner.session, fence: fenceNow } }
+				: {}),
 			raisedAt: was?.raisedAt ?? now.toISOString(),
 			// Its time, so a settle and a raise again give no number twice.
 			said: Math.max(sayings(was) + 1, now.getTime()),
@@ -462,7 +465,7 @@ function unjudgedOf(readyWhen: Knowing | undefined, doneWhen: Knowing): string {
 		knowing !== undefined && kind in knowing;
 	const own =
 		waits("check", readyWhen) || waits("check", doneWhen)
-			? " No desktop's daemon judges checks here, so this session runs its own as it starts and as each run of it ends."
+			? " No desktop's daemon judges checks here, so this session runs its own while it runs: as it starts, as each run of it ends and on its clock between. Once it has ended nothing judges them: say the item again from the session that takes it up, or settle it with done: true."
 			: "";
 	const moves = [
 		...(waits("signal", readyWhen)

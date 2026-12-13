@@ -80,11 +80,13 @@ const gone = (pidFile: string) => () =>
 const waitingOn = (
 	quest: () => string | undefined = () => QUEST,
 	owner: () => Owner | undefined = () => OWNER,
+	fence: () => string = () => "",
 ): Waiting => ({
 	folder,
 	quest,
 	window: () => undefined,
 	owner,
+	fence,
 });
 
 const idsNow = () => waitingOf(folder, QUEST).map((one) => one.id);
@@ -229,11 +231,19 @@ describe("a look that judges a session's own checks", () => {
 		};
 		const first = own.look(held);
 		await vi.waitFor(() => expect(runs, "the first runs").toBe(1));
-		expect(await own.look(held), "one look at a time").toBe(false);
-		expect(runs, "and no second run").toBe(1);
+		const second = own.look(held);
+		const third = own.look(held);
+		expect(await second, "one asked meanwhile gives way to the next").toBe(
+			false,
+		);
+		// Long enough for a look that ran beside the first to have begun.
+		await new Promise((waited) => setTimeout(waited, 50));
+		expect(runs, "one look at a time").toBe(1);
 		loaded = undefined;
 		pass(true);
 		expect(await first, "nothing written").toBe(false);
+		expect(await third, "the last asked finds no quest").toBe(false);
+		expect(runs, "and no second run").toBe(1);
 		expect(idsNow(), "kept, its quest put down").toEqual(["signed-in"]);
 
 		loaded = QUEST;
@@ -247,7 +257,11 @@ describe("a look that judges a session's own checks", () => {
 		const fenced = { ...OWNER, sandbox: "strict" as const };
 		addWaiting(
 			folder,
-			item("signed-in", { check: "done-1" }, { owner: fenced }),
+			item(
+				"signed-in",
+				{ check: "done-1" },
+				{ owner: fenced, wrote: { session: OWNER.session, fence: "strict" } },
+			),
 		);
 		const ran: string[] = [];
 		const passes = async (check: string) => {
@@ -256,9 +270,23 @@ describe("a look that judges a session's own checks", () => {
 		};
 		await judgingOwn(waitingOn()).look(passes);
 		expect(ran, "a session taking it up unfenced runs nothing").toEqual([]);
+		await judgingOwn(
+			waitingOn(
+				undefined,
+				() => fenced,
+				() => "fence",
+			),
+		).look(passes);
+		expect(ran, "nor one in another fence than it was written in").toEqual([]);
 		expect(idsNow(), "and it still waits").toEqual(["signed-in"]);
 
-		await judgingOwn(waitingOn(undefined, () => fenced)).look(passes);
+		await judgingOwn(
+			waitingOn(
+				undefined,
+				() => fenced,
+				() => "strict",
+			),
+		).look(passes);
 		expect(ran, "a fenced one runs it").toEqual(["done-1"]);
 		expect(idsNow(), "and settles it").toEqual([]);
 	});
@@ -454,9 +482,10 @@ describe("a check run as a command of its session's", () => {
 		});
 		const began = Date.now();
 		const ran = runs(`sleep 30 & echo $! > ${pid}; wait; true`, ending.signal);
-		await vi.waitFor(() => expect(existsSync(pid)).toBe(true), {
-			timeout: 5000,
-		});
+		await vi.waitFor(
+			() => expect(existsSync(pid), "its check began").toBe(true),
+			{ timeout: 5000 },
+		);
 
 		ending.abort();
 
@@ -482,6 +511,7 @@ describe("a check run as a command of its session's", () => {
 					() => ({ kind: "none" }),
 					unguarded,
 				)('test "$OWN_CHECK_PROBE" = conversation'),
+				"it read its conversation's variable",
 			).toBe(true);
 		} finally {
 			uninstall();
@@ -671,6 +701,32 @@ describe("a session with something waiting on its person", () => {
 			{ timeout: 5000 },
 		);
 	});
+
+	it("ends its check under way as it shuts down", async () => {
+		fixture.paths = {
+			...fixture.paths,
+			waiting: join(fixture.root, "waiting"),
+		};
+		const { tools, fire } = await startSession(noNode());
+		const pid = join(fixture.root, "pid");
+		await tools.get("mesh_wait")?.execute("call-w", {
+			id: "signed-in",
+			title: "Sign in to the registry",
+			why: "Only the person has the account",
+			minutes: 2,
+			steps: ["Open the page", "Sign in"],
+			doneWhen: { check: `sleep 30 & echo $! > ${pid}; wait` },
+		});
+		await fire("agent_end");
+		await vi.waitFor(
+			() => expect(existsSync(pid), "its check began").toBe(true),
+			{ timeout: 10_000 },
+		);
+
+		await fire("session_shutdown", { reason: "quit" });
+
+		await vi.waitFor(gone(pid), { timeout: 5000 });
+	}, 20_000);
 
 	it("marks an item with the session that wrote it and its fence by name", async () => {
 		fixture.paths = {

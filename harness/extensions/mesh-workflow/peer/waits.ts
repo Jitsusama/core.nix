@@ -91,11 +91,11 @@ export function createWaits(m: WaitsOn) {
 	// The ssh guard its commands run under, each read after the last.
 	const guard = rememberedGuard();
 	/** A check nothing else judges, run where this session's commands run. */
-	const runs: RunsCheck = (check) => {
+	const runs: RunsCheck = async (check, ending) => {
 		const { cwd, sessionManager } = m.ctx ?? {};
-		if (!cwd || !sessionManager) return Promise.resolve(false);
+		if (!cwd || !sessionManager) return false;
 		const session = sessionKeyOf({ sessionManager });
-		return sessionCheck({ session, cwd }, fence, { guard })(check);
+		return sessionCheck({ session, cwd }, fence, { guard })(check, ending);
 	};
 	/**
 	 * Judge its own checks as it starts and as a run of it ends

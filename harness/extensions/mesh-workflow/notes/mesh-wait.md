@@ -27,7 +27,13 @@ after 90 seconds, and runs none for an owner whose `sandbox` is
 check itself, and every check of its own where no daemon keeps the
 folder below: as one of its own commands, in its own fence, as it
 starts, as each run ends, and between those on its settle clock,
-after a minute and doubling to ten while the check fails. A check
+after a minute and doubling to ten while the check fails. It runs
+only a check it wrote itself, in the fence it wrote it in, and only
+while it runs: a check under way ends with its session, and an item
+another session takes up is judged once that session says it again.
+A check starts in the session's shell and environment, without what
+pi's bash tool adds (pi's own programs on `PATH`, the settings'
+shell and command prefix). A check
 written inside a fence is run only by a session fenced itself, and
 sees what its fence shows and no more, so one that waits for a
 thing to go away can pass at once; taken up by a session that is

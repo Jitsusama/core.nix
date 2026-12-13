@@ -335,6 +335,7 @@ export function createState(
 								sandbox: sandboxName() ? "strict" : "none",
 							}
 						: undefined,
+				fence: () => sandboxName() ?? "",
 				locked: <T>(quest: string, change: () => T): T => {
 					const dir = join(paths.quests, quest);
 					return existsSync(dir) ? withQuestLock(dir, change) : change();

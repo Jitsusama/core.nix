@@ -190,7 +190,7 @@ describe("a message that names no group", () => {
 		);
 		// No daemon judges here, so the session runs its check itself.
 		expect(kept?.content[0]?.text).toContain(
-			"No desktop's daemon judges checks here, so this session runs its own as it starts and as each run of it ends.",
+			"No desktop's daemon judges checks here, so this session runs its own while it runs: as it starts, as each run of it ends and on its clock between. Once it has ended nothing judges them: say the item again from the session that takes it up, or settle it with done: true.",
 		);
 		expect(kept?.content[0]?.text).not.toContain("so settle it with done");
 		// Joel, 8 November: "I have no clue what to act on or even how."
