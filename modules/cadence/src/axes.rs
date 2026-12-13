@@ -224,17 +224,25 @@ impl Reading {
 impl Reading {
     /// The figure as `shown` says it, unless that rounds it onto its bar
     /// though it isn't there: then with as many decimals as tell them
-    /// apart, up to three, so a figure marked out never reads as the bar.
+    /// apart, up to six, so a figure marked out never reads as the bar.
+    /// A whole bar is said with no decimals and a small figure with one,
+    /// so they are told apart by what each says, not by its letters:
+    /// «0.0 min» is «0 min».
     fn finely(&self, now: f64) -> String {
         let plain = shown(now, self.unit);
         let Some(Bar::AtMost(bar) | Bar::AtLeast(bar)) = self.bar else {
             return plain;
         };
-        if plain != shown(bar, self.unit) || (now - bar).abs() < f64::EPSILON {
+        let places = usize::from(now.abs() < 10.0 && now.fract() != 0.0);
+        let reads_as_bar = plain == shown(bar, self.unit)
+            || format!("{now:.places$}")
+                .parse::<f64>()
+                .is_ok_and(|said| (said - bar).abs() < f64::EPSILON);
+        if !reads_as_bar || (now - bar).abs() < f64::EPSILON {
             return plain;
         }
         let unit = self.unit;
-        (1..=3)
+        (1..=6)
             .map(|places| format!("{now:.places$}"))
             .find(|fine| {
                 fine.parse::<f64>()
@@ -561,6 +569,37 @@ mod tests {
             said(26.6, Bar::AtMost(18.0)),
             "merge to on 27 min, at most 18 min"
         );
+    }
+
+    /// On 13 December the Spec page said «time lost to pi in the day's
+    /// worst moments 0.0 min, at most 0 min» and marked it out: under
+    /// three seconds lost, said to one place, read as none lost.
+    #[test]
+    fn a_figure_past_a_whole_bar_never_reads_as_that_bar() {
+        let lost = |now: f64| {
+            Reading::new(
+                "time lost to pi in the day's worst moments {}",
+                Some(now),
+                " min",
+                "85PKB2",
+            )
+            .bar(Bar::AtMost(0.0))
+        };
+        assert!(lost(0.04).out(), "a little lost wasn't read as out of spec");
+        for (now, said) in [
+            (0.04, "0.04 min"),
+            (0.004, "0.004 min"),
+            (0.000_04, "0.00004 min"),
+            (0.0, "0 min"),
+            (0.06, "0.1 min"),
+            (1.3, "1.3 min"),
+        ] {
+            assert_eq!(
+                lost(now).words(),
+                format!("time lost to pi in the day's worst moments {said}, at most 0 min"),
+                "{now} minutes lost was said as its bar, or not as plainly as it can be"
+            );
+        }
     }
 
     #[test]
