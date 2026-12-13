@@ -20,8 +20,8 @@ import {
 } from "../../../../lib/core/exec/index.ts";
 import { queueFolder } from "../../../../lib/internal/priority/folder.ts";
 import {
-	inWorldTree,
 	queuedExec,
+	runsInWorld,
 	WORLD_PUSH_TURN,
 } from "../../../../lib/internal/priority/queued-exec.ts";
 import { queueHeavyWork } from "../../../../lib/internal/priority/turn.ts";
@@ -557,7 +557,7 @@ describe("a git run in a World tree", () => {
 		["a tree under it", ["-C", "/home/someone/world/trees/a", "push"]],
 		["a path that walks into it", ["-C", "/home/someone/x/../world/trees/a"]],
 	])("is read as World's for %s", (_, args) => {
-		expect(inWorldTree(args, home), "read as in World's tree").toBe(true);
+		expect(runsInWorld(args, home), "read as in World's tree").toBe(true);
 	});
 
 	it.each([
@@ -566,6 +566,6 @@ describe("a git run in a World tree", () => {
 		["no folder", ["push", "origin"]],
 		["World's path given to something else", ["push", "/home/someone/world"]],
 	])("is not read as World's for %s", (_, args) => {
-		expect(inWorldTree(args, home), "read as outside World's tree").toBe(false);
+		expect(runsInWorld(args, home), "read as outside World's tree").toBe(false);
 	});
 });

@@ -50,9 +50,9 @@ import {
 } from "../../lib/core/work/register.ts";
 import { roomConfinement, stateDir } from "../../lib/internal/paths.ts";
 import {
-	inWorldTree,
 	QUEUED_LIMIT_MS,
 	queuedExec,
+	runsInWorld,
 	WORLD_PUSH_TURN,
 } from "../../lib/internal/priority/queued-exec.ts";
 import { gitRules } from "../../lib/internal/sandbox/sandbox.ts";
@@ -138,7 +138,7 @@ export function fetchExec(
 	const elsewhere = gitInEnglish({ ...stoppedBy, timeoutMs, whileWorking });
 	return treeExecOver(
 		(command, args) =>
-			(command === "git" && inWorldTree(args) ? inWorld : elsewhere)(
+			(command === "git" && runsInWorld(args) ? inWorld : elsewhere)(
 				command,
 				args,
 			),
