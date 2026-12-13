@@ -114,7 +114,9 @@ differed() {
 # Each end, said over a log stood in; and one run through `ran` itself,
 # over this shell stood in for Quickshell, which runs the file named
 # after -p as Quickshell runs a shell's: the wire from a test's exit to
-# what is said of it was run by no case.
+# what is said of it was run by no case. The file stood in says a line
+# on each stream: a log kept from one alone would lose what a test says
+# on the other, and nothing held that it keeps both.
 printf '%s\n' 'marked-away: waiting on the piece for a door' 'launcher: a line between' \
   'marked-away-unsaid: waiting on the piece for step 3: a stood-in step' 'a last line' > heard
 {
@@ -129,7 +131,8 @@ printf '%s\n' 'marked-away: waiting on the piece for a door' 'launcher: a line b
   echo 'no wait is named here' > heard
   echo '== the bound, no wait named'
   ended 124 still.qml
-  printf '%s\n' 'echo "a line it said"' 'exit 3' > stood.sh
+  printf '%s\n' 'echo "a line it said"' 'echo "a line its other stream bore" >&2' \
+    'exit 3' > stood.sh
   echo '== through ran'
   set +e
   (
@@ -162,6 +165,7 @@ FAIL still.qml was stopped at its bound of 60 seconds; the last it said it waite
 nothing, it said no wait
 == through ran
 a line it said
+a line its other stream bore
 FAIL stood.sh ended 3, by no case of its own and not at its bound: a signal ended it \
 or it couldn't run
 == ran ended 1
