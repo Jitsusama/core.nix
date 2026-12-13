@@ -32,9 +32,10 @@ no session of ours wrote. So does any other unread head adding, in any
 file (source is read more narrowly, below), a line that sets a fetch's
 pin (`url`, `urls`, `rev`, `tag`,
 `hash`, `sha256`, `sha512`, `checksum`, `integrity` or a
-name ending in `Hash`; `resolved` too, where its key is quoted or it is
-given a string, as a package lock writes it, and not where a binding of
-that name is given anything else), renames
+name ending in `Hash`; `resolved` too, where its key is quoted or a
+string opens right after its `=` on the same line, as a package lock
+writes it, and not where a binding of that name is given anything
+else), renames
 read as a removal and an addition and every file as text; one touching a
 flake.nix, a flake.lock or a Cargo.lock at any depth, whose pins need
 no such line; one whose change git can't read; and
@@ -52,6 +53,8 @@ What that leaves unread before a merge is known and kept. In source, a
 hash or a flake's input written with no fetcher named on its line, a
 fetcher's arguments a line apart from its name, and a file of one of
 these endings that Nix itself evaluates each go on with no round first.
+So does a package lock written out in Nix whose `resolved` is given on
+the line after its name, or by a name and not a string.
 The council beside the merge reads them, as it reads what a program
 fetches when it runs, which this gate never read. A line of source that
 holds the word for another reason, `fetched` or a function of that

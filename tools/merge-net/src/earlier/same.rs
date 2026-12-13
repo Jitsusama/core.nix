@@ -122,10 +122,9 @@ const PIN_NAMES: [&str; 9] = [
     "integrity",
 ];
 
-/// A package lock's `resolved`, a pin only quoted, as JSON writes it,
-/// or given a string, as a lock written out in Nix is: on 12 December
-/// a Nix binding of that name, a function reading two of the tree's
-/// own lock files, held its head for a round.
+/// A package lock's `resolved`, a pin only quoted, as JSON writes it, or with a
+/// string opening its value, as a lock written out in Nix has: on 12 December a
+/// Nix binding of that name, a function of two lock files, held its head.
 const LOCK_PIN: &str = "resolved";
 
 /// Whether `line` sets a pin: a [`PIN_NAMES`] name, [`LOCK_PIN`] or one ending
@@ -158,7 +157,8 @@ pub(super) fn sets_a_pin(line: &str) -> bool {
                 || (quoted && rest.starts_with(':'));
             let name = key.rsplit('.').next().unwrap_or(key);
             let named = PIN_NAMES.contains(&name) || name.ends_with("Hash");
-            let text = quoted || rest.trim_start_matches('=').trim_start().starts_with('"');
+            let value = rest.trim_start_matches('=').trim_start();
+            let text = quoted || value.starts_with(['"', '\'']);
             given && !name.is_empty() && (named || (text && name == LOCK_PIN))
         })
 }
