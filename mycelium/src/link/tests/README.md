@@ -99,9 +99,23 @@ grow no further. An area of more than one file is a folder, and
   presence. What it answers to and what its presence lists are the
   ones it is judged by: of more than 64 the first, its own and the
   newest, as a worker's refusal and a cell's finder read them.
+- `left_behind.rs`: a session a worker machine holds as the word of
+  a machine it has left. The stub the machine that made this one
+  tells of it, naming the machine it lives on now, takes that word's
+  place once this node has seen the machine left out of reach for
+  ten minutes, at its telling, as presence moves or at a keep, which
+  the log says, as it says once a letting go that ended in an error.
+  No other end's stub does, nor that of a maker kept on its own
+  first word or that the record names no more, nor the maker's own
+  word, nor its stub while that machine is in reach, linked again,
+  let in within the ten minutes, bearing no mark of a link, seen out
+  of reach a shorter while though dropped longer ago, or the very
+  machine the stub names. Each word so refused lands once the word
+  in its way goes.
 - `makers.rs`: what these tests make over and over, kept once: a
   start that says nothing, which a case writes over, in this file's
-  tests and in those of the files beside `../mod.rs`.
+  tests and in those of the files beside `../mod.rs`, and the record
+  that tern made the machine a case keeps.
 - `nobody_attends.rs`: a start that says nobody attends its session,
   asked over a link. It crosses, saying so, only to an end whose
   hello says its node keeps the word; the asker of any other is

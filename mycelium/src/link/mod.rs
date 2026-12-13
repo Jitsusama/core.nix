@@ -8228,6 +8228,7 @@ mod tests {
     mod here_mark;
     mod holds_before;
     mod judged_alike;
+    mod left_behind;
     pub(super) mod makers;
     mod nobody_attends;
     mod node_away;
@@ -8284,6 +8285,7 @@ mod tests {
     use crate::store::memory::Memory;
     use crate::wire::{By, Ran, Run, Start, Started};
     use dialled::dialled_starting;
+    use makers::made_by_tern;
 
     #[test]
     fn a_runs_quest_crosses_the_link_as_its_node_said_it() {
@@ -53640,14 +53642,6 @@ mod tests {
 
     /// A minute.
     const MINUTE: i64 = 60 * 1_000;
-
-    /// Lays the record that tern made the machine kept in `kept`, as
-    /// a machine's making does.
-    fn made_by_tern(kept: &std::path::Path) {
-        let state = places_in(kept).state;
-        std::fs::create_dir_all(&state).expect("its state");
-        std::fs::write(state.join("made-by"), "tern").expect("its maker kept");
-    }
 
     // KP0L6A's ruling (877ba9e2), 7 December 2026, on K205V7's read
     // of a cured room (2637c125): a line a room's own session said
