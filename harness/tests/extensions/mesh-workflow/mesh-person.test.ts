@@ -129,7 +129,7 @@ describe("what waits on the person", () => {
 		expect(told()[0]).toEqual({
 			message: expect.objectContaining({
 				content:
-					"No longer waiting on the person: eero-login (Log in to eero). The desktop found it done, or the person cleared it. Carry on with what waited on it.",
+					"No longer waiting on the person: eero-login (Log in to eero). A check or the desktop found it done, or the person cleared it. Carry on with what waited on it.",
 			}),
 			options: { triggerTurn: true },
 		});
