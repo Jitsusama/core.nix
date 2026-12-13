@@ -135,7 +135,8 @@ export async function landed(
 /**
  * How the run of `file` ended at `sha`, and what it left for its
  * reader in `on`'s run folder. An HGATE_FOLDER given as nothing leaves
- * the script to its own.
+ * the script to its own. The package is the origin's top unless
+ * `given` names a folder, or `undefined` for the script's own.
  */
 export async function ran(
 	on: Kept,
@@ -152,6 +153,7 @@ export async function ran(
 		BRANCH: "work",
 		HGATE_FOLDER: on.run,
 		HGATE_ORIGIN: `file://${on.bare}`,
+		HGATE_PACKAGE: "",
 		FAKE_INSTALL: "0",
 		FAKE_INSTALL_DOES: "",
 		FAKE_PNPM: join(on.bin, "pnpm-words"),

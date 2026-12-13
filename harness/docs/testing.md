@@ -402,11 +402,12 @@ not from a landing no gate ran. Where the gates read the package
 from a folder of the repository, the tree recorded and the tree a
 main is known by are that folder's, so a main that moved nothing
 under it is named by the tree the main before it left there; the
-kept run is told the folder (`HGATE_PACKAGE`) and ends 96 where
-main's gate reads another, and the script reads it from the gates'
-own word. A net of a landing that moved nothing under the folder
-installs and judges nothing: it ends 0 only where the ref then
-names a main that holds the same tree in the folder.
+kept run is told the folder (`HGATE_PACKAGE`, `harness` where it
+is told none) and ends 96 where main's gate reads another, and the
+script reads it from the gates' own word. A net of a landing
+that moved nothing under the folder installs and judges nothing:
+it ends 0 only where the ref then names a main that holds the
+same tree in the folder.
 
 New library modules should ship with tests that assert
 **observable behaviour through the public API**, never

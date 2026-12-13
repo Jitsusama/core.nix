@@ -51,14 +51,15 @@
 # not counted.
 #
 # HGATE_PACKAGE names the folder of the repository that holds the
-# package, as a plain path down from its top, where the package isn't
-# the repository's top: `harness` once the harness is a folder of
-# another repository. The install then runs in that folder of the
-# clone, main's gate is laid from the folder's own scripts, as
-# ./gate/scripts all the same, and the tree said and recorded as judged
-# is the folder's, which is what judged-main.sh knows a main by there.
-# The check starts at the clone's top as ever: main's gate reads the
-# folder by its own word. It is the run's to be told, since this file
+# package, as a plain path down from its top: `harness` where the run
+# is told none, as the core repository holds it, and the repository's
+# top where it is told an empty word. In a folder the install runs in
+# that folder of the clone, main's gate is laid from the folder's own
+# scripts, as ./gate/scripts all the same, and the tree said and
+# recorded as judged is the folder's, which is what judged-main.sh
+# knows a main by there. The check starts at the clone's top as ever:
+# main's gate reads the folder by its own word. The folder is the
+# run's own word, not read from the gates', since this file
 # is laid alone and reads no word of the gates' beside it (GATE_FOLDER
 # in gate-objects.sh), so the gate laid is held to it: where main's
 # gate-objects.sh says another folder than the run was told, or main's
@@ -85,7 +86,7 @@
 # Settings beside those, each a machine's or a test's to say:
 # HGATE_FOLDER, where ./out is written and the clone made (this file's
 # own folder otherwise, as a run folder's run.sh); HGATE_ORIGIN, the
-# repository (the harness's otherwise); HGATE_RUNTIME, the store path
+# repository (the core repository otherwise); HGATE_RUNTIME, the store path
 # of the runtime pi's hosts are proven on, brought where the machine's
 # own link names none and the machine doesn't hold it.
 #
@@ -100,9 +101,9 @@ unset GIT_DIR GIT_WORK_TREE
 HEAD_SHA=${HEAD_SHA:-}
 BRANCH=${BRANCH:-}
 NET=${NET:-}
-ORIGIN=${HGATE_ORIGIN:-https://github.com/Jitsusama/agentic-harness.pi.git}
+ORIGIN=${HGATE_ORIGIN:-https://github.com/Jitsusama/core.nix.git}
 RUNTIME=${HGATE_RUNTIME:-}
-PACKAGE=${HGATE_PACKAGE:-}
+PACKAGE=${HGATE_PACKAGE-harness}
 here=${HGATE_FOLDER:-$(dirname "$(readlink -f "$0")")}
 # Run by its path in a checkout with no folder named, it would clone
 # into the repository's scripts and remove folders there.
