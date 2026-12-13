@@ -10,9 +10,10 @@
 # that holds pages, of a page whose heading has no blank line before
 # it, or of two headings or two parts that name one page, is refused,
 # the last before a file is laid; two headings named alike under two
-# parts cut again are each a page; and neither a heading in a fence
-# of code that bears a part's name nor two named alike under a part
-# that isn't cut again names a page twice.
+# parts cut again are each a page; neither a heading in a fence of
+# code that bears a part's name nor two named alike under a part that
+# isn't cut again names a page twice; and the refusal says a control
+# byte of a heading as «?».
 #
 #   protocol-pages-test.sh SCRIPT CRATE
 set -euo pipefail
@@ -324,6 +325,23 @@ elif grep -qxF "### A Part of Its Own" "${made}/uncut/protocol/lasts-part.md" \
   echo "PASS two headings named alike under a part not cut again stay on its page"
 else
   fail "two headings named alike under a part not cut again aren't both on its page"
+fi
+
+# A refusal says each control byte of both its headings as «?», so no
+# page's words drive the terminal of whoever cuts it.
+{
+  cat "${made}/one.md"
+  printf '\n### Odd\033\007 Part\n\nWith two bytes that drive a terminal.\n'
+  printf '\n### Odd Part\007\n\nNamed as the one above is.\n'
+} > "${made}/bytes.md"
+want='line 48, "### Odd Part?", opens protocol/coming-next/odd-part.md, '
+want+='which line 44, "### Odd?? Part", opened'
+if said=$(bash "${pages}" cut "${made}/bytes.md" "${made}/bytes" 2>&1); then
+  fail "two headings that name one page, one with control bytes, were cut"
+elif [[ ${said} == *"${want}"* && ${said} != *[[:cntrl:]]* ]]; then
+  echo "PASS a refusal says a heading's control bytes as «?»"
+else
+  fail "a refusal says a heading's control bytes as: $(printf '%q' "${said}")"
 fi
 
 exit "${failed}"
