@@ -88,6 +88,10 @@ async function parted(
 const weighed = (on: Kept, head: string, given: NodeJS.ProcessEnv = {}) =>
 	ran(on, head, { ...MERGED, FAKE_RULES: lay(on), ...given });
 
+/** The id git gives the copy of the rules `main` holds under `folder`. */
+const rules = (on: Kept, main: string, folder = ""): Promise<string> =>
+	git(on.checkout, "rev-parse", `${main}:${folder}scripts/merged-rules.sh`);
+
 /** The line a run leaves for the repository's gate, or nothing. */
 const line = (on: Kept, head: string): string =>
 	read(join(on.run, "out", `merged-${head.slice(0, 8)}.log`));
@@ -110,7 +114,7 @@ describe(
 				`merged-rules: main's rules ran in work over ${tree}\n`,
 			);
 			expect(line(on, head)).toBe(
-				`head ${head} main ${main} merged ${tree}\nrc=0\n`,
+				`head ${head} main ${main} merged ${tree}\nrules ${await rules(on, main)}\nrc=0\n`,
 			);
 			expect(lines.at(-1)).toMatch(endedAs(0));
 		});
@@ -314,7 +318,7 @@ describe(
 				`\npackage ${PACKAGE}, whose tree ${folder} is in what git makes of the two, ${tree}\n`,
 			);
 			expect(line(on, head)).toBe(
-				`head ${head} main ${main} merged ${folder}\nrc=0\n`,
+				`head ${head} main ${main} merged ${folder}\nrules ${await rules(on, main, `${PACKAGE}/`)}\nrc=0\n`,
 			);
 			expect(read(lay(on)).split("\n")).toContain("main.txt");
 		});
@@ -348,7 +352,9 @@ describe(
 			const { code } = await weighed(on, head, IN);
 
 			expect(code).toBe(0);
-			expect(line(on, head)).toMatch(/^head \S+ main \S+ merged \S+\nrc=0\n$/);
+			expect(line(on, head)).toMatch(
+				/^head \S+ main \S+ merged \S+\nrules [0-9a-f]{40}\nrc=0\n$/,
+			);
 		});
 	},
 );
