@@ -41,9 +41,10 @@
   # through a switch's restart; with him here from then where someone is;
   # as the last said where it said here; and with him here from its own
   # start, no stillness seen, where there was no line or a torn one
-  # (modules/quickshell/tests/still-starts-as-it-ended-on-niri.sh). A
-  # seventh start has its line last said eleven minutes before the
-  # minute's saying of it, as a machine that slept leaves it, and says his
+  # (modules/quickshell/tests/still-starts-as-it-ended-on-niri.sh). Two
+  # more starts have the line last said eleven minutes before the first
+  # thing heard, as a machine that slept leaves it, the minute's saying
+  # of the line for one and a lock asked for the other, and each says his
   # keys still from that last saying, on the line before the journal's
   # word. The
   # three starts that owe a look have its line in the file, read back by

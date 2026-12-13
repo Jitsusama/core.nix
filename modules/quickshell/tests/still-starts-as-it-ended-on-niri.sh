@@ -1,9 +1,9 @@
 # shellcheck shell=bash
 # Starts the shell's word on how long Joel's keys have been still (still.qml,
 # in the account's shell folder) on the niri tests/lib/nested-niri.sh runs,
-# seven times over, each from what the shell before it left in the runtime
+# eight times over, each from what the shell before it left in the runtime
 # folder: its last line, and whether someone is marked at the machine. The
-# seventh then stands in for a machine that slept (still.qml says how).
+# last two then stand in for a machine that slept (still.qml says how).
 # Nothing types here, so each start's first second passes with no key, and a
 # key bringing him back stays the desktop's to show (docs/testing.md, The
 # Desktop on niri). A start that owes a look is read once the shell has said
@@ -226,23 +226,33 @@ fi
 ended
 
 # A machine asleep says nothing, so a line last said eleven minutes ago
-# is a sleep to the first thing the shell hears after it, here the
-# minute's own saying of the line: his keys are still from that last
-# saying, and the line says so before the journal does.
-rm -f "$line"
-export STILL_CHECK_SLEPT=yes
-started asleep
-unset STILL_CHECK_SLEPT
+# is a sleep to the first thing the shell hears after it: his keys are
+# still from that last saying, and the line says so before the journal
+# does. Twice, for the two things heard that would each hide it: the
+# minute's own saying of the line, and a lock asked for, from whose
+# asking the stillness would begin were the lock weighed first.
 unsaid="the line went unsaid ten minutes or more"
-says "$unsaid"
-last=$(grep -F "still check: asleep, the line last said at" "$said" | tail -n 1 || true)
-last=${last##*last said at }
-if [[ ! $last =~ ^[1-9][0-9]*$ ]]; then
-  echo "The check's root didn't say when it put the line's last saying, but '$last':" >&2
-  cat "$said" >&2
-  exit 1
-fi
-slept="^\{\"word\":\"still\",\"since\":$last,$ends"
-looked "$unsaid" "$slept" "a shell whose line went unsaid eleven minutes"
-reads "$slept" "a shell whose line went unsaid eleven minutes"
-hour "not gone" "a shell whose line went unsaid eleven minutes"
+for heard in tick lock; do
+  of="a shell whose line went unsaid eleven minutes before a $heard"
+  ended
+  rm -f "$line"
+  export STILL_CHECK_SLEPT=$heard
+  started "asleep-$heard"
+  unset STILL_CHECK_SLEPT
+  says "$unsaid"
+  last=$(grep -F "still check: asleep, the line last said at" "$said" | tail -n 1 || true)
+  last=${last##*last said at }
+  if [[ ! $last =~ ^[1-9][0-9]*$ ]]; then
+    echo "The check's root didn't say when it put the line's last saying, but '$last':" >&2
+    cat "$said" >&2
+    exit 1
+  fi
+  locked=false
+  if [ "$heard" = lock ]; then
+    locked=true
+  fi
+  slept="^\{\"word\":\"still\",\"since\":$last,\"said\":[0-9]+,\"locked\":$locked\}$"
+  looked "$unsaid" "$slept" "$of"
+  reads "$slept" "$of"
+  hour "not gone" "$of"
+done
