@@ -40,6 +40,11 @@ TV are net's alone, and `eero` keeps only what's eero's.
   stays true while net isn't looking. So a minute eero doesn't answer,
   naming none of its devices, loses nothing. A daemon starting carries
   over the sources the record it finds names, when that's net's schema.
+  A switch not answering is `carrying` while eero says every cable
+  behind the gateway, and every wired node's cable back, is linked at its
+  port's best speed: it still forwards, so the health word says it
+  quietly rather than as an outage. One cable dropped or slowed ends it.
+  The field is left out while false.
 - `devices`: each device's generic fields, its ports and radios, a
   role's own block (a modem's channels and log, a receiver's volume and
   what it's doing, a printer's ink and what it's doing, a television's

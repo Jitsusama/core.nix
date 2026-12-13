@@ -57,6 +57,7 @@ pub fn read(record: Result<Value, String>, now: u64, age: Option<u64>) -> Read {
                     read_at: None,
                     since: Some(now),
                     reason: Some(why),
+                    carrying: false,
                 },
                 devices: Vec::new(),
                 links: Vec::new(),
@@ -194,6 +195,7 @@ fn source(record: &Value, read_at: Option<u64>) -> Source {
         read_at,
         since,
         reason,
+        carrying: false,
     }
 }
 
@@ -326,6 +328,48 @@ fn on_band<'a>(node: &'a Value, band: &str) -> Option<&'a Value> {
     list(node, "radios")
         .into_iter()
         .find(|radio| text(radio, "band") == Some(named))
+}
+
+/// Whether the home's cables behind the gateway hold at their best speed:
+/// the gateway has a cable in on a port other than its WAN port, every
+/// such cable is linked as fast as its port goes, and every node wired
+/// back to the one before it is linked as fast on its upstream port. A
+/// switch sits on those cables, so while they hold it's carrying what it
+/// carried, whether or not its own pages answer; one cable dropped or
+/// slowed says it may not be.
+pub fn wired_holds(record: &Value) -> bool {
+    let nodes = list(record, "nodes");
+    let at_best = |port: &&Value| {
+        port.get("linked").and_then(Value::as_bool) == Some(true)
+            && number::<u32>(port, "mbps").is_some()
+            && number::<u32>(port, "mbps") >= number::<u32>(port, "best_mbps")
+    };
+    let Some(gateway) = nodes
+        .iter()
+        .find(|node| node.get("gateway").and_then(Value::as_bool) == Some(true))
+    else {
+        return false;
+    };
+    let inward: Vec<&Value> = list(gateway, "ports")
+        .into_iter()
+        .filter(|port| port.get("wan").and_then(Value::as_bool) != Some(true))
+        .filter(|port| port.get("linked").and_then(Value::as_bool) == Some(true))
+        .collect();
+    let wired_back = nodes
+        .iter()
+        .filter(|node| node.get("gateway").and_then(Value::as_bool) != Some(true))
+        .filter(|node| {
+            node.get("backhaul")
+                .is_some_and(|backhaul| text(backhaul, "kind") == Some("ethernet"))
+        });
+    !inward.is_empty()
+        && inward.iter().all(at_best)
+        && wired_back.into_iter().all(|node| {
+            list(node, "ports")
+                .iter()
+                .find(|port| port.get("upstream").and_then(Value::as_bool) == Some(true))
+                .is_some_and(at_best)
+        })
 }
 
 /// The gateway's cable out to the modem, from its WAN port.
@@ -559,228 +603,5 @@ fn whole(mbps: f64) -> Option<u32> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    use serde_json::json;
-
-    /// One node and one laptop on its 5 GHz low radio, as the eero
-    /// daemon writes them; the laptop also runs a virtual machine bridge,
-    /// whose address eero happens to list first.
-    fn laptop_at_home() -> Read {
-        read(Ok(laptop_record()), 1_794_092_100, Some(0))
-    }
-
-    /// When the laptop's record says eero last answered.
-    const LAPTOP_READ: u64 = 1_794_092_083;
-
-    fn laptop_record() -> Value {
-        json!({
-            "cloud": {"state": "answering"},
-            "read": "2026-11-07T22:54:43Z",
-            "nodes": [{
-                "id": "2003", "location": "Hall", "gateway": true,
-                "radios": [{"band": "5 GHz low", "channel": 52}]
-            }],
-            "devices": [{
-                "mac": "02:00:00:00:00:01", "name": "laptop", "node": "2003",
-                "address": "10.0.0.20",
-                "addresses": ["10.0.122.1", "10.0.0.20", "fe80::1"],
-                "band": "5 GHz", "channel": 52, "signal_dbm": -55,
-                "rx": {"mbps": 1080.6},
-                "speed": {"down_mbps": 1.5, "up_mbps": 0.25},
-                "history": {
-                    "at": ["2026-11-07T22:44:43Z", "2026-11-07T22:49:43Z",
-                           "2026-11-07T22:54:43Z"],
-                    "down_mbps": [20.5, 20.5, 1.5],
-                    "up_mbps": [null, 0.5, 0.25]
-                }
-            }]
-        })
-    }
-
-    #[test]
-    fn a_record_long_unwritten_says_eero_unheard_and_keeps_its_devices() {
-        let fresh = read(
-            Ok(laptop_record()),
-            LAPTOP_READ + UNWRITTEN,
-            Some(UNWRITTEN),
-        );
-        assert_eq!(
-            fresh.source.state,
-            SourceState::Answering,
-            "a record as old as eero's slowest reads allow wasn't taken as live"
-        );
-        let woken = read(Ok(laptop_record()), LAPTOP_READ + 8 * 3600, Some(60));
-        assert_eq!(
-            woken.source.state,
-            SourceState::Answering,
-            "a record a night's sleep made old by the wall clock was taken as stopped"
-        );
-        let stale = read(
-            Ok(laptop_record()),
-            LAPTOP_READ + UNWRITTEN + 1,
-            Some(UNWRITTEN + 1),
-        );
-        assert_eq!(
-            (stale.source.state, stale.source.since),
-            (SourceState::Unreachable, Some(LAPTOP_READ)),
-            "a record eero stopped writing was taken as live"
-        );
-        assert!(
-            stale
-                .source
-                .reason
-                .as_deref()
-                .is_some_and(|why| why.contains("eero-daemon")),
-            "the stale record's reason doesn't point at the daemon: {:?}",
-            stale.source.reason
-        );
-        assert_eq!(
-            stale.devices.len(),
-            2,
-            "the stale record's devices were dropped rather than kept as last read"
-        );
-        let mut unreachable = laptop_record();
-        unreachable["cloud"] = json!({
-            "state": "unreachable", "since": "2026-11-07T22:50:00Z", "reason": "timed out"
-        });
-        let said = read(
-            Ok(unreachable),
-            LAPTOP_READ + 10 * UNWRITTEN,
-            Some(10 * UNWRITTEN),
-        );
-        assert_eq!(
-            said.source.reason.as_deref(),
-            Some("timed out"),
-            "an outage eero wrote was told as an unwritten record"
-        );
-    }
-
-    #[test]
-    fn a_clients_speed_is_eeros_now_and_its_busiest_in_the_hour() {
-        let laptop = &laptop_at_home().devices[1];
-        assert_eq!(
-            laptop.speed,
-            Some(Speed {
-                down_mbps: Some(1.5),
-                up_mbps: Some(0.25),
-                busiest_down_mbps: Some(20.5),
-                busiest_down_at: Some(1_794_091_483),
-                busiest_up_mbps: Some(0.5),
-                busiest_up_at: Some(1_794_091_783),
-            }),
-            "the earliest of equal readings is the busiest, and a gap is skipped"
-        );
-    }
-
-    #[test]
-    fn a_node_has_no_speed_of_its_own() {
-        assert_eq!(
-            laptop_at_home().devices[0].speed,
-            None,
-            "eero counts no speed for a node"
-        );
-    }
-
-    #[test]
-    fn a_clients_own_address_comes_first() {
-        let laptop = &laptop_at_home().devices[1];
-        assert_eq!(
-            laptop.addresses,
-            ["10.0.0.20", "10.0.122.1", "fe80::1"],
-            "eero's own address for it leads, each once"
-        );
-    }
-
-    #[test]
-    fn a_clients_radio_is_named_by_its_band() {
-        let read = laptop_at_home();
-        assert_eq!(read.devices[1].radios[0].name, "5 GHz");
-        assert_eq!(read.links[0].a.radio.as_deref(), Some("5 GHz"));
-        assert_eq!(read.links[0].b.radio.as_deref(), Some("5 GHz low"));
-    }
-
-    #[test]
-    fn a_clients_link_carries_its_signal() {
-        assert_eq!(laptop_at_home().links[0].signal_dbm, Some(-55));
-    }
-
-    #[test]
-    fn the_internet_is_eeros_last_speed_test_and_the_provider_it_names() {
-        let read = read(
-            Ok(json!({
-                "cloud": {"state": "answering"},
-                "internet": {
-                    "isp": "Example ISP",
-                    "speed_test": {
-                        "down_mbps": 369.86, "up_mbps": 11.93, "at": "2026-11-05T10:52:15Z"
-                    }
-                }
-            })),
-            1_794_092_100,
-            None,
-        );
-        assert_eq!(
-            read.internet,
-            Some(Internet {
-                provider: Some("Example ISP".into()),
-                down_mbps: Some(369.86),
-                up_mbps: Some(11.93),
-                measured_at: Some(1_793_875_935),
-                source: NAME.into(),
-                carried: None,
-            })
-        );
-    }
-
-    #[test]
-    fn the_internet_says_what_it_carried_each_hour_of_the_day() {
-        let read = read(
-            Ok(json!({
-                "internet": {
-                    "isp": "Example ISP",
-                    "usage": {
-                        "download": {"total_bytes": 13_500_000_000_u64, "hours": [
-                            {"at": "2026-11-05T10:00:00Z", "bytes": 4_500_000_000_u64},
-                            {"at": "2026-11-05T11:00:00Z", "bytes": 9_000_000_000_u64}
-                        ]},
-                        "upload": {"total_bytes": 7_200_000_000_u64, "hours": [
-                            {"at": "2026-11-05T10:00:00Z", "bytes": 3_600_000_000_u64},
-                            {"at": "2026-11-05T11:00:00Z", "bytes": 3_600_000_000_u64}
-                        ]}
-                    }
-                }
-            })),
-            1_794_092_100,
-            None,
-        );
-
-        let carried = read.internet.and_then(|internet| internet.carried);
-
-        assert_eq!(
-            carried,
-            Some(Carried {
-                down_bytes: 13_500_000_000,
-                up_bytes: 7_200_000_000,
-                hours: vec![
-                    Hour {
-                        at: 1_793_872_800,
-                        down_mbps: 10.0,
-                        up_mbps: 8.0
-                    },
-                    Hour {
-                        at: 1_793_876_400,
-                        down_mbps: 20.0,
-                        up_mbps: 8.0
-                    },
-                ],
-            })
-        );
-    }
-
-    #[test]
-    fn a_record_with_no_internet_block_says_no_internet() {
-        assert_eq!(laptop_at_home().internet, None);
-    }
-}
+#[path = "eero_tests.rs"]
+mod tests;

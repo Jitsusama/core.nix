@@ -102,6 +102,7 @@ pub fn read(
         read_at: answering.then_some(now),
         since: (!answering).then_some(now),
         reason: if answering { None } else { reason },
+        carrying: false,
     };
     (Some(source), found)
 }

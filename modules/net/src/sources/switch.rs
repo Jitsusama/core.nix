@@ -378,6 +378,7 @@ pub fn read(
                 read_at: Some(read_at),
                 since: None,
                 reason: None,
+                carrying: false,
             },
             Some(device(&status, read_at)),
         ),
@@ -398,6 +399,7 @@ pub fn read(
                 reason: report
                     .reason
                     .or_else(|| Some("its reader gave no status".into())),
+                carrying: false,
             },
             None,
         ),
@@ -409,6 +411,7 @@ pub fn read(
                 read_at: None,
                 since: Some(now),
                 reason: Some(why),
+                carrying: false,
             },
             None,
         ),
