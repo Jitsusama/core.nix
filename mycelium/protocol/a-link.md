@@ -5591,6 +5591,21 @@ Three seams shape a link:
   still running when its time ended, wrote too much or no whole path,
   ended in failure with its code, which is 64 from a build from before
   the word, was ended by a signal, or whose answer couldn't be read.
+  As it ends for a build, the end keeps, in its machine's state
+  folder under `ended-for/`, the build it ran as, the build it ended
+  for and how many ends in a row ended so, as the `ran`, `for` and
+  `times` of one JSON object: in the file `from.MACHINE` where the
+  key that let its link in names MACHINE, and in `by-no-key` where
+  no key did. The end started next reads that file as it starts.
+  Where it runs as that same build and comes to end for that same
+  build, ending changed nothing: what starts an end of that link
+  names a build by a path of its own, whatever the search path
+  names. Its log says so, naming both builds and what mends it,
+  that the link key's command, or the program that starts the end,
+  name the build installed, and it ends as the one before it did.
+  An end that can't write the file says that in its log and ends
+  all the same, and a file that isn't there, can't be read or holds
+  anything else is read as none.
   An end whose search path names its own build's folder first,
   however that build came to be started, sees none installed after
   it and asks nothing, as before the word: what a
