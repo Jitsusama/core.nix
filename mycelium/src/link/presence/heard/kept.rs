@@ -335,13 +335,14 @@ impl<S: Store> End<S> {
             return false;
         }
         said!(
-            "{other}, which made this machine, says {} lives on {}, and {whose}, whose word \
-             of it was held here, has been seen out of reach for {} min: let {whose}'s word \
+            "{other}, which made {here}, says {} lives on {}, and {whose}, whose word of it \
+             was held on {here}, has been seen out of reach for {} min: let {whose}'s word \
              of it go for {other}'s",
             id_said(session),
             cut(lives_on),
             seen / 60_000,
             other = self.other,
+            here = self.here,
         );
         true
     }
@@ -369,9 +370,10 @@ impl<S: Store> End<S> {
     fn not_let_go(&mut self, session: &str, whose: &str, error: &io::Error) -> bool {
         if self.refused_since.first_unlet(session) {
             said!(
-                "letting go of {whose}'s word of {} for the stub {} tells of it ended in \
-                 an error, so the stub waits to be put again: {error}",
+                "letting go of {whose}'s word of {}, held on {}, for the stub {} tells of \
+                 it ended in an error, so the stub waits to be put again: {error}",
                 id_said(session),
+                self.here,
                 self.other
             );
         }
