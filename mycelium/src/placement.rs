@@ -7153,8 +7153,8 @@ pub(crate) mod tests {
         );
     }
 
-    // A machine that isn't one to fill carries no kit a machine to
-    // fill's is weighed against: it stands among the newest kit's
+    // A machine that isn't one to fill carries no kit that the kit of
+    // one to fill is weighed against: it stands among the newest kit's
     // machines as it stood among all, and an older kit's machine,
     // however roomy, moves nothing between them.
     #[test]
