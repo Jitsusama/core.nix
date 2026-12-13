@@ -18330,8 +18330,8 @@ impl<S: Store> Shared<S> {
     }
 
     /// The quest `asked` runs for, kept in its record `started`: that of
-    /// the `session` proved to ask it here, as pi's record of it says, or
-    /// the one its node said where it was asked from another machine.
+    /// the `session` proved to ask it here ([`spares::quest_asked_here`]),
+    /// or the one its node said where it was asked from another machine.
     async fn quest(
         &self,
         asked: &mut Run,
@@ -18341,11 +18341,9 @@ impl<S: Store> Shared<S> {
         if asked.from.is_none() {
             let proved = match session {
                 Some(id) => {
-                    let sessions = self.runs.trees.sessions.clone();
+                    let (trees, machine) = (self.runs.trees.clone(), self.machine.clone());
                     tokio::task::spawn_blocking(move || {
-                        spares::quest_of(&id, &sessions)
-                            .map(Some)
-                            .ok_or_else(|| format!("pi keeps no quest for {id:?}"))
+                        spares::quest_asked_here(&id, &trees, &machine).map(Some)
                     })
                     .await
                     .unwrap_or_else(|error| Err(format!("its quest couldn't be read: {error}")))
@@ -27758,6 +27756,10 @@ mod tests {
     // And the stand-ins for nix a node's takes are asked of.
     mod nix_stood_in;
     use nix_stood_in::stand_in_nix;
+    // And where a test machine's node keeps things beside its socket.
+    mod kept_beside;
+    pub(super) use kept_beside::runs_of;
+    use kept_beside::{held_of, inboxes, parks_of, procs_of};
     // And a run fed its asker's input at a node's socket.
     mod run_fed;
     // And what a node does as its machine's own addresses move.
@@ -29193,45 +29195,6 @@ mod tests {
             Err("no session goes by NOPE now".to_owned()),
             "a steer for nobody is refused"
         );
-    }
-
-    /// The steer inboxes of the test machine whose node's socket is
-    /// `socket`.
-    fn inboxes(socket: &Path) -> PathBuf {
-        socket.with_file_name("steer")
-    }
-
-    /// Where the harness marks the sessions it parks for a node on
-    /// `socket`, beside it.
-    fn parks_of(socket: &Path) -> PathBuf {
-        socket.with_file_name("parked")
-    }
-
-    /// The held sessions' folder of a node on `socket`, beside it.
-    fn held_of(socket: &Path) -> PathBuf {
-        socket.with_file_name("work.held")
-    }
-
-    /// Where a node on `socket` is told who its clients are, a stand-in
-    /// for `/proc` beside it: the tests run as an agent, so the machine's
-    /// own would refuse every steer they make as the person.
-    fn procs_of(socket: &Path) -> PathBuf {
-        socket.with_file_name("proc")
-    }
-
-    /// Where a node on `socket` keeps its runs, beside it, trusting this
-    /// account and root to say how a fenced run starts. A build's sandbox
-    /// shows root as nobody, 65534.
-    pub(super) fn runs_of(socket: &Path) -> run::Given {
-        run::Given {
-            journal: socket.with_file_name("runs.jsonl"),
-            declarers: vec![0, 65534, rustix::process::getuid().as_raw()],
-            trees: Trees {
-                root: socket.with_file_name("trees"),
-                records: socket.with_file_name("cut"),
-                sessions: socket.with_file_name("sessions"),
-            },
-        }
     }
 
     /// Tells the stand-in for /proc beside `socket` that the client, this

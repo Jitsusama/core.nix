@@ -9137,7 +9137,61 @@ The folder is opened by its path alone, which asks nothing of the folder
 itself, and once open it is asked whether the node's account may enter
 it, as a worker machine's node may enter its worker's home and may not
 read it; a Mac's node opens it to read, running as the person, in whose
-home a run naming no folder begins. A run another machine says the
+home a run naming no folder begins. The broker's records and pi's are
+read under the node's own state home, or under the folder the node
+is told its sessions' harness keeps its state in, by
+`--harness-state` or by `MYCELIUM_HARNESS_STATE` in its unit, since
+a worker machine's node runs as one account and its sessions as
+another. Told a folder, the node reads the work trees, their
+records and pi's records of its sessions' quests there and none of
+the three under its own state home, so a folder may be told only on
+a machine whose node's own account holds no work tree of a session;
+among what the node still reads under its own homes are pi's hosts'
+records, its marks of parked sessions, its logs and, where no flag
+of the node names them elsewhere, the sessions' steer inboxes and
+the mesh's folders. Records under a folder told are that other
+account's to write, a fenced session of it
+among them, so by them a run another machine's agent asks is
+refused and none is spared: one in a tree whose quests are all
+shared with its asker is judged as in no work tree. They are no
+boundary against the account that writes the records, which may
+write them anew or remove them. A record there makes a work tree
+only of a folder owned by the account that owns the folder the
+records lie in, and the root the trees are cut under makes one
+only of a folder owned by the account that owns that root, whoever
+owns the folder told; each is asked at each run, of its own name,
+without following a link there. The tree's owner is asked of the
+tree's own name without following a link there, so a link is never
+bound, whoever owns what it points at, and a record's tree is the
+folder that was opened to ask, by the path it has then. A
+holder whose id is no plain name is no holder, and a quest that is
+no quest's id is none. Each record there is opened without
+following a link at its name and without waiting, and is read no
+further than 1 MiB; one that fails any of these names nothing. How
+many records a run reads is not bounded, nor what they hold
+together while it is judged, so the account that writes them can
+slow each such run and, by enough of them, end the node. A run
+asked at the node's
+own socket is named no quest by pi's records there: `pi's record of
+"ID" is another account's to write, where MACHINE's node is told
+its sessions' harness keeps its state, so it names the run no
+quest`, and the run keeps the node's temporary folder, which its
+record and the node's log say with that reason, as of any run pi
+keeps no quest for. A node told a folder whole from the root, with
+none of what follows amiss, says once in its log as it is made
+`MACHINE's node is told FOLDER as where its sessions' harness keeps
+its state, and judges a run another machine's agent asks by the
+work trees recorded there`.
+A name told that isn't whole from the root is said in the node's
+log, and the node reads its own state home. A folder told that
+isn't there, or whose records of work trees can't be listed as the
+node starts, is said there once: until a folder is there every run
+another machine's agent asks is judged as in no work tree, and while
+the records can't be listed one asked in a tree the node can find
+under that folder's work trees is refused and any other is judged
+as in no work tree. Records that stop listing once the node has
+started, or that list and can't be read, are said nowhere.
+A run another machine says the
 person asked goes as the person, in no fence, so no tree is judged
 for it. A run a client here says another machine asked is refused,
 and logged, where the client is an agent's, as for `by`, since only

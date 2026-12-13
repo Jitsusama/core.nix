@@ -180,6 +180,10 @@ areas sharing one would hide one from a reader:
   often its node started on it since, the sessions it held before and
   holds now, whether each came through, and the build it went back
   from; null for whatever no take of that build left a record of.
+- `kept_beside.rs`: where a test machine's node keeps what it is
+  given beside its socket. Its sessions' steer inboxes, the harness's
+  park marks, its held sessions, the stand-in for `/proc` and its
+  runs, as the cases of every file here name them.
 - `nix_stood_in.rs`: stand-ins for nix beside a node's socket, for
   the tests of what a node takes. The store they fetch into, and a
   build of it the node runs, which says a revision, as a node's must

@@ -29,8 +29,11 @@ use crate::share::exchange::Places;
 use crate::share::ledger::is_quest;
 
 mod opening;
+mod whose;
 
 use opening::{Unjudged, opened};
+use whose::Whose;
+pub(super) use whose::quest_asked_here;
 
 /// Where a far agent's run stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -77,6 +80,13 @@ pub struct Trees {
     /// The folder of pi's records of its sessions, a JSON file a session
     /// named by its id, saying the quest it works. No share carries them.
     pub sessions: PathBuf,
+    /// The folder the node was told its sessions' harness keeps its
+    /// state in, where these lie under it, and none where they lie
+    /// under the node's own state home. Told, they are files another
+    /// account writes, a fenced session of it among them: a run is
+    /// refused by them and spared nothing by them, and they are read
+    /// and believed as a stranger's are (`spares/whose.rs`).
+    pub told: Option<PathBuf>,
 }
 
 /// Where a run asked by `asker`, another machine, in `folder` on
@@ -114,9 +124,10 @@ fn judged(
     trees: &Trees,
     shares: Option<&Places>,
 ) -> Result<Ground, String> {
-    let records = records(&trees.records);
-    let Some(tree) = tree_under(real, &trees.root).or_else(|| recorded_under(real, &records))
-    else {
+    let whose = Whose::of(trees);
+    let records = records(&trees.records, &whose);
+    let rooted = tree_under(real, &trees.root).filter(|tree| whose.binds(tree));
+    let Some(tree) = rooted.or_else(|| recorded_under(real, &records)) else {
         return Ok(Ground::Plain(real.to_owned()));
     };
     let refused = format!("{asker} asked to run in {}, a work tree", tree.display());
@@ -128,7 +139,7 @@ fn judged(
     // work is no shared quest's.
     let worked: Vec<(&String, Option<String>)> = holders
         .iter()
-        .map(|session| (session, quest_of(session, &trees.sessions)))
+        .map(|session| (session, whose.quest_of(session, &trees.sessions)))
         .collect();
     let loose: Vec<&str> = worked
         .iter()
@@ -193,11 +204,15 @@ fn judged(
         ))
     } else if let Some((quest, error)) = unread {
         Err(unknown(asker, &tree, &named, quest, &error))
-    } else {
+    } else if whose.spares() {
         Ok(Ground::Shared {
             folder: real.to_owned(),
             quests: quests.into_iter().collect(),
         })
+    } else {
+        // Records another account writes hand no run a tree: it is
+        // judged as it was before the node could read them.
+        Ok(Ground::Plain(real.to_owned()))
     }
 }
 
@@ -244,8 +259,9 @@ struct Record {
 }
 
 /// The broker's records in `records`, each with its tree's path resolved.
-/// A record that can't be read, or whose tree is gone, names nothing.
-fn records(records: &Path) -> Vec<Record> {
+/// A record that can't be read, or whose tree is gone, names nothing,
+/// and one another account writes is read and believed as `whose` says.
+fn records(records: &Path, whose: &Whose) -> Vec<Record> {
     let Ok(entries) = fs::read_dir(records) else {
         return Vec::new();
     };
@@ -253,12 +269,12 @@ fn records(records: &Path) -> Vec<Record> {
         .filter_map(Result::ok)
         .map(|entry| entry.path())
         .filter(|path| path.extension() == Some(OsStr::new("json")))
-        .filter_map(|path| fs::read(path).ok())
+        .filter_map(|path| whose.read(&path))
         .filter_map(|text| serde_json::from_slice::<Record>(&text).ok())
         .filter_map(|record| {
             Some(Record {
-                path: fs::canonicalize(&record.path).ok()?,
-                sessions: record.sessions,
+                path: whose.bound(&record.path)?,
+                sessions: whose.holders(record.sessions),
             })
         })
         .collect()
@@ -295,12 +311,8 @@ struct Session {
 /// The quest `session` works, as pi's record of it in `sessions` says:
 /// none for an id that isn't a plain name, or a record that can't be
 /// read or names none.
-pub(super) fn quest_of(session: &str, sessions: &Path) -> Option<String> {
-    let plain = !session.is_empty()
-        && session
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
-    if !plain {
+fn quest_of(session: &str, sessions: &Path) -> Option<String> {
+    if !whose::plain(session) {
         return None;
     }
     let text = fs::read(sessions.join(format!("{session}.json"))).ok()?;
@@ -315,6 +327,7 @@ mod tests {
 
     use super::*;
 
+    mod harness;
     mod passed;
     mod unread;
 
@@ -340,6 +353,7 @@ mod tests {
                 root: at.join("work").join("trees"),
                 records: at.join("work").join("cut"),
                 sessions: at.join("pi").join("sessions"),
+                told: None,
             };
             let places = Places {
                 quests: at.join("quests"),
