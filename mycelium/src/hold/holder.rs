@@ -5276,22 +5276,29 @@ mod tests {
             said,
             format!(
                 "mycelium: HELD's starting line went after 5ms, as its program drew: \
-                 \"\\x1b]0;\\\"\\\\\\xe2\\x80\\xae\\x07\\n{}\"",
-                "x".repeat(SHOWN_LOGGED - 11)
+                 \"\\x1b]0;\\\"\\\\\\xe2\\x80\\xae\\x07\\n{}\", cut at {SHOWN_LOGGED} of the {} \
+                 bytes that came",
+                "x".repeat(SHOWN_LOGGED - 11),
+                drawn.len()
             ),
             "escaped, so nothing a program writes ends the quote or reaches whoever reads the \
-             log, and cut to its bound"
+             log, and cut to its bound, which it says in the bytes that came"
         );
         let split = [[b'y'; SHOWN_LOGGED - 1].as_slice(), "\u{e9}".as_bytes()].concat();
         assert!(
-            starting_line_went("HELD", stood, "its program drew", Some(&split))
-                .ends_with(&format!("{}\\xc3\"", "y".repeat(SHOWN_LOGGED - 1))),
-            "cut by bytes before it's escaped, so a character the cut splits is half escaped"
+            starting_line_went("HELD", stood, "its program drew", Some(&split)).ends_with(
+                &format!(
+                    "{}\\xc3\", cut at 200 of the 201 bytes that came",
+                    "y".repeat(199)
+                )
+            ),
+            "cut by bytes before it's escaped, so a character the cut splits is half escaped \
+             on the one line, and a sentence of 200 bytes is quoted whole"
         );
         assert!(
             starting_line_went("HELD", stood, "its program drew", Some(&[0x07; 60]))
-                .ends_with(&format!(": \"{}\"", "\\x07".repeat(SHOWN_LOGGED))),
-            "all controls, it's cut at its bound, each escaped"
+                .ends_with(&format!(": \"{}\"", "\\x07".repeat(60))),
+            "all controls and under its bound, it's quoted whole, each escaped, and says no cut"
         );
         assert!(
             starting_line_went("H\x1b\n", stood, "its program drew", None)
