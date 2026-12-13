@@ -90,6 +90,7 @@ const PARTS = [
 	"act",
 	"choices",
 	"follows",
+	"stake",
 	"thread",
 ];
 
@@ -135,6 +136,9 @@ const SHORT: readonly (readonly [Record<string, unknown>, string])[] = [
 	[{ choices: ["Keep It", "Keep It"] }, "choices follows"],
 	[{ choices: ["Keep It as It Is Now", "Roll It Back"] }, "choices"],
 	[{ choices: ["Ask WCJQSG", "Drop It"] }, "choices"],
+	[{ choices: ["Go Ahead", "Not Yet"] }, "choices stake"],
+	[{ stake: "It restarts. Twice." }, "stake"],
+	[{ matters: `${"a".repeat(149)}.`, stake: "b".repeat(60) }, "matters stake"],
 ];
 
 /** The whole of a look's happened that runs long, as it is kept. */
@@ -185,6 +189,22 @@ describe("a look show_person refuses", () => {
 			LONG,
 			"show_person refused: A look names a session's address, which the person can't place",
 			"show_person refused: A look says what follows each choice",
+		]);
+	});
+
+	// How often a go is asked by its stake is counted beside how often
+	// one is refused: a door every look passes by is no rule.
+	it("keeps that a go was asked by its stake, as it keeps a refusal", async () => {
+		const show = await showing();
+		const go = { ...pr, choices: ["Go Ahead", "Not Yet"] };
+
+		await show(go);
+		await show({ ...go, stake: "Every window on your laptop closes." });
+		await show.runEnds();
+
+		expect(logged()).toEqual([
+			"show_person refused: A look whose every choice says only when or whether to begin asks his go for work he asked for, which needs none",
+			"show_person passed: a look that asks his go, by its stake",
 		]);
 	});
 

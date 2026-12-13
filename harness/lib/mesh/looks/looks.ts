@@ -317,6 +317,12 @@ export interface Pointing {
 	readonly follows?: readonly string[];
 	/** Whether he may answer in his own words. */
 	readonly words?: boolean;
+	/**
+	 * What he would notice or what can't be undone, in one sentence, for
+	 * a look whose choices say only when or whether to begin: read after
+	 * why it matters, in both forms.
+	 */
+	readonly stake?: string;
 }
 
 /**

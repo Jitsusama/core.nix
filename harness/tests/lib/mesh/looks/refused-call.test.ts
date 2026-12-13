@@ -370,6 +370,67 @@ describe("a look refused for naming what the person can't place", () => {
 	});
 });
 
+/** What a look whose choices only ask his go is told. */
+const GO = `A look whose every choice says only when or whether to begin asks his go for work he asked for, which needs none (Joel, 13 December 2026: "you don't need my go for shit on the move"): decide it, do it, and say what you decided. ${AGAIN} stake set to one sentence of what he would notice or what can't be undone, only where there is such a thing, or with choices that each name what it does, such as Keep It and Roll It Back.`;
+
+/** As many follows as `choices`, each a sentence. */
+const followsFor = (choices: readonly string[]) =>
+	choices.map(() => "It is done so.");
+
+describe("a look refused for asking a go on work he asked for", () => {
+	it.each([
+		[["Tonight", "Sunday Afternoon", "Not Yet"]],
+		[["Go Ahead", "Hold Off"]],
+		[["Yes", "No"]],
+		[["Start It Now"]],
+		[["Do It Tomorrow Morning", "Wait"]],
+	])("refuses picks that only say when or whether to begin: %j", (choices) => {
+		expect(refusalOf({ ...bar, choices, follows: followsFor(choices) })).toBe(
+			GO,
+		);
+	});
+
+	it.each([
+		[
+			"its stake said",
+			{
+				choices: ["Tonight", "Not Yet"],
+				stake: "Every window on your laptop closes as it restarts.",
+			},
+		],
+		["choices that each name what it does", {}],
+		[
+			"one choice among them that names what it does",
+			{
+				choices: ["Go Ahead", "Roll It Back"],
+			},
+		],
+		["no choices", { choices: [], follows: [] }],
+	])("takes a look with %s", (_with, part) => {
+		expect(refusalOf({ ...bar, ...part })).toBeUndefined();
+	});
+
+	it.each([
+		[
+			"a stake past one sentence",
+			{ stake: "It restarts. Twice." },
+			`A look's stake is one sentence of what he would notice or what can't be undone. ${AGAIN} stake as ${ONE_SENTENCE}.`,
+		],
+		[
+			"a stake that runs it past its two lines",
+			{ matters: `${"a".repeat(149)}.`, stake: "b".repeat(60) },
+			`A look's matters with its stake is at most 200 characters; it is 212. ${AGAIN} matters with its stake cut to at most 200 characters.`,
+		],
+		[
+			"a stake that names what he can't place",
+			{ stake: "WCJQSG restarts it" },
+			`A look names a session's address, which the person can't place. ${PLAIN} ${AGAIN} stake written without it.`,
+		],
+	])("says the call that mends %s", (_what, part, refusal) => {
+		expect(refusalOf({ ...bar, ...part })).toBe(refusal);
+	});
+});
+
 describe("a look refused for what it opens", () => {
 	it.each([
 		["pr", "the pull request's URL, beginning https://"],
