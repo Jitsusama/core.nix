@@ -141,8 +141,8 @@ pub(super) fn several(asked: &str, many: &[(String, Option<String>)]) -> String 
         .collect();
     if alone.is_empty() {
         return format!(
-            "{asked} could be {names}, and no word picks one of them alone. It isn't the \
-             person's to mend: {TELLS}"
+            "{asked} could be {names}, and no word picks one of them alone. It isn't yours \
+             to mend: {TELLS}"
         );
     }
     let again = format!(
