@@ -317,19 +317,29 @@ pub(super) fn sprout_here(dir: &Path, change: &str, typed: &Value) -> Value {
                       "typed": typed}})
 }
 
+/// A node that runs: what stops it, and its task.
+pub(super) type Running = (
+    tokio::sync::oneshot::Sender<()>,
+    tokio::task::JoinHandle<io::Result<()>>,
+);
+
 /// A node in `dir` as [`sprouting`] makes it, run at `socket` over
 /// `store`, with this process standing in `dir`'s harbour below the
 /// hold's pi, which its session's presence names its owner, as on a
 /// machine whose sessions run as the node's account.
-pub(super) async fn at_its_own_socket(
+pub(super) async fn at_its_own_socket(dir: &Path, socket: &Path, store: &Memory) -> Running {
+    let (node_given, _given) = sprouting(dir, socket, None);
+    at_its_own_socket_given(dir, socket, store, node_given).await
+}
+
+/// The same, of a node given `node_given`, which [`sprouting`] made
+/// for `dir` and `socket`.
+pub(super) async fn at_its_own_socket_given(
     dir: &Path,
     socket: &Path,
     store: &Memory,
-) -> (
-    tokio::sync::oneshot::Sender<()>,
-    tokio::task::JoinHandle<io::Result<()>>,
-) {
-    let (node_given, _given) = sprouting(dir, socket, None);
+    node_given: crate::node::Given,
+) -> Running {
     asks_as(dir, &its_harness());
     let harbour = dir.join("harbour");
     fs::create_dir(&harbour).expect("a folder to work in");

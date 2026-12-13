@@ -188,6 +188,7 @@ mod turns;
 mod typed_said;
 mod unattended;
 mod unbegun;
+mod uncounted;
 mod weighed;
 use weighed::{Ask, Owing};
 mod worker;
@@ -10746,6 +10747,7 @@ impl<S: Store> Shared<S> {
         let said = Arc::<Said>::default();
         let inner = Arc::new(Mutex::new(Inner {
             kits: placement::Kits::at(runs.journal.with_file_name("kits.tsv")),
+            joins: joins::Standing::beside(&carries, &hello.realm, &store),
             ..Inner::after(&flows, &hello.realm)
         }));
         let forages: forage::Held = Arc::new(Mutex::new(forage::Shelf::with_waits(waiting)));
@@ -26184,7 +26186,7 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
         }) = request
         {
             let joins = joins::Joins::named(held, host, conversation);
-            be_joined(&shared, (on, joins, window), lines, writing).await;
+            joins::be_joined(&shared, (on, joins, window), lines, writing).await;
             return;
         }
         if let Ok(Request::Turn { session }) = request {
@@ -27724,49 +27726,6 @@ async fn be_present<S: Store>(
     // without bound.
     let _ = tokio::io::copy(&mut lines.into_inner(), &mut tokio::io::sink()).await;
     shared.gone(pid, connection);
-}
-
-/// Keeps the window a join here says it runs in, of the session it joins
-/// on another machine or through a pi host here, until the join hangs up,
-/// judging the sessions again as it comes and as it goes. Only a process judged
-/// the person's own here says one: a link key's command is, whoever ran it on the far machine.
-async fn be_joined<S: Store>(
-    shared: &Shared<S>,
-    (on, joins, window): (String, Result<joins::Joins, String>, crate::record::Window),
-    lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
-    mut writing: tokio::net::unix::OwnedWriteHalf,
-) {
-    let (client, processes) = (shared.client, shared.processes.clone());
-    let asked = tokio::task::spawn_blocking(move || {
-        asker::persons_own(client, &processes, "say which window a join is in")
-    });
-    let judged = match asked.await {
-        Ok(judged) => judged.and(joins),
-        Err(error) => Err(format!("who asks couldn't be told: {error}")),
-    };
-    let judged = judged.and_then(|joins| joins::bounded(&on, &joins, &window).map(|()| joins));
-    let key = judged
-        .and_then(|joins| (shared.lock().joins).join(on, joins, window, jiff::Timestamp::now()));
-    let key = match key {
-        Ok(key) => key,
-        Err(refused) => {
-            // A join that hung up already hears nothing either way.
-            let _ = write(&mut writing, &Reply::Err(refused)).await;
-            return;
-        }
-    };
-    shared.judge_sessions_apart();
-    if write(&mut writing, &Reply::Ok(Response::Joined))
-        .await
-        .is_ok()
-    {
-        // A join says nothing more; its hanging up is its end. What it
-        // says anyway is read as bytes and dropped, as a present
-        // process's is.
-        let _ = tokio::io::copy(&mut lines.into_inner(), &mut tokio::io::sink()).await;
-    }
-    (shared.lock().joins).leaves(key, &shared.machine, jiff::Timestamp::now());
-    shared.judge_sessions_apart();
 }
 
 /// Whether `request` only reads what the node keeps and is answered
