@@ -321,7 +321,7 @@ PRESSED_AT = """(nth) => {
 # class's folders past the thirty drawn, a drive's first day, and a daemon whose only
 # record went unread. One more is since when the disk has been past the guard's budget,
 # said where the budget is. One more is room and no feature's cost: the visit fits 472 KB
-# with 258 bytes over, and a merge of main that touched no file of this page's own has
+# with 258 bytes to spare, and a merge of main that touched no file of this page's own has
 # moved it by tens of bytes, so a kit change elsewhere would fail this page's check. With
 # the kilobyte it has 1,282 bytes of room: a line more in a kit module passes, and a
 # module or a face more doesn't.
@@ -1833,7 +1833,7 @@ def test_a_daemon_whose_socket_refuses_is_said_as_not_answering_and_why_without_
 ) -> None:
     # A socket bound and never listened on, left where it was made: there, and refusing
     # every ask, as one a daemon started by hand leaves behind it once killed. A unit's
-    # own socket never refuses so: systemd holds it and takes the connection.
+    # own socket doesn't refuse so: systemd holds it and takes the connection.
     refusing = tmp_path / "refusing.sock"
     bound = socket.socket(socket.AF_UNIX)
     bound.bind(str(refusing))
@@ -1879,8 +1879,8 @@ def test_a_page_open_where_the_socket_isnt_there_follows_it_to_refusing_and_gone
     # hand and killed, refuses, and the page says a daemon that isn't answering and why,
     # and no longer where to look for a socket. Gone again, it is a socket that isn't
     # there. This is not a unit started whose daemon doesn't answer: systemd holds that
-    # unit's socket and takes the connection, the server's try never ends, and the page
-    # isn't told (modules/local-sites/src/upstream.rs).
+    # unit's socket and takes the connection, the server's try doesn't end while it is
+    # held, and the page isn't told (modules/local-sites/src/upstream.rs).
     comes = tmp_path / "comes.sock"
     with unheard_at(browser, tmp_path, comes, size) as (opened, _):
         page = opened.page

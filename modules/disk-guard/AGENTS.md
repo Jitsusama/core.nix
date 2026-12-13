@@ -1472,17 +1472,19 @@ or launchd, and [`home.nix`][2] the account's.
   that isn't answering, and one that goes again moves it back. That is
   not the unit's ordinary failure: systemd holds this unit's socket, a
   held socket takes a connection whether or not a daemon comes to
-  answer it, and such a try of the server's never ends. So with the
-  unit started and its daemon not answering, the page goes on saying
-  the socket isn't there, on a page opened meanwhile too, until the
-  daemon answers or hangs up or the sites' server starts again; the
-  mend for that is the server's, a try that ends. It promises no reading,
+  answer it, and such a try of the server's doesn't end while the
+  socket is held and its daemon neither answers nor hangs up. So with
+  the unit started and its daemon not answering, a page open since
+  before, or opened beside one, goes on saying the socket isn't there,
+  through a restart of the sites' server too, and a page opened with
+  none open says only that it is reaching its daemon; the mend for
+  that is the server's, a try that ends. It promises no reading,
   though one comes within seconds of that unit's start. The page
   tells that machine by the server's own line for a socket it couldn't
   reach, ending in the kernel's number for one that isn't there, so a
   daemon that was reached and refused in words holding the same is one
   that isn't answering.
-  Where its socket stands and nothing answers there, the page says its
+  Where its socket stands and refuses, or its daemon hangs up, the page says its
   daemon isn't answering, or, where it has drawn the account, keeps what it drew and
   says since when that isn't live and why. No reason reaches the
   foot with the socket's whole path, which takes lines the foot keeps no
