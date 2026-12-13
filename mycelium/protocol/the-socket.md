@@ -6351,9 +6351,12 @@ a node refuses are held so, each counted apart, so one asked without
 end takes no line from another: `a run is refused`,
 `sprouted nothing`, and a sprout refused at a worker socket and at
 the node's socket as above. As the sixtieth of a kind is said the
-log says `OPENING: no more such lines are said until HH:MMZ, 60
-having been said in the hour from the first; each ask is still
-answered its refusal`, OPENING being the words that name the kind.
+log says `OPENING: at most one such line a minute is said until
+HH:MMZ, 60 having been said in the hour from the first; each ask is
+still answered its refusal`, OPENING being the words that name the
+kind: past sixty, a line of the kind is still said whole once sixty
+seconds have passed since the last one said, and the others go
+unsaid.
 With the first line of that kind said once the hour has ended, where
 any went unsaid, it says `OPENING: N such lines went unsaid from
 HH:MMZ to HH:MMZ; each was answered to its asker and is in no log`,
@@ -6362,8 +6365,8 @@ from when the sixtieth was said to when its hour ended, and
 after it. What this leaves: N is said late, and never where no
 refusal of that kind comes after; a node started anew says sixty
 more; the hour is of the time its machine ran, so one that slept
-says none for longer than the minute it said; and why an unsaid
-line's ask was refused is in no log.
+says at most one a minute for longer than the minute it said; and
+why an unsaid line's ask was refused is in no log.
 Where a harness reads it, the seed wins over the first words. It's a
 seed, as the words are, never a command. A start made again of the
 same hold runs the command its program named, or one named for it, in
