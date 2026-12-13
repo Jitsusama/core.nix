@@ -168,6 +168,14 @@ missing_errors_doc = "allow"
 missing_panics_doc = "allow"
 must_use_candidate = "allow"
 
+# What a writer's own `cargo test` and the writers' gate build in: file
+# and line for a backtrace and no more of debug info. With all of it the
+# lib's tests, one unit, took 507 s of a 516 s cold build on 88 cores
+# and left a 20G target; like this the build takes 405 s and leaves 9.3G,
+# and a red still names its file and line. The test profile inherits it.
+[profile.dev]
+debug = "line-tables-only"
+
 [profile.release]
 lto = "thin"
 codegen-units = 1
