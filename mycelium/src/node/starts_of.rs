@@ -132,14 +132,14 @@ impl<S: Store> Shared<S> {
         let turn = self.rooms.turn(machine);
         let _turn = turn.lock().await;
         let ended = self.asked_of(machine, act).await;
-        self.room_said_by_name(machine, act, &ended);
+        self.machine_said_by_name(machine, act, &ended);
         ended
     }
 
     /// Puts `act` to the link that reaches `machine` now and says
     /// how that ended, judging nobody: its callers say for whom it
     /// is asked, the person by name ([`Self::starts_there`]) or
-    /// their stop said at this node ([`Self::room_asked`]).
+    /// their stop said at this node ([`Self::machine_asked`]).
     pub(super) async fn asked_of(&self, machine: &str, act: StartsAct) -> Ended {
         match self.asks.starts_of(machine, act).await {
             Ok(Ok(Response::StartsOf(Answered { ended, .. }))) => ended,

@@ -3273,7 +3273,7 @@ where
     let judging_twice = tokio::spawn(shared.clone().judge_on_twice());
     // Before a link takes a room's asks, so one that links while the
     // person's stop of agents' starts stands is stopped as it links.
-    shared.rooms_watched();
+    shared.machines_watched();
     let easing = eases.map(|eases| tokio::spawn(shared.clone().ease(eases, eases_onto)));
     let resting = rests.map(|pace| tokio::spawn(shared.clone().rest_links(pace)));
     // Only where it serves workers, whose sessions reach the mesh's
@@ -16993,7 +16993,7 @@ impl<S: Store> Shared<S> {
     /// # Errors
     ///
     /// Where whether it goes to a room beside this one can't be read
-    /// ([`Self::is_a_room_beside`]), saying what couldn't be: its
+    /// ([`Self::is_a_machine_beside`]), saying what couldn't be: its
     /// steps ran where it was asked then, held to nothing the room
     /// declares, so the seat is told nothing. And where it goes to
     /// a room beside that doesn't declare that its launcher makes
@@ -17013,7 +17013,7 @@ impl<S: Store> Shared<S> {
         let Some(to) = steer.body.get("to").and_then(serde_json::Value::as_str) else {
             return Ok(None);
         };
-        let beside = self.is_a_room_beside(to).map_err(|unread| {
+        let beside = self.is_a_machine_beside(to).map_err(|unread| {
             let (address, to_said) = (steer.address.escape_debug(), to.escape_debug());
             let opening = format!("{address} isn't carried to {to_said}: ");
             self.beside_unread(&opening, (&steer.address, to), &unread)
@@ -19271,7 +19271,7 @@ impl<S: Store> Shared<S> {
         let mut kept = ease::KeptFrom::new();
         // Read once a look: which machine is a room beside is this
         // machine's record of its maker, the same for every session.
-        let beside = machines.iter().map(|(to, _)| self.is_a_room_beside(to));
+        let beside = machines.iter().map(|(to, _)| self.is_a_machine_beside(to));
         let beside: Vec<Result<bool, String>> = beside.collect();
         for (id, address, quest) in here {
             // On a room, whatever the seat says, none too: what is
@@ -19854,7 +19854,7 @@ impl<S: Store> Shared<S> {
     /// Stops, resumes or lists agents' starts, where the person's own
     /// login asks: a list too, since it names the person's own folders.
     /// A stop and a resume done here go on to each room a link here
-    /// reaches ([`Self::rooms_reached`]), and answer waiting on none.
+    /// reaches ([`Self::machines_reached`]), and answer waiting on none.
     async fn starts_asked(&self, act: crate::wire::StartsAct) -> Reply {
         use crate::wire::StartsAct;
         let (client, processes) = (self.client, self.processes.clone());
@@ -19872,8 +19872,8 @@ impl<S: Store> Shared<S> {
         // Done here, so said to each room a link reaches, waiting for
         // none: the person is answered how this node's starts stand.
         match act {
-            StartsAct::Stop => self.rooms_reached(true),
-            StartsAct::Resume => self.rooms_reached(false),
+            StartsAct::Stop => self.machines_reached(true),
+            StartsAct::Resume => self.machines_reached(false),
             StartsAct::List => {}
         }
         let newest = self
@@ -19882,7 +19882,7 @@ impl<S: Store> Shared<S> {
             .iter()
             .filter_map(|start| serde_json::to_value(start).ok())
             .collect();
-        let named = self.rooms_listed().await.into();
+        let named = self.machines_listed().await.into();
         Ok(Response::Starts {
             stopped: self.starts.stopped(),
             newest,

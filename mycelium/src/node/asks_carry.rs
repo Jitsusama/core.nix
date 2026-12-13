@@ -126,7 +126,7 @@ impl<S: Store> Shared<S> {
     /// A pair of rooms carries one seat at a time ([`Turns::take`]),
     /// and the turn is taken before anything is waited for. It goes
     /// at once where nothing may be under way
-    /// ([`Self::ask_its_room`]), and otherwise once this node sees
+    /// ([`Self::ask_its_machine`]), and otherwise once this node sees
     /// the seat where it went or again where it left
     /// ([`Self::turn_until_seen`]), [`TURN_HELD`] at most. The ask
     /// is made once and never again by this node.
@@ -162,7 +162,7 @@ impl<S: Store> Shared<S> {
             .filter(session)
             .any(|one| one.window.is_some());
         let (answered, under_way) = self
-            .ask_its_room((&unit, why), (quest, &from, to), joined)
+            .ask_its_machine((&unit, why), (quest, &from, to), joined)
             .await;
         if under_way {
             self.turn_until_seen(pair, taking, (quest, &from, to));
@@ -223,7 +223,7 @@ impl<S: Store> Shared<S> {
     /// words ([`Self::says_once`]). Nothing is refused for a window
     /// joined to the seat, as `joined` says: the log and the answer
     /// say so ([`JOINED`]), and its asker chooses.
-    async fn ask_its_room(
+    async fn ask_its_machine(
         &self,
         (unit, why): (&str, &str),
         (quest, from, to): (&str, &str, &str),
