@@ -5174,7 +5174,7 @@ impl<S: Store> End<S> {
     /// are told nothing that proof would not lift
     /// ([`Self::hears_a_proven_sibling`]).
     fn unproved_beside(&self, why: String) -> String {
-        if self.worker || !self.homed.keeps_few() {
+        if self.worker || !self.homed.siblings() {
             return why;
         }
         self.unproved(why)
@@ -5256,7 +5256,7 @@ impl<S: Store> End<S> {
 
     /// Whether the other end is a sibling a pinned key proved: both
     /// machines declare themselves workers, the other neither made this
-    /// one nor is its worker by its way in ([`Homed::keeps_few`]), and
+    /// one nor is its worker by its way in ([`Homed::siblings`]), and
     /// either the key its link came in by proved its name
     /// ([`Self::proven`]) or it is the machine this node's own dial of
     /// a line of its SSH file reached ([`Dialled::Line`]). Of two rooms
@@ -5274,14 +5274,14 @@ impl<S: Store> End<S> {
     /// sibling until one of them bears its name out
     /// ([`Self::proved`]).
     const fn hears_a_proven_sibling(&self) -> bool {
-        !self.worker && self.homed.keeps_few() && self.proved()
+        !self.worker && self.homed.siblings() && self.proved()
     }
 
     /// Whether what this end sends the other is judged as a send to a
-    /// worker is ([`usable`]): the other is one by its way in, or both
-    /// machines declare themselves workers and this one's count of
-    /// sessions holds ([`Homed::tells_few`]), as between two rooms that
-    /// link each other. A worker keeps only its own sessions' messages
+    /// worker is ([`usable`]): the other is one by its way in, or this
+    /// end tells it few of its sessions ([`Homed::tells_few`]), as two
+    /// workers that link each other do, and a machine held by its
+    /// reach with them. A worker keeps only its own sessions' messages
     /// and passes none on, so one for a group none of its sessions
     /// hears, or for a peer none of them says it is, is of no use
     /// there, and a room that links its siblings sent each of them
@@ -6581,10 +6581,10 @@ impl<S: Store> End<S> {
         self.relink(&reading, writing).await?;
         // A room beside this one is told as a worker is: whole only
         // what works with a session of its own, or that one of its
-        // own leads.
+        // own leads. So is a machine held by its reach.
         let interest = if self.worker {
             Some(interest::Interest::of(&reading, &self.other))
-        } else if self.homed.siblings() {
+        } else if self.homed.told_as_beside() {
             Some(interest::Interest::beside(&reading, &self.other))
         } else {
             None
@@ -6794,8 +6794,8 @@ impl<S: Store> End<S> {
     }
 
     /// Leaves in `living`, this machine's sessions, no more than a
-    /// worker tells another ([`Self::most_between_workers`]) where both
-    /// ends declare themselves workers ([`Homed::tells_few`]), as a home
+    /// worker tells another ([`Self::most_between_workers`]) where this
+    /// end tells few ([`Homed::tells_few`]), as a home
     /// tells a room no more of another room's: those the other end was
     /// told before keep their place, so one new can't end a living
     /// session there, the rest go in the order of their ids, and each
@@ -6865,10 +6865,10 @@ impl<S: Store> End<S> {
             living.remove(session);
             if !self.untold.contains(session) {
                 said!(
-                    "{} isn't told of {}, living here: a worker tells another of {} of its \
-                     sessions",
+                    "{} isn't told of {}, living here: a worker tells {} of {} of its sessions",
                     self.other,
                     crate::declared::controls_escaped(session),
+                    self.homed.told_few_as(),
                     most
                 );
                 if self.sent.contains_key(session) {
@@ -6890,10 +6890,11 @@ impl<S: Store> End<S> {
     /// worker, and the most of them that one keeps: [`stubs::MOST`]
     /// where the other end says it tells and keeps so `many`, as this
     /// one does, and has declared itself a worker, and
-    /// [`stubs::MOST_FROM`] with an end older than that or yet to say
-    /// its machine. Whoever that turns out to be is so told none cut
-    /// ahead of its word: a lasting machine would let go the leases of
-    /// each, and what it kept of it, until told it whole.
+    /// [`stubs::MOST_FROM`] with an end older than that, held by its
+    /// reach or yet to say its machine. Whoever that turns out to be
+    /// is so told none cut ahead of its word: a lasting machine would
+    /// let go the leases of each, and what it kept of it, until told
+    /// it whole.
     const fn most_between_workers(&self) -> usize {
         if self.said.many && self.homed.both_work() {
             stubs::MOST
@@ -6946,7 +6947,7 @@ impl<S: Store> End<S> {
         // worker by its way in never turns: it is told by what its
         // sessions work in from the first pass, before which this
         // end's own machine goes.
-        let turned = !self.worker && self.judging.interest.is_some() != self.homed.siblings();
+        let turned = !self.worker && self.judging.interest.is_some() != self.homed.told_as_beside();
         if turned {
             self.pacing.unsent();
         }

@@ -345,7 +345,7 @@ fn a_held_end_that_asks_or_answers_no_quest_says_whose_answer_it_waits_on_and_wh
 /// Whether `homed` tells the other end each session as a worker
 /// beside it reads one.
 fn told_beside(homed: &Homed) -> bool {
-    homed.siblings()
+    homed.told_as_beside()
 }
 
 // A reach holds a machine to a worker's rules and gives it none of
