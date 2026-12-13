@@ -103,9 +103,10 @@ The lines are:
    (`Hypha`, below), or refuses it saying why; an end older than it
    would skip the frame, as one it can't read, and its asker would
    wait on an answer that never comes, so it is never sent one.
-   `senses` says it answers what a made machine asks to be told of an
-   outside source its machine reads (`Senses`, below), or refuses it
-   saying why; an end older than it would skip the frame, so it is never
+   `senses` says it answers what a worker of its machine's, or a machine
+   its machine made, asks to be told of an outside source its machine
+   reads (`Senses`, below), or refuses it saying why; an end older than
+   it would skip the frame, so it is never
    sent one. `views` says it reads the answer to a view asked of a
    quest ([A Quest's Open View](the-socket/hyphae.md#a-quests-open-view)), of whatever
    kind; an end older than it can't read one and would end the link
@@ -144,7 +145,7 @@ The lines are:
    and whose link is one to a worker by its way in, since any other
    would let each word go and never say which machines it reaches;
    an end older than it says in its log each such word it lets go,
-   and a made machine says one again as its session's state moves, so
+   and a worker machine says one again as its session's state moves, so
    one tells neither. `unbegun` says it hands its node an ask
    whether an arrival began no session there (`Unbegun`, below), or
    refuses it saying why; an end older than it would skip the frame,
@@ -468,19 +469,19 @@ The lines are:
    declares and whether a person works at
    it are that end's own words, trusted as far as the key that
    let its link in, as its word that it is no worker already is.
-   Made machines that link each other say a word
+   Worker machines that link each other say a word
    for a session of the one beside over their own link, and every
    other end was kept from it as one it can't use, so a question
-   one made machine's session put to another's lay at no machine a
+   one worker machine's session put to another's lay at no machine a
    person reads. And their own link was such a word's only way: a
-   made machine keeps a seat of the one beside under that machine's own
-   word once it has said it, so the link home held the word back as one
-   for a peer known to live elsewhere, and where their link
+   worker machine keeps a seat of the one beside under that machine's
+   own word once it has said it, so the link home held the word back as
+   one for a peer known to live elsewhere, and where their link
    flapped it lay at its machine, forty minutes and more for three
    lines on 7 December 2026, with nothing said of it. The machine
    that made them holds every machine's sessions and passes each
    word on, so it is a second way whether or not a person is
-   there. The word still reaches its peer by the made machines' own
+   there. The word still reaches its peer by the worker machines' own
    link, with that machine in reach or not; this copy waits for a link
    to it as any message does, and goes at the first after while
    the reach holds. The other end's `Machine` comes after its
@@ -548,7 +549,7 @@ The lines are:
    its home's and
    its sibling machines' sessions said with no word of where each
    was heard, and on 8 December 2026 a day's reading said each
-   to its home as the made machine's own. One whose sender a session
+   to its home as the worker machine's own. One whose sender a session
    here answers to as well goes, and one no presence held
    answers to. A line this machine's own node said under its
    name (`mycelium@MACHINE`) goes with them and is counted with
@@ -649,9 +650,9 @@ The lines are:
    once until a keep lists again. The machine a
    person works at
    keeps each such word as any of that worker's and sends it on
-   where it can be used, to the made machine its peer lives on among
+   where it can be used, to the worker machine its peer lives on among
    them where that machine's `Have` didn't name it, since it can't know
-   the made machines' own link carried it: that machine keeps the one
+   the worker machines' own link carried it: that machine keeps the one
    copy it has, whichever came first, and says nothing of the other. One
    read back so reaches a session it never reached up to a day
    late, and wakes it there as any line does. A
@@ -684,7 +685,7 @@ The lines are:
    of sessions told, below, holds between the same two), a group is
    judged by its members there and one for a peer no presence names
    waits for a session there to say that address. Until this rule a
-   made machine that linked its siblings sent each of them every such
+   worker machine that linked its siblings sent each of them every such
    line it held. An end told few sessions names the rest by no presence,
    so a line for one of those, or for a group only they hear, is held
    from it as well, and reaches it through a machine told every session,
@@ -711,7 +712,7 @@ The lines are:
    that answered to it has said its end.
    An end
    that takes this machine's words as a worker's, the machine
-   that made it or a made machine beside it, is sent none of them, and
+   that made it or a worker machine beside it, is sent none of them, and
    each is noted as that end's by another way; one yet to say
    what it declares has each held back until it has; an end
    passed each word is sent it as before. The log says once a
@@ -736,7 +737,7 @@ The lines are:
    said, for as long as that session holds the name there.
    The rule as first written, main's for part of 11 December
    2026, left such a line as well, to a machine with no session
-   to say it. Until this rule a made machine said each
+   to say it. Until this rule a worker machine said each
    such line again at each opening of its link with one beside
    it, which refuses one a session living elsewhere answers to
    and writes nothing back: about 110 in one burst on 11
@@ -853,8 +854,8 @@ The lines are:
    the minute after the worker said it links a machine no longer may
    be passed over still. Every dialled
    machine tells nothing of a line bound past its own store that
-   its end of the link said nothing of (below), each made machine among
-   them; the node that dialled it, whose end of the link is its
+   its end of the link said nothing of (below), each worker machine
+   among them; the node that dialled it, whose end of the link is its
    own, tells of one that ends there.
 
    A link that drops leaves its far machine's sessions reading out
@@ -1269,8 +1270,8 @@ The lines are:
    `title`, `worksOn` or `subjects`, in each of which a session
    says what its quest is called, and no `wants`, `cwd` or
    `code`. The
-   title of such a quest is said to no made machine, and a session's row
-   said it to every one. The quest is the session's `quest`, or
+   title of such a quest is said to no worker machine, and a session's
+   row said it to every one. The quest is the session's `quest`, or
    the first quest among what it `owns` where it says none. It is
    kept home where the README of this machine's own copy says
    `documents: home`, read as
@@ -1288,10 +1289,10 @@ The lines are:
    and no person's. What a worker
    wants it says itself, and a stub tells it the id to say, so its
    want alone moves nothing kept home. An end that is no worker
-   by its way in may be a made machine all the same, as one that links
+   by its way in may be a worker machine all the same, as one that links
    a sibling is, and one that dials a lasting machine. It is told
-   its sessions whole, or past 64 as who each is, but for a made machine
-   beside this one, below, and of a session
+   its sessions whole, or past 64 as who each is, but for a worker
+   machine beside this one, below, and of a session
    on such a quest only the stub above, whatever the person gave
    a machine of its name, since only a worker's way in holds an
    end to its name, wherever this machine would not share every
@@ -1299,9 +1300,9 @@ The lines are:
    the quest's own files would, and nowhere else. So a lasting
    machine tells such a session whole to an end that says it is no
    worker or whose node answered that it declares nothing, and a
-   made machine to one that says it is no worker and to the machine that
-   made it. An end that declares itself a worker is otherwise told
-   as a made machine is, whichever end dialled. So is one whose hello
+   worker machine to one that says it is no worker and to the machine
+   that made it. An end that declares itself a worker is otherwise told
+   as a worker machine is, whichever end dialled. So is one whose hello
    takes no facts, which can say nothing, and one that has yet to
    say what it is, or is told by a machine that has yet to say
    what it is itself: the log says once a link what each end is
@@ -1310,8 +1311,8 @@ The lines are:
    says of itself over such a link. As with the quests
    themselves, three words are taken as said: an end that says
    falsely that it is no worker is told as the person's own
-   machine is; a made machine whose record names no machine that made it
-   takes the word of an end whose hello says it did; and a
+   machine is; a worker machine whose record names no machine that made
+   it takes the word of an end whose hello says it did; and a
    lasting machine takes the word of an end whose node answers
    that it declares nothing, though it withholds from that end
    each quest shared only for those under it. The mark is read
@@ -1319,13 +1320,13 @@ The lines are:
    most each half minute a quest, as presences are told, which
    every link does each minute at the least while it isn't held
    in sharing a quest: the words of a quest newly marked here are
-   taken back from each made machine within two minutes of such a link's
-   keep. What is left
-   out so moving alone sends a made machine nothing. A machine that
+   taken back from each worker machine within two minutes of such a
+   link's keep. What is left
+   out so moving alone sends a worker machine nothing. A machine that
    shares no quests has no mark to read and keeps none home. The
    leases a session holds go beside its stub as beside any, each
    naming a repository and a path in it.
-   A made machine tells one beside it as a worker is told, once each
+   A worker machine tells one beside it as a worker is told, once each
    has said it declares itself a worker, where the other did not
    make this one (a machine this one made is a worker by its way
    in): whole only a session that one of the other's own works
@@ -1333,14 +1334,14 @@ The lines are:
    address, as its `orchestratedBy` or `stewardedBy`, or that this
    node's book says one of them started; and every other as a
    stub, with no `fence` of either. Of each session it is told
-   of, whole or as a stub, it is told what a made machine's node acts
+   of, whole or as a stub, it is told what a worker machine's node acts
    on, which no worker by its way in is sent: `paused`, of `usage`
    only `turns.last.at`, when the session's last turn ended, and
-   with a stub its `waits`. A made machine's node counts a team's stuck
-   by the first, dates an idle lane by the second and tells none
+   with a stub its `waits`. A worker machine's node counts a team's
+   stuck by the first, dates an idle lane by the second and tells none
    idle that waits, each of a lane its own book says one of its
    cells started or owns, which is more than the teller can know
-   works with that machine; and a hub on one made machine starts lanes
+   works with that machine; and a hub on one worker machine starts lanes
    on those beside it, where no home stands between them. A session
    on a quest kept home goes as the stub above, with none of the
    three. No gift opens a session on a quest kept home to
@@ -1349,7 +1350,7 @@ The lines are:
    so is any end while this machine has yet to learn what it
    declares itself: so each link's opening pass tells up to 64
    sessions whole, the `fence` of each among them. Once both are
-   known for workers each session goes again at once as a made machine
+   known for workers each session goes again at once as a worker machine
    beside reads it, which is as a stub until that machine's own
    sessions are heard, a frame or so on, when those it works with
    go whole on the pace. Like the cuts above, this one
@@ -1425,7 +1426,7 @@ The lines are:
    Heard ahead of a `Machine`, it is weighed by the `links` of the
    last `Machine` it was said after, kept as they are of one heard:
    a `Machine` that names another machine lends it none, and it is
-   then weighed by the one already heard. A made machine says which
+   then weighed by the one already heard. A worker machine says which
    machines it links and then who lives on them, so weighed by the
    one already heard such a word was let go, and its session in no
    list until said again. No frame is heard sooner or later for
