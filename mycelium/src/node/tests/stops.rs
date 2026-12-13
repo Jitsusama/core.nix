@@ -8,7 +8,7 @@
 //! launcher runs commands as another account than its node's could
 //! begin none.
 
-use super::makers::{BESIDE, Keeps, MAKER, a_room};
+use super::makers::{BESIDE, Keeps, MAKER, a_machine};
 use super::*;
 use crate::stop_kept::{
     CARRIED_FROM, MAKES_ROOM_AT as AT, MOST_RECORDS as MOST, NO_FOLDER, NO_ID, Record,
@@ -43,8 +43,8 @@ fn not_its_maker(why: &str) -> Value {
 
 /// Skiff, a room [`MAKER`] made that no person works on, asked by the
 /// end of a link, keeping stops in the folder that comes second.
-fn skiff_a_room(dir: &Path) -> (Shared<Memory>, PathBuf) {
-    let (mut room, _) = a_room(dir, Keeps::AsAWorker, false);
+fn skiff_a_machine(dir: &Path) -> (Shared<Memory>, PathBuf) {
+    let (mut room, _) = a_machine(dir, Keeps::AsAWorker, false);
     let stops = dir.join("stops");
     fs::create_dir(&stops).expect("its stops folder stands");
     room.stops = Some(stops.clone());
@@ -92,7 +92,7 @@ fn stop_1() -> Value {
 #[tokio::test]
 async fn a_stops_record_is_kept_and_dropped_at_the_word_its_makers_link_hands_on() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, stops) = skiff_a_room(dir.path());
+    let (room, stops) = skiff_a_machine(dir.path());
     let before = crate::lines::said().len();
     assert_eq!(
         asked_of_stops(&room, keep(&stop_1(), MAKER)).await,
@@ -193,7 +193,7 @@ const NO_MAKERS: &str = "skiff keeps and drops a stop's record only at the word 
 #[tokio::test]
 async fn a_stops_record_is_kept_and_dropped_for_no_asker_but_the_end_of_its_makers_link() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut room, stops) = skiff_a_room(dir.path());
+    let (mut room, stops) = skiff_a_machine(dir.path());
     // A client says no machine asked: a session here, or a hand.
     let unsaid = json!({"machine": "skiff", "act": {"keep": stop_1()}});
     assert_eq!(
@@ -271,7 +271,7 @@ async fn a_machine_that_keeps_no_maker_or_whose_maker_an_end_said_first_keeps_no
         (Keeps::AsNoWorker, false),
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (mut room, _) = a_room(dir.path(), keeps, attended);
+        let (mut room, _) = a_machine(dir.path(), keeps, attended);
         let stops = dir.path().join("stops");
         fs::create_dir(&stops).expect("its stops folder stands");
         room.stops = Some(stops.clone());
@@ -288,7 +288,7 @@ async fn a_machine_that_keeps_no_maker_or_whose_maker_an_end_said_first_keeps_no
 #[tokio::test]
 async fn a_room_told_of_no_stops_folder_says_so_to_its_maker_alone() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut room, stops) = skiff_a_room(dir.path());
+    let (mut room, stops) = skiff_a_machine(dir.path());
     room.stops = None;
     for asked in [keep(&stop_1(), MAKER), dropping("stop-1", MAKER)] {
         assert_eq!(
@@ -322,7 +322,7 @@ async fn a_room_told_of_no_stops_folder_says_so_to_its_maker_alone() {
 #[tokio::test]
 async fn an_id_that_names_no_file_is_refused_unread_and_never_logged() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, stops) = skiff_a_room(dir.path());
+    let (room, stops) = skiff_a_machine(dir.path());
     let long = "a".repeat(201);
     let before = crate::lines::said().len();
     for id in [
@@ -390,7 +390,7 @@ async fn an_id_that_names_no_file_is_refused_unread_and_never_logged() {
 #[tokio::test]
 async fn a_rooms_stops_folder_holds_so_many_records_and_a_record_is_only_so_long() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, stops) = skiff_a_room(dir.path());
+    let (room, stops) = skiff_a_machine(dir.path());
     // Every record there is counted, whoever laid it.
     for held in 0..MOST {
         fs::write(stops.join(format!("r-{held}.json")), "{}\n").expect("laid");
@@ -453,7 +453,7 @@ async fn a_rooms_stops_folder_holds_so_many_records_and_a_record_is_only_so_long
 #[tokio::test]
 async fn a_record_is_written_through_no_link_and_one_is_dropped_whoever_laid_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, stops) = skiff_a_room(dir.path());
+    let (room, stops) = skiff_a_machine(dir.path());
     let outside = dir.path().join("outside");
     fs::write(&outside, "another's file\n").expect("a file outside the folder");
     let untouched = || fs::read_to_string(&outside).ok();
@@ -525,7 +525,7 @@ async fn a_record_is_written_through_no_link_and_one_is_dropped_whoever_laid_it(
 #[tokio::test]
 async fn a_record_that_cant_be_kept_is_refused_saying_why() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut room, stops) = skiff_a_room(dir.path());
+    let (mut room, stops) = skiff_a_machine(dir.path());
     // A folder where the record goes can't be renamed over.
     fs::create_dir(stops.join("stop-1.json")).expect("a folder in the record's place");
     fs::write(stops.join("stop-1.json").join("held"), "").expect("with a file in it");
@@ -566,7 +566,7 @@ async fn a_record_that_cant_be_kept_is_refused_saying_why() {
 #[tokio::test]
 async fn a_copy_is_never_written_over_one_of_its_id_sent_later() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, stops) = skiff_a_room(dir.path());
+    let (room, stops) = skiff_a_machine(dir.path());
     let copy = |sent: Option<u64>, resumed: bool| {
         let mut copy = json!({"id": "stop-1", "shadow": false, "words": WORDS});
         if let Some(sent) = sent {
@@ -667,7 +667,7 @@ async fn a_copy_is_never_written_over_one_of_its_id_sent_later() {
 #[tokio::test]
 async fn a_full_folder_makes_room_by_the_resumed_record_sent_longest_ago() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, stops) = skiff_a_room(dir.path());
+    let (room, stops) = skiff_a_machine(dir.path());
     for held in 0..AT - 4 {
         let stands = format!("{{\"id\":\"r-{held}\",\"sent\":1}}\n");
         fs::write(stops.join(format!("r-{held}.json")), stands).expect("laid");

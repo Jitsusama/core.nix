@@ -115,11 +115,11 @@ impl Room {
 pub(super) fn home(
     dir: &Path,
     store: &Memory,
-    rooms: &[&'static str],
+    machines: &[&'static str],
     book: &[&str],
 ) -> (Home, Vec<Room>) {
-    let rooms: Vec<_> = rooms.iter().map(|&name| (name, true)).collect();
-    home_of(dir, store, &rooms, book)
+    let machines: Vec<_> = machines.iter().map(|&name| (name, true)).collect();
+    home_of(dir, store, &machines, book)
 }
 
 /// Skiff's node as [`home`] runs it, dialling each of `machines` as a
@@ -335,8 +335,8 @@ pub(super) fn said_of(before: usize, session: &str) -> Vec<String> {
 async fn a_session_a_room_tells_of_the_room_it_links_is_listed_and_kept_nowhere() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
-    let tern = &mut rooms[0];
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut machines[0];
     tern.opens(&["wren"]).await;
 
     tern.says(&[tells("s-wren", "WRENAA", "wren")]).await;
@@ -373,8 +373,8 @@ async fn one_this_node_holds_itself_is_listed_only_as_it_holds_it() {
                      "at": jiff::Timestamp::now().to_string(),
                      "owner": {"pid": P7003, "startTicks": started_at(P7003)}});
     store.start_here("s-own", own, true);
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
-    let tern = &mut rooms[0];
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut machines[0];
     tern.opens(&["wren"]).await;
 
     // By its id, and by the address it goes by under another id.
@@ -402,8 +402,8 @@ async fn one_this_node_holds_itself_is_listed_only_as_it_holds_it() {
 async fn one_a_link_tells_itself_is_listed_only_as_that_link_tells_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
-    let tern = &mut rooms[0];
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut machines[0];
     tern.opens(&["wren"]).await;
     tern.says(&[runs("s-tern", "TERNAA")]).await;
     skiff.lists_one("s-tern").await;
@@ -432,8 +432,8 @@ async fn one_a_link_tells_itself_is_listed_only_as_that_link_tells_it() {
 async fn one_on_a_machine_outside_this_nodes_book_is_listed_nowhere() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
-    let tern = &mut rooms[0];
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut machines[0];
     tern.opens(&["osprey", "wren"]).await;
 
     let said = [
@@ -453,8 +453,8 @@ async fn one_on_a_machine_outside_this_nodes_book_is_listed_nowhere() {
 async fn one_said_to_live_here_or_on_its_teller_is_listed_nowhere() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["skiff", "tern", "wren"]);
-    let tern = &mut rooms[0];
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["skiff", "tern", "wren"]);
+    let tern = &mut machines[0];
     tern.opens(&["skiff", "tern", "wren"]).await;
 
     let said = [
@@ -477,8 +477,8 @@ async fn one_on_a_room_this_node_links_is_listed_only_by_that_rooms_word() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let book = ["gull", "heron", "wren"];
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern", "gull", "heron"], &book);
-    let [tern, gull, heron] = &mut rooms[..] else {
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern", "gull", "heron"], &book);
+    let [tern, gull, heron] = &mut machines[..] else {
         panic!("three rooms are played");
     };
     gull.opens(&[]).await;
@@ -515,8 +515,8 @@ async fn one_on_a_room_this_node_links_is_listed_only_by_that_rooms_word() {
 async fn its_tellers_link_ending_takes_it_off_the_list_and_notes_no_end() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
-    let tern = &mut rooms[0];
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut machines[0];
     tern.opens(&["wren"]).await;
     tern.says(&[tells("s-wren", "WRENAA", "wren")]).await;
     skiff.lists_one("s-wren").await;
@@ -535,8 +535,8 @@ async fn its_tellers_link_ending_takes_it_off_the_list_and_notes_no_end() {
 async fn one_its_teller_ends_or_links_no_longer_leaves_the_list() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["gull", "wren"]);
-    let tern = &mut rooms[0];
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["gull", "wren"]);
+    let tern = &mut machines[0];
     tern.opens(&["gull", "wren"]).await;
     let said = [
         tells("s-wren", "WRENAA", "wren"),
@@ -574,8 +574,8 @@ async fn one_its_teller_ends_or_links_no_longer_leaves_the_list() {
 async fn one_on_a_room_its_teller_never_said_it_links_is_listed_nowhere() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["gull", "wren"]);
-    let tern = &mut rooms[0];
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["gull", "wren"]);
+    let tern = &mut machines[0];
     tern.opens(&["wren"]).await;
 
     let said = [
@@ -595,8 +595,8 @@ async fn one_on_a_room_its_teller_never_said_it_links_is_listed_nowhere() {
 async fn no_more_of_one_room_than_a_link_is_told_are_listed_from_one_teller() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["gull", "wren"]);
-    let tern = &mut rooms[0];
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["gull", "wren"]);
+    let tern = &mut machines[0];
     tern.opens(&["gull", "wren"]).await;
 
     let mut said: Vec<_> = (0..link::stubs::MOST_FROM + 6)

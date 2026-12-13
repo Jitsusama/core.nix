@@ -109,15 +109,15 @@ async fn a_node_started_again_wakes_for_what_landed_while_none_ran_and_for_nothi
     assert_eq!(woken_for(&wake), Some(first));
     fs::remove_file(&wake).expect("the wake is taken");
     rests(&hold, false);
-    let seat = connects(&shared, &holdings, Some(500));
-    said_as(&seat, "listening").expect("it is present, idle");
+    let session = connects(&shared, &holdings, Some(500));
+    said_as(&session, "listening").expect("it is present, idle");
     shared.read_sessions();
     lands(&shared, &sent(2_000, &["@3WRKR5"])).await;
     tokio::time::advance(Duration::from_secs(30)).await;
     shared.read_sessions();
-    said_as(&seat, "parked").expect("it is present, parked");
+    said_as(&session, "parked").expect("it is present, parked");
     rests(&hold, true);
-    seat.leave();
+    session.leave();
     looked(&shared).await;
     assert!(!wake.exists(), "a line it ran on long after woke it");
 
@@ -249,8 +249,8 @@ async fn a_line_still_owed_holds_the_floor_back_an_hour_at_most_and_an_ended_sea
     shared.read_messages();
     looked(&shared).await;
     rests(&hold, false);
-    let seat = connects(&shared, &holdings, Some(500));
-    said_as(&seat, "listening").expect("it is present, idle");
+    let session = connects(&shared, &holdings, Some(500));
+    said_as(&session, "listening").expect("it is present, idle");
     shared.read_sessions();
     let now = || jiff::Timestamp::now().as_millisecond();
     assert!(floor_kept(&shared) > now() - 60_000, "nothing is owed");
@@ -355,8 +355,8 @@ async fn woken_after_a_stop_and_two_starts(floor: i64, landed: i64) -> bool {
     assert_eq!(woken_for(&wake), Some(first));
     fs::remove_file(&wake).expect("the wake is taken");
     rests(&hold, false);
-    let seat = connects(&before, &holdings, Some(500));
-    said_as(&seat, "listening").expect("it is present, idle");
+    let session = connects(&before, &holdings, Some(500));
+    said_as(&session, "listening").expect("it is present, idle");
     before.read_sessions();
     let roused = before.held.join("roused");
     let said = fs::read_to_string(&roused).expect("what it settled is kept");
@@ -376,12 +376,12 @@ async fn woken_after_a_stop_and_two_starts(floor: i64, landed: i64) -> bool {
     // The seat presents to the third node, and parks before it can
     // have taken the line.
     let holdings = Holdings::default();
-    let seat = connects(&third, &holdings, Some(500));
-    said_as(&seat, "listening").expect("it is present again, idle");
+    let session = connects(&third, &holdings, Some(500));
+    said_as(&session, "listening").expect("it is present again, idle");
     third.read_sessions();
-    said_as(&seat, "parked").expect("it is present, parked");
+    said_as(&session, "parked").expect("it is present, parked");
     rests(&hold, true);
-    seat.leave();
+    session.leave();
     looked(&third).await;
     let woken = woken_for(&wake);
     assert!(
@@ -645,8 +645,8 @@ async fn a_line_counts_as_taken_by_when_the_judgement_that_read_its_seat_began()
     let holdings = Holdings::default();
     let (hold, wake, _) = hold_of(&shared);
     rests(&hold, false);
-    let seat = connects(&shared, &holdings, Some(500));
-    said_as(&seat, "listening").expect("it is present, idle");
+    let session = connects(&shared, &holdings, Some(500));
+    said_as(&session, "listening").expect("it is present, idle");
     shared.read_sessions();
     let asked = lands(&shared, &line(1, "@3WRKR5", "question")).await;
     tokio::time::advance(Duration::from_secs(29)).await;
@@ -660,9 +660,9 @@ async fn a_line_counts_as_taken_by_when_the_judgement_that_read_its_seat_began()
     drop(reads_held);
     judged.await.expect("the judgement ends");
 
-    said_as(&seat, "parked").expect("it is present, parked");
+    said_as(&session, "parked").expect("it is present, parked");
     rests(&hold, true);
-    seat.leave();
+    session.leave();
     looked(&shared).await;
     assert_eq!(woken_for(&wake), Some(asked));
 }

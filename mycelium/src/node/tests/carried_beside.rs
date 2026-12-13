@@ -9,7 +9,7 @@
 use super::super::worker::Holdings;
 use super::super::worker::tests::reads::client_with;
 use super::super::worker::tests::{Client, presence};
-use super::carries_itself::{listed, skiff_room, told_its_seat};
+use super::carries_itself::{listed, skiff_room, told_its_session};
 use super::seated::QUEST;
 use super::weighed::skiff_seated;
 use super::*;
@@ -49,7 +49,7 @@ pub(super) fn as_its_links_end(dir: &Path, room: &Shared<Memory>) -> Shared<Memo
 
 /// What `asked` answers the person's carry of skiff's seat to `to`,
 /// marked as a link's end marks one its key proved.
-pub(super) async fn tells_its_seat(asked: &Shared<Memory>, to: &str) -> Answer {
+pub(super) async fn tells_its_session(asked: &Shared<Memory>, to: &str) -> Answer {
     let steer = Request::Steer {
         address: "7wrkr1".to_owned(),
         steer: persons_carry(to),
@@ -68,13 +68,13 @@ pub(super) async fn skiff_seated_saying_a_host(
 ) -> (Shared<Memory>, Client) {
     let room = skiff_room(dir, store);
     let door = room.clone();
-    let (seat, said) = tokio::task::spawn_blocking(move || {
-        let mut seat = client_with(&door, &Holdings::default());
+    let (session, said) = tokio::task::spawn_blocking(move || {
+        let mut session = client_with(&door, &Holdings::default());
         let mut says = presence("01b2", "7WRKR1");
         says["fence"] = json!("none");
         says["hosted"] = json!({"host": "work-background", "conversation": "c-native"});
-        let said = seat.ask(&json!({"Presence": {"presence": says}}));
-        (seat, said)
+        let said = session.ask(&json!({"Presence": {"presence": says}}));
+        (session, said)
     })
     .await
     .expect("it presents");
@@ -84,7 +84,7 @@ pub(super) async fn skiff_seated_saying_a_host(
         "its node keeps its presence"
     );
     room.read_sessions();
-    (room, seat)
+    (room, session)
 }
 
 /// Whether `told` says skiff's seat was told, and that its node
@@ -112,7 +112,7 @@ async fn a_room_carries_on_the_persons_carry_of_its_seat_to_the_room_beside() {
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
     let asked = as_its_links_end(dir.path(), &room);
-    let told = tells_its_seat(&asked, "tern").await;
+    let told = tells_its_session(&asked, "tern").await;
     // Whatever follows, the carry it may have begun ends with the test.
     room.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
@@ -120,7 +120,7 @@ async fn a_room_carries_on_the_persons_carry_of_its_seat_to_the_room_beside() {
         told_carrying(&told, true),
         "its seat is told, and its node carries the carry on: {told:?}"
     );
-    let seat = told_its_seat(dir.path());
+    let seat = told_its_session(dir.path());
     let [steer] = seat.as_slice() else {
         panic!("its seat is told once: {seat:?}");
     };
@@ -168,8 +168,8 @@ async fn a_seat_told_the_persons_carry_again_is_carried_on_again() {
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
     let asked = as_its_links_end(dir.path(), &room);
-    let first = tells_its_seat(&asked, "tern").await;
-    let again = tells_its_seat(&asked, "tern").await;
+    let first = tells_its_session(&asked, "tern").await;
+    let again = tells_its_session(&asked, "tern").await;
     room.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
     assert!(
@@ -188,7 +188,7 @@ async fn a_seat_told_the_persons_carry_again_is_carried_on_again() {
         .filter(|line| line.get("session").is_some())
         .count();
     assert_eq!(
-        (carries, told_its_seat(dir.path()).len()),
+        (carries, told_its_session(dir.path()).len()),
         (2, 2),
         "a line for each carry the node carries on, and its seat told each: {kept}"
     );
@@ -206,7 +206,7 @@ async fn the_carry_a_room_says_it_carries_on_runs_here_to_its_end() {
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
     let asked = as_its_links_end(dir.path(), &room);
-    let told = tells_its_seat(&asked, "tern").await;
+    let told = tells_its_session(&asked, "tern").await;
     if !told_carrying(&told, true) {
         room.stopped
             .store(true, std::sync::atomic::Ordering::Relaxed);
@@ -265,14 +265,14 @@ async fn a_carry_home_or_past_the_rooms_beside_or_of_one_seat_of_several_goes_as
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
     let asked = as_its_links_end(dir.path(), &room);
-    let home = tells_its_seat(&asked, "kestrel").await;
-    let past = tells_its_seat(&asked, "wren").await;
+    let home = tells_its_session(&asked, "kestrel").await;
+    let past = tells_its_session(&asked, "wren").await;
     let other = json!({"session": "01b3", "addresses": ["8WRKR2"], "groups": [],
                        "busy": false, "state": "listening", "quest": QUEST,
                        "at": jiff::Timestamp::now().to_string()});
     store.start_here("01b3", other, true);
     room.read_sessions();
-    let told = tells_its_seat(&asked, "tern").await;
+    let told = tells_its_session(&asked, "tern").await;
     // Before any is read: a node that carried one of them on would
     // wait on its seat for an hour, and a failed assertion with it.
     room.stopped
@@ -292,7 +292,7 @@ async fn a_carry_home_or_past_the_rooms_beside_or_of_one_seat_of_several_goes_as
          carry was asked: {told:?}"
     );
     assert_eq!(
-        told_its_seat(dir.path()).len(),
+        told_its_session(dir.path()).len(),
         3,
         "each was told all the same"
     );
@@ -314,7 +314,7 @@ async fn a_room_where_no_person_works_refuses_the_persons_carry_to_the_room_besi
     let room = skiff_seated(dir.path(), &store).await;
     let mut asked = as_its_links_end(dir.path(), &room);
     asked.processes = Arc::new((*asked.processes).clone().unattended());
-    let told = tells_its_seat(&asked, "tern").await;
+    let told = tells_its_session(&asked, "tern").await;
     room.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
     assert!(
@@ -322,7 +322,7 @@ async fn a_room_where_no_person_works_refuses_the_persons_carry_to_the_room_besi
         "refused as an agent's: {told:?}"
     );
     assert!(
-        told_its_seat(dir.path()).is_empty() && !dir.path().join("carries.jsonl").exists(),
+        told_its_session(dir.path()).is_empty() && !dir.path().join("carries.jsonl").exists(),
         "so its seat is told nothing and no carry is kept"
     );
 }
@@ -382,8 +382,8 @@ async fn why_a_carry_isnt_carried_on_is_said_once_for_a_seat_and_a_cause() {
                        "at": jiff::Timestamp::now().to_string()});
     store.start_here("01b3", other, true);
     room.read_sessions();
-    let first = tells_its_seat(&asked, "heron").await;
-    let again = tells_its_seat(&asked, "heron").await;
+    let first = tells_its_session(&asked, "heron").await;
+    let again = tells_its_session(&asked, "heron").await;
     room.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
     assert!(
@@ -596,7 +596,7 @@ async fn the_persons_carry_its_node_leaves_to_its_steps_is_held_to_what_its_room
         .remove("arrives_fenced");
     tern.declared = Some(serde_json::from_value(said).expect("read again"));
     store.put_machine(&tern).expect("what it said is kept");
-    let told = tells_its_seat(&asked, "tern").await;
+    let told = tells_its_session(&asked, "tern").await;
     room.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
     assert!(
@@ -607,7 +607,7 @@ async fn the_persons_carry_its_node_leaves_to_its_steps_is_held_to_what_its_room
         "refused by what tern declares, though its steps would run elsewhere: {told:?}"
     );
     assert!(
-        told_its_seat(dir.path()).is_empty(),
+        told_its_session(dir.path()).is_empty(),
         "so its seat is told nothing"
     );
 }
@@ -630,7 +630,7 @@ async fn a_carry_refused_for_a_record_it_cant_read_is_said_once_for_a_seat_and_a
     // Wren is asked of in no other line this test's thread says.
     let unread = "7WRKR1 isn't carried to wren: whether wren is a room beside this one \
                   couldn't be read";
-    let first = tells_its_seat(&asked, "wren").await;
+    let first = tells_its_session(&asked, "wren").await;
     let said = crate::lines::said();
     let lines: Vec<&String> = said.iter().filter(|line| line.contains(unread)).collect();
     assert!(refused(&first).contains(unread), "refused: {first:?}");
@@ -642,11 +642,11 @@ async fn a_carry_refused_for_a_record_it_cant_read_is_said_once_for_a_seat_and_a
             ),
         "naming what couldn't be read, and that it is paced: {lines:?}"
     );
-    let again = tells_its_seat(&asked, "wren").await;
-    let seat = listed(&room, "01b2");
+    let again = tells_its_session(&asked, "wren").await;
+    let session = listed(&room, "01b2");
     let kept = room
         .weighed_there(
-            &seat,
+            &session,
             "7WRKR1",
             (QUEST, "wren"),
             ("7WRKR1", "wren has room"),
@@ -678,7 +678,7 @@ async fn a_carry_refused_for_a_record_it_cant_read_is_said_once_for_a_seat_and_a
     tokio::time::pause();
     tokio::time::advance(Duration::from_secs(601)).await;
     tokio::time::resume();
-    drop(tells_its_seat(&asked, "wren").await);
+    drop(tells_its_session(&asked, "wren").await);
     room.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
     let said = crate::lines::said();

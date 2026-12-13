@@ -64,11 +64,11 @@ async fn a_rooms_seat_marks_its_hold_parked_through_the_node() {
     // A seat asks on the connection that holds its presence, which
     // goes on after. Its holder took the mark away as the run ended.
     fs::remove_file(&mark).expect("the mark is taken away");
-    let seat = present(&room, &Holdings::default(), "01c3").await;
-    let (seat, parked) = asked(seat, parking.clone()).await;
+    let session = present(&room, &Holdings::default(), "01c3").await;
+    let (session, parked) = asked(session, parking.clone()).await;
     assert_eq!(parked, json!({"Ok": "Parked"}), "asked after a presence");
     assert!(mark.exists(), "it is marked again");
-    let (_, tidies) = asked(seat, json!({"Tidies": {}})).await;
+    let (_, tidies) = asked(session, json!({"Tidies": {}})).await;
     assert!(tidies["Ok"]["Tidies"].is_object(), "and goes on: {tidies}");
 
     // What can't be a mark is said, never taken as written: a holder
@@ -124,9 +124,9 @@ async fn a_process_that_took_an_askers_number_marks_no_hold_parked() {
         refuses(&refused, TAKEN),
         "another process by then: {refused}"
     );
-    let seat = present(&room, &Holdings::default(), "01c3").await;
+    let session = present(&room, &Holdings::default(), "01c3").await;
     started(dir.path(), 502);
-    let (_, refused) = asked(seat, json!({"ParkOwn": {}})).await;
+    let (_, refused) = asked(session, json!({"ParkOwn": {}})).await;
     assert!(
         refuses(&refused, TAKEN),
         "another process holds the presence by then: {refused}"
@@ -197,10 +197,10 @@ async fn a_rooms_seat_is_told_which_cell_its_nodes_book_says_started_its_hold() 
     assert_eq!(told(&room).await, by_heron, "the newest, and its relay");
 
     // Asked on the connection that holds its presence, which goes on.
-    let seat = present(&room, &Holdings::default(), "01c3").await;
-    let (seat, after) = asked(seat, json!({"StartedOwn": {"held": "b0b0d1ce"}})).await;
+    let session = present(&room, &Holdings::default(), "01c3").await;
+    let (session, after) = asked(session, json!({"StartedOwn": {"held": "b0b0d1ce"}})).await;
     assert_eq!(after, by_heron, "its own hold's, whatever the ask says");
-    let (_, tidies) = asked(seat, json!({"Tidies": {}})).await;
+    let (_, tidies) = asked(session, json!({"Tidies": {}})).await;
     assert!(tidies["Ok"]["Tidies"].is_object(), "and goes on: {tidies}");
 }
 
@@ -296,24 +296,24 @@ async fn a_rooms_seat_is_told_who_its_makers_node_said_asked_its_start() {
 #[tokio::test]
 async fn a_seat_in_a_hold_that_named_its_next_program_is_told_of_no_asker() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let seat = room(dir.path(), Some("\"fence\""));
-    booked(&seat, vouched(), "skiff", "5e551011");
-    seat.named_own("b0b0d1ce");
-    let first = told(&seat).await;
+    let session = room(dir.path(), Some("\"fence\""));
+    booked(&session, vouched(), "skiff", "5e551011");
+    session.named_own("b0b0d1ce");
+    let first = told(&session).await;
     assert_eq!(
         first["Ok"]["StartedOwn"]["asked"]["from"],
         json!("kestrel"),
         "its first program is told who asked: {first}"
     );
     let naming = json!({"AgainOwn": {"command": ["pi", "--session", "01a2-ab"]}});
-    let (_, named) = asked(client_with(&seat, &Holdings::default()), naming).await;
+    let (_, named) = asked(client_with(&session, &Holdings::default()), naming).await;
     assert_eq!(
         named,
         json!({"Ok": {"Named": {"held": "5e551011"}}}),
         "its program names what the hold starts next"
     );
     assert_eq!(
-        told(&seat).await,
+        told(&session).await,
         of_no_asker(),
         "from then on the hold is told of no asker, and the rest as before"
     );
@@ -388,7 +388,7 @@ async fn a_naming_of_more_than_its_holds_own_session_leaves_it_told_of_no_asker(
     let own = json!(["pi", "--session", "01a1"]);
     let no_pi = json!(["sh", "-c", "01a1"]);
     let named = json!({"Ok": {"Named": {"held": "5e551011"}}});
-    for (seat_of, command, answered, which) in [
+    for (session_of, command, answered, which) in [
         (
             Some(("01a1", false)),
             json!(["pi", "--session", "01b2"]),
@@ -413,7 +413,7 @@ async fn a_naming_of_more_than_its_holds_own_session_leaves_it_told_of_no_asker(
         let dir = tempfile::tempdir().expect("a temporary folder");
         let mut seat = room(dir.path(), Some("\"fence\""));
         booked(&seat, vouched(), "skiff", "5e551011");
-        if let Some((session, hosted)) = seat_of {
+        if let Some((session, hosted)) = session_of {
             seated(&mut seat, session, hosted);
         }
         let before = told(&seat).await;
@@ -447,10 +447,10 @@ async fn a_naming_of_more_than_its_holds_own_session_leaves_it_told_of_no_asker(
 #[tokio::test]
 async fn a_seat_that_names_its_own_session_again_is_still_told_who_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut seat = room(dir.path(), Some("\"fence\""));
-    booked(&seat, vouched(), "skiff", "5e551011");
-    seated(&mut seat, "01a1", false);
-    let before = told(&seat).await;
+    let mut session = room(dir.path(), Some("\"fence\""));
+    booked(&session, vouched(), "skiff", "5e551011");
+    seated(&mut session, "01a1", false);
+    let before = told(&session).await;
     assert_eq!(
         before["Ok"]["StartedOwn"]["asked"]["from"],
         json!("kestrel"),
@@ -472,20 +472,20 @@ async fn a_seat_that_names_its_own_session_again_is_still_told_who_asked() {
     ]);
     for command in [bare, with_its_model] {
         let naming = json!({"AgainOwn": {"command": command, "at_once": true}});
-        let (_, named) = asked(client_with(&seat, &Holdings::default()), naming.clone()).await;
+        let (_, named) = asked(client_with(&session, &Holdings::default()), naming.clone()).await;
         assert_eq!(
             named,
             json!({"Ok": {"Named": {"held": "5e551011"}}}),
             "its own session is named again: {naming}"
         );
         assert_eq!(
-            told(&seat).await,
+            told(&session).await,
             before,
             "and its hold is told who asked, as before: {naming}"
         );
     }
     assert!(
-        !seat.is_marked("5e551011"),
+        !session.is_marked("5e551011"),
         "nor is the hold marked as one that named another program"
     );
 }
@@ -519,23 +519,24 @@ async fn each_flag_of_a_model_said_twice_leaves_its_hold_told_of_no_asker() {
         ]);
         for command in [beside, apart] {
             let dir = tempfile::tempdir().expect("a temporary folder");
-            let mut seat = room(dir.path(), Some("\"fence\""));
-            booked(&seat, vouched(), "skiff", "5e551011");
-            seated(&mut seat, "01a1", false);
-            let before = told(&seat).await;
+            let mut session = room(dir.path(), Some("\"fence\""));
+            booked(&session, vouched(), "skiff", "5e551011");
+            seated(&mut session, "01a1", false);
+            let before = told(&session).await;
             assert_eq!(
                 before["Ok"]["StartedOwn"]["asked"]["from"],
                 json!("kestrel"),
                 "its first program is told who asked: {before}"
             );
             let naming = json!({"AgainOwn": {"command": command}});
-            let (_, named) = asked(client_with(&seat, &Holdings::default()), naming.clone()).await;
+            let (_, named) =
+                asked(client_with(&session, &Holdings::default()), naming.clone()).await;
             assert_eq!(
                 named,
                 json!({"Ok": {"Named": {"held": "5e551011"}}}),
                 "it is named: {naming}"
             );
-            assert_eq!(told(&seat).await, of_no_asker(), "{naming}");
+            assert_eq!(told(&session).await, of_no_asker(), "{naming}");
         }
     }
 }
@@ -597,10 +598,10 @@ async fn a_naming_of_a_session_seated_in_another_hold_leaves_it_told_of_no_asker
 #[tokio::test]
 async fn a_naming_refused_as_no_command_of_pis_leaves_its_hold_told_of_no_asker() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let seat = room(dir.path(), Some("\"fence\""));
-    booked(&seat, vouched(), "skiff", "5e551011");
+    let session = room(dir.path(), Some("\"fence\""));
+    booked(&session, vouched(), "skiff", "5e551011");
     let naming = json!({"AgainOwn": {"command": ["bash"]}});
-    let (_, refused) = asked(client_with(&seat, &Holdings::default()), naming).await;
+    let (_, refused) = asked(client_with(&session, &Holdings::default()), naming).await;
     assert!(
         refused["Err"]
             .as_str()
@@ -608,10 +609,10 @@ async fn a_naming_refused_as_no_command_of_pis_leaves_its_hold_told_of_no_asker(
         "refused once its hold was found, as no command of pi's: {refused}"
     );
     assert!(
-        !seat.held.join("5e551011.again").exists(),
+        !session.held.join("5e551011.again").exists(),
         "and nothing is written"
     );
-    assert_eq!(told(&seat).await, of_no_asker());
+    assert_eq!(told(&session).await, of_no_asker());
 }
 
 // The same finding's other half: a naming written and then taken
@@ -620,20 +621,23 @@ async fn a_naming_refused_as_no_command_of_pis_leaves_its_hold_told_of_no_asker(
 #[tokio::test]
 async fn a_naming_taken_back_leaves_its_hold_told_of_no_asker() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let seat = room(dir.path(), Some("\"fence\""));
-    booked(&seat, vouched(), "skiff", "5e551011");
+    let session = room(dir.path(), Some("\"fence\""));
+    booked(&session, vouched(), "skiff", "5e551011");
     let naming = json!({"AgainOwn": {"command": ["pi", "--session", "01a2-ab"]}});
-    let (_, named) = asked(client_with(&seat, &Holdings::default()), naming).await;
+    let (_, named) = asked(client_with(&session, &Holdings::default()), naming).await;
     assert_eq!(named, json!({"Ok": {"Named": {"held": "5e551011"}}}));
     assert!(
-        seat.held.join("5e551011.again").exists(),
+        session.held.join("5e551011.again").exists(),
         "its naming is written"
     );
     let taking_back = json!({"UnnameOwn": {}});
-    let (_, unnamed) = asked(client_with(&seat, &Holdings::default()), taking_back).await;
+    let (_, unnamed) = asked(client_with(&session, &Holdings::default()), taking_back).await;
     assert_eq!(unnamed, json!({"Ok": {"Unnamed": {"held": "5e551011"}}}));
-    assert!(!seat.held.join("5e551011.again").exists(), "and taken back");
-    assert_eq!(told(&seat).await, of_no_asker());
+    assert!(
+        !session.held.join("5e551011.again").exists(),
+        "and taken back"
+    );
+    assert_eq!(told(&session).await, of_no_asker());
 }
 
 // The council on this change, in its second round: a naming refused
@@ -643,9 +647,9 @@ async fn a_naming_taken_back_leaves_its_hold_told_of_no_asker() {
 #[tokio::test]
 async fn a_naming_refused_before_its_hold_is_found_takes_no_asker_from_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let seat = room(dir.path(), Some("\"fence\""));
-    booked(&seat, vouched(), "skiff", "5e551011");
-    let before = told(&seat).await;
+    let session = room(dir.path(), Some("\"fence\""));
+    booked(&session, vouched(), "skiff", "5e551011");
+    let before = told(&session).await;
     assert_eq!(
         before["Ok"]["StartedOwn"]["asked"]["from"],
         json!("kestrel"),
@@ -661,9 +665,9 @@ async fn a_naming_refused_before_its_hold_is_found_takes_no_asker_from_it() {
         ),
     ] {
         let naming = json!({"AgainOwn": {"command": command}});
-        let (_, refused) = asked(client_with(&seat, &Holdings::default()), naming).await;
+        let (_, refused) = asked(client_with(&session, &Holdings::default()), naming).await;
         assert_eq!(refused, json!({"Err": why}));
-        assert_eq!(told(&seat).await, before, "after one refused so: {why}");
+        assert_eq!(told(&session).await, before, "after one refused so: {why}");
     }
 }
 
@@ -743,10 +747,10 @@ async fn a_rooms_seat_reads_the_record_of_its_own_hold_and_no_others() {
     // Asked on the connection that holds its presence, which goes on.
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), None);
-    let seat = present(&room, &Holdings::default(), "01c3").await;
-    let (seat, read) = asked(seat, json!({"HeldOwn": {}})).await;
+    let session = present(&room, &Holdings::default(), "01c3").await;
+    let (session, read) = asked(session, json!({"HeldOwn": {}})).await;
     assert_eq!(read["Ok"]["HeldOwn"]["id"], "5e551011", "its own: {read}");
-    let (_, tidies) = asked(seat, json!({"Tidies": {}})).await;
+    let (_, tidies) = asked(session, json!({"Tidies": {}})).await;
     assert!(tidies["Ok"]["Tidies"].is_object(), "and goes on: {tidies}");
 }
 

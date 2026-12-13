@@ -7,7 +7,7 @@
 use super::super::worker::Holdings;
 use super::super::worker::tests::reads::{client_of, client_with};
 use super::super::worker::tests::{Client, presence, worker_within};
-use super::seated::{QUEST, declares_a_room, shares_of_a_room};
+use super::seated::{QUEST, declares_a_machine, shares_of_a_machine};
 use super::*;
 
 /// Why skiff's seat carries itself.
@@ -38,7 +38,7 @@ impl std::ops::Deref for Seated {
 pub(super) async fn skiff_seated_alone(dir: &Path, store: &Memory) -> Seated {
     let room = skiff_room(dir, store);
     let holdings = Holdings::default();
-    let (seat, said) = presents(&room, &holdings, ("01b2", "7WRKR1")).await;
+    let (session, said) = presents(&room, &holdings, ("01b2", "7WRKR1")).await;
     assert_eq!(
         said,
         json!({"Ok": "Present"}),
@@ -48,7 +48,7 @@ pub(super) async fn skiff_seated_alone(dir: &Path, store: &Memory) -> Seated {
     Seated {
         room,
         holdings,
-        _seat: seat,
+        _seat: session,
     }
 }
 
@@ -63,14 +63,14 @@ pub(super) async fn skiff_seated_alone(dir: &Path, store: &Memory) -> Seated {
 /// starts there, as a room made to take them says.
 pub(super) fn skiff_room(dir: &Path, store: &Memory) -> Shared<Memory> {
     let socket = dir.join("work.sock");
-    declares_a_room(&socket);
+    declares_a_machine(&socket);
     let within = worker_within(dir, Some(P4242));
     let given = Given {
         held: within.held,
         processes: within.processes,
         worker: within.worker,
         serves: BTreeMap::new(),
-        ..given_beside(&socket, None, Some(shares_of_a_room(&socket, "tern")))
+        ..given_beside(&socket, None, Some(shares_of_a_machine(&socket, "tern")))
     };
     // As a node makes it, whatever this run's mask leaves a new folder.
     fs::set_permissions(&given.held, fs::Permissions::from_mode(0o700))
@@ -116,12 +116,12 @@ async fn presents(
 ) -> (Client, Value) {
     let (room, holdings) = (room.clone(), holdings.clone());
     tokio::task::spawn_blocking(move || {
-        let mut seat = client_with(&room, &holdings);
+        let mut session = client_with(&room, &holdings);
         let mut says = presence(id, address);
         // As a room's seat said of itself on 8 December 2026: none.
         says["fence"] = json!("none");
-        let said = seat.ask(&json!({"Presence": {"presence": says}}));
-        (seat, said)
+        let said = session.ask(&json!({"Presence": {"presence": says}}));
+        (session, said)
     })
     .await
     .expect("it presents")
@@ -151,7 +151,7 @@ pub(super) fn carry_to(to: &str) -> Value {
 }
 
 /// Each steer in the inbox of skiff's seat, all `dir` holds of them.
-pub(super) fn told_its_seat(dir: &Path) -> Vec<Value> {
+pub(super) fn told_its_session(dir: &Path) -> Vec<Value> {
     let Ok(inbox) = fs::read_dir(dir.join("steer").join("7WRKR1")) else {
         return Vec::new();
     };
@@ -189,7 +189,7 @@ async fn a_rooms_seat_asks_its_own_node_to_carry_it_to_the_room_beside() {
         json!({"Ok": {"Carrying": {"quest": QUEST, "to": "tern"}}}),
         "its node carries it on, for the quest it holds it in"
     );
-    let told = told_its_seat(dir.path());
+    let told = told_its_session(dir.path());
     let [steer] = told.as_slice() else {
         panic!("its seat is told once: {told:?}");
     };
@@ -278,7 +278,7 @@ async fn a_seat_isnt_told_to_end_for_a_room_whose_taint_refuses_its_arrival() {
         "refused in one line that names why the room would refuse its start"
     );
     assert_eq!(
-        told_its_seat(dir.path()),
+        told_its_session(dir.path()),
         Vec::<Value>::new(),
         "its seat is told nothing, so it stays on skiff"
     );
@@ -342,7 +342,7 @@ async fn a_process_in_another_hold_isnt_carried_as_a_seat_it_claims() {
     let store = Memory::default();
     let room = skiff_room(dir.path(), &store);
     let holdings = Holdings::default();
-    let (_seat, said) = presents(&room, &holdings, ("01b2", "7WRKR1")).await;
+    let (_session, said) = presents(&room, &holdings, ("01b2", "7WRKR1")).await;
     assert_eq!(said, json!({"Ok": "Present"}), "the seat is present");
     room.read_sessions();
     // This process runs below the other hold's program from here on,
@@ -364,7 +364,7 @@ async fn a_process_in_another_hold_isnt_carried_as_a_seat_it_claims() {
         "the carry it asks finds no seat in its own hold"
     );
     assert_eq!(
-        told_its_seat(dir.path()),
+        told_its_session(dir.path()),
         Vec::<Value>::new(),
         "the seat it claimed is told nothing"
     );
@@ -401,7 +401,7 @@ async fn a_session_its_node_never_took_from_a_hold_isnt_carried_as_its_seat() {
         "refused in one line, as no owner is proved"
     );
     assert_eq!(
-        told_its_seat(dir.path()),
+        told_its_session(dir.path()),
         Vec::<Value>::new(),
         "it is told nothing"
     );
@@ -421,7 +421,7 @@ pub(super) fn listed(room: &Shared<Memory>, id: &str) -> Session {
 
 /// The fence skiff's node carries `id`, standing as `address`, in as
 /// the seat of a hold started in `started`, saying `fence` if any.
-async fn seats_fence(
+async fn sessions_fence(
     (room, store): (&Shared<Memory>, &Memory),
     (id, address): (&str, &str),
     (started, fence): (crate::declared::Kind, Option<Value>),
@@ -432,9 +432,9 @@ async fn seats_fence(
     }
     store.start_here(id, says, true);
     room.read_sessions();
-    let seat = ForWhom::ASeat(None, started);
+    let session = ForWhom::ASeat(None, started);
     let leaving = listed(room, id);
-    let judged = room.fence_carried_in(&leaving, seat, address).await;
+    let judged = room.fence_carried_in(&leaving, session, address).await;
     judged.expect("its fence is judged").0
 }
 
@@ -450,7 +450,7 @@ async fn a_seat_saying_a_fence_this_build_cant_read_is_carried_strict() {
     for unread in [json!("tighter"), json!(3), json!({"kind": "strict"})] {
         let says = (crate::declared::Kind::Fence, Some(unread.clone()));
         assert_eq!(
-            seats_fence((&room, &store), ("01b2", "7WRKR1"), says).await,
+            sessions_fence((&room, &store), ("01b2", "7WRKR1"), says).await,
             Some(crate::declared::Kind::Strict),
             "{unread} is read as strict"
         );
@@ -490,7 +490,7 @@ async fn a_hold_whose_wake_cant_be_said_proves_no_seat() {
     );
     assert_eq!(
         (
-            told_its_seat(dir.path()),
+            told_its_session(dir.path()),
             dir.path().join("carries.jsonl").exists()
         ),
         (Vec::<Value>::new(), false),
@@ -510,16 +510,16 @@ async fn a_hold_said_strict_or_no_longer_said_or_unread_at_its_carrys_turn_is_re
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = weighed::skiff_seated(dir.path(), &store).await;
-    let seat = ("5e551011", "01b2");
-    let fenced = seated(&room.room, &room.holdings, seat);
+    let session = ("5e551011", "01b2");
+    let fenced = seated(&room.room, &room.holdings, session);
     hold::say_fenced(&room.held, "5e551011", Kind::Strict).expect("said strict");
-    let strict = seated(&room.room, &room.holdings, seat);
+    let strict = seated(&room.room, &room.holdings, session);
     fs::remove_file(hold::fenced(&room.held, "5e551011")).expect("its word is gone");
-    let unsaid = seated(&room.room, &room.holdings, seat);
+    let unsaid = seated(&room.room, &room.holdings, session);
     let before = crate::lines::said().len();
     fs::set_permissions(&room.held, fs::Permissions::from_mode(0o777))
         .expect("opened to every account");
-    let unread = seated(&room.room, &room.holdings, seat);
+    let unread = seated(&room.room, &room.holdings, session);
     let why = "the fence this node started 5e551011 in can't be read as its seat's carry is \
                asked: ";
     let lines = crate::lines::said();
@@ -556,7 +556,7 @@ async fn a_seats_fence_is_its_holds_and_no_looser_than_it_says_or_was_seen_in() 
     let store = Memory::default();
     let room = skiff_room(dir.path(), &store);
     let skiff = (&room, &store);
-    let seat = ("01b2", "7WRKR1");
+    let session = ("01b2", "7WRKR1");
     let rows = [
         // One that says no fence, or one of null, which claims none,
         // is carried as its hold started: in the agent fence or none.
@@ -570,14 +570,14 @@ async fn a_seats_fence_is_its_holds_and_no_looser_than_it_says_or_was_seen_in() 
     ];
     for (started, says, carried) in rows {
         let shown = format!("a seat started in {started:?} saying {says:?}");
-        let in_fence = seats_fence(skiff, seat, (started, says)).await;
+        let in_fence = sessions_fence(skiff, session, (started, says)).await;
         assert_eq!(in_fence, Some(carried), "{shown}");
     }
     let seen = BTreeMap::from([("02c3".to_owned(), Kind::Strict)]);
     assert!(room.fences.raise(&seen), "another is seen strictly fenced");
     let loose = (Kind::Fence, Some(json!("none")));
     assert_eq!(
-        seats_fence(skiff, ("02c3", "8WRKR2"), loose).await,
+        sessions_fence(skiff, ("02c3", "8WRKR2"), loose).await,
         Some(Kind::Strict),
         "and so is one it was seen in"
     );
@@ -663,11 +663,11 @@ async fn a_seat_is_carried_only_where_its_rooms_maker_gave_the_room_beside_its_q
     // And it opens a connection, so nothing held through one asks it.
     let seated = room.room.clone();
     let said = tokio::task::spawn_blocking(move || {
-        let mut seat = client_of(&seated);
+        let mut session = client_of(&seated);
         // Another's, as the node keeps the seat's own as a session here.
-        let present = seat.ask(&json!({"Presence": {"presence": presence("02c3", "8WRKR2")}}));
+        let present = session.ask(&json!({"Presence": {"presence": presence("02c3", "8WRKR2")}}));
         assert_eq!(present, json!({"Ok": "Present"}));
-        seat.ask(&carry_to("tern"))
+        session.ask(&carry_to("tern"))
     })
     .await
     .expect("the seat asks");
@@ -677,7 +677,7 @@ async fn a_seat_is_carried_only_where_its_rooms_maker_gave_the_room_beside_its_q
         "asked after a presence, it is refused"
     );
     assert_eq!(
-        told_its_seat(dir.path()),
+        told_its_session(dir.path()),
         [json!(null); 0],
         "no seat is told"
     );
@@ -715,7 +715,7 @@ async fn a_strict_hold_or_a_machine_nothing_made_asks_no_carry_of_itself() {
         "a strict hold asks none, and is told nothing of heron"
     );
     assert_eq!(
-        told_its_seat(dir.path()),
+        told_its_session(dir.path()),
         [json!(null); 0],
         "no seat is told"
     );
@@ -739,7 +739,7 @@ async fn a_seats_node_carries_on_one_carry_of_it_at_a_time_and_says_how_it_ended
                        before, so it asks no other until that one ends"}),
         "while that one goes on, it asks no other"
     );
-    assert_eq!(told_its_seat(dir.path()).len(), 1, "and is told once");
+    assert_eq!(told_its_session(dir.path()).len(), 1, "and is told once");
 
     // Its session refuses, as the harness writes it: whole, beside
     // its name, and renamed into place.
@@ -796,5 +796,5 @@ async fn a_seats_node_carries_on_one_carry_of_it_at_a_time_and_says_how_it_ended
     })
     .await
     .expect("its node let the carry go once it had told its cell");
-    assert_eq!(told_its_seat(dir.path()).len(), 1, "told once in all");
+    assert_eq!(told_its_session(dir.path()).len(), 1, "told once in all");
 }

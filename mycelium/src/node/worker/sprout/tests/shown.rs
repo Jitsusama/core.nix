@@ -4,7 +4,7 @@
 //! listed and whatever its flag says, and one out of reach proves no
 //! lane and is counted beside none.
 
-use super::beside::skiff_beside_rooms;
+use super::beside::skiff_beside_machines;
 use super::ended::{asks_socket, sprout_on_tern, sprouted_as};
 use super::*;
 
@@ -22,7 +22,7 @@ pub(super) async fn answered_saying(sessions: &[(&str, Value)]) -> Value {
 /// it carried.
 async fn answered_past(sessions: &[(&str, Value)], gone: &[&str]) -> Value {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let (room, _given, _book) = skiff_beside_machines(dir.path());
     let _ends = room.asks.ending_as("tern", "7a7a7a7a", None);
     for (address, says) in sessions {
         let session = format!("lane-{address}");

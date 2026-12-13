@@ -6,7 +6,7 @@
 //! lifts.
 
 use super::super::super::super::Shared;
-use super::beside::{skiff_beside_rooms, sprouts};
+use super::beside::{skiff_beside_machines, sprouts};
 use super::*;
 use crate::declared::{Declared, Effect, Kind, Taint};
 use crate::placement::{LACKS_FOLDER, LIFTS_FENCE, LOOSER_GROUND, RUNS_NOTHING, WORKER};
@@ -43,7 +43,7 @@ fn on_tern_tolerating(keys: &[&str]) -> Value {
 #[tokio::test]
 async fn a_sprout_beside_that_tolerates_its_machines_taint_is_asked_of_it_saying_so() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (skiff, given, _book) = skiff_beside_rooms(dir.path());
+    let (skiff, given, _book) = skiff_beside_machines(dir.path());
     let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
     tern_declares(&skiff, |said| {
         said.taints.push(Taint {
@@ -108,7 +108,7 @@ async fn a_sprout_beside_that_tolerates_its_machines_taint_is_asked_of_it_saying
 #[tokio::test]
 async fn a_key_no_toleration_lifts_lifts_nothing_said_from_a_workers_session() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (skiff, given, _book) = skiff_beside_rooms(dir.path());
+    let (skiff, given, _book) = skiff_beside_machines(dir.path());
     let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
     tern_declares(&skiff, |said| {
         let fences = said.fence.as_mut().expect("its fences");

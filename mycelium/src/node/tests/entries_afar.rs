@@ -8,7 +8,7 @@
 //! serves as it serves its socket's, so what a case holds is what a
 //! link's end would read.
 
-use super::makers::{BESIDE, Keeps, MAKER, a_room};
+use super::makers::{BESIDE, Keeps, MAKER, a_machine};
 use super::*;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
 use tokio::net::UnixStream;
@@ -35,7 +35,7 @@ const FOLLOWS_BUSY: &str = "8 asks to follow a session's entries made over links
 /// Skiff as a machine tern made and keeps as a worker, with nobody
 /// working on it: the machine an ask over a link is put to.
 pub(super) fn made_by_tern(dir: &Path) -> Shared<Memory> {
-    a_room(dir, Keeps::AsAWorker, false).0
+    a_machine(dir, Keeps::AsAWorker, false).0
 }
 
 /// Has the room in `dir` read this process, which the kernel names
@@ -141,7 +141,7 @@ fn entering() -> Value {
 async fn a_room_says_the_machine_that_made_it_a_sessions_entries() {
     for attended in [false, true] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (mut link, _) = a_room(dir.path(), Keeps::AsAWorker, attended);
+        let (mut link, _) = a_machine(dir.path(), Keeps::AsAWorker, attended);
         asks_as(dir.path(), false);
         let lines = format!("{}{}", entry("e1"), entry("e2"));
         reads(&mut link, dir.path(), "true", &lines);
@@ -260,7 +260,7 @@ async fn entries_asked_over_a_link_are_refused_every_asker_but_the_maker() {
     ];
     for (what, keeps, attended, a_sessions, asker) in cases {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (mut link, _) = a_room(dir.path(), keeps, attended);
+        let (mut link, _) = a_machine(dir.path(), keeps, attended);
         asks_as(dir.path(), a_sessions);
         reads(&mut link, dir.path(), "true", &entry("e1"));
         let mut said = asks(&link, asker, json!({"session": "s-a"})).await;
@@ -515,7 +515,7 @@ fn makers_ask() -> String {
 #[tokio::test]
 async fn entries_asked_over_a_link_are_held_to_the_process_that_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, _) = a_room(dir.path(), Keeps::AsAWorker, true);
+    let (mut link, _) = a_machine(dir.path(), Keeps::AsAWorker, true);
     asks_as(dir.path(), false);
     reads(&mut link, dir.path(), "true", &entry("e1"));
     let pid = std::process::id();

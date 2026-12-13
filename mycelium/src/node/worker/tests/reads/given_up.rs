@@ -41,16 +41,16 @@ async fn a_seat_that_hangs_up_while_it_waits_leaves_its_place_to_the_next() {
         drop(last.take());
         let waits = soon(async {
             loop {
-                let mut seat = client_of(&room);
-                seat.say(&of_wigeon);
+                let mut session = client_of(&room);
+                session.say(&of_wigeon);
                 let read = handed_nothing(&mut lines, asked(&room, json!("Builders")))
                     .await
                     .expect("the seat's run");
                 assert!(read["Ok"]["Builders"].is_array(), "a read between: {read}");
                 // Refused only until the node has heard the seat
                 // before it hang up; then it is taken and waits.
-                if unanswered(&seat) {
-                    break seat;
+                if unanswered(&session) {
+                    break session;
                 }
             }
         })

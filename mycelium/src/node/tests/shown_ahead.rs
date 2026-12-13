@@ -17,8 +17,8 @@ use crate::share::exchange::Say;
 /// its book, and tern, its link open and its first facts heard:
 /// they say it links wren, and a word of wren's session is listed.
 async fn tern_heard(dir: &Path, store: &Memory) -> (Home, Room) {
-    let (skiff, mut rooms) = home(dir, store, &["tern"], &["wren", "gull", "heron"]);
-    let mut tern = rooms.remove(0);
+    let (skiff, mut machines) = home(dir, store, &["tern"], &["wren", "gull", "heron"]);
+    let mut tern = machines.remove(0);
     tern.opens(&["wren"]).await;
     tern.says(&[tells("s-wren", "WRENAA", "wren")]).await;
     skiff.lists_one("s-wren").await;

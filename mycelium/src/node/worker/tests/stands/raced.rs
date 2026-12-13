@@ -106,8 +106,8 @@ async fn woken_across_a_start_read_for(
     assert_eq!(woken_for(&wake), Some(first));
     fs::remove_file(&wake).expect("the wake is taken");
     rests(&hold, false);
-    let seat = connects(&shared, &holdings, Some(500));
-    said_as(&seat, "listening").expect("it is present, idle");
+    let session = connects(&shared, &holdings, Some(500));
+    said_as(&session, "listening").expect("it is present, idle");
     shared.read_sessions();
 
     // Its node ends. The node started after judges its sessions and
@@ -136,15 +136,15 @@ async fn woken_across_a_start_read_for(
         again.read_sessions();
     }
     let holdings = Holdings::default();
-    let seat = connects(&again, &holdings, Some(500));
-    said_as(&seat, "listening").expect("it is present again, idle");
+    let session = connects(&again, &holdings, Some(500));
+    said_as(&session, "listening").expect("it is present again, idle");
     again.read_sessions();
     assert!(!wake.exists(), "a seat that runs is woken");
 
     // It parks at once, before it can have taken the line.
-    said_as(&seat, "parked").expect("it is present, parked");
+    said_as(&session, "parked").expect("it is present, parked");
     rests(&hold, true);
-    seat.leave();
+    session.leave();
     looked(&again).await;
     let woken = woken_for(&wake);
     assert!(
@@ -204,8 +204,8 @@ async fn ran_across_a_start(room: &Path, apart: &Path) -> (Shared<Memory>, PathB
     assert_eq!(woken_for(&wake), Some(first));
     fs::remove_file(&wake).expect("the wake is taken");
     rests(&hold, false);
-    let seat = connects(&shared, &holdings, Some(500));
-    said_as(&seat, "listening").expect("it is present, idle");
+    let session = connects(&shared, &holdings, Some(500));
+    said_as(&session, "listening").expect("it is present, idle");
     shared.read_sessions();
     (made_again(apart, &shared), hold)
 }
@@ -215,12 +215,12 @@ async fn ran_across_a_start(room: &Path, apart: &Path) -> (Shared<Memory>, PathB
 /// asks ended.
 async fn woken_as_it_parks(again: &Shared<Memory>, hold: &Path) -> Option<String> {
     let holdings = Holdings::default();
-    let seat = connects(again, &holdings, Some(500));
-    said_as(&seat, "listening").expect("it is present again, idle");
+    let session = connects(again, &holdings, Some(500));
+    said_as(&session, "listening").expect("it is present again, idle");
     again.read_sessions();
-    said_as(&seat, "parked").expect("it is present, parked");
+    said_as(&session, "parked").expect("it is present, parked");
     rests(hold, true);
-    seat.leave();
+    session.leave();
     looked(again).await;
     woken_for(&hold.with_extension("wake"))
 }

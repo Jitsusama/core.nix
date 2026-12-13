@@ -618,7 +618,7 @@ fn judged(network: &str) -> Vec<((bool, bool), [Lent; 4])> {
     reached.reached = BTreeMap::from([(network.to_owned(), true)]);
     let mut unmarked = tern(None, Readiness::Ready);
     unmarked.declared = Some(said.clone());
-    let rooms = [always, probed, reached, unmarked];
+    let machines = [always, probed, reached, unmarked];
     let answered = vec!["moorage".to_owned(), "cove".to_owned()];
     [
         crate::guarded::Guards::started_with(vec!["moorage".to_owned()])
@@ -635,7 +635,7 @@ fn judged(network: &str) -> Vec<((bool, bool), [Lent; 4])> {
     .map(|guarded| {
         let lent = |room: &Machine| Lent::at(room, now, guarded);
         let asked = (said.held_as_worker(guarded), said.given_as_worker(guarded));
-        (asked, rooms.each_ref().map(lent))
+        (asked, machines.each_ref().map(lent))
     })
     .collect()
 }

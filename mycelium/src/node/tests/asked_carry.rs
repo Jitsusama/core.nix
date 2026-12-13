@@ -6,7 +6,7 @@
 //! it refuses before the seat is told.
 
 use super::carried_beside::as_its_links_end;
-use super::carries_itself::told_its_seat;
+use super::carries_itself::told_its_session;
 use super::seated::QUEST;
 use super::weighed::skiff_seated;
 use super::*;
@@ -44,7 +44,7 @@ fn refused(told: &Answer) -> &str {
 
 /// Whether skiff's seat was told nothing and no carry is kept.
 fn untold(dir: &Path) -> bool {
-    told_its_seat(dir).is_empty() && !dir.join("carries.jsonl").exists()
+    told_its_session(dir).is_empty() && !dir.join("carries.jsonl").exists()
 }
 
 // The owner's order of 9 December 2026: a program on the machine that
@@ -75,7 +75,7 @@ async fn a_rooms_node_carries_its_seat_beside_as_a_program_on_its_maker_asks() {
         "answered as a carry handed to the room's node: {carried}"
     );
     let why = format!("asked by {UNIT} on kestrel: {WHY}");
-    let steers = told_its_seat(dir.path());
+    let steers = told_its_session(dir.path());
     let [steer] = steers.as_slice() else {
         panic!("its seat is told once: {steers:?}");
     };

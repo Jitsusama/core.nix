@@ -111,15 +111,15 @@ async fn a_connection_that_opens_with_an_ask_of_a_take_is_said_by_the_line_namin
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = the_other_lanes(dir.path());
     let (mut lines, mut writing) = carried(&room, &beside("oystercatcher")).await;
-    let mut seat = asked(&room, json!({"Stood": {"machine": "oystercatcher"}}));
+    let mut session = asked(&room, json!({"Stood": {"machine": "oystercatcher"}}));
     assert_eq!(
-        handed(&mut lines, &mut seat).await,
+        handed(&mut lines, &mut session).await,
         json!({"ask": 0, "asked": "Stood"}),
         "oystercatcher's link is handed the seat's ask"
     );
     let went = went("oystercatcher");
     said(&mut writing, &json!({"ask": 0, "reply": went.clone()})).await;
-    assert_eq!(seat.await.expect("the seat's run"), went);
+    assert_eq!(session.await.expect("the seat's run"), went);
     let said = crate::lines::said();
     let of_takes: Vec<&String> = (said.iter())
         .filter(|line| line.contains("take went"))
@@ -140,10 +140,13 @@ async fn a_connection_that_opens_with_an_ask_of_a_take_is_said_by_the_line_namin
 async fn an_ask_of_a_machine_no_link_reaches_is_said_on_the_log_by_its_hold_and_never_its_name() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = the_other_lanes(dir.path());
-    let mut seat = client_of(&room);
+    let mut session = client_of(&room);
     let answers = tokio::task::spawn_blocking(move || {
-        let read = seat.ask(&json!("Builders"));
-        (read, seat.ask(&json!({"Stood": {"machine": "spoonbill"}})))
+        let read = session.ask(&json!("Builders"));
+        (
+            read,
+            session.ask(&json!({"Stood": {"machine": "spoonbill"}})),
+        )
     });
     let (read, unreached) = answers.await.expect("the seat's run");
     assert_eq!(read, json!({"Ok": {"Builders": []}}), "it reads the realm");

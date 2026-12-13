@@ -286,11 +286,11 @@ async fn a_machine_held_by_its_reach_is_told_no_title_of_a_quest_kept_home_which
         "a machine held by its reach was told the name of a quest kept home: {crossed}"
     );
     let told = crate::lines::said().join("\n");
-    let as_a_room = "tern, no worker by its way in, is told each session on a quest kept home \
+    let as_a_machine = "tern, no worker by its way in, is told each session on a quest kept home \
                      as a room is";
     let taken_for = "this one is no worker, and it is held by a reach";
     assert!(
-        told.contains(as_a_room) && told.contains(taken_for),
+        told.contains(as_a_machine) && told.contains(taken_for),
         "the log says tern is told as a room is, and what each machine is taken for: {told}"
     );
 }

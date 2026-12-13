@@ -3,7 +3,7 @@
 //! machine's own reader, a few at once, and refused every other
 //! asker in one fixed line before a reader hears of it.
 
-use super::makers::{BESIDE, Keeps, MAKER, a_room};
+use super::makers::{BESIDE, Keeps, MAKER, a_machine};
 use super::recalled::{line, seeks};
 use super::*;
 
@@ -67,7 +67,7 @@ async fn recalled_for(
 async fn a_room_answers_the_machine_that_made_it_what_its_sessions_wrote() {
     for attended in [false, true] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (mut link, _) = a_room(dir.path(), Keeps::AsAWorker, attended);
+        let (mut link, _) = a_machine(dir.path(), Keeps::AsAWorker, attended);
         reads(&mut link, dir.path(), "true", &found());
         let sessions = json!([seeks("s-a"), seeks("s-b")]);
         let answered = recalled_for(&link, (MAKER, true, true), sessions).await;
@@ -192,7 +192,7 @@ async fn a_recall_over_a_link_is_refused_every_asker_but_the_maker() {
     ];
     for (what, keeps, attended, a_sessions, said) in cases {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (mut link, _) = a_room(dir.path(), keeps, attended);
+        let (mut link, _) = a_machine(dir.path(), keeps, attended);
         reads(&mut link, dir.path(), "true", &found());
         if a_sessions {
             link.client = Some(50);
@@ -282,7 +282,7 @@ async fn a_recall_over_a_link_is_answered_only_the_machine_the_node_reads_as_its
     for (what, keeps, from, leave, why) in cases {
         for attended in [false, true] {
             let dir = tempfile::tempdir().expect("a temporary folder");
-            let (mut link, _) = a_room(dir.path(), keeps, attended);
+            let (mut link, _) = a_machine(dir.path(), keeps, attended);
             reads(&mut link, dir.path(), "true", &found());
             leave(&dir.path().join("state"), &link.declared);
             let before = crate::lines::said().len();
@@ -314,7 +314,7 @@ async fn a_recall_over_a_link_is_answered_only_the_machine_the_node_reads_as_its
 #[tokio::test]
 async fn a_room_reads_four_recalls_asked_over_links_at_once_and_refuses_a_fifth() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, _) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let (mut link, _) = a_machine(dir.path(), Keeps::AsAWorker, false);
     let (marks, go) = (dir.path().join("marks"), dir.path().join("go"));
     fs::create_dir(&marks).expect("a folder for each reader's mark");
     let waits = format!(
@@ -363,7 +363,7 @@ async fn a_room_reads_four_recalls_asked_over_links_at_once_and_refuses_a_fifth(
 #[tokio::test]
 async fn a_recall_over_a_link_is_held_to_what_one_ask_may_hold_and_to_this_machines_reader() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, _) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let (mut link, _) = a_machine(dir.path(), Keeps::AsAWorker, false);
     // A room given no reader answers each session unread, as it
     // answers the person's own recall.
     let unread = recalled_for(&link, (MAKER, true, true), json!([seeks("s-a")])).await;
@@ -412,7 +412,7 @@ const TAKEN: &str = "the process that asked can't be told from one that took its
 #[tokio::test]
 async fn a_recall_over_a_link_is_held_to_the_process_that_asked_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, _) = a_room(dir.path(), Keeps::AsAWorker, true);
+    let (mut link, _) = a_machine(dir.path(), Keeps::AsAWorker, true);
     reads(&mut link, dir.path(), "true", &found());
     let sessions = || json!([seeks("s-a")]);
     let control = recalled_for(&link, (MAKER, true, true), sessions()).await;

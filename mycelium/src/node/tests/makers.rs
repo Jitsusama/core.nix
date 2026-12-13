@@ -28,7 +28,7 @@ pub(super) enum Keeps {
 /// a link's end, keeping of its maker what `keeps` says, and a person
 /// working on it where `attended` does, with the start that room's
 /// tests relay.
-pub(super) fn a_room(dir: &Path, keeps: Keeps, attended: bool) -> (Shared<Memory>, Start) {
+pub(super) fn a_machine(dir: &Path, keeps: Keeps, attended: bool) -> (Shared<Memory>, Start) {
     let (mut link, fenced) = a_room_opening_nothing(dir);
     if keeps != Keeps::AsNoWorker {
         let said = fs::read(&link.declared).expect("it declares");
@@ -150,7 +150,7 @@ fn run_from(from: &str, by: By, made: bool) -> Run {
 #[tokio::test]
 async fn a_room_a_person_works_on_takes_a_room_besides_relay_as_an_agents() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (link, fenced) = a_room(dir.path(), Keeps::AsAWorker, true);
+    let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, true);
     let agents = |kind: &str| (json!({ "Agent": kind }), json!(BESIDE), false);
     let none = declaring_none(&fenced);
     assert_eq!(
@@ -216,7 +216,7 @@ async fn a_room_a_person_works_on_takes_a_room_besides_relay_as_an_agents() {
 #[tokio::test]
 async fn a_relay_no_key_proved_is_never_the_persons_where_a_maker_is_kept() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (link, fenced) = a_room(dir.path(), Keeps::AsAWorker, true);
+    let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, true);
     for (from, made) in [(BESIDE, false), (MAKER, false), (MAKER, true)] {
         assert_eq!(
             relayed_as(&link, dir.path(), (from, false, made), fenced.clone()).await,
@@ -257,7 +257,7 @@ async fn a_relay_no_key_proved_is_never_the_persons_where_a_maker_is_kept() {
 #[tokio::test]
 async fn a_fence_unkept_for_its_asker_says_which_bar_held_and_what_it_starts_as() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, fenced) = a_room(dir.path(), Keeps::AsAWorker, true);
+    let (mut link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, true);
     let unkept = |cause: &str, started_as: &str| {
         let wanted = format!(
             "a start relayed from \"wren\" declares a looser fence than strict, which isn't \
@@ -313,7 +313,7 @@ async fn a_fence_unkept_for_its_asker_says_which_bar_held_and_what_it_starts_as(
 #[tokio::test]
 async fn a_room_no_person_works_on_takes_its_makers_relay_as_the_persons() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let (mut link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     let none = declaring_none(&fenced);
     assert_eq!(
         relayed_as(&link, dir.path(), (MAKER, true, true), none.clone()).await,
@@ -393,7 +393,7 @@ async fn a_room_no_person_works_on_takes_its_makers_relay_as_the_persons() {
 #[tokio::test]
 async fn a_machine_keeping_a_maker_says_an_arrival_keeps_its_fence_as_a_room_does() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (link, fenced) = a_room(dir.path(), Keeps::AsAWorker, true);
+    let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, true);
     assert!(
         link.keeps_an_arrivals_fence(),
         "one whose agent fence opens nothing keeps a proven arrival's"
@@ -416,7 +416,7 @@ async fn a_machine_keeping_a_maker_says_an_arrival_keeps_its_fence_as_a_room_doe
     // One that keeps none says what it always did where a person
     // works: every link's arrival is theirs, in the fence it declares.
     let other = tempfile::tempdir().expect("a temporary folder");
-    let (link, _) = a_room(other.path(), Keeps::None, true);
+    let (link, _) = a_machine(other.path(), Keeps::None, true);
     opens_a_forge(&link.declared);
     assert!(link.keeps_an_arrivals_fence(), "as before");
 }
@@ -427,7 +427,7 @@ async fn a_machine_keeping_a_maker_says_an_arrival_keeps_its_fence_as_a_room_doe
 #[tokio::test]
 async fn a_room_no_person_works_on_runs_what_its_maker_asks() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, _fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let (mut link, _fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     let nothing = "runs nothing asked from another machine but the one its link's end says \
                    made it";
     assert_eq!(
@@ -507,7 +507,7 @@ async fn a_room_no_person_works_on_believes_its_makers_word_only_on_what_it_read
     ];
     for (left, leave, why, starts) in cases {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+        let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
         leave(&dir.path().join("state"), &link.declared);
         let before = crate::lines::said().len();
         let run = ran_on(&link, run_from(MAKER, By::Person, true)).await;
@@ -555,7 +555,7 @@ async fn a_room_no_person_works_on_grants_nothing_on_a_maker_kept_at_an_ends_fir
     let nothing = "runs nothing asked from another machine but the one its link's end says \
                    made it";
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     let none = declaring_none(&fenced);
     // As this machine's end of a link lays it when it keeps an end's
     // first word.
@@ -605,7 +605,7 @@ async fn a_room_no_person_works_on_grants_nothing_on_a_maker_kept_at_an_ends_fir
     ];
     for (shape, lay) in shapes {
         let marked = tempfile::tempdir().expect("a temporary folder");
-        let (end, _its_fenced) = a_room(marked.path(), Keeps::AsAWorker, false);
+        let (end, _its_fenced) = a_machine(marked.path(), Keeps::AsAWorker, false);
         lay(&marked.path().join("state").join("said-made-by"));
         assert_eq!(
             relayed_as(&end, marked.path(), (MAKER, true, true), none.clone()).await,
@@ -631,7 +631,7 @@ async fn a_room_no_person_works_on_grants_nothing_on_a_maker_kept_at_an_ends_fir
         "and its maker's run is the person's"
     );
     let worked_on = tempfile::tempdir().expect("a temporary folder");
-    let (link, _fenced) = a_room(worked_on.path(), Keeps::AsAWorker, true);
+    let (link, _fenced) = a_machine(worked_on.path(), Keeps::AsAWorker, true);
     fs::write(worked_on.path().join("state").join("said-made-by"), MAKER).expect("the mark");
     assert_eq!(
         relayed_as(&link, worked_on.path(), (MAKER, true, true), none).await,
@@ -651,7 +651,7 @@ async fn a_room_no_person_works_on_grants_nothing_on_a_maker_kept_at_an_ends_fir
 #[tokio::test]
 async fn a_room_a_person_works_on_runs_a_room_besides_ask_strictly_fenced() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (link, _fenced) = a_room(dir.path(), Keeps::AsAWorker, true);
+    let (link, _fenced) = a_machine(dir.path(), Keeps::AsAWorker, true);
     assert_eq!(
         ran_on(&link, run_from(BESIDE, By::Person, false)).await,
         Ok("strict\n".to_owned()),
@@ -687,7 +687,7 @@ async fn a_machine_keeping_no_maker_takes_a_relay_as_it_always_did() {
     // it: no such word makes its other links' relays an agent's.
     for keeps in [Keeps::None, Keeps::AsNoWorker] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (link, fenced) = a_room(dir.path(), keeps, true);
+        let (link, fenced) = a_machine(dir.path(), keeps, true);
         let start = declaring_none(&fenced);
         assert_eq!(
             relayed_as(&link, dir.path(), (BESIDE, true, false), start).await,
@@ -706,7 +706,7 @@ async fn a_machine_keeping_no_maker_takes_a_relay_as_it_always_did() {
         );
     }
     let apart = tempfile::tempdir().expect("a temporary folder");
-    let (link, fenced) = a_room(apart.path(), Keeps::None, false);
+    let (link, fenced) = a_machine(apart.path(), Keeps::None, false);
     let none = declaring_none(&fenced);
     assert_eq!(
         relayed_as(&link, apart.path(), (MAKER, true, true), none).await,
@@ -735,7 +735,7 @@ async fn a_machine_keeping_no_maker_takes_a_relay_as_it_always_did() {
 #[tokio::test]
 async fn a_room_whose_node_owns_its_seats_presence_takes_its_links_relay_as_a_links() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     // The link's end is one the node dialled, so the node is its parent.
     let node = std::process::id();
     let procs = dir.path().join("proc");
@@ -746,14 +746,14 @@ async fn a_room_whose_node_owns_its_seats_presence_takes_its_links_relay_as_a_li
     fs::write(own.join("status"), "Name:\tmycelium\nPPid:\t1\n").expect("its status");
     let group = "0::/user.slice/user-1000.slice/session-4.scope\n";
     fs::write(own.join("cgroup"), group).expect("its group");
-    let seat = json!({
+    let session = json!({
         "session": "s-seat", "addresses": ["SEAT01"], "groups": [],
         "state": "working", "at": "2026-12-06T14:36:00Z", "fence": "none",
     });
     // Written as the worker socket writes it, the node naming itself its
     // owner, and read into what the node judges, as its loop reads it.
     (link.store)
-        .put_own_presence("s-seat", &seat)
+        .put_own_presence("s-seat", &session)
         .expect("the node writes its seat's presence");
     link.read_sessions();
 

@@ -15,7 +15,7 @@ use super::carry_failed::{
     QUEST, arose_kept, carried_on, carry_fails, given_and_held, harness_knows_unsent, joined,
     said_to, stands_as, tern_stands_ready, told_kept, word_left,
 };
-use super::makers::{BESIDE, Keeps, MAKER, a_room};
+use super::makers::{BESIDE, Keeps, MAKER, a_machine};
 use super::starter_said::ends_link_with;
 use super::*;
 
@@ -35,7 +35,7 @@ async fn asked_after(room: &Shared<Memory>, asked: Value) -> Result<Value, Strin
 /// Skiff, a room, asked by the end of its link with [`MAKER`], whose
 /// carry asked an arrival of it.
 fn skiff_asked_by_tern(dir: &Path) -> Shared<Memory> {
-    let (mut room, _) = a_room(dir, Keeps::AsAWorker, false);
+    let (mut room, _) = a_machine(dir, Keeps::AsAWorker, false);
     ends_link_with(&mut room, dir, MAKER);
     room
 }

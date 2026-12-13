@@ -2,7 +2,7 @@
 //! it: what its maker's node says, kept only of a relay the room reads
 //! for itself as its maker's, and nothing of an asker it can't read.
 
-use super::makers::{BESIDE, Keeps, MAKER, a_room, booked_last, declaring_none, relayed_as};
+use super::makers::{BESIDE, Keeps, MAKER, a_machine, booked_last, declaring_none, relayed_as};
 use super::*;
 
 /// When the node that relays the starts below says it counted them,
@@ -38,7 +38,7 @@ fn asked_last(dir: &Path) -> Value {
 #[tokio::test]
 async fn a_room_keeps_who_its_makers_node_says_asked_a_start() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     let none = declaring_none(&fenced);
     let asked = json!({"by": "person", "at": ASKED_AT, "words": "c0".repeat(32)});
     let said = saying_asked(&none, &asked);
@@ -106,7 +106,7 @@ async fn a_room_keeps_nothing_of_an_asker_it_cant_read_and_starts_all_the_same()
         json!({"by": "person", "at": ASKED_AT, "words": 7}),
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+        let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
         let said = saying_asked(&declaring_none(&fenced), &unfit);
         assert_eq!(
             relayed_as(&link, dir.path(), (MAKER, true, true), said).await,
@@ -121,7 +121,7 @@ async fn a_room_keeps_nothing_of_an_asker_it_cant_read_and_starts_all_the_same()
     }
     // One key more than this build knows is passed over.
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     let asked = json!({"by": "person", "at": ASKED_AT, "words": hash});
     let mut more = asked.clone();
     more["later"] = json!(["a word of a later build"]);
@@ -154,7 +154,7 @@ async fn a_room_keeps_nothing_of_an_asker_it_cant_read_and_starts_all_the_same()
 async fn a_room_keeps_who_asked_of_no_relay_it_doesnt_read_as_its_makers() {
     let asked = json!({"by": "person", "at": ASKED_AT, "words": "c0".repeat(32)});
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, fenced) = a_room(dir.path(), Keeps::AsAWorker, true);
+    let (mut link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, true);
     let said = saying_asked(&declaring_none(&fenced), &asked);
     assert_eq!(
         relayed_as(&link, dir.path(), (MAKER, true, true), said.clone()).await,
@@ -205,7 +205,7 @@ async fn a_room_keeps_who_asked_of_no_relay_it_doesnt_read_as_its_makers() {
         "booked as relayed from it, keeping nothing of who asked"
     );
     let unkept = tempfile::tempdir().expect("a temporary folder");
-    let (link, fenced) = a_room(unkept.path(), Keeps::None, true);
+    let (link, fenced) = a_machine(unkept.path(), Keeps::None, true);
     let said = saying_asked(&declaring_none(&fenced), &asked);
     assert_eq!(
         relayed_as(&link, unkept.path(), (MAKER, true, true), said).await,
@@ -313,7 +313,7 @@ async fn a_room_keeps_how_the_asking_hold_stood_as_its_makers_node_says() {
         ),
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+        let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
         let start = saying_asked(&declaring_none(&fenced), &said);
         assert_eq!(
             relayed_as(&link, dir.path(), (MAKER, true, true), start.clone()).await,
@@ -331,7 +331,7 @@ async fn a_room_keeps_how_the_asking_hold_stood_as_its_makers_node_says() {
     }
     // Only a cell's hold is said to stand: the person asks from none.
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (link, fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     let persons = json!({"by": "person", "at": ASKED_AT, "words": hash});
     let mut more = persons.clone();
     more["joined"] = json!(1);

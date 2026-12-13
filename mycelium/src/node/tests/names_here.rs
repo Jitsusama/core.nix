@@ -12,7 +12,7 @@
 //! as ended and no more: a look weighs no such session at all.
 
 use super::carries_itself::skiff_room;
-use super::room_eases::{as_a_room_beside, shares_its_quest};
+use super::room_eases::{as_a_machine_beside, shares_its_quest};
 use super::seated::QUEST;
 use super::*;
 
@@ -144,7 +144,7 @@ async fn a_rooms_look_chooses_no_presence_naming_it_whatever_host_it_says() {
                 "{state} in {host}, it is listed, held by nobody"
             );
             over_its_processor(&dir.path().join("work.sock"));
-            let line = last_look_beside(&room, &[], as_a_room_beside(dir.path())).await;
+            let line = last_look_beside(&room, &[], as_a_machine_beside(dir.path())).await;
             assert_eq!(
                 (&line["choice"], &line["why"]),
                 (&json!("nothing"), &json!(why)),

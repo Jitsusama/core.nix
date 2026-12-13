@@ -385,17 +385,17 @@ async fn parks_after(
 ) -> String {
     let (hold, wake, _) = hold_of(shared);
     rests(&hold, false);
-    let seat = connects(shared, holdings, Some(500));
-    said_as(&seat, "listening").expect("it is present, idle");
+    let session = connects(shared, holdings, Some(500));
+    said_as(&session, "listening").expect("it is present, idle");
     shared.read_sessions();
     let asked = lands(shared, &line(after, "@3WRKR5", "question")).await;
     assert!(!wake.exists(), "a seat that runs is woken");
     tokio::time::advance(Duration::from_millis(millis)).await;
-    said_as(&seat, state).expect("it is present");
+    said_as(&session, state).expect("it is present");
     shared.read_sessions();
-    said_as(&seat, "parked").expect("it is present, parked");
+    said_as(&session, "parked").expect("it is present, parked");
     rests(&hold, true);
-    seat.leave();
+    session.leave();
     looked(shared).await;
     asked
 }
@@ -449,14 +449,14 @@ async fn a_line_that_lands_for_a_seat_no_judgement_has_read_is_owed_it_once_one_
     shared.read_sessions();
     tokio::time::advance(Duration::from_millis(1)).await;
     rests(&hold, false);
-    let seat = connects(&shared, &holdings, Some(500));
-    said_as(&seat, "listening").expect("it is present, idle");
+    let session = connects(&shared, &holdings, Some(500));
+    said_as(&session, "listening").expect("it is present, idle");
     let asked = lands(&shared, &line(1, "@3WRKR5", "question")).await;
     tokio::time::advance(Duration::from_millis(1)).await;
     shared.read_sessions();
-    said_as(&seat, "parked").expect("it is present, parked");
+    said_as(&session, "parked").expect("it is present, parked");
     rests(&hold, true);
-    seat.leave();
+    session.leave();
     looked(&shared).await;
     assert_eq!(
         woken_for(&wake),
@@ -481,14 +481,14 @@ async fn a_line_for_a_seat_no_judgement_has_read_is_owed_it_long_after_its_node_
     looked(&shared).await;
     tokio::time::advance(Duration::from_millis(300_001)).await;
     rests(&hold, false);
-    let seat = connects(&shared, &holdings, Some(500));
-    said_as(&seat, "listening").expect("it is present, idle");
+    let session = connects(&shared, &holdings, Some(500));
+    said_as(&session, "listening").expect("it is present, idle");
     let asked = lands(&shared, &line(1, "@3WRKR5", "question")).await;
     tokio::time::advance(Duration::from_millis(1)).await;
     shared.read_sessions();
-    said_as(&seat, "parked").expect("it is present, parked");
+    said_as(&session, "parked").expect("it is present, parked");
     rests(&hold, true);
-    seat.leave();
+    session.leave();
     looked(&shared).await;
     assert_eq!(
         woken_for(&wake),

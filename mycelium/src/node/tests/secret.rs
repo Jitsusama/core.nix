@@ -5,7 +5,7 @@
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 
-use super::makers::{BESIDE, Keeps, MAKER, a_room};
+use super::makers::{BESIDE, Keeps, MAKER, a_machine};
 use super::starter_said::ends_link_with;
 use super::*;
 
@@ -49,7 +49,7 @@ async fn handed(room: &Shared<Memory>, given: Value) -> Result<Value, String> {
 /// Skiff, a room keeping of its maker what `keeps` says, asked by
 /// the end of its link with `linked`.
 fn skiff_linked_with(dir: &Path, keeps: Keeps, linked: &str) -> Shared<Memory> {
-    let (mut room, _) = a_room(dir, keeps, false);
+    let (mut room, _) = a_machine(dir, keeps, false);
     ends_link_with(&mut room, dir, linked);
     room
 }
@@ -108,7 +108,7 @@ async fn a_room_takes_a_secret_s_value_only_from_the_end_of_its_link_with_its_ma
     );
     // An asker that says its maker, and isn't the end of that link.
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let (room, _) = a_machine(dir.path(), Keeps::AsAWorker, false);
     assert_eq!(
         handed(&room, value.clone()).await,
         Err(format!("{no_end}, and this asker isn't proved that end")),

@@ -97,7 +97,7 @@ fn no_further(take: &Take, why: &str) -> String {
 }
 
 /// Three rooms in the order of their names, as a look names them.
-fn three_rooms() -> Vec<String> {
+fn three_machines() -> Vec<String> {
     ["heron", "tern", "wren"].map(str::to_owned).to_vec()
 }
 
@@ -115,7 +115,7 @@ async fn a_room_is_asked_only_once_the_room_before_it_answered() {
     let passing = tokio::spawn(passes_in_turn(
         take.clone(),
         moved,
-        || Ok(three_rooms()),
+        || Ok(three_machines()),
         asks,
         answers,
     ));
@@ -160,7 +160,7 @@ async fn a_room_whose_trial_of_the_build_failed_ends_the_passing_and_is_named() 
         let passing = tokio::spawn(passes_in_turn(
             take.clone(),
             moved,
-            || Ok(three_rooms()),
+            || Ok(three_machines()),
             asks,
             answers,
         ));
@@ -190,7 +190,7 @@ async fn rooms_whose_turn_never_came_are_said_as_the_five_minutes_end() {
     let (asks, mut asked) = mpsc::unbounded_channel();
     let (_answer, answers) = mpsc::unbounded_channel();
     // Heron never answers.
-    passes_in_turn(take.clone(), moved, || Ok(three_rooms()), asks, answers).await;
+    passes_in_turn(take.clone(), moved, || Ok(three_machines()), asks, answers).await;
     assert_eq!(asked.recv().await.as_deref(), Some("heron"));
     assert_eq!(asked.try_recv().ok(), None, "no other is asked");
     let over = "the 5 minutes after its proof are over, and it asked 1 of the 3 machines it \
@@ -212,7 +212,7 @@ async fn rooms_whose_turn_never_came_are_said_as_the_five_minutes_end() {
     let passing = tokio::spawn(passes_in_turn(
         take.clone(),
         moved,
-        || Ok(three_rooms()),
+        || Ok(three_machines()),
         asks,
         answers,
     ));
@@ -408,7 +408,7 @@ async fn a_room_that_left_before_its_turn_is_said_apart_from_one_that_waited() {
         let mut looks = 0;
         let whom = move || {
             looks += 1;
-            let mut rooms = three_rooms();
+            let mut rooms = three_machines();
             rooms.truncate(if looks == 1 { 3 } else { still });
             Ok(rooms)
         };
@@ -440,7 +440,7 @@ async fn an_answer_that_comes_as_the_five_minutes_end_has_no_room_asked_after_it
     let passing = tokio::spawn(passes_in_turn(
         take.clone(),
         moved,
-        || Ok(three_rooms()),
+        || Ok(three_machines()),
         asks,
         answers,
     ));
@@ -469,13 +469,13 @@ async fn a_room_whose_ask_never_left_waits_for_the_machines_to_move() {
     let (machines, moved) = watch::channel(0_u64);
     let (asks, mut asked) = mpsc::unbounded_channel();
     let (answer, answers) = mpsc::unbounded_channel();
-    let two_rooms = || Ok(["heron", "tern"].map(str::to_owned).to_vec());
+    let two_machines = || Ok(["heron", "tern"].map(str::to_owned).to_vec());
     let never_left = || Err("the link to heron has just dropped".to_owned());
     answer.send(never_left()).expect("heron's ask never leaves");
     let passing = tokio::spawn(passes_in_turn(
         take.clone(),
         moved,
-        two_rooms,
+        two_machines,
         asks,
         answers,
     ));
@@ -499,7 +499,7 @@ async fn a_room_whose_ask_never_left_waits_for_the_machines_to_move() {
     let (_machines, moved) = watch::channel(0_u64);
     let (asks, mut asked) = mpsc::unbounded_channel();
     let (_answer, answers) = mpsc::unbounded_channel();
-    passes_in_turn(take.clone(), moved, two_rooms, asks, answers).await;
+    passes_in_turn(take.clone(), moved, two_machines, asks, answers).await;
     assert_eq!(asked.recv().await.as_deref(), Some("heron"));
     assert_eq!(asked.try_recv().ok(), None, "tern's turn never comes");
     let over = "the 5 minutes after its proof are over, and it asked 1 of the 2 machines it \

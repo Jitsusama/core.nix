@@ -13,7 +13,7 @@
 //! which may name no folder: refused the scratch its launcher's
 //! account can't enter in words that name no folder to ask with.
 
-use super::runs_beside::{QUEST, a_room_sharing, handed_on, heard, refused};
+use super::runs_beside::{QUEST, a_machine_sharing, handed_on, heard, refused};
 use super::*;
 
 mod named;
@@ -45,7 +45,7 @@ fn a_cells_run(folder: Option<&Path>) -> Run {
 #[tokio::test]
 async fn an_agents_run_its_launcher_runs_as_another_account_is_refused_a_folder_it_lacks() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut link = a_room_sharing(dir.path());
+    let mut link = a_machine_sharing(dir.path());
     // Its own account, which no test can change, stands in for the
     // worker's.
     link.launches_as = Some(rustix::process::geteuid().as_raw());
@@ -96,7 +96,7 @@ async fn an_agents_run_its_launcher_runs_as_another_account_is_refused_a_folder_
 #[tokio::test]
 async fn a_run_no_launcher_runs_as_another_account_still_begins_at_home() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut link = a_room_sharing(dir.path());
+    let mut link = a_machine_sharing(dir.path());
     link.launches_as = None;
     let gone = dir.path().join("gone");
     let home = std::env::home_dir().filter(|home| home.is_dir());
@@ -166,8 +166,8 @@ fn bars_its_node(why: &str, folder: &Path, barred: &Path) -> bool {
 /// Skiff as a room, whose launcher runs what an agent asks as an
 /// account whose home is `theirs`, made here: its own account, which
 /// no test can change, stands in for the worker's.
-fn a_room_launching_under(dir: &Path, theirs: &Path) -> Shared<Memory> {
-    let mut link = a_room_sharing(dir);
+fn a_machine_launching_under(dir: &Path, theirs: &Path) -> Shared<Memory> {
+    let mut link = a_machine_sharing(dir);
     link.launches_as = Some(rustix::process::geteuid().as_raw());
     fs::create_dir_all(theirs).expect("made");
     link.launches_home = Some(theirs.to_owned());
@@ -194,7 +194,7 @@ async fn stood(link: &Shared<Memory>, asked: Run) -> PathBuf {
 async fn an_agents_run_naming_no_folder_and_told_no_scratch_begins_in_its_launchers_home() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let theirs = dir.path().join("theirs");
-    let link = a_room_launching_under(dir.path(), &theirs);
+    let link = a_machine_launching_under(dir.path(), &theirs);
     assert_eq!(
         stood(&link, a_cells_run(None)).await,
         theirs.canonicalize().expect("it resolves"),
@@ -210,7 +210,7 @@ async fn an_agents_run_naming_no_folder_and_told_no_scratch_begins_in_its_launch
 async fn an_agents_run_finds_the_folder_it_names_under_the_home_its_launcher_runs_it_in() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let theirs = dir.path().join("theirs");
-    let link = a_room_launching_under(dir.path(), &theirs);
+    let link = a_machine_launching_under(dir.path(), &theirs);
     let kept = theirs.join("kept/of-a-run");
     fs::create_dir_all(&kept).expect("made");
     assert_eq!(
@@ -255,7 +255,7 @@ async fn a_run_in_a_folder_the_nodes_own_account_cant_enter_is_refused_first() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let theirs = dir.path().join("theirs");
     let within = theirs.join("within");
-    let mut link = a_room_launching_under(dir.path(), &within);
+    let mut link = a_machine_launching_under(dir.path(), &within);
     link.launches_as = Some(UNRECORDED);
     fs::set_permissions(&theirs, fs::Permissions::from_mode(0o600)).expect("closed");
     let why = refused(&link, a_cells_run(None)).await;
@@ -296,7 +296,7 @@ async fn a_run_in_a_folder_the_nodes_own_account_cant_enter_is_refused_first() {
 async fn a_run_that_would_begin_in_no_folder_is_refused_first() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let theirs = dir.path().join("theirs");
-    let link = a_room_launching_under(dir.path(), &theirs);
+    let link = a_machine_launching_under(dir.path(), &theirs);
     fs::remove_dir(&theirs).expect("gone");
     let why = refused(&link, a_cells_run(None)).await;
     assert_eq!(why, no_folder_at(&theirs), "naming the folder that is none");
@@ -337,7 +337,7 @@ fn another_account() -> (u32, String) {
 async fn a_run_handed_on_that_its_launchers_account_cant_enter_is_told_no_call_that_is_refused() {
     use std::os::unix::fs::PermissionsExt;
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut link = a_room_sharing(dir.path());
+    let mut link = a_machine_sharing(dir.path());
     let (uid, account) = another_account();
     link.launches_as = Some(uid);
     let why = refused(&link, handed_on("wren", "pwd -P")).await;

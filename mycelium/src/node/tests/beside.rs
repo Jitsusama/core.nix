@@ -4,7 +4,7 @@
 //! the proofs the room can check, and renames nothing that stands
 //! there.
 
-use super::makers::{BESIDE, Keeps, a_room, booked_last, relayed_as};
+use super::makers::{BESIDE, Keeps, a_machine, booked_last, relayed_as};
 use super::*;
 
 /// The quest the seat carried from the room beside works.
@@ -130,7 +130,7 @@ fn carried_from(from: &str, session: &str) -> Start {
 #[tokio::test]
 async fn a_seat_carried_from_a_room_beside_stands_as_the_cell_it_was() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, _) = a_room(dir.path(), Keeps::AsAWorker, true);
+    let (mut link, _) = a_machine(dir.path(), Keeps::AsAWorker, true);
     left_beside(&mut link, dir.path(), ("s-harbour", "HARBOR"));
     let carried = carried_from(BESIDE, "s-harbour");
     // An arrival begins at home, where no strict start may, so one a
@@ -253,7 +253,7 @@ async fn a_seat_carried_from_a_room_beside_stands_as_the_cell_it_was() {
 #[tokio::test]
 async fn a_seat_carried_from_a_room_beside_brings_no_more_than_any_arrival() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, _) = a_room(dir.path(), Keeps::AsAWorker, true);
+    let (mut link, _) = a_machine(dir.path(), Keeps::AsAWorker, true);
     left_beside(&mut link, dir.path(), ("s-harbour", "HARBOR"));
     let carried = carried_from(BESIDE, "s-harbour");
     fs::write(dir.path().join("starts.stopped"), "").expect("the person's stop");
@@ -303,7 +303,7 @@ async fn a_seat_carried_from_a_room_beside_brings_no_more_than_any_arrival() {
     );
 
     let none = tempfile::tempdir().expect("a temporary folder");
-    let (mut bare, _) = a_room(none.path(), Keeps::None, false);
+    let (mut bare, _) = a_machine(none.path(), Keeps::None, false);
     left_beside(&mut bare, none.path(), ("s-harbour", "HARBOR"));
     let began = relayed_as(&bare, none.path(), (BESIDE, true, false), carried.clone()).await;
     assert_eq!(began, Ok("FENCED=fence"), "a room that keeps no maker");
@@ -313,7 +313,7 @@ async fn a_seat_carried_from_a_room_beside_brings_no_more_than_any_arrival() {
         "takes no room's word for a cell"
     );
     let unworked = tempfile::tempdir().expect("a temporary folder");
-    let (mut alone, _) = a_room(unworked.path(), Keeps::AsAWorker, false);
+    let (mut alone, _) = a_machine(unworked.path(), Keeps::AsAWorker, false);
     left_beside(&mut alone, unworked.path(), ("s-harbour", "HARBOR"));
     let began = relayed_as(
         &alone,
@@ -329,7 +329,7 @@ async fn a_seat_carried_from_a_room_beside_brings_no_more_than_any_arrival() {
         "its carry is looked at: a new cell"
     );
     let worked = tempfile::tempdir().expect("a temporary folder");
-    let (mut plain, _) = a_room(worked.path(), Keeps::None, true);
+    let (mut plain, _) = a_machine(worked.path(), Keeps::None, true);
     plain.client = Some(50);
     plain.client_started = Some(500);
     let refused = relayed_as(&plain, worked.path(), (BESIDE, true, false), carried).await;
@@ -358,7 +358,7 @@ async fn a_seat_carried_from_a_room_beside_brings_no_more_than_any_arrival() {
 #[tokio::test]
 async fn a_seat_carried_from_a_room_beside_renames_nothing_that_stands_here() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, _) = a_room(dir.path(), Keeps::AsAWorker, true);
+    let (mut link, _) = a_machine(dir.path(), Keeps::AsAWorker, true);
     left_beside(&mut link, dir.path(), ("s-harbour", "HARBOR"));
     let carried = carried_from(BESIDE, "s-harbour");
     let began = relayed_as(&link, dir.path(), (BESIDE, true, false), carried.clone()).await;
@@ -456,7 +456,7 @@ async fn native_keeps_its_name(link: &Shared<Memory>, dir: &Path, how: &str) {
 #[tokio::test]
 async fn a_seat_carried_from_a_room_beside_renames_none_a_host_here_just_woke() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, _) = a_room(dir.path(), Keeps::AsAWorker, true);
+    let (mut link, _) = a_machine(dir.path(), Keeps::AsAWorker, true);
     left_beside(&mut link, dir.path(), ("s-native", "FORGED"));
     let woken = json!({"session": "s-native", "addresses": ["NATIVE"], "groups": [],
                        "busy": false, "state": "listening", "quest": CARRIED,
@@ -478,7 +478,7 @@ async fn a_seat_carried_from_a_room_beside_renames_none_a_host_here_just_woke() 
 #[tokio::test]
 async fn a_seat_carried_from_a_room_beside_renames_none_whose_wake_no_host_finished() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, _) = a_room(dir.path(), Keeps::AsAWorker, true);
+    let (mut link, _) = a_machine(dir.path(), Keeps::AsAWorker, true);
     left_beside(&mut link, dir.path(), ("s-native", "FORGED"));
     let long_ago = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(10);
     // A boot is named whether or not this machine's reads, so the
@@ -501,7 +501,7 @@ async fn a_seat_carried_from_a_room_beside_renames_none_whose_wake_no_host_finis
 #[tokio::test]
 async fn a_seat_carried_from_a_room_beside_renames_none_its_presence_alone_says_stands() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, _) = a_room(dir.path(), Keeps::AsAWorker, true);
+    let (mut link, _) = a_machine(dir.path(), Keeps::AsAWorker, true);
     left_beside(&mut link, dir.path(), ("s-native", "FORGED"));
     let parked = json!({"session": "s-native", "addresses": [], "groups": [],
                         "busy": false, "state": "parked", "quest": CARRIED,

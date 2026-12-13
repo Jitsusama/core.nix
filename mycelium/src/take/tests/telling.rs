@@ -51,11 +51,11 @@ fn a_take_asked_to_go_onward_is_logged_as_asked_so() {
     let asker = told::Asker::of((Some(412), Some(1000)), None, None);
     // KP0L6A a64e853f, 7 December 2026: and to which rooms, since the
     // word names them now.
-    let rooms: Vec<String> = (0..10).map(|room| format!("room{room}")).collect();
+    let machines: Vec<String> = (0..10).map(|room| format!("room{room}")).collect();
     for (word, said) in [
         (json!({"to": ["wren", "osprey"]}), " to osprey, wren"),
         (
-            json!({"to": rooms}),
+            json!({"to": machines}),
             " to room0, room1, room2, room3, room4, room5, room6, room7 and 2 more",
         ),
         (

@@ -46,11 +46,11 @@ async fn a_rooms_run_begun_with_no_tree_marks_its_hold_through_the_node() {
 
     // Asked on the connection that holds a presence, which goes on.
     fs::remove_file(&mark).expect("the mark is taken away");
-    let seat = present(&room, &Holdings::default(), "01c3").await;
-    let (seat, stood) = asked(seat, asking.clone()).await;
+    let session = present(&room, &Holdings::default(), "01c3").await;
+    let (session, stood) = asked(session, asking.clone()).await;
     assert_eq!(stood, json!({"Ok": "Stood"}), "asked after a presence");
     assert!(mark.exists(), "it is marked again");
-    let (_, tidies) = asked(seat, json!({"Tidies": {}})).await;
+    let (_, tidies) = asked(session, json!({"Tidies": {}})).await;
     assert!(tidies["Ok"]["Tidies"].is_object(), "and goes on: {tidies}");
 
     // What can't be a mark is said, never taken as written.

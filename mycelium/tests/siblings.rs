@@ -269,8 +269,8 @@ fn seated(kept: &Path) {
 /// Hears the end until what it said last of each session, kept in
 /// `told`, is of `seats` of them as they stay: the first [`WHOLE`] in
 /// the order of their ids whole, the rest as who they are.
-fn settles(far: &Far, told: &mut BTreeMap<String, Value>, seats: usize) {
-    settles_with(far, told, seats, WHOLE);
+fn settles(far: &Far, told: &mut BTreeMap<String, Value>, sessions: usize) {
+    settles_with(far, told, sessions, WHOLE);
 }
 
 /// Hears the end as [`settles`] does, until the first `whole` of the

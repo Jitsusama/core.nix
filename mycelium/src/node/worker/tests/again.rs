@@ -325,7 +325,7 @@ async fn a_command_that_isnt_pi_reopening_a_session_is_named_for_none() {
         }
         // What a seat names: its session's id and the model it began
         // with, whatever its hold's record opens with.
-        let seat = json!([
+        let session = json!([
             "pi",
             "--session",
             id,
@@ -339,12 +339,12 @@ async fn a_command_that_isnt_pi_reopening_a_session_is_named_for_none() {
             "high",
         ]);
         let mut rightful = client_of(&room);
-        let named = rightful.ask(&json!({"AgainOwn": {"command": seat, "at_once": true}}));
+        let named = rightful.ask(&json!({"AgainOwn": {"command": session, "at_once": true}}));
         assert_eq!(named, json!({"Ok": {"Named": {"held": "5e551011"}}}));
         let written: Option<Value> = fs::read(held.join("5e551011.again"))
             .ok()
             .and_then(|body| serde_json::from_slice(&body).ok());
-        assert_eq!(written, Some(seat), "as it named it, word for word");
+        assert_eq!(written, Some(session), "as it named it, word for word");
         let mut plain = client_of(&room);
         let named = plain.ask(&json!({"AgainOwn": {"command": ["pi", "--session", "one_2"]}}));
         assert!(named.get("Ok").is_some(), "an id of its own shape: {named}");

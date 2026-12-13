@@ -479,9 +479,9 @@ async fn a_room_is_told_of_a_source_the_table_says_as_of_changes() {
     // The room's node, whose table says the source alike and whose
     // cell senses the room.
     let far = tempfile::tempdir().expect("a folder");
-    let rooms = asked_under(far.path(), &table);
-    rooms.sensing.tray.stand(&one(&[room]), 3_000);
-    let taken = rooms.sensing.tray.found("threads", &line, 4_000);
+    let machines = asked_under(far.path(), &table);
+    machines.sensing.tray.stand(&one(&[room]), 3_000);
+    let taken = machines.sensing.tray.found("threads", &line, 4_000);
     assert_eq!(
         taken.map(|found| (found.moved, found.refused)),
         Ok((1, 0)),

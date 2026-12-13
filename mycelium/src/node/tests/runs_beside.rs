@@ -8,7 +8,7 @@
 //! is heard of it that its helpers make, and each bar on such a run is
 //! a case of its own.
 
-use super::makers::{BESIDE, Keeps, a_room};
+use super::makers::{BESIDE, Keeps, a_machine};
 use super::*;
 
 /// The quest skiff shares, which the machine that made it gave it.
@@ -29,14 +29,14 @@ pub(super) const GOES_ON: &str = "exec sleep 600";
 /// that made it, its asker a link's end, sharing [`QUEST`] as a room
 /// given it does, with tern and no room beside, which no exchange
 /// writes into a ledger, and keeping a scratch for it under `dir`.
-pub(super) fn a_room_sharing(dir: &Path) -> Shared<Memory> {
-    a_room_sharing_where(dir, false)
+pub(super) fn a_machine_sharing(dir: &Path) -> Shared<Memory> {
+    a_machine_sharing_where(dir, false)
 }
 
-/// Skiff as [`a_room_sharing`] makes it, a person working on it where
+/// Skiff as [`a_machine_sharing`] makes it, a person working on it where
 /// `attended` says so.
-fn a_room_sharing_where(dir: &Path, attended: bool) -> Shared<Memory> {
-    let (mut link, _) = a_room(dir, Keeps::AsAWorker, attended);
+fn a_machine_sharing_where(dir: &Path, attended: bool) -> Shared<Memory> {
+    let (mut link, _) = a_machine(dir, Keeps::AsAWorker, attended);
     link.scratch = Some(dir.join("scratch"));
     let places = link.shares.clone().expect("it shares");
     shares_quest(&places, QUEST, &["tern"]);
@@ -141,7 +141,7 @@ pub(super) async fn refused(link: &Shared<Memory>, asked: Run) -> String {
 #[tokio::test]
 async fn a_room_no_person_works_on_runs_what_its_links_end_says_a_room_beside_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let link = a_room_sharing(dir.path());
+    let link = a_machine_sharing(dir.path());
     let says = "echo ${FENCED:-unfenced}; pwd -P; echo \"$TMPDIR\"";
     let (on, said) = (link.run(handed_on(BESIDE, says)).await).expect("it is taken");
     assert_eq!(on, "skiff", "it runs on the machine it was asked of");
@@ -195,7 +195,7 @@ async fn a_room_no_person_works_on_runs_what_its_links_end_says_a_room_beside_as
 async fn a_run_marked_a_room_besides_is_believed_only_of_a_links_end() {
     let marked = "it came marked as one a room beside asked";
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut link = a_room_sharing(dir.path());
+    let mut link = a_machine_sharing(dir.path());
     let unmarked = Run {
         proven: false,
         ..handed_on(BESIDE, SAYS_ITS_FENCE)
@@ -229,7 +229,7 @@ async fn a_run_marked_a_room_besides_is_believed_only_of_a_links_end() {
     // maker's own run is: not on a record kept on the first word of an
     // end that said it made it, which a room beside says as readily.
     let first = tempfile::tempdir().expect("a temporary folder");
-    let link = a_room_sharing(first.path());
+    let link = a_machine_sharing(first.path());
     fs::write(first.path().join("state").join("said-made-by"), "tern").expect("the mark");
     let why = refused(&link, handed_on(BESIDE, SAYS_ITS_FENCE)).await;
     assert!(
@@ -240,7 +240,7 @@ async fn a_run_marked_a_room_besides_is_believed_only_of_a_links_end() {
     );
     // Nor on a record it can't read, which is kept, yet names nothing.
     let unread = tempfile::tempdir().expect("a temporary folder");
-    let link = a_room_sharing(unread.path());
+    let link = a_machine_sharing(unread.path());
     let record = unread.path().join("state").join("made-by");
     fs::remove_file(&record).expect("its record is taken away");
     fs::create_dir(&record).expect("and a folder stands in its place");
@@ -254,7 +254,7 @@ async fn a_run_marked_a_room_besides_is_believed_only_of_a_links_end() {
     // A link's end lets a room beside's run on the word of the machine
     // that made this one, so a room keeping none takes no mark.
     let other = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, _) = a_room(other.path(), Keeps::None, false);
+    let (mut link, _) = a_machine(other.path(), Keeps::None, false);
     link.scratch = Some(other.path().join("scratch"));
     shares_quest(&link.shares.clone().expect("it shares"), QUEST, &[BESIDE]);
     let why = refused(&link, handed_on(BESIDE, SAYS_ITS_FENCE)).await;
@@ -266,7 +266,7 @@ async fn a_run_marked_a_room_besides_is_believed_only_of_a_links_end() {
     // says the machine that made this one asked is the person's still,
     // whatever else it came marked.
     let made = tempfile::tempdir().expect("a temporary folder");
-    let link = a_room_sharing(made.path());
+    let link = a_machine_sharing(made.path());
     let makers = Run {
         from: Some("tern".to_owned()),
         by: Some(By::Person),
@@ -367,7 +367,7 @@ async fn a_room_besides_run_begins_only_where_this_machine_puts_it() {
         ),
     ];
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let link = a_room_sharing(dir.path());
+    let link = a_machine_sharing(dir.path());
     let ledgers = dir.path().join("state").join("shared");
     for (quest, how) in [("ASIDES", "aside"), ("ABOVES", "above")] {
         let ledger = json!({"files": {}, "theirs": {"tern": {}, "wren": {}}, how: true});
@@ -390,7 +390,7 @@ async fn a_room_besides_run_begins_only_where_this_machine_puts_it() {
 #[tokio::test]
 async fn a_room_besides_run_begins_nowhere_without_a_scratch_of_its_quests_own() {
     let other = tempfile::tempdir().expect("a temporary folder");
-    let mut link = a_room_sharing(other.path());
+    let mut link = a_machine_sharing(other.path());
     link.scratch = None;
     let why = refused(&link, handed_on(BESIDE, SAYS_ITS_FENCE)).await;
     assert!(
@@ -407,7 +407,7 @@ async fn a_room_besides_run_begins_nowhere_without_a_scratch_of_its_quests_own()
         "its cause isn't kept as one said of a run that kept the node's folder: {why}"
     );
     let planted = tempfile::tempdir().expect("a temporary folder");
-    let link = a_room_sharing(planted.path());
+    let link = a_machine_sharing(planted.path());
     let quests = planted.path().join("scratch").join(QUEST);
     fs::create_dir_all(&quests).expect("its quest's folder");
     std::os::unix::fs::symlink(planted.path(), quests.join("tmp")).expect("a planted link");
@@ -451,7 +451,7 @@ async fn a_room_besides_run_begins_nowhere_without_a_scratch_of_its_quests_own()
 async fn a_room_besides_run_enters_the_scratch_of_its_quest_itself() {
     use std::sync::atomic::{AtomicBool, Ordering};
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let link = a_room_sharing(dir.path());
+    let link = a_machine_sharing(dir.path());
     let quests = dir.path().join("scratch").join(QUEST);
     let elsewhere = dir.path().join("elsewhere");
     fs::create_dir_all(quests.join("tmp")).expect("its scratch");
@@ -587,7 +587,7 @@ impl Met {
 #[tokio::test]
 async fn a_room_besides_run_begins_in_no_work_tree() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let link = a_room_sharing(dir.path());
+    let link = a_machine_sharing(dir.path());
     let places = link.shares.clone().expect("it shares");
     shares_quest(&places, QUEST, &["tern", BESIDE]);
     let tree = dir.path().join("scratch").join(QUEST);
@@ -818,7 +818,7 @@ async fn a_room_besides_run_begins_in_a_scratch_open_as_the_quests_scratch_is_sh
         return;
     }
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let link = a_room_sharing(dir.path());
+    let link = a_machine_sharing(dir.path());
     let scratch = a_scratch_kept(dir.path(), 0o2770);
     let (_, said) = (link.run(handed_on(BESIDE, "pwd -P")).await).expect("it is taken");
     let (_, ended) = heard(said).await;
@@ -833,7 +833,7 @@ async fn a_room_besides_run_begins_in_a_scratch_open_as_the_quests_scratch_is_sh
     }
     nothing_is_shared_under(&[0o2750, 0o2700, 0o2775, 0o2777, 0o3770]).await;
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let link = a_room_sharing(dir.path());
+    let link = a_machine_sharing(dir.path());
     let scratch = a_scratch_kept(dir.path(), 0o2770);
     let elsewhere = dir.path().join("elsewhere");
     fs::create_dir_all(scratch.join(QUEST)).expect("its quest's folder");
@@ -854,7 +854,7 @@ async fn a_room_besides_run_begins_in_a_scratch_open_as_the_quests_scratch_is_sh
 async fn nothing_is_shared_under(unshared: &[u32]) {
     for &unshared in unshared {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let link = a_room_sharing(dir.path());
+        let link = a_machine_sharing(dir.path());
         let scratch = a_scratch_kept(dir.path(), unshared);
         let (_, said) = (link.run(handed_on(BESIDE, "pwd -P")).await).expect("it is taken");
         let (_, ended) = heard(said).await;
@@ -1465,7 +1465,7 @@ async fn says_beside_in_time(link: &Shared<Memory>, wanted: &Value) {
 #[tokio::test]
 async fn a_room_says_what_it_runs_for_the_rooms_beside_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let link = a_room_sharing(dir.path());
+    let link = a_machine_sharing(dir.path());
     assert_eq!(says_beside(&link), Value::Null, "none taken, none said");
     let facts = serde_json::to_value(link.measure()).expect("its facts write");
     assert!(facts.get("beside").is_none(), "nor said as null: {facts}");
@@ -1536,7 +1536,7 @@ async fn a_room_says_what_it_runs_for_the_rooms_beside_it() {
 #[tokio::test]
 async fn a_room_besides_runs_are_counted_apart_and_capped() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let link = a_room_sharing(dir.path());
+    let link = a_machine_sharing(dir.path());
     // One that ended, and five refused once counted, hold no place.
     let said = taken(&link, handed_on(BESIDE, SAYS_ITS_FENCE)).await;
     assert_eq!(heard(said).await.1, Ran::Exited(0), "one runs to its end");
@@ -1591,7 +1591,7 @@ async fn a_room_besides_run_is_counted_until_it_has_stopped() {
     // free, if nothing kills it.
     const DEAF: &str = "(trap '' TERM; echo deaf; exec sleep 60) & wait";
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let link = a_room_sharing(dir.path());
+    let link = a_machine_sharing(dir.path());
     let mut deaf = taken(&link, handed_on(BESIDE, DEAF)).await;
     let first = tokio::time::timeout(PATIENCE, deaf.recv()).await;
     assert!(
@@ -1635,7 +1635,7 @@ async fn a_room_besides_run_is_counted_until_it_has_stopped() {
 #[tokio::test]
 async fn a_room_besides_run_leaves_nothing_going_as_it_ends() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let link = a_room_sharing(dir.path());
+    let link = a_machine_sharing(dir.path());
     let kept = dir
         .path()
         .join("scratch")
@@ -1682,7 +1682,7 @@ async fn a_room_besides_run_has_ended_though_its_dead_are_never_reaped() {
     const LEAVES: &str = "(sh -c 'sleep 30 & exec setsid sh -c \"echo \\$\\$ > pid; exec sleep 60\"') \
                           > /dev/null 2>&1 & while [ ! -s pid ]; do sleep 0.1; done";
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let link = a_room_sharing(dir.path());
+    let link = a_machine_sharing(dir.path());
     let kept = dir
         .path()
         .join("scratch")
@@ -1714,7 +1714,7 @@ async fn a_room_besides_run_is_stopped_once_it_says_too_much() {
     const MOST: usize = 16 * 1024 * 1024;
     const HALF: usize = MOST / 2;
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let link = a_room_sharing(dir.path());
+    let link = a_machine_sharing(dir.path());
     let kept = dir
         .path()
         .join("scratch")
@@ -1768,7 +1768,7 @@ async fn a_room_besides_run_is_stopped_once_it_says_too_much() {
 #[tokio::test(start_paused = true)]
 async fn a_room_besides_run_is_stopped_once_it_runs_too_long() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let link = a_room_sharing(dir.path());
+    let link = a_machine_sharing(dir.path());
     let began = tokio::time::Instant::now();
     // Gone by itself soon, so a bound that never came fails this in
     // seconds: the test's clock can bound no wait of its own here.
@@ -1801,7 +1801,7 @@ async fn a_room_besides_run_is_stopped_once_it_runs_too_long() {
 #[tokio::test]
 async fn a_room_a_person_works_on_holds_a_room_besides_run_to_the_same() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut link = a_room_sharing_where(dir.path(), true);
+    let mut link = a_machine_sharing_where(dir.path(), true);
     let says = "echo ${FENCED:-unfenced}; pwd -P";
     let (_, said) = (link.run(handed_on(BESIDE, says)).await).expect("it is taken");
     let scratch = dir.path().join("scratch").join(QUEST).join("tmp");
@@ -1874,7 +1874,7 @@ fn declares_beside(link: &Shared<Memory>, beside: &Value) {
 #[tokio::test]
 async fn a_room_besides_run_goes_through_the_words_declared_for_one() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let link = a_room_sharing(dir.path());
+    let link = a_machine_sharing(dir.path());
     let runs = strict_runs(&link);
     // The stand-in's script tells what it starts, as a launcher told
     // a run is a room beside's knows it.
@@ -1972,7 +1972,7 @@ async fn a_room_besides_run_goes_through_the_words_declared_for_one() {
     );
     // A room a person works on puts one through the same words.
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let link = a_room_sharing_where(dir.path(), true);
+    let link = a_machine_sharing_where(dir.path(), true);
     let mut told = strict_runs(&link);
     told[2].insert_str(0, "export BESIDE=told; ");
     declares_beside(&link, &json!(told));

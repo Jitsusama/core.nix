@@ -2,7 +2,7 @@
 //! for itself from the record laid as the machine was made, and
 //! nothing where it reads none so.
 
-use super::makers::{Keeps, MAKER, a_room};
+use super::makers::{Keeps, MAKER, a_machine};
 use super::*;
 
 /// Which machine `link` says made its own, as the word crosses.
@@ -22,7 +22,7 @@ fn says_made_by(link: &Shared<Memory>) -> Option<Value> {
 async fn a_node_says_which_machine_made_it_as_it_reads_that_for_itself() {
     for attended in [false, true] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (link, _fenced) = a_room(dir.path(), Keeps::AsAWorker, attended);
+        let (link, _fenced) = a_machine(dir.path(), Keeps::AsAWorker, attended);
         assert_eq!(
             says_made_by(&link),
             Some(json!(MAKER)),
@@ -40,7 +40,7 @@ async fn a_node_says_which_machine_made_it_as_it_reads_that_for_itself() {
 #[tokio::test]
 async fn a_node_says_no_maker_where_it_reads_none_for_itself() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut link, _fenced) = a_room(dir.path(), Keeps::AsAWorker, false);
+    let (mut link, _fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
     let state = dir.path().join("state");
     assert_eq!(says_made_by(&link), Some(json!(MAKER)), "as it stands");
     let said_first = state.join("said-made-by");
@@ -59,7 +59,7 @@ async fn a_node_says_no_maker_where_it_reads_none_for_itself() {
     link.shares = None;
     assert_eq!(says_made_by(&link), None, "a node that shares nothing");
     let own = tempfile::tempdir().expect("a temporary folder");
-    let (link, _fenced) = a_room(own.path(), Keeps::AsNoWorker, true);
+    let (link, _fenced) = a_machine(own.path(), Keeps::AsNoWorker, true);
     assert_eq!(
         says_made_by(&link),
         None,

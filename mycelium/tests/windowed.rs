@@ -1524,10 +1524,10 @@ fn a_join_waiting_for_a_window_runs_no_words_but_a_join_of_where_its_session_mov
     };
     waits("the join watches the node");
     // Lists `seat`, as a change and as each watch begun after opens.
-    let moves = |seat: &serde_json::Value| {
-        let all = serde_json::json!({"SessionsChanged": {"sessions": [seat]}});
+    let moves = |session: &serde_json::Value| {
+        let all = serde_json::json!({"SessionsChanged": {"sessions": [session]}});
         *node.lists.lock().expect("no thread panicked") = all.to_string();
-        let one = serde_json::json!({"SessionChanged": {"session": seat}});
+        let one = serde_json::json!({"SessionChanged": {"session": session}});
         node.says
             .send(one.to_string())
             .expect("the node says the session moved");
@@ -1541,9 +1541,9 @@ fn a_join_waiting_for_a_window_runs_no_words_but_a_join_of_where_its_session_mov
     };
     // Lists the session on `machine` with `words` that are no join of
     // it there, which is said for the `nth` time of that machine.
-    let refused = |seat: &serde_json::Value, nth: usize| {
-        moves(seat);
-        let machine = seat["machine"].as_str().expect("a machine");
+    let refused = |session: &serde_json::Value, nth: usize| {
+        moves(session);
+        let machine = session["machine"].as_str().expect("a machine");
         until("the words are said to be no join of it there", || {
             (lines_of(&said, &unreached(machine)) == nth).then_some(())
         });
@@ -1568,9 +1568,9 @@ fn a_join_waiting_for_a_window_runs_no_words_but_a_join_of_where_its_session_mov
     let unheld = [
         this, "attach", "--on", "kestrel", "ke57", "--", "sh", "-c", &shell,
     ];
-    let mut seat = seat_on("kestrel", "0e50", "idle", &owned(&unheld));
-    seat.as_object_mut().expect("a session").remove("held");
-    refused(&seat, 2);
+    let mut session = seat_on("kestrel", "0e50", "idle", &owned(&unheld));
+    session.as_object_mut().expect("a session").remove("held");
+    refused(&session, 2);
 
     // A join with no words to run after its `--`.
     let bare = [this, "attach", "--on", "osprey", "ke57", "--"];
@@ -2070,9 +2070,9 @@ fn a_join_that_waits_on_a_carry_keeps_another_session_its_node_lists_in_the_hold
     // itself, and no carry takes that one.
     let watched = node.watching.recv_timeout(PATIENCE);
     assert!(watched.is_ok(), "never: the try's watch stands");
-    let seat = home.path().join("r/mycelium/harbour.held/kept1.seat");
+    let session = home.path().join("r/mycelium/harbour.held/kept1.seat");
     assert_eq!(
-        fs::read_to_string(&seat).ok().as_deref(),
+        fs::read_to_string(&session).ok().as_deref(),
         Some("0e50 skiff 5e55\n"),
         "the session the window saw is kept as its words run"
     );
@@ -2093,7 +2093,7 @@ fn a_join_that_waits_on_a_carry_keeps_another_session_its_node_lists_in_the_hold
     until(
         "the join that waits on a carry keeps the session its node lists in the hold",
         || {
-            let kept = fs::read_to_string(&seat).ok();
+            let kept = fs::read_to_string(&session).ok();
             (kept.as_deref() == Some("0e51 skiff 5e55\n")).then_some(())
         },
     );
@@ -2143,8 +2143,8 @@ fn a_carry_that_lists_its_session_once_the_wait_is_over_is_followed_all_the_same
     // The session arrives: the node lists it on kestrel to each watch
     // that begins, and ends those that stood, as a node replaced does.
     let there = kestrel_words(home.path());
-    let seat = seat_on("kestrel", "0e50", "idle", &there);
-    let all = serde_json::json!({"SessionsChanged": {"sessions": [seat]}});
+    let session = seat_on("kestrel", "0e50", "idle", &there);
+    let all = serde_json::json!({"SessionsChanged": {"sessions": [session]}});
     *node.lists.lock().expect("no thread panicked") = all.to_string();
     // A watch asked as this is said may have been answered with the
     // old listing and not yet be among those hung up, and a window
@@ -2560,8 +2560,8 @@ fn a_join_that_follows_from_a_wait_on_a_carry_starts_on_the_terminal_as_it_was()
     sees(&mut first, CLOSES);
 
     let there = kestrel_words(home.path());
-    let seat = seat_on("kestrel", "0e50", "idle", &there);
-    let all = serde_json::json!({"SessionsChanged": {"sessions": [seat]}});
+    let session = seat_on("kestrel", "0e50", "idle", &there);
+    let all = serde_json::json!({"SessionsChanged": {"sessions": [session]}});
     *node.lists.lock().expect("no thread panicked") = all.to_string();
     let modes = home.path().join("modes");
     until("the session is joined where it went", || {
@@ -3469,15 +3469,15 @@ fn a_join_that_cant_keep_the_session_it_saw_writes_it_again_after_its_wait_once_
     let watched = node.watching.recv_timeout(PATIENCE);
     assert!(watched.is_ok(), "never: the join watches the node");
     let held = home.path().join("r/mycelium/harbour.held");
-    let seat = held.join("unkept1.seat");
-    fs::create_dir(&seat).expect("a folder where the seat is kept");
+    let session = held.join("unkept1.seat");
+    fs::create_dir(&session).expect("a folder where the seat is kept");
     let opened = Instant::now();
     let mut first = window(&held, "unkept1");
     sees(&mut first, "far joined");
 
-    fs::remove_dir(&seat).expect("the folder goes");
+    fs::remove_dir(&session).expect("the folder goes");
     let kept = until("the join keeps the session once it can", || {
-        fs::read_to_string(&seat)
+        fs::read_to_string(&session)
             .ok()
             .filter(|kept| kept.ends_with('\n'))
     });
@@ -3627,14 +3627,14 @@ fn a_join_writes_the_session_it_saw_again_over_an_older_seat_once_it_can() {
     let watched = node.watching.recv_timeout(PATIENCE);
     assert!(watched.is_ok(), "never: the join watches the node");
     let held = home.path().join("r/mycelium/harbour.held");
-    let seat = held.join("older1.seat");
-    fs::write(&seat, "0e4f skiff 5e55\n").expect("an older seat is kept");
+    let session = held.join("older1.seat");
+    fs::write(&session, "0e4f skiff 5e55\n").expect("an older seat is kept");
     let writing = held.join(".older1.seat");
     fs::create_dir(&writing).expect("a folder where a seat is written first");
     let mut first = window(&held, "older1");
     sees(&mut first, "far joined");
     assert_eq!(
-        fs::read_to_string(&seat).ok().as_deref(),
+        fs::read_to_string(&session).ok().as_deref(),
         Some("0e4f skiff 5e55\n"),
         "the keep made as the window opened failed, the older seat left whole"
     );
@@ -3643,7 +3643,7 @@ fn a_join_writes_the_session_it_saw_again_over_an_older_seat_once_it_can() {
     until(
         "the join writes the session it saw over the older seat",
         || {
-            let kept = fs::read_to_string(&seat).ok();
+            let kept = fs::read_to_string(&session).ok();
             (kept.as_deref() == Some("0e50 skiff 5e55\n")).then_some(())
         },
     );
@@ -3679,13 +3679,13 @@ fn a_window_opened_before_its_node_listed_keeps_the_session_listed_over_an_older
     };
     waits("the join watches the node");
     let held = home.path().join("r/mycelium/harbour.held");
-    let seat = held.join("apart1.seat");
-    fs::write(&seat, "0e4f skiff 5e55\n").expect("an older seat is kept");
+    let session = held.join("apart1.seat");
+    fs::write(&session, "0e4f skiff 5e55\n").expect("an older seat is kept");
     let mut first = window(&held, "apart1");
     sees(&mut first, "far joined");
     waits("the join, its window open, watches the node as its words run");
     assert_eq!(
-        fs::read_to_string(&seat).ok().as_deref(),
+        fs::read_to_string(&session).ok().as_deref(),
         Some("0e4f skiff 5e55\n"),
         "the older seat stands while the node has listed nothing"
     );
@@ -3694,7 +3694,7 @@ fn a_window_opened_before_its_node_listed_keeps_the_session_listed_over_an_older
     until(
         "the join keeps the session its node listed over the older seat",
         || {
-            let kept = fs::read_to_string(&seat).ok();
+            let kept = fs::read_to_string(&session).ok();
             (kept.as_deref() == Some("0e50 skiff 5e55\n")).then_some(())
         },
     );

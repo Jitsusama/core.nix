@@ -18,7 +18,7 @@ use crate::node::worker::Holdings;
 #[tokio::test]
 async fn a_seat_is_told_how_its_askers_hold_stood_and_what_that_asker_said_was_typed() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let seat = room(dir.path(), Some("\"fence\""));
+    let session = room(dir.path(), Some("\"fence\""));
     let typed = json!({"line": "7e".repeat(32), "at": AT - 9_000, "changes": ["harbour#12"]});
     let words = "0a".repeat(32);
     let since = "2026-12-11T15:38:00Z";
@@ -29,8 +29,8 @@ async fn a_seat_is_told_how_its_askers_hold_stood_and_what_that_asker_said_was_t
         "asked": {"by": {"cell": "OSPREY"}, "at": AT, "words": words,
                   "joined": 0, "unjoined_since": since, "typed": typed},
     });
-    booked(&seat, here.clone(), "skiff", "5e551011");
-    let answer = told(&seat).await;
+    booked(&session, here.clone(), "skiff", "5e551011");
+    let answer = told(&session).await;
     let own = &answer["Ok"]["StartedOwn"];
     assert_eq!(own["by"], json!({"cell": "OSPREY"}), "{answer}");
     assert_eq!(own["typed"], typed, "the asking cell's word: {answer}");
@@ -45,8 +45,8 @@ async fn a_seat_is_told_how_its_askers_hold_stood_and_what_that_asker_said_was_t
         "at": AT + 5, "by": "Person", "started_by": null, "relayed_from": "kestrel",
         "asked": {"by": {"cell": "HERON1"}, "at": AT + 1, "words": words, "joined": 2},
     });
-    booked(&seat, relayed, "skiff", "5e551011");
-    let answer = told(&seat).await;
+    booked(&session, relayed, "skiff", "5e551011");
+    let answer = told(&session).await;
     let own = &answer["Ok"]["StartedOwn"];
     let stood = json!({"address": "HERON1", "at": AT + 1, "words": words,
                        "joined": 2, "from": "kestrel"});
@@ -63,8 +63,8 @@ async fn a_seat_is_told_how_its_askers_hold_stood_and_what_that_asker_said_was_t
         "at": AT + 6, "by": "Person", "started_by": null, "relayed_from": "kestrel",
         "asked": {"by": {"cell": "HERON1"}, "at": AT + 2, "words": words},
     });
-    booked(&seat, uncounted, "skiff", "5e551011");
-    let answer = told(&seat).await;
+    booked(&session, uncounted, "skiff", "5e551011");
+    let answer = told(&session).await;
     let own = &answer["Ok"]["StartedOwn"];
     assert_eq!(own["asked"]["by"], json!({"cell": "HERON1"}), "{answer}");
     assert_eq!((own.get("asked_of"), own.get("typed")), (None, None));
@@ -73,15 +73,15 @@ async fn a_seat_is_told_how_its_askers_hold_stood_and_what_that_asker_said_was_t
     // which program asks now is not the node's to tell.
     let mut newest = here;
     newest["at"] = json!(AT + 7);
-    booked(&seat, newest, "skiff", "5e551011");
-    let answer = told(&seat).await;
+    booked(&session, newest, "skiff", "5e551011");
+    let answer = told(&session).await;
     assert_eq!(
         answer["Ok"]["StartedOwn"]["typed"], typed,
         "told until then"
     );
     let naming = json!({"AgainOwn": {"command": ["pi", "--session", "another"]}});
-    let (_, named) = asked(client_with(&seat, &Holdings::default()), naming).await;
-    let answer = told(&seat).await;
+    let (_, named) = asked(client_with(&session, &Holdings::default()), naming).await;
+    let answer = told(&session).await;
     let own: &Value = &answer["Ok"]["StartedOwn"];
     assert_eq!(
         (own.get("asked_of"), own.get("typed")),

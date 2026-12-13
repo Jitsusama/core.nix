@@ -34,8 +34,8 @@ fn worded(path: &Path, word: &Value) -> Take {
 }
 
 /// The take of the build at `path` that names `rooms` to go onward to.
-fn to(path: &Path, rooms: &[&str]) -> Take {
-    worded(path, &json!({"to": rooms}))
+fn to(path: &Path, machines: &[&str]) -> Take {
+    worded(path, &json!({"to": machines}))
 }
 
 /// The take of the build at `path` that says the bare word, as a node
@@ -383,9 +383,9 @@ async fn a_word_kept_that_no_take_is_asked_with_sends_a_build_no_further() {
              the 2 this names",
         ),
     ];
-    for (rooms, refused) in cases {
+    for (machines, refused) in cases {
         let (tern, _, path) = restarted_on("jjj-mycelium");
-        keep_word_of(&tern, &to(&path, rooms));
+        keep_word_of(&tern, &to(&path, machines));
         let word = tern.links().join(NAMED);
         let why = format!(
             "{} stood as a word no take is asked with ({refused}), {KEPT_TAIL}",
@@ -477,7 +477,7 @@ fn a_word_left_naming_a_build_in_words_that_end_a_line_is_said_on_one_line() {
 #[test]
 fn a_room_named_as_no_machine_is_counted_in_the_log_and_never_said() {
     let path = a_build().path;
-    let said = |rooms: &[&str]| to(&path, rooms).onward.to_string();
+    let said = |machines: &[&str]| to(&path, machines).onward.to_string();
     assert_eq!(
         said(&["wren", "os\u{202e}prey", "a,b", "tern skiff", "osprey"]),
         ", to go onward to osprey, wren, and 3 named as no machine is",
@@ -519,13 +519,13 @@ fn rooms_named_up_to_the_most_and_a_name_at_its_longest_are_no_cause_to_refuse()
     let many: Vec<&str> = many.iter().map(String::as_str).collect();
     let longest = "r".repeat(64);
     let spelled: &[&str] = &[longest.as_str(), "a-b_c.d", "Wren9"];
-    for rooms in [many.as_slice(), spelled] {
+    for machines in [many.as_slice(), spelled] {
         assert_eq!(
-            word::refused(&to(&path, rooms), false),
+            word::refused(&to(&path, machines), false),
             None,
             "a take that names {} rooms, the longest in {} bytes",
-            rooms.len(),
-            rooms.iter().map(|room| room.len()).max().unwrap_or(0)
+            machines.len(),
+            machines.iter().map(|room| room.len()).max().unwrap_or(0)
         );
     }
 }

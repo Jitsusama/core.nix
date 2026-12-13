@@ -151,13 +151,13 @@ async fn a_hold_a_carried_seat_left_parked_ends_no_such_seat_hours_after() {
 async fn a_node_started_since_knows_what_a_seat_last_said_as_the_one_before_kept_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (spoke, taken) = (minted(mins(400), 23), minted(mins(400), 24));
-    let seats = [
+    let sessions = [
         json!({"session": spoke, "hold": HOLD, "since": back(mins(390)).to_string(),
                "seen": back(mins(390)).to_string(), "spoke": back(mins(180)).to_string()}),
         json!({"session": taken, "hold": HOLD, "since": back(mins(180)).to_string(),
                "seen": back(mins(180)).to_string()}),
     ];
-    let laid: Vec<String> = seats.iter().map(Value::to_string).collect();
+    let laid: Vec<String> = sessions.iter().map(Value::to_string).collect();
     fs::write(dir.path().join("seats-work.jsonl"), laid.join("\n") + "\n").expect("laid");
     let (room, file) = room_keeping(dir.path(), Some(P4242), &[]);
     for session in [&spoke, &taken] {
@@ -322,15 +322,15 @@ async fn a_seat_is_taken_to_have_spoken_no_later_than_its_hold_ended() {
 #[tokio::test]
 async fn what_was_kept_of_a_seats_last_word_is_read_over_when_it_was_taken() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let seat = minted(mins(400), 31);
-    let kept = json!({"session": seat, "hold": HOLD, "since": back(mins(390)).to_string(),
+    let session = minted(mins(400), 31);
+    let kept = json!({"session": session, "hold": HOLD, "since": back(mins(390)).to_string(),
                       "seen": back(mins(390)).to_string(), "spoke": back(mins(20)).to_string()});
     fs::write(dir.path().join("seats-work.jsonl"), kept.to_string() + "\n").expect("laid");
     let (room, file) = room_keeping(dir.path(), Some(P4242), &[]);
-    carried(&room, &seat, mins(180));
+    carried(&room, &session, mins(180));
     over(&room, &Holdings::default(), HOLD, mins(10));
     looks(&room);
-    let kept = line_of(&file, &seat).expect("it is kept");
+    let kept = line_of(&file, &session).expect("it is kept");
     assert_eq!(kept["why"], json!("ended"), "as ended: {kept}");
 }
 
@@ -377,16 +377,16 @@ async fn a_claimed_seat_with_an_ended_presence_in_its_seat_stands_by_one_reading
 async fn an_end_a_node_before_noted_keeps_the_rules_it_was_noted_by() {
     for (case, by) in [("none", json!(null)), ("others", json!(["own"]))] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let seat = minted(mins(400), 31);
+        let session = minted(mins(400), 31);
         let taken = back(mins(390)).to_string();
-        let laid = json!({"session": seat, "hold": HOLD, "since": taken, "seen": taken,
+        let laid = json!({"session": session, "hold": HOLD, "since": taken, "seen": taken,
                           "spoke": back(mins(180)).to_string()});
         fs::write(dir.path().join("seats-work.jsonl"), format!("{laid}\n")).expect("laid");
         let (mut room, file) = room_keeping(dir.path(), Some(P4242), &[]);
         over(&room, &Holdings::default(), HOLD, mins(10));
         let ended = fs::read(room.held.join(format!("{HOLD}.ended"))).expect("how it ended");
         let ended: Value = serde_json::from_slice(&ended).expect("an outcome");
-        let mut noted = json!({"session": seat, "since": back(mins(5)).to_string(),
+        let mut noted = json!({"session": session, "since": back(mins(5)).to_string(),
                                "at": ended["at"], "why": "ended"});
         if !by.is_null() {
             noted["by"] = by.clone();
@@ -401,7 +401,7 @@ async fn an_end_a_node_before_noted_keeps_the_rules_it_was_noted_by() {
         told["how_from"] = json!("seat");
         for look in 1..=2 {
             looks(&room);
-            let kept = line_of(&file, &seat);
+            let kept = line_of(&file, &session);
             assert_eq!(kept.as_ref(), Some(&told), "{case}, look {look}");
         }
     }
@@ -501,8 +501,8 @@ async fn a_leaving_kept_with_a_parked_seat_is_read_by_a_node_started_since() {
     // A node started since reads the seats that one kept, and sees
     // the hold end.
     let since = tempfile::tempdir().expect("a temporary folder");
-    let seats = "seats-work.jsonl";
-    fs::copy(dir.path().join(seats), since.path().join(seats)).expect("the seats it kept");
+    let sessions = "seats-work.jsonl";
+    fs::copy(dir.path().join(sessions), since.path().join(sessions)).expect("the seats it kept");
     let (after, file) = room_keeping(since.path(), Some(P4242), &[]);
     over(&after, &Holdings::default(), HOLD, mins(10));
     looks(&after);
@@ -882,8 +882,8 @@ async fn a_seat_whose_kept_leaving_doesnt_read_is_a_seat_still() {
     // A node started since reads the seats that one kept, one of
     // them saying of its leaving what no node wrote.
     let since = tempfile::tempdir().expect("a temporary folder");
-    let seats = "seats-work.jsonl";
-    let kept = fs::read_to_string(dir.path().join(seats)).expect("the seats it kept");
+    let sessions = "seats-work.jsonl";
+    let kept = fs::read_to_string(dir.path().join(sessions)).expect("the seats it kept");
     let marred: Vec<String> = (kept.lines())
         .map(|line| {
             let mut line: Value = serde_json::from_str(line).expect("a line of JSON");
@@ -893,7 +893,7 @@ async fn a_seat_whose_kept_leaving_doesnt_read_is_a_seat_still() {
             line.to_string()
         })
         .collect();
-    fs::write(since.path().join(seats), marred.join("\n") + "\n").expect("the seats, marred");
+    fs::write(since.path().join(sessions), marred.join("\n") + "\n").expect("the seats, marred");
     let (after, file) = room_keeping(since.path(), Some(P4242), &[]);
     over(&after, &Holdings::default(), HOLD, mins(10));
     looks(&after);

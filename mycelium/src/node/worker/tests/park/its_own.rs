@@ -21,10 +21,10 @@ use crate::store::memory::Memory;
 /// booked for, this process below that hold's program, its seats
 /// kept in no file and none taken yet.
 fn unseated(dir: &std::path::Path) -> Shared<Memory> {
-    let mut seat = room(dir, Some("\"fence\""));
-    booked(&seat, vouched(), "skiff", "5e551011");
-    seat.seats = Arc::new(seats::Seats::keeping_in(None, false));
-    seat
+    let mut session = room(dir, Some("\"fence\""));
+    booked(&session, vouched(), "skiff", "5e551011");
+    session.seats = Arc::new(seats::Seats::keeping_in(None, false));
+    session
 }
 
 /// The id of a session begun five seconds before `at`, as pi mints
@@ -102,12 +102,12 @@ async fn told_once_named(room: &Shared<Memory>, session: &str) -> Value {
 #[tokio::test]
 async fn a_session_seated_after_its_holds_first_is_not_that_holds_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let seat = started_by(dir.path(), None);
+    let session = started_by(dir.path(), None);
     let (first, next) = two_looks();
     let (its, later) = (minted(first, 1), minted(next, 2));
-    looked(&seat, &[(&its, false)], first);
-    looked(&seat, &[(&its, false), (&later, false)], next);
-    assert_eq!(told_once_named(&seat, &later).await, of_no_asker());
+    looked(&session, &[(&its, false)], first);
+    looked(&session, &[(&its, false), (&later, false)], next);
+    assert_eq!(told_once_named(&session, &later).await, of_no_asker());
 }
 
 // The lead's ruling of 11 December 2026: that nobody attends a hold
@@ -117,19 +117,19 @@ async fn a_session_seated_after_its_holds_first_is_not_that_holds_own() {
 #[tokio::test]
 async fn a_hold_told_of_no_asker_is_still_told_nobody_attends_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut seat = room(dir.path(), Some("\"fence\""));
+    let mut session = room(dir.path(), Some("\"fence\""));
     let mut line = vouched();
     line["unattended"] = json!(true);
-    booked(&seat, line, "skiff", "5e551011");
-    seat.seats = Arc::new(seats::Seats::keeping_in(None, false));
+    booked(&session, line, "skiff", "5e551011");
+    session.seats = Arc::new(seats::Seats::keeping_in(None, false));
     let (first, next) = two_looks();
     let (its, later) = (minted(first, 1), minted(next, 2));
-    looked(&seat, &[(&its, false)], first);
-    looked(&seat, &[(&its, false), (&later, false)], next);
+    looked(&session, &[(&its, false)], first);
+    looked(&session, &[(&its, false), (&later, false)], next);
     let mut marked = of_no_asker();
     marked["Ok"]["StartedOwn"]["unattended"] = json!(true);
     assert_eq!(
-        told_once_named(&seat, &later).await,
+        told_once_named(&session, &later).await,
         marked,
         "a marked hold is told of no asker, and that nobody attends it still"
     );
@@ -143,12 +143,12 @@ async fn a_hold_told_of_no_asker_is_still_told_nobody_attends_it() {
 async fn sessions_first_seated_in_a_hold_at_one_look_are_neither_that_holds_own() {
     for named in [0, 1] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let seat = unseated(dir.path());
+        let session = unseated(dir.path());
         let (first, _) = two_looks();
         let both = [minted(first, 1), minted(first, 2)];
-        looked(&seat, &[(&both[0], false), (&both[1], false)], first);
+        looked(&session, &[(&both[0], false), (&both[1], false)], first);
         assert_eq!(
-            told_once_named(&seat, &both[named]).await,
+            told_once_named(&session, &both[named]).await,
             of_no_asker(),
             "the {named} of the two"
         );
@@ -163,12 +163,12 @@ async fn sessions_first_seated_in_a_hold_at_one_look_are_neither_that_holds_own(
 #[tokio::test]
 async fn a_session_seated_after_a_hosts_conversation_is_not_that_holds_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let seat = unseated(dir.path());
+    let session = unseated(dir.path());
     let (first, next) = two_looks();
     let (hosts, later) = (minted(first, 1), minted(next, 2));
-    looked(&seat, &[(&hosts, true)], first);
-    looked(&seat, &[(&hosts, true), (&later, false)], next);
-    assert_eq!(told_once_named(&seat, &later).await, of_no_asker());
+    looked(&session, &[(&hosts, true)], first);
+    looked(&session, &[(&hosts, true), (&later, false)], next);
+    assert_eq!(told_once_named(&session, &later).await, of_no_asker());
 }
 
 // The same round (F3 and F14): a seat is taken at a look, and a
@@ -193,16 +193,20 @@ async fn the_session_its_holds_command_names_is_that_holds_own_before_any_look()
     let named_again = json!(["pi", "--session", "01a1", "--model", "opus-5"]);
     for command in [started, named_again] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let seat = unseated(dir.path());
-        records(&seat.held.join("5e551011.json"), "command", command.clone());
-        let after = told_once_named(&seat, "01a1").await;
+        let session = unseated(dir.path());
+        records(
+            &session.held.join("5e551011.json"),
+            "command",
+            command.clone(),
+        );
+        let after = told_once_named(&session, "01a1").await;
         assert_eq!(
             after["Ok"]["StartedOwn"]["asked"]["from"],
             json!("kestrel"),
             "a hold started by {command} is told who asked still: {after}"
         );
         assert!(
-            !seat.is_marked("5e551011"),
+            !session.is_marked("5e551011"),
             "nor is a hold started by {command} marked"
         );
     }
@@ -214,13 +218,13 @@ async fn the_session_its_holds_command_names_is_that_holds_own_before_any_look()
 #[tokio::test]
 async fn a_hold_whose_command_names_its_session_has_no_other_whatever_was_seated_first() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let seat = unseated(dir.path());
+    let session = unseated(dir.path());
     let (first, _) = two_looks();
     let another = minted(first, 1);
-    looked(&seat, &[(&another, false)], first);
+    looked(&session, &[(&another, false)], first);
     let command = json!(["pi", "--session-id", "01a1"]);
-    records(&seat.held.join("5e551011.json"), "command", command);
-    assert_eq!(told_once_named(&seat, &another).await, of_no_asker());
+    records(&session.held.join("5e551011.json"), "command", command);
+    assert_eq!(told_once_named(&session, &another).await, of_no_asker());
 }
 
 /// Has `room`'s seats look at `at` and find each of `found`, a
@@ -291,15 +295,15 @@ async fn a_holds_first_seat_stays_its_own_beside_a_later_one_whichever_id_sorts_
         assert_eq!(its < later, mark < other, "the marks order the ids");
         for own in [true, false] {
             let dir = tempfile::tempdir().expect("a temporary folder");
-            let seat = unseated(dir.path());
-            looked(&seat, &[(&its, false)], first);
-            looked(&seat, &[(&its, false), (&later, false)], next);
+            let session = unseated(dir.path());
+            looked(&session, &[(&its, false)], first);
+            looked(&session, &[(&its, false), (&later, false)], next);
             let which = format!("first marked {mark}, named its own: {own}");
             if own {
-                let after = told_once_named(&seat, &its).await;
-                still_told(&seat, &after, &which);
+                let after = told_once_named(&session, &its).await;
+                still_told(&session, &after, &which);
             } else {
-                let after = told_once_named(&seat, &later).await;
+                let after = told_once_named(&session, &later).await;
                 assert_eq!(after, of_no_asker(), "{which}");
             }
         }
@@ -322,13 +326,21 @@ async fn a_session_another_holds_command_names_is_not_this_holds_own() {
     let (none, its_own) = (vec!["pi"], vec!["pi", "--session-id", &*its]);
     for command in [none, its_own] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let seat = unseated(dir.path());
-        records(&seat.held.join("5e551011.json"), "command", json!(command));
-        records(&seat.held.join("b0b0d1ce.json"), "command", json!(theirs));
+        let session = unseated(dir.path());
+        records(
+            &session.held.join("5e551011.json"),
+            "command",
+            json!(command),
+        );
+        records(
+            &session.held.join("b0b0d1ce.json"),
+            "command",
+            json!(theirs),
+        );
         let found = [(&*its, "5e551011", false), (&*other, "b0b0d1ce", false)];
-        looked_across(&seat, &found, [&command, &theirs], first);
+        looked_across(&session, &found, [&command, &theirs], first);
         assert_eq!(
-            told_once_named(&seat, &other).await,
+            told_once_named(&session, &other).await,
             of_no_asker(),
             "this hold's command is {command:?}"
         );
@@ -344,22 +356,26 @@ async fn a_session_another_holds_command_names_is_not_this_holds_own() {
 async fn a_command_that_names_its_session_inside_one_word_names_none() {
     let wrapped = json!(["sh", "-c", "exec pi --session-id 01a1"]);
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let seat = unseated(dir.path());
-    records(&seat.held.join("5e551011.json"), "command", wrapped.clone());
+    let session = unseated(dir.path());
+    records(
+        &session.held.join("5e551011.json"),
+        "command",
+        wrapped.clone(),
+    );
     assert_eq!(
-        told_once_named(&seat, "01a1").await,
+        told_once_named(&session, "01a1").await,
         of_no_asker(),
         "never seated, and named by no word of the command"
     );
 
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let seat = unseated(dir.path());
-    records(&seat.held.join("5e551011.json"), "command", wrapped);
+    let session = unseated(dir.path());
+    records(&session.held.join("5e551011.json"), "command", wrapped);
     let (first, _) = two_looks();
     let its = minted(first, 1);
-    looked(&seat, &[(&its, false)], first);
-    let after = told_once_named(&seat, &its).await;
-    still_told(&seat, &after, "its first seat");
+    looked(&session, &[(&its, false)], first);
+    let after = told_once_named(&session, &its).await;
+    still_told(&session, &after, "its first seat");
 }
 
 // The keeper of these tests, on the same change: the open ends
@@ -372,30 +388,38 @@ async fn a_command_that_names_its_session_inside_one_word_names_none() {
 #[tokio::test]
 async fn a_first_seat_moved_away_or_hosted_no_more_leaves_the_open_ends_the_page_says() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let seat = unseated(dir.path());
+    let session = unseated(dir.path());
     let (first, next) = two_looks();
     let (its, later) = (minted(first, 1), minted(next, 2));
     looked_across(
-        &seat,
+        &session,
         &[(&its, "5e551011", false)],
         [&["pi"], &["pi"]],
         first,
     );
     // A seat moves only where the hold it is found in names it.
     let theirs = ["pi", "--session-id", &*its];
-    records(&seat.held.join("b0b0d1ce.json"), "command", json!(theirs));
+    records(
+        &session.held.join("b0b0d1ce.json"),
+        "command",
+        json!(theirs),
+    );
     let moved = [(&*its, "b0b0d1ce", false), (&*later, "5e551011", false)];
-    looked_across(&seat, &moved, [&["pi"], &theirs], next);
-    let after = told_once_named(&seat, &later).await;
-    still_told(&seat, &after, "the seat taken after the first moved away");
+    looked_across(&session, &moved, [&["pi"], &theirs], next);
+    let after = told_once_named(&session, &later).await;
+    still_told(
+        &session,
+        &after,
+        "the seat taken after the first moved away",
+    );
 
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let seat = unseated(dir.path());
+    let session = unseated(dir.path());
     let hosts = minted(first, 1);
-    looked(&seat, &[(&hosts, true)], first);
-    looked(&seat, &[(&hosts, false)], next);
-    let after = told_once_named(&seat, &hosts).await;
-    still_told(&seat, &after, "a conversation that says a host no more");
+    looked(&session, &[(&hosts, true)], first);
+    looked(&session, &[(&hosts, false)], next);
+    let after = told_once_named(&session, &hosts).await;
+    still_told(&session, &after, "a conversation that says a host no more");
 }
 
 // The council on the change that said each open end of a first
@@ -413,19 +437,19 @@ async fn a_session_seated_alone_where_no_seat_stood_is_its_holds_own_at_any_look
     let (made, later) = (minted(next, 1), minted(last, 2));
 
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let seat = unseated(dir.path());
-    looked(&seat, &[], first);
-    assert_eq!(seat.seats.first_of("5e551011"), None, "no seat yet");
-    looked(&seat, &[(&made, false)], next);
-    let after = told_once_named(&seat, &made).await;
-    still_told(&seat, &after, "seated alone at the hold's second look");
+    let session = unseated(dir.path());
+    looked(&session, &[], first);
+    assert_eq!(session.seats.first_of("5e551011"), None, "no seat yet");
+    looked(&session, &[(&made, false)], next);
+    let after = told_once_named(&session, &made).await;
+    still_told(&session, &after, "seated alone at the hold's second look");
 
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let seat = unseated(dir.path());
-    looked(&seat, &[], first);
-    looked(&seat, &[(&made, false)], next);
-    looked(&seat, &[(&made, false), (&later, false)], last);
-    assert_eq!(told_once_named(&seat, &later).await, of_no_asker());
+    let session = unseated(dir.path());
+    looked(&session, &[], first);
+    looked(&session, &[(&made, false)], next);
+    looked(&session, &[(&made, false), (&later, false)], last);
+    assert_eq!(told_once_named(&session, &later).await, of_no_asker());
 }
 
 /// Whether `room`'s hold 5e551011 is told of no asker and marked,
@@ -449,15 +473,15 @@ async fn a_seat_taken_alone_at_a_later_look_stays_its_holds_own_beside_one_after
     let (made, later) = (minted(next, 1), minted(last, 2));
     for own in [true, false] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let seat = unseated(dir.path());
-        looked(&seat, &[], first);
-        looked(&seat, &[(&made, false)], next);
-        looked(&seat, &[(&made, false), (&later, false)], last);
+        let session = unseated(dir.path());
+        looked(&session, &[], first);
+        looked(&session, &[(&made, false)], next);
+        looked(&session, &[(&made, false), (&later, false)], last);
         if own {
-            let after = told_once_named(&seat, &made).await;
-            still_told(&seat, &after, "the seat taken alone at the second look");
+            let after = told_once_named(&session, &made).await;
+            still_told(&session, &after, "the seat taken alone at the second look");
         } else {
-            assert!(marks_its_hold(&seat, &later).await, "the one after it");
+            assert!(marks_its_hold(&session, &later).await, "the one after it");
         }
     }
 }
@@ -469,14 +493,14 @@ async fn a_seat_taken_alone_at_a_later_look_stays_its_holds_own_beside_one_after
 #[tokio::test]
 async fn a_session_seated_after_two_taken_at_one_look_is_not_that_holds_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let seat = unseated(dir.path());
+    let session = unseated(dir.path());
     let (first, next) = two_looks();
     let (pair, third) = ([minted(first, 1), minted(first, 2)], minted(next, 3));
-    looked(&seat, &[(&pair[0], false), (&pair[1], false)], first);
+    looked(&session, &[(&pair[0], false), (&pair[1], false)], first);
     let all = [(&*pair[0], false), (&*pair[1], false), (&*third, false)];
-    looked(&seat, &all, next);
-    assert_eq!(seat.seats.first_of("5e551011"), None, "no first seat");
-    assert!(marks_its_hold(&seat, &third).await);
+    looked(&session, &all, next);
+    assert_eq!(session.seats.first_of("5e551011"), None, "no first seat");
+    assert!(marks_its_hold(&session, &third).await);
 }
 
 // The council on the change that held a first seat to the look that
@@ -489,12 +513,12 @@ async fn a_session_seated_after_two_taken_at_one_look_is_not_that_holds_own() {
 async fn sessions_seated_at_two_looks_of_one_moment_are_neither_that_holds_own() {
     for named in [0, 1] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let seat = unseated(dir.path());
+        let session = unseated(dir.path());
         let (first, _) = two_looks();
         let both = [minted(first, 1), minted(first, 2)];
-        looked(&seat, &[(&both[0], false)], first);
-        looked(&seat, &[(&both[0], false), (&both[1], false)], first);
-        assert!(marks_its_hold(&seat, &both[named]).await, "the {named}");
+        looked(&session, &[(&both[0], false)], first);
+        looked(&session, &[(&both[0], false), (&both[1], false)], first);
+        assert!(marks_its_hold(&session, &both[named]).await, "the {named}");
     }
 }
 
@@ -510,14 +534,14 @@ async fn a_seat_taken_at_a_look_whose_clock_was_set_back_is_its_holds_first() {
     let (its, later) = (minted(first, 1), minted(back, 2));
     for own in [true, false] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let seat = unseated(dir.path());
-        looked(&seat, &[(&its, false)], first);
-        looked(&seat, &[(&its, false), (&later, false)], back);
+        let session = unseated(dir.path());
+        looked(&session, &[(&its, false)], first);
+        looked(&session, &[(&its, false), (&later, false)], back);
         if own {
-            assert!(marks_its_hold(&seat, &its).await, "the one seated first");
+            assert!(marks_its_hold(&session, &its).await, "the one seated first");
         } else {
-            let after = told_once_named(&seat, &later).await;
-            still_told(&seat, &after, "the one seated at the look set back");
+            let after = told_once_named(&session, &later).await;
+            still_told(&session, &after, "the one seated at the look set back");
         }
     }
 }
@@ -573,18 +597,18 @@ async fn a_holds_first_seat_is_its_own_for_the_node_started_after_the_one_that_t
     let (its, later) = (minted(first, 1), minted(next, 2));
     for own in [true, false] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let mut seat = unseated(dir.path());
+        let mut session = unseated(dir.path());
         let file = dir.path().join("seats");
-        seat.seats = Arc::new(seats::Seats::keeping_in(Some(file.clone()), false));
-        looked(&seat, &[(&its, false)], first);
-        seat.seats = Arc::new(seats::Seats::kept_in(file).expect("the seats are read"));
-        assert!(seat.seats.sits(&its, "5e551011"), "the seat is kept");
-        looked(&seat, &[(&its, false), (&later, false)], next);
+        session.seats = Arc::new(seats::Seats::keeping_in(Some(file.clone()), false));
+        looked(&session, &[(&its, false)], first);
+        session.seats = Arc::new(seats::Seats::kept_in(file).expect("the seats are read"));
+        assert!(session.seats.sits(&its, "5e551011"), "the seat is kept");
+        looked(&session, &[(&its, false), (&later, false)], next);
         if own {
-            let after = told_once_named(&seat, &its).await;
-            still_told(&seat, &after, "the first seat, read by the node after");
+            let after = told_once_named(&session, &its).await;
+            still_told(&session, &after, "the first seat, read by the node after");
         } else {
-            assert!(marks_its_hold(&seat, &later).await, "the one after it");
+            assert!(marks_its_hold(&session, &later).await, "the one after it");
         }
     }
 }
@@ -598,10 +622,14 @@ async fn each_session_a_holds_command_names_is_that_holds_own() {
     let command = json!(["pi", "--session-id", "01a1", "--session", "01a2"]);
     for named in ["01a1", "01a2"] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let seat = unseated(dir.path());
-        records(&seat.held.join("5e551011.json"), "command", command.clone());
-        let after = told_once_named(&seat, named).await;
-        still_told(&seat, &after, named);
+        let session = unseated(dir.path());
+        records(
+            &session.held.join("5e551011.json"),
+            "command",
+            command.clone(),
+        );
+        let after = told_once_named(&session, named).await;
+        still_told(&session, &after, named);
     }
 }
 

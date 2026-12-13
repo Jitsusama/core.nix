@@ -10,11 +10,11 @@
 //! ask would hear them.
 
 use super::carried::{carried, heard};
-use super::carried_beside::{as_its_links_end, tells_its_seat};
+use super::carried_beside::{as_its_links_end, tells_its_session};
 use super::carries_itself::{
-    Seated, asks as seat_asks, carry_to, listed, skiff_seated_alone, told_its_seat,
+    Seated, asks as session_asks, carry_to, listed, skiff_seated_alone, told_its_session,
 };
-use super::room_eases::{its_seat_to_tern, shares_its_quest};
+use super::room_eases::{its_session_to_tern, shares_its_quest};
 use super::seated::QUEST;
 use super::*;
 
@@ -129,7 +129,7 @@ pub(super) fn refused(told: &Answer) -> &str {
 
 /// Whether skiff's seat was told nothing and no carry is kept.
 pub(super) fn untold(dir: &Path) -> bool {
-    told_its_seat(dir).is_empty() && !dir.join("carries.jsonl").exists()
+    told_its_session(dir).is_empty() && !dir.join("carries.jsonl").exists()
 }
 
 /// The next ask the stand-in for a room beside was handed, where one
@@ -195,7 +195,7 @@ async fn a_room_asks_the_room_beside_once_before_its_seat_is_told_and_carries_on
         "and on tern's yes the carry is made as it was: {told:?}"
     );
     assert_eq!(
-        told_its_seat(dir.path()).len(),
+        told_its_session(dir.path()).len(),
         1,
         "its seat told once, after the yes"
     );
@@ -379,7 +379,11 @@ async fn a_yes_that_comes_once_its_seat_was_told_another_carry_lets_none() {
         why.contains("was told a carry to heron") && why.contains("so it is told no other yet"),
         "judged again with tern's yes, it is refused for the carry made since: {first:?}"
     );
-    assert_eq!(told_its_seat(dir.path()).len(), 1, "its seat is told once");
+    assert_eq!(
+        told_its_session(dir.path()).len(),
+        1,
+        "its seat is told once"
+    );
     let kept = fs::read_to_string(dir.path().join("carries.jsonl")).expect("a carry is kept");
     let to_tern = |line: &&str| {
         serde_json::from_str::<Value>(line).is_ok_and(|line| line["to"] == json!("tern"))
@@ -401,15 +405,15 @@ async fn a_yes_lets_no_carry_but_the_one_its_room_was_asked_of() {
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
     heron_given(dir.path());
-    let seat = listed(&room, "01b2");
-    let asked = Ask::of(&seat, "7WRKR1", (QUEST, "tern"), ("7WRKR1", WHY));
+    let session = listed(&room, "01b2");
+    let asked = Ask::of(&session, "7WRKR1", (QUEST, "tern"), ("7WRKR1", WHY));
     let others = [
-        Ask::of(&seat, "7WRKR2", (QUEST, "tern"), ("7WRKR1", WHY)),
-        Ask::of(&seat, "7WRKR1", ("QEST-OTHER", "tern"), ("7WRKR1", WHY)),
-        Ask::of(&seat, "7WRKR1", (QUEST, "heron"), ("7WRKR1", WHY)),
-        Ask::of(&seat, "7WRKR1", (QUEST, "tern"), ("node@skiff", WHY)),
+        Ask::of(&session, "7WRKR2", (QUEST, "tern"), ("7WRKR1", WHY)),
+        Ask::of(&session, "7WRKR1", ("QEST-OTHER", "tern"), ("7WRKR1", WHY)),
+        Ask::of(&session, "7WRKR1", (QUEST, "heron"), ("7WRKR1", WHY)),
+        Ask::of(&session, "7WRKR1", (QUEST, "tern"), ("node@skiff", WHY)),
         Ask::of(
-            &seat,
+            &session,
             "7WRKR1",
             (QUEST, "tern"),
             ("7WRKR1", "another reason"),
@@ -444,14 +448,17 @@ async fn a_seat_that_asks_its_carry_again_while_its_room_is_asked_costs_that_roo
     let store = Memory::default();
     let room = skiff_seated_alone(dir.path(), &store).await;
     let (mut asks, says) = weighs_when_told(&room, "tern").await;
-    let first = seat_asks(&room, carry_to("tern"));
+    let first = session_asks(&room, carry_to("tern"));
     tokio::pin!(first);
     let asked = tokio::select! {
         asked = handed(&mut asks) => asked,
         early = &mut first => panic!("its first asking waits on tern: {early}"),
     };
     assert!(asked.is_some(), "tern is asked of its first asking");
-    let asking = tokio::time::timeout(Duration::from_secs(2), seat_asks(&room, carry_to("tern")));
+    let asking = tokio::time::timeout(
+        Duration::from_secs(2),
+        session_asks(&room, carry_to("tern")),
+    );
     let again = tokio::select! {
         again = asking => again.expect("its second asking is answered at once, by no room"),
         early = &mut first => panic!("its first asking still waits on tern: {early}"),
@@ -486,7 +493,7 @@ async fn a_looks_carry_sees_the_persons_stop_made_while_its_room_was_asked() {
     let room = skiff_seated_alone(dir.path(), &store).await;
     shares_its_quest(dir.path());
     let (mut asks, says) = weighs_when_told(&room, "tern").await;
-    let chosen = its_seat_to_tern();
+    let chosen = its_session_to_tern();
     let carry = room.carry_to_ease(&chosen, None);
     tokio::pin!(carry);
     let asked = tokio::select! {
@@ -564,7 +571,7 @@ async fn a_carry_to_ease_a_room_that_its_own_disk_refuses_asks_the_room_beside_n
     let room = skiff_seated_alone(dir.path(), &store).await;
     let mut asks = weighs_beside(&room, "tern", Some(WEIGHED)).await;
     assert_eq!(
-        room.carry_to_ease(&its_seat_to_tern(), None).await,
+        room.carry_to_ease(&its_session_to_tern(), None).await,
         Err(format!(
             "skiff shares none of {QUEST} itself, so it carries no seat of it to ease itself"
         )),
@@ -600,7 +607,7 @@ async fn a_room_beside_that_doesnt_declare_its_launcher_takes_an_arrival_is_carr
     }
     // The person's own carry between the two, which this node carries
     // on, is held to the same word.
-    let told = tells_its_seat(&end, "tern").await;
+    let told = tells_its_session(&end, "tern").await;
     assert!(
         refused(&told).contains(undeclared),
         "and the person's own carry is: {told:?}"
@@ -669,9 +676,9 @@ async fn a_room_that_cant_read_its_rooms_beside_lets_no_carry_go_unasked() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
         let room = skiff_unread(dir.path(), &store, fault).await;
-        let seat = listed(&room, "01b2");
+        let session = listed(&room, "01b2");
         let weighed = room
-            .weighed_there(&seat, "7WRKR1", (QUEST, "tern"), ("7WRKR1", WHY))
+            .weighed_there(&session, "7WRKR1", (QUEST, "tern"), ("7WRKR1", WHY))
             .await;
         let why = weighed.expect_err("a carry it can't tell the room of is refused");
         assert!(
@@ -693,7 +700,7 @@ async fn the_persons_carry_from_a_room_that_cant_read_its_rooms_beside_tells_no_
         let store = Memory::default();
         let room = skiff_unread(dir.path(), &store, fault).await;
         let end = as_its_links_end(dir.path(), &room);
-        let told = tells_its_seat(&end, "tern").await;
+        let told = tells_its_session(&end, "tern").await;
         stopped(&room);
         let why = refused(&told);
         assert!(
@@ -717,7 +724,7 @@ async fn the_persons_carry_home_from_a_room_that_cant_read_its_maker_tells_no_se
         let store = Memory::default();
         let room = skiff_unread(dir.path(), &store, fault).await;
         let end = as_its_links_end(dir.path(), &room);
-        let told = tells_its_seat(&end, "kestrel").await;
+        let told = tells_its_session(&end, "kestrel").await;
         stopped(&room);
         let why = refused(&told);
         assert!(
@@ -740,7 +747,7 @@ async fn the_persons_carry_home_from_a_room_that_cant_read_its_rooms_beside_goes
     let store = Memory::default();
     let room = skiff_unread(dir.path(), &store, "unkept").await;
     let end = as_its_links_end(dir.path(), &room);
-    let told = tells_its_seat(&end, "kestrel").await;
+    let told = tells_its_session(&end, "kestrel").await;
     stopped(&room);
     assert!(
         matches!(
@@ -762,13 +769,13 @@ async fn a_look_keeps_a_seat_from_a_machine_it_cant_tell_is_a_room_beside() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_unread(dir.path(), &store, "unkept").await;
-    let seat = (
+    let session = (
         "01b2".to_owned(),
         "7WRKR1".to_owned(),
         Some(QUEST.to_owned()),
     );
     let machines = vec![("tern".to_owned(), true), ("kestrel".to_owned(), true)];
-    let kept = room.eased_to_no_more(&(vec![seat], machines), &BTreeMap::new(), false);
+    let kept = room.eased_to_no_more(&(vec![session], machines), &BTreeMap::new(), false);
     let from = kept.get("01b2").cloned().unwrap_or_default();
     let why = from.get("tern").cloned().unwrap_or_default();
     assert!(

@@ -9,7 +9,7 @@ use crate::take::started::{Started, settle, started};
 
 /// A room's folder for the node on `socket`, its own alone, with
 /// stand-ins for nix beside it: the store they fetch into.
-fn a_room(socket: &Path) -> PathBuf {
+fn a_machine(socket: &Path) -> PathBuf {
     fs::DirBuilder::new()
         .recursive(true)
         .mode(0o700)
@@ -112,7 +112,7 @@ fn commit(digit: char) -> String {
 /// sessions `one` and `two`, and a second build for it to take:
 /// the two builds.
 fn skiff_holding_two(socket: &Path) -> (PathBuf, PathBuf) {
-    let store = a_room(socket);
+    let store = a_machine(socket);
     let first = a_build(&store, 'a', "1796605410", Some(&commit('1')));
     let second = a_build(&store, 'b', "1796609999", Some(&commit('2')));
     runs(socket, &first);
@@ -151,7 +151,7 @@ async fn on_trial(
 async fn a_room_no_take_brought_its_build_to_says_the_build_and_nothing_of_a_take() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("skiff").join("work.sock");
-    let store = a_room(&socket);
+    let store = a_machine(&socket);
     let build = a_build(&store, 'a', "1796605410", Some(&commit('1')));
     runs(&socket, &build);
     holds(&held_of(&socket), "one");

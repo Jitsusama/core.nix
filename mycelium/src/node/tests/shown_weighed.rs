@@ -25,8 +25,8 @@ fn holds_its_own(store: &Memory) {
 async fn one_told_as_a_rooms_end_says_it_with_a_list_of_no_leases_is_listed() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
-    let tern = &mut rooms[0];
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut machines[0];
     tern.opens(&["wren"]).await;
 
     let link::Frame::Presence { session, body, .. } = tells("s-wren", "WRENAA", "wren") else {
@@ -62,8 +62,8 @@ async fn one_told_as_a_rooms_end_says_it_with_a_list_of_no_leases_is_listed() {
 async fn one_that_says_a_lease_or_more_is_listed_nowhere_and_one_of_no_leases_is() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
-    let tern = &mut rooms[0];
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut machines[0];
     tern.opens(&["wren"]).await;
     let more = |session: &str, field: &str, value: Value| {
         let mut body = json!({"session": session, "addresses": [session], "groups": [],
@@ -141,8 +141,8 @@ async fn one_going_by_a_held_sessions_address_in_another_case_is_listed_nowhere(
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     holds_its_own(&store);
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
-    let tern = &mut rooms[0];
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut machines[0];
     tern.opens(&["wren"]).await;
 
     let said = [
@@ -168,8 +168,8 @@ async fn one_whose_id_or_address_is_another_name_of_a_session_held_is_listed_now
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     holds_its_own(&store);
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
-    let tern = &mut rooms[0];
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut machines[0];
     tern.opens(&["wren"]).await;
 
     let by_its_id = told(json!({
@@ -201,8 +201,8 @@ async fn one_whose_id_or_address_is_another_name_of_a_session_held_is_listed_now
 async fn one_whose_later_word_is_let_go_leaves_the_list() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
-    let tern = &mut rooms[0];
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut machines[0];
     tern.opens(&["wren"]).await;
     tern.says(&[tells("s-wren", "WRENAA", "wren")]).await;
     skiff.lists_one("s-wren").await;
@@ -231,8 +231,8 @@ async fn one_whose_later_word_is_let_go_leaves_the_list() {
 async fn a_word_let_go_is_said_once_however_often_its_room_says_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
-    let tern = &mut rooms[0];
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut machines[0];
     tern.opens(&["wren"]).await;
     let before = crate::lines::said().len();
 
@@ -271,8 +271,8 @@ async fn a_word_let_go_is_said_once_however_often_its_room_says_it() {
 async fn a_word_of_a_room_this_node_links_itself_is_let_go_with_no_line() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern", "gull"], &["gull", "wren"]);
-    let [tern, gull] = &mut rooms[..] else {
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern", "gull"], &["gull", "wren"]);
+    let [tern, gull] = &mut machines[..] else {
         panic!("two rooms are played");
     };
     gull.opens(&[]).await;
@@ -310,8 +310,8 @@ async fn a_word_of_a_room_this_node_links_itself_is_let_go_with_no_line() {
 async fn a_word_let_go_is_said_again_of_a_session_that_ended_since() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
-    let tern = &mut rooms[0];
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut machines[0];
     tern.opens(&["wren"]).await;
     let before = crate::lines::said().len();
 
@@ -362,8 +362,8 @@ fn tells_by(lane: &str, own: &str, older: usize) -> link::Frame {
 async fn one_listing_eight_addresses_is_listed_by_all_eight() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
-    let tern = &mut rooms[0];
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut machines[0];
     tern.opens(&["wren"]).await;
 
     tern.says(&[tells_by("20261205-0a1b2c3dwren0002", "WREN0002", 6)])
@@ -387,8 +387,8 @@ async fn one_listing_eight_addresses_is_listed_by_all_eight() {
 async fn one_listing_a_name_that_is_no_address_is_let_go_however_many_it_lists() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
-    let tern = &mut rooms[0];
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut machines[0];
     tern.opens(&["wren"]).await;
     let before = crate::lines::said().len();
     let lane = "20261205-0a1b2c3dwren0003";
@@ -424,8 +424,8 @@ async fn one_listing_a_name_that_is_no_address_is_let_go_however_many_it_lists()
 async fn one_an_older_room_tells_by_more_than_eight_addresses_is_listed_by_eight() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
-    let tern = &mut rooms[0];
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut machines[0];
     tern.opens(&["wren"]).await;
 
     tern.says(&[tells_by("20261205-0a1b2c3dwren0004", "WREN0004", 10)])
@@ -449,8 +449,8 @@ async fn one_an_older_room_tells_by_more_than_eight_addresses_is_listed_by_eight
 async fn a_room_that_tells_more_than_a_row_keeps_is_said_once_a_link() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
-    let tern = &mut rooms[0];
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut machines[0];
     tern.opens(&["wren"]).await;
     let before = crate::lines::said().len();
     let (first, second) = ("20261205-0a1b2c3dwren0005", "20261205-0a1b2c3dwren0006");
@@ -483,8 +483,8 @@ async fn a_room_that_tells_more_than_a_row_keeps_is_said_once_a_link() {
 async fn one_listing_more_addresses_than_a_session_is_judged_by_is_let_go_by_its_count() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
-    let tern = &mut rooms[0];
+    let (skiff, mut machines) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut machines[0];
     tern.opens(&["wren"]).await;
     let before = crate::lines::said().len();
     let lane = "20261205-0a1b2c3dwren0007";

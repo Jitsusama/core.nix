@@ -8,7 +8,7 @@
 use super::apart::{call, hands, relay_answering, relay_at, said};
 use super::*;
 
-/// How the kernel tells of the asker in [`a_room`], a link's end as a
+/// How the kernel tells of the asker in [`a_machine`], a link's end as a
 /// room runs one: a child of the SSH daemon's, below its login's own
 /// session.
 const SSHDS_CHILD: &str = "Name:\tmycelium\nPPid:\t30\n";
@@ -24,7 +24,7 @@ const FENCED: &str = "Name:\tmycelium\nPPid:\t1\nNoNewPrivs:\t1\n";
 /// the process asking in these tests, this one, is as `asker` says, and
 /// runs in a login's session scope, while the node's own group is its
 /// account's service manager's unit for it.
-fn a_room(dir: &Path, asker: &str, requests: u64) -> Shared<Memory> {
+fn a_machine(dir: &Path, asker: &str, requests: u64) -> Shared<Memory> {
     let procs = dir.join("proc");
     let this = std::process::id();
     let processes = [
@@ -89,7 +89,7 @@ type Answering = (
 );
 
 /// Asks skiff's node on its socket for `lend` for `sibling`, a room
-/// beside it, as the process [`a_room`] tells of.
+/// beside it, as the process [`a_machine`] tells of.
 async fn asked_beside(shared: &Shared<Memory>, sibling: &str, lend: Lend) -> Answering {
     let (ours, nodes) = UnixStream::pair().expect("a pair of sockets");
     tokio::spawn(serve(nodes, shared.clone()));
@@ -113,7 +113,7 @@ async fn next_of(answering: &mut Answering) -> Value {
 }
 
 /// What skiff's node first answers a model call asked of it on its
-/// socket for `sibling`, a room beside it, by the process [`a_room`]
+/// socket for `sibling`, a room beside it, by the process [`a_machine`]
 /// tells of.
 async fn lent_beside(shared: &Shared<Memory>, sibling: &str) -> Value {
     let mut answering = asked_beside(shared, sibling, call()).await;
@@ -177,7 +177,7 @@ fn kept_today(dir: &Path, kind: &str) -> Value {
 #[tokio::test]
 async fn a_rooms_node_lends_a_room_beside_it_of_its_hand_when_a_links_end_asks() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let shared = a_room(dir.path(), SSHDS_CHILD, 4);
+    let shared = a_machine(dir.path(), SSHDS_CHILD, 4);
 
     let lent = lent_beside(&shared, "tern").await;
 
@@ -217,7 +217,7 @@ async fn a_rooms_node_lends_a_room_beside_it_of_its_hand_when_a_links_end_asks()
 #[tokio::test]
 async fn a_rooms_node_lends_no_room_beside_it_for_an_asker_that_is_no_links_end() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let shared = a_room(dir.path(), FENCED, 4);
+    let shared = a_machine(dir.path(), FENCED, 4);
 
     let lent = lent_beside(&shared, "tern").await;
 
@@ -238,7 +238,7 @@ async fn a_rooms_node_lends_no_room_beside_it_for_an_asker_that_is_no_links_end(
 #[tokio::test]
 async fn a_room_beside_is_lent_until_half_the_hands_day_is_made_and_the_rooms_own_go_on() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let shared = a_room(dir.path(), SSHDS_CHILD, 4);
+    let shared = a_machine(dir.path(), SSHDS_CHILD, 4);
 
     for nth in 1..=2 {
         let lent = lent_beside(&shared, "tern").await;
@@ -294,7 +294,7 @@ async fn a_room_beside_is_lent_until_half_the_hands_day_is_made_and_the_rooms_ow
 #[tokio::test]
 async fn a_room_beside_is_lent_nothing_once_half_the_hands_dollars_are_spent_or_held() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let shared = a_room(dir.path(), SSHDS_CHILD, 4);
+    let shared = a_machine(dir.path(), SSHDS_CHILD, 4);
     let kept = dir.path().join("own").join("handed");
     fs::create_dir_all(&kept).expect("the counts' folder is made");
     let day = jiff::Timestamp::now().strftime("%Y-%m-%d").to_string();
@@ -336,7 +336,7 @@ async fn a_room_beside_is_lent_nothing_once_half_the_hands_dollars_are_spent_or_
 #[tokio::test]
 async fn a_room_beside_cut_off_is_refused_and_one_lent_is_named_in_the_lends_line() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let shared = a_room(dir.path(), SSHDS_CHILD, 4);
+    let shared = a_machine(dir.path(), SSHDS_CHILD, 4);
     // As `mycelium lend cut` writes it, beside the hand's own folder.
     let cut = crate::lend::lender::Cut::Machine("wren".to_owned());
     crate::lend::lender::cut(&dir.path().join("own"), &cut).expect("wren is cut off");
@@ -391,7 +391,7 @@ async fn a_room_beside_cut_off_is_refused_and_one_lent_is_named_in_the_lends_lin
 #[tokio::test]
 async fn a_room_beside_cut_off_while_its_answer_streams_has_it_ended_short() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let shared = a_room(dir.path(), SSHDS_CHILD, 4);
+    let shared = a_machine(dir.path(), SSHDS_CHILD, 4);
     // A relay whose answer begins and never ends, as a model's stream.
     let slow = dir.path().join("slow");
     fs::create_dir_all(&slow).expect("the slow relay's folder is made");
@@ -427,7 +427,7 @@ async fn a_room_beside_cut_off_while_its_answer_streams_has_it_ended_short() {
 #[tokio::test]
 async fn a_room_beside_is_lent_nothing_that_would_take_the_day_past_the_half_it_keeps() {
     let one = tempfile::tempdir().expect("a temporary folder");
-    let shared = a_room(one.path(), SSHDS_CHILD, 1);
+    let shared = a_machine(one.path(), SSHDS_CHILD, 1);
     let lent = lent_beside(&shared, "tern").await;
     assert_eq!(
         refusal_of(&lent),
@@ -440,7 +440,7 @@ async fn a_room_beside_is_lent_nothing_that_would_take_the_day_past_the_half_it_
     );
 
     let three = tempfile::tempdir().expect("a temporary folder");
-    let shared = a_room(three.path(), SSHDS_CHILD, 3);
+    let shared = a_machine(three.path(), SSHDS_CHILD, 3);
     let lent = lent_beside(&shared, "tern").await;
     assert_eq!(head_of(&lent), Some(200), "one of three is lent: {lent}");
     let lent = lent_beside(&shared, "tern").await;
@@ -458,7 +458,7 @@ async fn a_room_beside_is_lent_nothing_that_would_take_the_day_past_the_half_it_
     // A tenth of a cent short of half the $10 a day it was handed, and
     // the call's most, $0.00111, would take it past.
     let dollars = tempfile::tempdir().expect("a temporary folder");
-    let shared = a_room(dollars.path(), SSHDS_CHILD, 4);
+    let shared = a_machine(dollars.path(), SSHDS_CHILD, 4);
     let kept = dollars.path().join("own").join("handed");
     fs::create_dir_all(&kept).expect("the counts' folder is made");
     let day = jiff::Timestamp::now().strftime("%Y-%m-%d").to_string();
@@ -487,7 +487,7 @@ async fn a_room_beside_is_lent_nothing_that_would_take_the_day_past_the_half_it_
 #[tokio::test]
 async fn a_room_holding_nothing_handed_it_refuses_a_room_beside_it_in_its_own_name() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let shared = a_room(dir.path(), SSHDS_CHILD, 4);
+    let shared = a_machine(dir.path(), SSHDS_CHILD, 4);
     shared
         .handed
         .hand(crate::lend::Hands::taken_back())
@@ -513,7 +513,7 @@ async fn a_room_holding_nothing_handed_it_refuses_a_room_beside_it_in_its_own_na
 #[tokio::test]
 async fn a_room_beside_is_lent_model_calls_alone_and_nothing_of_a_forges_budget() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let shared = a_room(dir.path(), SSHDS_CHILD, 4);
+    let shared = a_machine(dir.path(), SSHDS_CHILD, 4);
     let mut with_a_forge = hands(dir.path(), 4);
     with_a_forge.lend["vms"][0]["also"] = json!(["forge"]);
     with_a_forge.lend["budgets"]["forge"] = json!({
@@ -552,7 +552,7 @@ async fn a_room_beside_is_lent_model_calls_alone_and_nothing_of_a_forges_budget(
 #[tokio::test]
 async fn a_lend_files_lender_asked_for_a_room_beside_its_machine_lends_it_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut shared = a_room(dir.path(), SSHDS_CHILD, 4);
+    let mut shared = a_machine(dir.path(), SSHDS_CHILD, 4);
     let names_tern = json!({
         "vms": [{"prefix": "tern", "budget": "models", "requests_a_day": 3}],
         "budgets": {"models": {

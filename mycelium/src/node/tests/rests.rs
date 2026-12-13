@@ -124,9 +124,9 @@ async fn a_room_with_a_session_or_a_program_its_node_holds_is_kept() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let names = ["gull", "tern", "wren"];
-    let (skiff, mut rooms) = home(dir.path(), &store, &names, &[]);
+    let (skiff, mut machines) = home(dir.path(), &store, &names, &[]);
     for (room, (name, holds)) in
-        rooms
+        machines
             .iter_mut()
             .zip([("gull", None), ("tern", Some(0)), ("wren", Some(2))])
     {
@@ -134,7 +134,7 @@ async fn a_room_with_a_session_or_a_program_its_node_holds_is_kept() {
         let said = itself(name, &others(&names, name), holds, Duration::ZERO);
         room.says(&[said]).await;
     }
-    rooms[1].says(&[runs("s-one", "ONEAAA")]).await;
+    machines[1].says(&[runs("s-one", "ONEAAA")]).await;
 
     let whole = json!([
         {"machine": "gull", "keeps": ["holds"], "named_by": 2},

@@ -10,7 +10,7 @@
 //! sessions there whatever the person had said where they work.
 
 use super::carried::{asks_to_carry, carried, handed, heard, said};
-use super::makers::{BESIDE, Keeps, MAKER, a_room};
+use super::makers::{BESIDE, Keeps, MAKER, a_machine};
 use super::stops_asked::home;
 use super::*;
 use crate::declared::Kind;
@@ -33,8 +33,8 @@ fn ended(how: &Value) -> Value {
 
 /// Skiff, a room [`MAKER`] made that no person works on, asked by the
 /// end of a link, with its book of starts.
-fn skiff_a_room(dir: &Path) -> Shared<Memory> {
-    let (mut room, _) = a_room(dir, Keeps::AsAWorker, false);
+fn skiff_a_machine(dir: &Path) -> Shared<Memory> {
+    let (mut room, _) = a_machine(dir, Keeps::AsAWorker, false);
     room.starts = Arc::new(starts::Starts::at(dir.join("starts.jsonl")));
     room
 }
@@ -232,7 +232,7 @@ async fn a_rooms_starts_asked_over_a_link_that_drops_or_answers_amiss_are_unknow
 #[tokio::test]
 async fn a_rooms_starts_are_stopped_and_resumed_at_the_word_its_makers_link_hands_on() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = skiff_a_room(dir.path());
+    let room = skiff_a_machine(dir.path());
     let before = crate::lines::said().len();
     let of_skiff = |act: &str| json!({"machine": "skiff", "act": act, "from": MAKER});
     assert_eq!(
@@ -290,7 +290,7 @@ async fn a_rooms_starts_are_stopped_and_resumed_at_the_word_its_makers_link_hand
 #[tokio::test]
 async fn a_rooms_starts_are_changed_and_listed_for_no_asker_but_its_makers_link() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = skiff_a_room(dir.path());
+    let room = skiff_a_machine(dir.path());
     // An asker at the room's own socket that hands on no machine's
     // word: told where to ask.
     for act in ["stop", "resume", "list"] {
@@ -336,7 +336,7 @@ async fn a_rooms_starts_are_changed_and_listed_for_no_asker_but_its_makers_link(
 #[tokio::test]
 async fn a_links_end_asks_of_its_own_machines_starts_alone() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = skiff_a_room(dir.path());
+    let room = skiff_a_machine(dir.path());
     let asked = serde_json::from_value(json!({"StartsOf": {
         "machine": "wren", "act": "stop", "from": MAKER
     }}))

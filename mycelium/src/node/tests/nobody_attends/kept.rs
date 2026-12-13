@@ -4,8 +4,10 @@
 //! hand faults of 12 December 2026 that the cases of the library
 //! passed over, each named by its number where its case stands.
 
-use super::super::carried_beside::{as_its_links_end, skiff_seated_saying_a_host, tells_its_seat};
-use super::super::starter_said::{seats_in_its_hold, starter_kept_first};
+use super::super::carried_beside::{
+    as_its_links_end, skiff_seated_saying_a_host, tells_its_session,
+};
+use super::super::starter_said::{sessions_in_its_hold, starter_kept_first};
 use super::super::weighed::skiff_seated;
 use super::*;
 
@@ -171,19 +173,20 @@ async fn the_log_says_a_start_was_marked_by_its_askers_hold_only_where_the_node_
 async fn a_seat_saying_a_host_holds_it_leaves_as_one_nobody_attends_where_its_seat_is_kept_so() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (mut room, _seat) = skiff_seated_saying_a_host(dir.path(), &store).await;
-    seats_in_its_hold(&mut room, &[("01b2", true)]);
+    let (mut room, _session) = skiff_seated_saying_a_host(dir.path(), &store).await;
+    sessions_in_its_hold(&mut room, &[("01b2", true)]);
     booked_here(&room, &asked_just_now(true));
-    let seat = listed(&room, "01b2");
+    let session = listed(&room, "01b2");
     assert!(
-        room.runs_unattended(&seat),
+        room.runs_unattended(&session),
         "a fork of it is told nobody attends it, by the hold its node's record seats it \
          in: {:?}",
-        seat.presence
+        session.presence
     );
     let said = json!({"act": ordered::ACT, "to": "tern", "why": "to spread load"});
     let by = ("7WRKR1", ForWhom::ASeat(None, crate::declared::Kind::Fence));
-    let judged = room.carry_judged_from_here(&seat, "7WRKR1", &said, by, json!({"itself": true}));
+    let judged =
+        room.carry_judged_from_here(&session, "7WRKR1", &said, by, json!({"itself": true}));
     let judged = judged.await;
     room.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
@@ -201,10 +204,10 @@ async fn a_seat_saying_a_host_holds_it_leaves_as_one_nobody_attends_where_its_se
 /// the link of the machine that made the room, its book keeping the
 /// start of the hold [`HELD`] as one nobody attends where
 /// `unattended`.
-async fn seats_carry_told_kept(dir: &Path, room: &Shared<Memory>, unattended: bool) -> Value {
+async fn sessions_carry_told_kept(dir: &Path, room: &Shared<Memory>, unattended: bool) -> Value {
     let asked = as_its_links_end(dir, room);
     booked_here(&asked, &asked_just_now(unattended));
-    let told = tells_its_seat(&asked, "tern").await;
+    let told = tells_its_session(&asked, "tern").await;
     room.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
     assert!(
@@ -215,15 +218,15 @@ async fn seats_carry_told_kept(dir: &Path, room: &Shared<Memory>, unattended: bo
 }
 
 /// The line skiff's node keeps of the person's carry of its seat
-/// 01b2 to tern ([`seats_carry_told_kept`]): a seat that says a
+/// 01b2 to tern ([`sessions_carry_told_kept`]): a seat that says a
 /// host holds it, in a hold whose start the book keeps as one
 /// nobody attends where `unattended`.
 async fn persons_carry_kept(unattended: bool) -> Value {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (mut room, _seat) = skiff_seated_saying_a_host(dir.path(), &store).await;
-    seats_in_its_hold(&mut room, &[("01b2", true)]);
-    seats_carry_told_kept(dir.path(), &room, unattended).await
+    let (mut room, _session) = skiff_seated_saying_a_host(dir.path(), &store).await;
+    sessions_in_its_hold(&mut room, &[("01b2", true)]);
+    sessions_carry_told_kept(dir.path(), &room, unattended).await
 }
 
 // The word is the hold's start's, as the book keeps it: the line of
@@ -260,7 +263,7 @@ async fn a_session_the_person_carries_keeps_that_nobody_attends_it() {
 }
 
 /// The line skiff's node keeps of the person's carry of its seat
-/// 01b2 to tern ([`seats_carry_told_kept`]), but of a seat that
+/// 01b2 to tern ([`sessions_carry_told_kept`]), but of a seat that
 /// says no host holds it: one in a hold of its own, which its node
 /// reads off the seat's own process and off no record of seats,
 /// the book keeping that hold's start as one nobody attends where
@@ -269,19 +272,19 @@ async fn persons_carry_of_its_own_hold_kept(unattended: bool) -> Value {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &store).await;
-    let seat = listed(&room, "01b2");
+    let session = listed(&room, "01b2");
     assert_eq!(
-        seat.held.as_deref(),
+        session.held.as_deref(),
         Some(HELD),
         "its seat is read in a hold of its own: {:?}",
-        seat.presence
+        session.presence
     );
     assert!(
         !room.seats.sits("01b2", HELD),
         "its node's record of seats seats it nowhere, so that record answers for no hold \
          of it"
     );
-    seats_carry_told_kept(dir.path(), &room, unattended).await
+    sessions_carry_told_kept(dir.path(), &room, unattended).await
 }
 
 // The lead's row of 12 December 2026: the person's carry was held

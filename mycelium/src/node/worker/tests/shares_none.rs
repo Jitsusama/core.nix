@@ -16,8 +16,8 @@ async fn a_seats_share_asked_of_a_node_that_shares_no_quests_says_that_it_shares
     let given = worker_within(dir.path(), Some(P4242));
     let (stop, node) = alone_with(&Memory::default(), &socket, given);
     let said = tokio::task::spawn_blocking(move || {
-        let mut seat = Client::connect(&worker);
-        seat.ask(&json!({"ShareOwn": {"quest": "QEST-20261210-MADE01"}}))
+        let mut session = Client::connect(&worker);
+        session.ask(&json!({"ShareOwn": {"quest": "QEST-20261210-MADE01"}}))
     })
     .await
     .expect("the seat's ask");

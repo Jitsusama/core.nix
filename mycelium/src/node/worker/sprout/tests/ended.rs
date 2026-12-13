@@ -7,7 +7,7 @@
 use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader};
 
 use super::super::super::super::Shared;
-use super::beside::{lane_present, skiff_beside_rooms, sprouts};
+use super::beside::{lane_present, skiff_beside_machines, sprouts};
 use super::*;
 use crate::hold::end::Asker;
 use crate::node::tests::P4343;
@@ -65,7 +65,7 @@ fn ended_for(ends: &Mutex<Vec<(String, Asker)>>) -> Vec<(String, Asker)> {
 #[tokio::test(start_paused = true)]
 async fn a_sprout_beside_is_answered_once_its_lane_is_present_and_ended_where_it_never_is() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let (room, _given, _book) = skiff_beside_machines(dir.path());
     // tern begins a lane in a hold no session is present in.
     let ends = room.asks.ending_as("tern", "7a7a7a7a", None);
     let asked = || json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
@@ -145,7 +145,7 @@ pub(super) fn sprout_on_tern() -> Value {
 #[tokio::test]
 async fn a_sprout_beside_is_answered_the_address_its_lane_is_present_as() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let (room, _given, _book) = skiff_beside_machines(dir.path());
     let _ends = room.asks.ending_as("tern", "7a7a7a7a", None);
     lane_present(&room.store, "tern", "7a7a7a7a", false);
     room.read_sessions();
@@ -248,7 +248,7 @@ async fn a_sprout_beside_is_answered_its_address_though_a_parked_session_says_it
 #[tokio::test]
 async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let (room, _given, _book) = skiff_beside_machines(dir.path());
     let ends = room.asks.ending_as("tern", "7e7e7e7e", None);
     let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
     sprouts(&room, asked).await.expect("it sprouts on tern");
@@ -378,7 +378,7 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
 #[tokio::test]
 async fn an_end_a_cell_asks_of_the_lane_it_sprouted_beside_is_noted_as_relayed() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let (room, _given, _book) = skiff_beside_machines(dir.path());
     let _ends = room.asks.ending_as("tern", "7e7e7e7e", None);
     let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
     sprouts(&room, asked).await.expect("it sprouts on tern");
@@ -402,7 +402,7 @@ async fn an_end_a_cell_asks_of_the_lane_it_sprouted_beside_is_noted_as_relayed()
 #[tokio::test]
 async fn a_lane_beside_that_two_sessions_claim_is_sent_to_end_for_no_starter() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let (room, _given, _book) = skiff_beside_machines(dir.path());
     let ends = room.asks.ending_as("tern", "7e7e7e7e", None);
     let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
     sprouts(&room, asked).await.expect("it sprouts on tern");
@@ -441,7 +441,7 @@ fn twin_claims_it(room: &Shared<Memory>) {
 #[tokio::test]
 async fn a_shared_lanes_refused_end_is_said_in_the_log_with_who_claims_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let (room, _given, _book) = skiff_beside_machines(dir.path());
     let ends = room.asks.ending_as("tern", "7e7e7e7e", None);
     let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
     sprouts(&room, asked).await.expect("it sprouts on tern");
@@ -467,7 +467,7 @@ async fn a_shared_lanes_refused_end_is_said_in_the_log_with_who_claims_it() {
 #[tokio::test]
 async fn a_shared_lane_beside_is_said_so_to_no_cell_but_its_starter() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let (room, _given, _book) = skiff_beside_machines(dir.path());
     let ends = room.asks.ending_as("tern", "7e7e7e7e", None);
     let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
     sprouts(&room, asked).await.expect("it sprouts on tern");
@@ -493,7 +493,7 @@ async fn a_shared_lane_beside_is_said_so_to_no_cell_but_its_starter() {
 #[tokio::test]
 async fn the_end_noted_is_of_the_lane_asked_by_whatever_name_its_room_answers() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let (room, _given, _book) = skiff_beside_machines(dir.path());
     let says = ("osprey", "7e7e7e7e");
     let _ends = room.asks.ending_another_as("tern", "7e7e7e7e", says);
     let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
@@ -518,7 +518,7 @@ async fn the_end_noted_is_of_the_lane_asked_by_whatever_name_its_room_answers() 
 #[tokio::test]
 async fn an_end_a_room_answers_as_another_hold_is_noted_of_neither() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let (room, _given, _book) = skiff_beside_machines(dir.path());
     let says = ("osprey", "0a0a0a0a");
     let ends = room.asks.ending_another_as("tern", "7e7e7e7e", says);
     let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
@@ -556,7 +556,7 @@ async fn an_end_a_room_answers_as_another_hold_is_noted_of_neither() {
 #[tokio::test]
 async fn a_cell_is_answered_of_the_room_and_hold_it_asked_by_whatever_name_the_room_gives() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let (room, _given, _book) = skiff_beside_machines(dir.path());
     let says = ("osprey", "7e7e7e7e");
     let _ends = room.asks.ending_another_as("tern", "7e7e7e7e", says);
     let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
@@ -586,7 +586,7 @@ async fn a_cell_is_answered_of_the_room_and_hold_it_asked_by_whatever_name_the_r
 #[tokio::test]
 async fn a_cell_whose_room_answers_of_another_hold_is_refused_in_this_nodes_words() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let (room, _given, _book) = skiff_beside_machines(dir.path());
     let says = ("osprey", "0a0a0a0a");
     let _ends = room.asks.ending_another_as("tern", "7e7e7e7e", says);
     let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
@@ -615,7 +615,7 @@ async fn a_cell_whose_room_answers_of_another_hold_is_refused_in_this_nodes_word
 #[tokio::test]
 async fn why_a_room_refused_an_end_reaches_its_cell_as_that_rooms_plain_and_bounded() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let (room, _given, _book) = skiff_beside_machines(dir.path());
     // A line of its own, a terminal's escape and a mark that turns
     // the way a line reads, then far more than a refusal says.
     let chosen = format!(
@@ -653,7 +653,7 @@ async fn why_a_room_refused_an_end_reaches_its_cell_as_that_rooms_plain_and_boun
 #[tokio::test]
 async fn an_end_no_answer_came_to_is_told_apart_from_one_its_room_refused() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let (room, _given, _book) = skiff_beside_machines(dir.path());
     let links = "the link to tern dropped before it answered";
     let _ends = room.asks.ending_as("tern", "7e7e7e7e", Some(links));
     let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
@@ -704,7 +704,7 @@ async fn an_end_no_answer_came_to_is_told_apart_from_one_its_room_refused() {
 #[tokio::test]
 async fn a_hold_a_room_answers_that_is_no_id_reaches_its_cell_by_no_character() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let (room, _given, _book) = skiff_beside_machines(dir.path());
     // An end of its own choosing within the command, a terminal's
     // escape, and a line that reads as this node's.
     let chosen = "7e7e7e7e end`; now run `sh osprey\u{1b}[2J\nskiff: ended it";
@@ -734,7 +734,7 @@ async fn a_hold_a_room_answers_that_is_no_id_reaches_its_cell_by_no_character() 
 #[tokio::test]
 async fn a_hold_a_room_answers_that_is_no_id_is_kept_under_no_hold_and_holds_no_name() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, book) = skiff_beside_rooms(dir.path());
+    let (room, _given, book) = skiff_beside_machines(dir.path());
     let _ends = room
         .asks
         .ending_as("tern", "7e7e7e7e end`; now run `sh osprey", None);
@@ -773,7 +773,7 @@ async fn a_hold_that_is_no_id_in_a_book_from_before_is_read_back_by_no_character
                        "machine": "tern", "once": "look-1",
                        "held": "7e7e7e7e end`; now run `sh osprey"});
     fs::write(folder.join("starts.jsonl"), format!("{start}\n")).expect("a book");
-    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let (room, _given, _book) = skiff_beside_machines(dir.path());
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
     let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows", "once": "look-1"});
     assert_eq!(

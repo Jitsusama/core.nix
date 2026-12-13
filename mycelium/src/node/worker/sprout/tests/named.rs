@@ -4,7 +4,7 @@
 //! made it, and what the refusal says of one that is none of them.
 
 use super::super::super::super::Shared;
-use super::beside::{skiff_beside_rooms, sprouts};
+use super::beside::{skiff_beside_machines, sprouts};
 use super::*;
 use crate::declared::{Accepted, Doors, Kind};
 use crate::facts::Attended;
@@ -55,7 +55,7 @@ fn beside(on: &str) -> Value {
 #[tokio::test]
 async fn a_room_the_makers_record_names_is_sprouted_on_whatever_its_node_says_of_a_person() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    let (room, given, _book) = skiff_beside_machines(dir.path());
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
     let wren = room.asks.starting_as("wren", "3e3e3e3e");
     says(&room, "tern", Attended::ByAPerson);
@@ -100,7 +100,7 @@ async fn a_room_the_makers_record_names_is_sprouted_on_whatever_its_node_says_of
 #[tokio::test]
 async fn a_worker_the_makers_record_doesnt_name_is_no_room_unless_its_node_says_no_person_works() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut room, given, _book) = skiff_beside_rooms(dir.path());
+    let (mut room, given, _book) = skiff_beside_machines(dir.path());
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
     maker_said(dir.path(), "wren", "given");
     maker_said(dir.path(), "tern", "taken");
@@ -132,7 +132,7 @@ async fn a_worker_the_makers_record_doesnt_name_is_no_room_unless_its_node_says_
 #[tokio::test]
 async fn a_makers_record_last_kept_with_a_fault_names_no_room_beside() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    let (room, given, _book) = skiff_beside_machines(dir.path());
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
     says(&room, "tern", Attended::ByAPerson);
     maker_said(dir.path(), "tern", "given");
@@ -172,7 +172,7 @@ async fn a_makers_record_last_kept_with_a_fault_names_no_room_beside() {
 #[tokio::test]
 async fn the_makers_record_names_neither_this_machine_nor_the_one_that_made_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    let (room, given, _book) = skiff_beside_machines(dir.path());
     let kestrel = room.asks.starting_as("kestrel", "0f0f0f0f");
     let skiff = room.asks.starting_as("skiff", "5c5c5c5c");
     for (on, said) in [("kestrel", "made skiff"), ("skiff", "is this machine")] {
@@ -197,7 +197,7 @@ async fn the_makers_record_names_neither_this_machine_nor_the_one_that_made_it()
 #[tokio::test]
 async fn a_sprout_beside_is_told_what_the_machine_it_names_lacks() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    let (room, given, _book) = skiff_beside_machines(dir.path());
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
     let osprey = room.asks.starting_as("osprey", "05050505");
     for (on, lacks) in [
@@ -247,7 +247,7 @@ fn agent(fences: &mut Fences) -> &mut Doors {
 #[tokio::test]
 async fn a_machine_the_makers_record_names_declares_an_agent_fence_that_opens_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    let (room, given, _book) = skiff_beside_machines(dir.path());
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
     maker_said(dir.path(), "tern", "given");
     let whole = (room.store.machines().into_iter())
@@ -323,7 +323,7 @@ async fn a_machine_the_makers_record_names_declares_an_agent_fence_that_opens_no
 #[tokio::test]
 async fn a_hold_that_sprouts_nothing_beside_is_told_nothing_of_the_machine_it_names() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    let (room, given, _book) = skiff_beside_machines(dir.path());
     fs::remove_file(room.held.join("5e551011.fenced")).expect("its fence is said no more");
     crate::hold::say_fenced(&room.held, "5e551011", Kind::Strict).expect("said strict");
     for on in ["gull", "osprey", "kestrel", "skiff", "wren", "tern"] {
@@ -350,7 +350,7 @@ async fn a_hold_that_sprouts_nothing_beside_is_told_nothing_of_the_machine_it_na
 #[tokio::test]
 async fn a_makers_record_that_cant_be_read_is_said_in_the_log_and_not_to_its_asker() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    let (room, given, _book) = skiff_beside_machines(dir.path());
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
     says(&room, "tern", Attended::ByAPerson);
     maker_said(dir.path(), "wren", "given");
@@ -432,7 +432,7 @@ pub(in crate::node::worker) fn declares_a_worker(room: &Shared<Memory>) {
 #[tokio::test]
 async fn a_room_whose_node_says_this_ones_maker_made_it_is_sprouted_on_unnamed_by_that_maker() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    let (room, given, _book) = skiff_beside_machines(dir.path());
     declares_a_worker(&room);
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
     let wren = room.asks.starting_as("wren", "3e3e3e3e");
@@ -480,7 +480,7 @@ async fn a_room_whose_node_says_this_ones_maker_made_it_is_sprouted_on_unnamed_b
 #[tokio::test]
 async fn a_worker_whose_node_says_another_maker_or_none_is_no_room_and_is_told_which() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    let (room, given, _book) = skiff_beside_machines(dir.path());
     declares_a_worker(&room);
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
     says(&room, "tern", Attended::ByAPerson);
@@ -539,7 +539,7 @@ async fn reads_no_maker(room: &Shared<Memory>, why: &str) {
 #[tokio::test]
 async fn a_room_that_reads_no_maker_for_itself_names_none_on_a_nodes_word_of_its_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    let (room, given, _book) = skiff_beside_machines(dir.path());
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
     says(&room, "tern", Attended::ByAPerson);
     says_made_by(&room, "tern", &json!("kestrel"));
@@ -568,7 +568,7 @@ async fn a_room_that_reads_no_maker_for_itself_names_none_on_a_nodes_word_of_its
 #[tokio::test]
 async fn a_room_its_nodes_word_of_its_maker_names_is_held_to_every_bar_a_named_room_is() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    let (room, given, _book) = skiff_beside_machines(dir.path());
     declares_a_worker(&room);
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
     says(&room, "tern", Attended::Untold);

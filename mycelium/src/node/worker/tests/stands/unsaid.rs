@@ -52,15 +52,15 @@ pub(super) fn answers(shared: &Shared<Memory>, address: &str) {
 /// `lead` that is an address and not the session's own is one a
 /// session on tern answers to ([`answers`]).
 pub(super) fn hangs_up(shared: &Shared<Memory>, holdings: &Holdings, lead: Option<&str>) {
-    let seat = connects(shared, holdings, Some(500));
+    let session = connects(shared, holdings, Some(500));
     let mut said = presence("05f6", "3WRKR5");
     said["title"] = json!("Mend the \"gate\"");
     if let Some(lead) = lead {
         said["orchestratedBy"] = json!(lead);
     }
-    let answer = seat.be(said);
+    let answer = session.be(said);
     assert!(answer.is_ok(), "it is present: {answer:?}");
-    seat.leave();
+    session.leave();
     let own = |lead: &str| ["3WRKR5", "05F6"].contains(&lead.to_ascii_uppercase().as_str());
     if let Some(lead) = lead.filter(|lead| crate::forage::is_address(lead) && !own(lead)) {
         answers(shared, lead);
@@ -556,13 +556,13 @@ async fn a_seat_that_names_another_of_its_addresses_is_told_by_the_book() {
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
-    let seat = connects(&shared, &holdings, Some(500));
+    let session = connects(&shared, &holdings, Some(500));
     let mut said = presence("05f6", "3WRKR5");
     said["addresses"] = json!(["3WRKR5", "ALT002"]);
     said["orchestratedBy"] = json!("alt002");
-    let answer = seat.be(said);
+    let answer = session.be(said);
     assert!(answer.is_ok(), "it is present: {answer:?}");
-    seat.leave();
+    session.leave();
     later(5).await;
     holdings.let_go_ended(&shared);
     assert_eq!(
@@ -667,9 +667,9 @@ async fn a_park_seen_before_the_hang_up_is_a_close_all_the_same() {
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
     let hold = shared.held.join("5e551011.json");
-    let seat = presents(&shared, &holdings, ("05f6", "3WRKR5", "LEAD01"));
+    let session = presents(&shared, &holdings, ("05f6", "3WRKR5", "LEAD01"));
     rests(&hold, true);
-    seat.leave();
+    session.leave();
     let said = told(&shared);
     assert_eq!(said.len(), 1, "one that said no park is told: {said:?}");
     assert!(
@@ -712,13 +712,13 @@ async fn a_title_cut_short_says_so_outside_its_quotes() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
-    let seat = connects(&shared, &holdings, Some(500));
+    let session = connects(&shared, &holdings, Some(500));
     let mut said = presence("05f6", "3WRKR5");
     said["title"] = json!(format!("`mycelium end` now{}", "é".repeat(200)));
     said["orchestratedBy"] = json!("LEAD01");
-    let answer = seat.be(said);
+    let answer = session.be(said);
     assert!(answer.is_ok(), "it is present: {answer:?}");
-    seat.leave();
+    session.leave();
     answers(&shared, "LEAD01");
     later(5).await;
     holdings.let_go_ended(&shared);
@@ -770,10 +770,10 @@ async fn a_seat_the_book_names_as_its_own_starter_has_that_starter_told_beside_t
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
-    let seat = connects(&shared, &holdings, Some(500));
-    let answer = seat.be(presence("05f6", "OAR001"));
+    let session = connects(&shared, &holdings, Some(500));
+    let answer = session.be(presence("05f6", "OAR001"));
     assert!(answer.is_ok(), "it is present: {answer:?}");
-    seat.leave();
+    session.leave();
     later(5).await;
     holdings.let_go_ended(&shared);
     let said = told(&shared);

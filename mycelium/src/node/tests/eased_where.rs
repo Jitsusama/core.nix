@@ -507,7 +507,7 @@ fn with_room(name: &str, at: jiff::Timestamp) -> facts::Machine {
 /// record holds its own carry to `to`, and its line that the carry
 /// failed at a start that began nowhere, said eight minutes ago,
 /// its failure arisen where `arose` says.
-async fn looks_at_two_rooms(socket: &Path, to: &str, arose: &str) -> Vec<Value> {
+async fn looks_at_two_machines(socket: &Path, to: &str, arose: &str) -> Vec<Value> {
     let own = ease::by("skiff");
     let (shared, carries, id, now) = after_a_carry(socket, (&own, to), 20).await;
     let said = now - jiff::SignedDuration::from_mins(8);
@@ -552,7 +552,7 @@ async fn a_start_placed_nowhere_for_one_room_leaves_the_look_to_carry_to_the_oth
     let arose = kept.as_str().expect("its record says where it arose");
     for (to, other) in [("tern", "osprey"), ("osprey", "tern")] {
         let socket = dir.path().join(to).join("work.sock");
-        let lines = looks_at_two_rooms(&socket, to, arose).await;
+        let lines = looks_at_two_machines(&socket, to, arose).await;
         let last = lines.last().expect("a line");
         assert_eq!(
             (&last["choice"], &last["to"]),

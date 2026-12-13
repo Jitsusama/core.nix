@@ -4,7 +4,7 @@
 //! the node which networks it was started to guard, and the node
 //! answers with them as it was given them.
 
-use super::makers::{Keeps, MAKER, a_room, declaring_none, relayed_as};
+use super::makers::{Keeps, MAKER, a_machine, declaring_none, relayed_as};
 use super::shown_alone::home_given;
 use super::*;
 
@@ -19,7 +19,7 @@ fn guards(given: &mut Given, networks: &[&str]) {
 async fn guarded_said(networks: &[&str]) -> Value {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, _rooms) = home_given(dir.path(), &store, &[], &[], |given| {
+    let (skiff, _machines) = home_given(dir.path(), &store, &[], &[], |given| {
         guards(given, networks);
     });
     skiff.answers("{\"Guarded\": {}}").await
@@ -78,7 +78,7 @@ async fn a_node_started_to_guard_a_network_gives_a_machine_that_reaches_it_a_wor
         (&[][..], "FENCED=strict"),
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (mut link, fenced) = a_room(dir.path(), Keeps::AsNoWorker, false);
+        let (mut link, fenced) = a_machine(dir.path(), Keeps::AsNoWorker, false);
         let said = fs::read(&link.declared).expect("it declares");
         let mut said: Value = serde_json::from_slice(&said).expect("it is JSON");
         said["reach"] = json!(["remote", "moorage"]);

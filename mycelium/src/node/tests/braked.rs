@@ -8,7 +8,7 @@
 //! made a room lays it over its link now, and lifts it the same way.
 
 use super::carried::{asks_to_carry, carried, handed, heard, node, said};
-use super::makers::{BESIDE, Keeps, MAKER, a_room};
+use super::makers::{BESIDE, Keeps, MAKER, a_machine};
 use super::*;
 
 /// What `room` answers an ask that its mark be laid or lifted, said
@@ -25,8 +25,8 @@ async fn asked_to_stay(room: &Shared<Memory>, said: Value) -> Result<Value, Stri
 
 /// Skiff, a room [`MAKER`] made that no person works on, asked by the
 /// end of a link, keeping its marks in the folder that comes second.
-fn skiff_a_room(dir: &Path) -> (Shared<Memory>, PathBuf) {
-    let (mut room, _) = a_room(dir, Keeps::AsAWorker, false);
+fn skiff_a_machine(dir: &Path) -> (Shared<Memory>, PathBuf) {
+    let (mut room, _) = a_machine(dir, Keeps::AsAWorker, false);
     let links = dir.join("links");
     room.builds.links.clone_from(&links);
     (room, links)
@@ -50,7 +50,7 @@ fn said_of_stays(before: usize) -> Vec<String> {
 #[tokio::test]
 async fn a_rooms_mark_is_laid_and_lifted_at_the_word_its_makers_link_hands_on() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, links) = skiff_a_room(dir.path());
+    let (room, links) = skiff_a_machine(dir.path());
     let mark = links.join("mycelium.stays");
     let before = crate::lines::said().len();
     let lay = json!({"machine": "skiff", "from": MAKER});
@@ -127,7 +127,7 @@ const NO_MAKERS: &str = "skiff lays and lifts its mark only at the word of the m
 #[tokio::test]
 async fn a_rooms_mark_is_laid_and_lifted_for_no_asker_but_the_end_of_its_makers_link() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut room, links) = skiff_a_room(dir.path());
+    let (mut room, links) = skiff_a_machine(dir.path());
     let mark = links.join("mycelium.stays");
     let lay = |from: &str| json!({"machine": "skiff", "from": from});
     // A client says no machine asked: a session here, or a hand.
@@ -198,7 +198,7 @@ async fn a_machine_that_keeps_no_maker_or_whose_maker_an_end_said_first_lays_no_
         (Keeps::AsNoWorker, false),
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (mut room, _) = a_room(dir.path(), keeps, attended);
+        let (mut room, _) = a_machine(dir.path(), keeps, attended);
         let links = dir.path().join("links");
         room.builds.links.clone_from(&links);
         assert_eq!(
@@ -214,7 +214,7 @@ async fn a_machine_that_keeps_no_maker_or_whose_maker_an_end_said_first_lays_no_
 #[tokio::test]
 async fn a_mark_that_cant_be_lifted_or_laid_is_said_as_it_stands() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, links) = skiff_a_room(dir.path());
+    let (room, links) = skiff_a_machine(dir.path());
     let mark = links.join("mycelium.stays");
     fs::create_dir_all(&mark).expect("a folder where the mark goes");
     let lift = json!({"machine": "skiff", "lift": true, "from": MAKER});
@@ -315,7 +315,7 @@ async fn a_brake_asked_of_another_machine_is_handed_only_to_a_link_that_says_it_
 #[tokio::test]
 async fn a_lift_asked_at_the_rooms_own_socket_is_told_the_command_that_lifts() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _) = skiff_a_room(dir.path());
+    let (room, _) = skiff_a_machine(dir.path());
     let unsaid = asked_to_stay(&room, json!({"machine": "skiff", "lift": true})).await;
     let why = unsaid.expect_err("a client here lifts none");
     let lifts = format!(
@@ -335,7 +335,7 @@ async fn a_lift_asked_at_the_rooms_own_socket_is_told_the_command_that_lifts() {
 #[tokio::test]
 async fn a_room_named_as_no_plain_word_stands_as_machine_in_the_command_it_names() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut room, links) = skiff_a_room(dir.path());
+    let (mut room, links) = skiff_a_machine(dir.path());
     room.machine = "-skiff".to_owned();
     let realm = room.realm.clone();
     let unsaid = asked_to_stay(&room, json!({"machine": "-skiff"})).await;
@@ -367,7 +367,7 @@ async fn a_room_named_as_no_plain_word_stands_as_machine_in_the_command_it_names
 async fn a_room_whose_maker_an_end_said_first_lays_no_mark_until_that_is_unsaid() {
     for attended in [true, false] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (mut room, _) = a_room(dir.path(), Keeps::AsAWorker, attended);
+        let (mut room, _) = a_machine(dir.path(), Keeps::AsAWorker, attended);
         let links = dir.path().join("links");
         room.builds.links.clone_from(&links);
         let said_first = dir.path().join("state").join("said-made-by");

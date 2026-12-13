@@ -421,7 +421,7 @@ async fn a_hold_that_doesnt_read_the_realm_reads_no_quest() {
     let unheld = tempfile::tempdir().expect("a temporary folder");
     let mut beside = roomed(unheld.path(), Some("\"fence\""));
     beside.starts_apart = false;
-    let rooms = [
+    let machines = [
         (
             roomed(strict.path(), Some("\"strict\"")),
             "runs in the strict fence",
@@ -429,7 +429,7 @@ async fn a_hold_that_doesnt_read_the_realm_reads_no_quest() {
         (roomed(unsaid.path(), None), "said no fence it started"),
         (beside, "run as its own account"),
     ];
-    for (room, why) in rooms {
+    for (room, why) in machines {
         for ask in &asks {
             let refused = answered(&room, ask.clone()).await;
             assert!(

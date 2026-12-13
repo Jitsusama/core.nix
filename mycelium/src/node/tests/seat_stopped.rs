@@ -8,7 +8,7 @@
 //! the seat's own carry to the stop at each of its judgings, with
 //! the room beside a stand-in that answers when the test says.
 
-use super::carries_itself::{asks as seat_asks, carry_to, skiff_seated_alone, told_its_seat};
+use super::carries_itself::{asks as session_asks, carry_to, skiff_seated_alone, told_its_session};
 use super::weighed::{WEIGHED, handed, untold, weighs_when_told};
 use super::*;
 
@@ -31,14 +31,14 @@ async fn a_seats_own_carry_is_refused_while_the_person_holds_agents_starts() {
     let _stops = Stops(room.stopped.clone());
     let (mut asks, says) = weighs_when_told(&room, "tern").await;
     room.starts.stop().expect("the person stops agents' starts");
-    let said = seat_asks(&room, carry_to("tern")).await;
+    let said = session_asks(&room, carry_to("tern")).await;
     assert!(stop_refused(&said), "refused for the stop: {said}");
     assert!(asks.try_recv().is_err(), "tern is asked nothing");
     assert!(untold(dir.path()), "its seat is told nothing");
     room.starts
         .resume()
         .expect("the person resumes agents' starts");
-    let again = seat_asks(&room, carry_to("tern"));
+    let again = session_asks(&room, carry_to("tern"));
     tokio::pin!(again);
     let asked = tokio::select! {
         asked = handed(&mut asks) => asked,
@@ -48,7 +48,7 @@ async fn a_seats_own_carry_is_refused_while_the_person_holds_agents_starts() {
     says.send(WEIGHED).expect("tern says yes");
     let again = again.await;
     assert!(again["Ok"].is_object(), "and it is carried: {again}");
-    assert_eq!(told_its_seat(dir.path()).len(), 1, "its seat told once");
+    assert_eq!(told_its_session(dir.path()).len(), 1, "its seat told once");
 }
 
 // The stop is read at each judging: one the person makes while the
@@ -61,7 +61,7 @@ async fn a_seats_own_carry_sees_the_persons_stop_made_while_its_room_was_asked()
     let room = skiff_seated_alone(dir.path(), &store).await;
     let _stops = Stops(room.stopped.clone());
     let (mut asks, says) = weighs_when_told(&room, "tern").await;
-    let first = seat_asks(&room, carry_to("tern"));
+    let first = session_asks(&room, carry_to("tern"));
     tokio::pin!(first);
     let asked = tokio::select! {
         asked = handed(&mut asks) => asked,

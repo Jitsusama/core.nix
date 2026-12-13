@@ -62,12 +62,12 @@ async fn a_seat_that_names_its_own_sessions_id_is_told_by_the_book() {
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
-    let seat = connects(&shared, &holdings, Some(500));
+    let session = connects(&shared, &holdings, Some(500));
     let mut said = presence("05f6", "3WRKR5");
     said["orchestratedBy"] = json!("05F6");
-    let answer = seat.be(said);
+    let answer = session.be(said);
     assert!(answer.is_ok(), "it is present: {answer:?}");
-    seat.leave();
+    session.leave();
     later(5).await;
     holdings.let_go_ended(&shared);
     assert_eq!(
@@ -103,14 +103,14 @@ async fn a_seat_that_names_its_65th_address_is_told_by_the_book() {
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
-    let seat = connects(&shared, &holdings, Some(500));
+    let session = connects(&shared, &holdings, Some(500));
     let mut said = presence("05f6", "3WRKR5");
     let listed: Vec<String> = (1..=130).map(|nth| format!("ADDR{nth:02}")).collect();
     said["addresses"] = json!(listed);
     said["orchestratedBy"] = json!("ADDR65");
-    let answer = seat.be(said);
+    let answer = session.be(said);
     assert!(answer.is_ok(), "it is present: {answer:?}");
-    seat.leave();
+    session.leave();
     later(5).await;
     holdings.let_go_ended(&shared);
     assert_eq!(
@@ -129,13 +129,13 @@ async fn a_seat_whose_presence_lists_no_address_is_said_as_unread_in_the_log() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
-    let seat = connects(&shared, &holdings, Some(500));
+    let session = connects(&shared, &holdings, Some(500));
     let mut said = presence("05f6", "3WRKR5");
     said["addresses"] = json!([]);
     said["orchestratedBy"] = json!("LEAD01");
-    let answer = seat.be(said);
+    let answer = session.be(said);
     assert!(answer.is_ok(), "it is present: {answer:?}");
-    seat.leave();
+    session.leave();
     later(5).await;
     holdings.let_go_ended(&shared);
     let said = told(&shared);
@@ -161,14 +161,14 @@ pub(super) fn lists(
     more: &[&str],
     lead: Option<&str>,
 ) {
-    let seat = connects(shared, holdings, Some(500));
+    let session = connects(shared, holdings, Some(500));
     let mut said = presence("05f6", "3WRKR5");
     if let Some(lead) = lead {
         said["orchestratedBy"] = json!(lead);
     }
-    let answer = seat.be(said.clone());
+    let answer = session.be(said.clone());
     assert!(answer.is_ok(), "it is present: {answer:?}");
-    seat.leave();
+    session.leave();
     let listed: Vec<&str> = ["3WRKR5"].into_iter().chain(more.iter().copied()).collect();
     said["addresses"] = json!(listed);
     shared.store.start_here("05f6", said, true);
@@ -504,12 +504,12 @@ async fn a_lead_another_connection_alone_answers_to_is_told() {
 /// hold 5e551011, and then has its presence written again, past the
 /// node, as one that lists 3WRKR5 alone.
 fn answered_more(shared: &Shared<Memory>, holdings: &Holdings) {
-    let seat = connects(shared, holdings, Some(500));
+    let session = connects(shared, holdings, Some(500));
     let mut said = presence("05f6", "3WRKR5");
     said["addresses"] = json!(["3WRKR5", "ALT002"]);
-    let answer = seat.be(said);
+    let answer = session.be(said);
     assert!(answer.is_ok(), "it is present: {answer:?}");
-    seat.leave();
+    session.leave();
     shared
         .store
         .start_here("05f6", presence("05f6", "3WRKR5"), true);
@@ -568,12 +568,12 @@ async fn a_cell_of_the_book_its_connection_and_presence_both_say_is_still_told()
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
     started_alone(&shared, "ALT002");
-    let seat = connects(&shared, &holdings, Some(500));
+    let session = connects(&shared, &holdings, Some(500));
     let mut said = presence("05f6", "3WRKR5");
     said["addresses"] = json!(["3WRKR5", "ALT002"]);
-    let answer = seat.be(said);
+    let answer = session.be(said);
     assert!(answer.is_ok(), "it is present: {answer:?}");
-    seat.leave();
+    session.leave();
     later(5).await;
     holdings.let_go_ended(&shared);
     assert_eq!(
@@ -593,13 +593,13 @@ async fn a_later_name_of_its_own_that_a_seat_names_as_its_lead_is_said_as_unansw
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
-    let seat = connects(&shared, &holdings, Some(500));
+    let session = connects(&shared, &holdings, Some(500));
     let mut said = presence("05f6", "3WRKR5");
     said["addresses"] = json!(["3WRKR5", "ALT002"]);
     said["orchestratedBy"] = json!("ALT002");
-    let answer = seat.be(said);
+    let answer = session.be(said);
     assert!(answer.is_ok(), "it is present: {answer:?}");
-    seat.leave();
+    session.leave();
     later(5).await;
     holdings.let_go_ended(&shared);
     let said = told(&shared);
@@ -626,14 +626,14 @@ async fn a_seat_that_says_itself_again_with_its_starter_first_has_that_starter_t
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
     started_alone(&shared, "ALT002");
-    let seat = connects(&shared, &holdings, Some(500));
-    let answer = seat.be(presence("05f6", "3WRKR5"));
+    let session = connects(&shared, &holdings, Some(500));
+    let answer = session.be(presence("05f6", "3WRKR5"));
     assert!(answer.is_ok(), "it is present: {answer:?}");
     let mut said = presence("05f6", "ALT002");
     said["addresses"] = json!(["ALT002", "3WRKR5"]);
-    let answer = seat.be(said);
+    let answer = session.be(said);
     assert!(answer.is_ok(), "it is present again: {answer:?}");
-    seat.leave();
+    session.leave();
     later(5).await;
     holdings.let_go_ended(&shared);
     assert_eq!(
@@ -651,15 +651,15 @@ async fn a_lead_a_seat_lists_first_as_it_says_itself_again_is_still_told() {
     let room = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
-    let seat = connects(&shared, &holdings, Some(500));
-    let answer = seat.be(presence("05f6", "3WRKR5"));
+    let session = connects(&shared, &holdings, Some(500));
+    let answer = session.be(presence("05f6", "3WRKR5"));
     assert!(answer.is_ok(), "it is present: {answer:?}");
     let mut said = presence("05f6", "LEAD01");
     said["addresses"] = json!(["LEAD01", "3WRKR5"]);
     said["orchestratedBy"] = json!("LEAD01");
-    let answer = seat.be(said);
+    let answer = session.be(said);
     assert!(answer.is_ok(), "it is present again: {answer:?}");
-    seat.leave();
+    session.leave();
     answers(&shared, "LEAD01");
     later(5).await;
     holdings.let_go_ended(&shared);
@@ -683,10 +683,10 @@ async fn a_seat_the_book_names_as_its_own_starter_is_told_of_at_that_address() {
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
     started_alone(&shared, "OAR001");
-    let seat = connects(&shared, &holdings, Some(500));
-    let answer = seat.be(presence("05f6", "OAR001"));
+    let session = connects(&shared, &holdings, Some(500));
+    let answer = session.be(presence("05f6", "OAR001"));
     assert!(answer.is_ok(), "it is present: {answer:?}");
-    seat.leave();
+    session.leave();
     later(5).await;
     holdings.let_go_ended(&shared);
     let said = told(&shared);
@@ -720,12 +720,12 @@ async fn a_seat_that_connects_under_its_starters_address_first_has_that_starter_
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
     started_alone(&shared, "ALT002");
-    let seat = connects(&shared, &holdings, Some(500));
+    let session = connects(&shared, &holdings, Some(500));
     let mut said = presence("05f6", "ALT002");
     said["addresses"] = json!(["ALT002", "3WRKR5"]);
-    let answer = seat.be(said);
+    let answer = session.be(said);
     assert!(answer.is_ok(), "it is present: {answer:?}");
-    seat.leave();
+    session.leave();
     later(5).await;
     holdings.let_go_ended(&shared);
     assert_eq!(
@@ -746,10 +746,10 @@ async fn an_unread_seat_the_book_names_as_its_own_starter_has_both_its_cells_tol
     let shared = super::super::reads::room(room.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
-    let seat = connects(&shared, &holdings, Some(500));
-    let answer = seat.be(presence("05f6", "OAR001"));
+    let session = connects(&shared, &holdings, Some(500));
+    let answer = session.be(presence("05f6", "OAR001"));
     assert!(answer.is_ok(), "it is present: {answer:?}");
-    seat.leave();
+    session.leave();
     shared.store.refuse_presences(&["05f6"]);
     later(10).await;
     holdings.let_go_ended(&shared);

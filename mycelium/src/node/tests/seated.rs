@@ -24,7 +24,7 @@ const PIECE: usize = 1 << 16;
 /// cutting a tree for a start's zone, with an agent fence beside the
 /// strict one that opens no forge and no secret, whose launcher
 /// makes an arrival a session.
-pub(super) fn declares_a_room(socket: &Path) {
+pub(super) fn declares_a_machine(socket: &Path) {
     declares_runs(socket, true);
     let declared = socket.with_file_name("declared.json");
     declares_agent_fence(&declared, |_| {});
@@ -40,7 +40,7 @@ pub(super) fn declares_a_room(socket: &Path) {
 
 /// Where the room at `socket` keeps what it shares, kestrel kept as
 /// the machine that made it, which said `beside` was given [`QUEST`].
-pub(super) fn shares_of_a_room(socket: &Path, beside: &str) -> Places {
+pub(super) fn shares_of_a_machine(socket: &Path, beside: &str) -> Places {
     let folder = socket.with_file_name("places");
     let state = folder.join("state");
     let mark = state.join("siblings").join(beside).join(QUEST);
@@ -162,7 +162,7 @@ fn linked(skiff: (&Memory, &Path, &Path), tern: &Path, shares: Places) {
 /// started in the agent fence, says it works on [`QUEST`]. Its own
 /// socket takes each client there as a node's does.
 fn skiff_seated(dir: &Path, socket: &Path, store: &Memory) -> Shared<Memory> {
-    let places = shares_of_a_room(socket, "tern");
+    let places = shares_of_a_machine(socket, "tern");
     let given = Given {
         state: places.state.clone(),
         sharing: Some(places),
@@ -173,10 +173,10 @@ fn skiff_seated(dir: &Path, socket: &Path, store: &Memory) -> Shared<Memory> {
     // As a node makes it, whatever this run's mask leaves a new folder.
     fs::set_permissions(&given.held, fs::Permissions::from_mode(0o700))
         .expect("the folder of holds is the node's alone");
-    let mut seat = presence("01b2", "7WRKR1");
+    let mut session = presence("01b2", "7WRKR1");
     // Its owner is the program hold `5e551011` keeps.
-    seat["owner"] = json!({"pid": P4242});
-    store.start_here("01b2", seat, true);
+    session["owner"] = json!({"pid": P4242});
+    store.start_here("01b2", session, true);
     let membership = Realm {
         name: "work".to_owned(),
         machine: "skiff".to_owned(),
@@ -202,13 +202,13 @@ fn skiff_seated(dir: &Path, socket: &Path, store: &Memory) -> Shared<Memory> {
 /// of `room`'s worker socket again until its node takes it, since
 /// nothing tells a test when a link carries what a node asks: how
 /// many bytes the run said on its output, and how it ended.
-fn seat_runs(room: &Shared<Memory>, command: &[&str]) -> (usize, Value) {
+fn session_runs(room: &Shared<Memory>, command: &[&str]) -> (usize, Value) {
     let began = std::time::Instant::now();
-    let mut seat: Seat = loop {
-        let mut seat = client_of(room);
-        let said = seat.ask(&json!({"Run": {"on": "tern", "command": command}}));
+    let mut session: Seat = loop {
+        let mut session = client_of(room);
+        let said = session.ask(&json!({"Run": {"on": "tern", "command": command}}));
         if said == json!({"Ok": {"Running": {"machine": "tern"}}}) {
-            break seat;
+            break session;
         }
         assert!(
             began.elapsed() < PATIENCE,
@@ -218,7 +218,7 @@ fn seat_runs(room: &Shared<Memory>, command: &[&str]) -> (usize, Value) {
     };
     let mut out = 0;
     loop {
-        let said = seat.next();
+        let said = session.next();
         match said["Out"].as_str() {
             Some(piece) => out += run::bytes(piece).expect("base64").len(),
             None => return (out, said),
@@ -238,19 +238,19 @@ async fn a_rooms_seat_runs_a_command_to_its_end_on_the_room_that_dialled_its_own
     let dir = tempfile::tempdir().expect("a temporary folder");
     let skiff = dir.path().join("skiff").join("work.sock");
     let tern = dir.path().join("tern").join("work.sock");
-    declares_a_room(&skiff);
-    declares_a_room(&tern);
+    declares_a_machine(&skiff);
+    declares_a_machine(&tern);
     let store = Memory::default();
     let room = skiff_seated(dir.path(), &skiff, &store);
     let mut handed = tern_runs(&tern);
     linked(
         (&store, &skiff, &room.held),
         &tern,
-        shares_of_a_room(&tern, "skiff"),
+        shares_of_a_machine(&tern, "skiff"),
     );
     let before = crate::lines::said().len();
     let seated = room.clone();
-    let ran = tokio::task::spawn_blocking(move || seat_runs(&seated, &["flood", "4 MiB"]));
+    let ran = tokio::task::spawn_blocking(move || session_runs(&seated, &["flood", "4 MiB"]));
     let (out, ended) = tokio::time::timeout(PATIENCE, ran)
         .await
         .expect("the run ends in time")

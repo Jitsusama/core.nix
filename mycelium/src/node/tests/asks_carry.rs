@@ -26,8 +26,8 @@ fn asks_as_a_unit(socket: &Path) {
 }
 
 /// Names `rooms`, a line each, as the machines made for agents.
-fn rooms_for_agents(socket: &Path, rooms: &str) {
-    fs::write(socket.with_file_name(made::AGENTS), rooms).expect("named");
+fn machines_for_agents(socket: &Path, machines: &str) {
+    fs::write(socket.with_file_name(made::AGENTS), machines).expect("named");
 }
 
 /// The ask `id` of a carry of HARBOR's quest to `to` for `why`.
@@ -38,11 +38,11 @@ fn carry(id: u64, to: &str, why: &str) -> Value {
 /// Skiff's node linked to a tern the test plays, where HARBOR's
 /// session runs, its client in an agents' unit, and `rooms` named as
 /// the machines made for agents.
-async fn skiff_asked_by_a_unit(dir: &Path, rooms: &str) -> (PathBuf, PlayedTern) {
+async fn skiff_asked_by_a_unit(dir: &Path, machines: &str) -> (PathBuf, PlayedTern) {
     let socket = dir.join("skiff").join("work.sock");
     let tern = PlayedTern::linked_to(&Memory::default(), &socket).await;
     asks_as_a_unit(&socket);
-    rooms_for_agents(&socket, rooms);
+    machines_for_agents(&socket, machines);
     (socket, tern)
 }
 
@@ -107,7 +107,7 @@ async fn a_programs_carry_is_asked_only_between_rooms_made_for_agents() {
             "{to} is no room a program's carry goes to, so it is an agent's: {answered}"
         );
     }
-    rooms_for_agents(&socket, "wren\n");
+    machines_for_agents(&socket, "wren\n");
     tern.client.ask(carry(4, "wren", WHY)).await;
     let answered = tern.client.next().await;
     assert_eq!(
@@ -116,7 +116,7 @@ async fn a_programs_carry_is_asked_only_between_rooms_made_for_agents() {
         "nor is one from a machine that is none: {answered}"
     );
     // The same ask, both rooms named, is asked of tern.
-    rooms_for_agents(&socket, "tern\nwren\n");
+    machines_for_agents(&socket, "tern\nwren\n");
     tern.client.ask(carry(5, "wren", WHY)).await;
     let frame = tern.asked().await;
     assert!(
@@ -136,7 +136,7 @@ async fn a_programs_carry_is_asked_only_to_a_room_given_the_quest_to_write() {
     let socket = dir.path().join("skiff").join("work.sock");
     let mut tern = PlayedTern::sharing(&store, &socket, Some(shares.clone())).await;
     asks_as_a_unit(&socket);
-    rooms_for_agents(&socket, "tern\nwren\n");
+    machines_for_agents(&socket, "tern\nwren\n");
     let ungiven = format!("{QUEST} isn't given to wren to write on skiff");
     let gives = format!(
         "a person gives the seat first, with `mycelium share {QUEST} --to wren --wait --seat`"
@@ -252,7 +252,7 @@ async fn a_programs_carry_of_a_word_that_is_no_quests_id_is_refused_with_no_call
     says(&mut tern.writing, &[says_it]).await;
     listed(socket.clone(), "s-odd").await;
     asks_as_a_unit(&socket);
-    rooms_for_agents(&socket, "tern\nwren\n");
+    machines_for_agents(&socket, "tern\nwren\n");
     let asks = json!({"id": 2, "ask": "carry", "quest": odd, "to": "wren", "why": WHY});
     tern.client.ask(asks).await;
     let answered = tern.client.next().await;
@@ -280,7 +280,7 @@ async fn a_programs_carry_to_a_room_no_quest_is_given_by_is_refused_with_no_call
     let socket = dir.path().join("skiff").join("work.sock");
     let mut tern = PlayedTern::sharing(&store, &socket, Some(shares)).await;
     asks_as_a_unit(&socket);
-    rooms_for_agents(&socket, "tern\nwren_2\n");
+    machines_for_agents(&socket, "tern\nwren_2\n");
     tern.client.ask(carry(2, "wren_2", WHY)).await;
     let answered = tern.client.next().await;
     let told = format!(

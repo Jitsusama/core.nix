@@ -10,7 +10,7 @@
 //! The lead's rule of 11 December 2026 (ce089263): a refusal ends by
 //! naming the call that works, or says none does and who to tell.
 
-use super::beside::{a_room, sprouts};
+use super::beside::{a_machine, sprouts};
 use super::*;
 
 /// What a folder named that a lane can't begin in is refused ending
@@ -25,7 +25,7 @@ pub(super) const WITHIN_ITS_TREE: &str = ": a lane begins in a folder within its
 #[tokio::test]
 async fn words_past_the_most_are_refused_ending_on_the_sprout_that_works() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _) = a_room(dir.path(), "skiff");
+    let (room, given, _) = a_machine(dir.path(), "skiff");
     let past = json!({"words": ["x".repeat(4096), "y".repeat(4096)]});
 
     let refused = sprouts(&room, past).await;
@@ -56,7 +56,7 @@ async fn words_past_the_most_are_refused_ending_on_the_sprout_that_works() {
 #[tokio::test]
 async fn a_folder_no_lane_begins_in_is_refused_ending_on_the_sprout_that_works() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _) = a_room(dir.path(), "skiff");
+    let (room, given, _) = a_machine(dir.path(), "skiff");
     let tree = fs::canonicalize(dir.path()).expect("its tree is there");
     fs::write(dir.path().join("notes"), "a file").expect("a file in its tree");
     let nothing_there = format!(", so 5e551011 sprouts nothing there{WITHIN_ITS_TREE}");
@@ -111,7 +111,7 @@ fn held_in(held: &Path, folder: &Path) {
 #[tokio::test]
 async fn a_hold_whose_tree_is_gone_is_refused_saying_no_call_begins_a_lane_and_who_to_tell() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _) = a_room(dir.path(), "skiff");
+    let (room, given, _) = a_machine(dir.path(), "skiff");
     let gone = dir.path().join("gone");
     held_in(&room.held, &gone);
     let asks = [
