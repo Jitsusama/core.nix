@@ -4,8 +4,8 @@
  */
 
 import { mkdirSync } from "node:fs";
-import { createServer, type Server } from "node:net";
-import { join } from "node:path";
+import { createServer, type Server, type Socket } from "node:net";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	SESSION_FOOTER,
@@ -183,7 +183,12 @@ describe("a session's footer on the mesh", () => {
 
 describe("a session's tones, tried at its own node", () => {
 	let servers: Server[] = [];
+	let clients: Socket[] = [];
 	afterEach(async () => {
+		// A session on a worker machine keeps a connection to its door
+		// open, and a server closes only once each one has ended.
+		for (const client of clients) client.destroy();
+		clients = [];
 		await Promise.all(
 			servers.map((server) => new Promise((done) => server.close(done))),
 		);
@@ -200,22 +205,37 @@ describe("a session's tones, tried at its own node", () => {
 	 * A node that holds this session's cell with the footer its presence
 	 * says, as a node hears a presence; one built before tones holds no
 	 * footer where a part says one. It says which keys it was asked for
-	 * and how many toned footers it met.
+	 * and how many toned footers it met. With a `door` it serves only
+	 * the socket a worker machine names for its sessions, and no node's
+	 * socket is in the runtime folder; a door that is `refusing` turns
+	 * away each that opens with it and hangs up, as a worker's does one
+	 * it may not read for, and says how many it turned away.
 	 */
-	async function node(takesTones: boolean) {
-		const runtime = join(fixture.root, "run");
-		mkdirSync(join(runtime, "mycelium"), { recursive: true });
+	async function node(takesTones: boolean, door?: "door" | "refusing") {
+		const runtime = join(fixture.root, door ? "no-node" : "run");
+		const socket = door
+			? join(fixture.root, "door", "work-worker.sock")
+			: join(runtime, "mycelium", "work.sock");
+		mkdirSync(dirname(socket), { recursive: true });
 		const met = {
 			keys: [] as string[][],
 			toned: 0,
+			refused: 0,
 			server: undefined as Server | undefined,
 		};
 		const server = createServer((client) => {
+			clients.push(client);
 			client.setEncoding("utf8");
 			client.on("error", () => client.destroy());
 			client.on("data", (lines: string) => {
 				for (const line of lines.split("\n").filter((one) => one !== "")) {
 					const ask = JSON.parse(line);
+					if (door === "refusing") {
+						met.refused += 1;
+						const error = { code: "refused", message: "no hold reads here" };
+						client.end(`${JSON.stringify({ id: ask.id, error })}\n`);
+						return;
+					}
 					if (ask.ask === "hello") {
 						client.write(`${JSON.stringify({ id: ask.id, version: 1 })}\n`);
 						continue;
@@ -248,10 +268,13 @@ describe("a session's tones, tried at its own node", () => {
 		});
 		servers.push(server);
 		met.server = server;
-		await new Promise<void>((listening) =>
-			server.listen(join(runtime, "mycelium", "work.sock"), listening),
-		);
-		return { env: { MYCELIUM_REALM: "work", XDG_RUNTIME_DIR: runtime }, met };
+		await new Promise<void>((listening) => server.listen(socket, listening));
+		const env = {
+			MYCELIUM_REALM: "work",
+			XDG_RUNTIME_DIR: runtime,
+			...(door ? { MYCELIUM_WORKER_SOCKET: socket } : {}),
+		};
+		return { env, met };
 	}
 
 	/** Lets reads that were due by now be made: two of a try's paces. */
@@ -286,6 +309,45 @@ describe("a session's tones, tried at its own node", () => {
 				`cell:${sessionAddress(session)}`,
 			]),
 		);
+	});
+
+	// A session on a worker machine can't open its node's own socket:
+	// the node serves it a door, named in its environment, and with
+	// nothing read there it would draw its own line for good and never
+	// say a tone.
+	it("are tried, and its windows said to draw, at the door a worker machine names", async () => {
+		const { env, met } = await node(true, "door");
+		const { emit, emitted } = await startSession(env);
+
+		emit(SESSION_FOOTER, said({ ...warns, drawn: false }));
+
+		await vi.waitFor(
+			() => {
+				expect(met.toned, "the try reached the door").toBeGreaterThan(0);
+				expect(ownPresence()?.footer).toEqual({ ...warns, drawn: false });
+				expect(laidIn(emitted).at(-1)).toEqual({ session, drawn: false });
+			},
+			// under the test's own five seconds, so what is missing is said
+			{ timeout: 4_000 },
+		);
+	});
+
+	// A door reads only for a hold its node keeps, and never for a
+	// strict one: a read it turns away shows no footer held, so no
+	// window is said to draw and no tone is tried.
+	it("has pi draw, with no tone, where the door refuses its read", async () => {
+		const { env, met } = await node(true, "refusing");
+		const { emit, emitted } = await startSession(env);
+
+		emit(SESSION_FOOTER, said({ ...warns, drawn: false }));
+		await vi.waitFor(() => expect(met.refused).toBeGreaterThan(0), {
+			// under the test's own five seconds, so what is missing is said
+			timeout: 3_000,
+		});
+		await twoReadsOn();
+
+		expect(ownPresence()?.footer).toEqual({ ...plain, drawn: false });
+		expect(laidIn(emitted)).toEqual([]);
 	});
 
 	// Only the look on the clock sees a node go and another come: the
