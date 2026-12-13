@@ -734,10 +734,10 @@ whose leader this node comes to hold, is judged again for a question
 the node still holds to judge: each in its first five minutes after a
 start, each while readings of the presences come up short, and
 otherwise each until a judgement of its sessions that began after the
-question landed has ended. Word the other way, news from a session a
-parked session leads, is matched as at home: its sender is found by an address
-its presence lists, letter for letter, and the leader it names is the
-parked session only by an address of its own, in any case. Where sessions
+question landed has ended. Word the other way, news from a session that a
+session of this machine leads, is matched as at home: its sender is found by an address
+its presence lists, letter for letter, and the leader it names is
+that session only by an address of its own, in any case. Where sessions
 list one address, what the one in nearest reach says of who leads it
 is read, also where it says none does: one that runs or parked on a
 machine in reach, then one out of reach, by its machine or by such
@@ -784,7 +784,7 @@ listed its address and ended reads as having left that address,
 until its machine is in reach. And a session says its own `at`, by
 its own machine's clock: by a late one, or a clock that runs ahead,
 a session that ended takes from one out of reach the names it listed
-itself. A parked session that says one of them is then lent none of that
+itself. A session of this machine that says one of them is then lent none of that
 session's names, and news of one the ended one listed letter for
 letter is read by the word of whoever else lists those letters,
 ranked as above, in place of that session's; news of one under
@@ -877,7 +877,7 @@ it can't say which link a line came by as it lands, where a link
 counts for each far machine. A wake past the count is owed, not
 dropped: the journal says once how many wait, and each is woken as
 the count allows, with no new line. The count bounds how fast
-sessions start on a worker machine, so a start of its node begins no new one:
+parked sessions are started on a worker machine, so a start of its node begins no new one:
 when each session of the last minute was woken is kept in `woken`
 beside the holds, one line of times in milliseconds, and a node
 started within a minute of a wake counts it as its own. A session
