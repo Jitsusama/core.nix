@@ -28022,6 +28022,8 @@ mod tests {
     mod never_answered;
     // And a sprout asked for no repository, begun in a folder it makes.
     mod no_repository;
+    // And a look that can start no task to bring a session back on.
+    mod no_task;
     // And what the log says of a sprout, each line by its id.
     mod sprout_said;
     // And a secret's value handed to a node.

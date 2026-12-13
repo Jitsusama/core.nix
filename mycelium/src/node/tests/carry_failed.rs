@@ -2358,8 +2358,8 @@ async fn a_kept_line_that_names_no_quest_brings_none_back_at_the_look() {
         panic!("its starter is told once: {told:?}");
     };
     let words = " Nothing was started on tern, and HARBOR doesn't run again here, on skiff: \
-                 the line this node keeps of its carry names no quest or no session it can \
-                 look for here.";
+                 the line skiff's node keeps of its carry names no quest or no session it \
+                 can look for.";
     assert!(told.text.ends_with(words), "{words}: {}", told.text);
     assert!(
         !dir.path().join("given").exists(),
@@ -3186,8 +3186,8 @@ async fn a_cells_line_that_names_no_quest_brings_none_back_whatever_judgement_is
         panic!("its orderer is told once: {told:?}");
     };
     let words = " Nothing was started on tern, and HARBOR doesn't run again here, on skiff: \
-                 the line this node keeps of its carry names no quest or no session it can \
-                 look for here.";
+                 the line skiff's node keeps of its carry names no quest or no session it \
+                 can look for.";
     assert!(told.text.ends_with(words), "{words}: {}", told.text);
     assert!(
         !dir.path().join("given").exists(),
