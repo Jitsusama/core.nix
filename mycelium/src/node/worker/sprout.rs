@@ -108,8 +108,9 @@ pub(super) async fn sprout<S: Store>(
     let hold = record.id.clone();
     let session = asking_in(shared, &hold)?;
     let begins = begins(shared, &hold, asked)?;
-    let fence = fenced_as(shared, &hold, matches!(begins, Begins::Beside { .. }))?;
-    let own = matches!(begins, Begins::Own);
+    let there = matches!(begins, Begins::Beside { .. } | Begins::OwnBeside(_));
+    let fence = fenced_as(shared, &hold, there)?;
+    let own = matches!(begins, Begins::Own | Begins::OwnBeside(_));
     let (on, folder, zone) = named(shared, &hold, &session.address, begins);
     let beside = on != shared.machine;
     let mut first = first_words(&session.address, from, quest, words);
@@ -242,7 +243,8 @@ pub(super) fn listed_in<S: Store>(shared: &Shared<S>, hold: &str) -> Result<Sess
 /// lane with no repository is named a folder of its own by an id made
 /// here, from home, as the person's own sprout names it: its start
 /// makes that folder, or begins in its sessions' home where another
-/// account runs them.
+/// account runs them. One asked for on a machine beside this one is
+/// named so too, and no zone, so that machine cuts no tree for it.
 fn named<S: Store>(
     shared: &Shared<S>,
     hold: &str,
@@ -265,6 +267,11 @@ fn named<S: Store>(
                 zone.display()
             );
             (room, None, Some(zone))
+        }
+        Begins::OwnBeside(machine) => {
+            said!("{address} in {hold} sprouts a lane on {machine}, with no repository");
+            let named = crate::sprout::own_folder(&crate::sprout::sprout_id());
+            (machine, Some(named), None)
         }
     }
 }
