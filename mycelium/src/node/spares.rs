@@ -87,9 +87,10 @@ pub struct Trees {
 ///
 /// When it stands in a work tree held for any quest not shared with
 /// `asker`, or its folder can't be opened and named, so it can't be
-/// judged, or may not be entered, which the run is refused, so nothing
-/// runs there. Either of the last two ends on what its asker does
-/// next, and on who is told where that fails ([`crate::acts::TELLS`]).
+/// judged, or may not be entered, or can't be asked whether it may,
+/// which the run is refused, so nothing runs there. Each of the last
+/// three ends on what its asker does next, and on who is told where
+/// that fails ([`crate::acts::TELLS`]).
 pub fn ground(
     machine: &str,
     folder: &Path,
@@ -97,19 +98,8 @@ pub fn ground(
     trees: &Trees,
     shares: Option<&Places>,
 ) -> Result<Footing, String> {
-    let (opened, real) = opened(folder).map_err(|unjudged| {
-        let (which, error) = match unjudged {
-            Unjudged::Shut(error) => ("can't be opened to be judged".to_owned(), error),
-            Unjudged::Barred(error) => (format!("{machine}'s node may not enter"), error),
-        };
-        format!(
-            "{asker} asked to run in {}, which {which}: {error}. Asked again it is opened \
-             anew; a run that may name its folder may name one {machine}'s node can \
-             enter, and --folder /var/empty names one. Where neither mends it, {}",
-            folder.display(),
-            crate::acts::TELLS
-        )
-    })?;
+    let refused = |unjudged: Unjudged| unjudged.refusal(machine, folder, asker);
+    let (opened, real) = opened(folder).map_err(refused)?;
     Ok(Footing {
         ground: judged(&real, asker, trees, shares)?,
         opened,

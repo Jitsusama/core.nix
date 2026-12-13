@@ -24710,7 +24710,7 @@ impl<S: Store> Shared<S> {
         far: Option<&str>,
     ) -> Result<(run::Folder, Option<spares::Ground>), String> {
         if let By::Agent(_) = by {
-            self.enterable(&self.machine, &folder)
+            self.enterable(&self.machine, &folder, enters::Begin::Run)
                 .inspect_err(|why| refused(why))?;
         }
         let (By::Agent(_), Some(far)) = (by, far) else {
@@ -24734,13 +24734,13 @@ impl<S: Store> Shared<S> {
     /// or one on its way there, naming the first that stops it, since
     /// begun there it could only fail. Where the launcher runs it as the
     /// node's own account, or that account's groups are unknown, any
-    /// folder passes, as before.
-    fn enterable(&self, machine: &str, folder: &Path) -> Result<(), String> {
+    /// folder passes, as before. The refusal ends as `of` a run or a start.
+    fn enterable(&self, machine: &str, folder: &Path, of: enters::Begin) -> Result<(), String> {
         let Some(account) = self.launches_as.and_then(enters::Account::of) else {
             return Ok(());
         };
         match account.first_barred(folder) {
-            Some(barred) => Err(account.refusal(machine, folder, &barred)),
+            Some(barred) => Err(account.refusal(machine, folder, &barred, of)),
             None => Ok(()),
         }
     }
@@ -24754,7 +24754,7 @@ impl<S: Store> Shared<S> {
     /// it failed saying only that permission was denied.
     fn holdable(&self, machine: &str, folder: &Path, launched: bool) -> Result<(), String> {
         if launched {
-            self.enterable(machine, folder)?;
+            self.enterable(machine, folder, enters::Begin::Start)?;
         }
         match enters::bars_the_node(folder) {
             Some(barred) => Err(enters::held_refusal(machine, folder, &barred)),

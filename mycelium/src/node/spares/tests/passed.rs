@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use tokio::sync::mpsc;
 
+use super::super::opening::{CAN, opened_asking};
 use super::*;
 use crate::run;
 use crate::wire::{By, Ran};
@@ -42,11 +43,6 @@ impl Drop for Closed {
         let _ = fs::set_permissions(&self.0, fs::Permissions::from_mode(0o700));
     }
 }
-
-/// What the node's account must be able to do of a folder a run
-/// names, as the refusals say it where a folder is opened by its
-/// path alone.
-const CAN: &str = "enter";
 
 /// What refuses a run tern asks of skiff in `folder`, which didn't
 /// open for the fault the kernel numbers `fault`.
@@ -93,21 +89,17 @@ fn unasked(folder: &Path, fault: rustix::io::Errno) -> String {
 /// What skiff answers a run tern asked in `folder`, which opens,
 /// where asking whether its node may enter it fails as `fault`.
 fn asked_amiss(folder: &Path, fault: rustix::io::Errno) -> String {
-    // No fault of the asking is taken apart from another yet, and no
-    // folder made here fails it but as one its account may not enter:
-    // each is said as that, in the words a folder that didn't open is.
-    let (opened, entered) = ("can't be opened to be judged", "skiff's node may not enter");
-    shut(folder, fault).replace(opened, entered)
+    let Err(unjudged) = opened_asking(folder, |_| Err(fault)) else {
+        panic!("a folder whose asking fails is left unjudged");
+    };
+    unjudged.refusal("skiff", folder, "tern")
 }
 
 /// What skiff answers a run tern asked in `folder`, which doesn't
 /// open for the kernel's may-not, opened by its path alone or to
 /// read, as `by_path_alone` says.
 fn unopened(folder: &Path, by_path_alone: bool) -> String {
-    // The two openings aren't taken apart yet: whichever it is, the
-    // folder is said as one that can't be opened.
-    let _ = by_path_alone;
-    shut(folder, rustix::io::Errno::ACCESS)
+    Unjudged::unopened(rustix::io::Errno::ACCESS, by_path_alone).refusal("skiff", folder, "tern")
 }
 
 // A worker machine's node may pass through its worker's home and may
