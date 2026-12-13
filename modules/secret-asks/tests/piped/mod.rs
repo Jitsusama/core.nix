@@ -116,24 +116,37 @@ fn socket_at(stood: &Stood, path: &Path) -> UnixListener {
 /// bounds the wait only so that such an engine fails here, said as
 /// `what`, rather than never ends: the pipe is then opened to read and
 /// write, which waits for nothing and lets whatever waits at it go.
-fn unheld<T: Send>(kept: &Path, what: &str, does: impl FnOnce() -> T + Send) -> T {
-    std::thread::scope(|scope| {
-        let (done, heard) = mpsc::channel();
-        scope.spawn(move || {
-            // Nothing hears the answer of a case that has failed.
-            let _ = done.send(does());
-        });
-        heard
-            .recv_timeout(Duration::from_secs(60))
-            .unwrap_or_else(|_| {
-                let freed = std::fs::OpenOptions::new()
-                    .read(true)
-                    .write(true)
-                    .open(kept);
-                drop(freed);
-                panic!("{what} waited at a pipe nothing else has open")
-            })
-    })
+/// The thread is left to itself then, so one that waits at anything
+/// else ends no case later than the minute, and work that failed
+/// with words of its own fails the case with those, not as a wait (a
+/// council, 2026-12-13).
+fn unheld<T: Send + 'static>(
+    kept: &Path,
+    what: &str,
+    does: impl FnOnce() -> T + Send + 'static,
+) -> T {
+    let (done, heard) = mpsc::channel();
+    let worked = std::thread::spawn(move || {
+        // Nothing hears the answer of a case that has failed.
+        let _ = done.send(does());
+    });
+    match heard.recv_timeout(Duration::from_secs(60)) {
+        Ok(answered) => answered,
+        Err(mpsc::RecvTimeoutError::Timeout) => {
+            let freed = std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .open(kept);
+            drop(freed);
+            panic!("{what} waited at a pipe nothing else has open")
+        }
+        Err(mpsc::RecvTimeoutError::Disconnected) => {
+            if let Err(why) = worked.join() {
+                std::panic::resume_unwind(why);
+            }
+            panic!("{what} ended and answered nothing")
+        }
+    }
 }
 
 impl Stood {
@@ -149,12 +162,12 @@ impl Stood {
     }
 
     /// The path of the ask `id`'s file.
-    fn file_of(&self, id: &str) -> PathBuf {
+    pub(super) fn file_of(&self, id: &str) -> PathBuf {
         self.folder.join("asks").join(format!("{id}.ask.json"))
     }
 
     /// The first ask's words as they would read under `id`.
-    fn said_under(&self, id: &str) -> String {
+    pub(super) fn said_under(&self, id: &str) -> String {
         let first = std::fs::read_to_string(self.file()).expect("the ask reads");
         let mut ask: Value = serde_json::from_str(&first).expect("the ask is JSON");
         ask["id"] = json!(id);
@@ -225,13 +238,11 @@ fn a_socket_at_an_asks_path_is_refused_as_no_plain_file() {
 }
 
 #[test]
-fn a_yes_whose_ask_became_a_pipe_as_it_read_holds_nothing_up() {
-    // The ask is read once more with the asks held. An asker that put
-    // a pipe over its ask once the yes had read it, and wrote nothing
-    // to it, held that reading, and with it every yes, no and look,
-    // until the daemon started again. Here the pipe gives the ask's
-    // own words, so an engine that reads it finds its ask unchanged
-    // and releases it.
+fn a_pipe_put_over_an_ask_as_its_yes_read_it_isnt_read_as_the_ask() {
+    // The ask is read once more with the asks held. Here the pipe put
+    // over it gives the ask's own words, so an engine that reads the
+    // pipe finds its ask unchanged and releases it. Whether it waits
+    // at a pipe is the next case's to say, where nothing writes.
     let stood = Stood::with_an_ask("piped-read");
     let yes = stood.yes();
     let words = std::fs::read_to_string(stood.file()).expect("the ask reads");
@@ -330,5 +341,68 @@ fn a_folder_at_an_asks_path_is_passed_over_unanswered() {
     assert!(
         !rows.iter().any(|row| row["thing"] == format!("ask:{id}")),
         "a folder at an ask's path was drawn: {rows:?}"
+    );
+}
+
+impl Stood {
+    /// Has a folder stand where the drawn ask's file did.
+    fn foldered(&self) {
+        std::fs::remove_file(self.file()).expect("the ask is taken away");
+        std::fs::create_dir(self.file()).expect("a folder is made at the ask's path");
+    }
+}
+
+#[test]
+fn a_waiting_ask_whose_file_became_a_folder_is_let_go_as_one_taken_away() {
+    // A folder can only stand at an ask's path once the file is taken
+    // away, which a look between the two sees as an ask withdrawn. A
+    // look after both says the same, so what its asker is told
+    // doesn't turn on when the daemon woke (a council, 2026-12-13).
+    let stood = Stood::with_an_ask("foldered-held");
+    stood.foldered();
+    stood.engine.look();
+    let (rows, _) = stood.engine.rows();
+    assert!(
+        !rows
+            .iter()
+            .any(|row| row["thing"] == format!("ask:{}", stood.id)),
+        "an ask whose file became a folder is still drawn after a look: {rows:?}"
+    );
+    assert_eq!(
+        stood.answered(),
+        "",
+        "an answer was written for an ask whose file became a folder"
+    );
+}
+
+#[test]
+fn a_yes_to_an_ask_whose_file_became_a_folder_ends_it_once() {
+    // A yes that comes before any look writes an answer beside the
+    // folder, which nothing takes away. No later look may answer it
+    // again.
+    let stood = Stood::with_an_ask("foldered-yes");
+    let yes = stood.yes();
+    stood.foldered();
+    let answer = stood.engine.release(&yes);
+    assert_eq!(
+        answer["error"]["code"], "refused",
+        "a yes to an ask whose file became a folder: {answer}"
+    );
+    stood.told_no_file(&stood.id, "that became a folder once drawn");
+    let ended = |stood: &Stood| {
+        stood
+            .told
+            .lock()
+            .expect("the lines told are held by a thread that failed")
+            .iter()
+            .filter(|line| line.contains(&format!("{} refused: ", stood.id)))
+            .count()
+    };
+    stood.engine.look();
+    stood.engine.look();
+    assert_eq!(
+        ended(&stood),
+        1,
+        "an ask whose file became a folder isn't refused once, however often a look comes"
     );
 }
