@@ -2392,11 +2392,12 @@ The lines are:
     of its first words, and ends `yet; ask again`. Where its
     machine is held by its reach, its node having given no answer
     of the networks it guards, the refusal opens
-    `<machine> is held by its reach until <machine>'s node answers
-    what networks it guards, which <machine>'s end asks of it at
-    each keep of the link, and where none comes ask whoever started
-    <machine>'s node; and` in place of those first words, and ends
-    the same.
+    `<machine> is held by its reach until its node says what
+    networks it guards, and where none comes ask whoever started
+    that node; its end asks that node at each keep of the link,
+    and` in place of those first words, and ends the same: in it
+    who to ask stands first, since a node says no more than 200
+    letters of why a machine answered nothing.
     The node knows each by its last words
     ([The Worker Socket](the-socket/the-worker-socket.md#the-worker-socket)), so none is
     reworded without it. So a worker whose maker's link came in by
