@@ -31,9 +31,11 @@ is built: one that is no object, has no path, name or kind, says a kind the home
 has no word for, of its own or of a page, or holds what no strict reader of
 rows.json takes. Each is said on standard error, on a line of its own naming the
 row, by its path or by its place in the file where it has none, and why. A page
-that can't take its strip is said there too, and keeps the one it had. Only a
-record that isn't JSON, or holds no list of sites, stops the build, which leaves
-the last one serving.
+that can't take its strip is said there too, and keeps the one it had. A record
+that isn't JSON, or holds no list of sites, stops the build, which leaves the
+last one serving. So does a record that can't be opened, or one with rows of
+which none can be read, and the build then fails, saying why in one line on
+standard error: a home that lists nothing is worse than a stale one.
 
 usage: home.py <sources> <root> <theme> [<declared>], where sources holds the
 home's page and its files, root is the sites' folder, theme is the web kit's
@@ -496,10 +498,19 @@ def unwritable(row: dict[str, Any]) -> str | None:
     return None
 
 
-def recorded(text: str) -> list[Any]:
-    """Read the record's rows, refusing a record that isn't JSON or holds no list of them."""
-    record = json.loads(text)
-    rows = record.get("sites") if isinstance(record, dict) else None
+def recorded(record: Path) -> list[Any]:
+    """Read the record's rows, refusing a record that isn't JSON or holds no list of them.
+
+    No record yet is no rows. One that can't be opened is mended by no next
+    change to it, so it ends the build, failed, with the last one serving.
+    """
+    try:
+        text = record.read_text(encoding="utf-8") if record.exists() else '{"sites": []}'
+    except OSError as error:
+        reason = error.strerror or error
+        sys.exit(f"home: {record} can't be opened ({reason}), so the last build stays")
+    found = json.loads(text)
+    rows = found.get("sites") if isinstance(found, dict) else None
     if isinstance(rows, list):
         return rows
     message = "it holds no list of sites"
@@ -587,6 +598,21 @@ def declaring(recorded: list[Site | Left], declared: list[Site]) -> list[Site | 
     return placed
 
 
+def set_aside(placed: list[Site | Left], read: list[Site | Left]) -> list[Left]:
+    """Say each row the home leaves out, on a line of its own, and give them.
+
+    With no row of the record read, the home would list nothing where the last
+    build listed sites, so that build stays and this one fails, for its
+    service to show.
+    """
+    unread = [each for each in placed if isinstance(each, Left)]
+    for each in unread:
+        print(f"home: {each.why}: left out", file=sys.stderr)
+    if unread and not any(isinstance(each, Site) for each in read):
+        sys.exit("home: no row of sites.json can be read, so the last build stays")
+    return unread
+
+
 def kind_of(home: object) -> str | None:
     """Say the kind a home claims, a kind's name or a pattern's kind, or None.
 
@@ -641,7 +667,7 @@ def folder(path: str) -> str:
 def build(sources: Path, root: Path, theme: Path, declared: Path | None = None) -> str:
     """Build the home in root from its sources, root's sites.json, the theme and declared rows.
 
-    It says what it did.
+    It says what it did, or exits saying why the last build stays.
     """
     record = root / "sites.json"
     # With no record yet, the declared rows alone make the home, making the
@@ -654,8 +680,7 @@ def build(sources: Path, root: Path, theme: Path, declared: Path | None = None) 
     # build serving and says why, since the next change to it builds again.
     # One nested past what Python's parser walks is such a slip too.
     try:
-        text = record.read_text(encoding="utf-8") if record.exists() else '{"sites": []}'
-        rows = recorded(text)
+        rows = recorded(record)
     except (ValueError, RecursionError) as error:
         return f"home: sites.json can't be read ({error}), so the last build stays"
     read = [Site.read(row, f"row {place} of sites.json") for place, row in enumerate(rows, start=1)]
@@ -667,9 +692,7 @@ def build(sources: Path, root: Path, theme: Path, declared: Path | None = None) 
     # A row's path becomes the home's link to it, so one that would lead
     # anywhere but a page of the sites' own is among them, and the home's own
     # line says it as well.
-    unread = [each for each in placed if isinstance(each, Left)]
-    for each in unread:
-        print(f"home: {each.why}: left out", file=sys.stderr)
+    unread = set_aside(placed, read)
     strays = [each.stray for each in unread if each.stray]
     sites = [each for each in placed if isinstance(each, Site)]
     # Only then, so a claim is said taken from a row the readers would see.

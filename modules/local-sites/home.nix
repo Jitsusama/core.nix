@@ -648,6 +648,8 @@ in
 
   # A switch builds the home too, since a changed builder or page changes
   # no file the path unit watches. A run that changes nothing writes nothing.
+  # One that keeps the last build for a record it can't open, or can read no
+  # row of, fails, here as in the service below, so the switch says so.
   config.home.activation.localSitesHome = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     run ${build}
   '';
