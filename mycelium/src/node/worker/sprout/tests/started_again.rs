@@ -23,7 +23,7 @@ use super::*;
 const ANOTHER: i32 = crate::stand_in::pid(7300);
 
 /// What the session says was typed.
-fn said_typed() -> Value {
+pub(super) fn said_typed() -> Value {
     json!({"line": "7e".repeat(32), "at": 1_795_000_000_000_i64, "changes": ["harbour#12"]})
 }
 
@@ -39,14 +39,14 @@ fn told_by(conversation: &str, process: impl Into<Value>) -> Value {
 }
 
 /// This machine's boot, as the node reads it.
-fn this_boot() -> Value {
+pub(super) fn this_boot() -> Value {
     json!(crate::store::folders::boot_id().expect("a Linux machine tells its boot"))
 }
 
 /// Writes `kept` where a node before the one to run at `socket`
 /// kept the joins told it, in a folder this account's alone, as a
 /// node holds its socket's to be.
-fn kept_before(socket: &Path, kept: &str) {
+pub(super) fn kept_before(socket: &Path, kept: &str) {
     use std::os::unix::fs::DirBuilderExt as _;
     let folder = socket.parent().expect("its folder");
     let mut made = fs::DirBuilder::new();
@@ -56,7 +56,7 @@ fn kept_before(socket: &Path, kept: &str) {
 
 /// What the node at `socket` keeps of the joins told it, as its
 /// file says now.
-fn kept_now(socket: &Path) -> Value {
+pub(super) fn kept_now(socket: &Path) -> Value {
     let kept = fs::read(kept_at(socket)).expect("the node keeps the joins told it in a file");
     serde_json::from_slice(&kept).expect("what it keeps is JSON")
 }
@@ -64,7 +64,12 @@ fn kept_now(socket: &Path) -> Value {
 /// A node as [`super::typed::at_its_own_socket`] runs one, keeping
 /// what it keeps across its starts beside `socket` or, where
 /// `keeps` names another place, there.
-async fn keeping(dir: &Path, socket: &Path, store: &Memory, keeps: Option<&Path>) -> Running {
+pub(super) async fn keeping(
+    dir: &Path,
+    socket: &Path,
+    store: &Memory,
+    keeps: Option<&Path>,
+) -> Running {
     let (mut node_given, _given) = sprouting(dir, socket, None);
     node_given.carries = keeps.unwrap_or(socket).with_file_name("carries.jsonl");
     at_its_own_socket_given(dir, socket, store, node_given).await

@@ -28,6 +28,20 @@
 //! names more, as it can once nodes have started over joins that
 //! never told again, each conversation it names is untold rather.
 //!
+//! A third kind is a join the node refused: its view stands as
+//! long as it likes and tells nothing more ([`crate::rejoin::tells`]),
+//! so the conversation it named is untold from then, unless what
+//! asked was told an agent's, whose view is nobody's. One a
+//! presence here has said a host holds is let go as the others
+//! are. One none has said so of yet is kept until one has and then
+//! none does, a view being free to come before its conversation's
+//! presence; and since any process that reaches the node's socket
+//! may name what it likes, those kept are bounded: a join refused
+//! once [`UNTOLD_MOST`] conversations are untold, or naming one in
+//! more bytes than [`NAMED_MOST`], leaves every conversation
+//! hosted here untold until the machine starts again, which the
+//! file keeps and the log says once.
+//!
 //! The file is of one boot: no join outlasts the machine's start,
 //! so one kept in another boot says nothing. It is written as a
 //! join of a conversation hosted here is taken or leaves and as one
@@ -47,6 +61,15 @@ use serde::{Deserialize, Serialize};
 /// The most joins a node owes the processes that told the nodes
 /// before it: as many as a node keeps.
 const OWED_MOST: usize = super::joins::MOST;
+
+/// The most conversations a node keeps as untold by name: as many
+/// as the joins it keeps.
+const UNTOLD_MOST: usize = super::joins::MOST;
+
+/// The most bytes of a host's key, or of a conversation's id, that a
+/// refused join's conversation is kept untold by: a pi's session id
+/// and a host's key are each a few dozen.
+const NAMED_MOST: usize = 512;
 
 /// A conversation a pi host on this node's machine holds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -100,14 +123,38 @@ impl Told {
     }
 }
 
+/// A conversation a join that never tells may stand on.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct Untold {
+    /// The conversation.
+    #[serde(flatten)]
+    of: Hosted,
+    /// Whether no presence here has said a host holds it yet, as
+    /// of one a refused join named before any did: it is kept until
+    /// one has and then none does. Written only where so.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    unheld: bool,
+}
+
+impl Untold {
+    fn is_of(&self, host: &str, conversation: &str) -> bool {
+        self.of.host == host && self.of.conversation == conversation
+    }
+}
+
 /// The file as written.
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Written {
     /// The boot it was kept in, where the machine told one.
     boot: Option<String>,
+    /// Whether every conversation hosted here is untold, more
+    /// refused joins having named conversations than a node keeps
+    /// by name. Written only where so.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    all: bool,
     /// Each conversation a join that never tells may stand on.
-    untold: Vec<Hosted>,
+    untold: Vec<Untold>,
     /// Each join told and not known to have left.
     told: Vec<Told>,
 }
@@ -121,9 +168,13 @@ pub struct Uncounted {
     file: Option<PathBuf>,
     /// This boot, where the machine told one.
     boot: Option<String>,
+    /// Whether every conversation hosted here is untold, until the
+    /// machine starts again.
+    all: bool,
     /// Each conversation that stood as the first node that kept
-    /// this began, until it ends.
-    untold: Vec<Hosted>,
+    /// this began, or that a join this node refused named, until it
+    /// ends.
+    untold: Vec<Untold>,
     /// Each join a node before this one was told, until its process
     /// tells this one or its conversation ends.
     owed: Vec<Told>,
@@ -186,12 +237,15 @@ impl Uncounted {
         };
         match kept {
             Read::Kept(written) => {
+                began.all = written.all;
                 began.untold = written.untold;
                 began.owe(written.told);
             }
             Read::Another => began.keep(Vec::new()),
             Read::Unkept(why) => {
-                began.untold = hosted();
+                let unheld = false;
+                let said = |of: Hosted| Untold { of, unheld };
+                began.untold = hosted().into_iter().map(said).collect();
                 began.says_untold(&why);
                 began.keep(Vec::new());
             }
@@ -238,8 +292,14 @@ impl Uncounted {
             host, conversation, ..
         } in told
         {
-            if !self.of(&host, &conversation) {
-                self.untold.push(Hosted { host, conversation });
+            if !self
+                .untold
+                .iter()
+                .any(|one| one.is_of(&host, &conversation))
+            {
+                let of = Hosted { host, conversation };
+                let unheld = false;
+                self.untold.push(Untold { of, unheld });
             }
         }
         self.keep(Vec::new());
@@ -264,14 +324,57 @@ impl Uncounted {
     /// `conversation` of `host`.
     #[must_use]
     pub fn of(&self, host: &str, conversation: &str) -> bool {
-        let untold = |one: &Hosted| one.host == host && one.conversation == conversation;
-        self.untold.iter().any(untold) || self.owed.iter().any(|one| one.is_of(host, conversation))
+        self.all
+            || (self.untold.iter()).any(|one| one.is_of(host, conversation))
+            || self.owed.iter().any(|one| one.is_of(host, conversation))
+    }
+
+    /// Keeps `refused`, a conversation hosted here that a join this
+    /// node refused named, as untold: `held` where a presence here
+    /// says a host holds it now. Where [`UNTOLD_MOST`] are kept so
+    /// already, or it is named in more than [`NAMED_MOST`] bytes,
+    /// every conversation hosted here is untold from now, and the
+    /// log is told once. Answers whether anything moved, for the
+    /// file to be written.
+    pub fn refused(&mut self, refused: Hosted, held: bool) -> bool {
+        if self.all {
+            return false;
+        }
+        let kept = (self.untold.iter_mut()).find(|one| one.of == refused);
+        if let Some(kept) = kept {
+            let seen = kept.unheld && held;
+            kept.unheld &= !held;
+            return seen;
+        }
+        let named = refused.host.len().max(refused.conversation.len());
+        if self.untold.len() < UNTOLD_MOST && named <= NAMED_MOST {
+            let (of, unheld) = (refused, !held);
+            self.untold.push(Untold { of, unheld });
+            return true;
+        }
+        self.all = true;
+        said!(
+            "a join of a conversation a pi host here holds was refused, and the node can't \
+             keep which, named in {named} bytes beside {} kept: it keeps {UNTOLD_MOST} such \
+             conversations at the most, each named in {NAMED_MOST} bytes at the most. So of \
+             every conversation a pi host here holds it says how many joins stand only \
+             while one told it does, and never that none does, until this machine starts \
+             again",
+            self.untold.len()
+        );
+        true
     }
 
     /// Whether this node can't count some join.
     #[must_use]
     pub fn any(&self) -> bool {
         !(self.untold.is_empty() && self.owed.is_empty())
+    }
+
+    /// Whether every conversation hosted here is untold.
+    #[must_use]
+    pub fn all(&self) -> bool {
+        self.all
     }
 
     /// Lets go of one join owed that `told` is, where one is: its
@@ -285,17 +388,23 @@ impl Uncounted {
     }
 
     /// Lets go of each conversation untold, and each join owed,
-    /// that `held` no longer says a host here holds. Answers
-    /// whether any went.
+    /// that `held` no longer says a host here holds, but a
+    /// conversation none has said so of yet, which is kept and
+    /// marked once one does. Answers whether anything moved.
     pub fn ended(&mut self, held: &[Hosted]) -> bool {
-        let before = self.untold.len() + self.owed.len();
         let holds = |host: &str, conversation: &str| {
             (held.iter()).any(|one| one.host == host && one.conversation == conversation)
         };
-        self.untold
-            .retain(|one| holds(&one.host, &one.conversation));
+        let before = self.untold.len() + self.owed.len();
+        let mut seen = false;
+        self.untold.retain_mut(|one| {
+            let stands = holds(&one.of.host, &one.of.conversation);
+            seen |= stands && one.unheld;
+            one.unheld &= !stands;
+            stands || one.unheld
+        });
         self.owed.retain(|one| holds(&one.host, &one.conversation));
-        before != self.untold.len() + self.owed.len()
+        seen || before != self.untold.len() + self.owed.len()
     }
 
     /// Writes the file anew: what is untold, and each join told and
@@ -310,6 +419,7 @@ impl Uncounted {
         };
         let written = Written {
             boot: self.boot.clone(),
+            all: self.all,
             untold: self.untold.clone(),
             told: standing.into_iter().chain(self.owed.clone()).collect(),
         };
@@ -317,7 +427,7 @@ impl Uncounted {
             self.unwritten = false;
             return;
         };
-        let says_nothing = written.untold.is_empty() && written.told.is_empty();
+        let says_nothing = !written.all && written.untold.is_empty() && written.told.is_empty();
         let left = match fs::remove_file(file) {
             Err(left) if !none_there(&left) => format!(
                 "it can't be taken away either ({left}), so a node started here after this \

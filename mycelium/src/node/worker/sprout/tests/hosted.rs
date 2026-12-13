@@ -13,7 +13,7 @@ use super::typed::{DROPPED, asks_as, at_its_own_socket, kept_of, sprout_here};
 use super::*;
 
 /// The pi host's process, which runs in no hold here.
-const HOST: i32 = crate::stand_in::pid(7171);
+pub(super) const HOST: i32 = crate::stand_in::pid(7171);
 
 /// What the node's log says of a sprout that said what was typed,
 /// asked by a process the node can place in no one hold.
@@ -56,17 +56,32 @@ pub(super) fn asks_as_its_hosts(dir: &Path) {
 /// `socket` by this process as the person's own login's: its
 /// connection, which a join that stands keeps open, and the line
 /// the node answered it.
-async fn asks_to_join(
+pub(super) async fn asks_to_join(
     dir: &Path,
     socket: &Path,
     on: &str,
     conversation: &str,
 ) -> (UnixStream, String) {
     asks_as(dir, "Name:\tmycelium\nPPid:\t1\n");
-    let window = json!({"terminal": "kitty", "id": "7", "within": "unix:@kitty-41",
-                        "app_id": "portal-1"});
+    asks_join(socket, on, conversation).await
+}
+
+/// The same join, asked by this process as whatever the kernel's
+/// word of it says now.
+pub(super) async fn asks_join(socket: &Path, on: &str, conversation: &str) -> (UnixStream, String) {
     let ask = json!({"Joined": {"on": on, "host": "work-attended",
-                                "conversation": conversation, "window": window}});
+                                "conversation": conversation, "window": window()}});
+    asked(socket, &ask).await
+}
+
+/// The window each join here says it is in.
+pub(super) fn window() -> Value {
+    json!({"terminal": "kitty", "id": "7", "within": "unix:@kitty-41", "app_id": "portal-1"})
+}
+
+/// `ask` as this process asks it of the node at `socket`: its
+/// connection and the line the node answered it.
+pub(super) async fn asked(socket: &Path, ask: &Value) -> (UnixStream, String) {
     let mut stream = UnixStream::connect(socket)
         .await
         .expect("the join connects");
@@ -151,7 +166,7 @@ pub(super) async fn once_its_join_left(
 /// have first, as the node gives itself: that moves the limit of
 /// the whole test program, for every case run in it after, and
 /// only ever upward.
-async fn stand_in_place(
+pub(super) async fn stand_in_place(
     dir: &Path,
     socket: &Path,
     on: &str,

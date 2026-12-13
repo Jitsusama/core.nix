@@ -202,6 +202,31 @@ impl Standing {
         Ok(key)
     }
 
+    /// The conversation a refused join of `joins` on `on` leaves
+    /// untold, where it is of one hosted on `here`, this node's
+    /// machine, and not every conversation hosted here is untold
+    /// already.
+    #[must_use]
+    pub fn leaves_untold(&self, here: &str, on: &str, joins: &Joins) -> Option<Hosted> {
+        let Joins::Hosted { host, conversation } = joins else {
+            return None;
+        };
+        (on == here && !self.uncounted.all()).then(|| Hosted {
+            host: host.clone(),
+            conversation: conversation.clone(),
+        })
+    }
+
+    /// Keeps that a join of `refused`, hosted on `here`, was
+    /// refused: its view may stand and tells nothing more, so that
+    /// conversation is untold from now ([`Uncounted::refused`]),
+    /// `held` where a presence here says a host holds it.
+    pub fn refused(&mut self, here: &str, refused: Hosted, held: bool) {
+        if self.uncounted.refused(refused, held) {
+            self.keep(here);
+        }
+    }
+
     /// Writes the file of the joins told of conversations hosted on
     /// `here` anew, by those that stand.
     fn keep(&mut self, here: &str) {
@@ -330,7 +355,9 @@ impl Standing {
 /// judging the sessions again as it comes and as it goes. Only a process judged
 /// the person's own here says one: a link key's command is, whoever ran it on the far machine.
 /// One of a conversation hosted here is kept by the process that says it
-/// before it is answered ([`Standing::join`]).
+/// before it is answered ([`Standing::join`]), and one refused leaves its
+/// conversation untold ([`Standing::refused`]), unless what asked is told
+/// an agent's: an agent's view is nobody's.
 pub(super) async fn be_joined<S: Store>(
     shared: &Shared<S>,
     (on, joins, window): (String, Result<Joins, String>, Window),
@@ -339,17 +366,33 @@ pub(super) async fn be_joined<S: Store>(
 ) {
     let (client, processes) = (shared.client, shared.processes.clone());
     let asked = tokio::task::spawn_blocking(move || {
-        asker::persons_own(client, &processes, "say which window a join is in")
+        asker::persons_own_or_agents(client, &processes, "say which window a join is in")
     });
-    let judged = match asked.await {
-        Ok(judged) => judged.and(joins),
-        Err(error) => Err(format!("who asks couldn't be told: {error}")),
+    let own = match asked.await {
+        Ok(judged) => judged,
+        Err(error) => Err((format!("who asks couldn't be told: {error}"), false)),
     };
-    let judged = judged.and_then(|joins| bounded(&on, &joins, &window).map(|()| joins));
     let said = (shared.client, shared.machine.as_str());
-    let key = judged.and_then(|joins| {
-        (shared.lock().joins).join((on, joins, window), said, jiff::Timestamp::now())
-    });
+    let key = match joins {
+        // Who asks is answered before what a join's words lack, and
+        // words that name no one conversation leave none to keep.
+        Err(words) => Err(own.err().map_or(words, |(refused, _)| refused)),
+        Ok(joins) => {
+            let taken = own
+                .and_then(|()| bounded(&on, &joins, &window).map_err(|long| (long, false)))
+                .and_then(|()| {
+                    let join = (on.clone(), joins.clone(), window);
+                    let joined = (shared.lock().joins).join(join, said, jiff::Timestamp::now());
+                    joined.map_err(|full| (full, false))
+                });
+            taken.map_err(|(refused, agents)| {
+                if !agents {
+                    shared.refused_join(&on, &joins);
+                }
+                refused
+            })
+        }
+    };
     let key = match key {
         Ok(key) => key,
         Err(refused) => {
@@ -370,6 +413,21 @@ pub(super) async fn be_joined<S: Store>(
     }
     (shared.lock().joins).leaves(key, &shared.machine, jiff::Timestamp::now());
     shared.judge_sessions_apart();
+}
+
+impl<S: Store> Shared<S> {
+    /// Keeps that this node refused a join of `joins` on `on`
+    /// ([`Standing::refused`]). What the presences say is read with
+    /// the node's lock let go: a reading a moment old only keeps a
+    /// conversation that ended until the next look.
+    fn refused_join(&self, on: &str, joins: &Joins) {
+        let here = self.machine.as_str();
+        let untold = (self.lock().joins).leaves_untold(here, on, joins);
+        if let Some(refused) = untold {
+            let held = Hosted::among(&self.store.presences()).contains(&refused);
+            (self.lock().joins).refused(here, refused, held);
+        }
+    }
 }
 
 /// Why a join's words are refused, if one is past [`LONGEST`] bytes.
