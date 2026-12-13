@@ -244,6 +244,13 @@ fn a_pin_is_a_key_given_a_value() {
         "cargoHash=\"x\";",
         "tag = \"v1\"",
         r#"  "resolved": "https://registry","#,
+        r#""resolved" = "https://registry";"#,
+        r#""resolved" = registry;"#,
+        // A package lock written out in Nix, as one handed to a
+        // fetcher of npm's as attributes would be.
+        "{ a = 1; resolved = \"git+ssh://host/repo\"; }",
+        "resolved=\"https://registry\";",
+        "resolved = ''git+ssh://host/repo'';",
         r#""url" = "x";"#,
     ] {
         assert!(sets_a_pin(line), "{line} wasn't read as a pin");
@@ -255,6 +262,14 @@ fn a_pin_is_a_key_given_a_value() {
         "# the url = below",
         "{ hashing = 1; }",
         "  description = \"a hash\";",
+        // 12 December: a Nix binding, a function of a lock's path,
+        // held its head for a round with no outside code to read.
+        "      resolved =",
+        "resolved = lock: lib.importTOML lock;",
+        "resolved = held ./Cargo.lock;",
+        // A string further along its line is no string given to it.
+        "resolved = held \"./Cargo.lock\";",
+        r#"  "said": "resolved","#,
     ] {
         assert!(!sets_a_pin(line), "{line} was read as a pin");
     }
