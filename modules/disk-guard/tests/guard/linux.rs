@@ -1,3 +1,4 @@
+use crate::mounted_again::own_id_of;
 use disk_guard::band::BtrfsSpace;
 use disk_guard::linux::{
     Commits, boot, btrfs_allocation, commits, committed, mount_reached, patiently, power, pressure,
@@ -5,8 +6,10 @@ use disk_guard::linux::{
 };
 use disk_guard::moments::{Power, Stall};
 use std::cell::Cell;
+use std::ffi::{CString, OsStr};
 use std::fs;
 use std::io;
+use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -128,7 +131,10 @@ fn space_reads_the_filesystem_a_path_is_on() {
 // A path is held to the mount a line of the kernel's list names by the
 // number both say: a folder of a mount reaches that mount, a link
 // reaches the mount of what it names, and a path that isn't there
-// reaches none.
+// reaches none. Its lasting number is the one the kernel says of the
+// path where it is asked apart from the guard, which a mount mounted
+// again is told by: one never asked for, or asked for as the list's,
+// would say every such mount stayed.
 #[test]
 fn a_path_reaches_the_mount_the_kernels_list_numbers() {
     let made = tempfile::tempdir().unwrap();
@@ -142,39 +148,54 @@ fn a_path_reaches_the_mount_the_kernels_list_numbers() {
         (Some(mount), Some(mount)),
         "a folder of a mount, and a link to it, reach another mount than it"
     );
-    // A sandbox with no `/proc` lists nothing to hold the number to,
-    // and has no other mount for a link to name.
-    if let Ok(list) = fs::read_to_string("/proc/self/mountinfo") {
-        let numbered = |row: &str| {
-            let mut fields = row.split(' ');
-            let number: u64 = fields.next()?.parse().ok()?;
-            Some((number, fields.nth(3)?.to_owned()))
-        };
-        let at: Vec<String> = list
-            .lines()
-            .filter_map(numbered)
-            .filter(|(number, _)| *number == mount.listed)
-            .map(|(_, point)| point)
-            .collect();
-        // A point the kernel wrote with an escape is no prefix as text.
-        let above = |point: &String| point.contains('\\') || here.starts_with(point);
-        assert!(
-            !at.is_empty() && at.iter().all(above),
-            "the mount {here:?} reaches, {mount:?}, should be a line of the kernel's list \
-             at a folder above it: {at:?}"
-        );
-        let elsewhere = here.join("elsewhere");
-        std::os::unix::fs::symlink("/proc", &elsewhere).unwrap();
-        let (linked, named) = (mount_reached(&elsewhere), mount_reached(Path::new("/proc")));
-        assert_eq!(
-            (
-                linked.ok(),
-                named.as_ref().is_ok_and(|named| *named != mount)
-            ),
-            (named.ok(), true),
-            "a link to another mount should reach that mount, and not the one it lies on"
-        );
-    }
+    // Read as bytes: a mount elsewhere whose name is no text leaves
+    // the list read, as the daemon reads it.
+    let list = fs::read("/proc/self/mountinfo").expect("the kernel lists its mounts");
+    let numbered = |row: &[u8]| {
+        let mut fields = row.split(|byte| *byte == b' ');
+        let number: u64 = std::str::from_utf8(fields.next()?).ok()?.parse().ok()?;
+        Some((number, fields.nth(3)?.to_owned()))
+    };
+    let at: Vec<Vec<u8>> = list
+        .split(|byte| *byte == b'\n')
+        .filter_map(numbered)
+        .filter(|(number, _)| *number == mount.listed)
+        .map(|(_, point)| point)
+        .collect();
+    // A point the kernel wrote with an escape is no prefix as written.
+    let above = |point: &Vec<u8>| {
+        point.contains(&b'\\') || here.starts_with(Path::new(OsStr::from_bytes(point)))
+    };
+    assert!(
+        !at.is_empty() && at.iter().all(above),
+        "the mount {here:?} reaches, {mount:?}, should be a line of the kernel's list \
+         at a folder above it: {at:?}"
+    );
+    let elsewhere = here.join("elsewhere");
+    std::os::unix::fs::symlink("/proc", &elsewhere).unwrap();
+    let named = mount_reached(Path::new("/proc")).expect("the kernel says the mount at /proc");
+    assert_eq!(
+        (mount_reached(&elsewhere).ok(), named != mount),
+        (Some(named), true),
+        "a link to another mount should reach that mount, and not the one it lies on"
+    );
+    let own = |path: &Path| {
+        let path = CString::new(path.as_os_str().as_bytes()).expect("a path holds no NUL");
+        own_id_of(&path)
+    };
+    assert_eq!(
+        (mount.lasting, named.lasting),
+        (own(&here), own(Path::new("/proc"))),
+        "a mount's lasting number should be the one the kernel says of its path, none \
+         where it says none"
+    );
+    let apart = |lasting: u64| lasting != mount.listed && Some(lasting) != named.lasting;
+    assert_ne!(
+        mount.lasting.map(apart),
+        Some(false),
+        "a lasting number should be neither the list's nor another mount's: {mount:?}, \
+         {named:?}"
+    );
     let absent = mount_reached(&made.path().join("absent")).unwrap_err();
     assert_eq!(
         absent.kind(),

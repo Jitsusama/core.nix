@@ -417,6 +417,8 @@ impl Holder {
                 Ok(record) => {
                     if was.is_some() {
                         says("answers again");
+                        // Kept as it's said, as a reason is below.
+                        last.silent[index] = None;
                     }
                     records.push(record);
                     sources.insert(name, json!("answering"));

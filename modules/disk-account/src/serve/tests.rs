@@ -92,6 +92,8 @@ struct Set {
     mid_for: Vec<Option<f64>>,
     /// Whether a whole read unwinds.
     panics: bool,
+    /// The disks whose read doesn't, where one does.
+    spared: Vec<PathBuf>,
     /// How many disks were read whole.
     reads: usize,
     /// The daemon the case serves, once it does, and how often it read
@@ -124,6 +126,7 @@ impl Set {
             mid: Vec::new(),
             mid_for: Vec::new(),
             panics: false,
+            spared: Vec::new(),
             reads: 0,
             holder: Weak::new(),
             unheld: 0,
@@ -173,7 +176,8 @@ fn reads(set: &Arc<Mutex<Set>>) -> Reads {
                 let mut set = locked(&whole);
                 set.reads += 1;
                 mid(&mut set);
-                assert!(!set.panics, "the case has the read unwind");
+                let unwinds = set.panics && !set.spared.iter().any(|spared| spared == disk);
+                assert!(!unwinds, "the case has the read unwind");
                 if set.fails {
                     return Err(io::Error::other("/hidden/kept.json: the case has it fail"));
                 }

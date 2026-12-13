@@ -97,14 +97,12 @@ pub fn mount_reached(path: &Path) -> io::Result<Reached> {
         Ok((found.stx_mask & wanted.bits() != 0).then_some(found.stx_mnt_id))
     };
     let listed = number(StatxFlags::MNT_ID)?.ok_or(io::ErrorKind::Unsupported)?;
-    // A kernel before Linux 6.8 answers without it, or refuses the
-    // ask: either way the mount has no lasting number to say, and the
-    // one its line says is all it's held by.
-    let lasting = number(StatxFlags::from_bits_retain(libc::STATX_MNT_ID_UNIQUE));
-    Ok(Reached {
-        listed,
-        lasting: lasting.ok().flatten(),
-    })
+    // A kernel before Linux 6.8 answers without it, a bit it doesn't
+    // know being left unanswered and not refused: the mount then has
+    // no lasting number to say, and the one its line says is all it's
+    // held by. An ask that fails is no such answer, and fails this.
+    let lasting = number(StatxFlags::from_bits_retain(libc::STATX_MNT_ID_UNIQUE))?;
+    Ok(Reached { listed, lasting })
 }
 
 /// `BTRFS_IOC_START_SYNC`, `_IOR(0x94, 24, __u64)`: starts committing the

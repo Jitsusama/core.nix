@@ -32,9 +32,14 @@ const UNMOUNTED: &str = "is no mount now";
 const UNLISTED: &str = "mount couldn't be checked";
 
 /// Why it has none where the list names a mount at its path and the
-/// path reaches another, or nothing: one is mounted over a folder
-/// above it, or it went as it was read.
+/// path reaches another, or nothing: one is mounted over it or over a
+/// folder above it, or it went as it was read.
 const PARTED: &str = "isn't the mount at its path now";
+
+/// How a mount came not to be the one its path reaches while it was
+/// read, where the kernel's answer tells the two ways apart no more
+/// than this.
+const PUT_BY: &str = "it went or was hidden";
 
 /// Whether `why` says a path reaches nothing, as the path of a mount
 /// does where what is mounted over a folder above it holds no such
@@ -184,10 +189,11 @@ pub(super) fn kept(reaches: &Reaches, disk: &Path, mount: Option<Reached>) -> Re
     match reaches(disk) {
         Ok(found) if found == mount => Ok(()),
         Ok(found) if found.listed == mount.listed => Err(went("it went and was mounted again")),
-        Ok(_) => Err(went("it went")),
-        // A path that reaches nothing now is no more that mount than
-        // one that reaches another.
-        Err(why) if nowhere(&why) => Err(went("it went")),
+        // Another mount, or nothing, is what a path reaches whose
+        // mount went, and what one reaches whose mount is there still
+        // under another put over it or over a folder above it.
+        Ok(_) => Err(went(PUT_BY)),
+        Err(why) if nowhere(&why) => Err(went(PUT_BY)),
         Err(why) => Err(Silent {
             said: numbered(UNLISTED, &why),
             logged: format!(

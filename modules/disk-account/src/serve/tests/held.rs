@@ -75,8 +75,8 @@ fn a_disk_that_goes_as_it_is_read_has_no_record_of_that_read() {
     );
     let logged = locked(&served.set).logged.clone();
     let went = format!(
-        "disk-account: {}: isn't the mount at its path now: it went as it was read, so \
-         what was read isn't kept",
+        "disk-account: {}: isn't the mount at its path now: it went or was hidden as it was \
+         read, so what was read isn't kept",
         disk_guard::quoted(&more)
     );
     assert_eq!(logged, [went], "the log should say the disk went, once");
@@ -447,7 +447,21 @@ fn a_reason_said_in_a_read_that_unwinds_isnt_said_again_at_the_next() {
             unwinds(160.0),
             locked(&served.set).logged.clone()
         ),
-        (true, true, vec![unmounted]),
+        (true, true, vec![unmounted.clone()]),
         "two reads that unwound at the second disk should say the first's reason once"
+    );
+    // The same of a disk that answers again: its line is said before
+    // the later disk's read unwinds, and is kept as said.
+    served.set(|set| set.mounts.push(here.clone()));
+    served.set(|set| set.spared.push(here.clone()));
+    let again = format!("disk-account: {}: answers again", disk_guard::quoted(&here));
+    assert_eq!(
+        (
+            unwinds(190.0),
+            unwinds(220.0),
+            locked(&served.set).logged.clone()
+        ),
+        (true, true, vec![unmounted, again]),
+        "two more that unwound there should say once that the first answers again"
     );
 }

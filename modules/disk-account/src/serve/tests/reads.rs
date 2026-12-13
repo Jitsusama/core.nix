@@ -145,7 +145,7 @@ fn a_disk_that_is_no_mount_now_has_no_record_until_it_is_mounted_again() {
 }
 
 // The daemon's own reads take the list where the kernel keeps it, once
-// for a glance and once for a whole read however many disks it serves.
+// for a glance and once for each disk of a whole read.
 // One that won't read says so, where it said each disk was no mount,
 // and a mount elsewhere whose name is no text leaves the list read:
 // any account that may mount a folder of its own could name one so.

@@ -6,7 +6,7 @@
 //! the words that name a disk.
 
 use std::io::{BufRead, BufReader};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -16,6 +16,24 @@ use serde_json::json;
 /// How long the case waits on a daemon that says nothing before it
 /// gives up; one that says its line is waited on no longer than that.
 const PATIENCE: Duration = Duration::from_secs(10);
+
+/// The first line `child` says on its error stream, which the case
+/// piped: one that serves says it is ready, and one that refuses says
+/// why, so neither is waited on to end.
+fn first_said(child: &mut Child) -> String {
+    let said = child.stderr.take().expect("its error stream is piped");
+    let (line, heard) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut first = String::new();
+        // A stream that ends or won't read says no line, which fails
+        // the case that asked; one that gave up waiting hears nothing.
+        let _ = BufReader::new(said).read_line(&mut first);
+        let _ = line.send(first);
+    });
+    heard
+        .recv_timeout(PATIENCE)
+        .expect("the daemon says a line once it serves or refuses")
+}
 
 // Fifteen restarts in a day of switches were timed to the unit's start
 // alone: the program served and said nothing.
@@ -30,19 +48,8 @@ fn the_program_says_it_is_ready_on_its_error_stream_and_answers() {
         .stderr(Stdio::piped())
         .spawn()
         .expect("the daemon starts");
-    let said = child.stderr.take().expect("its error stream is piped");
+    let first = first_said(&mut child);
     let daemon = Daemon::served(child, socket, folder);
-    let (line, heard) = mpsc::channel();
-    std::thread::spawn(move || {
-        let mut first = String::new();
-        // A stream that ends or won't read says no line, which fails
-        // the case below; one that gave up waiting hears nothing.
-        let _ = BufReader::new(said).read_line(&mut first);
-        let _ = line.send(first);
-    });
-    let first = heard
-        .recv_timeout(PATIENCE)
-        .expect("the daemon says a line once it serves");
     let took = first
         .strip_prefix("disk-account: ready in ")
         .and_then(|rest| rest.strip_suffix(" ms\n"));
@@ -67,11 +74,22 @@ fn the_program_serves_a_mount_the_kernel_lists_and_refuses_a_folder_of_one() {
         command.arg("serve").arg("--socket").arg(&socket).arg(disk);
         command
     };
-    let refused = started(&folder).output().expect("the daemon runs");
-    let said = String::from_utf8_lossy(&refused.stderr);
+    // Its first line and not its end is waited on: one that took the
+    // folder as a mount serves, and never ends.
+    let mut refused = started(&folder)
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("the daemon runs");
+    let said = first_said(&mut refused);
+    let told = said.contains("is no mount");
+    if !told {
+        // Stopped, so the wait below ends: it may have ended already.
+        let _ = refused.kill();
+    }
+    let ended = refused.wait().expect("the daemon ends");
     assert_eq!(
-        (refused.status.code(), said.contains("is no mount")),
-        (Some(64), true),
+        (told, ended.code()),
+        (true, Some(64)),
         "a folder named as a disk should be refused as usage: {said}"
     );
     let mut serving = started(std::path::Path::new("/proc"));
@@ -81,5 +99,15 @@ fn the_program_serves_a_mount_the_kernel_lists_and_refuses_a_folder_of_one() {
         health["disks"],
         json!(["/proc"]),
         "it should serve the mount named, and nothing beside it"
+    );
+    // Read once, the disk is held by the kernel's own list and its own
+    // answer for the path, through what the program hands the daemon:
+    // no case inside the crate runs that.
+    let listed = daemon.client().ask(&json!({"id": 2, "ask": "list"}));
+    let health = daemon.client().ask(&json!({"id": 3, "ask": "health"}));
+    let source = health["sources"]["/proc"].to_string();
+    assert!(
+        !source.contains("mount"),
+        "a mount the kernel lists should be held as that mount: {source}, and {listed}"
     );
 }
