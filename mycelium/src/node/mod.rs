@@ -6069,25 +6069,25 @@ const UNREAD_KEPT: usize = 256;
 /// that one look tells of ([`Shared::tell_failed_untold`]).
 const TOLD_STOPPED_EACH: usize = 16;
 
-/// Why a node started again brings back no session of a failed carry
-/// a stopped run left untold that it didn't make itself, where the
-/// failure's line keeps no judgement of who asked it, as one kept
-/// before 9 December 2026 ([`Shared::stopped_here`]). What it
-/// gives: no session starts again as an asker nobody judged.
+/// How [`Shared::stopped_here`] ends its why where a node started
+/// again brings back no session of a failed carry a stopped run left
+/// untold that it didn't make itself: the failure's line keeps no
+/// judgement of who asked it, as one an older build kept doesn't.
+/// What it gives: no session starts again as an asker nobody judged.
 const ASKER_UNKEPT: &str = "who asked its carry, as whom it would start again, was judged as \
                             that ran and isn't kept";
 
-/// Why it brings back none where the failure's line keeps something
-/// of who asked that doesn't read whole as this node writes it
+/// How it ends its why where the failure's line keeps something of
+/// who asked that doesn't read whole as the node writes it
 /// ([`Vouched::of_kept`]): said apart from a line that keeps
-/// nothing, since of this one "isn't kept" would be untrue (a
-/// keeper's row of 9 December 2026). What it gives: whoever is told
-/// knows the record itself is what to look at.
-const ASKER_UNREAD: &str = "what its record keeps of who asked its carry doesn't read as this \
+/// nothing, since of this one "isn't kept" would be untrue. The
+/// node is "that node", the one the why's opening names. What it
+/// gives: whoever is told knows the record itself is what to look at.
+const ASKER_UNREAD: &str = "what its record keeps of who asked its carry doesn't read as that \
                             node writes it";
 
-/// Why it brings back none whose kept asker would start looser than
-/// the strict fence ([`Vouched::starts_loose`]), where an account
+/// How it ends its why of one whose kept asker would start looser
+/// than the strict fence ([`Vouched::starts_loose`]), where an account
 /// other than this node's could write its record of carries
 /// ([`record_own`]). What it gives: a line another account wrote
 /// there starts no session as the person, as an agent in no fence,
