@@ -325,3 +325,30 @@ fn which_holds_a_node_keeps_is_refused_saying_where_they_are_read() {
         String::from_utf8_lossy(&ran.stdout)
     );
 }
+
+// Where the worker socket is the asker's own, the node is its own
+// too and only stopped, so which holds it keeps is asked of that
+// node's socket and fails on no node answering there, which is what
+// is true: a session that can ask its node is told of no other place.
+#[test]
+fn which_holds_the_askers_own_node_keeps_is_asked_of_its_socket() {
+    let home = home();
+    let worker = home.path().join("r/worker.sock");
+    fs::create_dir_all(home.path().join("r")).expect("the folder the socket stands in");
+    let ran = asked(home.path(), &worker, &["holds", "kept"]);
+    let stderr = said(&ran);
+    assert!(
+        stderr.starts_with(&format!(
+            "mycelium: no node answers at {}: ",
+            home.path().join("r/mycelium/work.sock").display()
+        )),
+        "`holds kept` isn't asked of the node's own socket where the worker socket is the \
+         asker's own: {stderr}"
+    );
+    assert_eq!(
+        ran.status.code(),
+        Some(69),
+        "`holds kept` ends as no node answering where the worker socket is the asker's \
+         own: {stderr}"
+    );
+}
