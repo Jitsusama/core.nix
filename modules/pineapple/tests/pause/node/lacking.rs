@@ -654,16 +654,16 @@ fn a_resume_a_rooms_node_refuses_tells_the_drop_that_ends_the_stop_there_by_hand
     let _ = fs::remove_dir_all(&state);
 }
 
-/// Each machine a resume typed under `state` now would name as
-/// still to be given it, as it says each: with its realm where it
-/// is noted in one.
+/// Each machine a resume typed under `state` now would read as
+/// still to be given it, each said here as a resume's line says
+/// one (`Reached::said`): with its realm where it is noted in one.
 pub(super) fn named_at_a_resume(state: &Path) -> Vec<String> {
     let carried = after(state).1.carried;
     carried.iter().map(Reached::said).collect()
 }
 
 #[test]
-fn a_typed_resume_names_a_machine_the_carrier_gave_a_stop_in_a_realm_with_that_realm() {
+fn a_typed_resume_reads_back_the_realm_the_carrier_gave_a_machine_a_stop_in() {
     let state = scratch("node-lacking-typed-realm");
     let record = heard("slack:C1:1.000000");
     keep(&state, NAME, &record);
@@ -683,7 +683,7 @@ fn a_typed_resume_names_a_machine_the_carrier_gave_a_stop_in_a_realm_with_that_r
             vec!["builder (in personal)".to_owned()]
         ),
         "the carrier's own note names the machine with the realm it gave the stop \
-         in, and a resume typed reads that realm back and says it"
+         in, and a resume typed reads that realm back with the machine"
     );
     let _ = fs::remove_dir_all(&state);
 }

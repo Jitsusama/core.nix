@@ -51,12 +51,14 @@ fn a_resume_names_a_machine_still_owed_with_the_realm_it_is_noted_in() {
 #[test]
 fn a_realm_a_note_names_is_said_closed_and_in_quotes_as_a_machines_name_is() {
     let ids = ["stop-all-1".to_owned()];
-    let padded = format!("wo{}rk", " ".repeat(300));
+    let padded = format!("wo{}rk", " ".repeat(SAID_MOST));
+    let wide = " ".repeat(SAID_MOST + 1);
     let carried = vec![
         noted("room", Some("home) and far (in work")),
         noted("room", Some(&padded)),
         noted("room", Some("wo\u{ad}rk")),
         noted("room", Some(" \u{200b}")),
+        noted("room", Some(&wide)),
         noted("room", Some("")),
     ];
     let said = line(&Typed {
@@ -72,15 +74,21 @@ fn a_realm_a_note_names_is_said_closed_and_in_quotes_as_a_machines_name_is() {
          room (in '') are still owed the resume of a stop resumed here, which the daemon \
          gives, trying until each takes it; other agents carry on within a minute\n",
         "a realm of more than a word stands in quotes, so it reads as no second \
-         machine; a run of blanks in one, or a character never drawn, is closed, so \
-         it pads no line and two drawn alike are said once; and one nothing of which \
-         is drawn is said as empty quotes"
+         machine; a run of blanks in one, or a character never drawn, is closed \
+         before the realm is kept short, so one padded past what is kept pads no \
+         line and is said by its words, never as the mark of a cut, and two that \
+         close alike are said once; and one nothing of which is drawn, however \
+         long, is said as empty quotes"
     );
     let long = noted("room", Some(&"r".repeat(SAID_MOST + 100))).said();
-    assert!(
-        long.starts_with("room (in 'rrr") && long.chars().count() < SAID_MOST + 30,
-        "and a long one is kept short, its cut in quotes, as a long name is: {} characters",
-        long.chars().count()
+    assert_eq!(
+        long,
+        format!(
+            "room (in '{} ... {}')",
+            "r".repeat(SAID_MOST - 100),
+            "r".repeat(100)
+        ),
+        "and a long one is kept short, its cut in quotes, as a long name is"
     );
 }
 

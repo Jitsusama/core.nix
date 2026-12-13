@@ -125,7 +125,8 @@ const OWED_MOST: usize = 8;
 /// resume or its end; nothing of none. Each is named once as it is
 /// said ([`Reached::said`]), with its realm in brackets where it is
 /// noted in one, so a name noted in two realms is said as two, which
-/// it may be; past `most` the rest are counted.
+/// it may be, unless the two realms are said alike; past `most` the
+/// rest are counted.
 fn still_owed(machines: &[Reached], what: &str, most: usize) -> Option<String> {
     let mut names: Vec<String> = Vec::new();
     for name in machines.iter().map(Reached::said) {

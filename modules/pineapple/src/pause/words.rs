@@ -89,8 +89,10 @@ pub(super) fn machine(name: &str) -> String {
 /// never drawn closed before it is kept short, and in quotes where
 /// it is more than such a word, so a realm of more than a word
 /// can't pass for the line's own words or for a second machine's,
-/// unless it holds a single quote, and two that are drawn alike are
-/// said alike. One nothing of which is drawn is said as empty quotes.
+/// unless it holds a single quote, and two that close alike are
+/// said alike, whatever each is drawn as: a character never drawn
+/// closes to a blank, so `work` with one inside is said as two
+/// words. One nothing of which is drawn is said as empty quotes.
 pub(super) fn realm(name: &str) -> String {
     typed(&cut(closed(name), SAID_MOST))
 }
