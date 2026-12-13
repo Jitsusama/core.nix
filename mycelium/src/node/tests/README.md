@@ -1091,7 +1091,8 @@ areas sharing one would hide one from a reader:
   first given up on and that every place is kept, each once; an ask
   is answered by a look of its own again once they answer, which
   the log says once; and the look at fences takes no second place
-  while its last has not answered.
+  while its last has not answered. Of the rig itself: letting go
+  of the hold on its pipe ends each of eight reads of it.
 - `nobody_attends.rs`: a start that says nobody attends its session.
   The book keeps the word of any relay; the node says it itself of a
   sprout or a start asked from a hold it keeps so, a gate's start and

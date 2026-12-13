@@ -318,3 +318,39 @@ async fn the_look_at_fences_takes_no_second_place_while_its_last_never_answered(
         "an ask after nine rounds of the look at fences waits for a look of its own"
     );
 }
+
+// Letting go of the hold on the pipe ends every read of it, however
+// many came to read: where a kernel hands the pipe's end to one
+// reader alone, seven of eight looks kept their threads for good,
+// and the case that made them never ended and said nothing.
+#[tokio::test]
+async fn letting_the_pipes_hold_go_ends_each_of_eight_reads_of_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (_skiff, at) = skiff_never_told(dir.path()).await;
+    let (opened, opens) = std::sync::mpsc::channel();
+    let (ended, ends) = std::sync::mpsc::channel();
+    for _ in 0..8 {
+        let (at, opened, ended) = (at.clone(), opened.clone(), ended.clone());
+        std::thread::spawn(move || {
+            let mut pipe = fs::File::open(at).expect("a pipe that is held opens to read");
+            opened.send(()).expect("the case waits for each open");
+            let read = io::Read::read_to_end(&mut pipe, &mut Vec::new());
+            ended
+                .send(read.ok())
+                .expect("the case waits for each read's end");
+        });
+    }
+    let never = held_under_a_look(at).await;
+    let opened = (0..8).map_while(|_| opens.recv_timeout(PATIENCE).ok());
+    let opened = opened.count();
+    drop(never);
+    let ended = (0..8).map_while(|_| ends.recv_timeout(PATIENCE).ok());
+    let ended: Vec<_> = ended.collect();
+    assert_eq!(
+        (opened, ended),
+        (8, vec![Some(0); 8]),
+        "how many of eight readers opened the pipe while it was held, and what each read \
+         once its hold was let go, waited for {} s",
+        PATIENCE.as_secs()
+    );
+}
