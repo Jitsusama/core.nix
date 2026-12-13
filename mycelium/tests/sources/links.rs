@@ -223,17 +223,15 @@ fn every_kind_of_frame_is_named_where_a_link_of_copies_asks_what_crosses_it() {
     );
 }
 
-/// The names of the functions the one `impl` of what an end takes
-/// each machine for gives, in its order: each line of it at a
-/// function's depth that opens one, whatever is written before its
-/// `fn`.
+/// The names of the functions each `impl` of what an end takes
+/// each machine for gives, under the link's code, its tests apart,
+/// in the order of their files and then their own: each line of
+/// one at a function's depth that opens one, whatever is written
+/// before its `fn`.
 fn homed_gives() -> Vec<String> {
-    let link = std::fs::read_to_string(src().join("link/mod.rs")).expect("the link");
-    let from = link
-        .find("\nimpl Homed {")
-        .expect("what an end takes each machine for");
-    let rest = &link[from..];
-    let to = rest.find("\n}\n").expect("it ends at the margin");
+    let mut found = Vec::new();
+    walk(&src().join("link"), &["tests", "tests.rs"], &mut found);
+    found.sort();
     let of_a_function = |line: &str| {
         let opens = line.strip_prefix("    ")?;
         if opens.starts_with([' ', '/']) {
@@ -242,7 +240,17 @@ fn homed_gives() -> Vec<String> {
         let (_, named) = opens.split_once("fn ")?;
         Some(named.split(['(', '<']).next()?.to_owned())
     };
-    rest[..to].lines().filter_map(of_a_function).collect()
+    let mut gives = Vec::new();
+    for path in &found {
+        let text = std::fs::read_to_string(path).expect("a source");
+        let code = before_its_tests(&text);
+        for (from, _) in code.match_indices("\nimpl Homed {") {
+            let rest = &code[from..];
+            let to = rest.find("\n}\n").unwrap_or(rest.len());
+            gives.extend(rest[..to].lines().filter_map(of_a_function));
+        }
+    }
+    gives
 }
 
 /// Each line under the link's code, its tests apart, that opens an
@@ -279,10 +287,10 @@ fn impls_of_homed() -> Vec<String> {
 // machine for or says a line, as listed here, or is asked there by
 // its name. So one added and left out of both fails here, and a
 // later arm that forgets a held machine can't land unasked: not by
-// a function written with a word before its `fn`, and not by a
-// second `impl` of the type, in that file or another of the link's
-// (our council 000018). What matches on the two machines outside
-// the type is held by each file's count, in the case below.
+// a function written with a word before its `fn`, and not by an
+// `impl` of the type this doesn't read, since each under the
+// link's code is read and listed. What matches on the two machines
+// outside the type is held by each file's count, in the case below.
 #[test]
 fn each_thing_an_end_is_asked_of_what_it_takes_a_machine_for_is_asked_of_a_held_one() {
     const MOVES_OR_SAYS: [&str; 12] = [
@@ -326,8 +334,11 @@ fn each_thing_an_end_is_asked_of_what_it_takes_a_machine_for_is_asked_of_a_held_
     );
     assert_eq!(
         impls_of_homed(),
-        ["link/mod.rs: impl Homed {"],
-        "and the type has the one `impl` read here"
+        [
+            "link/mod.rs: impl Homed {",
+            "link/told_few.rs: impl Homed {"
+        ],
+        "and the type has the two read here, each by the one way of naming it"
     );
 }
 
