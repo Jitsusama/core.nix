@@ -139,7 +139,9 @@ interface LiveRoles {
  * name is its session's own word, trusted as a signature is: one that
  * wrongly names a live session as the steward has it told what those
  * with none above them lay for the person, until it stops or the
- * true one is named too, which is a clash.
+ * true one is named too, which is a clash. A name counts only from a
+ * session other than the one that holds the address, or one presence
+ * alone would draw those lines to itself, a far one's too.
  */
 export function liveRoles(
 	orchestration: Orchestration,
@@ -156,9 +158,21 @@ export function liveRoles(
 	const own = orchestration.steward ?? orchestration.stewards;
 	if (own !== undefined || !counted) return { said, roles: said, clash: [] };
 	const others = live.filter((one) => one.session !== session);
+	// A session that holds the address it names has named itself: its
+	// name counts for nothing, in one presence or in two.
+	const holders = (address: string) =>
+		others.flatMap((one) => (heldBy(one) === address ? [one.session] : []));
 	const named = others.flatMap((one) => one.stewardedBy ?? []);
 	const held = [...new Set(named)]
-		.filter((address) => others.some((one) => heldBy(one) === address))
+		.filter((address) => {
+			const by = holders(address);
+			return (
+				by.length > 0 &&
+				others.some(
+					(one) => one.stewardedBy === address && !by.includes(one.session),
+				)
+			);
+		})
 		.sort();
 	const [only, ...more] = held;
 	if (only === undefined) return { said, roles: said, clash: [] };

@@ -50,6 +50,8 @@ session lays for the person and passes on no yes of his, since
 it is set by other sessions' word and not in a quest's own
 field: a session that wrongly names a live one as its steward
 has that one told these lines, until it stops or the true one
-is named too. A steward on a machine that sleeps is still
+is named too. A name counts only from a session other than
+the one holding the address, so no session names itself the
+steward. A steward on a machine that sleeps is still
 fallen to while its node counts it there. A session whose
 quests name a steward that is not live falls to nobody.
