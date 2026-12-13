@@ -121,7 +121,8 @@ const WAYS: [(&str, &str, &str); 3] = [
 /// warning says it: a look that reads it, or finds it taken away.
 const UNTIL_READ: &str = "until a look reads it, or finds it taken away as one that will \
                           never read has to be, which undoes it here unless another \
-                          stop stands or is unread; a machine named for this stop in the \
+                          stop with something kept of what it pauses here stands or is \
+                          unread; once it is taken away, a machine named for this stop in the \
                           daemon's note of what it gave, kept under carried/ in \
                           pineapple's state folder, or in mind where the journal said \
                           that took no write, is given its end from here, and what the \

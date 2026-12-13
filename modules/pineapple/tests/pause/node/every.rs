@@ -230,6 +230,12 @@ fn a_record_taken_away_ends_the_stop_on_a_room_the_carrier_gave_it_and_on_no_oth
         };
         let ended = look(&mut carrier, &named, &state, 2_000, &mut here);
 
+        assert!(
+            !undone.skipped && undone.took.len() == usize::from(kept),
+            "the daemon's look has its turn, and undoes what the press paused here \
+             where that is kept, and nothing where it was lost, kept: {kept}: {:?}",
+            undone.took
+        );
         let wanted = if kept {
             (vec![], vec![], Some((true, 1)), 1)
         } else {

@@ -16,7 +16,9 @@ use crate::resume::Missed;
 /// goes by the record's own path, ends the copies it gave all the
 /// same (src/pause/carry/kept.rs), so the line says that too. What
 /// a look undoes of a record gone waits while another stop stands
-/// or is unread (`held` in src/pause/mod.rs), as the line says.
+/// or is unread, where something is kept of what that one pauses
+/// here: `held` in src/pause/mod.rs goes by the pauses kept, so a
+/// stop with none kept holds no undo back, and the line says which.
 ///
 /// [`settle`]: super::super::settle
 pub(in super::super) fn unread(id: &str, missed: Missed<'_>) -> Unheld {
@@ -24,7 +26,8 @@ pub(in super::super) fn unread(id: &str, missed: Missed<'_>) -> Unheld {
     let until = match missed {
         Missed::Record(_) => format!(
             "a look reads it, or finds it taken away as one that will never read has to be, \
-             which undoes it here unless another stop stands or is unread; {REACHED}"
+             which undoes it here unless another stop with something kept of what it pauses \
+             here stands or is unread; once it is taken away, {REACHED}"
         ),
         Missed::Folder(_) => LISTED.to_owned(),
     };
@@ -139,10 +142,12 @@ pub(in super::super) fn unread_unkept(
 /// a look that didn't read whole what stops paused here: a record
 /// left unread that proves to be the stop's own stands for no stop
 /// once the stop's record is gone, so a look undoes it, unless
-/// another stop holds every undo back.
+/// another stop holds every undo back, as one with something kept
+/// of what it pauses here does while it stands or is unread.
 const OWN: (&str, &str) = (
     " but what a record left unread proves to keep for this stop, which a look undoes once \
-     it reads unless another stop stands or is unread",
+     it reads unless another stop with something kept of what it pauses here stands or is \
+     unread",
     "whatever else",
 );
 

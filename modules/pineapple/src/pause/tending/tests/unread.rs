@@ -100,8 +100,9 @@ fn a_stops_record_unread_with_nothing_kept_says_what_ends_the_wait_either_way() 
     let away = format!(", which undoes nothing here: whatever{stays}");
     let own = format!(
         ", which undoes nothing here but what a record left unread proves to keep for \
-         this stop, which a look undoes once it reads unless another stop stands or \
-         is unread: whatever else{stays}"
+         this stop, which a look undoes once it reads unless another stop with \
+         something kept of what it pauses here stands or is unread: whatever \
+         else{stays}"
     );
     assert_eq!(
         (
