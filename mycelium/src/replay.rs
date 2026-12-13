@@ -278,7 +278,7 @@ mod tests {
     /// A balance reading a minute after [`AT`] of `loads` by machine, each
     /// with room.
     /// A machine to fill: one agents share that costs money while it is up.
-    fn room(name: &str, free: u64) -> crate::facts::Machine {
+    fn worker_machine(name: &str, free: u64) -> crate::facts::Machine {
         let mut one = machine(name, "linux", free, &[]);
         one.declared.as_mut().expect("declared").costs_money = true;
         one.held_for = HeldFor::Agents;
@@ -409,7 +409,11 @@ mod tests {
     fn a_start_that_stands_is_judged_by_what_the_candidate_would_fill() {
         // Osprey is near wren, the roomiest, and near tern, the
         // tightest, which are too far apart to be near each other.
-        let machines = vec![room("wren", 51), room("osprey", 48), room("tern", 45)];
+        let machines = vec![
+            worker_machine("wren", 51),
+            worker_machine("osprey", 48),
+            worker_machine("tern", 45),
+        ];
         let spreading = Weights {
             keeps: None,
             ..Weights::STARTING
@@ -654,7 +658,7 @@ mod tests {
     // weights its node runs.
     #[test]
     fn a_run_kept_among_rooms_to_fill_replays_as_its_node_weighed_it() {
-        let machines = vec![room("wren", 48), room("tern", 20)];
+        let machines = vec![worker_machine("wren", 48), worker_machine("tern", 20)];
         let at: jiff::Timestamp = AT.parse().expect("a time");
         // An answer that was no start, weighed by `weights` as a node
         // keeps it.
