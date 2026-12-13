@@ -111,12 +111,31 @@ describe("counting a change by what its lines are", () => {
 		["a test's, by its folder", "tests/lib/a.ts", ["it();"], { tests: 1 }],
 		["a test's, by its name", "src/a_test.rs", ["fn t() {}"], { tests: 1 }],
 		["a test's, by its last name", "src/a.spec.js", ["it();"], { tests: 1 }],
-		["a document's", "docs/design.md", ["# Title", "Words."], { documents: 2 }],
+		["a test's, by pytest's name", "src/test_a.py", ["pass"], { tests: 1 }],
+		["a program named for a spec", "lib/a-spec.ts", ["a();"], { program: 1 }],
+		[
+			"a document's",
+			"docs/design.md",
+			["# Title", "* a point"],
+			{ documents: 2 },
+		],
+		[
+			"a document's among tests",
+			"tests/README.md",
+			["Words."],
+			{ documents: 1 },
+		],
+		[
+			"a path git wrote a tab after",
+			"docs/a b.md\t",
+			["Words."],
+			{ documents: 1 },
+		],
 		[
 			"a comment in a program",
 			"lib/a.ts",
-			["// why", "/** what */", " * more", "const a = 1;"],
-			{ comments: 3, program: 1 },
+			["// why", "/** what */", " * more", " */", "const a = 1;"],
+			{ comments: 4, program: 1 },
 		],
 		["a comment in a test", "tests/a.test.ts", ["\t// why"], { comments: 1 }],
 		[
@@ -142,19 +161,22 @@ describe("counting a change by what its lines are", () => {
 			[
 				adding("harness/lib/mesh/a.ts", ["const a = 1;"]),
 				adding("harness/lib/b.ts", ["const b = 1;"]),
+				// As a push's commits show a file they each touch.
+				adding("harness/lib/b.ts", ["const c = 1;"]),
 				adding("README.md", ["Words."]),
 				"diff --git a/modules/x.nix b/modules/x.nix",
 				"--- a/modules/x.nix",
 				"+++ b/modules/x.nix",
-				"@@ -1,2 +1 @@",
+				"@@ -1,3 +1 @@",
 				"-old",
+				"-",
 				"-older",
 				"+new",
 			].join("\n"),
 		);
 
 		expect(sizeOf(diff)).toEqual({
-			program: 3,
+			program: 4,
 			tests: 0,
 			comments: 0,
 			documents: 1,
@@ -183,6 +205,7 @@ describe("counting a change by what its lines are", () => {
 			["a", "b", "c", "d", "e"],
 			"7 program, 0 test, 0 comment and 0 document lines added, 0 removed, in 9 files of 5 zones (a, b, c and 2 more)",
 		],
+		["a change of no file as that", { files: 0 }, [], "no file changed"],
 	])("says %s", (_what, counted, zones, said) => {
 		expect(sizeSaid({ ...NOTHING, files: 9, ...counted, zones })).toBe(said);
 	});

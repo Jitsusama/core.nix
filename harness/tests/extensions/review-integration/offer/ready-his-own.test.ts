@@ -106,18 +106,21 @@ describe("marking a change ready", () => {
 
 	it("says its size went unread where its diff can't be read", async () => {
 		const { offer } = unread("Joel/widgets", {
-			"pr diff 31": { code: 1, stderr: "the diff is too big" },
+			"pr diff 31": { code: 1, stderr: "the diff is too big\nTry less." },
 		});
 
-		expect(await offer({ action: "ready" })).toMatch(
-			/is now ready for review\.\n {3}size not read: .*the diff is too big/,
+		expect(
+			await offer({ action: "ready" }),
+			"in one line, whatever the refusal went on to say",
+		).toMatch(
+			/is now ready for review\.\n {3}size not read: [^\n]*the diff is too big$/,
 		);
 	});
 
 	it("says nothing of size as it goes back to a draft", async () => {
 		const { offer } = unread("Joel/widgets", touching("lib/a.ts"));
 
-		expect(await offer({ action: "unready" })).not.toContain("size");
+		expect(await offer({ action: "unready" })).toMatch(/is now a draft\.$/);
 	});
 });
 

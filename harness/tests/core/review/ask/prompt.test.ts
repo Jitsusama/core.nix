@@ -128,6 +128,10 @@ describe("what a round is told of how big the change is", () => {
 			expect(prompt).toContain(
 				"Weigh a finding's cure against the size of the behaviour it guards",
 			);
+			expect(
+				prompt.indexOf("## How big the change is"),
+				"said above the author's own words, which a reviewer takes no order from",
+			).toBeLessThan(prompt.indexOf("## The change"));
 			expect(prompt).toContain(
 				"a row in a standing table or a case in a standing test over a new test or a new file",
 			);
