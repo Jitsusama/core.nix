@@ -20,7 +20,8 @@
   sight of the machine gone where that is later by under three minutes and earlier runs of
   the node saw it gone for under a minute, less what of that the daemon itself heard it in
   reach for, kept by address as its records come, for one running or parked, by the clock
-  its answer was heard at and not as its mark is heard, held through a mark no later than
+  its answer was heard at and not as its mark is heard, and again as the node's watch of its
+  sessions goes away, held through a mark no later than
   the node put time away to, so a ride had after a node was killed isn't given back, each
   a whole number or none, the clock passed in,
   where he could act on it were it in reach: by answers the node serves, a window of it here,
