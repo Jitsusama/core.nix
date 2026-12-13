@@ -527,6 +527,12 @@ describe("this session's peer", () => {
 				falls(one, {}, false),
 				falls(one, { stewards: LOOP }),
 				falls([second, names("SWARM1")], { steward: MISSION }),
+				// One that holds an address and names it itself names nobody.
+				falls([presence({ ...steward, stewardedBy: "WCJQSG" })]),
+				falls([
+					presence({ ...steward, stewardedBy: "WCJQSG" }),
+					names("WCJQSG"),
+				]),
 			]).toEqual([
 				[undefined, "WCJQSG", []],
 				[undefined, "WCJQSG", []],
@@ -535,6 +541,8 @@ describe("this session's peer", () => {
 				[undefined, undefined, []],
 				[undefined, undefined, []],
 				[undefined, undefined, []],
+				[undefined, undefined, []],
+				[undefined, "WCJQSG", []],
 			]);
 		});
 
