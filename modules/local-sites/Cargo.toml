@@ -22,3 +22,8 @@ serde_json = "1.0.154"
 # daemon here serves a client; only the handshake and frames, no TLS,
 # since it's loopback.
 tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
+
+[dev-dependencies]
+# listen(2) with a backlog the tests choose, which std has no word for: the
+# stand-in for a socket that takes no connection (tests/serve/stand_in.rs).
+libc = "0.2.191"
