@@ -289,10 +289,10 @@ A node that starts again holds what the node before it was handed,
 as old as it was, so one started while no link reaches its lender
 goes on lending: only on a machine no person works on
 (`--unattended`) whose sessions run as another account than its
-node's. A room's sessions run so, but its node isn't started so
-yet, so a room's node that starts again holds nothing until it is
-handed again. A node that does hold them so writes each hand it
-takes whole to
+node's. A worker machine's sessions run so, but its node isn't
+started so yet, so a worker machine's node that starts again holds
+nothing until it is handed again. A node that does hold them so
+writes each hand it takes whole to
 `handed.json` in the `mycelium` folder of its login's runtime folder,
 beside its sockets: a file of mode 600 in a folder of mode 700, its
 account's alone, read once as a node starts. The file holds the key
