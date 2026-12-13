@@ -23,8 +23,10 @@ import type {
 	ThemeColor,
 } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth } from "@earendil-works/pi-tui";
+import { DRAWS_ITS_LINE, hosted } from "../../lib/core/session/host.ts";
 import { contextUsageOf } from "../../lib/internal/session/context-usage.ts";
 import {
+	onFooterLaid,
 	type SaidFooter,
 	sayFooter,
 } from "../../lib/internal/session/footer.ts";
@@ -44,7 +46,7 @@ import { Engine, type GitState } from "./git.ts";
 import { type Facts, layout, type Piece, type Role, width } from "./layout.ts";
 import { type Paced, paced, parts, remembering } from "./parts.ts";
 import { told } from "./place.ts";
-import { statusesOf } from "./statuses.ts";
+import { someStaysOnOwnLine, statusesOf } from "./statuses.ts";
 import { type UsageReader, usageReader } from "./usage.ts";
 import { engineNamed, readWhere } from "./where.ts";
 
@@ -167,6 +169,17 @@ export default function statusLine(pi: ExtensionAPI) {
 	};
 	// The line's parts, said on the bus as they change (parts.ts).
 	let footer: Paced<SaidFooter> | null = null;
+	// The session this line is, and whether the footer its node was
+	// last read to hold says pi draws the line: unknown until the mesh
+	// says so, and again for a session started anew, whose node holds
+	// none yet.
+	let current: string | null = null;
+	let laid: boolean | null = null;
+	onFooterLaid(pi.events, (said) => {
+		if (said.session !== current || said.drawn === laid) return;
+		laid = said.drawn;
+		if (!shut) surface?.requestRender();
+	});
 	pi.on("session_shutdown", async () => {
 		shut = true;
 		surface = null;
@@ -183,6 +196,8 @@ export default function statusLine(pi: ExtensionAPI) {
 		usage = usageReader(() => contextUsageOf(ctx), Date.now, drawWhenDue);
 		const reader = usage;
 		const session = ctx.sessionManager.getSessionId();
+		current = session;
+		laid = null;
 		footer?.stop();
 		const scrub = remembering();
 		footer = paced(
@@ -206,6 +221,8 @@ export default function statusLine(pi: ExtensionAPI) {
 			// most often draws the same one, and fitting it measures every
 			// grapheme.
 			let fitted = { line: "", columns: -1, out: [""] };
+			// Whether pi drew the line at its last frame, or stood it down.
+			let drew = true;
 			// Named so a linter can't take it for a focused test's `fit`.
 			const fitToWidth = (line: string, columns: number): string[] => {
 				if (fitted.line !== line || fitted.columns !== columns) {
@@ -229,7 +246,7 @@ export default function statusLine(pi: ExtensionAPI) {
 				dispose: unsub,
 				invalidate() {},
 				render(columns: number): string[] {
-					if (shut) return fitToWidth(fitted.line, columns);
+					if (shut) return drew ? fitToWidth(fitted.line, columns) : [];
 					const cwd = ctx.cwd;
 					if (toldFor !== cwd) {
 						toldFor = cwd;
@@ -243,13 +260,15 @@ export default function statusLine(pi: ExtensionAPI) {
 					const mode = getPanelHeightMode();
 
 					const statuses = footerData.getExtensionStatuses();
+					const own = statusesOf(statuses, "drawn");
+					const said = statusesOf(statuses, "said");
 					const facts: Facts = {
 						place,
 						git: answer || null,
 						branch: answer === false ? null : footerData.getGitBranch(),
 						model: ctx.model?.id || "no-model",
 						thinking,
-						statuses: statusesOf(statuses, "drawn"),
+						statuses: own,
 						panel:
 							mode === "normal" ? null : theme.fg("dim", getPanelHeightGlyph()),
 						context: gaugePieces(contextGauge(tokens, window)),
@@ -259,17 +278,29 @@ export default function statusLine(pi: ExtensionAPI) {
 						marks: where.marks,
 					};
 
-					// Said for a window that frames this session to draw; pi
-					// draws the line too, and says so. A status that says the
-					// fence is drawn here and not said (statuses.ts).
+					// Said for a window that frames this session to draw. Pi
+					// draws the line too, and says so, unless every window on
+					// it draws the line itself, as its host tells: a plain pi
+					// has none to ask, and draws. A status that says the fence
+					// is drawn here and not said (statuses.ts), so the line
+					// stays while one stands, or it would be drawn nowhere.
+					const standsDown =
+						!someStaysOnOwnLine(statuses) &&
+						hosted()?.viewersSay?.(session, DRAWS_ITS_LINE) === true;
 					footer?.offer({
-						drawn: true,
-						...parts(
-							{ ...facts, statuses: statusesOf(statuses, "said") },
-							scrub,
-							(painted) => statusTone(painted, theme),
+						drawn: !standsDown,
+						...parts({ ...facts, statuses: said }, scrub, (painted) =>
+							statusTone(painted, theme),
 						),
 					});
+					// Pi draws no row only once its node is read to hold the
+					// footer that says so, which the mesh tells after the offer
+					// (that pi draws it tells inside): until then a window has
+					// nothing to draw the line from, and with no mesh it never
+					// has. A window that draws none brings pi's line back in
+					// this frame.
+					drew = !(standsDown && laid === false);
+					if (!drew) return [];
 					const { left, right } = layout(facts, columns);
 					const leftText = paint(left, thinking);
 					if (right.length === 0) return fitToWidth(leftText, columns);

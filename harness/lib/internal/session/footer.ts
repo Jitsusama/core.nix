@@ -13,7 +13,11 @@
  *
  * Whoever keeps the footer says it whole each time and names its
  * session, as a session's strip is said (strip.ts): a mesh that hears
- * a footer takes it only for the session it speaks for.
+ * a footer takes it only for the session it speaks for, and says in
+ * turn who draws the line: that pi does as its presence takes such a
+ * footer, and that its windows do only once the session's node is
+ * read to hold one (lib/mesh/footer-laid.ts), so the line stands down
+ * for a window only once that window can read the footer saying so.
  */
 
 import type { EventBus } from "@earendil-works/pi-coding-agent";
@@ -24,6 +28,9 @@ export const SESSION_FOOTER = "session:footer:v1";
 
 /** The tone a part is said in, where it is not quiet. */
 export type SaidTone = "warning" | "alert";
+
+/** Said on the bus each time who draws a session's line is known to have changed. */
+export const SESSION_FOOTER_LAID = "session:footer-laid:v1";
 
 /** Whether `value` is a tone a part may say. */
 export function isTone(value: unknown): value is SaidTone {
@@ -102,5 +109,33 @@ export function onFooter(
 			session: data.session,
 			footer: { drawn: footer.drawn, left, right },
 		});
+	});
+}
+
+/** Who draws a session's line, as its footer where a window reads it says: whose it is, and whether pi draws. */
+export interface FooterLaid {
+	readonly session: string;
+	readonly drawn: boolean;
+}
+
+/** Say that the footer a window reads of `session` now says `drawn`. */
+export function sayFooterLaid(
+	bus: Pick<EventBus, "emit"> | undefined,
+	session: string,
+	drawn: boolean,
+): void {
+	const laid: FooterLaid = { session, drawn };
+	bus?.emit(SESSION_FOOTER_LAID, laid);
+}
+
+/** Hear each change of who draws a session's line. Returns a disposer. */
+export function onFooterLaid(
+	bus: EventBus,
+	listener: (laid: FooterLaid) => void,
+): () => void {
+	return bus.on(SESSION_FOOTER_LAID, (data) => {
+		if (!isRecord(data) || typeof data.session !== "string") return;
+		if (typeof data.drawn !== "boolean") return;
+		listener({ session: data.session, drawn: data.drawn });
 	});
 }

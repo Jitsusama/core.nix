@@ -24,6 +24,7 @@ import type { QuestRecords } from "../../../lib/mesh/address.ts";
 import { FYI_MS, type Heed } from "../../../lib/mesh/attention.ts";
 import type { Crossings } from "../../../lib/mesh/crossing.ts";
 import type { createDamper } from "../../../lib/mesh/damping.ts";
+import type { LaidWatcher } from "../../../lib/mesh/footer-laid.ts";
 import type { ToneTrier } from "../../../lib/mesh/footer-tone.ts";
 import type {
 	createBoard,
@@ -346,8 +347,15 @@ export interface MeshState {
 	strip?: StripSaid;
 	/** Each session's footer as last said on the bus, held as its code is. */
 	footers?: Map<string, SaidFooter>;
-	/** What says the peer's footer with its tones only as a try, and whose it is. */
-	tones?: { readonly peer: Peer; readonly trier: ToneTrier };
+	/**
+	 * What says the peer's footer with its tones only as a try, what
+	 * tells who draws its line by what its node holds, and whose they are.
+	 */
+	tones?: {
+		readonly peer: Peer;
+		readonly trier: ToneTrier;
+		readonly laid: LaidWatcher;
+	};
 	/** The person's word as last said on the bus, held as the strip is. */
 	person?: PersonWordSaid;
 	/**

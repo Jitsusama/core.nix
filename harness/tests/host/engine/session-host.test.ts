@@ -107,8 +107,15 @@ it("says a conversation is viewed as its screens do, and can't say without them"
 		owner,
 		registryDir: dir,
 		viewed: (id) => watched.has(id),
+		viewersSay: (id, feature) => watched.has(id) && feature === "status",
 	});
 	hosts.push(host);
+	expect(plain.viewersSay, "nor what its windows said").toBeUndefined();
+	expect(
+		hosted()?.viewersSay?.("a", "status"),
+		"what every window on one said, as its screens do",
+	).toBe(true);
+	expect(host.viewersSay?.("a", "edit"), "and did not say").toBe(false);
 	expect(hosted()?.viewed?.("a"), "one with a window on it").toBe(true);
 	expect(host.viewed?.("b"), "one with none").toBe(false);
 	watched.delete("a");

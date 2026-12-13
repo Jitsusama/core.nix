@@ -19,7 +19,12 @@
  * a tone by the last read, the footer is said again without them in
  * the same pass, and no tone after. A try is made once for each node
  * a trier meets, told apart by when its socket was made, never on a
- * clock; with no socket there is no try and no tone. A node that
+ * clock, and none at the node another trier of its process last
+ * passed at ({@link tonePasses}): a host is one process for every
+ * session it holds, and a try has pi draw its line again until it is
+ * over (footer-laid.ts). A failure is kept by no other trier, since
+ * a try may fail for slowness. With no socket there is no try and no
+ * tone. A node that
  * never shows the plain footer is never tried, and after
  * {@link TONE_WAITS} waits is read no more. A read answered once
  * another node stands behind the socket is no verdict of either.
@@ -51,6 +56,7 @@
  */
 
 import { statSync } from "node:fs";
+import { processGlobal } from "../internal/process/process-global.ts";
 import { isRecord } from "../internal/record.ts";
 import { isTone, type SaidFooter } from "../internal/session/footer.ts";
 import { getAt } from "./node.ts";
@@ -98,19 +104,20 @@ export function untoned(footer: SaidFooter): SaidFooter {
 }
 
 /**
- * What a node's answer to a `get` of the cells of `addresses` says
- * `session`'s footer holds, or nothing where it is no answer that lists
- * records, as a refusal or a node that knows no cells gives. A
- * session answers to more than one address and its cell is kept by
- * the one it signs with, while a name it lists can be one another
- * session's cell is kept by: so its own is the record that says the
- * session's id, and no other is read.
+ * The footer `session`'s cell holds in a node's answer to a `get` of
+ * the cells of `addresses`, as the node keeps it: null where the cell
+ * has none or no cell is there, and nothing where the line is no
+ * answer that lists records, as a refusal or a node that knows no
+ * cells gives. A session answers to more than one address and its
+ * cell is kept by the one it signs with, while a name it lists can
+ * be one another session's cell is kept by: so its own is the record
+ * that says the session's id, and no other is read.
  */
-export function cellFooterFrom(
+export function ownFooterFrom(
 	line: string,
 	addresses: readonly string[],
 	session: string,
-): CellFooter | undefined {
+): Record<string, unknown> | null | undefined {
 	let answer: unknown;
 	try {
 		answer = JSON.parse(line);
@@ -123,15 +130,38 @@ export function cellFooterFrom(
 	for (const record of answer.records) {
 		if (!isRecord(record) || typeof record.key !== "string") continue;
 		if (!keys.has(record.key) || record.id !== session) continue;
-		if (!isRecord(record.footer)) return "none";
-		const parts = [record.footer.left, record.footer.right].flatMap(
-			(side: unknown): unknown[] => (Array.isArray(side) ? side : []),
-		);
-		return parts.some((part) => isRecord(part) && isTone(part.tone))
-			? "toned"
-			: "plain";
+		return isRecord(record.footer) ? record.footer : null;
 	}
-	return "none";
+	return null;
+}
+
+/** What a node's answer `line` says `session`'s footer holds of tones ({@link ownFooterFrom}). */
+export function cellFooterFrom(
+	line: string,
+	addresses: readonly string[],
+	session: string,
+): CellFooter | undefined {
+	const footer = ownFooterFrom(line, addresses, session);
+	if (!footer) return footer === null ? "none" : undefined;
+	const parts = [footer.left, footer.right].flatMap(
+		(side: unknown): unknown[] => (Array.isArray(side) ? side : []),
+	);
+	return parts.some((part) => isRecord(part) && isTone(part.tone))
+		? "toned"
+		: "plain";
+}
+
+/** The answer line of the node serving `socket` to a `get` of the cells of `addresses`; nothing where none answers or no address is given. */
+export async function cellLineAt(
+	socket: string | undefined,
+	addresses: readonly string[],
+): Promise<string | undefined> {
+	if (addresses.length === 0) return undefined;
+	return await getAt(
+		socket,
+		addresses.map((address) => `cell:${address}`),
+		TONE_READ_PATIENCE_MS,
+	);
 }
 
 /** What the node serving `socket` says `session`'s cell, kept by one of `addresses`, holds of its footer. */
@@ -140,12 +170,7 @@ export async function cellFooterAt(
 	addresses: readonly string[],
 	session: string,
 ): Promise<CellFooter | undefined> {
-	if (addresses.length === 0) return undefined;
-	const line = await getAt(
-		socket,
-		addresses.map((address) => `cell:${address}`),
-		TONE_READ_PATIENCE_MS,
-	);
+	const line = await cellLineAt(socket, addresses);
 	return line === undefined
 		? undefined
 		: cellFooterFrom(line, addresses, session);
@@ -169,16 +194,30 @@ export function socketMade(socket: string | undefined): string | undefined {
 	}
 }
 
+/** The node this process's triers last read to take tones, at the most one. */
+export const tonePasses = processGlobal<Set<string>>(
+	"agentic-harness.mesh.footer-tone-passes",
+	() => new Set(),
+);
+
 /** What a trier says through, reads by and waits with. */
 export interface ToneTrying {
-	/** Say the session's footer to its presence, as given. */
-	say(footer: SaidFooter): void;
+	/**
+	 * Say the session's footer to its presence, as given; `trying`
+	 * says it is a try's, which the node may drop whole.
+	 */
+	say(footer: SaidFooter, trying?: true): void;
 	/** What the session's cell at its node holds now; nothing where none answers. */
 	read(): Promise<CellFooter | undefined>;
 	/** Which node stands behind the socket now ({@link socketMade}). */
 	node(): string | undefined;
 	/** Runs `run` once `afterMs` have passed; the answer takes that back. */
 	later(afterMs: number, run: () => void): () => void;
+	/**
+	 * The node a trier of this process last read to take tones, kept
+	 * here by each that passes: at that node no trier tries again.
+	 */
+	passes?: Set<string>;
 }
 
 /** What says a session's footer with its tones only where a try passed. */
@@ -220,6 +259,10 @@ export function toneTrier(at: ToneTrying): ToneTrier {
 	};
 	const settle = (next: "passed" | "failed") => {
 		verdict = next;
+		if (next === "passed" && triedOn !== undefined) {
+			at.passes?.clear();
+			at.passes?.add(triedOn);
+		}
 		sayAs(next === "passed");
 	};
 	/** Take back what is under way, as before any try at this node. */
@@ -258,7 +301,7 @@ export function toneTrier(at: ToneTrying): ToneTrier {
 		if (latest === undefined || !isToned(latest) || at.node() !== node) return;
 		verdict = "trying";
 		triedOn = node;
-		at.say(latest);
+		at.say(latest, true);
 		cancel = at.later(TONE_READ_EVERY_MS, () => awaitTone(mine, TONE_READS));
 	};
 
@@ -283,6 +326,11 @@ export function toneTrier(at: ToneTrying): ToneTrier {
 			if (stopped) return;
 			const node = at.node();
 			if (verdict !== "untried" && node !== triedOn) forget();
+			if (verdict === "untried" && node !== undefined && at.passes?.has(node)) {
+				forget();
+				verdict = "passed";
+				triedOn = node;
+			}
 			if (verdict === "trying") return;
 			sayAs(verdict === "passed");
 			if (verdict !== "untried" || node === undefined) return;
