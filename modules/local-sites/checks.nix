@@ -468,9 +468,11 @@ import ./ask-checks.nix args
   # first home without it where none does, saying which in one line and
   # ending by the code a switch goes on past; a bad row a declared row stands
   # in for goes unsaid, and a bad declared row fails the build, but for one
-  # only a link in the sites' folder makes so, which is listed and said; and
-  # a record that holds no list of sites, or nests past what Python parses,
-  # keeps the last build and ends 0 (tests/home-builds-past-a-bad-row.sh).
+  # only a link in the sites' folder makes so, which is listed and said; a
+  # record that holds no list of sites, or nests past what Python parses,
+  # keeps the last build and ends 0; and what stands in the sites' folder in
+  # the way of a file of the home's own is said and passed over, the build
+  # ending by that code (tests/home-builds-past-a-bad-row.sh).
   home-builds-past-a-bad-row = homeBuilds {
     name = "home-builds-past-a-bad-row";
     cases = ./tests/home-builds-past-a-bad-row.sh;
