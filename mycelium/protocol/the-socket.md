@@ -5497,6 +5497,12 @@ the node placing it would rather no machine over another for cutting
 trees, as it would for a start that names a zone. A zone whose path
 only ends in the word is a zone still, and one so named at its
 checkout's top can't be asked for.
+A worker's session that sprouts on a machine beside its own with
+that word is asked of that machine as a sprout for no repository is:
+its start names a folder of its own, by an id the asking node makes,
+and no zone, so a node from before this word cuts no tree for it
+either, and its first words end as those of a sprout with no
+repository do.
 
 Each minute a node tells the cells that started and own a lane that
 sat idle. A session counts as such a lane where it is held, idle,
