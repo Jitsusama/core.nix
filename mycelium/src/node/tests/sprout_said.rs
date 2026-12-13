@@ -313,6 +313,43 @@ async fn a_key_of_64_characters_is_said_whole_and_one_of_65_is_refused_and_said_
     );
 }
 
+// Each code a refusal bears has one clause a line of the log says in
+// its place, held here word for word: a clause reworded rewords every
+// line said by it. The four codes of a crossing, which no sprout is
+// refused by, share one.
+#[test]
+fn each_code_a_refusal_bears_has_its_clause_word_for_word() {
+    let crossing = "its code is a crossing's, which no sprout is refused by";
+    let clauses = [
+        (flow::Code::NoWork, "it says no work"),
+        (
+            flow::Code::NotACell,
+            "the cell it says its work comes from isn't a cell",
+        ),
+        (
+            flow::Code::NeedsFolder,
+            "the folder it names is a home folder",
+        ),
+        (flow::Code::NotHere, "the folder it names isn't one here"),
+        (flow::Code::NoSuchPlace, "the place it names is none here"),
+        (
+            flow::Code::SeveralPlaces,
+            "the place it names is several here",
+        ),
+        (flow::Code::NoFlow, crossing),
+        (flow::Code::NotText, crossing),
+        (flow::Code::Unheard, crossing),
+        (flow::Code::Unreached, crossing),
+    ];
+    for (code, clause) in clauses {
+        assert_eq!(
+            sprout::RefusedAt::coded(code),
+            clause,
+            "the clause a line says in place of a refusal by {code:?}"
+        );
+    }
+}
+
 // A quest that is no id is refused before who asks is read, in words
 // that say the word back. The log says one line of it: the socket,
 // and a clause in the refusal's place, so no letter its asker typed
