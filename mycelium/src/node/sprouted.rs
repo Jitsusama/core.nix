@@ -7,10 +7,38 @@ use std::io;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::{SPROUT_PRESENT_WITHIN, Shared, asking_hold, cut, fenced_for_the_cloud, sprouted};
+use super::{SPROUT_PRESENT_WITHIN, Shared, asking_hold, cut, sprouted};
+use crate::placement::{DeclaredFence, FenceFrom, FenceKind, Need};
 use crate::sprout;
 use crate::store::Store;
-use crate::wire::{Answer, Response, Sprout};
+use crate::wire::{Answer, By, Response, Sprout, Start};
+
+/// `start`, sprouted by `by`, declaring the fence it runs in where it
+/// goes: a worker machine takes a start relayed to it as an agent's,
+/// strict where it declares none, and a strict session there can't
+/// work in a repository. A worker machine keeps the agent fence a
+/// start declares ([`super::asker::relayed_to_a_machine`]), so the
+/// person's sprout to the cloud declares it, and runs there as an
+/// agent's session here runs. An agent's sprout, one naming a fence
+/// and one staying here keep theirs.
+pub(super) fn fenced_for_the_cloud(by: By, mut start: Start) -> Start {
+    let cloud = start.work.needs.contains(&Need::Cloud);
+    if by == By::Person && cloud && start.work.fence.is_none() {
+        start.work.fence = Some(DeclaredFence {
+            kind: FenceKind::Fence,
+            from: FenceFrom::Spawn,
+        });
+    }
+    start
+}
+
+/// What follows why no session of a named sprout's start was present.
+/// Its name stays held to that start ([`super::once`]), so asking again
+/// under it begins no session; its asker is told so, and what begins
+/// one.
+const NAME_STAYS: &str = "; its name stays held to that start for the hour it counts, so asking \
+                          again under it begins nothing more, and a sprout under another name \
+                          begins anew";
 
 impl<S: Store> Shared<S> {
     /// Starts a session of new work held in no window, as `mycelium
@@ -58,6 +86,10 @@ impl<S: Store> Shared<S> {
         let (client, started, processes) =
             (self.client, self.client_started, self.processes.clone());
         let (held, typed) = (self.held.clone(), asked.typed.take());
+        // Its name is laid on the start it makes once that is judged,
+        // and read as that start is counted, so an ask again is judged
+        // as any sprout is before it is answered the first's start.
+        let once = asked.once.take();
         let among = self.asked_among();
         // What's declared is read, and its folders resolved, beside the
         // judging, off the node's serving thread, so a folder that hangs
@@ -111,6 +143,8 @@ impl<S: Store> Shared<S> {
         // Asked as this client, saying how its hold stood.
         let mut asking = self.clone();
         asking.sprout_stood = stood.map(Arc::new);
+        let named = once.is_some();
+        let start = Start { once, ..start };
         let reply = asking.start(fenced_for_the_cloud(by, start)).await;
         self.logs(|log| left_out.tell_began(&reply, log));
         match reply {
@@ -120,7 +154,7 @@ impl<S: Store> Shared<S> {
                 let began = started.clone();
                 let proved = self.proved(*started, patience).await;
                 self.logs(|log| left_out.tell_proved(&began, &proved, log));
-                proved
+                proved.map_err(|why| why + if named { NAME_STAYS } else { "" })
             }
             other => other,
         }

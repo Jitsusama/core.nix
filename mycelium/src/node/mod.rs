@@ -2074,24 +2074,6 @@ fn judged_on(
     Ok((judged, moved))
 }
 
-/// `start`, sprouted by `by`, declaring the fence it runs in where it
-/// goes: a room takes a start relayed to it as an agent's, strict where
-/// it declares none, and a strict session there can't work in a
-/// repository (AKOHVB, 2 December). A room keeps the agent fence a start
-/// declares ([`asker::relayed_to_a_machine`]), so the person's sprout to the
-/// cloud declares it, and runs there as an agent's session here runs. An
-/// agent's sprout, one naming a fence and one staying here keep theirs.
-fn fenced_for_the_cloud(by: By, mut start: Start) -> Start {
-    let cloud = start.work.needs.contains(&Need::Cloud);
-    if by == By::Person && cloud && start.work.fence.is_none() {
-        start.work.fence = Some(DeclaredFence {
-            kind: FenceKind::Fence,
-            from: FenceFrom::Spawn,
-        });
-    }
-    start
-}
-
 /// Who asked the start of `command`, for the machine it may be relayed
 /// to ([`crate::wire::Asked`]): the person, or the cell `started_by`,
 /// as this node judged its asker `by` at its own socket, counted at
@@ -27961,6 +27943,8 @@ mod tests {
     mod no_task;
     // And what the log says of a sprout, each line by its id.
     mod sprout_said;
+    // And a sprout asked again under its asker's name for it.
+    mod sprout_named;
     // And a secret's value handed to a node.
     mod secret;
     // And the holds a node keeps word of past a boot.
@@ -76251,6 +76235,7 @@ esac
 
     #[test]
     fn the_persons_sprout_to_the_cloud_declares_the_agent_fence() {
+        use sprouted::fenced_for_the_cloud;
         let start = |cloud: bool| {
             let mut start: Start =
                 serde_json::from_value(json!({"work": {}, "command": ["pi"]})).expect("a start");

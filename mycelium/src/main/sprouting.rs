@@ -112,6 +112,14 @@ pub(super) struct Sprouting {
     pub(super) words: Vec<String>,
 }
 
+/// What refuses `--once` where the sprout is asked of the node's own
+/// socket, which this command sends no name.
+pub(super) fn once_names_none() -> io::Error {
+    let why = "--once names a sprout a worker's session asks, which the node's own socket \
+               takes no name for";
+    io::Error::new(io::ErrorKind::InvalidInput, why)
+}
+
 /// What `mycelium sprout --unattended` says where the node it asked is
 /// from before a sprout said nobody attends its session, at either
 /// socket: that node refused the whole ask, so nothing began, and the
