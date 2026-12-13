@@ -12,11 +12,13 @@
 //! page asks what the launcher asks and is told what it's told. The server
 //! is no relay: it holds one watch on the daemon for each kind any page
 //! reads and tells every page from it (upstream.rs, by how the watch
-//! stands in state.rs), it lets a page read and never act (gate.rs), and
-//! it admits only its own pages, by the name a request reaches it by and
-//! the page a feed's handshake came from (door.rs). Files are found by
-//! files.rs; one connection is http.rs.
+//! stands in state.rs, its tries timed on the one clock of clock.rs), it
+//! lets a page read and never act (gate.rs), and it admits only its own
+//! pages, by the name a request reaches it by and the page a feed's
+//! handshake came from (door.rs). Files are found by files.rs; one
+//! connection is http.rs.
 
+mod clock;
 mod config;
 mod door;
 mod files;
@@ -54,7 +56,7 @@ fn help() -> Help {
         "--config FILE",
         "where it listens, what it serves and the feeds",
     )
-    .exit(Exit::Failed, "it couldn't listen")
+    .exit(Exit::Failed, "it couldn't listen, or start its clock")
     .exit(Exit::Config, "the config couldn't be read")
 }
 
@@ -109,6 +111,16 @@ fn serve(file: &PathBuf) -> Result<(), Failure> {
     let text = std::fs::read_to_string(file).map_err(|why| unreadable(why.to_string()))?;
     let runtime = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from);
     let config = Config::from_json(&text, runtime.as_deref()).map_err(unreadable)?;
+    // The one thread its watches' tries are timed on is made here, before
+    // it listens, so a machine that can give none is said so and nothing
+    // is served, where a try would else find none later and say nothing.
+    let upstreams = Upstreams::start().map_err(|why| {
+        Failure::new(
+            Exit::Failed,
+            "local-sites can't start the clock its watches are timed by",
+        )
+        .because(why.to_string())
+    })?;
     let listener = TcpListener::bind(config.listen).map_err(|why| {
         Failure::new(
             Exit::Failed,
@@ -119,7 +131,7 @@ fn serve(file: &PathBuf) -> Result<(), Failure> {
     let server = Arc::new(Server {
         door: Door::new(&config.names, config.listen.port()),
         config,
-        upstreams: Arc::new(Upstreams::default()),
+        upstreams: Arc::new(upstreams),
     });
     for stream in listener.incoming().flatten() {
         let server = Arc::clone(&server);
