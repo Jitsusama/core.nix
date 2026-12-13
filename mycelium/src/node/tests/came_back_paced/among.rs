@@ -61,7 +61,7 @@ async fn a_look_of_several_is_refused_in_the_words_of_the_session_it_names() {
             "the look of {sessions:?} waits for its own, in its own carry's words: {said:?}"
         );
     }
-    // Three more noted of HARBOR's leave the node keeping these
+    // Three more noted of HARBOR's leave the node counting these
     // alone of it, the earliest begun after the asker's own.
     let harbours = ago(now, 42);
     came_back_from(&skiff, "s-harbour", &[harbours, ago(now, 35), ago(now, 25)]);
