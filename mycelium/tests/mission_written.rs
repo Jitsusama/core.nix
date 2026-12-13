@@ -222,9 +222,9 @@ fn what_is_written_of_the_characters_a_missions_line_refuses_is_what_the_node_re
 fn what_is_written_of_where_a_line_keeps_a_variation_selector_is_where_the_node_keeps_one() {
     let selected = "A variation selector of U+FE00 to U+FE0F is refused only where it follows \
                     no character it could draw: at a line's start, after an ASCII character, a \
-                    space, a braille blank (U+2800) or a noncharacter, or after another \
-                    selector. So an emoji drawn by U+FE0F is kept, unless it is a keycap, whose \
-                    digit is ASCII, and an emoji joined by U+200D is refused with them.";
+                    space or a braille blank (U+2800), or after another selector. So an emoji \
+                    drawn by U+FE0F is kept, unless it is a keycap, whose digit is ASCII, and \
+                    an emoji joined by U+200D is refused with them.";
     assert_eq!(
         page().matches(selected).count(),
         1,
@@ -234,7 +234,8 @@ fn what_is_written_of_where_a_line_keeps_a_variation_selector_is_where_the_node_
     for held in '\u{fe00}'..='\u{fe0f}' {
         let point = u32::from(held);
         // A line's start, each character of ASCII a line may hold, two
-        // spaces, a braille blank, three noncharacters and a selector.
+        // spaces, a braille blank, three noncharacters, which a line
+        // refuses themselves, and a selector.
         let undrawn = (' '..='~').map(String::from).chain(
             [
                 "",

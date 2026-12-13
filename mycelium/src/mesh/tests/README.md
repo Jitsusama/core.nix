@@ -13,6 +13,7 @@ subject, each a module of it:
   every bound of its five keys; one in any other shape costs its
   session the mission alone, the judging saying the way it failed,
   the first of them, in words that name its key; a key written
-  twice is read by its last value; and the judging says no line in
-  any log. Its `mission/` holds the cases of the characters a line
-  may not hold, each refused by its kind.
+  twice is read by its last value; and the judging says no line on
+  the thread that calls it, of a mission in a record read again
+  among them. Its `mission/` holds the cases of the characters a
+  line may not hold, each refused by its kind.

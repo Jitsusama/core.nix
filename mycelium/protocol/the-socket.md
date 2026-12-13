@@ -698,19 +698,26 @@ refused in words that name its kind and never the character:
 a direction-turning character (U+061C, U+200E, U+200F, U+202A to
 U+202E, U+2066 to U+2069), a tag character (U+E0000 to U+E007F),
 an unseen character, which is any other that draws as nothing, a
-filler and a variation selector among them (U+00AD, U+034F, U+115F,
+filler and a variation selector among them, and any of Unicode's
+66 noncharacters, which no font draws (U+00AD, U+034F, U+115F,
 U+1160, U+17B4, U+17B5, U+180B to U+180F, U+200B to U+200D, U+2060
-to U+2065, U+206A to U+206F, U+3164, U+FE00 to U+FE0F, U+FEFF,
-U+FFA0, U+FFF0 to U+FFFB, U+1BCA0 to U+1BCA3, U+1D173 to U+1D17A,
-U+E0080 to U+E0FFF), or a format character, which is any other of
+to U+2065, U+206A to U+206F, U+3164, U+FDD0 to U+FDEF, U+FE00 to
+U+FE0F, U+FEFF, U+FFA0, U+FFF0 to U+FFFB, U+FFFE, U+FFFF, U+1BCA0
+to U+1BCA3, U+1D173 to U+1D17A, U+E0080 to U+E0FFF, and the last two
+points of each plane past the first, U+1FFFE, U+1FFFF, U+2FFFE,
+U+2FFFF, U+3FFFE, U+3FFFF, U+4FFFE, U+4FFFF, U+5FFFE, U+5FFFF,
+U+6FFFE, U+6FFFF, U+7FFFE, U+7FFFF, U+8FFFE, U+8FFFF, U+9FFFE,
+U+9FFFF, U+AFFFE, U+AFFFF, U+BFFFE, U+BFFFF, U+CFFFE, U+CFFFF,
+U+DFFFE, U+DFFFF, U+EFFFE, U+EFFFF, U+FFFFE, U+FFFFF, U+10FFFE,
+U+10FFFF), or a format character, which is any other of
 Unicode's category Cf, where an Arabic number sign is (U+0600 to
 U+0605, U+06DD, U+070F, U+0890, U+0891, U+08E2, U+110BD, U+110CD,
 U+13430 to U+1343F). Of two kinds in one line the first in that
 order is the one said, after a control character and a separator.
 A variation selector of U+FE00 to U+FE0F is refused only where it
 follows no character it could draw: at a line's start, after an
-ASCII character, a space, a braille blank (U+2800) or a
-noncharacter, or after another selector. So an emoji drawn by
+ASCII character, a space or a braille blank (U+2800), or after
+another selector. So an emoji drawn by
 U+FE0F is kept, unless it is a keycap, whose digit is ASCII, and
 an emoji joined by U+200D is refused with them. `end` is
 an object of exactly one key, in one of two
@@ -744,20 +751,32 @@ longest ago. Each is said anew by a node started again.
 The line names the session by its id and the way in the
 node's own words, which name the key, as `mission.end holds two
 keys`, and never what the mission held: of a line too long it says
-only that it is longer than 240 bytes. A node keeps what it said of
+only that it is longer than 240 bytes. A node says 512 such lines in
+any ten minutes and no more, whatever sessions they are of, since a
+session's id is its writer's to pick: one past them is held back,
+its session keeping its place, and the log is told how many were
+held back since it last said so, once in ten minutes. A line held
+back is said once it may be, where its session's presence stands
+and fails that way still; of a session that left first, that count
+is all the log holds. A node keeps what it said of
 1,024 sessions at once and no more: while it keeps that many it says
 no other session's, saying so once, and again only after it has had
 room and filled again, ten minutes or more from when it last said
 so; a session among them is still said a way it
 has not failed in before, and one that went unsaid is said once a
 presence has gone and left it room. What a node said of a session
-leaves that room only at a judgement of the sessions that
+leaves that room at a judgement of the sessions that
 read every presence there was to read and held that session's no
-more: one that came up short, or that read a presence's file still
-there as no presence, as one caught while it is written again, says
-nothing of the presences it lacks, so it lets nothing go, and while
-judgements come so a
-node that keeps 1,024 goes on saying no other session's. Each node that
+more. One that came up short says nothing of the presences it
+lacks, so it lets nothing go, and while judgements come up short a
+node that keeps 1,024 goes on saying no other session's. One that
+read a presence's file still there as no presence, as one caught
+while it is written again, can't say whose file that was, so it
+lets go only a session that such judgements have lacked for ten
+minutes: a file that never reads, as one cut short that its writer
+left, holds a session's place ten minutes past its presence and no
+longer, and a session let go so whose presence is read again,
+failing still, is said anew. Each node that
 lists a session judges its mission so, from the presence it holds of
 it: a link carries a presence's words as its session wrote them, and
 no node's judging of them (A Link), and a stub of a session, which

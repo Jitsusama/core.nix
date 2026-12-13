@@ -349,7 +349,13 @@ areas sharing one would hide one from a reader:
   told of anew when it comes back failing the same way ten minutes
   or more from its last line, so one that leaves and returns at
   every reading buys no line at each, and one a reading left out,
-  short or whole, is not. Of 1,024 sessions at once: the log says
+  short or whole, is not, unless whole readings that left a file out
+  lacked it for ten minutes. The log is told 512 such lines in ten
+  minutes and no more, so a table is filled in two halves, ten
+  minutes apart. The cases of that pace, of a file that never reads
+  and of a session that comes back stand in `missions_told/`, whose
+  README names them, this file being near the most lines a code file
+  holds. Of 1,024 sessions at once: the log says
   once that it is full and again only after it had room and filled,
   ten minutes or more from when it last said so, and the 1,025th is
   told of once the first has left; of 1,024 that left, the one told

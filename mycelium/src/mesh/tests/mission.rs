@@ -622,17 +622,20 @@ fn of_two_keys_whose_values_fail_the_first_of_the_five_is_the_one_said() {
     }
 }
 
-// The judging says nothing in any log: of a mission kept, of one
-// refused and of none, by each road that judges one, this thread's
-// log gains no line. The one line of a mission that is not kept is
-// its node's to say (`node/tests/missions_told.rs`).
+// The judging says no line on the thread that calls it: of a mission
+// kept, of one refused and of none, by each road that judges one,
+// the lines said on this thread gain none, which is as far as a
+// case can hear. The one line of a mission that is not kept is its
+// node's to say (`node/tests/missions_told.rs`).
 #[test]
-fn the_judging_of_a_mission_kept_refused_or_unsaid_says_no_line_in_any_log() {
+fn the_judging_of_a_mission_kept_refused_or_unsaid_says_no_line_on_its_thread() {
     let before = crate::lines::said().len();
     let refused = with("by", json!("person"));
+    let hidden = with("purpose", json!("Carry\u{fe0f}the oars"));
     for (id, mission) in [
         ("s-kept", Some(whole())),
         ("s-refused", Some(refused)),
+        ("s-hidden", Some(hidden)),
         ("s-null", Some(json!(null))),
         ("s-unsaid", None),
     ] {
@@ -644,13 +647,25 @@ fn the_judging_of_a_mission_kept_refused_or_unsaid_says_no_line_in_any_log() {
         );
         // Whatever holds a record reads its mission again by the
         // same judging, and a node tells its log by the judging's
-        // words: neither says a line here.
+        // words: neither says a line here. A record another build
+        // wrote may hold a mission this one refuses, so each mission
+        // is laid in its record as it was said before that is read
+        // again: the record reads, without the mission alone.
+        let mut written = read.clone();
+        if let Some(mission) = &mission {
+            written["mission"] = mission.clone();
+        }
         let again: crate::record::Session =
-            serde_json::from_value(read).expect("a record reads again from what it says");
+            serde_json::from_value(written).expect("a record reads again from what it says");
         assert_eq!(
             again.mission.is_some(),
             id == "s-kept",
-            "{id} read again from its record is listed the same"
+            "{id} read again from a record that holds its mission as said is listed the same"
+        );
+        assert_eq!(
+            serde_json::to_value(&again).ok(),
+            Some(read),
+            "and every other word of the record of {id} stands"
         );
         if let Some(mission) = &mission {
             assert_eq!(
