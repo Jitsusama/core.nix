@@ -115,7 +115,8 @@ echo "\$step" >>"$work/steps"
 # step as a metadata one: a GiB and 100 MiB each, in the sectors the
 # kernel's file counts seventh, where the case's device has one. A
 # device that came again as the step ran counts from nothing, and one
-# that went as it ran has no count.
+# that went as it ran has no count: as any step ran, or as the one
+# the case names did.
 written="$work/blocks/dm-3/stat"
 if [ -s "\$written" ]; then
   awk '{ \$7 += 2301952; print }' "\$written" >"\$written.new"
@@ -124,7 +125,10 @@ if [ -s "\$written" ]; then
     echo "1 0 8 0 1 0 8 0 0 0 0" >"\$written"
   fi
   if [ -e "$work/goes-unread" ]; then
-    rm "\$written"
+    gone=\$(cat "$work/goes-unread")
+    if [ -z "\$gone" ] || [ "\$gone" = "\$step" ]; then
+      rm "\$written"
+    fi
   fi
 fi
 if [ -e "$work/step-garbles" ]; then
@@ -307,6 +311,11 @@ stays+*)
   ;;
 *)
   echo \$((\$(cat "\$room") + sign * \${gives:-0})) >"\$room"
+  # Where a case says so, what a metadata step takes off its chunks
+  # goes into no chunk, both copies of it, as chunks handed back do.
+  if [ "\$sign" -eq -1 ] && [ -e "$work/hands-back" ]; then
+    echo \$((\$(cat "$work/free") + 2 * \${gives:-0})) >"$work/free"
+  fi
   said
   ;;
 esac
@@ -470,6 +479,7 @@ disk() {
   rm -f "$work/real-timeout" "$work/begun" "$work/takes" "$work/goes" "$work/outlived"
   rm -f "$work/overrun" "$work/misplaced" "$work/garbles" "$work/took"
   rm -f "$work/step-garbles" "$work/frees" "$work/came-again" "$work/goes-unread"
+  rm -f "$work/hands-back"
   rm -f "$work/step-breaks" "$work/writes-on" "$work/dies-slowly" "$work/let-die" "$work/unreleased"
   rm -rf "$work/run" "$work/kept" "$work/tmp"
   mkdir -p "$work/run/1000" "$work/kept" "$work/tmp"

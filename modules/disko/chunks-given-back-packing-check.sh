@@ -537,6 +537,21 @@ chmod 555 "$work/kept"
 give
 expect_unsaid "$of_step" "a step of packing's that never started says nothing of itself"
 
+# A device that goes as a later step runs leaves that step's count
+# unread: the step says so with no figure, and never the figure of
+# the step before it, which was read and says whose writes it holds.
+disk 950 50 "m10 6" "m25 15"
+metadata 48 22
+echo m25 >"$work/goes-unread"
+give
+expect "m10 m25 " 0 "a night whose device goes as its second step runs packs the same"
+expect_said_once "under / was written 1124 MiB during it, by the step and by whatever else wrote" \
+  "a step run before the device went says what it was written, and by whom"
+expect_said_once "$of_step 25% full left them taking 15360 MiB less a copy, and what the device" \
+  "a step the device went under says its count couldn't be read"
+expect_unsaid "25% full left them taking 15360 MiB less a copy, and the device" \
+  "a step the device went under says no figure, the step before's least of all"
+
 # A unit may name the GiB in no chunk under which the fuller metadata
 # chunks are packed too, those past 40% full, whose packing writes
 # many times what it hands back: with that much or more in no chunk
@@ -544,9 +559,12 @@ expect_unsaid "$of_step" "a step of packing's that never started says nothing of
 # further and ends as a night at 70% does. With less it packs as far
 # as any, and a unit that names none packs so whatever is in no
 # chunk, saying nothing of it. The room is judged as each step up to
-# 40% full is about to start, so after any wait for someone, whose
-# writes may have taken it; once a fuller step has begun the night
+# 40% full is about to start, read again after any wait for someone,
+# whose writes may have taken it, and after any step, which hands
+# what it empties back; once the step at 40% has started the night
 # packs on, and one that stops at 40% waits for nobody before it ends.
+# A room no larger than packing wants before it runs is said as one
+# that never packs the fuller chunks.
 disk 950 136 "m10 1"
 metadata 48 22
 CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
@@ -620,6 +638,42 @@ expect "m10 m25 m40 m55 m70 " 0 \
   "a wait once a fuller step has begun leaves packing to go on to 70%"
 expect_unsaid "120 GiB is in no chunk" "the room isn't judged once a fuller step has begun"
 
+# The judging runs before the steps at 25% and 40% as before the
+# first, and before none after: a wait before the step at 40% is
+# judged by, and one after it isn't.
+disk 950 136 "m10 1" "m25 comes+1"
+metadata 48 22
+echo $((60 * gib)) >"$work/takes"
+CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
+expect "m10 m25 m40 m55 m70 " 0 \
+  "a wait before the step at 40% that leaves under the room named has packing go on to 70%"
+expect_said_once "136 GiB is in no chunk, not under the 100 below which" \
+  "packing judged before its first step says what it found then"
+expect_said_once "60 GiB is in no chunk, under the 100 below which" \
+  "packing judged again before the step at 40% says what differs"
+
+disk 950 99 "m10 1" "m40 comes+1"
+metadata 48 22
+echo $((120 * gib)) >"$work/takes"
+CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
+expect "m10 m25 m40 m55 m70 " 0 \
+  "a wait once the step at 40% has run leaves packing to go on to 70%"
+expect_unsaid "120 GiB is in no chunk" "the room isn't judged once the step at 40% has started"
+
+# What the steps before handed back is in no chunk as the next is
+# judged, with nobody come: 3 GiB a copy off the chunks is 6 GiB more
+# in no chunk, which here is the room named.
+disk 950 95 "m10 3" "m25 1"
+metadata 48 22
+: >"$work/hands-back"
+CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
+expect "m10 m25 m40 " 0 "room a step handed back that reaches the room named stops packing at 40%"
+expect_said_once "95 GiB is in no chunk, under the 100 below which" \
+  "packing judged before its first step says the room it began with"
+expect_said_once "101 GiB is in no chunk, not under the 100 below which" \
+  "packing judged after a step says the room with what the step handed back"
+expect_unsaid "103 GiB is in no chunk" "a judging that finds the same says nothing again"
+
 disk 950 136 "m10 1" "m40 comes+1"
 metadata 48 22
 CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
@@ -637,6 +691,22 @@ disk 950 50 "m10 1"
 metadata 48 22
 CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=0 give
 expect "m10 m25 m40 " 0 "a unit that names no GiB at all never packs the fuller chunks"
+
+# A room no larger than a night wants in no chunk before it packs, 50
+# GiB of this disk, is never gone under by a night that packs, and
+# the night says so; a larger one says nothing of the kind.
+disk 950 136 "m10 1"
+metadata 48 22
+CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=50 give
+expect "m10 m25 m40 " 0 "a room no larger than packing wants never packs the fuller chunks"
+expect_said_once "up to 40% full; a night packs only with 50 GiB or more in no chunk, so with 50" \
+  "a room no larger than packing wants is said as one a night never goes under"
+expect_said_once "with 50 named the fuller chunks are never packed here" \
+  "a room no larger than packing wants says the fuller chunks are never packed"
+disk 950 136 "m10 1"
+metadata 48 22
+CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=51 give
+expect_unsaid "never packed here" "a room larger than packing wants says nothing of never"
 
 # A night that stops at 40% ends and fails by its last step as one at
 # 70% does by its own: the step at 40% says no next is tried, and one
@@ -685,8 +755,10 @@ expect_said "  CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER was 'ten', not GiB up to 99
   "fuller chunks packed under a word says what it was read as and what is taken"
 expect_said "  try  CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 chunks-given-back /" \
   "fuller chunks packed under a word says a command to try"
-# Digits of another alphabet are no number, in a locale that reads
-# them as letters of its own: 100 as Arabic writes it.
+# Digits of another alphabet are no number: 100 as Arabic writes it,
+# in a locale of wider letters. Bash was seen to match none of them
+# to a range or a class of digits in the locales a build has, so the
+# case shows the refusal, and not that each digit must be named.
 disk 950 136 "m10 1"
 metadata 48 22
 LC_ALL=$wide CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=$'\331\241\331\240\331\240' give

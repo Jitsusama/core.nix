@@ -43,16 +43,19 @@
   that ran no step, or whose first had nowhere to keep its words, saying nothing; each
   step of packing's whose chunks were read after it says the same of itself, in whole
   MiB, a part of a GiB too, one that failed, one ended for someone and the one run after
-  them too, each its own writes and none of the wait's, a count that can't be read said
-  so with no figure, and a step that never started, or whose chunks couldn't be read
+  them too, each its own writes and none of the wait's, said as the step's and whatever
+  else wrote, a count that can't be read said so with no figure, at a later step as at
+  the first, and a step that never started, or whose chunks couldn't be read
   after it, saying no line of its own; where its
   unit names the GiB in no chunk under which the chunks over 40% full are packed too,
   a night with as many or more in no chunk as a step up to 40% full is about to start
   stops at chunks 40% full, saying the room and that it stops there and how far it went
   as it ends, ending well and failing by that step as another night does by the one at
   70%, and waiting for nobody before it ends, one with fewer packs to 70% and says so,
-  the room judged as a wait for someone left it, before the first step or between two,
-  said again where it differs, and not once a fuller step has begun, one whose unit
+  the room judged as a wait for someone left it, before the first step, between two or
+  before the step at 25% or 40%, and as the steps before left it with what they handed
+  back, said again where it differs, and not once the step at 40% has started, a room
+  no larger than packing wants said as one that never packs them, one whose unit
   names none packs to 70% whatever is in no chunk and says nothing of it, none at all
   named never packs the fuller chunks, and a name that isn't one whole number of six
   digits at the most with no zero before it, nothing, a line break after it and
