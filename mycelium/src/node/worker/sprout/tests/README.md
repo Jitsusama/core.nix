@@ -155,7 +155,7 @@ to an area, each a module of `tests.rs` that shares its helpers:
   clause in their place where they say a typed word back; no line
   says a typed word or a key, and nothing is started. Sixty-one
   refused so in an hour are each answered, and the log says sixty
-  lines and one that no more are said until when.
+  lines and one that at most one a minute is said until when.
 - `shown.rs`: which sessions such a lane shows as its own, by what
   each presence says of itself. One busy by its flag is counted as
   any that lives is, and one parked is passed over wherever it is
@@ -196,8 +196,8 @@ to an area, each a module of `tests.rs` that shares its helpers:
   machine and said by no line as sprouting nothing; one naming 32,
   the first in 64 characters, is taken and its start tolerates each
   whole. Sixty-one that started nothing in an hour are each answered,
-  and the log says sixty lines and one that no more are said until
-  when.
+  and the log says sixty lines and one that at most one a minute is
+  said until when.
 - `typed.rs`: what a sprout's line keeps of its asking. How the
   asking hold stood, read from that hold's own record and kept only
   where it counts its terminals; what the asking session said the

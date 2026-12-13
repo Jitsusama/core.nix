@@ -2,15 +2,18 @@
 //! a line is said as its asker is answered, and an asker may ask as
 //! often as it likes, so without a bound one asker fills the journal.
 //! A kind of line is said sixty times in the hour from its first. The
-//! sixtieth is followed by a line that says no more are said until
-//! that hour ends, and the first said once it has ended by one that
-//! says how many went unsaid. Each kind counts apart, so a kind asked
-//! without end takes no line from another. The count is the
-//! process's, so a node started anew says sixty more; the hour is of
-//! the time its machine ran, so one that slept says none for longer
-//! than the minute it said; and how many went unsaid is said only
-//! when a line of that kind is next said. An ask is answered its
-//! refusal whether or not a line says so.
+//! sixtieth is followed by a line that says at most one a minute is
+//! said until that hour ends: past sixty, a line of the kind is still
+//! said whole once sixty seconds have passed since the last one said,
+//! and the others go unsaid, so one asker's sixty leave another's
+//! refusal its reason in the log. The first said once the hour has
+//! ended follows one that says how many went unsaid. Each kind counts
+//! apart, so a kind asked without end takes no line from another.
+//! The count is the process's, so a node started anew says sixty
+//! more; the hour is of the time its machine ran, so one that slept
+//! slows them for longer than the minute it said; and how many went
+//! unsaid is said only when a line of that kind is next said. An ask
+//! is answered its refusal whether or not a line says so.
 
 use std::io::{self, Write};
 use std::time::{Duration, SystemTime};
@@ -37,8 +40,13 @@ pub enum RefusalLine {
 }
 
 impl RefusalLine {
-    /// How many lines of one kind are said in the hour from its first.
+    /// How many lines of one kind are said in the hour from its first
+    /// before a line waits on the one said before it.
     pub const MOST_AN_HOUR: u32 = 60;
+
+    /// How long after the last line said of a kind its next is said,
+    /// once [`Self::MOST_AN_HOUR`] were said in the hour.
+    pub const THEN_ONE_EVERY: Duration = Duration::from_secs(60);
 
     /// The words that name this kind: what the two lines of its count
     /// open with, and each line of it but a sprout's that started
@@ -65,7 +73,8 @@ impl RefusalLine {
 
     /// Says `line`, a line of this kind, in the node's log, where
     /// fewer than [`Self::MOST_AN_HOUR`] of its kind were said in the hour
-    /// from the first, and with it what is said of the count.
+    /// from the first or [`Self::THEN_ONE_EVERY`] has passed since the
+    /// last, and with it what is said of the count.
     pub fn say(self, line: &str) {
         // The log's own writer loses a line rather than fail.
         let _ = self.bounded(line, |line| {
@@ -112,8 +121,11 @@ struct Count {
     began: Instant,
     /// How many lines of it were said since.
     said: u32,
-    /// Once the most were said, the time its last was said at and the
-    /// time its hour ends at, each as the machine's clock read then.
+    /// When its last line was said.
+    last: Instant,
+    /// Once the most were said, the time the last of them was said at
+    /// and the time its hour ends at, each as the machine's clock
+    /// read then.
     stopped: Option<(SystemTime, SystemTime)>,
     /// How many went unsaid since.
     unsaid: u64,
@@ -128,8 +140,9 @@ impl Counted {
     /// asks to be said at `now`, read on the clock an hour is counted
     /// by and on the machine's: how many went unsaid in an hour that
     /// has ended, then the line where fewer than the most were said
-    /// in this one, then that no more are said where it is the last
-    /// of them.
+    /// in this one or the last was said long enough before, then
+    /// that at most one a minute is said where it is the last of the
+    /// most.
     fn lines(
         &mut self,
         opening: &str,
@@ -144,21 +157,24 @@ impl Counted {
         let count = self.0.get_or_insert(Count {
             began: now,
             said: 0,
+            last: now,
             stopped: None,
             unsaid: 0,
         });
-        if count.said == RefusalLine::MOST_AN_HOUR {
+        let slowed = count.said >= RefusalLine::MOST_AN_HOUR;
+        if slowed && now.duration_since(count.last) < RefusalLine::THEN_ONE_EVERY {
             count.unsaid += 1;
             return lines;
         }
         count.said += 1;
+        count.last = now;
         lines.push(line.to_owned());
         if count.said == RefusalLine::MOST_AN_HOUR {
             let until = at + HOUR.saturating_sub(now.duration_since(count.began));
             count.stopped = Some((at, until));
             lines.push(format!(
-                "{opening}: no more such lines are said until {}, {} having been said \
-                 in the hour from the first; each ask is still answered its refusal",
+                "{opening}: at most one such line a minute is said until {}, {} having been \
+                 said in the hour from the first; each ask is still answered its refusal",
                 minute(until),
                 RefusalLine::MOST_AN_HOUR
             ));

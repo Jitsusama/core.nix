@@ -1,7 +1,8 @@
 //! What the node's log says of a sprout a worker socket refuses
 //! before it reads who asks: one line, naming the socket and why, no
 //! key and no word its asker typed; and sixty such lines in the hour
-//! from the first, then one that says no more are said until when.
+//! from the first, then one that says at most one a minute is said
+//! until when.
 
 use std::time::SystemTime;
 
@@ -24,8 +25,8 @@ pub(super) fn ends_said(opening: &str, first: SystemTime) -> String {
         .expect("a time since 1970");
     let minutes = since.as_nanos().div_ceil(60_000_000_000);
     format!(
-        "{opening}: no more such lines are said until {:02}:{:02}Z, 60 having been said in the \
-         hour from the first; each ask is still answered its refusal",
+        "{opening}: at most one such line a minute is said until {:02}:{:02}Z, 60 having been \
+         said in the hour from the first; each ask is still answered its refusal",
         minutes / 60 % 24,
         minutes % 60
     )
@@ -109,13 +110,14 @@ async fn a_sprout_refused_before_its_askers_hold_is_read_says_one_line_and_no_ty
 }
 
 // The line is said once an ask, and a session may ask as often as
-// it likes, so one asking without end filled the journal. Sixty are
-// said in the hour from the first, then one line that says no more
-// are said and until when. The sixty-first is said nowhere, and its
-// asker is answered as the sixty before it were. The hour is not
-// stepped here: the sixty-one are asked at once, and the case reads
-// the machine's clock before the first and after the last, taking
-// the line made of either reading.
+// it likes, so one asking without end would fill the journal. Sixty
+// are said in the hour from the first, then one line that says at
+// most one a minute is said and until when. The sixty-first, asked
+// with them, is said nowhere, and its asker is answered as the
+// sixty before it were. The hour is not stepped here: the sixty-one
+// are asked at once, and the case reads the machine's clock before
+// the first and after the last, taking the line made of either
+// reading.
 #[tokio::test]
 async fn the_sixty_first_sprout_refused_early_in_an_hour_is_answered_and_says_no_line() {
     let dir = tempfile::tempdir().expect("a temporary folder");
