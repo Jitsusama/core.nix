@@ -142,11 +142,12 @@ pub fn swap_files(swaps: &str) -> Vec<Swap> {
 
 /// A name as the kernel wrote it, in its list of swap files or of
 /// mounts, each `\` and three octal digits read back as the byte they
-/// stand for.
+/// stand for. It takes text or bytes: the kernel writes a name's other
+/// bytes as they are, so one that is no text is only whole as bytes.
 #[must_use]
-pub fn unescaped(name: &str) -> std::ffi::OsString {
+pub fn unescaped(name: &(impl AsRef<[u8]> + ?Sized)) -> std::ffi::OsString {
     use std::os::unix::ffi::OsStringExt;
-    let bytes = name.as_bytes();
+    let bytes = name.as_ref();
     let mut read = Vec::with_capacity(bytes.len());
     let mut at = 0;
     while at < bytes.len() {

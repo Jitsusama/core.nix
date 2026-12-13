@@ -694,8 +694,8 @@ async fn a_link_said_a_piece_it_didnt_say_it_takes_lets_its_run_go_and_says_why(
     assert_eq!(
         why,
         format!(
-            "the run was stopped: a piece of its input was sent before the one before it \
-             was taken: {}",
+            "the run was stopped: a piece of its input was sent before the end that runs \
+             it said it takes one: {}",
             crate::acts::TELLS
         ),
         "its asker reads why"

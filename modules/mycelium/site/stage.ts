@@ -288,7 +288,10 @@ class Stage {
     const standing = mark.cell?.standing;
     const asks = standing === "asks" && mark.cell?.receptor === false;
     const stuck = standing === "stuck";
-    const key = [mark.drawn, asks, stuck, at.here].join(" ");
+    // A receptor's square is made at its size, which no view changes: only a window that
+    // becomes a phone's, or a desk's again, where it is made anew.
+    const square = mark.drawn === "receptor" ? r : "";
+    const key = [mark.drawn, square, asks, stuck, at.here].join(" ");
     // How far out each part of a mark stands, by the class it is drawn in.
     const out: Readonly<Record<string, number>> = {
       hit: Math.max(r + 4, 9),

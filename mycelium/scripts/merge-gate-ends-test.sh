@@ -34,14 +34,15 @@ ends() {
     echo "FAIL ${why}: it ended ${code}, saying: ${said}" >&2
     failed=1
   fi
+  why_last "${code}" "${said}" "${why}"
 }
 # What the gate said when last asked so.
 said_last=""
 
 # Its yes ends 0, of a head's counts and of a main, and so does the
 # naming of its checks.
-ends 0 "holds main and keeps the counts that only fall" \
-  "the gate's yes of a head's counts ends 0" --lists "${head}"
+ends 0 "holds main, ${first:0:12}, and keeps the counts that only fall" \
+  "the gate's yes of a head's counts ends 0, naming the main it judged by" --lists "${head}"
 pass_as_main "${first}"
 ends 0 "passed every Linux check" "its yes to a main ends 0" --after "${first}"
 ends 0 "checks.x86_64-linux.merge-gate-holds" "naming its checks ends 0" --asks
@@ -134,8 +135,12 @@ else
 fi
 # A refusal it chose ends 1.
 ends 1 "Name the commit by its whole sha" "a commit not named whole ends 1" --lists "${head:0:12}"
-ends 1 "merge-gate.sh --after SHA, or merge-gate.sh --lists SHA" \
+ends 1 "a commit named alone asks nothing the gate answers: AGENTS.md tells the road a head" \
   "a commit named with no word of what is asked of it ends 1" "${head}"
+if [[ ${said_last} != *"merge-gate.sh --after ${head}, or merge-gate.sh --lists ${head}" ]]; then
+  echo "FAIL and it closes on the two questions a commit is asked: ${said_last}" >&2
+  failed=1
+fi
 ends 1 "isn't on main" "a head asked of as a landing ends 1" --after "${head}"
 ends 1 "and no commit" "the checks asked for with a commit ends 1" --asks "${head}"
 # A list left empty names nothing, and that ends 1 too.
@@ -145,8 +150,11 @@ gate="${work}/emptied.sh" ends 1 "the gate names no check there" \
 git checkout -q -b aside "${first}^{commit}"
 git commit -q --allow-empty -m "main moves"
 git push -q origin HEAD:main
-ends 1 "doesn't hold main as it is now" "a head that doesn't hold main ends 1" --lists "${head}"
+# A head that doesn't hold main as it is now is no refusal of the
+# head: its lists can't be read against main's, so nothing was judged.
 onto=$(git rev-parse HEAD)
+ends 4 "doesn't hold main as it is now, ${onto:0:12}, so its lists can't be read against" \
+  "a head that doesn't hold main ends 4, nothing having been judged of it" --lists "${head}"
 git checkout -q -b again "${onto}"
 remade=$(commit remade)
 
@@ -242,9 +250,8 @@ if [[ ${said_last} != *"never_named"* ]]; then
 fi
 # A gate that is killed ends as whatever killed it left it, which is no
 # answer of its own, and leaves no scratch folder. The stand-in git
-# kills the gate that runs it, where the gate lists a tree. It says
-# what stopped it, where until the change after 7 December 2026 it
-# said it had ended 0.
+# kills the gate that runs it, where the gate lists a tree. It says what
+# stopped it, and never that it ended 0.
 code=0
 said=$(TMPDIR="${work}/scratch" PATH="${work}/failing-git:${PATH}" \
   bash -c 'GIT_KILLS=$$ exec bash "$@"' killed "${gate}" --lists "${remade}" 2>&1) || code=$?
@@ -283,7 +290,7 @@ TMPDIR="${work}/unremoved" PATH="${work}/no-rm:${work}/failing-git:${PATH}" GIT_
   ends 4 "so it judged nothing" \
   "an end not chosen is 4 though the scratch folder can't be removed" --lists "${remade}"
 TMPDIR="${work}/unremoved" PATH="${work}/no-rm:${PATH}" \
-  ends 0 "holds main and keeps the counts that only fall" \
+  ends 0 "and keeps the counts that only fall" \
   "a yes stays a yes though the scratch folder can't be removed" --lists "${remade}"
 # A git that can't say whether one commit holds another has said
 # neither yes nor no: until that change its failing was read as a no,
@@ -306,11 +313,10 @@ tree=$(GIT_INDEX_FILE="${work}/long-index" git write-tree)
 unwritable=$(git commit-tree "${tree}" -p "${remade}" -m "a name too long to write")
 ends 1 "git can't write ${unwritable:0:12}'s tree out" \
   "a head whose tree can't be written out is refused by the gate itself" --lists "${unwritable}"
-# That is the head's only where main's own tree writes out beside it:
-# a git that can write neither, on a full disk or a scratch folder
-# gone, says nothing of the head. Until the change after 7 December
-# 2026 the gate refused the head there, which the train reads as one
-# no asking again would change.
+# That is the head's only where main's own tree writes out beside it: a
+# git that can write neither, on a full disk or a scratch folder gone,
+# says nothing of the head. Were the gate to refuse the head there,
+# whoever asked would read a no that no asking again would change.
 for stage in read-tree checkout-index; do
   PATH="${work}/failing-git:${PATH}" GIT_FAILS_AT=${stage} GIT_ENDS=1 \
     ends 4 "nor main's own" \

@@ -5,6 +5,7 @@
 
 use disk_guard::accounting::{
     Account, Chunks, Class, Counted, Item, Pool, SWAP, Swap, keep, kept, pool, swap_files,
+    unescaped,
 };
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -337,6 +338,36 @@ fn the_swap_files_the_kernel_lists_are_read_and_a_partition_left_out() {
         "sizes are in KiB, a space in a name is written as its octal"
     );
     assert_eq!(swap_files(""), [], "a machine with no swap lists none");
+}
+
+// The kernel writes a space, a tab, a newline and a backslash of a name
+// as a backslash and three octal digits, and every other byte as it
+// is: a name that is no text, read as text, came back as another name.
+#[test]
+fn a_name_the_kernel_wrote_is_read_back_byte_for_byte_whether_text_or_not() {
+    use std::os::unix::ffi::OsStrExt;
+    let read = |name: &[u8]| unescaped(name).as_bytes().to_vec();
+    let rows: [(&[u8], &[u8]); 6] = [
+        (b"/mnt/plain", b"/mnt/plain"),
+        (b"/mnt/a\\040b\\011c\\012d\\134e", b"/mnt/a b\tc\nd\\e"),
+        (b"/mnt/\xff\\040\xfe", b"/mnt/\xff \xfe"),
+        (b"/mnt/a\\04", b"/mnt/a\\04"),
+        (b"/mnt/a\\9zz", b"/mnt/a\\9zz"),
+        (b"", b""),
+    ];
+    for (wrote, name) in rows {
+        assert_eq!(
+            read(wrote),
+            name,
+            "{} wasn't read back as the name it stands for",
+            String::from_utf8_lossy(wrote)
+        );
+    }
+    assert_eq!(
+        unescaped("/var/a\\040swap"),
+        "/var/a swap",
+        "text is read as its bytes are"
+    );
 }
 
 #[cfg(target_os = "linux")]

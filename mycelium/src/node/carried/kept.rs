@@ -182,7 +182,11 @@ impl<S: Store> Shared<S> {
     /// while the stop stands. One they pace again as it is asked
     /// gains no line: this run holds the minute they say then
     /// ([`Self::pace_again`]), and a node started since asks at its
-    /// first look.
+    /// first look. One owed a start so, by the stop or the limits,
+    /// is looked for with no end, whenever its carry was ordered:
+    /// what it gives is that no clock closes a session for good
+    /// with nobody told. Any other is told of only within the week
+    /// its carry is looked for.
     /// At most [`TOLD_STOPPED_EACH`] are told of at a look, the rest
     /// at later ones, so a record nobody trimmed can't flood a cell.
     pub(in crate::node) fn tell_failed_untold(&self) {
@@ -199,8 +203,11 @@ impl<S: Store> Shared<S> {
     /// handed so that a case holds, either side of the minute a
     /// paced start has room, which look asks it again.
     pub(in crate::node) fn failed_untold_at(&self, now: jiff::Timestamp) {
+        // One owed a start is looked for with no end, since whoever
+        // answers for it heard that it is asked again; any other for
+        // the week its carry is, past which it may be long told of.
         let since = now.checked_sub(settle::LOOKED_FOR).unwrap_or(now);
-        let Ok(untold) = kept::untold(&self.carries, since) else {
+        let Ok(untold) = kept::untold(&self.carries, jiff::Timestamp::MIN) else {
             return;
         };
         // One the person's stop held closed waits for the stop to be
@@ -208,6 +215,7 @@ impl<S: Store> Shared<S> {
         let stands = self.starts.stopped();
         let stopped = (untold.into_iter())
             .filter(|one| one.carry.said("from") == self.machine)
+            .filter(|one| one.held || one.paced.is_some() || one.carry.at >= since)
             .filter(|one| !((one.held || one.paced.is_some()) && stands))
             .filter(|one| {
                 one.paced

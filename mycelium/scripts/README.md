@@ -48,9 +48,11 @@ Programs run beside the repository rather than built into the command:
   is by a sharper reader the head brings: in a regular Rust file the head
   leaves as main has it, by the lines that reader names in its check
   `counts-name-their-lines` and main's doesn't count, each counted once.
-  As the head's kept `counts-only-fall` holds its reader's count to its
-  list, that holds for any reader whose names agree with its count, so
-  it only checks that the lines it names beyond main's cover the rise.
+  Whether that reader's names agree with its own count isn't read
+  here: the head's `counts-only-fall` holds its count to its list
+  where the repository's gate builds that check, which this yes never
+  saw. So it only checks that the lines the reader names beyond
+  main's cover the rise.
   What that reader counts is bounded by the reading a change that loosens
   the rule waits for before it merges: of its `nix/counts.sh`, of
   `counts-name-their-lines` and `counts-only-fall` in its
@@ -59,16 +61,30 @@ Programs run beside the repository rather than built into the command:
   builds that check from the head's flake with the nix on the machine it
   runs on, sandboxed as that machine's settings sandbox a build, within
   `MERGE_GATE_BUILD_SECONDS`, 1800 seconds unless set, and needs
-  coreutils' `timeout` to bound it. Its yes is no yes to a merge: it
-  reads no pass, and builds no check but that one. The gate judges
-  nothing in a checkout that holds only part of the history. However
-  it is asked, an end the gate didn't choose is no answer: a command
-  that failed under it, or a copy of it cut short, ends 4 where it
-  would have ended 0 or 1, and says it judged nothing. So does a git
-  that can't say whether one commit holds another, and one that can
-  write out neither the commit's tree nor main's: a tree is the
-  head's to mend only where git wrote main's beside it. An empty copy
-  still ends well, so the yes is the line the gate says of the
+  coreutils' `timeout` to bound it. So `--lists` is asked where heads
+  are built: of a head that raises a count it evaluates and builds
+  that head's flake, for up to the bound, on the machine that asks.
+  Its yes is no yes to a merge: it reads no pass, and builds no check
+  but that one. However it is asked, the gate's end is its answer: 0
+  with its yes, 1 with its refusal, of the commit or of the words it
+  was asked in, and 4 where it judged nothing, the last line it says
+  on stderr saying what was missing and whose that is to mend. It
+  judges nothing of a commit that doesn't hold main as it fetched it,
+  and closes on the call that asks again; nor where main has no
+  `nix/counts.sh`, or main's ends above 125, as for a program the
+  machine lacks; nor by a git before 2.42, or one that can't say
+  whether one commit holds another, or can write out neither the
+  commit's tree nor main's, a tree being the head's to mend only
+  where git wrote main's beside it; nor in a checkout that holds only
+  part of the history, or no crate. Of a rise it judges nothing where
+  the machine's path lacks `timeout` or `nix`, where
+  `MERGE_GATE_BUILD_SECONDS` is no count above 0, and where the build
+  of the head's reader ran to the bound, was killed or couldn't
+  start; a build nix itself fails is a refusal. A command that failed
+  under the gate, or a copy of it cut short, ends 4 where it would
+  have ended 0 or 1, and says it judged nothing. Any other end is of
+  what stopped it, git or a signal, in that one's words. An empty
+  copy still ends well, so the yes is the line the gate says of the
   commit.
 - `red-first.sh`: whether each test a change adds fails on main's code
   alone, run as `red-first.sh BASE HEAD` in the dev shell. It reverts
@@ -279,21 +295,19 @@ Programs run beside the repository rather than built into the command:
   stood by, and cargo says nothing of it. A string in a test's
   body that holds a test attribute's line cuts that test short so,
   and with a function's line under it reads as a test, whose name
-  is asked as one. Until the change after the one of 11 December
-  2026 that ended a run in which cargo ran no test, the first ran
-  on to the next closing line as far in, through each test
-  between, none of which was then said or run, and the second was
-  never named. A test stands under its attribute whatever Rust
+  is asked as one. Read otherwise, the first would run on to the
+  next closing line as far in, through each test between, none of
+  which would then be said or run, and the second would never be
+  named. A test stands under its attribute whatever Rust
   lets stand between the two: more attributes, a `/* */` comment
   on a line or over many, and the words a function opens with
   (`pub`, `pub(crate)`, `async`, `const`, `unsafe`, `extern`) on
   lines of their own. Any other line there ends the reading, and
-  the function under it is no test. Until the change after the
-  one of 11 December 2026 that cased a name one side holds twice,
-  a comment's line or such a word's ended it too: a `test` commit
-  that asked less of a test under one was said to change none,
-  and the test never ran on main's code. A change of tests alone
-  is built no second time: where no commit of the range is
+  the function under it is no test. Were a comment's line or such
+  a word's to end it too, a `test` commit that asked less of a
+  test under one would be said to change none, and the test would
+  never run on main's code. A change of tests alone is built no
+  second time: where no commit of the range is
   other than a `test` commit, every test added is a pin, and the
   range touches no file of any kind other than as a test's alone,
   main's code is HEAD's own tree, which the suite at HEAD builds
@@ -593,3 +607,35 @@ did:
 was=$(mktemp -d) && git archive origin/main | tar -x -C "${was}" &&
   bash nix/counts.sh --name-grown "${was}"
 ```
+
+Each question the merge gate answers is asked of main's own copy,
+from the crate's folder, read whole before any of it runs, so that a
+copy git can't show asks nothing where a pipe into bash would end
+well having said nothing:
+
+```sh
+git fetch -q --no-tags origin +refs/heads/main:refs/remotes/origin/main &&
+  gate=$(git show refs/remotes/origin/main:./scripts/merge-gate.sh) &&
+  bash -c "${gate}" merge-gate.sh --after SHA
+```
+
+A builder is handed the names `--asks` says as lines, which a Mac's
+zsh passes on as bash does where an unquoted word would stay whole
+there:
+
+```sh
+git fetch -q --no-tags origin +refs/heads/main:refs/remotes/origin/main &&
+  gate=$(git show refs/remotes/origin/main:./scripts/merge-gate.sh) &&
+  asks=$(bash -c "${gate}" merge-gate.sh --asks) &&
+  flake=$(sed -n 's/^flake=//p' <<< "${gate}") &&
+  printf '%s\n' "${asks}" | xargs nix-offload there "${flake}/SHA"
+```
+
+One yes of `--after` covers every main it holds, so the checks left
+for main needn't run at each landing. Whether an older main is held
+is read, never remembered: the older is on the newer's own line, so
+`git rev-list --first-parent NEWER` names it, and
+`git merge-base --is-ancestor OLDER NEWER` ending 0 is needed and
+isn't enough, being as true of a head a merge put under main. Where
+a red at a main that holds several landings doesn't say whose it is,
+the checks are built at each main between, oldest first.

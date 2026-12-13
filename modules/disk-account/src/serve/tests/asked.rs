@@ -19,9 +19,15 @@ fn words(line: &[&str]) -> Vec<String> {
     line.iter().map(|&word| word.to_owned()).collect()
 }
 
+/// The socket and the disks `line` has it serve where the kernel lists
+/// `MOUNTS`.
+fn asked_of(line: &[&str]) -> Result<(PathBuf, Vec<PathBuf>), Failure> {
+    named(&words(line), &|| Ok(MOUNTS.as_bytes().to_vec()))
+}
+
 #[test]
 fn a_mount_is_what_the_kernel_lists_and_is_keyed_as_the_kernel_spells_it() {
-    let found = |word: &str| mounted(MOUNTS, word);
+    let found = |word: &str| mounts::mounted(MOUNTS.as_bytes(), word);
     let named = [
         ("/", "/"),
         ("/srv", "/srv"),
@@ -48,7 +54,7 @@ fn a_mount_is_what_the_kernel_lists_and_is_keyed_as_the_kernel_spells_it() {
         assert_eq!(found(word), None, "{word:?} names no mount");
     }
     assert_eq!(
-        (mounted("", "/"), mounted("", "/srv")),
+        (mounts::mounted(b"", "/"), mounts::mounted(b"", "/srv")),
         (Some(PathBuf::from("/")), None),
         "with no mounts listed only the root is one"
     );
@@ -57,7 +63,7 @@ fn a_mount_is_what_the_kernel_lists_and_is_keyed_as_the_kernel_spells_it() {
 #[test]
 fn it_serves_a_disk_by_where_it_is_mounted_and_no_folder_within_one() {
     let socket = PathBuf::from("/run/x.sock");
-    let serves = |line: &[&str]| asked(&words(line), MOUNTS).ok();
+    let serves = |line: &[&str]| asked_of(line).ok();
     assert_eq!(
         serves(&["--socket", "/run/x.sock"]),
         Some((socket.clone(), vec![PathBuf::from("/")])),
@@ -75,9 +81,7 @@ fn it_serves_a_disk_by_where_it_is_mounted_and_no_folder_within_one() {
         vec!["--socket"],
     ];
     for line in refused {
-        let exit = asked(&words(&line), MOUNTS)
-            .err()
-            .map(|failure| failure.exit);
+        let exit = asked_of(&line).err().map(|failure| failure.exit);
         assert_eq!(
             exit,
             Some(Exit::Usage),
@@ -88,11 +92,7 @@ fn it_serves_a_disk_by_where_it_is_mounted_and_no_folder_within_one() {
     // whoever reads keys ends a key's place at its second colon. The
     // refusal is of the whole line, a mount that would serve included,
     // so it says what to do about the one.
-    let colon = asked(
-        &words(&["--socket", "/run/x.sock", "/srv", "/mnt/a:b"]),
-        MOUNTS,
-    )
-    .err();
+    let colon = asked_of(&["--socket", "/run/x.sock", "/srv", "/mnt/a:b"]).err();
     let said = colon.map(|failure| (failure.exit, failure.what));
     let (names, does) = (
         "/mnt/a:b holds a `:`",
@@ -103,7 +103,7 @@ fn it_serves_a_disk_by_where_it_is_mounted_and_no_folder_within_one() {
         matches!(&said, Some((Exit::Usage, what)) if told(what)),
         "a mount with a colon in its name should be refused as one, with what to do: {said:?}"
     );
-    let unknown = asked(&words(&["--socket", "/run/x.sock", "--every"]), MOUNTS).err();
+    let unknown = asked_of(&["--socket", "/run/x.sock", "--every"]).err();
     assert_eq!(
         unknown.map(|failure| (failure.exit, failure.what)),
         Some((Exit::Usage, "no option called --every".to_owned())),
@@ -121,7 +121,7 @@ fn it_takes_no_socket_as_meant() {
         vec!["/srv"],
         vec!["/srv", "--socket", "/run/x.sock"],
     ] {
-        let failure = asked(&words(&line), MOUNTS).err();
+        let failure = asked_of(&line).err();
         let said = failure.map(|failure| (failure.exit, failure.what));
         assert!(
             matches!(&said, Some((Exit::Usage, what)) if what.contains("needs --socket SOCKET")),

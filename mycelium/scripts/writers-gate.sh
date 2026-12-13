@@ -142,13 +142,13 @@ out=${WRITERS_GATE_OUT:-${TMPDIR:-/tmp}/writers-gate-${H:0:8}}
 mkdir -p "${out}" || usage "${out} can't be made"
 out=$(cd "${out}" && pwd) || usage "${out} can't be read"
 L=${out}/gate-${H:0:8}.log
-# When this run began, to say the head's age by: how long a head
-# waits for its gate is counted nowhere else.
+# When and where this run began: a head's wait is counted nowhere else.
 began_at=$(date -u +%s)
+here=$(uname -n 2> /dev/null) || here=${HOSTNAME}
 aged=
 {
   date -u +%FT%TZ
-  uname -n
+  echo "${here}"
   nproc
   uptime
 } > "${L}" 2>&1
@@ -539,7 +539,7 @@ tests() {
     ' "${out}/${name}.out" | sort | paste -sd ' ' -)
     echo "SILENT IS RED: the step ${name} said nothing for $(< "${out}/${name}.silent") seconds," \
       "so it and its process group were ended and the run is red. A process a test started in" \
-      "a group of its own was not ended and stays on this room. Tests cargo said had run for" \
+      "a group of its own was not ended and stays on ${here}. Tests cargo said had run for" \
       "over 60 seconds and never said ended: ${slow:-none}. What each thread of the step" \
       "waited in as it stood is kept in ${out}/${name}.threads. A test named here that hangs" \
       "when it is run alone at main is main's fault and not this head's: say it, with that" \
@@ -687,7 +687,7 @@ if grep -q -e '--pins BASE HEAD' scripts/red-first.sh 2>> "${L}" &&
   ! step pins "${K}/rf" "${dev[@]}" -c bash scripts/red-first.sh --pins "${base}" "${H}"; then
   grep -v '^warning\|^$' "${out}/pins.out" | cut -c1-900 | sed -n '1,40p' >> "${L}"
   echo "AHEAD IS RED: red-first, asked what it reads ahead of a build, ended in the words above," \
-    "as its whole run would: nothing was built. Mend what they say, then run this again." >> "${L}"
+    "as its whole run would: no code was built. Mend what they say, then run this again." >> "${L}"
   end 1
   exit 1
 fi

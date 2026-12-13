@@ -703,7 +703,8 @@ own, `{"told": "<session>:<at>", "said"}`. A node tells in the one
 task that carried the carry on, which a stop of the node ends, so one
 stopped between the two lines told nobody. At each look at its
 carries a node tells of each carry from its machine, ordered within
-the week, whose `failed` line holds `why` and has no `told` line,
+the week or owed a start here whenever it was ordered (`held`,
+`paced`, below), whose `failed` line holds `why` and has no `told` line,
 unless this run of the node kept that `failed` line itself: whoever
 ordered it, where that is a cell other than the session carried,
 the quest's orchestrator by its own record and the cell its line
@@ -2632,8 +2633,12 @@ the person's stop of agents' starts stands. A stop only holds it
 back: the node keeps beside the carry's line that its session is
 owed that start (`held`), and the first look once the stop is let
 go, by that node or one started since, brings the session back and
-asks it to go on, for as long as the carry is looked for, a week
-from when it was ordered. A bring-back the limits pace is kept so
+asks it to go on, for as long as the start is owed: no week from
+when the carry was ordered ends it, as it ends the telling of a
+failure owed no start. Until 13 December 2026 a look read no
+failure of a carry ordered over a week before, so a stop that
+stood longer, or limits full for longer, left the session closed
+for good with nobody told. A bring-back the limits pace is kept so
 too (`paced`, with `room`, the whole minute at or after when the
 limits said there is room), and the first look at or after that
 minute, by that node or one started since, asks its start again,

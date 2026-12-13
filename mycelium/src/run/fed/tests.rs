@@ -219,22 +219,30 @@ async fn a_command_that_reads_none_of_its_input_ends_as_it_would_have() {
 }
 
 // The node's end of a link the other machine dialled answers a fed
-// run that link's process is too old for in a few words of its own,
+// run that link's process can't carry in a few words of its own,
 // knowing neither machine's name as its asker would say it; the
-// node says them to the asker naming both, and what works. Any
-// other refusal of a link's is the asker's as it came.
+// node says them to the asker naming both. That process is run by
+// the program the dialled machine's key line names, which may run
+// an older build than its node's: dialling again mends it only
+// where that program now runs a build that feeds such a run, so the
+// words say which act is whose. Any other refusal of a link's is
+// the asker's as it came.
 #[test]
-fn a_fed_run_for_a_link_from_before_its_input_is_refused_naming_both_machines() {
+fn a_fed_run_for_a_link_an_older_build_runs_is_refused_saying_whose_act_mends_it() {
     assert_eq!(
         afar(FROM_AN_OLDER_LINK.to_owned(), ("kestrel", "skiff")),
         format!(
-            "the link kestrel dialled to skiff was made before skiff's build fed a run over a \
-             link another machine dialled, so nothing was started and none of its input was \
-             sent: kestrel dialling skiff again mends it, which is for whoever keeps kestrel \
-             to bring about; no call of mycelium's does: {}",
+            "the link kestrel dialled to skiff is run on skiff by a build from before one fed \
+             a run over a link another machine dialled, so nothing was started and none of \
+             its input was sent: the line of skiff's authorized keys that lets kestrel in \
+             names the program that runs that link; where that program now runs a build \
+             that feeds such a run, kestrel dialling skiff again mends it, which is for \
+             whoever keeps kestrel to bring about; where it doesn't, it running one that \
+             does comes first, which is for whoever keeps skiff; no call of mycelium's does \
+             either: {}",
             crate::acts::TELLS
         ),
-        "the words of a link from before the word"
+        "the words of a link an older build runs, each machine in its place"
     );
     assert_eq!(
         afar(

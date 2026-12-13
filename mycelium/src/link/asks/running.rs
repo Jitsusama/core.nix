@@ -321,7 +321,7 @@ impl<S: Store> End<S> {
         let (room, here) = (self.other.clone(), self.here.clone());
         if run.fed.is_some() {
             said!("run: refused a run {room}, a sibling room, asked: it is fed its asker's input");
-            let refused = Ran::Failed(crate::run::fed::not_for_a_room_beside(&here));
+            let refused = Ran::Failed(crate::run::fed::not_for_a_worker_beside(&here));
             // The link outlives this call, so its loop is there to send it.
             let _ = self.runs.saying.send(RunSaid::Ran(ask, refused));
             return;

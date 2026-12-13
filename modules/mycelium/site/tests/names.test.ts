@@ -217,3 +217,26 @@ it("cuts inside a word longer than the room, sooner than say more than the room 
   assert.equal(brief("harbour-master-of-the-northern-quay", 12), "harbour-m...");
   assert.equal(brief("Wren harbour-master-of-the-northern-quay", 12), "Wren...");
 });
+
+// A cell's name is its window's title, which whatever runs in the cell writes: a character
+// there may be two of a string's units, or several joined as one. Cut by units, a name
+// ended on half of one, which is drawn as a box.
+it("cuts a word between characters as a reader sees them, never inside one", () => {
+  const boats = "\u{1F6F6}".repeat(30);
+  assert.equal(brief(boats, 12), `${"\u{1F6F6}".repeat(9)}...`, "a character of two units");
+  const crew = "\u{1F469}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}";
+  assert.equal(brief(crew.repeat(20), 12), `${crew.repeat(9)}...`, "four joined as one");
+  const accented = "e\u0301".repeat(30);
+  assert.equal(brief(accented, 12), `${"e\u0301".repeat(9)}...`, "a letter and its accent");
+  for (const cut of [brief(boats, 12), brief(crew.repeat(20), 12), brief(`Wren ${boats}`, 8)]) {
+    assert.ok(cut.isWellFormed(), `${JSON.stringify(cut)} ends on half a character`);
+  }
+  assert.equal(brief(`Wren ${boats}`, 12), "Wren...", "and still at a word's end where it can");
+});
+
+it("counts a name's room in characters as a reader sees them", () => {
+  const boats = "\u{1F6F6}".repeat(12);
+  assert.equal(brief(boats, 12), boats, "twelve characters of two units each fit a room of 12");
+  const crew = "\u{1F469}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}".repeat(3);
+  assert.equal(brief(`Rig ${crew}`, 12), `Rig ${crew}`, "seven characters, though 37 units");
+});

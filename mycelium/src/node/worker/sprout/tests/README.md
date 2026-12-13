@@ -156,8 +156,8 @@ to an area, each a module of `tests.rs` that shares its helpers:
   flag, asked nothing; it takes the one that says the key, asked a
   start whose work tolerates it; and a sprout that says every key no
   toleration lifts is refused in the words of one that says none.
-  The log's line of each says the keys it said, taken or refused,
-  and no word of that for one that said none.
+  The log's line of each says the keys it said, each in quotes,
+  taken or refused, and no word of that for one that said none.
 - `typed.rs`: what a sprout's line keeps of its asking. How the
   asking hold stood, read from that hold's own record and kept only
   where it counts its terminals; what the asking session said the

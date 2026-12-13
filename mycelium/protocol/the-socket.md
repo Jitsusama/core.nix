@@ -472,11 +472,17 @@ of a run still going hears once the connection ends. A link says
 `feeds` as it connects too, since one older can't read a run's
 input, and to one that doesn't the node answers a run that is fed
 itself, which its asker reads as `the link <machine> dialled to
-<here> was made before <here>'s build fed a run over a link another
-machine dialled, so nothing was started and none of its input was
-sent: <machine> dialling <here> again mends it, which is for whoever
-keeps <machine> to bring about; no call of mycelium's does:` and
-who to tell. To one that does, the node hands a fed run as any other,
+<here> is run on <here> by a build from before one fed a run over a
+link another machine dialled, so nothing was started and none of its
+input was sent: the line of <here>'s authorized keys that lets
+<machine> in names the program that runs that link; where that
+program now runs a build that feeds such a run, <machine> dialling
+<here> again mends it, which is for whoever keeps <machine> to bring
+about; where it doesn't, it running one that does comes first, which
+is for whoever keeps <here>; no call of mycelium's does either:` and
+who to tell. The link's process is the build that program ran as the
+link was dialled, which may be older than the node's. To one that
+does, the node hands a fed run as any other,
 its `"fed"` as it came, and its input after it: the link writes
 `{"fed": ask}` each time it takes one more piece, first once its
 end took the run to ask, its `reply` an `Ok`, and again as each
@@ -6612,7 +6618,8 @@ ordered carry's `why` and `by` (as A Carry an Orchestrator Orders says),
 or a move's, `attended`,
 `background` or `pi`, an answer's `want` or `look`, the ask or the look
 it answers, with a choice's `value` or, for a want, the person's words
-as `other`, `at`, `from` and a talk's `id`), into the
+as `other`, and which showing of it as `raised`, `at`, `from` and a
+talk's `id`), into the
 steer inbox of the session going by `address` on the machine it runs on:
 `~/.local/state/pi/agentic-harness.pi/steer/<ADDRESS>/`, or the folder
 `--steer` names, under a temporary name renamed to end in `.json`. A
@@ -6634,7 +6641,17 @@ before, saying `only an ordered carry says who ordered it and why`,
 which is what a node from before this word (11 December 2026) answers
 a machine's `by` too, a link's far end as the node first asked: the
 whole steer is refused and nothing of it written, so a program asks
-without `by` of a node not yet at this word. The
+without `by` of a node not yet at this word. An answer's `raised` is
+which showing of its ask or its look it answers, the count the
+session's presence says of it, and is written with the rest where it
+is a whole number from 1 to 9007199254740991, the most the harness
+reads as a count. One of any other shape, and one beside any act but
+`answer`, is passed over as a field of no name is and refuses
+nothing: the answer is written without it, and its session then
+refuses it in its own words where its ask or its look says a showing.
+A node from before this word (13 December 2026) passes every `raised`
+over so, at a link's far end as where the steer was first asked, so
+nothing is refused for it and no order of nodes is owed. The
 session going by `address` is one listed by it, or where none
 is, the one that says it and whose own address it is, the last eight
 characters of its id with the dashes aside; what is said lies in the
@@ -8289,7 +8306,8 @@ then opening `HERE can't read what it declares at FILE: WHY; it may be
 that it is a worker`, where `WHY` is as the read that failed says it,
 `it isn't a plain file` of a folder, a pipe or a device standing there,
 which is never waited on, `it holds more than 16777216 bytes` of a
-file longer than that, of which a byte past it is read at most, or
+file longer than that, of which nothing is read where it says so
+itself and a byte past it at most where it holds more than it says, or
 `it stands, and a read of it gave no declaration` of a file that read
 and gave none; so a lasting machine whose declaration stands and
 fails to read, as one in a shape its build doesn't read does, refuses a

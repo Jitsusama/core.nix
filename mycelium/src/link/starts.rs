@@ -2886,7 +2886,7 @@ mod tests {
     /// What kestrel answers a room of what it senses, in `lines` lines.
     fn sensed(lines: usize) -> Response {
         Response::RoomSensed {
-            lines: vec![serde_json::json!({"unit": "threads/harbour/rooms/1"}); lines],
+            lines: vec![serde_json::json!({"unit": "threads/harbour/channels/1"}); lines],
             count: 9,
             shut: Vec::new(),
         }
@@ -2939,7 +2939,7 @@ mod tests {
         let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
         let (mut asked, _reaching) = asks.reach("kestrel", there);
         let asked_at = tokio::time::Instant::now();
-        let units = vec!["threads/harbour/rooms/1".to_owned()];
+        let units = vec!["threads/harbour/channels/1".to_owned()];
         let fences = BTreeMap::from([(units[0].clone(), crate::declared::Kind::Strict)]);
         let mut asking =
             std::pin::pin!(asks.senses("kestrel", "threads", units.clone(), 7, fences.clone()));
@@ -3005,12 +3005,12 @@ mod tests {
         let shut_over = Response::RoomSensed {
             lines: Vec::new(),
             count: 9,
-            shut: vec!["threads/harbour/rooms/2".to_owned(); 1025],
+            shut: vec!["threads/harbour/channels/2".to_owned(); 1025],
         };
         let shut_most = Response::RoomSensed {
             lines: Vec::new(),
             count: 9,
-            shut: vec!["threads/harbour/rooms/2".to_owned(); 1024],
+            shut: vec!["threads/harbour/channels/2".to_owned(); 1024],
         };
         let amiss = "kestrel answered what a room senses as none of it is answered";
         let over = "kestrel answered more of what a room senses than an answer holds";
@@ -3042,7 +3042,7 @@ mod tests {
         let asks = Asks::default();
         let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
         let (mut asked, _reaching) = asks.reach("kestrel", there);
-        let unit = "threads/harbour/rooms/1";
+        let unit = "threads/harbour/channels/1";
         let ask = |source: &'static str, after: u64| {
             asks.senses(
                 "kestrel",
@@ -3080,7 +3080,7 @@ mod tests {
             (9, Ok(shutting(unit)), &soon, "a count past"),
             (
                 9,
-                Ok(shutting("threads/harbour/rooms/2")),
+                Ok(shutting("threads/harbour/channels/2")),
                 &soon,
                 "a unit asked of shut",
             ),

@@ -57,6 +57,7 @@ use serde_json::Value;
 use terminal_kit::layout::cut;
 
 use super::super::{Told, Window};
+use super::taken::Followed;
 use crate::cells::{self, Cell};
 use crate::finder::Found;
 use crate::looks::answer::{self, Lowered, Pointed, Tell, Unsent};
@@ -113,6 +114,9 @@ pub(in crate::window) struct Beheld {
     /// went is said next, over anything said now, so the two are
     /// said together then.
     aside: Option<(String, [String; 2])>,
+    /// The answers the node handed on, until each one's session
+    /// says what it made of it.
+    pub(super) followed: Followed,
 }
 
 impl Beheld {
@@ -451,8 +455,8 @@ impl<Out: Write> Window<Out> {
                     // and his next coming to its cell tells it.
                     self.beheld.told.clear();
                 }
-                let said = match went {
-                    Ok(()) => format!("{by} is told you {did}"),
+                let said = match &went {
+                    Ok(_) => format!("{by} is told you {did}"),
                     Err(why) => format!("couldn't tell {by} you {did}: {why}"),
                 };
                 // A look he came for still says what opens it.
@@ -462,6 +466,11 @@ impl<Out: Write> Window<Out> {
                 let aside = aside.into_iter().flat_map(|(_, aside)| aside);
                 let said = [said].into_iter().chain(aside).chain(opens);
                 self.modes.note = Some(said.collect());
+                // Its session may have refused it already.
+                if let Ok(talk) = went {
+                    self.beheld.followed.follows(talk, by, did);
+                    self.says_refused();
+                }
                 return;
             }
         };

@@ -35,6 +35,12 @@ function mapParts(map: HTMLElement, hung: HTMLElement): Parts {
   };
 }
 
+/** The cell whose mark `target` is on, by its id. */
+function markAt(target: EventTarget | null): string | undefined {
+  const mark = target instanceof Element ? target.closest<SVGElement>("[data-key]") : null;
+  return mark?.dataset["key"]?.slice(2);
+}
+
 /**
  * The window as the web is laid out in it: the page's own width, which a
  * scrollbar's kept gutter makes narrower than the window's, its height,
@@ -102,4 +108,4 @@ function still(): boolean {
   return globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-export { element, frameOf, mapParts, still, windowChanges };
+export { element, frameOf, mapParts, markAt, still, windowChanges };

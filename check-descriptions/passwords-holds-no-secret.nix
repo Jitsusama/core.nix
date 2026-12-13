@@ -38,7 +38,13 @@
   and refusing one not listed unseen, and with none listed draws none; releases the value only
   on Joel's yes on the ask's own key, for what was drawn and once it was shown long enough,
   refuses on a no, refuses a program outside the root-owned folders, and runs the asked command
-  alone in a stand-in bubblewrap with the value masked in what it prints;
+  alone in a stand-in bubblewrap with the value masked in what it prints; keeps that command
+  from the places this machine hides of its own, by what is there, a link hidden where it
+  leads, and refuses unseen, naming the row, an ask made on this machine whose command could
+  move such a place from under its name, as one under a cache every command writes or in the
+  ask's own tree, one whose row holds the ask's tree, and every ask where a row can't be read
+  to its end, saying in its journal as it starts which rows name something and which refuse,
+  and a row that names nothing only as that changes;
   and no passwords command reaches an entry or a secret, each refused as asked wrongly with
   nothing on stdout and nothing typed after it said back, a bare run and the help saying
   passwords are in the launcher, and the help fitting 60 columns with the exits it ends with

@@ -86,3 +86,29 @@ fn help_shows_the_new_word_of_a_share_for_a_session_and_not_the_old() {
         "the older word is taken and shown nowhere: {help}"
     );
 }
+
+// The flag's help called what it gives by the word the flag has
+// left, so help taught two words for one thing. Its older word is
+// read from the flag itself, which takes it still.
+#[test]
+fn the_help_of_a_share_says_what_its_flag_gives_by_no_older_word() {
+    let mut command = Command::command();
+    let share = command.find_subcommand_mut("share").expect("a share");
+    let help = share.render_long_help().to_string().to_lowercase();
+    let new = |flag: &&clap::Arg| flag.get_long() == Some("for-a-session");
+    let flag = share.get_arguments().find(new).expect("the flag");
+    let said = flag.get_long_help().or_else(|| flag.get_help());
+    let said = said.expect("the flag's help").to_string();
+    let said = said.split_whitespace().collect::<Vec<_>>().join(" ");
+    for gives in [
+        "the quest for a session there: what a session there writes",
+        "`--write` gives one given it for a session the rest",
+    ] {
+        assert!(said.contains(gives), "its help says {gives:?}: {said}");
+    }
+    let older = flag.get_all_aliases().expect("its older word");
+    let begins = |word: &&str| older.iter().any(|old| word.starts_with(old));
+    let words = help.split(|letter: char| !letter.is_alphabetic());
+    let taught = words.filter(begins).collect::<Vec<_>>();
+    assert!(taught.is_empty(), "help teaches {taught:?}: {help}");
+}

@@ -138,10 +138,11 @@ async fn a_sprout_never_present_says_so_under_its_id() {
 // A sprout that says a taint it tolerates says so in the log by its
 // id, before its start is asked, so the line stands where the start
 // is then refused: here no link reaches the machine it names. A key
-// is its asker's own word, so a line's end in one is escaped.
+// is its asker's own word, so each is said in quotes and a line's end
+// in one is escaped.
 #[tokio::test]
 async fn a_sprout_that_says_a_taint_it_tolerates_says_so_before_its_start_is_asked() {
-    const TOLERATING: &str = " is asked as work tolerating stepping, on\\nbattery";
+    const TOLERATING: &str = " is asked as work tolerating \"stepping\", \"on\\nbattery\"";
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut skiff = forking_skiff(dir.path(), &[], By::Person);
     let logged = logged_by(&mut skiff);
@@ -168,5 +169,75 @@ async fn a_sprout_that_says_a_taint_it_tolerates_says_so_before_its_start_is_ask
         began,
         format!("{id} began nowhere: {why}"),
         "its start's line follows, under the same id"
+    );
+}
+
+/// The line of the log that says what a sprout of `keys` tolerates,
+/// after its id: the sprout names a machine no link reaches, so its
+/// start is refused and the line is the first of two.
+async fn tolerating_said(keys: &[&str]) -> String {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = forking_skiff(dir.path(), &[], By::Person);
+    let logged = logged_by(&mut skiff);
+    let sprout = Sprout {
+        on: Some("tern".to_owned()),
+        tolerates: keys.iter().map(|&key| key.to_owned()).collect(),
+        ..sprout_on_skiff(dir.path())
+    };
+    let refused = skiff.sprout(sprout).await;
+    assert!(
+        matches!(refused, Answer::Err(_)),
+        "no link reaches tern: {refused:?}"
+    );
+    let said = logged();
+    let first = said.lines().next().expect("a line of what it tolerates");
+    let (_, keys) = first
+        .split_once(" is asked as work tolerating ")
+        .unwrap_or_else(|| panic!("the first line says what it tolerates: {said}"));
+    keys.to_owned()
+}
+
+// A key is its asker's own word, and the line joins keys by a comma
+// and ends them at a colon elsewhere. Each is said in quotes, so one
+// that holds a comma, a colon or a quote reads as one key.
+#[tokio::test]
+async fn a_key_that_holds_a_comma_a_colon_or_a_quote_is_said_as_one_key() {
+    let said = tolerating_said(&["a, b", "c: d", "e\"f"]).await;
+    assert_eq!(
+        said, r#""a, b", "c: d", "e\"f""#,
+        "each key is in quotes, a quote within one escaped"
+    );
+}
+
+// Nothing else says how many keys a sprout names, so the line says
+// the first eight and counts the rest.
+#[tokio::test]
+async fn a_sprout_that_names_more_than_eight_keys_has_the_rest_counted() {
+    let eight = tolerating_said(&["a", "b", "c", "d", "e", "f", "g", "h"]).await;
+    assert_eq!(
+        eight, r#""a", "b", "c", "d", "e", "f", "g", "h""#,
+        "eight keys are each said and none counted"
+    );
+    let eleven = tolerating_said(&["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k"]).await;
+    assert_eq!(
+        eleven, r#""a", "b", "c", "d", "e", "f", "g", "h" and 3 more"#,
+        "of eleven keys the first eight are said and the other three counted"
+    );
+}
+
+// Nothing else says how long a key is, so the line says the first 64
+// characters of a longer one and how long it was: characters, so one
+// of more bytes than one is never cut within.
+#[tokio::test]
+async fn a_key_past_64_characters_is_cut_and_said_with_how_long_it_was() {
+    let whole = "e".repeat(64);
+    let said = tolerating_said(&[&whole, &format!("{whole}f"), &"\u{e9}".repeat(70)]).await;
+    assert_eq!(
+        said,
+        format!(
+            "{whole:?}, {whole:?} cut from 65 characters, {:?} cut from 70 characters",
+            "\u{e9}".repeat(64)
+        ),
+        "a key of 64 characters is said whole, and a longer one by its first 64"
     );
 }

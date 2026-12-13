@@ -34,10 +34,11 @@ fn proved_nothing(why: &str) -> String {
     line
 }
 
-/// Whether this kernel gives a mount an id it gives no other, asked of
-/// it apart from the guard's own asking, so a guard that stopped asking
-/// for one isn't excused as a kernel that has none.
-fn gives_each_mount_its_own_id() -> bool {
+/// The id this kernel gives the mount `path` reaches and no other, none
+/// where it gives none, asked of it apart from the guard's own asking,
+/// so a guard that stopped asking for one isn't excused as a kernel
+/// that has none.
+pub(crate) fn own_id_of(path: &CStr) -> Option<u64> {
     // SAFETY: statx is plain data, and all zeroes is a value of it.
     let mut stat: libc::statx = unsafe { std::mem::zeroed() };
     // SAFETY: the path is a NUL-ended string, and statx fills the struct
@@ -45,13 +46,18 @@ fn gives_each_mount_its_own_id() -> bool {
     let read = unsafe {
         libc::statx(
             libc::AT_FDCWD,
-            c"/".as_ptr(),
+            path.as_ptr(),
             0,
             libc::STATX_MNT_ID_UNIQUE,
             &raw mut stat,
         )
     };
-    read == 0 && stat.stx_mask & libc::STATX_MNT_ID_UNIQUE != 0
+    (read == 0 && stat.stx_mask & libc::STATX_MNT_ID_UNIQUE != 0).then_some(stat.stx_mnt_id)
+}
+
+/// Whether this kernel gives a mount an id it gives no other.
+fn gives_each_mount_its_own_id() -> bool {
+    own_id_of(c"/").is_some()
 }
 
 /// Ends a case whose folder, mounted again, is named as it was: said

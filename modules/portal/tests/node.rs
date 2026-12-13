@@ -745,10 +745,10 @@ fn a_choice_he_picked_is_his_answer_s_steer_with_the_choice_s_value_whole() {
         raised: Some(4),
         picked: Some(Box::new(picked)),
     };
-    node::saw(&node, &answer, 1_796_731_200).expect("the node hands it on");
+    let talk = node::saw(&node, &answer, 1_796_731_200).expect("the node hands it on");
     // The steer that says he saw a look, with the choice's value in
     // that word's place letter for letter, and never its label.
-    let steer = json!({"act": "answer", "look": "L7", "from": "joel",
+    let steer = json!({"act": "answer", "look": "L7", "from": "joel", "id": talk,
         "at": "2026-12-08T12:00:00.000Z", "value": " keep\tit", "raised": 4});
     assert_eq!(
         heard(&told, "the steer"),

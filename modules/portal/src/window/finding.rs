@@ -31,6 +31,7 @@ mod paging;
 mod pointing;
 mod rows;
 mod sprouting;
+mod taken;
 
 pub(super) use pointing::Beheld;
 pub(super) use sprouting::Awaiting;

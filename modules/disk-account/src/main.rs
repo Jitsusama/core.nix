@@ -82,6 +82,12 @@ fn run(context: &Context) -> Result<(), Failure> {
     }
 }
 
+#[cfg(not(target_os = "linux"))]
+compile_error!(
+    "disk-account builds for Linux alone: it asks which mount a path reaches of the guard's \
+     Linux code, which a guard for another system isn't built with"
+);
+
 #[cfg(test)]
 mod tests {
     use terminal_kit::{Environment, Exit};

@@ -210,8 +210,31 @@ LINES_READ = """(found) => {
     .map((each) => each.words.replace(/\\s+/g, " ").trim());
 }"""
 
+# What is pressed at the foot, as it is laid out: each part of its line that is pressed, a
+# link or a button, and each word at its right, with its words, its box, and whether all of
+# it is drawn, none cut away by a part round it; and the foot's own sides.
+PRESSED_READ = f"""() => {{{READS}
+  const foot = document.querySelector(".foot");
+  const sides = foot.getBoundingClientRect();
+  return {{
+    foot: [sides.left, sides.right],
+    pressed: [...foot.querySelectorAll("a, button")]
+      .filter((each) => each.checkVisibility())
+      .map((each) => {{
+        let whole = !cutOf(each);
+        for (let round = each.parentElement; round !== foot; round = round.parentElement) {{
+          const cuts = getComputedStyle(round).overflowX !== "visible";
+          whole &&= !cuts || !cutOf(round);
+        }}
+        return {{ words: wordsOf(each), box: boxOf(each), whole }};
+      }}),
+  }};
+}}"""
+
 # How near two measures must stand to be taken as one, in px.
 NEAR = 1
+# The most lines the foot's line takes of a fleet at rest in a desk's window, however narrow.
+FOOT_LINES = 2
 # How far a plan's bars may stand off its words' line and be on it still, in px: they are
 # shorter than the words and stand on their baseline.
 BARS_NEAR = 4
@@ -247,6 +270,30 @@ def foot_faults(lines: list[str]) -> list[str]:
     none ends on a mark with nothing after it.
     """
     return [f'a line of the foot ends on a dot: "{line}"' for line in lines if line.endswith("·")]
+
+
+def pressed_faults(read: Reading) -> list[str]:
+    """Say each thing pressed at the foot that is cut, runs off the foot or lies over another.
+
+    A part of the line that is pressed is kept whole, so where its room is narrower than it
+    is, it must lie where nothing else is pressed: clear of each word at the foot's right.
+    """
+    faults: list[str] = []
+    left, right = read["foot"]
+    pressed: list[Reading] = read["pressed"]
+    for at, one in enumerate(pressed):
+        box: Box = one["box"]
+        if not one["whole"]:
+            faults.append(f'"{one["words"]}" is cut')
+        if box[0] < left - NEAR or box[2] > right + NEAR:
+            faults.append(f'"{one["words"]}", {box}, runs off the foot, {read["foot"]}')
+        faults += [
+            f'"{one["words"]}", {box}, lies over "{other["words"]}", {other["box"]}'
+            for other in pressed[at + 1 :]
+            if min(box[2], other["box"][2]) - max(box[0], other["box"][0]) > NEAR
+            and min(box[3], other["box"][3]) - max(box[1], other["box"][1]) > NEAR
+        ]
+    return faults
 
 
 def middle(box: Box) -> float:

@@ -64,6 +64,21 @@ it("goes no closer than six times and no further out than the whole web", () => 
   assert.equal(out, WHOLE, "the whole web is the one view of it, wherever going out began");
 });
 
+// Plus at the closest view set the map gliding for a quarter of a second to where it was:
+// the view worked out again about the keys' mark differed in its thirteenth place.
+it("leaves the closest view as it is, to its last place, at a step closer about any point", () => {
+  const closest = about(ground(), middleOf(DESK), 100);
+  for (const at of [
+    { x: 700.4, y: 333.3 },
+    { x: 1001.1, y: 200.2 },
+    { x: 123.4, y: 777.7 },
+  ]) {
+    const again = about(ground(closest), at, STEP);
+    assert.deepEqual(again, closest, `a step closer about ${at.x}, ${at.y} moved the view`);
+  }
+  assert.equal(about(ground(), { x: 700.4, y: 333.3 }, 1 / STEP), WHOLE, "nor the whole web out");
+});
+
 it("comes back to the whole web by as many steps out as went in", () => {
   const at = { x: 1100, y: 640 };
   let view: View = WHOLE;
@@ -140,11 +155,17 @@ it("clears the ground under the head's words once closer, and nothing at the who
 });
 
 // The head's title is set in a line as wide as the page, so the ground it keeps is a band
-// across the window: closer, a quarter of a desk's window showed nothing of the web.
+// across the window: closer, a quarter of a desk's window showed nothing of the web. A
+// clearing is half cleared at its edge, so each ends a soft edge's room past what it clears:
+// ending on the room the head keeps, a line showed through the end of its sentence.
 it("clears only the corner the head's ink takes, and the mark's line, where the ink is measured", () => {
   const measured: Frame = { ...DESK, words: { left: 24, right: 1416, bottom: 165, inked: 560 } };
   const [corner, line, ...rest] = clearedAt(measured, { z: 2, dx: -700, dy: -400 });
-  assert.deepEqual(corner, { x0: -120, y0: -120, x1: 590, y1: 191 }, "30 px past the ink");
+  assert.deepEqual(
+    corner,
+    { x0: -120, y0: -120, x1: 560 + 30 + 26, y1: 165 + 26 + 26 },
+    "the room the head keeps past its ink, and a soft edge's past that",
+  );
   assert.deepEqual(line, { x0: -120, y0: -120, x1: 1560, y1: 84 }, "a soft edge past its foot");
   assert.deepEqual(rest, []);
   const phone: Frame = { ...measured, width: 390, phone: true };

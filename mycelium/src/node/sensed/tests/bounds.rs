@@ -14,13 +14,13 @@ use super::*;
 const SKIFF: &str = "changes/git.example/jsama/skiff";
 
 /// A unit of the source `threads` that [`of_two_sources`] opens.
-const THREAD: &str = "threads/harbour/rooms/C0123ABCD";
+const THREAD: &str = "threads/harbour/channels/C0123ABCD";
 
 /// A node under `dir` asked by its own process, whose table opens
 /// tern, of changes, and the threads of harbour to every cell.
 fn of_two_sources(dir: &Path) -> Shared<Memory> {
     let table = json!({"open": ["threads/harbour", TERN], "sources": {"threads": {
-        "units": [[["harbour"], ["rooms"], "id"], [["harbour"], ["rooms"], "id", "stamp"]],
+        "units": [[["harbour"], ["channels"], "id"], [["harbour"], ["channels"], "id", "stamp"]],
         "fields": {"latest": "stamp", "replies": "count"},
     }}});
     asked_under(dir, &table)

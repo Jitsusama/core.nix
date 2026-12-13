@@ -14,6 +14,11 @@ cases of those helpers; each other file is a module of it by subject:
 - `links.rs`: what a link, a dial over ssh and a node's start hold to,
   a device's numbers read off the system's stat, every frame named, and
   each kind named by its own name where a link tallies it.
+- `old.rs`: the words the crate is letting go, «room» for a machine
+  and «seat» for a session, counted in each Rust file's names, its
+  strings that hold no space and its path, and held to the file's line
+  in `../old-words.txt`, whose lines' sum only falls, but for the
+  words `../old-words-kept.txt` keeps for it.
 - `opens.rs`: the files a process holds open are read by what the
   kernel says of them, and none is looked at but one named as a
   session's log or one said to be locked as a machine's claim is.

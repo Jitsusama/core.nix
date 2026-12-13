@@ -1778,8 +1778,7 @@ mod tests {
     #[test]
     fn logs_that_disagree_say_nothing_of_a_claim_none_may_be_behind() {
         let logs = tempfile::tempdir().expect("a temporary folder");
-        // A session that claimed nothing, whose logs name two that
-        // claimed nothing either, so no claim is kept for its doubt.
+        // It and the two its logs name claimed nothing, so no claim is kept for its doubt.
         for (folder, continues) in [
             ("--home-kestrel--", "s-elsewhere"),
             ("--home-wren--", "s-older"),
@@ -1808,10 +1807,11 @@ mod tests {
             why.starts_with("the 2 logs named for s-stray don't all say what it continues"),
             "{why}"
         );
+        let beside = why.replace(&logs.path().display().to_string(), "");
         assert!(
-            !why.contains("claim") && !why.contains("kept"),
-            "a node says this of every doubtful session a lapse's walk meets, held claim or \
-             none behind it, so it says nothing of one: {why}"
+            !beside.contains("claim") && !beside.contains("kept"),
+            "a node says this of every doubtful session a lapse's walk meets, held claim or none \
+             behind it, so beside its logs' paths, which may hold either, it says neither: {why}"
         );
     }
 

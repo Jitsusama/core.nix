@@ -287,12 +287,16 @@ async fn a_return_paced_again_is_kept_with_the_first_whole_minute_the_limits_hav
         .await
         .expect("the look's task lets go of it once the limits pace it again");
     skiff.starts = Arc::new(starts::Starts::at(dir.path().join("starts-an-hour-on")));
-    skiff.failed_untold_at(later - jiff::SignedDuration::from_millis(1));
+    // Twice, since a look that reads the held minute must leave it
+    // held for the next.
+    let early = later - jiff::SignedDuration::from_millis(1);
+    skiff.failed_untold_at(early);
+    skiff.failed_untold_at(early);
     assert_eq!(
         own_held(&skiff),
         0,
-        "a look a millisecond before {later}, the first whole minute at or after the \
-         limits have room, takes no failure as its own to act on"
+        "neither of two looks a millisecond before {later}, the first whole minute at or \
+         after the limits have room, takes a failure as its own to act on"
     );
     assert_eq!(
         (told_kept(&skiff, began), rooms_kept(&skiff, began)),
@@ -342,6 +346,29 @@ async fn a_node_started_since_a_return_was_paced_again_asks_it_at_its_first_look
         ["pi", "--session", "s-harbour"],
         "its look at the minute the record keeps has its holder given pi's bare resume: \
          {given:?}"
+    );
+}
+
+// One the limits paced is owed its start with no end, as one the
+// stop held is: limits that stayed full past the week its carry is
+// looked for left it closed for good, with nobody told. The look
+// is handed a time eight days past the minute its record keeps,
+// and asks a book that has counted nothing.
+#[tokio::test]
+async fn a_return_the_limits_paced_is_asked_its_start_past_the_week_its_carry_is_looked_for() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, began) = Box::pin(return_paced(dir.path())).await;
+    let room = room_kept(&skiff, began);
+    // A node started since knows no failure as its own to tell of.
+    skiff.kept_failed = Arc::default();
+    skiff.starts = Arc::new(starts::Starts::at(dir.path().join("starts-days-on")));
+    skiff.failed_untold_at(room + jiff::SignedDuration::from_hours(8 * 24));
+    let telling = Box::pin(told_times(&skiff, began, 2));
+    let (given, _let_go) = given_and_held(dir.path(), telling).await;
+    assert_eq!(
+        given[given.len() - 3..],
+        ["pi", "--session", "s-harbour"],
+        "its holder is given pi's bare resume of it, eight days on: {given:?}"
     );
 }
 

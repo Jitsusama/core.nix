@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # The merge gate's cases for the files it lets no head lengthen, in a
-# repository of its own made here: a code file past 800 lines merges
-# no longer than main has it, whether or not it says why it is long or
+# repository of its own made here: a code file past 800 lines merges no
+# longer than main has it, whether or not it says why it is long or
 # waits in main's list, and none arrives; what a head moves out of one
-# it may add to it, and no more. From main's 1581st landing to its
-# 1682nd, on 12 December 2026, three of its five longest files grew
-# by 658, 701 and 753 lines, each by a head the gate let merge.
+# it may add to it, and no more. Over a hundred landings once, three of
+# main's five longest files grew by 658, 701 and 753 lines, each by a
+# head the gate let merge.
 #
 #   merge-gate-grows-test.sh GATE COUNTS
 set -euo pipefail
@@ -87,7 +87,7 @@ lines src/brim.rs 801 "${why}"
 git add src
 sha=$(commit "a head that says why of the file it lengthens")
 expect refuses "${sha}" "src/brim.rs: 800 before, 801 after" \
-  "and saying why of it, which main's counts let by until 12 December 2026, is refused"
+  "and saying why of it lets by no growth: it is refused"
 sha=$(headed src/new.rs=801)
 expect refuses "${sha}" "src/new.rs: 0 before, 801 after" \
   "a new file past the line is refused, as 0 before"
