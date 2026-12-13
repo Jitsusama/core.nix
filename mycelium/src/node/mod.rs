@@ -34252,39 +34252,24 @@ esac
         fs::create_dir_all(&running).expect("the notes' folder");
         let note = running.join("s-harbour.json");
         fs::write(&note, "{\"own").expect("a torn note");
-        let now = jiff::Timestamp::now();
         let said = |opens: String| {
             let said = crate::lines::said();
             said.iter().filter(|line| line.starts_with(&opens)).count()
         };
         let unread = || said(format!("the job note \"{}\" isn't JSON", note.display()));
 
-        let waiting = skiff.waiting_here(now);
+        let read = || jobs_told::waiting(&skiff, &[("s-harbour", "skiff")]);
         let harbour = HashSet::from(["s-harbour".to_owned()]);
-        assert_eq!(waiting, Some(harbour), "unread, it counts as waiting");
+        assert_eq!(read(), harbour, "unread, it counts as waiting");
         assert_eq!(unread(), 1, "said as it is first found unread");
-        skiff.waiting_here(now);
+        read();
         assert_eq!(unread(), 1, "and no more while it stays so");
         let whole = json!({"owner": 41, "started": 7, "jobs": []}).to_string();
         fs::write(&note, whole).expect("a whole note");
-        assert_eq!(skiff.waiting_here(now), Some(HashSet::new()));
+        assert_eq!(read(), HashSet::new());
         fs::write(&note, "{\"own").expect("a torn note");
-        skiff.waiting_here(now);
+        read();
         assert_eq!(unread(), 2, "read between, it is said again");
-
-        // The folder no folder, nothing can be listed, which is said
-        // though the read answers none.
-        fs::remove_dir_all(&running).expect("the folder goes");
-        fs::write(&running, "no folder").expect("a file in its place");
-        let unlisted = || {
-            let folder = running.display();
-            said(format!(
-                "the job notes' folder \"{folder}\" can't be listed ("
-            ))
-        };
-        assert_eq!(skiff.waiting_here(now), None, "unlisted, none is known");
-        assert_eq!(skiff.waiting_here(now), None);
-        assert_eq!(unlisted(), 1, "said once while it stays unlisted");
     }
 
     // Round -000012 on #738 (B): an orphan's end read its lane's leases
