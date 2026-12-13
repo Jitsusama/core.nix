@@ -120,10 +120,12 @@ const WAYS: [(&str, &str, &str); 3] = [
 /// What ends the wait on a record a look couldn't read, as its
 /// warning says it: a look that reads it, or finds it taken away.
 const UNTIL_READ: &str = "until a look reads it, or finds it taken away as one that will \
-                          never read has to be, which undoes it here alone: what it holds \
-                          on each machine it reached holds on until its record there is \
-                          resumed, or dropped where the machine's own node keeps its \
-                          stops, and any starts the stop itself refused there are let go";
+                          never read has to be, which undoes it here; a machine the \
+                          daemon gave the stop is given its end from here, and what it \
+                          holds on a machine its press alone reached holds on until its \
+                          record there is resumed, or dropped where the machine's own \
+                          node keeps its stops, and any starts the stop itself refused \
+                          there are let go";
 
 /// What ends the wait on a folder a look couldn't list, where a record
 /// taken away is never found gone.
@@ -169,7 +171,7 @@ pub(super) fn minded(
 
 /// A stop on everything said at 1 under a fresh `name`, on a machine
 /// where one more unit of agents' work has started since.
-fn stopped(name: &str) -> (PathBuf, Machine) {
+pub(super) fn stopped(name: &str) -> (PathBuf, Machine) {
     let state = scratch(name);
     let mut here = machine();
     pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");

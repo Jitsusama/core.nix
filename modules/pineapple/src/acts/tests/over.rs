@@ -30,6 +30,7 @@ fn a_stop_made_to_stand_over_one_in_shadow_says_what_that_said_resumed_or_not() 
             "and his stop stands in its place: {stands:?}"
         );
     }
+    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -51,4 +52,5 @@ fn a_stop_made_to_stand_where_a_link_leads_to_none_takes_the_links_place() {
          the stop is written in the link's own place: nothing is written where it \
          led, and no link is left: {stands:?} {said:?} {a_link}"
     );
+    let _ = fs::remove_dir_all(&dir);
 }

@@ -155,9 +155,10 @@ impl Unkept {
     /// is unread, and the answer is whether any is: the look didn't
     /// read that record, whatever it read of the stop through
     /// another, so it says no end of what couldn't be kept, or of a
-    /// record told unread: those two wait on that record whether a
-    /// line at this look names it or not, where every other thing
-    /// told waits only on a record a line at this look names. One
+    /// record told unread: those two wait on that record whether
+    /// this look tells it or not, where the rest wait only on a
+    /// record this look tells unread, but for what a stop paused
+    /// unread, whose end waits on no stop's record. One
     /// whose record the look read, standing or resumed, or found gone
     /// is minded no longer. Each of `left`, those this look left
     /// with nothing kept, is minded from now, a look that tried none

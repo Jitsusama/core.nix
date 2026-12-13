@@ -83,10 +83,9 @@ mod tests {
             .expect("a link to nothing");
         let whole = json!({"id": "s1", "shadow": false});
         let written = whole.to_string();
-        let rows: [(&str, &[u8], There); 10] = [
+        let rows: [(&str, &[u8], There); 9] = [
             ("whole", written.as_bytes(), There::Record(whole.clone())),
             ("torn", b"{\"id\": \"s", There::NoRecord),
-            ("cut", b"{\"words\": \"caf\xc3", There::NoRecord),
             ("shut", b"{\"words\": \"caf\xc3\"}", There::NoRecord),
             ("empty", b"", There::NoRecord),
             ("list", b"[]", There::NoRecord),

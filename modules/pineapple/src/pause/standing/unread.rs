@@ -20,7 +20,7 @@ pub(in super::super) fn unread(id: &str, missed: Missed<'_>) -> Unheld {
     let until = match missed {
         Missed::Record(_) => format!(
             "a look reads it, or finds it taken away as one that will never read has to be, \
-             which undoes it here alone: {REACHED}"
+             which undoes it here; {REACHED}"
         ),
         Missed::Folder(_) => LISTED.to_owned(),
     };
@@ -36,11 +36,15 @@ pub(in super::super) fn unread(id: &str, missed: Missed<'_>) -> Unheld {
     }
 }
 
-/// What a stop whose record is taken away here goes on holding on
-/// each machine it reached, and until when.
-const REACHED: &str = "what it holds on each machine it reached holds on until its record \
-    there is resumed, or dropped where the machine's own node keeps its stops, and any \
-    starts the stop itself refused there are let go";
+/// What becomes, on the machines it reached, of a stop whose record
+/// is taken away here: the carrier ends each copy it gave, once it
+/// finds the record gone (src/pause/carry/kept.rs), and what a
+/// machine holds by the press alone holds on, nothing here being
+/// left to ask its resume with, and until when.
+const REACHED: &str = "a machine the daemon gave the stop is given its end from here, and \
+    what it holds on a machine its press alone reached holds on until its record there is \
+    resumed, or dropped where the machine's own node keeps its stops, and any starts the \
+    stop itself refused there are let go";
 
 /// What ends the wait on a folder of stops that didn't list.
 const LISTED: &str = "a look lists the folder, which taking the record away meanwhile doesn't \
@@ -78,24 +82,26 @@ fn missing(id: &str, stem: &str, missed: Missed<'_>) -> String {
 /// what that look couldn't hold. It is worded apart from [`unread`]:
 /// with nothing kept there is nothing a look leaves as it is for
 /// this stop or a typed resume undoes for it, and no other stop's
-/// undo waits on it. Its record taken away, nothing is undone
-/// here, and what it holds on a machine it reached holds on as
-/// [`unread`] says, so the line says what stays. A look that didn't
-/// read `whole` what stops paused here read nothing kept for this
-/// stop among what it did read, so it says that too: a record left
-/// unread may be the stop's own, and nothing is kept afresh while
-/// any is.
+/// undo waits on it. Its record taken away, nothing a look read is
+/// undone here, and the machines it reached are as [`unread`] says,
+/// so the line says what stays. A look that didn't read `whole` what
+/// stops paused here read nothing kept for this stop among what it
+/// did read, so it says that too: a record left unread may be the
+/// stop's own, nothing is kept afresh while any is, and one that
+/// proves to be the stop's is undone by a look once it reads, the
+/// stop's record gone, which the way out says where it is told.
 pub(in super::super) fn unread_unkept(
     id: &str,
     stem: &str,
     missed: Missed<'_>,
     whole: bool,
 ) -> Unheld {
+    let (but, rest) = if whole { ("", "whatever") } else { OWN };
     let until = match missed {
         Missed::Record(_) => format!(
             "a look reads it, or finds it taken away, as one that will never read has to be, \
-             which undoes nothing here: whatever its press paused here stays so until each \
-             is let go by hand, and {REACHED}"
+             which undoes nothing here{but}: {rest} its press froze, stopped or refused here \
+             stays so until each is let go by hand; {REACHED}"
         ),
         Missed::Folder(_) => LISTED.to_owned(),
     };
@@ -110,6 +116,17 @@ pub(in super::super) fn unread_unkept(
         ),
     }
 }
+
+/// What taking its record away undoes here after all, and how the
+/// rest is then said, for a stop told as unread with nothing kept by
+/// a look that didn't read whole what stops paused here: a record
+/// left unread that proves to be the stop's own stands for no stop
+/// once the stop's record is gone, so a look undoes it.
+const OWN: (&str, &str) = (
+    " but what a record left unread proves to keep for this stop, which a look undoes once \
+     it reads",
+    "whatever else",
+);
 
 /// What a look that didn't read whole what stops paused here adds of
 /// a stop it tells as unread with nothing kept.

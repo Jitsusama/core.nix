@@ -203,6 +203,48 @@ fn a_machine_the_press_says_holds_the_stop_is_left_to_it_though_the_carrier_list
 }
 
 #[test]
+fn a_record_taken_away_ends_the_stop_on_a_room_the_carrier_gave_it_and_on_no_other() {
+    for (kept, name) in [
+        (true, "node-every-away-kept"),
+        (false, "node-every-away-lost"),
+    ] {
+        let state = scratch(name);
+        let named = naming(&["room"]);
+        let mut here = machine();
+        pause::stop(&named, &state, ALL, "here", 1, &mut here).expect("stops");
+        if !kept {
+            fs::remove_file(state.join(format!("paused/{ALL}.json")))
+                .expect("what it paused is lost");
+        }
+        let mut carrier = Carrier::default();
+        let given = look(&mut carrier, &named, &state, 1_000, &mut here);
+        fs::remove_file(state.join(format!("stops/{ALL}.json"))).expect("the record taken away");
+
+        let ended = look(&mut carrier, &named, &state, 2_000, &mut here);
+
+        let wanted = if kept {
+            (vec![], vec![], Some(true))
+        } else {
+            (
+                vec![gave(ALL, "room", Gift::Stop)],
+                vec![gave(ALL, "room", Gift::Removal)],
+                Some(false),
+            )
+        };
+        assert_eq!(
+            (given, ended, at_room(&here).map(|(stands, _)| stands)),
+            wanted,
+            "a room the press's record names as holding the stop is the press's, \
+             so it holds on once the stop's record is taken away; with that record \
+             of the press lost the carrier gives the room the stop itself, and so \
+             gives it the stop's end once the record is gone, as the line of a \
+             record unread says of each, kept: {kept}"
+        );
+        let _ = fs::remove_dir_all(&state);
+    }
+}
+
+#[test]
 fn a_room_no_link_reached_at_the_press_is_given_the_stop_once_one_does() {
     let state = scratch("node-every-unreached");
     let named = naming(&["room"]);

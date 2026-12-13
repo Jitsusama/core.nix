@@ -89,11 +89,16 @@ fn a_stops_record_unread_with_nothing_kept_says_what_ends_the_wait_either_way() 
     let stands = "; whether it stands is not known, and the look that last read it read \
                   nothing kept of what it pauses here, so no look holds anything for it, \
                   or keeps that afresh, until a look ";
-    let away = ", which undoes nothing here: whatever its press paused here stays so until \
-                each is let go by hand, and what it holds on each machine it reached \
-                holds on until its record there is resumed, or dropped where the \
-                machine's own node keeps its stops, and any starts the stop itself \
-                refused there are let go";
+    let stays = " its press froze, stopped or refused here stays so until each is let go \
+                 by hand; a machine the daemon gave the stop is given its end from here, \
+                 and what it holds on a machine its press alone reached holds on until \
+                 its record there is resumed, or dropped where the machine's own node \
+                 keeps its stops, and any starts the stop itself refused there are let go";
+    let away = format!(", which undoes nothing here: whatever{stays}");
+    let own = format!(
+        ", which undoes nothing here but what a record left unread proves to keep for \
+         this stop, which a look undoes once it reads: whatever else{stays}"
+    );
     assert_eq!(
         (
             unkept(Missed::Record(&why)).why,
@@ -122,12 +127,13 @@ fn a_stops_record_unread_with_nothing_kept_says_what_ends_the_wait_either_way() 
         format!(
             "couldn't read the record of a stop with no id to go by, stops/un named.json \
              in pineapple's state folder: no{stands}reads it, or finds it taken away, \
-             as one that will never read has to be{away}; what stops paused here wasn't read \
+             as one that will never read has to be{own}; what stops paused here wasn't read \
              whole at this look either, and a record left unread may be this stop's \
              own, so nothing is kept afresh for it until those read too"
         ),
         "a look that didn't read whole what stops paused here says a record left \
-         unread may be the stop's own; a stop that gives an empty id is said to have \
+         unread may be the stop's own, and that taking the stop's record away \
+         undoes such a one once it reads; a stop that gives an empty id is said to have \
          none, and a file name with a character never drawn is said apart from the \
          name without it"
     );
