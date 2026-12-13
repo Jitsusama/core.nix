@@ -240,7 +240,7 @@ impl<S: Store> End<S> {
     /// ([`Self::unproved`]), and any other is refused as all else it
     /// asks is ([`Self::refused`]).
     pub(in crate::link) fn start_refused(&self, ask: u64) -> Refused {
-        if self.worker || !self.homed.keeps_few() {
+        if self.worker || !self.homed.siblings() {
             return self.refused(ask, "starts nothing for");
         }
         Refused::Answered(Box::new(Frame::Started {

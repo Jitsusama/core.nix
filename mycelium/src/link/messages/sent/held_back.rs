@@ -391,7 +391,9 @@ impl HeldBack {
 }
 
 /// What the words an end keeps from `other` wait on, as `homed`
-/// takes the two machines, for the log of `here`'s end.
+/// takes the two machines, for the log of `here`'s end, and what
+/// waits with them where a worker's end holds its own sessions'
+/// words for a machine held by its reach ([`Homed::few_by_a_hold`]).
 pub(in crate::link) fn waited_on(homed: &Homed, here: &str, other: &str) -> String {
     let unanswered = format!(
         "{here}'s node has given no answer of the networks it guards, which this end asks \
@@ -405,7 +407,15 @@ pub(in crate::link) fn waited_on(homed: &Homed, here: &str, other: &str) -> Stri
             format!("{here}'s node has yet to say whether {here} is a worker")
         }
         (_, There::Held) => {
-            format!("{other} says it always reaches a network and {unanswered}")
+            let own = if homed.few_by_a_hold() {
+                format!(
+                    "; counted with them are the words {here}'s own sessions said that a \
+                     worker can't use, which wait as they do"
+                )
+            } else {
+                String::new()
+            };
+            format!("{other} says it always reaches a network and {unanswered}{own}")
         }
         _ => format!("{other} has yet to say what it declares"),
     }
