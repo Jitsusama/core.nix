@@ -74,3 +74,63 @@ fn the_second_key_in_no_shape_read_keeps_its_session_under_a_null_first() {
         assert!(unread(why.as_deref()), "{said} under a null first: {why:?}");
     }
 }
+
+// A session saying the first key alone is passed over in its own
+// words. A node that read the second alone would weigh it as one
+// that said nothing, and carry it into the refusal it foretold.
+#[test]
+fn a_session_saying_it_would_refuse_under_the_first_key_is_carried_nowhere() {
+    let why = kept_for(&json!({"refusesCarry": "it holds a tree no other machine takes"}));
+    assert!(
+        refuses_in(why.as_deref(), "it holds a tree no other machine takes"),
+        "the look passes it over in its own words: {why:?}"
+    );
+}
+
+// A harness may say both, for a node that reads the second alone.
+// Where both are read, the first is the one said.
+#[test]
+fn the_first_key_is_read_ahead_of_the_second() {
+    let why = kept_for(&json!({"refusesCarry": "the first", "refusesRooms": "the second"}));
+    assert!(
+        refuses_in(why.as_deref(), "the first"),
+        "the first key's words are the ones said: {why:?}"
+    );
+}
+
+// Where the first key says its words the second isn't read at all,
+// so no shape of the second stands between those words and the
+// look's line.
+#[test]
+fn the_first_keys_words_are_said_whatever_shape_the_second_is_in() {
+    for second in [json!(""), json!(false), json!(true), json!(7)] {
+        let why = kept_for(&json!({"refusesCarry": "the first", "refusesRooms": second.clone()}));
+        assert!(
+            refuses_in(why.as_deref(), "the first"),
+            "beside {second} under the second: {why:?}"
+        );
+    }
+}
+
+// The first key said in a shape nobody reads keeps its session, as
+// the second does, and the second's words beside it don't stand in
+// for it: the key read first is the one that can't be read.
+#[test]
+fn the_first_key_in_no_shape_read_keeps_its_session() {
+    for said in [
+        json!(""),
+        json!("  "),
+        json!(false),
+        json!(true),
+        json!(7),
+        json!({"why": "a tree"}),
+    ] {
+        let alone = kept_for(&json!({"refusesCarry": said.clone()}));
+        assert!(unread(alone.as_deref()), "{said} alone: {alone:?}");
+        let beside = kept_for(&json!({"refusesCarry": said.clone(), "refusesRooms": "the second"}));
+        assert!(
+            unread(beside.as_deref()),
+            "{said} beside the second: {beside:?}"
+        );
+    }
+}

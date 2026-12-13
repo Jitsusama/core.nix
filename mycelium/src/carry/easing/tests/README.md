@@ -4,7 +4,11 @@ The cases of `../../easing.rs` that stand in files of their own, each
 a module of that file's `mod tests`, whose helpers it shares.
 
 `refused.rs` holds the two keys a session says ahead that it would
-refuse a carry under, `refusesCarry` and `refusesRooms`, said beside
-each other; `../../easing.rs` holds the second said alone. The
-second is read where the first is `null`, in a shape nobody reads
-too, where it keeps its session; and `null` under both says nothing.
+refuse a carry under, `refusesCarry` and `refusesRooms`, the first
+said alone and the two beside each other; `../../easing.rs` holds
+the second said alone. The first is read wherever it says anything:
+its words are the ones said whatever the second says or is shaped
+as, and in a shape nobody reads it keeps its session whatever the
+second says. The second is read where the first is `null`, in a
+shape nobody reads too, where it keeps its session; and `null`
+under both says nothing.
