@@ -7,7 +7,6 @@ import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import {
   countedSaid,
-  dayOf,
   keptDay,
   listed,
   margin,
@@ -100,11 +99,10 @@ it("a moment is said by the clock today, and with its day before that", () => {
     "31 Dec 2025, 06:32",
     "another year's day carries its year",
   );
-  assert.equal(dayOf("2026-12-08"), "8 Dec", "a day the guard kept is said without its year");
 });
 
 it("a day the guard kept says it is UTC's, and one that is no day is said as written", () => {
-  assert.equal(keptDay("2026-12-08"), "8 Dec UTC", "a kept day didn't say whose clock it is by");
+  assert.equal(keptDay("2026-12-08"), "8 Dec UTC", "a kept day is said by UTC, without its year");
   assert.equal(keptDay("last week"), "last week", "what is no day was given a clock's name");
 });
 

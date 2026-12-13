@@ -263,19 +263,19 @@ onLinux {
       };
       kinds = builtins.toJSON inRealm.jitsusama.local-sites.feeds.disk.kinds;
       # The unit an account's systemd holds the daemon's socket by, as the
-      # daemon's module declares it: the one listening where the feed asks
-      # (modules/disk-account/socket.nix). The page names it where the
-      # socket isn't there, so the test is handed the module's name for it
-      # and never a copy of the page's words.
+      # daemon's module declares it: the one listening where this account's
+      # feed asks, which is a path under the runtime folder, systemd's %t.
+      # The page names it where the socket isn't there, so the test is
+      # handed the module's name for it and never a copy of the page's words.
+      asked = "%t/${inRealm.jitsusama.local-sites.feeds.disk.socket}";
       holders = lib.attrNames (
-        lib.filterAttrs (
-          _: unit: unit.Socket.ListenStream or null == "%t/${import ../disk-account/socket.nix}"
-        ) inRealm.systemd.user.sockets
+        lib.filterAttrs (_: unit: unit.Socket.ListenStream or null == asked) inRealm.systemd.user.sockets
       );
       socketUnit =
-        assert lib.assertMsg (
-          lib.length holders == 1
-        ) "no one socket unit of an account listens where the disk's feed asks";
+        assert lib.assertMsg (lib.length holders == 1) (
+          "the disk's feed asks at ${asked}, where one socket unit of an account should listen, "
+          + "and these do: ${lib.concatStringsSep ", " holders}"
+        );
         "${lib.head holders}.socket";
     in
     readsLive "disk-site-reads-live" {

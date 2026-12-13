@@ -127,10 +127,11 @@ NO_SOCKET = (
     "so there is no account to draw."
 )
 # The unit it names is the one the daemon's module has systemd hold the socket by, which the
-# build hands in (DISK_SOCKET_UNIT) from that module, so a unit renamed there fails here.
+# build hands in (DISK_SOCKET_UNIT) from that module, so a unit renamed there fails the
+# cases that read these words, and no other.
 NONE_HERE = (
     "A machine without the daemon shows none. "
-    f"Where it is installed, the unit to look at is {os.environ['DISK_SOCKET_UNIT']}, "
+    "Where it is installed, the unit to look at is {unit}, "
     "in the account that serves these pages."
 )
 # What its second line says as it opens, of a daemon that will tell an account.
@@ -1772,7 +1773,7 @@ def none_here(page: Page, stands: str) -> None:
     expect(page.locator("#asof"), "the foot said more or other").to_have_text(stands)
     expect(
         page.locator("#waiting"), "the page didn't say what a socket that isn't there may mean"
-    ).to_have_text(NONE_HERE)
+    ).to_have_text(NONE_HERE.format(unit=os.environ["DISK_SOCKET_UNIT"]))
 
 
 @pytest.mark.parametrize("size", SIZES)

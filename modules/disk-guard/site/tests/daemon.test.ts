@@ -19,7 +19,7 @@ import { holdOf } from "../hold.ts";
 import { type Account, accountsOf, type Cargo } from "../model.ts";
 import { DRIVE, HOLD, MORE, STORE, WITHIN } from "../outline.ts";
 import { holding, read, type Told, theDaemons, theDay } from "./day.ts";
-import { NOW, words } from "./drawn.ts";
+import { BARE_DAY, NOW, words } from "./drawn.ts";
 
 /**
  * A row as the daemon's record has one, a class's unless `more` says another kind: held
@@ -52,14 +52,6 @@ function beside(
 ): Cargo {
   return row(name, holds, { key: kind, kind, ...more });
 }
-
-/**
- * A day named with no clock: «10 Dec» with no UTC after it, as a day the guard kept has,
- * and no time by this machine's clock, as a moment has, its year first where it says one.
- * The first day of a span, «28 Nov to 3 Dec UTC», is said by the clock its last names.
- */
-const BARE_DAY =
-  /\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b(?! UTC| to |(?: \d{4})?, \d\d:\d\d)/u;
 
 /**
  * When a disk read and counted on days long before the one they are said on was, as the

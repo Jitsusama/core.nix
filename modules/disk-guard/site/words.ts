@@ -154,6 +154,21 @@ function keptDay(day: string): string {
   return named === day ? day : `${named} UTC`;
 }
 
+/**
+ * The kept days from `first` to `last` as a strip's span is said: "1 to 10 Dec UTC", "28
+ * Nov to 3 Dec UTC". The span's last says whose clock both are by, so where either is no
+ * day each is said as it would be alone. Nothing outside this file says a day the guard
+ * kept but through this and keptDay, so none can be said with no clock.
+ */
+function keptSpan(first: string, last: string): string {
+  const [from, to] = [dayOf(first), dayOf(last)];
+  if (first === last || from === first || to === last) {
+    return first === last ? keptDay(last) : `${keptDay(first)} to ${keptDay(last)}`;
+  }
+  const [date, month] = from.split(" ");
+  return `${month !== undefined && to.endsWith(` ${month}`) ? date : from} to ${to} UTC`;
+}
+
 /** How many nights old a count is, in words: "three nights". */
 function nightsOld(countedAt: number, now: number): string {
   const nights = Math.max(1, nightsBetween(countedAt, now));
@@ -480,9 +495,9 @@ export {
   capital,
   counted,
   countedSaid,
-  dayOf,
   daysSaid,
   keptDay,
+  keptSpan,
   footSaid,
   inWords,
   listed,
