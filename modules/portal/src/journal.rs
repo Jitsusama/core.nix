@@ -1,7 +1,7 @@
 //! What the portal says of itself to the journal of the login it runs
 //! in: that a window opened and on which cell, the cell it came to
-//! show, each note its line showed him, word for word, and how it
-//! ended. A note is read once and gone, so what he saw when something
+//! show, each note its line showed him, word for word, each list
+//! that came to float, and how it ended. A note is read once and gone, so what he saw when something
 //! failed could be read by nobody after him, and the journal held no
 //! line of the portal's at all (Joel, 2026-12-10: "we need to mmmmake
 //! sure we have proper logs, telemetry &etc. for the portal, it needs
@@ -62,6 +62,8 @@ pub struct Journal {
     /// The key the line's note came at, where a key of the window's
     /// own drew it, until that note is said.
     at: Option<String>,
+    /// The list last seen floating, by its title.
+    listed: Option<&'static str>,
 }
 
 impl Journal {
@@ -143,6 +145,29 @@ impl Journal {
         let pressed = key.map(|key| ("PORTAL_KEY", key));
         let told: Vec<_> = [("PORTAL_SAID", said)].into_iter().chain(pressed).collect();
         let fields = [of(cell).as_slice(), &told].concat();
+        self.send(Weight::Said, &message, &fields);
+    }
+
+    /// Says a list that came to float over `cell` in the frame drawn
+    /// where the last one floated none or another: `list` is its
+    /// title and how many rows it had then, and none where no list
+    /// floats. Which list he opened was written nowhere, so what the
+    /// window read from disk as one opened could be tied to no list
+    /// and no second.
+    pub fn listed(&mut self, cell: &Cell, list: Option<(&'static str, usize)>) {
+        let title = list.map(|(title, _)| title);
+        if std::mem::replace(&mut self.listed, title) == title {
+            return;
+        }
+        let Some((title, rows)) = list else {
+            return;
+        };
+        let message = format!("over {} a list opened: {title}, {rows} listed", named(cell));
+        let said = [
+            ("PORTAL_LIST", title.to_owned()),
+            ("PORTAL_LISTED", rows.to_string()),
+        ];
+        let fields = [of(cell).as_slice(), &said].concat();
         self.send(Weight::Said, &message, &fields);
     }
 
@@ -444,6 +469,44 @@ pub(crate) mod tests {
         journal.drawn(&gate, Some(&note(&["odd"])));
         let odd = next(&heard).expect("the note");
         assert!(odd.ends_with("\nPORTAL_KEY=a\\u{a}b\n"), "said as {odd:?}");
+        gone(&folder);
+    }
+
+    #[test]
+    fn a_list_come_to_float_is_an_entry_once_with_its_title_and_its_rows() {
+        let (heard, mut journal, folder) = listening("listed");
+        let gate = cell("GATE01", "Gate on a Room");
+        journal.listed(&gate, None);
+        assert_eq!(next(&heard), None, "no list floating was said");
+        journal.listed(&gate, Some(("Looks", 3)));
+        assert_eq!(
+            next(&heard).as_deref(),
+            Some(
+                "MESSAGE=over GATE01 (Gate on a Room) a list opened: Looks, 3 listed\n\
+                 PRIORITY=6\nSYSLOG_IDENTIFIER=portal\nPORTAL_CELL=GATE01\n\
+                 PORTAL_NAME=Gate on a Room\nPORTAL_LIST=Looks\nPORTAL_LISTED=3\n"
+            ),
+            "the entry as the journal reads it"
+        );
+        // It floats on, its rows coming and going, and is said no more.
+        journal.listed(&gate, Some(("Looks", 5)));
+        assert_eq!(next(&heard), None, "a list floating still was said again");
+        // Another in its place is another opened.
+        journal.listed(&gate, Some(("Look", 2)));
+        let within = next(&heard).expect("the list a level in");
+        assert!(
+            within.contains(" a list opened: Look, 2 listed\n"),
+            "said as {within:?}"
+        );
+        // And the same list floated again once it went is opened again.
+        journal.listed(&gate, None);
+        assert_eq!(next(&heard), None, "a list gone was said");
+        journal.listed(&gate, Some(("Look", 2)));
+        let again = next(&heard).expect("the list floated again");
+        assert!(
+            again.contains(" a list opened: Look, 2 listed\n"),
+            "{again:?}"
+        );
         gone(&folder);
     }
 

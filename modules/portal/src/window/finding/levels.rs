@@ -89,6 +89,14 @@ impl<Out: Write> Window<Out> {
         quest.or(look)
     }
 
+    /// The list that floats now, by its title, with how many rows
+    /// it has; none where no list floats. Under a command line
+    /// opened from it, it floats still.
+    pub(in crate::window) fn floating(&self) -> Option<(&'static str, usize)> {
+        let list = (self.finding.lists.title(), self.finding.found.len());
+        self.sought().map(|_| list)
+    }
+
     /// Finds again over what's typed and what the node now holds, in
     /// the order the list was last laid in, and has the node asked
     /// what the cells with no log on this machine wrote that holds
