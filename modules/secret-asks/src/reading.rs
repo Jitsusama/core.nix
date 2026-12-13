@@ -209,6 +209,34 @@ mod tests {
     }
 
     #[test]
+    fn a_journal_that_takes_no_more_holds_no_reading_up() {
+        // A reading is sent with the asks held. Sent as any datagram
+        // is, one to a journal whose socket was full waited there
+        // until the journal read, and every ask with it.
+        let folder = std::env::temp_dir().join(format!("secret-asks-full-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).expect("the folder is made");
+        let path = folder.join("journal.sock");
+        let unread = UnixDatagram::bind(&path).expect("the journal stand-in binds");
+        let (done, ended) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            // Far more than a socket nobody reads holds.
+            for _ in 0..4096 {
+                send(&path, "MESSAGE=one more\n");
+            }
+            let _ = done.send(());
+        });
+        // A minute's bound only so sending that waits fails the case
+        // rather than never ending it: it takes no part in a pass.
+        let sent = ended.recv_timeout(std::time::Duration::from_secs(60));
+        drop(unread);
+        assert!(
+            sent.is_ok(),
+            "a reading sent to a journal that takes no more waited on it"
+        );
+    }
+
+    #[test]
     fn keeps_a_planted_field_out() {
         let said = line(
             &ask(Some("QEST-1\nASK_OUTCOME=refused")),

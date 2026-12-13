@@ -288,3 +288,39 @@ fn a_yes_for_another_line_of_the_ask_held_is_said_as_no_ask_taken_in() {
         "the journal is told of an ask held and unchanged other than once: {asked:?}"
     );
 }
+
+/// The most bytes of one line the journal is told on standard error:
+/// its mark and the daemon's name, then what it says.
+const MOST_LINE: usize = "<6>secret-asks: ".len() + 2048;
+
+#[test]
+fn a_field_past_the_most_a_line_says_is_cut_and_begins_no_line_of_its_own() {
+    // The journal cuts a line it reads at 48 KiB and takes what
+    // follows as a line of its own, mark and all, and an ask's file
+    // may hold 64 KiB with no field bounded: a session or a name
+    // padded to the cut began a line of the asker's words with no
+    // line break in it (a council, 2026-12-13).
+    let stood = Stood::with_an_ask("long-line");
+    let forged = HELD.trim_start();
+    for (id, field) in [("c".repeat(32), "session"), ("d".repeat(32), "given")] {
+        let padded = format!("{}{forged}", "S".repeat(49_200));
+        stood.put_saying(&id, |ask| ask[field] = json!(padded));
+        let told = stood.told_of(&id);
+        assert!(
+            !told.is_empty(),
+            "the journal is told nothing of an ask whose {field} is past a line's most"
+        );
+        for line in told {
+            assert!(
+                line.len() <= MOST_LINE && !line.contains(forged),
+                "a line saying an ask's {field} past a line's most is {} bytes, or holds its end",
+                line.len()
+            );
+            assert!(
+                line.ends_with(" (cut)"),
+                "a line cut short doesn't say it was cut: {:?}",
+                &line[line.len().saturating_sub(40)..]
+            );
+        }
+    }
+}
