@@ -7,9 +7,9 @@
 //!
 //! A harness is held to the same floor by the file it says its own
 //! revision in, against the harness its profile names, once nix found
-//! it signed and before its unit is asked anything. Rooms ran harnesses
-//! that said none when this began, so one that says none is refused
-//! only where the harness the profile names says one.
+//! it signed and before its unit is asked anything. A worker machine
+//! may run a harness from before any said one, so one that says none
+//! is refused only where the harness the profile names says one.
 
 use std::time::Duration;
 
@@ -354,7 +354,7 @@ async fn a_harness_that_says_no_revision_is_refused_only_where_the_one_linked_sa
         unasked(&tern, "a harness that says no revision");
     }
 
-    // A room on a harness from before any said its time takes another
+    // A machine on a harness from before any said its time takes another
     // such, as it did before, and the first that says one.
     for said in [None, Some("2000\n")] {
         let tern = linked_at(None);

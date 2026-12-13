@@ -266,10 +266,9 @@ async fn a_unit_that_says_nothing_anywhere_is_answered_by_its_profile() {
     );
 }
 
-// The room image's writer, root's, reads an ask as a path and the hash
-// it must have, and takes the path only where its own hash of it is
-// that one: an ask of the path alone it refused, every time (5
-// December 2026).
+// The worker image's writer, root's, reads an ask as a path and the
+// hash it must have, and takes the path only where its own hash of it
+// is that one: an ask of the path alone it refuses, every time.
 #[tokio::test]
 async fn a_harness_is_asked_of_its_unit_by_its_path_and_the_hash_nix_gives_it() {
     let (tern, _, path) = with_a_harness();

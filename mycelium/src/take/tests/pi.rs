@@ -1,10 +1,11 @@
-//! A take of pi: the pi a session on a room starts, taken as the harness
-//! is, by the harness's unit, under a profile of its own, `node-pi`.
-//! Its kind goes by its own word, its ask is written under its own name
-//! and never the harness's, and it is held to a floor of its own, by a
-//! revision it says in a file of its own, against the pi that profile
-//! names. Each take is built as a node reads one, from its words, so
-//! these compile on a build that knows no such kind and fail there.
+//! A take of pi: the pi a session on a worker machine starts, taken as
+//! the harness is, by the harness's unit, under a profile of its own,
+//! `node-pi`. Its kind goes by its own word, its ask is written under
+//! its own name and never the harness's, and it is held to a floor of
+//! its own, by a revision it says in a file of its own, against the pi
+//! that profile names. Each take is built as a node reads one, from its
+//! words, so these compile on a build that knows no such kind and fail
+//! there.
 
 use std::time::Duration;
 
