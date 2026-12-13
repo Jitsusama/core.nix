@@ -2039,20 +2039,26 @@ onLinux {
       );
 
   # A machine that says where its sessions' harness keeps its work
-  # (home.nix's `harnessState`) tells each of its nodes so, the home
+  # (harness-state.nix's `harnessState`) tells each of its nodes so, the home
   # realm's and each further realm's, as MYCELIUM_HARNESS_STATE in its
   # environment with the folder as it was written, once, on Linux and
   # on a Mac. One that says none names the variable nowhere, so its
   # nodes read their own account's state home as before the word, and
-  # what else a unit's environment says is as it was. A folder that is
-  # no whole path, or holds a space, a quote, a backslash or a percent
-  # sign, which systemd would read as more than one word or as a
-  # specifier of its own, is refused. It proves what a unit says, not
-  # that a node reads it nor what one judges by it, which is mycelium's
-  # own.
+  # what else its units' environments say is what the machine that
+  # says one says there too. A folder that is no whole path of plain
+  # words is refused: one that doesn't begin at the root, is the root
+  # alone, ends as a folder does, or holds a space, a tab, a line's
+  # end, a quote, a backslash or a percent sign, which systemd would
+  # read as more than one word or as a specifier of its own. A node
+  # built from a source that doesn't name the word is told all the
+  # same, since it reads past a variable it doesn't know, and the
+  # switch warns, shown by a stand-in with no such file; the locked
+  # source names it. It proves what a unit says and that the locked
+  # source holds the word's line, not what a node judges by it, which
+  # is mycelium's own.
   mycelium-tells-each-node-where-the-harness-keeps-its-work =
     holds "mycelium-tells-each-node-where-the-harness-keeps-its-work"
-      "A machine saying where its sessions' harness keeps its work doesn't tell each of its nodes that folder as MYCELIUM_HARNESS_STATE, once and as written; or one saying none names the variable, or says something else in a unit's environment than it did; or a folder that is no whole path, or holds a space, a quote, a backslash or a percent sign, is taken"
+      "A machine saying where its sessions' harness keeps its work doesn't tell each of its nodes that folder as MYCELIUM_HARNESS_STATE, once and as written; or one saying none names the variable, or says something else in a unit's environment than it did; or a folder that is no whole path, or holds a space, a quote, a backslash or a percent sign, is taken; or a node built from a source with no line naming the word isn't told it, or the switch doesn't warn of it once; or the locked mycelium doesn't name the word"
       (
         let
           word = "MYCELIUM_HARNESS_STATE";
@@ -2068,6 +2074,13 @@ onLinux {
           told = linux (saying folder);
           toldMac = mac (saying folder);
           untoldMac = mac both;
+          # An account whose node is built from a source that holds no
+          # src/place/harness.rs, so no line of it names the word.
+          wordless =
+            settings:
+            account (machineFrom bareNixos self.nixosModules.workstation (standIn "flagless") settings);
+          unread = wordless (saying folder);
+          warns = home: lib.filter (lib.hasInfix "harnessState") home.warnings;
           taken =
             path: (builtins.tryEval (builtins.deepSeq (said (linux (saying path)) "mycelium") true)).success;
         in
@@ -2080,8 +2093,22 @@ onLinux {
           && !((macSaid untoldMac name) ? ${word})
           && removeAttrs (macSaid toldMac name) [ word ] == macSaid untoldMac name
         ) nodes
-        && taken folder
+        && warns told == [ ]
+        && named unread "mycelium" == [ "${word}=${folder}" ]
+        && map (lib.hasInfix "(stand-in-flagless)") (warns unread) == [ true ]
+        && warns (wordless both) == [ ]
+        && lib.elem "const HARNESS_STATE: &str = \"${word}\";" (lockedLines "place/harness.rs")
+        && lib.all taken [
+          folder
+          "/home/some.one/.local/state/pi/a-harness.pi"
+          "/var/lib/a_harness+2/state@1"
+        ]
         && !(lib.any taken [
+          "/"
+          "/a/state/"
+          "/a//state"
+          "/a/sta\tte"
+          "/a/state\n"
           "a/state"
           "~/state"
           "%S/a-harness"
