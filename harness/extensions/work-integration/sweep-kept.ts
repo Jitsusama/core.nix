@@ -41,36 +41,51 @@ const KEPT_FILE = "sweep-kept.json";
 /** The sweep's memories of trees it kept, each a file beside its lock. */
 const MEMORIES = [IDLE_KEPT, PROVIDED_KEPT, OTHERS_KEPT, ENDED_KEPT];
 
+/** A time as the file says it, or none where no clock wrote it. */
+function dated(ms: number | undefined): string | undefined {
+	const at = new Date(ms ?? Number.NaN);
+	return Number.isNaN(at.getTime()) ? undefined : at.toISOString();
+}
+
 /**
  * Write, beside the sweep's log in `dir`, the one file naming every
- * tree the run dated `at` kept: its folder, why in the run's own
- * words, each memory of the sweep's that holds a reading of it and
- * when that was made, the sessions its record names, as `recorded`
- * recalls them, and the quests that list it, which are in `claimedBy`
- * only while live. So whoever rules a backlog tree by tree has more
- * than the log line's counts.
+ * tree in the kept count of `run`, dated and ended as it says: its
+ * folder, why in the run's own words, each memory of the sweep's that
+ * holds a reading of it and when that was made, the sessions its
+ * records name, as `recorded` recalls them, and the quests that list
+ * it, which are in `claimedBy` only while live. So whoever rules a
+ * backlog tree by tree has more than the log line's counts.
  *
  * Only what the run already holds: no git is asked and no tree is
  * walked, so whether a tree has unsaved work is said by its why
- * alone. Replaced whole by each run that had its turn; a file that
- * can't be written costs only the file.
+ * alone. A reading may have lapsed since it was made, and a tree with
+ * no quests may be one whose quests were left unread: `read` counts
+ * the records and the claimed folders the run had, none where the
+ * quests' answer was in doubt. Replaced whole by each run; a file
+ * that can't be written costs only the file, and is answered in words
+ * for the run's journal.
  */
 export function writeKept(
 	dir: string,
-	at: number,
+	run: { readonly at: number; readonly end: string },
 	kept: SweepOutcome["kept"],
 	recorded: () => readonly HeldTree[],
 	claimedBy: ReadonlyMap<string, readonly string[]> = new Map(),
-): void {
+): string | undefined {
 	try {
 		const memories = MEMORIES.map((name) => ({
 			in: name.replace(/\.json$/, ""),
 			dates: verdictDates(join(dir, name)),
 		}));
-		// By each folder as the disk resolves it, as the sweep weighs them.
-		const sessions = new Map(
-			recorded().map((tree) => [resolvedPath(tree.path), tree.sessions ?? []]),
-		);
+		// By each folder as the disk resolves it, as the sweep weighs
+		// them: two records at one folder each name their sessions.
+		const records = recorded();
+		const sessions = new Map<string, string[]>();
+		for (const tree of records) {
+			const known = resolvedPath(tree.path);
+			const named = [...(sessions.get(known) ?? []), ...(tree.sessions ?? [])];
+			sessions.set(known, [...new Set(named)].sort());
+		}
 		const quests = new Map<string, string[]>();
 		for (const [path, ids] of claimedBy) {
 			const known = resolvedPath(path);
@@ -78,11 +93,10 @@ export function writeKept(
 		}
 		const rows = kept.map(({ path, why }) => {
 			const known = resolvedPath(path);
+			// Most memories key a tree as the disk resolves it, one as named.
 			const remembered = memories.flatMap((memory) => {
-				const made = memory.dates.get(path);
-				return made === undefined
-					? []
-					: [{ in: memory.in, at: new Date(made).toISOString() }];
+				const at = dated(memory.dates.get(known) ?? memory.dates.get(path));
+				return at === undefined ? [] : [{ in: memory.in, at }];
 			});
 			const held = sessions.get(known) ?? [];
 			const live = quests.get(known) ?? [];
@@ -96,11 +110,19 @@ export function writeKept(
 		});
 		writeWhole(
 			join(dir, KEPT_FILE),
-			JSON.stringify({ at: new Date(at).toISOString(), kept: rows }),
+			JSON.stringify({
+				at: new Date(run.at).toISOString(),
+				end: run.end,
+				read: { records: records.length, claims: claimedBy.size },
+				kept: rows,
+			}),
 		);
-	} catch {
-		// A full disk, records that won't read or a date no clock wrote:
-		// the log line still counts what was kept.
+		return undefined;
+	} catch (error) {
+		// A full disk or records that won't read: the log line still counts
+		// what was kept, and the last file stands under its own date.
+		const why = error instanceof Error ? error.message : String(error);
+		return `its file of the trees it kept was not written: ${why}`;
 	}
 }
 

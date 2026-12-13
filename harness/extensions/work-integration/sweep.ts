@@ -391,6 +391,8 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 	let swept: SweepOutcome | undefined;
 	// Who claims what, as this run was answered, for the file of its keeps.
 	let holds: SweepHolds | undefined;
+	// The records as this run read them, read for that file from no other.
+	let memory: ReturnType<typeof createTreeMemory> | undefined;
 	const reads = asks.readsTallied ? cgroupReads() : undefined;
 	const tally = reads === undefined ? undefined : createTally(reads);
 	try {
@@ -411,10 +413,11 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 			exec,
 			join(stateDir("work"), "sweep-status.json"),
 		);
+		memory = createTreeMemory(treeRecordDir());
 		const outcome = await sweepEndedTrees({
 			exec,
 			statusExec: statuses.exec,
-			memory: createTreeMemory(treeRecordDir()),
+			memory,
 			claims: async () => {
 				holds = await asks.claimed();
 				return holds;
@@ -537,16 +540,6 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 	const waited = typeof line.waitedMs === "number" ? line.waitedMs : 0;
 	const ms = Math.max(0, Date.now() - started - waited);
 	logSweep({ ms, ...line }, started + waited);
-	// Every tree it kept, beside that line, where it had its turn.
-	if (swept !== undefined && swept.skipped === undefined) {
-		writeKept(
-			stateDir("work"),
-			started + waited,
-			swept.kept,
-			() => createTreeMemory(treeRecordDir()).recall(),
-			holds?.claimedBy,
-		);
-	}
 	if (swept !== undefined) {
 		const [keptMostFor] = Object.entries(
 			commonest(swept.kept.map((one) => one.why)),
@@ -588,6 +581,26 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 				unforgottenBranches: branchesGone.length,
 				why: messageOf(error),
 			});
+		}
+	}
+	// Every tree it kept, beside its line, where it had its turn and
+	// stood down for nothing, which leaves trees unjudged and would have
+	// the last whole list replaced by part of one. Last, so no holder
+	// waits on the write to hear what was taken.
+	const whole =
+		swept?.skipped === undefined && swept?.stoodDownFor === undefined;
+	if (swept !== undefined && whole) {
+		const unwritten = writeKept(
+			stateDir("work"),
+			{ at: started + waited, end },
+			swept.kept,
+			() => memory?.recall() ?? [],
+			holds?.claimedBy,
+		);
+		try {
+			if (unwritten !== undefined) asks.told?.(unwritten);
+		} catch {
+			// A journal that takes no line: the last file's date says its age.
 		}
 	}
 	return end;
