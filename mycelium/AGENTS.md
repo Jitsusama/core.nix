@@ -226,10 +226,13 @@ How this repository keeps Joel's repository standard:
   `mycelium-needs-no-libraries` reads as asking for no library. The
   three are built with the fourth left for main, by the set laid at
   main's tip once the head is in it, which may cover more than one
-  pull: a red there that names one pull is that lander's to take
-  back inside ten minutes; one that names more than one has each
-  lander build that check on its own merge; one that names none has
-  the set laid once more. Third,
+  pull. The set's log names a check and its failed tests and never
+  a pull: its keeper reads which pull a red is and tells each lander
+  the set covers. Read as one pull's, it is that lander's to take
+  back inside ten minutes; read as more than one's, each of those
+  landers builds that check on its own merge; read as none's, the
+  set is laid once more, and a second red then is a row for whoever
+  keeps the failed test's file. Third,
   `merge-net needs`, asked of a merge-net built from main, since an
   older one answers from an older list, and each VM test it names,
   run whole. Fourth, `WRITERS_GATE_OUT=FOLDER merge-net ready HEAD`,
