@@ -37,12 +37,41 @@ impl Merge {
         !self.files.is_empty() && self.files.iter().all(|f| tests_or_docs(f))
     }
 
+    /// Whether all it changed that a machine runs reaches a session by
+    /// the harness's install alone: files of core's harness folder that
+    /// no system builds from. A switch brings a session none of them, so
+    /// the wait for one says nothing of such a merge, and the hour judges
+    /// it by the harness installed (`hour/measures/misses/running`).
+    #[must_use]
+    pub fn install_only(&self) -> bool {
+        let mut run = self.files.iter().filter(|f| !tests_or_docs(f)).peekable();
+        run.peek().is_some() && run.all(|f| installed(f))
+    }
+
+    /// Whether a switch is what puts it on the machine: it changed
+    /// something a machine runs, outside what the harness's install alone
+    /// brings.
+    #[must_use]
+    pub fn switched_on(&self) -> bool {
+        !self.tests_only() && !self.install_only()
+    }
+
     /// Whether it touched what boots or installs a machine, whose VM tests
     /// run whole before a merge, so its time to merge is measured apart.
     #[must_use]
     pub fn boot(&self) -> bool {
         self.files.iter().any(|f| boot(f))
     }
+}
+
+/// What git is asked for the files a merge changed, those `main` and
+/// `merge` differ by. A file moved is named where it was and where it
+/// went: git's one name for a move, where it went, would read a file
+/// moved out of what a system builds as one the harness's install alone
+/// brings, and one moved out of a test as never having run.
+#[must_use]
+pub fn changed<'a>(main: &'a str, merge: &'a str) -> [&'a str; 5] {
+    ["diff", "--no-renames", "--name-only", main, merge]
 }
 
 fn tests_or_docs(path: &str) -> bool {
@@ -56,6 +85,29 @@ fn tests_or_docs(path: &str) -> bool {
         || path.ends_with("/checks.nix")
         || path.contains("/tests/")
         || path.contains("/test/")
+}
+
+/// Whether `path` is a file of core's harness folder that no system
+/// builds from: `modules/pi/fence-run/harness.nix` copies the rest of
+/// the folder into a system's own programs, pi-fence and the reader of a
+/// session's log, and holds both to reach none of these folders. They
+/// are named, and not the copy, so a folder the harness gains waits on a
+/// switch until it is named here, as every merge did before. The days'
+/// count of what reached him cuts wider, on purpose: there a merge to
+/// any of the folder alone is his install's (`axes/landings/mirror.rs`),
+/// since it counts each change once, by the first way it reached him,
+/// where this asks whether any of it waits on a switch.
+fn installed(path: &str) -> bool {
+    const INSTALLED: [&str; 6] = [
+        "extensions/",
+        "host/",
+        "skills/",
+        "docs/",
+        "packs/",
+        "verbs/",
+    ];
+    path.strip_prefix("harness/")
+        .is_some_and(|below| INSTALLED.iter().any(|folder| below.starts_with(folder)))
 }
 
 fn boot(path: &str) -> bool {
@@ -810,6 +862,107 @@ mod tests {
         };
         assert!(merge.tests_only(), "docs alone are tests only: {merge:?}");
         assert!(!merge.boot(), "docs alone aren't boot");
+    }
+
+    #[test]
+    fn a_file_moved_out_of_what_a_system_builds_still_waits_on_a_switch() {
+        use crate::axes::landings::mirror::tests::git;
+        let root = tempfile::tempdir().expect("a scratch folder");
+        let dir = root.path();
+        let (was, went) = ("harness/lib/a.ts", "harness/extensions/a.ts");
+        std::fs::create_dir_all(dir.join("harness/lib")).expect("a folder made");
+        std::fs::create_dir_all(dir.join("harness/extensions")).expect("a folder made");
+        std::fs::write(dir.join(was), "export const a = 1;\n").expect("a file written");
+        git(dir, &["init", "-q", "-b", "main"]);
+        git(dir, &["add", was]);
+        git(dir, &["commit", "-q", "-m", "the first"]);
+        git(dir, &["mv", was, went]);
+        git(dir, &["commit", "-q", "-m", "moved"]);
+        let merge = Merge {
+            sha: "a".into(),
+            at: 0,
+            pr: None,
+            last_commit: None,
+            files: git(dir, &changed("HEAD~1", "HEAD"))
+                .lines()
+                .map(str::to_owned)
+                .collect(),
+        };
+        assert_eq!(
+            merge.files,
+            [went, was],
+            "a file moved wasn't named where it was and where it went"
+        );
+        assert!(
+            merge.switched_on(),
+            "a merge that took a file out of what a system builds waited on no switch"
+        );
+    }
+
+    #[test]
+    fn a_merge_to_the_harness_no_system_builds_waits_on_no_switch() {
+        let of = |files: &[&str]| Merge {
+            sha: "a".into(),
+            at: 0,
+            pr: None,
+            last_commit: None,
+            files: files.iter().map(|f| (*f).to_owned()).collect(),
+        };
+        for (files, what) in [
+            (&["harness/extensions/a.ts"][..], "an extension"),
+            (
+                &["harness/host/a.ts", "harness/tests/a.test.ts", "docs/a.md"][..],
+                "the host's program, with its test and a doc",
+            ),
+            (&["harness/skills/a/run.sh"][..], "a skill"),
+            (&["harness/docs/a.svg"][..], "a drawing in its docs"),
+            (&["harness/packs/a.json"][..], "a pack"),
+            (&["harness/verbs/a.ts"][..], "a verb"),
+        ] {
+            let merge = of(files);
+            assert!(
+                merge.install_only() && !merge.switched_on(),
+                "a merge to {what} waited on a switch, which brings a session none of it"
+            );
+        }
+        for (files, what) in [
+            (&["harness/lib/a.ts"][..], "what pi-fence is built from"),
+            (&["harness/scripts/a.ts"][..], "a script a system may build"),
+            (
+                &["harness/extensions/a.ts", "modules/pi/home.nix"][..],
+                "the harness and the rest of core",
+            ),
+            (&["harnesses/a.ts"][..], "a folder beside the harness"),
+        ] {
+            let merge = of(files);
+            assert!(
+                !merge.install_only() && merge.switched_on(),
+                "a merge to {what} waited on no switch, though one brings it"
+            );
+        }
+        // What no folder named holds waits on a switch, as every merge
+        // did, until a head names it: a switch may bring it.
+        for (files, what) in [
+            (&["harness/hosts/a.ts"][..], "a folder the harness gained"),
+            (&["harness/tsconfig.json"][..], "a file at the folder's top"),
+        ] {
+            let merge = of(files);
+            assert!(
+                !merge.install_only() && merge.switched_on(),
+                "a merge to {what}, which nothing says the install alone brings, waited on \
+                 no switch"
+            );
+        }
+        for (files, what) in [
+            (&["harness/docs/a.md"][..], "the harness's docs alone"),
+            (&[][..], "no file"),
+        ] {
+            let merge = of(files);
+            assert!(
+                !merge.install_only(),
+                "a merge of {what} read as one the install brings"
+            );
+        }
     }
 
     #[test]

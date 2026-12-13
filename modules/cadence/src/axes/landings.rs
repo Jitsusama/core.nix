@@ -37,8 +37,8 @@ use super::{Bar, Reading, shown};
 use crate::records::{self, Look};
 use crate::{DAY, command};
 pub use mirror::{
-    IN_CORE, commit_of, gather_harness, harness_mirror, harness_of_core, in_core, in_core_at,
-    installed_from, is_rev,
+    IN_CORE, commit_of, harness_mirror, harness_of_core, in_core, in_core_at, installed_from,
+    is_rev,
 };
 
 /// How many days back the changes and the bill are read: the newest
@@ -53,9 +53,9 @@ pub struct Sources {
     pub main: String,
     /// The commits of `main` that are another source's changes, though a
     /// look may name one as the commit it built: of core's merges, those
-    /// that moved the harness alone, once his install is fetched from
-    /// core, and of the harness's in core's mirror, those that moved the
-    /// rest of core too.
+    /// the harness's side read as moving the harness alone, once his
+    /// install is a commit of core's, and of the harness's in core's
+    /// mirror, those that moved the rest of core too.
     pub beside: BTreeSet<String>,
     /// The bodies of main's commits that say "This reverts commit".
     pub reverts: String,
@@ -82,10 +82,35 @@ impl Reached {
     }
 }
 
-/// Reads the sources from the machine: core's mirror as cadence's tick
-/// last fetched it, update-to-main's journal, and spend-watch's file, so
-/// reading costs no fetch and no report.
-pub fn gather(folder: &Path, runtime: &Path, now: i64) -> Sources {
+/// Core's sources and the harness's, each read from the machine, at
+/// once. Which of core's merges his install alone brings is taken from
+/// what the harness's side read ([`mirror::by_install_alone`]), so the
+/// two count each merge to the harness's folder once between them
+/// whatever either could read.
+pub fn gather_both(folder: &Path, runtime: &Path, now: i64) -> (Sources, Sources) {
+    let (core, harness) = std::thread::scope(|s| {
+        let core = s.spawn(|| gather(folder, runtime, now));
+        let harness = mirror::gather_harness(now);
+        let core = core
+            .join()
+            .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
+        (core, harness)
+    });
+    told(core, harness)
+}
+
+/// Core's sources, told which of its merges his install alone brings by
+/// what the harness's side read, beside the harness's own.
+fn told(mut core: Sources, harness: Sources) -> (Sources, Sources) {
+    core.beside = mirror::by_install_alone(&harness);
+    (core, harness)
+}
+
+/// Reads core's sources from the machine: core's mirror as cadence's
+/// tick last fetched it, update-to-main's journal, and spend-watch's
+/// file, so reading costs no fetch and no report. Its `beside` is left
+/// for [`gather_both`] to say.
+fn gather(folder: &Path, runtime: &Path, now: i64) -> Sources {
     let core = folder.join("core.git");
     let core = core.to_string_lossy();
     let since = format!("--since=@{}", now - DAYS * DAY);
@@ -94,13 +119,8 @@ pub fn gather(folder: &Path, runtime: &Path, now: i64) -> Sources {
         all.extend_from_slice(args);
         command("git", &all).unwrap_or_default()
     };
-    let ((main, beside), reverts, journal) = side_by_side(
-        || {
-            let main = core_main(folder, now);
-            let first = || mirror::first_move(now);
-            let beside = mirror::by_install_alone(folder, &harness_mirror(), now, first);
-            (main, beside)
-        },
+    let (main, reverts, journal) = side_by_side(
+        || core_main(folder, now),
         || {
             git(&[
                 "log",
@@ -128,7 +148,7 @@ pub fn gather(folder: &Path, runtime: &Path, now: i64) -> Sources {
     );
     Sources {
         main,
-        beside,
+        beside: BTreeSet::new(),
         reverts,
         looks: records::parse_looks(&journal),
         bills: fs::read_to_string(runtime.join("spend-watch/collection.json")).unwrap_or_default(),
@@ -192,21 +212,32 @@ pub fn core_main(folder: &Path, now: i64) -> String {
     main_of(&folder.join("core.git"), now, &[])
 }
 
-/// Each day's changes that reached the laptop, by the local day the first
-/// look that built them ended. A change merged before the first look is
-/// left out, since it may have been on before the looks begin.
-#[must_use]
-pub fn reached(s: &Sources, tz: &TimeZone) -> BTreeMap<Date, Reached> {
-    let mut merges: Vec<(&str, i64, &str)> = s
-        .main
-        .lines()
+/// The merges a main's log names, newest first as it does: each one's
+/// commit, when it merged and its subject.
+fn merges(main: &str) -> Vec<(&str, i64, &str)> {
+    main.lines()
         .filter_map(|line| {
             let mut words = line.splitn(3, ' ');
             let sha = words.next()?;
             let at = words.next()?.parse().ok()?;
             Some((sha, at, words.next().unwrap_or_default()))
         })
-        .collect();
+        .collect()
+}
+
+/// Whether `look` built the commit `sha`. An update's look names its
+/// whole, and a move of the harness's install names it short, by seven
+/// letters or more: fewer name no one commit.
+fn built(look: &Look, sha: &str) -> bool {
+    look.core.len() >= 7 && sha.starts_with(&look.core)
+}
+
+/// Each day's changes that reached the laptop, by the local day the first
+/// look that built them ended. A change merged before the first look is
+/// left out, since it may have been on before the looks begin.
+#[must_use]
+pub fn reached(s: &Sources, tz: &TimeZone) -> BTreeMap<Date, Reached> {
+    let mut merges = merges(&s.main);
     merges.reverse();
     let position: BTreeMap<&str, usize> = merges
         .iter()
@@ -222,16 +253,11 @@ pub fn reached(s: &Sources, tz: &TimeZone) -> BTreeMap<Date, Reached> {
     let mut days: BTreeMap<Date, Reached> = BTreeMap::new();
     let mut next = 0;
     for look in looks {
-        // A core's looks name its full sha, the harness's moves a short one.
-        let Some(upto) = position.get(look.core.as_str()).copied().or_else(|| {
-            (look.core.len() >= 7)
-                .then(|| {
-                    merges
-                        .iter()
-                        .position(|(sha, _, _)| sha.starts_with(&look.core))
-                })
-                .flatten()
-        }) else {
+        let Some(upto) = position
+            .get(look.core.as_str())
+            .copied()
+            .or_else(|| merges.iter().position(|(sha, _, _)| built(look, sha)))
+        else {
             continue;
         };
         let Ok(day) = Timestamp::from_second(look.at).map(|t| t.to_zoned(tz.clone()).date()) else {

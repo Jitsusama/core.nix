@@ -20,6 +20,10 @@ holds), the lent builder's
   restarts in half an hour, so a merge waits 15 minutes on average for
   the next. The target goes back to 8 once the launcher is shown to
   survive repeated restarts and the spacing can shrink while Joel is away.
+  A merge whose every running file lies in the harness's folders that no
+  system builds from (its extensions, host, skills, docs, packs and
+  verbs) is left out and counted apart on the card: a switch brings a
+  session none of it, and the hour judges it by the harness installed.
 - Last commit to merge: a median under 20 minutes for a change outside
   [`must-run.txt`][2]'s areas.
 - A VM run's wait for a builder: a median under 2 minutes.
