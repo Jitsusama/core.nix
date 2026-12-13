@@ -937,8 +937,8 @@ mod tests {
     /// Another quest than these tests' files are of.
     const LAGOON: &str = "QEST-20261204-LAGOON";
 
-    /// Each ask of the other end that needs nothing said before it,
-    /// one of every kind, the run naming no quest.
+    /// Asks of the other end that need no file said before them, one
+    /// of each kind named here, the run naming no quest.
     fn needing_nothing() -> Vec<Frame> {
         let lend = crate::lend::Lend {
             budget: None,
@@ -952,11 +952,15 @@ mod tests {
             key: crate::lend::Key("a key".to_owned()),
             feeds: Vec::new(),
         };
+        let asked = serde_json::json!({"session": "heron"});
+        let asked = serde_json::from_value(asked).expect("entries asked");
         vec![
             run(1, None),
             Frame::Unrun { ask: 1 },
             Frame::Lend { ask: 2, lend },
             Frame::Unlend { ask: 2 },
+            Frame::Entries { ask: 10, asked },
+            Frame::Unentries { ask: 10 },
             steer(3),
             update(4),
             Frame::Take {
@@ -2889,45 +2893,39 @@ mod tests {
     }
 
     // The same round: no test said an ask once the last start had gone
-    // while an ask kept behind it still waited, so an ask said then
-    // could have gone ahead of the one said before it.
+    // while an ask kept behind it still waited, so one said then could
+    // have gone ahead of the one said before it: what lets an ask go
+    // ahead of that ask, which nothing would then let go.
     #[tokio::test]
     async fn an_ask_said_once_a_start_has_gone_follows_the_asks_still_kept() {
         let mut outbox = Outbox::new(Some(swift()), OTHER);
         outbox.keep(piece("a", 0, "abcd"));
-        for unsent in [start(1), steer(2)] {
+        for unsent in [start(11), steer(12)] {
             assert_eq!(says(&mut outbox, unsent), None);
         }
         assert_eq!(given(&mut outbox), Some(Next::Goes(piece("a", 0, "abcd"))));
-        assert_eq!(given(&mut outbox), Some(Next::Goes(start(1))));
+        assert_eq!(given(&mut outbox), Some(Next::Goes(start(11))));
 
         // The steer still waits, and nothing else does.
-        assert_eq!(
-            says(&mut outbox, update(3)),
-            None,
-            "an update follows the steer said before it"
-        );
-        assert_eq!(
-            says(&mut outbox, start(4)),
-            None,
-            "a start follows the steer said before it"
-        );
+        for said in needing_nothing().into_iter().chain([start(14)]) {
+            assert_eq!(
+                says(&mut outbox, said.clone()),
+                None,
+                "{said:?} follows the steer said before it"
+            );
+        }
         outbox.keep(piece("a", 4, "efgh"));
-        assert_eq!(says(&mut outbox, steer(5)), None);
+        assert_eq!(says(&mut outbox, steer(15)), None);
         let mut sent = Vec::new();
         while !outbox.is_empty() {
             sent.push(outbox.next().await.expect("the pace answers"));
         }
+        let mut order = vec![steer(12)];
+        order.extend(needing_nothing());
+        order.extend([start(14), steer(15), piece("a", 4, "efgh")]);
         assert_eq!(
             sent,
-            [
-                steer(2),
-                update(3),
-                start(4),
-                steer(5),
-                piece("a", 4, "efgh"),
-            ]
-            .map(Next::Goes),
+            order.into_iter().map(Next::Goes).collect::<Vec<_>>(),
             "the asks go in the order said, ahead of the file said after the start"
         );
     }
