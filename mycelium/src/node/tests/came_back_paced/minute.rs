@@ -15,7 +15,7 @@ use crate::node::carried::paced::Returns;
 const MINUTE: Timestamp = Timestamp::UNIX_EPOCH;
 
 /// When `minutes` after [`MINUTE`] is.
-fn on(minutes: i64) -> Timestamp {
+pub(super) fn on(minutes: i64) -> Timestamp {
     MINUTE + SignedDuration::from_mins(minutes)
 }
 
