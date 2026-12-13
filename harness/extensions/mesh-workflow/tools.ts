@@ -693,7 +693,7 @@ export function registerTools(
 			),
 			seconds: Type.Optional(
 				Type.Number({
-					description: `For wait: how long to wait for word, at most ${WAIT_MOST_SECONDS}; 900 when left out.`,
+					description: `For wait: how long to wait for word, at most ${WAIT_MOST_SECONDS}, for a cell with something to do when that passes; left out, the wait stands until word comes and its time passing starts no turn.`,
 				}),
 			),
 		}),

@@ -332,7 +332,7 @@ describe("mesh_sense beside a watch's senses", () => {
 		expect(peer.senses).toEqual([
 			{ id: WATCH.id, kind: "sense", since: WATCH.since, said: WATCH.said },
 		]);
-		await call({ action: "wait" });
+		await call({ action: "wait", seconds: 60 });
 		expect(labels).toEqual(["word of 1 sense"]);
 	});
 

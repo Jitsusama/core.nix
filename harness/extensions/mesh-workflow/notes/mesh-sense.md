@@ -44,6 +44,10 @@ keeps a tray the tool says so, and that the cell must look itself.
 Where a node keeps the tray and can't yet wait on it (a wait
 refused beside a read that answers), the wait reads again every
 quarter minute until there is word or its time passes.
+A `wait` that names no `seconds` has no end: it asks its node an
+hour at a time under the one job, an hour passing starts no turn,
+and a move carries it as `still`. One that names `seconds` ends
+then and says so, for a session with something to do at that time.
 A watch another extension runs, as of a change's checks, asks
 through the session's sense watcher ([`peer/sensing.ts`](../peer/sensing.ts),
 `lib/mesh/sense-watch.ts`), which says a sense of its own, marked
