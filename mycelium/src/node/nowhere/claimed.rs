@@ -1,6 +1,54 @@
 //! Whether a process holds a machine's claim, as the end of a link
 //! with that machine does while it runs.
 
+use std::fs;
+use std::path::Path;
+
+use crate::node::asker;
+
+/// Whether process `pid` in `procs` holds `claim`, a machine's claim,
+/// as a link's end does while it runs: open, and locked whole through
+/// that opening, as the kernel says of the one that took the lock. That
+/// word is read first, so no file is looked at but one it says is so.
+pub(super) fn holds(procs: &Path, pid: i32, claim: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let Ok(wanted) = fs::metadata(claim) else {
+        return false;
+    };
+    let process = procs.join(pid.to_string());
+    let Ok(open) = fs::read_dir(process.join("fd")) else {
+        return false;
+    };
+    open.flatten().take(asker::one::FDS_MOST).any(|entry| {
+        let same = |held: fs::Metadata| held.dev() == wanted.dev() && held.ino() == wanted.ino();
+        let locked = |info: String| info.lines().any(|line| locks(line, wanted.ino()));
+        // What can't be read of an open file says no lock: one closed
+        // since it was listed holds none, and a link's end runs as the
+        // node's own account, which reads what its own hold open.
+        fs::read_to_string(process.join("fdinfo").join(entry.file_name())).is_ok_and(locked)
+            && fs::metadata(entry.path()).is_ok_and(same)
+    })
+}
+
+/// Whether `line` of what the kernel says of an open file says it
+/// holds a lock on the file numbered `ino`, whole and its own, as
+/// `flock` takes one: `lock:\t1: FLOCK  ADVISORY  WRITE 31 00:1d:7
+/// 0 EOF`, where the last of `00:1d:7` is the file's number. The
+/// kernel says a lock only of the open file that took it, and names
+/// the file there, so the one reading says both: no other file set
+/// in the descriptor's place between two readings passes as it.
+fn locks(line: &str, ino: u64) -> bool {
+    let Some(lock) = line.strip_prefix("lock:") else {
+        return false;
+    };
+    let words: Vec<&str> = lock.split_whitespace().collect();
+    let numbered = |word: &&str| {
+        (word.rsplit_once(':'))
+            .is_some_and(|(device, number)| device.contains(':') && number.parse() == Ok(ino))
+    };
+    words.contains(&"FLOCK") && words.contains(&"WRITE") && words.iter().any(numbered)
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
