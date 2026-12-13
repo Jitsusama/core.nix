@@ -95,7 +95,7 @@ mod tests {
     /// when, why and since when: each try ends at a time for a reason, or
     /// with an answer, which brings the watch live.
     fn said(tries: &[(u128, Option<&str>)]) -> Vec<String> {
-        let mut state = State::Live;
+        let mut state = State::Connecting;
         let mut said = Vec::new();
         for (at, reason) in tries {
             let Some(reason) = reason else {
@@ -172,16 +172,77 @@ mod tests {
     }
 
     #[test]
+    fn a_reason_changed_is_weighed_by_the_clock_read_either_way() {
+        // The clock set back an hour between two tries: read one way
+        // alone, no time would have passed since the last change for the
+        // hour to come, and what the outage settled on held back as long.
+        let hour = 3_600_000;
+        let turned = [(hour, Some("hung up")), (hour + 2000, Some("refused"))];
+        let told = [
+            "3600000: hung up since 3600000",
+            "3602000: refused since 3600000",
+        ];
+        assert_eq!(
+            said(&[turned[0], turned[1], (4000, Some("hung up"))]),
+            [told[0], told[1], "4000: hung up since 3600000"],
+            "a reason that changed once the clock was set back an hour was held back"
+        );
+        assert_eq!(
+            said(&[turned[0], turned[1], (hour + 1000, Some("hung up"))]),
+            told,
+            "a reason back a second before the last change, by the clock, moved the line"
+        );
+        assert_eq!(
+            said(&[turned[0], (hour + 1000, None), (4000, Some("refused"))]),
+            [told[0], "4000: refused since 4000"],
+            "a break once the clock was set back an hour was said since the outage before"
+        );
+    }
+
+    #[test]
+    fn a_break_soon_after_a_moment_live_is_told_at_once_since_the_outages_first() {
+        // A daemon that answers each try and then fails it: each break is
+        // told as it comes, whatever its reason, and since the first, for
+        // as long as one follows inside ten seconds of the last told. A
+        // reason that then changes with no answer between is the first
+        // change since that break, so it is told at once too.
+        let (live, hung_up, refused) = (None, Some("hung up"), Some("refused"));
+        let tries = [
+            (0, hung_up),
+            (1000, live),
+            (2000, hung_up),
+            (3000, live),
+            (4000, refused),
+            (5000, live),
+            (13_999, hung_up),
+            (14_500, refused),
+        ];
+        assert_eq!(
+            said(&tries),
+            [
+                "0: hung up since 0",
+                "2000: hung up since 0",
+                "4000: refused since 0",
+                "13999: hung up since 0",
+                "14500: refused since 0"
+            ],
+            "a break inside ten seconds of the last one told wasn't told since the first"
+        );
+    }
+
+    #[test]
     fn a_second_outage_is_since_its_own_break_and_its_first_change_told_at_once() {
+        // Its break comes ten seconds after the first outage's pages were
+        // last told of it, no sooner, so it is no part of that one.
         let first = [(5, Some("hung up")), (2005, Some("refused")), (3000, None)];
-        let second = [(9000, Some("refused")), (9500, Some("hung up"))];
+        let second = [(12_005, Some("refused")), (12_505, Some("hung up"))];
         assert_eq!(
             said(&[first[0], first[1], first[2], second[0], second[1]]),
             [
                 "5: hung up since 5",
                 "2005: refused since 5",
-                "9000: refused since 9000",
-                "9500: hung up since 9000"
+                "12005: refused since 12005",
+                "12505: hung up since 12005"
             ],
             "an outage after a live one kept the last one's time or its last change"
         );

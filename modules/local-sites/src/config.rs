@@ -264,20 +264,27 @@ mod tests {
             )
             .map(|config| config.feeds["node"].clone())
         };
-        assert_ne!(
-            node("100"),
-            node("200"),
-            "a feed's silent isn't read: two times make the same feed"
-        );
+        let read = |silent: &str| node(silent).map(|node| node.silent);
+        for (said, milliseconds) in [("500", 500), ("1500", 1500), ("120000", 120_000)] {
+            assert_eq!(
+                read(said),
+                Ok(Some(Duration::from_millis(milliseconds))),
+                "a feed's silent of {said} isn't read as that many milliseconds"
+            );
+        }
         let unnamed = Config::from_json(WHOLE, Some(Path::new("/run"))).expect("it reads");
         assert_eq!(
             node("null").as_ref(),
             Ok(&unnamed.feeds["node"]),
             "null says what absence does"
         );
-        for wrong in ["0", "-1", "2.5", "\"soon\""] {
-            let why = node(wrong).err().unwrap_or_default();
-            assert!(why.contains("silent isn't a count"), "{wrong} gave {why:?}");
+        for wrong in ["0", "499", "120001", "-1", "2.5", "\"soon\""] {
+            let why = read(wrong).err().unwrap_or_default();
+            let told = format!("feed node's silent is {wrong}, not a count of milliseconds");
+            assert!(
+                why.contains(&told) && why.contains("from 500 to 120000"),
+                "a silent of {wrong} wasn't refused naming its feed and the bounds: {why:?}"
+            );
         }
     }
 
