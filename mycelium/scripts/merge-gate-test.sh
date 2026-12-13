@@ -502,8 +502,9 @@ behind="doesn't hold main as it is now, ${moved:0:12}, so its lists can't be rea
 behind+=" main's and the gate judged nothing."
 expect "ends 4" "${head}" "${head:0:12} ${behind}" \
   "nothing is judged of a head that doesn't hold main"
-expect "ends 4" "${head}" "\`WRITERS_GATE_OUT=FOLDER merge-net ready ${head}\`" \
-  "and its last words are the call that asks again, of the head itself"
+asks_again="The head's writer asks: \`WRITERS_GATE_OUT=FOLDER merge-net ready ${head}\`"
+expect "ends 4" "${head}" "${asks_again}" \
+  "and its last words say who asks again, and the call, of the head itself"
 # What merges that head onto the main it was made on names the head
 # in that call, not itself: the head is what is asked again.
 git checkout -q -B landing "${first}"
@@ -511,8 +512,8 @@ git merge -q --no-ff -m landing "${head}"
 landing=$(git rev-parse HEAD)
 expect "ends 4" "${landing}" "${landing:0:12} ${behind}" \
   "nor of the commit that merges it onto a main that has since moved"
-expect "ends 4" "${landing}" "\`WRITERS_GATE_OUT=FOLDER merge-net ready ${head}\`" \
-  "which names the head it merges as the one to ask again"
+expect "ends 4" "${landing}" "${asks_again}" \
+  "which names the head it merges as the one its writer asks again"
 
 # Rebased onto main, it has the gate's yes.
 git checkout -q -b rebased "${moved}"
