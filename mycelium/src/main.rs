@@ -8862,7 +8862,7 @@ fn sprout(
     if let Some(told) = sprout::begins_told(&started.folder, zone) {
         tell!("mycelium sprout: {told}");
     }
-    tell!("mycelium sprout: {}", started_said(&started));
+    tell!("mycelium sprout: {}", started_said(&started, &here));
     // Last, and before a join takes the terminal: what the portal
     // opens it by.
     tell!(
