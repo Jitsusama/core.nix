@@ -24712,14 +24712,14 @@ impl<S: Store> Shared<S> {
         let (By::Agent(_), Some(far)) = (by, far) else {
             return Ok((run::Folder::At(folder), None));
         };
-        let (trees, shares, asker) = (self.runs.trees.clone(), self.shares.clone(), far.to_owned());
-        let footing = tokio::task::spawn_blocking(move || {
-            spares::ground(&folder, &asker, &trees, shares.as_deref())
-        })
-        .await
-        .map_err(|error| format!("its folder wasn't judged: {error}"))?
-        // Refused here as well as there, so this machine keeps a trace.
-        .inspect_err(|why| refused(why))?;
+        let (trees, shares) = (self.runs.trees.clone(), self.shares.clone());
+        let (asker, here) = (far.to_owned(), self.machine.clone());
+        let judged = move || spares::ground(&here, &folder, &asker, &trees, shares.as_deref());
+        let footing = tokio::task::spawn_blocking(judged)
+            .await
+            .map_err(|error| format!("its folder wasn't judged: {error}"))?
+            // Refused here as well as there, so this machine keeps a trace.
+            .inspect_err(|why| refused(why))?;
         let (folder, ground) = footing.entered();
         Ok((folder, Some(ground)))
     }
