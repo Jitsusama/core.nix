@@ -52,6 +52,16 @@ function bashEvent(command: string): BashEvent {
 	} as unknown as BashEvent;
 }
 
+/** A call that says something waits on the person, as mesh_wait is called. */
+function waitEvent(input: Record<string, unknown>): BashEvent {
+	return {
+		type: "tool_call",
+		toolCallId: "t2",
+		toolName: "mesh_wait",
+		input,
+	} as unknown as BashEvent;
+}
+
 function ctx(hasUI: boolean): Ctx {
 	return { hasUI };
 }
@@ -459,5 +469,86 @@ describe("registerGuardian pipeline", () => {
 
 		expect(result).toBeUndefined();
 		expect(event.input.command).toBe("git commit -m x");
+	});
+});
+
+// A check is a command run later for its session, with no tool call of
+// its own: a guard reads it where it is written or never.
+describe("registerGuardian over the checks a wait names", () => {
+	const reviewing = (refuses: string) => {
+		const { pi, handler } = captureHandler();
+		const seen: string[] = [];
+		registerGuardian(
+			pi,
+			guardian({
+				review: async (parsed) => {
+					seen.push(parsed);
+					return parsed.includes(refuses)
+						? { block: true, reason: `no ${refuses}` }
+						: undefined;
+				},
+			}),
+		);
+		return { handler, seen };
+	};
+
+	it("reviews each check as the command it is, and refuses the call for one", async () => {
+		const { handler, seen } = reviewing("push");
+
+		const result = await handler()(
+			waitEvent({
+				id: "signed-in",
+				doneWhen: { check: "test -e done" },
+				readyWhen: { check: "git push --force" },
+			}),
+			ctx(true),
+		);
+
+		expect(seen).toEqual(["test -e done", "git push --force"]);
+		expect(result).toEqual({ block: true, reason: "no push" });
+	});
+
+	it("writes a rewrite into the check it reviewed", async () => {
+		const { pi, handler } = captureHandler();
+		registerGuardian(
+			pi,
+			guardian({
+				review: async (parsed) =>
+					parsed === "git push --force" ? { rewrite: "git push" } : undefined,
+			}),
+		);
+		const input = {
+			id: "pushed",
+			doneWhen: { check: "git push --force" },
+			readyWhen: { check: "test -e ready" },
+		};
+
+		const result = await handler()(waitEvent(input), ctx(true));
+
+		expect(result).toBeUndefined();
+		expect(input).toEqual({
+			id: "pushed",
+			doneWhen: { check: "git push" },
+			readyWhen: { check: "test -e ready" },
+		});
+	});
+
+	it("reads nothing of a wait being settled, one that names no check, or another tool's words", async () => {
+		const { handler, seen } = reviewing("push");
+		const calls = [
+			waitEvent({ id: "pushed", done: true, doneWhen: { check: "git push" } }),
+			waitEvent({ id: "booted", doneWhen: { signal: "boot" } }),
+			waitEvent({ id: "odd", doneWhen: { check: 7 }, readyWhen: "git push" }),
+			{
+				...waitEvent({ doneWhen: { check: "git push" } }),
+				toolName: "show_person",
+			},
+		];
+
+		for (const call of calls) {
+			expect(await handler()(call, ctx(true))).toBeUndefined();
+		}
+
+		expect(seen).toEqual([]);
 	});
 });
