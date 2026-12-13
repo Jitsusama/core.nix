@@ -691,6 +691,63 @@ describe("what tells nobody", () => {
 		expect(kept()).toEqual([]);
 	});
 
+	/** What a to-do's answer says of whom it reached, on a worker machine. */
+	const NOBODY =
+		"so it has reached nobody: lay it with show_person and its choices, in one look with all else that is open";
+	const RELAYED =
+		"it reaches the person only through their steward, who was told of it";
+	const onWorker = () => ({
+		...noNode(),
+		MYCELIUM_WORKER_SOCKET: join(dir, "worker.sock"),
+	});
+
+	// On 13 December a session heading its own quest on a worker machine
+	// laid two to-dos that reached nobody for six hours, each answered
+	// "The launcher shows it in Needs You now".
+	it.each([
+		["with no steward set", () => onQuest(), NOBODY],
+		[
+			"whose steward stopped it",
+			() => {
+				stewarded();
+				steward(true);
+			},
+			NOBODY,
+		],
+		["whose steward was told", () => stewarded(), RELAYED],
+	])(
+		"is a to-do kept on a worker machine %s, whose answer says whom it reached",
+		async (_, set, reached) => {
+			set();
+			await node(agreed());
+			const { raise } = await telling(onWorker());
+
+			const waited = await raise(TO_DO);
+
+			expect(waited).toContain("Kept eero-login");
+			expect(waited, "no launcher reads it").not.toContain("The launcher");
+			expect(waited).toContain(reached);
+		},
+	);
+
+	it("is a to-do on a worker machine said again, changed once its steward stopped it, and not ready yet", async () => {
+		stewarded();
+		await node(agreed());
+		const { raise } = await telling(onWorker());
+		await raise(TO_DO);
+
+		const again = await raise(TO_DO);
+		steward(true);
+		const changed = await raise({ ...TO_DO, title: "Sign in again" });
+		const later = await raise({ ...TO_DO, title: "Later", ready: false });
+
+		expect(again, "its words stand at the steward").toContain(RELAYED);
+		expect(changed, "its new words went nowhere").toContain(NOBODY);
+		expect(later).toContain(
+			"nobody: once it is ready, lay it with show_person",
+		);
+	});
+
 	// Told beside what the tool keeps, never in its way.
 	it.skipIf(process.getuid?.() === 0)(
 		"is a line that can't be written, which the answer says beside a look kept",
