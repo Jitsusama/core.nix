@@ -2,7 +2,7 @@
 
 What mycelium keeps, what crosses between machines, and how a client
 speaks to a node. Each seam below is a trait in the code, with one
-implementation today and room for the next.
+implementation today and a place for the next.
 
 Its pages, one for each subject, read in this order:
 
