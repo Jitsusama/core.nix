@@ -645,16 +645,16 @@ act = "screen-up"
 group = "scrolling"
 
 # His editor pages by Shift and an arrow as by its keys for a screen.
+# Neither names the act, since the key language gives a screen's act
+# its own keys and these are his editor's beside them.
 [[key]]
 chord = "Shift+Down"
 does = "Down a screen, or a count of them"
-act = "screen-down"
 group = "scrolling"
 
 [[key]]
 chord = "Shift+Up"
 does = "Up a screen, or a count of them"
-act = "screen-up"
 group = "scrolling"
 
 # To an end of what the screen keeps, or after a count to the line of
