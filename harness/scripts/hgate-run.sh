@@ -62,8 +62,8 @@
 # run's own word, not read from the gates', since this file
 # is laid alone and reads no word of the gates' beside it (GATE_FOLDER
 # in gate-objects.sh), so the gate laid is held to it: where main's
-# gate-objects.sh says another folder than the run was told, or main's
-# gate holds no such file where the run was told one, the run ends 96.
+# gate-objects.sh says another folder than the run's, or main's gate
+# holds no such file where the run has a folder, the run ends 96.
 # The folder is one only where the commit's own entry says so: a
 # submodule, a link or a file there is none, whatever its id names.
 #
@@ -76,7 +76,7 @@
 # main that last moved the folder, whose net is the one to ask, or to
 # wait for where it is running still.
 #
-# Known wrongs with a folder told. The install runs in a folder of the
+# Known wrongs in a folder. The install runs in a folder of the
 # head's whole checkout, where pnpm reads upward for a workspace file
 # or an .npmrc: what a head keeps above the folder is in no tree
 # recorded here, and main's gate refuses only what its gate-objects.sh
@@ -104,6 +104,16 @@ NET=${NET:-}
 ORIGIN=${HGATE_ORIGIN:-https://github.com/Jitsusama/core.nix.git}
 RUNTIME=${HGATE_RUNTIME:-}
 PACKAGE=${HGATE_PACKAGE-harness}
+# How the run came by its folder, for a line that names it, so whoever
+# reads a 96 looks for the word where it is: told, or the run's own
+# where it was told none.
+if [[ -n ${HGATE_PACKAGE+said} ]]; then
+  WHERE="where the run was told the package is"
+  told() { echo "the run was told $1 (HGATE_PACKAGE)"; }
+else
+  WHERE="where the package is for a run told no HGATE_PACKAGE (an empty one names the top)"
+  told() { echo "the run was told no HGATE_PACKAGE, which means $1 (an empty one names the top)"; }
+fi
 here=${HGATE_FOLDER:-$(dirname "$(readlink -f "$0")")}
 # Run by its path in a checkout with no folder named, it would clone
 # into the repository's scripts and remove folders there.
@@ -183,7 +193,7 @@ git checkout -q -B gate-run "$HEAD_SHA" >> ../out/clone.log 2>&1 || {
 say "checked-out $(git rev-parse HEAD) dirty $(git status --short | wc -l)"
 
 # The package's tree in the commit `$1`: the commit's own, or the tree
-# of the folder the run was told, and nothing where the commit holds no
+# of the run's folder, and nothing where the commit holds no
 # such folder. The entry's own kind is read, never the kind of the
 # object its id names, as the gates read it (folder_of in
 # gate-objects.sh): a submodule's entry gives whatever id its writer
@@ -203,9 +213,9 @@ package_tree() {
 }
 judging=$(package_tree HEAD) || {
   if [[ -n $NET ]]; then
-    say "stopped: main $HEAD_SHA holds no folder $PACKAGE, where the run was told the package is, so there is no package of it to net. Where git couldn't read it, out/clone.log says why"
+    say "stopped: main $HEAD_SHA holds no folder $PACKAGE, $WHERE, so there is no package of it to net. Where git couldn't read it, out/clone.log says why"
   else
-    say "stopped: the head holds no folder $PACKAGE, where the run was told the package is. A branch cut before the package came there is rebased on main. Where git couldn't read it, out/clone.log says why"
+    say "stopped: the head holds no folder $PACKAGE, $WHERE. A branch cut before the package came there is rebased on main. Where git couldn't read it, out/clone.log says why"
   fi
   ended 96
 }
@@ -254,11 +264,11 @@ reads=
 if word=$(git cat-file blob "$laying:scripts/gate-objects.sh" 2>> ../out/clone.log); then
   reads=$(sed -n 's/^GATE_FOLDER=//p' <<< "$word" | head -n 1)
 elif [[ -n $PACKAGE ]]; then
-  say "stopped: main's ${from} holds no gate-objects.sh among its gate's scripts, so its gate reads no folder, and the run was told the package is in $PACKAGE (HGATE_PACKAGE)"
+  say "stopped: main's ${from} holds no gate-objects.sh among its gate's scripts, so its gate reads no folder, and $(told "the package is in $PACKAGE")"
   ended 96
 fi
 [[ $reads == "$PACKAGE" ]] || {
-  say "stopped: main's gate reads the package from '$(tr -d '\000-\037\177' <<< "$reads" | cut -c1-80)' (GATE_FOLDER in its gate-objects.sh), and the run was told '$PACKAGE' (HGATE_PACKAGE)"
+  say "stopped: main's gate reads the package from '$(tr -d '\000-\037\177' <<< "$reads" | cut -c1-80)' (GATE_FOLDER in its gate-objects.sh), and $(told "'$PACKAGE'")"
   ended 96
 }
 
