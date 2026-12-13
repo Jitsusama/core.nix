@@ -667,3 +667,53 @@ fn a_quest_served_no_longer_is_passed_by_no_longer() {
         "served no longer, nothing of it is held unsaid"
     );
 }
+
+#[test]
+fn a_look_of_ledgers_that_read_passes_no_quest_by() {
+    let (_tern, _skiff, mut near, _far) = sharing(&[FIRST, SECOND]);
+    let before = crate::lines::said().len();
+    for _ in 0..3 {
+        near.look().expect("looks");
+    }
+    let said = passed_by(before);
+    assert!(said.is_empty(), "and none is passed by: {said:?}");
+}
+
+// A quest no look of the link has said can be named only by its
+// id, as one above others, and an end sent no quest above others,
+// as a worker is, may be told of none: there the look fails whole.
+#[test]
+fn a_quest_no_look_has_said_fails_the_look_of_a_link_sent_no_quest_above() {
+    let (tern, skiff) = (Machine::new("tern"), Machine::new("skiff"));
+    shared(&tern, FIRST, "# Shared\n");
+    shared(&tern, SECOND, "# Shared\n");
+    lay_unread(&tern, FIRST, Unread::Text);
+    let mut near = tern.exchange(&skiff);
+    near.withhold_above(true);
+    let before = crate::lines::said().len();
+    let looked = near.look();
+    assert!(looked.is_err(), "the look fails whole: {looked:?}");
+    let said = passed_by(before);
+    assert!(said.is_empty(), "and passes no quest by: {said:?}");
+}
+
+// What the other end says of a quest above others is taken up only
+// where a quest shared here may name it above, which a ledger that
+// can't be read can't say: nothing is taken up on a guess.
+#[test]
+fn a_quest_the_other_end_names_above_is_taken_up_by_no_guess_of_a_ledger_unread() {
+    let (tern, skiff) = (Machine::new("tern"), Machine::new("skiff"));
+    shared(&tern, FIRST, "# Shared\n");
+    lay_unread(&tern, FIRST, Unread::Text);
+    let mut near = tern.exchange(&skiff);
+    let above = BTreeSet::from([SECOND.to_owned()]);
+    near.theirs = Some(Theirs {
+        quests: above.clone(),
+        above,
+        ..Theirs::default()
+    });
+    let taken = near.take_up(SECOND, &BTreeMap::new());
+    assert!(taken.is_err(), "the taking fails: {taken:?}");
+    let shares = tern.places.ledgers().shares(SECOND);
+    assert!(!shares, "and the quest is shared here by nothing");
+}
