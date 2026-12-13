@@ -124,6 +124,8 @@ pub use formed::Formed;
 pub(crate) mod document;
 mod given;
 mod glyph;
+mod holds_kept_in;
+pub use holds_kept_in::holds_kept_in;
 mod hub;
 mod hung_up;
 mod hyphae;
@@ -138,6 +140,7 @@ mod braked;
 mod business;
 mod link_end;
 mod maker_reads;
+mod missions;
 mod network;
 mod no_repository;
 mod nowhere;
@@ -735,19 +738,6 @@ impl Drop for Socket {
             }
         }
     }
-}
-
-/// Makes `folder` the one a node keeps the lines of its holds in
-/// ([`comes_back`]): the folder itself and none above it, for this
-/// account alone. What it gives: a node told where to keep them
-/// says as it starts whether it can.
-///
-/// # Errors
-///
-/// When the folder can't be made, or one there is no folder, is
-/// another account's or is open to others, saying which.
-pub fn holds_kept_in(folder: &Path) -> Result<(), String> {
-    (comes_back::Kept::named(folder).made()).map_err(|error| error.to_string())
 }
 
 /// Binds the socket at `path` in a folder only this account can enter,
@@ -8772,6 +8762,9 @@ struct Judgements {
     /// What the last judgement to set the sessions made of each
     /// presence, which the next keeps where it stands.
     last: Mutex<KeptSessions>,
+    /// What this node's log was told of missions that are not kept,
+    /// of the sessions whose presences it holds ([`missions::Told`]).
+    missions: missions::Told,
     /// The lines this node said of late of sessions held as what is
     /// no hold's id ([`Shared::say_held_as_no_id`]).
     no_ids: Mutex<stood::NoIds>,
@@ -11302,6 +11295,8 @@ impl<S: Store> Shared<S> {
         let judged: Vec<_> = (reading.presences.iter().zip(first))
             .map(|(presence, first)| self.judged_named(presence, &held, first, &book, &returns))
             .collect();
+        // The log is told why a mission one of them says is not kept.
+        self.judgements.missions.looks(&reading, &judged);
         let lines = {
             let made = judged.iter().filter_map(|(one, _)| one.session.as_ref());
             let made: HashSet<&str> = made.map(easing::id).collect();
@@ -27923,6 +27918,8 @@ mod tests {
     mod names_folded;
     // And that a judgement makes again only the sessions that moved.
     mod moved_alone;
+    // And what its log is told of a mission that is not kept.
+    mod missions_told;
     // And what a shut launcher's watch hears of a session that works.
     mod told_shut;
     // And every session a node saw end for good, kept past its life.

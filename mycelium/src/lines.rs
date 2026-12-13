@@ -202,6 +202,26 @@ mod tests {
         );
     }
 
+    // A tag's block holds points with no character yet, U+E0000 and
+    // U+E0002 to U+E001F, which nothing draws either: escaped as a
+    // tag is, so the block is one a line is never handed unseen, and
+    // what refuses a character by the log's escape refuses it whole.
+    #[test]
+    fn a_point_of_the_tags_block_with_no_character_yet_is_escaped_as_a_tag_is() {
+        said!("from ter\u{e0000}n\u{e0002}\u{e001f} wr\u{e0001}\u{e0020}en\u{e007f}");
+        assert_eq!(
+            super::said(),
+            ["from ter\\u{e0000}n\\u{e0002}\\u{e001f} wr\\u{e0001}\\u{e0020}en\\u{e007f}"],
+            "each point of the block from its first to its last"
+        );
+        said!("from ter\u{dffff}n\u{e0080}");
+        assert_eq!(
+            super::said().last().map(String::as_str),
+            Some("from ter\u{dffff}n\u{e0080}"),
+            "and neither point beside the block"
+        );
+    }
+
     // #711's round (C): a lend's and a push's lines are JSON a reader
     // parses, and the log's own escapes, such as `\u{2028}`, aren't JSON's,
     // so a branch or a refusal holding one broke the line.

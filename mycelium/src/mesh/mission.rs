@@ -2,22 +2,22 @@
 //! the session exists and what ends it, judged here and nowhere else.
 //!
 //! The shape is exact. A mission is an object of five keys and no
-//! other: `purpose`, a line ([`LINE_MOST`]); `end`, an object of one
-//! key, `when` with a line or `standing` with `keeper`, `owner` or
+//! other: `purpose`, a line ([`LINE_BYTES_MOST`]); `end`, an object of
+//! one key, `when` with a line or `standing` with `keeper`, `owner` or
 //! `lead`; `by`, `starter` or `cell`; `at`, a real moment written as
 //! JavaScript's `toISOString` writes one; and `changes`, a whole
 //! number from 0 to [`CHANGES_MOST`]. A presence with no such key says
 //! no mission, which is no fault. One whose `mission` is anything
 //! else carries none: the rest of it is read as if the key were not
-//! there, and the log says why once ([`Told`]).
+//! there.
 //!
 //! A presence is read into its session's record where its `doing` is
 //! (`super::session`), so the record holds the one judged shape or
 //! none, and whatever reads a record's `mission` again reads it by
-//! [`kept`], which is the same judging.
-
-use std::collections::BTreeMap;
-use std::sync::{Mutex, PoisonError};
+//! [`kept`], which is the same judging. The judging says nothing in
+//! any log: [`read`] answers the way a mission failed, and the node
+//! that lists its session tells its own log of it, once
+//! (`node/missions.rs`).
 
 use serde::Deserialize as _;
 use serde_json::Value;
@@ -26,15 +26,12 @@ use crate::record::{Ends, Mission, SaidBy, Stands};
 
 /// The most bytes of UTF-8 a line of a mission may hold: its `purpose`,
 /// and the `when` of its `end`.
-pub const LINE_MOST: usize = 240;
+pub const LINE_BYTES_MOST: usize = 240;
 
 /// The greatest `changes` a mission may say, 2^53 - 1: the greatest
 /// whole number a reader in JavaScript holds without losing its last
 /// digits.
 pub const CHANGES_MOST: u64 = (1 << 53) - 1;
-
-/// The most sessions the log is told of ([`Told`]).
-pub const TOLD_MOST: usize = 1024;
 
 /// The five keys of a mission, each with the words that say it is not
 /// there.
@@ -53,13 +50,17 @@ struct Line {
     unwritten: &'static str,
     /// It holds nothing.
     empty: &'static str,
-    /// It holds more than [`LINE_MOST`] bytes.
+    /// It holds more than [`LINE_BYTES_MOST`] bytes.
     long: &'static str,
     /// It holds a control character, a line's end among them.
     control: &'static str,
     /// It holds a line or a paragraph separator, which ends a line as
     /// no control character does.
     parted: &'static str,
+    /// It holds a character that is neither and that a log line would
+    /// escape all the same ([`crate::declared::escaped`]): one that
+    /// turns the way its line reads, or that nothing draws.
+    hidden: &'static str,
 }
 
 /// How a `purpose` fails.
@@ -69,6 +70,7 @@ const PURPOSE: Line = Line {
     long: "mission.purpose is longer than 240 bytes",
     control: "mission.purpose holds a control character",
     parted: "mission.purpose holds a line separator",
+    hidden: "mission.purpose holds a character that hides or turns its line",
 };
 
 /// How the `when` of an `end` fails.
@@ -78,6 +80,7 @@ const WHEN: Line = Line {
     long: "mission.end.when is longer than 240 bytes",
     control: "mission.end.when holds a control character",
     parted: "mission.end.when holds a line separator",
+    hidden: "mission.end.when holds a character that hides or turns its line",
 };
 
 /// A time as `toISOString` writes one, a `d` standing where a digit
@@ -135,14 +138,21 @@ pub(crate) fn in_a_record<'de, D: serde::Deserializer<'de>>(
 }
 
 /// The line `said` is, or which of `faults` says how it fails: a
-/// string, not empty, of [`LINE_MOST`] bytes at most, with no control
-/// character and no line or paragraph separator in it.
+/// string, not empty, of [`LINE_BYTES_MOST`] bytes at most, and plain,
+/// with no control character in it, no line or paragraph separator,
+/// and no other character that can make a line read as what it
+/// isn't. Which those are is asked of the one place that says so,
+/// what the node's log escapes ([`crate::declared::escaped`]): a
+/// format character, as a mark that turns a line's direction is, a
+/// joiner or a soft hyphen, which nothing draws, and a tag. A reader
+/// draws a mission's line as it is, where a log line is escaped, so
+/// here such a character is refused.
 fn line(said: &Value, faults: &Line) -> Result<String, &'static str> {
     let said = said.as_str().ok_or(faults.unwritten)?;
     if said.is_empty() {
         return Err(faults.empty);
     }
-    if said.len() > LINE_MOST {
+    if said.len() > LINE_BYTES_MOST {
         return Err(faults.long);
     }
     if said.chars().any(char::is_control) {
@@ -150,6 +160,9 @@ fn line(said: &Value, faults: &Line) -> Result<String, &'static str> {
     }
     if said.contains(['\u{2028}', '\u{2029}']) {
         return Err(faults.parted);
+    }
+    if said.chars().any(crate::declared::escaped) {
+        return Err(faults.hidden);
     }
     Ok(said.to_owned())
 }
@@ -247,94 +260,4 @@ fn counted(said: &Value) -> Result<u64, &'static str> {
     } else {
         "mission.changes is not a whole number from 0"
     })
-}
-
-/// What the log was told of missions that are not kept, for as long as
-/// this process runs: each session told of, by its id, with the words
-/// of each way its mission failed. A presence is read at every look,
-/// thousands of times in its session's life, so the log is told once
-/// of a session and a way: the same session failing the same way
-/// again says nothing more, and failing another way says that way
-/// once. A node started again tells each once more.
-///
-/// It keeps [`TOLD_MOST`] sessions and no more, each with as many ways
-/// as this file has words for. Past that a session not yet told of is
-/// neither kept nor told, the log saying once that it is so: a session
-/// let go for another would be told again at the next look while its
-/// mission still failed, and with more failing than are kept every
-/// look would fill the log. A session kept is still told a way it
-/// has not failed in before.
-struct Told {
-    /// The ways each session failed that the log was told, by its id.
-    of: BTreeMap<String, Vec<&'static str>>,
-    /// Whether the log was told that no other session's is said.
-    full: bool,
-}
-
-/// What the log is to be told of a mission that is not kept.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Says {
-    /// Nothing: it was told already, or its session is past those kept.
-    Nothing,
-    /// Why this one is not kept.
-    Why,
-    /// That as many sessions as are kept were told of, and no other is.
-    Full,
-}
-
-impl Told {
-    /// What the log is to be told now of `session`, whose mission
-    /// failed as `fault` says, which is kept as told.
-    fn says(&mut self, session: &str, fault: &'static str) -> Says {
-        if let Some(told) = self.of.get_mut(session) {
-            if told.contains(&fault) {
-                return Says::Nothing;
-            }
-            told.push(fault);
-            return Says::Why;
-        }
-        if self.of.len() >= TOLD_MOST {
-            let told = std::mem::replace(&mut self.full, true);
-            return if told { Says::Nothing } else { Says::Full };
-        }
-        self.of.insert(session.to_owned(), vec![fault]);
-        Says::Why
-    }
-}
-
-/// What this process told its log ([`Told`]).
-static TOLD: Mutex<Told> = Mutex::new(Told {
-    of: BTreeMap::new(),
-    full: false,
-});
-
-/// The mission the presence of `session` says, where it says one that
-/// holds its shape ([`read`]); none where it says none, which `said`
-/// being none is, and none where what it says is of any other shape,
-/// which the log is told once of a session and a way ([`Told`]). The
-/// session is named as the log names one where a presence is kept, by
-/// its id, and the way in this file's own words: nothing the mission
-/// held is said.
-pub(super) fn judged(said: Option<&Value>, session: &str) -> Option<Box<Mission>> {
-    let fault = match read(said?) {
-        Ok(mission) => return Some(Box::new(mission)),
-        Err(fault) => fault,
-    };
-    let says = TOLD
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .says(session, fault);
-    match says {
-        Says::Nothing => {}
-        Says::Why => said!(
-            "the presence of {session} says a mission that is not kept, so its session is \
-             listed with none: {fault}"
-        ),
-        Says::Full => said!(
-            "{TOLD_MOST} sessions' presences said a mission that is not kept, as many as \
-             this node keeps to say each once, so it says no other session's until it \
-             starts again"
-        ),
-    }
-    None
 }

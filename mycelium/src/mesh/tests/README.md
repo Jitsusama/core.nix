@@ -6,5 +6,7 @@ subject, each a module of it:
 - `mission.rs`: a presence's `mission`, judged where it is read into
   its session's record. One in its shape is kept whole, each side of
   every bound of its five keys; one in any other shape costs its
-  session the mission alone; and the log is told why once of a
-  session and a way, of 1,024 sessions at the most.
+  session the mission alone, the judging saying the way it failed,
+  the first of them, in words that name its key; a line holds no
+  character the node's log would escape; and a key written twice is
+  read by its last value.
