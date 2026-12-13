@@ -611,9 +611,23 @@ fn a_flood_of_short_words_leaves_a_long_one_half_of_the_share() {
     // `bash`, `-c`, 43 after the script and 44 from the end. The
     // script is then taken at its least and given what is left,
     // 493 bytes, once the 193 between the words said are spent.
-    let mut argv = words(&["bash", "-c", &two("A", "Z", 1500)]);
-    argv.extend(vec!["p".to_owned(); 400]);
     let run = |count: usize| vec!["\"p\""; count].join(", ");
+    // A hundred of them all fit beside the script's least, and are
+    // all said, past the half: the half bounds only what is taken
+    // where not every word fits.
+    let mut argv = words(&["bash", "-c", &two("A", "Z", 1500)]);
+    argv.extend(vec!["p".to_owned(); 100]);
+    assert_eq!(
+        told::command(&argv, 1024),
+        format!(
+            "[\"bash\", \"-c\", {}, {}]{}",
+            cut_to("A", "Z", 1500, ROOM - 2 * 102 - 10 - 100 * 3),
+            run(100),
+            hash_of(&argv)
+        ),
+        "a command of a script and a hundred short words after it"
+    );
+    argv.extend(vec!["p".to_owned(); 300]);
     assert_eq!(
         told::command(&argv, 1024),
         format!(
@@ -704,13 +718,15 @@ fn a_word_the_levels_remainder_covers_is_said_whole() {
     // 15 over. A word of 60 bytes in quotes was cut to 57 through
     // its middle, at the cost of a mark of 20, with those 15 left
     // unspent (a council, 2026-12-13). The remainder says it whole.
+    // It stands last: the remainder goes to the shortest word over
+    // the level, wherever it stands.
     let path = format!("/nix/store/{}", "k".repeat(47));
-    let mut argv = vec![path.clone()];
-    argv.extend(vec![two("p", "q", 1000); 15]);
+    let mut argv = vec![two("p", "q", 1000); 15];
+    argv.push(path.clone());
     let padding = vec![cut_to("p", "q", 1000, (ROOM - 30) / 16); 15].join(", ");
     assert_eq!(
         told::command(&argv, 1024),
-        format!("[{path:?}, {padding}]{}", hash_of(&argv)),
+        format!("[{padding}, {path:?}]{}", hash_of(&argv)),
         "a command of a word of 60 bytes in quotes and fifteen long ones"
     );
 }
