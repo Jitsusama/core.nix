@@ -89,8 +89,7 @@ const IDLE_MS = 60_000;
 
 /**
  * How many idle spells old a listing may be and still answer a first
- * ask after one: two, so a minute's look that lands a little late still
- * counts.
+ * ask after one: two, so a minute's look landing a little late counts.
  */
 const STALE_SPELLS = 2;
 
@@ -313,8 +312,7 @@ function mirrorOf<T>(
 	let clock: ReturnType<typeof setInterval> | undefined;
 	let watcher: FSWatcher | undefined;
 	// The folder the watch follows, by identity, and a look at it under
-	// way: a watch keeps following a folder renamed away, hearing nothing
-	// new.
+	// way: a watch keeps following a folder renamed away and hears no more.
 	let watched: string | undefined;
 	let looking = false;
 	// A watch being made.
@@ -556,8 +554,7 @@ function mirrorOf<T>(
 		});
 		watcher = made;
 		// A watch that fails is made again on the next tick, and lists the
-		// folder; one that overflows says nothing, so the backstop lists what
-		// it dropped.
+		// folder; one that overflows says nothing: the backstop lists the rest.
 		watcher.on("error", unwatch);
 		watched = folder;
 		void listAfterWatching().catch(nothing);
@@ -703,12 +700,15 @@ function mirrorOf<T>(
 			if (now >= refreshAt) askFeed();
 		} else if (now >= feedAgainAt) askFeed();
 	};
-	const tick = (): void => {
+	const rest = (): void => {
+		clearInterval(clock);
+		clock = undefined;
+		unwatch();
+		unfeed();
+	};
+	const mirrorOnTheClock = (): void => {
 		if (Date.now() - asked > idleMs) {
-			clearInterval(clock);
-			clock = undefined;
-			unwatch();
-			unfeed();
+			rest();
 			return;
 		}
 		follow();
@@ -738,7 +738,7 @@ function mirrorOf<T>(
 			const stale = Date.now() - landed > STALE_SPELLS * idleMs;
 			if (order === undefined || (stale && flight === undefined)) fill();
 			else void refresh().catch(nothing);
-			clock = setInterval(tick, pollMs);
+			clock = setInterval(mirrorOnTheClock, pollMs);
 			clock.unref();
 			follow();
 			rewatch();
@@ -756,7 +756,7 @@ function mirrorOf<T>(
 			return kept.get(path)?.value;
 		},
 		refresh,
-		rest: nothing,
+		rest,
 		put(path, value) {
 			writes += 1;
 			written.set(path, { at: writes, value, gone: false });

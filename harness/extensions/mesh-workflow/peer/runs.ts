@@ -380,6 +380,10 @@ export function onRuns(
 		// What a host still had on its way lands before the session goes:
 		// its presence marked ended and its leases released (85PKB2).
 		m.presences.settle();
+		// Its last read of presence is above: a copy of this module a reload
+		// leaves behind holds no watch on the folder, which would hold the
+		// whole copy in memory until nobody had asked it for a minute.
+		m.presences.rest();
 		m.board.settle();
 		// Last, so the ended presence above goes to the node before the link
 		// hangs up; the next load, a reload's or another session's, opens its own.

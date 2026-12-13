@@ -20,9 +20,10 @@
  * first and up to four for each later one, from a heap snapshot of the
  * sealed host. The second holds that
  * each old runtime's session_shutdown ends what mesh-workflow leaves
- * running process-wide: its teller in priority's awaited registry and
- * the clock of its minute's look, either of which would keep its copy's
- * whole module graph.
+ * running process-wide: its teller in priority's awaited registry, the
+ * clock of its minute's look and the clock of its presence mirror, put
+ * down with the mirror's watch, any of which would keep its copy's whole
+ * module graph.
  *
  * Runs on the host's pi, as support/host-pi.ts finds it, skipped saying
  * why without one.
@@ -171,7 +172,8 @@ async function meshLeft(inspecting: Inspector): Promise<string> {
 		`globalThis[Symbol.for("${AWAITED_TELLERS}")]?.size ?? 0`,
 	);
 	const looks = await inspecting.timersCalling("lookOnTheClock");
-	return `${String(tellers)} awaited tellers, ${looks} look clocks`;
+	const mirrors = await inspecting.timersCalling("mirrorOnTheClock");
+	return `${String(tellers)} awaited tellers, ${looks} look clocks, ${mirrors} mirror clocks`;
 }
 
 it(
@@ -225,7 +227,7 @@ it(
 		await onHostPi(skip, said, async (pi) => {
 			const { install, conversation, inspecting } = await openedOnOne(pi);
 			const opened = await meshLeft(inspecting);
-			const ONE = "1 awaited tellers, 1 look clocks";
+			const ONE = "1 awaited tellers, 1 look clocks, 1 mirror clocks";
 			expect(opened, "one conversation, one copy running").toBe(ONE);
 			const left: string[] = [];
 			for (const [moved, name] of VERSIONS.slice(1, 3).entries()) {
@@ -234,7 +236,7 @@ it(
 			}
 			expect(
 				left,
-				"each old runtime's session_shutdown ended its copy's teller and timer",
+				"each old runtime's session_shutdown ended its copy's teller and clocks",
 			).toEqual([`onto two: ${ONE}`, `onto three: ${ONE}`]);
 		});
 	},
