@@ -16,6 +16,11 @@ use std::path::{Path, PathBuf};
 /// Midnight in UTC as 9 December 2026 began.
 pub(crate) const DECEMBER_9: f64 = 1_796_774_400.0;
 
+/// The word of a night that ended as 9 December began with a GiB in no
+/// chunk, under the five it holds a disk short below, as the night's
+/// balance keeps it (../../../disko/chunks-given-back.sh).
+pub(crate) const SHORT: &str = "{\"ended\":1796774400,\"free\":1073741824,\"floor\":5368709120}\n";
+
 /// The least the machine's disk held on `day`, as a guard keeps it.
 pub(crate) fn least(root: &Path, day: &str) -> String {
     let disk = disk_guard::pool::pool(root).unwrap();

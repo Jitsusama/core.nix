@@ -100,6 +100,9 @@ Programs run beside the repository rather than built into the command:
   A comment between an attribute and its function parts neither,
   whatever its lines hold, and what a comment holds is neither an
   attribute nor a function.
+  A test that main holds inside a comment or a string, and the head
+  outside it by a change above the test, is one added whole, though no
+  line of it is new.
   The patch is read a second way as well, plainly, each line whole,
   as it was read before comments were: a name that reading alone
   has is said, `FILE: NAME is named by the plain reading alone`,
@@ -399,11 +402,13 @@ Programs run beside the repository rather than built into the command:
   commit is not to say it pins; else it ends 0. `writers-gate.sh` asks
   it before any step.
 - `red-first-reads-rust.sh`: its reader of Rust's lines, in awk, which
-  says what a line leaves open for the next: a string, a raw string
-  or a block comment. `red-first.sh` sources it from beside itself and
-  opens each of its readers of Rust with it, so it has to lie beside
-  `red-first.sh` wherever that is laid; laid without it, that says so,
-  judges nothing and ends 2.
+  says what a line leaves open for the next: a string, a raw string or
+  a block comment; `words_of`, which reads a test's words by it; and
+  `weighed`, which reads a patch by it for the tests the patch adds.
+  `red-first.sh` sources it from beside itself and opens each of its
+  readers of Rust with it, so it has to lie beside `red-first.sh`
+  wherever that is laid; laid without it, that says so, judges nothing
+  and ends 2.
 - `writers-gate.sh`: a writer's own run of a head before it merges,
   on a room lent for builds, as `writers-gate.sh HEAD`, a whole sha.
   Before any step the head's commits must bear one address, author's

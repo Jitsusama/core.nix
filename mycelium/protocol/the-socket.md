@@ -2612,6 +2612,18 @@ gives no
 runs, whose folder the node makes itself, are as they were. An `own`
 that is no whole path is left out alone, and the machine cuts its
 trees still; a build from before the word reads none.
+Beside those, `trees` may give `fell`, as `"fell": "/bin/tree-down"`:
+a whole path to the program that takes down a tree `cut` made. Run as
+`FELL NAME` as the session's account, within its launcher, reading
+nothing, it takes down the tree called `NAME` that this machine's
+`cut` made and prints nothing; or ends non-zero, saying why, and the
+tree is left. It refuses, itself, a tree a session holds and one that
+holds work its repository doesn't, since it alone can see the tree. A
+node of this build reads `fell` and says it again, and runs it
+nowhere, so a tree cut for a start that began no session stands as it
+did. A `fell` that is no whole path is left out alone, and the machine
+cuts its trees and makes its sprouts' folders still; a build from
+before the word reads none.
 Where given, `carry_takes` says what the program that lays a carried
 session's work down on this machine takes, as the one line that
 program prints of itself: a string of one line, its ends trimmed, with
@@ -4463,7 +4475,15 @@ fences habit as the booking does; a writer puts a new file beside it
 and renames it into place, so a placement never reads one half
 written. A file that isn't there names none, and so does one that
 can't be read or isn't a plain file, said in the node's journal once
-each time that changes; only its first 64 KiB is read. A start relayed
+each time that changes; only its first 64 KiB is read. That file is
+to be `agent-machines`, and the name moves readers first: a node
+reads the file by both names, a machine either names being one,
+each read and said of as above; it names a machine in `agent-rooms`,
+which every build before it and whatever else keeps the rooms reads;
+and it takes a machine out of each that is there, `agent-machines`
+under `agent-machines.lock`, making neither file for a name to be
+taken out of. It names a machine in `agent-machines` only once
+nothing runs that reads `agent-rooms` alone. A start relayed
 from another machine's node makes nothing, since it is pinned to this
 machine by name, which no offer meets. The program writes one JSON line,
 `{"place", "machine", "until"}`:
@@ -5875,8 +5895,8 @@ in no window: the node makes the `"Start"` and starts it as above, under
 the same limits. `words` is the work, a link alone or words, which
 become the session's first words; `from` the cell it comes from, by
 its address or its quest's id: one to forty letters, digits and
-dashes, opening with no dash, so it is never a flag in the command
-the session is told to tie its quest by; `on` the machine; `needs`,
+dashes, opening with no dash, so it is never a flag in a command
+that names it; `on` the machine; `needs`,
 a list of needs as a `"Start"`'s work says them, such as `"cloud"`,
 a machine that costs money (`mycelium sprout --need cloud`), which
 it must meet; `model`, the model its session runs on
@@ -5985,8 +6005,8 @@ one and on its terms (The Worker Socket): the node shares no quest
 and judges nothing of whose it is. The session is told `Work them in
 quest ID: load it now, with quest load ID, and make none. If that
 load is refused, say so to FROM in the refusal's own words and do
-nothing more.` in place of the words that have it make a quest and
-tie it, and after it only how it speaks to the person; `FROM` is the
+nothing more.` in place of the words that have it make a quest,
+and after it only how it speaks to the person; `FROM` is the
 cell the sprout says it came from, and where it names none the
 session is told `say so in this session, in the refusal's own words,
 and do nothing more`. Of a link the work is `that link`. Both

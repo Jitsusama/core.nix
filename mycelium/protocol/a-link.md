@@ -1762,10 +1762,13 @@ The lines are:
     doesn't send this while it holds something of them it can't say:
     a path its look passed over because its node may not read it
     (A Shared Quest, below), which may be a file no other machine
-    holds, or all its last look would have said, where that failed.
+    holds, or all its last look would have said, where that failed,
+    or what it holds of a quest its looks pass by, its ledger there
+    and unread (A Shared Quest, below).
     The end told it had handed over would let the machine go with
     that. It says why in its log, naming the end not told and each
-    quest by one path and how many more, once for as long as the
+    quest by one path and how many more, or the first quest passed
+    by and how many more, once for as long as the
     same stands, and says once when nothing is held back for that
     any longer; the lines of a machine dialled through a provider's
     program are said in the dialling node's own log, as
@@ -3279,7 +3282,11 @@ The lines are:
     said again while that number is answered is weighed as a new
     ask, and what the first had yet to send may come under the
     same number, so an asking end says no number again until its
-    answer ended.
+    answer ended. An asking end says no `Entries` for an asker
+    it finds gone as its loop takes the ask, and so no `Unentries`
+    behind it: that asker's reader is never started. One that
+    leaves after, its frame said or still waiting its turn to
+    be, is asked and let go.
     `{"Unentries": {"ask"}}` says the asker let go, and the
     end hangs up on its node, which ends the reader; a link that
     drops ends every reader it carried for. The end keeps no clock

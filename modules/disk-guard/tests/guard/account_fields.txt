@@ -104,3 +104,7 @@ budgets_unread whether
 quests_unread_long whether
 holders_measured_at
 holders_owed_since
+chunks_short.ended_at
+chunks_short.unallocated_bytes
+chunks_short.floor_bytes
+chunks_short.unread whether

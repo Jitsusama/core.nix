@@ -206,7 +206,7 @@ to an area, each a module of `tests.rs` that shares its helpers:
   the cell that asked and said made by it; and a name for its start
   is taken below its own hold too, so an ask again begins no second
   lane. What a lane is told first is held whole, word for word: one
-  naming no quest makes a quest and ties it; one naming a quest is
-  told to load it and make none, counted toward its asker all the
-  same; and a quest that is no id is refused before anything starts,
-  naming its key.
+  naming no quest makes a quest and is told no call that ties it,
+  a tie no map reads; one naming a quest is told to load it and make
+  none, counted toward its asker all the same; and a quest that is
+  no id is refused before anything starts, naming its key.

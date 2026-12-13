@@ -151,6 +151,18 @@ impl Pieces {
         Ok(left)
     }
 
+    /// What an earlier link to `other` left staged here
+    /// ([`Self::left`]), and nothing where that can't be read, which
+    /// the log is told: unread, none is known to be staged, so each
+    /// is asked from its start, which drops what was staged of it.
+    #[must_use]
+    pub fn left_or_none(&self, kept_for: Duration, other: &str) -> BTreeMap<String, String> {
+        self.left(kept_for).unwrap_or_else(|error| {
+            said!("couldn't read what an earlier link to {other} left staged: {error}");
+            BTreeMap::new()
+        })
+    }
+
     /// How much of file `key` of quest `id` is staged here under `hash`,
     /// or none where no crossing of it under that hash is.
     #[must_use]

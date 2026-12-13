@@ -1668,14 +1668,15 @@ only work tolerating a key takes the lane that says it, and a key
 said here lifts nothing that no toleration lifts. `mycelium sprout
 --tolerate` says each key to whichever socket it asks, and only
 where its asker said one. A cell named is told to the
-lane alone, which ties its quest to that cell and answers it and its
-asker: who asked is the kernel's word, never the request's, so the
+lane alone, which answers it and its asker and is told no call
+that ties its quest to either, since no map reads such a tie: who
+asked is the kernel's word, never the request's, so the
 lane counts toward the asking session and its quest whatever cell is
 named. It may name the `quest` its lane works, by that quest's id:
 the lane is then told `Work them in quest ID: load it now, with quest
 load ID, and make none. If that load is refused, say so to ASKER in
 the refusal's own words and do nothing more.` in place of the words
-that have it make a quest and tie it, and answers as it would have.
+that have it make a quest, and answers as it would have.
 That is all the key does. The node shares no quest and checks no
 share, so whether the lane may load the quest is the quest's own
 tool's to say, there, when the lane asks it; the node judges nothing

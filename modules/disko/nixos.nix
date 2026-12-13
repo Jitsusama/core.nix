@@ -28,6 +28,10 @@ let
     ];
     text = builtins.readFile ./chunks-given-back.sh;
   };
+  # The file system the night balances, and the folder it keeps its word
+  # in.
+  balanced = "/";
+  kept = "/var/lib/chunks-given-back";
   initrdSystemd = config.boot.initrd.systemd.package;
 
   # Where the initrd says, for each volume in its crypttab that a YubiKey
@@ -198,6 +202,21 @@ in
         over = room 1 50 8 "the chunks must hold empty, a copy, before a night packs them";
         to = room 0 25 4 "a night that packs the chunks packs them down to, a copy";
       };
+    chunksShort = lib.mkOption {
+      type = lib.types.attrsOf lib.types.str;
+      readOnly = true;
+      default = {
+        file = "${kept}/short";
+        of = balanced;
+      };
+      description = ''
+        Where the night's balance keeps its word while it ended with a
+        file system short of room in no chunk, and which file system
+        that is: a `file` there only while it is short, and `of`, its
+        mount point. Read by whatever says so of the disk, as the disk
+        guard's account does; nothing sets it.
+      '';
+    };
     shared = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -333,13 +352,13 @@ in
     description = "Give back the chunks Btrfs holds empty";
     restartIfChanged = false;
     environment = {
-      CHUNKS_GIVEN_BACK_STATE = "/var/lib/chunks-given-back";
+      CHUNKS_GIVEN_BACK_STATE = kept;
       CHUNKS_GIVEN_BACK_PACKED_OVER = "${toString packed.over.percent} ${toString packed.over.gib}";
       CHUNKS_GIVEN_BACK_PACKED_TO = "${toString packed.to.percent} ${toString packed.to.gib}";
     };
     serviceConfig = {
       Type = "oneshot";
-      ExecStart = "${chunksGivenBack}/bin/chunks-given-back /";
+      ExecStart = "${chunksGivenBack}/bin/chunks-given-back ${balanced}";
       TimeoutStartSec = "6h 5min";
       RuntimeDirectory = "chunks-given-back";
       Slice = "background.slice";

@@ -33,7 +33,8 @@ module:
   node's reader says, no more than a window past what its asker took
   and two asks at once, with eight that follow apart from them. An
   end no key proved, a worker, and a node that answers amiss are each
-  refused or failed in this end's words.
+  refused or failed in this end's words. The asking end says no ask
+  whose asker left before its loop took it.
 - `fed_runs.rs`: a fed run's input across a link its asker's node
   dialled. A piece crosses for each word that the other end takes
   one and none before, an end from before the word is asked nothing

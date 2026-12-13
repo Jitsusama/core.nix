@@ -832,6 +832,7 @@ gather {
     ./tools/red-here/checks.nix
     ./tools/rules-here/checks.nix
     ./tools/run-subtests/checks.nix
+    ./tools/share-built/checks.nix
     ./tools/shell-preview/checks.nix
   ];
 }

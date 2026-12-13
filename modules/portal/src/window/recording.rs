@@ -279,6 +279,8 @@ impl<Out: Write> Window<Out> {
                 Does::Messages { clear, newest } => self.messages(clear, newest),
                 Does::Names => self.says_which(),
                 Does::Numbers => self.says_the_letter(),
+                // A frame drawn over no frame before it is drawn whole.
+                Does::Redraws => self.last = None,
                 Does::Puts(times) => self.puts(times),
                 Does::Leave | Does::Back | Does::Alternate if self.recorded.shown.is_some() => {
                     self.unrecords();

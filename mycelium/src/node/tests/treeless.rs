@@ -21,10 +21,7 @@ async fn a_room_runs_nothing_of_an_agents_start_at_home_where_no_tree_is_cut() {
     link.launches_as = Some(rustix::process::geteuid().as_raw());
     link.launches_home = Some(theirs);
     let mut said = crate::declared::read(&link.declared).expect("it declares");
-    said.trees = Some(crate::declared::Trees {
-        cut: dir.path().join("cut"),
-        own: None,
-    });
+    said.trees = Some(crate::declared::Trees::cut_by(dir.path().join("cut")));
     fs::write(&link.declared, serde_json::to_vec(&said).expect("JSON")).expect("written");
     let lacking = Start {
         zone: Some(PathBuf::from("areas/rows")),

@@ -27,11 +27,14 @@ mod keeper;
 mod kept_sealed;
 mod raw;
 mod seal;
+mod trees;
 
 pub use keeper::kept;
 use kept_sealed::kept_sealed;
 pub(crate) use kept_sealed::{UNANSWERED, text_sealed};
 pub(crate) use seal::{sealed, trusted};
+pub use trees::Trees;
+use trees::trees_or_none;
 
 /// Whether a machine is kept: never software's to drain or stop. Said
 /// as `true`; nothing is said of one that isn't.
@@ -527,30 +530,6 @@ fn takes_fault_told(
     }
 }
 
-/// How a start cuts a tree of its own here ([`Declared::trees`]).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Trees {
-    /// The program that cuts one, a whole path: run as `CUT NAME ZONE`
-    /// as the session's account, within its launcher, in the folder the
-    /// start begins in, it cuts a tree called `NAME` with `ZONE` checked
-    /// out and prints the folder to begin in alone; or ends non-zero,
-    /// saying why, and the start begins where it would have, but for
-    /// a strict one left in its sessions' home, which runs no command.
-    pub cut: PathBuf,
-    /// The program that makes a sprout's own folder, a whole path,
-    /// where this machine's launcher runs its sessions as another
-    /// account than the node's, whose home the node can't write: run
-    /// as `OWN NAME` as the session's account, within its launcher, it
-    /// makes the folder `NAME` under that account's
-    /// [`crate::sprout::OWN_ROOT`], closed to every other account,
-    /// and prints the whole folder alone; or ends non-zero, saying
-    /// why, and the start begins in that account's home, as it does
-    /// where none is declared. One that is no whole path is left out,
-    /// and spoils nothing else.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub own: Option<PathBuf>,
-}
-
 /// The ceiling a machine kept lively ([`Declared::kept_lively`]) holds its
 /// load to: past any part, it counts as past its room, so work goes to
 /// any other machine heard lately before it. Each part is read on its
@@ -886,25 +865,6 @@ where
         quoted(said)
     ));
     Some(read)
-}
-
-/// How a start cuts a tree here as declared, or none where it isn't in
-/// the shape this build reads, or its program isn't a whole path, which
-/// spoils only it; with it the program that makes a sprout's own
-/// folder, left out alone where it is no whole path.
-fn trees_or_none<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Trees>, D::Error> {
-    Ok(Option::<serde_json::Value>::deserialize(said)?
-        .and_then(|mut trees| {
-            // A program for a sprout's own folder that isn't a whole
-            // path spoils only itself, never the way to cut a tree.
-            let whole =
-                |own: &serde_json::Value| own.as_str().is_some_and(|own| own.starts_with('/'));
-            if trees.get("own").is_some_and(|own| !whole(own)) {
-                trees.as_object_mut()?.remove("own");
-            }
-            serde_json::from_value::<Trees>(trees).ok()
-        })
-        .filter(|trees| trees.cut.is_absolute()))
 }
 
 /// The whole percent under `said`, the strict way to read a pressure
@@ -1732,6 +1692,7 @@ mod standing;
 
 #[cfg(test)]
 mod tests {
+    mod fells;
     mod on_no_pipe;
     use std::os::unix::fs::PermissionsExt;
 
@@ -3825,10 +3786,7 @@ mod tests {
         let declared = saying(r#", "trees": {"cut": "/nix/store/cut/bin/cut"}"#);
         assert_eq!(
             declared.trees,
-            Some(Trees {
-                cut: PathBuf::from("/nix/store/cut/bin/cut"),
-                own: None,
-            }),
+            Some(Trees::cut_by("/nix/store/cut/bin/cut")),
             "the way to cut one reads as declared"
         );
         let said = serde_json::to_value(&declared).expect("it says itself");

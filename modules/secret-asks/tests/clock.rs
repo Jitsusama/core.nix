@@ -3,7 +3,11 @@
 //! an ask's ten minutes and the tidy that would mark it ended, once what
 //! the releaser serves has changed under an ask already drawn, at a
 //! locked screen, and while another ask is put under the id of the one
-//! the yes is for.
+//! the yes is for (swapped/mod.rs); and so the lines it says to the
+//! journal can be read as it says them (journal/mod.rs).
+
+mod journal;
+mod swapped;
 
 use std::os::unix::net::UnixDatagram;
 use std::path::{Path, PathBuf};
@@ -35,8 +39,18 @@ const WITHHELD: &str =
     "couldn't: it may no longer be released, so nothing was released; the session is told why";
 
 /// Why the stand-in releaser makes no command once it's unmade, in
-/// words written for the session.
-const UNMADE: &str = "its place was led elsewhere as its command was made; tell your orchestrator";
+/// words written for the session, with a line break and a mark in
+/// them as a why that names a path an asker chose could hold.
+const UNMADE: &str =
+    "its place was led elsewhere\n<0>as its command was made; tell your orchestrator";
+/// What the stand-in releaser says of a value it's set not to read,
+/// to the session and to the person: words no line for the journal
+/// may hold, as a manager's own would be.
+const MANAGERS: &str = "the manager said: a word of its own";
+
+/// The fault of the machine's own a value goes unread for, or none
+/// where it's an everyday end.
+type Fault = Option<&'static str>;
 /// What his row says of a yes whose command couldn't be made or run.
 const UNRUN: &str =
     "couldn't: its command couldn't be run, so nothing was released; the session is told why";
@@ -45,6 +59,17 @@ const UNRUN: &str =
 /// asks are held.
 type Meanwhile = Arc<Mutex<Option<Box<dyn FnOnce() + Send>>>>;
 
+/// Has what is set to happen `meanwhile` happen, once.
+fn happens(meanwhile: &Meanwhile) {
+    let meanwhile = meanwhile
+        .lock()
+        .expect("what happens meanwhile is held by a thread that failed")
+        .take();
+    if let Some(meanwhile) = meanwhile {
+        meanwhile();
+    }
+}
+
 /// A releaser that serves every ask until it's turned, and counts each
 /// value it reads.
 struct Counting {
@@ -52,6 +77,8 @@ struct Counting {
     turned: Arc<AtomicBool>,
     locked: Arc<AtomicBool>,
     unmade: Arc<AtomicBool>,
+    /// Set, it reads no value, for the fault it holds.
+    unread: Arc<Mutex<Option<Fault>>>,
     meanwhile: Meanwhile,
 }
 
@@ -59,14 +86,7 @@ impl Releaser for Counting {
     fn refused(&self, _: &Ask) -> Option<String> {
         // A yes asks this of the ask it read, with the asks not yet
         // held, so what is set to happen meanwhile happens here, once.
-        let meanwhile = self
-            .meanwhile
-            .lock()
-            .expect("what happens meanwhile is held by a thread that failed")
-            .take();
-        if let Some(meanwhile) = meanwhile {
-            meanwhile();
-        }
+        happens(&self.meanwhile);
         self.turned
             .load(Ordering::SeqCst)
             .then(|| TURNED.to_owned())
@@ -78,7 +98,18 @@ impl Releaser for Counting {
 
     fn read_value(&self, _: &Ask) -> Result<Secret, Unread> {
         self.read.fetch_add(1, Ordering::SeqCst);
-        Ok(Secret::new(VALUE.to_owned()))
+        let unread = *self
+            .unread
+            .lock()
+            .expect("how a value goes unread is held by a thread that failed");
+        match unread {
+            Some(fault) => Err(Unread {
+                session: MANAGERS.to_owned(),
+                person: MANAGERS.to_owned(),
+                fault,
+            }),
+            None => Ok(Secret::new(VALUE.to_owned())),
+        }
     }
 
     fn command(&self, _: &Ask, value: &Secret) -> Result<Command, String> {
@@ -134,8 +165,15 @@ struct Stood {
     locked: Arc<AtomicBool>,
     /// Whether the releaser makes no command any more.
     unmade: Arc<AtomicBool>,
+    /// Set, the releaser reads no value, for the fault it holds.
+    unread: Arc<Mutex<Option<Fault>>>,
+    /// Each line the engine said to the journal, as it said it.
+    told: Arc<Mutex<Vec<String>>>,
     /// What happens once while the next yes reads its ask.
     meanwhile: Meanwhile,
+    /// What happens once as the clock is next read, which a yes does
+    /// with the asks not yet held, whatever its ask read as.
+    at_clock: Meanwhile,
 }
 
 impl Stood {
@@ -153,10 +191,15 @@ impl Stood {
         let turned = Arc::new(AtomicBool::new(false));
         let locked = Arc::new(AtomicBool::new(false));
         let unmade = Arc::new(AtomicBool::new(false));
+        let unread = Arc::new(Mutex::new(None));
+        let told = Arc::new(Mutex::new(Vec::new()));
+        let says = Arc::clone(&told);
         let meanwhile: Meanwhile = Arc::new(Mutex::new(None));
+        let at_clock: Meanwhile = Arc::new(Mutex::new(None));
         let now = Arc::new(AtomicI64::new(engine::now_ms()));
         let (changed, heard) = mpsc::channel();
         let clock = Arc::clone(&now);
+        let read_at = Arc::clone(&at_clock);
         let engine = Arc::new(
             Engine::new(
                 Setting {
@@ -175,11 +218,20 @@ impl Stood {
                     turned: Arc::clone(&turned),
                     locked: Arc::clone(&locked),
                     unmade: Arc::clone(&unmade),
+                    unread: Arc::clone(&unread),
                     meanwhile: Arc::clone(&meanwhile),
                 }),
                 changed,
             )
-            .with_clock(move || clock.load(Ordering::SeqCst)),
+            .with_teller(move |line: &str| {
+                says.lock()
+                    .expect("the lines told are held by a thread that failed")
+                    .push(line.to_owned());
+            })
+            .with_clock(move || {
+                happens(&read_at);
+                clock.load(Ordering::SeqCst)
+            }),
         );
         let id = put_up(&folder);
         // Now on the clock is after the ask was put up, as it is for a daemon.
@@ -197,39 +249,11 @@ impl Stood {
             turned,
             locked,
             unmade,
+            unread,
+            told,
             meanwhile,
+            at_clock,
         }
-    }
-
-    /// Has another ask put under this one's id while the next yes reads
-    /// it: the file taken away and seen gone, then one written there
-    /// that asks for another reason, and seen; and only then, where
-    /// `turning`, the releaser turned, so the ask the yes read is the
-    /// one it serves no more. Answers the second ask's reason.
-    fn swapped_meanwhile(&self, turning: bool) -> &'static str {
-        let other = "To try another.";
-        let file = self.file();
-        let first = std::fs::read_to_string(&file).expect("the ask reads");
-        let second = first.replace("To try the line.", other);
-        assert_ne!(
-            first, second,
-            "the ask's file doesn't hold its why as it was written"
-        );
-        let engine = Arc::clone(&self.engine);
-        let turned = Arc::clone(&self.turned);
-        let swap = move || {
-            std::fs::remove_file(&file).expect("the first ask is taken away");
-            engine.look();
-            std::fs::write(&file, second).expect("another ask is written under its id");
-            engine.look();
-            turned.store(turning, Ordering::SeqCst);
-        };
-        *self
-            .meanwhile
-            .lock()
-            .expect("what happens meanwhile is held by a thread that failed") =
-            Some(Box::new(swap));
-        other
     }
 
     /// The ask's row as it stands.
@@ -267,6 +291,22 @@ impl Stood {
         self.folder
             .join("asks")
             .join(format!("{}.answer.json", self.id))
+    }
+
+    /// The ask's answer once one is written. The watches are told at
+    /// each change, the answer's among them; a minute bounds each
+    /// telling only so that an engine that writes no answer fails here
+    /// rather than never ends.
+    fn released(&self) -> Value {
+        loop {
+            let answered = self.answered();
+            if !answered.is_empty() {
+                return serde_json::from_str(&answered).expect("the ask's answer is JSON");
+            }
+            self.heard
+                .recv_timeout(Duration::from_secs(60))
+                .expect("the watches were told of no change with no answer written");
+        }
     }
 
     /// The text of the ask's answer, or none where none is written.
@@ -548,11 +588,12 @@ fn a_yes_whose_mark_cant_be_left_says_it_failed_and_the_ask_waits_on() {
 }
 
 #[test]
-fn a_yes_at_a_locked_screen_ends_no_ask_whatever_it_would_have_come_to() {
+fn a_yes_at_a_locked_screen_ends_no_ask_still_in_its_ten_minutes() {
     // No yes is taken at a locked screen: one that ended an ask there
     // wrote its asker an answer on a key nobody at the desk pressed.
     // Only the order release asks in holds that, and no case held the
-    // order (a council, 2026-12-13).
+    // order (a council, 2026-12-13). An ask past its ten minutes is
+    // another matter: the clock ends it before the lock is asked.
     let stood = Stood::with_an_ask("locked");
     let yes = stood.yes();
     stood.turned.store(true, Ordering::SeqCst);
@@ -632,64 +673,6 @@ fn a_yes_whose_command_cant_be_made_says_fixed_words_on_his_row() {
 }
 
 #[test]
-fn a_yes_for_one_ask_releases_no_other_put_under_its_id_meanwhile() {
-    // A yes's ask is read before the asks are held, since its tree may
-    // be slow to read, and its asker writes the folder. An ask taken
-    // away and another written under its id in that while was the one
-    // held when the yes was taken, and was released on a yes given to
-    // the first's line (a council, 2026-12-13).
-    let stood = Stood::with_an_ask("swapped");
-    let yes = stood.yes();
-    let other = stood.swapped_meanwhile(false);
-    let answer = stood.engine.release(&yes);
-    assert_eq!(
-        answer["error"]["code"], "changed",
-        "a yes for an ask, with another put under its id as it was read: {answer}"
-    );
-    let row = stood.row();
-    assert!(
-        row["state"] == "waiting" && row.to_string().contains(other),
-        "the row doesn't draw the ask now held, waiting: {row}"
-    );
-    let told = stood.read_nothing();
-    assert!(
-        told.contains("ASK_OUTCOME=changed\n"),
-        "the journal isn't told the yes met a changed ask: {told}"
-    );
-    assert_eq!(
-        stood.answered(),
-        "",
-        "an answer was written for an ask nobody said yes to"
-    );
-}
-
-#[test]
-fn a_yes_ends_no_other_ask_put_under_its_id_for_what_the_first_was_refused() {
-    // The same while, with the ask the yes read one that may no longer
-    // be served: the ask then held is another, which nothing judged.
-    let stood = Stood::with_an_ask("swapped-turned");
-    let yes = stood.yes();
-    let other = stood.swapped_meanwhile(true);
-    let answer = stood.engine.release(&yes);
-    assert_eq!(
-        answer["error"]["code"], "changed",
-        "a yes for an ask no longer served, with another put under its id as it was read: \
-         {answer}"
-    );
-    let row = stood.row();
-    assert!(
-        row["state"] == "waiting" && row.to_string().contains(other),
-        "the row doesn't draw the ask now held, waiting: {row}"
-    );
-    stood.read_nothing();
-    assert_eq!(
-        stood.answered(),
-        "",
-        "an answer was written for an ask nobody judged"
-    );
-}
-
-#[test]
 fn a_yes_to_an_ask_whose_file_was_taken_away_answers_nothing() {
     // An asker that takes its ask away wants no answer: the yes is told
     // the ask is gone, and nothing is written where the ask was.
@@ -708,42 +691,5 @@ fn a_yes_to_an_ask_whose_file_was_taken_away_answers_nothing() {
         stood.answered(),
         "",
         "an answer was written for an ask its asker took away"
-    );
-}
-
-#[test]
-fn the_journal_says_a_failed_release_with_no_word_of_a_managers() {
-    // The line for a yes that came to nothing was written at warning
-    // with the session's why whole, which for a value its manager
-    // didn't give is the manager's own words (a council, 2026-12-13).
-    let unread = Unread {
-        session: "the manager said: a word of its own".to_owned(),
-        person: "the manager said: a word of its own".to_owned(),
-    };
-    let unmade = Unread {
-        session: "its place /a\n<0>b\twas led elsewhere".to_owned(),
-        person: UNRUN.to_owned(),
-    };
-    let kept = "its value wasn't read; why is in the ask's answer and on its row, and kept from \
-                the journal";
-    assert_eq!(
-        [
-            engine::journalled("a1", false, true, &unread),
-            engine::journalled("a1", true, true, &unread),
-            engine::journalled("a1", false, false, &unmade),
-            engine::journalled("a1", true, false, &unmade),
-        ],
-        [
-            format!("<5>secret-asks: a1 failed after its yes: {kept}"),
-            format!("<5>secret-asks: a1 failed after a grant released it: {kept}"),
-            "<4>secret-asks: a1 failed after its yes: its place /a <0>b was led elsewhere"
-                .to_owned(),
-            "<4>secret-asks: a1 failed after a grant released it: its place /a <0>b was led \
-             elsewhere"
-                .to_owned(),
-        ],
-        "the journal's line for a release that failed: a value not read says no why and is \
-         no warning, a command not made says why on one line at warning, and a grant's \
-         release is said as one"
     );
 }

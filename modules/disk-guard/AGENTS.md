@@ -1395,6 +1395,27 @@ or launchd, and [`home.nix`][2] the account's.
   since when that guard owes one for a disk short of room
   (`holders_owed_since`, from its memory), or nothing where it owes
   none, or owes one for a clear by hand alone.
+  Where the machine's config names one (`account.chunks_short`, a
+  `file` and something on the disk it is `of`), the account of that
+  disk says the word of a night's balance that ended with it short of
+  room in no chunk (`src/cli/short.rs`): a paragraph in words, and
+  `chunks_short` in `--json`, the second the night ended, the bytes in
+  no chunk and the bytes below which it is short. Such a disk fails
+  writes as full while every line above shows room. The word is the
+  night's reading and not the disk's now: it stands until a night ends
+  with room enough, however the disk has moved since, and what is in
+  no chunk now is the account's own `unallocated`. No word kept, or
+  a word of another disk, says nothing, and a word that won't read, or
+  one kept of a disk that can't be told, is said as unread with why,
+  never as room enough. A machine's config that won't read names no
+  word, so `chunks_short` is then null beside a `budgets_unread` that
+  says why. The parse refuses a `file` or an `of` that isn't a plain
+  absolute path; that the file is where the night keeps its word is
+  held by the module's check
+  (`disk-account-says-the-disk-a-night-left-short`), for the place
+  the module names. The NixOS module
+  names the file where the machine balances its disk by night
+  (`modules/disko`), and the guard does nothing for it but say it.
   `--json` answers one function's value (`cli::account_answer`, and
   `cli::account_answer_beside` for a reader of several disks), which
   the [disk-account daemon][5] holds ready on a socket for a page that

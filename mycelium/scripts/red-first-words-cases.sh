@@ -377,6 +377,49 @@ for dropped in '#!//! a page' '#!/// a page'; do
   along "dropped$((parted += 1))" "${one}" "${one}" \
     "a first line Rust drops for its comment parts nothing: ${dropped}" '' "${dropped}"$'\n#[test]'
 done
+# A test whose lines stand and which the change brings into being: it
+# takes away what kept Rust from reading them, a comment's opening or
+# a string's, and cuts or adds no line of the test. `was` is the file
+# on main and `now` at the head. The code names the test, so it passes
+# on main's code: read as a test added it proves nothing, and read by
+# its added lines alone the change would add no test.
+wakes() {
+  local branch=$1 was=$2 now=$3 why=$4
+  git checkout -q -b "asleep-${branch}" main
+  printf '%s\n' "${was}" > tests/asleep.rs
+  echo 'plain weak calm still spare upper' > src/lib.rs
+  commit 'feat(tests): one sleeps'
+  git checkout -q -b "awake-${branch}" "asleep-${branch}"
+  printf '%s\n' "${now}" > tests/asleep.rs
+  commit 'fix(tests): wake it'
+  judged "asleep-${branch}" "awake-${branch}" "prove nothing of HEAD's change: upper" "${why}"
+}
+woke=$'#[test]\nfn upper() {}'
+wakes bared $'/*\n'"${woke}"$'\n*/' "${woke}" \
+  "a test the comment around it was cut from is a test added"
+wakes lined $'/* a\n'"${woke}"$'\n// */' $'// a\n'"${woke}"$'\n// */' \
+  "a test one changed line above it lets out of a comment is a test added"
+wakes unstrung $'const S: &str = r#"\n'"${woke}"$'\n"#;' "${woke}" \
+  "a test the raw string around it was cut from is a test added"
+wakes under $'#[test]\n/*\nfn upper() {}\n*/\nfn lower() {}' \
+  $'#[test]\nfn upper() {}\nfn lower() {}' \
+  "a function let out of a comment under a test attribute that stands is a test added"
+wakes laden $'/*\n#[test]\n#[allow(unused)]\nfn upper() {}\n*/' \
+  $'#[test]\n#[allow(unused)]\nfn upper() {}' \
+  "a test let out of a comment with an attribute more over its function is a test added"
+wakes topped $'/*\n#[allow(unused)]\nfn upper() {}\n*/' \
+  $'#[test]\n#[allow(unused)]\nfn upper() {}' \
+  "a function let out of a comment under a test attribute added over it is a test added"
+# A comment above a test laid another way, the test read on both sides
+# as it was, wakes nothing.
+git checkout -q -b asleep-never main
+printf '%s\n' '/* a */' "${woke}" > tests/asleep.rs
+commit 'feat(tests): one stands under a comment'
+git checkout -q -b awake-never asleep-never
+printf '%s\n' '// a' "${woke}" > tests/asleep.rs
+commit 'fix(tests): lay its comment another way'
+expect 0 asleep-never awake-never "HEAD adds no test over BASE" \
+  "a test that stood under a comment laid another way is no test added"
 across unshut $'        let it = m!(r#"a \\\n            b");' \
   $'    let it = m!(r#"a \\\n      b");' \
   "a test whose raw opening nothing shuts is told as no other test"

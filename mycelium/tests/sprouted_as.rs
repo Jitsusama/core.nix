@@ -53,6 +53,16 @@ fn said_of(home: &Path, rows: &Path, socket: &Path, answer: serde_json::Value) -
     said.lines().map(str::to_owned).collect()
 }
 
+/// The line before the last of what a sprout `said`. One that said
+/// fewer than two lines fails here in words that show what it said,
+/// where taking the line by its place would name a subtraction alone.
+fn before_last<S: AsRef<str> + std::fmt::Debug>(said: &[S]) -> &str {
+    said.len().checked_sub(2).map_or_else(
+        || panic!("it said fewer than two lines, so none stands before the last: {said:?}"),
+        |at| said[at].as_ref(),
+    )
+}
+
 #[test]
 fn a_sprout_says_last_the_address_it_is_present_as_and_what_opens_it() {
     let (home, rows) = checkout_on_tern();
@@ -79,7 +89,7 @@ fn a_sprout_says_last_the_address_it_is_present_as_and_what_opens_it() {
         ),
         "{said:?}"
     );
-    let before = &said[said.len() - 2];
+    let before = before_last(&said);
     assert!(
         before.starts_with("mycelium sprout: started on tern in "),
         "where it started is said the line before: {said:?}"
@@ -387,7 +397,7 @@ fn a_sprout_given_no_words_that_open_it_says_the_words_that_join_it() {
                 .is_some_and(|last| last.ends_with("join it with the words above")),
             "the last line sends the person to the words above: {said:?}"
         );
-        let before = &said[said.len() - 2];
+        let before = before_last(&said);
         assert!(
             before.starts_with("mycelium sprout: started on tern in ")
                 && before.ends_with("; join it with: mycelium --realm work attach 5e55"),
@@ -422,7 +432,7 @@ fn a_sprout_that_says_what_opens_it_says_no_words_that_join_it() {
         "the last line says what opens it: {said:?}"
     );
     assert_eq!(
-        said[said.len() - 2],
+        before_last(&said),
         format!("mycelium sprout: started on tern in {}", rows.display()),
         "the line before says where it started and no more: {said:?}"
     );
@@ -472,7 +482,7 @@ fn a_sprout_asked_for_no_repository_says_last_what_opens_it() {
         "{said:?}"
     );
     assert_eq!(
-        said[said.len() - 2],
+        before_last(&said),
         format!("mycelium sprout: started on tern in {}", own.display()),
         "the line before says the folder of its own: {said:?}"
     );
@@ -557,7 +567,7 @@ fn a_sprout_begun_in_a_tree_cut_for_it_says_the_tree_and_judges_no_folder() {
         let said = said_of(home.path(), &rows, &socket, answer);
 
         assert_eq!(
-            said[said.len() - 2],
+            before_last(&said),
             format!(
                 "mycelium sprout: started on tern in a tree sprout-0badcafe cut for \
                  areas/tools{after}"
@@ -602,7 +612,7 @@ fn a_sprout_a_launcher_began_says_the_folder_the_launcher_was_asked_for() {
         assert!(ran, "it started: {said}");
         let said: Vec<&str> = said.lines().collect();
         assert_eq!(
-            said[said.len() - 2],
+            before_last(&said),
             "mycelium sprout: started on tern; its launcher was asked to begin it in \
              /home/worker",
             "the line before the last says what the launcher was asked: {said:?}"
