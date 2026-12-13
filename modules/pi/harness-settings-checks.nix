@@ -117,10 +117,7 @@
         && lib.hasInfix "a list of at most 16 rows" (lib.head said)
         && builtins.length elsewhere == 1
         && lib.hasInfix "xdg.configHome is /srv/kestrel" (lib.head elsewhere)
-        &&
-          refused (
-            declaringWith { xdg.configHome = "/srv/kestrel"; } { ownMachine = "tern"; }
-          ) == [ ]
+        && refused (declaringWith { xdg.configHome = "/srv/kestrel"; } { ownMachine = "tern"; }) == [ ]
         &&
           refused (declaring {
             hidden = [ { home = ".local/state/tideline/"; } ];
