@@ -422,6 +422,17 @@ fn help_lists_the_machines_made_for_agents_under_the_word_programs_type() {
     );
 }
 
+/// The second word is taken wherever the first is, so a program may
+/// type it before help lists it: the two are one command.
+#[test]
+fn the_machines_made_for_agents_are_asked_of_by_either_word() {
+    assert_eq!(
+        help_of(&["agent-machines", "--help"]),
+        help_of(&["rooms", "--help"]),
+        "the word the command is to have draws the help its first word does"
+    );
+}
+
 #[test]
 fn bare_says_what_it_is_and_where_its_help_is() {
     for realm in REALMS {
