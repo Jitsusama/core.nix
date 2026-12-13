@@ -21,15 +21,15 @@ use crate::node::tests::{LetGo, holds_for_real};
 /// When the starts below were asked, in milliseconds since the epoch.
 const AT: i64 = 1_795_000_000_000;
 
-/// Holds `id` in `room`: a record whose holder runs, begun at `since`,
+/// Holds `id` in `machine`: a record whose holder runs, begun at `since`,
 /// and a file where its socket would be, so an end of it signals
 /// nothing and only takes them away. The record is laid whole, by a
 /// name of its own first.
-fn held_since(room: &Shared<Memory>, id: &str, since: &str) {
+fn held_since(machine: &Shared<Memory>, id: &str, since: &str) {
     let keeps = crate::hold::Held {
         id: id.to_owned(),
         command: vec!["pi".to_owned()],
-        folder: room.held.clone(),
+        folder: machine.held.clone(),
         holder: std::process::id(),
         pid: P5151,
         parked: false,
@@ -39,46 +39,46 @@ fn held_since(room: &Shared<Memory>, id: &str, since: &str) {
         windows: Vec::new(),
     };
     let record = serde_json::to_vec(&keeps).expect("a record");
-    let part = room.held.join(format!(".{id}.json.tmp"));
+    let part = machine.held.join(format!(".{id}.json.tmp"));
     fs::write(&part, record).expect("its record is written");
-    fs::rename(&part, room.held.join(format!("{id}.json"))).expect("its record is laid");
-    fs::write(room.held.join(format!("{id}.sock")), "").expect("its socket stands");
+    fs::rename(&part, machine.held.join(format!("{id}.json"))).expect("its record is laid");
+    fs::write(machine.held.join(format!("{id}.sock")), "").expect("its socket stands");
 }
 
 /// [`held_since`], begun before any case runs.
-fn held(room: &Shared<Memory>, id: &str) {
-    held_since(room, id, "2026-11-28T06:00:00Z");
+fn held(machine: &Shared<Memory>, id: &str) {
+    held_since(machine, id, "2026-11-28T06:00:00Z");
 }
 
-/// Holds `child` in `room` as a lane its book says 4UHC5Q sprouted
+/// Holds `child` in `machine` as a lane its book says 4UHC5Q sprouted
 /// here from the hold `parent`.
-pub(super) fn lane(room: &Shared<Memory>, child: &str, parent: &str) {
-    held(room, child);
+pub(super) fn lane(machine: &Shared<Memory>, child: &str, parent: &str) {
+    held(machine, child);
     let line = json!({"at": AT, "by": {"Agent": "strict"}, "started_by": "4UHC5Q",
                       "sprouted_from": parent});
     let kept: crate::node::starts::Kept =
         serde_json::from_value(line).expect("a start as the book keeps it");
-    let admitted = room.starts.admit(kept).expect("it may start");
+    let admitted = machine.starts.admit(kept).expect("it may start");
     let landed = Ok(("skiff".to_owned(), child.to_owned()));
-    room.starts.keep(admitted, landed, 0);
+    machine.starts.keep(admitted, landed, 0);
 }
 
-/// The record of the hold `id` in `room`.
-fn record(room: &Shared<Memory>, id: &str) -> PathBuf {
-    room.held.join(format!("{id}.json"))
+/// The record of the hold `id` in `machine`.
+fn record(machine: &Shared<Memory>, id: &str) -> PathBuf {
+    machine.held.join(format!("{id}.json"))
 }
 
-/// Takes the hold `id` out of `room` as one goes that nothing here
+/// Takes the hold `id` out of `machine` as one goes that nothing here
 /// asked to end: its record and its socket, with no word to the node.
-pub(super) fn goes_unasked(room: &Shared<Memory>, id: &str) {
-    fs::remove_file(record(room, id)).expect("its record goes");
-    fs::remove_file(room.held.join(format!("{id}.sock"))).expect("its socket goes");
+pub(super) fn goes_unasked(machine: &Shared<Memory>, id: &str) {
+    fs::remove_file(record(machine, id)).expect("its record goes");
+    fs::remove_file(machine.held.join(format!("{id}.sock"))).expect("its socket goes");
 }
 
-/// Ends the hold `id` in `room` as the person's own login asks its
+/// Ends the hold `id` in `machine` as the person's own login asks its
 /// node's own socket to, the stand-in for /proc in `dir` saying this
 /// process is a shell in the person's terminal from here on.
-async fn person_ends(room: &Shared<Memory>, dir: &Path, id: &str) {
+async fn person_ends(machine: &Shared<Memory>, dir: &Path, id: &str) {
     let client = dir.join("proc").join(std::process::id().to_string());
     fs::write(client.join("status"), "Name:\tsh\nPPid:\t1\n").expect("its status is written");
     fs::write(
@@ -86,20 +86,20 @@ async fn person_ends(room: &Shared<Memory>, dir: &Path, id: &str) {
         "0::/user.slice/user-1000.slice/user@1000.service/session.slice/kitty.scope\n",
     )
     .expect("its group is written");
-    let mut person = room.clone();
+    let mut person = machine.clone();
     person.client = i32::try_from(std::process::id()).ok();
     let ended = person.end(id, None).await;
     assert!(
-        !record(room, id).exists(),
+        !record(machine, id).exists(),
         "the person's end took {id} away: {ended:?}"
     );
 }
 
-/// One sweep of `room`'s sprouts, as its node makes one as what is
+/// One sweep of `machine`'s sprouts, as its node makes one as what is
 /// held changes and each minute, waited out.
-async fn swept(room: &Shared<Memory>) {
+async fn swept(machine: &Shared<Memory>) {
     let sweeping = Arc::new(AtomicBool::new(false));
-    end_orphans(room, &sweeping);
+    end_orphans(machine, &sweeping);
     let over = async {
         while sweeping.load(Ordering::Acquire) {
             tokio::time::sleep(Duration::from_millis(5)).await;
@@ -110,16 +110,16 @@ async fn swept(room: &Shared<Memory>) {
         .expect("the sweep ends");
 }
 
-/// Sweeps `room` once the person has ended the hold `0c0c0c0c`, a
+/// Sweeps `machine` once the person has ended the hold `0c0c0c0c`, a
 /// lane `c0c0c0c0` sprouted from it: the control each case below
 /// stands on, a sprout that same sweep ends.
-async fn swept_ending_the_control(room: &Shared<Memory>, dir: &Path) {
-    held(room, "0c0c0c0c");
-    lane(room, "c0c0c0c0", "0c0c0c0c");
-    person_ends(room, dir, "0c0c0c0c").await;
-    swept(room).await;
+async fn swept_ending_the_control(machine: &Shared<Memory>, dir: &Path) {
+    held(machine, "0c0c0c0c");
+    lane(machine, "c0c0c0c0", "0c0c0c0c");
+    person_ends(machine, dir, "0c0c0c0c").await;
+    swept(machine).await;
     assert!(
-        !record(room, "c0c0c0c0").exists(),
+        !record(machine, "c0c0c0c0").exists(),
         "the control: the sweep ends the sprout of a hold the person ended"
     );
 }
@@ -129,23 +129,23 @@ async fn swept_ending_the_control(room: &Shared<Memory>, dir: &Path) {
 #[tokio::test]
 async fn the_persons_end_of_a_hold_ends_what_it_sprouted_and_nothing_beside_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
-    lane(&room, "c1c1c1c1", "b0b0d1ce");
-    lane(&room, "c2c2c2c2", "c1c1c1c1");
-    lane(&room, "c3c3c3c3", "5e551011");
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    lane(&machine, "c1c1c1c1", "b0b0d1ce");
+    lane(&machine, "c2c2c2c2", "c1c1c1c1");
+    lane(&machine, "c3c3c3c3", "5e551011");
 
-    person_ends(&room, dir.path(), "b0b0d1ce").await;
-    swept(&room).await;
+    person_ends(&machine, dir.path(), "b0b0d1ce").await;
+    swept(&machine).await;
 
     for id in ["c1c1c1c1", "c2c2c2c2"] {
         assert!(
-            !record(&room, id).exists(),
+            !record(&machine, id).exists(),
             "{id}, sprouted below the hold the person ended, stands"
         );
     }
     for id in ["5e551011", "c3c3c3c3"] {
         assert!(
-            record(&room, id).exists(),
+            record(&machine, id).exists(),
             "{id}, no sprout of the hold ended, was ended with it"
         );
     }
@@ -159,16 +159,16 @@ async fn the_persons_end_of_a_hold_ends_what_it_sprouted_and_nothing_beside_it()
 #[tokio::test]
 async fn a_hold_gone_with_no_end_asked_leaves_what_it_sprouted_holding() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
-    lane(&room, "c1c1c1c1", "b0b0d1ce");
-    lane(&room, "c2c2c2c2", "c1c1c1c1");
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    lane(&machine, "c1c1c1c1", "b0b0d1ce");
+    lane(&machine, "c2c2c2c2", "c1c1c1c1");
 
-    goes_unasked(&room, "b0b0d1ce");
-    swept_ending_the_control(&room, dir.path()).await;
+    goes_unasked(&machine, "b0b0d1ce");
+    swept_ending_the_control(&machine, dir.path()).await;
 
     for id in ["c1c1c1c1", "c2c2c2c2"] {
         assert!(
-            record(&room, id).exists(),
+            record(&machine, id).exists(),
             "{id} was ended with a hold nothing asked to end"
         );
     }
@@ -179,12 +179,12 @@ async fn a_hold_gone_with_no_end_asked_leaves_what_it_sprouted_holding() {
 #[tokio::test]
 async fn a_session_that_ends_its_own_hold_leaves_what_it_sprouted_holding() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
-    lane(&room, "c1c1c1c1", "5e551011");
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    lane(&machine, "c1c1c1c1", "5e551011");
 
-    let ending = asks_socket(&room, &json!({"EndOwn": {}})).await;
+    let ending = asks_socket(&machine, &json!({"EndOwn": {}})).await;
     assert_eq!(ending, json!({"Ok": "Ending"}), "its own end is taken");
-    let own = record(&room, "5e551011");
+    let own = record(&machine, "5e551011");
     let gone = async {
         while own.exists() {
             tokio::time::sleep(Duration::from_millis(5)).await;
@@ -193,10 +193,10 @@ async fn a_session_that_ends_its_own_hold_leaves_what_it_sprouted_holding() {
     tokio::time::timeout(Duration::from_secs(30), gone)
         .await
         .expect("its own hold goes");
-    swept_ending_the_control(&room, dir.path()).await;
+    swept_ending_the_control(&machine, dir.path()).await;
 
     assert!(
-        record(&room, "c1c1c1c1").exists(),
+        record(&machine, "c1c1c1c1").exists(),
         "the lane was ended with a hold its own session ended"
     );
 }
@@ -208,26 +208,26 @@ async fn a_session_that_ends_its_own_hold_leaves_what_it_sprouted_holding() {
 #[tokio::test]
 async fn a_hold_held_again_under_its_id_keeps_what_it_sprouted_until_its_end_is_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
-    lane(&room, "c1c1c1c1", "b0b0d1ce");
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    lane(&machine, "c1c1c1c1", "b0b0d1ce");
 
-    goes_unasked(&room, "b0b0d1ce");
-    swept_ending_the_control(&room, dir.path()).await;
+    goes_unasked(&machine, "b0b0d1ce");
+    swept_ending_the_control(&machine, dir.path()).await;
     assert!(
-        record(&room, "c1c1c1c1").exists(),
+        record(&machine, "c1c1c1c1").exists(),
         "the lane was ended while its hold was away, no end asked of it"
     );
 
-    held(&room, "b0b0d1ce");
-    swept(&room).await;
+    held(&machine, "b0b0d1ce");
+    swept(&machine).await;
     assert!(
-        record(&room, "c1c1c1c1").exists(),
+        record(&machine, "c1c1c1c1").exists(),
         "the lane was ended once its hold was held again"
     );
-    person_ends(&room, dir.path(), "b0b0d1ce").await;
-    swept(&room).await;
+    person_ends(&machine, dir.path(), "b0b0d1ce").await;
+    swept(&machine).await;
     assert!(
-        !record(&room, "c1c1c1c1").exists(),
+        !record(&machine, "c1c1c1c1").exists(),
         "the lane stands though the person ended the hold it sprouted from"
     );
 }
@@ -239,24 +239,24 @@ async fn a_hold_held_again_under_its_id_keeps_what_it_sprouted_until_its_end_is_
 #[tokio::test]
 async fn an_end_asked_before_a_hold_began_again_ends_nothing_it_sprouts_since() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
-    end_asked_of(&room.held, "b0b0d1ce");
-    let asked = room.held.with_extension("families").join("b0b0d1ce");
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    end_asked_of(&machine.held, "b0b0d1ce");
+    let asked = machine.held.with_extension("families").join("b0b0d1ce");
     let a_minute_on = jiff::Timestamp::from_second(jiff::Timestamp::now().as_second() + 60)
         .expect("a time a minute on");
-    held_since(&room, "b0b0d1ce", &a_minute_on.to_string());
-    lane(&room, "c1c1c1c1", "b0b0d1ce");
+    held_since(&machine, "b0b0d1ce", &a_minute_on.to_string());
+    lane(&machine, "c1c1c1c1", "b0b0d1ce");
 
-    swept(&room).await;
+    swept(&machine).await;
     assert!(
         !asked.exists(),
         "what was kept of an end asked before the hold began again is kept still"
     );
 
-    goes_unasked(&room, "b0b0d1ce");
-    swept_ending_the_control(&room, dir.path()).await;
+    goes_unasked(&machine, "b0b0d1ce");
+    swept_ending_the_control(&machine, dir.path()).await;
     assert!(
-        record(&room, "c1c1c1c1").exists(),
+        record(&machine, "c1c1c1c1").exists(),
         "the lane was ended by an end asked before its hold began again"
     );
 }
@@ -306,10 +306,10 @@ async fn a_machines_session_ends_the_lane_it_sprouted_below_its_own_hold() {
 #[tokio::test]
 async fn a_lane_here_sprouted_from_another_hold_is_refused_its_end() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
-    lane(&room, "c1c1c1c1", "b0b0d1ce");
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    lane(&machine, "c1c1c1c1", "b0b0d1ce");
 
-    let refused = asks_socket(&room, &json!({"EndStarted": {"held": "c1c1c1c1"}})).await;
+    let refused = asks_socket(&machine, &json!({"EndStarted": {"held": "c1c1c1c1"}})).await;
 
     assert_eq!(
         refused["Err"],
@@ -321,7 +321,7 @@ async fn a_lane_here_sprouted_from_another_hold_is_refused_its_end() {
         "a lane sprouted from another hold than its asker's: {refused}"
     );
     assert!(
-        record(&room, "c1c1c1c1").exists(),
+        record(&machine, "c1c1c1c1").exists(),
         "and the lane was ended all the same"
     );
 }
@@ -336,9 +336,9 @@ async fn a_lane_here_sprouted_from_another_hold_is_refused_its_end() {
 #[tokio::test]
 async fn a_cell_that_names_its_own_hold_is_told_the_ask_that_ends_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
 
-    let refused = asks_socket(&room, &json!({"EndStarted": {"held": "5e551011"}})).await;
+    let refused = asks_socket(&machine, &json!({"EndStarted": {"held": "5e551011"}})).await;
 
     assert_eq!(
         refused["Err"],
@@ -347,7 +347,7 @@ async fn a_cell_that_names_its_own_hold_is_told_the_ask_that_ends_it() {
         "its own hold, named by its id: {refused}"
     );
     assert!(
-        record(&room, "5e551011").exists(),
+        record(&machine, "5e551011").exists(),
         "its own hold was ended by the ask that ends a lane"
     );
 }

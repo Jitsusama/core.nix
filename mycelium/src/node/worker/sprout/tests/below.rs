@@ -23,26 +23,26 @@ const HOLDS_NONE: &str = "strictly fenced: it declares that no agent's session s
 /// one no person works on. Its node, and the file its stand-in
 /// holder keeps what it was given in.
 fn skiff(dir: &Path) -> (Shared<Memory>, PathBuf) {
-    let (mut room, given, _) = a_machine(dir, "skiff");
-    room.processes = Arc::new(room.processes.kernel().clone());
-    declares(&room, |said| said.costs_money = true);
-    (room, given)
+    let (mut machine, given, _) = a_machine(dir, "skiff");
+    machine.processes = Arc::new(machine.processes.kernel().clone());
+    declares(&machine, |said| said.costs_money = true);
+    (machine, given)
 }
 
-/// Has `room` declare what `saying` makes of what it declares now.
-fn declares(room: &Shared<Memory>, saying: impl FnOnce(&mut Declared)) {
-    let mut said = crate::declared::read(&room.declared).expect("it declares");
+/// Has `machine` declare what `saying` makes of what it declares now.
+fn declares(machine: &Shared<Memory>, saying: impl FnOnce(&mut Declared)) {
+    let mut said = crate::declared::read(&machine.declared).expect("it declares");
     saying(&mut said);
-    fs::write(&room.declared, serde_json::to_vec(&said).expect("JSON")).expect("it is declared");
+    fs::write(&machine.declared, serde_json::to_vec(&said).expect("JSON")).expect("it is declared");
 }
 
-/// Has `room` keep, in the folder answered, a record laid as it was
+/// Has `machine` keep, in the folder answered, a record laid as it was
 /// made that kestrel made it.
-fn kestrel_made(room: &mut Shared<Memory>, dir: &Path) -> PathBuf {
+fn kestrel_made(machine: &mut Shared<Memory>, dir: &Path) -> PathBuf {
     let state = dir.join("state");
     fs::create_dir_all(&state).expect("the shares' state");
     fs::write(state.join("made-by"), "kestrel").expect("who made the room");
-    room.shares = Some(Arc::new(Places {
+    machine.shares = Some(Arc::new(Places {
         quests: dir.join("quests"),
         scratch: dir.join("scratch"),
         home: dir.join("home"),
@@ -51,11 +51,11 @@ fn kestrel_made(room: &mut Shared<Memory>, dir: &Path) -> PathBuf {
     state
 }
 
-/// Has `room` declare that its strict fence holds no session of the
+/// Has `machine` declare that its strict fence holds no session of the
 /// agent's, as a room's image does, its agent fence saying no such
 /// thing.
-fn strict_holds_no_agent(room: &Shared<Memory>) {
-    declares(room, |said| {
+fn strict_holds_no_agent(machine: &Shared<Memory>) {
+    declares(machine, |said| {
         let fences = said.fence.as_mut().expect("its fences");
         fences
             .get_mut(&Kind::Strict)
@@ -64,13 +64,13 @@ fn strict_holds_no_agent(room: &Shared<Memory>) {
     });
 }
 
-/// The fence `room` begins a lane in that this process sprouts below
+/// The fence `machine` begins a lane in that this process sprouts below
 /// its own hold, by what its stand-in holder kept in `given`, or why
 /// it began none.
-async fn sprouts_below(room: &Shared<Memory>, given: &Path) -> Result<&'static str, String> {
+async fn sprouts_below(machine: &Shared<Memory>, given: &Path) -> Result<&'static str, String> {
     // What an earlier lane was given says nothing of this one.
     let _ = fs::remove_file(given);
-    sprouts(room, json!({"words": ["hello"]})).await?;
+    sprouts(machine, json!({"words": ["hello"]})).await?;
     Ok(fenced_by(given).expect("its holder says its fence"))
 }
 
@@ -84,10 +84,10 @@ async fn sprouts_below(room: &Shared<Memory>, given: &Path) -> Result<&'static s
 #[tokio::test]
 async fn a_sprout_below_its_hold_on_a_machine_its_maker_made_begins_at_its_fence_level() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut room, given) = skiff(dir.path());
-    kestrel_made(&mut room, dir.path());
+    let (mut machine, given) = skiff(dir.path());
+    kestrel_made(&mut machine, dir.path());
     assert_eq!(
-        sprouts_below(&room, &given).await,
+        sprouts_below(&machine, &given).await,
         Ok("FENCED=fence"),
         "on a room its node reads kestrel made, started as any machine's is"
     );
@@ -102,10 +102,10 @@ async fn a_sprout_below_its_hold_on_a_machine_its_maker_made_begins_at_its_fence
 #[tokio::test]
 async fn a_sprout_below_its_hold_begins_at_its_fence_level_where_strict_holds_no_agent() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given) = skiff(dir.path());
-    strict_holds_no_agent(&room);
+    let (machine, given) = skiff(dir.path());
+    strict_holds_no_agent(&machine);
     assert_eq!(
-        sprouts_below(&room, &given).await,
+        sprouts_below(&machine, &given).await,
         Ok("FENCED=fence"),
         "on a machine that keeps no record of its maker and says strict holds no agent"
     );
@@ -121,10 +121,10 @@ async fn a_sprout_below_its_hold_begins_at_its_fence_level_where_strict_holds_no
 #[tokio::test]
 async fn a_sprout_below_its_hold_is_refused_where_no_worker_says_strict_holds_no_agent() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given) = skiff(dir.path());
-    declares(&room, |said| said.costs_money = false);
-    strict_holds_no_agent(&room);
-    let refused = sprouts_below(&room, &given)
+    let (machine, given) = skiff(dir.path());
+    declares(&machine, |said| said.costs_money = false);
+    strict_holds_no_agent(&machine);
+    let refused = sprouts_below(&machine, &given)
         .await
         .expect_err("on a machine that declares itself no worker");
     assert!(refused.contains(HOLDS_NONE), "{refused}");
@@ -140,17 +140,17 @@ async fn a_sprout_below_its_hold_is_refused_where_no_worker_says_strict_holds_no
 #[tokio::test]
 async fn the_log_says_which_bar_held_a_lane_below_its_hold_strict() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given) = skiff(dir.path());
-    strict_holds_no_agent(&room);
-    opens_a_secret(&room, true);
-    let _ = sprouts_below(&room, &given).await;
-    opens_a_secret(&room, false);
-    let said = room.held.join("5e551011.fenced");
+    let (machine, given) = skiff(dir.path());
+    strict_holds_no_agent(&machine);
+    opens_a_secret(&machine, true);
+    let _ = sprouts_below(&machine, &given).await;
+    opens_a_secret(&machine, false);
+    let said = machine.held.join("5e551011.fenced");
     fs::remove_file(&said).expect("its fence is said no more");
-    let _ = sprouts_below(&room, &given).await;
-    crate::hold::say_fenced(&room.held, "5e551011", Kind::Fence).expect("said fenced");
-    declares(&room, |said| said.costs_money = false);
-    let _ = sprouts_below(&room, &given).await;
+    let _ = sprouts_below(&machine, &given).await;
+    crate::hold::say_fenced(&machine.held, "5e551011", Kind::Fence).expect("said fenced");
+    declares(&machine, |said| said.costs_money = false);
+    let _ = sprouts_below(&machine, &given).await;
     let logged = crate::lines::said();
     for why in [
         "a lane sprouted below 5e551011 is declared strict: the agent fence skiff declares opens",
@@ -164,10 +164,10 @@ async fn the_log_says_which_bar_held_a_lane_below_its_hold_strict() {
     }
 }
 
-/// Has `room`'s agent fence open a secret of the person's, or none
+/// Has `machine`'s agent fence open a secret of the person's, or none
 /// once more.
-fn opens_a_secret(room: &Shared<Memory>, opens: bool) {
-    declares(room, |said| {
+fn opens_a_secret(machine: &Shared<Memory>, opens: bool) {
+    declares(machine, |said| {
         let fences = said.fence.as_mut().expect("its fences");
         let agents = fences.get_mut(&Kind::Fence).expect("an agent fence");
         agents.secrets.clear();
@@ -186,39 +186,39 @@ fn opens_a_secret(room: &Shared<Memory>, opens: bool) {
 #[tokio::test]
 async fn a_sprout_below_its_hold_is_strict_where_its_node_reads_no_maker_for_itself() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut room, given) = skiff(dir.path());
+    let (mut machine, given) = skiff(dir.path());
     let strict = Ok("FENCED=strict");
     assert_eq!(
-        sprouts_below(&room, &given).await,
+        sprouts_below(&machine, &given).await,
         strict,
         "sharing nothing, so keeping no record of its maker"
     );
-    let state = kestrel_made(&mut room, dir.path());
+    let state = kestrel_made(&mut machine, dir.path());
     let (record, mark) = (state.join("made-by"), state.join("said-made-by"));
     fs::write(&mark, "kestrel").expect("the mark is left");
     assert_eq!(
-        sprouts_below(&room, &given).await,
+        sprouts_below(&machine, &given).await,
         strict,
         "its record kept on the first word of an end that said it made it"
     );
     fs::remove_file(&mark).expect("the mark is taken away");
     fs::remove_file(&record).expect("the record is taken away");
     assert_eq!(
-        sprouts_below(&room, &given).await,
+        sprouts_below(&machine, &given).await,
         strict,
         "keeping no record of its maker"
     );
     fs::create_dir(&record).expect("a folder where the record goes");
     assert_eq!(
-        sprouts_below(&room, &given).await,
+        sprouts_below(&machine, &given).await,
         strict,
         "its record past reading"
     );
     fs::remove_dir(&record).expect("the folder is taken away");
     fs::write(&record, "kestrel").expect("who made the room");
-    declares(&room, |said| said.costs_money = false);
+    declares(&machine, |said| said.costs_money = false);
     assert_eq!(
-        sprouts_below(&room, &given).await,
+        sprouts_below(&machine, &given).await,
         strict,
         "declaring itself no worker"
     );
@@ -231,30 +231,30 @@ async fn a_sprout_below_its_hold_is_strict_where_its_node_reads_no_maker_for_its
 #[tokio::test]
 async fn a_sprout_below_its_hold_on_a_machine_its_maker_made_is_no_looser_than_its_hold() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut room, given) = skiff(dir.path());
-    kestrel_made(&mut room, dir.path());
+    let (mut machine, given) = skiff(dir.path());
+    kestrel_made(&mut machine, dir.path());
     let strict = Ok("FENCED=strict");
-    opens_a_secret(&room, true);
+    opens_a_secret(&machine, true);
     assert_eq!(
-        sprouts_below(&room, &given).await,
+        sprouts_below(&machine, &given).await,
         strict,
         "where the agent fence opens a secret"
     );
-    opens_a_secret(&room, false);
+    opens_a_secret(&machine, false);
     assert_eq!(
-        sprouts_below(&room, &given).await,
+        sprouts_below(&machine, &given).await,
         Ok("FENCED=fence"),
         "and in the agent fence once it opens none, so what follows holds it"
     );
-    fs::remove_file(room.held.join("5e551011.fenced")).expect("its fence is said no more");
+    fs::remove_file(machine.held.join("5e551011.fenced")).expect("its fence is said no more");
     assert_eq!(
-        sprouts_below(&room, &given).await,
+        sprouts_below(&machine, &given).await,
         strict,
         "from a hold whose fence was never said"
     );
-    crate::hold::say_fenced(&room.held, "5e551011", Kind::Strict).expect("said strict");
+    crate::hold::say_fenced(&machine.held, "5e551011", Kind::Strict).expect("said strict");
     assert_eq!(
-        sprouts_below(&room, &given).await,
+        sprouts_below(&machine, &given).await,
         strict,
         "from a hold started strict"
     );
@@ -268,28 +268,28 @@ async fn a_sprout_below_its_hold_on_a_machine_its_maker_made_is_no_looser_than_i
 #[tokio::test]
 async fn a_sprout_below_its_hold_is_refused_where_strict_holds_none_and_it_may_be_no_looser() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given) = skiff(dir.path());
-    strict_holds_no_agent(&room);
-    opens_a_secret(&room, true);
-    let refused = sprouts_below(&room, &given)
+    let (machine, given) = skiff(dir.path());
+    strict_holds_no_agent(&machine);
+    opens_a_secret(&machine, true);
+    let refused = sprouts_below(&machine, &given)
         .await
         .expect_err("where the agent fence opens a secret");
     assert!(refused.contains(HOLDS_NONE), "{refused}");
     assert!(!given.exists(), "and nothing began");
-    opens_a_secret(&room, false);
+    opens_a_secret(&machine, false);
     assert_eq!(
-        sprouts_below(&room, &given).await,
+        sprouts_below(&machine, &given).await,
         Ok("FENCED=fence"),
         "and in the agent fence once it opens none, so what follows holds it"
     );
-    fs::remove_file(room.held.join("5e551011.fenced")).expect("its fence is said no more");
-    let refused = sprouts_below(&room, &given)
+    fs::remove_file(machine.held.join("5e551011.fenced")).expect("its fence is said no more");
+    let refused = sprouts_below(&machine, &given)
         .await
         .expect_err("from a hold whose fence was never said");
     assert!(refused.contains(HOLDS_NONE), "{refused}");
     assert!(!given.exists(), "and nothing began");
-    crate::hold::say_fenced(&room.held, "5e551011", Kind::Strict).expect("said strict");
-    let refused = sprouts_below(&room, &given)
+    crate::hold::say_fenced(&machine.held, "5e551011", Kind::Strict).expect("said strict");
+    let refused = sprouts_below(&machine, &given)
         .await
         .expect_err("from a hold started strict");
     assert!(refused.contains(HOLDS_NONE), "{refused}");
@@ -306,11 +306,11 @@ async fn neither_word_of_a_machine_lets_a_lane_below_past_a_bar_on_its_hold_or_i
     use std::os::unix::fs::PermissionsExt as _;
     for by_its_maker in [true, false] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (mut room, given) = skiff(dir.path());
+        let (mut machine, given) = skiff(dir.path());
         if by_its_maker {
-            kestrel_made(&mut room, dir.path());
+            kestrel_made(&mut machine, dir.path());
         } else {
-            strict_holds_no_agent(&room);
+            strict_holds_no_agent(&machine);
         }
         let held = |began: Result<&'static str, String>, why: &str| match began {
             Ok(fence) if by_its_maker => assert_eq!(fence, "FENCED=strict", "{why}"),
@@ -318,30 +318,30 @@ async fn neither_word_of_a_machine_lets_a_lane_below_past_a_bar_on_its_hold_or_i
             other => panic!("{why}, by its maker {by_its_maker}: {other:?}"),
         };
         let agents = Ok("FENCED=fence");
-        assert_eq!(sprouts_below(&room, &given).await, agents, "a room");
-        let said = room.held.join("5e551011.fenced");
+        assert_eq!(sprouts_below(&machine, &given).await, agents, "a room");
+        let said = machine.held.join("5e551011.fenced");
         fs::set_permissions(&said, fs::Permissions::from_mode(0o666)).expect("open to all");
         held(
-            sprouts_below(&room, &given).await,
+            sprouts_below(&machine, &given).await,
             "from a hold whose fence anyone may say",
         );
         fs::remove_file(&said).expect("it goes");
-        crate::hold::say_fenced(&room.held, "5e551011", Kind::Fence).expect("said fenced");
-        assert_eq!(sprouts_below(&room, &given).await, agents, "said anew");
-        room.starts_apart = false;
+        crate::hold::say_fenced(&machine.held, "5e551011", Kind::Fence).expect("said fenced");
+        assert_eq!(sprouts_below(&machine, &given).await, agents, "said anew");
+        machine.starts_apart = false;
         held(
-            sprouts_below(&room, &given).await,
+            sprouts_below(&machine, &given).await,
             "where sessions run as the node's own account",
         );
-        room.starts_apart = true;
-        assert_eq!(sprouts_below(&room, &given).await, agents, "apart again");
-        declares(&room, |said| {
+        machine.starts_apart = true;
+        assert_eq!(sprouts_below(&machine, &given).await, agents, "apart again");
+        declares(&machine, |said| {
             let fences = said.fence.as_mut().expect("its fences");
             let doors = fences.get_mut(&Kind::Fence).expect("an agent fence");
             doors.forges.insert("github".to_owned());
         });
         held(
-            sprouts_below(&room, &given).await,
+            sprouts_below(&machine, &given).await,
             "where the agent fence opens a forge",
         );
     }
@@ -356,13 +356,13 @@ async fn neither_word_of_a_machine_lets_a_lane_below_past_a_bar_on_its_hold_or_i
 #[tokio::test]
 async fn a_sprout_below_its_hold_is_strict_where_the_strict_fence_says_no_such_word() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given) = skiff(dir.path());
+    let (machine, given) = skiff(dir.path());
     assert_eq!(
-        sprouts_below(&room, &given).await,
+        sprouts_below(&machine, &given).await,
         Ok("FENCED=strict"),
         "on a machine that says the word of no fence"
     );
-    declares(&room, |said| {
+    declares(&machine, |said| {
         let fences = said.fence.as_mut().expect("its fences");
         fences
             .get_mut(&Kind::Fence)
@@ -370,12 +370,12 @@ async fn a_sprout_below_its_hold_is_strict_where_the_strict_fence_says_no_such_w
             .holds_no_agent = true;
     });
     assert_eq!(
-        sprouts_below(&room, &given).await,
+        sprouts_below(&machine, &given).await,
         Ok("FENCED=strict"),
         "on a machine that says it of its agent fence alone"
     );
-    fs::write(&room.declared, "{").expect("a declaration past reading");
-    let refused = sprouts_below(&room, &given)
+    fs::write(&machine.declared, "{").expect("a declaration past reading");
+    let refused = sprouts_below(&machine, &given)
         .await
         .expect_err("a declaration past reading");
     assert!(
@@ -440,11 +440,13 @@ async fn a_sprout_naming_its_own_room_begins_there_as_one_naming_none_does() {
 #[tokio::test]
 async fn a_zone_named_where_none_is_cut_is_refused_saying_the_ask_that_begins_here() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _book) = skiff_beside_machines(dir.path());
+    let (machine, given, _book) = skiff_beside_machines(dir.path());
     // A link reaches tern, the one room beside skiff a zone may name.
-    let tern = room.asks.starting_as("tern", "7e7e7e7e");
+    let tern = machine.asks.starting_as("tern", "7e7e7e7e");
     let own = json!({"words": ["hello"], "on": "skiff", "zone": "areas/rows"});
-    let refused = sprouts(&room, own).await.expect_err("its own room, a zone");
+    let refused = sprouts(&machine, own)
+        .await
+        .expect_err("its own room, a zone");
     assert!(
         refused.contains("it is this machine, which cuts no tree for a zone")
             && refused.contains("leave the zone out and the lane begins here")
@@ -453,7 +455,7 @@ async fn a_zone_named_where_none_is_cut_is_refused_saying_the_ask_that_begins_he
          a zone may be named with: {refused}"
     );
     let none = json!({"words": ["hello"], "zone": "areas/rows"});
-    let refused = sprouts(&room, none).await.expect_err("no room, a zone");
+    let refused = sprouts(&machine, none).await.expect_err("no room, a zone");
     assert!(
         refused.contains("only on a room beside skiff")
             && refused.contains("leave the zone out and the lane begins here"),
