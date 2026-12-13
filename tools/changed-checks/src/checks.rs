@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, OnceLock, PoisonError};
 use std::thread;
 
 /// Each check's derivation path by its name, or nothing for a check that
@@ -75,8 +75,10 @@ const MEMORY_EACH: u64 = 6 << 30;
 /// evaluations between them and as many times `MEMORY_EACH`. A busy
 /// builder still takes `AT_ONCE_BESIDE_ANY`, where its cores and memory
 /// have room for them: fewer would only lengthen a gate the work beside
-/// it already slows. What is busy is a minute's mean, so gates begun
-/// within one minute each count the cores the others are about to take.
+/// it already slows. What is busy is read once, as a run first asks, so
+/// gates begun in the same seconds, before the evaluations of any are
+/// under way, don't see each other and each take what an idle builder
+/// gives.
 pub fn at_once(cores: usize, busy: usize, available: u64, builder: bool) -> usize {
     if !builder {
         return AT_ONCE;
@@ -88,13 +90,14 @@ pub fn at_once(cores: usize, busy: usize, available: u64, builder: bool) -> usiz
 }
 
 /// How many chunks this machine evaluates at once, by `at_once`, from its
-/// cores, those of them `/proc/loadavg` says were busy over the last
-/// minute and the memory `/proc/meminfo` says is available, as a builder
-/// made for the run when `builder` says so. A machine that says none of
-/// them gets `AT_ONCE`.
+/// cores, those of them `/proc/loadavg` says are busy and the memory
+/// `/proc/meminfo` says is available, as a builder made for the run when
+/// `builder` says so. A machine that says none of them gets `AT_ONCE`,
+/// and the person's own is asked nothing of its load.
 pub fn at_once_here(builder: bool) -> usize {
     let (cores, available) = room_here();
-    at_once(cores, busy_here(), available, builder)
+    let busy = if builder { busy_here() } else { 0 };
+    at_once(cores, busy, available, builder)
 }
 
 /// How many chunks each of two evaluations side by side on a builder made
@@ -114,36 +117,59 @@ const MEMINFO: &str = "CHANGED_CHECKS_MEMINFO";
 /// What names the file read in `/proc/loadavg`'s place.
 const LOADAVG: &str = "CHANGED_CHECKS_LOADAVG";
 
-/// How many of this machine's cores were busy over the last minute, by
-/// `/proc/loadavg`, or none where it says nothing: a machine that can't
-/// say is taken as idle, as one with no such file is no builder shared
-/// by many. `CHANGED_CHECKS_LOADAVG` names the file read in its place.
+/// How many of this machine's cores other work keeps busy beside this
+/// run, by `/proc/loadavg` as the run first asks: asked again it answers
+/// the same, so a run's later evaluation doesn't count its earlier ones,
+/// or the builds it began, as work beside it. `CHANGED_CHECKS_LOADAVG`
+/// names the file read in its place, and is read for a run given its
+/// cores too: what gave the cores then says the load of that share.
 pub fn busy_here() -> usize {
-    let loadavg = std::env::var_os(LOADAVG).map_or_else(|| "/proc/loadavg".into(), PathBuf::from);
-    let given = std::env::var_os(CORES).is_some();
-    // A machine with no such file says no load and is taken as idle: it is
-    // no builder many gates share, so nothing beside the run is counted.
-    busy_beside(given, fs::read_to_string(loadavg).ok().as_deref())
+    static BUSY: OnceLock<usize> = OnceLock::new();
+    *BUSY.get_or_init(|| {
+        let named = std::env::var_os(LOADAVG).map(PathBuf::from);
+        let given = named.is_none() && cores_given(std::env::var(CORES).ok().as_deref()).is_some();
+        let loadavg = named.unwrap_or_else(|| "/proc/loadavg".into());
+        // A load that can't be read is none said, which `busy_beside`
+        // counts as every core busy rather than none.
+        let said = fs::read_to_string(loadavg).ok();
+        busy_beside(given, said.as_deref())
+    })
 }
 
 /// How many cores other work keeps busy beside a run, by `loadavg`, the
 /// text of `/proc/loadavg` where it was read. None beside a run `given`
 /// its cores by `CHANGED_CHECKS_CORES`: a door that places runs on a
 /// machine gives each its share, so what the others keep busy is theirs
-/// and no part of it.
+/// and no part of it. Every one where the load isn't said: a builder
+/// that can't say what is busy takes no more than `AT_ONCE_BESIDE_ANY`,
+/// as memory that can't be read gives the fewest.
 fn busy_beside(given: bool, loadavg: Option<&str>) -> usize {
     if given {
         return 0;
     }
-    loadavg.and_then(busy).unwrap_or(0)
+    loadavg.and_then(busy).unwrap_or(usize::MAX)
 }
 
-/// The cores `/proc/loadavg`'s text says were busy over the last minute:
-/// the whole part of its first figure, or none where it opens with no
-/// figure.
+/// The cores `/proc/loadavg`'s text says are busy: the whole part of its
+/// first figure, the last minute's mean, or what its fourth says runs
+/// now, less the reader itself, where that is more, since a mean lags
+/// work begun seconds ago; none where it opens with no figure.
 fn busy(loadavg: &str) -> Option<usize> {
     let whole = loadavg.split(['.', ' ', '\n']).next()?;
-    whole.parse().ok()
+    let mean: usize = whole.parse().ok()?;
+    let now = loadavg
+        .split_whitespace()
+        .nth(3)
+        .and_then(|running| running.split('/').next()?.parse::<usize>().ok())
+        .map_or(0, |running| running.saturating_sub(1));
+    Some(mean.max(now))
+}
+
+/// The cores `said`, what `CHANGED_CHECKS_CORES` holds, gives a run: a
+/// whole number past none, and nothing where it is unset, empty or no
+/// such number, which leaves the run this machine's cores and its load.
+fn cores_given(said: Option<&str>) -> Option<usize> {
+    said?.trim().parse().ok().filter(|cores| *cores > 0)
 }
 
 /// What gives the cores counted in this machine's place: those a run was
@@ -157,9 +183,7 @@ const CORES: &str = "CHANGED_CHECKS_CORES";
 /// room, and a test of what a machine has room for stands apart from the
 /// machine it runs on.
 pub fn room_here() -> (usize, u64) {
-    let cores = std::env::var(CORES)
-        .ok()
-        .and_then(|cores| cores.parse().ok())
+    let cores = cores_given(std::env::var(CORES).ok().as_deref())
         .unwrap_or_else(|| thread::available_parallelism().map_or(0, std::num::NonZero::get));
     let meminfo = std::env::var_os(MEMINFO).map_or_else(|| "/proc/meminfo".into(), PathBuf::from);
     let available = fs::read_to_string(meminfo)

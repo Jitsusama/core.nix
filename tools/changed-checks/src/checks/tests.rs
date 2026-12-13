@@ -185,13 +185,29 @@ fn a_load_that_opens_with_no_figure_says_nothing_of_the_cores_busy() {
 #[test]
 fn a_run_given_its_cores_counts_none_of_them_busy_with_other_work() {
     assert_eq!(
-        busy_beside(true, Some("61.40 58.02 44.91 70/4125 3901442\n")),
+        busy_beside(true, Some("61.40 58.02 44.91 9/4125 3901442\n")),
         0
     );
     assert_eq!(
-        busy_beside(false, Some("61.40 58.02 44.91 70/4125 3901442\n")),
+        busy_beside(false, Some("61.40 58.02 44.91 9/4125 3901442\n")),
         61
     );
+}
+
+#[test]
+fn only_a_whole_number_of_cores_past_none_is_cores_given() {
+    assert_eq!(cores_given(Some("32")), Some(32));
+    assert_eq!(cores_given(Some(" 88\n")), Some(88));
+    for said in [
+        None,
+        Some(""),
+        Some("many"),
+        Some("0"),
+        Some("-4"),
+        Some("8.5"),
+    ] {
+        assert_eq!(cores_given(said), None, "{said:?} was taken as cores given");
+    }
 }
 
 #[test]
