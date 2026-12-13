@@ -110,35 +110,36 @@ impl<S: Store> Shared<S> {
         else {
             return here;
         };
-        let left = through::left_since(&handover, began);
-        let mut back = Vec::new();
-        for &(id, address) in sessions {
-            if !left.iter().any(|one| one == id) {
-                continue;
-            }
-            // One that just wrote its done file may still be closing.
-            match self.waits_here(id, |runs, _| !runs).await {
-                Ok((false, _)) => back.push((id, address)),
-                Ok((true, _)) => said!(
-                    "{}, whose carry to {to} failed at its {step} step, left for it and \
-                     still runs here, so it is left as it is",
-                    address.escape_debug()
-                ),
-                Err(why) => {
-                    said!(
-                        "{}, whose carry to {to} failed at its {step} step, is left as it \
-                         is: {why}",
-                        address.escape_debug()
-                    );
-                    here.not.push((address.to_owned(), why));
-                }
-            }
+        let (gone, back) = self
+            .left_at_rest(sessions, (&handover, began), (to, step), &mut here)
+            .await;
+        // Each that left is noted ahead of its word, one still
+        // closing or not judged in time among them, since the word
+        // is said of each: once it stands a session's own holder
+        // may have it run again, where a carry may be asked of it
+        // before this node has turned to it. By either road back, a
+        // start of this node's or its own holder's, it was closed
+        // and runs again, which an agent's next carry of it is paced
+        // by. The person's carry is noted by nothing.
+        let agents = self.carries_as_an_agent();
+        for id in gone.iter().filter(|_| agents) {
+            self.carry_returns.note(id, began);
         }
         // Before any start is asked, so the log it opens isn't refused.
         // The hold each word was written under is kept for a session
         // brought back, and let go here for one only at rest.
         let mut said = self.say_failed(&handover);
         said.retain(|(id, _)| back.iter().any(|(one, _)| one == id));
+        // One no word answers as the words are said has nothing to
+        // run again on, so its note is taken back at once. Read
+        // here and never after a wait: a session that runs again
+        // has its done file set aside as its log opens, and its
+        // word would then read as answering nothing.
+        for id in gone.iter().filter(|_| agents) {
+            if !through::failed_answers(&handover, id) {
+                self.carry_returns.forget(id, began);
+            }
+        }
         for (id, address) in back {
             let address = address.to_owned();
             let shown = address.escape_debug();
@@ -168,21 +169,30 @@ impl<S: Store> Shared<S> {
                     if let Err(error) = self.tell_asked(&address, asked) {
                         said!("{shown} can't be asked to go on here: {error}");
                     }
-                    // By either road, a start of this node's or its
-                    // own holder's taking it back: it was closed and
-                    // runs again, which an agent's next carry of it
-                    // is paced by. The person's carry is noted by
-                    // nothing.
-                    if self.carries_as_an_agent() {
-                        self.carry_returns.note(id, began);
-                    }
                     here.again.push(address);
                 }
-                Err(Unbrought { why, room }) => {
+                Err(Unbrought {
+                    why,
+                    room,
+                    asked,
+                    unsaid,
+                }) => {
                     said!(
                         "{shown}, whose carry to {to} failed at its {step} step with \
                          nothing started there, doesn't run again here: {why}"
                     );
+                    // Its note is taken back where the word stands
+                    // no more, so nothing is left to run it on, and
+                    // where this node asked its start and was
+                    // refused: a start it asks again, as it does
+                    // where the stop or the limits refused, is
+                    // noted as it is asked. Else the note stays,
+                    // since its own holder may run it on the word,
+                    // or has. Taking one back that isn't there
+                    // takes nothing.
+                    if asked || unsaid {
+                        self.carry_returns.forget(id, began);
+                    }
                     // Owed the start once the stop is let go or the
                     // limits have room, and said so to whoever is
                     // told it rests closed.
@@ -193,6 +203,46 @@ impl<S: Store> Shared<S> {
             }
         }
         here
+    }
+
+    /// Which of `sessions` left for the carry, by what `handover`
+    /// keeps of each since `began`: each by its id, and of those the
+    /// ones at rest here now, each by its id and address. One that
+    /// still runs, or that isn't judged in time, is among the first
+    /// alone, which the log says, and `here` too of the second.
+    async fn left_at_rest<'a>(
+        &self,
+        sessions: &[(&'a str, &'a str)],
+        (handover, began): (&Path, jiff::Timestamp),
+        (to, step): (&str, &str),
+        here: &mut FailedHere,
+    ) -> (Vec<&'a str>, Vec<(&'a str, &'a str)>) {
+        let left = through::left_since(handover, began);
+        let (mut gone, mut back) = (Vec::new(), Vec::new());
+        for &(id, address) in sessions {
+            if !left.iter().any(|one| one == id) {
+                continue;
+            }
+            gone.push(id);
+            // One that just wrote its done file may still be closing.
+            match self.waits_here(id, |runs, _| !runs).await {
+                Ok((false, _)) => back.push((id, address)),
+                Ok((true, _)) => said!(
+                    "{}, whose carry to {to} failed at its {step} step, left for it and \
+                     still runs here, so it is left as it is",
+                    address.escape_debug()
+                ),
+                Err(why) => {
+                    said!(
+                        "{}, whose carry to {to} failed at its {step} step, is left as it \
+                         is: {why}",
+                        address.escape_debug()
+                    );
+                    here.not.push((address.to_owned(), why));
+                }
+            }
+        }
+        (gone, back)
     }
 
     /// Whether the carry this node carries on, or does again what a

@@ -30,11 +30,24 @@ pub(in crate::node) struct Unbrought {
     /// When the limits pacing agents' starts let its start, in
     /// milliseconds since 1970, where it was they that refused it.
     pub(in crate::node) room: Option<i64>,
+    /// Whether the node asked its start, which was refused. The
+    /// node asks it again where the stop or the limits pacing agents
+    /// refused it, and else nobody does.
+    pub(in crate::node) asked: bool,
+    /// Whether the word the node left for it stands no more, taken
+    /// back by the node or found gone: its own holder then has no
+    /// word to run it on.
+    pub(in crate::node) unsaid: bool,
 }
 
 impl From<String> for Unbrought {
     fn from(why: String) -> Self {
-        Self { why, room: None }
+        Self {
+            why,
+            room: None,
+            asked: false,
+            unsaid: false,
+        }
     }
 }
 
@@ -188,8 +201,8 @@ impl<S: Store> Shared<S> {
         // was written under, or one asked for now where that wasn't.
         let held = match again(HELD_HERE_WITHIN) {
             Ok(None) if self.left_to_holder(handover, id) => {
-                Self::unsay_failed(handover, id);
-                return Err(format!("{HELD_ELSEWHERE} by now, {UNSTARTED_HERE}").into());
+                let why = format!("{HELD_ELSEWHERE} by now, {UNSTARTED_HERE}");
+                return Err(Self::unsay_failed(handover, id, why));
             }
             Ok(held) => held,
             Err(error) => {
@@ -198,16 +211,17 @@ impl<S: Store> Shared<S> {
             }
         };
         if let Some(machine) = self.runs_on().get(id).filter(|on| **on != self.machine) {
-            Self::unsay_failed(handover, id);
             let why = format!("it is seen on {machine} by now, so nothing is started here");
-            return Err(why.into());
+            return Err(Self::unsay_failed(handover, id, why));
         }
         if !through::unstarted_in(handover).iter().any(|one| one == id) {
-            Self::unsay_failed(handover, id);
-            return Err(STARTED_FROM.to_owned().into());
+            return Err(Self::unsay_failed(handover, id, STARTED_FROM.to_owned()));
         }
         if !through::failed_stands(handover, id) {
-            return Err(WORD_GONE.to_owned().into());
+            return Err(Unbrought {
+                unsaid: true,
+                ..WORD_GONE.to_owned().into()
+            });
         }
         let start = self.back_start(id);
         let kept = start.folder.clone();
@@ -252,29 +266,46 @@ impl<S: Store> Shared<S> {
             Answer::Refused(refused) => refused.why,
         };
         let room = back.paced.get().copied();
-        Err(Unbrought { why, room })
+        Err(Unbrought {
+            why,
+            room,
+            asked: true,
+            unsaid: false,
+        })
     }
 
     /// Takes back the word [`Self::say_failed`] left in `handover` for
     /// the session `id`, once this node finds it may run where another
     /// start went: left standing, it would still answer the session's
     /// done file and open its log here beside that start (council
-    /// 000005 of 8 December 2026). The log says which it did.
-    fn unsay_failed(handover: &Path, id: &str) {
+    /// 000005 of 8 December 2026). The log says which it did. It
+    /// answers that nothing is started for `why`, and whether the
+    /// word stands no more, taken back now or gone before.
+    fn unsay_failed(handover: &Path, id: &str, why: String) -> Unbrought {
         let shown = id.escape_debug();
         let of = std::collections::BTreeSet::from([id]);
-        match through::forget_failed(handover, &of) {
-            Ok(gone) if gone.is_empty() => {}
-            Ok(_) => said!(
-                "took back the word that the carry of {shown} failed with nothing started, \
-                 left in {}, since it may run where another start went",
-                handover.display()
-            ),
-            Err(error) => said!(
-                "the word that the carry of {shown} failed with nothing started couldn't be \
-                 taken back, so its log may open here though it may run where another start \
-                 went: {error}"
-            ),
+        let unsaid = match through::forget_failed(handover, &of) {
+            Ok(gone) if gone.is_empty() => true,
+            Ok(_) => {
+                said!(
+                    "took back the word that the carry of {shown} failed with nothing \
+                     started, left in {}, since it may run where another start went",
+                    handover.display()
+                );
+                true
+            }
+            Err(error) => {
+                said!(
+                    "the word that the carry of {shown} failed with nothing started \
+                     couldn't be taken back, so its log may open here though it may run \
+                     where another start went: {error}"
+                );
+                false
+            }
+        };
+        Unbrought {
+            unsaid,
+            ..why.into()
         }
     }
 

@@ -1,23 +1,31 @@
 //! How often an agent's carries may close one session and have it run
 //! again where it was before the next carry of it waits. The node
-//! notes each failed carry it brings such a session back from, and
-//! asks the count as it judges an agent's carry, and of each session
-//! the look ahead of an agent's order would bring; this only counts.
+//! notes each failed carry such a session left for, and asks the
+//! count as it judges an agent's carry, and of each session the look
+//! ahead of an agent's order would bring; this only counts.
 //!
 //! A carry is counted by when it began, which the node knows of each
 //! one it brings a session back from, a stopped run's among them.
 //! One that took the hour to fail is so counted for nothing, and
-//! could close its session no oftener than that. The node brings
-//! a session back where it saw it run here again inside the wait it
-//! gives it, or started it itself. Where it did neither, as where a
-//! hold still named the session as that wait ended, the carry is
-//! counted for nothing, whenever the session runs after.
+//! could close its session no oftener than that. The node notes a
+//! return for each session that left for a failed carry, ahead of
+//! the word it leaves for it, and takes the note back in three
+//! places: no word answers the session's done file once its words
+//! are said, it later takes its word back or finds it gone, or it
+//! asks the session's start and is refused. That carry is then
+//! counted for nothing. Else the note stays, as where a hold still
+//! named the session as the node's wait ended: the session's own
+//! holder may yet run it on that word, or has, and whether it does
+//! or not the carry is counted for its hour.
 //!
 //! What is counted is kept in the node's memory alone, so a node
 //! started again has counted nothing: an agent then has its most
 //! again within the hour. Whatever starts a node again, as a switch
 //! of its machine's system may, so starts every count there from
-//! nothing.
+//! nothing. A node stopped between a note and its word so leaves no
+//! note: where its record keeps the failure as told to nobody, the
+//! node started again does of the carry what its failing did, and
+//! notes the return as it does.
 
 use std::collections::BTreeMap;
 use std::sync::{Mutex, PoisonError};
@@ -41,9 +49,11 @@ pub(in crate::node) const WITHIN: SignedDuration = SignedDuration::from_hours(1)
 
 /// When each failed carry began that a session ran here again after,
 /// by the session's id: the [`MOST`] noted last of each, since no
-/// earlier one changes what [`Returns::again`] answers. So what is
-/// held is three times for each session an agent's failed carry
-/// closed here since the node started, and nothing of any other. No
+/// earlier one changes what [`Returns::again`] answers, and one
+/// before those, which counts again where the last is taken back
+/// ([`Returns::forget`]). So what is held is four times for each
+/// session an agent's failed carry closed here since the node
+/// started, and nothing of any other. No
 /// most is set on those sessions: each is one that stood here, and a
 /// most that a round of more sessions than it could get past would
 /// pace none of them.
@@ -51,16 +61,36 @@ pub(in crate::node) const WITHIN: SignedDuration = SignedDuration::from_hours(1)
 pub(in crate::node) struct Returns(Mutex<BTreeMap<String, Vec<Timestamp>>>);
 
 impl Returns {
-    /// Notes that `session` ran here again after a failed carry of it
-    /// that began at `began`. A node brings a session back only from
-    /// the newest carry it keeps of it, so a session's carries are
-    /// noted in the order they began.
+    /// Notes that `session` runs here again after a failed carry of
+    /// it that began at `began`. The node notes it of each session
+    /// that left for the carry, ahead of the word it leaves for it:
+    /// once the word stands the session's own holder may have it run
+    /// again, and a carry asked of it then must find it counted. A
+    /// node brings a session back only from the newest carry it keeps
+    /// of it, so a session's carries are noted in the order they
+    /// began.
     pub(in crate::node) fn note(&self, session: &str, began: Timestamp) {
         let mut returns = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let carries = returns.entry(session.to_owned()).or_default();
         carries.push(began);
-        if carries.len() > MOST {
+        if carries.len() > MOST + 1 {
             carries.remove(0);
+        }
+    }
+
+    /// Takes back the note of `session`'s carry that began at
+    /// `began` ([`Self::note`]), where no word is left to bring it
+    /// back or the node's own start of it was refused: that carry is
+    /// then counted for nothing, and the one its note put behind the
+    /// [`MOST`] counts as it did before. One noted by nothing is
+    /// left as it is.
+    pub(in crate::node) fn forget(&self, session: &str, began: Timestamp) {
+        let mut returns = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some(carries) = returns.get_mut(session) else {
+            return;
+        };
+        if let Some(noted) = carries.iter().rposition(|one| *one == began) {
+            carries.remove(noted);
         }
     }
 
@@ -77,7 +107,9 @@ impl Returns {
     #[must_use]
     pub(in crate::node) fn again(&self, session: &str, now: Timestamp) -> Option<Timestamp> {
         let returns = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let counted = (returns.get(session)?.iter()).filter(|began| within(**began, now));
+        let noted = returns.get(session)?;
+        let last = &noted[noted.len().saturating_sub(MOST)..];
+        let counted = last.iter().filter(|began| within(**began, now));
         if counted.clone().count() < MOST {
             return None;
         }
