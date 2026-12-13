@@ -1370,8 +1370,8 @@ session says of itself:
   node holds that machine's facts when the carry is asked. Asked once
   the session had ended here, that start would begin nowhere. So a
   carry this node tells, an orchestrator's, a session's of itself, one
-  a made machine's session asks of itself or one it makes to ease its
-  machine, is refused before the session is told, as `HARBOR isn't
+  a made machine's session asks of itself or one this node makes to ease
+  its machine, is refused before the session is told, as `HARBOR isn't
   carried to tern, as the start that brings it back there would be
   refused: tern refuses: "not yet keyed"; HARBOR was told nothing and
   this node kept nothing of its carry, so it can be asked again once
