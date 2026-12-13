@@ -409,11 +409,13 @@ function saidOf(scene: Scene, on: Standing): { said: Saying[]; kept: Map<string,
     return [{ id: name.id, width, at: [at.x, at.y], r: at.r, ringed: ring, here, sub: under }];
   };
   // A name that needs him is cut shorter sooner than go unsaid, and no name is said as one
-  // word and an ellipsis: its ring, the foot's count and `n` say more.
+  // word and an ellipsis, its ring, the foot's count and `n` saying more, but one with no
+  // word's end to be cut at; where its longest cut tells too little, no shorter one is tried.
   const asked = askedOf(scene, on.shown).flatMap((each) => {
+    const whole = web.marks.get(each.id)?.cell?.short ?? each.words;
     const shorter = { ...each, words: brief(each.words, SHORTER) };
     const cuts = each.minor || shorter.words === each.words ? [each] : [each, shorter];
-    const said = cuts.filter(({ words }) => telling(words));
+    const said = cuts.filter(({ words }) => telling(each.words, whole) && telling(words, whole));
     return said.length > 0 ? [said] : [];
   });
   // One that needs him or is stuck wears a ring, which its name keeps clear of.

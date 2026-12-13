@@ -94,13 +94,23 @@ const brief = (text: string, room: number): string => {
 };
 
 /**
- * Whether `words`, a name as the map would say it at rest, tells its cell
- * from another: whole, or cut to two words at the least before its stops.
- * One word and an ellipsis ("Sound...") says less than the mark's ring
- * and the foot's count do, so it is not worth the ground it takes.
+ * Whether `words`, the name `whole` as the map would say it at rest, tells
+ * its cell from another: whole, though it is one word or was written with
+ * stops of its own, or cut to two words at the least before its stops. One
+ * word and an ellipsis ("Sound...") says less than the mark's ring and the
+ * foot's count do, so it is not worth the ground it takes; but a name
+ * whose first word is longer than the cut holds has no word's end to be
+ * cut at, and is said cut inside that word sooner than never.
  */
-const telling = (words: string): boolean =>
-  !words.endsWith(STOPS) || words.slice(0, -STOPS.length).trim().split(SPACES).length > 1;
+const telling = (words: string, whole: string): boolean => {
+  if (words === whole || !words.endsWith(STOPS)) {
+    return true;
+  }
+  const said = words.slice(0, -STOPS.length).trim();
+  // Its first word as a cut would end on it: `cut` keeps that word whatever the room.
+  const first = cut(whole, 0);
+  return said.split(SPACES).length > 1 || lettersOf(first).length > lettersOf(said).length;
+};
 
 /**
  * Pi's own window title opens with its letter, and names the program and
