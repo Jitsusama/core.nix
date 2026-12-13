@@ -4254,8 +4254,8 @@ pub(super) mod tests {
 
     #[test]
     fn a_tainted_room_takes_a_session_though_the_persons_own_machine_is_heard_and_idle() {
-        for (room, said) in tainted_machines() {
-            let realm = vec![laptop("skiff", 86.0), laptop("osprey", 20.0), room];
+        for (machine, said) in tainted_machines() {
+            let realm = vec![laptop("skiff", 86.0), laptop("osprey", 20.0), machine];
             let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
             else {
                 panic!("expected a carry");
@@ -4271,18 +4271,18 @@ pub(super) mod tests {
         }
     }
 
-    /// `room` cordoned, as one says of itself or its maker's marks
+    /// `machine` cordoned, as one says of itself or its maker's marks
     /// say of it: it would rather not take new work, and refuses
     /// none.
-    fn cordoned(mut room: Machine) -> Machine {
+    fn cordoned(mut machine: Machine) -> Machine {
         use crate::declared::{Effect, Taint};
-        let taints = &mut room.declared.as_mut().expect("declared").taints;
+        let taints = &mut machine.declared.as_mut().expect("declared").taints;
         taints.push(Taint {
             key: placement::CORDONED.to_owned(),
             effect: Effect::PreferNot,
             why: "it is being emptied".to_owned(),
         });
-        room
+        machine
     }
 
     /// `machine` kept lively to a ceiling it is within, which placement

@@ -510,19 +510,19 @@ fn a_machine_its_node_names_for_agents_takes_any_carry_on_ground_as_firm() {
     let now: jiff::Timestamp = "2026-11-26T17:00:00Z".parse().expect("a time");
     // Lent by a provider's link, leaving within the day, and named a
     // room by its node.
-    let mut room = in_the_cloud(fences);
-    room.worker = true;
-    let said = room.declared.as_mut().expect("declared");
+    let mut machine = in_the_cloud(fences);
+    machine.worker = true;
+    let said = machine.declared.as_mut().expect("declared");
     said.leaves_at = Some(now + jiff::SignedDuration::from_hours(12));
     said.reach = vec!["experiments".to_owned(), "basin".to_owned()];
     assert_eq!(
-        Lent::at(&room, now, &Guarded::of(&[])),
+        Lent::at(&machine, now, &Guarded::of(&[])),
         Lent::TakesNone,
         "unnamed, it is a worker that takes no carries"
     );
-    room.held_for = HeldFor::Agents;
+    machine.held_for = HeldFor::Agents;
     assert_eq!(
-        Lent::at(&room, now, &Guarded::of(&[])),
+        Lent::at(&machine, now, &Guarded::of(&[])),
         Lent::Not,
         "named, it is a full place for sessions, with no word of its own"
     );
@@ -532,14 +532,14 @@ fn a_machine_its_node_names_for_agents_takes_any_carry_on_ground_as_firm() {
                 Some(kind),
                 Some(&here),
                 "tern",
-                Some(&room),
+                Some(&machine),
                 &Guarded::of(&[])
             ),
             Ok(()),
             "a {kind:?} session lands there under its own fence"
         );
     }
-    let mut cell = room.clone();
+    let mut cell = machine.clone();
     cell.declared.as_mut().expect("declared").reach = vec!["moorage".to_owned()];
     assert_eq!(
         Lent::at(&cell, now, &Guarded::of(&["moorage"])),
@@ -554,15 +554,15 @@ fn a_machine_its_node_names_for_agents_takes_any_carry_on_ground_as_firm() {
 fn a_machine_reaching_a_guarded_network_by_a_probe_or_as_last_reached_stays_a_worker() {
     let guarded = Guarded::of(&["moorage"]);
     let now: jiff::Timestamp = "2026-11-26T17:00:00Z".parse().expect("a time");
-    let mut room = in_the_cloud(BTreeMap::new());
-    room.worker = true;
-    room.held_for = HeldFor::Agents;
+    let mut machine = in_the_cloud(BTreeMap::new());
+    machine.worker = true;
+    machine.held_for = HeldFor::Agents;
     assert_eq!(
-        Lent::at(&room, now, &guarded),
+        Lent::at(&machine, now, &guarded),
         Lent::Not,
         "a room, reaching nothing"
     );
-    let mut probed = room.clone();
+    let mut probed = machine.clone();
     probed.declared.as_mut().expect("declared").probes = BTreeMap::from([(
         "moorage".to_owned(),
         crate::declared::Probe::Connect("192.0.2.7:443".to_owned()),
@@ -572,14 +572,14 @@ fn a_machine_reaching_a_guarded_network_by_a_probe_or_as_last_reached_stays_a_wo
         Lent::TakesNone,
         "one that probes for a guarded network stays a worker"
     );
-    let mut reached = room.clone();
+    let mut reached = machine.clone();
     reached.reached = BTreeMap::from([("moorage".to_owned(), true)]);
     assert_eq!(
         Lent::at(&reached, now, &guarded),
         Lent::TakesNone,
         "and so does one its node last reached one from"
     );
-    let mut unreached = room;
+    let mut unreached = machine;
     unreached.reached = BTreeMap::from([("moorage".to_owned(), false)]);
     assert_eq!(
         Lent::at(&unreached, now, &guarded),
@@ -606,10 +606,10 @@ fn judged(network: &str) -> Vec<((bool, bool), [Lent; 4])> {
         reach: vec![network.to_owned()],
         ..Declared::default()
     };
-    let mut room = in_the_cloud(BTreeMap::new());
-    room.worker = true;
-    room.held_for = HeldFor::Agents;
-    let (mut always, mut probed, mut reached) = (room.clone(), room.clone(), room);
+    let mut machine = in_the_cloud(BTreeMap::new());
+    machine.worker = true;
+    machine.held_for = HeldFor::Agents;
+    let (mut always, mut probed, mut reached) = (machine.clone(), machine.clone(), machine);
     always.declared.as_mut().expect("declared").reach = vec![network.to_owned()];
     probed.declared.as_mut().expect("declared").probes = BTreeMap::from([(
         network.to_owned(),
@@ -633,7 +633,7 @@ fn judged(network: &str) -> Vec<((bool, bool), [Lent; 4])> {
     ]
     .iter()
     .map(|guarded| {
-        let lent = |room: &Machine| Lent::at(room, now, guarded);
+        let lent = |machine: &Machine| Lent::at(machine, now, guarded);
         let asked = (said.held_as_worker(guarded), said.given_as_worker(guarded));
         (asked, machines.each_ref().map(lent))
     })
@@ -716,17 +716,17 @@ fn a_carry_to_a_machine_that_says_a_reach_is_refused_where_no_node_answered_and_
 #[test]
 fn a_machine_probing_for_a_guarded_network_in_a_later_builds_way_stays_a_worker() {
     let now: jiff::Timestamp = "2026-11-26T17:00:00Z".parse().expect("a time");
-    let mut room = in_the_cloud(BTreeMap::new());
-    room.worker = true;
-    room.held_for = HeldFor::Agents;
+    let mut machine = in_the_cloud(BTreeMap::new());
+    machine.worker = true;
+    machine.held_for = HeldFor::Agents;
     let said = serde_json::json!({
         "reach": [], "outlives": [], "costs_money": false, "taints": [],
         "probes": {"moorage": {"ping": "192.0.2.7"}},
     });
     let heard: Declared = serde_json::from_value(said).expect("it reads");
-    room.declared.as_mut().expect("declared").probes = heard.probes;
+    machine.declared.as_mut().expect("declared").probes = heard.probes;
     assert_eq!(
-        Lent::at(&room, now, &Guarded::of(&["moorage"])),
+        Lent::at(&machine, now, &Guarded::of(&["moorage"])),
         Lent::TakesNone,
         "its probe keeps its name, whatever its kind"
     );
@@ -735,12 +735,12 @@ fn a_machine_probing_for_a_guarded_network_in_a_later_builds_way_stays_a_worker(
 #[test]
 fn a_machine_that_declares_nothing_is_a_worker_taking_none_until_it_does() {
     let now: jiff::Timestamp = "2026-11-26T17:00:00Z".parse().expect("a time");
-    let mut room = in_the_cloud(BTreeMap::new());
-    room.worker = true;
-    room.held_for = HeldFor::Agents;
-    room.declared = None;
+    let mut machine = in_the_cloud(BTreeMap::new());
+    machine.worker = true;
+    machine.held_for = HeldFor::Agents;
+    machine.declared = None;
     assert_eq!(
-        Lent::at(&room, now, &Guarded::of(&[])),
+        Lent::at(&machine, now, &Guarded::of(&[])),
         Lent::TakesNone,
         "what it reaches can't be told, so it keeps the worker's rules"
     );
@@ -756,19 +756,19 @@ fn a_carry_is_kept_in_the_log_wherever_a_providers_link_lent_the_machine() {
         "the person's own"
     );
     assert!(!kept_as_lent(&ours, &Guarded::of(&[])), "keeps no line");
-    let mut room = ours.clone();
-    room.worker = true;
-    room.held_for = HeldFor::Agents;
+    let mut machine = ours.clone();
+    machine.worker = true;
+    machine.held_for = HeldFor::Agents;
     assert_eq!(
-        Lent::at(&room, now, &Guarded::of(&[])),
+        Lent::at(&machine, now, &Guarded::of(&[])),
         Lent::Not,
         "a room, as a carry counts it"
     );
     assert!(
-        kept_as_lent(&room, &Guarded::of(&[])),
+        kept_as_lent(&machine, &Guarded::of(&[])),
         "keeps one, since a provider's link lent it"
     );
-    let mut worker = room;
+    let mut worker = machine;
     worker.held_for = HeldFor::AsBooked;
     assert!(kept_as_lent(&worker, &Guarded::of(&[])), "as a worker does");
 }
