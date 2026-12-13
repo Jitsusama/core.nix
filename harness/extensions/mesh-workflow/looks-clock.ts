@@ -337,7 +337,7 @@ export function sayEndedLooks(
  * look it laid, so the folder is read again as it stands. The want of
  * each that no longer stands is lowered through `lower`, by the same
  * reading, so a look pointed at again while the tick read keeps the
- * want its new showing raised.
+ * want its new showing raised. Answers the reading it went by.
  */
 export function sayListedLooks(
 	peer: Pick<Peer, "setLooks">,
@@ -346,8 +346,9 @@ export function sayListedLooks(
 	listed: readonly Look[],
 	before: number,
 	lower: Lower = () => undefined,
-): void {
+): readonly Look[] {
 	const now = looksSays(peer) === before ? listed : looksIn(dir);
 	tell(peer, dir, pointer, now);
 	lowerEnded(now, pointer, lower);
+	return now;
 }

@@ -138,7 +138,7 @@ describe("a session saying its looks", () => {
 		);
 		sayLooks(peer, dir, owner);
 
-		sayListedLooks(peer, dir, owner, listed, before);
+		const went = sayListedLooks(peer, dir, owner, listed, before);
 
 		expect(
 			told
@@ -146,6 +146,7 @@ describe("a session saying its looks", () => {
 				?.map((look) => look.title)
 				.sort(),
 		).toEqual(["Laid since", "The tour"]);
+		expect(went.length, "and answers the reading it went by").toBe(2);
 	});
 
 	it("says a tick's listing where no call said its own meanwhile, and only the owner's of it", () => {
@@ -473,7 +474,7 @@ describe("the clock a start sets, over a look that also stands as a want", () =>
 		const notes = { ...to("file"), kind: "file" as const, target: "/notes.md" };
 		keepLookCopy(dir, pointAt(dir, notes, own, at(2)), place);
 		// None of these: its quest's, one laid with no want, one taken
-		// back, one past its time.
+		// back, one past its time, one opened that asks nothing back.
 		pointAt(dir, to("another's"), { session: "S2", quest }, at(3));
 		const parked = {
 			kind: "terminal" as const,
@@ -485,16 +486,13 @@ describe("the clock a start sets, over a look that also stands as a want", () =>
 		withdrawLook(dir, own, "page", to("gone").target);
 		const seen = { ...to("seen"), act: "Just See", choices: [], follows: [] };
 		pointAt(dir, seen, own, new Date(Date.now() - 3 * 24 * 60 * 60 * 1000));
-		writeFileSync(
-			join(dir, "torn.json"),
-			JSON.stringify({
-				...first,
-				id: "torn",
-				at: at(0).toISOString(),
-				target: to("torn").target,
-				thread: 7,
-			}),
-		);
+		const record = (id: string, over: object) =>
+			writeFileSync(
+				join(dir, `${id}.json`),
+				JSON.stringify({ ...first, id, target: to(id).target, ...over }),
+			);
+		record("read", { state: "opened", choices: [], wants: {} });
+		record("torn", { at: at(0).toISOString(), thread: 7 });
 		const heard = wantsHeard();
 		const { m, peer } = mesh();
 
