@@ -53,12 +53,16 @@ on it acts on the network.
   a cell, it moves just far enough to show that cell and its name.
 - **A cell opens where it lies.** The map goes in to it and the cells it
   talks with, the rest falls back, and its outline hangs beside it: its
-  name, what it says and when; what it is for; each plan it keeps; who
-  made it; its strongest tie; how many more it talks with; its repository
-  and tree; one line of facts; and its ways out, as words wearing a key
-  each: the launcher, its window, Code.
+  name, whole; under it what it asks of him, where it needs him or is
+  stuck, and since when; then its ways out, as words wearing a key each:
+  the launcher, its window, Code. After those, smaller: what it is for
+  and each plan it keeps. Last and quiet, a line each: who made it, the
+  two it talks with most and how many more, its repository and tree, how
+  it stands where it asks nothing, and its context and turns. Each name
+  there opens that cell. The folder it works in is what resting on its
+  repository says.
 - **What a cell is for** is the first sentence of its quest's Summary,
-  under its name, cut at two lines. **A plan it keeps** is a row: its
+  after its ways out, cut at two lines. **A plan it keeps** is a row: its
   title, a bar for each step, the ticked ones filled, and a count such as
   `plan · 7 of 12 steps`. Both say what the quest wrote and no more: the
   count is of steps ticked, never that a plan is done. Research, briefs
@@ -77,7 +81,8 @@ on it acts on the network.
   the rest folded by how they stand, and last two closed rows, the
   realm's balance and what the cells spent today, each opened in place.
   A row is one line: a name or a phrase too long for it is cut at its
-  end, and whole once the row is open. A machine's row says how many
+  end, and whole once the row is open. What a row asks of him is set to
+  be read, on two lines where it takes them. A machine's row says how many
   cells it holds and why it wants tending, and its figures once open.
 
 ## Keys
