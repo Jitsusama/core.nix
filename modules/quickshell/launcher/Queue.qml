@@ -257,8 +257,12 @@ Provider {
     }
 
     // Running first, then in line, those at one place in the order the
-    // queue said them.
-    readonly property var all: provider.launcher?.open ?? true ? listed() : []
+    // queue said them. Listed as it follows the launcher's open
+    // (launcherOpen), so a kept opening reads them in the queue's own
+    // slice, felt as its own: on the launcher's own open every job was
+    // read in the turn that opening's list waits on, named by nothing.
+    // With no launcher at all, as in a check, they're listed.
+    readonly property var all: provider.launcher === null || provider.launcherOpen ? listed() : []
     onAllChanged: changedTo(all)
 
     function everything() {

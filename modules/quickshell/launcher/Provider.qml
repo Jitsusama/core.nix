@@ -94,8 +94,9 @@ Scope {
     // 3.8 ms, so only his journal can say. A binding reads this rather
     // than the launcher's `open`; a handler still reads the launcher's,
     // which has changed before any source hears of it. The few that are
-    // true with no launcher at all (Queue's rows, Spend's listing, Windows'
-    // waiting) keep the launcher's own. every-source-follows-the-launchers-open
+    // true with no launcher at all (Spend's listing, Windows' waiting)
+    // keep the launcher's own; Queue's rows ask first whether there's a
+    // launcher, and follow this. every-source-follows-the-launchers-open
     // fails a binding that reads the launcher's own, or reads this beside
     // something else, where openHere, below, is what to ask.
     //

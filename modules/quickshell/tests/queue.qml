@@ -10,7 +10,9 @@
 // quest opening as Quests opens it; typing finds a job by its name or its
 // quest; a job's row is made again only for a change to it, never for the
 // sessions said anew, and Return still goes to its session's window as it
-// is then; and a queue that stopped saying says so. It exits 0 once every
+// is then; waiting its turn to wake as a kept opening fills in it lists no
+// job, and woken it lists each as it was kept; with no launcher at all it
+// lists them; and a queue that stopped saying says so. It exits 0 once every
 // case holds, and otherwise 1, saying which didn't.
 import qs
 import Quickshell
@@ -63,6 +65,14 @@ ShellRoot {
         id: queue
 
         launcher: theLauncher
+        settings: ({ name: "jobs" })
+        cgroups: Quickshell.env("CGROUPS")
+    }
+
+    // One with no launcher at all, as a check's has none.
+    Launcher.Queue {
+        id: alone
+
         settings: ({ name: "jobs" })
         cgroups: Quickshell.env("CGROUPS")
     }
@@ -203,6 +213,23 @@ ShellRoot {
             expect("its session gone, a row kept from before goes to no window",
                 Niri.acted === null, JSON.stringify(Niri.acted));
             expect("and the job's row is made again", queue.everything()[0] !== moved[0], "");
+
+            // It follows the launcher's open as it wakes (Provider.qml's
+            // followsOpen): listed on the launcher's own open, every job was
+            // read in the turn a kept opening's list waits on.
+            const awake = queue.everything();
+            const madeAwake = queue.tally.rows;
+            queue.followsOpen = false;
+            expect("waiting its turn to wake in an open launcher, it lists no job",
+                theLauncher.open && queue.everything().length === 0, names(queue.everything()));
+            queue.followsOpen = true;
+            const woken = queue.everything();
+            expect("woken, it lists each job as it was kept",
+                woken.length === awake.length && woken.every((row, at) => row === awake[at])
+                    && queue.tally.rows === madeAwake,
+                JSON.stringify([names(woken), queue.tally.rows - madeAwake]));
+            expect("with no launcher at all it lists them",
+                names(alone.everything()) === names(awake), names(alone.everything()));
 
             Jobs.said = null;
             // In the words every place's own row says it (VKCF3Z, 2026-11-10).
