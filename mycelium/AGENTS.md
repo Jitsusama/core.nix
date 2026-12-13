@@ -112,7 +112,9 @@ How this repository keeps Joel's repository standard:
   `mycelium-as-shipped`, `mycelium-needs-no-libraries`) and the tests
   in a debug build, `mycelium-tests-pass-in-dev`, and it judges those
   four at a main (`--after`). The repository's gate builds each check
-  a head moved, those four among them where it moves the crate.
+  a head moved, those four among them where it moves the crate, but
+  for the three it leaves to the writers' gate (the second step,
+  below).
   Asked `--lists SHA`, the script says whether a commit that holds
   main keeps the counts that only fall, by main's copy of
   `nix/counts.sh`: no list of what waits gains a line, and no code
@@ -206,14 +208,39 @@ How this repository keeps Joel's repository standard:
   check the head moved from its merge base with main, this folder's
   among them, builds them, VM tests aside, and keeps the run where
   the fourth step reads it. `changed-checks --here` by itself builds
-  the same and keeps no run that step reads. Third,
+  the same and keeps no run that step reads. It leaves unbuilt the
+  checks `tools/merge-net/left-to-the-gate.txt` names at the head's
+  merge base (`mycelium`, `mycelium-tests-pass-in-dev` and
+  `mycelium-needs-no-libraries`), which build the crate again to run
+  the tests the writers' gate ran, where the head is its commit and
+  moves paths under this folder alone, none of them a `Cargo.toml`,
+  a `Cargo.lock`, a `build.rs`, a toolchain file, a file of `nix/`
+  or one under a `.cargo` folder, and adds or removes no line of the
+  crate's Rust that holds `cfg(`, `cfg!(` or `cfg_attr(`, a line
+  that is `#[cfg(test)]` alone aside. It says which it left in a
+  line opening `changed-checks: left to the writers' gate:`, and
+  where it builds them all the same it says why. A head whose merge
+  base holds no such list, as one cut before the list was main, has
+  them built. One thing no gate builds and a head so left could
+  break: the command linked statically, which
+  `mycelium-needs-no-libraries` reads as asking for no library. The
+  three are built with the fourth left for main, by the set laid at
+  main's tip once the head is in it, which may cover more than one
+  pull: a red there that names one pull is that lander's to take
+  back inside ten minutes; one that names more than one has each
+  lander build that check on its own merge; one that names none has
+  the set laid once more. Third,
   `merge-net needs`, asked of a merge-net built from main, since an
   older one answers from an older list, and each VM test it names,
   run whole. Fourth, `WRITERS_GATE_OUT=FOLDER merge-net ready HEAD`,
   FOLDER the one the writers' gate left its log in, HEAD the head's
   full sha: ready refuses a head under `mycelium/` unless that folder
   holds the log of that very head, `gate-HEAD8.log`, run with no tip
-  and closed by `rc=0`. The `rc.txt` beside it is the folder's last
+  and closed by `rc=0`. Where the list at the head's merge base names
+  a check, ready holds that folder's `lib-build.out` as well to a
+  line opening `Compiling mycelium v`, which cargo says as it
+  compiles the crate, and refuses a pass without one as saying too
+  little. The `rc.txt` beside it is the folder's last
   run's, whatever its head, and judges nothing: ready says it only
   where the head has no log. Ready then builds its whole-tree checks
   at what the head lands as and writes the status `merge-net/ready`
