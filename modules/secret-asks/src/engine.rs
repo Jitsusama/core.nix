@@ -442,6 +442,10 @@ pub struct Engine {
     /// asks: nothing, unless a test lays something there
     /// ([`Engine::with_once_read`]).
     once_read: Box<dyn Fn() + Send + Sync>,
+    /// What happens as a look has listed the asks' folder, before
+    /// it tries what is owed: nothing, unless a test lays something
+    /// there ([`Engine::with_once_listed`]).
+    once_listed: Box<dyn Fn() + Send + Sync>,
     /// Why the asks' folder couldn't be listed at the last look,
     /// where it couldn't: told once for as long as it stands.
     unlisted: Mutex<Option<String>>,
@@ -483,6 +487,7 @@ impl Engine {
             clock: Box::new(now_ms),
             told: Box::new(move |level, said| told::say(&journal, level, said)),
             once_read: Box::new(|| ()),
+            once_listed: Box::new(|| ()),
             unlisted: Mutex::new(None),
             owed: Mutex::new(BTreeMap::new()),
         }
@@ -495,6 +500,17 @@ impl Engine {
     #[must_use]
     pub fn with_once_read(mut self, then: impl Fn() + Send + Sync + 'static) -> Engine {
         self.once_read = Box::new(then);
+        self
+    }
+
+    /// The engine having `then` happen as each look has listed the
+    /// asks' folder, before it tries what is owed, so a test can lay
+    /// there what moves in the folder between a listing and what the
+    /// look does by it: a folder that fails once listed, or an ask
+    /// put up again in that moment.
+    #[must_use]
+    pub fn with_once_listed(mut self, then: impl Fn() + Send + Sync + 'static) -> Engine {
+        self.once_listed = Box::new(then);
         self
     }
 
@@ -940,6 +956,7 @@ impl Engine {
             Err(why) => return self.lists(Some(why.to_string())),
         };
         self.lists(None);
+        (self.once_listed)();
         let now = self.now();
         let owed = self.answer_owed(&ids, now);
         let known: Vec<String> = {
