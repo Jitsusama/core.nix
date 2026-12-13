@@ -421,9 +421,9 @@ Programs run beside the repository rather than built into the command:
   file is asked before it ends, 1 where rustfmt would lay any out
   otherwise. Given `--lay` it lays each out where it lies, in place
   of asking. rustfmt follows a link, so a crate with one under src,
-  tests or benches is asked nothing and ends 1, each link named. The
-  check `rust-is-formatted` runs it, and so does the writers' gate,
-  ahead of a build
+  tests or benches is asked nothing and ends 1, each link named as
+  `cat -v` shows it. The check `rust-is-formatted` runs it, and so
+  does the writers' gate, ahead of a build
 - `writers-gate.sh`: a writer's own run of a head before it merges,
   on a machine lent for builds, as `writers-gate.sh HEAD`, a whole sha.
   Before any step it judges the address the head's commits bear, as

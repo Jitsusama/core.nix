@@ -3,9 +3,12 @@
 # stand-in for rustfmt that keeps the words it is given and, told to
 # lay files out, writes to each: a crate with a link under src, tests
 # or benches is refused before rustfmt is run, asking and laying out
-# alike, each link named, so nothing is read or written through one;
-# a crate with none has its Rust asked, or laid out, as the script's
-# own words say; and words the script doesn't take end 2.
+# alike, each link named, so nothing is read or written through one,
+# in a line whose every word holds of a link that leads inside the
+# crate or nowhere too, an escape in a link's name shown and not
+# handed on; a crate with none has its Rust asked, or laid out, as
+# the script's own words say; and words the script doesn't take end
+# 2.
 #
 #   rust-is-formatted-test.sh RUN
 set -euo pipefail
@@ -96,6 +99,27 @@ asked --lay
 [[ ! -e ${kept} ]] || fail "and rustfmt not run to lay out"
 [[ $(< "${far}/away.rs") != *"// laid"* ]] || fail "so the file the link leads to is as it was"
 rm "${crate}/tests/far.rs" "${crate}/benches/far.rs"
+
+# The line whole, for a link that leads to a file the crate holds
+# and one that leads nowhere: nothing it says is untrue of either.
+ln -s ../src/lib.rs "${crate}/tests/near.rs"
+ln -s nowhere.rs "${crate}/benches/gone.rs"
+whole="error: these are links, which rust-is-formatted.sh can't read: benches/gone.rs,"
+whole+=" tests/near.rs. rustfmt follows a link and, laying out, writes where it leads. Put"
+whole+=" the Rust itself where each lies, or take it out, and run this again."
+asked
+[[ ${said} == "${whole}" ]] || fail "links that lead inside the crate and nowhere are told the line"
+[[ ! -e ${kept} ]] || fail "and rustfmt is not run for them"
+rm "${crate}/tests/near.rs" "${crate}/benches/gone.rs"
+
+# A link whose name holds an escape: the name is said as cat -v shows
+# it, so no terminal and no log is handed the escape itself.
+marked="${crate}/tests/"$'\e[31mred.rs'
+ln -s "${far}/away.rs" "${marked}"
+asked
+[[ ${said} == *"can't read: tests/^[[31mred.rs. "* ]] || fail "an escape in a link's name is shown"
+[[ ${said} != *$'\e'* ]] || fail "and is never said as it lies"
+rm "${marked}"
 
 # A link to a folder under src, which the library's roots would be
 # read through.

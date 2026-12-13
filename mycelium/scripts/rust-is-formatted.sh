@@ -9,7 +9,9 @@
 # asking. rustfmt follows a link, and laying out would write where
 # one leads, so a crate with a link under src, tests or benches is
 # asked nothing and ends 1, each link named on a line that opens as
-# rustfmt's own errors do, so that what shows those shows it.
+# rustfmt's own errors do, so that what shows those shows it. A name
+# is said as cat -v shows it, so that an escape in one is read and
+# not obeyed by the terminal or the log the line reaches.
 #
 #   rust-is-formatted.sh [--lay]
 set -euo pipefail
@@ -25,11 +27,11 @@ case $#:${1-} in
 esac
 here=$(dirname "${BASH_SOURCE[0]}")
 cd "${here}/.."
-links=$(find src tests benches -type l | sort)
+links=$(find src tests benches -type l | sort | cat -v)
 if [[ -n ${links} ]]; then
   echo "error: these are links, which rust-is-formatted.sh can't read: ${links//$'\n'/, }." \
-    "rustfmt would follow each to a file the crate doesn't hold and, laying out, write" \
-    "there. Put the Rust itself where each lies, or take it out, and run this again." >&2
+    "rustfmt follows a link and, laying out, writes where it leads. Put the Rust itself" \
+    "where each lies, or take it out, and run this again." >&2
   exit 1
 fi
 code=0
