@@ -169,8 +169,9 @@ kbd {
   touch-action: none;
 }
 
-/* Closer than the whole web, the ground can be taken hold of and moved. */
-.web[data-closer] {
+/* Closer than the whole web, the ground can be taken hold of and moved,
+   but for while a cell is open, when a drag moves nothing. */
+.web[data-closer]:not([data-within]) {
   cursor: grab;
 }
 
