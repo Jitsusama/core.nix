@@ -45,3 +45,23 @@ pub(super) fn moving(key: &KeyEvent) -> Option<char> {
         _ => None,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // His editor takes some of these by words too. Here one stays no
+    // key, said not to be here, until he is seen to press it.
+    #[test]
+    fn an_arrow_held_with_two_keys_is_no_letter() {
+        let both = KeyModifiers::SHIFT | KeyModifiers::CONTROL;
+        let shifted = KeyModifiers::SHIFT | KeyModifiers::ALT;
+        let controlled = KeyModifiers::CONTROL | KeyModifiers::ALT;
+        for held in [both, shifted, controlled] {
+            for code in [KeyCode::Left, KeyCode::Right, KeyCode::Down, KeyCode::Up] {
+                let letter = moving(&KeyEvent::new(code, held));
+                assert_eq!(letter, None, "{code:?} held with {held:?}");
+            }
+        }
+    }
+}
