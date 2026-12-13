@@ -58,20 +58,28 @@ Piece {
     readonly property bool knocks: (Options.sounds.addressed ?? "") !== ""
     // What its clock last read, the start of a minute, and whether the
     // clock runs, which it does while the piece is lit and only then:
-    // shown so a case holds both (tests/marked-away.qml).
-    readonly property real readAt: clock.date.getTime()
+    // shown so a case holds both (tests/marked-away-clock.qml). The
+    // reading is the clock's and nothing here writes it; it is left open
+    // to be set since no case can move the clock, and one moves this as
+    // a tick does to hold that the line is made again.
+    property real readAt: clock.date.getTime()
     readonly property bool ticking: clock.enabled
+    // The time as a line is made, asked as the line is: a function, so a
+    // case can stand in for it and hold that the side and its reason
+    // come from one asking.
+    property var madeAt: () => Date.now()
     // Its side and its drawer's fact (AwayMark.js), made again as the
     // minute turns while it's lit, so "yesterday" is said from midnight,
     // and as the mark changes. It is read against the clock's minute or
     // the time as it is made, whichever is later (AwayMark.js's reading),
-    // and `readAt` is named here so the line is made again at the tick.
+    // and `readAt` is named here so the line is made again at the tick,
+    // which a case holds by moving it.
     // A mark that already stood through a sleep is still read against
     // the old minute until the clock next ticks, so for up to a minute
     // after a wake last night's may read as today's: whether Quickshell's
     // clock reads anew on waking went unread.
     readonly property var line: AwayMark.line(Sessions.markedSince,
-        AwayMark.reading(readAt, Date.now()), Object.assign(AwayMark.words(said), {
+        AwayMark.reading(readAt, madeAt()), Object.assign(AwayMark.words(said), {
             date: (date, format) => Qt.formatDate(date, format)
         }))
     // Why the mark's day can't be said, none where it can or no mark

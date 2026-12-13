@@ -14,13 +14,17 @@
 // said, one line for a mark that arrives in parts inside one event, of
 // the time it ends with, and none once no mark stands.
 //
-// Run over a vocabulary with no words for the mark and a word of its
-// own for the press's walk (the check sets MARKED_AWAY_WORDS to "bare"),
-// it holds that the piece says its own for the first, through the piece
-// itself, its drawer's sentences among them, and the vocabulary's for
-// the second: such a vocabulary is a machine's to set whole. It exits 0
-// once every step holds, and otherwise 1, saying which didn't; a step
-// the piece never settles for is ended by the check's own bound.
+// Run over a vocabulary with no words for the mark at its row, one
+// sentence of its own for the drawer and a word of its own for the
+// press's walk (the check sets MARKED_AWAY_WORDS to "bare"), it holds
+// that the piece says its own where it is given none, through the piece
+// itself, the rest of its drawer's sentences among them, and the
+// vocabulary's where it is given one: such a vocabulary is a machine's
+// to set whole. Each stage first holds that the vocabulary is the one
+// it is for, so a run paired with the other's fails. It exits 0 once
+// every step holds, and otherwise 1, saying which didn't; a step the
+// piece never settles for is ended by the check's own bound, and the
+// last line here that opens "marked-away-unsaid: waiting" names it.
 import qs
 import Quickshell
 import QtQuick
@@ -96,6 +100,9 @@ ShellRoot {
     // it was changes nothing to wait on, and is taken up as its event
     // ends: the piece settles first, having been called on before.
     function unsaid() {
+        Expect.same("the vocabulary the journal's stage is run over bears the mark's words, "
+            + "as the shipped one does (the stage over a bare one is another, which "
+            + "MARKED_AWAY_WORDS names)", typeof Words.of("on:away").said?.on, "string");
         const none = "the mark bears no time the shell takes: none, no number, or one from "
             + "before 2020";
         const long = new Date(2021, 2, 14, 22, 10).getTime();
@@ -150,6 +157,10 @@ ShellRoot {
                 Expect.same(steps[at].what, piece.undatedTold, steps[at].meant);
                 take(at + 1);
             });
+            // A step the piece stays quiet for is never taken up, and the
+            // check's bound then ended the run with no step named (a
+            // council, 2026-12-13): the last of these lines names it.
+            console.info(`marked-away-unsaid: waiting on the piece for: ${steps[at].what}`);
             steps[at].does();
             if (steps[at].ends === "event")
                 Qt.callLater(root.eventOver);
@@ -160,10 +171,12 @@ ShellRoot {
     readonly property string usual: "The usual way to take the mark off is to tell a session on "
         + "this machine you're back."
     readonly property string holds: "no bell rings and no message knocks, but for your safe word"
-    // The word the check's vocabulary says for the press's walk, where
-    // the shipped one and the piece's own are the same and so told
-    // nothing of which was read (a council, 2026-12-13).
+    // The word the check's vocabulary says for the press's walk, and the
+    // one sentence it keeps for the drawer: the shipped ones and the
+    // piece's own are the same, and so told nothing of which was read
+    // (two councils, 2026-12-13).
     readonly property string theirs: "a word this machine set for a walk"
+    readonly property string pressed: "A sentence this machine set for the press."
 
     // Over a vocabulary whose mark bears no words, as one a machine sets
     // whole and wrote before the mark had any: the piece's own stand,
@@ -175,10 +188,11 @@ ShellRoot {
     // for letter, so a run over the shipped vocabulary would pass too.
     function bare() {
         const thing = Words.of("on:away");
-        Expect.same("the vocabulary this run is over bears no words for the mark, and a "
-            + "word of its own for the press's walk", [thing.said === undefined,
-                thing.tells === undefined, Words.of("verb:on:away:back").said.outside],
-            [true, true, root.theirs]);
+        Expect.same("the vocabulary this run is over bears no words for the mark at its "
+            + "row, one sentence of its own for the drawer, and a word of its own for the "
+            + "press's walk", [thing.said === undefined, thing.tells,
+                Words.of("verb:on:away:back").said.outside],
+            [true, { press: root.pressed }, root.theirs]);
         const night = new Date();
         night.setDate(night.getDate() - 1);
         night.setHours(22, 10, 0, 0);
@@ -214,8 +228,11 @@ ShellRoot {
     }
 
     // A walk from outside is told the vocabulary's word for it where the
-    // vocabulary has one. The door is stood in, found there and never
-    // asked: the press is offered only once it is found.
+    // vocabulary has one, and the drawer says the vocabulary's sentence
+    // for the press beside the piece's own for the rest: a piece that
+    // said its own whatever a machine set held every case (a council,
+    // 2026-12-13). The door is stood in, found there and never asked:
+    // the press is offered only once it is found.
     function walked() {
         const told = [];
         mark(false, 0);
@@ -227,22 +244,31 @@ ShellRoot {
                 walkRefused: why => told.push(why)
             } });
             Expect.same("a walk of the press is told the vocabulary's own word for it, and "
-                + "the drawer says the press in the piece's", [told, piece.asking, says()[2]],
-                [[root.theirs], false, "Say You're Back takes the mark off for every session "
-                    + "on this machine. No bell rings, and this machine has no knock sound "
-                    + "set, so not even your safe word knocks."]);
+                + "the drawer says the press in the vocabulary's sentence",
+                [told, piece.asking, says()[2]], [[root.theirs], false, `${root.pressed} No `
+                    + "bell rings, and this machine has no knock sound set, so not even your "
+                    + "safe word knocks."]);
             Qt.callLater(Qt.exit, 0);
         });
+        console.info("marked-away-unsaid: waiting on the piece to look for its door");
         mark(true, 0);
     }
 
     Component.onCompleted: {
         try {
             PiSource.markKind = { state: "answering", answeredThisWatch: true };
-            if (Quickshell.env("MARKED_AWAY_WORDS") === "bare")
+            // Anything but "bare" once ran the journal's stage, which
+            // holds over any vocabulary, so a name that drifted left the
+            // bare stage unrun and the check green (a council,
+            // 2026-12-13).
+            const over = Quickshell.env("MARKED_AWAY_WORDS") ?? "";
+            if (over === "bare")
                 bare();
-            else
+            else if (over === "")
                 unsaid();
+            else
+                throw new Error(`MARKED_AWAY_WORDS is "${over}", which names no stage of `
+                    + "this test: it is \"bare\" or unset");
         } catch (error) {
             Expect.fail(Expect.thrown(error));
         }
