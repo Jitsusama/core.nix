@@ -12,7 +12,8 @@
 //! - `reading`: how each ask ended, told to the journal as fields alone.
 //! - `told`: the engine's own lines for the journal, each with its level.
 //! - `aside`: standard error, for a line the journal didn't take, told
-//!   only what it takes at once.
+//!   only what it takes at once, by a door of its own that waits on
+//!   nothing, with what went unsaid counted in the daemon's name.
 //! - `shut`: why an ask's file couldn't be read, and whose doing that
 //!   is taken as.
 //! - `grant`: a yes that lasts a week, for one item, one command and

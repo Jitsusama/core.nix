@@ -26,9 +26,11 @@
   a refused ask gives its value in quotes too, a
   value unread said at warning in its releaser's fixed words for a fault of the machine's,
   and at notice with no why for none; a line the journal didn't take waits on neither the
-  journal nor a standard error that takes no more, where it is counted, as one is that
-  nobody reads any longer, and the count said with the next line taken, each line there
-  whole or not at all, and what is said of it is
+  journal nor a standard error that takes no more, whoever else writes it and whatever
+  holds its lock, where it is counted, as one is that nobody reads any longer, the count
+  said in the daemon's name with the next line taken there or told to the journal once it
+  takes a line again, each line there whole or not at all, the daemon itself running a yes
+  with both shut, and what is said of it is
   the journal's reason, then the line's message in quotes, a long one's ends kept, and for a
   reading each field it is counted from
 ''

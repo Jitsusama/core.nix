@@ -2,14 +2,19 @@
 //! standard error, and a line is sent with the asks held, so what is
 //! held here is that neither is waited on: a journal that takes no
 //! more refuses the line, a standard error that takes no more has it
-//! counted and the count said later, and what is written is a whole
-//! line or nothing. And what such a line says: the journal's reason,
+//! counted and the count said later, there or to the journal,
+//! whichever takes a line first, and what is written is a whole
+//! line or nothing. A line is written by a description of the
+//! engine's own that can't wait, so no other writer's room or lock
+//! is waited on either (a council, 2026-12-13). And what such a
+//! line says: the journal's reason,
 //! then the line's own message in quotes, with every field of a
 //! reading that the machine's health counts from (two councils,
 //! 2026-12-13).
 
+use std::fs::File;
 use std::io::{Read, Write};
-use std::os::fd::AsFd;
+use std::os::fd::{AsFd, AsRawFd};
 use std::os::unix::net::{UnixDatagram, UnixStream};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
@@ -21,6 +26,7 @@ use secret_asks::told;
 use sha2::{Digest, Sha256};
 
 use super::folder;
+use super::pipes::{drained, fill};
 
 /// The id of the ask each reading here is of.
 const ID: &str = "3f0c9e2a7b5d41e8a6c2f9d01b7e4a35";
@@ -63,9 +69,9 @@ fn unwaited<T: Send + 'static>(what: &str, then: impl FnOnce() -> T + Send + 'st
 
 /// What is said of `count` lines that went unsaid.
 fn unsaid(count: usize) -> String {
+    let lines = if count == 1 { "line" } else { "lines" };
     format!(
-        "<4>secret-asks: {count} lines the journal didn't take went unsaid: standard error \
-         didn't take them either\n"
+        "<4>secret-asks: {count} {lines} the journal didn't take went unsaid on standard error\n"
     )
 }
 
@@ -102,7 +108,7 @@ struct Said {
 
 /// Says `line` to `aside`, and answers whether it was taken, adding
 /// to `said` what a taken line comes to there.
-fn say<W: Write + AsFd>(aside: &mut Aside<W>, said: &mut Said, line: &str) -> bool {
+fn say<W: AsFd>(aside: &Aside<W>, said: &mut Said, line: &str) -> bool {
     aside.say(line);
     let taken = aside.unsaid() == 0;
     if taken {
@@ -120,26 +126,27 @@ fn say<W: Write + AsFd>(aside: &mut Aside<W>, said: &mut Said, line: &str) -> bo
 
 /// Fills `to` until it takes no more, says more to it than it takes,
 /// then reads `from` a line's length at a time as more is said. It
-/// answers what was read and what the lines taken come to.
-fn filled_then_read<W, R>(to: W, mut from: R) -> (String, String)
+/// answers what was read, what the lines taken come to, and how many
+/// of the lines said once it was read were taken.
+fn filled_then_read<W, R>(to: W, mut from: R) -> (String, String, usize)
 where
-    W: Write + AsFd,
+    W: AsFd,
     R: Read,
 {
     // The longest line the engine says, so a line that was taken
     // where only a shorter one fits would wait and be seen to.
     let line = told::line(6, &"x".repeat(told::MOST));
-    let mut aside = Aside::new(to);
+    let aside = Aside::new("secret-asks", to);
     let mut said = Said::default();
     let taken = (0..1 << 16)
-        .take_while(|_| say(&mut aside, &mut said, &line))
+        .take_while(|_| say(&aside, &mut said, &line))
         .count();
     assert!(
-        taken < 1 << 16,
-        "what nobody reads took every one of {taken} lines"
+        taken > 0 && taken < 1 << 16,
+        "what nobody reads took {taken} lines, where it takes some and not every one of 65536"
     );
     assert!(
-        !say(&mut aside, &mut said, &line) && !say(&mut aside, &mut said, &line),
+        !say(&aside, &mut said, &line) && !say(&aside, &mut said, &line),
         "what took no more took a line with nothing read"
     );
     assert_eq!(
@@ -148,28 +155,37 @@ where
         "the lines counted as unsaid, and those refused"
     );
     // Read a line's length at a time, a line said after each: one is
-    // taken once there is room for all of it, and never in part.
+    // taken once there is room for all of it, and never in part. No
+    // more is read so than was taken before anything was read, so
+    // each read finds its bytes there whatever this machine's pipe
+    // or stream holds, and waits on none.
     let mut read = Vec::new();
     let mut after = 0;
-    while after < 8 {
+    for _ in 0..taken.min(16) {
         let mut some = vec![0; line.len() + 1];
         from.read_exact(&mut some)
             .expect("what was written is read");
         read.extend_from_slice(&some);
-        if say(&mut aside, &mut said, &format!("after {after}")) {
+        if say(&aside, &mut said, &format!("after {after}")) {
             after += 1;
         }
     }
-    let mut rest = vec![0; said.written.len() - read.len()];
-    from.read_exact(&mut rest).expect("the rest is read");
-    read.extend_from_slice(&rest);
-    (String::from_utf8_lossy(&read).into_owned(), said.written)
+    // The rest is read to its end, which comes once nothing writes
+    // there: a line said short or long is then seen by its bytes,
+    // not by a read that waits for what was never written.
+    drop(aside);
+    from.read_to_end(&mut read).expect("the rest is read");
+    (
+        String::from_utf8_lossy(&read).into_owned(),
+        said.written,
+        after,
+    )
 }
 
 /// Holds that what was read is the lines taken, whole and in their
 /// order, with the count of those unsaid before the first taken
 /// after them.
-fn holds_whole_lines(what: &str, read: &str, written: &str) {
+fn holds_whole_lines(what: &str, read: &str, written: &str, said_after: usize) {
     assert!(
         read == written,
         "what {what} was written isn't the lines it took, whole and in order: {} bytes read, \
@@ -177,38 +193,39 @@ fn holds_whole_lines(what: &str, read: &str, written: &str) {
         read.len(),
         written.len()
     );
-    let counted = read.lines().filter(|line| line.contains(" went unsaid: "));
+    let counted = read
+        .lines()
+        .filter(|line| line.ends_with(" went unsaid on standard error"));
     assert!(
         counted.count() > 0,
         "{what} was never told that lines went unsaid"
     );
     let after = read.lines().filter(|line| line.starts_with("after "));
-    assert_eq!(
-        after.count(),
-        8,
-        "the lines said to {what} once it was read aren't each there once"
+    assert!(
+        said_after > 0 && after.count() == said_after,
+        "the {said_after} lines {what} took once it was read aren't each there once, or are none"
     );
 }
 
 #[test]
 fn a_pipe_that_takes_no_more_holds_no_line_up_and_is_told_how_many_went_unsaid() {
     // A daemon the shell runs has a pipe for its standard error.
-    let (read, written) = unwaited("a line said to a pipe that takes no more", || {
+    let (read, written, after) = unwaited("a line said to a pipe that takes no more", || {
         let (from, to) = std::io::pipe().expect("a pipe is made");
         filled_then_read(to, from)
     });
-    holds_whole_lines("a pipe", &read, &written);
+    holds_whole_lines("a pipe", &read, &written, after);
 }
 
 #[test]
 fn a_stream_that_takes_no_more_holds_no_line_up_and_is_told_how_many_went_unsaid() {
     // A daemon a unit runs has the journal's own stream for its
     // standard error, which is full when the journal reads nothing.
-    let (read, written) = unwaited("a line said to a stream that takes no more", || {
+    let (read, written, after) = unwaited("a line said to a stream that takes no more", || {
         let (to, from) = UnixStream::pair().expect("a pair of sockets is made");
         filled_then_read(to, from)
     });
-    holds_whole_lines("a stream", &read, &written);
+    holds_whole_lines("a stream", &read, &written, after);
 }
 
 #[test]
@@ -218,8 +235,10 @@ fn a_journal_that_takes_no_more_holds_no_line_up_and_each_is_said_aside() {
     // journal read, and every ask with it. Sent without waiting it
     // is refused, and what it comes to is said aside: by each door a
     // line goes by, a reading's and the engine's own, and many times
-    // by each, so a door that waited a little each time is seen to
-    // (two councils, 2026-12-13).
+    // by each, so a door that waited each time runs the minute out.
+    // One that waited a moment each time isn't seen here: no bound
+    // shorter than the minute holds on a builder of any speed (two
+    // councils, 2026-12-13).
     let path = folder("full-journal").join("journal.sock");
     let unread = UnixDatagram::bind(&path).expect("the journal stand-in binds");
     let reading = a_reading();
@@ -232,11 +251,11 @@ fn a_journal_that_takes_no_more_holds_no_line_up_and_each_is_said_aside() {
                 .is_err_and(|why| why.kind() == std::io::ErrorKind::WouldBlock)
         });
         let (to, mut from) = a_stream();
-        let mut aside = Aside::new(to);
+        let aside = Aside::new("secret-asks", to);
         let mut heard = String::new();
         for _ in 0..200 {
-            reading::send_by(&path, &sent, &mut aside);
-            told::say_by(&path, 6, "a line of the engine's own", &mut aside);
+            reading::send_by(&path, &sent, &aside);
+            told::say_by(&path, 6, "a line of the engine's own", &aside);
             // Read as it goes, so what is said aside is never full.
             heard.push_str(&read_now(&mut from));
         }
@@ -266,10 +285,13 @@ fn a_journal_that_takes_no_more_holds_no_line_up_and_each_is_said_aside() {
 fn a_line_longer_than_is_written_in_one_piece_is_counted_and_none_of_it_written() {
     // A write of more than a pipe takes in one piece may be taken in
     // part and wait for the rest. No line the engine makes is so
-    // long; one that were is left unsaid whole, and counted. The
-    // count of one line is said as one.
+    // long; one that were is left unsaid whole, and counted. What
+    // is measured is the line with the count said before it: a line
+    // that fits alone and not behind its count is left unsaid too.
+    // The count of one line is said as one, in the name it was made
+    // with, and of no one cause: this line was never offered.
     let (to, mut from) = a_stream();
-    let mut aside = Aside::new(to);
+    let aside = Aside::new("passwords", to);
     aside.say(&"x".repeat(libc::PIPE_BUF));
     assert_eq!(
         (aside.unsaid(), read_now(&mut from).len()),
@@ -281,10 +303,26 @@ fn a_line_longer_than_is_written_in_one_piece_is_counted_and_none_of_it_written(
         (aside.unsaid(), read_now(&mut from).as_str()),
         (
             0,
-            "<4>secret-asks: 1 line the journal didn't take went unsaid: standard error didn't \
-             take it either\nafter\n"
+            "<4>passwords: 1 line the journal didn't take went unsaid on standard error\nafter\n"
         ),
         "the lines counted unsaid, and what was written, once a line was taken"
+    );
+    aside.say(&"x".repeat(libc::PIPE_BUF));
+    aside.say(&"x".repeat(libc::PIPE_BUF - 2));
+    assert_eq!(
+        (aside.unsaid(), read_now(&mut from).len()),
+        (2, 0),
+        "the lines counted unsaid, and the bytes written, of a line that fits one piece alone \
+         and not with the count before it"
+    );
+    aside.say("after");
+    assert_eq!(
+        (aside.unsaid(), read_now(&mut from).as_str()),
+        (
+            0,
+            "<4>passwords: 2 lines the journal didn't take went unsaid on standard error\nafter\n"
+        ),
+        "the lines counted unsaid, and what was written, once a line was taken after two"
     );
 }
 
@@ -296,10 +334,10 @@ fn a_line_said_where_nobody_reads_any_longer_is_counted_and_ends_nothing() {
     // the line is counted and the one who said it carries on.
     let (from, to) = std::io::pipe().expect("a pipe is made");
     drop(from);
-    let mut pipe = Aside::new(to);
+    let pipe = Aside::new("secret-asks", to);
     let (to, from) = UnixStream::pair().expect("a pair of sockets is made");
     drop(from);
-    let mut stream = Aside::new(to);
+    let stream = Aside::new("secret-asks", to);
     for said in 1..=2 {
         pipe.say("a line");
         stream.say("a line");
@@ -309,6 +347,207 @@ fn a_line_said_where_nobody_reads_any_longer_is_counted_and_ends_nothing() {
             "the lines counted unsaid to a pipe and to a stream nobody reads any longer"
         );
     }
+}
+
+/// Whether a write by `to` waits where what it writes to takes no
+/// more, as the kernel says of its description.
+fn waits(to: &impl AsFd) -> bool {
+    let said = std::fs::read_to_string(format!("/proc/self/fdinfo/{}", to.as_fd().as_raw_fd()))
+        .expect("the kernel says what a descriptor is");
+    let flags = said
+        .lines()
+        .find_map(|line| line.strip_prefix("flags:"))
+        .and_then(|flags| u32::from_str_radix(flags.trim(), 8).ok())
+        .expect("what the kernel says of a descriptor holds its flags");
+    flags & u32::try_from(libc::O_NONBLOCK).expect("a flag is a positive number") == 0
+}
+
+#[test]
+fn a_pipe_another_writer_filled_holds_no_line_up_and_that_writer_waits_as_it_did() {
+    // A daemon's standard error is written to by its password
+    // managers and by each plain print of its own. Asked first
+    // whether it had room and then written to as any print does, it
+    // could be filled by one of them between the two, and the line
+    // waited. Nothing is asked now: the line is written by a
+    // description of the engine's own that can't wait. The one the
+    // others share is left to wait as it did, where the same flag
+    // set on it would have failed their writes (a council,
+    // 2026-12-13).
+    let (from, to) = std::io::pipe().expect("a pipe is made");
+    let other = to.try_clone().expect("a pipe's end is held twice");
+    let (filled, unsaid, still_waits, read) =
+        unwaited("a line said to a pipe another writer filled", move || {
+            let aside = Aside::new("secret-asks", to);
+            aside.say("before");
+            let filled = fill(&other);
+            aside.say("while full");
+            let unsaid = aside.unsaid();
+            let read = drained(&from);
+            aside.say("after");
+            (filled, unsaid, waits(&other), read + &drained(&from))
+        });
+    assert!(
+        filled > 0 && unsaid == 1,
+        "the bytes another writer filled the pipe with, {filled}, and the lines counted unsaid \
+         while it was full, {unsaid}, where one line was said"
+    );
+    assert!(
+        still_waits,
+        "the description the pipe's other writers share was set not to wait"
+    );
+    assert!(
+        read == format!(
+            "before\n{}{}after\n",
+            ".".repeat(filled),
+            super::aside::unsaid(1)
+        ),
+        "what the pipe held isn't the line before, the other writer's {filled} bytes, the \
+         count of one and the line after: {} bytes, ending {:?}",
+        read.len(),
+        read.lines().last()
+    );
+}
+
+#[test]
+fn a_line_said_by_the_engines_own_doors_waits_on_no_print_held_up_on_standard_error() {
+    // A print keeps the standard library's lock on standard error
+    // until all of it is written, so a thread held up part-way
+    // through one, on a pipe that takes no more, keeps the lock for
+    // as long. The engine's doors wrote by that lock, and waited
+    // behind such a thread with the asks held. The lock is held
+    // here as that thread holds it, and a line is said by each door
+    // the engine itself uses, to a journal that isn't there (a
+    // council, 2026-12-13).
+    let held = std::io::stderr().lock();
+    let said = unwaited(
+        "a line said aside while a print held standard error",
+        || {
+            let nowhere = folder("held-print").join("journal.sock");
+            told::say(&nowhere, 6, "a line said while a print held standard error");
+            reading::send(&nowhere, &a_reading());
+            true
+        },
+    );
+    drop(held);
+    assert!(said, "the engine's own doors said no line");
+}
+
+/// Every line the journal's stand-in holds now.
+fn told_now(journal: &UnixDatagram) -> Vec<String> {
+    let mut told = Vec::new();
+    let mut line = vec![0; 4096];
+    while let Ok(length) = journal.recv(&mut line) {
+        told.push(String::from_utf8_lossy(&line[..length]).into_owned());
+    }
+    told
+}
+
+#[test]
+fn a_count_of_lines_unsaid_is_told_to_the_journal_once_it_takes_a_line_again() {
+    // The count was said only before a later line that the journal
+    // refused too. A journal that stalled for a moment and came
+    // back took every later line, so the count was never said, and
+    // a day's readings ran short with nothing to say they had (a
+    // council, 2026-12-13). Here standard error has no reader, as a
+    // stalled journal's own stream has none, and the journal comes
+    // back.
+    let path = folder("journal-back").join("journal.sock");
+    let (from, to) = std::io::pipe().expect("a pipe is made");
+    drop(from);
+    let aside = Aside::new("passwords", to);
+    told::say_by(&path, 6, "one the journal wasn't there for", &aside);
+    reading::send_by(&path, &a_reading(), &aside);
+    aside.owed(&path);
+    assert_eq!(
+        aside.unsaid(),
+        2,
+        "the lines counted unsaid with no journal and nobody reading standard error, once the \
+         count was offered to the journal that isn't there"
+    );
+    let journal = UnixDatagram::bind(&path).expect("the journal stand-in binds");
+    journal
+        .set_nonblocking(true)
+        .expect("the journal stand-in is read without waiting");
+    told::say_by(&path, 6, "the journal is back", &aside);
+    told::say_by(&path, 6, "and takes another", &aside);
+    let counted = |count: &str| {
+        format!(
+            "PRIORITY=4\nSYSLOG_IDENTIFIER=passwords\nMESSAGE={count} the journal didn't take \
+             went unsaid on standard error\n"
+        )
+    };
+    assert_eq!(
+        (aside.unsaid(), told_now(&journal)),
+        (
+            0,
+            vec![
+                told::fields(6, "the journal is back"),
+                counted("2 lines"),
+                told::fields(6, "and takes another"),
+            ]
+        ),
+        "the lines still counted unsaid, and what the journal was told once it was back: the \
+         count once, after the first line it took"
+    );
+    // A reading the journal takes says the count as an engine's
+    // line does.
+    drop(journal);
+    std::fs::remove_file(&path).expect("the journal stand-in goes");
+    told::say_by(&path, 6, "one more the journal wasn't there for", &aside);
+    let journal = UnixDatagram::bind(&path).expect("the journal stand-in binds again");
+    journal
+        .set_nonblocking(true)
+        .expect("the journal stand-in is read without waiting");
+    reading::send_by(&path, &a_reading(), &aside);
+    assert_eq!(
+        (aside.unsaid(), told_now(&journal)),
+        (0, vec![a_reading(), counted("1 line")]),
+        "the lines still counted unsaid, and what the journal was told by a reading it took"
+    );
+}
+
+#[test]
+fn a_file_is_written_on_from_where_it_stood_and_what_has_no_reader_takes_each_line() {
+    // Standard error may be a file a unit names, which waits on no
+    // reader and is written as it is: opened again by its name it
+    // would be written from its start, over what it held. It may be
+    // a device, as a terminal is, which is written by a description
+    // of the engine's own. A thing that is neither, nor a pipe nor
+    // a socket, can't be written without a wait, and each line to
+    // it is counted.
+    let inside = folder("aside-kinds");
+    let path = inside.join("said");
+    let mut file = File::create(&path).expect("a file is made");
+    file.write_all(b"before\n").expect("a file is written");
+    let to_file = Aside::new(
+        "secret-asks",
+        file.try_clone().expect("a file is held twice"),
+    );
+    to_file.say("a line");
+    assert_eq!(
+        (
+            to_file.unsaid(),
+            std::fs::read_to_string(&path).expect("the file is read")
+        ),
+        (0, "before\na line\n".to_owned()),
+        "the lines counted unsaid to a file, and what the file holds after"
+    );
+    let device = File::options()
+        .write(true)
+        .open("/dev/null")
+        .expect("the device that takes anything opens");
+    let to_device = Aside::new("secret-asks", device);
+    let to_folder = Aside::new(
+        "secret-asks",
+        File::open(&inside).expect("a folder is opened"),
+    );
+    to_device.say("a line");
+    to_folder.say("a line");
+    assert_eq!(
+        (to_device.unsaid(), to_folder.unsaid()),
+        (0, 1),
+        "the lines counted unsaid to a device that takes anything, and to a folder"
+    );
 }
 
 #[test]

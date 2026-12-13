@@ -13,6 +13,8 @@ use std::process::{Command, Stdio};
 use daemon_client::{Client, Daemon, until};
 use serde_json::{Value, json};
 
+mod pipes;
+
 /// The one item the daemon may release.
 const ITEM: &str = "op://Private/Release Test/password";
 /// The launcher's vocabulary, which the daemon says its rows in.
@@ -90,6 +92,16 @@ impl Setting {
     /// The daemon over a fresh folder, started once `before` has done
     /// what it would find there.
     fn after(name: &str, before: impl FnOnce(&Path)) -> Setting {
+        Setting::started(name, before, |_| ())
+    }
+
+    /// As `after` does, with `shape` having its say in how the
+    /// daemon is started: what its standard error is.
+    fn started(
+        name: &str,
+        before: impl FnOnce(&Path),
+        shape: impl FnOnce(&mut Command),
+    ) -> Setting {
         let folder =
             std::env::temp_dir().join(format!("secret-asks-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
@@ -152,6 +164,7 @@ impl Setting {
             .arg(folder.join("loginctl"))
             .arg("--journal")
             .arg(folder.join("journal.sock"));
+        shape(&mut command);
         let daemon = Daemon::start(&mut command, socket, folder.clone());
         Setting {
             daemon,
@@ -240,6 +253,44 @@ impl Setting {
     fn op_ran(&self) -> usize {
         std::fs::read_to_string(self.folder.join("op-ran")).map_or(0, |marks| marks.lines().count())
     }
+
+    /// The journal's stand-in bound again where the daemon looks
+    /// for it, as a journal that comes back is.
+    fn journal_back(&mut self) {
+        self.journal = UnixDatagram::bind(self.folder.join("journal.sock"))
+            .expect("the journal stand-in binds again");
+        self.journal
+            .set_read_timeout(Some(std::time::Duration::from_secs(5)))
+            .expect("the journal stand-in waits a while");
+    }
+}
+
+/// The daemon with both of its doors shut: a pipe for its standard
+/// error, filled until it takes no more, and no journal where it
+/// looks for one. Answers the pipe's reading end and how many bytes
+/// filled it.
+fn with_both_doors_shut(name: &str) -> (Setting, std::io::PipeReader, usize) {
+    let (reads, writes) = std::io::pipe().expect("a pipe is made");
+    let spare = writes.try_clone().expect("a pipe's end is held twice");
+    let setting = Setting::started(
+        name,
+        |_| (),
+        move |command| {
+            command.stderr(writes);
+        },
+    );
+    let filled = pipes::fill(&spare);
+    std::fs::remove_file(setting.folder.join("journal.sock"))
+        .expect("the journal's socket is taken away");
+    (setting, reads, filled)
+}
+
+/// The count a line says went unsaid, where it is the daemon's line
+/// of that and nothing else.
+fn unsaid(line: &str) -> Option<usize> {
+    line.strip_suffix(" lines the journal didn't take went unsaid on standard error")?
+        .parse()
+        .ok()
 }
 
 /// Puts up an ask for `item` in the setting's folder, daemon or not, and
@@ -380,6 +431,104 @@ fn the_daemons_own_lines_reach_the_journal_in_fields_at_their_own_level() {
             && asked.ends_with('\n')
             && asked.lines().count() == 3,
         "the line saying who asked isn't three fields, a note in the daemon's name: {asked:?}"
+    );
+}
+
+#[test]
+fn a_daemon_with_both_doors_shut_runs_a_yes_and_says_the_count_once_its_pipe_takes() {
+    // That a line aside waits on nothing was shown of the engine's
+    // door alone, a stand-in where standard error would be: nothing
+    // ran the daemon with its own standard error full, where a
+    // wait holds every yes (a council, 2026-12-13).
+    let (setting, reads, filled) = with_both_doors_shut("doors-shut");
+    let mut client = setting.watching();
+    let first = setting.ask(ITEM);
+    said_yes(&setting, &mut client, &first);
+    // Who asked and that it ran are each said before the answer is
+    // written, so two lines at least went unsaid. The reading is
+    // told after the answer: it is counted, or said after the
+    // count, as it falls. The yes stands for a week, so the same
+    // ask put up again is released by it, and said to be: a line
+    // of the engine's own is said aside as it is, at its level.
+    let heard = std::cell::RefCell::new(pipes::drained(&reads));
+    let second = setting.ask(ITEM);
+    let released = format!("\n<6>secret-asks: {second} released by grant to ");
+    until(
+        "the line saying the second ask was released never reached standard error",
+        || {
+            heard.borrow_mut().push_str(&pipes::drained(&reads));
+            heard.borrow().contains(&released)
+        },
+    );
+    let heard = heard.into_inner();
+    let said: Vec<&str> = heard
+        .strip_prefix(".".repeat(filled).as_str())
+        .unwrap_or_else(|| panic!("the pipe held other than what filled it first: {heard:?}"))
+        .lines()
+        .collect();
+    let counts: Vec<usize> = said
+        .iter()
+        .filter_map(|line| unsaid(line.strip_prefix("<4>secret-asks: ")?))
+        .collect();
+    assert!(
+        said.first()
+            .is_some_and(|line| line.ends_with(" went unsaid on standard error"))
+            && counts.len() == 1
+            && counts[0] >= 2
+            && said.iter().all(|line| {
+                line.get(3..)
+                    .is_some_and(|rest| line.starts_with('<') && rest.starts_with("secret-asks: "))
+            }),
+        "what a daemon said on a pipe that took again, after a yes ran with both doors shut: \
+         {said:?}"
+    );
+}
+
+#[test]
+fn a_daemon_whose_journal_comes_back_tells_it_once_how_many_lines_went_unsaid() {
+    // Said only before a later line the journal refused, the count
+    // was never said by a daemon whose journal came back for good:
+    // what went unsaid left no word anywhere (a council,
+    // 2026-12-13).
+    let (mut setting, reads, filled) = with_both_doors_shut("journal-back");
+    let mut client = setting.watching();
+    let first = setting.ask(ITEM);
+    said_yes(&setting, &mut client, &first);
+    setting.journal_back();
+    // The yes stands for a week, so the same ask put up again is
+    // released by it, and said to be.
+    let second = setting.ask(ITEM);
+    let told = setting.told_until(&[
+        &format!("MESSAGE={second} released by grant to "),
+        " went unsaid on standard error",
+    ]);
+    let counts: Vec<&String> = told
+        .iter()
+        .filter(|one| one.contains(" went unsaid on standard error"))
+        .collect();
+    let counted = counts.first().and_then(|one| {
+        unsaid(
+            one.strip_prefix("PRIORITY=4\nSYSLOG_IDENTIFIER=secret-asks\nMESSAGE=")?
+                .strip_suffix('\n')?,
+        )
+    });
+    assert!(
+        counts.len() == 1 && counted.is_some_and(|lines| lines >= 2),
+        "what the journal was told of the lines that went unsaid while it was away: {told:?}"
+    );
+    // The journal took the count, so it is owed nothing more: the
+    // next line brings no count with it, and standard error was
+    // told nothing all the while.
+    let third = setting.ask(ITEM);
+    let later = setting.told_until(&[&format!("MESSAGE={third} released by grant to ")]);
+    assert!(
+        !later.iter().any(|one| one.contains(" went unsaid ")),
+        "the journal was told the count again: {later:?}"
+    );
+    assert_eq!(
+        pipes::drained(&reads),
+        ".".repeat(filled),
+        "what the daemon's standard error holds beside what filled it"
     );
 }
 

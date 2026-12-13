@@ -11,10 +11,9 @@
 //! standard error alone, a line of the engine a shell runs as its
 //! child reached the journal as that shell's own warning, whatever its
 //! level, with the mark in the middle of its words. Standard error
-//! is where a line goes that the journal couldn't be told, and only
-//! where it takes one at once (`aside`).
+//! is where a line goes that the journal couldn't be told, by a write
+//! that can't wait (`aside`).
 
-use std::io::Write;
 use std::os::fd::AsFd;
 use std::os::unix::net::UnixDatagram;
 use std::path::Path;
@@ -391,8 +390,15 @@ pub fn lost(program: &str, message: &str, beside: &str, why: &str) -> String {
 /// every value of a single line.
 #[must_use]
 pub fn fields(level: u8, said: &str) -> String {
+    fields_of("secret-asks", level, said)
+}
+
+/// Such fields in the name of `program`, for a line another daemon
+/// sends by this door.
+#[must_use]
+pub fn fields_of(program: &str, level: u8, said: &str) -> String {
     format!(
-        "PRIORITY={level}\nSYSLOG_IDENTIFIER=secret-asks\nMESSAGE={}\n",
+        "PRIORITY={level}\nSYSLOG_IDENTIFIER={program}\nMESSAGE={}\n",
         held(said)
     )
 }
@@ -413,15 +419,20 @@ pub fn send(journal: &Path, fields: &str) -> std::io::Result<()> {
 /// Says `said` to journald at `journal`, at `level`, and on standard
 /// error where the journal couldn't be told and standard error takes
 /// it at once. It waits on neither: a line both refuse is counted,
-/// and the count said with the next that goes through.
+/// and the count said with the next that either takes. A line the
+/// journal takes with nothing counted touches no lock, so one
+/// thread saying a line aside holds up no line the journal would
+/// take (a council, 2026-12-13).
 pub fn say(journal: &Path, level: u8, said: &str) {
-    aside::standard_error(|aside| say_by(journal, level, said, aside));
+    say_by(journal, level, said, aside::standard_error());
 }
 
 /// As `say` does, with `aside` where standard error would be, so
 /// what a refused line comes to can be read.
-pub fn say_by<W: Write + AsFd>(journal: &Path, level: u8, said: &str, aside: &mut Aside<W>) {
-    if send(journal, &fields(level, said)).is_err() {
+pub fn say_by<W: AsFd>(journal: &Path, level: u8, said: &str, aside: &Aside<W>) {
+    if send(journal, &fields(level, said)).is_ok() {
+        aside.owed(journal);
+    } else {
         aside.say(&line(level, said));
     }
 }
