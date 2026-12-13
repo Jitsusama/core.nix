@@ -107,7 +107,7 @@ let
         scripts/red-first-reads-rust.sh scripts/red-first-laid-cases.sh \
         scripts/writers-gate-stale-test.sh scripts/writers-gate-address.sh \
         scripts/writers-gate-format-test.sh scripts/rust-is-formatted.sh \
-        scripts/rust-is-formatted-test.sh
+        scripts/rust-is-formatted-test.sh scripts/writers-gate-watched.sh
       under() {
         echo "GATE_TEST_UNDER='held in/the crate' bash $*"
         GATE_TEST_UNDER='held in/the crate' bash "$@"
