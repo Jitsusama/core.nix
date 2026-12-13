@@ -6163,8 +6163,8 @@ any agent can start pi with one. Where `told` would run past 4000
 UTF-16 units, the seed is left out, as it is for words that long, and
 the first words, told it, stand.
 Where a seed is sent, a `from` that isn't an address is left
-out of it, so a harness making the quest from the seed leaves the
-quest untied to that cell. What was left out is said once the session
+out of it, so only the first words name that cell. What was left out
+is said once the session
 has started, naming the sprout by its id, the machine it started on
 and the session holding it, the `"Started"` answer's `held`, since a
 seed left out takes its id with it and the id then names nothing
