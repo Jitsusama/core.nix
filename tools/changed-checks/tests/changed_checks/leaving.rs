@@ -164,7 +164,11 @@ fn a_change_that_moves_more_than_the_crates_lines_has_the_listed_check_built() {
 
 #[test]
 fn a_change_outside_the_crate_builds_the_listed_check_and_says_nothing_of_the_gate() {
-    let stand_in = listing_a("unasked", "flake.lock\nmodules/x.nix\n", "fn new() {}");
+    let stand_in = listing_a(
+        "leaves-outside",
+        "flake.lock\nmodules/x.nix\n",
+        "fn new() {}",
+    );
 
     let ran = stand_in.run(&GATING);
 
