@@ -22,6 +22,10 @@ What `../sprout.rs` keeps apart from itself for its length:
   session, which the node keeps beside the held sessions as it is
   asked; the sweep that ends them; and the end of a lane held here
   for the cell that sprouted it.
+- `lanes.rs`: the lanes a cell sprouted, told to it from the book of
+  starts, here and on a machine beside: those an end asked as their
+  starter would take, less each that ended by what this node keeps
+  of an end, with the address of the one session listed in each.
 - `within.rs`: the folder a lane below its asker's hold begins in,
   the hold's tree or one within it as the disk has it, and the word
   that asks for no repository where that tree holds nothing so named.

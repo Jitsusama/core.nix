@@ -22,6 +22,15 @@ impl Starters {
             .map(String::as_str)
     }
 
+    /// The machine and the hold of each session these name `starter`
+    /// the starter of, whatever case its letters are in, in the order
+    /// of their machines and then their holds.
+    pub fn started_by<'a>(&'a self, starter: &'a str) -> impl Iterator<Item = (&'a str, &'a str)> {
+        (self.0.iter())
+            .filter(move |(_, by)| by.eq_ignore_ascii_case(starter))
+            .map(|((machine, held), _)| (machine.as_str(), held.as_str()))
+    }
+
     /// These starters but for each hold that more than one of `claims`,
     /// each a living session's machine and hold, names, since the book
     /// can't say which of its claimants it started.

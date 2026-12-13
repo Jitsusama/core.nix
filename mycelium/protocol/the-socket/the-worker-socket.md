@@ -2194,6 +2194,46 @@ whose hold and session it could tell, the node's log says who
 asked, in which hold, and what came of it. An `EndStarted`
 on a connection holding a presence is refused.
 
+A connection may open with `{"SproutedOwn": {}}`, the read of the
+lanes the asker's cell sprouted, for a cell that would end each as
+its work ends (`EndStarted`): what each sprout answered is gone once
+its session has started again, and the book of starts still says it.
+No call of mycelium's asks it. It names nothing, and one that names
+anything is refused whole, so a word a later build gives it is never
+read as none by this one. The asker is the session the node lists in
+the hold the kernel shows the connection's process below, judged as
+a sprout's is. The node answers
+`{"Ok": {"SproutedOwn": {"lanes": [{"machine", "held", "address"}]}}}`:
+each hold its own book of starts, in the newest start held so, names
+that session's address the starter of and names the asker's hold the
+one it was sprouted from, with the machine the book says it landed
+on, this one or a machine beside it. Those are the lanes an
+`EndStarted` of that asker would end or ask ended, and no other, in
+the order of their machines and then of their holds. `address` is
+that of the one session this node lists in the lane's hold on the
+lane's machine, not ended and bearing an address, read as the
+asker's own is; it is left out where none is listed so or more than
+one is. A reader given a lane with no address can't tell whose the
+lane is, so it ends nothing by it. A lane that ended is left out, by
+what this node keeps of an end: one that landed here, once how it
+ended is kept among the held sessions (`<id>.ended`) or neither its
+record nor its socket lies there; one that landed on a machine
+beside, while this node keeps that it relayed an end of it, which is
+two days, or until it sees that hold run on (above). A machine
+beside says nothing over a link of a lane that ended there with no
+end asked through this node, so such a lane is told still, with no
+address once no session is listed in its hold, until the book lets
+its line go; and so is one whose end this node relayed, once it
+keeps that no more. A lane held here that the node can't look for is
+told as one that lives. The answer holds no more lanes than the book
+holds starts, the newest 2,048 and past them the newest of each hold
+that lives, and the node counts none off. The read writes nothing,
+in the book or in the log. A `SproutedOwn` on a connection holding a
+presence is refused. A node from before it took one answers
+`{"Err": "not an ask of the worker socket: ..."}`, and a reader takes
+any refusal, and an answer that doesn't read so, as its lanes not
+told, never as none.
+
 A hold sprouted from another ends with it only where that one was
 ended by an act that means what it sprouted too: an end asked of it
 for another than the session in it. That is the person's end of it,
