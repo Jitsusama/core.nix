@@ -33,8 +33,8 @@ pub(super) fn stands_as(shared: &Shared<Memory>, session: &str) -> Value {
 // marks which it kept: its own word, and enough to say it is parked.
 #[tokio::test]
 async fn a_session_kept_for_a_parked_hold_stands_parked_by_what_its_node_kept() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     let hold = shared.held.join("5e551011.json");
     assert!(
@@ -76,8 +76,8 @@ async fn a_session_kept_for_a_parked_hold_stands_parked_by_what_its_node_kept() 
 // read said parked.
 #[tokio::test]
 async fn those_watching_the_sessions_are_told_as_a_seat_is_kept_parked() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     let hold = shared.held.join("5e551011.json");
     rests(&hold, false);

@@ -82,8 +82,8 @@ pub(super) fn said_of(session: &str, why: &str) -> (usize, usize) {
 // over is written nowhere, however long the session then lives.
 #[tokio::test(start_paused = true)]
 async fn a_session_that_says_its_end_in_a_hold_that_starts_it_again_reads_as_living() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = reads::worker_machine(dir.path(), None);
     names(&shared.held.join("5e551011.json"), "09a1");
     let holdings = Holdings::default();
     let present = connects(&shared, &holdings, Some(500));
@@ -227,8 +227,8 @@ async fn an_end_held_is_written_once_nothing_vouches_for_a_start_of_its_session(
         ),
     ];
     for (session, becomes, after, why, stood) in ways {
-        let room = tempfile::tempdir().expect("a temporary folder");
-        let shared = reads::worker_machine(room.path(), None);
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = reads::worker_machine(dir.path(), None);
         let hold = shared.held.join("5e551011.json");
         names(&hold, session);
         let holdings = Holdings::default();
@@ -260,8 +260,8 @@ async fn an_end_held_is_written_once_nothing_vouches_for_a_start_of_its_session(
 
     // An end said again while one is held is held since the first,
     // so a program that keeps saying it is waited on no longer.
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = reads::worker_machine(dir.path(), None);
     names(&shared.held.join("5e551011.json"), "09c5");
     let holdings = Holdings::default();
     let present = connects(&shared, &holdings, Some(500));
@@ -290,8 +290,8 @@ async fn an_end_held_is_written_once_nothing_vouches_for_a_start_of_its_session(
 // is gone is let go as it closes, its end written first.
 #[tokio::test(start_paused = true)]
 async fn an_end_held_is_written_as_another_presents_or_its_connection_closes_unheld() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = reads::worker_machine(dir.path(), None);
     let hold = shared.held.join("5e551011.json");
     names(&hold, "09d1");
     let holdings = Holdings::default();
@@ -312,8 +312,8 @@ async fn an_end_held_is_written_as_another_presents_or_its_connection_closes_unh
         "the log says the end was written, and why"
     );
 
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = reads::worker_machine(dir.path(), None);
     let hold = shared.held.join("5e551011.json");
     names(&hold, "09d3");
     let holdings = Holdings::default();
@@ -344,8 +344,8 @@ async fn an_end_held_is_written_as_another_presents_or_its_connection_closes_unh
 // was kept, the first read as living until its connection closed.
 #[tokio::test(start_paused = true)]
 async fn an_end_held_outlasts_a_presence_of_another_session_that_isnt_kept() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = reads::worker_machine(dir.path(), None);
     names(&shared.held.join("5e551011.json"), "09e1");
     let holdings = Holdings::default();
     let present = connects(&shared, &holdings, Some(500));
@@ -388,8 +388,8 @@ async fn an_end_held_outlasts_a_presence_of_another_session_that_isnt_kept() {
 // held since it was said, not since the first's was.
 #[tokio::test(start_paused = true)]
 async fn an_end_held_goes_with_its_session_as_another_is_kept_in_its_place() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = reads::worker_machine(dir.path(), None);
     let hold = shared.held.join("5e551011.json");
     names(&hold, "09e3");
     let holdings = Holdings::default();
@@ -441,8 +441,8 @@ async fn an_end_said_where_no_hold_starts_its_session_again_is_written_as_it_is_
         ("09e5", &ending),
     ];
     for (session, vouches_for_nothing) in ways {
-        let room = tempfile::tempdir().expect("a temporary folder");
-        let shared = reads::worker_machine(room.path(), None);
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = reads::worker_machine(dir.path(), None);
         let hold = shared.held.join("5e551011.json");
         names(&hold, session);
         let holdings = Holdings::default();
@@ -458,8 +458,8 @@ async fn an_end_said_where_no_hold_starts_its_session_again_is_written_as_it_is_
         );
     }
 
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = reads::worker_machine(dir.path(), None);
     names(&shared.held.join("5e551011.json"), "09e6");
     let holdings = Holdings::default();
     let present = connects(&shared, &holdings, Some(500));

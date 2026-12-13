@@ -98,8 +98,8 @@ pub(super) async fn later(minutes: u64) {
 // the starter and owner the book names are told beside it.
 #[tokio::test(start_paused = true)]
 async fn a_session_nothing_says_again_in_its_living_hold_is_told_to_its_lead_and_book_once() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     hangs_up(&shared, &holdings, Some("lead01"));
@@ -147,8 +147,8 @@ async fn a_session_nothing_says_again_in_its_living_hold_is_told_to_its_lead_and
 #[tokio::test(start_paused = true)]
 async fn one_that_names_no_lead_is_told_to_its_holds_starter_and_owner() {
     for lead in [None, Some("not an address")] {
-        let room = tempfile::tempdir().expect("a temporary folder");
-        let shared = super::super::reads::worker_machine(room.path(), None);
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = super::super::reads::worker_machine(dir.path(), None);
         let holdings = Holdings::default();
         booked(&shared);
         hangs_up(&shared, &holdings, lead);
@@ -165,8 +165,8 @@ async fn one_that_names_no_lead_is_told_to_its_holds_starter_and_owner() {
 // book of the machine it left keeps, is said in the log alone, once.
 #[tokio::test(start_paused = true)]
 async fn one_nobody_leads_is_said_in_the_log_alone() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     hangs_up(&shared, &holdings, None);
     later(5).await;
@@ -183,8 +183,8 @@ async fn one_nobody_leads_is_said_in_the_log_alone() {
 // names no starter or owner of, leads to nobody, and the log says so.
 #[tokio::test(start_paused = true)]
 async fn a_session_that_names_itself_with_no_book_is_told_to_nobody() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     hangs_up(&shared, &holdings, Some("3wrkr5"));
     later(5).await;
@@ -200,8 +200,8 @@ async fn a_session_that_names_itself_with_no_book_is_told_to_nobody() {
 // close.
 #[tokio::test(start_paused = true)]
 async fn a_session_said_again_within_the_wait_is_told_to_nobody() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     hangs_up(&shared, &holdings, Some("LEAD01"));
     later(4).await;
@@ -238,8 +238,8 @@ async fn a_session_said_again_within_the_wait_is_told_to_nobody() {
 // at once, by what the presence said before it went.
 #[tokio::test(start_paused = true)]
 async fn a_seat_whose_hold_comes_up_as_another_session_is_told_at_once() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     hangs_up(&shared, &holdings, Some("LEAD01"));
     let other = connects(&shared, &holdings, Some(500));
@@ -275,8 +275,8 @@ async fn a_seat_whose_hold_comes_up_as_another_session_is_told_at_once() {
 // asked.
 #[tokio::test(start_paused = true)]
 async fn a_session_whose_hold_parks_with_no_word_of_a_park_is_told_at_once() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     let hold = shared.held.join("5e551011.json");
     hangs_up(&shared, &holdings, Some("LEAD01"));
@@ -294,8 +294,8 @@ async fn a_session_whose_hold_parks_with_no_word_of_a_park_is_told_at_once() {
         "and it is let go, as before"
     );
 
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     let hold = shared.held.join("5e551011.json");
     let parking = connects(&shared, &holdings, Some(500));
@@ -308,8 +308,8 @@ async fn a_session_whose_hold_parks_with_no_word_of_a_park_is_told_at_once() {
     assert!(stands(&shared.store, "05f6"), "one that parked is kept");
     assert!(told(&shared).is_empty(), "and nothing is told of it");
 
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     hangs_up(&shared, &holdings, Some("LEAD01"));
     fs::remove_file(shared.held.join("5e551011.json")).expect("its hold's record goes");
@@ -326,8 +326,8 @@ async fn a_session_whose_hold_parks_with_no_word_of_a_park_is_told_at_once() {
 // One whose waking never says it is told then.
 #[tokio::test(start_paused = true)]
 async fn a_parked_session_woken_is_given_the_wait_anew_from_its_waking() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     let hold = shared.held.join("5e551011.json");
     let parking = connects(&shared, &holdings, Some(500));
@@ -366,8 +366,8 @@ async fn a_parked_session_woken_is_given_the_wait_anew_from_its_waking() {
 // when it hung up, and tells of no close it never saw.
 #[tokio::test(start_paused = true)]
 async fn a_node_started_again_tells_of_no_close_it_never_saw() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     let hold = shared.held.join("5e551011.json");
     booked(&shared);
@@ -411,8 +411,8 @@ pub(super) fn presents<'a>(
 #[tokio::test(start_paused = true)]
 async fn a_session_told_at_five_minutes_is_told_of_no_more() {
     for parks in [false, true] {
-        let room = tempfile::tempdir().expect("a temporary folder");
-        let shared = super::super::reads::worker_machine(room.path(), None);
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = super::super::reads::worker_machine(dir.path(), None);
         let holdings = Holdings::default();
         let hold = shared.held.join("5e551011.json");
         hangs_up(&shared, &holdings, Some("LEAD01"));
@@ -445,8 +445,8 @@ async fn a_session_told_at_five_minutes_is_told_of_no_more() {
 // it is told as the pace ends, which the tests beside this hold.
 #[tokio::test(start_paused = true)]
 async fn of_one_hold_one_finding_is_told_in_five_minutes() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     hangs_up(&shared, &holdings, Some("LEAD01"));
     let second = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
@@ -477,8 +477,8 @@ pub(super) fn told_to(shared: &Shared<Memory>) -> Vec<String> {
 // through a park.
 #[tokio::test(start_paused = true)]
 async fn a_session_told_and_then_kept_for_its_park_is_told_of_no_more_once_woken() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     let hold = shared.held.join("5e551011.json");
     let parking = connects(&shared, &holdings, Some(500));
@@ -512,8 +512,8 @@ async fn a_session_told_and_then_kept_for_its_park_is_told_of_no_more_once_woken
 // can't read its presence.
 #[tokio::test(start_paused = true)]
 async fn a_reading_still_short_at_ten_minutes_is_told_by_the_book() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     hangs_up(&shared, &holdings, Some("LEAD01"));
@@ -552,8 +552,8 @@ async fn a_reading_still_short_at_ten_minutes_is_told_by_the_book() {
 // to the book, as one that names its first does.
 #[tokio::test(start_paused = true)]
 async fn a_session_that_names_another_of_its_addresses_is_told_by_the_book() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     let session = connects(&shared, &holdings, Some(500));
@@ -579,8 +579,8 @@ async fn a_session_that_names_another_of_its_addresses_is_told_by_the_book() {
 // waits for a look that reads the seat's presence.
 #[tokio::test(start_paused = true)]
 async fn a_reading_that_came_up_short_spends_no_telling() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     hangs_up(&shared, &holdings, Some("LEAD01"));
@@ -607,8 +607,8 @@ async fn a_reading_that_came_up_short_spends_no_telling() {
 // falls to the book, as one that names none does.
 #[tokio::test(start_paused = true)]
 async fn a_session_that_names_itself_its_lead_is_told_by_the_book() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     hangs_up(&shared, &holdings, Some("3wrkr5"));
@@ -633,8 +633,8 @@ async fn a_session_that_names_itself_its_lead_is_told_by_the_book() {
 // own word, and not by the lead it can't read.
 #[tokio::test(start_paused = true)]
 async fn a_session_let_go_as_its_reading_comes_up_short_is_told_by_the_book() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     hangs_up(&shared, &holdings, Some("LEAD01"));
@@ -663,8 +663,8 @@ async fn a_session_let_go_as_its_reading_comes_up_short_is_told_by_the_book() {
 // seen all the same.
 #[tokio::test(start_paused = true)]
 async fn a_park_seen_before_the_hang_up_is_a_close_all_the_same() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     let hold = shared.held.join("5e551011.json");
     let session = presents(&shared, &holdings, ("05f6", "3WRKR5", "LEAD01"));
@@ -678,8 +678,8 @@ async fn a_park_seen_before_the_hang_up_is_a_close_all_the_same() {
         said[0].1
     );
 
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     let hold = shared.held.join("5e551011.json");
     booked(&shared);
@@ -709,8 +709,8 @@ async fn a_park_seen_before_the_hang_up_is_a_close_all_the_same() {
 // in characters, whatever their width.
 #[tokio::test(start_paused = true)]
 async fn a_title_cut_short_says_so_outside_its_quotes() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     let session = connects(&shared, &holdings, Some(500));
     let mut said = presence("05f6", "3WRKR5");
@@ -743,8 +743,8 @@ async fn a_title_cut_short_says_so_outside_its_quotes() {
     );
 
     // One that is whole says nothing of a cut.
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     hangs_up(&shared, &holdings, Some("LEAD01"));
     later(5).await;
@@ -766,8 +766,8 @@ async fn a_title_cut_short_says_so_outside_its_quotes() {
 // connection answered to the starter's address.
 #[tokio::test(start_paused = true)]
 async fn a_session_the_book_names_as_its_own_starter_has_that_starter_told_beside_the_owner() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::worker_machine(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     let session = connects(&shared, &holdings, Some(500));
