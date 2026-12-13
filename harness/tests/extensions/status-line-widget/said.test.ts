@@ -318,6 +318,18 @@ it("says nothing more once its session is shut down, a change that waited includ
 	expect(session.errors).toEqual([]);
 });
 
+it("draws no row once shut down where its line stood down", async () => {
+	framedBy({ all: true });
+	const { session, drawn, id } = await drawing();
+	withSession(id, () => drawn?.render(200));
+
+	await session.stop();
+	session.runner.invalidate("This extension ctx is stale.");
+
+	expect(drawn?.render(200), "no stale row under the window's").toEqual([]);
+	expect(session.errors).toEqual([]);
+});
+
 // A reload or a new session on the same screen is a new peer, which
 // holds no footer until it is told one.
 it("says its footer anew for a session started again, though the line is the same", async () => {
