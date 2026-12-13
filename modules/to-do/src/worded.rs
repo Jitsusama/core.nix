@@ -331,7 +331,7 @@ mod tests {
             clears,
             [&json!({"id": "clears", "name": "Clears When",
                 "said": "Known done once its check passes.", "words": true})],
-            "its drawer says so in a sentence, and shows no command"
+            "its drawer says so in a sentence"
         );
         assert_eq!(
             far["parts"]["seen"], false,

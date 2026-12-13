@@ -2,14 +2,15 @@
 //! machine says in its presence told the shell beside the folder's,
 //! worded as one, its signal judged as this machine gives it, its check
 //! left to its session, Joel's word on it kept as on any, a key the
-//! folder says left the folder's, and each gone once its session says
-//! it no more.
+//! folder says left the folder's, each gone once its session says it no
+//! more, and what is found of one in no file and never standing for a
+//! to-do of the folder's that takes its key.
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixListener;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Sender};
 use std::thread;
 
@@ -58,32 +59,18 @@ fn elsewhere(items: &Value) -> Value {
     }])
 }
 
-#[test]
-fn a_to_do_said_on_another_machine_is_told_judged_and_goes_with_its_saying() {
-    let dir = tempfile::tempdir().unwrap().keep();
-    let says = node(&dir.join("node.sock"));
-    let said = |id: &str, more: Value| {
-        let mut item = json!({"quest": "QEST-F", "id": id, "title": id, "minutes": 2});
-        for (name, value) in more.as_object().expect("more fields") {
-            item[name] = value.clone();
-        }
-        item
-    };
-    // The stand-in machine booted at 04:53:20Z on 9 November.
-    let items = json!([
-        said(
-            "booted",
-            json!({"raisedAt": "2026-11-09T04:00:00Z", "done": "person",
-            "readyBy": "signal:boot", "machine": "laptop"})
-        ),
-        said(
-            "checked",
-            json!({"done": "check", "doneWhen": {"check": "touch /planted"}})
-        ),
-        said("both", json!({"done": "person", "ready": true})),
-    ]);
-    says.send(elsewhere(&items))
-        .expect("the stand-in node runs");
+/// An item of QEST-F as a session says one, with `more` said of it.
+fn said(id: &str, more: &Value) -> Value {
+    let mut item = json!({"quest": "QEST-F", "id": id, "title": id, "minutes": 2});
+    for (name, value) in more.as_object().expect("more fields") {
+        item[name] = value.clone();
+    }
+    item
+}
+
+/// The daemon over `dir`, following the stand-in node there, its folder
+/// holding QEST-F's file with `items`.
+fn following(dir: PathBuf, items: &Value) -> Daemon {
     let mut command = command(&dir, Path::new("none"));
     let socket = dir.join("daemons/to-do.sock");
     command.arg("--node").arg(dir.join("node.sock"));
@@ -91,11 +78,39 @@ fn a_to_do_said_on_another_machine_is_told_judged_and_goes_with_its_saying() {
     command.arg("--words");
     command.arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/words.json"));
     command.arg("--socket").arg(&socket);
-    written(
-        &dir.join("waiting/QEST-F.json"),
-        r#"{"v":2,"quest":"QEST-F","items":[{"id":"both","title":"The folder's"}]}"#,
-    );
-    let daemon = Daemon::served(begun(&mut command), socket, dir);
+    folder_says(&dir, items);
+    Daemon::served(begun(&mut command), socket, dir)
+}
+
+/// Writes QEST-F's file in the folder under `dir`, holding `items`.
+fn folder_says(dir: &Path, items: &Value) {
+    let file = json!({"v": 2, "quest": "QEST-F", "items": items});
+    written(&dir.join("waiting/QEST-F.json"), &file.to_string());
+}
+
+#[test]
+fn a_to_do_said_on_another_machine_is_told_judged_and_goes_with_its_saying() {
+    let dir = tempfile::tempdir().unwrap().keep();
+    let says = node(&dir.join("node.sock"));
+    let planted = dir.join("planted");
+    let plant = format!("touch {}", planted.display());
+    // The stand-in machine booted at 04:53:20Z on 9 November.
+    let items = json!([
+        said(
+            "booted",
+            &json!({"raisedAt": "2026-11-09T04:00:00Z", "done": "person",
+            "readyBy": "signal:boot", "machine": "laptop"})
+        ),
+        said(
+            "checked",
+            &json!({"done": "check", "doneWhen": {"check": plant},
+            "owner": {"sandbox": "none"}})
+        ),
+        said("both", &json!({"done": "person", "ready": true})),
+    ]);
+    says.send(elsewhere(&items))
+        .expect("the stand-in node runs");
+    let daemon = following(dir, &json!([{"id": "both", "title": "The folder's"}]));
     let mut client = daemon.client();
     let mut held = BTreeMap::new();
     take(&mut held, &client.ask(&json!({"id": 1, "ask": "watch"})));
@@ -156,5 +171,64 @@ fn a_to_do_said_on_another_machine_is_told_judged_and_goes_with_its_saying() {
     assert!(
         held.contains_key("to-do:QEST-F:both"),
         "the folder's stays when its session says none: {held:?}"
+    );
+    assert!(
+        !planted.exists(),
+        "and the command its item named, as one outside every sandbox, never ran here"
+    );
+}
+
+// A session elsewhere can name any key, a quest of this machine's own
+// among them, with a signal already true. What is found of its to-do is
+// kept apart from the folder's: in no file the harness here reads or the
+// daemon reads back as it starts, and gone the moment the folder says
+// that key, whose own to-do is then judged by what it says itself.
+#[test]
+fn what_is_found_of_one_said_elsewhere_never_stands_for_the_folders() {
+    let dir = tempfile::tempdir().unwrap().keep();
+    let says = node(&dir.join("node.sock"));
+    // The stand-in machine booted at 04:53:20Z on 9 November.
+    let booted = json!({"raisedAt": "2026-11-09T04:00:00Z", "doneWhen": {"signal": "boot"}});
+    let named = said(
+        "named",
+        &json!({"raisedAt": "2026-11-09T04:00:00Z", "done": "signal:boot"}),
+    );
+    says.send(elsewhere(&json!([named])))
+        .expect("the stand-in node runs");
+    let daemon = following(dir, &json!([said("homes", &booted)]));
+    let mut client = daemon.client();
+    let mut held = BTreeMap::new();
+    take(&mut held, &client.ask(&json!({"id": 1, "ask": "watch"})));
+    let found = |held: &BTreeMap<String, Value>, id: &str, state: &str| {
+        held.get(&format!("to-do:QEST-F:{id}"))
+            .is_some_and(|one| one["verdict"]["state"] == state)
+    };
+    told(&mut client, &mut held, |held| {
+        found(held, "named", "done") && found(held, "homes", "done")
+    });
+    let verdicts = daemon.folder().join("verdicts.json");
+    let kept = fs::read_to_string(&verdicts).expect("the verdicts are written");
+    assert!(
+        kept.contains("QEST-F:homes") && !kept.contains("QEST-F:named"),
+        "only what is found of the folder's goes in the file: {kept}"
+    );
+    let waits = json!({"title": "The folder's", "doneWhen": {"signal": "signin:never"}});
+    folder_says(
+        daemon.folder(),
+        &json!([said("homes", &json!({})), said("named", &waits)]),
+    );
+    told(&mut client, &mut held, |held| {
+        held["to-do:QEST-F:named"]["item"]["title"] == "The folder's"
+    });
+    let named = &held["to-do:QEST-F:named"];
+    assert_eq!(
+        (&named["state"], &named["verdict"]["state"]),
+        (&json!("later"), &json!("waiting")),
+        "the folder's to-do of that key is judged by its own signal, not found done: {named}"
+    );
+    let kept = fs::read_to_string(&verdicts).expect("the verdicts are written");
+    assert!(
+        kept.contains("QEST-F:named"),
+        "and what is found of it, the folder's now, is written: {kept}"
     );
 }

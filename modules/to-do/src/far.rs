@@ -12,20 +12,31 @@
 //! An item says how it will be known done, and ready, in one word each
 //! (`done`, `readyBy`): `person`, `check`, or `signal:` and a signal's
 //! name. They are laid as `doneWhen` and `readyWhen`. A signal is one
-//! this machine gives, judged here as a file's item's is: a boot, a
-//! switch or a sign-in here, a device or a file here. A check is its
-//! session's to run: its command never leaves its machine, and none is
-//! read here whatever an item says, so nothing of a session elsewhere
-//! ever runs on this machine.
+//! this machine gives, judged here as a file's item's is, and only one
+//! of the three that are something Joel does at it: a boot, a switch
+//! or a sign-in here. A file, a device and a switch to a commit are
+//! not among them: a path is its sayer's machine's, and judged here
+//! each would tell a session elsewhere what this machine holds (a file
+//! at a path, a device by part of its name, a commit in its core) and
+//! have it stat, read and fetch at that session's word; an item
+//! waiting on one says nothing this reads. A check is its session's to
+//! run: its command never leaves its machine, and none is read here
+//! whatever an item says, so nothing of a session elsewhere ever runs
+//! on this machine.
 //!
-//! What is found of one is kept and told the shell as any verdict is.
-//! Its session isn't told yet, nor of Joel's word on it.
+//! What is found of one is told the shell as any verdict is, and kept
+//! in memory alone, apart from what is found of the folder's: it goes
+//! in no file, so a done found of one never stands for a to-do of this
+//! machine's that takes its key, and it is judged again as the daemon
+//! starts (main.rs's `tick`). Its session isn't told yet, nor of Joel's
+//! word on it.
 
 use std::collections::BTreeMap;
 
+use daemon_serve::watch::Held;
 use serde_json::{Map, Value, json};
 
-use crate::todo::{self, ToDo, signal_of};
+use crate::todo::{self, Signal, ToDo, signal_of};
 
 /// What an item says as a waiting file's item does, taken as it's said;
 /// nothing else it says is read. `said` counts how often its session
@@ -45,11 +56,43 @@ const AS_SAID: [&str; 12] = [
     "said",
 ];
 
+/// The node's sessions as its watch last said them, and the to-dos
+/// those on other machines say.
+#[derive(Default)]
+pub struct Said {
+    sessions: Held,
+    todos: Vec<ToDo>,
+}
+
+impl Said {
+    /// Takes an answer of the node's watch, and says whether the to-dos
+    /// read otherwise by it. A session's presence is written every few
+    /// seconds, and the node says the session again each time: one that
+    /// only says sessions again is taken and weighed no further, and one
+    /// that moves a session is judged for only where a to-do reads
+    /// otherwise.
+    pub fn heard(&mut self, answer: &Value) -> bool {
+        if !self.sessions.took_moving(answer) {
+            return false;
+        }
+        let todos = todos(self.sessions.records().map(|(_, session)| session));
+        let changed = todos != self.todos;
+        self.todos = todos;
+        changed
+    }
+
+    /// The to-dos as last heard.
+    pub fn todos(&self) -> &[ToDo] {
+        &self.todos
+    }
+}
+
 /// Every to-do the sessions on other machines say, by key, each once:
 /// where two say one key, as two sessions of one quest do, a session
 /// that still runs is heard over one that ended, and otherwise the first
-/// as the node lists them.
-pub fn todos<'a>(sessions: impl Iterator<Item = &'a Value>) -> Vec<ToDo> {
+/// by its record's key, the order [`Said`] holds them in, so whose is
+/// heard never moves with the order a node says its sessions in.
+fn todos<'a>(sessions: impl Iterator<Item = &'a Value>) -> Vec<ToDo> {
     let mut said: BTreeMap<String, (bool, ToDo)> = BTreeMap::new();
     for session in sessions.filter(|session| session.get("here") == Some(&Value::Bool(false))) {
         let gone = ended(session);
@@ -72,13 +115,14 @@ pub fn beside(far: &[ToDo], home: &[ToDo]) -> Vec<ToDo> {
         .collect()
 }
 
-/// Whether a session ended, as the node says of its record or its own
-/// presence does, stamped as it ended for good.
+/// Whether a session ended for good: its presence is stamped as it
+/// ended, or the node says it ended and its presence doesn't say it
+/// parked. A parked session reads as ended in the node's record too,
+/// and it only sleeps: a message or a key wakes it.
 fn ended(session: &Value) -> bool {
-    session.get("state").and_then(Value::as_str) == Some("ended")
-        || session
-            .pointer("/presence/ended")
-            .is_some_and(Value::is_string)
+    let text = |at: &str| session.pointer(at).and_then(Value::as_str);
+    text("/presence/ended").is_some()
+        || (text("/state") == Some("ended") && text("/presence/state") != Some("parked"))
 }
 
 /// The to-dos one session's presence says, each owned by that session.
@@ -123,16 +167,22 @@ fn laid(item: &Value, owner: &Value) -> Option<ToDo> {
 }
 
 /// How an item's one word says it will be known, as a waiting file's
-/// item says it: only Joel's word, a signal this daemon knows the name
-/// of, or its own session's check, which [`todo::knowing`] reads as
-/// nothing to judge. Any other word says nothing.
+/// item says it: only Joel's word, a boot, a switch or a sign-in here,
+/// or its own session's check, which [`todo::knowing`] reads as nothing
+/// to judge. Any other word says nothing, a file, a device and a switch
+/// to a commit among them, which would say what this machine holds.
 fn known(said: &str) -> Option<Value> {
     match said {
         "person" => Some(json!({"by": "person"})),
         "check" => Some(json!({"by": "session"})),
         _ => {
             let signal = said.strip_prefix("signal:")?;
-            signal_of(signal).map(|_| json!({"signal": signal}))
+            match signal_of(signal)? {
+                Signal::Boot | Signal::Switch(None) | Signal::Signin(_) => {
+                    Some(json!({"signal": signal}))
+                }
+                Signal::Switch(Some(_)) | Signal::Device(_) | Signal::File(_) => None,
+            }
         }
     }
 }
@@ -140,7 +190,7 @@ fn known(said: &str) -> Option<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::todo::{Knowing, Sandbox, Signal};
+    use crate::todo::{Knowing, Sandbox};
 
     /// A session on another machine whose presence says `items`.
     fn far(address: &str, items: &Value) -> Value {
@@ -259,6 +309,40 @@ mod tests {
     }
 
     #[test]
+    fn a_signal_that_would_say_what_this_machine_holds_is_left_out() {
+        let laid_as = |word: &str| {
+            let mut item = sign_in();
+            (item["done"], item["readyBy"]) = (json!(word), json!(word));
+            let sessions = [far("SKIFF1", &json!([item]))];
+            let todo = &todos(sessions.iter())[0];
+            (
+                todo.item.get("doneWhen").cloned(),
+                todo.item.get("readyWhen").cloned(),
+                todo.judged(),
+            )
+        };
+        for word in [
+            "signal:file:/etc/passwd",
+            "signal:device:Yubi",
+            "signal:switch:0d99773",
+        ] {
+            assert_eq!(
+                laid_as(word),
+                (None, None, false),
+                "{word} is watched for, read or fetched by nothing here"
+            );
+        }
+        for signal in ["boot", "switch", "signin:google"] {
+            let known = Some(json!({"signal": signal}));
+            assert_eq!(
+                laid_as(&format!("signal:{signal}")),
+                (known.clone(), known, true),
+                "{signal} is something Joel does at this machine, and is judged here"
+            );
+        }
+    }
+
+    #[test]
     fn only_a_session_on_another_machine_is_read() {
         let mut here = far("SKIFF1", &json!([sign_in()]));
         here["here"] = json!(true);
@@ -316,6 +400,11 @@ mod tests {
             "of two that run, the first"
         );
         assert_eq!(
+            owner(&[ended("SKIFF1"), ended("SKIFF2")])["address"],
+            "SKIFF1",
+            "and of two that ended, the first"
+        );
+        assert_eq!(
             owner(&[ended("SKIFF1")]),
             json!({"session": "s-SKIFF1", "address": "SKIFF1", "state": "ended"}),
             "and one whose session ended says so, as a file's item does"
@@ -327,6 +416,69 @@ mod tests {
             "ended",
             "as does one whose own presence is stamped ended"
         );
+        // The node says a parked session ended too; its presence says it parked.
+        let mut parked = ended("SKIFF1");
+        parked["presence"]["state"] = json!("parked");
+        assert_eq!(
+            owner(&[parked.clone()]).get("state"),
+            None,
+            "one that parked only sleeps, and isn't said to have ended"
+        );
+        parked["presence"]["ended"] = json!("2026-12-13T19:00:00Z");
+        assert_eq!(
+            owner(&[parked])["state"],
+            "ended",
+            "until its presence is stamped ended"
+        );
+    }
+
+    /// What a node's watch says of `session`: whole, or as a change of
+    /// the fields of `more` alone.
+    fn whole(session: &Value) -> Value {
+        json!({"id": 2, "records": [session]})
+    }
+
+    fn change(session: &Value, more: &Value) -> Value {
+        let mut changed = more.clone();
+        changed["key"] = session["key"].clone();
+        json!({"id": 2, "changed": [changed]})
+    }
+
+    #[test]
+    fn a_session_said_again_wakes_no_judging_and_one_whose_to_do_moved_does() {
+        let mut session = far("SKIFF1", &json!([sign_in()]));
+        session["presence"]["at"] = json!("2026-12-13T19:00:00Z");
+        session["at"] = session["presence"]["at"].clone();
+        let mut said = Said::default();
+        assert!(said.heard(&whole(&session)), "a to-do newly said is judged");
+        assert_eq!(said.todos().len(), 1, "and held: {:?}", said.todos());
+        let mut again = session["presence"].clone();
+        again["at"] = json!("2026-12-13T19:00:04Z");
+        let more = json!({"heard": 2, "at": again["at"], "presence": again});
+        assert!(
+            !said.heard(&change(&session, &more)),
+            "a presence written again, saying what it said, wakes no judging"
+        );
+        let mut working = again.clone();
+        working["workingOn"] = json!("something else");
+        assert!(
+            !said.heard(&change(&session, &json!({"presence": working}))),
+            "nor does a session that moved with its to-dos as they were"
+        );
+        let mut retitled = again;
+        retitled["toDos"][0]["title"] = json!("Sign in again");
+        assert!(
+            said.heard(&change(&session, &json!({"presence": retitled}))),
+            "a to-do that reads otherwise is judged"
+        );
+        assert_eq!(
+            said.todos()[0].item["title"],
+            "Sign in again",
+            "as it reads now"
+        );
+        let gone = json!({"id": 2, "gone": [session["key"]]});
+        assert!(said.heard(&gone), "and so is one whose session went");
+        assert_eq!(said.todos(), Vec::new(), "which takes its to-dos with it");
     }
 
     #[test]

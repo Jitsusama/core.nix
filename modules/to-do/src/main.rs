@@ -32,8 +32,9 @@
 //! waiting on him it says in its presence, which the mycelium node
 //! hands on: given the node's socket (NODE), the daemon follows its
 //! sessions and holds each such to-do beside the folder's, judging a
-//! signal of one as this machine gives it and running no check of one
-//! (far.rs).
+//! boot, a switch or a sign-in one waits on as this machine gives it,
+//! running no check of one, and keeping what it finds of one in memory
+//! alone, apart from the folder's (far.rs).
 //!
 //! Usage: `to-do WAITING VERDICTS SIGNINS CORE [--own OWN] [--root DIR]
 //! [--follower UNIT] [--git GIT] [--journalctl JOURNALCTL] [--systemctl
@@ -64,7 +65,9 @@
 //! It wakes only for a change: a to-do file, a sign-in, the system
 //! profile, a file a to-do waits on, a journal line, a check falling
 //! due, a check's run ending, or a look waiting going to History by the
-//! clock. A device has no event here, so while a to-do waits on one the
+//! clock. With a node followed it wakes at each session the node says
+//! too, and judges only where a to-do one on another machine says reads
+//! otherwise. A device has no event here, so while a to-do waits on one the
 //! devices are read each ten seconds. A folder kept for the shell, the
 //! looks' or the one Joel's word is in, tells the shell of its own
 //! files and wakes a judging for a name only while a to-do waits on
@@ -96,7 +99,7 @@ mod verdicts;
 mod worded;
 mod words;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ffi::OsString;
 use std::fs;
 use std::io::{self, BufRead, BufReader};
@@ -109,7 +112,7 @@ use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use daemon_serve::serve::{self, Shared};
-use daemon_serve::watch::{self, Held};
+use daemon_serve::watch;
 use inotify::{Inotify, WatchDescriptor, WatchMask, Watches};
 use serde_json::{Value, json};
 use terminal_kit::{Exit, Failure, Help};
@@ -236,10 +239,12 @@ struct Daemon {
     systemctl: Option<PathBuf>,
     /// Where each check's run is told as it ends.
     tell: Sender<Woken>,
-    /// The node's sessions as its watch last said them, and the to-dos
-    /// those on other machines say (far.rs).
-    sessions: Held,
-    far: Vec<ToDo>,
+    /// The to-dos sessions on other machines say, as the node's watch
+    /// of its sessions last said them (far.rs).
+    far: far::Said,
+    /// The keys of what was last found that were to-dos of sessions on
+    /// other machines, whose verdicts are kept apart from the folder's.
+    afar: BTreeSet<String>,
     /// The to-dos as last read, for the shell.
     todos: Vec<ToDo>,
     /// The looks and Joel's word as last read, for the shell.
@@ -630,6 +635,42 @@ impl Daemon {
         }
     }
 
+    /// Writes what was found, where it isn't what was last written, but
+    /// for what was found of the to-dos in `afar`, those sessions on
+    /// other machines say.
+    fn write(&mut self, found: &BTreeMap<String, Verdict>, afar: &BTreeSet<String>) {
+        // Only what is found of the folder's goes in a file: the harness
+        // here reads it for its own to-dos, and a done read back from it
+        // as the daemon starts is taken as the folder's.
+        let mut written = found.clone();
+        written.retain(|key, _| !afar.contains(key));
+        let text = verdicts::file(&written);
+        self.hush();
+        // Its own folder first, then the file every reader reads,
+        // whatever came of the first. One that couldn't be written is
+        // tried again at the next tick, whatever that finds.
+        if let Some(own) = self.paths.own.as_deref()
+            && self.kept.as_deref() != Some(text.as_str())
+        {
+            self.kept = match verdicts::write_own(own, &text) {
+                Ok(()) => Some(text.clone()),
+                Err(error) => {
+                    eprintln!("<3>the verdicts couldn't be written: {error}");
+                    None
+                }
+            };
+        }
+        if self.written.as_deref() != Some(text.as_str()) {
+            self.written = match verdicts::write_beside(&self.paths.verdicts, &text) {
+                Ok(()) => Some(text),
+                Err(error) => {
+                    eprintln!("<3>the verdicts couldn't be written: {error}");
+                    None
+                }
+            };
+        }
+    }
+
     /// Judges every to-do, and writes the verdicts if they changed.
     /// Answers when it next must wake, while a check or a device waits.
     fn tick(&mut self) -> Option<i64> {
@@ -638,14 +679,24 @@ impl Daemon {
         // file, which adds to these.
         self.watch_its_own();
         let mut todos = todo::in_folder(&self.paths.waiting);
-        let far = far::beside(&self.far, &todos);
+        let far = far::beside(self.far.todos(), &todos);
+        let afar: BTreeSet<String> = far.iter().map(|todo| todo.key.clone()).collect();
         todos.extend(far);
         self.read_facts(&todos);
         let at = now();
         self.run_due(&todos, at);
         let mut found = BTreeMap::new();
         for todo in todos.iter().filter(|t| t.judged()) {
-            if let Some(kept) = self.found.get(&todo.key).filter(|v| v.state == State::Done) {
+            // What was found of a key is its sayer's: a done found of one a
+            // session elsewhere said never stands for the folder's to-do
+            // that takes its key, which that session could name at will,
+            // nor the folder's for one said elsewhere once it leaves.
+            let same = afar.contains(&todo.key) == self.afar.contains(&todo.key);
+            if !same {
+                self.since.remove(&todo.key);
+            }
+            let kept = self.found.get(&todo.key).filter(|_| same);
+            if let Some(kept) = kept.filter(|v| v.state == State::Done) {
                 found.insert(todo.key.clone(), kept.clone());
                 continue;
             }
@@ -688,32 +739,9 @@ impl Daemon {
             key.rsplit_once(':')
                 .is_some_and(|(key, _)| todos.iter().any(|t| t.key == key))
         });
-        let text = verdicts::file(&found);
-        self.hush();
-        // Its own folder first, then the file every reader reads,
-        // whatever came of the first. One that couldn't be written is
-        // tried again at the next tick, whatever that finds.
-        if let Some(own) = self.paths.own.as_deref()
-            && self.kept.as_deref() != Some(text.as_str())
-        {
-            self.kept = match verdicts::write_own(own, &text) {
-                Ok(()) => Some(text.clone()),
-                Err(error) => {
-                    eprintln!("<3>the verdicts couldn't be written: {error}");
-                    None
-                }
-            };
-        }
-        if self.written.as_deref() != Some(text.as_str()) {
-            self.written = match verdicts::write_beside(&self.paths.verdicts, &text) {
-                Ok(()) => Some(text),
-                Err(error) => {
-                    eprintln!("<3>the verdicts couldn't be written: {error}");
-                    None
-                }
-            };
-        }
+        self.write(&found, &afar);
         self.found = found;
+        self.afar = afar;
         self.todos = todos;
         self.tell_shell();
         let todos = &self.todos;
@@ -738,18 +766,6 @@ impl Daemon {
             .chain(self.fetch_again)
             .chain(self.history.due())
             .min()
-    }
-
-    /// Takes what the node's watch said of its sessions, and says whether
-    /// the to-dos those on other machines say read otherwise by it.
-    fn heard_far(&mut self, answer: &Value) -> bool {
-        if self.sessions.took(answer).is_empty() {
-            return false;
-        }
-        let far = far::todos(self.sessions.records().map(|(_, session)| session));
-        let changed = far != self.far;
-        self.far = far;
-        changed
     }
 
     /// Reads the looks and Joel's word again, as inotify says they changed.
@@ -1091,8 +1107,8 @@ fn run(
         kept: None,
         systemctl: tools.systemctl,
         tell,
-        sessions: Held::default(),
-        far: Vec::new(),
+        far: far::Said::default(),
+        afar: BTreeSet::new(),
         todos: Vec::new(),
         beside: stream::Beside::default(),
         history: history::History::default(),
@@ -1171,7 +1187,7 @@ fn wake(daemon: &mut Daemon, woken: &Receiver<Woken>) -> io::Result<()> {
         for woke in first.into_iter().chain(woken.try_iter()) {
             let woke = match woke {
                 Woken::Far(answer) => {
-                    judge |= daemon.heard_far(&answer);
+                    judge |= daemon.far.heard(&answer);
                     continue;
                 }
                 other => other,
