@@ -523,23 +523,43 @@ fi
 # merge on a run that says it shouldn't. So a run that ends other
 # than 0 takes out of out/ whatever lies there under a pass's names,
 # and says how many; one that ends 0 says the pass by its first
-# line where the gate closed it, or that the gate left none.
+# line where the gate closed it on rc=0, how the log ends where it
+# lies there closed on anything else, or that the gate left none.
 if [[ -n $pass ]]; then
   left=$pass/gate-${HEAD_SHA:0:8}.log
   # Each read alone, so none fails unseen inside another: a log that
-  # isn't there, or can't be read, closes on nothing.
-  closed=$(tail -n 1 "$left" 2> /dev/null) || closed=
-  first=$(head -n 1 "$left" 2> /dev/null) || first=
+  # isn't there, or can't be read, has no first line and no end. The
+  # end is read as the repository's own gate reads it, the last line
+  # that opens rc= with the space about it gone, whatever follows
+  # it: a run that read the last line whole said none of a log that
+  # gate takes as a pass.
+  lain=
+  first=
+  closed=
+  if [[ -f $left && -r $left ]]; then
+    lain=1
+    first=$(head -n 1 "$left" 2> /dev/null) || first=
+    while IFS= read -r each || [[ -n $each ]]; do
+      each=${each#"${each%%[![:space:]]*}"}
+      each=${each%"${each##*[![:space:]]}"}
+      [[ $each != rc=* ]] || closed=$each
+    done < "$left"
+  fi
   first=$(plain <<< "$first")
+  closing=$(plain <<< "$closed")
   if [[ $worst != 0 ]]; then
     took=$(find "$pass" -maxdepth 1 \( -name 'gate-*.log' -o -name 'rc.txt' -o -name 'rc.txt.*' \) -print -delete 2> /dev/null) || true
     gone=0
     [[ -z $took ]] || gone=$(wc -l <<< "$took")
     say "pass: none, since the run ends $worst; $gone file(s) under a pass's names lay in out/ and were taken out, so the repository's own gate reads no pass of a run that didn't end 0"
+  elif [[ -z $lain ]]; then
+    say "pass: none left in out/, so the repository's own gate has nothing of this run to read; out/gate.log may say why"
   elif [[ $closed == "rc=0" ]]; then
     say "pass gate-${HEAD_SHA:0:8}.log: ${first:0:160}"
+  elif [[ -n $closed ]]; then
+    say "pass: none, since gate-${HEAD_SHA:0:8}.log in out/ ends its run with ${closing:0:40}, not rc=0; out/gate.log may say why"
   else
-    say "pass: none left in out/, so the repository's own gate has nothing of this run to read; out/gate.log may say why"
+    say "pass: none, since gate-${HEAD_SHA:0:8}.log in out/ holds no line rc=N, which the gate writes last; out/gate.log may say why"
   fi
 fi
 if [[ $worst == 0 ]]; then
