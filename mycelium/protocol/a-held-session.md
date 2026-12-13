@@ -159,69 +159,69 @@ attach` reads the same. An attach asked through a machine's link
 key takes a hold's id alone, and `attach --on` that names neither a
 hold's id nor a host and its conversation is a usage error, 64.
 
-`mycelium attach --through ROOM <name>` joins a cell's session held
-on a machine no link of this node's reaches, through ROOM, a machine
+`mycelium attach --through WORKER <name>` joins a cell's session held
+on a machine no link of this node's reaches, through WORKER, a machine
 one does reach that is beside it: the person names that machine, and
 nothing picks one for them yet. The session is found as `attach
 <name>` finds it, and is opened so only where it is held, on a
-machine that is neither this one nor ROOM, by a hold's id on a name
+machine that is neither this one nor WORKER, by a hold's id on a name
 shaped as a machine's (letters, digits and dashes, at most 63,
 beginning with a letter or a digit); any other is refused, saying
 which.
-The way to ROOM is the one this node says: the words it says join a
-session held on ROOM end in that join, and what stands before it,
-SSH to ROOM, is run from this terminal asking ROOM `mycelium
+The way to WORKER is the one this node says: the words it says join a
+session held on WORKER end in that join, and what stands before it,
+SSH to WORKER, is run from this terminal asking WORKER `mycelium
 --realm REALM attach --on MACHINE ID` in its place. Where what
 stands before it is a provider's program, `PROGRAM run PLACE --`,
-that is run from this terminal the same way, and asks ROOM
+that is run from this terminal the same way, and asks WORKER
 `mycelium --realm REALM attach --on MACHINE ID --through-here`:
-ROOM takes it as a plain command (below), under no pinned key. What
+WORKER takes it as a plain command (below), under no pinned key. What
 stands before the join is read by the name of its program: one that
 is this program's own is a wrap round a join that this build didn't
 take off, as its node's may be until it is started again, and is
 refused, nothing asked through it.
 Where the node says no such words, as while no
-link of its own reaches ROOM or nothing is held there, it is
-refused as no way to ROOM, saying whether it reads any session on
-ROOM at all. It is joined again each time the way to ROOM drops, as
+link of its own reaches WORKER or nothing is held there, it is
+refused as no way to WORKER, saying whether it reads any session on
+WORKER at all. It is joined again each time the way to WORKER drops, as
 `attach --on` is, while this node reads the session as standing;
-anything ROOM refuses ends it, or, where its person is at it and
+anything WORKER refuses ends it, or, where its person is at it and
 this node still lists the session running, keeps its window to be
-joined again at Return, as `attach --on` keeps one. ROOM's own way
+joined again at Return, as `attach --on` keeps one. WORKER's own way
 to MACHINE ends, when
 it drops, as a dropped way does, so that is joined again too, but
-only while ROOM's node still says words for the hold: once ROOM's
-link to MACHINE is down its node says none, ROOM says so, and the
-join ends there. A MACHINE that refuses ROOM's login ends the same
+only while WORKER's node still says words for the hold: once WORKER's
+link to MACHINE is down its node says none, WORKER says so, and the
+join ends there. A MACHINE that refuses WORKER's login ends the same
 way, so it shows as reconnecting, SSH's own error above each try,
-until Ctrl+C between tries. A ROOM of a build from before this
+until Ctrl+C between tries. A WORKER of a build from before this
 ask refuses it as no ask a key makes, so worker machines take the build
 before the machine that asks through them.
 
 A provider's program names no code for a way that dropped, as SSH's
-255 is ([A Link](a-link.md#a-link)), so through a ROOM one reaches the join
-is tried again only where the program itself ends 255: its own
-code for it, or ROOM's, handed on, as ROOM's way to MACHINE drops.
+255 is ([A Link](a-link.md#a-link)), so through a WORKER one reaches the
+join is tried again only where the program itself ends 255: its own
+code for it, or WORKER's, handed on, as WORKER's way to MACHINE drops.
 Any other code ends the join or keeps its window so, and where it
 is not 0 the terminal is put back as after a drop, since a way
-that was cut off leaves the session's modes set. A ROOM of a build
+that was cut off leaves the session's modes set. A WORKER of a build
 from before `--through-here` ends 64 with its own usage error,
 which keeps no window since asked again it would end the same, and
-this end says after it that ROOM's build may be from before the
+this end says after it that WORKER's build may be from before the
 word.
 
-ROOM serves that ask where it comes in under a pinned link key ([A
+WORKER serves that ask where it comes in under a pinned link key ([A
 Link](a-link.md#a-link)), by becoming the words its own node says join that
 hold: those of the `attach` of the session its node reads as held
 by ID on MACHINE, so MACHINE and ID pick among what its node says
 and no word of the asker's is run. Where its node wraps those words
-to join again (`attach --on MACHINE ID --` before them), ROOM
+to join again (`attach --on MACHINE ID --` before them), WORKER
 becomes what is after the wrap: the end that asked joins again
-itself and hears its person's Ctrl+C, which a second wait on ROOM
+itself and hears its person's Ctrl+C, which a second wait on WORKER
 would not. Words that open as `mycelium` and are not that wrap
 round a join are a wrap this build doesn't read, as its node's may
 be until it is started again: they are refused, said whole, and
-not run. Where those words run SSH, ROOM's asks MACHINE no
+not run. Where those words run SSH, WORKER's asks MACHINE no
 terminal, reads no escape among what is typed, asks its person
 nothing and waits five seconds at most for MACHINE to take its
 connection (`-T` for their `-t`, `EscapeChar=none`,
@@ -230,28 +230,28 @@ no terminal on MACHINE,
 and SSH that asks for one and is refused ends with nothing run;
 and a question of SSH's own, for a password or of a host's key,
 would be answered by what the asker types for the session, so a
-MACHINE whose key ROOM doesn't know, or that wants a password, is
-an error of SSH's and no question; and ROOM's terminal is raw by
+MACHINE whose key WORKER doesn't know, or that wants a password, is
+an error of SSH's and no question; and WORKER's terminal is raw by
 then, so a MACHINE that takes no connection would hold the window
 where no Ctrl+C is heard, and ends instead as a way that dropped,
 which the end that asked joins again from, waiting longer each
 time, since five seconds is under what it counts as a join that
 held. Those words were built
 for a
-terminal on ROOM: a key
+terminal on WORKER: a key
 file its node's link is given stays named in them, but not the
 agent that link signs with, nor that it offers that key alone. So
-the login a pinned key is given on ROOM must read that file, or
+the login a pinned key is given on WORKER must read that file, or
 itself hold a key MACHINE lets in, and find `ssh`, or the program
 the words name, on its path; the words that didn't run are said
 where one isn't found. The same
-words asked of ROOM as a plain command, under a key that isn't
+words asked of WORKER as a plain command, under a key that isn't
 pinned or through a provider's program, are `attach --on` as ever:
-ROOM dials MACHINE by its name, and nothing here holds of it.
+WORKER dials MACHINE by its name, and nothing here holds of it.
 
-What answers at ROOM's node's socket chooses the record ROOM's
+What answers at WORKER's node's socket chooses the record WORKER's
 maker is read from, by the folders it says it keeps, and then the
-words ROOM becomes. So under a key it is judged each time it is
+words WORKER becomes. So under a key it is judged each time it is
 connected to, before it is asked anything, as a window's join
 judges it ([The Socket](the-socket.md#the-socket)): the system says which
 account the far end runs as, and one that isn't the account the
@@ -285,7 +285,7 @@ judges: neither the account that answers nor the socket's folder
 is looked at again.
 
 A key so refused, for a link or for a session on another machine,
-is kept on ROOM too, whose person is the one who can end it: a
+is kept on WORKER too, whose person is the one who can end it: a
 line in `refused-keys.jsonl` in the folder the key's line names or
 its login's own, the node's own folder being what went unasked. It
 holds the key's name as `from`, no `asked`, and as `why` all the
@@ -308,10 +308,10 @@ escaped too. A line kept by a build that did not yet escape them
 holds each unescaped, so a name, a socket or a cause with such a
 character in it is kept once more in that line's hour.
 
-Asked as a plain command with `--through-here` after them, ROOM
+Asked as a plain command with `--through-here` after them, WORKER
 runs those same words of its node's, made ready the same way, and
-ends as they do: so a ROOM its maker reaches by a provider's
-program, which runs a command there as ROOM's own login, opens a
+ends as they do: so a WORKER its maker reaches by a provider's
+program, which runs a command there as WORKER's own login, opens a
 session as one SSH reaches does. Its terminal is held raw while
 they run, as a key's is, and put back as it was found once they
 end, however they end: a key's terminal is one sshd made for its
@@ -323,7 +323,7 @@ ends the command so, and it then ends 128 and the signal where
 that ended them; a kill can't be heard, and leaves the terminal
 raw and the words running. No maker is looked
 for and nothing is kept as refused, since no key asked: whoever
-runs a command on ROOM is its login already, and may read those
+runs a command on WORKER is its login already, and may read those
 words of its node and run them without this. So the node is asked
 only at a socket in a folder that login's alone, as a key's ask
 is: a program that names the command no runtime folder has it
@@ -341,17 +341,17 @@ below, and a node that doesn't say its sessions is said with the
 socket asked. `--through-here` is said with `--on` and a hold's
 id, and with no words after `--`, no `--host` and no
 `--first-wait`; any other use is a usage error, 64, as it is on a
-ROOM of a build from before the word, which runs nothing. It is a
+WORKER of a build from before the word, which runs nothing. It is a
 worker machine's word and no person's, so `attach --help` doesn't list
 it, and under a pinned key it is refused as no ask a key makes.
 
-ROOM opens none where it lacks one of three. The first is its
+WORKER opens none where it lacks one of three. The first is its
 maker's key: the asker's is pinned to a name that isn't the machine
-kept as having made ROOM in `made-by` ([A Shared
+kept as having made WORKER in `made-by` ([A Shared
 Quest](a-shared-quest.md#a-shared-quest)), where a record that can't be read, or
 one kept on an end's first word (`said-made-by` beside it), names
 none. The record is
-read in the state folder ROOM's node says it keeps, where the
+read in the state folder WORKER's node says it keeps, where the
 making laid it and the node reads its home, whatever folder the
 key's line names (`--state`): an end's first word writes the
 record in the folder its line names, so read there, a line could
@@ -361,16 +361,16 @@ as any a key is refused, with why as any is kept, the mend of a
 first word's record among it; that needn't be the file a key's other
 refusals are kept in, which is in the folder its line names or
 its login's own. The key
-itself is told one sentence, that ROOM opens a session for its
+itself is told one sentence, that WORKER opens a session for its
 maker alone and doesn't read the key's machine as that one: nothing
 of the record, not whether it names another or none, and the same
 whatever is held where, since its node is asked of no session for
-it. A ROOM whose node doesn't say its folders, one of a build from
+it. A WORKER whose node doesn't say its folders, one of a build from
 before it said them or one that answers nothing within 4 seconds,
 reads no record: it says that plainly to any key, the maker's among them,
 and keeps no refusal, since it refused no key for what it is and
 it passes once the node is started or answers. So no worker machine
-beside ROOM is given a road through it,
+beside WORKER is given a road through it,
 but for one case no build can tell apart: a record kept on a first
 word by a build from before the mark (6 December 2026) bears none
 and reads as laid, so a worker machine made before then has its record
@@ -379,23 +379,23 @@ takes a build that serves this ask, as before its node runs
 `--unattended`. The other two are told to the maker's key alone
 and kept nowhere, as a hold that isn't there is to a key that
 attaches: its node reads no session held by ID on MACHINE, or
-MACHINE is ROOM itself; or its node says no words for it, as while
+MACHINE is WORKER itself; or its node says no words for it, as while
 no link of its own reaches MACHINE. Ahead of that last, a session
 MACHINE says is held as a word no holder gives as an id is said as
 that and no link is blamed: `MACHINE says a session is held as
 "WORD", which is no hold's id, so no words join it through this
 machine`.
 
-ROOM puts the terminal the ask came with in raw mode before it
+WORKER puts the terminal the ask came with in raw mode before it
 becomes those words and leaves it so: the session is joined on
 MACHINE with no terminal, at 24 rows by 80 columns whatever the
 person's window is, and every key is passed on as typed, a Ctrl+C
-typed before MACHINE answers among them. What ROOM's SSH says of
+typed before MACHINE answers among them. What WORKER's SSH says of
 its own, as when MACHINE refuses it, lands on that raw terminal,
 so its lines step down without returning to the margin. Where its
-words didn't run, ROOM puts the terminal back as it found it
+words didn't run, WORKER puts the terminal back as it found it
 before it says so. MACHINE's end of the join, given no terminal,
-hears that ROOM went only as its input ends, and may stay joined
+hears that WORKER went only as its input ends, and may stay joined
 there until the session next shows something.
 
 `mycelium attach`, with no name, joins the cell that has needed its
