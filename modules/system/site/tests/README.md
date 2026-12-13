@@ -114,6 +114,13 @@ draws them as one outline.
   state it was drawn in at a phone's width and a desk's, and the
   web-design skill's page checks. It is
   `system-site-reads-live`.
+- `keys-live-test.py` reads the same page's list of keys in a headless
+  browser, which the kit draws once for every redrawn page, so this
+  page's stands for all five: a quiet sheet on the page's ground over
+  the page dimmed, each key and its meaning on one line in two columns
+  at a desk and a phone, its name and headings quiet and apart, its way
+  out the Esc key in its corner, its rows scrolling inside it, and a
+  press outside it closing it. `system-site-reads-live` runs it too.
 - `system.json` is that stand-in's records, under test names.
 
 That the page and the daemon find each other on a real account is the VM

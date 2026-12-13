@@ -15,7 +15,7 @@ a site's compiled imports land.
 | `home.ts`     | the home's cursor over the sites, its keys and its switch     |
 | `keyed.ts`    | a list drawn by record key, so an update touches only its rows |
 | `known.ts`    | how a keyed list knows a focused control again in its new drawing |
-| `keys.ts`     | the keys a page answers, and its list of them on `?` and F1   |
+| `keys.ts`     | the keys a page answers, its list of them on `?`, shut by a press outside |
 | `outline.ts`  | an outline's rows: each found, the cursor's marked, one opening in place |
 | `records.ts`  | a daemon's records, held as its watch tells them              |
 | `status.ts`   | the line saying how live a page is and since when             |
@@ -24,7 +24,7 @@ a site's compiled imports land.
 | `walk.ts`     | an outline's walk: its cursor, what is open, its steps, keys and drawing |
 | `switch.css`  | the switch's styles                                           |
 | `head.css`    | the first head a page opens with                              |
-| `quiet-head.css` | the head a redrawn page opens with, and its foot           |
+| `quiet-head.css` | a redrawn page's head, its foot and its list of keys       |
 | `panel.css`   | what both end with: the keys' list and an empty place's words |
 | `sprig.svg`   | the sprig the redrawn head masks a way home and a cursor with |
 | `ask.css`     | the ask row's styles                                          |
