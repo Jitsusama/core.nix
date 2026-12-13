@@ -1838,6 +1838,7 @@ mod tests {
     use crate::node::asker::Proof;
     use crate::store::memory::Memory;
 
+    mod marked;
     mod parked;
     mod waited;
     mod waits;
