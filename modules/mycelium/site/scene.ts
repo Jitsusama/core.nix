@@ -16,7 +16,6 @@ import {
   givingWay,
   least as byMark,
   type Named,
-  type Near,
   neighbours,
   placedCuts,
 } from "./said.ts";
@@ -278,28 +277,54 @@ function noteOf(mark: Mark): Asked["note"] {
 }
 
 /**
- * How near `scene` is seen and which of the marks `shown` are in sight,
- * for a view closer than the whole web: in the window and not under the
- * head's words. None at the whole web, where every mark is.
+ * The marks of `shown` in sight in `scene`, for a view closer than the
+ * whole web: in the window and not under the head's words. None at the
+ * whole web, where every mark is.
  */
-function sightOf(scene: Scene, shown: ReadonlyMap<string, Shown> | undefined): Near | undefined {
+function sightOf(scene: Scene, shown: ReadonlyMap<string, Shown> | undefined) {
   const { frame, view } = scene;
   if (shown === undefined || view.z <= 1) {
-    return undefined;
+    return;
   }
   const cleared = clearedAt(frame, view);
   const within = [...shown.values()].filter(({ x, y }) => seen({ x, y }, frame, cleared));
-  return { z: view.z, within: new Set(within.map((each) => each.mark.id)) };
+  return new Set(within.map((each) => each.mark.id));
+}
+
+/**
+ * The quiet names of a closer view as last drawn: how near it was, those
+ * that `stood`, and those of them that `came` closer with him. A view
+ * nearer than that keeps all that stood, and one as near those that came,
+ * while their marks are in sight; a step back out lets them go.
+ */
+interface Came {
+  readonly z: number;
+  readonly stood: readonly string[];
+  readonly came: readonly string[];
+}
+
+/** The quiet names of the drawing `before` that `scene`, as near or nearer, keeps. */
+function cameTo(scene: Scene, before: Came | undefined): readonly string[] {
+  const { z } = scene.view;
+  if (before === undefined || z < before.z || scene.open !== null || scene.found !== null) {
+    return [];
+  }
+  return z > before.z ? before.stood : before.came;
 }
 
 /**
  * The names `scene` asks for beside the cursor's own, in the order they
  * are placed, each cut short and none with a note: at rest, each cell that
  * needs him or is stuck and the busiest others, and in a closer view those
- * of them among the marks `shown` in sight, more of them the closer; with
- * a cell open, its neighbours; while a name is being found, the cells found.
+ * of them among the marks `shown` in sight, more of them the closer, and
+ * the quiet ones that `came` closer with him; with a cell open, its
+ * neighbours; while a name is being found, the cells found.
  */
-function askedOf(scene: Scene, shown?: ReadonlyMap<string, Shown>): Asked[] {
+function askedOf(
+  scene: Scene,
+  shown?: ReadonlyMap<string, Shown>,
+  came: readonly string[] = [],
+): Asked[] {
   const { web, frame, open, found } = scene;
   const named = (id: string, quiet: boolean): Asked[] => {
     const mark = web.marks.get(id);
@@ -314,7 +339,9 @@ function askedOf(scene: Scene, shown?: ReadonlyMap<string, Shown>): Asked[] {
       .slice(0, FOUND_NAMES)
       .flatMap((id) => named(id, true));
   }
-  const { urgent, minor } = chosen(web, frame.phone, scene.cursor, sightOf(scene, shown));
+  const within = sightOf(scene, shown);
+  const near = within === undefined ? undefined : { z: scene.view.z, within, came };
+  const { urgent, minor } = chosen(web, frame.phone, scene.cursor, near);
   return [...urgent.flatMap((id) => named(id, false)), ...minor.flatMap((id) => named(id, true))];
 }
 
@@ -365,6 +392,8 @@ interface Standing {
   readonly room: Box | null;
   /** The spot each standing name took in the last drawing, so it keeps it. */
   readonly kept: ReadonlyMap<string, number>;
+  /** The quiet names of a closer view as last drawn, which come closer with him. */
+  readonly came?: Came | undefined;
   /** How wide `asked` draws in `classes`, its note with it, in px. */
   readonly wide: (asked: Asked, classes: string) => number;
 }
@@ -375,9 +404,13 @@ interface Standing {
  * which its own standing name and each it would crowd give way. The
  * cursor's is whole where that stands clear, by its mark or off it on a
  * hair, and cut as short as does where it doesn't, as on a phone. Answers
- * the spots the standing names took, to be kept.
+ * the spots the standing names took, to be kept, and the quiet names of a
+ * closer view, which come closer with him.
  */
-function saidOf(scene: Scene, on: Standing): { said: Saying[]; kept: Map<string, number> } {
+function saidOf(
+  scene: Scene,
+  on: Standing,
+): { said: Saying[]; kept: Map<string, number>; came: Came | undefined } {
   const { frame, open, web } = scene;
   // Only what is in the window can lie under a name: closer, most of the web is out of it.
   const inside: Run = [0, 0, frame.width, frame.height];
@@ -411,7 +444,8 @@ function saidOf(scene: Scene, on: Standing): { said: Saying[]; kept: Map<string,
   // A name that needs him is cut shorter sooner than go unsaid, and no name is said as one
   // word and an ellipsis, its ring, the foot's count and `n` saying more, but one with no
   // word's end to be cut at; where its longest cut tells too little, no shorter one is tried.
-  const asked = askedOf(scene, on.shown).flatMap((each) => {
+  const came = cameTo(scene, on.came);
+  const asked = askedOf(scene, on.shown, came).flatMap((each) => {
     const whole = web.marks.get(each.id)?.cell?.short ?? each.words;
     const shorter = { ...each, words: brief(each.words, SHORTER) };
     const cuts = each.minor || shorter.words === each.words ? [each] : [each, shorter];
@@ -502,7 +536,14 @@ function saidOf(scene: Scene, on: Standing): { said: Saying[]; kept: Map<string,
     const { asked: words, named, classes, sub } = mine;
     said.push({ asked: words, named, classes, here: true, sub });
   }
-  return { said, kept: new Map(standing.map((each) => [each.id, each.spot])) };
+  // The quiet names that stand here come closer with him, where this is a closer view.
+  const quiet = standing.filter((each) => byId.get(each.id)?.[0]?.minor).map((each) => each.id);
+  const near = closer && scene.found === null;
+  return {
+    said,
+    kept: new Map(standing.map((each) => [each.id, each.spot])),
+    came: near ? { z: scene.view.z, stood: quiet, came } : undefined,
+  };
 }
 
 /** What a mark is, in words a screen reader says as the keys land on it. */
@@ -516,5 +557,5 @@ function described(mark: Mark): string {
   return `${cell.short}, ${cell.receptor ? "a receptor" : STANDING_WORD[cell.standing]}, ${talks}`;
 }
 
-export type { Asked, Lines, Saying, Scene, Shown, Standing };
-export { askedOf, cursorAsked, described, linesOf, saidOf, shownOf, walkedOf };
+export type { Asked, Came, Lines, Saying, Scene, Shown, Standing };
+export { askedOf, cameTo, cursorAsked, described, linesOf, saidOf, shownOf, walkedOf };

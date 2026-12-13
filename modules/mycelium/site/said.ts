@@ -1,8 +1,8 @@
 // Which names the map says, and where each stands. A name stands only
 // beside the cell the keys are on, each cell that needs him or is stuck, and
 // the busiest others: eight at the whole web and, closer, a share of the
-// marks in view that grows with the view, one in four at the first step and
-// every one from three times in; every other cell is a mark until he goes
+// marks in view that grows with the view, one in four two steps in and
+// every one only at the closest; every other cell is a mark until he goes
 // in. Each name is tried at 24 spots round its
 // mark (spots.ts) and takes the nearest where nothing lies: no mark, no heavy
 // line and no other name. A quiet name that finds no such spot is not said, so the
@@ -22,6 +22,7 @@ import { groundOf, keepOf } from "./layout.ts";
 import { coarse, type Point, type Run, stretchIn } from "./lines.ts";
 import { type Naming, offOrder, offSpot, SPOTS, type Spot, shapeOf, spotsOf } from "./spots.ts";
 import type { Web } from "./web.ts";
+import { CLOSEST } from "./zoom.ts";
 
 /** How many of the busiest other cells a desk's window names. */
 const BUSIEST = 8;
@@ -29,17 +30,6 @@ const BUSIEST = 8;
 const PHONE_NAMES = 3;
 /** How many of an opened cell's neighbours a desk's window names. */
 const NEIGHBOURS = 12;
-/**
- * The view from which every cell in view is named, where its name stands
- * clear: three times in. From the whole web to there a desk names a share
- * of the marks in view that grows evenly with the view, so one step closer
- * by key, one and a half times in, names one mark in four: the web's middle
- * stays the web's, the marks are what is seen first, and the words come as
- * he goes closer for them.
- */
-const ALL_FROM = 3;
-/** How many times the names a phone tries grow for each time closer the view is. */
-const GROWS = 4;
 /** How near a line or a mark may come to a name's box, in px. */
 const LINE_ROOM = 2;
 const MARK_ROOM = 2;
@@ -97,6 +87,8 @@ interface Among {
 interface Near {
   readonly z: number;
   readonly within: ReadonlySet<string>;
+  /** The quiet names that came closer with him, which stay while their marks are in sight. */
+  readonly came?: readonly string[];
 }
 
 /** The cells named at rest beside the cursor's: those that need him or are stuck, and the busiest. */
@@ -122,19 +114,18 @@ function busiest(web: Web, among: Iterable<string>): string[] {
  * holds `marks` in sight, `urgent` of them needing him or stuck: eight at
  * the whole web; closer, what is left of the view's share of its marks
  * once those that need him are named, and never fewer than the eight; and
- * every one in view from three times in. A phone tries none at the whole
- * web and, closer, its two grown four times for each time in, less the two.
+ * every one in view only at the closest the view goes. The share grows
+ * evenly with the view from the whole web to there, so two steps closer
+ * by key name one mark in four: the web's middle stays the web's, the
+ * marks are what is seen first, and the words come as he goes closer for
+ * them. A phone tries none at the whole web, and closer the same share.
  */
 function tried(z: number, phone: boolean, marks = 0, urgent = 0): number {
-  if (z >= ALL_FROM) {
+  if (z >= CLOSEST) {
     return Number.POSITIVE_INFINITY;
   }
-  if (phone) {
-    const fewest = PHONE_NAMES - 1;
-    return Math.round(fewest * GROWS ** (z - 1)) - fewest;
-  }
-  const share = (z - 1) / (ALL_FROM - 1);
-  return Math.max(BUSIEST, Math.round(marks * share) - urgent);
+  const share = (z - 1) / (CLOSEST - 1);
+  return Math.max(phone ? 0 : BUSIEST, Math.round(marks * share) - urgent);
 }
 
 /**
@@ -143,7 +134,9 @@ function tried(z: number, phone: boolean, marks = 0, urgent = 0): number {
  * busiest others. A phone names two, so three with the cursor's. In a view
  * `near` the whole web they are those in sight alone, those that need him
  * first and then the busiest there, a larger share of the marks in sight
- * the closer it is (tried).
+ * the closer it is (tried), and with them each quiet name that came closer
+ * with him: a view's share is of fewer marks the closer it is, and a name
+ * once shown does not go for that.
  */
 function chosen(web: Web, phone: boolean, cursor: string | null = null, near?: Near): Chosen {
   const seen = (id: string): boolean => near === undefined || near.within.has(id);
@@ -156,7 +149,9 @@ function chosen(web: Web, phone: boolean, cursor: string | null = null, near?: N
   // A phone has room for so few that the cursor's own is never one of them.
   const urgent = phone ? all.filter((id) => id !== cursor).slice(0, quiet + PHONE_NAMES - 1) : all;
   const rest = [...web.marks.keys()].filter((id) => seen(id) && !all.includes(id));
-  return { urgent, minor: busiest(web, rest).slice(0, quiet) };
+  const top = busiest(web, rest).slice(0, quiet);
+  const came = (near?.came ?? []).filter((id) => rest.includes(id) && !top.includes(id));
+  return { urgent, minor: came.length === 0 ? top : busiest(web, [...top, ...came]) };
 }
 
 /** The neighbours of an opened cell the map names, the busiest first, `opened` left out. */
