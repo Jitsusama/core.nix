@@ -16,13 +16,15 @@
 # the merged tree's checkout, once it is installed (hgate-run.sh told
 # MERGED=1), by main's copy of this file, never the head's.
 #
-# It installs first, as the gate's own run does (lent-check-run.sh),
-# quietly and then once more aloud where that failed: the kept run's
+# It first builds what is installed (`pnpm rebuild`). The kept run's
 # install before it runs no script of what it installs, so nothing
 # that builds as it installs is built yet, and every test that loads
-# an extension fails for want of sqlite3's binding. Where the install
-# fails twice no rule runs. The tools are the machine's own, as a
-# kept machine's gate takes them: node, pnpm and a C compiler.
+# an extension fails for want of sqlite3's binding. Another install
+# wouldn't do: pnpm finds the package up to date and runs no script.
+# The gate's own run needs none of this, since it installs in a
+# checkout of its own. Where the build fails no rule runs. The tools
+# are the machine's own, as a kept machine's gate takes them: node,
+# pnpm and a C compiler.
 #
 # Each rule is run by the package's own word for it, as the gate runs
 # it, and every one runs whatever another found, so
@@ -60,11 +62,11 @@ listed() {
 }
 
 began=$SECONDS
-pnpm install --frozen-lockfile > /dev/null 2>&1 || pnpm install --frozen-lockfile
+pnpm rebuild
 rc=$?
-echo "merged-rules: the install rc=$rc in $((SECONDS - began)) s"
+echo "merged-rules: the build of what is installed rc=$rc in $((SECONDS - began)) s"
 [[ $rc == 0 ]] || {
-  echo "merged-rules: FAILED: the install, so no rule ran"
+  echo "merged-rules: FAILED: the build of what is installed, so no rule ran"
   exit 1
 }
 
