@@ -1188,8 +1188,16 @@ takes 8 names at most with a comma between, none said twice, each
 edit, suspend and direct, which attach says for itself`. A name
 grants nothing: it is the host's to understand, one
 it doesn't know is passed over, and mycelium only carries it. A join
-of a session held here (`attach <id>`) says no features and never
-reads the variable.
+of a session held here (`attach <id>`) has no host to say `features`
+to, and reads the variable all the same. Its names go to the holder in
+a frame of their own (tag 3, below), where the holder's record says it
+reads them. A list that breaks these bounds ends the attach in the
+same words before its holder is dialled, whatever that holder reads.
+Only an attach that a login runs for itself reads the variable. A
+session joined from another machine is joined by an attach a machine's
+key asks on the machine that holds it; the variable there is that
+login's and no word of the viewer that asked, so that join reads none,
+names nothing and is ended by no list.
 
 A program may also write `<id>.parked`, empty, just before it quits to
 park, told its path in `MYCELIUM_PARKED`. Its run is then kept parked
@@ -1241,7 +1249,10 @@ of its record, and passes over names said after the size. A list that
 breaks that variable's bounds is read as none said, and its terminal is
 served all the same. A holder from before stops reading a terminal that
 sends a tag it doesn't know, so the names go only to a holder whose
-record says `viewers_say`; no attach sends them yet.
+record says `viewers_say`: `attach <id>` reads the record beside the
+socket before it joins, as a listing of what is held reads one, and
+where it has no such key, or can't be read, says its size first and
+no names. A terminal whose viewer names nothing sends no such frame.
 The holder sends back the program's output as it comes. Any number may
 join at once; the program takes the latest size it was told. One joining
 at the size the program already has makes it one column narrower first,
