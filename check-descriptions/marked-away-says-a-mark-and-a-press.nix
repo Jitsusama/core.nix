@@ -17,6 +17,7 @@
   read, and first that a signal ended it, only the lines the cut reaches made plain; what
   the journal says of a press never ends at the colon after its exit, and tells a door that
   said no line from one whose last lines say nothing; a press found no door only where it
-  ended as say-back does for that; and the row's note says a press being asked, then what
-  it became, before what the mark holds
+  ended as say-back does for that under the words its line of a door that isn't there opens
+  with, and never under say-back's name alone; and the row's note says a press being asked,
+  then what it became, before what the mark holds
 ''
