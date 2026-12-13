@@ -35,7 +35,7 @@ that is awesome" (2026-11-11).
   read keeps the last build. A turned-down or settled site moves to the
   home's Kept for Reference, below the rest.
 - **A live site's row is declared with it.** For a live site (system,
-  network, forage, mycelium or code, on a machine that serves it),
+  network, mycelium or code, on a machine that serves it),
   what the home says of it comes from `jitsusama.local-sites.rows` in
   core's `modules/local-sites/home.nix`, beside its mount, and stands in
   for its row in `sites.json`. Its words change there, as a change to

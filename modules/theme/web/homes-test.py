@@ -262,14 +262,15 @@ def test_a_row_the_home_left_out_is_named(browser: Browser, tmp_path: Path) -> N
     ]
 
 
-def test_a_row_the_home_has_not_built_is_named(browser: Browser, tmp_path: Path) -> None:
-    """A record's row missing from rows.json, which the home hasn't built yet, is named."""
+def test_a_row_missing_from_the_home_is_named(browser: Browser, tmp_path: Path) -> None:
+    """A record's row missing from rows.json is named, with both ways it comes to be missing."""
     notes = {"path": "notes/", "homes": ["note"]}
     rows = json.dumps({"sites": [CODE]})
     assert probed(browser, tmp_path, [CODE, notes], NOTHING, rows, code=[NOTEBOOK]) == [
         (
-            "\"notes/\" in sites.json isn't in rows.json, so the home hasn't built since it "
-            "was written: read `journalctl --user -u local-sites-home`"
+            "\"notes/\" in sites.json isn't in rows.json: either the home hasn't built since "
+            "it was written, or it left the row out as one it can't read, which "
+            "`journalctl --user -u local-sites-home` names with the reason"
         ),
     ]
 
