@@ -59,6 +59,8 @@ const RECEDED_TALK = 0.22;
 const RECEDED = 0.3;
 /** How many parts of a px a mark's place is written to. */
 const TENTHS = 10;
+/** How far past its mark's edge the ring of one that needs him or is stuck reaches, in px. */
+const RING = 5;
 /** How far a making bends off the straight, of its length. */
 const BEND = 0.16;
 /**
@@ -77,8 +79,13 @@ const AT_REST = 28;
 const WHOLE = 64;
 /** How many a name that needs him is cut to where no clear place holds the whole of that. */
 const SHORTER = 20;
-/** The rooms the name the keys are on is tried in, till one fits the ground beside its mark. */
-const FITS = [WHOLE, 48, 36, AT_REST, SHORTER];
+/**
+ * The rooms the name the keys are on is tried in, till one stands clear: no shorter than a
+ * name at rest, since less says too little of the cell he is on. And, only where none does
+ * and it lies by its mark, the rooms it is cut to there, till one fits the ground.
+ */
+const FITS = [WHOLE, 48, 36, AT_REST];
+const SETTLES = [AT_REST, SHORTER];
 /** How many names a find shows. */
 const FOUND_NAMES = 12;
 /** How many letters of what a cell says follow how many it talks with, under its name. */
@@ -355,7 +362,11 @@ function saidOf(scene: Scene, on: Standing): { said: Saying[]; kept: Map<string,
   const stood = [...on.shown.values()].filter(
     ({ x, y, r, recedes }) => !recedes && within([x - r, y - r, x + r, y + r]),
   );
-  const obstacle = (each: Shown) => ({ at: [each.x, each.y] as const, r: each.r });
+  // A mark that wears a ring is kept clear of as far as the ring reaches.
+  const obstacle = ({ x, y, r, mark }: Shown) => ({
+    at: [x, y] as const,
+    r: r + (noteOf(mark) === "" ? 0 : RING),
+  });
   const marks = stood.map(obstacle);
   const [heavy, lit] = [on.lines.heavy.filter(within), on.lines.lit.filter(within)];
   // Closer, the head keeps only the corner its ink takes, and a name may stand beside it;
@@ -363,32 +374,40 @@ function saidOf(scene: Scene, on: Standing): { said: Saying[]; kept: Map<string,
   const closer = open === null && scene.view.z > 1;
   const head = closer ? clearedAt(frame, scene.view) : [keepOf(frame)];
   const among = { frame, marks, room: on.room, lines: heavy, head };
-  const namingOf = (name: Asked, classes: string, sub?: string): Naming[] => {
+  const namingOf = (name: Asked, classes: string, sub?: string, ringed?: boolean): Naming[] => {
     const at = on.shown.get(name.id);
     if (at === undefined) {
       return [];
     }
     const under = sub ? on.wide({ ...name, words: sub, note: "" }, "sub") : 0;
-    const [width, ringed, here] = [on.wide(name, classes), name.note !== "", sub !== undefined];
-    return [{ id: name.id, width, at: [at.x, at.y], r: at.r, ringed, here, sub: under }];
+    const [width, here] = [on.wide(name, classes), sub !== undefined];
+    const ring = ringed ?? name.note !== "";
+    return [{ id: name.id, width, at: [at.x, at.y], r: at.r, ringed: ring, here, sub: under }];
   };
   const classesOf = (name: Asked): string => `lbl${name.minor ? " minor" : ""}`;
-  // A name that needs him is cut shorter still sooner than lie over the web.
+  // A name that needs him gives up its note, which its mark's ring says already, and then is
+  // cut shorter still, sooner than go unsaid.
   const asked = askedOf(scene, on.shown).map((each) => {
-    const shorter = { ...each, words: brief(each.words, SHORTER) };
-    return each.minor || shorter.words === each.words ? [each] : [each, shorter];
+    const bare = { ...each, note: "" as const };
+    const shorter = { ...bare, words: brief(each.words, SHORTER) };
+    const cuts = each.note === "" ? [each] : [each, bare];
+    return each.minor || shorter.words === each.words ? cuts : [...cuts, shorter];
   });
   const standing = placedCuts(
-    asked.map((cuts) => cuts.flatMap((each) => namingOf(each, classesOf(each)))),
+    asked.map((cuts) =>
+      cuts.flatMap((each) => namingOf(each, classesOf(each), undefined, cuts[0]?.note !== "")),
+    ),
     among,
     on.kept,
   );
   const here = `lbl ${open === null ? "here" : "here near"}`;
   /**
    * The cursor's own name over those standing: the longest cut of it that stands clear, by
-   * its mark or off it, of the web and of each name that stands; with none, the longest
-   * clear of the web that lies over names, which give way; and with no cut clear at all,
-   * the longest that fits the ground by its mark, said there.
+   * its mark or off it on a hair, of the web and of each name that stands; with none, the
+   * longest clear of the web that lies over names, which give way. Its line of facts is
+   * said under it where the two stand clear together, and left out sooner than the name
+   * lie over the web. Only with no cut clear either way is it said by its mark, over the
+   * least of the web: cut as a name at rest is, so it hides little, without its facts.
    */
   const fitted = (keys: Asked & { readonly sub: string }): (Saying & Hides) | undefined => {
     const whole = web.marks.get(keys.id)?.cell?.short ?? keys.words;
@@ -396,36 +415,44 @@ function saidOf(scene: Scene, on: Standing): { said: Saying[]; kept: Map<string,
     // a long name needs: the cursor's own may lie over one for as long as the keys rest there.
     const faint = ({ mark }: Shown): boolean => mark.drawn === "silent" && noteOf(mark) === "";
     const talking = stood.filter((each) => !faint(each)).map(obstacle);
-    const ground = { ...among, marks: talking, lit };
-    const said = (words: Asked, named: Named): Saying & Hides => {
+    const ground = { ...among, marks: talking, faint: stood.filter(faint).map(obstacle), lit };
+    const said = (words: Asked, named: Named, sub: string): Saying & Hides => {
       const hidden = givingWay(named, standing, keys.id);
-      return { asked: words, named, classes: here, here: true, sub: keys.sub, hidden };
+      return { asked: words, named, classes: here, here: true, sub, hidden };
     };
-    const cuts = FITS.flatMap((room) => {
-      const words = { ...keys, words: brief(whole, room) };
-      return namingOf(words, here, keys.sub).map((naming) => ({ words, naming }));
-    });
-    // Where its shortest cut stands nowhere clear, no longer one does: a web that fills its
-    // ground is asked once, not once for each cut.
-    const shortest = cuts.at(-1)?.naming;
-    const anywhere = shortest !== undefined && cursorClear(shortest, ground, standing).over;
-    let over: (Saying & Hides) | undefined;
-    for (const { words, naming } of anywhere ? cuts : []) {
-      const clear = cursorClear(naming, ground, standing);
-      if (clear.beside !== undefined) {
-        return said(words, clear.beside);
+    const cutsOf = (rooms: readonly number[], sub: string) =>
+      rooms.flatMap((room) => {
+        const words = { ...keys, words: brief(whole, room) };
+        return namingOf(words, here, sub).map((naming) => ({ words, naming, sub }));
+      });
+    const bare = cutsOf(FITS, "");
+    const forms = keys.sub === "" ? [bare] : [cutsOf(FITS, keys.sub), bare];
+    for (const cuts of forms) {
+      // Where its shortest cut stands nowhere clear, no longer one does: a web that fills
+      // its ground is asked once, not once for each cut.
+      const shortest = cuts.at(-1)?.naming;
+      const anywhere = shortest !== undefined && cursorClear(shortest, ground, standing).over;
+      let over: (Saying & Hides) | undefined;
+      for (const { words, naming, sub } of anywhere ? cuts : []) {
+        const clear = cursorClear(naming, ground, standing);
+        if (clear.beside !== undefined) {
+          return said(words, clear.beside, sub);
+        }
+        if (over === undefined && clear.over !== undefined) {
+          over = said(words, clear.over, sub);
+        }
       }
-      if (over === undefined && clear.over !== undefined) {
-        over = said(words, clear.over);
+      if (over !== undefined) {
+        return over;
       }
     }
-    for (const { words, naming } of over === undefined ? cuts : []) {
+    for (const { words, naming, sub } of cutsOf(SETTLES, "")) {
       const named = byMark(naming, ground, []);
       if (named !== undefined) {
-        return said(words, named);
+        return said(words, named, sub);
       }
     }
-    return over;
+    return undefined;
   };
   const own = cursorAsked(scene);
   const mine = own === undefined ? undefined : fitted(own);

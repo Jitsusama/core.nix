@@ -279,8 +279,11 @@ kbd {
   opacity: 0.3;
 }
 
+/* A name and the hair to one take no press: what lies under them does. */
 .lbl,
-.sub {
+.sub,
+.hair,
+.hair-ground {
   pointer-events: none;
 }
 
@@ -343,10 +346,16 @@ kbd {
   stroke-linecap: round;
 }
 
-/* The hair from a mark to its name, where the name stands off the web's
-   dense middle: as thin as the drawing sets it (stage.ts), in the quiet ink. */
+/* The hair from a mark to its name, where the name stands a short way off
+   it: as thin as the drawing sets it (stage.ts), in the quiet ink, over a
+   wider line of the ground's own colour, as a name's letters carry, so it
+   reads as a leader where it crosses the web's lines and never as one. */
 .hair {
   stroke: var(--muted);
+}
+
+.hair-ground {
+  stroke: var(--background);
 }
 
 /* ---- A cell opened: the same outline as any other page's, hung from the

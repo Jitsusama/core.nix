@@ -33,6 +33,7 @@ that day, in the look he took for Code (the web-design skill's
 | `scene.ts`     | what is drawn of the web as it stands, lines and names      |
 | `said.ts`      | which names are said, and where each stands clear           |
 | `spots.ts`     | the spots a name is tried at, by its mark and off it        |
+| `hairs.ts`     | the hair to a name stood off its mark, and what it crosses  |
 | `lines.ts`     | a line knocked out round a name, and the lines as said      |
 | `paint.ts`     | the lines painted on the canvas                             |
 | `stage.ts`     | the map written into the page: marks, names, what is open   |
