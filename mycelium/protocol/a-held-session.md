@@ -672,8 +672,10 @@ the session's log. The machine holding it refuses while the starter
 stands there, while no presence there shows the hold, as what it
 does can't then be told, while any session in the hold is at work,
 waiting on a job of its own (as its presence's `waits` says, or a
-background lease or the harness's jobs note there, which the idle
-notice reads too, or while those can't be read), or waiting on the
+background lease there, which the idle
+notice reads too, or where the task reading the leases was lost; a
+leases folder that can't be read counts every session as holding
+none, and bars no end), or waiting on the
 person, or steers wait unread in the inbox of any
 address it goes by, or that inbox can't be read, since only there are
 its presences and inboxes at hand. A parked session still bars it by
