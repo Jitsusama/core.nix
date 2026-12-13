@@ -574,7 +574,15 @@ async fn a_link_that_drops_while_a_run_is_fed_stops_the_command_which_reads_no_e
         // node says as it stops is none of this case's to read.
         let _ = reached.send(());
         let _ = looking.recv_timeout(PATIENCE);
-        (asker.says.shutdown(std::net::Shutdown::Both)).expect("it lets go");
+        // Skiff's node has stopped by now, so the far end of this
+        // socket may have closed first: a Mac answers a shutdown
+        // then as not connected, where Linux answers nothing, and
+        // the asker has let go either way.
+        let let_go = (asker.says.shutdown(std::net::Shutdown::Both)).map_err(|why| why.kind());
+        assert!(
+            matches!(let_go, Ok(()) | Err(io::ErrorKind::NotConnected)),
+            "it lets go: {let_go:?}"
+        );
     });
     let looks = async {
         tokio::time::timeout(PATIENCE, crossed)
