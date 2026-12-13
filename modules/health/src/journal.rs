@@ -245,7 +245,11 @@ pub fn parse(line: &str) -> Option<Entry> {
             Some(unit) if unit.starts_with(DISK_OPENER) => Some(Mark::Opened),
             _ => None,
         },
-        _ if origin == Origin::Shell && is_ready(&message) => Some(Mark::Ready),
+        // A line of secret-asks holds its asker's words, so the
+        // launcher's ready words there are no ready of the shell's.
+        _ if origin == Origin::Shell && thing != asks::IDENTIFIER && is_ready(&message) => {
+            Some(Mark::Ready)
+        }
         _ => None,
     };
     Some(Entry {
