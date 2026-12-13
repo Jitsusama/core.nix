@@ -302,13 +302,19 @@ impl Running {
     /// A daemon releasing as `releasing` does, whose bubblewrap lays
     /// throwaway layers over folders only where `overlays` says.
     pub fn releasing_as(test: &str, releases: &[&str], overlays: bool) -> Running {
-        Running::releasing_through(test, releases, overlays, &Manager::Script(RELEASING))
+        Running::releasing_through(test, releases, overlays, &Manager::Script(RELEASING), &[])
+    }
+
+    /// A daemon releasing as `releasing` does, on a machine that hides
+    /// these rows of its own beside the fence's list.
+    pub fn releasing_hiding(test: &str, releases: &[&str], own: &[&str]) -> Running {
+        Running::releasing_through(test, releases, true, &Manager::Script(RELEASING), own)
     }
 
     /// A releasing daemon whose 1Password is `manager` and not RELEASING
     /// reading `op://`.
     pub fn releasing_of(test: &str, releases: &[&str], manager: &Manager) -> Running {
-        Running::releasing_through(test, releases, true, manager)
+        Running::releasing_through(test, releases, true, manager, &[])
     }
 
     fn releasing_through(
@@ -316,6 +322,7 @@ impl Running {
         releases: &[&str],
         overlays: bool,
         manager: &Manager,
+        own: &[&str],
     ) -> Running {
         let words = std::env::var("LAUNCHER_WORDS")
             .expect("LAUNCHER_WORDS names no vocabulary; passwords-holds-no-secret hands it one");
@@ -332,6 +339,7 @@ impl Running {
             "references": {"1password": "op://"},
             "profiles": [stored_folder("bash"), folder.join("home/.nix-profile/bin")],
             "hidden": folder.join("fence-hidden.json"),
+            "alsoHidden": own,
             "overlays": overlays,
             // The stand-in forge a yes stands for, the folder of bare
             // repositories a test's tree takes as origin, as a machine

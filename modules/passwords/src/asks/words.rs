@@ -41,3 +41,9 @@ pub(super) const UNFENCED: &str = "no fence list to hide by, and no ask writes o
 /// one from a harness newer than this daemon, told apart from none.
 pub(super) const UNREAD: &str = "a fence list this daemon can't read: its journal says why, \
      and no ask mends it; tell your orchestrator, as a finding";
+
+/// Why an ask is refused while a row the machine hides of its own is no
+/// path under home (`own::rows`). The settings are the machine's, so no
+/// ask mends one.
+pub(super) const MISHIDDEN: &str = "a row this machine hides of its own is no path under home: \
+     this daemon's journal names it, and no ask mends it; tell your orchestrator, as a finding";

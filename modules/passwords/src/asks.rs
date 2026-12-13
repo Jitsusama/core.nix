@@ -53,6 +53,7 @@ mod apart;
 mod emptied;
 mod history;
 mod npmrc;
+mod own;
 mod sweep;
 mod words;
 
@@ -203,6 +204,8 @@ pub struct Passwords {
     /// The agent fence's list of what it hides; none hides by nothing,
     /// so every ask is refused.
     pub hidden: Option<PathBuf>,
+    /// The rows this machine hides of its own beside the list's.
+    pub also_hidden: Vec<String>,
     /// Whether bubblewrap can lay a throwaway layer over a folder.
     pub overlays: bool,
     /// What of each `.git` in an ask's tree later git runs read, by the
@@ -254,9 +257,12 @@ impl Passwords {
         }
     }
 
-    /// The fence's list as it stands now, or why an ask is refused.
+    /// The fence's list as it stands now, the machine's own rows beside
+    /// its, or why an ask is refused.
     fn fence(&self) -> Result<Fence, &'static str> {
-        Fence::read(self.hidden.as_deref().ok_or(UNFENCED)?)
+        let mut fence = Fence::read(self.hidden.as_deref().ok_or(UNFENCED)?)?;
+        fence.home.extend(own::rows(&self.also_hidden)?);
+        Ok(fence)
     }
 
     /// bubblewrap's arguments for what the command may write: its tree,
