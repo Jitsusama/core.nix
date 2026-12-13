@@ -12,12 +12,17 @@
 #
 # The net reads this list from the last main it called good, so a change
 # can't thin the list that judges it: a change to this file alone is
-# judged by the list as it stood, and judges the mains after it. Until
-# the harness is here, no path under harness/ exists and nothing is owed.
+# judged by the list as it stood, and judges the mains after it.
 #
 # A line is a check's name, of letters, digits, dashes, dots and
-# underscores. None is named yet: the harness's gate runs its own
-# programs from its folder, and no check of this repository builds from
-# that folder alone. A list naming nothing owes nothing, which the net
-# says at each main that moved the folder, and the tree that brings the
-# harness in names here whatever check it adds over the folder.
+# underscores. The harness's gate runs its own programs from its folder,
+# and builds none of this repository's checks. Named below are five of
+# the checks that read the whole tree, the folder with it, and keep
+# entries for the folder's files that only shrink, so a head that moves
+# the folder alone can break one and still pass the harness's gate. The
+# tree that brought the harness in named them here.
+stands-alone
+stands-alone-dated
+every-script-meets-shellcheck-at-its-strictest
+every-fixed-wait-says-why
+every-folder-says-what-it-holds

@@ -828,8 +828,9 @@ its red-first cases and its keepers' yeses.
 
 Each such folder is a row of `FOLDERS` in
 `tools/merge-net/src/watch/folded.rs`, the folder and its list. The
-agent harness is the second, under `harness/` once it is brought in, by
-`tools/merge-net/harness-gate.txt`, which names no check yet. Each row is
+agent harness is the second, under `harness/`, by
+`tools/merge-net/harness-gate.txt`, which names five of the checks of this
+repository that keep entries for the folder's files. Each row is
 judged alone: a main owes a folder's gate only where that folder moved,
 by that folder's list, and the net says each pass and each refusal by the
 folder's name. A main that moved two is good only past both.
