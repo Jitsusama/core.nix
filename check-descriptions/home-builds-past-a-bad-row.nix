@@ -30,7 +30,9 @@
   the sites' folder leads to a file of the home's own, at its path or at a file of the home's,
   naming the link, writing no strip through it and ending by that code; keeps the last build,
   saying why, writing over nothing and ending 0, for a record that holds no list of sites or
-  nests past what Python parses; says a folder standing where a list of its own goes, or where
+  nests past what Python parses, over a home that lists a row, so a build that went on
+  without the record would write over it;
+  says a folder standing where a list of its own goes, or where
   a script it takes away stood, as a folder stands there, passes it over, writes every other
   file and ends by that code, saying last that it stays so until what is in its way is moved
   and the command that builds it again; and writes over a file of its own that is no UTF-8,

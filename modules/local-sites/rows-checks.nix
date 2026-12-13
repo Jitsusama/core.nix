@@ -35,6 +35,18 @@ let
       map count (lib.head found);
   least = lib.head silentWithin;
   most = lib.last silentWithin;
+  # The unit home.nix declares to build the home, found by what it starts,
+  # so the remedy the step says is held to that unit's name as declared and
+  # not to a copy of the words.
+  homeUnit =
+    let
+      builds = unit: lib.hasInfix "/home.py " (toString (unit.Service.ExecStart or ""));
+      found = lib.attrNames (lib.filterAttrs (_: builds) inRealm.systemd.user.services);
+    in
+    if lib.length found == 1 then
+      lib.head found
+    else
+      throw "rows-checks.nix finds ${toString (lib.length found)} units that run home.py, not one";
   # A feed of a made-up daemon, giving it `silent` milliseconds.
   timed = silent: {
     socket = "daemons/finch.sock";
@@ -120,16 +132,19 @@ in
   # write, the builder says whether the last build stays or a first home
   # is built without the record, the step says the same in a line of its
   # own with the command that builds the home again once that is mended,
-  # and the step after it still runs. So it does where a folder stands in
-  # the documents in the way of a file of the home's own, which the builder
-  # says stays until what is in its way is moved. On a sound record the step says
-  # no such line and the builder's own reaches the switch's output. On a
-  # builder that ends 1, which is the machine's own fault, the switch ends
-  # there, as it does on the real builder with rows declared wrongly or no
-  # sources to build from. The step is
-  # the one a machine in a realm switches by, its
-  # documents moved into the build's own folder, where a record can be
-  # planted (tests/home-lets-a-switch-go-on.sh).
+  # which starts the unit found above, and the step after it still runs. So
+  # it does where a folder stands in the documents in the way of a file of
+  # the home's own, which the builder says stays until what is in its way is
+  # moved, and where the documents aren't the account's to write and hold no
+  # home, of which the step says that none is built yet. On a sound record
+  # the step says no such line and the builder's own reaches the switch's
+  # output. On a builder that ends 1, which is the machine's own fault, the
+  # switch ends there, as it does on the real builder with rows declared
+  # wrongly, with no sources to build from, or refused a write by a limit
+  # of the machine's, whose line of the home's is the last the step says.
+  # The step is the one a machine in a realm switches by, its documents
+  # moved into the build's own folder, where a record can be planted
+  # (tests/home-lets-a-switch-go-on.sh).
   local-sites-home-lets-a-switch-go-on =
     pkgs.runCommandLocal "local-sites-home-lets-a-switch-go-on"
       {
@@ -138,7 +153,8 @@ in
         passAsFile = [ "step" ];
       }
       ''
-        ${lib.getExe pkgs.bash} ${./tests/home-lets-a-switch-go-on.sh} "$stepPath" "$documents"
+        ${lib.getExe pkgs.bash} ${./tests/home-lets-a-switch-go-on.sh} "$stepPath" "$documents" \
+          ${homeUnit}
         touch $out
       '';
 }
