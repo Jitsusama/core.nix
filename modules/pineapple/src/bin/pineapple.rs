@@ -4,8 +4,9 @@
 //! `pineapple`, or `pineapple stops`, says each stop standing: its id,
 //! whether it is still in shadow, what it reaches, who said it and where.
 //! After them it says what a stop on everything that stands no longer
-//! holds still, and what may stand on another machine with no stop
-//! standing here for it: a machine the daemon's notes say is still
+//! holds still, what a stop paused here that couldn't be read, and
+//! what may stand on another machine with no stop standing here for
+//! it: a machine the daemon's notes say is still
 //! owed a stop's resume or its end, and what of the stops given to
 //! other machines went unread.
 //! `pineapple resume <scope>` resumes the stops a scope names: `all`, a
@@ -441,14 +442,18 @@ fn serve(rest: &[&str]) -> Result<(), Failure> {
 fn stops(context: &terminal_kit::Context) -> Result<(), Failure> {
     // One read answers both the stops standing and what went unread
     // beside them, so no record is left out of one and read by the other.
-    // What is said after them is read after it, from files of its
-    // own, so it may be a moment newer than the list above it.
+    // What is said after them is read after it, by reads of its own
+    // of the stops, of what they paused and of the daemon's notes, so
+    // it may be a moment newer than the list above it: a stop resumed
+    // between the two is listed as standing and said after as one
+    // that doesn't read so, until the list is asked again.
     let (standing, unread) = resume::read(&folder());
     // A record that couldn't be read is among none of those standing,
     // and may stand: it is said after them, and after it what a stop
-    // on everything that stands no longer holds still, and what may
-    // stand on other machines with no stop standing here for it,
-    // which the list would otherwise pass over in silence.
+    // on everything that stands no longer holds still, what a stop
+    // paused here that couldn't be read, and what may stand on other
+    // machines with no stop standing here for it, which the list
+    // would otherwise pass over in silence.
     let may_stand = may_stand(&unread);
     let beyond: Vec<String> = pause::typed::unfinished(&state())
         .into_iter()
@@ -492,8 +497,10 @@ fn may_stand(unread: &resume::Unread) -> Option<String> {
 
 /// Answers a program `answer`, and notes `beside` it, in order, what
 /// the answer has no word for: what a read of the stops left unread,
-/// among which a stop may stand, and, after the list, what may stand
-/// on other machines. A word for either would be a wire word, so each
+/// among which a stop may stand, and, after the list, what a stop
+/// that stands no longer holds here still, what one paused here
+/// that couldn't be read, and what may stand on other machines. A
+/// word for any of them would be a wire word, so each
 /// is a note on the error output, ahead of the answer: whoever reads
 /// what the program said there hears of it. A note that can't be
 /// written fails nothing, the answer least of all.
@@ -582,7 +589,7 @@ fn resume(context: &terminal_kit::Context, scope: &str) -> Result<(), Failure> {
         // matched against, and listing the stops says it again, whole
         // where a terminal's width shortens its path here. Ahead of
         // it goes what a stop paused here that couldn't be read,
-        // which nothing undoes and listing the stops doesn't say.
+        // which nothing undoes, as listing the stops says too.
         let unread = pause::typed::first_unread(&folder(), &unread);
         let why = pause::typed::unfound_under(&state(), unread.as_deref(), kept);
         return Err(Failure::new(

@@ -66,12 +66,15 @@ pub fn typed(word: &str) -> String {
 
 /// A machine's `name` as a line says it beside words of its own:
 /// plain and on one line, each run of blanks and of what is never
-/// drawn closed ([`closed`]), in quotes where it is more than a word
-/// of letters, digits, dots, dashes and underscores, so no name
-/// passes for the line's own words, and said as nameless where
-/// nothing of it is drawn.
+/// drawn closed ([`closed`]) before it is kept short, so none of
+/// those counts toward what is kept and a name of them alone isn't
+/// said as the mark of a cut; in quotes where it is more than a word
+/// of letters, digits, dots, dashes and underscores, so a name of
+/// more than a word can't pass for the line's own words, though one
+/// that is such a word is said bare, whatever word it is; and said
+/// as nameless where nothing of it is drawn.
 pub(super) fn machine(name: &str) -> String {
-    let plain = closed(&one_line(name, " "));
+    let plain = cut(closed(name), SAID_MOST);
     if plain.is_empty() {
         "a machine with no name to go by".to_owned()
     } else {

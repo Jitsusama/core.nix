@@ -168,10 +168,11 @@ fn given_unread(what: &str) -> String {
 /// ([`carry::resume_owed`]), and says where those notes are kept, so
 /// a machine named can be found in them. A machine the daemon left
 /// out of a resume or an end, its node answering that the act isn't
-/// for it, is in no note: the journal alone names that one. Nor is
-/// a machine the press of a stop on everything reached, which that
-/// stop's resume is owed to ([`unfinished`]). Nothing where nothing
-/// is noted so.
+/// for it, is in no note: the journal alone names that one. A
+/// machine the press of a stop on everything asked is owed that
+/// stop's resume by the press, as [`unfinished`] says: it is named
+/// here too only where the daemon gave it the stop as well, and so
+/// is owed by both. Nothing where nothing is noted so.
 #[must_use]
 pub fn elsewhere(state: &Path) -> Vec<String> {
     let (resumes, unread) = carry::resume_owed(state);
@@ -193,8 +194,9 @@ pub fn elsewhere(state: &Path) -> Vec<String> {
 /// What `pineapple stops` says, after the stops it lists, of a stop
 /// on everything that doesn't read as standing under `state` and
 /// isn't all undone: what it holds here still, and each machine its
-/// press reached that isn't resumed yet ([`super::left`]), which no
-/// note of the daemon's names ([`elsewhere`]). One whose record went
+/// press asked that isn't resumed yet ([`super::left`]), as the
+/// press's record keeps them: one the daemon gave the stop as well
+/// is named by its notes too ([`elsewhere`]). One whose record went
 /// unread may stand, which the list says before this, so the line
 /// says only that it doesn't read as standing. It is what is kept
 /// of the stop that is read, and the line says so: an undo whose
@@ -269,8 +271,9 @@ fn left_paused(what: &str) -> String {
 /// left is made plain, as the machines [`said`](super::said) names are. An id is
 /// kept short as theirs are; a thing left is a whole list, of units
 /// or of machines, so it is said whole, as it was before it was made
-/// plain, each machine's name in it already kept short where the
-/// list is built (`Reached::named`). A thing left, the path of what
+/// plain, each machine's name in it already kept short, and in
+/// quotes where it is more than a word, where the list is built
+/// (`Reached::said`). A thing left, the path of what
 /// went unread and why no plan was read are closed as they are made
 /// plain ([`closed`](super::words::closed)), so the line says such a
 /// path as the list of stops and a press's warning say it; where the
@@ -505,8 +508,8 @@ pub fn unfound(unread: Option<&str>, kept: String) -> String {
 /// As [`unfound`], and ahead of it what a stop paused under `state`
 /// that couldn't be read, where something there couldn't: a resume
 /// that ended and undid nothing is likely typed for work that stays
-/// frozen, which such a record leaves so whatever was resumed, and
-/// listing the stops says nothing of it.
+/// frozen, which such a record leaves so whatever was resumed, as
+/// listing the stops says too.
 #[must_use]
 pub fn unfound_under(state: &Path, unread: Option<&str>, kept: String) -> String {
     let why = unfound(unread, kept);

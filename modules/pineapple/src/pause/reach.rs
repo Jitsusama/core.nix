@@ -44,7 +44,8 @@ impl Reached {
     /// As [`Reached::named`], its machine said as a line names one
     /// beside words of its own ([`words::machine`]): in quotes where
     /// it is more than a word, and as nameless where nothing of it
-    /// is drawn, so the name passes for none of the line's words.
+    /// is drawn, so a name of more than a word passes for none of
+    /// the line's words.
     pub fn said(&self) -> String {
         self.in_realm(words::machine(&self.machine))
     }

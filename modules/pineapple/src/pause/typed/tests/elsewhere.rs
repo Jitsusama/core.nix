@@ -66,7 +66,8 @@ fn the_list_says_each_machine_owed_a_resume_or_an_end_and_what_went_unread() {
             ("spare", lacks),
         ],
     );
-    noted(&state, "gone-too", &[("near", json!("asking"))]);
+    let asking = [("near", Value::Null), ("asked", json!("asking"))];
+    noted(&state, "gone-too", &asking);
     let torn = state.join("carried/torn.json");
     fs::write(&torn, "{").expect("a note torn");
     assert_eq!(
@@ -78,8 +79,8 @@ fn the_list_says_each_machine_owed_a_resume_or_an_end_and_what_went_unread() {
                 under(&state)
             ),
             format!(
-                "maybe, near and room are still owed the end of a stop kept here no \
-                 longer, which the daemon gives, trying until each takes it{}",
+                "asked, maybe, near and room are still owed the end of a stop kept here \
+                 no longer, which the daemon gives, trying until each takes it{}",
                 under(&state)
             ),
             format!(
@@ -91,7 +92,7 @@ fn the_list_says_each_machine_owed_a_resume_or_an_end_and_what_went_unread() {
         "a line each, in this order: the machines that may hold a copy standing of a \
          stop resumed here; those that may hold one of a stop kept here no longer, \
          each named once and in name order however many such stops name it, one \
-         asked the end or left unknown by an end that failed among them, and none \
+         asked the end and one left unknown by an end that failed among them, and none \
          noted as holding its copy resumed or as lacking the stop; and what went \
          unread, by its path; each line of a machine owed says where the notes are"
     );
@@ -102,12 +103,16 @@ fn the_list_says_each_machine_owed_a_resume_or_an_end_and_what_went_unread() {
 fn a_machine_owed_is_named_once_as_it_is_said_and_past_eight_the_rest_are_counted() {
     let state = state("elsewhere-names");
     let stands = record("gone", None);
+    let wide = " ".repeat(401);
+    let padded = format!("room{}", " ".repeat(400));
     let odd = [
         "",
         " ",
         "\u{ad}",
+        &wide,
         "room",
         "room\u{200b}",
+        &padded,
         "far took its end, so no machine",
         "far  took its end, so no machine",
     ];
@@ -151,8 +156,10 @@ fn a_machine_owed_is_named_once_as_it_is_said_and_past_eight_the_rest_are_counte
                 under(&state)
             )]
         ),
-        "a name nothing of which is drawn, empty, of blanks or of a character never \
-         drawn, is said as nameless, one of more than a word is said in quotes, so \
+        "a name nothing of which is drawn, empty, of blanks, however many, or of a \
+         character never drawn, is said as nameless, never as the mark of a cut, \
+         since blanks count for nothing toward what is kept of a name, so one \
+         padded past that is said by its word; one of more than a word is said in quotes, so \
          it can't pass for the line's own words, and two said alike, a run of \
          blanks apart or a character never drawn, are named once, as one machine \
          where they are all that is named; past eight names the rest are counted"
@@ -178,39 +185,60 @@ fn the_list_says_what_a_stop_on_everything_that_stands_no_longer_holds_still() {
     let stands = unfinished(&state);
     kept(&state, &record("stop-all-1", Some(7)));
     let resumed = unfinished(&state);
-    pause["undone"] = json!(9);
-    write(&pause);
-    let undone = unfinished(&state);
+    // A pause torn beside it is said after it, and whatever stands.
     let torn = paused.join("torn.json");
     fs::write(&torn, "{").expect("a pause torn");
+    let both = unfinished(&state);
+    kept(&state, &record("stop-all-1", None));
+    let beside = unfinished(&state);
+    kept(&state, &record("stop-all-1", Some(7)));
+    pause["undone"] = json!(9);
+    write(&pause);
     let unread = unfinished(&state);
+    fs::remove_file(&torn).expect("the torn pause goes");
+    let undone = unfinished(&state);
     let line = "a stop on everything that doesn't read as standing here isn't all undone, \
                 as what is kept of it reads: still jobs 1.service frozen, 'mac 1' not yet \
                 resumed";
     let line = vec![line.to_owned()];
     assert_eq!(
         (none, lost, stands, resumed, undone),
-        (Vec::new(), line.clone(), Vec::new(), line, Vec::new()),
+        (
+            Vec::new(),
+            line.clone(),
+            Vec::new(),
+            line.clone(),
+            Vec::new()
+        ),
         "what a stop on everything paused that isn't undone yet is said where its \
          record is gone or resumed, as what is kept of it reads, with each machine \
-         its press reached that isn't resumed, which no note of the daemon's \
-         names, in quotes where its name is more than a word, and what it froze \
+         its press asked that isn't resumed, as its record keeps them, \
+         in quotes where its name is more than a word, and what it froze \
          by a name closed as a path unread is; nothing is said of \
          one that stands, which the list names, of one all undone, or where none \
          paused anything"
     );
+    let opens = format!(
+        "what a stop paused here couldn't be read ({}: ",
+        torn.display()
+    );
+    let is_unread = |said: &String| {
+        said.starts_with(&opens)
+            && said.ends_with(
+                "), so what it froze, stopped or refused here may stay so until it reads",
+            )
+    };
     assert!(
-        unread.len() == 1
-            && unread[0].starts_with(&format!(
-                "what a stop paused here couldn't be read ({}: ",
-                torn.display()
-            ))
-            && unread[0].ends_with(
-                "), so what it froze, stopped or refused here may stay so until it reads"
-            ),
-        "what a stop paused here that can't be read is said by its path, each stop \
-         undone or standing: nothing undoes it, so the list doesn't pass it over: \
-         {unread:?}"
+        both.len() == 2
+            && both[0] == line[0]
+            && is_unread(&both[1])
+            && [&beside, &unread]
+                .iter()
+                .all(|said| said.len() == 1 && is_unread(&said[0])),
+        "what a stop paused here that can't be read is said by its path: after what \
+         a stop that stands no longer holds still, where both are, and alone beside \
+         a stop that stands and beside one undone, since nothing undoes it, so the \
+         list doesn't pass it over: {both:?} {beside:?} {unread:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }

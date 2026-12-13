@@ -318,7 +318,7 @@ fn a_resume_that_finds_no_stop_names_first_the_pause_nothing_undoes() {
         },
         "out of pi's reach a resume that ended and undid nothing says first what a \
          stop paused here that couldn't be read, by its path and why, which nothing \
-         undoes and the list doesn't name; under pi it is refused: {said:?}"
+         undoes, as the list says too; under pi it is refused: {said:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }
