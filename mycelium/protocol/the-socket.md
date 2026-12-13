@@ -515,7 +515,9 @@ piece leaves it for that end, and the node writes
 So one piece at most waits in the link's process, ahead of the
 other machine's word that it takes one; where that machine's node
 refuses the run, that piece reached the link's process and none
-crossed the link. A `feed` written with no `fed` before it has the
+crossed the link. A fed run's input so goes to whoever holds that
+machine's `Carry`, as every ask the node makes of that machine
+does. A `feed` written with no `fed` before it has the
 link let the run go, its asker told that a piece came out of turn,
 and one for a run that ended or was let go is dropped. A `fed`
 written of a run the link hasn't answered is paid no piece. One
