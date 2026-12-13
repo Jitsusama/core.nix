@@ -49,6 +49,7 @@ use crate::wire::Draft;
 
 mod ended_here;
 mod kept_word;
+mod passed_by;
 mod quest_looked;
 mod seat_shared;
 mod spent;
@@ -4316,6 +4317,17 @@ pub struct Exchange {
     /// as it failed there: what the watch heard of each went with that
     /// look, so the next walks each whole ([`Self::walks`]).
     unlooked: BTreeSet<String>,
+    /// The quests this link's looks pass by, each one's ledger there
+    /// and unread ([`Self::looks_past`]), which the log says once a
+    /// wait: each until a look finds its ledger read, with whether
+    /// a look that stood had said it, or passed it over, before.
+    passed_by: BTreeMap<String, bool>,
+    /// The quests named by their ids alone that left the looks'
+    /// passing by since a look last stood: where the look that next
+    /// stands says nothing of one, what it gathers is what it told,
+    /// so it says which quests are shared all the same, or the quest
+    /// would stay named at the other end.
+    named_alone: BTreeSet<String>,
     /// The keys of the files a look found changed, by quest, until the
     /// look stands: where it fails after, it said none of them, and the
     /// next look says them ([`Self::says_what_failed`]).
@@ -5147,12 +5159,7 @@ impl Exchange {
     #[must_use]
     pub fn new(places: Places, machine: String, other: String) -> Self {
         let pieces = Pieces::from(&places.state, &other);
-        // Unread, none is known to be staged, so each is asked from its
-        // start, which drops what was staged of it.
-        let left = pieces.left(STAGED_FOR).unwrap_or_else(|error| {
-            said!("couldn't read what an earlier link to {other} left staged: {error}");
-            BTreeMap::new()
-        });
+        let left = pieces.left_or_none(STAGED_FOR, &other);
         Self {
             watch: Watch::new(places.scratch.clone(), places.quests.clone()),
             places,
@@ -5229,6 +5236,8 @@ impl Exchange {
             unread: BTreeMap::new(),
             look_failed: None,
             unlooked: BTreeSet::new(),
+            passed_by: BTreeMap::new(),
+            named_alone: BTreeSet::new(),
             took_in: BTreeMap::new(),
             unsaid_told: None,
             gates: None,
@@ -8294,7 +8303,9 @@ impl Exchange {
     /// held, or all its last look would have said, where that failed. A
     /// machine about to leave doesn't say it has handed over while this
     /// stands, since the end that hears that lets it go with what it
-    /// holds. Why is said in the log once for as long as the same
+    /// holds. Nor while its looks pass a quest by, of which they say
+    /// nothing it holds ([`Self::passed_by_unsaid`]). Why is said in
+    /// the log once for as long as the same
     /// stands, however often this is asked, and once more when nothing
     /// is unsaid any longer. The line names each quest by one path and
     /// how many more, the first [`UNREAD_NAMED`] that fit in
@@ -8307,7 +8318,7 @@ impl Exchange {
                  said is unsaid"
             ))
         } else if self.unread.is_empty() {
-            None
+            self.passed_by_unsaid()
         } else {
             let (mut quests, mut bytes) = (Vec::new(), 0_usize);
             for (id, unread) in &self.unread {
@@ -8843,7 +8854,8 @@ impl Exchange {
     }
 
     /// Looks at every shared quest as [`Self::look`] does, asking for no
-    /// file in its turn.
+    /// file in its turn. One whose ledger is there and can't be read
+    /// is passed by, and fails no look ([`Self::looks_past`]).
     fn look_quests(&mut self) -> io::Result<Vec<Say>> {
         self.cloning.reap();
         let replay = self.retake();
@@ -8852,11 +8864,15 @@ impl Exchange {
         let quests = self.served_watching(&ledgers)?;
         self.says_what_failed();
         let looked: BTreeSet<&String> = self.told.keys().chain(&self.passed_over).collect();
+        // What a quest named by its id alone owes the quests above
+        // by leaving the looks' passing by is owed until a look
+        // stands; one a look had said owes it this look alone.
         let decide = std::mem::take(&mut self.above_again)
+            || !self.named_alone.is_empty()
             || quests.len() != looked.len()
             || quests.iter().any(|id| !looked.contains(id));
         for id in quests {
-            self.looks_at_quest(&ledgers, id, decide, &mut look)?;
+            self.looks_past(&ledgers, id, decide, &mut look)?;
         }
         let quest_looked::Gathered {
             mut shares,
@@ -8868,7 +8884,9 @@ impl Exchange {
         // Which folders are shared is said first, so the other end carries
         // a newly named folder's files by the time it hears of them.
         let mut says = Vec::new();
-        if shares != self.told || reached != self.reached {
+        let named_alone = std::mem::take(&mut self.named_alone);
+        let unnamed = named_alone.iter().any(|id| !shares.contains_key(id));
+        if unnamed || shares != self.told || reached != self.reached {
             says.push(shares_said(&shares, &reached));
         }
         self.reached = reached;
@@ -8896,8 +8914,9 @@ impl Exchange {
     /// link has neither said it nor, while those above are withheld,
     /// passed it over. Each one's ledger is looked at for the
     /// folders it names, once more than the look reads it; one that
-    /// can't be is left to the look, which fails at it as before,
-    /// and one withheld is left out, as the look passes it over.
+    /// can't be is left to the look, which passes its quest by or
+    /// fails at it ([`Self::looks_past`]), and one withheld is left
+    /// out, as the look passes it over.
     /// Every other quest is the look's as it was: it asks for what
     /// it has yet to have watched as it is looked at. A quest stays
     /// new until a look that stands has said it, so through looks
@@ -8905,9 +8924,12 @@ impl Exchange {
     /// look's batch. A quest new to the look that the look then
     /// stops gives its watch back as it is forgotten, one change
     /// more of what the watcher holds than where it was never
-    /// watched, which starts macOS's stream once more.
+    /// watched, which starts macOS's stream once more. Which quests
+    /// are passed by no longer is found first ([`Self::reads_again`]),
+    /// so one named by its id alone until now is new to this look.
     fn served_watching(&mut self, ledgers: &Ledgers) -> io::Result<Vec<String>> {
         let quests = self.served(ledgers)?;
+        self.reads_again(ledgers, &quests);
         let withheld = self.above_withheld();
         let mut new = Vec::new();
         for id in &quests {
@@ -8954,7 +8976,13 @@ impl Exchange {
         // What stayed home is forgotten with a quest said no longer, and
         // once this look said it to a worker given the quest to write,
         // or given its attachments, which are all of it that stayed.
+        // A quest this look passed by was said nothing of: what an
+        // earlier look that failed marked said of it is said by none.
+        let passed_by = &self.passed_by;
         self.home.retain(|id, home| {
+            if passed_by.contains_key(id) {
+                return true;
+            }
             let freed = std::mem::take(&mut home.freed);
             home.keys.retain(|key| !freed.contains(key));
             let left = freed.is_empty() || !home.keys.is_empty();
@@ -8969,8 +8997,9 @@ impl Exchange {
         self.apart_beside.retain(|id, _| shares.contains_key(id));
         self.took_in.clear();
         self.unlooked.clear();
-        // Each quest this look said was said what was owed it.
-        self.spent_owed.clear();
+        // Each quest this look said was said what was owed it; one
+        // it passed by was said nothing, and is owed it still.
+        self.spent_owed.retain(|id, _| passed_by.contains_key(id));
     }
 
     /// Keeps that the other end, a node, holds file `key` of quest
