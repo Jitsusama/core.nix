@@ -2,7 +2,9 @@
 # The red-first check's reader of Rust's lines, in awk, which
 # `rust_reader` says: each reader of Rust in red-first.sh opens with it.
 # red-first.sh sources this from beside itself, before it goes anywhere
-# else, and keeps what `rust_reader` says as `reads_rust`.
+# else, and keeps what `rust_reader` says as `reads_rust`. `words_of`,
+# at this file's end, is the one of those readers kept here: it says a
+# test's words as a commit holds them.
 #
 # What a line of Rust leaves open for the next, in awk: nothing where it
 # ends in code, `s` in a plain string, `c` and how deep in block
@@ -224,4 +226,62 @@ rust_reader() {
     return state
   }
 '
+}
+
+# The test `$3` as commit `$1` holds it in file `$2`: what stands above
+# its test attribute from the first attribute there, back to a blank
+# line or one whose code, a `//` comment after it set aside, ends in `}`
+# or `;`, so an attribute over several lines, or with a comment under it
+# or after it, is among them; and that attribute through the line its
+# function closes on, or nothing. A line that ends inside a string or a
+# comment ends no code, and a blank one inside either parts nothing, so
+# an attribute whose string wraps is among them whole.
+words_of() {
+  git show "$1:./$2" 2> /dev/null | awk -v name="$3" "$(rust_reader)"'
+    # The line up to a `//` that stands outside a plain string.
+    function code_in(line,    i, c, quoted) {
+      for (i = 1; i <= length(line); i++) {
+        c = substr(line, i, 1)
+        if (quoted) {
+          if (c == "\\") i++
+          else if (c == "\"") quoted = 0
+        } else if (c == "\"") quoted = 1
+        else if (c == "/" && substr(line, i + 1, 1) == "/") return substr(line, 1, i - 1)
+      }
+      return line
+    }
+    { was = open; open = left_open(NR == 1 ? opens_file($0) : $0, open) }
+    said { next }
+    taking {
+      print
+      if (substr($0, 1, length(margin) + 1) == margin "}") said = 1
+      next
+    }
+    /^[[:space:]]*#\[(tokio::)?test([](]|$)/ {
+      held = above == "" ? $0 : above "\n" $0
+      above = ""
+      holding = 1
+      next
+    }
+    holding && /^[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/ {
+      holding = 0
+      line = $0
+      sub(/^[[:space:]]*(pub[^ ]* )?(async )?fn /, "", line)
+      sub(/[^A-Za-z0-9_].*$/, "", line)
+      if (line != name) next
+      print held
+      print
+      if ($0 ~ /\}[[:space:]]*$/) { said = 1; next }
+      margin = $0
+      sub(/[^[:space:]].*$/, "", margin)
+      taking = 1
+      next
+    }
+    holding { held = held "\n" $0; next }
+    (was == "" && /^[[:space:]]*$/) ||
+      (open == "" && (was == "" || was == "s") &&
+        code_in(was == "s" ? "\"" $0 : $0) ~ /[};][[:space:]]*$/) { above = ""; next }
+    above != "" { above = above "\n" $0; next }
+    /^[[:space:]]*#\[/ { above = $0 }
+  ' || true
 }

@@ -182,9 +182,10 @@
 set -euo pipefail
 # What a line of Rust leaves open for the next is read in awk, by the
 # words red-first-reads-rust.sh keeps beside this file and says once
-# here, as `reads_rust`. It is read before this goes to the crate's
-# folder, since bash is told this file by a path from where it was
-# asked; with no such file beside it, this says so and judges nothing.
+# here, as `reads_rust`; a test's words are read by its `words_of`. That
+# file is read before this goes to the crate's folder, since bash is
+# told this file by a path from where it was asked; with no such file
+# beside it, this says so and judges nothing.
 if [[ ! -r $(dirname "${BASH_SOURCE[0]}")/red-first-reads-rust.sh ]]; then
   echo "Can't judge: red-first-reads-rust.sh, by which this reads Rust, isn't beside this file:" \
     "lay the two in one folder, as scripts/ holds them, then run this again."
@@ -1397,64 +1398,6 @@ code_of() {
   git show "$1:./$2" 2> /dev/null | awk -v bounds="${bounds}" '
     BEGIN { split(bounds, bound, " ") }
     bounds == "" || NR < bound[3] + 0 || NR > bound[2] + 0
-  ' || true
-}
-
-# The test `$3` as commit `$1` holds it in file `$2`: what stands above
-# its test attribute from the first attribute there, back to a blank
-# line or one whose code, a `//` comment after it set aside, ends in `}`
-# or `;`, so an attribute over several lines, or with a comment under it
-# or after it, is among them; and that attribute through the line its
-# function closes on, or nothing. A line that ends inside a string or a
-# comment ends no code, and a blank one inside either parts nothing, so
-# an attribute whose string wraps is among them whole.
-words_of() {
-  git show "$1:./$2" 2> /dev/null | awk -v name="$3" "${reads_rust}"'
-    # The line up to a `//` that stands outside a plain string.
-    function code_in(line,    i, c, quoted) {
-      for (i = 1; i <= length(line); i++) {
-        c = substr(line, i, 1)
-        if (quoted) {
-          if (c == "\\") i++
-          else if (c == "\"") quoted = 0
-        } else if (c == "\"") quoted = 1
-        else if (c == "/" && substr(line, i + 1, 1) == "/") return substr(line, 1, i - 1)
-      }
-      return line
-    }
-    { was = open; open = left_open(NR == 1 ? opens_file($0) : $0, open) }
-    said { next }
-    taking {
-      print
-      if (substr($0, 1, length(margin) + 1) == margin "}") said = 1
-      next
-    }
-    /^[[:space:]]*#\[(tokio::)?test([](]|$)/ {
-      held = above == "" ? $0 : above "\n" $0
-      above = ""
-      holding = 1
-      next
-    }
-    holding && /^[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/ {
-      holding = 0
-      line = $0
-      sub(/^[[:space:]]*(pub[^ ]* )?(async )?fn /, "", line)
-      sub(/[^A-Za-z0-9_].*$/, "", line)
-      if (line != name) next
-      print held
-      print
-      if ($0 ~ /\}[[:space:]]*$/) { said = 1; next }
-      margin = $0
-      sub(/[^[:space:]].*$/, "", margin)
-      taking = 1
-      next
-    }
-    holding { held = held "\n" $0; next }
-    (was == "" && /^[[:space:]]*$/) ||
-      (open == "" && (was == "" || was == "s") &&
-        code_in(was == "s" ? "\"" $0 : $0) ~ /[};][[:space:]]*$/) { above = ""; next }
-    above != "" { above = above "\n" $0; next }
-    /^[[:space:]]*#\[/ { above = $0 }
   ' || true
 }
 
