@@ -25,15 +25,19 @@ pub const UNSEEN_MS: i64 = 180_000;
 impl Session<'_> {
     /// The instant its ride is counted from, in milliseconds since 1970:
     /// the node's sight of its machine gone, `presence.unreachableSeen`,
-    /// where that is later than the node's mark by less than `UNSEEN_MS`,
-    /// and otherwise the mark, `presence.unreachableSince`; none where the
-    /// node says no mark.
+    /// where that is later than the node's mark by less than `UNSEEN_MS`
+    /// and earlier runs of the node saw it gone, `unreachableSeenFor`, for
+    /// under a minute, so a ride had under one run isn't had again at the
+    /// next; otherwise the mark, `presence.unreachableSince`; none where
+    /// the node says no mark. Each is a whole number or is not said, as the
+    /// shell reads them (Waiting.js's `whole`).
     fn ridden_from(self) -> Option<i64> {
         let presence = self.presence()?;
-        let since = presence.get("unreachableSince")?.as_i64()?;
-        let seen = presence.get("unreachableSeen").and_then(Value::as_i64);
-        let later = |seen: &i64| *seen > since && seen.saturating_sub(since) < UNSEEN_MS;
-        Some(seen.filter(later).unwrap_or(since))
+        let whole = |field: &str| presence.get(field).and_then(Value::as_i64);
+        let since = whole("unreachableSince")?;
+        let unspent = whole("unreachableSeenFor").unwrap_or(0) < REDIAL_MS;
+        let later = |seen: &i64| unspent && *seen > since && seen.saturating_sub(since) < UNSEEN_MS;
+        Some(whole("unreachableSeen").filter(later).unwrap_or(since))
     }
 
     /// Whether its want rides out its machine's redial at `now_ms`, as the
@@ -141,5 +145,56 @@ mod tests {
         let mut reached = lost(&json!({"unreachableSince": MARKED, "unreachableSeen": MARKED}));
         reached["state"] = json!("idle");
         assert!(!Session(&reached).rides(MARKED + 1_000), "one in reach");
+    }
+
+    #[test]
+    fn a_ride_spent_under_an_earlier_run_is_not_had_again_from_a_new_sight() {
+        // Its link dropped 95 s before this run of the node began, which an
+        // earlier run saw: its minute was had then, whatever this run sees.
+        let rides = |spent: Value| {
+            let record = lost(&json!({"unreachableSince": MARKED - 95_000,
+                "unreachableSeen": MARKED, "unreachableSeenFor": spent}));
+            Session(&record).rides(MARKED + 1_000)
+        };
+        assert_eq!(
+            [json!(95_000), json!(60_000)].map(&rides),
+            [false, false],
+            "earlier runs saw it gone a minute or more"
+        );
+        assert_eq!(
+            [json!(59_999), json!(-5), json!("long"), json!(59_999.5)].map(&rides),
+            [true; 4],
+            "seen gone under a minute, or for no whole number"
+        );
+    }
+
+    #[test]
+    fn a_mark_or_a_sight_that_is_no_whole_number_is_none_as_the_shell_reads_it() {
+        for sight in [json!(1_796_000_000_000.5_f64), json!(MARKED.to_string())] {
+            let record = lost(&json!({"unreachableSince": MARKED - 55_000,
+                "unreachableSeen": sight}));
+            let session = Session(&record);
+            assert!(session.rides(MARKED + 1_000), "{sight}: from its mark");
+            assert!(!session.rides(MARKED + 6_000), "{sight}: a minute on");
+        }
+        for mark in [json!(1_796_000_000_000.5_f64), json!(MARKED.to_string())] {
+            let record = lost(&json!({"unreachableSince": mark}));
+            assert!(!Session(&record).rides(MARKED + 1_000), "{mark}: no mark");
+        }
+    }
+
+    #[test]
+    fn a_sight_ahead_of_the_clock_rides_as_a_mark_ahead_does() {
+        let ridden = |ahead: i64| {
+            let record = lost(&json!({"unreachableSince": MARKED - 10_000,
+                "unreachableSeen": MARKED + ahead}));
+            let session = Session(&record);
+            (session.rides(MARKED), session.rides_for(MARKED))
+        };
+        let left = |ms: u64| Some(Duration::from_millis(ms));
+        assert_eq!(ridden(30_000), (true, left(90_000)));
+        assert_eq!(ridden(59_999), (true, left(119_999)));
+        assert_eq!(ridden(60_000), (false, None), "a minute ahead");
+        assert_eq!(ridden(90_000), (false, None));
     }
 }

@@ -157,8 +157,8 @@ Singleton {
         .filter(session => asks(session) && (reachable(session) || notReached(session) > 0)
             && !putOff[String(session.address).toUpperCase()])
         .sort(Waiting.askedBefore)
-    // For how many seconds, in tens, the machine of a session that asks him has been out of
-    // reach while its want keeps its place (Waiting.js's ridesOut), or 0: a redial marks
+    // For how many seconds, in tens, the want of a session that asks him has kept its place
+    // with its machine out of reach (Waiting.js's ridesOut says from when), or 0: a redial marks
     // every session on its machine out of reach for some seconds, in which TCX6YP's row left
     // For You and came back (K205V7, 2026-12-12 00:45:59Z). One whose want only shows him
     // something rides nothing, being listed out of reach however long (shownBeyondReach).
