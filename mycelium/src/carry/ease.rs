@@ -1793,7 +1793,7 @@ fn alike(here: &Here, peers: &[Machine], kind: Option<Kind>) -> (Vec<Machine>, V
 /// The machine of `peers` that takes `work` ([`placed`]) with the
 /// reason `here` carries a session to it for ([`why`]), or why no
 /// carry goes: none takes it, or the reason is one the room a seat
-/// arrives at would refuse ([`crate::carry::seats_why_holds`]), which
+/// arrives at would refuse ([`crate::carry::sessions_why_holds`]), which
 /// that room judges only once the seat has ended here.
 fn reasoned(
     here: &Here,
@@ -1804,7 +1804,7 @@ fn reasoned(
 ) -> Result<(Taker, String), String> {
     let to = placed(work, peers, here, now)?;
     let why = why(here.name, &to, reading, history);
-    if crate::carry::seats_why_holds(&why) {
+    if crate::carry::sessions_why_holds(&why) {
         return Ok((to, why));
     }
     Err(format!(
@@ -1816,7 +1816,7 @@ fn reasoned(
 /// Why `here` carries a session to `to`, in one line, saying why each
 /// machine tried before it refused: as many of them, of
 /// [`MOST_REFUSALS_TOLD`] at most, as leave the reason one the room a
-/// seat arrives at takes ([`crate::carry::seats_why_holds`]), the
+/// seat arrives at takes ([`crate::carry::sessions_why_holds`]), the
 /// rest counted. That room judges the reason once the seat has ended
 /// here, and eight refusals at their most ran past its bound. Where
 /// the reason holds what that room refuses whatever is named, none
@@ -1844,7 +1844,7 @@ fn why(here: &str, to: &Taker, reading: &Reading, history: &History) -> String {
     (1..=MOST_REFUSALS_TOLD)
         .rev()
         .map(naming)
-        .find(|whole| crate::carry::seats_why_holds(whole))
+        .find(|whole| crate::carry::sessions_why_holds(whole))
         .unwrap_or_else(|| naming(0))
 }
 
@@ -3548,21 +3548,21 @@ pub(super) mod tests {
     #[test]
     fn a_room_its_node_names_takes_a_session_eased_with_no_word_of_its_own() {
         let history = hot_for(&laptops(), 11);
-        let mut rooms = laptops();
-        rooms[1].worker = true;
-        let said = rooms[1].declared.as_mut().expect("declared");
+        let mut machines = laptops();
+        machines[1].worker = true;
+        let said = machines[1].declared.as_mut().expect("declared");
         said.costs_money = true;
         // What its launcher does with an arrival, not a word that it
         // takes one.
         said.starts_carried = StartsCarried::Yes;
         assert!(
-            why_not(&chose(&rooms, &[cell("s1")], &history))
+            why_not(&chose(&machines, &[cell("s1")], &history))
                 .starts_with("no machine with room is a peer"),
             "unnamed, a machine a provider's link lent takes none unsaid"
         );
-        rooms[1].held_for = facts::HeldFor::Agents;
+        machines[1].held_for = facts::HeldFor::Agents;
         assert_eq!(
-            carries(&chose(&rooms, &[cell("s1")], &history)),
+            carries(&chose(&machines, &[cell("s1")], &history)),
             Some(("s1", "tern")),
             "named a room, and saying nothing of its leaving, it takes one"
         );
@@ -4221,7 +4221,7 @@ pub(super) mod tests {
     /// are saturated and one over a limit, each ranked by placement
     /// after a machine that is neither, with what a reason says of it
     /// as it takes a session.
-    fn tainted_rooms() -> [(Machine, &'static str); 2] {
+    fn tainted_machines() -> [(Machine, &'static str); 2] {
         [
             (
                 saturated(a_room("tern", 4.6)),
@@ -4238,7 +4238,7 @@ pub(super) mod tests {
     // though it is, never to have room.
     #[test]
     fn a_tainted_room_taking_a_session_is_said_to_take_it_though_it_is() {
-        for (room, said) in tainted_rooms() {
+        for (room, said) in tainted_machines() {
             let realm = vec![machine("skiff", 86.0), room];
             let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
             else {
@@ -4254,7 +4254,7 @@ pub(super) mod tests {
 
     #[test]
     fn a_tainted_room_takes_a_session_though_the_persons_own_machine_is_heard_and_idle() {
-        for (room, said) in tainted_rooms() {
+        for (room, said) in tainted_machines() {
             let realm = vec![laptop("skiff", 86.0), laptop("osprey", 20.0), room];
             let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
             else {
@@ -4347,7 +4347,7 @@ pub(super) mod tests {
         }
         // Left out as it is whatever else is said of it: a room
         // saturated or over takes a session, and cordoned takes none.
-        for (room, _) in tainted_rooms() {
+        for (room, _) in tainted_machines() {
             let realm = vec![machine("skiff", 86.0), cordoned(room)];
             assert_eq!(
                 why_not(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
@@ -4578,7 +4578,7 @@ pub(super) mod tests {
     }
 
     // The room a seat arrives at holds its reason to a bound, in bytes
-    // and in what it may show ([`crate::carry::seats_why_holds`]), and
+    // and in what it may show ([`crate::carry::sessions_why_holds`]), and
     // refuses the arrival, by when the seat has ended here. Eight
     // refusals at their most ran past it (9 December 2026): the
     // reason names as many as that room takes and counts the rest.
@@ -4606,7 +4606,7 @@ pub(super) mod tests {
         };
         assert_eq!(to, "tern");
         assert!(
-            crate::carry::seats_why_holds(&why),
+            crate::carry::sessions_why_holds(&why),
             "the room it goes to takes the reason, of {} bytes: {why}",
             why.len()
         );
@@ -5294,7 +5294,7 @@ pub(super) mod tests {
         worker.worker = true;
         worker.declared.as_mut().expect("declared").takes_carries = true;
         worker.declared.as_mut().expect("declared").starts_carried = StartsCarried::Yes;
-        for (room, _) in tainted_rooms() {
+        for (room, _) in tainted_machines() {
             let realm = vec![
                 laptop("skiff", 86.0),
                 serviced.clone(),

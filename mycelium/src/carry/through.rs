@@ -454,8 +454,8 @@ pub fn seat_for_asked(
     to: &crate::facts::Machine,
     guarded: &Guarded,
 ) -> Result<bool, String> {
-    let a_room = to.held_for == crate::facts::HeldFor::Agents;
-    if !(ground::kept_as_lent(to, guarded) || a_room) {
+    let a_machine = to.held_for == crate::facts::HeldFor::Agents;
+    if !(ground::kept_as_lent(to, guarded) || a_machine) {
         return Ok(false);
     }
     let to = &to.name[..];
@@ -501,7 +501,7 @@ pub fn seat_for_asked(
         shares.give_a_seat(to, quest)
     } else {
         let makes = begun && !shares.began(to, quest);
-        seat_marked(shares, (quest, from), to, makes)
+        session_marked(shares, (quest, from), to, makes)
     };
     drop(held);
     seated.map_err(|error| {
@@ -547,7 +547,7 @@ pub fn seat_for_asked(
 /// be marked leaves neither: no seat stands for them to speak of.
 /// A node stopped between that mark and the seat leaves it, and no
 /// start takes it away.
-fn seat_marked(
+fn session_marked(
     shares: &Places,
     (quest, from): (&str, &str),
     to: &str,
