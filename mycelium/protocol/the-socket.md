@@ -8878,8 +8878,13 @@ starts in the folder opened, not by its path again, so a link
 swapped since leads it nowhere else, and the record of runs keeps
 that folder as `entered` and the quests as a list, `spared`. Any
 other agent's run from another machine starting in a work tree, or
-in a folder the node can't open, is refused, saying why there and in
-the node's log, and runs nothing. A run another machine says the
+in a folder the node can't open or its account may not enter, is
+refused, saying why there and in the node's log, and runs nothing.
+The folder is opened by its path alone, which asks nothing of the folder
+itself, and once open it is asked whether the node's account may enter
+it, as a worker machine's node may enter its worker's home and may not
+read it; a Mac's node opens it to read, running as the person, in whose
+home a run naming no folder begins. A run another machine says the
 person asked goes as the person, in no fence, so no tree is judged
 for it. A run a client here says another machine asked is refused,
 and logged, where the client is an agent's, as for `by`, since only
