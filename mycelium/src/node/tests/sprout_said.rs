@@ -18,6 +18,15 @@ fn logged_by(skiff: &mut Shared<Memory>) -> impl Fn() -> String + use<> {
     }
 }
 
+/// What `skiff` answers the sprout `asked`, waited on no longer than
+/// a case waits for any answer, so a node that never answers one
+/// fails its case in words and hangs none.
+async fn answered(skiff: &Shared<Memory>, asked: Sprout) -> Answer {
+    tokio::time::timeout(PATIENCE, skiff.sprout(asked))
+        .await
+        .expect("a sprout is answered within the case's patience")
+}
+
 // A sprout that started says where, then what its seed left out, then
 // that a session of it is present: three lines, each beginning with
 // the first, which names the sprout, its machine and its hold.
@@ -77,7 +86,7 @@ async fn a_sprout_whose_start_is_refused_says_it_began_nowhere_and_why() {
         on: Some("tern".to_owned()),
         ..sprout_on_skiff(dir.path())
     };
-    let refused = skiff.sprout(sprout).await;
+    let refused = answered(&skiff, sprout).await;
     let Answer::Err(why) = refused else {
         panic!("no link reaches tern: {refused:?}");
     };
@@ -151,7 +160,7 @@ async fn a_sprout_that_says_a_taint_it_tolerates_says_so_before_its_start_is_ask
         tolerates: vec!["stepping".to_owned(), "on\nbattery".to_owned()],
         ..sprout_on_skiff(dir.path())
     };
-    let refused = skiff.sprout(sprout).await;
+    let refused = answered(&skiff, sprout).await;
     let Answer::Err(why) = refused else {
         panic!("no link reaches tern: {refused:?}");
     };
@@ -184,7 +193,7 @@ async fn tolerating_said(keys: &[&str]) -> String {
         tolerates: keys.iter().map(|&key| key.to_owned()).collect(),
         ..sprout_on_skiff(dir.path())
     };
-    let refused = skiff.sprout(sprout).await;
+    let refused = answered(&skiff, sprout).await;
     assert!(
         matches!(refused, Answer::Err(_)),
         "no link reaches tern: {refused:?}"
@@ -237,7 +246,7 @@ async fn refused_naming(keys: &[String]) -> (String, String, String) {
         tolerates: keys.to_vec(),
         ..sprout_on_skiff(dir.path())
     };
-    let Answer::Err(why) = skiff.sprout(sprout).await else {
+    let Answer::Err(why) = answered(&skiff, sprout).await else {
         panic!("no link reaches tern, so no sprout naming it starts");
     };
     let names = format!(
@@ -363,10 +372,10 @@ async fn a_sprout_refused_for_its_quest_says_one_line_and_no_letter_of_the_word(
     asked["quest"] = json!("Typed;By its asker");
     let asked: Sprout = serde_json::from_value(asked).expect("a sprout may name its quest");
 
-    let answered = skiff.sprout(asked).await;
+    let refusal = answered(&skiff, asked).await;
 
-    let Answer::Refused(refused) = answered else {
-        panic!("a quest that is no id is refused by a code: {answered:?}");
+    let Answer::Refused(refused) = refusal else {
+        panic!("a quest that is no id is refused by a code: {refusal:?}");
     };
     assert!(
         refused
@@ -388,8 +397,8 @@ async fn answered_and_said(by: By, asked: impl FnOnce(&Path) -> Sprout) -> (Answ
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut skiff = forking_skiff(dir.path(), &[], by);
     let logged = logged_by(&mut skiff);
-    let answered = skiff.sprout(asked(dir.path())).await;
-    (answered, logged())
+    let refusal = answered(&skiff, asked(dir.path())).await;
+    (refusal, logged())
 }
 
 /// Holds that the person's sprout `asked` makes is refused by `code`
