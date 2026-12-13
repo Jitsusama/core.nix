@@ -10,6 +10,11 @@
 // and a start that owes no look to say so as it starts, by the order of
 // this log alone. It says too when two seconds have passed with no key, a
 // second after a look would have been, for a start that owes none.
+//
+// Started with STILL_CHECK_SLEPT=yes it then stands in for a machine that
+// slept, which no check can make one do: it puts when Still last said its
+// line eleven minutes back, says the time it put, and asks for the lock,
+// the first thing Still hears after it.
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -28,6 +33,16 @@ ShellRoot {
     Component.onCompleted: {
         say();
         wrote();
+    }
+
+    // What a sleep leaves the shell: a line last said long ago, and then
+    // something heard. Moving when it was said has `wrote` say a write
+    // that wasn't one, which the check reads past: it judges the last
+    // write before Still's own word.
+    function slept(): void {
+        Still.said -= 660000;
+        console.info(`still check: asleep, the line last said at ${Still.said}`);
+        Still.locked = true;
     }
 
     function say(): void {
@@ -59,6 +74,9 @@ ShellRoot {
         onIsIdleChanged: {
             if (isIdle) {
                 console.info("still check: two seconds with no key");
+                if (Quickshell.env("STILL_CHECK_SLEPT") === "yes") {
+                    root.slept();
+                }
             }
         }
     }

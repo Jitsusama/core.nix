@@ -1,8 +1,9 @@
 # shellcheck shell=bash
 # Starts the shell's word on how long Joel's keys have been still (still.qml,
 # in the account's shell folder) on the niri tests/lib/nested-niri.sh runs,
-# six times over, each from what the shell before it left in the runtime
-# folder: its last line, and whether someone is marked at the machine.
+# seven times over, each from what the shell before it left in the runtime
+# folder: its last line, and whether someone is marked at the machine. The
+# seventh then stands in for a machine that slept (still.qml says how).
 # Nothing types here, so each start's first second passes with no key, and a
 # key bringing him back stays the desktop's to show (docs/testing.md, The
 # Desktop on niri). A start that owes a look is read once the shell has said
@@ -135,14 +136,21 @@ marked="someone is marked at the machine"
 # here ever puts true.
 ends='"said":[0-9]+,"locked":false\}$'
 
-# The first shell of a session finds no line, and says him here with no
-# stillness seen.
+# The first shell of a session finds no line, and says him here from its
+# start with no stillness seen: since no time at all, nothing that asks
+# since when he's been back could read it.
 rm -f "$line" "$someone"
 started first
 says "still check: two seconds with no key"
 owes_none "a shell with none before it"
-reads "^\{\"word\":\"here\",\"since\":0,\"still_from\":0,$ends" "a shell with none before it"
+from_start="^\{\"word\":\"here\",\"since\":[1-9][0-9]*,\"still_from\":0,$ends"
+reads "$from_start" "a shell with none before it"
 hour "not gone" "a shell with none before it"
+if ! grep -qF "still: no line was kept by a shell before" "$said"; then
+  echo "A shell with none before it didn't say in its journal that it found no line:" >&2
+  cat "$said" >&2
+  exit 1
+fi
 ended
 
 # A shell whose last one said his keys still two hours ago, with nobody
@@ -208,10 +216,33 @@ printf 'still\n' > "$line"
 started torn
 says "still check: two seconds with no key"
 owes_none "a shell that found a torn line"
-reads "^\{\"word\":\"here\",\"since\":0,\"still_from\":0,$ends" "a shell that found a torn line"
+reads "$from_start" "a shell that found a torn line"
 hour "not gone" "a shell that found a torn line"
 if grep -qF "the shell before said his keys still" "$said"; then
   echo "A shell that found a torn line looked for him as if it had said still:" >&2
   cat "$said" >&2
   exit 1
 fi
+ended
+
+# A machine asleep says nothing, so a line last said eleven minutes ago
+# is a sleep to the first thing the shell hears after it, here a lock
+# asked for: his keys are still from that last saying, and the line says
+# so before the journal does.
+rm -f "$line"
+export STILL_CHECK_SLEPT=yes
+started asleep
+unset STILL_CHECK_SLEPT
+unsaid="the line went unsaid ten minutes or more"
+says "$unsaid"
+last=$(grep -F "still check: asleep, the line last said at" "$said" | tail -n 1 || true)
+last=${last##*last said at }
+if [[ ! $last =~ ^[1-9][0-9]*$ ]]; then
+  echo "The check's root didn't say when it put the line's last saying, but '$last':" >&2
+  cat "$said" >&2
+  exit 1
+fi
+slept="^\{\"word\":\"still\",\"since\":$last,\"said\":[0-9]+,\"locked\":true\}$"
+looked "$unsaid" "$slept" "a shell whose line went unsaid eleven minutes"
+reads "$slept" "a shell whose line went unsaid eleven minutes"
+hour "not gone" "a shell whose line went unsaid eleven minutes"
