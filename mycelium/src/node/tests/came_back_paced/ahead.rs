@@ -10,6 +10,8 @@
 //! until the case has read the count and hands it the record. A
 //! `back_failed` that came to read the record earlier than that
 //! would fail this though its note were still ahead of its word.
+//! The pipe is made by the `mkfifo` program, so the case fails
+//! where none is found.
 
 use std::io::Write as _;
 
