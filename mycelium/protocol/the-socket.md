@@ -486,18 +486,18 @@ go the run of a link that writes one more while it does, too; its
 asker hears that the run was let go before it ended, as the asker
 of a run still going hears once the connection ends. A link says
 `feeds` as it connects too, since one older can't read a run's
-input, and to one that doesn't the node answers a run that is fed
-itself, which its asker reads as `the link <machine> dialled to
-<here> is run on <here> by a build from before one fed a run over a
-link another machine dialled, so nothing was started and none of its
-input was sent: the line of <here>'s authorized keys that lets
-<machine> in names the program that runs that link; where that
-program now runs a build that feeds such a run, <machine> dialling
-<here> again mends it, which is for whoever keeps <machine> to bring
-about; where it doesn't, it running one that does comes first, which
-is for whoever keeps <here>; no call of mycelium's does either:` and
-who to tell. The link's process is the build that program ran as the
-link was dialled, which may be older than the node's. To one that
+input; its process is the build that started it as the link was
+dialled, which may be older than the node's. To one that doesn't,
+the node answers a run that is fed itself, which its asker reads as
+`the link <machine> dialled to <here> is run on <here> by a build
+from before one fed a run over a link another machine dialled, so
+nothing was started and none of its input was sent: what mends it is
+what starts <machine>'s link on <here> running a build that feeds
+such a run, which is for whoever keeps <here> to bring about; a link
+that sees its build replaced ends by itself and <machine> dials
+again unasked, and where this is still answered then, <machine>
+dialling <here> again is for whoever keeps <machine>; asking the run
+again changes nothing until then:` and who to tell. To one that
 does, the node hands a fed run as any other,
 its `"fed"` as it came, and its input after it: the link writes
 `{"fed": ask}` each time it takes one more piece, first once its
