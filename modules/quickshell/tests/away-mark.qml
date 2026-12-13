@@ -483,13 +483,16 @@ QtObject {
                 back({ word: "here", since: said, stillFrom: said - 30 * minute }, said, came),
                 back({ word: "here", since: 0, stillFrom: 0 }, said, came)], [0, 0, 0, 0]);
         Expect.same("a mark that bears no time, a word of his keys that is none, and a time "
-            + "that is none say nothing of him back",
+            + "that is none or is written as words say nothing of him back",
             [back(here, 0, came + 60 * minute), back(here, Number.NaN, came + 60 * minute),
                 back(here, undefined, came + 60 * minute), back(null, said, came + 60 * minute),
                 back(undefined, said, came + 60 * minute), back({}, said, came + 60 * minute),
                 back({ word: "here", since: "soon" }, said, came + 60 * minute),
-                back(here, said, Number.NaN), back(here, said, undefined)],
-            [0, 0, 0, 0, 0, 0, 0, 0, 0]);
+                back(here, said, Number.NaN), back(here, said, undefined),
+                back(here, String(said), came + 60 * minute),
+                back({ word: "here", since: String(came) }, said, came + 60 * minute),
+                back(here, said, String(came + 60 * minute))],
+            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
         // His keys' word is written apart from a press's, so the journal
         // tells which took a mark off, and a door that refused his keys is
         // never said as a press that he didn't make.

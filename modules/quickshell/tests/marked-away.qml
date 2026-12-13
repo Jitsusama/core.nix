@@ -511,20 +511,28 @@ ShellRoot {
         marked(true, 0, answers);
         asked.push(key());
         marked(true, root.saidAway, answers);
+        piece.there = false;
+        asked.push(key());
+        piece.there = true;
         Expect.same("his keys ask nothing of the door while they are still, while in use "
             + "from before he said he's away, inside their first ten minutes back, at a "
-            + "locked screen, with no key come, or over a mark that bears no time",
-            [asked, piece.press, told()],
-            [[false, false, false, false, false, false], null, [[act], holds, pressing]]);
+            + "locked screen, with no key come, over a mark that bears no time, or where "
+            + "no door was found", [asked, piece.press, told()],
+            [[false, false, false, false, false, false, false], null,
+                [[act], holds, pressing]]);
         const asking = [key(), offers(), piece.context];
         root.after("his keys to say him back", () => piece.press !== null && !piece.asking, () => {
             const saidBack = "said back, waiting for this machine's node to say so";
+            const same = key();
+            const next = root.came + 20 * root.minute;
+            keysAt("here", next, next + 10 * root.minute);
             Expect.same("a key ten minutes after his keys came back asks the door with no "
                 + "press, says so at the row while it is asked, and once the door took it "
-                + "says him said back; a key after that asks nothing more",
-                [asking, told(), key()], [[true, [], "saying you're back"],
+                + "says him said back; a key after that asks nothing more, nor does one "
+                + "of his keys' next coming back while the mark still stands",
+                [asking, told(), same, key()], [[true, [], "saying you're back"],
                     [[], saidBack, "Said back, waiting for this machine's node to say so."],
-                    false]);
+                    false, false]);
             keysRefused();
         });
     }
@@ -582,6 +590,11 @@ ShellRoot {
                     + "didn't take it off."], false, true,
                     [[], "no bell rings and no message knocks, but for your safe word",
                         `${usual} ${holding}`]]);
+            marked(true, root.saidAway, answers);
+            const last = root.came + 300 * root.minute;
+            keysAt("here", last, last + 10 * root.minute);
+            Expect.same("a machine that keeps no mark is asked nothing by his keys either",
+                key(), false);
             Qt.callLater(Qt.exit, 0);
         });
     }
