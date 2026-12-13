@@ -13,7 +13,7 @@ use crate::share::exchange::Places;
 pub(crate) mod harness;
 mod records;
 
-pub use harness::{HARNESS_STATE, hosts, mesh, parked, steer, trees};
+pub use harness::{HARNESS_STATE, hosts, jobs, mesh, parked, steer, trees};
 pub use records::{
     joined_realm, machine, node_machine, record_machine, recorded_machine, settle_named,
     settle_realm,
