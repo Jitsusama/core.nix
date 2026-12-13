@@ -464,7 +464,10 @@ fn return_on_a_look_that_offers_choices_lists_them_and_a_pick_tells_its_session(
         let picked = Some("Roll It Back".to_owned());
         Told::Opened(Pointed::Seen(answer::Lowered { by, went, picked }))
     };
-    opened.window.hear(lowered(Ok(()))).expect("it hears");
+    opened
+        .window
+        .hear(lowered(Ok(String::new())))
+        .expect("it hears");
     let is_told = "The Mirror Builds is told you picked \"Roll It Back\"";
     notes(&opened, &[is_told]);
     let refused = Err("MIRROR asks something else now".to_owned());
@@ -734,7 +737,10 @@ fn a_look_that_asks_only_to_be_seen_is_answered_once_its_page_has_opened() {
     // Told, the list is asked for again, so the row leaves once
     // the node no longer says it; refused, it stands as it was.
     let _ = opened.gathers();
-    opened.window.hear(lowered(Ok(()))).expect("it hears");
+    opened
+        .window
+        .hear(lowered(Ok(String::new())))
+        .expect("it hears");
     notes(&opened, &["The Mirror Builds is told you saw it"]);
     assert_eq!(opened.gathers(), 1, "the list wasn't asked for again");
     let refused = Err("MIRROR asks something else now".to_owned());

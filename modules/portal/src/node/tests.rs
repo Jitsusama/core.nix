@@ -17,6 +17,36 @@ fn named(socket: Option<&str>, realm: Option<&str>) -> Named {
 }
 
 #[test]
+fn an_answer_goes_with_a_talk_the_node_takes_the_name_of() {
+    let ask = json!({"id": 2, "ask": "steer", "address": "MIRROR", "steer": {"act": "answer"}});
+    let named = with_talk(ask, "portal-9-8-7");
+    let whole = json!({"id": 2, "ask": "steer", "address": "MIRROR",
+        "steer": {"act": "answer", "id": "portal-9-8-7"}});
+    assert_eq!(named, whole, "the talk is the steer's own");
+    // The longest name it can come to is one the node takes, and
+    // each of its parts tells two apart.
+    let longest = talk_named(i64::MIN, u32::MAX, u64::MAX);
+    let fits = |letter: char| letter.is_ascii_alphanumeric() || letter == '-';
+    assert!(longest.chars().all(fits), "the node refuses {longest}");
+    assert!(
+        longest.len() <= 64,
+        "the node refuses one as long as {longest}"
+    );
+    let one = talk_named(5, 6, 7);
+    assert_eq!(
+        one, "portal-5-6-7",
+        "named by the time, the process and the count"
+    );
+    for other in [
+        talk_named(4, 6, 7),
+        talk_named(5, 9, 7),
+        talk_named(5, 6, 8),
+    ] {
+        assert_ne!(one, other, "two answers went with one talk");
+    }
+}
+
+#[test]
 fn having_seen_a_look_is_the_steer_his_launcher_s_answer_is() {
     let answer = Answer {
         address: "mirror".to_owned(),

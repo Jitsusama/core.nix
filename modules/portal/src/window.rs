@@ -875,10 +875,7 @@ impl<Out: Write> Window<Out> {
                 self.order.turns = cells::turns(&self.held);
                 self.cells_moved();
             }
-            Told::Node(Heard::Said(answer)) => {
-                self.said.took(&answer);
-                self.found_again();
-            }
+            Told::Node(Heard::Said(answer)) => self.hears_said(&answer),
             Told::Node(Heard::Silent) => {
                 // No count is known now, which the line says in a
                 // note's place once the note speaks of them.
