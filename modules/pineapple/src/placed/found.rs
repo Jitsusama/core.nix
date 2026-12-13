@@ -10,10 +10,13 @@ use serde_json::Value;
 /// What one read of a record's place found.
 #[derive(Debug, PartialEq)]
 pub(crate) enum There {
-    /// No file: no record is kept under this name yet.
+    /// No file, or a link that leads to none: no record is kept
+    /// under this name yet, and a write there takes the link's
+    /// place.
     Nothing,
-    /// A file that is no record: no JSON, which a power loss may
-    /// leave of a record unsynced, or JSON that is no object.
+    /// A file that is no record: no JSON (no bytes, a torn record
+    /// or bytes that are no text, each of which a power loss may
+    /// leave of a record unsynced), or JSON that is no object.
     NoRecord,
     /// The record that reads there, a JSON object.
     Record(Value),
@@ -79,26 +82,34 @@ mod tests {
         std::os::unix::fs::symlink(folder.join("nowhere"), folder.join("link.json"))
             .expect("a link to nothing");
         let whole = json!({"id": "s1", "shadow": false});
-        let rows = [
-            ("whole", whole.to_string(), There::Record(whole.clone())),
-            ("torn", "{\"id\": \"s".to_owned(), There::NoRecord),
-            ("empty", String::new(), There::NoRecord),
-            ("list", "[]".to_owned(), There::NoRecord),
-            ("null", "null".to_owned(), There::NoRecord),
-            ("number", "7".to_owned(), There::NoRecord),
-            ("text", "\"a\"".to_owned(), There::NoRecord),
-            ("truth", "true".to_owned(), There::NoRecord),
+        let written = whole.to_string();
+        let rows: [(&str, &[u8], There); 10] = [
+            ("whole", written.as_bytes(), There::Record(whole.clone())),
+            ("torn", b"{\"id\": \"s", There::NoRecord),
+            ("cut", b"{\"words\": \"caf\xc3", There::NoRecord),
+            ("shut", b"{\"words\": \"caf\xc3\"}", There::NoRecord),
+            ("empty", b"", There::NoRecord),
+            ("list", b"[]", There::NoRecord),
+            ("null", b"null", There::NoRecord),
+            ("number", b"7", There::NoRecord),
+            ("text", b"\"a\"", There::NoRecord),
+            ("truth", b"true", There::NoRecord),
         ];
         for (name, kept, want) in rows {
             let path = folder.join(format!("{name}.json"));
-            fs::write(&path, &kept).expect("what is kept there");
+            fs::write(&path, kept).expect("what is kept there");
             let read = There::at(&path).expect("it reads");
             let record = there(&path).expect("it reads");
+            let weighed = match &want {
+                There::Record(record) => Some(record),
+                There::Nothing | There::NoRecord => None,
+            };
             assert!(
-                read == want && record.is_some() == (name == "whole"),
-                "{name}, {kept:?}: only a JSON object is a record, and any other \
-                 file is no record, which is none to whoever weighs records: \
-                 {read:?} {record:?}"
+                read == want && record.as_ref() == weighed,
+                "{name}, {:?}: only a JSON object is a record, and any other \
+                 file, bytes that are no text among them, is no record, which \
+                 is none to whoever weighs records: {read:?} {record:?}",
+                String::from_utf8_lossy(kept)
             );
         }
         for name in ["absent", "link"] {

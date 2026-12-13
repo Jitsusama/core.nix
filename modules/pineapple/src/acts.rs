@@ -251,19 +251,22 @@ fn stand(stops: &Path, id: &str, stop: &Value) -> io::Result<()> {
     let _alone = placed::alone(stops);
     let path = stops.join(format!("{}.json", record::file_name(id)));
     let mut pressed = match There::at(&path)? {
-        There::Record(there) if there["shadow"] == false && !resume::ended(&there) => there,
-        there => {
-            // Said of what that one read found: a record as it
-            // ended, a file that is no record, torn or JSON that is
-            // no object, as that, and nothing where no file was.
-            let was = match &there {
-                There::Record(there) => Some(was(there)),
+        There::Record(live) if live["shadow"] == false && !resume::ended(&live) => live,
+        found => {
+            // Said of what that one read found: a record that held
+            // nothing, resumed or in shadow, as `was` words it; a
+            // file that is no record (no bytes, torn, or JSON that
+            // is no object) as that; and nothing where no file was,
+            // or where a link led to none, whose place the write
+            // takes.
+            let held = match &found {
+                There::Record(record) => Some(was(record)),
                 There::NoRecord => Some(json!("no record")),
                 There::Nothing => None,
             };
-            if let Some(was) = was {
+            if let Some(held) = held {
                 journalled(&format!(
-                    "<5>writing Joel's stop of {id} over what held nothing there: {was}"
+                    "<5>writing Joel's stop of {id} over what held nothing there: {held}"
                 ));
             }
             return placed::place(&path, stop, Unsynced::Stands);
