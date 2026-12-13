@@ -6,8 +6,8 @@
 
 import { type Box, type Frame, keepOf, type Place } from "./layout.ts";
 import { bowed, type Line, type Point, quadAt, type Run, straight, stretchIn } from "./lines.ts";
-import { brief, cut, SAID, telling } from "./names.ts";
-import { saysOf } from "./opened.ts";
+import { brief, SAID, telling } from "./names.ts";
+import { saysBriefly } from "./opened.ts";
 import { ownOf } from "./own.ts";
 import type { Stroke } from "./paint.ts";
 import { busiest, chosen, type Named, neighbours, placedAgain, placedCuts } from "./said.ts";
@@ -346,7 +346,7 @@ function cursorAsked(scene: Scene): (Asked & { readonly sub: string }) | undefin
   if (!mark?.cell) {
     return undefined;
   }
-  const says = cut(saysOf(mark.cell), SUB_SAYS);
+  const says = saysBriefly(mark.cell, SUB_SAYS);
   const talks = `talks with ${plural(mark.degree, "cell")}`;
   const sub = open === null && !frame.phone ? `${talks} · ${says}` : "";
   return {
