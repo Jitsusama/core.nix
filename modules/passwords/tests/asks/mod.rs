@@ -292,11 +292,18 @@ fn an_asks_reading_reaches_the_journal_the_managers_file_names() {
     let row = row_of(&mut client, id);
     let said = client.ask(&yes(&row, 812));
     assert_eq!(said["releasing"], true, "the yes: {said}");
+    // The daemon's own lines of the ask reach the journal too, in
+    // fields of their own, ahead of its reading.
     let mut line = [0_u8; 4096];
-    let length = journal
-        .recv(&mut line)
-        .expect("a reading reached the file's journal");
-    let reading = String::from_utf8_lossy(&line[..length]);
+    let reading = loop {
+        let length = journal
+            .recv(&mut line)
+            .expect("a reading reached the file's journal");
+        let told = String::from_utf8_lossy(&line[..length]).into_owned();
+        if told.contains("ASK_OUTCOME=") {
+            break told;
+        }
+    };
     assert!(
         reading.contains("ASK_OUTCOME=released\n"),
         "the reading: {reading}"

@@ -163,6 +163,22 @@ fn touched_nothing(stood: &Stood, answer: &Value, laid: &str) {
     );
 }
 
+/// How often the journal was told, at notice, that the drawn ask's
+/// file was written again as a yes read it.
+fn told_written_again(stood: &Stood) -> usize {
+    let said = format!(
+        "<5>secret-asks: {} was written again as a yes read it",
+        stood.id
+    );
+    stood
+        .told
+        .lock()
+        .expect("the lines told are held by a thread that failed")
+        .iter()
+        .filter(|line| **line == said)
+        .count()
+}
+
 #[test]
 fn a_yes_releases_no_ask_whose_file_was_written_over_once_it_was_read() {
     // An asker's own program writes an ask by a rename into place,
@@ -175,6 +191,14 @@ fn a_yes_releases_no_ask_whose_file_was_written_over_once_it_was_read() {
     stood.written_over_once_read();
     let answer = stood.engine.release(&stale);
     touched_nothing(&stood, &answer, "for an ask written over once it was read");
+    // The reading says only that the ask changed, as a line drawn
+    // before its tree moved does, so the journal is told in words what
+    // this yes met (a council, 2026-12-13).
+    assert_eq!(
+        told_written_again(&stood),
+        1,
+        "the journal isn't told once that an ask's file was written again as its yes read it"
+    );
 
     // The ask written there is what the next yes reads: held from
     // then, drawn, and released on a yes read from its row.
@@ -183,6 +207,11 @@ fn a_yes_releases_no_ask_whose_file_was_written_over_once_it_was_read() {
         &stood,
         &answer,
         "read from the row before its ask was written over",
+    );
+    assert_eq!(
+        told_written_again(&stood),
+        1,
+        "a yes that takes in the ask now held is said to have met a file written as it read"
     );
     stood.runs_once_on(&stood.yes());
 }

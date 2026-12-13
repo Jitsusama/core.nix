@@ -160,14 +160,26 @@ impl Setting {
         }
     }
 
+    /// The next of what the journal was told that holds `field`, once
+    /// one has come: the daemon's own lines reach it between the
+    /// readings.
+    fn told_with(&self, field: &str) -> String {
+        let mut line = [0_u8; 4096];
+        loop {
+            let length = self
+                .journal
+                .recv(&mut line)
+                .unwrap_or_else(|why| panic!("nothing with {field} reached the journal: {why}"));
+            let told = String::from_utf8_lossy(&line[..length]);
+            if told.contains(field) {
+                return told.into_owned();
+            }
+        }
+    }
+
     /// The next reading the journal was told, once one has come.
     fn reading(&self) -> String {
-        let mut line = [0_u8; 4096];
-        let length = self
-            .journal
-            .recv(&mut line)
-            .expect("a reading reached the journal");
-        String::from_utf8_lossy(&line[..length]).into_owned()
+        self.told_with("ASK_OUTCOME=")
     }
 
     /// Puts up an ask for `item` and answers its id.
@@ -311,6 +323,23 @@ fn another_repository(folder: &Path) -> PathBuf {
     git(&other, &["commit", "-q", "-m", "a commit"]);
     on_main(folder, &other, "other");
     other
+}
+
+#[test]
+fn the_daemons_own_lines_reach_the_journal_in_fields_at_their_own_level() {
+    // Said on standard error alone, a line of a daemon that a shell
+    // runs as its child reached the journal as that shell's own
+    // warning, its level a mark in the middle of its words (a
+    // council, 2026-12-13).
+    let setting = Setting::new("own-lines");
+    let id = setting.ask(ITEM);
+    let asked = setting.told_with(&format!("MESSAGE={id} asked by "));
+    assert!(
+        asked.starts_with("PRIORITY=6\nSYSLOG_IDENTIFIER=secret-asks\nMESSAGE=")
+            && asked.ends_with('\n')
+            && asked.lines().count() == 3,
+        "the line saying who asked isn't three fields, a note in the daemon's name: {asked:?}"
+    );
 }
 
 #[test]

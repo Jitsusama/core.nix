@@ -265,13 +265,28 @@ fn a_socket_where_an_answer_is_written_is_taken_away_and_the_answer_written() {
 }
 
 #[test]
-fn a_folder_where_an_answer_is_written_costs_the_asker_its_answer_alone() {
-    // A folder isn't taken away as a file is, so the answer can't be
-    // written: the journal is told so once, and what was put up is
-    // taken away, so no later look meets it again.
+fn an_empty_folder_where_an_answer_is_written_is_taken_away_and_the_answer_written() {
+    // A folder isn't taken away as a file is, so one left there cost
+    // an ask its answer, after its command had run where it was a
+    // yes's (a read of the change before this one, 2026-12-13).
+    let stood = Stood::with_an_ask("writing-empty-folder");
+    let id = "a7".repeat(16);
+    std::fs::create_dir(stood.writing_of(&id)).expect("a folder is made");
+    stood.no_ask(&id);
+    stood.engine.look();
+    stood.answered_plainly(&id, "an empty folder where an answer is written");
+}
+
+#[test]
+fn a_folder_that_holds_something_where_an_answer_is_written_costs_that_answer_alone() {
+    // Only an empty folder is taken away: nothing an asker fills one
+    // with is removed for it. The answer can't be written, so the
+    // journal is told so once, and what was put up is taken away, so
+    // no later look meets it again.
     let stood = Stood::with_an_ask("writing-folder");
     let id = "a6".repeat(16);
     std::fs::create_dir(stood.writing_of(&id)).expect("a folder is made");
+    std::fs::write(stood.writing_of(&id).join("held"), KEPT).expect("the folder is filled");
     stood.no_ask(&id);
     stood.engine.look();
     stood.engine.look();
@@ -283,6 +298,11 @@ fn a_folder_where_an_answer_is_written_costs_the_asker_its_answer_alone() {
     assert!(
         !stood.file_of(&id).exists() && !stood.answer_of(&id).exists(),
         "what was put up stayed, or an answer was written past a folder"
+    );
+    let held = std::fs::read_to_string(stood.writing_of(&id).join("held")).unwrap_or_default();
+    assert_eq!(
+        held, KEPT,
+        "what a folder left where an answer is written held was removed or written"
     );
 }
 
