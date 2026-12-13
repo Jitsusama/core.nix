@@ -87,10 +87,10 @@ async fn a_machines_session_marks_its_hold_parked_through_the_node() {
 #[tokio::test]
 async fn a_process_in_no_hold_marks_none_parked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room_below(dir.path(), None, None);
+    let machine = room_below(dir.path(), None, None);
     let held = dir.path().join("held");
     let (_, refused) = asked(
-        client_with(&room, &Holdings::default()),
+        client_with(&machine, &Holdings::default()),
         json!({"ParkOwn": {}}),
     )
     .await;
@@ -146,9 +146,9 @@ fn booked(room: &Shared<Memory>, line: Value, machine: &str, held: &str) {
     room.starts.keep(admitted, landed, 0);
 }
 
-/// What `room` answers a connection that asks who started its hold.
-async fn told(room: &Shared<Memory>) -> Value {
-    let client = client_with(room, &Holdings::default());
+/// What `machine` answers a connection that asks who started its hold.
+async fn told(machine: &Shared<Memory>) -> Value {
+    let client = client_with(machine, &Holdings::default());
     asked(client, json!({"StartedOwn": {}})).await.1
 }
 
@@ -343,12 +343,12 @@ fn of_no_asker() -> Value {
     }}})
 }
 
-/// Seats `session` in `room`'s hold 5e551011, `hosted` or not, as a
+/// Seats `session` in `machine`'s hold 5e551011, `hosted` or not, as a
 /// look does that finds it there while the hold's command names it;
 /// its seats are kept in no file from here on, where the fixture's
 /// names one that can't be written.
-fn seated(room: &mut Shared<Memory>, session: &str, hosted: bool) {
-    room.seats = Arc::new(seats::Seats::keeping_in(None, false));
+fn seated(machine: &mut Shared<Memory>, session: &str, hosted: bool) {
+    machine.seats = Arc::new(seats::Seats::keeping_in(None, false));
     let command = ["pi", "--session", session].map(str::to_owned);
     let found = seats::Found {
         session,
@@ -362,11 +362,12 @@ fn seated(room: &mut Shared<Memory>, session: &str, hosted: bool) {
         command: &command,
         since: "2026-12-09T00:00:00Z",
     };
-    room.seats
+    machine
+        .seats
         .look(&[found], &[hold], &[], jiff::Timestamp::now())
         .expect("a look");
     assert!(
-        room.seats.sits(session, "5e551011"),
+        machine.seats.sits(session, "5e551011"),
         "{session} sits in the hold"
     );
 }

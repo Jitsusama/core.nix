@@ -20,19 +20,19 @@ use crate::store::Store as _;
 use crate::store::memory::Memory;
 use crate::wire::{Draft, Request};
 
-/// Stands a cell on `room`'s machine that declares a subject, and has
+/// Stands a cell on `machine`'s machine that declares a subject, and has
 /// a peer elsewhere put a question to the lane beside the reading one.
-fn talked(room: &Shared<Memory>) {
+fn talked(machine: &Shared<Memory>) {
     let mut eases = presence("01c3", "EASES1");
     eases["subjects"] = json!(["mycelium:easing"]);
-    room.store.start_here("01c3", eases, true);
-    room.read_sessions();
-    asks(room, "KESTRL", "@OTHER1");
+    machine.store.start_here("01c3", eases, true);
+    machine.read_sessions();
+    asks(machine, "KESTRL", "@OTHER1");
 }
 
 /// Has `from` put a question to `to`, which the node reads, each
 /// under an id of its own.
-fn asks(room: &Shared<Memory>, from: &str, to: &str) {
+fn asks(machine: &Shared<Memory>, from: &str, to: &str) {
     static ASKED: AtomicU32 = AtomicU32::new(1);
     let nth = ASKED.fetch_add(1, Ordering::Relaxed);
     let now = jiff::Timestamp::now();
@@ -42,26 +42,27 @@ fn asks(room: &Shared<Memory>, from: &str, to: &str) {
         "to": [to], "intent": "question", "text": "which build is yours?",
         "pid": 1,
     });
-    room.store.send_here(&id, body);
-    room.read_message(&id);
+    machine.store.send_here(&id, body);
+    machine.read_message(&id);
 }
 
 /// Has slack's receptor on skiff feed the cell at `address` a find,
 /// as the node's feeding speaks one, which the node reads.
-pub(super) fn fed(room: &Shared<Memory>, address: &str) {
+pub(super) fn fed(machine: &Shared<Memory>, address: &str) {
     let draft = json!({
         "from": "slack@skiff", "groups": [format!("peer.{}", address.to_lowercase())],
         "intent": "fyi", "text": "a thread moved",
     });
     let draft: Draft = serde_json::from_value(draft).expect("a draft");
-    room.speak(&draft).expect("its feeding is said");
-    room.read_messages();
+    machine.speak(&draft).expect("its feeding is said");
+    machine.read_messages();
 }
 
-/// The ties `room`'s node holds, those of what was found and those
+/// The ties `machine`'s node holds, those of what was found and those
 /// of talk.
-fn held(room: &Shared<Memory>) -> (BTreeSet<String>, BTreeSet<String>) {
-    room.records("tie")
+fn held(machine: &Shared<Memory>) -> (BTreeSet<String>, BTreeSet<String>) {
+    machine
+        .records("tie")
         .map(|ties| ties.into_keys().collect::<BTreeSet<String>>())
         .unwrap_or_default()
         .into_iter()
@@ -295,17 +296,17 @@ async fn a_fenced_hold_on_a_machine_is_handed_no_tie_of_talk_a_receptors_cell_en
     .expect("the reader's run");
 }
 
-/// Has `room`'s node put `text` to the cell at `address` as a
+/// Has `machine`'s node put `text` to the cell at `address` as a
 /// question of its own, which is how it says a desk's feeding that
 /// starts the cell's turn; the node reads it.
-fn node_asks(room: &Shared<Memory>, address: &str, text: &str) {
+fn node_asks(machine: &Shared<Memory>, address: &str, text: &str) {
     let draft = json!({
-        "from": room.speaker(), "groups": [format!("peer.{}", address.to_lowercase())],
+        "from": machine.speaker(), "groups": [format!("peer.{}", address.to_lowercase())],
         "intent": "question", "text": text,
     });
     let draft: Draft = serde_json::from_value(draft).expect("a draft");
-    room.say(&draft).expect("the node's own word is said");
-    room.read_messages();
+    machine.say(&draft).expect("the node's own word is said");
+    machine.read_messages();
 }
 
 /// A desk's feeding as the node words one: the find's own words, which
@@ -414,14 +415,15 @@ async fn a_receptors_name_a_presence_lists_as_its_own_un_hides_none_of_its_ties(
     .expect("the reader's run");
 }
 
-/// Has kestrel, `room`'s neighbour, say with its machine that its
+/// Has kestrel, `machine`'s neighbour, say with its machine that its
 /// cells talked as `talked` says, which the room's link would keep.
-fn kestrel_says(room: &Shared<Memory>, talked: &Value) {
+fn kestrel_says(machine: &Shared<Memory>, talked: &Value) {
     let mut said = serde_json::to_value(facts::measure("kestrel", &facts::Sources::nowhere()))
         .expect("its facts write");
     said["talked"] = talked.clone();
     let kestrel: facts::Machine = serde_json::from_value(said).expect("a machine");
-    room.store
+    machine
+        .store
         .put_machine(&kestrel)
         .expect("what kestrel says it is is kept");
 }

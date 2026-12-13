@@ -43,11 +43,15 @@ async fn next(mut client: Client) -> (Client, Value) {
         .expect("the client's run")
 }
 
-/// A client of `room` that holds a presence of `session`, read as it
+/// A client of `machine` that holds a presence of `session`, read as it
 /// connected to have started when this process did.
-pub(super) async fn present(room: &Shared<Memory>, holdings: &Holdings, session: &str) -> Client {
+pub(super) async fn present(
+    machine: &Shared<Memory>,
+    holdings: &Holdings,
+    session: &str,
+) -> Client {
     let said = json!({"Presence": {"presence": presence(session, "7WRKR3")}});
-    let (client, answer) = asked(client_with(room, holdings), said).await;
+    let (client, answer) = asked(client_with(machine, holdings), said).await;
     assert_eq!(answer, json!({"Ok": "Present"}), "it is present");
     client
 }
@@ -55,24 +59,24 @@ pub(super) async fn present(room: &Shared<Memory>, holdings: &Holdings, session:
 /// What a session of its own that this process presents now, as the
 /// process that connected, is answered `ask`: the allowing side of a
 /// door, beside the session a test has it refuse.
-async fn asked_as_itself(room: &Shared<Memory>, ask: Value) -> Value {
+async fn asked_as_itself(machine: &Shared<Memory>, ask: Value) -> Value {
     let said = json!({"Presence": {"presence": presence("01d4", "7WRKR4")}});
-    let (client, answer) = asked(client_with(room, &Holdings::default()), said).await;
+    let (client, answer) = asked(client_with(machine, &Holdings::default()), said).await;
     assert_eq!(answer, json!({"Ok": "Present"}), "it is present");
     asked(client, ask).await.1
 }
 
-/// Sends the session at `7WRKR3` a word through `room`'s node, which
+/// Sends the session at `7WRKR3` a word through `machine`'s node, which
 /// tells each watch as it reads it; the word's id.
-fn sent(room: &Shared<Memory>, tail: &str) -> String {
+fn sent(machine: &Shared<Memory>, tail: &str) -> String {
     let now = jiff::Timestamp::now();
     let id = format!("{}-P9R1KI-1-{tail}", now.as_millisecond());
     let body = json!({
         "v": 1, "id": id, "at": now.to_string(), "from": "P9R1KI",
         "to": ["@7WRKR3"], "text": "a word",
     });
-    room.store.send_here(&id, body);
-    room.read_message(&id);
+    machine.store.send_here(&id, body);
+    machine.read_message(&id);
     id
 }
 

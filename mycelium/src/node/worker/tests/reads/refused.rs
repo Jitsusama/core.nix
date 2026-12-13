@@ -21,12 +21,12 @@ use crate::wire::{Answer, NO_SUCH_ASK};
 /// a test of a line that names no room asks as this hold, so the
 /// line is its own to say.
 fn the_other_lanes(dir: &std::path::Path) -> Shared<Memory> {
-    let room = room_below(dir, None, Some(P4343));
+    let machine = room_below(dir, None, Some(P4343));
     let fenced = dir.join("held").join("b0b0d1ce.fenced");
     std::fs::write(&fenced, "\"fence\"").expect("its fence is said");
     std::fs::set_permissions(&fenced, std::fs::Permissions::from_mode(0o600))
         .expect("its fence is the node's alone to write");
-    room
+    machine
 }
 
 // Council 20261207T213244523-000002 (F8), 7 December 2026, the pin:
@@ -109,9 +109,9 @@ async fn a_machine_no_link_reaches_is_refused_plain_and_cut_as_at_the_nodes_own_
 #[tokio::test]
 async fn a_connection_that_opens_with_an_ask_of_a_take_is_said_by_the_line_naming_its_room() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = the_other_lanes(dir.path());
-    let (mut lines, mut writing) = carried(&room, &beside("oystercatcher")).await;
-    let mut session = asked(&room, json!({"Stood": {"machine": "oystercatcher"}}));
+    let machine = the_other_lanes(dir.path());
+    let (mut lines, mut writing) = carried(&machine, &beside("oystercatcher")).await;
+    let mut session = asked(&machine, json!({"Stood": {"machine": "oystercatcher"}}));
     assert_eq!(
         handed(&mut lines, &mut session).await,
         json!({"ask": 0, "asked": "Stood"}),
@@ -139,8 +139,8 @@ async fn a_connection_that_opens_with_an_ask_of_a_take_is_said_by_the_line_namin
 #[tokio::test]
 async fn an_ask_of_a_machine_no_link_reaches_is_said_on_the_log_by_its_hold_and_never_its_name() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = the_other_lanes(dir.path());
-    let mut session = client_of(&room);
+    let machine = the_other_lanes(dir.path());
+    let mut session = client_of(&machine);
     let answers = tokio::task::spawn_blocking(move || {
         let read = session.ask(&json!("Builders"));
         (

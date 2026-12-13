@@ -25,10 +25,10 @@ pub(super) const WITHIN_ITS_TREE: &str = ": a lane begins in a folder within its
 #[tokio::test]
 async fn words_past_the_most_are_refused_ending_on_the_sprout_that_works() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _) = a_machine(dir.path(), "skiff");
+    let (machine, given, _) = a_machine(dir.path(), "skiff");
     let past = json!({"words": ["x".repeat(4096), "y".repeat(4096)]});
 
-    let refused = sprouts(&room, past).await;
+    let refused = sprouts(&machine, past).await;
 
     assert_eq!(
         refused.map(|started| started.folder),
@@ -42,7 +42,7 @@ async fn words_past_the_most_are_refused_ending_on_the_sprout_that_works() {
     );
     assert!(!given.exists(), "and nothing was started");
     let most = json!({"words": ["x".repeat(4096), "y".repeat(4095)]});
-    let taken = sprouts(&room, most).await;
+    let taken = sprouts(&machine, most).await;
     assert_eq!(
         taken.map(|started| started.folder),
         Ok(fs::canonicalize(dir.path()).expect("its tree is there")),
@@ -56,11 +56,11 @@ async fn words_past_the_most_are_refused_ending_on_the_sprout_that_works() {
 #[tokio::test]
 async fn a_folder_no_lane_begins_in_is_refused_ending_on_the_sprout_that_works() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _) = a_machine(dir.path(), "skiff");
+    let (machine, given, _) = a_machine(dir.path(), "skiff");
     let tree = fs::canonicalize(dir.path()).expect("its tree is there");
     fs::write(dir.path().join("notes"), "a file").expect("a file in its tree");
     let nothing_there = format!(", so 5e551011 sprouts nothing there{WITHIN_ITS_TREE}");
-    let in_folder = |folder: &str| sprouts(&room, json!({"words": ["hello"], "folder": folder}));
+    let in_folder = |folder: &str| sprouts(&machine, json!({"words": ["hello"], "folder": folder}));
 
     let outside = in_folder("/").await;
     assert_eq!(
@@ -111,9 +111,9 @@ fn held_in(held: &Path, folder: &Path) {
 #[tokio::test]
 async fn a_hold_whose_tree_is_gone_is_refused_saying_no_call_begins_a_lane_and_who_to_tell() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _) = a_machine(dir.path(), "skiff");
+    let (machine, given, _) = a_machine(dir.path(), "skiff");
     let gone = dir.path().join("gone");
-    held_in(&room.held, &gone);
+    held_in(&machine.held, &gone);
     let asks = [
         json!({"words": ["hello"]}),
         json!({"words": ["hello"], "folder": "src"}),
@@ -121,7 +121,7 @@ async fn a_hold_whose_tree_is_gone_is_refused_saying_no_call_begins_a_lane_and_w
 
     for asked in asks {
         let named = asked.to_string();
-        let refused = sprouts(&room, asked).await;
+        let refused = sprouts(&machine, asked).await;
         assert_eq!(
             refused.map(|started| started.folder),
             Err(format!(

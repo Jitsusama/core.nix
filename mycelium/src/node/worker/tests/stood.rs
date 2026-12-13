@@ -71,10 +71,10 @@ async fn a_machines_run_begun_with_no_tree_marks_its_hold_through_the_node() {
 #[tokio::test]
 async fn a_process_in_no_hold_marks_none_as_begun_with_no_tree() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room_below(dir.path(), None, None);
+    let machine = room_below(dir.path(), None, None);
     let held = dir.path().join("held");
     let (_, refused) = asked(
-        client_with(&room, &Holdings::default()),
+        client_with(&machine, &Holdings::default()),
         json!({"StoodOwn": {}}),
     )
     .await;

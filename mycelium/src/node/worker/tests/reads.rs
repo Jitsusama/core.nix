@@ -91,22 +91,22 @@ pub(super) fn room_below(dir: &Path, said: Option<&str>, program: Option<u32>) -
     shared
 }
 
-/// A client of `room`'s worker socket, served as the node serves each:
+/// A client of `machine`'s worker socket, served as the node serves each:
 /// the kernel names this process at its other end.
-pub(in crate::node) fn client_of(room: &Shared<Memory>) -> Client {
-    client_with(room, &super::super::Holdings::default())
+pub(in crate::node) fn client_of(machine: &Shared<Memory>) -> Client {
+    client_with(machine, &super::super::Holdings::default())
 }
 
 /// [`client_of`], its connection kept among `holdings`, so two of them
 /// are one process's as the node's own are.
 pub(in crate::node) fn client_with(
-    room: &Shared<Memory>,
+    machine: &Shared<Memory>,
     holdings: &super::super::Holdings,
 ) -> Client {
     let (ours, theirs) = tokio::net::UnixStream::pair().expect("a pair of sockets");
     tokio::spawn(super::super::serve(
         theirs,
-        room.clone(),
+        machine.clone(),
         super::super::socket::Answers {
             uid: own_uid(),
             senses: false,
@@ -124,8 +124,8 @@ pub(in crate::node) fn client_with(
 }
 
 /// What the node's own socket answers `request`, as a line's JSON.
-fn answered(room: &Shared<Memory>, request: Request) -> Value {
-    serde_json::to_value(room.answer(request)).expect("an answer")
+fn answered(machine: &Shared<Memory>, request: Request) -> Value {
+    serde_json::to_value(machine.answer(request)).expect("an answer")
 }
 
 /// The ids of the sessions `answer` lists.
@@ -319,9 +319,9 @@ async fn a_hold_beside_its_nodes_own_account_reads_as_a_strict_one() {
     reads_its_own_machine_alone(&beside, "run as its own account").await;
 }
 
-/// Why `room` refuses this process `ask`, a read of the realm.
-async fn refused(room: &Shared<Memory>, ask: Value) -> String {
-    let mut client = client_of(room);
+/// Why `machine` refuses this process `ask`, a read of the realm.
+async fn refused(machine: &Shared<Memory>, ask: Value) -> String {
+    let mut client = client_of(machine);
     let answer = tokio::task::spawn_blocking(move || client.ask(&ask))
         .await
         .expect("the reader's run");
@@ -473,11 +473,11 @@ async fn a_hold_whose_session_has_run_strict_since_reads_as_a_strict_one() {
     }
 }
 
-/// Has a session new to `room`, in this process's hold, say `fence` of
+/// Has a session new to `machine`, in this process's hold, say `fence` of
 /// itself in the presence it sends, or say none, on a connection of its
 /// own that goes once it is present, and its presence with it.
-async fn says_its_fence(room: &Shared<Memory>, session: &'static str, fence: Option<Value>) {
-    let mut present = client_of(room);
+async fn says_its_fence(machine: &Shared<Memory>, session: &'static str, fence: Option<Value>) {
+    let mut present = client_of(machine);
     let mut says = presence(session, &format!("NEW{session}"));
     if let Some(fence) = fence {
         says["fence"] = fence;
