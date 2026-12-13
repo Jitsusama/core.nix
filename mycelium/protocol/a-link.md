@@ -2761,13 +2761,13 @@ The lines are:
     pass it on.
 24. `{"Senses": {"ask", "source", "units", "after", "fences"?}}`:
     tell the
-    sending end's machine, a room, what the units it names hold of an
-    outside source the other end's machine reads (Sensing, below).
-    `units` is the room's whole cover of that `source`, the units its
-    own cells sense, and nothing of which cell wants one, of a term
-    or of a field; `after` is the count it has read up to, none where
-    left out. `fences` is the fence the cell that senses each unit
-    runs in on the room, by the unit, `"none"`, `"fence"` or
+    sending end's machine, a worker machine, what the units it names
+    hold of an outside source the other end's machine reads (Sensing,
+    below). `units` is the machine's whole cover of that `source`, the
+    units its own cells sense, and nothing of which cell wants one, of a
+    term or of a field; `after` is the count it has read up to, none
+    where left out. `fences` is the fence the cell that senses each unit
+    runs in on the machine, by the unit, `"none"`, `"fence"` or
     `"strict"`, none where left out; an end says it as its node
     hands it, and an end built before the word reads past it. A
     fence of any other word fails the frame whole, which ends the
@@ -2777,10 +2777,10 @@ The lines are:
     only to one saying `senses`, and one heard from an end that
     didn't say it is dropped unanswered, which the log says once a
     link. An end sends it as its own node asks,
-    a room's of the machine that made it. Where the other end didn't
-    say `senses`, the first ask over the link whose asker still
-    waits is answered that its mycelium is too old to tell a room
-    what it senses, which the log says, and each ask after it is
+    a worker machine's of the machine that made it. Where the other end
+    didn't say `senses`, the first ask over the link whose asker still
+    waits is answered that its mycelium is too old to tell a worker
+    machine what it senses, which the log says, and each ask after it is
     held unanswered until the link ends or its asker gives up: the
     node is told once a link, and asks again of the link that opens
     after. The asking node waits 62 minutes on an answer, the hour
@@ -2827,14 +2827,14 @@ The lines are:
     as the node keeps the names its ways reached, read before this
     hello. A way keeps the names any machine said over it, so the
     last reads "some machine this program reached at that place said
-    the name before", and a room's first link at a place that isn't
-    its name hands none until it is dialled again. So whoever can
-    write that node's start line or links file can have a room it
+    the name before", and a worker machine's first link at a place that
+    isn't its name hands none until it is dialled again. So whoever can
+    write that node's start line or links file can have a machine it
     names told what a fence opens there. Every other ask is handed
     on with none: one over a link that came in, by a key, over a
     line of the SSH file or over a hand's own way. Who asked the
     make or wrote the line, an agent or the person, doesn't enter
-    it: the room's node says the fence, and that node is the same
+    it: the machine's node says the fence, and that node is the same
     whoever asked. A machine made before its maker's node last
     started is booked again from that node's book as it starts,
     where its line in that book reads, names a realm and names a
@@ -2845,14 +2845,14 @@ The lines are:
     next's, unless that clock was set back between the two or both
     opened within one millisecond; and an
     end that asks is to count its asks upward over one link, so of
-    two asks of one room and source the later is the one whose link
+    two asks of one machine and source the later is the one whose link
     opened later, or over one link the one numbered higher,
     whichever reaches the node first. Both read nought where left
     out, as an end built before them leaves them, and then tell
     nothing apart. So a node is to order by them only the asks it
     holds at once, and to keep neither word past the ask that said
     it: a mark kept longer would, once a clock was set back, leave
-    a room told nothing of a source until that clock passed it.
+    a machine told nothing of a source until that clock passed it.
     `opened` is the node's own machine's clock, so a node may refuse
     one ahead of it. It is answered by `Started`,
     its reply
@@ -2877,7 +2877,7 @@ The lines are:
     words, which every node reads, until every node reads the later. A
     node answers `RoomSenses` only to its own process, where the end of
     a link it dialled runs, as its
-    link to a room it made does: the ask proves nothing of who sends
+    link to a machine it made does: the ask proves nothing of who sends
     it, so any other client of the socket is refused, the end of a
     link the other machine dialled among them, which runs in a
     process of its own; the log says the first such ask of each
@@ -2887,23 +2887,23 @@ The lines are:
     reaches as the ask comes, by the name that link took, whoever
     carries the node's asks of that machine meanwhile: `room` is
     the ask's own word, and a link another process carries to the
-    node proves at most the end of a link, and never a room, which
-    makes no machine a room and unmakes none. So an ask naming any other
-    machine is refused, with no name back, and nothing is kept for
-    it. A link another process carries still takes the node's own
-    asks of its machine while it stands, and as it hangs up leaves
-    them unreached until a link next takes them: another that a
+    node proves at most the end of a link, and never a worker machine,
+    which makes no machine a worker machine and unmakes none. So an ask
+    naming any other machine is refused, with no name back, and nothing
+    is kept for it. A link another process carries still takes the
+    node's own asks of its machine while it stands, and as it hangs up
+    leaves them unreached until a link next takes them: another that a
     process carries, or one the node keeps that opens then, which
     nothing here brings about while the kept link stands. The node
-    tells a room of a unit whose cell `fences` says runs in
+    tells a worker machine of a unit whose cell `fences` says runs in
     `"fence"` or `"none"` where its table names that unit in any
-    list, since a fence reaches on a room what the room lends it,
-    which the room's own table has judged before it asks, and the
-    room's word of the fence is taken as it comes. It tells a room
-    of a unit whose cell `fences` says runs in `"strict"`, or says
+    list, since a fence reaches on a worker machine what that machine
+    lends it, which the machine's own table has judged before it asks,
+    and the machine's word of the fence is taken as it comes. It tells
+    one of a unit whose cell `fences` says runs in `"strict"`, or says
     nothing of, only where its table opens it to every cell, however
     fenced, so a cell that reads strangers' text is told no more on
-    a room than at home; and it names each other unit asked in
+    a worker machine than at home; and it names each other unit asked in
     `shut`, each once. A node built before `fences` reads past it
     and judges every unit at the strictest, and one built after it
     but before this rule judges a unit whose cell runs in `"fence"`
@@ -2919,8 +2919,8 @@ The lines are:
     hold one. That reader says neither, so the asking end's would
     refuse the line. Every other field is told
     whole, a change's
-    failed checks by name among them: which cell of the room wants
-    what isn't asked, so the room's node cuts what each of its cells
+    failed checks by name among them: which cell of the machine wants
+    what isn't asked, so the machine's node cuts what each of its cells
     is told as it takes the line, as it does a line of its own
     reader's. `count` is the last line's where the answer
     was cut, to the lines or the bytes one holds, and the node's own
@@ -2932,64 +2932,63 @@ The lines are:
     never a unit back, an ask that comes before it has read its
     table, one of a source it keeps nothing of, one of more than
     1,024 units, one naming what is no unit of the source, one
-    that would have its room ask of more than 1,024 units over all
-    its sources, and one that would have its rooms ask of more
+    that would have its machine ask of more than 1,024 units over all
+    its sources, and one that would have its worker machines ask of more
     than 4,096 between them, over every source together; and a
     node whose own tray lanes say into refuses every such ask, a
-    line carrying no mark of whose word it is. A room past a bound
+    line carrying no mark of whose word it is. A machine past a bound
     is told the bound, in words that say no count. That keeps what
-    other rooms ask of out of the words and not out of a room's
-    reach: whether an ask of so many units fits tells a room how
-    near the others are to the rooms' bound, once they hold three
-    quarters of it. A refused ask takes no place of what its room
-    asked of before, which lapses as it would have. A room's share
+    other machines ask of out of the words and not out of a machine's
+    reach: whether an ask of so many units fits tells a machine how
+    near the others are to the machines' bound, once they hold three
+    quarters of it. A refused ask takes no place of what its machine
+    asked of before, which lapses as it would have. A machine's share
     is judged by what stands as the ask comes, so an end at its
     share that moves units from one source to another is to ask
     of fewer of the one before it asks of more of the other. The
-    log says the lanes' mark once a run, naming the room and the
-    file the mark rests in. It says the rooms' bound when an ask
+    log says the lanes' mark once a run, naming the machine and the
+    file the mark rests in. It says the machines' bound when an ask
     is refused by it an hour or longer after it last said so,
-    naming the room, how many would be asked of, how many of the
-    ask's units the table opens to a room, each once, and in place
-    of how many, and what the sixteen rooms
+    naming the machine, how many would be asked of, how many of the
+    ask's units the table opens to a worker machine, each once, and in
+    place of how many, and what the sixteen machines
     that ask of most ask of, the most first, with how many more
-    rooms there are. And it says a room past its own share once an
-    hour for each room, with the same counts of that room, for
-    sixteen rooms an hour at most, the sixteenth said as the last.
+    machines there are. And it says a machine past its own share once an
+    hour for each machine, with the same counts of that machine, for
+    sixteen machines an hour at most, the sixteenth said as the last.
     What a
-    room asks of a source that the table opens to it
+    worker machine asks of a source that the table opens to it
     the node keeps for five minutes past the ask, in place of what
-    the room asked of that source before; of two asks of one room
+    the machine asked of that source before; of two asks of one machine
     and source it keeps the one that reaches it last, whichever
-    was sent first, the room's next ask mending it. A line a
+    was sent first, the machine's next ask mending it. A line a
     receptor says of
     a unit so kept is held as one a cell senses is, and tells no
     cell; a tray with no room left lets it go no sooner than what a
     cell senses, and says, where it keeps a unit out for want of
-    room, how many it holds for rooms alone. That is all a node
-    keeps of a room: it tells by `after` alone and marks nothing as
-    told, so an answer lost on its way costs the room nothing, the
-    end asking again after the count it holds. What that count
-    doesn't cover is the asking end's to know: one that comes to ask
-    of a unit it didn't ask of before, or whose link opened anew, is
+    room, how many it holds for worker machines alone. That is all a
+    node keeps of a worker machine: it tells by `after` alone and marks
+    nothing as told, so an answer lost on its way costs the machine
+    nothing, the end asking again after the count it holds. What that
+    count doesn't cover is the asking end's to know: one that comes to
+    ask of a unit it didn't ask of before, or whose link opened anew, is
     to ask after nought, and is told all the node holds of what it
     asks of. The five minutes pass as time awake does, so an end is
     to ask more often than that for what it asks of to go on being
-    held. Nothing of a room rests. No
-    receptor is asked yet to read a unit only a room senses; and as
-    yet the node answers at once, holding no ask, so an asking end
-    is to wait before it asks again; the five minutes run from
+    held. Nothing of a worker machine rests. No
+    receptor is asked yet to read a unit only a worker machine senses;
+    and as yet the node answers at once, holding no ask, so an asking
+    end is to wait before it asks again; the five minutes run from
     the ask's arrival, and a node that comes to hold an ask is to
     run them from that ask's end. Nothing
-    of a source is sent a room unasked, and nothing queues for a
-    room: while the machine that reads a source sleeps, or its
-    link is down, a room is told nothing of that source, and it
-    is told what moved meanwhile only as it next asks. What it
-    asked of stays kept its five minutes though its link ends,
-    and no longer: a line said after that of a unit no cell and no
-    other room senses is held for no one, so a room whose asks
-    stopped longer is told the unit as it stood, until its reader
-    says it again.
+    of a source is sent a worker machine unasked, and nothing queues for
+    one: while the machine that reads a source sleeps, or its link is
+    down, a worker machine is told nothing of that source, and it is
+    told what moved meanwhile only as it next asks. What it asked of
+    stays kept its five minutes though its link ends, and no longer: a
+    line said after that of a unit no cell and no other machine senses
+    is held for no one, so a machine whose asks stopped longer is told
+    the unit as it stood, until its reader says it again.
 25. `{"Stood": {"ask"}}`: say how the take of the build the other
     end's machine runs went, as a `"Stood"` request says it (The
     Socket), answered by `Started`, its reply `{"Stood": stood}` as
