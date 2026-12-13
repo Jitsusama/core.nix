@@ -178,7 +178,10 @@ describe("a machine's own folder rows, made before a fence is laid", () => {
 
 		makeFoldersFirst(at, [TOOL]);
 
-		expect(lstatSync(place).isDirectory()).toBe(false);
+		expect(
+			lstatSync(place).isDirectory(),
+			"what stood at the row's place was replaced by a folder",
+		).toBe(false);
 	});
 
 	// Nothing inside writes there, so no command could lay anything at
