@@ -5054,10 +5054,35 @@ A machine switched back to a build from before joins were kept so
 and forward again owes no join told in between, and counts no view
 begun in between under a build from before joins said their own,
 nothing recording that an older build ran; no switch goes back by
-itself, so that is a hand's doing. A join the node refused
-a place, past the 256 it
-keeps, is counted by none, so a conversation so viewed may read
-`joined` 0. A node from before a link key's join said its own
+itself, so that is a hand's doing. A join the node refused is
+counted by none, and the view that asked it may stand as long as
+it likes and tells nothing more. So from 13 December 2026 a join of
+a conversation hosted on the node's own machine that it refuses
+leaves that conversation read the same way, kept in the same file,
+until no presence of that machine says a host holds it any longer;
+one named before any presence said so is kept until one has and
+then none does. A join refused because what asked was
+told an agent's leaves nothing, an agent's view being nobody's, and
+so does one whose words name no one conversation. Any other process
+of that machine that reaches the node's socket can so stop a
+conversation there reading as viewed by nobody, by one refused join
+that names it. A node keeps 256 conversations so at the most, each
+by a host's key and an id of 512 bytes at the most: a join refused
+past either leaves every conversation hosted there read so until
+the machine starts again, which the file keeps and the node's log
+says once. That takes such a process 257 refused joins at the most,
+naming conversations no host there has held, or one naming one in
+more bytes; on a machine that can't tell its boots apart it stands until
+the file is taken away. A view taken from another machine stands in
+its host's count for as long as the command its link key ran there
+holds its connection to that node. Where the far machine or the
+road to it dies without a word, that is until the host's sshd gives
+its peer up: 60 seconds where it is set as this repository's
+`openssh` module sets it (`ClientAliveInterval 15`,
+`ClientAliveCountMax 4`), and where neither is set, until the
+kernel's own keepalive does, 7875 seconds by Linux's defaults (7200
+idle, then 9 probes 75 apart). So `joined` may count a view that
+long gone. A node from before a link key's join said its own
 (`Joined`) counts no view taken from another machine, so its
 `joined` 0 of such a conversation may be of one viewed from there,
 and nothing in the line marks it.
