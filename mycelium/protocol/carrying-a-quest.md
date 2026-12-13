@@ -2197,7 +2197,21 @@ many are noted after, so for that long two more the node keeps
 noted, begun within the hour, hold an agent's carry. It keeps four
 at most of a session, letting the one begun first go as a fifth is
 noted, and a note taken back after brings none it let go into the
-count again. The count is
+count again: where five were noted and two of the four kept are
+then taken back, it has two left to count, though three of the five
+were never taken back. A clock set back makes every note the node
+keeps younger at once, by as far as it went back, so a session's
+last three then hold an agent's carry wherever the earliest of them
+is within the hour by the clock as it then reads, ones that had
+gone out of the hour among them, until an hour past that earliest.
+Where that is more than a day on, the minute said, naming no day,
+comes round before the wait ends, and an agent asking at it is held
+and told the same minute again. A note taken back aside, such a
+wait ends as the clock comes to it or as the node is started again.
+Where the hour past the earliest of the three, or the whole minute
+at or after it, is past the last time the node can hold, late in
+the year 9999, the count holds nothing and the carry goes ahead.
+The count is
 the session's own, by its id, kept in the node's memory alone, so a
 node started again has counted nothing, and one stopped between a
 note and its word left no note: where its record keeps the failure
