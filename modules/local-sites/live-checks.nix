@@ -268,13 +268,14 @@ onLinux {
       # The page names it where the socket isn't there, so the test is
       # handed the module's name for it and never a copy of the page's words.
       asked = "%t/${inRealm.jitsusama.local-sites.feeds.disk.socket}";
-      holders = lib.attrNames (
-        lib.filterAttrs (_: unit: unit.Socket.ListenStream or null == asked) inRealm.systemd.user.sockets
-      );
+      # A unit may listen at one place or at a list of them.
+      listens = unit: lib.elem asked (lib.toList (unit.Socket.ListenStream or [ ]));
+      holders = lib.attrNames (lib.filterAttrs (_: listens) inRealm.systemd.user.sockets);
+      found = if holders == [ ] then "none does" else "these do: ${toString holders}";
       socketUnit =
         assert lib.assertMsg (lib.length holders == 1) (
-          "the disk's feed asks at ${asked}, where one socket unit of an account should listen, "
-          + "and these do: ${lib.concatStringsSep ", " holders}"
+          "the disk's feed asks at ${asked}, where one socket unit of an account should "
+          + "listen, and ${found}"
         );
         "${lib.head holders}.socket";
     in

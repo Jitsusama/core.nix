@@ -115,6 +115,32 @@ it("a disk last within both on the same day says it once, and both past since", 
     "two lines last kept on the same day weren't said as one sentence naming both",
   );
   assert.equal(drawn.split("Last within ").length, 2, "more than one sentence of days");
+  const one = { ...last, days_past_since: 1 };
+  assert.ok(
+    hold({ ...PAST_BOTH, budgets: budgeted("healthy", one, "used", one) }).includes(
+      "Last within your line and the guard&#39;s budget on 2 Dec UTC, and past both on the one day kept since.</p>",
+    ),
+    "two lines past for the one day since weren't said as both",
+  );
+  const lone = { ...NO_DAYS, days_past: 1, past_each_day_since: "2026-12-09" };
+  assert.ok(
+    hold({ ...PAST_BOTH, budgets: budgeted("healthy", lone, "used", lone) }).includes(
+      "Past your line and the guard&#39;s budget on 9 Dec UTC, the one day the disk&#39;s use is kept for.</p>",
+    ),
+    "two lines past on the one day kept weren't said as one sentence naming both",
+  );
+});
+
+it("a day the record tells that is no day is said as written, as words, with no clock", () => {
+  const odd = { ...NO_DAYS, last_within: "<b>soon</b>", days_past_since: 2 };
+  const drawn = hold({ budgets: budgeted("used", odd) });
+  assert.ok(
+    drawn.includes(
+      "Last within the guard&#39;s budget on &lt;b&gt;soon&lt;/b&gt;, and past it on each of the 2 days kept since.</p>",
+    ),
+    "what is no day wasn't said as written, as words, or was given a clock",
+  );
+  assert.ok(!drawn.includes("<b>soon"), "a record's words were drawn as markup");
 });
 
 it("a disk last within each line on another day says each line's own days", () => {

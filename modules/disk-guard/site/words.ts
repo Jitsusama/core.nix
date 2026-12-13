@@ -162,8 +162,11 @@ function keptDay(day: string): string {
  */
 function keptSpan(first: string, last: string): string {
   const [from, to] = [dayOf(first), dayOf(last)];
-  if (first === last || from === first || to === last) {
-    return first === last ? keptDay(last) : `${keptDay(first)} to ${keptDay(last)}`;
+  if (from === to) {
+    return keptDay(last);
+  }
+  if (from === first || to === last) {
+    return `${keptDay(first)} to ${keptDay(last)}`;
   }
   const [date, month] = from.split(" ");
   return `${month !== undefined && to.endsWith(` ${month}`) ? date : from} to ${to} UTC`;
