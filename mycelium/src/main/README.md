@@ -17,4 +17,7 @@ its path, since the crate's own modules sit beside `../main.rs`.
 - `sprouting.rs`: what `mycelium sprout` takes.
 - `starting.rs`: what `mycelium start` takes, and the start it asks
   the node for.
+- `unit_said.rs`: what a node's unit said of its start in the node's
+  environment, and the node started again with each said as its flag
+  instead.
 - `tests/`: the command's cases that stand in files of their own.
