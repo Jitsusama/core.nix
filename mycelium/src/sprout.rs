@@ -28,7 +28,7 @@ mod quest;
 use asks::placed_by_needs;
 pub use asks::start;
 pub use left_out::{LeftOut, keys_said};
-pub use quest::{QUEST_KEY, a_quests_id, quest_refused, works_in};
+pub use quest::{QUEST_KEY, a_quests_id, came_from, quest_refused, works_in};
 use quest::{SEED_QUESTED, left_to_first_words, makes_first, told_first};
 
 /// What a sprout is given: a link, which the session seeds its quest
@@ -984,13 +984,17 @@ pub(crate) fn said_back(word: &str) -> String {
 
 /// The words a sprouted session is told first: to make the work its own
 /// quest at the top of the tree, seeded from the link or named by the
-/// words, and to own all of it, with no call that ties it to the cell
-/// it came `from`: no map reads a tie a session makes. Where its
-/// sprout names the `quest` it works, it is told to load that one and
-/// make none ([`works_in`]), owning no quest of its own.
+/// words, and to own all of it, the cell it came `from` named beside
+/// who sprouted it ([`came_from`]) and tied by no call: no map reads
+/// a tie a session makes. Where its sprout names the `quest` it works,
+/// it is told to load that one and make none ([`works_in`]), owning
+/// no quest of its own.
 #[must_use]
 pub fn first_words(seed: &Seed, from: Option<&str>, quest: Option<&str>) -> String {
-    quest.map_or_else(|| makes_first(seed), |quest| told_first(seed, from, quest))
+    quest.map_or_else(
+        || makes_first(seed, from),
+        |quest| told_first(seed, from, quest),
+    )
 }
 
 /// What a guard says, and ends with, where a session started elsewhere
@@ -1084,8 +1088,8 @@ pub struct Seeded {
 
 /// The seed a sprouted session makes its quest from, as JSON: its
 /// version, the link or the words, the cell it came from, only where
-/// that's an address, since a harness ties by address alone and a
-/// quest's id it leaves untied, and the sprout's own `id`, which its harness makes the quest
+/// that's an address, since a harness takes a cell by its address
+/// alone, and the sprout's own `id`, which its harness makes the quest
 /// once by, so the same sprout started again makes no second. Nothing
 /// where it says nothing or runs past [`SEED_MOST`], the id going with
 /// it. It is an agent's word, as the link and words are: the session
@@ -1132,13 +1136,9 @@ pub fn seeded(seed: &Seed, from: Option<&str>, quest: Option<&str>, id: &str) ->
         Some(from) if crate::forage::is_address(from) => {
             data.insert("from".to_owned(), from.into());
         }
-        Some(from) if quest.is_some() => left_out.push(format!(
+        Some(from) => left_out.push(format!(
             "its seed leaves out the cell it came from: {from:?} isn't an address, so only \
              its first words name that cell"
-        )),
-        Some(from) => left_out.push(format!(
-            "its seed leaves out the cell it came from: {from:?} isn't an address, so a \
-             harness making the quest from the seed leaves it untied to that cell"
         )),
         None => {}
     }
