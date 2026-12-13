@@ -112,6 +112,11 @@ reader.
   option said as that, with none of the input sent; a seat's of a
   room beside its own refused with nothing asked; and a run a
   machine turned away asked once, ending turned away
+- `run_at_home.rs`: `mycelium run` naming no folder, refused by its
+  node as one that would begin at home in the strict fence, ending
+  255 with the node's words whole; and the call those words name, run
+  as they write it, asking a run in the folder it names and answered
+  as run
 - `flowed.rs`: a node given `--flow-to` or `--flow-from` a realm that
   opens with a dash ending 64 with the line that says why, before it
   serves, and serving where the dash is further in
