@@ -62,3 +62,37 @@ async fn a_node_told_its_harnesss_folder_reads_no_job_note_beside_its_steers() {
         "a note beside the steer inboxes is not the harness's it was told of"
     );
 }
+
+#[tokio::test]
+async fn a_node_told_no_folder_reads_the_job_notes_beside_its_steers() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    notes_a_job(dir.path(), "s-harbour");
+    let skiff = skiff_told(dir.path(), None);
+
+    let waiting = skiff.waiting_here(jiff::Timestamp::now());
+
+    assert_eq!(
+        waiting,
+        Some(harbour()),
+        "told nothing, its sessions' notes lie beside their steer inboxes"
+    );
+}
+
+// A name told that isn't whole from the root is no folder told, so
+// the notes are read where a node told nothing reads them.
+#[tokio::test]
+async fn a_node_told_a_name_not_whole_from_the_root_reads_the_job_notes_beside_its_steers() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    notes_a_job(dir.path(), "s-harbour");
+    let named = Path::new("state/harness");
+    let found = place::harness::trees_as(Some(named), dir.path(), "skiff");
+    let skiff = skiff_told(dir.path(), found.told.as_deref());
+
+    let waiting = skiff.waiting_here(jiff::Timestamp::now());
+
+    assert_eq!(
+        waiting,
+        Some(harbour()),
+        "a name not whole from the root tells the node no folder"
+    );
+}
