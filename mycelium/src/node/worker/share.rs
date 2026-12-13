@@ -100,7 +100,7 @@ async fn judged<S: Store>(
     quest: String,
 ) -> Result<Said, String> {
     let hold = own::asker_hold(&shared.held, client, &shared.processes)?;
-    let no_room = || {
+    let no_worker_machine = || {
         format!(
             "{machine} keeps no machine as having made it, so its node takes it for no \
              room, and no ask through its worker socket shares a quest here: its node's own \
@@ -119,7 +119,7 @@ async fn judged<S: Store>(
         ));
     };
     let maker = match places.maker() {
-        Ok(maker) => maker.ok_or_else(no_room)?,
+        Ok(maker) => maker.ok_or_else(no_worker_machine)?,
         Err(error) => {
             said!(
                 "a share of a quest that a seat in {hold} asked of this node failed: which \

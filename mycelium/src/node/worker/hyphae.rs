@@ -354,7 +354,7 @@ enum Hung {
 /// none: only a room asks the machines beside it with no record
 /// naming them ([`unnamed`]). Its file is read off the node's thread,
 /// for each ask that comes to that and no other.
-async fn is_a_room<S: Store>(shared: &Shared<S>) -> bool {
+async fn is_a_worker_machine<S: Store>(shared: &Shared<S>) -> bool {
     let file = shared.declared.clone();
     let read = tokio::task::spawn_blocking(move || crate::declared::kept(&file));
     (read.await.ok().flatten()).is_some_and(|declared| declared.is_worker(&shared.guarded))
@@ -387,7 +387,9 @@ async fn hung_for<S: Store>(shared: &Shared<S>, quest: &str) -> Result<Option<Hu
     looked(&shared.hyphae).await?;
     match shared.hyphae.holding(quest) {
         Holding::Held(_) => Ok(None),
-        Holding::Unheld if matches!(hung, Hung::FromNone) && !is_a_room(shared).await => Ok(None),
+        Holding::Unheld if matches!(hung, Hung::FromNone) && !is_a_worker_machine(shared).await => {
+            Ok(None)
+        }
         Holding::Unheld => Ok(Some(hung)),
         Holding::LeftOut => Err(CANT_READ.to_owned()),
     }
@@ -500,8 +502,8 @@ async fn elsewhere<S: Store>(
     } else if beside.is_empty() {
         // A record that can't be looked at names none, and nothing
         // then says none was meant.
-        let room = async { !unlooked && is_a_room(shared).await };
-        hung_then_beside(&shared.asks, lender, asked, room)
+        let worker = async { !unlooked && is_a_worker_machine(shared).await };
+        hung_then_beside(&shared.asks, lender, asked, worker)
             .await
             .map_err(|(why, none)| {
                 none.told(&shared.hyphae, &by);
