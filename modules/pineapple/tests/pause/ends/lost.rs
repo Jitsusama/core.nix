@@ -675,6 +675,7 @@ fn a_record_taken_away_is_undone_past_a_stop_with_nothing_kept_and_past_no_other
             "away-beside-torn",
             Some("no look holds for that stop or undoes what it paused"),
         ),
+        ("away-beside-afresh", None),
     ];
     for (name, says) in rows {
         let (state, mut here) = stopped(name);
@@ -687,6 +688,9 @@ fn a_record_taken_away_is_undone_past_a_stop_with_nothing_kept_and_past_no_other
             fs::create_dir_all(state.join("paused/stop-all-2.new")).expect("a folder in the way");
         } else if name.ends_with("torn") {
             fs::write(&second, "{").expect("its pause is torn");
+        } else if name.ends_with("afresh") {
+            // Nothing is kept of it, and this look keeps it afresh.
+            fs::remove_file(&second).expect("its pause is lost");
         }
         fs::remove_file(state.join("stops/stop-all-1.json")).expect("the first's record goes");
         let looked = tended(&plan(), &state, 3, &mut here);
@@ -697,16 +701,27 @@ fn a_record_taken_away_is_undone_past_a_stop_with_nothing_kept_and_past_no_other
             vec!["stop-all-1"]
         };
         let said = says.is_none_or(|says| whys(&looked).iter().any(|why| why.contains(says)));
+        let afresh = usize::from(name.ends_with("afresh"));
+        let held: &[&str] = if says.is_none() { &["stop-all-2"] } else { &[] };
         assert_eq!(
             (undone, asked_with(&here, "thaw").is_empty(), said),
             (wanted, says.is_none(), true),
             "what a look undoes of a record taken away waits while another stop \
              stands with something read as kept of what it pauses here, as the line \
-             of a record unread says; past one that stands with nothing kept, which \
-             no look could keep afresh, and past one whose pause is there and \
-             doesn't read, it is undone at once: no look holds anything here for \
-             such a stop, as the line told of it at that look says, row {name}: \
-             {looked:?}"
+             of a record unread says, one this look kept afresh among them; past \
+             one that stands with nothing kept, which no look could keep afresh, \
+             and past one whose pause is there and doesn't read, it is undone at \
+             once: no look holds anything here for such a stop, as the line told \
+             of it at that look says, row {name}: {looked:?}"
+        );
+        let stood: Vec<&str> = looked.stood.iter().map(String::as_str).collect();
+        assert_eq!(
+            (looked.skipped, stood.as_slice(), looked.afresh.len()),
+            (false, held, afresh),
+            "and the look had its turn in each row, held by the second stop only \
+             where it read something kept of what that pauses here, and kept that \
+             afresh in the one row that has it lost with nothing in the way, row \
+             {name}: {looked:?}"
         );
         let _ = fs::remove_dir_all(&state);
     }

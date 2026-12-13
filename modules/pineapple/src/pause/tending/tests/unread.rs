@@ -101,10 +101,16 @@ fn a_stops_record_unread_with_nothing_kept_says_what_ends_the_wait_either_way() 
          those other machines"
     );
     let away = format!(", which undoes nothing here: whatever{stays}");
-    let but = " undoes nothing here but what a record left unread proves to keep for this \
-               stop, which a look undoes once it reads unless another stop with something \
-               read as kept of what it pauses here stands or is unread: whatever else";
-    let own = format!(", which{but}{stays}");
+    let but = |once: &str| {
+        format!(
+            " undoes nothing here but what a record left unread proves to keep for this \
+             stop, which a look undoes {once} unless another stop with something read \
+             as kept of what it pauses here stands or is unread: whatever else"
+        )
+    };
+    let own = format!(", which{}{stays}", but("once it reads"));
+    let on = "; what the stop holds on any other machine holds on, and nothing read here \
+              names those other machines";
     let either = "; what stops paused here wasn't read whole at this look either, and a \
                   record left unread may be this stop's own, so nothing is kept afresh for \
                   it until those read too";
@@ -126,23 +132,25 @@ fn a_stops_record_unread_with_nothing_kept_says_what_ends_the_wait_either_way() 
                  though a machine named for this stop in the daemon's note of what it \
                  gave is given its end all the same where the daemon can tell the record \
                  is gone; a record taken away meanwhile undoes nothing here: \
-                 whatever{by_hand}"
+                 whatever{by_hand}{on}"
             )
         ),
         "a record unread and a folder unlisted each say, on one line and by the \
          record's own file, what ends the wait, and promise nothing left as it is \
          or undone for a stop with nothing kept; the way out of a record that \
          will never read says what taking it away leaves as it is, and so does \
-         the line of a folder unlisted, where one taken away is found gone later"
+         the line of a folder unlisted, where one taken away is found gone later, \
+         here and on the machines no note names"
     );
     let unlisted = told("", "un\u{ad}named", Missed::Folder(&why), false).why;
     assert!(
         unlisted.ends_with(&format!(
-            "is gone; a record taken away meanwhile{but}{by_hand}{either}"
+            "is gone; a record taken away meanwhile{}{by_hand}{on}{either}",
+            but("once it reads and the folder lists")
         )),
         "a folder unlisted at a look that didn't read whole what stops paused here \
          says what a record taken away undoes after all, as the record's line \
-         does: {unlisted}"
+         does, and that it waits on the folder listing as well: {unlisted}"
     );
     let beside = told("", "un\u{ad}named", Missed::Record(&why), false).why;
     assert_eq!(

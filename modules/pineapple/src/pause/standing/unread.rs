@@ -17,9 +17,10 @@ use crate::resume::Missed;
 /// same (src/pause/carry/kept.rs), so the line says that too. What
 /// a look undoes of a record gone waits while another stop stands
 /// or is unread, where a look reads something kept of what that one
-/// pauses here: `held` in src/pause/mod.rs goes by the pauses a look
-/// read, so a stop with none kept, or none that reads, holds no
-/// undo back, and the line says which.
+/// pauses here: `held` in `tend_minding` (src/pause/mod.rs) goes by
+/// the pauses a look read, one it kept afresh among them, so a stop
+/// with none kept that the look couldn't keep afresh, or none that
+/// reads, holds no undo back, and the line says which.
 ///
 /// [`settle`]: super::super::settle
 pub(in super::super) fn unread(id: &str, missed: Missed<'_>) -> Unheld {
@@ -106,19 +107,27 @@ fn missing(id: &str, stem: &str, missed: Missed<'_>) -> String {
 /// so the line says what stays, and that nothing the look read names
 /// the machines that hold on. A record taken away from a folder that
 /// won't list is found gone once it lists, and undoes as little, so
-/// that line says what stays too. A look that didn't read `whole` what
+/// that line says what stays too, here and on the machines no note
+/// of the daemon's names. A look that didn't read `whole` what
 /// stops paused here read nothing kept for this stop among what it
 /// did read, so it says that too: a record left unread may be the
 /// stop's own, nothing is kept afresh while any is, and one that
 /// proves to be the stop's is undone by a look once it reads, the
-/// stop's record gone, which the way out says where it is told.
+/// stop's record gone, which the way out says where it is told. In
+/// a folder that won't list no look finds the record gone, so there
+/// such a one is undone only once the folder lists as well
+/// (`Unread::of` in src/resume.rs), and that line says so.
 pub(in super::super) fn unread_unkept(
     id: &str,
     stem: &str,
     missed: Missed<'_>,
     whole: bool,
 ) -> Unheld {
-    let (but, rest) = if whole { ("", "whatever") } else { OWN };
+    let (but, rest) = match (whole, missed) {
+        (true, _) => (String::new(), "whatever"),
+        (false, Missed::Record(_)) => (own("once it reads"), "whatever else"),
+        (false, Missed::Folder(_)) => (own("once it reads and the folder lists"), "whatever else"),
+    };
     let until = match missed {
         Missed::Record(_) => format!(
             "a look reads it, or finds it taken away, as one that will never read has to be, \
@@ -128,7 +137,9 @@ pub(in super::super) fn unread_unkept(
         ),
         Missed::Folder(_) => format!(
             "{LISTED}; a record taken away meanwhile undoes nothing here{but}: {rest} its \
-             press froze, stopped or refused here stays so until each is let go by hand"
+             press froze, stopped or refused here stays so until each is let go by hand; \
+             what the stop holds on any other machine holds on, and nothing read here \
+             names those other machines"
         ),
     };
     Unheld {
@@ -143,19 +154,20 @@ pub(in super::super) fn unread_unkept(
     }
 }
 
-/// What taking its record away undoes here after all, and how the
-/// rest is then said, for a stop told as unread with nothing kept by
-/// a look that didn't read whole what stops paused here: a record
-/// left unread that proves to be the stop's own stands for no stop
-/// once the stop's record is gone, so a look undoes it, unless
-/// another stop holds every undo back, as one with something read
-/// as kept of what it pauses here does while it stands or is unread.
-const OWN: (&str, &str) = (
-    " but what a record left unread proves to keep for this stop, which a look undoes once \
-     it reads unless another stop with something read as kept of what it pauses here \
-     stands or is unread",
-    "whatever else",
-);
+/// What taking its record away undoes here after all, for a stop
+/// told as unread with nothing kept by a look that didn't read whole
+/// what stops paused here: a record left unread that proves to be
+/// the stop's own stands for no stop once the stop's record is found
+/// gone, so a look undoes it, `once` that is so, unless another stop
+/// holds every undo back, as one with something read as kept of what
+/// it pauses here does while it stands or is unread.
+fn own(once: &str) -> String {
+    format!(
+        " but what a record left unread proves to keep for this stop, which a look undoes \
+         {once} unless another stop with something read as kept of what it pauses here \
+         stands or is unread"
+    )
+}
 
 /// What a look that didn't read whole what stops paused here adds of
 /// a stop it tells as unread with nothing kept.
