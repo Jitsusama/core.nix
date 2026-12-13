@@ -633,3 +633,117 @@ fn past_1024_sessions_told_of_the_log_is_told_of_no_other_and_says_so_once() {
         "and no session past those kept is named, however it fails"
     );
 }
+
+// A presence is read as JSON before its mission is judged, and a key
+// written twice is read there by its last value: the judging is
+// handed one value a key and can't tell that another stood before
+// it. So a mission is judged by what each key says last.
+#[test]
+fn a_key_written_twice_in_a_mission_is_read_by_its_last_value() {
+    // The record of the session whose presence writes its mission as
+    // `mission`, a text, since a value made by hand holds a key once.
+    let read = |mission: &str| {
+        let body = format!(
+            r#"{{"session":"twice","addresses":["WREN01"],"busy":true,
+                "at":"2026-12-12T15:58:00Z","mission":{mission}}}"#
+        );
+        let body: Value = serde_json::from_str(&body).expect("a presence reads as JSON");
+        let presence = Presence {
+            session: "twice".to_owned(),
+            body: Arc::new(body),
+            elsewhere: None,
+            lives: true,
+            unreachable_since: None,
+        };
+        record(&presence).get("mission").cloned()
+    };
+    let rest = r#""end":{"when":"the oars are stowed"},"by":"starter",
+                  "at":"2026-12-12T15:56:00.000Z","changes":0"#;
+    let stowing = with("purpose", json!("Stow the sail"));
+    assert_eq!(
+        read(&format!(
+            r#"{{"purpose":"Carry the oars to the harbour","purpose":"Stow the sail",{rest}}}"#
+        )),
+        Some(stowing.clone()),
+        "a purpose written twice is the second, and the first is as if never written"
+    );
+    assert_eq!(
+        read(&format!(
+            r#"{{"purpose":"","purpose":"Stow the sail",{rest}}}"#
+        )),
+        Some(stowing),
+        "so a first that would fail costs nothing"
+    );
+    assert_eq!(
+        read(&format!(
+            r#"{{"purpose":"Stow the sail","purpose":"",{rest}}}"#
+        )),
+        None,
+        "and a second that fails costs the mission, whatever the first said"
+    );
+    assert_eq!(
+        read(
+            r#"{"purpose":"Carry the oars to the harbour",
+                "end":{"when":"dusk","when":"the oars are stowed"},"by":"starter",
+                "at":"2026-12-12T15:56:00.000Z","changes":0}"#
+        ),
+        Some(whole()),
+        "a key written twice within its end is one key, read by its last value"
+    );
+}
+
+// One fault is said of a mission, the first: that it is no object,
+// then a key that is none of its five, then the first of the five it
+// lacks, and only then a key whose own value fails. So a key that is
+// missing is said whatever another key holds, before or after it.
+#[test]
+fn a_mission_lacking_a_key_is_refused_by_that_keys_words_whatever_another_holds() {
+    let failing = [
+        ("purpose", json!("")),
+        ("end", json!({})),
+        ("by", json!("person")),
+        ("at", json!("yesterday")),
+        ("changes", json!(-1)),
+    ];
+    // The words the judging says of `mission`, which its session's
+    // record is held to say none of.
+    let fault = |mission: &Value| {
+        let read = record(&presence("order", Some(mission)));
+        assert_eq!(read.get("mission"), None, "{mission} is not kept");
+        crate::mesh::mission::read(mission).err()
+    };
+    for (lacked, _) in &failing {
+        for (other, fails) in &failing {
+            if other == lacked {
+                continue;
+            }
+            let mut mission = with(other, fails.clone());
+            assert!(
+                fault(&mission).is_some_and(|fault| fault.starts_with(&format!("mission.{other}"))),
+                "{other} saying {fails} fails by its own words while no key is missing"
+            );
+            mission.as_object_mut().expect("an object").remove(*lacked);
+            assert_eq!(
+                fault(&mission),
+                Some(format!("mission.{lacked} is missing").as_str()),
+                "{lacked} missing is said, though {other} says {fails}"
+            );
+        }
+    }
+    let mut two = with("purpose", json!(""));
+    let fields = two.as_object_mut().expect("an object");
+    fields.remove("changes");
+    fields.remove("by");
+    assert_eq!(
+        fault(&two),
+        Some("mission.by is missing"),
+        "of two keys missing the first is said, in the order of the five"
+    );
+    let mut sixth = with("owner", json!("WREN01"));
+    sixth.as_object_mut().expect("an object").remove("purpose");
+    assert_eq!(
+        fault(&sixth),
+        Some("mission holds a key that is none of its five"),
+        "and a key that is none of the five is said before one that is missing"
+    );
+}
