@@ -35,7 +35,7 @@ const WORDS = [
 	"lint",
 	"typecheck",
 	"knip",
-	"exec vitest run --project unit --project process --passWithNoTests tests/package",
+	"exec vitest run --project unit --project process tests/package",
 	"load-check",
 ];
 
