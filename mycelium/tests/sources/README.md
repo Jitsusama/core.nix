@@ -25,6 +25,8 @@ cases of those helpers; each other file is a module of it by subject:
 - `reads.rs`: no test under `src` reads the source or what is written.
 - `said.rs`: a hidden value's bytes reached by name, stderr only
   through the log's writer, the link and the exchange through `said!`.
+- `takes.rs`: an arm that takes whatever is left told from one that
+  names its variant.
 - `words.rs`: words written where and as often as listed: those a
   node answers before its store is read, the guarded words, and the
   sentence that has a session load a quest.
