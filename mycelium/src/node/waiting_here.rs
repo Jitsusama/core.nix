@@ -5,6 +5,7 @@
 use std::collections::HashSet;
 
 use super::{Shared, idle};
+use crate::place;
 use crate::store::Store;
 
 impl<S: Store> Shared<S> {
@@ -17,8 +18,9 @@ impl<S: Store> Shared<S> {
     /// nothing would show why a lane is never told idle nor ended.
     pub(super) fn waiting_here(&self, now: jiff::Timestamp) -> Option<HashSet<String>> {
         let mut waiting = idle::waiting(&self.store.holdings(), now);
-        // The harness notes each session's jobs beside its steer inboxes.
-        let running = self.steers.with_file_name("job-workflow").join("running");
+        // The harness notes each session's jobs in its own folder: the
+        // one the node was told, or the one its steer inboxes lie in.
+        let running = place::jobs(self.runs.trees.told.as_deref(), &self.steers);
         let mut unread = Vec::new();
         let noted = idle::with_jobs(&running, idle::pi_runs, &mut unread);
         // Said before the read answers, since a folder unlisted is none.

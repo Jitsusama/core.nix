@@ -1708,20 +1708,20 @@ struct Node {
     )]
     holds_kept: Option<PathBuf>,
     /// The harness's own folder of this machine's sessions, the one
-    /// that holds its `work` and its `quest-workflow`, named whole
-    /// from the root. It is for a machine whose node's own account
-    /// holds no work tree of a session, as a worker machine's, whose
-    /// node runs as one account and its sessions as another: told
-    /// it, the node seeks the harness's work trees, its records of
-    /// the sessions holding each and pi's records of their quests
-    /// under it and not under its own state home, and judges by them a run
-    /// another machine's agent asks in one: such a run is refused
-    /// where a quest of the tree isn't shared with that machine, and
-    /// none is spared its fence on their word, nor is a run asked at
-    /// the node's own socket named a quest by them. A unit says it
-    /// as `MYCELIUM_HARNESS_STATE` in the node's environment, which a
-    /// build from before this flag reads past. Told of none, the
-    /// node reads its own state home.
+    /// that holds its `work`, `quest-workflow` and `job-workflow`,
+    /// named whole from the root. It is for a machine whose node's
+    /// account holds no work tree of a session, as a worker machine's,
+    /// whose node runs as one account and its sessions as another:
+    /// told it, the node seeks the harness's work trees, its records
+    /// of their holders, pi's records of their quests and the harness's
+    /// notes of each session's jobs under it, and nowhere else. By the
+    /// first three it judges a run another machine's agent asks in a
+    /// tree: refused where a quest of the tree isn't shared with that
+    /// machine, none spared its fence on their word, nor a run asked at
+    /// the node's own socket named a quest by them. A unit says it as
+    /// `MYCELIUM_HARNESS_STATE` in the node's environment, which a build
+    /// from before this flag reads past. Told of none, the node reads
+    /// its own state home, and the notes beside its steer inboxes.
     #[arg(long, value_name = "DIR")]
     harness_state: Option<PathBuf>,
     #[command(flatten)]
