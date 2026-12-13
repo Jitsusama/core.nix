@@ -5,12 +5,12 @@
 //!
 //! Where a machine in reach says it links others itself, its row says
 //! how many and its own lines name them, and under the rows one line
-//! says how many of the rooms in reach link another room themselves:
-//! the net as this node holds it. A machine names another only while a
+//! says how many worker machines in reach link another themselves: the
+//! net as this node holds it. A machine names another only while a
 //! session of that one's lives with it by that one's own word
-//! ([`crate::facts::Machine::links`]), so two rooms whose link stands
-//! with no session between them count for nothing there, and a line
-//! that counts none is no proof of a hub and its spokes.
+//! ([`crate::facts::Machine::links`]), so two whose link stands with
+//! no session between them count for nothing there, and a line that
+//! counts none is no proof of a hub and its spokes.
 //!
 //! Where a machine's node says which build of mycelium it runs, by
 //! the time that build was committed ([`crate::facts::Machine::revision`]),
@@ -182,9 +182,9 @@ pub fn one(machine: &Machine, look: &Look) -> String {
     for line in worth_a_look(machine, look) {
         out.push_str(&wrapped(&line, HANGING, "    ", look.width));
     }
-    // What it took for the rooms beside it is said of it alone though
-    // none goes now: under the table that would be a line for every
-    // room for good.
+    // What it took for the machines beside it is said of it alone
+    // though none goes now: under the table that would be a line for
+    // every worker machine for good.
     if let Some(took) = took_beside(machine) {
         out.push_str(&wrapped(&unmarked(&took), HANGING, "    ", look.width));
     }
@@ -197,17 +197,17 @@ fn commands(count: u64) -> String {
     format!("{count} {noun}")
 }
 
-/// What `machine` says of the runs it takes for the rooms beside it,
-/// where a link reaches it: one out of reach or stopped keeps what it
-/// last said, which is no longer what it runs now.
+/// What `machine` says of the runs it takes for the machines beside
+/// it, where a link reaches it: one out of reach or stopped keeps what
+/// it last said, which is no longer what it runs now.
 fn says_beside(machine: &Machine) -> Option<&RunsBeside> {
     (machine.beside.as_ref()).filter(|_| machine.state == Readiness::Ready)
 }
 
-/// What `machine` runs now for the rooms beside it, as it says in its
-/// own facts: how many, for which room each, and how many it has taken
-/// since its node started. Nothing where none goes; a room is said
-/// only with one going ([`RunsBeside::heard`]).
+/// What `machine` runs now for the machines beside it, as it says in
+/// its own facts: how many, for which machine each, and how many it has
+/// taken since its node started. Nothing where none goes; a machine is
+/// said only with one going ([`RunsBeside::heard`]).
 fn runs_beside(machine: &Machine) -> Option<String> {
     let beside = says_beside(machine).filter(|beside| !beside.going.is_empty())?;
     let going: u64 = beside.going.values().map(|count| u64::from(*count)).sum();
@@ -215,7 +215,7 @@ fn runs_beside(machine: &Machine) -> Option<String> {
         .map(|(name, count)| format!("{name} {count}"))
         .collect();
     Some(format!(
-        "{} runs {} for the rooms beside it now ({}), and has taken {} since its node started",
+        "{} runs {} for the machines beside it now ({}), and has taken {} since its node started",
         machine.name,
         commands(going),
         named.join(", "),
@@ -223,14 +223,14 @@ fn runs_beside(machine: &Machine) -> Option<String> {
     ))
 }
 
-/// What `machine` has taken for the rooms beside it since its node
+/// What `machine` has taken for the machines beside it since its node
 /// started, where none goes now ([`runs_beside`] says it where one
 /// does) and it says it took any.
 fn took_beside(machine: &Machine) -> Option<String> {
     let beside = says_beside(machine)?;
     (beside.going.is_empty() && beside.ran > 0).then(|| {
         format!(
-            "{} has taken {} for the rooms beside it since its node started",
+            "{} has taken {} for the machines beside it since its node started",
             machine.name,
             commands(beside.ran)
         )
@@ -339,22 +339,22 @@ fn linked(machine: &Machine) -> &[String] {
     }
 }
 
-/// Whether `machine` is a room: a worker by the way this node reached
-/// it, or given a worker's standing by what it declares, as a room is
-/// told where a build is passed on ([`crate::take::passed::whom`]).
+/// Whether `machine` is a worker machine: a worker by the way this node
+/// reached it, or given a worker's standing by what it declares, as one
+/// is told where a build is passed on ([`crate::take::passed::whom`]).
 fn is_worker_machine(machine: &Machine, guarded: &Guarded) -> bool {
     machine.worker || (machine.declared.as_ref()).is_some_and(|said| said.given_as_worker(guarded))
 }
 
-/// How many of the rooms among `machines` in reach link another of
-/// them themselves, of how many, as one line. A room that names only
-/// itself, a machine that is no room or one out of reach is not counted
-/// as linking.
+/// How many of the worker machines among `machines` in reach link
+/// another of them themselves, of how many, as one line. One that names
+/// only itself, a machine that is no worker machine or one out of reach
+/// is not counted as linking.
 ///
-/// Nothing where fewer than two rooms are in reach, which make no net,
-/// nor where the first of `machines`, this machine's own, is a room
-/// itself: only a link's end says what a machine links, so a room's
-/// node holds neither its own links nor any room's link with it, and
+/// Nothing where fewer than two are in reach, which make no net, nor
+/// where the first of `machines`, this machine's own, is one itself:
+/// only a link's end says what a machine links, so a worker machine's
+/// node holds neither its own links nor any other's link with it, and
 /// the count it could make would leave out every link it is an end of.
 fn net(machines: &[Machine], guarded: &Guarded) -> Option<String> {
     if matches!(machines, [here, ..] if is_worker_machine(here, guarded)) {
@@ -375,7 +375,7 @@ fn net(machines: &[Machine], guarded: &Guarded) -> Option<String> {
         .filter(|machine| machine.links.iter().any(|name| beside(machine, name)))
         .count();
     Some(format!(
-        "Rooms in reach that link another room themselves: {linking} of {}.",
+        "Worker machines in reach that link another themselves: {linking} of {}.",
         worker_machines.len()
     ))
 }
@@ -598,7 +598,7 @@ fn builder_row(builder: &Builder) -> Vec<String> {
 
 /// What about `machine` is worth a person's look, a line each: an update
 /// that ended unsettled, its own health ailing, a disk filling, the
-/// queue's limits it is at, or what it runs for the rooms beside it.
+/// queue's limits it is at, or what it runs for the machines beside it.
 /// Each line is the machine's own words too, so it is held to one line
 /// and drops what draws nothing.
 fn worth_a_look(machine: &Machine, look: &Look) -> Vec<String> {
