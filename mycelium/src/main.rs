@@ -14147,6 +14147,9 @@ mod tests {
     // The cases of a run asked until a machine takes it.
     mod run_taken;
 
+    // The cases of the two words a share for a session is asked by.
+    mod share_flags;
+
     #[test]
     fn an_asking_no_node_could_be_sent_is_said_unanswered() {
         use super::run_once;
