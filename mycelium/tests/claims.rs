@@ -5,122 +5,20 @@
 //! neither and why, and counts them; it removes nothing; and
 //! whatever it can't read or the node can't say keeps the tree.
 //!
-//! Long because each test writes a folder of claims of its own,
-//! stands a node in to answer for their sessions, and says the
-//! whole answer it expects, a line for each claim.
+//! Long because each test writes a folder of claims of its own
+//! and says the whole answer it expects, a line for each claim.
+//! The node that answers for their sessions stands in from
+//! `claims_node`, which says how each session a case names stands.
 
-use std::io::{BufRead as _, BufReader, Write as _};
-use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
-use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 
+mod claims_node;
 mod room;
 
-/// Long before any grace: an end a node first saw then.
-const LONG_AGO: &str = "2026-01-01T00:00:00Z";
-
-/// A socket at `path` that answers the first line asked on each
-/// connection as a node answers how sessions stand and hangs up, as
-/// a worker socket does, keeping every line it was asked.
-fn stand_in(path: &Path) -> Arc<Mutex<Vec<Value>>> {
-    let listener = UnixListener::bind(path).expect("a socket");
-    let asked = Arc::new(Mutex::new(Vec::new()));
-    let heard = asked.clone();
-    std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            let Ok(stream) = stream else { return };
-            let mut writing = stream.try_clone().expect("the socket clones");
-            let Some(Ok(line)) = BufReader::new(stream).lines().next() else {
-                continue;
-            };
-            let asked: Value = serde_json::from_str(&line).expect("a line of JSON is asked");
-            let answer = node(&asked);
-            heard.lock().expect("what was asked").push(asked);
-            let _ = writeln!(writing, "{answer}");
-        }
-    });
-    asked
-}
-
-/// What a node answers `asked`: each session it knows one way, one
-/// whose id begins `0f` as ended long ago by `own`, `seen` and
-/// `leaving`, as a node says of a session it watched, `0c5a` by
-/// `own` alone, as a node older than
-/// `seen` noted it, `0c5b` by the two the other way about, `0c5c`
-/// to `0c5f` by lists near the two that aren't them, `0c6a` by
-/// `own` alone as this is asked and `0c6b` so with no time that
-/// reads, `0c70` by `own`, `seen` then `leaving`, as a node says of
-/// a session it watched, `0c71` by `own` then `seen` and no more,
-/// as it says of one it didn't, `0c72` so as this is asked, `0c73`
-/// by `own` then `leaving`, `0c74` by `own`, `seen` then a word
-/// that is no rule of these, any other as
-/// not known, `0c9a` left out of its answer, and an ask naming
-/// `0bad` or `0zad` refused.
-fn node(asked: &Value) -> Value {
-    let Some(ids) = asked["Stands"].as_array() else {
-        return json!({"Err": "not a request: no ask of how sessions stand"});
-    };
-    if ids.iter().any(|id| id == "0bad" || id == "0zad") {
-        return json!({"Err": "this node says nothing of how sessions stand"});
-    }
-    let now = jiff::Timestamp::now();
-    let two_days = (now - jiff::SignedDuration::from_hours(48)).to_string();
-    let now = now.to_string();
-    let stands: serde_json::Map<String, Value> = (ids.iter())
-        .filter_map(Value::as_str)
-        .filter(|id| *id != "0c9a")
-        .map(|id| {
-            let stands = match id {
-                "0c51" => json!({"is": "runs"}),
-                "0c52" => json!({"is": "parked"}),
-                "0c53" => json!({"is": "carried", "to": "kestrel"}),
-                "0c00" | "0c54" | "0c64" | "0c70" | "0cff" => {
-                    json!({"is": "ended", "since": LONG_AGO, "by": ["own", "seen", "leaving"]})
-                }
-                "0c48" => {
-                    json!({"is": "ended", "since": two_days, "by": ["own", "seen", "leaving"]})
-                }
-                "0c55" => json!({"is": "ended", "since": now, "by": ["own", "seen", "leaving"]}),
-                "0c56" => json!({"is": "ended", "since": LONG_AGO}),
-                "0c57" => json!({"is": "ended", "since": LONG_AGO, "by": ["seat", "spoke"]}),
-                "0c58" => {
-                    json!({"is": "ended", "since": LONG_AGO,
-                           "by": ["own", "seen", "leaving", "later"]})
-                }
-                "0c59" => {
-                    json!({"is": "ended", "since": "no time", "by": ["own", "seen", "leaving"]})
-                }
-                "0c5a" => json!({"is": "ended", "since": LONG_AGO, "by": ["own"]}),
-                "0c5b" => json!({"is": "ended", "since": LONG_AGO, "by": ["seen", "own"]}),
-                "0c5c" => json!({"is": "ended", "since": LONG_AGO, "by": ["seen"]}),
-                "0c5d" => json!({"is": "ended", "since": LONG_AGO, "by": ["own", "later"]}),
-                "0c5e" => {
-                    json!({"is": "ended", "since": LONG_AGO,
-                           "by": ["later", "own", "seen", "leaving"]})
-                }
-                "0c5f" => {
-                    json!({"is": "ended", "since": LONG_AGO,
-                           "by": ["own", "seen", "leaving", "leaving"]})
-                }
-                "0c6a" => json!({"is": "ended", "since": now, "by": ["own"]}),
-                "0c6b" => json!({"is": "ended", "since": "no time", "by": ["own"]}),
-                "0c71" => json!({"is": "ended", "since": LONG_AGO, "by": ["own", "seen"]}),
-                "0c72" => json!({"is": "ended", "since": now, "by": ["own", "seen"]}),
-                "0c73" => json!({"is": "ended", "since": LONG_AGO, "by": ["own", "leaving"]}),
-                "0c74" => json!({"is": "ended", "since": LONG_AGO, "by": ["own", "seen", "later"]}),
-                ended if ended.starts_with("0f") => {
-                    json!({"is": "ended", "since": LONG_AGO, "by": ["own", "seen", "leaving"]})
-                }
-                _ => json!({"is": "unknown"}),
-            };
-            (id.to_owned(), stands)
-        })
-        .collect();
-    json!({"Ok": {"Stands": stands}})
-}
+use claims_node::{LONG_AGO, stand_in};
 
 /// What `mycelium claims` and `words` did with what it printed,
 /// naming no socket: the caller's words say which it asks.
@@ -389,6 +287,46 @@ fn one_session_that_keeps_among_ended_ones_keeps_the_tree() {
             None => assert_eq!(said, (Some("free"), Some("ended")), "{line}"),
         }
     }
+}
+
+// A node whose sessions run as another account is to say `session`
+// for the rule it judges an end by, where it says the word `0c57`
+// ends by here, and no build may meet a word it can't read. So this
+// reads either as the one rule before any node says the new one. A
+// reader from before this took the new word for a rule not taken
+// here, which keeps the tree too, so neither order of the two frees
+// one.
+#[test]
+fn an_end_by_a_sessions_rule_is_one_rule_by_either_word() {
+    let (home, socket, claims) = home();
+    let _asked = stand_in(&socket);
+    claimed(&claims, "a-old-word", &["0c57"]);
+    claimed(&claims, "b-new-word", &["0c75"]);
+    claimed(&claims, "c-new-among-ended", &["0c00", "0c75", "0cff"]);
+
+    let (ran, printed) = on_a_machine(home.path(), &words(&claims, &socket));
+    let failed = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "{failed}");
+    let mut lines = lines(&printed);
+    let counts = lines.pop().expect("the counts");
+    let said = |line: &Value| (line["is"].clone(), line["why"].clone());
+    let old = said(&lines[0]);
+    assert_eq!(
+        old.0,
+        json!("kept"),
+        "the old word keeps its tree: {printed}"
+    );
+    assert_eq!(
+        said(&lines[1]),
+        old,
+        "the new is read as the old is: {printed}"
+    );
+    assert_eq!(said(&lines[2]), old, "among ended ones too: {printed}");
+    assert_eq!(
+        (&counts["claims"], &counts["kept"], &counts["rules"]),
+        (&json!(3), &json!(3), &json!(0)),
+        "and neither is counted as a rule not taken here: {printed}"
+    );
 }
 
 // KP0L6A's ruling of 9 December 2026 (40acbbed): an end by fewer

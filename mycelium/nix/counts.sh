@@ -35,7 +35,8 @@
 # one line as it lowers another: where the sum is above main's it says
 # both, as `LIST: N in all, main has M`, and after it each line main's
 # list lacks or counts lower, as the long files' are said; where it is
-# not, it says nothing of them.
+# not, it says nothing of them. A line that is no path and a count
+# above 0 is summed on neither side, main's or the head's.
 set -euo pipefail
 
 naming=""
@@ -93,7 +94,11 @@ if [[ ${naming} == raised ]]; then
       /^#/ || $0 == "" { next }
       whole { key = $0; n = 1 }
       !whole { key = $1; n = NF > 1 ? $2 : 1 }
-      FNR == NR { was[key] = n; before += n; next }
+      FNR == NR {
+        was[key] = n
+        if (NF == 2 && $2 ~ /^[1-9][0-9]*$/) before += n
+        next
+      }
       $0 != line { print list ": \"" line "\" begins or ends with a space"; next }
       !whole && (NF != 2 || $2 !~ /^[1-9][0-9]*$/) {
         print list ": \"" $0 "\" is not a path and a count above 0"
