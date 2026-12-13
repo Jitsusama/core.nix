@@ -856,10 +856,10 @@ fn colon_restart_starts_the_portal_installed_in_its_place_on_the_cell_it_showed(
         "\u{3c0} - Gate on a Room - core.nix",
         "moving"
     )]);
-    // Each join says the shell it runs as, so one made anew is told
-    // from the one before.
+    // Each join says the shell it runs as, and whether the one before lingers.
     let session = json!({"key": "session:id-GATE01", "held": "h1", "here": true,
-        "attach": ["sh", "-c", "echo joined as $$; cat"]});
+        "attach": ["sh", "-c", "w=$(cat ~/w 2>&-); echo $$ >~/w; kill -0 $w 2>&- && w=lingers; \
+            echo joined as $$ after $w; cat"]});
     let (node, home) = at_home(cells, session, None);
     // What his login finds as `portal`: it keeps the words it was
     // run with and runs the one built here in its own place.
@@ -881,9 +881,13 @@ fn colon_restart_starts_the_portal_installed_in_its_place_on_the_cell_it_showed(
     let anew = running.until("the cell joined anew", |rows| {
         joined(rows) && rows[0] != first
     });
-    // The keys are the window's, as any window opens, over the cell
-    // it showed.
+    // The keys are the window's, as any window opens, over its cell.
     assert_eq!(anew[23], "NOR", "the line under the cell");
+    assert!(
+        !anew[0].ends_with("lingers"),
+        "the join let go: {}",
+        anew[0]
+    );
     running.type_in(":q");
     running.until("the command typed", |rows| rows[24] == ":q");
     running.press(KeyCode::Enter, KeyModifiers::NONE);

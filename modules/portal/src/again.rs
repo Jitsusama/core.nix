@@ -37,6 +37,7 @@ use std::ffi::OsStr;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::Duration;
 
 use terminal_kit::failure::shell_word;
 use terminal_kit::flags::{Colour, Shared};
@@ -45,6 +46,13 @@ use terminal_kit::{Exit, Failure};
 use crate::called::called;
 use crate::newer;
 use crate::node::Named;
+use crate::pty;
+
+/// How long the programs of the joins this window let go are given
+/// to end before the next takes its place: chosen, as long as he
+/// wouldn't notice at a `:restart`, and a program hung up on ends
+/// in far less.
+const LEAVES_WITHIN: Duration = Duration::from_millis(500);
 
 /// The word in a portal's environment that says it took the place
 /// of one that began again of itself while he was away from it.
@@ -198,6 +206,9 @@ pub fn start(
     if !program.is_file() {
         return refused(format!("{} is no file", program.display()));
     }
+    // Once the next has this one's place nobody is left who knows of
+    // the joins this one ran, to see them end (pty.rs).
+    pty::left(LEAVES_WITHIN);
     let why = next(&program, options, address, began).exec();
     refused(format!("{} wouldn't run: {why}", program.display()))
 }
