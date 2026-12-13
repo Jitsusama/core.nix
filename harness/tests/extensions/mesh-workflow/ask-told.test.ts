@@ -691,6 +691,52 @@ describe("what tells nobody", () => {
 		expect(kept()).toEqual([]);
 	});
 
+	// On 13 December a session heading its own quest on a worker machine
+	// laid two to-dos that reached nobody for six hours, each answered
+	// "The launcher shows it in Needs You now".
+	it.each([
+		["with no steward set", () => onQuest(), false],
+		[
+			"whose steward stopped it",
+			() => {
+				stewarded();
+				steward(true);
+			},
+			false,
+		],
+		["whose steward was told", () => stewarded(), true],
+	])(
+		"is a to-do kept on a worker machine %s, whose answer says whom it reached",
+		async (_, set, reached) => {
+			set();
+			await node(agreed());
+			const socket = join(dir, "worker.sock");
+			const { raise } = await telling({
+				...noNode(),
+				MYCELIUM_WORKER_SOCKET: socket,
+			});
+			// Whether a launcher reads this machine is read of the process.
+			vi.stubEnv("MYCELIUM_WORKER_SOCKET", socket);
+			try {
+				const waited = await raise(TO_DO);
+
+				expect(waited).toContain("Kept eero-login");
+				expect(
+					waited.includes("The launcher shows it"),
+					"says the launcher shows it only where something reached it",
+				).toBe(reached);
+				expect(
+					waited.includes(
+						"so it has reached nobody: lay it with show_person and its choices",
+					),
+					"says it reached nobody only where it did",
+				).toBe(!reached);
+			} finally {
+				vi.unstubAllEnvs();
+			}
+		},
+	);
+
 	// Told beside what the tool keeps, never in its way.
 	it.skipIf(process.getuid?.() === 0)(
 		"is a line that can't be written, which the answer says beside a look kept",
