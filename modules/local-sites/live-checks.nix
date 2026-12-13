@@ -226,8 +226,8 @@ onLinux {
   # told, the crates named again for the room a narrowed window leaves,
   # no disk drawn once its record goes, broken while the daemon is away
   # with the account kept and live once it's back, stale once the server
-  # goes, a daemon never reached said unheard with no disk drawn, as none
-  # running on this machine where its socket isn't there and as not
+  # goes, a daemon never reached said unheard with no disk drawn, as its
+  # socket not being there where it isn't and as not
   # answering, with why and no path, where its socket refuses, a record
   # it can't read said so, the disk shown named wherever it might be
   # taken for another, a line of the feed the page couldn't take said

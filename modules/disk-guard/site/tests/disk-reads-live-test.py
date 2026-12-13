@@ -128,7 +128,7 @@ NO_SOCKET = (
 )
 NONE_HERE = (
     "A machine without the daemon shows none. "
-    "Where it is installed, its socket's unit has stopped or failed."
+    "Where it is installed, the unit to look at is your account's disk-account.socket."
 )
 # What its second line says as it opens, of a daemon that will tell an account.
 ONE_WILL = (
@@ -312,7 +312,7 @@ PRESSED_AT = """(nth) => {
 # class's folders past the thirty drawn, a drive's first day, and a daemon whose only
 # record went unread. One more is since when the disk has been past the guard's budget,
 # said where the budget is.
-# As measured on 13 December 2026: 32 files, 471.1 KB (482,410 bytes) and 245 elements.
+# As measured on 13 December 2026: 32 files, 471.1 KB (482,440 bytes) and 245 elements.
 BUDGET = Budget(files=32, kilobytes=472, elements=250)
 # The narrowest window held, narrower than any phone the suite names, where the title
 # takes a second line and never pushes the page wider than the window.
@@ -736,10 +736,11 @@ def test_the_hold_opens_on_the_whole_disk_to_one_scale_named_where_names_fit(
         inside.locator(".facts .past"), "what the disk is past the guard's budget by wasn't apart"
     ).to_have_text("over by 426.4 GiB")
     expect(
-        inside.locator(".fact"), "since when the disk has been past that budget wasn't said"
+        inside.locator(".fact").filter(has_text="guard's budget"),
+        "since when the disk has been past that budget wasn't said",
     ).to_have_text(
         "Past the guard's budget on each of the 30 days the disk's use is kept for, "
-        "the oldest 11 Nov."
+        "the oldest 11 Nov UTC."
     )
     assert said["data stored"] == "608.1 GiB", f"the disk's own lines were missaid: {said}"
     expect(inside.locator(".ways a"), "the hold's way out wasn't to your machines").to_have_text(
@@ -1767,7 +1768,7 @@ def none_here(page: Page, stands: str) -> None:
     )
     expect(page.locator("#asof"), "the foot said more or other").to_have_text(stands)
     expect(
-        page.locator("#waiting"), "the page promised an account no daemon here will tell"
+        page.locator("#waiting"), "the page didn't say what a socket that isn't there may mean"
     ).to_have_text(NONE_HERE)
 
 
@@ -1782,8 +1783,8 @@ def test_a_daemon_never_reached_is_said_unheard_and_nothing_is_drawn_as_its_disk
     with unheard_at(browser, tmp_path, absent, size) as (opened, _):
         page = opened.page
         none_here(page, "No daemon to reach here.")
-        # A machine with no daemon opens the page so, at any width, where the server's
-        # reason on the foot would be longer than the page's other lines.
+        # A machine whose daemon's socket isn't there opens the page so, at any width, where
+        # the server's reason on the foot would be longer than the page's other lines.
         opened.holds_every_pixel()
         opened.passes_the_skills_checks(fed=False)
         heard_once_told(page, absent, day)
@@ -1793,7 +1794,7 @@ def test_a_daemon_never_reached_is_said_unheard_and_nothing_is_drawn_as_its_disk
 def test_a_page_that_never_heard_keeps_what_it_said_while_the_sites_server_is_away(
     browser: Browser, tmp_path: Path, size: tuple[int, int]
 ) -> None:
-    # The sites' server restarts under a page open on a machine with no daemon, as a
+    # The sites' server restarts under a page open where the daemon's socket isn't there, as a
     # switch does. Nothing stood to say "how it stood then" of, and what the page said of
     # its daemon is as true with the server away.
     with unheard_at(browser, tmp_path, tmp_path / "absent.sock", size) as (opened, served):

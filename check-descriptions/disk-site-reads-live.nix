@@ -8,7 +8,8 @@
   opened, the Nix store opened inside it and the drive opened, at a desk's width, a phone's
   and 320 px, each mark on the first line of its words, each figure ending at the outline's
   far edge, the page no wider than its window and no word of the hull cut; the hold opening
-  on the whole disk to one scale with a crate named where its name fits, a class on its
+  on the whole disk to one scale with a crate named where its name fits and saying since
+  when the disk has been past the guard's budget, a class on its
   meter and its folders as bars with no name, the store on its roots with what no root
   keeps first, and past its line on its line before them, the drive on its days as bars, a
   class of three hundred folders on thirty bars no thinner at any width; the fold opening

@@ -108,7 +108,7 @@ it("a disk past your line says by how much in gold, and since when under its fac
   assert.match(drawn, PAST_YOUR_LINE);
   assert.ok(
     drawn.includes(
-      '<p class="fact">Last within your line on 2 Dec, and past it on each of the 7 days kept since.</p>',
+      '<p class="fact">Last within your line on 2 Dec UTC, and past it on each of the 7 days kept since.</p>',
     ),
   );
   const near = 667.03 * GIB;

@@ -207,11 +207,13 @@ it("a class whose line couldn't be read is not judged, and a line beside the cla
 });
 
 it("a line passed says since when by its name, as far as the days kept say", () => {
-  const { budget } = day();
+  // The day's mark with days told is the guard's budget's: a mark is said by whichever name
+  // it is given, so the same one stands in below where your line's words are tried.
+  const { budget: mark } = day();
   assert.equal(
-    budget && sinceSaid(budget, "your line"),
-    "Past your line on each of the 30 days the disk's use is kept for, the oldest 11 Nov.",
-    "a line past on every day kept says how many those are",
+    mark && sinceSaid(mark, "your line"),
+    "Past your line on each of the 30 days the disk's use is kept for, the oldest 11 Nov UTC.",
+    "a mark past on every day kept says how many those are, by the name given",
   );
   const oneDay = (theDay()["budgets"] as { on: string }[]).map((held) =>
     held.on === "used" ? { ...held, days_past: 1, past_each_day_since: "2026-12-09" } : held,
@@ -219,7 +221,7 @@ it("a line passed says since when by its name, as far as the days kept say", () 
   const lone = day({ budgets: oneDay }).budget;
   assert.equal(
     lone && sinceSaid(lone, "the guard's budget"),
-    "Past the guard's budget on 9 Dec, the one day the disk's use is kept for.",
+    "Past the guard's budget on 9 Dec UTC, the one day the disk's use is kept for.",
     "a line past on the one day kept says that day, and no count of days",
   );
   const within = (theDay()["budgets"] as { on: string }[]).map((held) =>
@@ -236,18 +238,36 @@ it("a line passed says since when by its name, as far as the days kept say", () 
   const last = day({ budgets: within }).budget;
   assert.equal(
     last && sinceSaid(last, "your line"),
-    "Last within your line on 2 Dec, and past it on each of the 7 days kept since.",
+    "Last within your line on 2 Dec UTC, and past it on each of the 7 days kept since.",
     "a line last kept says the day, and the days kept since",
   );
   assert.equal(
     last && sinceSaid(last, "the guard's budget"),
-    "Last within the guard's budget on 2 Dec, and past it on each of the 7 days kept since.",
+    "Last within the guard's budget on 2 Dec UTC, and past it on each of the 7 days kept since.",
     "a line is named once, and «it» after",
   );
   assert.equal(
-    budget && sinceSaid(budget, "the guard's budget"),
-    "Past the guard's budget on each of the 30 days the disk's use is kept for, the oldest 11 Nov.",
+    mark && sinceSaid(mark, "the guard's budget"),
+    "Past the guard's budget on each of the 30 days the disk's use is kept for, the oldest 11 Nov UTC.",
     "the guard's budget is said by its own name",
+  );
+  const since = (after: number) =>
+    day({
+      budgets: within.map((held) =>
+        held.on === "used" ? { ...held, days_past_since: after } : held,
+      ),
+    }).budget;
+  const today = since(0);
+  assert.equal(
+    today && sinceSaid(today, "the guard's budget"),
+    "Last within the guard's budget on 2 Dec UTC.",
+    "a line last kept with no day kept since says the day alone",
+  );
+  const oneSince = since(1);
+  assert.equal(
+    oneSince && sinceSaid(oneSince, "your line"),
+    "Last within your line on 2 Dec UTC, and past it on the one day kept since.",
+    "one day kept since is said as the one day, and no count of days",
   );
 });
 

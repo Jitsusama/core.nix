@@ -1421,11 +1421,14 @@ or launchd, and [`home.nix`][2] the account's.
   socket with it, the page says where its outline would stand that its
   daemon's socket isn't there and draws no disk, the line after says of
   each machine what holds of it, that one without the daemon shows none
-  and that on one with it the socket's unit has stopped or failed, and
+  and that on one with it the unit to look at is the account's
+  `disk-account.socket`, and
   the foot that none is here to reach: it can't tell the two apart, so
   it never says that none runs; it names no command,
-  since such a machine needn't have the guard's, and promises no
-  reading, since none will come. The page
+  since such a machine needn't have the guard's, and says nothing of
+  how that unit stands, since the server keeps the reason its watch
+  first broke on. It promises no reading, though one comes within
+  seconds of that unit's start. The page
   tells that machine by the server's own line for a socket it couldn't
   reach, ending in the kernel's number for one that isn't there, so a
   daemon that was reached and refused in words holding the same is one

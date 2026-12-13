@@ -1,6 +1,7 @@
 // The days a line has been passed, as the hold says them: your line's and
 // the guard's budget's each by its own name, under the hold's facts and in
-// that order, since both stand there and «it» would read as either; and a
+// that order, before the count's notes, since both stand there and «it»
+// would read as either; and a
 // line the disk is within, or one whose days the record doesn't tell, says
 // nothing and leaves no empty sentence.
 
@@ -15,10 +16,10 @@ const ROOM = { wide: 575, rem: 16 };
 
 /** What the hold says of the budget's days: the day's disk is past it on each of thirty kept. */
 const PAST_THE_BUDGET =
-  '<p class="fact">Past the guard&#39;s budget on each of the 30 days the disk&#39;s use is kept for, the oldest 11 Nov.</p>';
+  '<p class="fact">Past the guard&#39;s budget on each of the 30 days the disk&#39;s use is kept for, the oldest 11 Nov UTC.</p>';
 /** What it says of your line's, on a disk last within it on 2 December. */
 const PAST_YOUR_LINE =
-  '<p class="fact">Last within your line on 2 Dec, and past it on each of the 7 days kept since.</p>';
+  '<p class="fact">Last within your line on 2 Dec UTC, and past it on each of the 7 days kept since.</p>';
 /** Days no line was past: what a record with none told leaves each field as. */
 const NO_DAYS = {
   last_within: null,
@@ -49,8 +50,10 @@ function hold(more: { readonly [field: string]: unknown } = {}): string {
 it("a disk past the guard's budget says since when, by the budget's name, after its facts", () => {
   const drawn = hold();
   const at_ = drawn.indexOf(PAST_THE_BUDGET);
+  const facts = drawn.indexOf("</dl>");
   assert.ok(at_ >= 0, "a budget the disk is past didn't say since when");
-  assert.ok(at_ > drawn.indexOf("</dl>"), "the budget's days stand before the facts that state it");
+  assert.ok(facts >= 0, "the hold drew no list of facts to stand after");
+  assert.ok(at_ > facts, "the budget's days stand before the facts that state it");
   assert.ok(!drawn.includes('<p class="fact"></p>'), "a sentence of nothing was drawn");
 });
 
@@ -70,7 +73,9 @@ it("a disk past both says your line's days and then the budget's, each by its na
   });
   const line = drawn.indexOf(PAST_YOUR_LINE);
   const budget = drawn.indexOf(PAST_THE_BUDGET);
+  const facts = drawn.indexOf("</dl>");
   assert.ok(line >= 0, "your line's days weren't said by its name");
+  assert.ok(facts >= 0 && line > facts, "your line's days stand before the facts that state it");
   assert.ok(budget > line, "the budget's days weren't said after your line's");
   assert.ok(!(drawn.includes("ithin it on") || drawn.includes("Past it on")), "a line was «it»");
 });
@@ -79,10 +84,17 @@ it("a disk last within the guard's budget says the day, and the days kept since"
   const last = budgeted("used", { ...NO_DAYS, ...LAST_WITHIN });
   assert.ok(
     hold({ budgets: last }).includes(
-      '<p class="fact">Last within the guard&#39;s budget on 2 Dec, and past it on each of the 7 days kept since.</p>',
+      '<p class="fact">Last within the guard&#39;s budget on 2 Dec UTC, and past it on each of the 7 days kept since.</p>',
     ),
     "a budget last kept didn't say the day by the budget's name",
   );
+});
+
+it("the budget's days stand before the count's notes", () => {
+  const drawn = hold({ count_notes: 2 });
+  const notes = drawn.indexOf("The count had two notes");
+  assert.ok(notes >= 0, "a count with notes didn't say so");
+  assert.ok(drawn.indexOf(PAST_THE_BUDGET) < notes, "the notes stand before the budget's days");
 });
 
 it("a disk within the guard's budget says no days of it", () => {
