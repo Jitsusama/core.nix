@@ -284,7 +284,7 @@ async fn a_link_that_doesnt_say_it_carries_a_quests_ask_is_handed_none() {
 async fn what_a_room_senses_is_handed_only_to_a_link_that_says_it_carries_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = node(dir.path());
-    let units = vec!["threads/harbour/rooms/1".to_owned()];
+    let units = vec!["threads/harbour/channels/1".to_owned()];
     let older = json!({"Carry": {"machine": "tern", "reopens": true, "hyphae": true}});
     let (mut lines, _writing) = carried(&shared, &older).await;
     let refused = tokio::select! {
@@ -327,7 +327,7 @@ async fn what_a_room_senses_is_handed_only_to_a_link_that_says_it_carries_it() {
     assert_eq!(
         handed(&mut lines, &mut asking).await,
         json!({"ask": 0, "asked": {"Senses": {
-            "source": "threads", "units": ["threads/harbour/rooms/1"], "after": 7,
+            "source": "threads", "units": ["threads/harbour/channels/1"], "after": 7,
         }}}),
         "a link that says it carries what a room senses is handed it"
     );

@@ -162,7 +162,7 @@ in
           units = [
             [
               [ "harbour" ]
-              [ "rooms" ]
+              [ "channels" ]
               "id"
             ]
           ];

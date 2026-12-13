@@ -468,7 +468,7 @@ pub const DISK_FULL: &str = "disk-full";
 /// `lacks-tool-gateway`: each takes no start, since a session placed
 /// there would start and fail, and a start that needs none of a thing
 /// tolerates it by its key. A run is kept off by none of them
-/// ([`as_a_run_meets`]): it starts no session. No name a room may
+/// ([`as_a_run_meets`]): it starts no session. No name a machine may
 /// say makes [`LACKS_FOLDER`], which is the node's own
 /// ([`crate::room::Room::lacks`]).
 pub const LACKS: &str = "lacks-";
@@ -476,12 +476,12 @@ pub const LACKS: &str = "lacks-";
 /// The key of the taint a machine carries while its room says why it
 /// says none of what a session started there would lack
 /// ([`Room::lacks_unsaid`]): its node is told of a queue's record that
-/// isn't there, can't be read or wasn't kept, as a room is from its
+/// isn't there, can't be read or wasn't kept, as a made machine is from its
 /// boot until its keeper's first record and where its keeper stopped.
 /// It would rather not take a start, carry or eased session, so one
-/// goes to a room that says what it lacks where any will take it, and
+/// goes to a machine that says what it lacks where any will take it, and
 /// lands there still where none will: it refuses nothing and nothing
-/// waits for it, so keepers stopped on every room at once cost no
+/// waits for it, so keepers stopped on every machine at once cost no
 /// start. A run meets none of it ([`as_a_run_meets`]).
 pub const ROOM_UNSAID: &str = "room-unsaid";
 
@@ -592,7 +592,7 @@ pub const KEEPS_PART: f64 = 0.25;
 /// The most starts its room doesn't yet show that a machine that costs
 /// money may carry and still be the tightest one taken, so a burst moves
 /// on to the next tightest after this many: what a start costs a machine's
-/// headroom falls with its cores, and a room says what it took only
+/// headroom falls with its cores, and a machine says what it took only
 /// [`A_START_SHOWS_AFTER`] on, so on a large machine the sum alone would
 /// let scores land unseen. It bounds one node's starts; each node counts
 /// its own.
@@ -717,7 +717,7 @@ impl Weights {
     /// it goes to the machine with the most room. No start is kept for
     /// a run: until its room shows it, only the cores it names count
     /// against its machine ([`Load::cores`]), and those weigh nothing
-    /// in its headroom, so a burst of them kept to rooms being filled
+    /// in its headroom, so a burst of them kept to machines being filled
     /// would all fill the tightest.
     pub(crate) const fn for_a_run() -> Self {
         Self {
@@ -935,7 +935,7 @@ impl Starts {
                 .get(machine)
                 .copied()
                 .flatten()
-                // By this node's clock at the latest, so a room whose
+                // By this node's clock at the latest, so a machine whose
                 // clock leads shows no start the moment it is placed.
                 .is_some_and(|said| said.min(now).duration_since(at) >= A_START_SHOWS_AFTER);
             !shown && now.duration_since(at) < STARTS_COUNT_FOR
@@ -1431,8 +1431,8 @@ pub fn decide_run_as_of(
 /// `machines` as a run is judged over them: none saying what a session
 /// started there would lack ([`Room::lacks`]), nor why it says none of
 /// it ([`Room::lacks_unsaid`]), since a run starts no
-/// session. No run the node asks of a room beside may name a
-/// toleration, so one judged as a start is would find every room that
+/// session. No run the node asks of a machine beside may name a
+/// toleration, so one judged as a start is would find every machine that
 /// lost a token closed to builds. What is set aside is the room's own
 /// word, where it is said, and never a key: a taint a machine declares
 /// under a room's key, or is given, keeps a run off as any taint does,
@@ -1560,7 +1560,7 @@ fn decide_at(
         .map(|one| {
             let load = loads.get(&one.name).copied().unwrap_or_default();
             let mut judged = judge(work, one, load, now, weights);
-            // A room made for agents to share is paid for by being up, so
+            // A machine made for agents to share is paid for by being up, so
             // it takes work that names none of the workers.
             if (one.declared.as_ref()).is_some_and(|said| said.held_as_worker(guarded))
                 && one.held_for != HeldFor::Agents
@@ -1605,7 +1605,7 @@ fn decide_at(
             .then_with(|| other.headroom.total_cmp(&one.headroom))
             .then_with(|| one.name.cmp(&other.name))
     });
-    // The draw, and where it is among rooms being filled the headroom
+    // The draw, and where it is among machines being filled the headroom
     // of the roomiest machine near the best that was passed for them.
     let (near, passed) = ranked.first().map_or_else(Default::default, |&first| {
         let best = &judged[first];
@@ -1627,7 +1627,7 @@ fn decide_at(
             .copied()
             .take_while(|&at| judged[at].headroom >= least)
             .collect();
-        // Only where every machine near the best is a room to fill, so
+        // Only where every machine near the best is one to fill, so
         // one of the person's own keeps the share of the draw it had.
         let packed = weights
             .keeps
@@ -1670,16 +1670,16 @@ fn decide_at(
 
 /// How new the kit of each of `machines` is as `work` weighs it, in
 /// their order. Work needing a cloud machine weighs every machine's
-/// own. Other work weighs a kit only where its placing fills rooms
+/// own. Other work weighs a kit only where its placing fills machines
 /// (`filling`, as a start's does and a run's never, which goes where
-/// the most room is whatever kit is there), and only among the rooms to
-/// fill ([`fills`]): a room's kit says which image it was made from, so
-/// a start that says nothing goes to the newest kit's rooms before an
+/// the most room is whatever kit is there), and only among the machines to
+/// fill ([`fills`]): a machine's kit says which image it was made from, so
+/// a start that says nothing goes to the newest kit's machines before an
 /// older one's, as cloud work does, and lands on no image left behind
-/// while a newer has room. A machine that is no room to fill was made
-/// from no such image. It is weighed as the newest of the rooms to
+/// while a newer has room. A machine that is none to fill was made
+/// from no such image. It is weighed as the newest of the machines to
 /// fill that qualify and are ranked alike with it, meeting the same
-/// preferences, so it stands among those rooms as it stood among all,
+/// preferences, so it stands among those machines as it stood among all,
 /// and each machine keeps one place in the order.
 fn kits_weighed(
     work: &Work,
@@ -1716,7 +1716,7 @@ fn kits_weighed(
         .collect()
 }
 
-/// Whether `machine` is a room to fill: one held for agents to share
+/// Whether `machine` is one to fill: a machine held for agents to share
 /// that declares it costs money while it is up. The person's own
 /// machine in the cloud costs money too, and is never emptied and let
 /// go, so filling it would only slow the person.
@@ -1728,7 +1728,7 @@ fn fills(machine: &Machine) -> bool {
             .is_some_and(|declared| declared.costs_money)
 }
 
-/// Of `alike`, the rooms to fill ([`fills`]) that have room of every kind
+/// Of `alike`, the machines to fill ([`fills`]) that have room of every kind
 /// ([`Judged::packs`]) with `keeps` of headroom or more: the tightest and
 /// those within `band` above it, tightest first, then by name. A machine
 /// that costs money is paid for by being up, so work fills the one with
@@ -2024,7 +2024,7 @@ pub fn refuses_by_its_lacks_alone(machine: &Machine) -> bool {
 
 /// Whether `work` is kept off `machine` by a thing its room says a
 /// session started there would lack, which the work doesn't tolerate:
-/// what a room just made or started again says until it is handed
+/// what a machine just made or started again says until it is handed
 /// what its sessions need, so a start it was woken for waits for that.
 #[must_use]
 pub fn kept_off_by_a_lack(work: &Work, machine: &Machine) -> bool {
@@ -2036,7 +2036,7 @@ pub fn kept_off_by_a_lack(work: &Work, machine: &Machine) -> bool {
 /// each reason one of the room's own taints ([`lacked`]), and as many
 /// reasons as the work doesn't tolerate of them. So a taint declared
 /// under a room's key says no, and so does ground, a need, a full
-/// room or a machine away beside them: handing the room what it lacks
+/// machine or one away beside them: handing the machine what it lacks
 /// mends none of those, and a start that waited for it would wait for
 /// a refusal that was certain.
 #[must_use]
@@ -2156,7 +2156,7 @@ fn apart_from_its_lacks(machine: &Machine) -> Vec<Taint> {
 /// The taint `machine` carries while its room says why it says none
 /// of what a session started there would lack ([`ROOM_UNSAID`]), its
 /// why the room's own word. Of a machine that takes work alone, as
-/// what its room lacks is ([`lacked`]): what a room away last said is
+/// what its room lacks is ([`lacked`]): what a machine away last said is
 /// no word of it now.
 fn room_unsaid(machine: &Machine) -> Option<Taint> {
     let why = (machine.room.as_ref())
@@ -2707,7 +2707,7 @@ fn memory_given(memory: u64) -> u64 {
 /// that said none, and every run of a harness that says no memory,
 /// adds nothing to what was said: running, it shows in what the room
 /// uses, and the fifth kept back ([`memory_given`]) is for what it and
-/// everything else nobody says have yet to take. So a room's queue
+/// everything else nobody says have yet to take. So a machine's queue
 /// counts it too, and the two agree.
 fn memory_held(machine: &Machine, now: jiff::Timestamp) -> Option<(u64, u64)> {
     let memory = machine.memory?;

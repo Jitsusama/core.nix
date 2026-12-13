@@ -13,10 +13,11 @@ import {
   described,
   linesOf,
   type Scene,
+  saidOf,
   shownOf,
   walkedOf,
 } from "../scene.ts";
-import { clearings, hangOf, viewOf, WHOLE } from "../view.ts";
+import { clearings, hangOf, roomOf, viewOf, WHOLE } from "../view.ts";
 import { bodiesOf, nearOf, radiusOf, springsOf, webOf, widthOf } from "../web.ts";
 import { fleet } from "./fleet-read.ts";
 import { realm } from "./realm.ts";
@@ -281,6 +282,38 @@ it("asks, with a cell open, for its neighbours' names, quietly, and for the foun
   assert.deepEqual(
     found.map((each) => each.minor),
     [true, true],
+  );
+});
+
+// With a cell open the ground clears under the whole of the head's band, the title's line
+// being the page wide, so a neighbour the view lifts into it is not drawn. Its name stood
+// there all the same, right of the head's ink, beside a mark nobody could see.
+it("says no name in the head's band while a cell is open, where the ground is cleared", () => {
+  const frame: Frame = { ...DESK, words: { ...DESK.words, inked: 560 } };
+  const hub = "C00155";
+  const at = places.get(hub);
+  assert.ok(at, "the day's realm has no such cell");
+  const open = scene({ frame, open: hub, cursor: hub, view: viewOf(frame, at) });
+  const shown = shownOf(open);
+  const band = keepOf(frame).y1;
+  const lifted = [...nearOf(web, hub)].filter((id) => {
+    const each = shown.get(id);
+    return each !== undefined && each.x > 590 && each.x < frame.width && each.y < band;
+  });
+  assert.ok(lifted.length > 0, "none of its own is lifted into the band, proving nothing");
+  const { said } = saidOf(open, {
+    shown,
+    lines: linesOf(open, shown),
+    room: roomOf(frame, hangOf(frame, 288)),
+    kept: new Map(),
+    wide: (asked) => 7.2 * asked.words.length,
+  });
+  assert.ok(said.length > 0, "no neighbour is named, proving nothing");
+  const under = said.filter((each) => each.named.box.y0 < band);
+  assert.deepEqual(
+    under.map((each) => each.asked.words),
+    [],
+    `names stand in the head's band, above ${band} px, where the ground is cleared`,
   );
 });
 

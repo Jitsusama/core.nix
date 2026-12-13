@@ -443,14 +443,14 @@ async fn an_answer_is_cut_to_what_one_holds_with_the_units_it_says_shut() {
 #[tokio::test]
 async fn a_room_is_told_of_a_source_the_table_says_as_of_changes() {
     let (room, thread) = (
-        "threads/harbour/rooms/C0123ABCD",
-        "threads/harbour/rooms/C0123ABCD/1796497200.000200",
+        "threads/harbour/channels/C0123ABCD",
+        "threads/harbour/channels/C0123ABCD/1796497200.000200",
     );
     let dir = tempfile::tempdir().expect("a folder");
     // A field named as a change's state is, which here is the
     // source's own word and ends nothing.
     let table = json!({"open": ["threads/harbour"], "sources": {"threads": {
-        "units": [[["harbour"], ["rooms"], "id"], [["harbour"], ["rooms"], "id", "stamp"]],
+        "units": [[["harbour"], ["channels"], "id"], [["harbour"], ["channels"], "id", "stamp"]],
         "fields": {"latest": "stamp", "replies": "count", "state": ["open", "closed"]},
     }}});
     let shared = asked_under(dir.path(), &table);
@@ -599,12 +599,12 @@ async fn a_rooms_later_ask_of_a_source_takes_the_place_of_its_last() {
 #[tokio::test]
 async fn what_a_room_asks_of_one_source_stands_beside_what_it_asks_of_another() {
     let (room, thread) = (
-        "threads/harbour/rooms/C0123ABCD",
-        "threads/harbour/rooms/C0123ABCD/1796497200.000200",
+        "threads/harbour/channels/C0123ABCD",
+        "threads/harbour/channels/C0123ABCD/1796497200.000200",
     );
     let dir = tempfile::tempdir().expect("a folder");
     let table = json!({"open": ["threads/harbour", TERN], "sources": {"threads": {
-        "units": [[["harbour"], ["rooms"], "id"], [["harbour"], ["rooms"], "id", "stamp"]],
+        "units": [[["harbour"], ["channels"], "id"], [["harbour"], ["channels"], "id", "stamp"]],
         "fields": {"latest": "stamp", "replies": "count"},
     }}});
     let shared = asked_under(dir.path(), &table);

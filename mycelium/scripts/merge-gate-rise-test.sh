@@ -186,41 +186,51 @@ without() {
 without timeout
 without nix
 printf '%s\n' "${split_named}" > "${named_file}"
-PATH="${work}/without-timeout" expect refuses "${sha}" \
-  "no timeout command is on this machine's path" \
-  "a machine with no timeout to bound the build says so, and builds nothing"
-PATH="${work}/without-nix" expect refuses "${sha}" "no nix command is on this machine's path" \
-  "nor does one with no nix to build it"
+# What the machine that asks lacks, or does to a build, says nothing
+# of the head: each such end is 4, naming the machine and whose it is
+# to mend, and closing on what the gate did.
+here=$(uname -n)
+PATH="${work}/without-timeout" expect "ends 4" "${sha}" \
+  "no timeout command is on ${here}'s path to bound the build of ${sha:0:12}'s reader: whoever\
+ keeps ${here} puts coreutils' on it. The gate judged nothing." \
+  "a machine with no timeout to bound the build is its keeper's to mend, and judges nothing"
+PATH="${work}/without-nix" expect "ends 4" "${sha}" \
+  "no nix command is on ${here}'s path to build ${sha:0:12}'s reader: whoever keeps ${here}\
+ puts nix on it. The gate judged nothing." \
+  "as is one with no nix to build it"
 NIX_LINKS=1 sharp "src/split.rs 1" refuses "${sha}" "counts-name-their-lines wrote no file" \
   "the head's lines are read only from a file its build wrote, never through a link"
 NIX_FOLDER=1 sharp "src/split.rs 1" refuses "${sha}" "counts-name-their-lines wrote no file" \
   "nor from a folder it names"
-MERGE_GATE_BUILD_SECONDS=1 NIX_HANGS=1 sharp "${split_named}" refuses "${sha}" \
-  "reader was still building after 1 seconds" "a build that runs past its limit stops the gate"
+still="reader was still building on ${here} after 1 seconds: whoever asks sees why its flake"
+still+=" takes so long, or raises MERGE_GATE_BUILD_SECONDS. The gate judged nothing."
+MERGE_GATE_BUILD_SECONDS=1 NIX_HANGS=1 sharp "${split_named}" "ends 4" "${sha}" "${still}" \
+  "a build that runs past its limit stops the gate, which judged nothing"
 started=${SECONDS}
-MERGE_GATE_BUILD_SECONDS=1 NIX_HOLDS=1 sharp "${split_named}" refuses "${sha}" \
-  "reader was still building after 1 seconds" \
+MERGE_GATE_BUILD_SECONDS=1 NIX_HOLDS=1 sharp "${split_named}" "ends 4" "${sha}" "${still}" \
   "as does one whose stray child still holds its output"
 if ((SECONDS - started >= 20)); then
   echo "FAIL the gate waits on nothing past its limit: it took $((SECONDS - started)) seconds" >&2
   failed=1
 fi
-killed="reader was killed, by timeout a minute past 1800 seconds or by this machine,"
-killed+=" so its rise can't be judged: see whether this machine ran short of memory"
-NIX_EXITS=137 sharp "${split_named}" refuses "${sha}" "${killed}" \
-  "a build killed is said as killed, by timeout or the machine"
-NIX_KILLED=1 sharp "${split_named}" refuses "${sha}" "${killed}" \
-  "as is one this machine kills, since timeout passes on its signal"
-NIX_EXITS=125 sharp "${split_named}" refuses "${sha}" \
-  "this machine couldn't start the build of ${sha:0:12}'s reader (status 125)" \
-  "a build this machine can't start is said as the machine's"
-NIX_EXITS=126 sharp "${split_named}" refuses "${sha}" "(status 126), so its rise can't be" \
-  "as is one it can't run"
-NIX_EXITS=127 sharp "${split_named}" refuses "${sha}" "(status 127), so its rise can't be" \
-  "or can't find"
-MERGE_GATE_BUILD_SECONDS=0 sharp "${split_named}" refuses "${sha}" \
-  "MERGE_GATE_BUILD_SECONDS is 0, not a count of seconds above 0" \
-  "a limit that bounds nothing is refused"
+killed="reader was killed, by timeout a minute past 1800 seconds or by ${here}: whoever asks"
+killed+=" sees whether ${here} ran short of memory, or why its flake takes so long. The gate"
+killed+=" judged nothing."
+NIX_EXITS=137 sharp "${split_named}" "ends 4" "${sha}" "${killed}" \
+  "a build killed is said as killed, by timeout or the machine, and judges nothing"
+NIX_KILLED=1 sharp "${split_named}" "ends 4" "${sha}" "${killed}" \
+  "as is one the machine kills, since timeout passes on its signal"
+for status in 125 126 127; do
+  NIX_EXITS=${status} sharp "${split_named}" "ends 4" "${sha}" \
+    "${here} couldn't start the build of ${sha:0:12}'s reader (status ${status}), and timeout or\
+ nix says why above: whoever keeps ${here} mends that. The gate judged nothing." \
+    "a build the machine can't start, run or find (${status}) is its keeper's, and judges nothing"
+done
+MERGE_GATE_BUILD_SECONDS=0 sharp "${split_named}" "ends 4" "${sha}" \
+  "MERGE_GATE_BUILD_SECONDS is 0, not a count of seconds above 0, so the build of\
+ ${sha:0:12}'s reader can't be bounded: whoever asks sets it to one, or unsets it. The gate\
+ judged nothing." \
+  "a limit that bounds nothing is the asker's to mend, and judges nothing"
 sha=$(sharpened "nix/counts.sh=${sharper_reader}" \
   "nix/suppressions-waiting.txt=# Waiting."$'\nsrc/old.rs 2')
 sharp $'src/old.rs 1\nsrc/old.rs 2' merges "${sha}" \

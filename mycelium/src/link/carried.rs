@@ -2890,9 +2890,9 @@ mod tests {
     /// What a room asks to be told of a source as a node hands it to a
     /// link, and its answer.
     fn senses_handed() -> (Value, Reply) {
-        let asked = json!({"source": "threads", "units": ["threads/harbour/rooms/1"], "after": 7});
+        let asked = json!({"source":"threads","units":["threads/harbour/channels/1"],"after":7});
         let answer = Response::RoomSensed {
-            lines: vec![json!({"unit": "threads/harbour/rooms/1"})],
+            lines: vec![json!({"unit": "threads/harbour/channels/1"})],
             count: 9,
             shut: Vec::new(),
         };
@@ -2910,7 +2910,7 @@ mod tests {
         let asks = Asks::default();
         let mut link = Link::carried_by(&asks).await;
         let (handed, answer) = senses_handed();
-        let units = vec!["threads/harbour/rooms/1".to_owned()];
+        let units = vec!["threads/harbour/channels/1".to_owned()];
         let mut asking = std::pin::pin!(asks.senses(
             "tern",
             "threads",
@@ -2946,7 +2946,7 @@ mod tests {
         let asks = Asks::default();
         let mut link = Link::carried_by(&asks).await;
         let (mut handed, _) = senses_handed();
-        let unit = "threads/harbour/rooms/1";
+        let unit = "threads/harbour/channels/1";
         handed["asked"]["Senses"]["fences"] = json!({unit: "strict"});
         let fences =
             std::collections::BTreeMap::from([(unit.to_owned(), crate::declared::Kind::Strict)]);
@@ -2998,7 +2998,7 @@ mod tests {
             .await
             .expect("the node answers");
         let (mut handed, answer) = senses_handed();
-        let unit = "threads/harbour/rooms/1";
+        let unit = "threads/harbour/channels/1";
         handed["asked"]["Senses"]["fences"] = json!({unit: "fence"});
         write(&mut writing, &handed)
             .await

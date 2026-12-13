@@ -4,6 +4,7 @@
 # which is all the journal tells of one: a line for each press the door
 # answered, with what it exited with and its own line, in the order the
 # cases press, a fault said as one with every line it left on stderr,
+# or that it left none, and that a signal ended it where one did,
 # one for the press whose program couldn't be started, one
 # for the press whose door ended after its mark had come off, one for
 # the press whose door ended after its mark was said again, and none
@@ -19,7 +20,10 @@
 # and is back inside one event, none for a mark whose day can be
 # said or for no mark at all, and one for the mark that arrives in parts
 # inside one event, of the time ahead of the clock it ends with and not
-# of the moment it stood with none. The same lines the press's cases
+# of the moment it stood with none. Each line is read after the step
+# that left it, which the test names by its number as it takes one up:
+# a line too many once failed with no step named (a council,
+# 2026-12-13). The same lines the press's cases
 # leave in the first run are read by nothing: those marks are there for
 # the door, and which of them the journal hears of moves with how the
 # cases are grouped into events (a council, 2026-12-12).
@@ -66,9 +70,11 @@ launcher: said back at the desk: marked here at 2026-12-12T21:00:00.000Z
 launcher: said back at the desk: marked here at 2026-12-12T22:00:00.000Z
 $ended 2 by a fault: pi-here: back takes nothing after it
 $ended -1 by a fault: couldn't be started
-$ended 1: the mark was made again
+$ended 20: the mark was made again
 $ended 1: nothing was marked: an older door
 $ended 1 by a fault: file:///stood/pi-here.ts:3 | SyntaxError: stood in | Node.js v22
+$ended 69: no door here: tell a session you are back
+$ended -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 $ended 21: this is a cloud machine: press it there
 LINES
   echo "FAIL said the press's lines above marked <, meant those marked >, in that order" >&2
@@ -91,14 +97,23 @@ fi
 ran unsaid.qml
 undated="launcher: Marked Away can't say since when:"
 stamp='[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z'
-grep -a -o -E "${undated}[^[:cntrl:]]*" heard > unsaid || true
+step="marked-away-unsaid: waiting on the piece for step"
+grep -a -o -E "${undated}[^[:cntrl:]]*|${step} [0-9]+" heard > unsaid || true
 sed -E "s/${stamp}/WHEN/" unsaid > unsaid.plain
 if ! diff unsaid.plain - << LINES; then
+$step 1
 $undated the mark bears no time the shell takes: none, no number, or one from before 2020
+$step 2
+$step 3
 $undated the mark bears no time the shell takes: none, no number, or one from before 2020
+$step 4
+$step 5
+$step 6
 $undated the mark's time, WHEN, is more than a minute ahead of this clock's
+$step 7
 LINES
-  echo "FAIL said of marks with no day the lines above marked <, meant those marked >" >&2
+  echo "FAIL said of marks with no day the lines above marked <, meant those marked >," \
+    "each after the step that left it" >&2
   cat heard
   exit 1
 fi

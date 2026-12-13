@@ -280,12 +280,12 @@ enum Action {
     /// Each is a JSON line, as the node holds it.
     #[command(after_help = "Example:\n  mycelium sessions")]
     Sessions(Lines),
-    /// Prints the sessions rooms told of on rooms beside them.
+    /// Prints the sessions machines told of on machines beside them.
     ///
-    /// One JSON line, as the node answers it: each session a room this
-    /// node links told it of, living on a room that room links itself
-    /// and this node doesn't, with the room that told of it as
-    /// `toldBy`. None is among `mycelium sessions`, and nothing is
+    /// One JSON line, as the node answers it: each session a machine
+    /// this node links told it of, living on a machine that one links
+    /// itself and this node doesn't, with the machine that told of it
+    /// as `toldBy`. None is among `mycelium sessions`, and nothing is
     /// sent, started or carried by one: they are for a list alone.
     #[command(after_help = "Example:\n  mycelium shown")]
     Shown(Lines),
@@ -298,7 +298,7 @@ enum Action {
     /// ones that stand though they ended, and `lasting` where it is
     /// no worker of this node's. A machine with none of these is not
     /// yet one with nothing: a shared quest, a lend, a start or a
-    /// carry on its way, a waiting line and what it tells of rooms
+    /// carry on its way, a waiting line and what it tells of machines
     /// beside it are not weighed. Read it once the node has been up
     /// some minutes: a link says its machine before its sessions.
     /// Nothing is ended or dialled by asking. A node started before
@@ -315,7 +315,7 @@ enum Action {
     /// what `keeps` its link: a session there, a program its node
     /// holds, a heavy run in hand or no word of its runs, a leaving
     /// it declares, a session it tells of, a start on its way, a run
-    /// handed on, a carry in hand, its own word gone old, no room
+    /// handed on, a carry in hand, its own word gone old, no machine
     /// beside it naming it as one its own link stands with
     /// (`named_by` counts those), or its place among the few kept as
     /// ground. A machine said with `rests` is one whose link would
@@ -400,16 +400,16 @@ enum Action {
     Forage(ForageAsked),
     /// Reads the quests this machine's node holds: its hyphae.
     ///
-    /// `list` says each quest the node holds, a row each: its id,
-    /// status, priority and title, on a room a page at a time, with
-    /// how many more there are and how to ask on. `show` says one quest's
+    /// `list` says each quest the node holds, a row each: its id, status,
+    /// priority and title, on a worker machine a page at a time, with how
+    /// many more there are and how to ask on. `show` says one quest's
     /// record and each document it names with its size, and, named a
     /// document as the record names it, prints that document whole. A
     /// document its node keeps isn't read, and why is said: its quest
     /// is marked to keep its documents home, it holds something shaped
     /// like a token, or it is longer than an answer may be. Each reads
-    /// what the node answers, never a store, and on a room asks the
-    /// worker socket its node named. `-o json` prints the node's
+    /// what the node answers, never a store, and on a worker machine
+    /// asks the worker socket its node named. `-o json` prints the node's
     /// answer in one line, each field as it gave it, a kept document
     /// among them and no failure.
     #[command(
@@ -445,8 +445,8 @@ enum Action {
     /// Answered to the session that is that cell, and to the person's
     /// own login, which reads any cell's of its machine: any other
     /// asker ends 77, as one asking where no node answers, or a node
-    /// too old to, ends 69. A session on a room asks the worker
-    /// socket it is told, which answers the lane the node holds as
+    /// too old to, ends 69. A session on a worker machine asks the
+    /// worker socket it is told, which answers the lane the node holds as
     /// that cell; a node not started to answer there ends 69.
     #[command(after_help = "Example:\n  mycelium sensed --cell 5GV2AH --after 12")]
     Sensed(SensedAsked),
@@ -459,9 +459,9 @@ enum Action {
     /// still say they run with their process gone; and the node's
     /// slowest answer to this read, in whole seconds. Exits 0 whenever
     /// the node could be read, and within 10 seconds. A session on a
-    /// room asks the worker socket it is told, and its line says only
-    /// what that node answers: `kept` is false, each link is `up`,
-    /// `stopped` or `down`, and no drops or time down are said.
+    /// worker machine asks the worker socket it is told, and its line
+    /// says only what that node answers: `kept` is false, each link is
+    /// `up`, `stopped` or `down`, and no drops or time down are said.
     #[command(after_help = "Example:\n  mycelium health")]
     Health {
         #[command(flatten)]
@@ -610,8 +610,8 @@ enum Action {
     /// held before and holds now, and the build it went back from, if
     /// it did. What the machine can't vouch for is null. It changes
     /// nothing. Where the machine or a link refuses, or isn't
-    /// reached, this prints nothing and says why as it fails. A
-    /// session on a room asks its node's worker socket, which answers
+    /// reached, this prints nothing and says why as it fails. A session
+    /// on a worker machine asks its node's worker socket, which answers
     /// one whose hold reads the realm, as `mycelium machines` is.
     #[command(after_help = "Example:\n  mycelium stood tern")]
     Stood {
@@ -629,8 +629,8 @@ enum Action {
     /// which is what the node answers of everything it can't know,
     /// another machine's session among them. `-o json` prints the
     /// node's answer, each id with how it `is`. It changes nothing.
-    /// A session on a room asks its node's worker socket, and what
-    /// runs there in no session names that socket with `--socket`.
+    /// A session on a worker machine asks its node's worker socket, and
+    /// what runs there in no session names that socket with `--socket`.
     #[command(after_help = "Example:\n  mycelium stands 0199b7e4-5d6f-7a3c-9e21-4f0c8d2a6b1e")]
     Stands {
         /// Each session's id, 256 at most
@@ -683,8 +683,8 @@ enum Action {
     /// came and went between two looks of its node, unheard of
     /// here since; only `--grace` stands between that and a tree
     /// said free.
-    /// `--socket` is always named: the node's own, or on a room
-    /// its worker socket, never one this process is only told
+    /// `--socket` is always named: the node's own, or on a worker
+    /// machine its worker socket, never one this process is only told
     /// of. `-o json` prints each as a JSON line, the sessions as
     /// the node said they stand.
     #[command(after_help = "Example:\n  mycelium claims cut --socket work-worker.sock")]
@@ -9618,7 +9618,7 @@ fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<
         && let Some(room) = seats_room(&asked)
     {
         if asked.input {
-            tell!("mycelium: {}", mycelium::run::fed::not_from_a_room());
+            tell!("mycelium: {}", mycelium::run::fed::not_by_a_worker_socket());
             return Ok(ExitCode::from(DIDNT_RUN));
         }
         return run_below(worker, &room, &asked.command);

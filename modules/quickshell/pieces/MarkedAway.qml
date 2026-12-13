@@ -200,25 +200,32 @@ Piece {
     // and what it became is read from the three (AwayMark.js's pressed).
     // A program that couldn't be started ends neither stream and tells
     // no exit, only that it no longer runs, and is concluded as a fault
-    // of ours.
+    // of ours; so is one a signal ended, which is told apart.
     function saySettled() {
         if (!asking)
             return;
         if (!sayer.running && heard.code === undefined) {
-            concluded(-1, "", "couldn't be started");
+            concluded(-1, "", "couldn't be started", false);
             return;
         }
         if ([heard.code, heard.out, heard.err].includes(undefined))
             return;
-        concluded(heard.code, heard.out, heard.err);
+        concluded(heard.code, heard.out, heard.err, heard.signalled === true);
     }
     // What the press became is kept for the row and its drawer, and
     // written in the journal, which is all that tells afterwards why a
     // mark still stood: the row forgets a press as the mark comes off,
     // and keeps none that ends once its mark is gone. A fault is written
     // as one, with all its program left, since the drawer says none of it.
-    function concluded(code, out, err) {
-        const became = AwayMark.pressed(code, out, err);
+    // A press that found no door to ask is no press to offer again: the
+    // door was there when last looked for and has gone since, and the
+    // row went on offering a press that did nothing (a council,
+    // 2026-12-13). The look that follows each minute finds it once it is
+    // back.
+    function concluded(code, out, err, signalled) {
+        const became = AwayMark.pressed(code, out, err, signalled);
+        if (AwayMark.doorless(code))
+            there = false;
         const ended = became.kind === "fault" ? `${code} by a fault` : code;
         if (became.kind === "back")
             console.info(`launcher: said back at the desk: ${became.line}`);
@@ -289,7 +296,10 @@ Piece {
     Process {
         id: sayer
         // An exit by a signal is no exit of the door's.
-        onExited: (code, status) => piece.sayEnded("code", status === 0 ? code : -1)
+        onExited: (code, status) => {
+            piece.sayEnded("signalled", status !== 0);
+            piece.sayEnded("code", status === 0 ? code : -1);
+        }
         onRunningChanged: Qt.callLater(piece.saySettled)
         stdout: StdioCollector {
             onStreamFinished: piece.sayEnded("out", text)

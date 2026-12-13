@@ -38,7 +38,8 @@ EXIT
   21  a cloud machine, which keeps no mark
   64  asked wrongly
   69  DOOR isn't there, as stderr says
-  An older door ends 1 for 20 and 3 for 21.
+  An older door ends 1 for 20 and 3 for 21, and
+  node itself ends 1 or 9 where it couldn't run DOOR.
 EOF
   exit 0
   ;;
@@ -59,9 +60,11 @@ door=$1
 
 if ! [ -f "$door" ]; then
   if [ "$looks" = false ]; then
-    # What it needs isn't there (docs/commands.md's 69), which the
-    # launcher says as a press that marked nothing and said why: 1 is
-    # what node ends with where a door never ran, read as a fault of ours
+    # It ends as an action whose command this machine doesn't have
+    # does (docs/commands.md: 69), the door being what it becomes. The
+    # launcher says that as a press that marked nothing and said why,
+    # and offers none again until it finds the door: 1 is what node ends
+    # with where a door never ran, read as a fault of ours
     # (pieces/AwayMark.js).
     echo "say-back: this machine's pi has no door for a press yet ($door isn't there):" \
       "tell a session on this machine you're back" >&2

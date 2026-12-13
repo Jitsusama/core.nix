@@ -277,6 +277,82 @@ in
       touch $out
     '';
 
+  # A package said to follow a ref has the program told that ref, of it
+  # and of no other package, and an account that says none tells the
+  # program of none, so every package there takes its branch's head as
+  # before. The program's own tests (tests/follows.rs) prove what it then
+  # does. What the module takes a ref to be (names.nix) is held to the
+  # spellings the program's own test reads, so it takes none the program
+  # refuses, which would stop every package's update, and refuses none it
+  # takes; a ref for a package the account has none of, which would hold
+  # nothing to it, is refused as the account is built.
+  a-package-follows-the-ref-it-is-told =
+    let
+      source = "git:example.org/someone/package";
+      ref = "refs/judged/main";
+      # Spellings of a ref the program refuses and takes
+      # (tests/follows.rs).
+      refs = lib.importJSON ./tests/refs.json;
+      # An account whose harness is that package, saying `follows` of it.
+      saying =
+        follows:
+        account (
+          workstation.extendModules {
+            modules = [
+              {
+                home-manager.users.someone.jitsusama.pi-packages = {
+                  harness = { inherit source; };
+                  inherit follows;
+                };
+              }
+            ];
+          }
+        );
+      refused =
+        follows:
+        lib.any (
+          check: !check.assertion && lib.hasInfix "jitsusama.pi-packages.follows" check.message
+        ) (saying follows).assertions;
+      started =
+        home:
+        lib.concatStringsSep " " (lib.toList home.systemd.user.services.pi-packages.Service.ExecStart);
+      taken = builtins.filter names.followed refs.refused;
+      turnedAway = builtins.filter (named: !names.followed named) refs.taken;
+    in
+    assert lib.assertMsg (
+      builtins.length refs.refused > 1 && builtins.length refs.taken > 1
+    ) "The list of a ref's spellings is all but empty, so the check proves nothing.";
+    assert lib.assertMsg (taken == [ ])
+      "The module takes ${builtins.toJSON taken} for a ref a package may follow, which the program refuses.";
+    assert lib.assertMsg (turnedAway == [ ])
+      "The module refuses ${builtins.toJSON turnedAway} as a ref a package may follow, which the program takes.";
+    assert lib.assertMsg (
+      !refused {
+        ${source} = ref;
+      }
+    ) "An account is refused a ref said as the option's description says one.";
+    assert lib.assertMsg (refused {
+      "git:example.org/someone/other" = ref;
+    }) "An account is built though jitsusama.pi-packages.follows names a package it has none of.";
+    assert lib.assertMsg (refused
+      {
+        ${source} = "main";
+      }
+    ) "An account is built though jitsusama.pi-packages.follows gives a package a branch's short name.";
+    pkgs.runCommandLocal "a-package-follows-the-ref-it-is-told" { nativeBuildInputs = [ pkgs.jq ]; } ''
+      bash ${./tests/a-package-follows-the-ref-it-is-told.sh} ${
+        lib.escapeShellArgs [
+          (started (saying {
+            ${source} = ref;
+          }))
+          (lib.removePrefix "git:" source)
+          ref
+          (started (saying { }))
+        ]
+      }
+      touch $out
+    '';
+
   # clippy finds nothing in pi-packages, its tests included. This check only
   # lints; the tests run when the package itself builds (package.nix), and
   # prove a live process keeps its version, files unchanged, through an

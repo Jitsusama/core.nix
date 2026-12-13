@@ -17,17 +17,17 @@
 //! since the script fetches main with no limit of its own.
 //!
 //! The script ends 0 where the commit keeps the counts, the last line
-//! it writes being its yes. That alone is a judgement by its end. It
-//! ends 1 where a count rises, and 1 as well where it judged nothing
-//! of the commit: a main that moved since the commit was made, a
-//! program this machine lacks, a build of the head's reader that
-//! timed out. The last line it says on standard error says which, in
-//! prose that points at the lines above it, so `ready` says that line
-//! whole with those above it and never that a count rose. Every other
-//! end judged nothing either: 4 where a command under it failed, as
-//! in a checkout that isn't whole, 128 where git ended it, 129, 130
-//! or 143 where a signal did, and a 1 whose line is its usage, as a
-//! copy from before `--lists` ends.
+//! it writes being its yes, and 1 where it refuses the commit, the
+//! last line it says on standard error saying why, in prose that
+//! points at the lines above it, so `ready` says that line whole with
+//! those above it. It ends 4 where it judged nothing of the commit: a
+//! main that moved since the commit was made, a program the machine
+//! lacks, a build of the head's reader that timed out, a command that
+//! failed under it, as in a checkout that isn't whole. Its last line
+//! on standard error then says what was missing and whose that is to
+//! mend. Every other end judged nothing either: 128 where git ended
+//! it, 129, 130 or 143 where a signal did, and a 1 whose line is its
+//! usage, as a copy from before `--lists` ends.
 //!
 //! So an end that is no yes is weighed beside what the script says of
 //! main itself, which holds main and raises nothing:
@@ -48,15 +48,13 @@
 //!   through on a fault of the moment, and none is laid to a head.
 //!
 //! The script fetches main itself, so a main that moved since `ready`
-//! read it is one the head's landing doesn't hold, and the script ends
-//! 1 on a line saying so, of the landing and of the older main alike.
-//! Until the change after 12 December 2026 that was told as main's
-//! own line, which it isn't: main is not red, it moved. No yes is said
-//! over a main that moved (`stands.rs`), and the weighing made again
-//! asks the counts over the newer, so nothing went by unjudged; but
-//! the line a writer read, and quoted where the head landed, named a
-//! red main that there never was. So where no yes was said of the
-//! head, nothing refuses it, and main as the script fetched it is
+//! read it is one the head's landing doesn't hold, and the script
+//! judges nothing on a line saying so, of the landing and of the
+//! older main alike. That is never told as main's own line: main is
+//! not red, it moved. No yes is said over a main that moved
+//! (`stands.rs`), and the weighing made again asks the counts over the
+//! newer, so nothing goes by unjudged. So where no yes was said of
+//! the head, nothing refuses it, and main as the script fetched it is
 //! past the main asked over, that is what is told.
 //!
 //! Asking main is no control for a build: main raises nothing, so the
@@ -69,8 +67,8 @@
 //! `MERGE_GATE_BUILD_SECONDS` says less. `ready` says ten minutes
 //! where its caller said nothing, to end inside its own time, and
 //! stops the ask by the bound its caller named where it named one. The
-//! script reads no kept pass for `--lists` but opens on a line about
-//! `MERGE_GATE_PASSED` where that is set, so it is asked without it.
+//! script reads no kept pass for `--lists`, so it is asked without
+//! `MERGE_GATE_PASSED`.
 //! The script judges a head by main's rule alone, so its yes of a head
 //! that moves the rule or the script is no reading of that move, and
 //! `ready` says so beside the yes.

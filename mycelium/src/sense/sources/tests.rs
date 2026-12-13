@@ -7,14 +7,14 @@ use super::*;
 
 /// A source of threads kept in rooms, as a table might say one.
 const THREADS: &str = r#"{"threads": {
-    "units": [[["harbour"], ["rooms"], "id"],
-              [["harbour"], ["rooms"], "id", "stamp"],
+    "units": [[["harbour"], ["channels"], "id"],
+              [["harbour"], ["channels"], "id", "stamp"],
               [["harbour"], ["said-to"], "id"]],
     "fields": {"latest": "stamp", "replies": "count", "where": "id",
                "seen": "time", "digest": "hex", "kind": ["room", "thread"]}}}"#;
 
-const ROOM: &str = "threads/harbour/rooms/C0123ABCD";
-const THREAD: &str = "threads/harbour/rooms/C0123ABCD/1796497200.000200";
+const CHANNEL: &str = "threads/harbour/channels/C0123ABCD";
+const THREAD: &str = "threads/harbour/channels/C0123ABCD/1796497200.000200";
 
 /// The sources `text` says, as the table's `sources` holds them.
 fn sources(text: &str) -> Result<Sources, String> {
@@ -76,12 +76,12 @@ fn a_line_of_a_said_source_is_held_by_the_kinds_its_table_names() {
     assert_eq!(held("kind"), ["thread"], "a word of the table's list");
     assert_eq!(said.fields.len(), 6, "and every field said");
     assert_eq!(
-        fields(ROOM, &json!({"replies": "7"})),
+        fields(CHANNEL, &json!({"replies": "7"})),
         Ok(Fields::from([("replies".to_owned(), vec!["7".to_owned()])])),
         "a count is a number or its digits, and a line needn't say every field"
     );
     assert_eq!(
-        fields(ROOM, &json!({})),
+        fields(CHANNEL, &json!({})),
         Ok(Fields::new()),
         "nor any of them"
     );
@@ -167,7 +167,7 @@ fn a_line_with_one_thing_outside_its_source_is_refused_whole_and_no_value_is_sai
             "the field kind of threads holds one of room, thread",
         ),
     ] {
-        let refused = fields(ROOM, &unsound).expect_err("none of its source's");
+        let refused = fields(CHANNEL, &unsound).expect_err("none of its source's");
         assert!(refused.contains(why), "{unsound} says why: {refused}");
         // A word the table itself lists is the table's to say.
         let listed = |value: &String| ["room", "thread"].contains(&&value[..]);
@@ -232,22 +232,22 @@ fn a_line_that_is_no_line_of_its_source_is_refused_and_no_value_is_said_back() {
     let secret = "a-secret-nobody-says-back";
     let threads = threads();
     for (line, why) in [
-        (json!([ROOM]), "a line is an object"),
+        (json!([CHANNEL]), "a line is an object"),
         (
-            json!({"unit": ROOM, "refused": "it timed out"}),
+            json!({"unit": CHANNEL, "refused": "it timed out"}),
             "its reader couldn't read the unit",
         ),
         (
-            json!({"unit": ROOM, "fields": {}, "ends": false}),
+            json!({"unit": CHANNEL, "fields": {}, "ends": false}),
             "a line of threads holds unit and fields, not ends",
         ),
         (
-            json!({"unit": ROOM, "fields": {}, "Said By": secret}),
+            json!({"unit": CHANNEL, "fields": {}, "Said By": secret}),
             "not one that no field is named by",
         ),
         (json!({"fields": {}}), "a line names its unit"),
         (
-            json!({"unit": ROOM, "fields": "none"}),
+            json!({"unit": CHANNEL, "fields": "none"}),
             "a line holds its fields as an object",
         ),
     ] {
@@ -265,39 +265,45 @@ fn a_line_that_is_no_line_of_its_source_is_refused_and_no_value_is_said_back() {
 #[test]
 fn a_unit_is_held_level_by_level_to_a_shape_its_table_says() {
     for sound in [
-        ROOM,
+        CHANNEL,
         THREAD,
         "threads/harbour/said-to/U0123ABCD",
-        "threads/harbour/rooms/0AB",
+        "threads/harbour/channels/0AB",
     ] {
         assert_eq!(fields(sound, &json!({})), Ok(Fields::new()), "{sound}");
     }
     for (unsound, what) in [
-        ("threads/harbour/rooms/0_A-B", "an id parted as words are"),
-        ("threads/harbour/rooms", "one above a shape"),
-        ("threads/harbour", "a workspace alone"),
-        ("threads/quay/rooms/C0123ABCD", "a word not in the list"),
-        ("threads/harbour/halls/C0123ABCD", "a second word not in it"),
-        ("threads/harbour/rooms/general", "a lowercase id"),
-        ("threads/harbour/rooms/C0123.ABCD", "an id holding a dot"),
-        ("threads/harbour/rooms/_C0123", "an id opening with neither"),
         (
-            "threads/harbour/rooms/C0123ABCD/C0123ABCD",
+            "threads/harbour/channels/0_A-B",
+            "an id parted as words are",
+        ),
+        ("threads/harbour/channels", "one above a shape"),
+        ("threads/harbour", "a workspace alone"),
+        ("threads/quay/channels/C0123ABCD", "a word not in the list"),
+        ("threads/harbour/halls/C0123ABCD", "a second word not in it"),
+        ("threads/harbour/channels/general", "a lowercase id"),
+        ("threads/harbour/channels/C0123.ABCD", "an id holding a dot"),
+        (
+            "threads/harbour/channels/_C0123",
+            "an id opening with neither",
+        ),
+        (
+            "threads/harbour/channels/C0123ABCD/C0123ABCD",
             "an id where a stamp goes",
         ),
         (
-            "threads/harbour/rooms/C0123ABCD/1796497200",
+            "threads/harbour/channels/C0123ABCD/1796497200",
             "a stamp with no dot",
         ),
         (
-            "threads/harbour/rooms/C0123ABCD/1796497200.000200/1",
+            "threads/harbour/channels/C0123ABCD/1796497200.000200/1",
             "one beneath a shape",
         ),
         (
             "threads/harbour/said-to/U0123ABCD/1796497200.000200",
             "a stamp beneath a shape that ends",
         ),
-        ("changes/harbour/rooms/C0123ABCD", "another source's"),
+        ("changes/harbour/channels/C0123ABCD", "another source's"),
     ] {
         let refused = fields(unsound, &json!({})).expect_err("no unit of its source");
         assert!(
@@ -630,35 +636,35 @@ fn a_sense_its_source_can_never_answer_is_told_so() {
     let answers = |said: &str| threads.answers(&Sense::parse(said).expect("a sense"));
     for sound in [
         "threads/harbour".to_owned(),
-        "threads/harbour/rooms".to_owned(),
-        ROOM.to_owned(),
+        "threads/harbour/channels".to_owned(),
+        CHANNEL.to_owned(),
         THREAD.to_owned(),
         format!("{THREAD} on=latest,replies"),
-        format!("{ROOM} kind=thread,nothing"),
-        format!("{ROOM} replies=0"),
-        format!("{ROOM} where=C0123ABCD"),
+        format!("{CHANNEL} kind=thread,nothing"),
+        format!("{CHANNEL} replies=0"),
+        format!("{CHANNEL} where=C0123ABCD"),
     ] {
         assert_eq!(answers(&sound), Some(Ok(())), "{sound}");
     }
     for (unsound, why) in [
         ("threads/quay".to_owned(), "threads holds no such unit"),
         (
-            "threads/harbour/rooms/general".to_owned(),
+            "threads/harbour/channels/general".to_owned(),
             "threads holds no such unit",
         ),
         (format!("{THREAD}/1"), "threads holds no such unit"),
-        (format!("{ROOM} on=title"), "threads has no field title"),
-        (format!("{ROOM} text=hello"), "threads has no field text"),
+        (format!("{CHANNEL} on=title"), "threads has no field title"),
+        (format!("{CHANNEL} text=hello"), "threads has no field text"),
         (
-            format!("{ROOM} kind=channel"),
+            format!("{CHANNEL} kind=channel"),
             "the field kind of threads holds one of room, thread, and its term names none",
         ),
         (
-            format!("{ROOM} replies=many"),
+            format!("{CHANNEL} replies=many"),
             "the field replies of threads holds a count, and its term names none",
         ),
         (
-            format!("{ROOM} replies=007"),
+            format!("{CHANNEL} replies=007"),
             "the field replies of threads holds a count, and its term names none",
         ),
     ] {
@@ -694,7 +700,7 @@ fn what_rested_is_kept_only_where_the_table_would_still_take_it() {
             "a count not held as one is",
         ),
         (
-            json!({"unit": "threads/harbour/rooms/general", "fields": {}}),
+            json!({"unit": "threads/harbour/channels/general", "fields": {}}),
             "a unit of no shape",
         ),
         (

@@ -116,28 +116,28 @@ moved the script is still one; nothing signs the folder
 (`tools/merge-net/src/ready/writers.rs`).
 
 Such a head is held to mycelium's counts as well, which no pass carries:
-`ready` runs main's copy of `mycelium/scripts/merge-gate.sh --lists`, in
-the `mycelium` folder of the checkout it is asked in, on the commit the
-head lands as, saying each ask as it begins and stopping one five minutes
-past the bound on the script's build. It ends 0 where no held count rises and no waiting list grows.
-It ends 1 where one does, and 1 as well where it judged nothing of the
-commit, its last line saying which; any other end judged nothing. So where
-it says no yes, `ready` asks the same of main itself. A yes there leaves
-the head's line its own, and the head is refused in the script's words,
-with the lines it said above its last. A main that ends on the same line
-is main's own red, and nothing judged of either is the machine's or the
-checkout's, as where it holds no `mycelium` folder: each is said and holds
-nothing. Where one ask judged and the other judged nothing, as one failed
-fetch makes them, that one is asked once more; still so, the head gets a no
-that learnt nothing of it, to ask again. The script fetches main itself,
+`ready` runs main's copy of `mycelium/scripts/merge-gate.sh --lists`, in the
+`mycelium` folder of the checkout it is asked in, on the commit the head lands
+as, saying each ask as it begins and stopping one five minutes past the bound
+on the script's build. It ends 0 where no held count rises and no waiting list
+grows. It ends 1 where one does, and 4 where it judged nothing of the commit,
+its last line saying what was missing and whose that is to mend; any other end
+judged nothing either. So where it says no yes, `ready` asks the same of main
+itself. A yes there leaves the head's line its own, and the head is refused in
+the script's words, with the lines it said above its last. A main that ends on
+the same line is main's own red, and nothing judged of either is the machine's
+or the checkout's, as where it holds no `mycelium` folder: each is said and
+holds nothing. Where one ask judged and the other judged nothing, as one
+failed fetch makes them, that one is asked once more; still so, the head gets
+a no that learnt nothing of it, to ask again. The script fetches main itself,
 so where main moved since `ready` read it and no yes was said of the head,
-what was said is of a main that is gone: it is told as that, never as
-main's own red, and the weighing `ready` makes again over a main that
-moved asks the counts over the newer. A yes of a head that
-moves `nix/counts.sh` or the script reads nothing of that move, and says
-so. Where a head brings its own `nix/counts.sh` the script may build the
-head's reader, for ten minutes unless `MERGE_GATE_BUILD_SECONDS` says
-otherwise (`tools/merge-net/src/ready/lists.rs`).
+what was said is of a main that is gone: it is told as that, never as main's
+own red, and the weighing `ready` makes again over a main that moved asks the
+counts over the newer. A yes of a head that moves `nix/counts.sh` or the
+script reads nothing of that move, and says so. Where a head brings its own
+`nix/counts.sh` the script may build the head's reader, for ten minutes unless
+`MERGE_GATE_BUILD_SECONDS` says otherwise
+(`tools/merge-net/src/ready/lists.rs`).
 
 Such a head is also told which of three roads it is on where main moved
 under it since their base, as `mycelium/AGENTS.md` sets them. Main moved
@@ -460,7 +460,11 @@ file's count of lines naming what builds on core to a kept figure: two
 changes that each lower one file's figure by a line pass apart and fail
 together, as two do that lower one row of `stands-alone-dated`, which
 holds each file taken in while it still names such a word to a row of
-its lines and the day they are gone by. The last is
+its lines and the day they are gone by. `stands-alone` itself is on
+the list too, which reads the tree's lines for such a word: a change
+that adds a word to its list and one that says that word pass apart
+and fail together, and one cut before the check came to read more
+files fails alone at main's copy of it. The last is
 `disk-account-resolves-the-guards-crates-as-the-guard-does`, which reads
 two locks and the manifests between them and builds no package: a
 change that takes a crate out of the guard's manifest and one that

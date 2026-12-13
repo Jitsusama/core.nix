@@ -358,8 +358,10 @@ function saidOf(scene: Scene, on: Standing): { said: Saying[]; kept: Map<string,
   const obstacle = (each: Shown) => ({ at: [each.x, each.y] as const, r: each.r });
   const marks = stood.map(obstacle);
   const [heavy, lit] = [on.lines.heavy.filter(within), on.lines.lit.filter(within)];
-  // Closer, the head keeps only the corner its ink takes, and a name may stand beside it.
-  const head = scene.view.z > 1 ? clearedAt(frame, scene.view) : [keepOf(frame)];
+  // Closer, the head keeps only the corner its ink takes, and a name may stand beside it;
+  // with a cell open the ground clears under the whole of its band, so no name stands there.
+  const closer = open === null && scene.view.z > 1;
+  const head = closer ? clearedAt(frame, scene.view) : [keepOf(frame)];
   const among = { frame, marks, room: on.room, lines: heavy, head };
   const namingOf = (name: Asked, classes: string, sub?: string): Naming[] => {
     const at = on.shown.get(name.id);

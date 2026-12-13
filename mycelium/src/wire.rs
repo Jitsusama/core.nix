@@ -3533,7 +3533,7 @@ mod tests {
         let asked = Request::RoomSenses {
             room: "tern".to_owned(),
             source: "threads".to_owned(),
-            units: vec!["threads/harbour/rooms/1".to_owned()],
+            units: vec!["threads/harbour/channels/1".to_owned()],
             after: 7,
             ask: 3,
             opened: 1_796_500_000_000,
@@ -3578,13 +3578,13 @@ mod tests {
     fn a_rooms_senses_say_the_fence_of_each_units_cell_and_write_none_unsaid() {
         use crate::declared::Kind;
         let fenced = BTreeMap::from([
-            ("threads/harbour/rooms/1".to_owned(), Kind::None),
-            ("threads/harbour/rooms/2".to_owned(), Kind::Strict),
+            ("threads/harbour/channels/1".to_owned(), Kind::None),
+            ("threads/harbour/channels/2".to_owned(), Kind::Strict),
         ]);
         let asked = |fences: BTreeMap<String, Kind>| Request::RoomSenses {
             room: "tern".to_owned(),
             source: "threads".to_owned(),
-            units: vec!["threads/harbour/rooms/1".to_owned()],
+            units: vec!["threads/harbour/channels/1".to_owned()],
             after: 7,
             ask: 3,
             opened: 1_796_500_000_000,
@@ -3594,8 +3594,8 @@ mod tests {
         assert_eq!(
             written["RoomSenses"]["fences"],
             serde_json::json!({
-                "threads/harbour/rooms/1": "none",
-                "threads/harbour/rooms/2": "strict",
+                "threads/harbour/channels/1": "none",
+                "threads/harbour/channels/2": "strict",
             }),
             "each unit's fence by the unit, in a fence's own words"
         );
@@ -3610,7 +3610,7 @@ mod tests {
             None,
             "none is written where none is said, so an older node reads it as before"
         );
-        let unknown = r#"{"RoomSenses":{"room":"tern","source":"threads","units":[],"fences":{"threads/harbour/rooms/1":"loose"}}}"#;
+        let unknown = r#"{"RoomSenses":{"room":"tern","source":"threads","units":[],"fences":{"threads/harbour/channels/1":"loose"}}}"#;
         assert!(
             serde_json::from_str::<Request>(unknown).is_err(),
             "a fence of a word this end doesn't know fails the ask whole, as the page says"

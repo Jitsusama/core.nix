@@ -19,11 +19,14 @@
 //
 // Its row offers a press that says he is back where the machine's door for
 // one is there, and only there: the cases press it over doors stood in,
-// one that refuses, one that marks him back, one asked wrongly and one on
-// a machine that keeps no mark, and hold what the row and its drawer say
-// through each, that a press being asked offers no second, that one whose
-// program can't be started ends as a fault, and that a machine that keeps
-// no mark is offered none again. The press is his own Return alone: one
+// one that refuses, one that marks him back, one asked wrongly, an older
+// one that refuses under its name, a program that crashed with the same
+// exit, one that is gone by the time it is pressed, a program a signal
+// ended and one on a machine that keeps no mark, and hold what the row
+// and its drawer say through each, that a press being asked offers no
+// second, that one whose program can't be started ends as a fault, that
+// a door gone is offered no press until a look finds it again, and that
+// a machine that keeps no mark is offered none again. The press is his own Return alone: one
 // a walk from outside makes asks nothing of the door and tells the walk
 // why. A press is the press of the mark it was made over: one whose door
 // ends after the mark came off, one made over a mark since said again,
@@ -232,6 +235,8 @@ ShellRoot {
         + "this machine you're back."
     readonly property string holding: "No bell rings and no message knocks, but for your safe word."
     readonly property string still: "still on: the press didn't take it off"
+    readonly property string ours: "The press went wrong by the launcher's own fault, which "
+        + `its journal names. ${usual} Still on: the press didn't take it off.`
     readonly property var answers: ({ state: "answering", answeredThisWatch: true })
 
     // The press is offered only where the door is there, which the piece
@@ -318,8 +323,6 @@ ShellRoot {
     }
 
     function faults() {
-        const ours = "The press went wrong by the launcher's own fault, which its journal "
-            + `names. ${usual} Still on: the press didn't take it off.`;
         press(door(true, 2, "back takes nothing after it"), () => {
             Expect.same("a press asked wrongly says the fault is the launcher's, then the "
                 + "usual way, and never the line a fault left", told(), [[act], still, ours]);
@@ -349,7 +352,7 @@ ShellRoot {
     // and every case passed (a hand fault, 2026-12-12). Its end is still
     // written in the journal.
     function saidAgain() {
-        Options.backDoor = door(true, 1, "the mark was made again");
+        Options.backDoor = door(true, 20, "the mark was made again");
         piece.actions[0].run(root.his);
         marked(true, new Date(2021, 2, 15, 9, 0).getTime(), answers);
         root.after(() => !piece.asking, () => {
@@ -376,11 +379,46 @@ ShellRoot {
             press({ there: ["sh", "-c", "exit 0"], says: ["sh", "-c", crashed] }, () => {
                 Expect.same("the same exit with no line of the door's last on stderr is a "
                     + "program that failed: a fault of the launcher's, and no line of its "
-                    + "stack is said as why", told(), [[act], still,
-                        "The press went wrong by the launcher's own fault, which its journal "
-                            + `names. ${usual} Still on: the press didn't take it off.`]);
-                keepsNone();
+                    + "stack is said as why", told(), [[act], still, ours]);
+                goes();
             });
+        });
+    }
+
+    // A press that found no door ends as say-back alone does. The row
+    // went on offering it, each press doing nothing (a council,
+    // 2026-12-13): the piece forgets the door is there, and offers the
+    // press again once a look finds it. A look is asked for as long as
+    // one is needed, since the clock's own may be on its way with the
+    // door still gone: what is waited on is the door found, however many
+    // looks that takes.
+    function goes() {
+        const gone = 'echo "say-back: no door here: tell a session you are back" >&2; exit 69';
+        press({ there: ["sh", "-c", "exit 1"], says: ["sh", "-c", gone] }, () => {
+            Expect.same("a press that found no door says say-back's line as a refusal, and "
+                + "the row offers no press that could do nothing", told(), [[], still,
+                    "No door here: tell a session you are back. Still on: the press didn't "
+                        + "take it off."]);
+            Options.backDoor = door(true, 20, "");
+            root.after(() => {
+                piece.look();
+                return piece.there;
+            }, () => {
+                Expect.same("once a look finds the door again the press is offered again",
+                    offers(), [act]);
+                killed();
+            });
+        });
+    }
+
+    // A program a signal ended tells no exit of its own and may leave
+    // nothing: it read as one that couldn't be started, and the journal
+    // had nothing after its colon (a council, 2026-12-13).
+    function killed() {
+        press({ there: ["sh", "-c", "exit 0"], says: ["sh", "-c", "kill -9 $$"] }, () => {
+            Expect.same("a press whose program a signal ended is a fault of the launcher's, "
+                + "and is offered again", told(), [[act], still, ours]);
+            keepsNone();
         });
     }
 
