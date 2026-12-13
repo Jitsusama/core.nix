@@ -2292,7 +2292,7 @@ fn a_room_takes_a_ways_lines_far_end_for_no_sibling_until_a_way_kept_bears_its_n
     let unproven = "a worker no pinned key proved to it";
     let first = answered(home, "192.0.2.10");
     assert!(
-        first.contains(unproven) && first.contains(WAITS),
+        first == format!("{{\"Err\":\"kestrel starts nothing for wren, {unproven}: {WAITS}\"}}"),
         "a start asked over a ways line no way kept bears out is let in, or refused in \
          words that don't say what ends it: {first}"
     );
