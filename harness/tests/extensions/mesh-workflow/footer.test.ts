@@ -7,7 +7,10 @@ import { mkdirSync } from "node:fs";
 import { createServer, type Server } from "node:net";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SESSION_FOOTER } from "../../../lib/internal/session/footer.ts";
+import {
+	SESSION_FOOTER,
+	SESSION_FOOTER_LAID,
+} from "../../../lib/internal/session/footer.ts";
 import { sessionAddress } from "../../../lib/mesh/address.ts";
 import { TONE_READ_EVERY_MS } from "../../../lib/mesh/footer-tone.ts";
 import { fixture, ownPresence, session, startSession } from "./support/mesh.ts";
@@ -24,7 +27,39 @@ const said = (parts: object = footer, whose = session) => ({
 	footer: parts,
 });
 
+/** Each footer the mesh said its presence took, in order. */
+const laidIn = (emitted: readonly [string, unknown][]) =>
+	emitted
+		.filter(([channel]) => channel === SESSION_FOOTER_LAID)
+		.map(([, laid]) => laid);
+
 describe("a session's footer on the mesh", () => {
+	// The status line stands down only on this word: a footer its
+	// presence never took leaves pi drawing its own line.
+	it("says on the bus each one its presence took, and no other", async () => {
+		const { emit, emitted } = await startSession();
+
+		emit(SESSION_FOOTER, said({ ...footer, drawn: false }));
+		emit(SESSION_FOOTER, said(footer, "another-session"));
+		emit(SESSION_FOOTER, "~/work  main");
+
+		expect(ownPresence()?.footer).toMatchObject({ drawn: false });
+		expect(laidIn(emitted)).toEqual([{ session, drawn: false }]);
+	});
+
+	it("says so for one said before its peer was made, once that peer holds it", async () => {
+		const { emitted } = await startSession(
+			{},
+			{},
+			[],
+			undefined,
+			undefined,
+			(early) => early(SESSION_FOOTER, said()),
+		);
+
+		expect(laidIn(emitted)).toEqual([{ session, drawn: true }]);
+	});
+
 	it("is held in its presence each time it is said", async () => {
 		const { emit } = await startSession();
 		expect(ownPresence()).not.toHaveProperty("footer");

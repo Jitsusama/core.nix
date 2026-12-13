@@ -336,6 +336,12 @@ export interface HostRegistry {
 	readonly sessions: readonly HostedSession[];
 }
 
+/**
+ * What a window that draws the session's one line itself says as it
+ * attaches, asked of {@link Host.viewersSay}.
+ */
+export const DRAWS_ITS_LINE = "status";
+
 const HOST_KEY = Symbol.for("agentic-harness.host.v1");
 
 /** The host installed in this process, absent on plain pi. */
