@@ -245,6 +245,10 @@ fn a_pin_is_a_key_given_a_value() {
         "tag = \"v1\"",
         r#"  "resolved": "https://registry","#,
         r#""resolved" = "https://registry";"#,
+        // A package lock written out in Nix, as one handed to a
+        // fetcher of npm's as attributes would be.
+        "{ a = 1; resolved = \"git+ssh://host/repo\"; }",
+        "resolved=\"https://registry\";",
         r#""url" = "x";"#,
     ] {
         assert!(sets_a_pin(line), "{line} wasn't read as a pin");
@@ -260,7 +264,8 @@ fn a_pin_is_a_key_given_a_value() {
         // held its head for a round with no outside code to read.
         "      resolved =",
         "resolved = lock: lib.importTOML lock;",
-        "{ a = 1; resolved = \"https://registry\"; }",
+        "resolved = held ./Cargo.lock;",
+        r#"  "said": "resolved","#,
     ] {
         assert!(!sets_a_pin(line), "{line} was read as a pin");
     }

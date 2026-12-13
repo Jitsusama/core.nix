@@ -31,8 +31,10 @@ head turned down says why and waits for a round, since what it brings in
 no session of ours wrote. So does any other unread head adding, in any
 file (source is read more narrowly, below), a line that sets a fetch's
 pin (`url`, `urls`, `rev`, `tag`,
-`hash`, `sha256`, `sha512`, `checksum`, `integrity`, `resolved` or a
-name ending in `Hash`), renames
+`hash`, `sha256`, `sha512`, `checksum`, `integrity` or a
+name ending in `Hash`; `resolved` too, where its key is quoted or it is
+given a string, as a package lock writes it, and not where a binding of
+that name is given anything else), renames
 read as a removal and an addition and every file as text; one touching a
 flake.nix, a flake.lock or a Cargo.lock at any depth, whose pins need
 no such line; one whose change git can't read; and

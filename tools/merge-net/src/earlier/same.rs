@@ -122,13 +122,14 @@ const PIN_NAMES: [&str; 9] = [
     "integrity",
 ];
 
-/// A package lock's `resolved`, a pin only quoted, as JSON writes it:
-/// on 12 December a Nix binding of that name, a function reading two
-/// of the tree's own lock files, held its head for a round.
-const QUOTED_PIN: &str = "resolved";
+/// A package lock's `resolved`, a pin only quoted, as JSON writes it,
+/// or given a string, as a lock written out in Nix is: on 12 December
+/// a Nix binding of that name, a function reading two of the tree's
+/// own lock files, held its head for a round.
+const LOCK_PIN: &str = "resolved";
 
-/// Whether `line` sets a pin: a [`PIN_NAMES`] name, or one ending in
-/// `Hash`, as the last part of a key given a value with `=`, or quoted and
+/// Whether `line` sets a pin: a [`PIN_NAMES`] name, [`LOCK_PIN`] or one ending
+/// in `Hash`, as the last part of a key given a value with `=`, or quoted and
 /// given one with `:`, as JSON does. A key is read at the line's start and
 /// after each `{`, `;` or `,`, so `src = fetchurl { url = …; }` on one
 /// line and a lock written on one line are read, but Rust's `let url =`
@@ -157,7 +158,8 @@ pub(super) fn sets_a_pin(line: &str) -> bool {
                 || (quoted && rest.starts_with(':'));
             let name = key.rsplit('.').next().unwrap_or(key);
             let named = PIN_NAMES.contains(&name) || name.ends_with("Hash");
-            given && !name.is_empty() && (named || (quoted && name == QUOTED_PIN))
+            let text = quoted || rest.trim_start_matches('=').trim_start().starts_with('"');
+            given && !name.is_empty() && (named || (text && name == LOCK_PIN))
         })
 }
 
