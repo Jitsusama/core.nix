@@ -102,14 +102,14 @@ async fn a_marked_park_whose_holder_died_stands_closed() {
     assert_eq!(
         stands_as(&shared, "0n4p"),
         json!("parked"),
-        "its holder runs, and it is not said parked"
+        "its holder runs, so it stands parked"
     );
 
     records(&hold, "holder", json!(DIED));
     assert_eq!(
         stands_as(&shared, "0n4p"),
         json!("closed"),
-        "no holder would wake it, and it is not said closed"
+        "no holder would wake it, so it stands closed"
     );
 }
 
@@ -120,7 +120,11 @@ async fn the_log_names_once_the_hold_a_marked_park_lost_its_holder_in() {
     let (_dir, shared) = machine();
     let hold = parked_in_a_hold(&shared);
     stands_as(&shared, "0n4p");
-    assert_eq!(read_as_ended(), 0, "its holder runs, and it is said gone");
+    assert_eq!(
+        read_as_ended(),
+        0,
+        "its holder runs, so nothing is said to have gone"
+    );
 
     records(&hold, "holder", json!(DIED));
     stands_as(&shared, "0n4p");
@@ -138,7 +142,7 @@ async fn a_marked_park_no_hold_here_wakes_stands_parked() {
     assert_eq!(
         stands_as(&shared, "0n4p"),
         json!("parked"),
-        "a park no hold beside the node's wakes is not said parked"
+        "a park no hold beside the node's wakes stands parked, as its marker says"
     );
 }
 
@@ -154,9 +158,9 @@ async fn a_marked_park_whose_holds_cant_be_listed_stands_parked() {
     assert_eq!(
         stands_as(&shared, "0n4p"),
         json!("parked"),
-        "a park whose holds can't be listed is not said parked"
+        "a park whose holds can't be listed stands parked, as its marker says"
     );
-    assert_eq!(read_as_ended(), 0, "and it is said to have lost its holder");
+    assert_eq!(read_as_ended(), 0, "and no line says it lost its holder");
 }
 
 // A folder of holds refused a listing says no more of its holders
