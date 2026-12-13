@@ -277,7 +277,8 @@ address in the record. They answer `net.pressed/1` (`device`, `key`,
 - A TV in standby answers nothing, so `wake` sends Wake-on-LAN to its
   hardware address, broadcast and to its last address, then asks its
   page about once a second, each ask at most 2 s, until it says `on` or
-  15 s pass. A TV eero gives no address is sent its wake by broadcast
+  15 s pass, sending the wake again before each ask after the first,
+  since Wi-Fi sends a broadcast unacknowledged and one can be lost. A TV eero gives no address is sent its wake by broadcast
   alone, answered with `heard` false, since net can't hear it wake. A
   TV on Wi-Fi hears it only with Power On with Mobile turned on in its
   network settings, which the refusal says.
