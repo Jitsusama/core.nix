@@ -66,7 +66,9 @@ const DOORS = /^pi-here:\s/;
 // line as a refusal is. It is say-back's only where the last line
 // stderr bore that says anything opens as its line of a door that isn't
 // there does (ABSENT; ../say-back.sh writes it, and
-// tests/say-back-marks-first.sh holds it whole): the door's every exit
+// tests/say-back-marks-first.sh holds it whole and reads this pattern
+// from this file to put to it, so it stays on the one line and
+// between its slashes): the door's every exit
 // passes through say-back as it is, and 69 is any command's for what it
 // needs not answering, so by the number alone a door that ended so
 // would have the row forget a door that stands there (a council,
@@ -256,40 +258,45 @@ function keeping(left) {
     return kept;
 }
 
-// What a fault left, for the journal alone: every line stderr bore
-// (`failed`), as the program wrote each, its name kept, and cut with
-// the whole length said; stdout's (`said`) where stderr bore none or
-// none of its lines says anything and stdout's do, since the stream was
-// chosen by its count of lines and a bell alone on stderr dropped the
-// words (a council, 2026-12-13); that it left nothing, where it did,
+// What one stream of a fault's (`left`) tells: every line it bore that
+// says anything, as the program wrote each, its name kept, and cut
+// with the whole length said, or that what was read of it says
+// nothing; and whether it counts among what is told, as a stream does
+// whose lines say something or whose cut left some of it unread, where
+// the words a fault left may lie. The cut and its length count what the
+// program wrote, so a character said as a space is among them.
+function streamed(left) {
+    const kept = keeping(left);
+    const length = left.reduce((sum, one) => sum + one.length, 3 * Math.max(0, left.length - 1));
+    const cut = length > FAULT_AT_MOST;
+    const its = kept.length > 0 ? kept.join(" | ") : UNREAD;
+    const text = cut ? `${its} (cut, of ${length} characters)` : its;
+    return { counts: kept.length > 0 || cut, text };
+}
+
+// What a fault left, for the journal alone: what stderr tells
+// (`failed`), then what stdout does (`said`), said as stdout's where
+// both tell. One stream was said once and the other dropped: chosen by
+// its count of lines, a bell alone on stderr dropped stdout's words (a
+// council, 2026-12-13), and chosen by which spoke first, a door's
+// reason on stdout was dropped under say-back's line on stderr, and a
+// stream passed over was dropped though the cut left most of it unread
+// (a later council, that day). That it left nothing, where it did,
 // since a line that ended at its colon told nobody so, or that what it
 // left says nothing once made plain, a line of that kind among others
 // passed by; and first that a signal ended it (`signalled`), which
 // tells no exit of the program's. The last line of a crash of node's
-// is its version. The cut and its length count what the program wrote,
-// so a character said as a space is among them.
+// is its version.
 function faulted(failed, said, signalled) {
-    let left = failed;
-    let kept = keeping(failed);
-    if (kept.length === 0 && said.length > 0) {
-        const other = keeping(said);
-        if (other.length > 0 || failed.length === 0) {
-            left = said;
-            kept = other;
-        }
+    const parts = [streamed(failed), streamed(said)].filter(one => one.counts)
+        .map(one => one.text);
+    let all = failed.length + said.length === 0 ? SILENT : UNSAID;
+    if (parts.length === 2) {
+        all = `${parts[0]}; stdout: ${parts[1]}`;
+    } else if (parts.length === 1) {
+        all = parts[0];
     }
-    const length = left.reduce((sum, one) => sum + one.length, 3 * Math.max(0, left.length - 1));
-    const cut = length > FAULT_AT_MOST;
-    let told = kept.join(" | ");
-    if (left.length === 0) {
-        told = SILENT;
-    } else if (told === "") {
-        told = cut ? UNREAD : UNSAID;
-    }
-    if (cut) {
-        told = `${told} (cut, of ${length} characters)`;
-    }
-    return signalled ? `${SIGNALLED}; ${told}` : told;
+    return signalled ? `${SIGNALLED}; ${all}` : all;
 }
 
 // What a line says: its words once its program's name is taken off and
@@ -330,7 +337,7 @@ function closing(from) {
 // from two lines, a crash's stack line above a door's bare name was
 // said in the drawer as the door's refusal, and a bell after say-back's
 // line kept the row offering a door that was gone (a council,
-// 2026-12-13). For a fault it is all stderr bore, or all stdout did
+// 2026-12-13). For a fault it is all stderr bore, then all stdout did
 // (`faulted` above), which only the journal says. A program a signal
 // ended (`signalled`) is a fault whatever else is told of it: it
 // exited with nothing of its own. A press that found no door to ask
