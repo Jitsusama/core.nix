@@ -102,8 +102,8 @@ async fn a_session_no_carry_took_from_here_stands_past_its_close_as_it_did() {
         }),
     ];
     for (case, lays) in cases {
-        let room = tempfile::tempdir().expect("a temporary folder");
-        let shared = carrying_room(room.path());
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = carrying_room(dir.path());
         let holdings = Holdings::default();
         let present = connects(&shared, &holdings, Some(500));
         let answer = present.be(presence(SEAT, "3WRKR5"));
@@ -127,8 +127,8 @@ async fn a_session_no_carry_took_from_here_stands_past_its_close_as_it_did() {
 // here, its done file written, the carry reads as back.
 #[tokio::test]
 async fn a_seat_whose_session_was_carried_from_here_is_let_go_as_it_closes_in_a_hold_that_lives() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = carrying_room(room.path());
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = carrying_room(dir.path());
     let holdings = Holdings::default();
     let present = connects(&shared, &holdings, Some(500));
     let answer = present.be(presence(SEAT, "3WRKR5"));
@@ -160,8 +160,8 @@ async fn a_seat_whose_session_was_carried_from_here_is_let_go_as_it_closes_in_a_
 #[tokio::test]
 async fn a_carried_session_that_stood_while_the_carries_were_unread_goes_at_the_look_that_reads_them()
  {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = carrying_room(room.path());
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = carrying_room(dir.path());
     let holdings = Holdings::default();
     let present = connects(&shared, &holdings, Some(500));
     let answer = present.be(presence(SEAT, "3WRKR5"));
@@ -192,8 +192,8 @@ async fn a_carried_session_that_stood_while_the_carries_were_unread_goes_at_the_
 #[tokio::test(start_paused = true)]
 async fn a_session_started_again_in_place_while_its_carry_is_in_flight_is_told_of_to_nobody_and_is_one_session()
  {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = carrying_room(room.path());
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = carrying_room(dir.path());
     let holdings = Holdings::default();
     let present = connects(&shared, &holdings, Some(500));
     let answer = present.be(presence(SEAT, "3WRKR5"));
@@ -237,8 +237,8 @@ async fn a_session_started_again_in_place_while_its_carry_is_in_flight_is_told_o
 #[tokio::test]
 async fn a_session_brought_back_after_its_carry_failed_before_a_start_is_the_one_session_and_stands()
  {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = carrying_room(room.path());
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = carrying_room(dir.path());
     let holdings = Holdings::default();
     let present = connects(&shared, &holdings, Some(500));
     let answer = present.be(presence(SEAT, "3WRKR5"));

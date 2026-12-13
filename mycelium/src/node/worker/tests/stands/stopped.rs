@@ -121,8 +121,8 @@ async fn the_count_of_sessions_woken_in_a_minute_outlasts_a_start() {
 // moves on, so a node started after reads the stop's lines no more.
 #[tokio::test(start_paused = true)]
 async fn a_floor_held_where_the_node_before_left_it_moves_on_as_the_first_minutes_end() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let (before, _holdings) = parked_room(room.path()).await;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (before, _holdings) = parked_room(dir.path()).await;
     // The node before left its floor twenty minutes back. Two lines
     // landed for a seat that isn't here while none ran: one sent
     // five minutes before that floor, and one five minutes after.
