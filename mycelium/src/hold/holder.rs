@@ -3404,8 +3404,8 @@ mod tests {
     #[tokio::test]
     async fn a_window_that_falls_behind_a_flood_is_drawn_whole_again() {
         let root = tempfile::tempdir().expect("a temporary folder");
-        let (dir, held, _holder) = holding_sh(root.path()).await;
-        let size = WINDOW;
+        // The hold's own program, begun by a line typed once the window
+        // has joined: a shell at a prompt asks for modes of its own.
         // It draws itself whole whenever it's told its size changed, as pi
         // does, and floods far past what a window may fall behind by, as a
         // build's output can while the window can't keep up. It floods
@@ -3419,20 +3419,19 @@ mod tests {
         // mouse, where the holder gives them back screen last, and each
         // line of its flood sets the title to its count, so the window
         // can tell what the holder gave it and how old what follows is.
-        let script = root.path().join("floods");
-        fs::write(
-            &script,
-            "printf '\\033[?1049h\\033[?1006h%s\\n' \"$((6 * 7)) set\"\n\
+        let floods = "read go\n\
+             printf '\\033[?1049h\\033[?1006h%s\\n' \"$((6 * 7)) set\"\n\
              until [ -e shown ]; do sleep 0.05; done\n\
              trap 'printf \"drawn %s\\n\" whole' WINCH\n\
              awk 'BEGIN { while (i++ < 160000) \
              printf \"\\033]2;%d\\007%088d\\n\", i, 0 }' | cat\n\
              : > flooded\n\
-             while :; do sleep 0.05; done\n",
-        )
-        .expect("the script is written");
-        let mut window = Joined::join(socket(&dir, &held.id), size, None);
-        window.types("sh floods\r").await;
+             while :; do sleep 0.05; done\n";
+        let command = ["sh", "-c", floods].map(str::to_owned).to_vec();
+        let (dir, held, _holder) =
+            holding_in(root.path(), Vec::new(), Given(Vec::new()), command, None).await;
+        let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        window.types("go\n").await;
         window.sees("42 set").await;
         fs::write(root.path().join("shown"), "").expect("the program is told to flood");
         // The window reads nothing while the program floods, as one whose
@@ -3464,19 +3463,20 @@ mod tests {
     #[tokio::test]
     async fn a_terminal_joining_later_is_given_the_modes_the_program_asked_for() {
         let root = tempfile::tempdir().expect("a temporary folder");
-        let (dir, held, _holder) = holding_sh(root.path()).await;
-        let size = WINDOW;
-        let mut first = Joined::join(socket(&dir, &held.id), size, None);
-        // What is typed comes back as typed, its escapes spelt out, so only
-        // the program's own output carries the modes themselves.
-        first
-            .types("printf '\\033[?1049h\\033[?1006h%s\\n' \"$((6 * 7)) set\"\r")
-            .await;
+        // A program of its own asks for them, at a line typed once a
+        // window can see it: a shell at a prompt asks for its own too.
+        let asks = "read go; printf '\\033[?1049h\\033[?1006h%s\\n' \"$((6 * 7)) set\"; \
+                    while :; do sleep 0.05; done";
+        let command = ["sh", "-c", asks].map(str::to_owned).to_vec();
+        let (dir, held, _holder) =
+            holding_in(root.path(), Vec::new(), Given(Vec::new()), command, None).await;
+        let mut first = Joined::join(socket(&dir, &held.id), WINDOW, None);
+        first.types("go\n").await;
         first.sees("42 set").await;
         first.task.abort();
         let _ = first.task.await;
 
-        let mut again = Joined::join(socket(&dir, &held.id), size, None);
+        let mut again = Joined::join(socket(&dir, &held.id), WINDOW, None);
         again.sees("\u{1b}[?1006h\u{1b}[?1049h").await;
     }
 
