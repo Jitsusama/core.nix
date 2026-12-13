@@ -679,21 +679,20 @@ named() {
 # comments' lines with them: `#[ignore]`, `#[should_panic]` and
 # `#[cfg(...)]` may be laid there, and a test that gains or loses one is
 # another test asked. An attribute is one all the same where a `/* */`
-# comment stands before it on its line, or shuts there with no `//`
-# before the mark, and a line that opens with one, or stands in one laid
-# over lines, is read whole and never from past a mark. The first
-# reading of them, raw lines and raw brackets, is run beside this one,
-# each run the lines since its reading last met one that is no
-# attribute's, and a test's words are kept twice, once under each
-# reading's run, each whole by itself: a test is in the same words only
-# where both keepings are, on BASE's side as on the head's, so the two
-# together let by nothing either refuses. This reading's brackets, like
-# those of an attribute under a test attribute, are counted less
-# comments and less what a string or a character holds, on whichever
-# line it began; this reading's never below none, and anew in each file.
-# A file a side of which holds one of the four bytes a test's words are
-# told with is read less surely and says none: written into a comment,
-# the byte a line's end is kept as would stand for one.
+# comment stands before it on its line or shuts there, and none where
+# its line stands inside one: a comment is found as Rust finds one, from
+# its file's first line on. The first reading of them, raw lines and raw
+# brackets, is run beside this one, each run the lines since its reading
+# last met one that is no attribute's, and a test's words are kept
+# twice, once under each reading's run, each whole by itself: a test is
+# in the same words only where both keepings are, on BASE's side as on
+# the head's, so the two together let by nothing either refuses. This
+# reading's brackets, like those of an attribute under a test attribute,
+# are counted less comments and less what a string or a character holds,
+# on whichever line it began; this reading's never below none, and anew
+# in each file. A file a side of which holds one of the four bytes a
+# test's words are told with is read less surely and says none: written
+# into a comment, the byte a line's end is kept as would stand for one.
 stood_by() {
   awk -v texts="${1:-}" "${reads_rust}"'
   function packed(words, next_up,  out, at, count, part, name, mark, digits, parted) {
@@ -832,7 +831,7 @@ stood_by() {
     }
   }
   # One line of a side, `b` as BASE held it and `h` as the head does.
-  function reads(s, line,    probe, at, rest, plain) {
+  function reads(s, line,    probe, at) {
     lit[s] = left_open(nth[s]++ ? line : opens_file(line), lit[s])
     if (line ~ /\034|\035|\036|\037/) astray = 1
     if (line ~ /^[[:space:]]*(\/\/.*)?$/) {
@@ -869,7 +868,6 @@ stood_by() {
         }
       }
       armed[s] = 1
-      veil[s] = 0
       deep[s] = spans(lean)
       first[s] = ""
       lead[s] = over[s]
@@ -881,23 +879,12 @@ stood_by() {
     }
     if (!armed[s]) {
       firstly(s "0", line)
-      probe = line
-      gsub(/"([^"\\]|\\.)*"/, "", probe)
-      at = index(probe, "*/")
-      plain = !veil[s] && line ~ /^[[:space:]]*#\[/
-      if (!plain && high[s] <= 0 && !veil[s] && at && !index(substr(probe, 1, at), "/*") &&
-        !index(substr(probe, 1, at), "//")) probe = substr(probe, at + 2)
-      rest = bared(s, probe)
-      if (high[s] > 0 || plain || rest ~ /^[[:space:]]*#\[/) {
+      if (high[s] > 0 || bare ~ /^[[:space:]]*#\[/) {
         over[s] = over[s] line "\n"
         high[s] += spans(lean)
         if (high[s] < 0) high[s] = 0
-      } else if (over[s] != "" && rest ~ /^[[:space:]]*$/) {
-        over[s] = over[s] line "\n"
-      } else {
-        over[s] = ""
-        veil[s] = 0
-      }
+      } else if (over[s] != "" && bare ~ /^[[:space:]]*$/) over[s] = over[s] line "\n"
+      else over[s] = ""
       return
     }
     if (deep[s] > 0 || bare ~ /^[[:space:]]*#/) {
@@ -912,7 +899,7 @@ stood_by() {
       text[s] = text[s] line "\n"
       return
     }
-    armed[s] = veil[s] = 0
+    armed[s] = 0
     if (bare !~ /^[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/) return
     named[s] = of(bare)
     text[s] = text[s] line "\n"
