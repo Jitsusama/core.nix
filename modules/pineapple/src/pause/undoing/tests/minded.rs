@@ -21,7 +21,7 @@ fn a_try_struck_unwritten_is_waited_out_by_no_try_after_the_strike() {
     let struck = (Unmarked::default().due(&far, 7), minded.due(&far, 7));
     let mut tried = |minded: &mut Unmarked, at: u64| {
         let one = minded.undo(&plan, &state, &mut far.clone(), "here", at, &mut runs);
-        one.is_some()
+        one.map(|tried| tried.recordless)
     };
     let first = tried(&mut minded, 7);
     let after = [minded.due(&far, 8), minded.due(&far, 7 + RETRY_MS)];
@@ -29,12 +29,19 @@ fn a_try_struck_unwritten_is_waited_out_by_no_try_after_the_strike() {
     let third = minded.due(&far, 8 + RETRY_MS);
     assert_eq!(
         (struck, first, after, later, third),
-        ((false, true), true, [true; 2], [false, true], true),
+        (
+            (false, true),
+            Some(false),
+            [true; 2],
+            [None, Some(false)],
+            true
+        ),
         "a daemon that minds nothing waits for the try the record names; one that \
          minds a strike of it tries at the next look, and where that try's record \
          can't be written either, the try struck is waited out by none after it, \
          nor after a second try left unwritten in turn: only each undo's own \
-         minute is"
+         minute is; and each try is the resume's that its stop reads, the \
+         strike making none of them one no resume asked"
     );
     // An undo minded over the record alone waits the try it names.
     let near = json!({"id": "stop-all-1", "undone": null, "retry_at": 5});
@@ -121,6 +128,7 @@ fn a_note_over_a_strike_minded_keeps_the_strike_and_reads_the_stop_itself() {
     let (state, mut minded) = struck("struck-unread");
     std::fs::remove_file(state.join(STOP)).expect("the stop's record goes");
     minded.resume_noted(&state, &far);
+    let still = minded.due(&far, 7);
     let (plan, mut runs) = (Plan::default(), Nowhere(0));
     let tried = minded.undo(&plan, &state, &mut far.clone(), "here", 7, &mut runs);
     let unread = tried.map(|tried| tried.recordless);
@@ -130,19 +138,21 @@ fn a_note_over_a_strike_minded_keeps_the_strike_and_reads_the_stop_itself() {
     std::fs::remove_file(state.join("paused")).expect("the folder's place is freed");
     minded.resume_noted(&state, &far);
     let kept = std::fs::read_to_string(state.join("paused/stop-all-1.json"));
-    let kept: Value = serde_json::from_str(&kept.expect("the pause is kept")).expect("and reads");
-    let due = Unmarked::default().due(&kept, 7);
+    let kept = kept
+        .ok()
+        .and_then(|kept| serde_json::from_str::<Value>(&kept).ok());
     let _ = std::fs::remove_dir_all(&state);
     let noted = json!({"id": "stop-all-1", "undone": null, "resume_read": true,
         "retry_at": null, "retry_wait": null});
     assert_eq!(
-        (unread, kept, due),
-        (Some(true), noted, true),
+        (still, unread, kept),
+        (true, Some(true), Some(noted)),
         "a look that tries nothing reads the stop itself over a strike minded, \
          not the note that strike left on disk: its record gone, nothing is \
-         noted and the strike stands, so the undo is tried at the next look and \
+         noted and the strike stands, so the undo is due at the next look and \
          says no resume was read; resumed, the note is written over the strike, \
-         which it keeps, so the try an hour off is waited out by no daemon after"
+         which it keeps, so the record kept names no try an hour off for a \
+         daemon after to wait out"
     );
 }
 
