@@ -74,6 +74,36 @@ const TAGS_ONLY: &str =
 const NO_HISTORY: &str = "Commits: can't from here, nor tags, since its .git is a link or names \
      a worktree that doesn't name it back. Ask again from a worktree (pi's work tool).";
 
+/// The journal's line for a release of the ask `id` names that came to
+/// nothing, for whoever keeps the machine: his row's words are fixed and the answer is the
+/// session's, so a fault of the machine's own was said nowhere he
+/// reads. A command that couldn't be made or run is that fault, said
+/// with why at warning, each character that isn't a line's made a
+/// space, since a why may name a path, and a line break in one would
+/// begin a journal line of its own with no mark. A value that couldn't be
+/// read (`unread`) is an everyday end, as a manager's prompt left
+/// alone is, said at notice with no why: written whole at warning it
+/// put a manager's own words in the journal and counted against the
+/// machine's day (a council, 2026-12-13). A release a grant made
+/// (`granted`) had no yes of its own and is said so.
+#[must_use]
+pub fn journalled(id: &str, granted: bool, unread: bool, why: &Unread) -> String {
+    let after = if granted {
+        "after a grant released it"
+    } else {
+        "after its yes"
+    };
+    if unread {
+        return format!("<5>secret-asks: {id} failed {after}: {UNREAD}");
+    }
+    let said: String = why
+        .session
+        .chars()
+        .map(|one| if one.is_control() { ' ' } else { one })
+        .collect();
+    format!("<4>secret-asks: {id} failed {after}: {said}")
+}
+
 /// What an agent is told of what a release can't write of its history,
 /// where its tree is kept as `checkout` says.
 fn uncommitting(checkout: &Checkout) -> Option<&'static str> {
@@ -94,6 +124,12 @@ const WITHHELD: &str =
 /// What his row says of a yes whose command couldn't be made or run,
 /// the why left to the session's answer as a withheld ask's is.
 const UNRUN: &str = "its command couldn't be run, so nothing was released; the session is told why";
+/// What the journal says of a release whose value couldn't be read,
+/// in place of why: a releaser's why for that may be its manager's
+/// own words, which the manager keeps out of every log, since an
+/// answer of its may carry a secret.
+const UNREAD: &str =
+    "its value wasn't read; why is in the ask's answer and on its row, and kept from the journal";
 /// What an agent is told of a release a grant made, with no row.
 const GRANTED: &str = "Released by a standing grant from Joel's yes to this same ask, without \
      asking him again; he can revoke it in Asks.";
@@ -776,7 +812,9 @@ impl Engine {
         let started = self.now();
         // A command that couldn't be made or run is said to the session
         // as it failed, and to the person as what came of his yes.
-        let ran = self.releaser.read_value(ask).and_then(|value| {
+        let value = self.releaser.read_value(ask);
+        let unread = value.is_err();
+        let ran = value.and_then(|value| {
             self.ran(ask, &value).map_err(|session| Unread {
                 session,
                 person: UNRUN.to_owned(),
@@ -784,14 +822,10 @@ impl Engine {
         });
         let (state, mut said) = match ran {
             // His row says what came of his yes, the answer what the
-            // session can do about it, and the journal why, for
-            // whoever keeps the machine: the row's words are fixed, and
-            // a fault of the machine's own was said nowhere he reads.
+            // session can do about it, and the journal that it failed,
+            // for whoever keeps the machine.
             Err(why) => {
-                eprintln!(
-                    "<4>secret-asks: {} failed after its yes: {}",
-                    ask.id, why.session
-                );
+                eprintln!("{}", journalled(&ask.id, granted, unread, &why));
                 (
                     State::Failed { why: why.person },
                     json!({"state": "failed", "why": why.session}),
