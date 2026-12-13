@@ -1,7 +1,7 @@
 //! The work of a start as this node places it, beyond what the
 //! start asks itself.
 
-use super::super::cut;
+use super::super::{cut, no_repository};
 use crate::placement::{Need, Work};
 use crate::wire::Start;
 
@@ -31,10 +31,14 @@ pub(in crate::node) fn placed_as(asked: &Start) -> std::borrow::Cow<'_, Work> {
 
 /// Whether this node would rather `asked` went to a machine cutting
 /// trees, beyond what `asked` prefers itself: where `asked` carries a
-/// zone a cut may be given and doesn't prefer such a machine already,
-/// which this node weighs where `asked` names it. Among offers to make,
-/// what this node would rather is weighed after the price
-/// ([`crate::placement::to_make`]).
+/// zone a cut may be given, which the word that asks for no repository
+/// isn't ([`no_repository::is_the_word`]), and doesn't prefer such a
+/// machine already, which this node weighs where `asked` names it.
+/// Among offers to make, what this node would rather is weighed after
+/// the price ([`crate::placement::to_make`]).
 pub(in crate::node) fn rather_a_cutter(asked: &Start) -> bool {
-    asked.zone.as_deref().is_some_and(cut::is_a_zone) && !asked.work.prefers.contains(&Need::Trees)
+    let zone = asked.zone.as_deref();
+    zone.is_some_and(cut::is_a_zone)
+        && !no_repository::is_the_word(zone)
+        && !asked.work.prefers.contains(&Need::Trees)
 }
