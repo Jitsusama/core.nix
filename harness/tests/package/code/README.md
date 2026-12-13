@@ -17,10 +17,12 @@ comments not yet fixed away, `names-waiting.txt`, each file's lines that
 still say such a name, and `embedded-programs.txt`, the programs
 still written inside another file. Nothing imports the first three rules
 for `pnpm check` to reach, so `scripts/merge-gate.sh` runs main's copy of
-them at every merge, with main's `package-files.ts`, which lists the
-package's files for them as code-health does. They judge the tree the
+the first two at every merge, with main's `package-files.ts`, which lists
+the package's files for them as code-health does. They judge the tree the
 merge would make, so a line main took off since a branch was cut stays
-off.
+off. The third, the names', runs under `pnpm test` alone until it leaves
+this folder: core.nix's `stands-alone` and `stands-alone-waits` checks
+read the folder's every file for the same names.
 
 `package-files.test.ts` holds that list to what git keeps of the package
 whether it is a repository's top or a folder of one, and the package's
