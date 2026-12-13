@@ -488,8 +488,14 @@ asker hears that the run was let go before it ended, as the asker
 of a run still going hears once the connection ends. A link says
 `feeds` as it connects too, since one older can't read a run's
 input; its process is the build that started it as the link was
-dialled, which may be older than the node's. To one that doesn't,
-the node answers a run that is fed itself, which its asker reads as
+dialled, which may be older than the node's: each minute the end
+looks at the `mycelium` its search path names, and where that is
+another build, and doesn't say that an end started then would run
+as this end's own, it ends for its dialler to start one anew
+([A Link](a-link.md#a-link)). So a link's end follows what that
+path leads to, and not what its node runs. To a link that doesn't
+say `feeds`, the node answers a run that is fed itself, which its
+asker reads as
 `the link <machine> dialled to <here> is run on <here> by a build
 from before one fed a run over a link another machine dialled, so
 nothing was started and none of its input was sent: what mends it is
