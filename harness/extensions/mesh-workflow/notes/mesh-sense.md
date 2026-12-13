@@ -81,8 +81,9 @@ monitors, pull request, PR and Slack, after Joel wrote on 11
 December that he found it "very hard to tell cells to setup
 receptors": a search for "monitor a PR" had loaded another tool.
 The review skill names it too, so a session handed a change loads
-it by reading the skill. A Slack want the node refuses in the time
-`want` waits says, in one line, to tell whoever asked that it
-isn't being watched and to read the thread with the Slack tools
-instead; a refusal that comes later, by `wait` or `read`, says the
-node's reason alone.
+it by reading the skill. Every want the node refuses, a change's or
+Slack's, ends on the way to have it watched all the same: ask the
+person's steward, as a question to `person` carrying the want's
+line, to hold the watch and pass each move on. That holds at
+`want` and where the refusal comes later, by `wait` or `read`. No
+line tells a session to tell the person it can't be watched.

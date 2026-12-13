@@ -1,20 +1,33 @@
 /**
  * mesh_sense's own words: what it says of itself before and after it
- * is loaded, and the line a refused Slack want ends on. Kept apart
+ * is loaded, and the line a refused want ends on. Kept apart
  * from the tool so the words a person asks in are read in one place.
  */
 
 /**
- * What a refused want ends on where it is Slack's: told "refused"
- * and no more, a session has nothing to say to whoever asked for the
- * watch and nothing to do in its place. It names no cause, which is
- * the node's to give and stands before it: a node that senses Slack
- * refuses a workspace it doesn't know. Nor does it ask for the node's
- * reason to be passed on, since that may be another machine's words.
+ * What every refusal ends on, a change's as well as Slack's, at the
+ * want and where it comes later by a read or a wait: the way to have
+ * the unit watched all the same. A machine's node senses what its own
+ * table opens, and another machine's may sense what this one refuses,
+ * so the person's steward is asked to hold the watch and pass each
+ * move on. Until 13 December a refused Slack want ended on telling
+ * whoever asked that it wasn't being watched, which left the person a
+ * session that could not watch what they had asked it to. It names no
+ * cause, which is the node's to give and stands before it.
  */
-export const slackUnsensed = (said: string) =>
-	said.startsWith("slack/")
-		? " The node senses nothing for this want, so tell whoever asked, in one line, that it isn't being watched, and read the thread with the Slack tools when its news is needed."
+const ASK_THE_STEWARD =
+	"Where the unit is spelt as its source spells it, this machine's node is not one that senses it, and another machine's may be: ask the person's steward to hold this watch, with mesh_send as a question to person that carries the want's line as you said it, and it passes each move on to you. Never tell the person it can't be watched.";
+
+/**
+ * The way on, set after what is said of `records` where the node
+ * refused any of them, and nothing where it refused none.
+ */
+export const refusedWayOn = (
+	records: readonly { readonly state: string }[],
+	before = "\n\n",
+) =>
+	records.some((one) => one.state === "refused")
+		? `${before}${ASK_THE_STEWARD}`
 		: "";
 
 /**
