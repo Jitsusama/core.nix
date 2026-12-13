@@ -392,6 +392,11 @@ Programs run beside the repository rather than built into the command:
   builds refuses it unless it fails there in truth, and then its
   commit is not to say it pins; else it ends 0. `writers-gate.sh` asks
   it before any step.
+- `red-first-reads-rust.sh`: its reader of Rust's lines, in awk, which
+  says what a line leaves open for the next: a string, a raw string
+  or a block comment. `red-first.sh` sources it from beside itself and
+  opens each of its readers of Rust with it, so it has to lie beside
+  `red-first.sh` wherever that is laid.
 - `writers-gate.sh`: a writer's own run of a head before it merges,
   on a room lent for builds, as `writers-gate.sh HEAD`, a whole sha.
   Before any step the head's commits must bear one address, author's
@@ -514,7 +519,9 @@ Programs run beside the repository rather than built into the command:
   of a crate that lies under a folder of a larger repository, where
   `GATE_TEST_UNDER` names the folder: a copy of the script it tries
   with that folder as its word and every other word of a repository's
-  own as the cases take it, and the way into a repository it makes
+  own as the cases take it, with any file that script sources from
+  beside itself laid beside the copy, and the way into a repository
+  it makes
 - `protocol-pages.sh`: the protocol by subject. As `cut PAGE FOLDER`
   it cuts the protocol as one page into a `PROTOCOL.md` that lists its
   pages and a page for each subject under `protocol/`, The Socket's

@@ -205,6 +205,19 @@ if ((changed != 7)) || ! cmp -s "${copied}" "${gate}"; then
     "laid, is tried as the gate without them is: ${differs:0:600}" >&2
   failed=1
 fi
+# A script that sources a file from beside itself is tried with that
+# file beside its copy: laid alone, the copy would end where it reads
+# its other half, and every case of it would fail for that.
+mkdir "${work}/in-two"
+echo 'halved=1' > "${work}/in-two/the-other-half.sh"
+echo "source \"\$(dirname \"\${BASH_SOURCE[0]}\")/the-other-half.sh\"" |
+  cat "${gate}" - > "${work}/in-two/a-gate-in-two.sh"
+copied=$(tried_copy "${work}/in-two/a-gate-in-two.sh")
+if ! cmp -s "${work}/the-other-half.sh" "${work}/in-two/the-other-half.sh"; then
+  echo "FAIL a gate that sources a file from beside itself is tried with no such file" \
+    "beside its copy, ${copied}" >&2
+  failed=1
+fi
 # And it makes no copy of a script that sets one of those words where
 # a copy would hide it, by a word of the shell's, a second time or
 # further in: every suite would pass on a gate no repository runs.
