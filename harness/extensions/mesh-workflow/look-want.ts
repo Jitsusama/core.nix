@@ -26,7 +26,10 @@
  */
 
 import { resolve } from "node:path";
-import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type {
+	ExtensionAPI,
+	ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
 import { sessionCell } from "../../lib/core/session/index.ts";
 import { questsDir } from "../../lib/internal/paths.ts";
 import {
@@ -157,6 +160,17 @@ const TELLER = "agentic-harness.mesh-look-teller";
  */
 export function tellLooksThrough(tell: (text: string) => void): void {
 	sessionCell<(text: string) => void>(TELLER).set(tell);
+}
+
+/** How a load tells its session a pick: a message that starts a turn. */
+export function pickTeller(
+	pi: Pick<ExtensionAPI, "sendMessage">,
+): (content: string) => void {
+	return (content) =>
+		pi.sendMessage(
+			{ customType: LOOK_PICKED, content, display: true },
+			{ triggerTurn: true, deliverAs: "followUp" },
+		);
 }
 
 /** Forget how the live load tells picks. For tests. */
@@ -560,7 +574,8 @@ function coversSaid(covers: readonly Raised[]): string {
 
 /**
  * Raise `look`, answering whether it is said now, what it carries and
- * which looks raised before it wait beneath it.
+ * which looks raised before it wait beneath it. Its want dates from
+ * `since`: now, unless it is raised again for a look laid earlier.
  */
 function raised(
 	look: Look,
@@ -568,6 +583,7 @@ function raised(
 	wants: Wants,
 	mayRead: (path: string) => boolean,
 	keeping: Keeping | undefined,
+	since: Date = new Date(),
 ): { listed: boolean; carried: Carried | undefined; covers: Raised[] } {
 	const thread = look.thread?.trim() || undefined;
 	const replaced = (one: Raised) =>
@@ -583,7 +599,7 @@ function raised(
 	const lower: () => void = wants.raise(
 		"approval",
 		`${LOOK_SAID}${look.title}`,
-		new Date(),
+		since,
 		{
 			choices: choicesOf(look),
 			...(look.wants?.words === true ? { allowOther: true } : {}),
@@ -632,6 +648,47 @@ function raised(
 	// Wants kept by a copy from before they could say are taken as saying it.
 	const listed = wants.saidNow?.(lower) ?? true;
 	return { listed, carried, covers: listed ? others : [] };
+}
+
+/**
+ * Raise again, for the session of `ctx`, each look of `looks` that
+ * still stands and that no want of `wants` stands for, oldest first and
+ * dated from when it was laid. A want lives in the process that raised
+ * it, so a new pi on the same session, or a host started again, holds
+ * none: the person's row for the look then leads to a session that no
+ * longer waits on it, and his pick is lost (13 December). A look whose
+ * want stands, as after a reload, is left as it is. Answers how many
+ * it raised.
+ */
+export function raiseStanding(
+	looks: readonly Look[],
+	tell: (text: string) => void,
+	ctx: ExtensionContext | undefined,
+	quest: string | undefined,
+	wants: Wants = sessionWants(),
+): number {
+	const held = raisedOn(wants);
+	const unheld = looks
+		.filter(
+			(look) =>
+				(look.state === "waiting" || look.state === "opened") &&
+				!held.some(
+					(one) => one.kind === look.kind && one.target === look.target,
+				),
+		)
+		.sort((one, other) => one.at.localeCompare(other.at));
+	for (const look of unheld) {
+		const laid = new Date(look.at);
+		raised(
+			look,
+			tell,
+			wants,
+			readableBy(ctx),
+			keepingBy(ctx, questsDir(), quest),
+			Number.isNaN(laid.getTime()) ? new Date() : laid,
+		);
+	}
+	return unheld.length;
 }
 
 /**

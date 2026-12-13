@@ -53,9 +53,9 @@ import { commandTray, WAIT_MOST_SECONDS } from "../../lib/mesh/sensed.ts";
 import { leasesText } from "./leases.ts";
 import {
 	crossingRefusal,
-	LOOK_PICKED,
 	looksCross,
 	lowerLook,
+	pickTeller,
 	targetSaid,
 	tellLooksThrough,
 	whereSaid,
@@ -139,11 +139,7 @@ export function registerTools(
 	asksFrom: () => AsksFrom | undefined = () => undefined,
 ): void {
 	// A pick on a look raised before a reload is told through this load.
-	const tellPick = (content: string) =>
-		pi.sendMessage(
-			{ customType: LOOK_PICKED, content, display: true },
-			{ triggerTurn: true, deliverAs: "followUp" },
-		);
+	const tellPick = pickTeller(pi);
 	if (looksCross()) {
 		pi.on("session_start", () => tellLooksThrough(tellPick));
 	}
