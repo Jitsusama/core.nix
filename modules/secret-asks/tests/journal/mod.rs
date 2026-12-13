@@ -1,8 +1,10 @@
-//! What the engine says to the journal in lines of its own. The
-//! journal reads its unit's standard error a line at a time and takes
-//! each line's level from the mark it begins with, and an asker writes
-//! its ask's file: whatever of that a line says could begin a line of
-//! its own, at any level, in the daemon's name. A releaser's words for
+//! What the engine says to the journal in lines of its own, read here
+//! as its standard error would carry each. The journal takes a field
+//! to end at its line's end, reads a unit's standard error a line at
+//! a time, and takes each such line's level from the mark it begins
+//! with, and an asker writes its ask's file: whatever of that a line
+//! says could begin a line of its own, at any level, in the daemon's
+//! name. A releaser's words for
 //! a value it didn't read may be its manager's, which the manager keeps
 //! out of every log, so no line says them either.
 

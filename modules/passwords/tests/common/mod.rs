@@ -587,7 +587,8 @@ impl Running {
     /// The stand-in for journald the daemon tells its readings to, bound
     /// through the folder's descriptor, since the folder's own path may
     /// be too long for a socket's. Bound only where a test reads it: a
-    /// stand-in no one reads would fill and hold the daemon's next line.
+    /// stand-in no one reads fills, and what the daemon tells it then
+    /// is said on its standard error.
     pub fn journal(&self) -> UnixDatagram {
         let folder = std::fs::File::open(&self.folder).unwrap();
         let path = format!("/proc/self/fd/{}/{JOURNAL}", folder.as_raw_fd());

@@ -212,8 +212,12 @@ pub fn write_whole(path: &Path, said: &Value) -> std::io::Result<()> {
         .map(|name| name.to_string_lossy().into_owned());
     let writing = folder.join(format!(".{}.writing", name.unwrap_or_default()));
     // Nothing stands there but what a writer cut off, or another,
-    // left: a folder isn't taken away so, and fails the making.
-    let _ = std::fs::remove_file(&writing);
+    // left. A folder isn't taken away as a file is, so an empty one
+    // is taken away as a folder; one that holds something stays,
+    // and fails the making.
+    if std::fs::remove_file(&writing).is_err() {
+        let _ = std::fs::remove_dir(&writing);
+    }
     let written = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -324,6 +328,9 @@ fn asked(ask: &Ask) -> String {
     )
 }
 
+/// What takes a line of the engine's own, with its level.
+type Teller = Box<dyn Fn(u8, &str) + Send + Sync>;
+
 /// The asks held, by id, and what to tell when they change.
 pub struct Engine {
     setting: Setting,
@@ -338,10 +345,11 @@ pub struct Engine {
     /// The time it goes by, in milliseconds since 1970: the system's
     /// own, unless a test hands it another ([`Engine::with_clock`]).
     clock: Box<dyn Fn() -> i64 + Send + Sync>,
-    /// Where its own lines for the journal go: its standard error,
-    /// which its unit's journal reads, unless a test listens
-    /// ([`Engine::with_teller`]).
-    told: Box<dyn Fn(&str) + Send + Sync>,
+    /// Where its own lines for the journal go, each with its level:
+    /// to the journal's socket in fields of their own, and its
+    /// standard error where that can't be told, unless a test
+    /// listens ([`Engine::with_teller`]).
+    told: Teller,
     /// What happens as a yes has read its ask, before it holds the
     /// asks: nothing, unless a test lays something there
     /// ([`Engine::with_once_read`]).
@@ -357,6 +365,7 @@ impl Engine {
             setting.forges.clone(),
             setting.gh.clone(),
         );
+        let journal = setting.journal.clone();
         Engine {
             setting,
             releaser,
@@ -365,7 +374,7 @@ impl Engine {
             forge,
             changed: Mutex::new(changed),
             clock: Box::new(now_ms),
-            told: Box::new(|line| eprintln!("{line}")),
+            told: Box::new(move |level, said| told::say(&journal, level, said)),
             once_read: Box::new(|| ()),
         }
     }
@@ -380,17 +389,18 @@ impl Engine {
         self
     }
 
-    /// The engine saying its own lines for the journal to `told`
-    /// rather than on its standard error, so a test can read them.
+    /// The engine saying its own lines for the journal to `heard`
+    /// rather than to the journal, each as its standard error would
+    /// carry it, so a test can read them.
     #[must_use]
-    pub fn with_teller(mut self, told: impl Fn(&str) + Send + Sync + 'static) -> Engine {
-        self.told = Box::new(told);
+    pub fn with_teller(mut self, heard: impl Fn(&str) + Send + Sync + 'static) -> Engine {
+        self.told = Box::new(move |level, said| heard(&told::line(level, said)));
         self
     }
 
     /// Says a line of its own to the journal at `level`.
     fn tell(&self, level: u8, said: &str) {
-        (self.told)(&told::line(level, said));
+        (self.told)(level, said);
     }
 
     /// The engine going by `clock` rather than the system's, so a test
@@ -918,6 +928,9 @@ impl Engine {
         if self.seen(&id) != seen {
             let ask = one.ask.clone();
             drop(held);
+            // The reading says only that the ask changed, as a yes
+            // for a line drawn before its tree moved does.
+            self.tell(5, &format!("{id} was written again as a yes read it"));
             return self.moved(&ask, said);
         }
         // An ask past its ten minutes is ended here, though tidy may not

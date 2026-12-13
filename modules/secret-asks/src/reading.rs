@@ -8,13 +8,13 @@
 //! day, yeses given faster than a line can be read, the same command
 //! asked again, and asks a minted token would have spared him.
 
-use std::os::unix::net::UnixDatagram;
 use std::path::Path;
 
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
 use crate::ask::Ask;
+use crate::told;
 
 /// Where journald takes native lines.
 pub const JOURNAL: &str = "/run/systemd/journal/socket";
@@ -128,10 +128,11 @@ pub fn line(ask: &Ask, outcome: Outcome, shown_ms: Option<i64>) -> String {
 }
 
 /// Sends a line to journald at `journal`, saying on stderr where it can't,
-/// so a reading lost is seen rather than silent.
+/// so a reading lost is seen rather than silent. It waits on nothing: a
+/// reading is sent with the asks held, and a journal that takes no
+/// more would hold them all.
 pub fn send(journal: &Path, line: &str) {
-    let sent = UnixDatagram::unbound().and_then(|socket| socket.send_to(line.as_bytes(), journal));
-    if let Err(why) = sent {
+    if let Err(why) = told::send(journal, line) {
         eprintln!("<4>secret-asks: can't tell the journal: {why}");
     }
 }
@@ -217,7 +218,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).expect("the folder is made");
         let path = folder.join("journal.sock");
-        let unread = UnixDatagram::bind(&path).expect("the journal stand-in binds");
+        let unread =
+            std::os::unix::net::UnixDatagram::bind(&path).expect("the journal stand-in binds");
         let (done, ended) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
             // Far more than a socket nobody reads holds.

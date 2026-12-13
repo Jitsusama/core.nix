@@ -1,22 +1,88 @@
-//! The engine's own lines for the journal, which reads its unit's
-//! standard error a line at a time and takes each line's level from the
-//! mark it begins with. An ask's session, item, why and tree are its
-//! asker's to write, and a line names them, so each line is held to
-//! one line here, at the one door every line goes through: a line
-//! break and a mark in an ask's field began a line of the asker's own
-//! words, at the level it chose (a council, 2026-12-13).
+//! The engine's own lines for the journal. An ask's session, item, why
+//! and tree are its asker's to write, and a line names them, so each
+//! line is held here, at the one door every line goes through, to one
+//! line of a bounded length: a line break and a mark in an ask's field
+//! began a line of the asker's own words, at the level it chose, and a
+//! field past the length the journal cuts a line at could do the same
+//! with no line break in it (two councils, 2026-12-13).
+//!
+//! A line is said to the journal in its own fields, by the socket the
+//! readings go by, so its level is the one the engine chose. Said on
+//! standard error alone, a line of the engine a shell runs as its
+//! child reached the journal as that shell's own warning, whatever its
+//! level, with the mark in the middle of its words. Standard error
+//! is where a line goes that the journal couldn't be told.
 
-/// The line saying `said` at `level`, syslog's: 3 an error, 4 a
-/// warning, 5 a notice and 6 a note. Each character of `said` that
-/// isn't one line's is made a space, so what's said keeps its length
-/// and its words and nothing is read as an escape of the journal's.
+use std::os::unix::net::UnixDatagram;
+use std::path::Path;
+
+/// The most bytes of what a line says that are kept. An ask's file
+/// may hold 64 KiB and no field of it is bounded, while the journal
+/// cuts a line it reads off a stream at 48 KiB and takes what follows
+/// as a line of its own, level mark and all.
+pub const MOST: usize = 2048;
+
+/// What ends a line that was cut.
+const CUT: &str = " (cut)";
+
+/// What `said` is held to: one line, of `MOST` bytes at most. Each
+/// character that isn't one line's is made a space, so nothing is
+/// read as an escape of the journal's, and what is past the most is
+/// left out and said to be.
 #[must_use]
-pub fn line(level: u8, said: &str) -> String {
-    let said: String = said
+pub fn held(said: &str) -> String {
+    let mut held: String = said
         .chars()
         .map(|one| if ends_or_turns(one) { ' ' } else { one })
         .collect();
-    format!("<{level}>secret-asks: {said}")
+    if held.len() > MOST {
+        let mut kept = MOST - CUT.len();
+        while !held.is_char_boundary(kept) {
+            kept -= 1;
+        }
+        held.truncate(kept);
+        held.push_str(CUT);
+    }
+    held
+}
+
+/// The line saying `said` at `level` as standard error carries it,
+/// its level in the mark it begins with: syslog's, 3 an error, 4 a
+/// warning, 5 a notice and 6 a note.
+#[must_use]
+pub fn line(level: u8, said: &str) -> String {
+    format!("<{level}>secret-asks: {}", held(said))
+}
+
+/// The same line in journald's native form: one `FIELD=value` a line,
+/// every value of a single line.
+#[must_use]
+pub fn fields(level: u8, said: &str) -> String {
+    format!(
+        "PRIORITY={level}\nSYSLOG_IDENTIFIER=secret-asks\nMESSAGE={}\n",
+        held(said)
+    )
+}
+
+/// Sends `fields` to journald at `journal` without waiting on it: a
+/// journal that takes no more would otherwise hold whoever tells it,
+/// and the engine tells it with the asks held.
+///
+/// # Errors
+///
+/// Where the journal didn't take them.
+pub fn send(journal: &Path, fields: &str) -> std::io::Result<()> {
+    let socket = UnixDatagram::unbound()?;
+    socket.set_nonblocking(true)?;
+    socket.send_to(fields.as_bytes(), journal).map(|_| ())
+}
+
+/// Says `said` to journald at `journal`, at `level`, and on standard
+/// error where the journal couldn't be told, so no line is lost.
+pub fn say(journal: &Path, level: u8, said: &str) {
+    if send(journal, &fields(level, said)).is_err() {
+        eprintln!("{}", line(level, said));
+    }
 }
 
 /// Whether a character ends a line for some reader of the journal,
