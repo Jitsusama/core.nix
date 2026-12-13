@@ -12,8 +12,8 @@ red from the first merge built after a row's day until the lines go.
 
 The list only shrinks: never add a row, raise one's lines or move its day
 later. No check of the tree refuses a change that does, so `merge-net ready`
-refuses a head whose rows here hold more lines together than they held where
-it left main, or that moves a day later
+refuses a head where the rows it changes here hold more lines together than
+main holds in them, or that moves a day later
 (`tools/merge-net/src/ready/lists/rows.rs`). A row holds a count, not the lines
 themselves, so one such line put in a listed file as another is taken out
 passes: a wrong taken with the list, since the other way was to hold a tree
@@ -39,8 +39,8 @@ way was to keep the tree out until its last such line had gone, while every
 change to it went on landing in a repository of its own, past none of core's
 checks. No row arrives otherwise: `stands-alone` refuses a line saying such
 a word, written under `harness/` or anywhere else after that merge, in a
-file with no row, and a row written to let it by is a reader's to refuse,
-as above.
+file with no row, and a row written to let it by is refused by `merge-net
+ready`, as above.
 
 Each entry is a file of its own, named for the path it waits on, each "/" as
 "+", as `tests/rules/waiting.nix` reads them, so two changes lowering or

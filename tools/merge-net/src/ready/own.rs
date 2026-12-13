@@ -252,7 +252,7 @@ impl Own for At<'_> {
 /// harness's, each read from the folder its own word names in
 /// `named`, this ask's environment, then mycelium's counts, asked of
 /// main's copy of their script (`lists.rs`), then the rows of the
-/// lists that only shrink (`lists/rows.rs`), then which road a head
+/// lists that only shrink, held to main's (`lists/rows.rs`), then which road a head
 /// of mycelium's is on where main moved under it, which is told and
 /// owes nothing (`which/`). The last four read main in the
 /// repository at `repo`.
@@ -364,6 +364,27 @@ mod tests {
                 .is_err_and(|why| !why.contains("/no/such/folder"))
                 && harness == Ok(None),
             "the harness's folder was read as the writers': {writers:?} {harness:?}"
+        );
+    }
+
+    #[test]
+    fn a_head_that_lays_a_row_of_a_list_that_only_shrinks_is_owed_by_its_gate() {
+        let repo = crate::tests::scratch("own-rows");
+        std::fs::write(repo.join("w"), "").unwrap();
+        crate::tests::git_in(&repo, &["add", "w"]);
+        let main = crate::tests::commit(&repo, "a");
+        let row = "tests/repository/stands-alone-waiting/x.nix";
+        std::fs::create_dir_all(repo.join(row).parent().unwrap()).unwrap();
+        std::fs::write(repo.join(row), "{ \"x\" = 1; }\n").unwrap();
+        crate::tests::git_in(&repo, &["add", row]);
+        let head = crate::tests::commit(&repo, "b");
+        let [.., rows, _] = gates(&repo, (&head, &main), &[row.to_owned()], &|_| None);
+        std::fs::remove_dir_all(&repo).unwrap();
+        assert!(
+            rows.as_ref()
+                .is_err_and(|why| why.contains("hold 1 lines where main holds 0")),
+            "a head that lays a row of a list that only shrinks wasn't owed by the \
+             gates `ready` asks: {rows:?}"
         );
     }
 

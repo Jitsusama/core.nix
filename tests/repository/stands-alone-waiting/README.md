@@ -16,7 +16,7 @@ Each entry is a file of its own, named for the path it waits on, each "/" as
 "+", as `tests/rules/waiting.nix` reads them, so two changes lowering or
 taking off different entries never meet in one file. Lower a count when a
 file says fewer, delete the entry at none, and never raise one: `merge-net
-ready` refuses a head whose entries here hold more lines together than they
-held where it left main (`tools/merge-net/src/ready/lists/rows.rs`).
+ready` refuses a head where the entries it changes here hold more lines
+together than main holds in them (`tools/merge-net/src/ready/lists/rows.rs`).
 Many entries because each is a file of its own, so a change touches only the
 entries it changes.
