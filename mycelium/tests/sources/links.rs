@@ -568,6 +568,38 @@ fn every_arm_of_a_tallys_kind_answers_the_name_of_the_kind_it_matches() {
     }
 }
 
+// The link's case of a held end's refusals holds who to ask within
+// the letters a node keeps of a machine's why that says to ask
+// again, by a count of its own, since no case of the link's reads
+// the node's. This holds that count to the node's: the letters a
+// why is said in, less what stands for those cut.
+#[test]
+fn the_letters_a_links_case_takes_a_node_to_keep_of_a_why_are_those_the_node_keeps() {
+    let read = |file: &str| std::fs::read_to_string(src().join(file)).expect("a source");
+    let node = read("node/worker/hyphae/machines.rs");
+    let case = read("link/tests/guards_again/taken.rs");
+    let number = |text: &str, opens: &str| -> usize {
+        let from = text.find(opens).expect("the line is there") + opens.len();
+        let value = text[from..].split(';').next().expect("its value");
+        value.trim().parse().expect("a number")
+    };
+    let stands_for = "...; ask again";
+    assert!(
+        node.contains(&format!("\nconst CUT_AGAIN: &str = \"{stands_for}\";\n")),
+        "what stands for the letters a node cuts from a why that says to ask again"
+    );
+    assert_eq!(
+        number(&case, "\nconst A_NODE_KEEPS: usize ="),
+        number(&node, "\nconst WHY_SAID: usize =") - stands_for.len(),
+        "the link's case counts the letters a node keeps of such a why"
+    );
+    assert_eq!(
+        number(&case, "\nconst A_NODE_SAYS: usize ="),
+        number(&node, "\nconst WHY_SAID: usize ="),
+        "and those a node says one whole within"
+    );
+}
+
 // A word a link was handed is set aside by no keep until a catch-up
 // of that link has judged all it holds, and the cases of what an
 // end holds back say so by hand. What has a catch-up say it is a
