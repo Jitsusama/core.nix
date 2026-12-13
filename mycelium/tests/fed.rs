@@ -343,9 +343,9 @@ fn a_seats_fed_run_of_a_room_beside_its_own_is_refused_with_nothing_asked() {
     assert_eq!(
         said(&ran),
         format!(
-            "mycelium: a run that names one machine and nothing else would be asked through \
-             a worker socket, which carries no run's input, so nothing was asked and nothing \
-             started: no call of mycelium's feeds a run asked through one: {}\n",
+            "mycelium: this run would be asked through a worker socket, which carries no \
+             run's input, so nothing was asked and nothing started: no call of mycelium's \
+             feeds a run asked through one: {}\n",
             mycelium::acts::TELLS
         ),
         "the session is told nothing was asked or started, why, and who is told"
