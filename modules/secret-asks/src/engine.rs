@@ -33,8 +33,18 @@
 //! Joel's own no, which says so, or else unseen, before any line
 //! reached him; and `ended`, unanswered in its ten minutes or cut off
 //! by a restart. So an ask found unservable at its yes is answered
-//! `failed`: answered `refused`, its session was told he saw nothing
-//! of an ask he had said yes to (a council, 2026-12-13).
+//! `failed` where it is the one a line showed: answered `refused`,
+//! its session was told he saw nothing of an ask he had said yes to.
+//! Where its file was written over with what no line showed, it is
+//! answered `refused`, as a look answers such a file (three councils,
+//! 2026-12-13).
+//!
+//! An asker writes the asks' folder, so each path the engine opens
+//! there may hold what its asker left: a pipe, a link, a folder, a
+//! socket. None is opened as any file is. An ask's file is opened
+//! without waiting and unfollowed, and only a plain file read; its
+//! mark and the name its answer is written under are made anew or
+//! not at all.
 //!
 //! Each line it says to the journal goes through one door (told.rs),
 //! which holds it to one line, since a line names what an ask's file
@@ -182,6 +192,14 @@ pub fn now_ms() -> i64 {
 /// Writes a file whole, 0600, by a name of its own renamed into place, so
 /// no reader ever sees half of it.
 ///
+/// Whoever else writes the folder may have left something under that
+/// name. Opened as any file is written, a pipe there held the writer
+/// until something read it, and a link had the words written to the
+/// file it led to and was then put in place itself. So what stands
+/// there is taken away, which follows nothing and waits for nothing,
+/// and the file is made anew or not at all; where it can't be put in
+/// place it isn't left behind (a council, 2026-12-13).
+///
 /// # Errors
 ///
 /// Where the folder can't be made or the file written.
@@ -193,15 +211,25 @@ pub fn write_whole(path: &Path, said: &Value) -> std::io::Result<()> {
         .file_name()
         .map(|name| name.to_string_lossy().into_owned());
     let writing = folder.join(format!(".{}.writing", name.unwrap_or_default()));
-    let mut file = std::fs::OpenOptions::new()
+    // Nothing stands there but what a writer cut off, or another,
+    // left: a folder isn't taken away so, and fails the making.
+    let _ = std::fs::remove_file(&writing);
+    let written = std::fs::OpenOptions::new()
         .write(true)
-        .create(true)
-        .truncate(true)
+        .create_new(true)
         .mode(0o600)
-        .open(&writing)?;
-    file.write_all(said.to_string().as_bytes())?;
-    file.sync_all()?;
-    std::fs::rename(&writing, path)
+        .open(&writing)
+        .and_then(|mut file| {
+            file.write_all(said.to_string().as_bytes())?;
+            file.sync_all()
+        })
+        .and_then(|()| std::fs::rename(&writing, path));
+    if written.is_err() {
+        // What was made is this writer's own; what couldn't be made
+        // stands as it stood.
+        let _ = std::fs::remove_file(&writing);
+    }
+    written
 }
 
 /// Whether the session in front, the account's display, is locked, as
@@ -266,7 +294,10 @@ enum Seen {
     Bytes(Vec<u8>),
     /// No file was there, in the system's words.
     Gone(String),
-    /// It couldn't be read, in the system's words.
+    /// What stands there is no plain file: a pipe, a link, a folder
+    /// or a socket, which its asker put there.
+    Other,
+    /// A file that couldn't be read, in the system's words.
     Unread(String),
 }
 
@@ -538,9 +569,18 @@ impl Engine {
     }
 
     /// Leaves the mark beside an ask that it's being released; whether
-    /// it was left.
+    /// it was left. Its asker writes the folder, so the mark is made
+    /// anew or not at all. Left as any file is written, a pipe there
+    /// held the yes, and the asks with it, until something read; a
+    /// link had the file it led to emptied; and a file that stood
+    /// already was taken for the mark of this release (a council,
+    /// 2026-12-13).
     fn mark(&self, id: &str) -> bool {
-        std::fs::write(self.mark_path(id), "")
+        std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(self.mark_path(id))
             .inspect_err(|why| self.tell(3, &format!("can't mark {id} as releasing: {why}")))
             .is_ok()
     }
@@ -583,9 +623,9 @@ impl Engine {
     /// to read. A yes reads here with the asks held, where either
     /// held up every answer until the daemon started again. So the
     /// path is opened without waiting and with no link followed, and
-    /// only a plain file is read (a review, 2026-12-13). That is of
-    /// an ask's own file alone: its mark and its answer are still
-    /// written as any file is.
+    /// only a plain file is read (a review, 2026-12-13). Opening
+    /// without waiting is also what keeps a lease its asker took on a
+    /// plain file from holding the opening until the lease breaks.
     fn seen(&self, id: &str) -> Seen {
         let mut bytes = Vec::new();
         let read = std::fs::OpenOptions::new()
@@ -602,9 +642,10 @@ impl Engine {
         match read {
             Ok(_) => Seen::Bytes(bytes),
             Err(why) if why.kind() == std::io::ErrorKind::NotFound => Seen::Gone(why.to_string()),
-            // What opening a link without following it fails with.
-            Err(why) if why.raw_os_error() == Some(libc::ELOOP) => {
-                Seen::Unread("its file is no plain file".to_owned())
+            // What opening a link without following it fails with,
+            // and opening a socket at all.
+            Err(why) if matches!(why.raw_os_error(), Some(libc::ELOOP | libc::ENXIO)) => {
+                Seen::Other
             }
             Err(why) => Seen::Unread(why.to_string()),
         }
@@ -614,6 +655,7 @@ impl Engine {
     fn ask_of(id: &str, seen: &Seen) -> Result<Ask, String> {
         match seen {
             Seen::Gone(why) | Seen::Unread(why) => Err(why.clone()),
+            Seen::Other => Err("its file is no plain file".to_owned()),
             Seen::Bytes(bytes) if bytes.len() as u64 > MOST_ASK_BYTES => {
                 Err("its file is too big".to_owned())
             }
@@ -895,7 +937,10 @@ impl Engine {
             self.reading(&one.ask, Outcome::Locked, said);
             return self.refusal("refused", "the screen is locked", "locked");
         }
-        // What was read is how the file stands now.
+        // What was read is how the file stood at that second reading.
+        // Its asker isn't bound by the hold, so a file written since
+        // is still taken away with this ask's answer, unread: what
+        // runs is the ask held all the same.
         let (now, tree) = match stands {
             Ok(read) => read,
             Err(Unserved::Gone) => return self.refusal("refused", "the ask is gone", "gone"),
@@ -908,7 +953,11 @@ impl Engine {
                     why: WITHHELD.to_owned(),
                 };
                 one.since_ms = now_ms;
-                let drawn = read.is_some_and(|read| *read == one.ask);
+                // A file that couldn't be read at all, for want of a
+                // right or a descriptor, isn't shown to hold another
+                // ask: the one held is the one a line showed.
+                let drawn =
+                    matches!(seen, Seen::Unread(_)) || read.is_some_and(|read| *read == one.ask);
                 let ask = one.ask.clone();
                 drop(held);
                 return self.withheld(&ask, &why, drawn, said);
