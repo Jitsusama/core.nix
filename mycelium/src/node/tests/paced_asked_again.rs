@@ -287,12 +287,16 @@ async fn a_return_paced_again_is_kept_with_the_first_whole_minute_the_limits_hav
         .await
         .expect("the look's task lets go of it once the limits pace it again");
     skiff.starts = Arc::new(starts::Starts::at(dir.path().join("starts-an-hour-on")));
-    skiff.failed_untold_at(later - jiff::SignedDuration::from_millis(1));
+    // Twice, since a look that reads the held minute must leave it
+    // held for the next.
+    let early = later - jiff::SignedDuration::from_millis(1);
+    skiff.failed_untold_at(early);
+    skiff.failed_untold_at(early);
     assert_eq!(
         own_held(&skiff),
         0,
-        "a look a millisecond before {later}, the first whole minute at or after the \
-         limits have room, takes no failure as its own to act on"
+        "neither of two looks a millisecond before {later}, the first whole minute at or \
+         after the limits have room, takes a failure as its own to act on"
     );
     assert_eq!(
         (told_kept(&skiff, began), rooms_kept(&skiff, began)),

@@ -476,3 +476,32 @@ async fn a_session_the_stop_held_closed_past_a_week_is_brought_back_once_the_sto
         "the record keeps that it was done, and holds it no more"
     );
 }
+
+// A failure a stopped run left untold that is owed no start keeps
+// its week: past it a node that kept no line of its telling may
+// have told of it long since, so a look eight days on tells nobody
+// and takes no failure. The look an hour after its carry was
+// ordered tells of it, so it is one a look takes within the week.
+#[tokio::test]
+async fn a_failure_left_untold_that_is_owed_no_start_is_told_of_within_its_week_alone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _session, began) = carried_on(dir.path(), "OSPREY");
+    let failure = json!({"failed": format!("s-harbour:{began}"), "step": "push",
+                         "said": jiff::Timestamp::now().to_string(), "why": "it failed"});
+    ordered::keep(&skiff.carries, &failure).expect("its failure is kept");
+    skiff.failed_untold_at(began + jiff::SignedDuration::from_hours(8 * 24));
+    let taken = skiff.kept_failed.lock().expect("its own failures").len();
+    assert_eq!(
+        taken, 0,
+        "a look eight days on takes no failure that is owed no start"
+    );
+    let told = said_to(&skiff, "OSPREY");
+    assert!(told.is_empty(), "and tells its orderer nothing: {told:?}");
+    skiff.failed_untold_at(began + jiff::SignedDuration::from_hours(1));
+    let told = said_to(&skiff, "OSPREY");
+    assert_eq!(
+        told.len(),
+        1,
+        "the look within its week tells its orderer once: {told:?}"
+    );
+}
