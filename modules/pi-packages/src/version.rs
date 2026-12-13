@@ -341,7 +341,8 @@ pub fn named_by(
 ///
 /// Says that git could not be run or gave no answer, neither of which
 /// says the mirror lacks it: git ends 1 for a commit it doesn't hold,
-/// and otherwise for a mirror it can't read.
+/// and otherwise for a mirror it can't read, which is said with how it
+/// ended and its own words.
 fn holds(
     config: &Config,
     mirror: &Path,
@@ -359,9 +360,11 @@ fn holds(
     match said.status.code() {
         Some(0) => Ok(true),
         Some(1) => Ok(false),
-        _ => Err(format!(
-            "{} could not say whether its mirror holds {commit}",
-            config.git.display()
+        ended => Err(format!(
+            "{} could not say whether its mirror holds {commit} (it ended {}): {}",
+            config.git.display(),
+            ended.map_or_else(|| "by a signal".to_owned(), |code| code.to_string()),
+            String::from_utf8_lossy(&said.stderr).trim()
         )),
     }
 }

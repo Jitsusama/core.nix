@@ -17,6 +17,7 @@ use terminal_kit::{Context, Exit, Failure, Format, Help, Room, layout};
 
 use pi_packages::ask::{Asked, Named, asked, usage};
 use pi_packages::config::{Config, Package};
+use pi_packages::crossing::{self, Crossing};
 use pi_packages::environment;
 use pi_packages::follows::{self, Names};
 use pi_packages::hold::{self, Hold};
@@ -178,6 +179,19 @@ fn instant(at: SystemTime) -> String {
         .unwrap_or(Duration::ZERO)
         .as_secs();
     terminal_kit::time::rfc3339(i64::try_from(seconds).unwrap_or(i64::MAX))
+}
+
+/// What status says of the last crossing a package made, and the same
+/// as facts.
+fn last_crossing(name: &str, last: &Crossing) -> (String, Value) {
+    let at = instant(UNIX_EPOCH + Duration::from_secs(last.at));
+    let fact = json!({
+        "at": at,
+        "from": last.from,
+        "to": last.to,
+        "branch": last.branch,
+    });
+    (crossing::told(name, &last.cut(SHORT), &at), fact)
 }
 
 /// How long a hold lasts, as a person reads it.
@@ -542,6 +556,19 @@ fn status(context: &Context, config: &Config) -> Result<(), Failure> {
             None => at,
         });
         let names = names.and_then(|(_, names)| names.ok().flatten());
+        // The last time `current` crossed to a branch that didn't hold
+        // what it left, which the update that did it said once.
+        let crossed = match crossing::kept(&place) {
+            Ok(kept) => kept.last().map(|last| last_crossing(&name, last)),
+            Err(why) => Some((
+                format!("{name}: its crossings couldn't be read: {why}"),
+                json!({ "unread": why }),
+            )),
+        };
+        let crossed = crossed.map(|(line, fact)| {
+            text.push(line);
+            fact
+        });
         lines.push((
             "package",
             json!({
@@ -549,6 +576,7 @@ fn status(context: &Context, config: &Config) -> Result<(), Failure> {
                 "current": current,
                 "follows": package.follows,
                 "names": names,
+                "last_crossing": crossed,
             }),
         ));
     }
@@ -575,6 +603,93 @@ mod tests {
 
     const HELD: &str = "swaps are held until released: a demo of the launcher at three, \
                         so nothing moves under it";
+
+    /// A package on `main`, and what an update that moved it between
+    /// two commits did, crossing or not.
+    fn moved(crossed: bool) -> (Package, Outcome) {
+        let package = Package {
+            url: "https://example.com/harness".to_owned(),
+            branch: "main".to_owned(),
+            key: "example.com/harness".into(),
+            folder: None,
+            follows: None,
+        };
+        let outcome = Outcome {
+            done: Done::Moved {
+                from: Some("0123456789abcdef".to_owned()),
+                to: "fedcba9876543210".to_owned(),
+            },
+            crossed,
+            removed: 0,
+            unfetched: None,
+            unwarmed: Vec::new(),
+        };
+        (package, outcome)
+    }
+
+    #[test]
+    fn an_update_that_crossed_says_so_in_a_line_of_its_own_and_as_a_fact() {
+        let (package, crossing) = moved(true);
+        let (_, along) = moved(false);
+        let now = SystemTime::now();
+
+        let said = outcome_lines(&package, &crossing, now, false);
+        let plain = outcome_lines(&package, &along, now, false);
+
+        assert_eq!(
+            said,
+            [
+                "example.com/harness: moved from 01234567 to fedcba98",
+                "example.com/harness: main doesn't hold 01234567, which was installed, so \
+                 nothing says what it moved to is the newer",
+            ],
+            "a crossing wasn't said after its move, by the branch and what it left"
+        );
+        assert_eq!(
+            plain,
+            ["example.com/harness: moved from 01234567 to fedcba98"],
+            "a move along the branch said more than that it moved"
+        );
+        assert_eq!(
+            outcome_fact(&package, &crossing)["crossed"],
+            json!(true),
+            "a crossing wasn't among the update's facts"
+        );
+        assert_eq!(
+            outcome_fact(&package, &along)["crossed"],
+            json!(false),
+            "a move along the branch was a crossing among the update's facts"
+        );
+    }
+
+    #[test]
+    fn status_says_the_last_crossing_by_its_time_its_commits_and_its_branch() {
+        let last = Crossing {
+            at: 86_400,
+            from: "0123456789abcdef".to_owned(),
+            to: "fedcba9876543210".to_owned(),
+            branch: "main".to_owned(),
+        };
+
+        let (line, fact) = last_crossing("example.com/harness", &last);
+
+        assert_eq!(
+            line,
+            "example.com/harness: last crossed at 1970-01-02T00:00:00Z, from 01234567 to \
+             fedcba98 of main, which didn't hold 01234567",
+            "the last crossing is said some other way"
+        );
+        assert_eq!(
+            fact,
+            json!({
+                "at": "1970-01-02T00:00:00Z",
+                "from": "0123456789abcdef",
+                "to": "fedcba9876543210",
+                "branch": "main",
+            }),
+            "the last crossing's facts are some others"
+        );
+    }
 
     #[test]
     fn a_long_line_wraps_under_the_words_after_its_lead() {
