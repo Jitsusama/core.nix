@@ -300,10 +300,14 @@ pub(super) const HELD_BACK: &str =
 /// stop's record in a folder that listed it: a look that reads it as
 /// resumed, or one that finds it taken away, which undoes here and
 /// leaves nothing here to ask the machines the stop reached with
-/// ([`NO_RECORD`]). Each wait names the look, since a resume typed
-/// here tries what is left again whatever a look waits on.
+/// ([`NO_RECORD`]). Of other machines it says nothing: the carrier
+/// ends the copies its note names once the record is gone, which
+/// the look's own line of a record unread says
+/// (src/pause/standing/unread.rs). Each wait names the look, since
+/// a resume typed here tries what is left again whatever a look
+/// waits on.
 const UNTIL_READ: &str = ", and no look tries again until that record reads as resumed, or is \
-     taken away, which undoes what it holds here alone";
+     taken away, which undoes what it holds here";
 
 /// What a machine the stop reached waits on while the stop's record
 /// here can't be read: taken away, it would be asked nothing.

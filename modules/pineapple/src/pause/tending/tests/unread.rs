@@ -90,14 +90,18 @@ fn a_stops_record_unread_with_nothing_kept_says_what_ends_the_wait_either_way() 
                   nothing kept of what it pauses here, so no look holds anything for it, \
                   or keeps that afresh, until a look ";
     let stays = " its press froze, stopped or refused here stays so until each is let go \
-                 by hand; a machine the daemon gave the stop is given its end from here, \
-                 and what it holds on a machine its press alone reached holds on until \
-                 its record there is resumed, or dropped where the machine's own node \
-                 keeps its stops, and any starts the stop itself refused there are let go";
+                 by hand; a machine named for this stop in the daemon's note of what it \
+                 gave, kept under carried/ in pineapple's state folder, or in mind where \
+                 the journal said that took no write, is given its end from here, and \
+                 what the stop holds on any other machine holds on until its record \
+                 there is resumed, or dropped where the machine's own node keeps its \
+                 stops, and any starts the stop itself refused there are let go; nothing \
+                 read here names those other machines";
     let away = format!(", which undoes nothing here: whatever{stays}");
     let own = format!(
         ", which undoes nothing here but what a record left unread proves to keep for \
-         this stop, which a look undoes once it reads: whatever else{stays}"
+         this stop, which a look undoes once it reads unless another stop stands or \
+         is unread: whatever else{stays}"
     );
     assert_eq!(
         (
@@ -113,7 +117,10 @@ fn a_stops_record_unread_with_nothing_kept_says_what_ends_the_wait_either_way() 
             format!(
                 "couldn't list the folder the record of the stop stop all-1 is kept in, \
                  as stops/un named.json in pineapple's state folder: no{stands}lists the \
-                 folder, which taking the record away meanwhile doesn't bring about"
+                 folder, which taking the record away meanwhile doesn't bring about, \
+                 though a machine named for this stop in the daemon's note of what it \
+                 gave is given its end all the same where the daemon can tell the record \
+                 is gone"
             )
         ),
         "a record unread and a folder unlisted each say, on one line and by the \

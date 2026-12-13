@@ -12,7 +12,11 @@ use crate::resume::Missed;
 /// resume typed meanwhile does and doesn't do, as [`settle`] has it.
 /// A record that will never read can be taken away, which a look
 /// finds; one in a folder that won't list can't be found gone, so
-/// taking it away is no way out of that.
+/// taking it away is no way out of that, though the carrier, which
+/// goes by the record's own path, ends the copies it gave all the
+/// same (src/pause/carry/kept.rs), so the line says that too. What
+/// a look undoes of a record gone waits while another stop stands
+/// or is unread (`held` in src/pause/mod.rs), as the line says.
 ///
 /// [`settle`]: super::super::settle
 pub(in super::super) fn unread(id: &str, missed: Missed<'_>) -> Unheld {
@@ -20,7 +24,7 @@ pub(in super::super) fn unread(id: &str, missed: Missed<'_>) -> Unheld {
     let until = match missed {
         Missed::Record(_) => format!(
             "a look reads it, or finds it taken away as one that will never read has to be, \
-             which undoes it here; {REACHED}"
+             which undoes it here unless another stop stands or is unread; {REACHED}"
         ),
         Missed::Folder(_) => LISTED.to_owned(),
     };
@@ -37,18 +41,29 @@ pub(in super::super) fn unread(id: &str, missed: Missed<'_>) -> Unheld {
 }
 
 /// What becomes, on the machines it reached, of a stop whose record
-/// is taken away here: the carrier ends each copy it gave, once it
-/// finds the record gone (src/pause/carry/kept.rs), and what a
-/// machine holds by the press alone holds on, nothing here being
-/// left to ask its resume with, and until when.
-const REACHED: &str = "a machine the daemon gave the stop is given its end from here, and \
-    what it holds on a machine its press alone reached holds on until its record there is \
-    resumed, or dropped where the machine's own node keeps its stops, and any starts the \
-    stop itself refused there are let go";
+/// is taken away here: the carrier ends each copy its note of the
+/// stop names (src/pause/carry/note.rs), once it finds the record
+/// gone (src/pause/carry/kept.rs), and what any other machine holds
+/// holds on, nothing here being left to ask its resume with, and
+/// until when. The two are told apart by the note, not by who gave
+/// the stop: the journal says a give of a machine the press's road
+/// asked at a later look as it says one of the carrier's own
+/// (src/pause/carry/look.rs), and that machine is named in the
+/// press's record, never in the note. A note that took no write is
+/// kept in mind, as the journal said then, and a restart forgets it.
+const REACHED: &str = "a machine named for this stop in the daemon's note of what it gave, \
+    kept under carried/ in pineapple's state folder, or in mind where the journal said that \
+    took no write, is given its end from here, and what the stop holds on any other machine \
+    holds on until its record there is resumed, or dropped where the machine's own node \
+    keeps its stops, and any starts the stop itself refused there are let go";
 
-/// What ends the wait on a folder of stops that didn't list.
+/// What ends the wait on a folder of stops that didn't list, and
+/// what taking the record away brings about all the same: the
+/// carrier asks after the record by its own path, which a folder
+/// that can be searched answers though it won't list.
 const LISTED: &str = "a look lists the folder, which taking the record away meanwhile doesn't \
-    bring about";
+    bring about, though a machine named for this stop in the daemon's note of what it gave \
+    is given its end all the same where the daemon can tell the record is gone";
 
 /// What a look couldn't do of the record of the stop `id`, kept
 /// under the file name `stem`, and why: read it, or list the folder
@@ -84,7 +99,8 @@ fn missing(id: &str, stem: &str, missed: Missed<'_>) -> String {
 /// this stop or a typed resume undoes for it, and no other stop's
 /// undo waits on it. Its record taken away, nothing a look read is
 /// undone here, and the machines it reached are as [`unread`] says,
-/// so the line says what stays. A look that didn't read `whole` what
+/// so the line says what stays, and that nothing the look read names
+/// the machines that hold on. A look that didn't read `whole` what
 /// stops paused here read nothing kept for this stop among what it
 /// did read, so it says that too: a record left unread may be the
 /// stop's own, nothing is kept afresh while any is, and one that
@@ -101,7 +117,8 @@ pub(in super::super) fn unread_unkept(
         Missed::Record(_) => format!(
             "a look reads it, or finds it taken away, as one that will never read has to be, \
              which undoes nothing here{but}: {rest} its press froze, stopped or refused here \
-             stays so until each is let go by hand; {REACHED}"
+             stays so until each is let go by hand; {REACHED}; nothing read here names \
+             those other machines"
         ),
         Missed::Folder(_) => LISTED.to_owned(),
     };
@@ -121,10 +138,11 @@ pub(in super::super) fn unread_unkept(
 /// rest is then said, for a stop told as unread with nothing kept by
 /// a look that didn't read whole what stops paused here: a record
 /// left unread that proves to be the stop's own stands for no stop
-/// once the stop's record is gone, so a look undoes it.
+/// once the stop's record is gone, so a look undoes it, unless
+/// another stop holds every undo back.
 const OWN: (&str, &str) = (
     " but what a record left unread proves to keep for this stop, which a look undoes once \
-     it reads",
+     it reads unless another stop stands or is unread",
     "whatever else",
 );
 

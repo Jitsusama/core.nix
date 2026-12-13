@@ -263,7 +263,7 @@ fn a_resume_beside_a_stop_that_may_stand_unseen_says_agents_may_stay_stopped() {
                 "resumed stop-all-1; resuming every session on here; here couldn't read \
                  its stop's record, which holds again if it reads as standing: \
                  Input/output error, and no look tries again until that record reads \
-                 as resumed, or is taken away, which undoes what it holds here alone; \
+                 as resumed, or is taken away, which undoes what it holds here; \
                  mac its stop's record here can't be read, and no look tries again \
                  until that record reads as resumed{may}"
             ),

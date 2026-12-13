@@ -120,17 +120,22 @@ const WAYS: [(&str, &str, &str); 3] = [
 /// What ends the wait on a record a look couldn't read, as its
 /// warning says it: a look that reads it, or finds it taken away.
 const UNTIL_READ: &str = "until a look reads it, or finds it taken away as one that will \
-                          never read has to be, which undoes it here; a machine the \
-                          daemon gave the stop is given its end from here, and what it \
-                          holds on a machine its press alone reached holds on until its \
-                          record there is resumed, or dropped where the machine's own \
-                          node keeps its stops, and any starts the stop itself refused \
-                          there are let go";
+                          never read has to be, which undoes it here unless another \
+                          stop stands or is unread; a machine named for this stop in the \
+                          daemon's note of what it gave, kept under carried/ in \
+                          pineapple's state folder, or in mind where the journal said \
+                          that took no write, is given its end from here, and what the \
+                          stop holds on any other machine holds on until its record \
+                          there is resumed, or dropped where the machine's own node \
+                          keeps its stops, and any starts the stop itself refused there \
+                          are let go";
 
 /// What ends the wait on a folder a look couldn't list, where a record
 /// taken away is never found gone.
 const UNTIL_LISTED: &str = "until a look lists the folder, which taking the record away \
-                            meanwhile doesn't bring about";
+                            meanwhile doesn't bring about, though a machine named for \
+                            this stop in the daemon's note of what it gave is given its \
+                            end all the same where the daemon can tell the record is gone";
 
 /// What the machines the stop reached are said to need where nothing
 /// here is a record of the stop to ask them with.

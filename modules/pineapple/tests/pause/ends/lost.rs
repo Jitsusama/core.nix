@@ -36,16 +36,19 @@ const NONE_KEPT: &str = "; whether it stands is not known, and the look that las
     read nothing kept of what it pauses here, so no look holds anything for it, or keeps \
     that afresh, until a look reads it, or finds it taken away, as one that will never \
     read has to be, which undoes nothing here: whatever its press froze, stopped or \
-    refused here stays so until each is let go by hand; a machine the daemon gave the stop \
-    is given its end from here, and what it holds on a machine its press alone reached \
-    holds on until its record there is resumed, or dropped where the machine's own node \
-    keeps its stops, and any starts the stop itself refused there are let go; told again \
+    refused here stays so until each is let go by hand; a machine named for this stop in \
+    the daemon's note of what it gave, kept under carried/ in pineapple's state folder, or \
+    in mind where the journal said that took no write, is given its end from here, and what \
+    the stop holds on any other machine holds on until its record there is resumed, or \
+    dropped where the machine's own node keeps its stops, and any starts the stop itself \
+    refused there are let go; nothing read here names those other machines; told again \
     hourly while it fails the same way, line 1 of at most 4 in the last hour";
 
 /// What such a line says taking the record away undoes after all,
 /// where a look didn't read whole what stops paused here.
 const OWN: &str = ", which undoes nothing here but what a record left unread proves to \
-    keep for this stop, which a look undoes once it reads: whatever else its press froze, ";
+    keep for this stop, which a look undoes once it reads unless another stop stands or is \
+    unread: whatever else its press froze, ";
 
 /// What a look says of a stop whose record it couldn't read while
 /// something is kept of what it pauses, after why its record went
@@ -601,11 +604,21 @@ fn a_stop_unread_beside_a_pause_unread_is_told_the_pause_may_be_its_own() {
     fs::write(state.join(PAUSED), whole).expect("what the stop paused, whole again");
     let read = look(5, &mut here);
     assert!(
-        held.is_empty() && asked_with(&here, " thaw ").len() == 1 && here.timers.len() == 2,
+        held.is_empty()
+            && gone == [READ]
+            && asked_with(&here, " thaw ").len() == 1
+            && here.timers.len() == 2
+            && asked_with(&here, "machine=mac").is_empty()
+            && read.len() == 2
+            && read[0] == "no record of what a stop paused here is left unread"
+            && read[1].starts_with("<4>resuming every session on here; mac (for stop-all-1) ")
+            && read[1].contains("nothing here can ask a resume there"),
         "the stop's record taken away, the look that still can't read the pause \
-         undoes nothing, and the one that reads it as this stop's own undoes it, \
-         as the line said: work is thawed and the timers started: {gone:#?} \
-         {held:?} {read:#?} {:?} {:?}",
+         undoes nothing and says only that no stop's record is left unread, and \
+         the one that reads it as this stop's own undoes it, as the line said: \
+         work is thawed and the timers started here, and the Mac its press \
+         reached is asked nothing and said to hold on: {gone:#?} {held:?} \
+         {read:#?} {:?} {:?}",
         here.asked,
         here.timers
     );

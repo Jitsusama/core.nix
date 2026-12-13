@@ -14,7 +14,7 @@ use serde_json::json;
 use super::super::ahead::Peeking;
 use super::super::carry::{gave, keep};
 use super::super::realms::{ANSWER_LOST, LINK_DOWN};
-use super::super::{Machine, asked_with, json, machine, resumed, scratch};
+use super::super::{FORKS, Machine, asked_with, json, machine, resumed, scratch};
 use super::sent::{Ticking, noted_at_first_put};
 use super::{OLDER_HERE, look, naming, runs_on, sent_to};
 
@@ -220,25 +220,37 @@ fn a_record_taken_away_ends_the_stop_on_a_room_the_carrier_gave_it_and_on_no_oth
         let given = look(&mut carrier, &named, &state, 1_000, &mut here);
         fs::remove_file(state.join(format!("stops/{ALL}.json"))).expect("the record taken away");
 
+        // The daemon's look, which undoes what a pause kept holds
+        // here once its stop's record is gone, and then its carrier's.
+        let undone = {
+            let _held = FORKS
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            pause::tend(&named, &state, "here", 1_500, &mut here).expect("tends")
+        };
         let ended = look(&mut carrier, &named, &state, 2_000, &mut here);
 
         let wanted = if kept {
-            (vec![], vec![], Some(true))
+            (vec![], vec![], Some((true, 1)), 1)
         } else {
             (
                 vec![gave(ALL, "room", Gift::Stop)],
                 vec![gave(ALL, "room", Gift::Removal)],
-                Some(false),
+                Some((false, 2_000)),
+                3,
             )
         };
         assert_eq!(
-            (given, ended, at_room(&here).map(|(stands, _)| stands)),
+            (given, ended, at_room(&here), keeps_at(&here, "room")),
             wanted,
             "a room the press's record names as holding the stop is the press's, \
-             so it holds on once the stop's record is taken away; with that record \
-             of the press lost the carrier gives the room the stop itself, and so \
-             gives it the stop's end once the record is gone, as the line of a \
-             record unread says of each, kept: {kept}"
+             so it holds on once the stop's record is taken away: the look that \
+             undoes what the press paused here asks the room's node nothing, and \
+             the carrier has no note to end it by; with that record of the press \
+             lost the carrier gives the room the stop itself, and so gives it the \
+             stop's end once the record is gone, as the line of a record unread \
+             says of each, kept: {kept}; the look took: {:?}",
+            undone.took
         );
         let _ = fs::remove_dir_all(&state);
     }
