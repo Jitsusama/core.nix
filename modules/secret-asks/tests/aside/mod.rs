@@ -10,12 +10,17 @@
 //! line says: the journal's reason,
 //! then the line's own message in quotes, with every field of a
 //! reading that the machine's health counts from (two councils,
-//! 2026-12-13).
+//! 2026-12-13). Long because each kind of thing standard error may
+//! be has its own case, laid as a daemon meets it: a pipe full,
+//! unread, filled by another or not to be opened again, a stream,
+//! a file, a device and a folder.
 
-use std::fs::File;
+use std::fs::{File, Permissions};
 use std::io::{Read, Write};
 use std::os::fd::{AsFd, AsRawFd};
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::os::unix::net::{UnixDatagram, UnixStream};
+use std::process::Command;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 
@@ -84,8 +89,8 @@ fn a_stream() -> (UnixStream, UnixStream) {
     (to, from)
 }
 
-/// All that `from` holds now.
-fn read_now(from: &mut UnixStream) -> String {
+/// All that `from` holds now, where it is read without waiting.
+fn read_now(from: &mut impl Read) -> String {
     let mut heard = Vec::new();
     let mut some = [0; 4096];
     while let Ok(length) = from.read(&mut some) {
@@ -349,6 +354,189 @@ fn a_line_said_where_nobody_reads_any_longer_is_counted_and_ends_nothing() {
     }
 }
 
+#[test]
+fn a_pipe_whose_reader_goes_once_its_door_is_made_counts_each_later_line() {
+    // A running daemon's shell ends after the door was made, where
+    // the case above lays a reader gone before it. The door then
+    // writes by its own description to a pipe nobody reads, and
+    // what keeps that from ending the daemon is the write's signal
+    // being ignored: no case wrote to such a pipe (a council,
+    // 2026-12-13).
+    let (from, to) = std::io::pipe().expect("a pipe is made");
+    let aside = Aside::new("secret-asks", to);
+    aside.say("while read");
+    let read = drained(&from);
+    drop(from);
+    for said in 1..=2 {
+        aside.say("a line");
+        assert_eq!(
+            (aside.unsaid(), read.as_str()),
+            (said, "while read\n"),
+            "the lines counted unsaid to a pipe whose reader went once a line was read, and \
+             what was read"
+        );
+    }
+}
+
+/// A pipe with a name, in a folder of the case's own: its reading
+/// end, read without waiting, its writing end, which waits as a
+/// shell's does, and the name.
+fn a_named_pipe(name: &str) -> (File, File, std::path::PathBuf) {
+    let path = folder(name).join("pipe");
+    let made = Command::new("mkfifo")
+        .arg(&path)
+        .status()
+        .expect("mkfifo runs");
+    assert!(made.success(), "no pipe was made at {}", path.display());
+    let from = File::options()
+        .read(true)
+        .custom_flags(libc::O_NONBLOCK)
+        .open(&path)
+        .expect("the pipe opens to read");
+    let to = File::options()
+        .write(true)
+        .open(&path)
+        .expect("the pipe opens to write");
+    (from, to, path)
+}
+
+/// Gives the pipe named `path` the rights `mode`: none, as another
+/// user's pipe gives this one none, so it can't be opened again
+/// though an end held writes to it, or its owner's, as a shortage
+/// passes. It takes a user that rights hold back, as the one a
+/// check is built by is.
+fn rights(path: &std::path::Path, mode: u32) {
+    std::fs::set_permissions(path, Permissions::from_mode(mode))
+        .expect("the pipe's rights are set");
+}
+
+/// Fills the pipe `other` writes to, says a line it has no room
+/// for, reads the pipe and says another: what filled the pipe with
+/// each `.` taken off, the lines counted unsaid, and what the pipe
+/// then holds.
+fn refused_while_full(
+    aside: &Aside<File>,
+    other: &File,
+    from: &mut File,
+) -> (String, usize, String) {
+    fill(other);
+    aside.say("while full");
+    let filled = read_now(from);
+    aside.say("after");
+    (
+        filled.trim_matches('.').to_owned(),
+        aside.unsaid(),
+        read_now(from),
+    )
+}
+
+#[test]
+fn a_pipe_that_cant_be_opened_again_is_tried_at_each_line_and_its_count_says_why() {
+    // The door opens a pipe again as a description of its own. It
+    // did so once, and one failure shut it for the daemon's life:
+    // each later line counted and none written, with a count that
+    // read as a full pipe's (a council, 2026-12-13).
+    let (mut from, to, path) = a_named_pipe("aside-shut");
+    let other = to.try_clone().expect("a pipe's end is held twice");
+    rights(&path, 0);
+    let aside = Aside::new("secret-asks", to);
+    aside.say("while shut");
+    aside.say("still shut");
+    assert_eq!(
+        (aside.unsaid(), read_now(&mut from)),
+        (2, String::new()),
+        "the lines counted unsaid, and what a pipe holds, where it couldn't be opened again"
+    );
+    rights(&path, 0o600);
+    aside.say("once it opens");
+    let why = std::io::Error::from_raw_os_error(libc::EACCES);
+    assert_eq!(
+        (aside.unsaid(), read_now(&mut from)),
+        (
+            0,
+            format!(
+                "<4>secret-asks: 2 lines the journal didn't take went unsaid on standard error, \
+                 which takes none without a wait: it can't be opened again: {why}\nonce it \
+                 opens\n"
+            )
+        ),
+        "the lines counted unsaid, and what the pipe holds, once it could be opened again"
+    );
+    // The count said, its reason has passed: a line a full pipe
+    // refuses later is counted with none.
+    assert_eq!(
+        refused_while_full(&aside, &other, &mut from),
+        (String::new(), 0, format!("{}after\n", unsaid(1))),
+        "what a full pipe held beside what filled it, the lines counted unsaid, and what the \
+         pipe holds once it was read and a line said, after a count that said why"
+    );
+}
+
+#[test]
+fn a_reason_the_journal_was_told_is_not_said_of_a_later_count() {
+    // The journal takes a count as standard error does, and the
+    // reason goes with it: kept past that, it was said of lines a
+    // full pipe refused once the pipe could be opened again.
+    let (mut from, to, path) = a_named_pipe("aside-shut-told");
+    let other = to.try_clone().expect("a pipe's end is held twice");
+    let journal_at = path.with_file_name("journal.sock");
+    let journal = UnixDatagram::bind(&journal_at).expect("the journal stand-in binds");
+    journal
+        .set_nonblocking(true)
+        .expect("the journal stand-in is read without waiting");
+    rights(&path, 0);
+    let aside = Aside::new("secret-asks", to);
+    aside.say("while shut");
+    aside.owed(&journal_at);
+    let why = std::io::Error::from_raw_os_error(libc::EACCES);
+    assert_eq!(
+        (aside.unsaid(), told_now(&journal)),
+        (
+            0,
+            vec![format!(
+                "PRIORITY=4\nSYSLOG_IDENTIFIER=secret-asks\nMESSAGE=1 line the journal didn't \
+                 take went unsaid on standard error, which takes none without a wait: it can't \
+                 be opened again: {why}\n"
+            )]
+        ),
+        "the lines still counted unsaid, and what the journal was told, of a pipe that \
+         couldn't be opened again"
+    );
+    rights(&path, 0o600);
+    assert_eq!(
+        refused_while_full(&aside, &other, &mut from),
+        (String::new(), 0, format!("{}after\n", unsaid(1))),
+        "what a full pipe held beside what filled it, the lines counted unsaid, and what the \
+         pipe holds once it was read and a line said, after the journal was told why"
+    );
+}
+
+#[test]
+fn lines_said_by_many_threads_at_once_are_each_counted() {
+    // A daemon says lines from a thread for each ask and from the
+    // engine's beside them. The count is read and kept with the
+    // door held: read before the door was taken, two threads
+    // refused at once kept one count between them, and no case
+    // said lines from two threads (a council, 2026-12-13).
+    let (from, to) = std::io::pipe().expect("a pipe is made");
+    drop(from);
+    let aside = Aside::new("secret-asks", to);
+    std::thread::scope(|scope| {
+        for _ in 0..8 {
+            scope.spawn(|| {
+                for _ in 0..500 {
+                    aside.say("a line");
+                }
+            });
+        }
+    });
+    assert_eq!(
+        aside.unsaid(),
+        4000,
+        "the lines counted unsaid once eight threads each said 500 to a pipe nobody reads"
+    );
+}
+
 /// Whether a write by `to` waits where what it writes to takes no
 /// more, as the kernel says of its description.
 fn waits(to: &impl AsFd) -> bool {
@@ -372,7 +560,11 @@ fn a_pipe_another_writer_filled_holds_no_line_up_and_that_writer_waits_as_it_did
     // description of the engine's own that can't wait. The one the
     // others share is left to wait as it did, where the same flag
     // set on it would have failed their writes (a council,
-    // 2026-12-13).
+    // 2026-12-13). What is held here is that flag: an engine that
+    // set it on the description it was given fails. The room taken
+    // between a question and a write is not laid, and an engine
+    // that asked first and then wrote by a description of its own
+    // would pass, as it should.
     let (from, to) = std::io::pipe().expect("a pipe is made");
     let other = to.try_clone().expect("a pipe's end is held twice");
     let (filled, unsaid, still_waits, read) =
@@ -409,27 +601,72 @@ fn a_pipe_another_writer_filled_holds_no_line_up_and_that_writer_waits_as_it_did
 }
 
 #[test]
-fn a_line_said_by_the_engines_own_doors_waits_on_no_print_held_up_on_standard_error() {
+fn a_line_said_aside_on_standard_error_waits_on_no_print_held_up_there() {
     // A print keeps the standard library's lock on standard error
     // until all of it is written, so a thread held up part-way
     // through one, on a pipe that takes no more, keeps the lock for
     // as long. The engine's doors wrote by that lock, and waited
     // behind such a thread with the asks held. The lock is held
-    // here as that thread holds it, and a line is said by each door
-    // the engine itself uses, to a journal that isn't there (a
-    // council, 2026-12-13).
+    // here as that thread holds it, and a line and a reading are
+    // said to a journal that isn't there (a council, 2026-12-13).
+    //
+    // What fails the case is the bound alone: what this program's
+    // standard error took of the two lines can't be read back. The
+    // door is one made here as the engine's own is made, not that
+    // one, which every case of this program shares: a line it
+    // counted here was told to the next case's journal (a council,
+    // 2026-12-13).
     let held = std::io::stderr().lock();
-    let said = unwaited(
+    unwaited(
         "a line said aside while a print held standard error",
         || {
             let nowhere = folder("held-print").join("journal.sock");
-            told::say(&nowhere, 6, "a line said while a print held standard error");
-            reading::send(&nowhere, &a_reading());
-            true
+            let aside = Aside::new("secret-asks", std::io::stderr());
+            told::say_by(
+                &nowhere,
+                6,
+                "a line said while a print held standard error",
+                &aside,
+            );
+            reading::send_by(&nowhere, &a_reading(), &aside);
         },
     );
     drop(held);
-    assert!(said, "the engine's own doors said no line");
+}
+
+#[test]
+fn a_count_told_to_the_journal_says_why_where_standard_error_takes_none_without_a_wait() {
+    // A door that was never opened left a count that read as a full
+    // pipe's, and the journal is the one place it can be told (a
+    // council, 2026-12-13). Standard error is a folder here, which
+    // nothing writes a line to.
+    let inside = folder("aside-why");
+    let path = inside.join("journal.sock");
+    let aside = Aside::new(
+        "passwords",
+        File::open(&inside).expect("a folder is opened"),
+    );
+    told::say_by(&path, 6, "one the journal wasn't there for", &aside);
+    let journal = UnixDatagram::bind(&path).expect("the journal stand-in binds");
+    journal
+        .set_nonblocking(true)
+        .expect("the journal stand-in is read without waiting");
+    told::say_by(&path, 6, "the journal is back", &aside);
+    assert_eq!(
+        (aside.unsaid(), told_now(&journal)),
+        (
+            0,
+            vec![
+                told::fields(6, "the journal is back"),
+                "PRIORITY=4\nSYSLOG_IDENTIFIER=passwords\nMESSAGE=1 line the journal didn't take \
+                 went unsaid on standard error, which takes none without a wait: it is no \
+                 socket, file, pipe or terminal\n"
+                    .to_owned(),
+            ]
+        ),
+        "the lines still counted unsaid, and what the journal was told once it was back, of a \
+         standard error that is a folder"
+    );
 }
 
 /// Every line the journal's stand-in holds now.
@@ -512,9 +749,10 @@ fn a_file_is_written_on_from_where_it_stood_and_what_has_no_reader_takes_each_li
     // reader and is written as it is: opened again by its name it
     // would be written from its start, over what it held. It may be
     // a device, as a terminal is, which is written by a description
-    // of the engine's own. A thing that is neither, nor a pipe nor
-    // a socket, can't be written without a wait, and each line to
-    // it is counted.
+    // of the engine's own: the engine's own cases read which way
+    // it chose, since the device here takes a line by any. A thing
+    // that is neither, nor a pipe nor a socket, can't be written
+    // without a wait, and each line to it is counted.
     let inside = folder("aside-kinds");
     let path = inside.join("said");
     let mut file = File::create(&path).expect("a file is made");

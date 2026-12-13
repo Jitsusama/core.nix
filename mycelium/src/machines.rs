@@ -211,14 +211,14 @@ fn says_beside(machine: &Machine) -> Option<&RunsBeside> {
 fn runs_beside(machine: &Machine) -> Option<String> {
     let beside = says_beside(machine).filter(|beside| !beside.going.is_empty())?;
     let going: u64 = beside.going.values().map(|count| u64::from(*count)).sum();
-    let rooms: Vec<String> = (beside.going.iter())
-        .map(|(room, count)| format!("{room} {count}"))
+    let named: Vec<String> = (beside.going.iter())
+        .map(|(name, count)| format!("{name} {count}"))
         .collect();
     Some(format!(
         "{} runs {} for the rooms beside it now ({}), and has taken {} since its node started",
         machine.name,
         commands(going),
-        rooms.join(", "),
+        named.join(", "),
         beside.ran
     ))
 }
@@ -342,7 +342,7 @@ fn linked(machine: &Machine) -> &[String] {
 /// Whether `machine` is a room: a worker by the way this node reached
 /// it, or given a worker's standing by what it declares, as a room is
 /// told where a build is passed on ([`crate::take::passed::whom`]).
-fn is_room(machine: &Machine, guarded: &Guarded) -> bool {
+fn is_worker_machine(machine: &Machine, guarded: &Guarded) -> bool {
     machine.worker || (machine.declared.as_ref()).is_some_and(|said| said.given_as_worker(guarded))
 }
 
@@ -357,26 +357,26 @@ fn is_room(machine: &Machine, guarded: &Guarded) -> bool {
 /// node holds neither its own links nor any room's link with it, and
 /// the count it could make would leave out every link it is an end of.
 fn net(machines: &[Machine], guarded: &Guarded) -> Option<String> {
-    if machines.first().is_some_and(|here| is_room(here, guarded)) {
+    if matches!(machines, [here, ..] if is_worker_machine(here, guarded)) {
         return None;
     }
-    let rooms: Vec<&Machine> = machines
+    let worker_machines: Vec<&Machine> = machines
         .iter()
-        .filter(|each| each.state == Readiness::Ready && is_room(each, guarded))
+        .filter(|each| each.state == Readiness::Ready && is_worker_machine(each, guarded))
         .collect();
-    if rooms.len() < 2 {
+    if worker_machines.len() < 2 {
         return None;
     }
-    let beside = |room: &Machine, name: &String| {
-        *name != room.name && rooms.iter().any(|other| other.name == *name)
+    let beside = |machine: &Machine, name: &String| {
+        *name != machine.name && worker_machines.iter().any(|other| other.name == *name)
     };
-    let linking = rooms
+    let linking = worker_machines
         .iter()
-        .filter(|room| room.links.iter().any(|name| beside(room, name)))
+        .filter(|machine| machine.links.iter().any(|name| beside(machine, name)))
         .count();
     Some(format!(
         "Rooms in reach that link another room themselves: {linking} of {}.",
-        rooms.len()
+        worker_machines.len()
     ))
 }
 

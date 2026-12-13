@@ -10,6 +10,7 @@ import {
 	readdirSync,
 	readFileSync,
 	rmSync,
+	statSync,
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
@@ -102,6 +103,43 @@ describe("the READMEs above a quest, gathered for a carry", () => {
 		expect(readmesAbove(SEAT, reader(store))).toEqual([
 			{ quest: HUB, readme: store[HUB] },
 		]);
+	});
+
+	it("takes no quest twice where two above it name each other", () => {
+		const store = {
+			[LEAD]: readme(LEAD, HUB),
+			[HUB]: readme(HUB, LEAD),
+			[SEAT]: readme(SEAT, HUB),
+		};
+
+		expect(readmesAbove(SEAT, reader(store)).map((one) => one.quest)).toEqual([
+			HUB,
+			LEAD,
+		]);
+	});
+
+	// A name leads to a folder where the machine's READMEs are read.
+	it("asks for no README by a name that is no quest's id", () => {
+		const store = { [SEAT]: readme(SEAT, "../../etc") };
+		const asked: string[] = [];
+
+		const above = readmesAbove(SEAT, (id) => {
+			asked.push(id);
+			return reader(store)(id);
+		});
+
+		expect(above).toEqual([]);
+		expect(asked).toEqual([SEAT]);
+	});
+
+	it("takes no quest whose README names one above it by a quest's id and another by none", () => {
+		const store = {
+			[LEAD]: readme(LEAD),
+			[HUB]: readme(HUB, LEAD, "orchestratedBy: ../../elsewhere\n"),
+			[SEAT]: readme(SEAT, HUB),
+		};
+
+		expect(readmesAbove(SEAT, reader(store))).toEqual([]);
 	});
 
 	it("takes a README of the longest a carry takes, and none a character longer", () => {
@@ -230,6 +268,15 @@ describe("the READMEs a done file names", () => {
 		expect(aboveIn(above)).toEqual(above);
 	});
 
+	// What is laid is what was looked at, and nothing said beside it.
+	it("are a quest and its README, and nothing else said with them", () => {
+		const said = { quest: LEAD, readme: readme(LEAD), path: "/etc/passwd" };
+
+		expect(aboveIn([said])).toStrictEqual([
+			{ quest: LEAD, readme: readme(LEAD) },
+		]);
+	});
+
 	it("are none said, for a done file an older harness wrote", () => {
 		expect(aboveIn(undefined)).toBeUndefined();
 		expect(aboveIn("QEST-20260101-LEADQQ")).toBeUndefined();
@@ -327,6 +374,50 @@ describe("laying the READMEs a carry brought", () => {
 		expect(readFileSync(laid(HUB), "utf8")).toBe(readme(HUB, LEAD));
 		expect(readFileSync(laid(LEAD), "utf8")).toBe(readme(LEAD));
 		expect(readdirSync(join(workspaces, SEAT))).toEqual([]);
+	});
+
+	// A README above a quest holds its lead's standing rules.
+	it("lays them in folders that are this user's alone", () => {
+		// The umask is set here, since one of 077 would close them unasked.
+		const umask = process.umask(0o022);
+		try {
+			layAbove(workspaces, SEAT, [{ quest: HUB, readme: readme(HUB) }]);
+		} finally {
+			process.umask(umask);
+		}
+
+		const mode = (path: string) => statSync(path).mode & 0o777;
+		expect(mode(join(workspaces, ".above"))).toBe(0o700);
+		// No mode is asked of this one today, which mkdtemp makes; it is
+		// held all the same, against its being made another way.
+		expect(mode(join(workspaces, ".above", SEAT))).toBe(0o700);
+		expect(mode(join(workspaces, ".above", SEAT, HUB))).toBe(0o700);
+	});
+
+	it("leaves nothing beside a quest's copies once they are laid again", () => {
+		layAbove(workspaces, SEAT, [{ quest: HUB, readme: readme(HUB) }]);
+
+		layAbove(workspaces, SEAT, [{ quest: LEAD, readme: readme(LEAD) }]);
+
+		expect(readdirSync(join(workspaces, ".above"))).toEqual([SEAT]);
+		expect(readdirSync(join(workspaces, ".above", SEAT))).toEqual([LEAD]);
+	});
+
+	it("lays nothing where a file is where its folder should be", () => {
+		mkdirSync(join(workspaces, ".above"));
+		writeFileSync(join(workspaces, ".above", SEAT), "a file\n");
+
+		expect(() =>
+			layAbove(workspaces, SEAT, [{ quest: LEAD, readme: readme(LEAD) }]),
+		).toThrow(/is a link or no folder/);
+		expect(
+			readFileSync(join(workspaces, ".above", SEAT), "utf8"),
+			"the file is as it was",
+		).toBe("a file\n");
+		expect(
+			readdirSync(join(workspaces, ".above")),
+			"and nothing is laid beside it",
+		).toEqual([SEAT]);
 	});
 
 	it("takes away what an earlier carry laid that this one doesn't name", () => {

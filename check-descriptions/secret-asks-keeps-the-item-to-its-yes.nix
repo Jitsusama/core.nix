@@ -40,8 +40,11 @@
   journal nor a standard error that takes no more, whoever else writes it and whatever
   holds its lock, where it is counted, as one is that nobody reads any longer, the count
   said in the daemon's name with the next line taken there or told to the journal once it
-  takes a line again, each line there whole or not at all, the daemon itself running a yes
-  with both shut, and what is said of it is
+  takes a line again, each line there whole or not at all on a pipe, and where a write took
+  part of one, that line counted and the next begun on its own, a count taken whole never
+  said twice, a standard error that can't be written without a wait tried again at each
+  line with why in its count, the daemon itself running a yes with both shut, and what is
+  said of it is
   the journal's reason, then the line's message in quotes, a long one's ends kept, and for a
   reading each field it is counted from
 ''

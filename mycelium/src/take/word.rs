@@ -115,8 +115,8 @@ impl From<Onward> for Worded {
                 onward: true,
                 ..Self::default()
             },
-            Onward::To(rooms) => Self {
-                to: rooms.into_iter().collect(),
+            Onward::To(machines) => Self {
+                to: machines.into_iter().collect(),
                 ..Self::default()
             },
             // The bare word with it is what a room from before a take
@@ -142,11 +142,11 @@ impl fmt::Display for Onward {
             Self::No => Ok(()),
             Self::Bare => f.write_str(", to go onward, naming no machines"),
             Self::All => f.write_str(", to go onward to every worker machine"),
-            Self::To(rooms) => {
-                let (named, others): (Vec<&str>, Vec<&str>) = rooms
+            Self::To(machines) => {
+                let (named, others): (Vec<&str>, Vec<&str>) = machines
                     .iter()
                     .map(String::as_str)
-                    .partition(|room| names_a_machine(room));
+                    .partition(|machine| names_a_machine(machine));
                 let said = &named[..named.len().min(SAID_MOST)];
                 write!(f, ", to go onward to {}", said.join(", "))?;
                 if named.len() > said.len() {
@@ -169,19 +169,19 @@ impl Onward {
         matches!(self, Self::To(_) | Self::All)
     }
 
-    /// Whether this word names `room` among the rooms its build goes
+    /// Whether this word names `machine` among the rooms its build goes
     /// onward to, which only a word that names its rooms does
     /// ([`Self::To`]): every room named is one whoever asked chose.
     #[must_use]
-    pub fn names(&self, room: &str) -> bool {
-        matches!(self, Self::To(rooms) if rooms.contains(room))
+    pub fn names(&self, machine: &str) -> bool {
+        matches!(self, Self::To(machines) if machines.contains(machine))
     }
 
-    /// Whether a build may be passed on to `room` by this word.
+    /// Whether a build may be passed on to `machine` by this word.
     #[must_use]
-    pub fn reaches(&self, room: &str) -> bool {
+    pub fn reaches(&self, machine: &str) -> bool {
         match self {
-            Self::To(rooms) => rooms.contains(room),
+            Self::To(machines) => machines.contains(machine),
             Self::All => true,
             Self::No | Self::Bare => false,
         }
