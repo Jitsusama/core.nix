@@ -415,6 +415,11 @@ Programs run beside the repository rather than built into the command:
   opens each of its readers of Rust with it, so it has to lie beside
   `red-first.sh` wherever that is laid; laid without it, or with one
   that is not whole, that says so, judges nothing and ends 2.
+- `rust-is-formatted.sh`: whether the crate's Rust is laid out as
+  rustfmt lays it out, the library and the command by the modules
+  they name and each file under tests and benches by itself. Every
+  file is asked before it ends, 1 where rustfmt would lay any out
+  otherwise. The check `rust-is-formatted` runs it
 - `writers-gate.sh`: a writer's own run of a head before it merges,
   on a machine lent for builds, as `writers-gate.sh HEAD`, a whole sha.
   Before any step it judges the address the head's commits bear, as
