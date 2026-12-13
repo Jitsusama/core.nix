@@ -99,6 +99,8 @@ pub use cell::{KIND as CELL_KIND, records as cell_records};
 mod crossing;
 mod cut;
 pub mod demand;
+mod eases_a_day;
+use eases_a_day::eases_said;
 mod eases_onto;
 use eases_onto::EasesOnto;
 mod end_how;
@@ -6726,20 +6728,6 @@ struct Eased {
     fence: Option<crate::declared::Kind>,
     /// Whether it carries its quest's own trees too.
     whole: bool,
-}
-
-/// What a node says in its log once it eases: how many sessions its
-/// looks carry away in a day at most, `daily`, and whether it makes the
-/// carries they choose, `carries`, or only says which.
-fn eases_said(daily: usize, carries: bool) -> String {
-    if carries {
-        format!("to ease its machine this node carries at most {daily} sessions away in a day")
-    } else {
-        format!(
-            "to ease its machine this node would carry at most {daily} sessions away in a day, \
-             and only says which"
-        )
-    }
 }
 
 /// Names a machine `made` for a proven agent a room, as its asker would
