@@ -163,7 +163,7 @@ describe("a want the node refuses", () => {
 	const ASKS = `Where the unit is spelt as its source spells it, another machine's node may sense what this one's refused. Ask the person's steward, ${STEWARD}, once, to hold this watch and pass each move on to you: mesh_send as a question to ${STEWARD} that carries the want's line as you said it. Until it says it holds the watch, read what the unit names yourself when its news is needed, and tell the person it isn't watched only where ${STEWARD} says no machine can sense it.`;
 	/** And where it has none, as the steward's own session has none. */
 	const ALONE =
-		"Nobody stands as the person's steward above this session to hold the watch in its place, so read what the unit names yourself when its news is needed, and tell whoever asked, in one line, that it isn't being watched.";
+		"Nobody stands as the person's steward above this session to hold the watch in its place, so read what the unit names yourself when its news is needed, and tell whoever asked, in one line, that this machine's node doesn't sense it and that you read it yourself meanwhile.";
 	/** What a wait ends on: it runs with no peer to name the steward by. */
 	const READ_SAYS =
 		"A refused want may be watched all the same: action read says how.";
