@@ -4,10 +4,12 @@
 # doesn't name, fails, and so does one that says fewer until its figure is
 # lowered. It holds a count for each file and not the lines themselves, so
 # one such line put in a listed file as another is taken out passes. Every
-# file is read, hidden, ignored and binary ones too, but
-# stands-alone-waits.nix, which names the words, and the lock file. The
-# tree is one without git's own files, as a flake's source is; a checkout's
-# `.git` would be read and counted.
+# file is read, hidden, ignored and binary ones too, but two, each by its
+# whole path: tests/repository/stands-alone-waits.nix, which names the
+# words, and the lock file at the tree's top. A file of either name in
+# another folder is read as any other. The tree is one without git's own
+# files, as a flake's source is; a checkout's `.git` would be read and
+# counted.
 # usage: stands-alone-waits.sh <tree> <list> <word>...
 set -euo pipefail
 
@@ -28,7 +30,8 @@ cd "${tree}"
 # ripgrep answers 0 for a match, 1 for none and 2 when it can't search.
 status=0
 found=$(rg --ignore-case --fixed-strings --count --hidden --no-ignore --text \
-  --glob '!stands-alone-waits.nix' --glob '!flake.lock' "${words[@]}" .) ||
+  --glob '!/tests/repository/stands-alone-waits.nix' --glob '!/flake.lock' \
+  "${words[@]}" .) ||
   status=$?
 if [[ ${status} != 0 && ${status} != 1 ]]; then
   echo "stands-alone-waits: ripgrep couldn't search ${tree}, and answered ${status}."
