@@ -26,20 +26,32 @@
 # are the machine's own, as a kept machine's gate takes them: node,
 # pnpm and a C compiler.
 #
-# Each rule is run by the package's own word for it, as the gate runs
-# it, and every one runs whatever another found, so
-# one run says all that is wrong. The tests run with no count of
-# process files to run at once, as every gate run judged does. What
-# they run is the merged tree's own: its package.json, its configs,
-# its tests. That is no less than a gate trusts of a head.
+# Each rule is run by the package's own word for it, and every one
+# runs whatever another found, so one run says all that is wrong. The
+# tests run with no count of process files to run at once, as every
+# gate run judged does, and a run that matched no test file fails.
+# What they run is the merged tree's own: its package.json, its
+# configs, its tests. For the type check, knip, the tests and the
+# load check that is what the gate's own run trusts of a head
+# (lent-check-run.sh). For lint it is more: the gate runs Biome itself
+# over a change's files (merge-gate.sh), and this runs the tree's own
+# word over every file.
+#
+# Nothing main already fails is excused here, and no failing test is
+# run again, as the gate's run does both: a red may be main's own, or
+# one that passes on a second go. It fails closed, back to the head
+# made again on main and run whole. To tell, run the same word at
+# main.
 #
 # What it doesn't run: the tests a change on one side reaches through
 # a file the other moved, which only the whole gate on the made main
 # runs, and the net after the landing.
 #
 # Each rule's end is said on a line that opens `merged-rules: `, which
-# a kept run's result carries. It ends 0 where every rule passed and
-# 1 naming each that failed.
+# a kept run's result carries. It ends 0 where every rule passed,
+# saying so on a line that opens `merged-rules: passed: `, without
+# which a kept run leaves no line whatever the end, and 1 naming each
+# that failed.
 set -u
 passed=()
 failed=()
@@ -74,7 +86,7 @@ rule lint pnpm lint
 rule "the type check" pnpm typecheck
 rule knip pnpm knip
 rule "every test under tests/package" env -u PI_HOST_WORKERS \
-  pnpm exec vitest run --project unit --project process --passWithNoTests tests/package
+  pnpm exec vitest run --project unit --project process tests/package
 rule "the load check" pnpm load-check
 
 if ((${#failed[@]} > 0)); then
