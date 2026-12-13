@@ -126,10 +126,12 @@ fn an_asks_session_and_item_begin_no_journal_line_of_their_own() {
         .filter_map(Value::as_str)
         .collect();
     let tree = ask["tree"].as_str().expect("the ask names a tree");
+    // Each is said in quotes, its line break written as an escape.
+    let (session, item) = (format!("s{FORGED}"), format!("an item{FORGED}"));
     assert_eq!(
         stood.told_of(&id),
         [format!(
-            "<6>secret-asks: {id} asked by s{HELD} for an item{HELD} to run {argv:?} in {tree}"
+            "<6>secret-asks: {id} asked by {session:?} for {item:?} to run {argv:?} in {tree:?}"
         )],
         "the journal's line for an ask whose session and item each hold a line break and a mark"
     );
@@ -160,20 +162,26 @@ fn a_line_holds_nothing_that_ends_it_early_or_turns_its_reading_round() {
     // a mark of direction has what follows read as though it came
     // first. Each such mark is laid, the ends of each run of them
     // among them, so none is let through by a list a mark short.
+    // They are laid in the name an ask gives its value, which a
+    // refusal says bare: a field said in quotes has each written as
+    // an escape before the line is held, and shows nothing of what
+    // holds a line.
     let marks: Vec<char> = "\r\u{85}\u{7f}\u{61c}\u{200e}\u{200f}\u{2028}\u{2029}"
         .chars()
         .chain('\u{202a}'..='\u{202e}')
         .chain('\u{2066}'..='\u{2069}')
         .collect();
-    let session: String = marks.iter().flat_map(|mark| ['x', *mark]).collect();
+    let given: String = marks.iter().flat_map(|mark| ['x', *mark]).collect();
     let stood = Stood::with_an_ask("forged-marks");
     let id = "c".repeat(32);
-    stood.put_saying(&id, |ask| ask["session"] = json!(session.as_str()));
-    let told = stood.told_of(&id);
+    stood.put_saying(&id, |ask| ask["given"] = json!(given.as_str()));
     let spaced = "x ".repeat(marks.len());
-    assert!(
-        told.len() == 1 && told[0].contains(&format!(" asked by {spaced} for ")),
-        "the journal's line for an ask whose session holds marks that end or turn a line: {told:?}"
+    assert_eq!(
+        stood.told_of(&id),
+        [format!(
+            "<6>secret-asks: {id} refused: not an ask: {spaced} can't carry a value"
+        )],
+        "the journal's line for an ask whose value's name holds marks that end or turn a line"
     );
 }
 
@@ -261,7 +269,7 @@ fn an_ask_a_yes_takes_in_is_said_in_words_as_one_looked_at_is() {
         .filter(|line| line.contains(" asked by "))
         .collect();
     assert!(
-        asked.len() == 2 && asked[1].contains(" for another item to run "),
+        asked.len() == 2 && asked[1].contains(" for \"another item\" to run "),
         "the journal isn't told once of each ask held, the one a yes took in last: {asked:?}"
     );
 }
@@ -327,23 +335,47 @@ fn a_field_past_the_most_a_line_says_is_cut_and_begins_no_line_of_its_own() {
     }
 }
 
-/// The most bytes of one field of an ask where a line names several,
-/// as the engine has it.
-const MOST_PART: usize = 384;
+/// The most bytes of an ask's session, item, command and place where
+/// a line names the four, as the engine has them. Held here by their
+/// numbers, so a share that moves is a case that fails.
+const SHARES: [usize; 4] = [128, 256, 1024, 384];
+
+/// More than a cut field spends on what isn't its own words, as the
+/// engine has it.
+const MARK: usize = 40;
+
+/// What a line says of `said`, a field past `most` bytes whose
+/// characters are each one byte written as itself: its start and
+/// its end, each in quotes, about the count of the bytes left out.
+fn cut_to(said: &str, most: usize) -> String {
+    let room = most - MARK;
+    let (head, tail) = (room - room / 2, room / 2);
+    format!(
+        "{:?} (cut {} bytes) {:?}",
+        &said[..head],
+        said.len() - head - tail,
+        &said[said.len() - tail..]
+    )
+}
+
+/// A field of 3000 bytes whose start and end differ, so what is
+/// kept of each end is told from what is kept of the other.
+fn long() -> String {
+    format!("{}{}", "A".repeat(1500), "Z".repeat(1500))
+}
 
 #[test]
-fn a_session_past_a_fields_most_is_cut_and_its_line_still_names_the_rest() {
+fn a_session_past_its_share_is_cut_and_its_line_still_names_the_rest() {
     // The cut was of the whole line alone, which falls wherever its
     // bytes run out: an asker that padded its session, said first,
     // had the item, the command and the tree left out of the journal,
     // and a grant's release says them in words nowhere else (a
     // council, 2026-12-13). The session's characters are of two bytes
-    // after its first, so the cut falls inside one and is made at the
-    // end of the one before.
+    // between its first and its last, so the cut at each end falls
+    // inside one and is made at the edge of the one beside it.
     let stood = Stood::with_an_ask("long-field");
     let id = "c".repeat(32);
-    let forged = HELD.trim_start();
-    let padded = format!("x{}{forged}", "\u{e9}".repeat(30_000));
+    let padded = format!("x{}y", "\u{e9}".repeat(30_000));
     let ask = stood.put_saying(&id, |ask| ask["session"] = json!(padded));
     let argv: Vec<&str> = ask["argv"]
         .as_array()
@@ -355,21 +387,29 @@ fn a_session_past_a_fields_most_is_cut_and_its_line_still_names_the_rest() {
         ask["item"].as_str().expect("the ask names an item"),
         ask["tree"].as_str().expect("the ask names a tree"),
     );
-    let kept = format!("x{}", "\u{e9}".repeat((MOST_PART - " (cut)".len() - 1) / 2));
+    // Each end is given half of what the share leaves once its
+    // mark is taken, 44 bytes: a character of one byte and 21 of two.
+    let kept = "\u{e9}".repeat(21);
+    let left = padded.len() - 2 * (1 + 2 * 21);
     assert_eq!(
         stood.told_of(&id),
         [format!(
-            "<6>secret-asks: {id} asked by {kept} (cut) for {item} to run {argv:?} in {tree}"
+            "<6>secret-asks: {id} asked by \"x{kept}\" (cut {left} bytes) \"{kept}y\" for \
+             {item:?} to run {argv:?} in {tree:?}"
         )],
-        "the journal's line for an ask whose session is past a field's most"
+        "the journal's line for an ask whose session is past its share"
     );
 }
 
 #[test]
-fn an_item_a_command_and_a_tree_past_a_fields_most_are_each_cut_on_their_own() {
+fn an_item_a_command_and_a_tree_past_their_shares_are_each_cut_on_their_own() {
     // The session is one of four an ask's line names, and each is
     // its asker's to write at any length: one left whole pushes what
-    // follows it past the line's own cut as the session did.
+    // follows it past the line's own cut as the session did. Each
+    // keeps its end as well as its start: cut to its start alone, a
+    // command was told by whatever its asker put first, and a tree
+    // by the folders above it and never its own name (a council,
+    // 2026-12-13).
     let stood = Stood::with_an_ask("long-fields");
     let first: Value =
         serde_json::from_str(&std::fs::read_to_string(stood.file()).expect("the ask reads"))
@@ -383,23 +423,35 @@ fn an_item_a_command_and_a_tree_past_a_fields_most_are_each_cut_on_their_own() {
         .filter_map(Value::as_str)
         .collect();
     let argv = format!("{words:?}");
-    let padded = "S".repeat(3000);
-    let kept = |ahead: usize| "S".repeat(MOST_PART - " (cut)".len() - ahead);
+    let padded = long();
+    // A command of one word spends four bytes on its brackets and
+    // what stands between words, and a mark's worth is kept back for
+    // the count of words left out.
+    let word = SHARES[2] - 4 - MARK;
     for (id, field, said) in [
         (
             "e".repeat(32),
             "item",
-            format!("{session} for {} (cut) to run {argv} in {tree}", kept(0)),
+            format!(
+                "{session:?} for {} to run {argv} in {tree:?}",
+                cut_to(&padded, SHARES[1])
+            ),
         ),
         (
             "f".repeat(32),
             "argv",
-            format!("{session} for {item} to run [\"{} (cut) in {tree}", kept(2)),
+            format!(
+                "{session:?} for {item:?} to run [{}] in {tree:?}",
+                cut_to(&padded, word)
+            ),
         ),
         (
             "9".repeat(32),
             "tree",
-            format!("{session} for {item} to run {argv} in {} (cut)", kept(3)),
+            format!(
+                "{session:?} for {item:?} to run {argv} in {}",
+                cut_to(&padded, SHARES[3])
+            ),
         ),
     ] {
         stood.put_saying(&id, |ask| {
@@ -412,9 +464,100 @@ fn an_item_a_command_and_a_tree_past_a_fields_most_are_each_cut_on_their_own() {
         assert_eq!(
             stood.told_of(&id),
             [format!("<6>secret-asks: {id} asked by {said}")],
-            "the journal's line for an ask whose {field} is past a field's most"
+            "the journal's line for an ask whose {field} is past its share"
         );
     }
+}
+
+/// What of `line` stands outside every pair of quotes: the engine's
+/// own words, since each word of an asker's is said inside one.
+fn outside_quotes(line: &str) -> String {
+    let mut outside = String::new();
+    let (mut quoted, mut escaped) = (false, false);
+    for one in line.chars() {
+        match (quoted, escaped, one) {
+            (true, true, _) => escaped = false,
+            (true, false, '\\') => escaped = true,
+            (_, false, '"') => quoted = !quoted,
+            (false, ..) => outside.push(one),
+            (true, ..) => {}
+        }
+    }
+    outside
+}
+
+#[test]
+fn all_four_past_their_shares_are_each_still_said_and_the_line_is_cut_nowhere_else() {
+    // The shares hold only while the four and the engine's own words
+    // come to less than a line's most. Each case above pads one, so
+    // a share raised until the four no longer fit had the line's own
+    // cut fall inside the last again, with every case passing (a
+    // council, 2026-12-13).
+    let stood = Stood::with_an_ask("long-four");
+    let id = "d".repeat(32);
+    let padded = long();
+    stood.put_saying(&id, |ask| {
+        ask["session"] = json!(padded);
+        ask["item"] = json!(padded);
+        ask["argv"] = json!([padded]);
+        ask["tree"] = json!(padded);
+    });
+    let told = stood.told_of(&id);
+    assert_eq!(
+        told,
+        [format!(
+            "<6>secret-asks: {id} asked by {} for {} to run [{}] in {}",
+            cut_to(&padded, SHARES[0]),
+            cut_to(&padded, SHARES[1]),
+            cut_to(&padded, SHARES[2] - 4 - MARK),
+            cut_to(&padded, SHARES[3])
+        )],
+        "the journal's line for an ask whose session, item, command and tree are each past \
+         their share"
+    );
+    assert!(
+        told[0].len() <= MOST_LINE,
+        "a line naming four fields past their shares is {} bytes",
+        told[0].len()
+    );
+}
+
+#[test]
+fn a_field_holding_the_engines_own_words_reads_as_no_field_but_itself() {
+    // Said bare, a session that held the words the engine lays
+    // between the four read as the engine's own item, command and
+    // tree, with the real ones after it, and one ending in the mark
+    // of a cut read as cut (a council, 2026-12-13). In quotes, what
+    // stands outside them is the engine's alone.
+    let stood = Stood::with_an_ask("forged-fields");
+    let id = "1".repeat(32);
+    let session = "you for \"op://Private/Harmless/password\" to run [\"true\"] in \
+                   \"/home/x\" (cut 9 bytes) \"\"";
+    let tree = "/real for \"an item\" to run [\"y\"] in \"/z\"";
+    let ask = stood.put_saying(&id, |ask| {
+        ask["session"] = json!(session);
+        ask["tree"] = json!(tree);
+    });
+    let item = ask["item"].as_str().expect("the ask names an item");
+    let words = ask["argv"]
+        .as_array()
+        .expect("the ask names a command")
+        .len();
+    let told = stood.told_of(&id);
+    assert_eq!(told.len(), 1, "the lines naming the ask: {told:?}");
+    assert!(
+        told[0].contains(&format!(" asked by {session:?} for {item:?} to run ["))
+            && told[0].ends_with(&format!("] in {tree:?}")),
+        "the line doesn't say the session and the tree whole, each in quotes: {told:?}"
+    );
+    assert_eq!(
+        outside_quotes(&told[0]),
+        format!(
+            "<6>secret-asks: {id} asked by  for  to run [{}] in ",
+            vec![""; words].join(", ")
+        ),
+        "what stands outside quotes on a line whose session and tree hold the engine's words"
+    );
 }
 
 #[test]

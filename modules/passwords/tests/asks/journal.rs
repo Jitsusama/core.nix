@@ -211,14 +211,15 @@ fn nothing_an_asks_file_says_begins_a_line_of_its_own_in_the_journal() {
     row_of(&mut running.client(), id);
     let told = told(&journal);
     let named: Vec<&String> = told.iter().filter(|line| line.contains(forged)).collect();
-    let held = running.folder.join("a tree");
+    // The tree is said in quotes, its line break written as an
+    // escape, as each of an asker's fields is.
     assert_eq!(
         named,
         [&line(
             6,
             &format!(
-                "{id} asked by TESTER for {LISTED} to run {argv:?} in {} {forged}",
-                held.display()
+                "{id} asked by \"TESTER\" for {LISTED:?} to run {argv:?} in {:?}",
+                tree.display().to_string()
             )
         )],
         "the journal's lines naming a tree with a line break and a mark in it: {told:?}"

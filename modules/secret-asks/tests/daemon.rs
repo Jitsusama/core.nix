@@ -177,6 +177,23 @@ impl Setting {
         }
     }
 
+    /// All the journal was told up to the first telling that holds
+    /// each of `fields`, in whichever order they came.
+    fn told_until(&self, fields: &[&str]) -> Vec<String> {
+        let mut told: Vec<String> = Vec::new();
+        let mut line = [0_u8; 4096];
+        while !fields
+            .iter()
+            .all(|field| told.iter().any(|one| one.contains(field)))
+        {
+            let length = self.journal.recv(&mut line).unwrap_or_else(|why| {
+                panic!("not all of {fields:?} reached the journal: {why}; it was told {told:?}")
+            });
+            told.push(String::from_utf8_lossy(&line[..length]).into_owned());
+        }
+        told
+    }
+
     /// The next reading the journal was told, once one has come.
     fn reading(&self) -> String {
         self.told_with("ASK_OUTCOME=")
@@ -370,26 +387,41 @@ fn a_yes_lets_the_same_ask_from_any_tree_of_its_repository_run_for_a_week() {
         &["worktree", "add", "-q", &worktree.to_string_lossy()],
     );
     // A release by grant draws no row, so its line to the journal is
-    // the one place its item and command are said in words: a session
-    // of any length leaves them said (a council, 2026-12-13).
-    let padded = "S".repeat(3000);
+    // the one place its item, command and tree are said in words: a
+    // session of any length leaves them said (a council, 2026-12-13).
+    // The line is read whole, since one that named no tree, or cut
+    // its session anywhere past its share, held the words looked for
+    // all the same, and beside the reading in whichever order the two
+    // came (a council, 2026-12-13).
+    let padded = format!("{}{}", "A".repeat(1500), "Z".repeat(1500));
     let again = put_up_by(&setting.folder, &worktree, ITEM, &padded);
     let answer = setting.answer(&again);
     assert_eq!(answer["state"], "ran", "the grant didn't run it: {answer}");
-    let said = setting.told_with(&format!("MESSAGE={again} released by grant to "));
+    let by_grant = format!("MESSAGE={again} released by grant to ");
+    let told = setting.told_until(&[&by_grant, "ASK_OUTCOME=granted\n"]);
+    // A session's share is 128 bytes, of which a mark's worth of 40
+    // is kept back and each end has half the rest.
+    let said = format!(
+        "PRIORITY=6\nSYSLOG_IDENTIFIER=secret-asks\n{by_grant}{:?} (cut 2912 bytes) {:?} for \
+         {ITEM:?} to run [\"secret-asks\", \"received\"] in {:?}\n",
+        "A".repeat(44),
+        "Z".repeat(44),
+        worktree.display().to_string()
+    );
     assert!(
-        said.contains(&format!("{} (cut) for {ITEM} to run [", "S".repeat(378))),
-        "a release by grant to a long session doesn't name its item after the session, cut: \
-         {said:?}"
+        told.contains(&said),
+        "a release by grant to a long session isn't said as {said:?}, among {told:?}"
     );
     assert_eq!(
         answer["granted"], true,
         "the answer doesn't say so: {answer}"
     );
-    let reading = setting.reading();
-    assert!(
-        reading.contains("ASK_OUTCOME=granted\n"),
-        "a release by grant isn't read as one: {reading}"
+    assert_eq!(
+        told.iter()
+            .filter(|one| one.contains("ASK_OUTCOME="))
+            .count(),
+        1,
+        "a release by grant isn't read once, as one: {told:?}"
     );
     assert_eq!(setting.op_ran(), 2, "op didn't run for each");
 }
