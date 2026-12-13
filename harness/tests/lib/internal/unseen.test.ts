@@ -17,7 +17,8 @@ describe("drawsAsNothing", () => {
 	it("counts what the node calls unseen beyond them, at each end of its ranges", () => {
 		for (const point of [
 			0x034f, 0x115f, 0x1160, 0x17b4, 0x17b5, 0x180b, 0x180f, 0x2065, 0x3164,
-			0xfe00, 0xfe0f, 0xffa0, 0xe007f, 0xe0100, 0xe01ef,
+			0xfe00, 0xfe0f, 0xffa0, 0xe007f, 0xe0100, 0xe01ef, 0xfff0, 0xfff8,
+			0xe0000, 0xe0080, 0xe01f0, 0xe0fff,
 		]) {
 			expect(
 				drawsAsNothing(String.fromCodePoint(point)),
@@ -27,7 +28,8 @@ describe("drawsAsNothing", () => {
 	});
 
 	it("never counts what draws: a letter, an emoji, an accent on its letter", () => {
-		for (const each of ["a", "\u00E9", "\u{1F600}", "\u0301", " ", "\u3163"]) {
+		const drawn = ["a", "\u00E9", "\u{1F600}", "\u0301", " ", "\u3163"];
+		for (const each of [...drawn, "\uFFFC", "\uFFFD", "\u{E1000}"]) {
 			expect(drawsAsNothing(each), JSON.stringify(each)).toBe(false);
 		}
 	});
