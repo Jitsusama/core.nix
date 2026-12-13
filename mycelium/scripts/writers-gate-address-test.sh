@@ -315,7 +315,9 @@ rule="\`${rule}scripts/writers-gate-address.sh'\`"
 ran "${work}/ruleless-origin" "${ruleless}"
 refused "git could not read the rule of a head's address under origin's main, so nothing reads\
  what address the commits of ${ruleless:0:12} bear and nothing was run; what git said stands\
- above this line. ${rule} ${mend}" \
+ above this line. ${rule} in this checkout says it again: where main holds no such file,\
+ whoever keeps main's merge rules says how it is mended; else mend what git names, then run\
+ this again." \
   "a main that holds no rule of a head's address is refused as unread"
 [[ ${log%%ADDRESS IS RED*} == *"fatal: "*"writers-gate-address.sh"* ]] || {
   echo "FAIL what git said of the rule it couldn't read stands above the refusal: ${log}" >&2
