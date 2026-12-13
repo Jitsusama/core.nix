@@ -50,6 +50,8 @@ impl Memory {
 
     /// Holds the read of the message `id` alone until what this
     /// answers is dropped: every other message is read as it is asked.
+    /// One message is held so at a time, the last asked: asked of
+    /// another, a read of the first that begins after waits for none.
     #[must_use]
     pub fn hold_read_of(&self, id: &str) -> ReadsHeld {
         let gate = shut();

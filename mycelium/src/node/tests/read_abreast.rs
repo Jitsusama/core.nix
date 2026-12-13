@@ -9,12 +9,10 @@ use std::collections::BTreeSet;
 use std::sync::mpsc;
 
 use super::*;
-
-/// The fewest messages a node lacks that it reads by several readers.
-const LONG: usize = 512;
-
-/// How many readers a long read is made by.
-const READERS: usize = 16;
+// The fewest messages a node lacks that it reads by several readers,
+// and how many readers a long read is made by: the node's own two,
+// so a case here is held to what the node is.
+use crate::node::abreast::{ALONE_UNDER as LONG, READERS};
 
 /// A message told to nobody, as the mesh writes one: its id and what
 /// it says. What a store held before its node began is made of it,

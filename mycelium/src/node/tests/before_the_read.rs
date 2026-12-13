@@ -304,8 +304,9 @@ async fn a_links_end_is_told_what_its_node_keeps_and_guards_while_it_reads_its_s
         let mut keeps = Asking::of(&socket);
         keeps.say(&json!({"Keeps": {}}));
         let kept = keeps.next("what it keeps is said while the store is read");
-        assert!(
-            kept["Ok"]["Keeps"].is_object(),
+        assert_eq!(
+            kept["Ok"]["Keeps"]["state"],
+            json!(socket.with_file_name("state")),
             "the folders the node was started with: {kept}"
         );
         let mut guards = Asking::of(&socket);
