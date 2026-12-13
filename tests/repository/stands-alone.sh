@@ -9,7 +9,10 @@
 # a file is called isn't read. Only ripgrep's saying it
 # searched and found none passes: where it couldn't search, a pattern it
 # can't read or a file it can't match in, it answers so even though
-# other files matched, so that fails as a line found does.
+# other files matched, so that fails as a line found does. The lines
+# found are said in their paths' order, the same each time: ready
+# (tools/merge-net) tells main's own red from a head's by how a failed
+# check's log ends.
 # usage: stands-alone.sh <tree> <patterns> <glob>...
 set -euo pipefail
 
@@ -25,12 +28,13 @@ cd "${tree}"
 # ripgrep answers 0 for a match, 1 for none and 2 when it can't search.
 status=0
 rg --ignore-case --pcre2 --line-number --no-heading --hidden --no-ignore --text \
-  --file "${patterns}" "${past[@]}" . || status=$?
+  --sort path --file "${patterns}" "${past[@]}" . || status=$?
 if [[ ${status} == 1 ]]; then
   exit 0
 fi
 if [[ ${status} == 0 ]]; then
   echo "The lines above name what builds on core.nix; they belong where it is built."
+  echo "The words are the list 'outside' of tests/repository/stands-alone.nix in the tree read."
 else
   echo "stands-alone: ripgrep couldn't search ${tree}, and answered ${status}."
 fi

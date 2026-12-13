@@ -22,6 +22,11 @@
 # that takes a crate out of the guard's manifest and one that turns
 # such a feature on in that crate's own manifest each pass alone and
 # fail together, so it is here at its owner's ask of 13 December.
+# stands-alone, which reads the tree's lines for a name of what builds
+# on core, is here since the same day: a change that adds a word to its list and one
+# that says that word pass alone and fail together, and that day it
+# began to read files it had read past, so a change cut before then
+# that names a word in one passes at its own tree and fails on main's.
 #
 # A line is a check's name. Only checks that read the tree's text, or
 # no more of the flake than its checks' names, as
@@ -52,4 +57,5 @@ every-call-to-mycelium-is-where-its-row-says
 pineapple-reads-an-ending-as-its-node-gives-it
 stands-alone-waits
 stands-alone-dated
+stands-alone
 disk-account-resolves-the-guards-crates-as-the-guard-does

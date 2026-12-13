@@ -29,8 +29,9 @@
 # refusal (stands-alone-dated-test.sh), and a planted one that stands-alone
 # reads past a listed file and not past one of its name in another folder.
 # Two changes that each lower one file's row pass apart and fail together,
-# so ready builds stands-alone-dated at what a head lands as
-# (tools/merge-net/at-the-merge.txt).
+# so ready builds stands-alone-dated at what a head lands as, and
+# stands-alone beside it, which a change that adds a word and one that
+# says it fail together (tools/merge-net/at-the-merge.txt).
 #
 # A word that stands inside a longer name of something else is another
 # sense of it, and no name of what builds on core: `otherSenses` lists
