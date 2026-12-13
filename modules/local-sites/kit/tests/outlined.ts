@@ -14,20 +14,22 @@ interface Step {
   readonly child: boolean;
   /** Whether it must be the very element that was asked. */
   readonly scope: boolean;
+  /** Whether it must be the last thing its parent holds. */
+  readonly last: boolean;
   readonly tag: string | undefined;
   readonly marks: readonly string[];
   /** Each attribute it must carry, and the value where the selector says one. */
   readonly says: readonly (readonly [name: string, value: string | undefined])[];
 }
 
-// The forms the kit asks in: a tag, a class, an attribute bare or with a value, and :scope,
-// tied by a space or a `>`. A value holding a quote or a backslash ends its string early, as
+// The forms the kit asks in: a tag, a class, an attribute bare or with a value, :scope and
+// :last-child, tied by a space or a `>`. A value holding a quote or a backslash ends its string early, as
 // it does in a browser, so a selector built from one is refused here too. A class, an
 // attribute's name and a value in no quotes are each a name as a browser takes one bare: it
 // opens with no digit and is no lone hyphen, so `[data-id=1]` is refused as it is there.
 const NAME = String.raw`-?[A-Za-z_][\w-]*`;
 const SAYS = String.raw`\[(${NAME})(?:=(?:"([^"\\]*)"|(${NAME})))?\]`;
-const SIMPLE = new RegExp(String.raw`(:scope)|([a-z]+)|\.(${NAME})|${SAYS}`, "gu");
+const SIMPLE = new RegExp(String.raw`(:scope)|(:last-child)|([a-z]+)|\.(${NAME})|${SAYS}`, "gu");
 const STEP = new RegExp(String.raw`\s*(>)?\s*((?:${SIMPLE.source})+)`, "uy");
 
 /** The steps `selector` asks for, the outermost first; refused as a browser refuses a bad one. */
@@ -41,11 +43,12 @@ function stepsOf(selector: string): Step[] {
       throw new SyntaxError(`'${selector}' is not a valid selector`);
     }
     at = STEP.lastIndex;
-    const step = { scope: false, tag: undefined as string | undefined };
+    const step = { scope: false, last: false, tag: undefined as string | undefined };
     const marks: string[] = [];
     const says: [string, string | undefined][] = [];
-    for (const [, scope, tag, mark, name, quoted, bare] of simples.matchAll(SIMPLE)) {
+    for (const [, scope, last, tag, mark, name, quoted, bare] of simples.matchAll(SIMPLE)) {
       step.scope ||= scope !== undefined;
+      step.last ||= last !== undefined;
       step.tag ??= tag;
       if (mark !== undefined) {
         marks.push(mark);
@@ -159,6 +162,7 @@ class Drawn {
     const is =
       step !== undefined &&
       (!step.scope || this === asked) &&
+      (!step.last || this.parent?.kids.at(-1) === this) &&
       (step.tag === undefined || step.tag === this.tag) &&
       step.marks.every((mark) => this.marks.has(mark)) &&
       step.says.every(([name, value]) =>

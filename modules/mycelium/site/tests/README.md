@@ -27,6 +27,7 @@ What proves the map, each in the cheapest tier that can show it.
 | `walk.test.ts`             | where each arrow lands: in sight, and the opposite back    | `mycelium-site-holds`      |
 | `opened.test.ts`           | an opened cell: what it asks, ways out, plans, asides      | `mycelium-site-holds`      |
 | `rows.test.ts`             | an opened cell and the outline's rows as safe markup       | `mycelium-site-holds`      |
+| `asides.test.ts`           | what is said aside: its maker, its talk, words, a folder   | `mycelium-site-holds`      |
 | `foot.test.ts`             | the foot's words: trouble, and a node too old for a map    | `mycelium-site-holds`      |
 | `outline.test.ts`          | the outline's rows, and its two last: balance and spend    | `mycelium-site-holds`      |
 | `address.test.ts`          | where an address lands, and what it says                   | `mycelium-site-holds`      |
@@ -40,8 +41,10 @@ What proves the map, each in the cheapest tier that can show it.
 | `fleet-reads-live-test.py` | the list and an opened cell laid out right on a fleet      | `mycelium-site-reads-live` |
 | `map_live.py`              | what stands the page up for those: realms, server, tab     | `mycelium-site-reads-live` |
 | `fleet_live.py`            | what the fleet's cases read of the layout, and its faults  | `mycelium-site-reads-live` |
+| `led_live.py`              | what an opened cell leads with and says aside, its presses | `mycelium-site-reads-live` |
 | `live-reach-test.py`       | the page this machine serves, asked whether it reaches all | `mycelium-map-check`       |
 | `realm.ts`, `cell.ts`      | a made-up realm of 243 cells, and one cell, for the tests  |                            |
+| `reading.ts`               | a reading that holds nothing but what a test says of it    |                            |
 | `ground.ts`                | a window, a name and open ground; a hair judged plainly    |                            |
 | `fleet.ts`                 | a made-up fleet of a real one's size, talk and long names  |                            |
 | `fleet-read.ts`            | that fleet as the page reads it, for the node tests        | `mycelium-site-holds`      |
@@ -92,8 +95,10 @@ closer, and `marks-first.test.ts` how few and how light they are, both
 through `fleet-said.ts`), and the live check has Node run `tell-fleet.ts` once and hands
 the JSON to both live tests (`FLEET`), which serve it as it is told.
 `fleet-reads-live-test.py` measures the list and an opened cell as they
-are laid out, at 1728, 1280 and 1024 px wide and a phone's 390, and
-`fleet_live.py` says each fault it finds in words;
+are laid out, at 1728, 1280 and 1024 px wide and a phone's 390, presses
+each name said aside as a finger and as a pointer would, and reads a line
+of facts as a screen reader is given it; `fleet_live.py`, and `led_live.py`
+for an opened cell, say each fault they find in words;
 `map-reads-live-test.py` holds the names, their hairs and going closer
 on it. The page fades each tie to the millisecond it reads, which moves
 the layout, so a fleet read by the day's own clock was another picture
