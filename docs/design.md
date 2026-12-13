@@ -2463,7 +2463,10 @@ works the same way everywhere.
   lasts through them, ten minutes under a lock are still from its
   asking, and he's here again from the lock let go with keys in use,
   or from his first key after one let go with none. Someone pressing
-  keys as a program lets the lock go is taken for him. The line holds
+  keys as a program lets the lock go is taken for him. A machine asleep
+  says no line, so one that went unsaid ten minutes or more is a
+  stillness from its last saying, and the first shell of a session says
+  him here from its start. The line holds
   no key he typed nor the window it went to, and Still.qml says how a
   reader takes one that is old, unreadable or without the lock's word.
   What gathered is listed in For You, and none of it
