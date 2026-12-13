@@ -1,0 +1,131 @@
+//! What a sprout from a worker's session says it tolerates: a taint of
+//! the machine its lane begins on, by its key. The machine that takes
+//! only work tolerating a key refuses the sprout that names it and
+//! says none, ending on the flag that says one, and takes the sprout
+//! that says it; and no key a session says lifts what no toleration
+//! lifts.
+
+use super::super::super::super::Shared;
+use super::beside::{skiff_beside_rooms, sprouts};
+use super::*;
+use crate::declared::{Declared, Effect, Kind, Taint};
+use crate::placement::{LACKS_FOLDER, LIFTS_FENCE, LOOSER_GROUND, RUNS_NOTHING, WORKER};
+
+/// Why tern takes only work that tolerates `stepping`.
+const STEPPING: &str = "not yet keyed and at main";
+
+/// Keeps tern's record on `skiff` with `change` made to what it
+/// declares.
+fn tern_declares(skiff: &Shared<Memory>, change: impl FnOnce(&mut Declared)) {
+    let mut tern = (skiff.store.machines().into_iter())
+        .find(|one| one.name == "tern")
+        .expect("tern's record");
+    change(tern.declared.as_mut().expect("it declares"));
+    skiff.store.put_machine(&tern).expect("its record is kept");
+}
+
+/// A sprout on tern, in a zone a cut may be given, saying it
+/// tolerates `keys`, or saying no word of that where there are none.
+fn on_tern_tolerating(keys: &[&str]) -> Value {
+    let mut asked = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows"});
+    if !keys.is_empty() {
+        asked["tolerates"] = json!(keys);
+    }
+    asked
+}
+
+// A machine that takes only work tolerating a key refused the sprout
+// a session named it in, ending "ask again with --tolerate KEY", and
+// the worker socket took no such word: the session was told a call
+// that nothing took. The socket takes the keys now and lays them on
+// the start's work, so the one judge that refused it weighs them, and
+// the machine is asked a start that says them too.
+#[tokio::test]
+async fn a_sprout_beside_that_tolerates_its_machines_taint_is_asked_of_it_saying_so() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, given, _book) = skiff_beside_rooms(dir.path());
+    let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
+    tern_declares(&skiff, |said| {
+        said.taints.push(Taint {
+            key: "stepping".to_owned(),
+            effect: Effect::Never,
+            why: STEPPING.to_owned(),
+        });
+    });
+
+    let refused = sprouts(&skiff, on_tern_tolerating(&[]))
+        .await
+        .expect_err("tern takes only work that tolerates its taint");
+
+    assert_eq!(
+        refused,
+        format!(
+            "nowhere: tern takes only work that tolerates stepping, since {STEPPING}: ask \
+             again with --tolerate stepping"
+        ),
+        "a sprout that says no key is told tern's taint, why, and the flag that asks again"
+    );
+    assert!(
+        tern.lock().expect("what tern was asked").is_empty(),
+        "tern is asked nothing for the sprout it would refuse"
+    );
+
+    let sprouted = sprouts(&skiff, on_tern_tolerating(&["stepping"]))
+        .await
+        .expect("a sprout that tolerates tern's taint is taken");
+
+    assert_eq!(sprouted.machine, "tern", "it began on the machine it named");
+    let asked = tern.lock().expect("what tern was asked").clone();
+    let tolerated: Vec<_> = asked.iter().map(|start| &start.work.tolerates).collect();
+    assert_eq!(
+        tolerated,
+        [&["stepping"]],
+        "tern is asked one start, whose work tolerates what its asker said"
+    );
+    assert!(!given.exists(), "and nothing was started on skiff");
+}
+
+// One judge weighs what a sprout tolerates, and it lays the refusals
+// no toleration lifts whatever the work says. So a session that says
+// each of their keys is refused as one that says none, in the same
+// words: here by a machine whose agent fence opens a forge its own
+// doesn't, where its lane would land looser than it stands.
+#[tokio::test]
+async fn a_key_no_toleration_lifts_lifts_nothing_said_from_a_workers_session() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, given, _book) = skiff_beside_rooms(dir.path());
+    let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
+    tern_declares(&skiff, |said| {
+        let fences = said.fence.as_mut().expect("its fences");
+        let agent = fences.get_mut(&Kind::Fence).expect("an agent fence");
+        agent.forges.insert("forge".to_owned());
+    });
+
+    let plain = sprouts(&skiff, on_tern_tolerating(&[]))
+        .await
+        .expect_err("a fence opening more than skiff's");
+
+    assert!(
+        plain.contains("would land looser there"),
+        "a sprout that says no key is refused where it would land looser: {plain}"
+    );
+
+    let never = [
+        WORKER,
+        LOOSER_GROUND,
+        RUNS_NOTHING,
+        LIFTS_FENCE,
+        LACKS_FOLDER,
+    ];
+    let tolerant = sprouts(&skiff, on_tern_tolerating(&never))
+        .await
+        .expect_err("no key lifts where it would land");
+
+    assert_eq!(
+        tolerant, plain,
+        "one that says every key no toleration lifts is refused in the same words"
+    );
+    let asked = tern.lock().expect("what tern was asked").len();
+    assert_eq!(asked, 0, "tern is asked nothing for either sprout");
+    assert!(!given.exists(), "and nothing was started on skiff");
+}

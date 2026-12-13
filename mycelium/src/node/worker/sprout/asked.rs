@@ -53,6 +53,12 @@ pub(in crate::node::worker) struct Sprouting {
     /// and no machine is made for one.
     #[serde(default)]
     pub(super) needs: Vec<Need>,
+    /// The taints of the machine it begins on that its work doesn't
+    /// mind, each by its key: laid on its start's work, so the judge
+    /// that places any start weighs them, and none of them lifts
+    /// what no toleration lifts.
+    #[serde(default)]
+    pub(super) tolerates: Vec<String>,
     /// The cell its work comes from, which its quest is tied to on
     /// the map, where that isn't the cell that asks. It is told to the
     /// lane and nothing more: who asked is the kernel's word, and the

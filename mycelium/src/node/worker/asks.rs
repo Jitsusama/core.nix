@@ -71,8 +71,9 @@ pub(super) enum Asked {
     HeldOwn {},
     /// A lane sprouted below the hold the asking process runs in, as the
     /// kernel names it, on a connection of its own: its words, and at most
-    /// a folder within that hold's tree.
-    Sprout(sprout::Sprouting),
+    /// a folder within that hold's tree. Boxed, since it names far more
+    /// than any other ask.
+    Sprout(Box<sprout::Sprouting>),
     /// An end of a lane its cell sprouted beside ([`sprout::EndStarted`]).
     EndStarted(sprout::EndStarted),
     /// A run on a room beside this one ([`run::Running`]).

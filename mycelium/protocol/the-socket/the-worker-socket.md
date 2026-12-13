@@ -1635,7 +1635,7 @@ says anything more.
 
 A connection may open with
 `{"Sprout": {"words", "folder"?, "on"?, "zone"?, "once"?, "model"?,
-"needs"?, "from"?, "quest"?, "typed"?, "unattended"?}}`, a
+"needs"?, "tolerates"?, "from"?, "quest"?, "typed"?, "unattended"?}}`, a
 lane sprouted below the hold the kernel shows the connection's
 process below here, as `mycelium sprout` asks where no socket is
 named with `--socket`, the node's own isn't there and
@@ -1659,7 +1659,14 @@ is answered and no second begins, here as on a room. A model named
 is the one its `pi` runs on, and the machine's own choice only where
 none is. Its needs are judged as any start's beside the machine it
 begins on, which they never choose: that machine is refused where it
-isn't each of them, and none is made. A cell named is told to the
+isn't each of them, and none is made. It may say `tolerates`, the
+taints of that machine its work doesn't mind, each by its key, on
+the terms of a sprout at the node's own socket (`"Sprout"`): the
+judge that places any start weighs them, so a machine that takes
+only work tolerating a key takes the lane that says it, and a key
+said here lifts nothing that no toleration lifts. `mycelium sprout
+--tolerate` says each key to whichever socket it asks, and only
+where its asker said one. A cell named is told to the
 lane alone, which ties its quest to that cell and answers it and its
 asker: who asked is the kernel's word, never the request's, so the
 lane counts toward the asking session and its quest whatever cell is

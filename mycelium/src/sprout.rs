@@ -16,7 +16,7 @@ use std::path::{Component, Path, PathBuf};
 
 use crate::declared::{NeedsIn, PrefersIn};
 use crate::flow::{Code, Refusal};
-use crate::placement::{Need, Work};
+use crate::placement::Need;
 use crate::places::{self, Kind, Place, Unfound};
 use crate::wire::{Model, Sprout, Start};
 
@@ -24,6 +24,7 @@ mod asks;
 mod left_out;
 mod quest;
 
+use asks::placed_by_needs;
 pub use asks::start;
 pub use left_out::LeftOut;
 pub use quest::{QUEST_KEY, a_quests_id, quest_refused, works_in};
@@ -1526,12 +1527,6 @@ pub fn starting(
         }
     }
     Ok(sprouted)
-}
-
-/// `work` needing what `asked` needs as well, on the machine it names or
-/// whichever meets them.
-fn placed_by_needs(work: &mut Work, asked: &Sprout) {
-    work.needs.extend(asked.needs.iter().cloned());
 }
 
 /// `start` needing what this machine declares work like it needs
@@ -3041,6 +3036,7 @@ pub(crate) mod tests {
             from: None,
             on: on.map(str::to_owned),
             needs: Vec::new(),
+            tolerates: Vec::new(),
             cwd: None,
             model: None,
             typed: None,
@@ -5548,4 +5544,5 @@ pub(crate) mod tests {
     // A sprout that names the quest its session works, and one that
     // names none, in a file of their own for this one's length.
     mod quest;
+    mod tolerated;
 }

@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use super::{LeftOut, Seed, Seeded, Sprouted, command, first_words, seeded, told_too};
 use crate::placement::{Need, Work};
-use crate::wire::Start;
+use crate::wire::{Sprout, Start};
 
 /// What a sprout asks the node to start: its session on `machine` and
 /// nowhere else, or where placement chooses where it names none, in
@@ -69,4 +69,12 @@ pub fn start(
         out: None,
         took: None,
     }
+}
+
+/// `work` needing what `asked` needs as well, on the machine it names or
+/// whichever meets them, and minding none of the taints `asked` says
+/// it tolerates.
+pub(super) fn placed_by_needs(work: &mut Work, asked: &Sprout) {
+    work.needs.extend(asked.needs.iter().cloned());
+    work.tolerates.extend(asked.tolerates.iter().cloned());
 }
