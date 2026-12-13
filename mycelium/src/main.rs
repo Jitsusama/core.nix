@@ -707,39 +707,38 @@ enum Action {
         #[command(flatten)]
         output: Output,
     },
-    /// Has a room this machine made stay on the build it runs.
+    /// Has a machine this one made stay on the build it runs.
     ///
-    /// It lays the mark beside the room's link that has it take no
-    /// build a room beside it passes on, or lifts it with `--lift`,
+    /// It lays the mark beside that machine's link that has it take no
+    /// build a machine beside it passes on, or lifts it with `--lift`,
     /// and prints what stands there after; refused or unanswered it
-    /// prints nothing and fails, saying why. A room hears this only
-    /// from the machine that made it, over a link its key proved; a
-    /// build that machine or the room's own socket asks of it is
-    /// taken all the same.
+    /// prints nothing and fails, saying why. A machine hears this only
+    /// from the one that made it, over a link its key proved; a build
+    /// its maker or its own socket asks of it is taken all the same.
     #[command(after_help = "Example:\n  mycelium stays tern --lift")]
     Stays {
-        /// The room, such as `tern`.
+        /// The machine, such as `tern`.
         machine: String,
         /// Lifts the mark, where this lays it otherwise.
         #[arg(long)]
         lift: bool,
     },
-    /// Keeps a stop's record on a room made here, or drops one.
+    /// Keeps a stop's record on a machine made here, or drops one.
     ///
     /// A stop the person said is read by each session from a folder
-    /// on its own machine, and this has a room's node keep a record
-    /// there or drop one. It prints one word of how that ended and
+    /// on its own machine, and this has a made machine's node keep a
+    /// record there or drop one. It prints one word of how that ended and
     /// ends with a status of its own for each: `kept` or `dropped`
     /// (0), `unreached` (69), `unknown` (75), `refused` (65),
     /// `unasked` (64), `not-its-maker` (77), `no-folder` (78) or
     /// `too-old` (76), with why on one line of stderr. `refused` is
-    /// the room's own answer, so the room is in reach; `unasked` is
+    /// that machine's own answer, so it is in reach; `unasked` is
     /// said on this machine before any link is tried, of a record no
-    /// room keeps or an asker that isn't the person. Where this
+    /// made machine keeps or an asker that isn't the person. Where this
     /// machine's own node can't be asked it prints no word and fails
-    /// as any command does (1). It dials no room and asks none
+    /// as any command does (1). It dials no machine and asks none
     /// again: what asks holds the stop and asks again. Only the
-    /// person asks it, and a room hears it only from the machine
+    /// person asks it, and a machine hears it only from the one
     /// that made it, over a link its key proved.
     #[command(after_help = "Example:\n  mycelium stops drop tern stop-1")]
     Stops {
@@ -843,39 +842,39 @@ enum Action {
     /// Lists recent starts here, or stops or resumes agents' starts.
     ///
     /// Stopping holds till resumed, through a restart. It stops this
-    /// machine's node and goes on to each room a link here reaches,
+    /// machine's node and goes on to each machine a link here reaches,
     /// waiting on none: the answer names each as `rooms`, with
     /// each this machine made that no link reaches, and agents may
     /// start sessions still on one that reads `untold` or `asking`
     /// there, or `by-name` where the word said of it by name was a
     /// resume. Where `rooms_short` is beside them, this machine may
-    /// have made more rooms than those named: its book of makes was
+    /// have made more machines than those named: its book of makes was
     /// `book-unread`, `book-slow` or `book-torn`. Only the person
     /// may list, stop or resume, and their own starts are never
     /// stopped.
     ///
-    /// With a room made here named after it, the room's node is
+    /// With a machine made here named after it, that machine's node is
     /// asked instead, over the link that reaches it now. It prints
     /// one word of how that ended, alone on a line, and ends with a
     /// status of its own for each: `stopped` or `allowed` (0), how
-    /// agents' starts stand on the room after it, with the sessions
+    /// agents' starts stand on that machine after it, with the sessions
     /// its node started lately on the lines after, one each;
     /// `unreached` (69), `unknown` (75), `refused` (65), `unasked`
     /// (64), `not-its-maker` (77) or `too-old` (76), with why on one
-    /// line of stderr. `unknown` went unanswered, so the room's
+    /// line of stderr. `unknown` went unanswered, so that machine's
     /// starts may be stopped or not, and is safe asked again;
     /// `unasked` is said on this machine before any link is tried,
     /// of an asker that isn't the person. Where this machine's own
     /// node can't be asked it prints no word and fails as any
-    /// command does (1). It dials no room and asks none again. A
-    /// room hears it only from the machine that made it, over a
+    /// command does (1). It dials no machine and asks none again. A
+    /// machine hears it only from the one that made it, over a
     /// link its key proved.
     #[command(after_help = "Example:\n  mycelium starts stop")]
     Starts {
         /// What to do.
         #[arg(value_enum, default_value = "list")]
         act: StartsAsked,
-        /// The room whose starts are asked, such as `tern`; this
+        /// The machine whose starts are asked, such as `tern`; this
         /// machine's own where none is named.
         machine: Option<String>,
         #[command(flatten)]
@@ -2792,16 +2791,16 @@ struct Acted {
 /// What `mycelium stops` is asked to do.
 #[derive(Subcommand)]
 enum StopsAct {
-    /// Keeps a record in the room's stops folder.
+    /// Keeps a record in the machine's stops folder.
     ///
-    /// In the place of one of its id where one is there. The room's
+    /// In the place of one of its id where one is there. That machine's
     /// node writes the file from the record's fields and adds
     /// `carried_from`, the machine that had it kept.
     #[command(
         after_help = "Example:\n  mycelium stops keep tern \\\n    '{\"id\":\"stop-1\",\"shadow\":false}'"
     )]
     Keep {
-        /// The room, such as `tern`.
+        /// The machine, such as `tern`.
         machine: String,
         /// The record, a JSON object, or `-` to read it from the
         /// input: `id`, and any of `shadow`, `said_by`, `where`,
@@ -2810,14 +2809,14 @@ enum StopsAct {
         /// than that of the one kept there under its id is refused.
         record: String,
     },
-    /// Drops the record of an id from the room's stops folder.
+    /// Drops the record of an id from the machine's stops folder.
     ///
     /// One that isn't there is dropped already, and one is dropped
     /// whoever laid it there and whenever it was sent: a keep sent
     /// before it and landing after is then kept.
     #[command(after_help = "Example:\n  mycelium stops drop tern stop-1")]
     Drop {
-        /// The room, such as `tern`.
+        /// The machine, such as `tern`.
         machine: String,
         /// The record's id, as it was kept.
         id: String,
