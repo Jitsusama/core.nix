@@ -804,11 +804,12 @@ areas sharing one would hide one from a reader:
   started since asks at its first look; one paced is asked past
   the week its carry is looked for; one the person's stop
   refuses as it is asked is kept owed and told to nobody too. What
-  whoever ordered
-  the carry is told of a return the limits paced, of one the stop
-  held, and of one held while whether the stop stands can't be
-  told, is held whole, as is what the node's log says of one
-  asked again and refused, since nobody is told of that.
+  the node's log says of one asked again and refused is held
+  whole, since nobody is told of that.
+  `paced_asked_again/told.rs` holds what whoever ordered the carry
+  is told of a return the limits paced, of one the stop held, and
+  of one held while whether the stop stands can't be told, whole,
+  and how what they are told late opens.
 - `back_listed.rs`: where a session its node still lists comes
   back after its carry failed. A carry's line kept before it kept
   the folder its session ran in names none, so the start that

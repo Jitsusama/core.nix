@@ -194,7 +194,8 @@ src/node/tests/nobody_attends.rs 8
 src/node/tests/nobody_attends/kept.rs 24
 src/node/tests/nowhere.rs 14
 src/node/tests/one_budget.rs 16
-src/node/tests/paced_asked_again.rs 65
+src/node/tests/paced_asked_again.rs 61
+src/node/tests/paced_asked_again/told.rs 4
 src/node/tests/recalled_afar.rs 1
 src/node/tests/rest_kept.rs 3
 src/node/tests/rest_said.rs 5
