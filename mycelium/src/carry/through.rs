@@ -412,7 +412,7 @@ fn out_of_reach(linked: Option<&crate::facts::Machine>) -> bool {
 /// with this machine's links again, so a sharing the person stopped
 /// stays stopped. Answers whether it gave the seat where `to` was
 /// given nothing of the quest, since only such a seat is taken back
-/// where the carry lands nowhere ([`seat_after`]); any other stands
+/// where the carry lands nowhere ([`session_after`]); any other stands
 /// whatever the carry comes to, and so does the carry's own once a
 /// person gives `to` the quest by any word, which rewrites its mark
 /// ([`Places::seated_for_a_carry`]). The carry is marked as asked
@@ -437,7 +437,7 @@ fn out_of_reach(linked: Option<&crate::facts::Machine>) -> bool {
 /// no gate it asks of the quest is answered, the quest being here by
 /// a worker's word alone. The carry's mark says where this ask made
 /// that one ([`Places::carry_began`]), so it goes with the seat the
-/// carry takes back ([`seat_after`]), and with a seat that couldn't
+/// carry takes back ([`session_after`]), and with a seat that couldn't
 /// be marked; one that stood before the ask is never its to take. Where the marks can't be looked at,
 /// nothing says by whose word the quest is here, so `to` is given
 /// no seat and no mark on a guess, and the log says so; the carry is
@@ -573,7 +573,7 @@ fn session_marked(
 /// them answered by `from`'s node, owe the seat one of them gave
 /// (`owed`): where that one was refused or never answered, the seat
 /// is taken back or left and the answer says which for the person
-/// ([`seat_after`]); where it answered as done the seat stands and
+/// ([`session_after`]); where it answered as done the seat stands and
 /// nothing is said. The carry's mark as asked
 /// ([`Places::asking_a_carry`]) then goes, unless another ask of it
 /// is still out, since the person has their answer: after the seat
@@ -586,7 +586,7 @@ pub fn settled(
     to: &str,
     (owed, refused): (Owed, bool),
 ) -> Option<String> {
-    let said = refused.then(|| seat_after(shares, (quest, from), to, owed));
+    let said = refused.then(|| session_after(shares, (quest, from), to, owed));
     if owed != Owed::Beside
         && let Err(error) = shares.asked_no_more(to, quest)
     {
@@ -879,7 +879,7 @@ pub fn landed_nowhere(why: &str, quest: &str, to: &str) -> bool {
 
 /// What an ask of a carry that was refused or never answered owes the
 /// seat given for the carry, as the asks of that carry out at once
-/// found between them ([`seat_after`]).
+/// found between them ([`session_after`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Owed {
     /// Another ask of the same carry is still out, and settles the
@@ -916,7 +916,7 @@ pub enum Owed {
 /// which in the log, and answers it for the person, with how the
 /// seat is taken back by hand where the carry's own stands.
 #[must_use]
-pub fn seat_after(shares: &Places, (quest, from): (&str, &str), to: &str, owed: Owed) -> String {
+pub fn session_after(shares: &Places, (quest, from): (&str, &str), to: &str, owed: Owed) -> String {
     let by_hand = format!("`mycelium unshare {quest} --from {to}`");
     let seat = format!("{to}'s seat on {quest}, given for this carry,");
     let theirs = || {
@@ -5872,7 +5872,7 @@ mod tests {
     // must have to go on.
     #[test]
     fn a_carry_asked_takes_back_its_session_only_holding_the_gifts_as_a_persons_word_does() {
-        use super::{Owed, seat_after, seat_for_asked};
+        use super::{Owed, seat_for_asked, session_after};
         let dir = tempfile::tempdir().expect("places");
         let (places, machine) = harbour_a_worker_began(dir.path());
         let harbour = "QEST-20261115-HARBOR";
@@ -5890,7 +5890,7 @@ mod tests {
             eprintln!("skipped: a file locked 0o000 is opened here, as it is by root");
             return;
         }
-        let said = seat_after(&places, (harbour, "tern"), "osprey", Owed::Nowhere);
+        let said = session_after(&places, (harbour, "tern"), "osprey", Owed::Nowhere);
         let by_hand = [
             places.give_a_seat("osprey", harbour),
             places.give_to_write("osprey", harbour),
@@ -5926,7 +5926,7 @@ mod tests {
     fn gifts_another_holds_are_waited_on_a_while_and_no_mark_is_made_or_taken_meanwhile() {
         use rustix::fs::{FlockOperation, flock};
 
-        use super::{Owed, seat_after, seat_for_asked};
+        use super::{Owed, seat_for_asked, session_after};
         let dir = tempfile::tempdir().expect("places");
         let (places, machine) = harbour_a_worker_began(dir.path());
         let harbour = "QEST-20261115-HARBOR";
@@ -5939,7 +5939,7 @@ mod tests {
         let waits = std::thread::spawn(move || {
             crate::share::exchange::gifts_wait_here(Duration::from_millis(50));
             let began = std::time::Instant::now();
-            let said = seat_after(&there, (harbour, "tern"), "osprey", Owed::Nowhere);
+            let said = session_after(&there, (harbour, "tern"), "osprey", Owed::Nowhere);
             let waited = began.elapsed();
             let by_hand = [
                 there.give_a_seat("osprey", harbour).is_err(),
