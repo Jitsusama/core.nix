@@ -2811,6 +2811,30 @@ ShellRoot {
         expect("a turn heard before its hour turns the looks' hour to the one it says",
             hourEarly === hourTold + 1 && now.looksHour >= hourTold,
             JSON.stringify([hourTold, hourEarly, now.looksHour]));
+        // The looks split again at the hour are a new list of the same
+        // looks, and History is kept by that list: the turn heard shut makes
+        // History then, so the hour's first opening makes none of it.
+        now.historyRows();
+        now.looksHour = hourTold - 1;
+        const historyStale = now.historyKept.rows[""].row;
+        now.minuteTurned(minuteTold);
+        const historyTurned = now.historyKept.rows[""].row;
+        theLauncher.open = true;
+        const historyOpened = now.looksHour === hourTold ? now.historyRows() : historyTurned;
+        theLauncher.open = false;
+        expect("the looks' hour turned shut makes History then, so the opening after makes none",
+            historyTurned !== historyStale && historyOpened === historyTurned,
+            JSON.stringify([historyTurned !== historyStale, historyOpened === historyTurned]));
+        // Open through an hour's turn, History is made again a turn after the
+        // shut, not in it.
+        theLauncher.open = true;
+        now.looksHour = hourTold - 1;
+        const historyOpen = now.historyRows();
+        theLauncher.open = false;
+        expect("the hour turned as it shuts leaves History for the turn after",
+            now.looksHour >= hourTold && now.historyKept.rows[""].row === historyOpen,
+            JSON.stringify([hourTold, now.looksHour,
+                now.historyKept.rows[""].row === historyOpen]));
         // An opening and its shut with no notice read since hold the notices
         // as the very list they were, so nothing that reads them (their
         // join to the cells, what's held of each source) runs again for an

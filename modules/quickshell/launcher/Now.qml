@@ -222,8 +222,10 @@ Provider {
                     provider.replaceLately();
                 // One open across an hour's turn held the looks' hour still;
                 // it turns as it shuts, so an opening within the minute
-                // finds it turned (hourTurnedShut).
-                provider.hourTurnedShut(Date.now());
+                // finds it turned (hourTurnedShut), and History is made
+                // again a turn after this one, off the shutting.
+                if (provider.hourTurnedShut(Date.now()))
+                    provider.historyAhead();
                 return;
             }
             provider.openingAt = Date.now();
@@ -371,7 +373,8 @@ Provider {
     // "said 1, meant 0", 2026-11-12).
     function minuteTurned(said = clock.date.getTime()) {
         Report.say("the clock turned a minute");
-        hourTurnedShut(said);
+        if (hourTurnedShut(said))
+            historyMadeAhead();
         if (timedMinute === minuteNow())
             return;
         if (wanted)
@@ -397,10 +400,22 @@ Provider {
     // launcher shuts. The looks' stream telling them turns it open or
     // shut, as before. Still inside an opening: the first after a resume,
     // where it comes before the clock's late turn is heard.
+    // Whether it turned is said, since the looks split again are a new
+    // list of the same looks, which History is kept by: left, the first
+    // opening of the hour that wanted Now's rows made History whole
+    // again. Such openings cost Now 11 to 39 ms at home, in its own slice
+    // or in a chord into Now's longest stall, where the rest of the hour's
+    // cost it 1 or 2, and more as the looks kept grew to 1127 (his
+    // journal, 8 to 13 Dec 2026); how much of that History is, nothing
+    // has measured. The clock's turn makes it then, shut, where no key
+    // waits, as a look or a notice told shut does (historyAhead).
     function hourTurnedShut(at) {
         const launcher = provider.launcher;
-        if (!(launcher?.open || launcher?.opening))
-            looksHour = Math.floor(at / 3600000);
+        const hour = Math.floor(at / 3600000);
+        if (launcher?.open || launcher?.opening || hour === looksHour)
+            return false;
+        looksHour = hour;
+        return true;
     }
 
     // The looks the stream already holds, as a launcher made after the
