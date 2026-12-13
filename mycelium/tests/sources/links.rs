@@ -293,7 +293,7 @@ fn impls_of_homed() -> Vec<String> {
 // outside the type is held by each file's count, in the case below.
 #[test]
 fn each_thing_an_end_is_asked_of_what_it_takes_a_machine_for_is_asked_of_a_held_one() {
-    const MOVES_OR_SAYS: [&str; 12] = [
+    const MOVES_OR_SAYS: [&str; 13] = [
         "new",
         "said",
         "kept",
@@ -306,6 +306,7 @@ fn each_thing_an_end_is_asked_of_what_it_takes_a_machine_for_is_asked_of_a_held_
         "apart_said",
         "moved_said",
         "began_said",
+        "told_few_as",
     ];
     let heard = std::fs::read_to_string(src().join("link/declared_heard.rs")).expect("its cases");
     let table = body_of(
@@ -329,8 +330,8 @@ fn each_thing_an_end_is_asked_of_what_it_takes_a_machine_for_is_asked_of_a_held_
     assert!(gone.is_empty(), "listed here and given no more: {gone:?}");
     assert_eq!(
         gives.len(),
-        30,
-        "thirty in all, eighteen of them asked: {gives:?}"
+        32,
+        "thirty-two in all, nineteen of them asked: {gives:?}"
     );
     assert_eq!(
         impls_of_homed(),
@@ -381,13 +382,14 @@ fn unsaid_and_held() -> Vec<(String, [usize; 4])> {
 // catch-up holds it.
 #[test]
 fn a_held_machine_is_written_where_one_yet_to_declare_is_and_its_words_wait_by_the_count() {
-    const WRITTEN: [(&str, [usize; 4]); 6] = [
+    const WRITTEN: [(&str, [usize; 4]); 7] = [
         ("link/asks/carries.rs", [1, 1, 0, 0]),
         ("link/asks/quests.rs", [1, 2, 0, 0]),
         ("link/beside.rs", [1, 1, 1, 1]),
         ("link/declared_heard.rs", [0, 1, 0, 1]),
         ("link/messages/sent/held_back.rs", [1, 1, 0, 1]),
         ("link/mod.rs", [14, 17, 5, 7]),
+        ("link/told_few.rs", [0, 0, 0, 3]),
     ];
     let written: Vec<(String, [usize; 4])> = WRITTEN
         .iter()
@@ -566,6 +568,82 @@ fn every_arm_of_a_tallys_kind_answers_the_name_of_the_kind_it_matches() {
             "the arm of {matched} answers its kind's own name"
         );
     }
+}
+
+// What only a worker beside is let asks whether the two machines
+// are siblings, which a machine held by its reach never is, and
+// what an end tells a machine beside it asks an answer of its own,
+// which a held machine is given. This holds each to its answer by
+// the line that asks it: the six places that open something to a
+// sibling ask whether the two are siblings and nothing the telling
+// asks, and the telling's own answer is asked at its two places
+// and no other.
+#[test]
+fn what_opens_to_a_worker_beside_asks_if_the_two_are_siblings_and_nothing_a_telling_asks() {
+    let read = |file: &str| std::fs::read_to_string(src().join(file)).expect("a source");
+    let (link, builds) = (read("link/mod.rs"), read("link/asks/builds.rs"));
+    let (starting, running) = (read("link/asks/starting.rs"), read("link/asks/running.rs"));
+    let opens = [
+        (
+            &link,
+            "    fn unproved_beside(&self, why: String) -> String {",
+        ),
+        (
+            &link,
+            "    const fn hears_a_proven_sibling(&self) -> bool {",
+        ),
+        (&builds, "    pub(in crate::link) fn build_refused("),
+        (
+            &starting,
+            "    pub(in crate::link) fn start_refused(&self, ask: u64) -> Refused {",
+        ),
+        (
+            &starting,
+            "    pub(in crate::link) fn asks_an_arrival(&self, start: &Start) -> bool {",
+        ),
+        (
+            &running,
+            "    pub(in crate::link) const fn asks_as_a_sibling(&self) -> bool {",
+        ),
+    ];
+    for (text, opening) in opens {
+        let body = uncommented(body_of(text, opening));
+        assert!(
+            body.contains("self.homed.siblings()"),
+            "{opening} no longer asks whether the two are siblings: {body}"
+        );
+        for telling in ["told_as_beside", "tells_few", "keeps_few"] {
+            assert!(
+                !body.contains(telling),
+                "{opening} asks {telling}, which a machine held by its reach is given: {body}"
+            );
+        }
+    }
+    let mut found = Vec::new();
+    walk(&src().join("link"), &["tests", "tests.rs"], &mut found);
+    let mut asked = Vec::new();
+    for path in &found {
+        let text = std::fs::read_to_string(path).expect("a source");
+        let code = uncommented(&before_its_tests(&text));
+        let file = path.strip_prefix(src()).expect("a file under src");
+        for line in code
+            .lines()
+            .filter(|line| line.contains(".told_as_beside()"))
+        {
+            asked.push(format!("{}: {}", file.display(), line.trim()));
+        }
+    }
+    asked.sort();
+    assert_eq!(
+        asked,
+        [
+            "link/mod.rs: let turned = !self.worker && self.judging.interest.is_some() != \
+             self.homed.told_as_beside();",
+            "link/mod.rs: } else if self.homed.told_as_beside() {",
+        ],
+        "what an end tells as a worker beside reads it is asked where it tells, and where it \
+         tells again once that turns"
+    );
 }
 
 // The link's case of a held end's refusals holds who to ask within

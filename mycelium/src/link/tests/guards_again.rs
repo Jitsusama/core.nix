@@ -14,6 +14,7 @@ use super::*;
 
 mod held;
 mod taken;
+mod told;
 
 /// Has `starting`, a dialled end's, keep of what its node guards
 /// what `ask` reads, put as the end is made and each time the end
@@ -156,6 +157,150 @@ fn node_saying_skiff(socket: &std::path::Path, declared: Option<Value>) -> Node 
             let _ = writing.write_all(&said).await;
         }
     })
+}
+
+/// What an ask of an end of these tests reads of the networks its
+/// node guards: no answer until `answers` is set, then that it
+/// guards none.
+fn guards_none_once(answers: &Arc<AtomicBool>) -> impl Fn() -> Guarded + Send + Sync + 'static {
+    let answers = Arc::clone(answers);
+    move || {
+        if answers.load(Ordering::SeqCst) {
+            Guarded::of(&[])
+        } else {
+            Guarded::of_no_node()
+        }
+    }
+}
+
+/// Skiff's end of a link tern dialled, on `store`, behind a node
+/// that says skiff's machine declares what `declared` holds and
+/// gives the end no answer of what it guards until `answers` is
+/// set: what tern reads of it and where tern writes to it, tern
+/// having greeted it, and what started the end, to have it ask.
+async fn skiff_unanswered(
+    dir: &std::path::Path,
+    store: Memory,
+    declared: Value,
+    answers: &Arc<AtomicBool>,
+) -> (FarLines, WriteHalf<DuplexStream>, Starting) {
+    skiff_unanswered_judging(realm("skiff"), dir, store, declared, answers).await
+}
+
+/// As [`skiff_unanswered`], where skiff's end judges tern by
+/// `membership`.
+async fn skiff_unanswered_judging(
+    membership: impl Membership + 'static,
+    dir: &std::path::Path,
+    store: Memory,
+    declared: Value,
+    answers: &Arc<AtomicBool>,
+) -> (FarLines, WriteHalf<DuplexStream>, Starting) {
+    let starting = skiff_starting(dir, declared, answers);
+    skiff_dialled(membership, dir, store, starting).await
+}
+
+/// What starts skiff's end of [`skiff_unanswered`], behind its node.
+fn skiff_starting(dir: &std::path::Path, declared: Value, answers: &Arc<AtomicBool>) -> Starting {
+    let socket = dir.join("node.sock");
+    std::mem::forget(node_saying_skiff(&socket, Some(declared)));
+    let mut starting = dialled_starting(dir, socket);
+    asks_by(&mut starting, guards_none_once(answers));
+    starting
+}
+
+/// As [`skiff_unanswered`], where skiff's end is told its machine's
+/// health by what is given last, as a node's own link is, so the
+/// end says its machine anew the moment that health moves, which it
+/// does besides only at a keep, a minute on.
+async fn skiff_unanswered_watched(
+    dir: &std::path::Path,
+    store: Memory,
+    declared: Value,
+    answers: &Arc<AtomicBool>,
+) -> (
+    FarLines,
+    WriteHalf<DuplexStream>,
+    Starting,
+    own_health::Slot,
+) {
+    let health = own_health::Slot::new(None);
+    let mut starting = skiff_starting(dir, declared, answers);
+    starting.health = Some(health.subscribe());
+    let (lines, far, starting) = skiff_dialled(realm("skiff"), dir, store, starting).await;
+    (lines, far, starting, health)
+}
+
+/// Skiff's end of a link tern dialled, on `store`, judging tern by
+/// `membership` and started by `starting`: what tern reads of it
+/// and where tern writes to it, tern having greeted it, and what
+/// started the end.
+async fn skiff_dialled(
+    membership: impl Membership + 'static,
+    dir: &std::path::Path,
+    store: Memory,
+    starting: Starting,
+) -> (FarLines, WriteHalf<DuplexStream>, Starting) {
+    let (home, started) = (top_and_child(dir, None), starting.clone());
+    let (near, far) = tokio::io::duplex(1 << 20);
+    let (reading, writing) = tokio::io::split(near);
+    tokio::spawn(async move {
+        let end = connection(reading, writing);
+        run(store, &membership, end, Some(home), Some(started)).await
+    });
+    let (far_reading, mut far) = tokio::io::split(far);
+    says(&mut far, &opening("tern")).await;
+    (BufReader::new(far_reading).lines(), far, starting)
+}
+
+/// Has the end started with a copy of `starting` keep its link
+/// until an ask of its has read its node's answer.
+async fn keeps_until_answered(starting: &Starting) {
+    let answered = async {
+        while !starting.guarded.now().answered() {
+            keeps_once(starting);
+            asks_no_more(starting).await;
+        }
+    };
+    assert!(
+        tokio::time::timeout(PATIENCE, answered).await.is_ok(),
+        "an ask of the end's reads its node's answer"
+    );
+}
+
+/// Waits until this thread's log holds a line with `words`. Nothing
+/// tells of a line said, so it looks again every few milliseconds
+/// until one is, or gives up.
+async fn until_said(words: &str) {
+    let said = async {
+        while crate::lines::said_holding(words).is_empty() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    assert!(
+        tokio::time::timeout(PATIENCE, said).await.is_ok(),
+        "the log didn't come to say {words:?} within {PATIENCE:?}: {:?}",
+        crate::lines::said()
+    );
+}
+
+/// Tern's machine, saying that it always reaches cove.
+fn tern_reaching_cove() -> Frame {
+    let mut tern = tern_undeclared();
+    tern.declared = Some(reaches("cove"));
+    Frame::Machine(Box::new(tern))
+}
+
+/// A steer tern sends, numbered 2, which an end that takes tern for
+/// no machine of the person's refuses: what is heard up to its
+/// answer is all the end said of what tern said before it.
+fn a_steer() -> Frame {
+    a_workers_frames(TOP, "none").remove(7)
+}
+
+/// Whether `frame` answers [`a_steer`].
+fn answers_the_steer(frame: &Frame) -> bool {
+    matches!(frame, Frame::Started { ask: 2, .. })
 }
 
 // Our council 000009 and a lead's row of 12 December 2026: a dialled
