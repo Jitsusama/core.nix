@@ -465,7 +465,8 @@ reader.
   it is; and, of a session a launcher began, the tree cut for it by
   its name and its zone, or the folder that launcher was asked
   for, with no word of a folder not asked, and both as the node
-  said them with `-o json`
+  said them with `-o json`; and a tree said of a start on another
+  machine than the one asked on, said as asked for and not as cut
 - `sprouted_named.rs`: `mycelium sprout` from a worker's session
   naming a model, what its machine must be, the cell its work comes
   from and a name for its start, each sent to the worker socket below
