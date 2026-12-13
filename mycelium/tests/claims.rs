@@ -56,7 +56,8 @@ fn stand_in(path: &Path) -> Arc<Mutex<Vec<Value>>> {
 /// a session it watched, `0c71` by `own` then `seen` and no more,
 /// as it says of one it didn't, `0c72` so as this is asked, `0c73`
 /// by `own` then `leaving`, `0c74` by `own`, `seen` then a word
-/// that is no rule of these, any other as
+/// that is no rule of these, `0c75` by `session` then `spoke`, as
+/// a node is to say the rules `0c57` ends by, any other as
 /// not known, `0c9a` left out of its answer, and an ask naming
 /// `0bad` or `0zad` refused.
 fn node(asked: &Value) -> Value {
@@ -111,6 +112,7 @@ fn node(asked: &Value) -> Value {
                 "0c72" => json!({"is": "ended", "since": now, "by": ["own", "seen"]}),
                 "0c73" => json!({"is": "ended", "since": LONG_AGO, "by": ["own", "leaving"]}),
                 "0c74" => json!({"is": "ended", "since": LONG_AGO, "by": ["own", "seen", "later"]}),
+                "0c75" => json!({"is": "ended", "since": LONG_AGO, "by": ["session", "spoke"]}),
                 ended if ended.starts_with("0f") => {
                     json!({"is": "ended", "since": LONG_AGO, "by": ["own", "seen", "leaving"]})
                 }
@@ -389,6 +391,46 @@ fn one_session_that_keeps_among_ended_ones_keeps_the_tree() {
             None => assert_eq!(said, (Some("free"), Some("ended")), "{line}"),
         }
     }
+}
+
+// A node whose sessions run as another account is to say `session`
+// for the rule it judges an end by, where it says the word `0c57`
+// ends by here, and no build may meet a word it can't read. So this
+// reads either as the one rule before any node says the new one. A
+// reader from before this took the new word for a rule not taken
+// here, which keeps the tree too, so neither order of the two frees
+// one.
+#[test]
+fn an_end_by_a_sessions_rule_is_one_rule_by_either_word() {
+    let (home, socket, claims) = home();
+    let _asked = stand_in(&socket);
+    claimed(&claims, "a-old-word", &["0c57"]);
+    claimed(&claims, "b-new-word", &["0c75"]);
+    claimed(&claims, "c-new-among-ended", &["0c00", "0c75", "0cff"]);
+
+    let (ran, printed) = on_a_machine(home.path(), &words(&claims, &socket));
+    let failed = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "{failed}");
+    let mut lines = lines(&printed);
+    let counts = lines.pop().expect("the counts");
+    let said = |line: &Value| (line["is"].clone(), line["why"].clone());
+    let old = said(&lines[0]);
+    assert_eq!(
+        old.0,
+        json!("kept"),
+        "the old word keeps its tree: {printed}"
+    );
+    assert_eq!(
+        said(&lines[1]),
+        old,
+        "the new is read as the old is: {printed}"
+    );
+    assert_eq!(said(&lines[2]), old, "among ended ones too: {printed}");
+    assert_eq!(
+        (&counts["claims"], &counts["kept"], &counts["rules"]),
+        (&json!(3), &json!(3), &json!(0)),
+        "and neither is counted as a rule not taken here: {printed}"
+    );
 }
 
 // KP0L6A's ruling of 9 December 2026 (40acbbed): an end by fewer
