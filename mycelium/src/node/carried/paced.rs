@@ -120,6 +120,16 @@ impl Returns {
     /// date, for as long as it is one of the last [`MOST`] kept of
     /// the session: kept by when it began, it is put behind those
     /// by no carry begun before it, however many are noted after.
+    /// No note is let go as it goes out of the hour, so after a
+    /// clock set back each is younger by as far as it went, and one
+    /// that had gone out counts again where it is one of the last
+    /// [`MOST`] and that puts it within the hour. Where the clock
+    /// goes back so far that the wait is over a day long, the
+    /// minute [`refusal`] says names no day and comes round before
+    /// it ends, so an asker at it is held and told the same minute.
+    /// It answers none too where the hour past the earliest, or the
+    /// whole minute at or after it, is past the last [`Timestamp`]
+    /// there is: the carry goes ahead.
     #[must_use]
     pub(in crate::node) fn again(&self, session: &str, now: Timestamp) -> Option<Timestamp> {
         let returns = self.0.lock().unwrap_or_else(PoisonError::into_inner);
@@ -164,7 +174,8 @@ pub(in crate::node) enum Asks {
 /// meets it ([`TELLS`]). The minute is said in UTC with its
 /// `Z`, since a session may be read on from a machine in another
 /// zone, and with no day, so a wait that ends past midnight reads
-/// as an earlier time than now.
+/// as an earlier time than now, and the minute of one over a day
+/// long, as a clock set back may leave, comes round before it ends.
 #[must_use]
 pub(in crate::node) fn refusal(asks: Asks, address: &str, again: Timestamp) -> String {
     let clock = again.strftime("%H:%MZ");
