@@ -94,10 +94,12 @@ would miss what another binds over it.
   the home's own read whole, since it is who
   mends the file. The preflight's check of the hidden files says
   how many of the machine's rows it read and from which file. A
-  folder row's place not there yet is made before the fence, where
-  the folder above it stands and a command may write
-  (`rowsMadeFirst` in `fence-home.ts`), so no command lays a file or
-  a link at its name.
+  folder row's place not there yet is made before the fence where a
+  command may write there, below a hidden entry of the home
+  (`rowsMadeFirst` in `fence-home.ts`), and each folder above it
+  stands, none of them a link (`plainAbove` in
+  `fence-hidden-rows.ts`), so no command lays a file or a link at
+  its name.
 - **`grantArgs` in `fence.ts`**: what the machine grants the strict
   profile (`../sandbox/machine-grants.ts`), bound into the strict
   fence's root after its own `/dev` and emptied runtime folder, which

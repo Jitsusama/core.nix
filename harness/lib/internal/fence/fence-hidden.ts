@@ -154,6 +154,8 @@ import {
 	whyUnhidden,
 } from "../workplace/hidden.ts";
 import {
+	type FollowedReader,
+	followedOnDisk,
 	type KindReader,
 	kindOnDisk,
 	partedFromDisk,
@@ -250,6 +252,8 @@ export interface MachineAsk {
 	readonly kind?: KindReader;
 	/** What tells how the disk spells a place, unless the disk itself. */
 	readonly spelt?: SpeltReader;
+	/** What tells a place with its links followed and its names as written, unless the disk itself. */
+	readonly followed?: FollowedReader;
 	/** What tells the links on the way to the config, unless the disk itself. */
 	readonly links?: LinkReader;
 	/** The settings a config home is named in, unless the process's. */
@@ -504,8 +508,13 @@ export function machineHidden(
 	// moved, while it was read is one the first look didn't judge. A
 	// read that found anything said found a config, so it is judged as
 	// standing though a command took it away since; one that names
-	// nothing reads as none does, and leaves nothing to take.
-	const said = settled.unread !== undefined || settled.places.length > 0;
+	// nothing reads as none does, and leaves nothing to take. A file
+	// that couldn't be opened said nothing: it is refused below as
+	// unread, in words that don't send the person after a config that
+	// may not be there.
+	const opened = loaded.ok || loaded.how !== "read";
+	const said =
+		settled.unread !== undefined ? opened : settled.places.length > 0;
 	const strayed = strayedLink(own, home, links, said);
 	if (strayed !== undefined) {
 		return linkRefused(
@@ -541,6 +550,7 @@ export function machineHidden(
 	const parted = partedFromDisk(settled.places, home, {
 		kind: ask.kind ?? kindOnDisk,
 		spelt: ask.spelt ?? speltOnDisk,
+		followed: ask.followed ?? followedOnDisk,
 	});
 	if (parted !== undefined) {
 		return {

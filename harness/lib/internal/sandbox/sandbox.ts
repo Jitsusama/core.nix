@@ -60,7 +60,7 @@
 
 import { mkdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, relative, sep } from "node:path";
+import { join, relative, sep } from "node:path";
 import { steerInboxes } from "../../mesh/worker-socket.ts";
 import { ownFleetRuns } from "../../subagent/fleet-reach.ts";
 import {
@@ -112,6 +112,7 @@ import {
 	type MachineHidden,
 	machineHidden,
 } from "../fence/fence-hidden.ts";
+import { plainAbove } from "../fence/fence-hidden-rows.ts";
 import {
 	fenceFolders,
 	foldersMadeFirst,
@@ -885,9 +886,9 @@ function offLinux(
  * entry is there: the deeper read-only paths, the hidden folders
  * within them and the caches within read-only entries, which nothing
  * inside could make. A machine's own folder row a command could
- * write at is made too, where the folder above it stands
- * (`rowsMadeFirst`). `hidden` is the fence's list, read from the
- * machine's config where it isn't handed.
+ * write at is made too, where each folder above it stands and none
+ * is a link (`rowsMadeFirst`, `plainAbove`). `hidden` is the fence's
+ * list, read from the machine's config where it isn't handed.
  */
 export function makeFoldersFirst(
 	home: string,
@@ -908,14 +909,13 @@ export function makeFoldersFirst(
 		}
 	}
 	for (const path of rowsMadeFirst(home, hidden)) {
-		if (!statSync(dirname(path), { throwIfNoEntry: false })?.isDirectory()) {
-			continue;
-		}
+		if (!plainAbove(path, home)) continue;
 		try {
 			mkdirSync(path, { mode: 0o700 });
 		} catch {
 			// There already, as a folder mostly, or not to be made: what
-			// stands at a row's place is judged as its rows are read.
+			// stands at a row's place is judged each time its rows are
+			// read, the next time where they were read before this.
 		}
 	}
 }

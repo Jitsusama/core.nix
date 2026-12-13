@@ -156,6 +156,70 @@ describe("a machine's own folder rows, made before a fence is laid", () => {
 		).toBe(undefined);
 	});
 
+	// A command may write the folder above, so it can lay a link there
+	// before the row's own folder is: made through it, the folder would
+	// land wherever the command aimed it, by the harness's hand.
+	it.each([
+		["the folder above it", ".local/state/shoal"],
+		["a folder further above it", ".local/state"],
+	])("makes none through a link at %s", (_what, linked) => {
+		const at = home();
+		const aimed = join(at, "aimed");
+		mkdirSync(join(aimed, "shoal"), { recursive: true });
+		mkdirSync(join(at, ".local"), { recursive: true });
+		if (linked === ".local/state") {
+			symlinkSync(aimed, join(at, linked));
+		} else {
+			mkdirSync(join(at, ".local/state"));
+			symlinkSync(join(aimed, "shoal"), join(at, linked));
+		}
+
+		makeFoldersFirst(at, [".local/state/shoal/skiff/"]);
+
+		expect(
+			statSync(join(aimed, "shoal/skiff"), { throwIfNoEntry: false }),
+			"a folder was made where the link leads",
+		).toBe(undefined);
+	});
+
+	// The home is read-only to a command, and an entry the person
+	// browses to every session but the one working in it, so nothing
+	// inside could lay anything at either name.
+	it.each([
+		["at the home's top", ".tideline/", ".tideline"],
+		["in an entry the person browses", "osprey/shoal/", "osprey/shoal"],
+	])("makes none %s, where no command writes", (_where, row, place) => {
+		const at = home();
+		mkdirSync(join(at, "osprey"));
+
+		makeFoldersFirst(at, [row]);
+
+		expect(statSync(join(at, place), { throwIfNoEntry: false })).toBe(
+			undefined,
+		);
+	});
+
+	// Nothing was read of what each of those programs takes an empty
+	// folder found there to mean, so the package's own are left.
+	it("makes none of the package's own hidden folders", () => {
+		const at = home();
+		mkdirSync(join(at, ".local/share"), { recursive: true });
+		mkdirSync(join(at, ".local/state"), { recursive: true });
+
+		makeFoldersFirst(at);
+
+		for (const left of [
+			".zsh_sessions",
+			".local/share/keyrings",
+			".local/state/zsh",
+		]) {
+			expect(
+				statSync(join(at, left), { throwIfNoEntry: false }),
+				`${left} was made`,
+			).toBe(undefined);
+		}
+	});
+
 	it("makes no file row's place, nor a folder for it", () => {
 		const at = home();
 		mkdirSync(join(at, ".local/state"), { recursive: true });

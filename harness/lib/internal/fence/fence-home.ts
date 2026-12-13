@@ -309,8 +309,11 @@ export function foldersMadeFirst(
 
 /**
  * The machine's own folder rows that lie where a command may write:
- * those of `hidden` the package's list doesn't name, outside every
- * read-only path. A row's place not yet there is otherwise a
+ * those of `hidden` the package's list doesn't name, below a hidden
+ * entry of the home folder and outside every read-only path. A row at
+ * the home's top, or in an entry the person browses, is left: the home
+ * is read-only to a command, and a browsed entry to every session but
+ * the one working in it. A row's place not yet there is otherwise a
  * command's to make: a file there, or a link, stops every fenced
  * session until it is taken away outside the fence
  * (`fence-hidden.ts`), and a folder made after a command began isn't
@@ -325,13 +328,18 @@ export function rowsMadeFirst(
 	hidden: readonly string[] = hiddenHome(machineHidden(home)),
 ): string[] {
 	return hidden
-		.filter(
-			(entry) =>
+		.filter((entry) => {
+			const parts = entry.split("/");
+			const top = parts[0] ?? "";
+			return (
 				entry.endsWith("/") &&
+				parts.length > 2 &&
+				top.startsWith(".") &&
 				!FENCE_HIDDEN.home.includes(entry) &&
-				!readOnlyEntry(entry.split("/")[0] ?? "") &&
-				!READ_ONLY.some((path) => entry.startsWith(`${path}/`)),
-		)
+				!readOnlyEntry(top) &&
+				!READ_ONLY.some((path) => entry.startsWith(`${path}/`))
+			);
+		})
 		.map((entry) => join(home, entry.slice(0, -1)));
 }
 

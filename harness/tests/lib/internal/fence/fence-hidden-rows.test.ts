@@ -23,9 +23,12 @@ import {
 } from "../../../../lib/internal/fence/fence-hidden.ts";
 
 // A Mac's volume opens a name in another case, or folded otherwise, as
-// the folder it names, and its profile's rule is laid by the row's
-// spelling, which the path a command opens then doesn't bear. No disk
-// here does that, so the disk's spelling is handed in.
+// the folder it names, and its profile's rule is laid at the row's
+// place with its links followed and its names as written, which the
+// path a command opens then doesn't bear. No disk here does that, so
+// both readings are handed in: the place as its volume spells it
+// (`spelt`) and with its links followed, each name as written
+// (`followed`).
 describe("a machine's rows held against the disk's spelling", () => {
 	const HOME = "/home/someone";
 	const PATH = `${HOME}/.config/pi/agentic-harness.pi/config.json`;
@@ -44,6 +47,7 @@ describe("a machine's rows held against the disk's spelling", () => {
 				stands: () => true,
 			},
 			env: {},
+			followed: (path) => path,
 			...ask,
 		});
 
@@ -113,6 +117,59 @@ describe("a machine's rows held against the disk's spelling", () => {
 		).not.toHaveProperty("places");
 	});
 
+	/** A link out at pi's folder, with nothing standing where it leads by the second look. */
+	const goneAgain = {
+		pointsTo: (path: string) =>
+			path === `${HOME}/.config/pi` ? "/srv/kestrel" : undefined,
+		leads: (path: string) => path.replace(`${HOME}/.config/pi`, "/srv/kestrel"),
+		stands: () => false,
+	};
+
+	// A file that was opened and isn't JSON was there to open: it said
+	// a config stood past the link, as rows would have.
+	it("refuse the link, not the file, where a config that isn't JSON was read past a link out and is gone again", () => {
+		const hidden = hiddenBy([KEPT], {
+			load: (): ConfigLoadResult => ({
+				ok: false,
+				path: PATH,
+				how: "parse",
+				error: "",
+			}),
+			links: goneAgain,
+		});
+
+		expect(hidden).toMatchObject({
+			refused: expect.stringContaining(
+				"leads out of the home folder's .config, where the fence keeps nothing from a command",
+			),
+		});
+		expect(hidden, "nothing was read as rows").not.toHaveProperty("read");
+	});
+
+	// A file that couldn't be opened said nothing of a config: the
+	// person is told of the file, not sent to take away a config that
+	// may not be there.
+	it("refuse the file, not the link, where nothing could be opened past a link out", () => {
+		const hidden = hiddenBy([KEPT], {
+			load: (): ConfigLoadResult => ({
+				ok: false,
+				path: PATH,
+				how: "read",
+				code: "ENOTDIR",
+				error: "",
+			}),
+			links: goneAgain,
+		});
+
+		expect(hidden).toMatchObject({
+			refused: expect.stringContaining("ENOTDIR"),
+		});
+		expect(
+			(hidden as { refused: string }).refused,
+			"the link's refusal was given for a file that couldn't be opened",
+		).not.toContain("leads out of the home folder's .config");
+	});
+
 	it.each([
 		[
 			"a folder in another case",
@@ -128,9 +185,9 @@ describe("a machine's rows held against the disk's spelling", () => {
 		],
 		[
 			"a name folded otherwise",
-			{ home: ".local/state/caf\u00e9/" },
+			{ home: ".local/state/t\u00e9rn/" },
 			"folder" as const,
-			`${HOME}/.local/state/cafe\u0301`,
+			`${HOME}/.local/state/te\u0301rn`,
 		],
 	])("refuse a row the disk spells otherwise: %s", (_what, row, kind, disk) => {
 		const hidden = hiddenBy([KEPT, row], {
@@ -145,22 +202,59 @@ describe("a machine's rows held against the disk's spelling", () => {
 		});
 	});
 
-	it("take a row whose place the disk spells as the row does, past a home spelt through a link", () => {
+	/** The home, reached through a link to another volume. */
+	const moved = (path: string) => path.replace(HOME, "/Volumes/tern/someone");
+	/** The folder above the rows, a link to another volume. */
+	const aside = (path: string) =>
+		path.replace(`${HOME}/.local/state`, "/Volumes/tern/skiff");
+
+	it.each([
+		["a home reached through a link", moved],
+		["a folder above it that is a link", aside],
+	])("take a row the disk spells as the row does, past %s", (_what, led) => {
 		const hidden = hiddenBy([KEPT], {
 			kind: () => "folder",
-			spelt: (path) => path.replace(HOME, "/Volumes/tern/someone"),
+			spelt: led,
+			followed: led,
 		});
 
 		expect(hidden).toEqual({ places: [KEPT], from: PATH });
 	});
 
-	it("take a row whose place lies past a link, which is another place and no other spelling", () => {
-		const hidden = hiddenBy([KEPT], {
+	// The rule is laid past the link by the row's own spelling, so a
+	// link on the way makes a row in another case no better.
+	it.each([
+		["a home reached through a link", moved],
+		["a folder above it that is a link", aside],
+	])("refuse a row the disk spells otherwise past %s", (_what, led) => {
+		const row = { home: ".local/state/Kestrel/" };
+		const hidden = hiddenBy([row], {
 			kind: () => "folder",
-			spelt: (path) => path.replace(".local/state", "skiff"),
+			spelt: (path) => led(path).replace("Kestrel", "kestrel"),
+			followed: led,
 		});
 
-		expect(hidden).toEqual({ places: [KEPT], from: PATH });
+		expect(hidden).toMatchObject({
+			refused: expect.stringContaining(
+				"row 1 of the places this machine hides of its own isn't spelt as the disk spells its place",
+			),
+			read: [row],
+		});
+	});
+
+	// A link above the row that is named in another case than what it
+	// leads to is followed by both readings, so the row is as the disk
+	// spells it.
+	it("take a row past a link whose own name differs from where it leads by case alone", () => {
+		const row = { home: ".local/state/shoal/token" };
+		const led = (path: string) => path.replace("/shoal/", "/Shoal/");
+		const hidden = hiddenBy([row], {
+			kind: () => "file",
+			spelt: led,
+			followed: led,
+		});
+
+		expect(hidden).toEqual({ places: [row], from: PATH });
 	});
 
 	it("ask the spelling of no row whose place isn't there", () => {
@@ -196,7 +290,7 @@ describe("a machine's rows held against the disk", () => {
 
 	/** The refusal for row `row`, a link on the disk. */
 	const linked = (row: number) =>
-		`row ${row} of the places this machine hides of its own is a link on the disk (${configOf(home)}), which a command may have laid to lead elsewhere, so the fence would hide nothing sure there and nothing fenced runs. Take the link away, or where it is meant, name the place it leads to in the row instead. No fenced session can mend that row: a session outside the fence does. Sessions outside the fence run as they did.`;
+		`row ${row} of the places this machine hides of its own is a link on the disk (${configOf(home)}), which a command may have laid to lead elsewhere, so the fence would hide nothing sure there and nothing fenced runs. Take the link away, or where it is meant and leads within the home folder, name the place it leads to in the row instead; a place outside the home no row hides, so move what is kept there into the home or take the row out. No fenced session can mend that row: a session outside the fence does. Sessions outside the fence run as they did.`;
 
 	const TOOL = { home: ".local/state/tideline/" };
 	const TOKEN = { home: ".local/state/shoal/token" };
@@ -220,6 +314,11 @@ describe("a machine's rows held against the disk", () => {
 			},
 		],
 		["a folder row's, leading nowhere", TOOL, () => join(home, "skiff")],
+		[
+			"a folder row's, leading out of the home",
+			TOOL,
+			() => join(dirname(home), "osprey"),
+		],
 		[
 			"a file row's, leading to a file",
 			TOKEN,
