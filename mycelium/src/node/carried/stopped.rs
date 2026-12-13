@@ -44,7 +44,10 @@ impl<S: Store> Shared<S> {
     /// Nor is one of a carry that failed at a step by which a start
     /// may have been asked where it went, as when it fails, nor one
     /// whose line names a quest or a session that is no name of one,
-    /// since both name files here.
+    /// since both name files here. Why none is brought back for want
+    /// of a judgement it can stand on opens by naming this node's
+    /// machine as the one whose node was stopped, since whoever is
+    /// told may stand on another.
     pub(in crate::node) fn stopped_here(&self, one: &kept::Untold) -> Result<Vouched, FailedHere> {
         let carry = &one.carry;
         let step = kept::failed_at(carry).unwrap_or("unsaid");
@@ -58,7 +61,7 @@ impl<S: Store> Shared<S> {
         let named = forage::is_quest_id(carry.said("quest"))
             && Path::new(session).file_name() == Some(std::ffi::OsStr::new(session));
         let why = if !named {
-            UNNAMED_KEPT
+            UNNAMED_KEPT.to_owned()
         } else if carry.said("by") == ease::by(&self.machine) {
             let fence = carry.line.get("fence");
             let fence = fence.and_then(|said| serde_json::from_value(said.clone()).ok());
@@ -69,7 +72,7 @@ impl<S: Store> Shared<S> {
                 sprouted_from: None,
             });
         } else {
-            match one.asked.as_ref().map(Vouched::of_kept) {
+            let unkept = match one.asked.as_ref().map(Vouched::of_kept) {
                 None => ASKER_UNKEPT,
                 Some(None) => ASKER_UNREAD,
                 Some(Some(vouched)) if vouched.starts_loose() && !record_own(&self.carries) => {
@@ -84,10 +87,12 @@ impl<S: Store> Shared<S> {
                     );
                     return Ok(vouched);
                 }
-            }
+            };
+            let here = &self.machine;
+            format!("{here}'s node was stopped before it brought it back, and {unkept}")
         };
         Err(FailedHere {
-            not: vec![(carry.said("address").to_owned(), why.to_owned())],
+            not: vec![(carry.said("address").to_owned(), why)],
             ..FailedHere::default()
         })
     }
