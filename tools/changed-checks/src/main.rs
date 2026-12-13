@@ -461,7 +461,7 @@ fn compare(
     let passed = passed_at(compared);
     // What the change's writers' gate speaks for is built by no run
     // (`left.rs`).
-    let gate = left::Left::read(root, base, compared);
+    let gate = left::Left::read(root, base, compared, system);
     let unbuilt = |comparison: &checks::Comparison| {
         let moved = comparison.to_build(options.vm);
         gate.apart(unpassed(&moved, &passed, compared, options.build))

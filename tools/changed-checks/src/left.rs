@@ -4,14 +4,16 @@
 //! A change to mycelium's crate merges on its writers' gate, which
 //! builds the library at the head and runs its tests there
 //! (`mycelium/scripts/writers-gate.sh`), and on this program's run,
-//! which builds the crate again to run the same tests. The list
+//! which builds the crate again to run those tests. The list
 //! `tools/merge-net/left-to-the-gate.txt` names the checks that do
-//! nothing more than that, and says what building them cost.
+//! so, and says what building them cost and what they alone show.
+//! The gate runs on Intel Linux, so a run for another system leaves
+//! none.
 //!
 //! A run leaves those unbuilt for a change the gate's run speaks for:
 //! one that is its commit, moves a path under mycelium/ and none
 //! outside it, moves no manifest, lock, build script, toolchain file,
-//! cargo configuration or file of mycelium/nix/, and adds or removes
+//! cargo configuration, Nix file or file of mycelium/nix/, and adds or removes
 //! no line of conditional compilation in the crate's Rust but
 //! `#[cfg(test)]`, which the gate and the checks read alike. Each of
 //! those can make what a check builds differ from what the gate
@@ -24,7 +26,12 @@
 //! it built the library (`src/ready/writers.rs` there), and the set
 //! laid at each main builds the checks on what merged.
 
+use std::path::Path;
+use std::process::{Command, Stdio};
 use std::sync::OnceLock;
+
+/// The system the writers' gate builds for.
+const GATED: &str = "x86_64-linux";
 
 /// The list of the checks left, as the tree keeps it.
 const LIST: &str = "tools/merge-net/left-to-the-gate.txt";
@@ -70,7 +77,27 @@ pub fn named(text: &str) -> Vec<String> {
 fn builds(file: &str) -> bool {
     let mut parts = file.rsplit('/');
     let name = parts.next().unwrap_or(file);
-    BUILDS.contains(&name) || file.starts_with(NIX) || parts.any(|part| part == CONFIGURED)
+    BUILDS.contains(&name)
+        || file.starts_with(NIX)
+        || Path::new(name)
+            .extension()
+            .is_some_and(|kind| kind == "nix")
+        || parts.any(|part| part == CONFIGURED)
+}
+
+/// The list at `base` in the repository at `root`, where git reads
+/// one. What git says of a base that holds none, as each before the
+/// list is, is kept off this run's standard error.
+fn list_at(root: &str, base: &str) -> Option<String> {
+    let list = format!("{base}:{LIST}");
+    let read = Command::new("git")
+        .args(["-C", root, "cat-file", "blob", &list])
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    read.status
+        .success()
+        .then(|| String::from_utf8_lossy(&read.stdout).into_owned())
 }
 
 /// The first of `files`, the paths a change moves, that the gate's
@@ -193,12 +220,15 @@ pub struct Left<'a> {
 
 impl<'a> Left<'a> {
     /// What the list at `base` names, for the change from it to the
-    /// tree at `root`, which is `commit` where it is one.
-    pub fn read(root: &'a str, base: &'a str, commit: Option<&'a str>) -> Self {
-        // A base with no such file, as each before the list is, names
-        // none, and so does one git can't read: every check is built.
-        let list = format!("{base}:{LIST}");
-        let names = crate::run("git", &["-C", root, "cat-file", "blob", &list])
+    /// tree at `root`, which is `commit` where it is one, in a run of
+    /// `system`'s checks.
+    pub fn read(root: &'a str, base: &'a str, commit: Option<&'a str>, system: &str) -> Self {
+        // A base with no such file names none, and so does one git
+        // can't read, and so does a run for a system the gate builds
+        // nothing for: every check is built.
+        let names = (system == GATED)
+            .then(|| list_at(root, base))
+            .flatten()
             .map(|text| named(&text))
             .unwrap_or_default();
         Self {

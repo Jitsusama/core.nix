@@ -56,6 +56,8 @@ fn a_path_outside_the_crate_or_one_that_says_how_it_builds_is_unspoken_for() {
         "mycelium/build.rs",
         "mycelium/rust-toolchain.toml",
         "mycelium/nix/checks.nix",
+        "mycelium/nix/tree.sh",
+        "mycelium/checks.nix",
         "mycelium/.cargo/config.toml",
     ] {
         assert_eq!(

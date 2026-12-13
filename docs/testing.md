@@ -202,14 +202,16 @@ wanted back (`--apply`, `--out`, `--print-out-paths`) and anything but a
 check are never kept. `nix-offload passed forget <commit>` has it all built
 again.
 
-A run that builds leaves some checks unbuilt for a change to mycelium's
-crate: those `tools/merge-net/left-to-the-gate.txt` names at the change's
-merge base, which only build the crate again to run the tests its writers'
-gate runs at the head. It leaves them where the tree is its commit and the
-change moves a path under `mycelium/` and none outside it, no `Cargo.toml`,
-`Cargo.lock`, `build.rs`, toolchain file, `.cargo` folder or file of
-`mycelium/nix/`, and adds or removes no line holding `cfg(`, `cfg!(` or
-`cfg_attr(` in the crate's Rust other than `#[cfg(test)]` alone. It says
+A run that builds Intel Linux's checks itself leaves some unbuilt for a
+change to mycelium's crate: those `tools/merge-net/left-to-the-gate.txt`
+names at the change's merge base, which build the crate again to run the
+tests its writers' gate runs at the head. It leaves them where the tree is
+its commit and the change moves a path under `mycelium/` and none outside
+it, no `Cargo.toml`, `Cargo.lock`, `build.rs`, toolchain file, `.cargo`
+folder, Nix file or file of `mycelium/nix/`, and adds or removes no line
+holding `cfg(`, `cfg!(` or `cfg_attr(` in the crate's Rust other than
+`#[cfg(test)]` alone. The gate's run is a dev build, so what only an
+optimised or a static build shows is found on what merged. It says
 which it left in a line opening `changed-checks: left to the writers' gate:`,
 names each as `left` where it names what moved, and keeps their names in its
 line of `runs.jsonl`; nix-offload keeps no pass of a check so named. Any

@@ -220,6 +220,30 @@ fn a_tree_no_commit_holds_or_a_base_with_no_list_leaves_nothing_to_the_gate() {
 }
 
 #[test]
+fn a_run_for_a_system_the_gate_builds_nothing_for_leaves_nothing() {
+    let stand_in = listing_a("leaves-mac", "mycelium/src/a.rs\n", "fn new() {}");
+
+    let ran = stand_in.run(&["--system", "aarch64-darwin", "--build", "--no-vm"]);
+
+    let said = text(&ran.stderr);
+    assert!(ran.status.success(), "the run failed: {said}");
+    assert!(
+        !said.contains("writers' gate"),
+        "a run for a system the gate builds nothing for was told of the gate: {said}"
+    );
+    assert!(
+        text(&ran.stdout).contains("changed  a\n"),
+        "the listed check is named as changed, which is built: {}",
+        text(&ran.stdout)
+    );
+    assert_eq!(
+        gate_asks(&stand_in),
+        0,
+        "with no check left for that system, git is asked nothing of the change"
+    );
+}
+
+#[test]
 fn a_run_that_only_names_leaves_nothing_and_names_the_listed_check_as_changed() {
     let stand_in = listing_a("leaves-naming", "mycelium/src/a.rs\n", "fn new() {}");
 
