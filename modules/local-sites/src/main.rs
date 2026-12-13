@@ -11,10 +11,11 @@
 //! the daemon interface every daemon here speaks (docs/daemons.md), so a
 //! page asks what the launcher asks and is told what it's told. The server
 //! is no relay: it holds one watch on the daemon for each kind any page
-//! reads and tells every page from it (upstream.rs), it lets a page read
-//! and never act (gate.rs), and it admits only its own pages, by the name
-//! a request reaches it by and the page a feed's handshake came from
-//! (door.rs). Files are found by files.rs; one connection is http.rs.
+//! reads and tells every page from it (upstream.rs, by how the watch
+//! stands in state.rs), it lets a page read and never act (gate.rs), and
+//! it admits only its own pages, by the name a request reaches it by and
+//! the page a feed's handshake came from (door.rs). Files are found by
+//! files.rs; one connection is http.rs.
 
 mod config;
 mod door;
@@ -22,6 +23,7 @@ mod files;
 mod gate;
 mod http;
 mod page;
+mod state;
 mod upstream;
 
 use std::net::TcpListener;

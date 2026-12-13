@@ -19,7 +19,7 @@
 //! [`SILENT`] or the time its feed names; the try goes on waiting, and
 //! the answer that comes at last brings `live`. A daemon that fails over
 //! and over ends its tries in turn for reasons that differ only by when
-//! each met it, so a reason that changes again within [`RESTATED`] of the
+//! each met it, so a reason that changes again within ten seconds of the
 //! last change told is held back, and told once that has passed if a try
 //! still ends for it.
 //!
@@ -41,6 +41,7 @@ use daemon_serve::watch::{Held, Watch};
 use serde_json::{Map, Value, json};
 
 use crate::config::{Feed, Kind};
+use crate::state::State;
 
 /// How long to wait before watching a daemon again once it has gone, as
 /// daemon-serve's `watch` waits.
@@ -57,71 +58,6 @@ const SILENT: Duration = Duration::from_secs(5);
 
 /// What a page is told of a daemon silent for that long.
 const UNANSWERED: &str = "the daemon took the connection and hasn't answered";
-
-/// How often, at the most, a watch that stays broken tells its pages a
-/// reason that changed: five tries, long enough to read a line before it
-/// moves and short enough that the reason an outage settles on is told
-/// within seconds. The first change is told at once.
-const RESTATED: Duration = Duration::from_secs(10);
-
-/// How a daemon's watch stands.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum State {
-    Connecting,
-    Live,
-    Broken {
-        reason: String,
-        since: u128,
-        /// When its reason last changed, which no page is told: the next
-        /// change waits [`RESTATED`] from it.
-        restated: Option<u128>,
-    },
-}
-
-impl State {
-    /// The line a page is told it in, under its watch's `id`.
-    fn told(&self, id: &Value) -> Value {
-        match self {
-            Self::Connecting => json!({"id": id, "state": "connecting"}),
-            Self::Live => json!({"id": id, "state": "live"}),
-            Self::Broken { reason, since, .. } => {
-                json!({"id": id, "state": "broken", "reason": reason, "since": since})
-            }
-        }
-    }
-
-    /// How a watch standing so stands once a try has ended for `reason` at
-    /// `at`, or none where its pages are to be told nothing: broken since
-    /// it first broke, whatever the reason has become. A reason is weighed
-    /// by its words, which are what a page shows of it, and never with its
-    /// time, since each try has its own and every page would be told every
-    /// two seconds what it already reads. One that changed within
-    /// [`RESTATED`] of the last change is held back, the clock read either
-    /// way in case it was set back, so a daemon failing two ways in turn
-    /// moves a page's line at most that often; the try after weighs its
-    /// own reason afresh, so what an outage settles on is told.
-    fn broken_for(&self, reason: String, at: u128) -> Option<Self> {
-        let (since, restated) = match self {
-            Self::Broken { reason: told, .. } if *told == reason => return None,
-            Self::Broken {
-                restated: Some(last),
-                ..
-            } if at.abs_diff(*last) < RESTATED.as_millis() => return None,
-            Self::Broken { since, .. } => (*since, Some(at)),
-            Self::Connecting | Self::Live => (at, None),
-        };
-        Some(Self::Broken {
-            reason,
-            since,
-            restated,
-        })
-    }
-
-    /// Whether it stands broken for `reason`.
-    fn says(&self, reason: &str) -> bool {
-        matches!(self, Self::Broken { reason: told, .. } if told == reason)
-    }
-}
 
 /// One page's watch: where its lines go, under which id, narrowed to
 /// which keys and fields.
@@ -459,115 +395,6 @@ mod tests {
             reader.told(&empty),
             Some(json!({"id": 7, "records": []})),
             "records whole, even none, stand for all"
-        );
-    }
-
-    #[test]
-    fn a_broken_state_says_why_and_since_when() {
-        let broken = State::Broken {
-            reason: "gone".to_owned(),
-            since: 5,
-            restated: Some(9),
-        };
-        assert_eq!(
-            broken.told(&json!(3)),
-            json!({"id": 3, "state": "broken", "reason": "gone", "since": 5})
-        );
-    }
-
-    /// Each time a watch's pages are told it is broken through `tries`, as
-    /// when, why and since when: each try ends at a time for a reason, or
-    /// with an answer, which brings the watch live.
-    fn said(tries: &[(u128, Option<&str>)]) -> Vec<String> {
-        let mut state = State::Live;
-        let mut said = Vec::new();
-        for (at, reason) in tries {
-            let Some(reason) = reason else {
-                state = State::Live;
-                continue;
-            };
-            if let Some(broken) = state.broken_for((*reason).to_owned(), *at) {
-                state = broken;
-                said.push(format!(
-                    "{at}: {reason} since {}",
-                    state.told(&json!(1))["since"]
-                ));
-            }
-        }
-        said
-    }
-
-    #[test]
-    fn a_try_ending_for_the_reason_told_tells_nobody() {
-        let hung_up = Some("hung up");
-        assert_eq!(
-            said(&[(5, hung_up), (2005, hung_up), (60_005, hung_up)]),
-            ["5: hung up since 5"]
-        );
-    }
-
-    #[test]
-    fn a_try_ending_for_another_reason_says_it_since_the_first_break() {
-        assert_eq!(
-            said(&[(5, Some("hung up")), (2005, Some("refused"))]),
-            ["5: hung up since 5", "2005: refused since 5"]
-        );
-    }
-
-    #[test]
-    fn a_reason_that_comes_back_is_told_only_once_the_last_change_has_stood() {
-        let turned = [(0, Some("hung up")), (2000, Some("refused"))];
-        let told = ["0: hung up since 0", "2000: refused since 0"];
-        assert_eq!(
-            said(&[turned[0], turned[1], (4000, Some("hung up"))]),
-            told,
-            "a reason back two seconds after the last change moved the line again"
-        );
-        assert_eq!(
-            said(&[turned[0], turned[1], (11_999, Some("hung up"))]),
-            told,
-            "a reason back inside ten seconds of the last change moved the line again"
-        );
-        assert_eq!(
-            said(&[turned[0], turned[1], (12_000, Some("hung up"))]),
-            [told[0], told[1], "12000: hung up since 0"],
-            "a reason back ten seconds after the last change was never told"
-        );
-    }
-
-    #[test]
-    fn two_reasons_in_turn_move_the_line_once_in_ten_seconds() {
-        // A daemon failing over and over: hung up on, then refused, every
-        // two seconds for twenty-four.
-        let ways = ["hung up", "refused"];
-        let tries: Vec<(u128, Option<&str>)> = (0_u8..=12)
-            .map(|tried| (u128::from(tried) * 2000, Some(ways[usize::from(tried % 2)])))
-            .collect();
-        assert_eq!(
-            said(&tries),
-            [
-                "0: hung up since 0",
-                "2000: refused since 0",
-                "12000: hung up since 0",
-                "22000: refused since 0"
-            ],
-            "the first change is told at once, and each after it ten seconds on"
-        );
-    }
-
-    #[test]
-    fn a_second_outage_is_since_its_own_break_and_its_first_change_told_at_once() {
-        let first = [(5, Some("hung up")), (2005, Some("refused")), (3000, None)];
-        let second = [(9000, Some("refused")), (9500, Some("hung up"))];
-        assert_eq!(
-            said(&[first[0], first[1], first[2], second[0], second[1]]),
-            [
-                "5: hung up since 5",
-                "2005: refused since 5",
-                "9000: refused since 9000",
-                "9500: hung up since 9000"
-            ],
-            "an outage after a live one kept the last one's time or its last change"
         );
     }
 }
