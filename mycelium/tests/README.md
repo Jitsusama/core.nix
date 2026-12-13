@@ -25,8 +25,9 @@ reader.
   whole, by each word of the command and whichever realm it is held
   in, saying whose the node is and who can ask it; a share, a carry
   and a run in a shape that socket doesn't take refused naming the
-  one call it takes; and `said` refused saying where the person's
-  words are read; each refusal ending 77 with nothing printed
+  one call it takes; `said` refused saying where the person's
+  words are read, and `holds kept` where a node's kept holds are;
+  each refusal ending 77 with nothing printed
 - `asked.rs`: the command line ending by core.nix's terminal kit's
   table, with a realm set and without: a wrong ask 64, said as the kit
   says a failure with what to try, each line marked where stderr is

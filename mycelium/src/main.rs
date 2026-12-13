@@ -4266,7 +4266,9 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         }
         // Nor has it a socket that says what its node keeps.
         if let (Tree::HoldsKept, Some(_)) = (&asked, roomed) {
-            return Err(io::Error::other(KEPT_ROOMED));
+            let machine = place::machine(None, &place::state())?;
+            tell!("mycelium: {}", taken::holds_kept(&machine));
+            return Ok(ExitCode::from(Exit::Refused.code()));
         }
         // Nor may it read the folder of holds, its node's alone, so
         // the hold it runs in is read of that node, beside what it
@@ -11294,11 +11296,6 @@ fn onward_said(rooms: Option<Vec<String>>, to_all: bool) -> io::Result<mycelium:
     }
     Ok(Onward::To(rooms))
 }
-
-/// Why `holds kept` is answered to no session on a worker machine.
-const KEPT_ROOMED: &str = "which holds a node keeps is the node's to say, and this session \
-                           reaches only the worker socket its node named to it, which answers \
-                           no such ask: ask it as the node's own account, or of the room's hand";
 
 /// Prints each session the node `node` reached keeps a line of, to
 /// come back after a boot, and how it stands ([`Request::HoldsKept`]):
