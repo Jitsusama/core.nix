@@ -9,8 +9,10 @@
 # page it names that isn't there are each said; and a cut into a folder
 # that holds pages, of a page whose heading has no blank line before
 # it, or of two headings or two parts that name one page, is refused,
-# the last before a file is laid; and two headings named alike under
-# two parts cut again are each a page.
+# the last before a file is laid; two headings named alike under two
+# parts cut again are each a page; and neither a heading in a fence
+# of code that bears a part's name nor two named alike under a part
+# that isn't cut again names a page twice.
 #
 #   protocol-pages-test.sh SCRIPT CRATE
 set -euo pipefail
@@ -216,7 +218,10 @@ else
 fi
 
 # Two headings that name one page, a part between them: refused before
-# a file is laid, so the page mended is cut into the same folder.
+# a file is laid, so the page mended is cut into the same folder, and
+# what the folder held before is left as it lay.
+mkdir "${made}/twice"
+echo "Kept." > "${made}/twice/RETRIES.md"
 {
   cat "${made}/one.md"
   printf '\n### Other Part\n\nBetween the two.\n'
@@ -231,11 +236,14 @@ elif [[ ${said} == *"${want}"* ]]; then
 else
   fail "two headings that name one page are refused as: ${said}"
 fi
-laid=$(find "${made}/twice" -type f 2> /dev/null | wc -l)
-if [[ ${laid} -eq 0 ]]; then
-  echo "PASS a cut refused for a page named twice lays no file"
+held="no folder"
+if [[ -d ${made}/twice ]]; then
+  held=$(cd "${made}/twice" && find . -mindepth 1 | sort | tr '\n' ' ')
+fi
+if [[ ${held} == "./RETRIES.md " ]]; then
+  echo "PASS a cut refused for a page named twice lays no file and takes none away"
 else
-  fail "a cut refused for a page named twice laid ${laid} files"
+  fail "a cut refused for a page named twice left its folder holding: ${held}"
 fi
 if said=$(bash "${pages}" cut "${made}/one.md" "${made}/twice" 2>&1); then
   echo "PASS the page mended is cut into the folder its refused cut was asked into"
@@ -258,6 +266,24 @@ else
   fail "two parts that name one page are refused as: ${said}"
 fi
 
+# Three parts that name one page, a part after them: the last of them
+# is said with the first, and the page they name, not the last page.
+{
+  sed '/^## Coming Next$/,$d' "${made}/one.md"
+  printf '## First part!\n\nNamed as the first is.\n\n'
+  printf '## First part?\n\nNamed so too.\n\n'
+  sed -n '/^## Coming Next$/,$p' "${made}/one.md"
+} > "${made}/thrice.md"
+want='line 40, "## First part?", opens protocol/first-part.md, '
+want+='which line 5, "## First Part", opened'
+if said=$(bash "${pages}" cut "${made}/thrice.md" "${made}/thrice" 2>&1); then
+  fail "three parts that name one page were cut, the later over the earlier"
+elif [[ ${said} == *"${want}"* ]]; then
+  echo "PASS three parts that name one page are refused, naming the last and the first"
+else
+  fail "three parts that name one page are refused as: ${said}"
+fi
+
 # Two headings named alike under two parts cut again name two pages.
 {
   cat "${made}/one.md"
@@ -270,6 +296,35 @@ elif grep -qF "Of what is not built." "${made}/alike/protocol/coming-next/near-p
   echo "PASS two headings named alike under two parts cut again are each a page"
 else
   fail "two headings named alike under two parts cut again are not each a page"
+fi
+
+# A heading in a fence of code opens no page, so one that bears the
+# name of a part, or of a part's part, names no page twice.
+awk '{ print ($0 == "## Not a Part" ? "## First Part\n### Far Part" : $0) }' \
+  "${made}/one.md" > "${made}/fenced.md"
+if ! said=$(bash "${pages}" cut "${made}/fenced.md" "${made}/fenced" 2>&1); then
+  fail "a heading in a fence that bears a part's name is refused as: ${said}"
+elif grep -qxF "## First Part" "${made}/fenced/protocol/the-socket/near-part.md" \
+  && grep -qxF "### Far Part" "${made}/fenced/protocol/the-socket/near-part.md"; then
+  echo "PASS a heading in a fence of code that bears a part's name names no page twice"
+else
+  fail "a heading in a fence that bears a part's name isn't where it lay"
+fi
+
+# Two headings named alike under a part that isn't cut again are one
+# page's anchors and open no page.
+{
+  sed '/^## Coming Next$/,$d' "${made}/one.md"
+  printf '### A part of its own?\n\nNamed as the one above is.\n\n'
+  sed -n '/^## Coming Next$/,$p' "${made}/one.md"
+} > "${made}/uncut.md"
+if ! said=$(bash "${pages}" cut "${made}/uncut.md" "${made}/uncut" 2>&1); then
+  fail "two headings named alike under a part not cut again are refused as: ${said}"
+elif grep -qxF "### A Part of Its Own" "${made}/uncut/protocol/lasts-part.md" \
+  && grep -qxF "### A part of its own?" "${made}/uncut/protocol/lasts-part.md"; then
+  echo "PASS two headings named alike under a part not cut again stay on its page"
+else
+  fail "two headings named alike under a part not cut again aren't both on its page"
 fi
 
 exit "${failed}"
