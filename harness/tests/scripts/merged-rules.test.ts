@@ -28,6 +28,8 @@ const RULES = join(scriptsAtTop(), "merged-rules.sh");
  */
 const PNPM =
 	'#!/bin/sh\necho "$* (at once: $PI_HOST_WORKERS)" >> "$FAKE_WORDS"\nif echo "$*" | grep -qE "$FAKE_FAILS"; then exit 2; fi\nexit 0\n';
+/** The install, as pnpm is told it. */
+const INSTALL = "install --frozen-lockfile";
 /** What the rules are, in the order they run, as pnpm is told them. */
 const WORDS = [
 	"lint",
@@ -74,7 +76,7 @@ describe("merged-rules.sh", () => {
 		const { code, lines, told } = await ruled();
 
 		expect(code).toBe(0);
-		expect(told).toEqual(WORDS.map((words) => `${words} (at once: )`));
+		expect(told.slice(1)).toEqual(WORDS.map((words) => `${words} (at once: )`));
 		expect(lines.at(-1)).toBe(
 			"merged-rules: passed: lint, the type check, knip, every test under tests/package, the load check",
 		);
@@ -83,7 +85,7 @@ describe("merged-rules.sh", () => {
 	it("says how each rule ended on a line a kept run's result carries", async () => {
 		const { lines } = await ruled("^knip");
 
-		expect(lines.slice(0, 5)).toEqual([
+		expect(lines.slice(1, 6)).toEqual([
 			expect.stringMatching(/^merged-rules: lint rc=0 in \d+ s$/),
 			expect.stringMatching(/^merged-rules: the type check rc=0 in \d+ s$/),
 			expect.stringMatching(/^merged-rules: knip rc=2 in \d+ s$/),
@@ -98,7 +100,7 @@ describe("merged-rules.sh", () => {
 		const { code, lines, told } = await ruled("^(typecheck|load-check)");
 
 		expect(code).toBe(1);
-		expect(told).toHaveLength(WORDS.length);
+		expect(told).toHaveLength(1 + WORDS.length);
 		expect(lines.at(-1)).toBe(
 			"merged-rules: FAILED: the type check, the load check",
 		);
@@ -107,6 +109,23 @@ describe("merged-rules.sh", () => {
 	it("runs the tests a file at a time in the process lane, whatever the shell set", async () => {
 		const { told } = await ruled("^$", { PI_HOST_WORKERS: "8" });
 
-		expect(told[3]).toBe(`${WORDS[3]} (at once: )`);
+		expect(told[4]).toBe(`${WORDS[3]} (at once: )`);
+	});
+
+	it("installs first with the scripts of what it installs, which a kept run's own install leaves unrun", async () => {
+		const { lines, told } = await ruled();
+
+		expect(told[0]).toBe(`${INSTALL} (at once: )`);
+		expect(lines[0]).toMatch(/^merged-rules: the install rc=0 in \d+ s$/);
+	});
+
+	it("runs no rule where the install fails a second time, and ends 1 saying so", async () => {
+		const { code, lines, told } = await ruled("^install");
+
+		expect(code).toBe(1);
+		expect(told).toEqual([`${INSTALL} (at once: )`, `${INSTALL} (at once: )`]);
+		expect(lines.at(-1)).toBe(
+			"merged-rules: FAILED: the install, so no rule ran",
+		);
 	});
 });
