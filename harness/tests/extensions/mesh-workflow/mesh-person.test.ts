@@ -335,6 +335,14 @@ describe("the person's look list, from show_person", () => {
 			expect(third).toContain(
 				`${over} 2 looks raised before it: The note to send; What was ruled. They show again one at a time, as each look over them is answered or taken back.`,
 			);
+			const beneath = await show({
+				kind: "page",
+				target: "https://example.com/to-read",
+				act: "Just See",
+				choices: undefined,
+				follows: undefined,
+			});
+			expect(beneath, "one that waits is over none").not.toContain(over);
 			sessionWants().end("approval");
 			const fresh = await show({
 				target: "https://example.com/afresh",
@@ -343,6 +351,11 @@ describe("the person's look list, from show_person", () => {
 			expect(fresh, "wants ended whole are beneath nothing").not.toContain(
 				over,
 			);
+			const again = await show({
+				target: "https://example.com/afresh",
+				title: "Afresh",
+			});
+			expect(again, "nor is the look it replaces").not.toContain(over);
 		} finally {
 			sessionWants().end("approval");
 			vi.unstubAllEnvs();
