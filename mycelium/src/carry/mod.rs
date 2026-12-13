@@ -773,22 +773,24 @@ fn handed_on<F: FnMut(&Value)>(
 /// The rest of a carry whose node refused to tell a session once it
 /// had told those before it, `told`, the refusal being `untold`,
 /// which names the one not told. Those told carry their work and end
-/// whatever follows, so they are carried on without it: by this
-/// machine's node where it said it carries them on (`carried_on`),
-/// and from here otherwise, their own work alone, since the quest's
-/// own trees stay with the sessions that stay. The carry fails all
-/// the same, as not every session found went, its last line naming
-/// the one not told, why, and what became of each told.
+/// whatever follows, so they are carried on without it: by the node
+/// of the machine carried from where it said it carries them on
+/// (`carried_on`), and from here otherwise, their own work alone,
+/// since the quest's own trees stay with the sessions that stay. The
+/// carry fails all the same, as not every session found went, its
+/// last line naming the one not told, why, and what became of each
+/// told. What it gives: that node by its machine's name in each
+/// clause, since a link's end answers the line on another machine.
 ///
 /// What refused the one may refuse the starts of those told too, as
 /// the person's stop of agents' starts does, so for those carried
-/// on from here this machine's node is asked again whether they
-/// would start on `to` before any of their work is moved
-/// ([`Hands::takes`]). Where they wouldn't, or the node can't say,
-/// nothing of theirs is shared or started, and the last line says
-/// they end with their work in the handover, started nowhere. Of
-/// those the node carries on nothing is asked here: they go on by
-/// the node whatever it answers.
+/// on from here the node is asked again whether they would start on
+/// `to` before any of their work is moved ([`Hands::takes`]). Where
+/// they wouldn't, or the node can't say, nothing of theirs is shared
+/// or started, and the last line says they end with their work in
+/// the handover, started nowhere. Of those the node carries on
+/// nothing is asked here: they go on by the node whatever it
+/// answers.
 ///
 /// The step it fails at says whether a session may run on `to`,
 /// since whoever asked the carry reads a failure at the find, the
@@ -799,11 +801,7 @@ fn handed_on<F: FnMut(&Value)>(
 /// where a step of theirs fails, at that step, in that step's words,
 /// a line before their push having said which wasn't told, but at
 /// the answer where it failed before the start and the node
-/// carries others on. Until 10 December 2026 it ended at the
-/// refusal, naming the one not told alone, and those told ended
-/// with their work in the handover, started nowhere: a stop of
-/// agents' starts the person made between two orders of one command
-/// did it.
+/// carries others on.
 fn told_in_part<F: FnMut(&Value)>(
     hands: &mut impl Hands,
     (quest, here, to): (&str, &str, &str),
@@ -824,7 +822,7 @@ fn told_in_part<F: FnMut(&Value)>(
     let mut may_land = !theirs.is_empty();
     if may_land {
         became.push(format!(
-            "{}, told before it, this machine's node carries on to {to} without it",
+            "{}, told before it, {here}'s node carries on to {to} without it",
             names(&theirs)
         ));
     }
@@ -839,8 +837,7 @@ fn told_in_part<F: FnMut(&Value)>(
         )),
         Some(Err(Untaken::Unasked(why))) => became.push(format!(
             "{}, told before it, carry their work into the handover and end, started \
-             nowhere, since this machine's node couldn't say whether {to} would start \
-             them: {why}",
+             nowhere, since {here}'s node couldn't say whether {to} would start them: {why}",
             names(&ours)
         )),
         Some(Ok(())) => {
@@ -930,7 +927,7 @@ fn started_none(step: Step) -> bool {
 /// (`persons`), ordered by no cell, says instead what the node does
 /// of one that starts nothing there. What it gives: the node by its
 /// machine's name, and «not in this command», true wherever it is
-/// read, since a link's end answers only a failed carry's last line.
+/// read: [`through::carried`] answers only a failed carry's last line.
 fn handed_said(told: &[&str], here: &str, to: &str, persons: bool) -> String {
     let failing = if persons {
         format!(
