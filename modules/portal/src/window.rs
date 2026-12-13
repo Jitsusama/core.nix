@@ -1694,7 +1694,7 @@ impl Frames {
                 .recv_timeout(PACE.saturating_sub(self.drawn.elapsed()))
                 .ok();
         }
-        if self.owed && !self.untaken && window.record_comes(Instant::now()).is_none() {
+        if self.owed && !self.untaken && window.record_came() {
             window.draw()?;
             (self.owed, self.untaken) = (false, true);
             self.drawn = Instant::now();
