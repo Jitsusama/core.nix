@@ -293,6 +293,10 @@ pub struct Engine {
     /// which its unit's journal reads, unless a test listens
     /// ([`Engine::with_teller`]).
     told: Box<dyn Fn(&str) + Send + Sync>,
+    /// What happens as a yes has read its ask, before it holds the
+    /// asks: nothing, unless a test lays something there
+    /// ([`Engine::with_once_read`]).
+    once_read: Box<dyn Fn() + Send + Sync>,
 }
 
 impl Engine {
@@ -314,7 +318,18 @@ impl Engine {
             changed: Mutex::new(changed),
             clock: Box::new(now_ms),
             told: Box::new(|line| eprintln!("{line}")),
+            once_read: Box::new(|| ()),
         }
+    }
+
+    /// The engine having `then` happen as each yes has read its ask,
+    /// before it holds the asks, so a test can lay there what an asker
+    /// does in that while without leaning on what else a yes does
+    /// then.
+    #[must_use]
+    pub fn with_once_read(mut self, then: impl Fn() + Send + Sync + 'static) -> Engine {
+        self.once_read = Box::new(then);
+        self
     }
 
     /// The engine saying its own lines for the journal to `told`
@@ -773,6 +788,7 @@ impl Engine {
             return self.refusal("refused", "no such ask", "gone");
         };
         let stands = self.stands(&id);
+        (self.once_read)();
         // The clock is read before the asks are held too, so that
         // nothing it does is done under the hold.
         let now_ms = self.now();
