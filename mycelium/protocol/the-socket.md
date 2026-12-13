@@ -5487,6 +5487,16 @@ never weigh it, so they may answer otherwise than the start goes. A sprout
 carrying a zone waits three minutes longer for its session to be
 present, since a cold cut takes that long. A node older than `zone`
 passes over it, and begins the start where it would have.
+A zone that is the word `none` alone, in any case, is no zone: the
+machine the start lands on cuts no tree for it and begins it as one
+that carries none, which for a start held strict that names no
+folder is a folder of its own, by an id that machine makes, as a
+sprout asked for no repository begins, while a start not held strict
+that names no folder begins at its sessions' home, as it did; and
+the node placing it would rather no machine over another for cutting
+trees, as it would for a start that names a zone. A zone whose path
+only ends in the word is a zone still, and one so named at its
+checkout's top can't be asked for.
 
 Each minute a node tells the cells that started and own a lane that
 sat idle. A session counts as such a lane where it is held, idle,

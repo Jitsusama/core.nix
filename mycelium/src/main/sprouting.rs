@@ -17,7 +17,8 @@ pub(super) struct Sprouting {
     /// `~/src` fetching from a remote or a bare repository's trunk (this
     /// one where the machine chosen hasn't it), else this one. Name this
     /// one for work on what a checkout holds uncommitted. From a
-    /// worker's session, a machine beside its own, with `--in` its zone.
+    /// worker's session, a machine beside its own, with `--in` its zone,
+    /// or `none` for no repository.
     #[arg(long)]
     pub(super) on: Option<String>,
     /// What the machine it starts on must be, as for `place`, such as

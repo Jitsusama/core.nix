@@ -4,7 +4,9 @@
 //! it makes closed to other accounts; refused, with nothing made,
 //! where a part of the way is a link or no folder; and begun in its
 //! sessions' home, with nothing made, where its launcher runs it as
-//! another account than the node's, as a room's does.
+//! another account than the node's, as a worker machine's does. A
+//! start whose zone is the word for no repository is begun so too,
+//! with no tree cut for it.
 //!
 //! The person, 10 December 2026: "it is possible that I will something
 //! need to sprout something with no repo associated with it".
@@ -378,4 +380,156 @@ async fn no_folder_is_made_within_the_nodes_own_records() {
         fs::symlink_metadata(theirs.join(".local")).is_err(),
         "and nothing is made on the way to it"
     );
+}
+
+/// Takes away what the holder's stand-in in `dir` was told last, so
+/// what it is told next is read alone.
+fn told_nothing(dir: &Path) {
+    let _ = fs::remove_file(dir.join("given"));
+}
+
+/// The folder the holder's stand-in in `dir` was told its start
+/// begins in.
+fn begun_in(dir: &Path) -> PathBuf {
+    let told = fs::read_to_string(dir.join("given")).expect("its words");
+    let mut words = told.lines().skip_while(|word| *word != "--folder");
+    PathBuf::from(words.nth(1).expect("the folder it begins in"))
+}
+
+// A node that sends on the word for no repository where a zone goes
+// has the machine that takes it hand the word to its cut, which looks
+// for a zone so named for minutes before the asker hears a thing. The
+// machine a start lands on takes the word alone, in any case, as
+// no zone: it cuts nothing and begins the start in a folder of its
+// own, as one asked for no repository begins, and the node placing it
+// would rather no machine that cuts trees for it. A zone whose path
+// only ends in the word is a zone still, and is cut for.
+#[tokio::test]
+async fn a_zone_that_is_the_word_for_none_is_cut_for_by_nobody_and_begins_in_its_own_folder() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, theirs) = skiff_launching_as(dir.path(), this_account());
+    let cut = dir.path().join("cut");
+    let mut said = crate::declared::read(&link.declared).expect("it declares");
+    said.trees = Some(crate::declared::Trees::cut_by(cut.clone()));
+    fs::write(&link.declared, serde_json::to_vec(&said).expect("JSON")).expect("written");
+    let zoned = |zone: &str| Start {
+        zone: Some(PathBuf::from(zone)),
+        strict: true,
+        command: sprout::command("hello", None),
+        ..unfenced_pi(vec![Need::Machine("skiff".to_owned())], None)
+    };
+    let given = || fs::read_to_string(dir.path().join("given")).expect("its words");
+    let cut = cut.display().to_string();
+    let root = theirs.join(sprout::OWN_ROOT);
+
+    for (nth, word) in ["none", "None", "NONE"].into_iter().enumerate() {
+        assert!(
+            !rather_a_cutter(&zoned(word)),
+            "a start zoned {word} would rather go to a machine that cuts trees"
+        );
+        told_nothing(dir.path());
+        let began = link.relayed("tern", zoned(word)).await;
+        assert!(
+            matches!(began, Ok(Response::Started(_))),
+            "a start zoned {word} begins nothing: {began:?}"
+        );
+        assert!(
+            !given().contains(&cut),
+            "zoned {word}, its holder is told to run the cut: {}",
+            given()
+        );
+        let folder = begun_in(dir.path());
+        let named = folder.strip_prefix(&theirs).ok();
+        assert!(
+            named.and_then(sprout::own_id).is_some() && folder.is_dir(),
+            "zoned {word}, it begins in {}, which is no sprout's own folder made under {}",
+            folder.display(),
+            root.display()
+        );
+        assert_eq!(
+            fs::read_dir(&root).expect("the root is made").count(),
+            nth + 1,
+            "zoned {word}, it is given no folder of its own apart from the starts before it"
+        );
+    }
+
+    assert!(
+        rather_a_cutter(&zoned("areas/none")),
+        "a start zoned areas/none would no longer rather go to a machine that cuts trees"
+    );
+    told_nothing(dir.path());
+    let began = link.relayed("tern", zoned("areas/none")).await;
+    assert!(
+        matches!(began, Ok(Response::Started(_))),
+        "a start zoned areas/none begins nothing: {began:?}"
+    );
+    assert!(
+        given().contains(&cut) && given().contains("areas/none"),
+        "a zone whose path ends in the word isn't cut for: {}",
+        given()
+    );
+    assert_eq!(
+        fs::read_dir(&root).expect("the root stands").count(),
+        3,
+        "a zone whose path ends in the word is given a folder of its own"
+    );
+}
+
+// The word is no zone for a start that isn't strict either, which no
+// folder is made for: it begins in its sessions' home, as one naming
+// no zone and no folder does, with nothing cut. And where the start
+// names a folder beside the word, that folder is where it begins.
+// Neither is given a folder to name, so the log says of neither that
+// it named one the machine hasn't.
+#[tokio::test]
+async fn the_word_for_none_as_a_zone_names_no_folder_where_one_is_named_or_none_is_owed() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, theirs) = skiff_launching_as(dir.path(), this_account());
+    fs::create_dir_all(theirs.join("notes")).expect("a folder in the sessions' home");
+    let cut = dir.path().join("cut");
+    let mut said = crate::declared::read(&link.declared).expect("it declares");
+    said.trees = Some(crate::declared::Trees::cut_by(cut.clone()));
+    fs::write(&link.declared, serde_json::to_vec(&said).expect("JSON")).expect("written");
+    let cut = cut.display().to_string();
+    let given = || fs::read_to_string(dir.path().join("given")).expect("its words");
+    let first = Path::new(sprout::OWN_ROOT).iter().next();
+    let first = theirs.join(first.expect("the root's first part"));
+    for (strict, folder, begins) in [
+        (false, None, theirs.clone()),
+        (true, Some("notes"), theirs.join("notes")),
+    ] {
+        let asked = Start {
+            zone: Some(PathBuf::from("none")),
+            strict,
+            command: sprout::command("hello", None),
+            ..unfenced_pi(vec![Need::Machine("skiff".to_owned())], folder)
+        };
+        told_nothing(dir.path());
+        let before = crate::lines::said().len();
+        let began = link.relayed("tern", asked).await;
+        assert!(
+            matches!(began, Ok(Response::Started(_))),
+            "zoned none, strict {strict}, naming {folder:?}, it begins nothing: {began:?}"
+        );
+        let logged = crate::lines::said();
+        assert!(
+            !(logged[before..].iter()).any(|line| line.contains("has no folder")),
+            "strict {strict}, naming {folder:?}, the log says skiff hasn't a folder it names: {:?}",
+            &logged[before..]
+        );
+        assert!(
+            !given().contains(&cut),
+            "strict {strict}, naming {folder:?}, its holder is told to run the cut: {}",
+            given()
+        );
+        assert_eq!(
+            begun_in(dir.path()),
+            begins,
+            "strict {strict}, naming {folder:?}, it begins elsewhere than it would with no zone"
+        );
+        assert!(
+            fs::symlink_metadata(&first).is_err(),
+            "strict {strict}, naming {folder:?}, a folder of its own is made for it"
+        );
+    }
 }
