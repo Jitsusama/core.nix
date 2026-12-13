@@ -2746,6 +2746,8 @@ impl Drop for Joined<'_> {
 
 #[cfg(test)]
 mod tests {
+    mod viewers;
+
     use std::cell::RefCell;
     use std::path::PathBuf;
 
