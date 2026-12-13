@@ -1,0 +1,75 @@
+//! What only the person's own login does.
+//!
+//! Some asks are the person's alone: freeing a quest an orchestrator
+//! holds, carrying one in one act, saying which window a join is in.
+//! Each is judged here by what the machine tells of the process that
+//! asks ([`Processes::tell`]), and refused in words that end the same
+//! way whoever asks, so a caller reads one refusal and not three.
+
+use super::{Processes, Told};
+
+/// How a refusal of what only the person's own login `does` ends
+/// ([`persons_own`]).
+fn only_the_persons(does: &str) -> String {
+    format!("so it can't {does}: only the person's own login does")
+}
+
+/// What an ask of what only the person's own login `does` is refused
+/// with where the kernel names no process at its connection
+/// ([`persons_own`]), for an ask that names its process before it is
+/// judged.
+#[must_use]
+pub fn unnamed(does: &str) -> String {
+    format!(
+        "nothing names the process that asks, {}",
+        only_the_persons(does)
+    )
+}
+
+/// Whether process `asker` is the person's own login, as `processes` tell
+/// it, as only the person frees a quest an orchestrator holds or carries
+/// a quest in one act: what it may then `do`, as a person says it.
+///
+/// # Errors
+///
+/// When the asker is an agent's, or nothing can be told of it.
+pub fn persons_own(asker: Option<i32>, processes: &Processes, does: &str) -> Result<(), String> {
+    let only = only_the_persons(does);
+    let Some(pid) = asker else {
+        return Err(unnamed(does));
+    };
+    match processes.tell(pid) {
+        Told::Person => Ok(()),
+        Told::Agent(unit) => Err(an_agents(&unit, does)),
+        Told::Untold | Told::Unasked => Err(format!(
+            "nothing could be read of the process that asks, {only}"
+        )),
+    }
+}
+
+/// What an ask from the agents' unit `unit` of what only the person's
+/// own login `does` is refused with ([`persons_own`]).
+fn an_agents(unit: &str, does: &str) -> String {
+    format!(
+        "this asks from {unit}, an agent's, {}",
+        only_the_persons(does)
+    )
+}
+
+/// The agents' unit process `asker` runs in, as its control group
+/// names it ([`Processes::unit_of`]), with what its ask of what only
+/// the person's own login `does` is refused with ([`persons_own`]),
+/// for an ask a program in such a unit may make of some things and
+/// not of others. None of any other asker, an agent's told by its
+/// forebears or by its machine among them: [`persons_own`] judges
+/// those.
+#[must_use]
+pub fn agents_own(
+    asker: Option<i32>,
+    processes: &Processes,
+    does: &str,
+) -> Option<(String, String)> {
+    let unit = processes.unit_of(asker?)?;
+    let refused = an_agents(&unit, does);
+    Some((unit, refused))
+}

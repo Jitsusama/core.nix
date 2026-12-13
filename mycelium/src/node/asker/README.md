@@ -10,3 +10,6 @@ What `../asker.rs` keeps apart from itself:
   them, reading no file their processes hold. The names a process
   holds, where the kernel tells them, are read here, to the most a
   look reads.
+- `persons.rs`: what only the person's own login does, judged by
+  what the machine tells of the process that asks, and the words
+  each such ask is refused in.
