@@ -1361,17 +1361,32 @@ The lines are:
    reach: a worker it didn't make tells it as it tells a worker
    beside it, few and as far as its own work, until an answer judges
    it. A hold may lift within the minute and the machine may be the
-   person's own, so it ends nothing there and keeps no line from it.
+   person's own, so it ends nothing there and loses it no line.
    Each session this link already told it keeps its place, past the
    few, read for as long as the hold stands as a worker beside reads
    one; it is said ended only once an answer makes the machine a
    worker, where it is past what a worker is told then: 64, or 256
    at an end whose hello says `many`, which is told each past 64 as
-   who it is. Each line goes to it as it went before a reach held
-   any machine, and one held back from it while it had yet to say
-   its machine goes as it says its reach. One judged the person's
-   own is then told each session whole, on no pace, as it next says
-   what it declares after that answer, though nothing of them moved.
+   who it is. It is sent no line a worker can't use, and none
+   whose sayer, living on this machine, it has yet to be told of,
+   which an end that hears a worker lets go for want of that
+   presence: each such line of this machine's own sessions is held
+   for it, as many as 4096 a link, read again once a minute and set
+   aside by no hour, and named in the record each keep writes, so
+   the link after is handed it where this one ends in order or its
+   end is killed past a keep; one said since the last keep is within
+   that link's reach. One that comes while 4096 are held so is held
+   as from a worker, an hour and for no link after. The log says
+   once, as the hold begins, what the machine is told and sent
+   meanwhile and who to ask, and a keep says how many lines are held
+   and how many came past them. One held back from the machine
+   while it had yet to say what it is is held so from the moment it
+   says its reach. Each is judged again as an answer judges the
+   machine: one judged the person's own is told each session whole,
+   on no pace, as it next says what it declares after that answer,
+   though nothing of them moved, and then sent each line; one judged
+   a worker is sent what a worker can use, the rest held from then
+   as from a worker.
    An end whose own machine is so held tells and keeps as one yet to
    learn what its machine declares: every session whole, to a worker
    and of one, for as long as its node gives no answer.
