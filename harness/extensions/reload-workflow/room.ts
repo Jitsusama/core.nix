@@ -362,7 +362,7 @@ export function followLaid(
 		whatHolds({
 			agentIdle: afterRun || (!underWay() && (settled || ctx.isIdle())),
 			pendingMessages: !afterRun && ctx.hasPendingMessages(),
-			jobs: lostAtStart(pi.events, session, now()),
+			...lostAtStart(pi.events, session),
 			prompting: !afterRun && prompting(),
 			typed: ctx.ui.getEditorText().trim() !== "",
 		}) ??
@@ -433,6 +433,9 @@ export function followLaid(
 			// would end the hold and its window, where the parked code starts
 			// the command named (VTE40Q, 5 December).
 			const disarm = arm();
+			// Marked with it, for the job workflow: whichever quit exits
+			// armed carries what is out, this seat's own or another hand's.
+			const unmark = startsAgainOn(sessionFile);
 			let answer: AgainAnswer & { ok: true };
 			let goes = false;
 			try {
@@ -523,7 +526,10 @@ export function followLaid(
 				goes = true;
 			} finally {
 				// It stays up: a later quit is a quit, not a park.
-				if (!goes) disarm();
+				if (!goes) {
+					disarm();
+					unmark();
+				}
 			}
 			done = true;
 			pi.appendEntry(RESTARTING_ENTRY, {
@@ -542,8 +548,6 @@ export function followLaid(
 			// node wakes its hold itself, so no wake file is said.
 			pi.events.emit(PARKING, { session, addresses: [] });
 			leaving = true;
-			// Marked for the job workflow, whose quit then carries what is out.
-			const unmark = startsAgainOn(sessionFile);
 			quit(ctx, () => {
 				// The quit didn't hold: it is up after all, follows again later,
 				// and a quit after this is a quit.

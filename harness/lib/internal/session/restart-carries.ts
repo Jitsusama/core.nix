@@ -31,11 +31,15 @@
  *   the same.
  *
  * A room's seat following the harness its node lays starts again the
- * same way and joins by the same two. Its quit may not hold, and it
- * then stays up with its exit taken back, so it takes its mark back
- * too. It takes a wait for word along beside its bash calls
- * ({@link lostAtStart}): a wait keeps nothing running, may stand for
- * days, and the start waits on in its place.
+ * same way and joins by the same two, marking as it arms its exit.
+ * Where it stays up after all, its exit taken back, it takes its mark
+ * back too. It lets a wait for word go ({@link lostAtStart}): a wait
+ * keeps nothing running, may stand for days, and the start waits on
+ * in its place. A bash call holds it as before: a room's pi is the
+ * second process of a pid space of its own (pid-namespace.ts), which
+ * ends with it, so a call there can't be known to outlive its quit.
+ * One begun while its node is asked, under a quit by another hand, is
+ * still named in the log, so the start says how it ended.
  */
 
 import type { EventBus } from "@earendil-works/pi-coding-agent";
@@ -43,14 +47,18 @@ import { findJobHost } from "../../jobs/host.ts";
 import { SENSE_WAIT_WORK } from "../../mesh/sense.ts";
 import { processGlobal } from "../process/process-global.ts";
 import { isRecord } from "../record.ts";
-import { isCarriedShell, withinWatch } from "../shell/carried.ts";
+import type { Holding } from "./free.ts";
 
-/** Asked by the park watch before it lets a session's calls go. */
+/**
+ * Asked by the park watch before it lets a session's calls go, and by
+ * a room's seat before it lets its wait go.
+ */
 const RESTART_CARRIES = "session:restart-carries:v1";
 
 /**
- * Whether somebody on `bus` carries `session`'s bash calls at a start
- * again: answered before `emit` returns, so nobody there reads as no.
+ * Whether somebody on `bus` carries what `session` has out at a start
+ * again, each job that names how it is taken up: answered before
+ * `emit` returns, so nobody there reads as no.
  */
 export function restartCarried(
 	bus: Pick<EventBus, "emit">,
@@ -94,27 +102,25 @@ export function startsAgainOn(log: string): () => void {
 }
 
 /**
- * How many of the jobs out on `bus` a start again of `session`, on the
- * log it runs on, would lose. Every one where nobody there carries at
- * such a start, or its job host can't say which hold. Else those that
- * can't be taken along and each end not yet said: a bash call within
- * its watch goes, and a wait for word.
+ * The jobs out on `bus` that a room's seat starting `session` again,
+ * on the log it runs on, would lose, named where its job host can say
+ * which. Every one where nobody there carries at such a start. Else
+ * all but a wait for word, and each end not yet said.
  */
 export function lostAtStart(
 	bus: Pick<EventBus, "emit">,
 	session: string,
-	now: number,
-): number {
+): Pick<Holding, "jobs" | "heldBy"> {
 	const jobs = findJobHost(bus);
 	const pending = jobs?.pending?.() ?? 0;
 	if (!jobs?.holds || !jobs.running || !restartCarried(bus, session))
-		return pending;
-	const held = jobs.holds(
-		(work) =>
-			work.kind === SENSE_WAIT_WORK ||
-			(isCarriedShell(work) && withinWatch(work, now)),
-	);
-	return held.length + Math.max(0, pending - jobs.running().length);
+		return { jobs: pending };
+	const heldBy = jobs.holds((work) => work.kind === SENSE_WAIT_WORK);
+	const unsaid = Math.max(0, pending - jobs.running().length);
+	return {
+		jobs: heldBy.length + unsaid,
+		...(heldBy.length > 0 && unsaid === 0 ? { heldBy } : {}),
+	};
 }
 
 /**

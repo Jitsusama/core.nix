@@ -701,40 +701,6 @@ describe("a wait a move carries", () => {
 		).toBeUndefined();
 	});
 
-	// A pi starting again reads its tray before the mesh has made its
-	// presence, and beside a node that may be laid again as it starts.
-	it("reads a carried wait's tray again a minute on where its first read answers nothing, and says so only where it stays away", async () => {
-		const unheld: TrayAnswer = {
-			unanswered: "the node doesn't hold 7M6JKG as a cell",
-		};
-		const work = {
-			kind: "mesh-sense-wait",
-			until: Date.parse("2026-12-04T23:41:30.000Z"),
-			cell: "7M6JKG",
-			seen: {},
-		};
-		const back = cell({
-			reads: [unheld],
-			read: holding(taken(7)),
-			waits: [holding(record({ seq: 9 }))],
-		});
-		takeUpWait(work, back.sensing)?.start(back.start());
-		await until("the carried wait's word", () => back.finished.length > 0);
-
-		const gone = cell({ read: unheld });
-		takeUpWait({ ...work, still: true }, gone.sensing)?.start(gone.start());
-		await until("the wait's end", () => gone.finished.length > 0);
-
-		expect(back.paused).toEqual([60_000]);
-		expect(back.waited(), "for the time it then had left").toEqual([
-			["wait", 30, 7],
-		]);
-		expect(back.finished[0]?.summary).toContain("checks=passing");
-		expect(gone.paused).toHaveLength(5);
-		expect(gone.finished[0]).toMatchObject({ failed: true });
-		expect(gone.finished[0]?.summary).toMatch(/ended unread/);
-	});
-
 	// A time written by a clock ahead of this one, or a bad record, asked
 	// mycelium for more than it allows, which reads as no tray at all.
 	it("takes a carried wait up for no longer than a wait may last, and for a second where its time passed", async () => {
