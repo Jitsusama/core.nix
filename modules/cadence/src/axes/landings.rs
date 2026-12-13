@@ -212,21 +212,32 @@ pub fn core_main(folder: &Path, now: i64) -> String {
     main_of(&folder.join("core.git"), now, &[])
 }
 
-/// Each day's changes that reached the laptop, by the local day the first
-/// look that built them ended. A change merged before the first look is
-/// left out, since it may have been on before the looks begin.
-#[must_use]
-pub fn reached(s: &Sources, tz: &TimeZone) -> BTreeMap<Date, Reached> {
-    let mut merges: Vec<(&str, i64, &str)> = s
-        .main
-        .lines()
+/// The merges a main's log names, newest first as it does: each one's
+/// commit, when it merged and its subject.
+fn merges(main: &str) -> Vec<(&str, i64, &str)> {
+    main.lines()
         .filter_map(|line| {
             let mut words = line.splitn(3, ' ');
             let sha = words.next()?;
             let at = words.next()?.parse().ok()?;
             Some((sha, at, words.next().unwrap_or_default()))
         })
-        .collect();
+        .collect()
+}
+
+/// Whether `look` built the commit `sha`. An update's look names its
+/// whole, and a move of the harness's install names it short, by seven
+/// letters or more: fewer name no one commit.
+fn built(look: &Look, sha: &str) -> bool {
+    look.core.len() >= 7 && sha.starts_with(&look.core)
+}
+
+/// Each day's changes that reached the laptop, by the local day the first
+/// look that built them ended. A change merged before the first look is
+/// left out, since it may have been on before the looks begin.
+#[must_use]
+pub fn reached(s: &Sources, tz: &TimeZone) -> BTreeMap<Date, Reached> {
+    let mut merges = merges(&s.main);
     merges.reverse();
     let position: BTreeMap<&str, usize> = merges
         .iter()
@@ -242,16 +253,11 @@ pub fn reached(s: &Sources, tz: &TimeZone) -> BTreeMap<Date, Reached> {
     let mut days: BTreeMap<Date, Reached> = BTreeMap::new();
     let mut next = 0;
     for look in looks {
-        // A core's looks name its full sha, the harness's moves a short one.
-        let Some(upto) = position.get(look.core.as_str()).copied().or_else(|| {
-            (look.core.len() >= 7)
-                .then(|| {
-                    merges
-                        .iter()
-                        .position(|(sha, _, _)| sha.starts_with(&look.core))
-                })
-                .flatten()
-        }) else {
+        let Some(upto) = position
+            .get(look.core.as_str())
+            .copied()
+            .or_else(|| merges.iter().position(|(sha, _, _)| built(look, sha)))
+        else {
             continue;
         };
         let Ok(day) = Timestamp::from_second(look.at).map(|t| t.to_zoned(tz.clone()).date()) else {
