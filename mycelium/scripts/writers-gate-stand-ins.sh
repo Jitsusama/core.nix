@@ -4,7 +4,7 @@
 # gate-test-kit.sh has named ${work}: each keeps what it was asked
 # and answers as a case orders. With them, what each suite does to a
 # case's orders, a repository whose main the run can tell an address
-# by, and how a suite that keeps a run's end judges it.
+# by, and how a suite that keeps a run's end judges it and its log.
 
 : "${work:?Source gate-test-kit.sh before writers-gate-stand-ins.sh}"
 : "${failed:?Source gate-test-kit.sh before writers-gate-stand-ins.sh}"
@@ -117,6 +117,15 @@ ends() {
   local meant=$1 stepped=$2 why=$3
   if [[ "${code} ${ended}" != "${meant} rc=${meant}" || ${steps} != "${stepped}" ]]; then
     echo "FAIL ${why}: it ended ${code} and ${ended}, its steps ${steps}, and its log: ${log}" >&2
+    failed=1
+  fi
+}
+# Whether the last run's log holds the line named, whole, or doesn't.
+logged() {
+  local holds=$1 line=$2 why=$3 has=lacks
+  [[ $'\n'"${log}"$'\n' != *$'\n'"${line}"$'\n'* ]] || has=holds
+  if [[ ${has} != "${holds}" ]]; then
+    echo "FAIL ${why}: the log ${has} «${line}»: ${log}" >&2
     failed=1
   fi
 }

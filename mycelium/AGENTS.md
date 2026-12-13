@@ -83,7 +83,7 @@ nix flake check                    # the gate: every check there is
 nix-offload there . checks.aarch64-darwin.mycelium  # the gate on a Mac
 nix develop -c cargo test          # the tests, as you go
 nix develop -c cargo clippy --all-targets -- -D warnings
-nix develop -c cargo fmt           # lay out the Rust
+nix develop -c bash scripts/rust-is-formatted.sh --lay  # lay out the Rust
 nix fmt -- flake.nix nix/*.nix     # lay out the Nix
 ```
 
@@ -435,8 +435,10 @@ How this repository keeps Joel's repository standard:
   `scripts/writers-gate.sh HEAD`, main's copy, holds each commit of
   the head to main's one address, asks `scripts/red-first.sh --pins`,
   where the head's copy has the word, what its whole run would refuse
-  ahead of a build, ending there on a no, then runs
-  `scripts/red-first.sh`,
+  ahead of a build, ending there on a no, asks the head's
+  `scripts/rust-is-formatted.sh`, where the head moves Rust here,
+  whether rustfmt would lay any of it out otherwise, ending there on
+  a no as well, then runs `scripts/red-first.sh`,
   the library's tests, the rest of the tests and the doc tests at
   the head on a lent machine, and says each step's end in one log. It
   tests the head alone, not what main gained since it was cut, and

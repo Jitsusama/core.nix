@@ -103,7 +103,8 @@ let
         scripts/writers-gate-address-test.sh scripts/writers-gate-silent-test.sh \
         scripts/red-first-words-cases.sh scripts/writers-gate-pins-test.sh \
         scripts/red-first-reads-rust.sh scripts/red-first-laid-cases.sh \
-        scripts/writers-gate-stale-test.sh scripts/writers-gate-address.sh
+        scripts/writers-gate-stale-test.sh scripts/writers-gate-address.sh \
+        scripts/writers-gate-format-test.sh scripts/rust-is-formatted.sh
       under() {
         echo "GATE_TEST_UNDER='held in/the crate' bash $*"
         GATE_TEST_UNDER='held in/the crate' bash "$@"
@@ -120,7 +121,8 @@ let
           under scripts/writers-gate-address-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-silent-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-stale-test.sh scripts/writers-gate.sh &&
-          under scripts/writers-gate-pins-test.sh scripts/writers-gate.sh
+          under scripts/writers-gate-pins-test.sh scripts/writers-gate.sh &&
+          under scripts/writers-gate-format-test.sh scripts/writers-gate.sh
       ) > "$TMPDIR/under-a-folder" 2>&1 &
       under_a_folder=$!
       bash scripts/red-first-test.sh scripts/red-first.sh
@@ -135,6 +137,7 @@ let
       bash scripts/writers-gate-silent-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-stale-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-pins-test.sh scripts/writers-gate.sh
+      bash scripts/writers-gate-format-test.sh scripts/writers-gate.sh
       mkdir "$TMPDIR/bwk"
       ln -s ${pkgs.nawk}/bin/nawk "$TMPDIR/bwk/awk"
       [[ $(PATH="$TMPDIR/bwk:$PATH" awk --version) == "awk version "* ]]
@@ -470,13 +473,11 @@ let
       assert builtins.pathExists "${judged.src}/PROTOCOL.md";
       if mac then judged.overrideAttrs { __noChroot = true; } else judged;
 
-    # Rust is laid out as rustfmt lays it out: the library and the
-    # command by the modules they name, and each file under tests and
-    # benches by itself, since a test program is named by its file and
-    # the red-first check reads a test by how rustfmt lays one.
+    # Rust is laid out as rustfmt lays it out. What asks is a script
+    # (scripts/rust-is-formatted.sh), so whatever else asks it of a
+    # tree asks the same of the same files.
     rust-is-formatted = inTree "rust-is-formatted" [ pkgs.rustfmt ] ''
-      rustfmt --edition 2024 --check src/*.rs src/*/*.rs
-      find tests benches -name '*.rs' -exec rustfmt --edition 2024 --check {} +
+      bash scripts/rust-is-formatted.sh
     '';
 
     # Nix is laid out by nixfmt, with nothing unused and nothing statix flags.

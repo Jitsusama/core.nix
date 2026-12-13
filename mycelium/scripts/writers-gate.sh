@@ -678,6 +678,19 @@ if grep -q -e '--pins BASE HEAD' scripts/red-first.sh 2>> "${L}" &&
   end 1
   exit 1
 fi
+# Also ahead of any build: the head's Rust is laid out as rustfmt would.
+asks=scripts/rust-is-formatted.sh
+rust=$(git diff --name-only "${base}" "${H}" -- '*.rs' 2>> "${L}") || rust='?'
+if [[ -z ${rust} ]]; then
+  echo "format: not asked: the head moves no Rust in the crate" >> "${L}"
+elif [[ -f ${asks} ]] && ! step format "${K}/rf" "${dev[@]}" -c bash "${asks}"; then
+  grep '^Diff in \|^error\|^ *--> ' "${out}/format.out" | cut -c1-300 | sed -n '1,40p' >> "${L}"
+  echo "FORMAT IS RED: each place above is one rustfmt would lay out otherwise, or a file it" \
+    "couldn't read, so no code was built. Mend by hand a file it couldn't read, then in the" \
+    "crate's folder run \`${dev[*]} -c bash ${asks} --lay\`, commit, and run this again." >> "${L}"
+  end 1
+  exit 1
+fi
 bad=0
 echo "the tests run at the head ${H:0:12}: what main gained since ${base:0:12} is not run" \
   "against it" >> "${L}"
