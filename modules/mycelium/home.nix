@@ -118,6 +118,24 @@ let
   # switch that moves it moves the program at once. Share pacing names it the
   # same way, in settings the account keeps, which pace.nix argues for.
   callIsOn = "/etc/profiles/per-user/${config.home.username}/bin/${callIsOnPackage.meta.mainProgram}";
+  fenceRunPackage = pkgs.callPackage ../pi/fence-run/package.nix { };
+  # A Mac names pi-fence by that same link. pi-fence is the harness as
+  # this repository holds it, so its store path moves with every change
+  # under the harness's lib, and a Mac's launch agent starts its node
+  # again whenever the declared file it is told moves: named by its store
+  # path, each such change would end every session on a Mac at the switch
+  # that brought it. By the link the declared file stays as it was, and the
+  # fence a run is laid by moves at the switch, under a node that goes on
+  # running. The node follows the link each time it reads its launcher and
+  # takes it only where it leads into the store, and only root writes it.
+  # Linux keeps the store path: no switch starts a node again there, so its
+  # fence moves with its node, at the node's next start, and a home with no
+  # such link still fences its runs.
+  fenceRun =
+    if isDarwin then
+      "/etc/profiles/per-user/${config.home.username}/bin/${fenceRunPackage.meta.mainProgram}"
+    else
+      lib.getExe fenceRunPackage;
   declaration = import ./declaration.nix {
     inherit lib callIsOn;
     # The system's, where this home is a machine's and is the account
@@ -1024,16 +1042,20 @@ in
     fenceRuns = lib.mkOption {
       type = lib.types.nullOr (lib.types.listOf lib.types.str);
       default = [
-        (lib.getExe (pkgs.callPackage ../pi/fence-run/package.nix { }))
+        fenceRun
         "--kind"
         "strict"
         "--"
       ];
-      defaultText = lib.literalExpression ''[ "\''${pi-fence}/bin/pi-fence" "--kind" "strict" "--" ]'';
+      defaultText = lib.literalExpression ''
+        [ "\''${pi-fence}/bin/pi-fence" "--kind" "strict" "--" ] on Linux; on a Mac
+        [ "/etc/profiles/per-user/\''${config.home.username}/bin/pi-fence" "--kind" "strict" "--" ]
+      '';
       internal = true;
       description = ''
         The words an agent's `mycelium run` is put after to run in its
-        fence here, the first a program in the Nix store, as each fenced
+        fence here, the first a program in the Nix store, or a link only
+        root writes that leads to one, as each fenced
         and strict fence the machine declares says them: pi's own fence,
         strict, on Linux and on a Mac, whose strict reads the home folder
         but what it hides, where Linux's reads only what it lists. A held
@@ -1114,10 +1136,11 @@ in
     {
       assertions = [
         {
-          # The call probe's link exists only where the system links the
-          # account's packages; without it the node would ask a missing file.
+          # The call probe's link, and a Mac's to pi-fence, exist only where
+          # the system links the account's packages; without them the node
+          # would ask a missing file, and a Mac would run nothing fenced.
           assertion = osConfig.home-manager.useUserPackages or true;
-          message = "jitsusama.mycelium names a-call-is-on under /etc/profiles/per-user, which only home-manager.useUserPackages writes.";
+          message = "jitsusama.mycelium names a-call-is-on, and on a Mac pi-fence, under /etc/profiles/per-user, which only home-manager.useUserPackages writes.";
         }
         {
           # The node reads desks from the table the sources are said in,
@@ -1246,7 +1269,9 @@ in
         completion
         # Where the declared probe finds it, whatever else the machine imports.
         callIsOnPackage
-      ];
+      ]
+      # Where a Mac's declared launcher finds it; Linux names its store path.
+      ++ lib.optional isDarwin fenceRunPackage;
       # Every realm's kit holds the shared tools; a machine adds its own.
       jitsusama.mycelium.kit = shared;
 

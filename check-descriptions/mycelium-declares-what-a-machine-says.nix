@@ -9,7 +9,8 @@
   beside its fences and their launcher, and refused on Linux, the doors a fence accepts for
   another machine are written only when named and refused for a machine no realm could name,
   a fenced or strict one says its system's launcher for an agent's run, which runs pi's strict
-  profile, and an unfenced one none, no fence says a launcher when agents' runs are turned
+  profile, Linux's by its store path and a Mac's by the root-written profile's link, which
+  holds it, so a new build of it starts no Mac's node again, and an unfenced one none, no fence says a launcher when agents' runs are turned
   off, a machine of either system declaring every fence evaluates, a machine kept lively
   says its ceiling, a memory_full or io_full of 0 and the groups its disk pressure is read
   from included, one naming no groups names none, and one not kept lively says none, one
