@@ -307,9 +307,10 @@ PRESSED_AT = """(nth) => {
 # to no line apart from those within theirs, or not judged where the lines went unread, the
 # reader's row kept through a reading that regroups them, the store past its line, a
 # class's folders past the thirty drawn, a drive's first day, and a daemon whose only
-# record went unread.
-# As measured on 12 December 2026: 32 files, 470.5 KB (481,771 bytes) and 245 elements.
-BUDGET = Budget(files=32, kilobytes=471, elements=250)
+# record went unread. One more is since when the disk has been past the guard's budget,
+# said where the budget is.
+# As measured on 13 December 2026: 32 files, 471.1 KB (482,403 bytes) and 245 elements.
+BUDGET = Budget(files=32, kilobytes=472, elements=250)
 # The narrowest window held, narrower than any phone the suite names, where the title
 # takes a second line and never pushes the page wider than the window.
 NARROWEST = (320, 844)
@@ -731,6 +732,12 @@ def test_the_hold_opens_on_the_whole_disk_to_one_scale_named_where_names_fit(
     expect(
         inside.locator(".facts .past"), "what the disk is past the guard's budget by wasn't apart"
     ).to_have_text("over by 426.4 GiB")
+    expect(
+        inside.locator(".fact"), "since when the disk has been past that budget wasn't said"
+    ).to_have_text(
+        "Past the guard's budget on each of the 30 days the disk's use is kept for, "
+        "the oldest 11 Nov."
+    )
     assert said["data stored"] == "608.1 GiB", f"the disk's own lines were missaid: {said}"
     expect(inside.locator(".ways a"), "the hold's way out wasn't to your machines").to_have_text(
         "your machines m"
@@ -1992,7 +1999,11 @@ def test_a_path_or_a_folders_name_an_older_daemon_tells_is_drawn_nowhere(
         )
         accounting_daemon.tell("disk-account", changed=[stray(day)])
         hold = opened_to(page, HOLD)
-        expect(hold.locator(".fact"), "the count's notes weren't said as how many").to_have_text(
+        # The hold's other sentence of fact is the budget's days, said before the notes.
+        expect(
+            hold.locator(".fact").filter(has_text="The count had"),
+            "the count's notes weren't said as how many",
+        ).to_have_text(
             "The count had one note on what this machine declares. "
             "disk-guard account in a terminal says it."
         )
