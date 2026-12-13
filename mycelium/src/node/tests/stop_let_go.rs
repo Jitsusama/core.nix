@@ -440,3 +440,39 @@ async fn a_session_the_stop_held_closed_is_brought_back_once_the_stop_is_let_go(
         "the record keeps that it was done, and holds it no more"
     );
 }
+
+// A carry is looked for a week from when it was ordered. One whose
+// session is owed a start here is looked for with no end: whoever
+// answers for it heard that its node asks again by itself, and a
+// stop that stood eight days left the session closed for good once
+// it was let go, with nobody told. The looks are handed a time
+// eight days on.
+#[tokio::test]
+async fn a_session_the_stop_held_closed_past_a_week_is_brought_back_once_the_stop_is_let_go() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, session, began) = eased(dir.path());
+    fails_at_a_start_the_stop_refused(&skiff, (&session, began)).await;
+    // A node started since knows no failure as its own to tell of.
+    skiff.kept_failed = Arc::default();
+    let later = began + jiff::SignedDuration::from_hours(8 * 24);
+    skiff.failed_untold_at(later);
+    let taken = skiff.kept_failed.lock().expect("its own failures").len();
+    assert_eq!(
+        taken, 0,
+        "a look while the stop stands takes no failure, eight days on as on the first"
+    );
+    skiff.starts.resume().expect("the person lets the stop go");
+    skiff.failed_untold_at(later);
+    let telling = Box::pin(told_times(&skiff, began, 2));
+    let (given, _let_go) = given_and_held(dir.path(), telling).await;
+    assert_eq!(
+        given[given.len() - 3..],
+        ["pi", "--session", "s-harbour"],
+        "its holder is given pi's bare resume of it, eight days on: {given:?}"
+    );
+    assert_eq!(
+        (told_kept(&skiff, began), held_kept(&skiff, began)),
+        (2, 1),
+        "the record keeps that it was done, and holds it no more"
+    );
+}
