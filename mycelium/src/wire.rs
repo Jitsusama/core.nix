@@ -3284,6 +3284,8 @@ pub enum Event {
 mod tests {
     use super::*;
 
+    mod senses;
+
     // Our council 000102: a document's kinds had no catch-all, so an
     // end that met one from a later build couldn't read the frame it
     // rode in and ended its link there. One it doesn't know is read
