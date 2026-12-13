@@ -158,14 +158,21 @@ export function liveRoles(
 	const own = orchestration.steward ?? orchestration.stewards;
 	if (own !== undefined || !counted) return { said, roles: said, clash: [] };
 	const others = live.filter((one) => one.session !== session);
-	// One that holds the address it names has named itself: no name.
-	const named = others.flatMap((one) =>
-		one.stewardedBy === undefined || one.stewardedBy === heldBy(one)
-			? []
-			: [one.stewardedBy],
-	);
+	// A session that holds the address it names has named itself: its
+	// name counts for nothing, in one presence or in two.
+	const holders = (address: string) =>
+		others.flatMap((one) => (heldBy(one) === address ? [one.session] : []));
+	const named = others.flatMap((one) => one.stewardedBy ?? []);
 	const held = [...new Set(named)]
-		.filter((address) => others.some((one) => heldBy(one) === address))
+		.filter((address) => {
+			const by = holders(address);
+			return (
+				by.length > 0 &&
+				others.some(
+					(one) => one.stewardedBy === address && !by.includes(one.session),
+				)
+			);
+		})
 		.sort();
 	const [only, ...more] = held;
 	if (only === undefined) return { said, roles: said, clash: [] };
