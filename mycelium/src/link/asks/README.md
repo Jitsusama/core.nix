@@ -49,9 +49,10 @@ folder for each thing asked.
   `hyphae.rs` in the folder above until it moves in. Of the asking
   half, `asking.rs` frames a quest this machine's node asks and
   answers one that is sent to no end; whether one is sent over a
-  link stays in the end's file. Two refusals of an asker stay there
-  too, one of an end whose asks are refused and one of a machine
-  beside this one that waits on a way to bear its name out.
+  link stays in the end's file. One refusal of an asker stays there
+  too, of an end whose asks are refused; that of a machine beside
+  this one that waits on a way to bear its name out is in
+  `unproved.rs`.
 - `roads.rs`: what works where an end refuses a worker's start or a
   run a room beside asked, and where the other end is too old for an
   ask. The words each such refusal ends by: what to ask in its
@@ -86,6 +87,8 @@ folder for each thing asked.
   and the look that carries replies back. The rules of a steer and of
   a talk followed are in
   `steers.rs` in the folder above until it moves in.
+- `unproved.rs`: what an end nothing proved is told would prove
+  it, where what it asks is refused for want of that.
 
 The node's own half of a start, a run, a carry and a lend, and the
 asks that have a file of their own in the folder above, move in by
