@@ -22,16 +22,50 @@ use std::path::Path;
 /// as a line of its own, level mark and all.
 pub const MOST: usize = 2048;
 
-/// The most bytes kept of one field of an ask where a line names
-/// several. The line's own cut falls wherever its bytes run out, so
-/// an asker that padded the field said first had the rest, the item
-/// and the command among them, left out of the journal (a council,
-/// 2026-12-13). Four fields of this length and the engine's own
-/// words stand inside a line's most.
-pub const MOST_PART: usize = 384;
+/// The most bytes kept of an ask's session where a line names it
+/// beside its item, its command and its place. The line's own cut
+/// falls wherever its bytes run out, so an asker that padded the
+/// field said first had the rest left out of the journal, and each
+/// is held to a share of its own (a council, 2026-12-13). The shares
+/// are unequal: a session and an item are names, where a command
+/// that is honest may be long, and an equal share cut one the line
+/// had said whole (a council, 2026-12-13).
+pub const MOST_SESSION: usize = 128;
 
-/// What ends a line, or a field of one, that was cut.
+/// The most bytes kept of an ask's item on such a line.
+pub const MOST_ITEM: usize = 256;
+
+/// The most bytes kept of an ask's command on such a line.
+pub const MOST_COMMAND: usize = 1024;
+
+/// The most bytes kept of an ask's tree, or of the machine it was
+/// asked on, on such a line.
+pub const MOST_PLACE: usize = 384;
+
+/// More than the engine's own words on such a line come to: an id,
+/// what was done, and the words between the four.
+const MOST_WORDS: usize = 128;
+
+// The four shares and the engine's words stand inside a line's most,
+// so the line's own cut reaches none of them.
+const _: () = assert!(MOST_SESSION + MOST_ITEM + MOST_COMMAND + MOST_PLACE + MOST_WORDS <= MOST);
+
+/// What ends a line that was cut.
 const CUT: &str = " (cut)";
+
+/// More than the bytes a cut field spends on what isn't its own
+/// words: two pairs of quotes, and between them the engine's count
+/// of the bytes left out.
+const MOST_MARK: usize = 40;
+
+/// The most of a command's words said from its start, and from its
+/// end, where it is cut.
+const ENDS: usize = 8;
+
+// A command's share, less its brackets, the words between its
+// arguments and the count of those left out, leaves each argument
+// said more than a cut one's mark.
+const _: () = assert!((MOST_COMMAND - 2 - 2 * (2 * ENDS) - MOST_MARK) / (2 * ENDS) > MOST_MARK);
 
 /// `said` held to `most` bytes: what is past them is left out, at a
 /// character's end, and said to be.
@@ -47,11 +81,110 @@ fn cut(mut said: String, most: usize) -> String {
     said
 }
 
-/// One field of an ask as a line that names several says it: of
-/// `MOST_PART` bytes at most, and saying so where it was cut.
+/// What the engine says between the two ends it kept of something
+/// cut: how many of `what` it left out.
+fn left_out(count: usize, what: &str) -> String {
+    let plural = if count == 1 { "" } else { "s" };
+    format!(" (cut {count} {what}{plural}) ")
+}
+
+/// How many bytes `chars`, a run of characters from one end of a
+/// field, come to before they would be written, in quotes, in more
+/// than `room` bytes. A character is counted as the most it is
+/// ever written as, so what is kept never comes to more.
+fn within(chars: impl Iterator<Item = char>, room: usize) -> usize {
+    let mut kept = 0;
+    let mut spent = 0;
+    for one in chars {
+        spent += one.escape_debug().map(char::len_utf8).sum::<usize>();
+        if spent > room {
+            break;
+        }
+        kept += one.len_utf8();
+    }
+    kept
+}
+
+/// One field of an ask as a line that names several says it: in
+/// quotes, of `most` bytes at most. Its asker writes the field, and
+/// said bare it could hold the engine's own words for what follows
+/// it, or the mark of a cut that was never made. In quotes, with
+/// each quote, line break and mark of direction in it written as an
+/// escape, nothing of the asker's stands outside a pair of quotes,
+/// and what does is the engine's (a council, 2026-12-13).
+///
+/// Past its most, its start and its end are kept, each in quotes of
+/// its own, and the engine says between them how many bytes it left
+/// out: a cut that kept the start alone let the asker choose what
+/// the journal held of a command by what it put first, and kept
+/// nothing of what tells one tree from another.
 #[must_use]
-pub fn part(said: &str) -> String {
-    cut(said.to_owned(), MOST_PART)
+pub fn quoted(said: &str, most: usize) -> String {
+    let whole = format!("{said:?}");
+    if whole.len() <= most {
+        return whole;
+    }
+    let room = most.saturating_sub(MOST_MARK);
+    let head = within(said.chars(), room - room / 2);
+    let tail = within(said[head..].chars().rev(), room / 2);
+    format!(
+        "{:?}{}{:?}",
+        &said[..head],
+        left_out(said.len() - head - tail, "byte"),
+        &said[said.len() - tail..]
+    )
+}
+
+/// A command as such a line says it: each of its words in quotes,
+/// in `most` bytes at most. Past that, no more than `ENDS` words
+/// are kept from each end, the engine saying how many it left out
+/// between them, and the longest of those kept are cut as a field
+/// is, to one length, so a short word is never cut to make room for
+/// a long one.
+#[must_use]
+pub fn command(argv: &[String], most: usize) -> String {
+    let whole = format!("{argv:?}");
+    if whole.len() <= most {
+        return whole;
+    }
+    let (first, last) = if argv.len() > 2 * ENDS {
+        (&argv[..ENDS], &argv[argv.len() - ENDS..])
+    } else {
+        (argv, &argv[..0])
+    };
+    let shown = first.len() + last.len();
+    let mut lengths: Vec<usize> = first
+        .iter()
+        .chain(last)
+        .map(|word| format!("{word:?}").len())
+        .collect();
+    lengths.sort_unstable();
+    let mut room = most.saturating_sub(2 + 2 * shown + MOST_MARK);
+    let mut level = 0;
+    for (at, length) in lengths.iter().enumerate() {
+        level = room / (shown - at);
+        if *length > level {
+            break;
+        }
+        room -= length;
+    }
+    let said = |words: &[String]| {
+        words
+            .iter()
+            .map(|word| quoted(word, level))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    if last.is_empty() {
+        format!("[{}]", said(first))
+    } else {
+        format!(
+            "[{}{}{}]",
+            said(first),
+            left_out(argv.len() - shown, "word"),
+            said(last)
+        )
+    }
 }
 
 /// What `said` is held to: one line, of `MOST` bytes at most. Each
