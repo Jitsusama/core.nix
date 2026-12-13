@@ -27731,6 +27731,8 @@ mod tests {
     use kept_beside::{held_of, inboxes, parks_of, procs_of};
     // And a run fed its asker's input at a node's socket.
     mod run_fed;
+    // And where a node reads the notes of its sessions' jobs.
+    mod jobs_told;
     // And what a node does as its machine's own addresses move.
     mod addresses_moved;
     // And the one budget its dials are taken from.

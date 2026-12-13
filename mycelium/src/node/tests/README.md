@@ -347,6 +347,10 @@ areas sharing one would hide one from a reader:
   short reading left out is not. Of 1,024 sessions at once: the
   log says once that it is full and again only after it had room
   and filled, and the 1,025th is told of once the first has left.
+- `jobs_told.rs`: where a node reads the notes the harness keeps
+  of the jobs each session has out. Told the folder its sessions'
+  harness keeps its state in, it reads those under it and none
+  beside its steer inboxes; told none, those beside them.
 - `told_shut.rs`: what a shut launcher's watch hears through a
   running node of a session whose presence moves. Nothing while it
   moves only what a harness says as the session works; one line,
