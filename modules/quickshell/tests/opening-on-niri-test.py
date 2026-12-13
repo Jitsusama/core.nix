@@ -2117,6 +2117,45 @@ def test_a_place_its_chord_opened_is_drawn_as_it_stood(shell: Shell) -> None:
     assert shell.showing()["path"] == there, "filled in, it left the place its chord opened"
 
 
+def kept_before_a_copy(shell: Shell, copied: str) -> int:
+    """Keep the clipboard, shut, then copy `copied`, which its kept rows lack; give its opening."""
+    shell.as_account(shell.ipc("collection", "clipboard"))
+    shell.launcher_ready()
+    shell.close_launcher()
+    shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
+    # wl-copy stays behind to serve the copy, so it's given nothing to hold open.
+    with shell.told(f"heard copy {copied}"):
+        shell.as_account(f"printf %s {shlex.quote(copied)} | wl-copy > /dev/null 2>&1")
+    return latest(openings(shell))
+
+
+def chorded_again(shell: Shell) -> Json:
+    """Shut the launcher and chord into the clipboard again, giving that opening, filled in."""
+    shell.close_launcher()
+    shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
+    timed = latest(openings(shell))
+    shell.as_account(shell.ipc("collection", "clipboard"))
+    opening = filled_after(shell, timed)
+    shell.close_launcher()
+    return opening
+
+
+@contextlib.contextmanager
+def left_to_a_held_slice(shell: Shell) -> Iterator[None]:
+    """Chord into the kept clipboard with the slice that searches it held until this ends.
+
+    What's done inside comes before that slice on any builder, as the launcher's holdFind
+    holds it back until it's let go, and no pace of a builder's could be told to.
+    """
+    shell.as_account(shell.ipc("holdFind", "true"))
+    try:
+        shell.as_account(shell.ipc("collection", "clipboard"))
+        shell.launcher_until(lambda shown: shown["open"] and shown["keys"] and shown["finding"])
+        yield
+    finally:
+        shell.as_account(shell.ipc("holdFind", "false"))
+
+
 def test_a_place_searched_after_its_frame_is_kept_as_it_was_searched(shell: Shell) -> None:
     """A place's chord draws it as the slice after its last fill's frame searched it.
 
@@ -2126,27 +2165,92 @@ def test_a_place_searched_after_its_frame_is_kept_as_it_was_searched(shell: Shel
     copied = "a copy made while it was shut"
     with contextlib.ExitStack() as after:
         after.callback(forget_the_copies)
-        shell.as_account(shell.ipc("collection", "clipboard"))
-        shell.launcher_ready()
-        shell.close_launcher()
-        shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
-        # wl-copy stays behind to serve the copy, so it's given nothing to hold open.
-        with shell.told(f"heard copy {copied}"):
-            shell.as_account(f"printf %s {shlex.quote(copied)} | wl-copy > /dev/null 2>&1")
-        timed = latest(openings(shell))
+        timed = kept_before_a_copy(shell, copied)
         shell.as_account(shell.ipc("collection", "clipboard"))
         found = filled_after(shell, timed)
         drawn_until(shell, lambda texts: copied in texts, "drew the copy made while it was shut")
         left = settled(shell)
-        shell.close_launcher()
-        shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
-        timed = latest(openings(shell))
-        shell.as_account(shell.ipc("collection", "clipboard"))
-        opening = filled_after(shell, timed)
-        shell.close_launcher()
+        opening = chorded_again(shell)
     assert found.get("filledFoundBy") == "slice", f"no slice found the copy: {found}"
     assert opening["shown"]["keys"] == left["keys"], (
         f"its chord drew the place as kept before its last search: {left} to {opening}"
+    )
+
+
+def test_a_key_met_before_a_places_slice_searches_the_place_first(shell: Shell) -> None:
+    """A key pressed before the slice that searches a place searches it first, kept so.
+
+    Until that slice the card shows the place as its chord drew it, so a key acting on those
+    rows would act on the opening before's. The slice is held, so only the key can have found
+    the copy made while it was shut, and the next chord draws the place as the key found it.
+    """
+    copied = "a copy made before a key"
+    with contextlib.ExitStack() as after:
+        after.callback(forget_the_copies)
+        timed = kept_before_a_copy(shell, copied)
+        with left_to_a_held_slice(shell):
+            shell.send_key("down")
+            found = filled_after(shell, timed)
+            drawn = shell.as_account(shell.ipc("drawnTexts"))
+        left = settled(shell)
+        opening = chorded_again(shell)
+    assert found.get("filledFoundBy") == "key", f"the key didn't search the place: {found}"
+    assert copied in drawn, f"the key moved among rows that weren't searched: {drawn}"
+    assert opening["shown"]["keys"] == left["keys"], (
+        f"its chord drew the place as kept before the key searched it: {left} to {opening}"
+    )
+
+
+def test_a_share_met_before_a_places_slice_hides_its_copy_at_once(shell: Shell) -> None:
+    """A share begun before the slice that searches the clipboard takes its kept copy off.
+
+    The card shows the copy as its chord drew it, unshared, until that slice. The slice is
+    held, so only the share's own search can have hidden the copy, and it's said in the
+    journal as home's is.
+    """
+    copied = "a copy kept before a share met late"
+    hidden = "Text, Hidden While You Share"
+    with contextlib.ExitStack() as after:
+        after.callback(forget_the_copies)
+        # wl-copy stays behind to serve the copy, so it's given nothing to hold open.
+        with shell.told(f"heard copy {copied}"):
+            shell.as_account(f"printf %s {shlex.quote(copied)} | wl-copy > /dev/null 2>&1")
+        with casts_stood_in(shell, said=True) as stood:
+            kept_unshared(shell, "clipboard", copied)
+            shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
+            timed = latest(openings(shell))
+            since = shell.mark()
+            with left_to_a_held_slice(shell):
+                stood.say(said=False)
+                read_shared(shell, shared=True)
+                found = filled_after(shell, timed)
+                drawn = shell.as_account(shell.ipc("drawnTexts"))
+            said = shell.log.read_bytes()[since:].decode(errors="replace")
+            unshared_and_closed(shell, stood)
+    assert found.get("filledFoundBy") == "share", f"the share didn't search the place: {found}"
+    assert copied not in drawn, f"the kept copy stayed drawn under the share: {drawn}"
+    assert hidden in drawn, f"the share's search left the copy's row off the card: {drawn}"
+    assert "launcher: the place found at once, as" in said, f"the find wasn't said:\n{said}"
+
+
+def test_a_walk_met_before_a_places_slice_leaves_the_place_as_it_was_kept(shell: Shell) -> None:
+    """A walk a source begins before the slice that searches a place searches none of it.
+
+    A walk holds one step, as deep as the place's own, so the slice searched where the walk
+    went and kept that under the place's chord. The slice is held, so only the walk can have
+    ended the wait, and the next chord draws the clipboard as it was kept.
+    """
+    shell.as_account(shell.ipc("collection", "clipboard"))
+    shell.launcher_ready()
+    left = settled(shell)
+    shell.close_launcher()
+    shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
+    with left_to_a_held_slice(shell):
+        shell.as_account(f"qs -p {shell.folder} ipc call walks-itself walk")
+        shell.launcher_until(lambda shown: shown["path"][-1:] == [WALKED] and not shown["finding"])
+    opening = chorded_again(shell)
+    assert opening["shown"]["keys"] == left["keys"], (
+        f"the place was kept as where a walk went: {left} to {opening}"
     )
 
 

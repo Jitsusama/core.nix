@@ -10758,6 +10758,19 @@ Scope {
                 console.info("launcher: wakeEachAlone refused, as this shell doesn't report");
         }
 
+        // Hold the slice that finds what a kept opening's fill left to it
+        // (findHeld), or let it go, the waking going on from there; only
+        // a shell that reports takes it, and another says it didn't.
+        function holdFind(held: bool): void {
+            if (!Options.reports) {
+                console.info("launcher: holdFind refused, as this shell doesn't report");
+                return;
+            }
+            root.findHeld = held;
+            if (!held && root.open && root.waking)
+                root.wakeLater();
+        }
+
         // Have three wait on one frame, each given a turn of its own
         // (afterFramesAlone) until the third has run, and report the turn
         // each ran in, counted from this ask, for a check that what waits
@@ -14912,6 +14925,10 @@ Scope {
     // however quick the builder, and see none if the budget's never
     // held (wakeEachAlone).
     property bool wakeAlone: false
+    // Whether the slice that finds what a fill left waits to be let go,
+    // for a test to send a key, a share or a walk before it, which no
+    // builder's pace can be told to do (holdFind).
+    property bool findHeld: false
     // Which wait for the next slice is the live one, so the frame and the
     // fallback after it (wakeFallback) wake it once between them.
     property int wakeTurn: 0
@@ -14979,6 +14996,8 @@ Scope {
         // The fill's own finding is the first slice, alone, said apart
         // from the sources' (wokeSaid), whose first waits from its end.
         if (turn.finds) {
+            if (findHeld)
+                return;
             fillFoundAfter = after;
             fillFound("slice");
             wakeDrawing = true;
