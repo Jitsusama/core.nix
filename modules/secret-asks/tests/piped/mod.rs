@@ -1,10 +1,11 @@
 //! What stands at an ask's path and is no file of the folder's own. An
 //! asker writes the folder, so it can leave a pipe there, or a link to
-//! a file elsewhere, or a folder. A pipe opened as a file holds its
-//! reader until something opens it to write, and the engine reads an
-//! ask's file with the asks held: read so, a pipe nobody writes holds
-//! up every answer until the daemon starts again (a review,
-//! 2026-12-13).
+//! a file elsewhere, or a folder, or a socket. A pipe opened as a
+//! file holds its reader until something opens it to write, and the
+//! engine reads an ask's file with the asks held: read so, a pipe
+//! nobody writes holds up every answer until the daemon starts again
+//! (a review, 2026-12-13). What it leaves where the engine writes is
+//! the next file's.
 //!
 //! Two kinds of case lay a pipe. Where a writer waits at it with an
 //! ask's own words, an engine that reads the pipe reads an ask and
@@ -14,7 +15,10 @@
 //! on a thread of its own, and one that waits fails the case after a
 //! minute rather than never ending it (a council, 2026-12-13).
 
+mod planted;
+
 use std::io::Write;
+use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, mpsc};
@@ -94,12 +98,24 @@ fn linked(kept: &Path, path: &Path) {
     std::fs::hard_link(kept, path).expect("the pipe is linked at the ask's path");
 }
 
+/// A socket bound under a short name of the test's own and moved to
+/// `path`: the path a socket is bound at may be no longer than some
+/// hundred bytes, which an ask's path in a deep folder passes.
+fn socket_at(stood: &Stood, path: &Path) -> UnixListener {
+    let short = stood.folder.join("s");
+    // Nothing stood there for a socket never bound.
+    let _ = std::fs::remove_file(&short);
+    let bound = UnixListener::bind(&short).expect("a socket is bound");
+    std::fs::rename(&short, path).expect("the socket is moved to its path");
+    bound
+}
+
 /// What `does` answers, done on a thread of its own while nothing
-/// writes the pipe kept at `kept`. An engine that opens such a pipe
-/// with waiting waits for a writer that never comes. A minute bounds
-/// the wait only so that such an engine fails here, said as `what`,
-/// rather than never ends: the pipe is then opened to read and write,
-/// which waits for nothing and lets whatever waits to read it go.
+/// else has the pipe kept at `kept` open. An engine that opens such a
+/// pipe with waiting waits for another end that never comes. A minute
+/// bounds the wait only so that such an engine fails here, said as
+/// `what`, rather than never ends: the pipe is then opened to read and
+/// write, which waits for nothing and lets whatever waits at it go.
 fn unheld<T: Send>(kept: &Path, what: &str, does: impl FnOnce() -> T + Send) -> T {
     std::thread::scope(|scope| {
         let (done, heard) = mpsc::channel();
@@ -115,7 +131,7 @@ fn unheld<T: Send>(kept: &Path, what: &str, does: impl FnOnce() -> T + Send) -> 
                     .write(true)
                     .open(kept);
                 drop(freed);
-                panic!("{what} waited at a pipe nobody writes")
+                panic!("{what} waited at a pipe nothing else has open")
             })
     })
 }
@@ -194,6 +210,18 @@ fn a_link_at_an_asks_path_is_refused_and_never_followed() {
     std::os::unix::fs::symlink(&elsewhere, stood.file_of(&id)).expect("the link is made");
     stood.engine.look();
     stood.refused_no_file(&id, "whose path holds a link to an ask elsewhere");
+}
+
+#[test]
+fn a_socket_at_an_asks_path_is_refused_as_no_plain_file() {
+    // A socket can't be opened as a file at all, which the system
+    // says in words of its own that name no ask.
+    let stood = Stood::with_an_ask("socketed");
+    let id = "b".repeat(32);
+    let bound = socket_at(&stood, &stood.file_of(&id));
+    stood.engine.look();
+    drop(bound);
+    stood.refused_no_file(&id, "whose path holds a socket");
 }
 
 #[test]
