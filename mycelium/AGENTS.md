@@ -358,7 +358,9 @@ How this repository keeps Joel's repository standard:
   judged of none: the script ends 0 on a line that opens `HEAD only
   takes back`, which its landing line quotes.
   `scripts/writers-gate.sh HEAD`, main's copy, holds each commit of
-  the head to main's one address, then runs `scripts/red-first.sh`,
+  the head to main's one address, asks `scripts/red-first.sh --pins`
+  what its whole run would refuse ahead of a build, ending there on a
+  no, then runs `scripts/red-first.sh`,
   the library's tests, the rest of the tests and the doc tests at
   the head on a lent machine, and says each step's end in one log. It
   tests the head alone, not what main gained since it was cut, and

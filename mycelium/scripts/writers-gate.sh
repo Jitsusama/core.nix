@@ -6,11 +6,10 @@
 #
 #   writers-gate.sh HEAD
 #
-# HEAD is the head's whole sha. Run main's own copy, in a checkout
-# kept for runs, so the steps and their order are main's and what
-# main has learned since the head was cut is asked of it. What a step
-# runs of the tree is the head's own, `scripts/red-first.sh` among
-# it:
+# HEAD is the head's whole sha. Run main's own copy, in a checkout kept
+# for runs, so the steps and their order are main's and what main has
+# learned since the head was cut is asked of it. What a step runs of the
+# tree is the head's own, `scripts/red-first.sh` among it:
 #
 #   git fetch -q --no-tags origin +refs/heads/main:refs/remotes/origin/main &&
 #     run=$(git show refs/remotes/origin/main:mycelium/scripts/writers-gate.sh) &&
@@ -21,23 +20,25 @@
 # somebody's work. WRITERS_GATE_FROM names where it fetches from, a
 # remote or an address, `origin` unless set. What it says is laid under
 # the folder WRITERS_GATE_OUT names, or one under TMPDIR named for the
-# head: the log, `gate-HEAD8.log`, with each step's rc, seconds and
-# end in the order the steps ended; each step's words in a file of its
-# own; and `rc`, with `rc.txt` saying the same. It ends 0 where every
-# step did, 1 where one didn't, where main couldn't be fetched, where
-# the head or its base couldn't be read, or where the head's address
-# is red, 2 where it was asked for nothing it could run, where it
-# can't name its own text, as a run read from stdin can't, or where
-# git's list of its own names is empty or holds a line that is no
-# name of git's.
+# head: the log, `gate-HEAD8.log`, with each step's rc, seconds and end
+# in the order the steps ended; each step's words in a file of its own;
+# and `rc`, with `rc.txt` saying the same. It ends 0 where every step
+# did, 1 where one didn't, where main couldn't be fetched, where the
+# head or its base couldn't be read, or where the head's address is red,
+# 2 where it was asked for nothing it could run, where it can't name its
+# own text, as a run read from stdin can't, or where git's list of its
+# own names is empty or holds a line that is no name of git's.
 #
 # THE ADDRESS. Before any step, the head's commits bear one address,
 # author's and committer's alike, and that one is the address most
 # of main's last commits bear, or the run ends in a line that opens
 # `ADDRESS IS RED`, says no address and names the call that does.
 #
-# THE STEPS. Beside one another, each on a target folder of its own
-# under CARGO_TARGET_DIR and each at the head, in the checkout:
+# THE STEPS. First what the head's `scripts/red-first.sh --pins` reads
+# ahead of any build, where its copy has the word: a no ends the run,
+# nothing built, in a line that opens `AHEAD IS RED`. Then, beside one
+# another, each on a target folder of its own under CARGO_TARGET_DIR
+# and each at the head, in the checkout:
 # `scripts/red-first.sh` over what the head adds; the library's own
 # tests; and the command's tests with every file under tests/ and the
 # doc tests after them. Its last step counts the test programs that
@@ -46,11 +47,10 @@
 # its process group with it, and is red by a line that opens `SILENT
 # IS RED`; WRITERS_GATE_QUIET names a shorter bound, in seconds.
 #
-# WHAT IT LEAVES. The lints, clippy, the type-check for a Mac and
-# every build in nix's sandbox are checks of the flake at the
-# checkout's top. Whatever builds that flake's checks for a head
-# builds them, and nothing here does: a pass of this run says nothing
-# of them.
+# WHAT IT LEAVES. The lints, clippy, the type-check for a Mac and every
+# build in nix's sandbox are checks of the flake at the checkout's top.
+# Whatever builds that flake's checks for a head builds them, and
+# nothing here does: a pass of this run says nothing of them.
 #
 # WHAT IT CAN'T SEE. Nix runs the tests with git, openssh and
 # util-linux alone on its path, a home it can't write, no node's socket
@@ -61,21 +61,20 @@
 # while the library's test program still builds beside them, so a
 # test holding a bar of time may fail here and nowhere else.
 set -uo pipefail
-# What git reads from the shell that asked this in place of the
-# folder it is asked in, or of the settings its files hold, is taken
-# from it: with GIT_DIR or one of its kin set, each asking of git
-# here would be answered for another repository, and a setting
-# handed as to a hook's child could name a folder of hooks, whose
-# programs would run at each laying of a checkout here. (Git reads
-# no work tree from a handed setting.) Git itself lists the names
-# that are one repository's own, so a name it learns later is set
-# aside as well: a list kept here by hand alone would let through a
-# shell's grafts, its shallow file, its replaced objects and the
-# settings it hands. GIT_NAMESPACE is not on git's list and turns
-# what an address that is a folder answers, so it goes with them,
-# and objects are read as they are, none replaced. Six names are
-# said by hand and go with them too, whatever git lists, and a line
-# of its list that is no name of git's ends the run: nothing is
+# What git reads from the shell that asked this in place of the folder
+# it is asked in, or of the settings its files hold, is taken from it:
+# with GIT_DIR or one of its kin set, each asking of git here would be
+# answered for another repository, and a setting handed as to a hook's
+# child could name a folder of hooks, whose programs would run at each
+# laying of a checkout here. (Git reads no work tree from a handed
+# setting.) Git itself lists the names that are one repository's own, so
+# a name it learns later is set aside as well: a list kept here by hand
+# alone would let through a shell's grafts, its shallow file, its
+# replaced objects and the settings it hands. GIT_NAMESPACE is not on
+# git's list and turns what an address that is a folder answers, so it
+# goes with them, and objects are read as they are, none replaced. Six
+# names are said by hand and go with them too, whatever git lists, and a
+# line of its list that is no name of git's ends the run: nothing is
 # unset on such a word. The settings file an account signs in by,
 # GIT_CONFIG_GLOBAL, is left: it is the account's own, and a room's
 # seats fetch by it.
@@ -112,15 +111,13 @@ work=$(git rev-parse --show-toplevel 2> /dev/null) || usage "it's run inside a c
 # The crate's folder, said from the checkout's top with no slash at
 # either end: nothing while the crate is the whole repository, and the
 # one word here that changes when it lies under a folder of a larger
-# one. The run works from that folder of the checkout, so each path
-# below is said from it.
+# one. The run works from that folder, so each path below is said from it.
 crate=mycelium
 crate_at=${work}${crate:+/${crate}}
-# The dev shell each step runs in, as the
-# flake at the top of the checkout it stands in names it: nothing
-# where it is the flake's own. A step names no flake where the shell
-# is the flake's own, as it always has, and the one found from where
-# it stands, with the shell's name, where it isn't.
+# The dev shell each step runs in, as the flake at the top of the
+# checkout it stands in names it: nothing where it is the flake's own,
+# and a step then names no flake; where it isn't, a step names the
+# flake found from where it stands, with the shell's name.
 shell=mycelium
 dev=(nix develop)
 [[ -z ${shell} ]] || dev+=(".#${shell}")
@@ -155,12 +152,11 @@ aged=
   nproc
   uptime
 } > "${L}" 2>&1
-# What the shell that asked this names for the run's steps is said
-# where it names anything: where main is fetched from, where that
-# isn't origin, and the program red-first runs as cargo, where the
-# name isn't empty, which red-first reads as none: a head read
-# against another place's main, or tested by another program, shows
-# nowhere else.
+# What the shell that asked this names for the run's steps is said where
+# it names anything: where main is fetched from, where that isn't
+# origin, and the program red-first runs as cargo, where the name isn't
+# empty, which red-first reads as none: a head read against another
+# place's main, or tested by another program, shows nowhere else.
 # An address is said without whoever it names before its host, who
 # may be a key: a log is carried to other rooms. `apart` reads one
 # by its shape, as git does, into `bare`, what is said of it, and
@@ -312,20 +308,19 @@ also_named=${also}
 if [[ ${from} != origin ]]; then
   echo "WRITERS_GATE_FROM names ${named}: main is fetched from there" >> "${L}"
 fi
-# What git itself says as it is asked of an address, or for a
-# fetch, reaches the log without what is left out above, the
-# longest first so that none hides a part of another, with an
-# address that isn't said named as one wherever git says it whole,
-# and without whoever stands before a host in any `scheme://`:
-# git leaves out an address's key only as far as its first `@`,
-# so the tail of a key that holds one would stand in the log, and a
-# shell that has git trace its askings would lay a handed address
-# there whole. Git's words are kept in a file beside the log until
-# they are read, and not in a pipe, which a program git
-# left running could hold open without end. The sieve reads bytes,
-# not letters, so a word of git's that is no text in this shell's
-# tongue is sieved all the same, and one a sed can't read is left
-# out with a line that says so: nothing git says ends a run.
+# What git itself says as it is asked of an address, or for a fetch,
+# reaches the log without what is left out above, the longest first so
+# that none hides a part of another, with an address that isn't said
+# named as one wherever git says it whole, and without whoever stands
+# before a host in any `scheme://`: git leaves out an address's key only
+# as far as its first `@`, so the tail of a key that holds one would
+# stand in the log, and a shell that has git trace its askings would lay
+# a handed address there whole. Git's words are kept in a file beside
+# the log until they are read, and not in a pipe, which a program git
+# left running could hold open without end. The sieve reads bytes, not
+# letters, so a word of git's that is no text in this shell's tongue is
+# sieved all the same, and one a sed can't read is left out with a line
+# that says so: nothing git says ends a run.
 within() {
   LC_ALL=C sed -E -e 's~((ssh|git\+ssh|ssh\+git)://)[^/[:space:]]*@~\1~g' \
     -e 's~([A-Za-z][A-Za-z0-9+.-]*://)[^/?#[:space:]]*@~\1~g'
@@ -433,8 +428,7 @@ fi
 # is handed, held by a lock, so a run beside this one takes the next.
 K=${CARGO_TARGET_DIR:-${out}/target}/gate
 mkdir -p "${K}"
-# The dev shell's cargo is cargo itself here: the run is on a lent room
-# already.
+# The dev shell's cargo is cargo itself here: the run is on a lent room.
 export WORK_RUNS_ELSEWHERE=1
 # What git says of a fetch is sieved as above. A tidying that git
 # leaves running after one says what it says to a file that is gone
@@ -582,9 +576,8 @@ base=$(git merge-base refs/remotes/origin/main HEAD) || {
   end no-base
   exit 1
 }
-# Whatever takes this run as a pass reads the head and the base from
-# this line, so its words stay as they are, `tip none` among them: no
-# run names a tip.
+# Whatever takes this run as a pass reads the head and the base from this
+# line, so its words stay, `tip none` among them: no run names a tip.
 echo "head ${H} base ${base} tip none targets under ${K}" >> "${L}"
 echo "program ${program}" >> "${L}"
 # The bound a shell names is taken where it is shorter, never longer.
@@ -689,6 +682,15 @@ left_count=$(grep -c . <<< "${left_there}")
   cut -c1-120 <<< "${left_there}" | sed -n '1,5p'
   git log -1 --format='signed %G? %ae' HEAD
 } >> "${L}" 2>&1
+# Ahead of any build: a head's copy that lacks the word is asked nothing.
+if grep -q -e '--pins BASE HEAD' scripts/red-first.sh 2>> "${L}" &&
+  ! step pins "${K}/rf" "${dev[@]}" -c bash scripts/red-first.sh --pins "${base}" "${H}"; then
+  grep -v '^warning\|^$' "${out}/pins.out" | cut -c1-900 | sed -n '1,40p' >> "${L}"
+  echo "AHEAD IS RED: red-first, asked what it reads ahead of a build, ended in the words above," \
+    "as its whole run would: nothing was built. Mend what they say, then run this again." >> "${L}"
+  end 1
+  exit 1
+fi
 bad=0
 echo "the tests run at the head ${H:0:12}: what main gained since ${base:0:12} is not run" \
   "against it" >> "${L}"
@@ -722,21 +724,20 @@ wait "${op}" || bad=1
   grep -hE ' \.\.\. FAILED$|panicked at' "${out}/lib.out" "${out}/rest.out" "${out}/doc.out" |
     cut -c1-300 | sed -n '1,40p'
 } >> "${L}"
-# A case red-first says only changed file is asked of no run by it:
-# its own words are the same, and what stands over them where it
-# arrives isn't read there, as a module the build leaves out or a
-# file no `mod` names. So each is looked for where the tests ran: a
-# line of cargo's that says a test of that name passed. One that no
-# line says so is a red, the first forty named, and so is one cargo
-# ignored there, named apart: both of red-first's readings can miss
-# an `#[ignore]` laid over a case as it moves, and a case that ran
-# nowhere is one that stopped running, whatever was read. Nothing
-# looks at whether a case's kept words would have it ignored, so an
-# ignored case is never taken as one that ran, and a case that is
-# ignored as it stands moves in no head this passes. A test of the
-# same name in another module stands in for it; and a case built
-# for another system alone is said by no line here, so a head that
-# moves one is a red.
+# A case red-first says only changed file is asked of no run by it: its
+# own words are the same, and what stands over them where it arrives
+# isn't read there, as a module the build leaves out or a file no `mod`
+# names. So each is looked for where the tests ran: a line of cargo's
+# that says a test of that name passed. One that no line says so is a
+# red, the first forty named, and so is one cargo ignored there, named
+# apart: both of red-first's readings can miss an `#[ignore]` laid over
+# a case as it moves, and a case that ran nowhere is one that stopped
+# running, whatever was read. Nothing looks at whether a case's kept
+# words would have it ignored, so an ignored case is never taken as one
+# that ran, and a case that is ignored as it stands moves in no head
+# this passes. A test of the same name in another module stands in for
+# it; and a case built for another system alone is said by no line here,
+# so a head that moves one is a red.
 moved_said='^moved, the same words in another file: '
 moved_count=$(grep -c "${moved_said}" "${out}/red-first.out" 2>> "${L}")
 [[ ${moved_count} =~ ^[0-9]+$ ]] || moved_count=0
@@ -782,9 +783,8 @@ if ((moved_count > 0)); then
       "each name passed where the tests ran" >> "${L}"
   fi
 fi
-# The last step: every test program cargo lists said a result. Cargo
-# lists the library, the command and each file under tests/; the doc
-# tests are one more.
+# The last step: every test program cargo lists said a result: the
+# library, the command and each file under tests/, the doc tests one more.
 kinds=$("${dev[@]}" -c cargo metadata --no-deps --format-version 1 2>> "${L}")
 listed=$(grep -o '"kind":\["\(lib\|bin\|test\)"\]' <<< "${kinds}" | grep -c .)
 listed=$((listed + 1))
