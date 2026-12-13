@@ -12,10 +12,11 @@
 
 use std::io::{BufRead as _, Write as _};
 use std::os::unix::net::UnixStream;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use tokio::sync::watch;
+use tokio::task::JoinHandle;
 
 use super::carried::{carried, heard, node};
 use super::*;
@@ -37,39 +38,68 @@ fn fed_run_of(machine: &str, script: &str, bytes: u64) -> Run {
     fed::asked(plain.work, plain.folder, plain.command, bytes)
 }
 
-/// How far an asker of [`fed_through`] came, for the words of a wait
-/// that ran out: a red that says only that the run didn't end tells
-/// nobody whether the node never answered or the bytes stood still.
-#[derive(Default)]
+/// How far an asker came, as it says each time it comes further,
+/// for the wait that holds it ([`while_it_comes`]).
+#[derive(Clone, Copy, Default)]
 struct Reached {
     /// Whether the node answered the ask.
-    answered: AtomicBool,
-    /// How many bytes of what the command said were read back.
-    out: AtomicUsize,
+    answered: bool,
+    /// How many of what its asker counts it has come by since.
+    came: usize,
+}
+
+/// What `asked`, an asker on a thread of its own, comes to, waited
+/// on for as long as it says at `reached` that it came further: a
+/// [`PATIENCE`] since it last did, or since it began. A run is long
+/// by what it carries and a hung one by where it stands, so a bound
+/// on the whole either fails a slow run on a loaded machine or
+/// holds a hung one for minutes. This one fails an asker that stood
+/// still, and says where it stood, in `counted`, what its asker
+/// counts.
+async fn while_it_comes<T>(
+    asked: JoinHandle<T>,
+    mut reached: watch::Receiver<Reached>,
+    counted: &str,
+) -> T {
+    tokio::pin!(asked);
+    loop {
+        tokio::select! {
+            ended = &mut asked => break ended.expect("the asker asks"),
+            further = tokio::time::timeout(PATIENCE, reached.changed()) => {
+                let Ok(further) = further else {
+                    let Reached { answered, came } = *reached.borrow();
+                    panic!(
+                        "the asker stood still for {PATIENCE:?}: the node answered its ask: \
+                         {answered}, and it stood at {came} {counted}"
+                    );
+                };
+                if further.is_err() {
+                    // Its asker is over, and says no more.
+                    break (&mut asked).await.expect("the asker asks");
+                }
+            }
+        }
+    }
 }
 
 /// Asks the node at `socket` for `run`, feeds it `input` as this
 /// crate's own client does, and reads all it says, or why it won't
-/// run. Its wait is a [`PATIENCE`] for each MiB fed and one more,
-/// since the largest case feeds 4 MiB across two nodes and a link,
-/// which a loaded machine is longer over than over a case that
-/// feeds none.
+/// run. It is waited on while what the command says comes back
+/// ([`while_it_comes`]), so a command that says nothing until it
+/// has read all it is fed has one [`PATIENCE`] for the whole.
 async fn fed_through(socket: PathBuf, run: Run, input: Vec<u8>) -> Result<Came, String> {
-    let mebibytes = u32::try_from(input.len() / (1024 * 1024)).expect("few");
-    let within = PATIENCE * (mebibytes + 1);
-    let reached = Arc::new(Reached::default());
-    let reaching = Arc::clone(&reached);
+    let (reaching, reached) = watch::channel(Reached::default());
     let asked = tokio::task::spawn_blocking(move || {
         let mut client = Client::connect(&socket).expect("the client connects");
         client.ask(&Request::Run(run)).expect("the node answers")?;
-        reaching.answered.store(true, Ordering::Relaxed);
+        reaching.send_modify(|reached| reached.answered = true);
         client.feed(input).expect("its input is fed");
         let mut came = Came::default();
         while let Some(ran) = client.next_ran().expect("the node says more") {
             match ran {
                 Ran::Out(piece) => {
                     came.out.extend(run::bytes(&piece).expect("base64"));
-                    reaching.out.store(came.out.len(), Ordering::Relaxed);
+                    reaching.send_modify(|reached| reached.came = came.out.len());
                 }
                 Ran::Err(piece) => came.err.extend(run::bytes(&piece).expect("base64")),
                 ended => {
@@ -80,16 +110,7 @@ async fn fed_through(socket: PathBuf, run: Run, input: Vec<u8>) -> Result<Came, 
         }
         Ok(came)
     });
-    let ended = tokio::time::timeout(within, asked).await;
-    let ended = ended.unwrap_or_else(|_| {
-        panic!(
-            "the run didn't end within {within:?}: the node answered its ask: {}, and {} bytes \
-             of what the command said were read back",
-            reached.answered.load(Ordering::Relaxed),
-            reached.out.load(Ordering::Relaxed)
-        )
-    });
-    ended.expect("the client asks")
+    while_it_comes(asked, reached, "bytes of what the command said, read back").await
 }
 
 /// The record of runs the node at `socket` keeps, once it holds
@@ -198,24 +219,42 @@ async fn a_run_fed_no_bytes_reads_its_end_and_a_run_that_isnt_fed_is_kept_with_n
 struct Asker {
     said: io::BufReader<UnixStream>,
     says: UnixStream,
+    /// Where it says it came a line further, said or heard, for one
+    /// that is waited on so ([`said_of`]).
+    reaching: Option<watch::Sender<Reached>>,
 }
 
 impl Asker {
     /// Asks the node at `socket` the line `ask`, and its first answer.
     fn asks(socket: &Path, ask: &Value) -> (Self, Value) {
         let says = UnixStream::connect(socket).expect("the node is reached");
-        says.set_read_timeout(Some(PATIENCE))
+        // Past the wait that holds its asker, so that wait's words
+        // are the ones a red reads, and this only ends the thread.
+        says.set_read_timeout(Some(PATIENCE * 2))
             .expect("a wait is set");
         let said = io::BufReader::new(says.try_clone().expect("its other half"));
-        let mut asker = Self { said, says };
+        let reaching = None;
+        let mut asker = Self {
+            said,
+            says,
+            reaching,
+        };
         asker.says(&ask.to_string());
         let first = asker.hears().expect("the node answers");
         (asker, first)
     }
 
+    /// Says, where it is waited on so, that it came a line further.
+    fn came_further(&self) {
+        if let Some(reaching) = &self.reaching {
+            reaching.send_modify(|reached| reached.came += 1);
+        }
+    }
+
     /// Says `line`, whole.
     fn says(&mut self, line: &str) {
         writeln!(self.says, "{line}").expect("the line is written");
+        self.came_further();
     }
 
     /// Says a piece carrying `bytes`.
@@ -227,6 +266,9 @@ impl Asker {
     fn hears(&mut self) -> Option<Value> {
         let mut line = String::new();
         let read = self.said.read_line(&mut line).expect("a line is read");
+        if read > 0 {
+            self.came_further();
+        }
         (read > 0).then(|| serde_json::from_str(&line).expect("a line in JSON"))
     }
 }
@@ -245,13 +287,15 @@ async fn said_to(
 
 /// What the node at `socket` says of `ask`, a fed run, once
 /// `machine` runs it, to an asker that then does as `does` has it:
-/// each line it says after, to its hang-up.
+/// each line it says after, to its hang-up. It is waited on while
+/// its asker says a line or hears one ([`while_it_comes`]).
 async fn said_of(
     socket: &Path,
     (ask, machine): (Value, &'static str),
     does: impl FnOnce(&mut Asker) + Send + 'static,
 ) -> Vec<Value> {
     let socket = socket.to_owned();
+    let (reaching, reached) = watch::channel(Reached::default());
     let asking = tokio::task::spawn_blocking(move || {
         let (mut asker, first) = Asker::asks(&socket, &ask);
         assert_eq!(
@@ -259,13 +303,12 @@ async fn said_of(
             json!({"Ok": {"Running": {"machine": machine}}}),
             "it runs"
         );
+        reaching.send_modify(|reached| reached.answered = true);
+        asker.reaching = Some(reaching);
         does(&mut asker);
         std::iter::from_fn(|| asker.hears()).collect()
     });
-    tokio::time::timeout(PATIENCE, asking)
-        .await
-        .expect("the node hangs up in time")
-        .expect("the asker asks")
+    while_it_comes(asking, reached, "lines said or heard since").await
 }
 
 /// The one line `said` holds, a run stopped for `why`.
