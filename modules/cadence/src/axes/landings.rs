@@ -37,8 +37,8 @@ use super::{Bar, Reading, shown};
 use crate::records::{self, Look};
 use crate::{DAY, command};
 pub use mirror::{
-    IN_CORE, commit_of, gather_harness, harness_mirror, harness_of_core, in_core, in_core_at,
-    installed_from, is_rev,
+    IN_CORE, commit_of, harness_mirror, harness_of_core, in_core, in_core_at, installed_from,
+    is_rev,
 };
 
 /// How many days back the changes and the bill are read: the newest
@@ -53,9 +53,9 @@ pub struct Sources {
     pub main: String,
     /// The commits of `main` that are another source's changes, though a
     /// look may name one as the commit it built: of core's merges, those
-    /// that moved the harness alone, once his install is fetched from
-    /// core, and of the harness's in core's mirror, those that moved the
-    /// rest of core too.
+    /// the harness's side read as moving the harness alone, once his
+    /// install is a commit of core's, and of the harness's in core's
+    /// mirror, those that moved the rest of core too.
     pub beside: BTreeSet<String>,
     /// The bodies of main's commits that say "This reverts commit".
     pub reverts: String,
@@ -82,10 +82,29 @@ impl Reached {
     }
 }
 
-/// Reads the sources from the machine: core's mirror as cadence's tick
-/// last fetched it, update-to-main's journal, and spend-watch's file, so
-/// reading costs no fetch and no report.
-pub fn gather(folder: &Path, runtime: &Path, now: i64) -> Sources {
+/// Core's sources and the harness's, each read from the machine, at
+/// once. Which of core's merges his install alone brings is taken from
+/// what the harness's side read ([`mirror::by_install_alone`]), so the
+/// two count each merge to the harness's folder once between them
+/// whatever either could read.
+pub fn gather_both(folder: &Path, runtime: &Path, now: i64) -> (Sources, Sources) {
+    let (mut core, harness) = std::thread::scope(|s| {
+        let core = s.spawn(|| gather(folder, runtime, now));
+        let harness = mirror::gather_harness(now);
+        let core = core
+            .join()
+            .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
+        (core, harness)
+    });
+    core.beside = mirror::by_install_alone(&harness);
+    (core, harness)
+}
+
+/// Reads core's sources from the machine: core's mirror as cadence's
+/// tick last fetched it, update-to-main's journal, and spend-watch's
+/// file, so reading costs no fetch and no report. Its `beside` is left
+/// for [`gather_both`] to say.
+fn gather(folder: &Path, runtime: &Path, now: i64) -> Sources {
     let core = folder.join("core.git");
     let core = core.to_string_lossy();
     let since = format!("--since=@{}", now - DAYS * DAY);
@@ -94,13 +113,8 @@ pub fn gather(folder: &Path, runtime: &Path, now: i64) -> Sources {
         all.extend_from_slice(args);
         command("git", &all).unwrap_or_default()
     };
-    let ((main, beside), reverts, journal) = side_by_side(
-        || {
-            let main = core_main(folder, now);
-            let first = || mirror::first_move(now);
-            let beside = mirror::by_install_alone(folder, &harness_mirror(), now, first);
-            (main, beside)
-        },
+    let (main, reverts, journal) = side_by_side(
+        || core_main(folder, now),
         || {
             git(&[
                 "log",
@@ -128,7 +142,7 @@ pub fn gather(folder: &Path, runtime: &Path, now: i64) -> Sources {
     );
     Sources {
         main,
-        beside,
+        beside: BTreeSet::new(),
         reverts,
         looks: records::parse_looks(&journal),
         bills: fs::read_to_string(runtime.join("spend-watch/collection.json")).unwrap_or_default(),
