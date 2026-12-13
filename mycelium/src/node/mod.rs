@@ -37841,11 +37841,8 @@ esac
         tern: facts::Machine,
     ) -> tokio::task::JoinHandle<()> {
         let began = Started {
-            machine: "tern".to_owned(),
-            held: "5e55".to_owned(),
             folder: dir.to_owned(),
-            attach: Vec::new(),
-            address: None,
+            ..Started::held_on("tern".to_owned(), "5e55".to_owned(), Vec::new())
         };
         let answers = vec![Ok(Response::Started(began))];
         let carries = |one: &facts::Machine| {
@@ -66033,11 +66030,8 @@ exec sleep 30 >/dev/null 2>&1
         let skiff = holding_skiff(folder, store.clone(), None, processes);
         let lacks = start::no_folder("tern", folder);
         let began = Started {
-            machine: "heron".to_owned(),
-            held: "5e55".to_owned(),
             folder: folder.to_owned(),
-            attach: Vec::new(),
-            address: None,
+            ..Started::held_on("heron".to_owned(), "5e55".to_owned(), Vec::new())
         };
         let tern = reaching_basin("tern", false, true);
         let heron = reaching_basin("heron", false, true);
@@ -66558,11 +66552,12 @@ exec sleep 30 >/dev/null 2>&1
             panic!("the first ask under it leads");
         };
         let landed = Started {
-            machine: "skiff".to_owned(),
-            held: "h-reopened".to_owned(),
             folder: dir.path().to_owned(),
-            attach: vec!["mycelium".to_owned(), "attach".to_owned()],
-            address: None,
+            ..Started::held_on(
+                "skiff".to_owned(),
+                "h-reopened".to_owned(),
+                vec!["mycelium".to_owned(), "attach".to_owned()],
+            )
         };
         lead.ends(now, &Ok(landed.clone()));
         let again = Start {
@@ -70993,11 +70988,8 @@ esac
             "slower than what was left"
         );
         let started = Ok(Ok(Response::Started(Started {
-            machine: "wren".to_owned(),
-            held: "388f9b98".to_owned(),
             folder: "/home/kestrel".into(),
-            attach: Vec::new(),
-            address: None,
+            ..Started::held_on("wren".to_owned(), "388f9b98".to_owned(), Vec::new())
         })));
         assert_eq!(
             passed_over_for(&started, fair, ("wren", &[])),
@@ -71162,11 +71154,8 @@ esac
         );
 
         let started = Ok(Response::Started(Started {
-            machine: "tern".to_owned(),
-            held: "5e55".to_owned(),
             folder: folder.to_owned(),
-            attach: Vec::new(),
-            address: None,
+            ..Started::held_on("tern".to_owned(), "5e55".to_owned(), Vec::new())
         }));
         let silent = Err("tern didn't answer within 90s".to_owned());
         let saturated = Err("tern doesn't take it now: it's saturated".to_owned());

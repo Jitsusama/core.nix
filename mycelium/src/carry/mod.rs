@@ -3897,15 +3897,11 @@ mod tests {
                 self.unanswered = None;
                 return Err("the node answered nothing in 35 s".to_owned());
             }
+            let join = ["mycelium".to_owned(), "attach".to_owned(), held.clone()];
+            let attach = join.into_iter().chain(self.attach_also.iter().cloned());
             Ok(Started {
-                machine: "tern".to_owned(),
-                held: held.clone(),
                 folder: "/home/joel".into(),
-                attach: ["mycelium".to_owned(), "attach".to_owned(), held]
-                    .into_iter()
-                    .chain(self.attach_also.iter().cloned())
-                    .collect(),
-                address: None,
+                ..Started::held_on("tern".to_owned(), held, attach.collect())
             })
         }
         fn takes(&mut self, taking: &Taking) -> Result<(), Untaken> {
