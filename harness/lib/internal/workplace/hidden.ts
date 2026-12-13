@@ -1,0 +1,161 @@
+/**
+ * The places a machine hides from fenced commands of its own, beside
+ * those the package's list names for every machine
+ * (`data/fence-hidden.json`), as its config tells them:
+ *
+ *     "sections": { "workplace": { "hidden": [
+ *       { "home": "PATH/FROM/HOME/", "route": "ONE LINE" }
+ *     ] } }
+ *
+ * A published list can name only what every machine may hold. What one
+ * place of work keeps under a person's home, a tool's logins or work it
+ * saved aside, is named by the machine that holds it, and this reader
+ * takes the rows as the fence takes its own list's: `home` is a path
+ * from the home folder, a folder's ending in `/`, emptied whole. A row's
+ * `route` is what a refused read of that place is told beside the
+ * refusal, where the place holds no key and has a way back of its own.
+ *
+ * It is settled as the section's other keys are (`workplace.ts`): on
+ * its own, a key spelt another way refused rather than passed over, and
+ * a section written beside `sections` told apart from none. It differs
+ * in what an unread key costs. A machine name that can't be read leaves
+ * a sentence without a name; a hide that can't be read would leave a
+ * fence hiding less than its machine asked, with nothing to show for
+ * it. So whoever lays a fence refuses to, and says why in the fixed
+ * words here (`../fence/fence-hidden.ts`).
+ *
+ * The shape is refused where a machine's config is built by Nix too
+ * (core's `modules/pi/harness-settings.nix`), as far as Nix can judge
+ * it, so a row out of shape fails that build and reaches no machine by
+ * it. A config laid any other way is judged here first.
+ */
+
+import type { ConfigLoadResult } from "../config/loader.ts";
+import { isRecord } from "../record.ts";
+import {
+	type KeyRead,
+	type KeyUnread,
+	meant,
+	placesOf,
+	settledKey,
+	WORKPLACE_SECTION,
+	whyUnread,
+} from "./workplace.ts";
+
+/** One place a machine hides of its own. */
+export interface HiddenPlace {
+	/** The place, as a path from the home folder; a folder ends in `/`. */
+	readonly home: string;
+	/** What a refused read of it is told, where it has a way back. */
+	readonly route?: string;
+}
+
+/** How many places a machine names at most. */
+const MOST_HIDDEN = 16;
+
+/** How long a place's path may be. */
+const MOST_HOME = 1024;
+
+/** How long a route may be: it is put whole into a refusal a model reads. */
+const MOST_ROUTE = 400;
+
+/**
+ * Text with nothing unseen in it: no control or format character, none
+ * unassigned, and no line's or paragraph's end, so a row is one line
+ * wherever it is written.
+ */
+const SEEN = /^[^\p{C}\p{Zl}\p{Zp}]+$/u;
+
+/** The shape in words, as every sentence about it says. */
+const HIDDEN_RULE = `a list of at most ${MOST_HIDDEN} rows, no two naming one place, each holding home, a path from the home folder with no part empty, "." or "..", not opening with "/", "~" or "$", a folder's ending in "/", and, where it has one, route, one line of at most ${MOST_ROUTE} characters`;
+
+/** Whether `value` is one line with no space at either end, at most `most` long. */
+function isLine(value: unknown, most: number): value is string {
+	return (
+		typeof value === "string" &&
+		value.length <= most &&
+		value.trim() === value &&
+		SEEN.test(value)
+	);
+}
+
+/** A row's path without the stroke that says it is a folder. */
+function unstroked(home: string): string {
+	return home.endsWith("/") ? home.slice(0, -1) : home;
+}
+
+/** Whether `value` is a path from the home folder, in the list's form. */
+function isHome(value: unknown): value is string {
+	return (
+		isLine(value, MOST_HOME) &&
+		!/^[/~$]/u.test(value) &&
+		unstroked(value)
+			.split("/")
+			.every((part) => part !== "" && part !== "." && part !== "..")
+	);
+}
+
+/** One row as it is written, or nothing where it isn't in the shape read. */
+function placeIn(row: unknown): HiddenPlace | undefined {
+	if (!isRecord(row)) return undefined;
+	const slipped = Object.keys(row).some(
+		(key) => meant("home", key) || meant("route", key),
+	);
+	const { home, route } = row;
+	if (slipped || !isHome(home)) return undefined;
+	if (route === undefined) return { home };
+	return isLine(route, MOST_ROUTE) ? { home, route } : undefined;
+}
+
+/**
+ * `hidden` as `section` tells it, untold where it names none. The
+ * option core's secret asks take the same places by is the likeliest
+ * slip, and is refused with the spellings `meant` knows: a list written
+ * under it would otherwise hide nothing here and say nothing.
+ */
+function hiddenIn(
+	section: Record<string, unknown>,
+): KeyRead<readonly HiddenPlace[]> {
+	const slipped = (key: string) =>
+		meant("hidden", key) || key === "alsoHidden" || meant("alsoHidden", key);
+	if (Object.keys(section).some(slipped)) return { ok: false };
+	const { hidden } = section;
+	if (hidden === undefined) return { ok: true, value: undefined };
+	if (!Array.isArray(hidden) || hidden.length > MOST_HIDDEN) {
+		return { ok: false };
+	}
+	const places = hidden.map(placeIn);
+	const named = new Set(places.map((place) => place && unstroked(place.home)));
+	return places.every((place) => place !== undefined) &&
+		named.size === places.length
+		? { ok: true, value: places }
+		: { ok: false };
+}
+
+/**
+ * The places a config settles: those it names, none where it names
+ * none, or how the key went unread where it tried to name some.
+ */
+export type SettledHidden =
+	| { readonly places: readonly HiddenPlace[]; readonly unread?: undefined }
+	| { readonly unread: KeyUnread };
+
+/** The places `loaded` settles, as the section's other keys are settled. */
+export function settledHidden(loaded: ConfigLoadResult): SettledHidden {
+	if (!loaded.ok) return { unread: "config" };
+	const key = settledKey(placesOf(loaded), hiddenIn);
+	return key.unread === undefined
+		? { places: key.value ?? [] }
+		: { unread: key.unread };
+}
+
+/**
+ * Why the config left its hidden places unread, in fixed words a model
+ * may read: what failed and what would mend it, with nothing of the
+ * config's own text.
+ */
+export function whyUnhidden(how: KeyUnread): string {
+	return how === "shape"
+		? `the ${WORKPLACE_SECTION} section of this machine's package config isn't in the shape read, where hidden, spelt so, is ${HIDDEN_RULE}`
+		: whyUnread(how, []);
+}
