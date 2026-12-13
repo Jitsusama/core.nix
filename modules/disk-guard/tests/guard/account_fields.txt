@@ -11,7 +11,9 @@
 # any; `untold` for one left out, because it holds a path or a
 # folder's name, or is told another way. A field added to the answer
 # is added here, and the daemon's table decides it, or no record
-# tells it.
+# tells it. The answer is held to a mark for files a guard wrote: the
+# command says any key of the swap peaks' file or of the written
+# file's as a day, and a record tells one that is no day as nothing.
 schema untold
 path untold
 size_bytes

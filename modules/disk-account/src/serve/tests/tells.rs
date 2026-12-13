@@ -646,6 +646,8 @@ fn what_the_account_says_in_another_shape_than_is_named_is_told_as_nothing() {
         {"day": 20_261_210, "used_bytes": 3},
         {"day": "2026-12-09/hidden", "used_bytes": 4},
         {"day": "2026/12/09", "used_bytes": 5},
+        // No place in it, so told as a word would be.
+        {"day": "hidden day", "used_bytes": 6},
     ]);
     let record = told::told(&account, &told::ACCOUNT);
     for name in [
@@ -674,6 +676,7 @@ fn what_the_account_says_in_another_shape_than_is_named_is_told_as_nothing() {
             {"day": null, "used_bytes": 3},
             {"day": null, "used_bytes": 4},
             {"day": null, "used_bytes": 5},
+            {"day": null, "used_bytes": 6},
         ]),
         "text that is no day was told under a day's name"
     );

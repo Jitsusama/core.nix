@@ -255,6 +255,31 @@ fn tells_what_the_guard_says(answered: &Value, command: &Value) {
     }
 }
 
+/// Holds that `record`, its key apart, says no place and no owner's
+/// name that `answered`, the guard's own answer, says. The kept files
+/// put a root's path, the store's and a quest's id in that answer,
+/// and the record is held to it through the table itself, which would
+/// agree with itself were it to tell one.
+fn tells_no_place_the_guard_says(answered: &Value, record: &Value) {
+    let mut record = record.clone();
+    record["key"] = Value::Null;
+    let (answered, record) = (answered.to_string(), record.to_string());
+    for place in ["/home/someone/result", "AAAAAA", "/nix/store"] {
+        assert!(
+            answered.contains(place),
+            "the guard's answer no longer says {place}, so nothing shows a record leaves \
+             it out: {answered}"
+        );
+    }
+    for place in ["/", "AAAAAA"] {
+        assert!(
+            !record.contains(place),
+            "a record says {place:?} of the guard's answer, a place or an owner's name: \
+             {record}"
+        );
+    }
+}
+
 #[test]
 fn a_record_is_what_the_command_answers_less_its_path_with_its_key_and_when_it_was_read() {
     let served = Served::disks(&[]);
@@ -305,6 +330,7 @@ fn a_record_is_what_the_command_answers_less_its_path_with_its_key_and_when_it_w
     let answered = command;
     let command = told::told(&answered, &told::ACCOUNT);
     tells_what_the_guard_says(&answered, &command);
+    tells_no_place_the_guard_says(&answered, record);
     for (name, said) in command.as_object().expect("an account is an object") {
         if FOLLOWS_USE.contains(&name.as_str()) {
             assert_eq!(
