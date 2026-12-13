@@ -19,7 +19,9 @@ impl Asks {
 
     /// Asks `machine` to run `run` as [`Self::run`] does, with `fed`,
     /// its asker's input, where it is fed: the link says each piece
-    /// to the other end as that end takes it.
+    /// to the other end as that end takes it. A run that says it is
+    /// fed and comes with none is answered here and sent nowhere:
+    /// the end that ran it would wait on input that never came.
     pub async fn run_fed(
         &self,
         machine: &str,
@@ -33,6 +35,9 @@ impl Asks {
                  says a different hello first, and its node started on a newer build \
                  mends it"
             ));
+        }
+        if run.fed.is_some() && fed.is_none() {
+            return Err(crate::run::fed::asked_with_no_input(machine));
         }
         run.work = run.work.asked_there();
         let (ran, said) = mpsc::channel(crate::run::BACKLOG);
