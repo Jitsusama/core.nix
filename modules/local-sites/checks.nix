@@ -447,13 +447,14 @@ import ./ask-checks.nix args
   # The home's builder lists each site from its row, settled ones apart,
   # puts each row Nix declares in its recorded row's place, says each row in
   # rows.json as written, strips each page that asks, names documents with
-  # scripts of their own, draws its mark in each look's tint or the other's
-  # where one is missing, takes both from the theme it's handed rather than a
-  # kit/ among the documents, leaves out and says a tint or ground that isn't
-  # a colour, leaves out a recorded row whose path leads off the sites, said
-  # once and counted, and fails on a declared one, lists a proposal with
-  # what's to try, has a bed for every kind it has a word for, and changes
-  # nothing on a second run (tests/home-builds-from-its-rows.sh).
+  # scripts of their own, each address quoted, draws its mark in each look's
+  # tint or the other's where one is missing, takes both from the theme it's
+  # handed rather than a kit/ among the documents, leaves out and says a tint
+  # or ground that isn't a colour, leaves out a recorded row whose path leads
+  # off the sites, said once and counted, and fails on a declared one, lists
+  # a proposal with what's to try, has a bed for every kind it has a word
+  # for, and changes nothing on a second run
+  # (tests/home-builds-from-its-rows.sh).
   home-builds-from-its-rows = homeBuilds {
     name = "home-builds-from-its-rows";
     cases = ./tests/home-builds-from-its-rows.sh;
@@ -463,11 +464,13 @@ import ./ask-checks.nix args
   # standard error, by its path or its place and why, and counted in the
   # home's own line, while every other row is built; a page that can't take
   # its strip is said and passed over; a record whose rows are all bad, or
-  # that can't be opened, keeps the last build and fails, saying so in one
-  # line; a bad row a declared row stands in for goes unsaid, and a bad
-  # declared row fails the build; and a record that holds no list of sites,
-  # or nests past what Python parses, keeps the last build and ends 0
-  # (tests/home-builds-past-a-bad-row.sh).
+  # that can't be opened, keeps the last build where one stands and builds a
+  # first home without it where none does, saying which in one line and
+  # ending by the code a switch goes on past; a bad row a declared row stands
+  # in for goes unsaid, and a bad declared row fails the build, but for one
+  # only a link in the sites' folder makes so, which is listed and said; and
+  # a record that holds no list of sites, or nests past what Python parses,
+  # keeps the last build and ends 0 (tests/home-builds-past-a-bad-row.sh).
   home-builds-past-a-bad-row = homeBuilds {
     name = "home-builds-past-a-bad-row";
     cases = ./tests/home-builds-past-a-bad-row.sh;

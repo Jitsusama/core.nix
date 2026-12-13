@@ -13,6 +13,7 @@ import { hung } from "./rows.ts";
 import type { Named } from "./said.ts";
 import {
   type Asked,
+  type Came,
   described,
   type Lines,
   linesOf,
@@ -88,6 +89,8 @@ class Stage {
   readonly #widths = new Map<string, number>();
   /** The spot each standing name took, so it keeps it from one drawing to the next. */
   #kept = new Map<string, number>();
+  /** The quiet names of a closer view as last drawn, which come closer with him. */
+  #came: Came | undefined;
   #order = "";
   #painting: Painting = {
     strokes: [],
@@ -393,14 +396,19 @@ class Stage {
     scene: Scene,
     { shown, lines, hang }: { shown: ReadonlyMap<string, Shown>; lines: Lines; hang: Hung | null },
   ): Named[] {
-    const { said: names, kept } = saidOf(scene, {
+    const {
+      said: names,
+      kept,
+      came,
+    } = saidOf(scene, {
       shown,
       lines,
       room: hang === null ? null : roomOf(scene.frame, hang),
       kept: this.#kept,
+      came: this.#came,
       wide: (asked, classes) => this.#widthOf(asked, classes),
     });
-    this.#kept = kept;
+    [this.#kept, this.#came] = [kept, came];
     const hairs: SVGElement[] = [];
     const drawn: SVGElement[] = [];
     for (const { asked, named, classes, here, sub } of names) {

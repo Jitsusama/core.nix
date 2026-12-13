@@ -488,14 +488,14 @@ impl<S: Store> Present<'_, S> {
         let mut held = self.holdings.lock();
         let held = &mut *held;
         let connection = held.connections.get_mut(&self.id)?;
-        let seat = connection.holding.clone()?;
+        let session = connection.holding.clone()?;
         let wake = connection.wake.clone()?;
         let closed = connection.closed.as_mut()?;
         let owed = match became {
             Became::Unsaid => closed.due() && held.told.free(&wake),
             Became::Another(_) | Became::Parked => !closed.told,
         };
-        owed.then_some((seat, wake, *closed))
+        owed.then_some((session, wake, *closed))
     }
 
     /// Tells whoever leads the session this connection stands for

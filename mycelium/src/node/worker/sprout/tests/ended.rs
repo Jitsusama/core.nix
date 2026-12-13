@@ -4,8 +4,6 @@
 //! that sprouted it ends it through the worker socket, from the hold
 //! it sprouted it from, which ends nothing else it names.
 
-use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader};
-
 use super::super::super::super::Shared;
 use super::beside::{lane_present, skiff_beside_machines, sprouts};
 use super::*;
@@ -15,32 +13,13 @@ use crate::node::tests::P4343;
 /// What `room`'s worker socket answers a connection of this process's
 /// that opens with `asked`, as a line's JSON.
 pub(super) async fn asks_socket(room: &Shared<Memory>, asked: &Value) -> Value {
-    let (mut ours, theirs) = tokio::net::UnixStream::pair().expect("a pair of sockets");
-    let answers = super::super::super::socket::Answers {
-        uid: rustix::process::geteuid().as_raw(),
-        senses: false,
-    };
-    let holdings = super::super::super::Holdings::default();
-    tokio::spawn(super::super::super::serve(
-        theirs,
-        room.clone(),
-        answers,
-        holdings,
-    ));
-    ours.write_all(format!("{asked}\n").as_bytes())
-        .await
-        .expect("it is asked");
-    let mut answer = String::new();
-    BufReader::new(ours)
-        .read_line(&mut answer)
-        .await
-        .expect("it is answered");
-    serde_json::from_str(&answer).expect("an answer is JSON")
+    let mut answered = sprouted_own::answers_each(room, &[asked]).await;
+    answered.pop().expect("it is answered")
 }
 
 /// Has the session `01a1`, in hold `5e551011` on `room`, answer to
 /// `address`, as a presence of its own says.
-fn answers_to(room: &Shared<Memory>, address: &str) {
+pub(super) fn answers_to(room: &Shared<Memory>, address: &str) {
     let mut own = presence("01a1", address);
     own["owner"] = json!({"pid": P4242});
     room.store.start_here("01a1", own, true);

@@ -27,6 +27,7 @@ mod asked;
 mod below;
 mod beside;
 mod ends_with;
+mod lanes;
 mod within;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -38,10 +39,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use super::super::{Shared, Vouched};
 use super::own;
-use crate::forage;
 use crate::hold::is_an_id;
 use crate::placement::{DeclaredFence, FenceFrom, Need, Work};
-use crate::record::{Session, State};
+use crate::record::Session;
 use crate::store::Store;
 use crate::wire::{By, Maker, Response, Start, Started};
 pub(super) use asked::{Lane, Sprouting, Told, told};
@@ -49,6 +49,7 @@ use asked::{a_quests_id, command, first_words, stood};
 pub(super) use beside::{Asks, EndStarted, Ended, ended, lacking, said_looser};
 use beside::{Begins, begins, fenced_as};
 pub(crate) use ends_with::end_with_its_sprouts;
+pub(super) use lanes::{Sprouted, tell_own};
 use within::{asks_none, folder_within};
 
 /// The most bytes of words a sprout takes: a page of what to do, not a
@@ -223,17 +224,7 @@ pub(super) fn asking_in<S: Store>(shared: &Shared<S>, hold: &str) -> Result<Sess
 /// it lists none or more than one.
 pub(super) fn listed_in<S: Store>(shared: &Shared<S>, hold: &str) -> Result<Session, bool> {
     let sessions = shared.lock().state.sessions();
-    let mut asking = sessions.into_iter().filter(|one| {
-        one.machine == shared.machine
-            && one.held.as_deref() == Some(hold)
-            && one.state != State::Ended
-            && forage::is_address(&one.address)
-    });
-    match (asking.next(), asking.next()) {
-        (Some(one), None) => Ok(one),
-        (None, _) => Err(false),
-        (Some(_), Some(_)) => Err(true),
-    }
+    lanes::listed_on(&sessions, &shared.machine, hold).cloned()
 }
 
 /// Where the lane that `begins` so starts, as its start names it: the

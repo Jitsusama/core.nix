@@ -1,7 +1,8 @@
 // The keys a live page answers, said once for every page. None answer while
 // a modifier is held, since those are the browser's and the desktop's, or
 // where Joel types, whose keys are the field's. `?` and F1 open and close the
-// page's list of its keys wherever focus is. The rest are the page's own,
+// page's list of its keys wherever focus is, and a press outside its sheet
+// closes it, which is a finger's Escape. The rest are the page's own,
 // looked up in its table, and give way on a control with keys of its own.
 // No line on the page says them: the head's one "?" opens the same list by
 // the browser's own command (head.css), which is a finger's way in, and by
@@ -143,9 +144,46 @@ function answerControl(dialog: HTMLDialogElement, commanded: boolean = commands(
   return () => removeEventListener("click", pressed);
 }
 
+/** A press, as far as telling one on a list's sheet from one outside it goes. */
+interface Landed extends Tap {
+  readonly clientX: number;
+  readonly clientY: number;
+}
+
+/**
+ * Closes `dialog` on a press outside its sheet, as Escape and ? do: the list
+ * holds no work, and a finger has no Escape. The page under an open list
+ * takes no press, so one outside the sheet is told as a press on the dialog
+ * itself, as one on the sheet's own edge round its rows is, and where it
+ * began says which. A press that began on the sheet and ended off it, as a
+ * drag across its words does, closes nothing. Ends when the function
+ * returned is called.
+ */
+function answerOutside(dialog: HTMLDialogElement): () => void {
+  let outside = false;
+  const began = ({ target, clientX, clientY }: Landed): void => {
+    const { left, right, top, bottom } = dialog.getBoundingClientRect();
+    const across = clientX < left || clientX > right;
+    outside = target === dialog && (across || clientY < top || clientY > bottom);
+  };
+  const pressed = ({ target }: Tap): void => {
+    if (outside && target === dialog) {
+      dialog.close();
+    }
+    outside = false;
+  };
+  dialog.addEventListener("pointerdown", began);
+  dialog.addEventListener("click", pressed);
+  return () => {
+    dialog.removeEventListener("pointerdown", began);
+    dialog.removeEventListener("click", pressed);
+  };
+}
+
 /** Answers the page's keys as `listening` says, until the function returned is called. */
 function listen(listening: Listening): () => void {
-  const unanswer = listening.help ? answerControl(listening.help) : () => undefined;
+  const { help } = listening;
+  const ends = help ? [answerControl(help), answerOutside(help)] : [];
   const answersAt = listening.answersAt ?? ((target: Element) => !hasOwnKeys(target));
   const pressed = (event: KeyboardEvent): void => {
     const target = pressedAt(event);
@@ -173,7 +211,9 @@ function listen(listening: Listening): () => void {
   addEventListener("keydown", pressed);
   return () => {
     removeEventListener("keydown", pressed);
-    unanswer();
+    for (const end of ends) {
+      end();
+    }
   };
 }
 

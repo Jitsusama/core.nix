@@ -98,7 +98,7 @@ async fn a_build_proved_goes_onward_where_its_take_asked_and_no_mark_holds_it() 
         said_of_passing(),
         [format!(
             "take passed on no further: mycelium at {}, which this node proved: {} stands, \
-             and holds the build to this machine",
+             and holds the build to tern",
             path.display(),
             mark.display()
         )],
@@ -244,7 +244,7 @@ async fn a_machines_hold_is_the_reason_said_beside_a_stray_word() {
         said_of_passing(),
         [format!(
             "take passed on no further: mycelium at {}, which this node proved: {} stands, \
-             and holds the build to this machine",
+             and holds the build to tern",
             path.display(),
             mark.display()
         )],

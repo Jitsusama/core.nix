@@ -5,7 +5,8 @@ How the repository is built and checked, read by `flake.nix`:
 - `package.nix`: the `mycelium` command; its tests run in the gate's
   `mycelium` check, and the static build's in `static-tested`, a
   package of its own that `mycelium-needs-no-libraries` asks for, never
-  as either command builds
+  as either command builds; a machine's package is built from the code
+  alone, so a change of pages, notes or tests leaves it as main built it
 - `checks.nix`: every check `nix flake check` runs
 - `tree.sh`: the tree's own rules, which `checks.nix` runs
 - `counts.sh`: long files, crowded folders and lints turned off, counted

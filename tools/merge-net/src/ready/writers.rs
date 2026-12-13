@@ -35,6 +35,12 @@
 //! log of a copy from before the gate wrote that line doesn't, that
 //! is told and holds nothing.
 //!
+//! The gate judges a head's address by a rule it reads from main,
+//! and says which copy it read in a line `rule BLOB`. That blob is
+//! held to main's copies of the rule by the same term, and a log
+//! with no such line, as a copy of the gate from before the rule was
+//! a file of its own leaves, is told as holding none.
+//!
 //! Nothing signs the folder, as nothing signs nix-offload's record of
 //! what passed. It keeps a writer from forgetting the gate, not from
 //! writing the log by hand.
@@ -53,6 +59,10 @@ const JUDGED: &str = "mycelium/";
 
 /// The gate's own text, as the tree keeps it.
 const PROGRAM: &str = "mycelium/scripts/writers-gate.sh";
+
+/// The rule the gate judges a head's address by, as the tree keeps
+/// it.
+const RULE: &str = "mycelium/scripts/writers-gate-address.sh";
 
 /// Whether `files`, a head's change, moves what the writers' gate
 /// judges.
@@ -188,17 +198,44 @@ pub fn passed(commit: &str, left: &Left, copies: &[String]) -> Result<bool, Stri
              so it is that gate's run and not the writers'"
         ));
     }
-    let Some(program) = log.lines().find_map(|line| line.strip_prefix("program ")) else {
+    named(log, "program ", copies).map_err(|program| {
+        format!(
+            "its log says the gate ran as {}, which is no copy of {PROGRAM} that main \
+             has held from the head's merge base on",
+            super::plainly(short(program))
+        )
+    })
+}
+
+/// Whether the first line of `log` opening `word` names one of
+/// `copies`: not, where no line opens so, and what it names where
+/// that is none of them.
+fn named<'a>(log: &'a str, word: &str, copies: &[String]) -> Result<bool, &'a str> {
+    let Some(name) = log.lines().find_map(|line| line.strip_prefix(word)) else {
         return Ok(false);
     };
-    if copies.iter().any(|copy| copy == program.trim()) {
-        return Ok(true);
+    let name = name.trim();
+    if copies.iter().any(|copy| copy == name) {
+        Ok(true)
+    } else {
+        Err(name)
     }
-    Err(format!(
-        "its log says the gate ran as {}, which is no copy of {PROGRAM} that main has \
-         held from the head's merge base on",
-        super::plainly(short(program.trim()))
-    ))
+}
+
+/// Whether the log of `left`, a pass, says its run judged the head's
+/// address by one of `copies`, main's of the rule: not, where it
+/// names no rule, and what is wrong where the one it names is none
+/// of them.
+fn ruled(left: &Left, copies: &[String]) -> Result<bool, String> {
+    // A pass has a log; no log names no rule.
+    let log = left.log.as_deref().unwrap_or_default();
+    named(log, "rule ", copies).map_err(|rule| {
+        format!(
+            "its log says the head's address was judged by the rule {}, which is no \
+             copy of {RULE} that main has held from the head's merge base on",
+            super::plainly(short(rule))
+        )
+    })
 }
 
 /// What a head with no pass is told: `why`, then how one is made and
@@ -214,14 +251,14 @@ fn refusal(commit: &str, why: &str) -> String {
 }
 
 /// Whether the writers' gate lets `commit`, whose change is `files`,
-/// merge, by the folder `named` and main's `copies` of the gate: what
-/// is told of a pass that stands, nothing where none is asked, and
-/// the refusal where one is owed.
+/// merge, by the folder `named` and main's `copies` of a file of the
+/// gate's it is asked for: what is told of a pass that stands, nothing
+/// where none is asked, and the refusal where one is owed.
 pub fn judged(
     commit: &str,
     files: &[String],
     named: Option<&Path>,
-    copies: &dyn Fn() -> Vec<String>,
+    copies: &dyn Fn(&str) -> Vec<String>,
 ) -> Result<Option<String>, String> {
     if !asked_of(files) {
         return Ok(None);
@@ -234,16 +271,32 @@ pub fn judged(
     };
     let shown = super::plainly(&folder.display().to_string());
     let left = left_in(folder, commit);
-    match passed(commit, &left, &copies()) {
-        Ok(true) => Ok(Some(format!(
-            "the writers' gate passed at {}, run as main's copy ({shown})",
-            short(commit)
-        ))),
-        Ok(false) => Ok(Some(format!(
-            "the writers' gate passed at {} ({shown}); its log doesn't say which copy \
-             of the gate ran, so that it was main's is its writer's word",
-            short(commit)
-        ))),
+    let held = passed(commit, &left, &copies(PROGRAM))
+        .and_then(|program| Ok((program, ruled(&left, &copies(RULE))?)));
+    match held {
+        Ok((program, rule)) => {
+            let ran = if program { ", run as main's copy" } else { "" };
+            let by = if rule {
+                ", the head's address judged by main's copy of the rule"
+            } else {
+                ""
+            };
+            let unsaid = match (program, rule) {
+                (true, true) => "",
+                (true, false) => {
+                    "; its log names no copy of the rule the head's address is judged \
+                     by, so none is held to main's"
+                }
+                (false, _) => {
+                    "; its log doesn't say which copy of the gate ran, so that it was \
+                     main's is its writer's word"
+                }
+            };
+            Ok(Some(format!(
+                "the writers' gate passed at {}{ran}{by} ({shown}){unsaid}",
+                short(commit)
+            )))
+        }
         Err(wrong) => Err(refusal(
             commit,
             &format!(
@@ -254,35 +307,28 @@ pub fn judged(
     }
 }
 
-/// Main's copies of the gate a pass of `commit` may have run as, in
-/// the repository at `repo`: each that `main`'s own line, its first
-/// parents, held from the head's merge base with it on. A gate is
-/// laid as main's copy of its day, so a head gated before main moved
-/// the script and asked of after ran a copy that is neither end's;
-/// until 12 December 2026 only the two ends were taken, and such a
-/// pass was refused and its gate run again.
-fn copies(repo: &Path, commit: &str, main: &str) -> Vec<String> {
+/// Main's copies of `file`, the gate or one it reads, that a pass of
+/// `commit` may have run as, in the repository at `repo`: each that
+/// `main`'s own line, its first parents, held from the head's merge
+/// base with it on. A gate is laid as main's copy of its day, so a
+/// head gated before main moved the file and asked of after ran a
+/// copy that is neither end's; until 12 December 2026 only the two
+/// ends were taken, and such a pass was refused and its gate run
+/// again.
+fn copies(repo: &Path, commit: &str, main: &str, file: &str) -> Vec<String> {
     let git = |arguments: &[&str]| crate::git_at(repo, arguments);
     // No merge base, or a log git couldn't give, leaves main's own
     // copy alone to hold the pass to, which refuses another.
     let base = git(&["merge-base", main, commit]).ok();
     let between = base.as_deref().map_or_else(String::new, |base| {
         let range = format!("{base}..{main}");
-        git(&[
-            "log",
-            "--first-parent",
-            "--format=%H",
-            &range,
-            "--",
-            PROGRAM,
-        ])
-        .unwrap_or_default()
+        git(&["log", "--first-parent", "--format=%H", &range, "--", file]).unwrap_or_default()
     });
     base.iter()
         .map(String::as_str)
         .chain(between.lines())
         .chain([main])
-        .filter_map(|at| git(&["rev-parse", &format!("{at}:{PROGRAM}")]).ok())
+        .filter_map(|at| git(&["rev-parse", &format!("{at}:{file}")]).ok())
         .collect()
 }
 
@@ -295,8 +341,8 @@ pub fn here(
     named: Option<&OsStr>,
 ) -> Result<Option<String>, String> {
     let named = named.filter(|folder| !folder.is_empty()).map(Path::new);
-    judged(commit, files, named, &|| {
-        copies(Path::new("."), commit, main)
+    judged(commit, files, named, &|file| {
+        copies(Path::new("."), commit, main, file)
     })
 }
 

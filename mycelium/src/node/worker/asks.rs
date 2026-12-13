@@ -67,6 +67,10 @@ pub(super) enum Asked {
     StoodOwn {},
     /// Who its book says started the asker's hold ([`own::started`]).
     StartedOwn {},
+    /// The lanes its book says the asker's cell sprouted from the hold
+    /// it runs in ([`sprout::tell_own`]), naming nothing: what it
+    /// names is kept, so one that names anything is refused.
+    SproutedOwn(serde_json::Map<String, Value>),
     /// The record its holder keeps of the asker's hold ([`own::held`]).
     HeldOwn {},
     /// A lane sprouted below the hold the asking process runs in, as the
@@ -173,6 +177,9 @@ pub(super) enum Said {
     Stood,
     /// Who started the hold it runs in, as this node's book says.
     StartedOwn(own::Started),
+    /// The lanes its cell sprouted from the hold it runs in, as this
+    /// node's book says, those that ended left out.
+    SproutedOwn { lanes: Vec<sprout::Sprouted> },
     /// The record of the hold it runs in, as its holder keeps it.
     HeldOwn(crate::hold::Held),
     /// The lane it sprouted started: where it is held, and the address

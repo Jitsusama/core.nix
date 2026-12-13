@@ -291,6 +291,19 @@ How this repository keeps Joel's repository standard:
   ways then, the head keeps its road, and otherwise it is remade. The
   landing line says the trees' ids, the mains and what `ready` said
   of the note.
+  Where main moved `tests/old-words.txt` and the head moves it too,
+  the head's writer runs `cargo test --test sources` on the newest
+  merge's tree before what its other files ask, and nothing more
+  where the list is the only file of the head's that main moved and
+  a test reads, whether the list's id moved or held. That program
+  judges the list by files the head may never move, so its run
+  stands only on a tree made with the main `ready` read, and on no
+  older merge's by the terms above. The landing line says that
+  tree's id, its main and the program's counts. Where the list's id
+  moves, `ready` reads it once more with no lines around its change,
+  lines main took out among them: lowering a line takes it out and
+  lays it again. The same both ways, the head keeps its road, and
+  otherwise it is remade.
   Where a code file's id moves over the merge with no conflict and
   its id made with `--unified=0` is the same both ways, lines around
   the change moved and none of the change's own. The gate and step

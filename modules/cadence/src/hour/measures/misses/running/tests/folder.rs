@@ -365,6 +365,15 @@ fn an_old_harness_change_runs_once_the_install_is_cores() {
         "an old harness change was held for good where the install, a commit of core's, \
          carries it"
     );
+    // An install whose commit the mirror doesn't hold, so git can't say
+    // whose it is, neither carries the change nor holds it for good.
+    let gone = "0123456789abcdef0123456789abcdef01234567";
+    assert_eq!(
+        held(&old, (&core, installed), (&mirror, gone)),
+        BTreeMap::from([(change("harness", 1), REV_UNREAD)]),
+        "an old harness change ran, or was held as one no fetch mends, by an install \
+         whose commit the mirror doesn't hold"
+    );
 }
 
 /// The time an hour kept for an old harness change's first install holds

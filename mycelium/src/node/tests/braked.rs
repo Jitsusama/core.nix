@@ -36,7 +36,7 @@ fn skiff_a_machine(dir: &Path) -> (Shared<Memory>, PathBuf) {
 fn stands(links: &Path) -> Value {
     let mark = links.join("mycelium.stays");
     json!({"Stays": {"machine": "skiff", "stands": format!(
-        "{} stands, and keeps this machine on the build it runs until its maker or its own socket asks one of it",
+        "{} stands, and keeps skiff on the build it runs until its maker or its own socket asks one of it",
         mark.display()
     )}})
 }
@@ -71,7 +71,7 @@ async fn a_machines_mark_is_laid_and_lifted_at_the_word_its_makers_link_hands_on
         "the mark says who had it laid, and each command as that machine types it"
     );
     assert_eq!(
-        crate::take::passed::stays(&links),
+        crate::take::passed::stays(&links, "skiff"),
         stands(&links)["Stays"]["stands"]
             .as_str()
             .map(str::to_owned),

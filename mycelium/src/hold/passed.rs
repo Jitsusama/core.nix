@@ -57,23 +57,29 @@ pub(super) fn longer(path: &Path) {
     }
 }
 
-/// What a holder writes as its record: what it holds, and the boot
-/// it holds it in.
+/// What a holder writes as its record: what it holds, what its
+/// viewers say, and the boot it holds it in.
 #[derive(Serialize)]
 struct Written<'a> {
     #[serde(flatten)]
     held: &'a Held,
+    /// The names every terminal joined now said its viewer draws.
+    /// Always written, saying none as `[]`: the key itself is how one
+    /// joining tells a holder that reads such names from one that
+    /// stops reading a terminal that says them.
+    viewers_say: &'a [String],
     /// This boot's id, where the system names one.
     #[serde(skip_serializing_if = "Option::is_none")]
     boot: Option<String>,
 }
 
-/// The record a holder writes of `held`: what [`Held`] says, and
-/// after it the boot the holder runs in as `boot`, left out where
-/// the system names none.
-pub(super) fn record(held: &Held) -> serde_json::Result<Vec<u8>> {
+/// The record a holder writes of `held`: what [`Held`] says, after
+/// it what its viewers say as `viewers_say`, and then the boot the
+/// holder runs in as `boot`, left out where the system names none.
+pub(super) fn record(held: &Held, viewers_say: &[String]) -> serde_json::Result<Vec<u8>> {
     serde_json::to_vec(&Written {
         held,
+        viewers_say,
         boot: boot_id(),
     })
 }

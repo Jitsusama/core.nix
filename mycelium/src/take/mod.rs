@@ -417,7 +417,7 @@ async fn taking(given: &Given, take: &Take, by: Option<Passed>) -> Result<Value,
     match take.kind.profiled() {
         None => mycelium(given, take, by).await,
         Some(profiled) => {
-            if let Some(stays) = passed::held_here(&given.links, take, passed) {
+            if let Some(stays) = passed::held_here(given, take, passed) {
                 return Err(stays);
             }
             let profile = given.harness.profiles.join(profiled.name);
@@ -465,7 +465,7 @@ async fn mycelium(given: &Given, take: &Take, by: Option<Passed>) -> Result<Valu
     }
     // Before anything is fetched: a room that stays looks at no build
     // passed to it, and the room that passed it goes on to the next.
-    if let Some(stays) = passed::held_here(&given.links, take, passed) {
+    if let Some(stays) = passed::held_here(given, take, passed) {
         return Err(stays);
     }
     std::fs::create_dir_all(&given.links)
@@ -476,7 +476,7 @@ async fn mycelium(given: &Given, take: &Take, by: Option<Passed>) -> Result<Valu
     let checked = passes(given, &take.path, &apart, ran.as_deref()).await;
     // Read again now, before any root moves: the fetch took minutes,
     // and whoever heard a build was going round laid the mark in them.
-    let held_since = |before| passed::held_since(&given.links, take, passed, before);
+    let held_since = |before| passed::held_since(given, take, passed, before);
     let checked = checked.and_then(|()| held_since("it was fetched"));
     // Read only now, as the floor is: nix found the build signed.
     let same = (passed && checked.is_ok())
@@ -510,7 +510,9 @@ async fn mycelium(given: &Given, take: &Take, by: Option<Passed>) -> Result<Valu
         )
     })?;
     stood::pointed(given, take, by);
-    let stays = passed.then(|| passed::stays(&given.links)).flatten();
+    let stays = passed
+        .then(|| passed::stays(&given.links, &given.machine))
+        .flatten();
     said!("{}", told::restarts(take, stays));
     take.onward.said_as_taken(&take.path);
     // Timed before the restart is asked, so whatever the build says once

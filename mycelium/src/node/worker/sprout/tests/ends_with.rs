@@ -52,7 +52,7 @@ fn held(room: &Shared<Memory>, id: &str) {
 
 /// Holds `child` in `room` as a lane its book says 4UHC5Q sprouted
 /// here from the hold `parent`.
-fn lane(room: &Shared<Memory>, child: &str, parent: &str) {
+pub(super) fn lane(room: &Shared<Memory>, child: &str, parent: &str) {
     held(room, child);
     let line = json!({"at": AT, "by": {"Agent": "strict"}, "started_by": "4UHC5Q",
                       "sprouted_from": parent});
@@ -70,7 +70,7 @@ fn record(room: &Shared<Memory>, id: &str) -> PathBuf {
 
 /// Takes the hold `id` out of `room` as one goes that nothing here
 /// asked to end: its record and its socket, with no word to the node.
-fn goes_unasked(room: &Shared<Memory>, id: &str) {
+pub(super) fn goes_unasked(room: &Shared<Memory>, id: &str) {
     fs::remove_file(record(room, id)).expect("its record goes");
     fs::remove_file(room.held.join(format!("{id}.sock"))).expect("its socket goes");
 }

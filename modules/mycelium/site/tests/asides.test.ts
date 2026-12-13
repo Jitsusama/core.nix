@@ -1,8 +1,9 @@
 // What an opened cell says aside, as it is decided and as it is written:
 // who made it counted among those it talks with, or said as its maker
-// where it is the one left, and what its talk came to; a name written as
-// words the sheet can hide one at a time, so it is cut at a word's end;
-// and the folder it works in, the line under its place.
+// where it is the one left, and what its talk came to; a name cut at a
+// word's end, whole where it is rested on, and written as words the sheet
+// can hide one at a time, the page's dot between two; a place as its
+// repository and its tree; and the folder it works in, the line under it.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
@@ -33,7 +34,7 @@ const TALK: Aside = {
 const PLACE: Aside = {
   kind: "place",
   lead: "",
-  named: [{ name: "harbour · sails", href: "../code/#repo=harbour", title: FOLDER }],
+  named: [{ name: "harbour", tree: "sails", href: "../code/#repo=harbour", title: FOLDER }],
   rest: "",
   note: "",
 };
@@ -129,14 +130,66 @@ it("writes a name said aside as words the sheet can hide one at a time, and read
   const link = name.slice(0, name.indexOf("</a>"));
   assert.equal(
     link,
-    `<span class="cut">${worded("Chart", "&lt;The&gt;", "Harbour,")}</span>`,
-    "each word is a part of its own, the space before it inside it, the comma with the last",
+    `<span class="cut">${worded("Chart", "&lt;The&gt;", "Harbour")}</span>`,
+    "each word is a part of its own, the space before it inside it, and no comma with the last",
   );
   assert.equal(
     link.replace(TAGS, ""),
-    "Chart &lt;The&gt; Harbour,",
+    "Chart &lt;The&gt; Harbour",
     "and the name reads, and is copied, as it was written",
   );
+  assert.ok(
+    markup.includes('</a> <span class="sep-said">· </span><a href="#cell=GULL01">'),
+    `two names are parted by the page's dot, said as a letter, so they read as a list: ${markup}`,
+  );
+  const [line = ""] = markup.split('<p class="aside talk">').slice(1);
+  assert.equal(
+    line.slice(0, line.indexOf("</p>")).replace(TAGS, ""),
+    "talks with Chart &lt;The&gt; Harbour · Tar The Hull and 44 more · 9 notes this hour",
+  );
+});
+
+// A name's box was as wide as its words uncut, so the room after a name the sheet cut was a
+// word's or five, "Rig The Finch's…      Chart The Tern's Nets:…        and 30 more".
+it("says a cell aside in twenty characters cut at a word's end, whole where it is rested on", () => {
+  const long = "Chart The Harbour Before The Tide Turns";
+  const small = webOf(
+    reading({
+      cells: [
+        { name: "TERN01", type: "session" },
+        { name: "HERON1", type: "session", title: long },
+        { name: "GULL01", type: "session", title: "Tar The Hull" },
+      ],
+      ties: [
+        tie(["TERN01", "HERON1"], { strength: 0.9 }),
+        tie(["TERN01", "GULL01"]),
+      ] as Now["ties"],
+    }),
+  );
+  assert.ok(small);
+  const whole = small.marks.get("HERON1")?.cell?.short ?? "";
+  assert.ok(whole.length > 20, `the cell goes by ${whole}, which is no longer than a line holds`);
+  const talk = openedOf(small, "TERN01")?.asides.find((each) => each.kind === "talk");
+  assert.deepEqual(talk?.named, [
+    { name: "Chart The Harbour...", href: "#cell=HERON1", title: whole },
+    { name: "Tar The Hull", href: "#cell=GULL01" },
+  ]);
+});
+
+// On a phone a place wrapped as written, and broke at a hyphen inside its tree's name.
+it("writes a place as its repository and its tree, two parts the dot stands between", () => {
+  const markup = said(PLACE);
+  const [, place = ""] = markup.split('<span class="cut">');
+  const parts = place.slice(0, place.indexOf("</a>"));
+  assert.equal(
+    parts,
+    '<span class="part"><bdi>harbour</bdi></span><span class="sep"> </span>' +
+      '<span class="part"><span class="sep-said">· </span><bdi>sails</bdi></span></span>',
+    "each is whole, set apart from its line's direction, the one place it may break between them",
+  );
+  assert.equal(parts.replace(TAGS, ""), "harbour · sails", "and it reads as it did");
+  const bare = said({ ...PLACE, named: [{ name: "harbour", href: "../code/#repo=harbour" }] });
+  assert.ok(!bare.includes('class="sep"'), "a place in no tree has no dot after it");
 });
 
 // A phone and the keys rest on nothing, so a folder said only by resting on its place was

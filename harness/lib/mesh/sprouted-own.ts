@@ -94,8 +94,12 @@ const MACHINE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u;
 /** A hold's id, as a node says one: no path, no space. */
 const HELD = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/u;
 
-/** The most lanes read from one answer; a longer list is out of shape. */
-const MOST_LANES = 256;
+/**
+ * The most lanes read from one answer, over what a node's book of
+ * starts keeps (its newest 2,048 and the newest of each hold that
+ * lives); a longer list is out of shape.
+ */
+const MOST_LANES = 4096;
 
 /** The most of a node's own words kept of why it refused. */
 const MOST_WHY = 200;

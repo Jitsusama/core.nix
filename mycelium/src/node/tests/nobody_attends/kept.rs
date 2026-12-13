@@ -80,7 +80,7 @@ async fn an_arrival_home_that_says_nobody_attends_it_is_still_taken_as_the_perso
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("skiff").join("work.sock");
     let store = Memory::default();
-    let _held = a_room_made_by_tern(&store, &socket).await;
+    let _held = a_machine_made_by_tern(&store, &socket).await;
     let told = steered(&socket, "HARBOR", carried_to("tern"), true).await;
     assert!(told.is_ok(), "the carry home is told: {told:?}");
     let home = saying_nobody_attends(&arrival_of("s-harbour", "tern"));

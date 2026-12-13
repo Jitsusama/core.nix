@@ -402,7 +402,11 @@ fn a_stub_says_when_its_session_ended_as_the_instant_it_names() {
         ];
         for (said, told) in each {
             let told = told.map_or_else(|| json!({"session": "s"}), ended);
-            assert_eq!(cut(&ended(said), reads), told, "{said} as {reads:?}");
+            assert_eq!(
+                cut(&ended(said), reads),
+                told,
+                "{reads:?} holds an end said as {said:?} as {told}"
+            );
         }
     }
 }

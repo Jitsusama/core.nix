@@ -771,9 +771,16 @@ none has joined since; a holder whose command comes to name another
 session than the one it ran, with none joined, says the time of that
 start from then, told so or not, since what it counted it counted of
 the session before; and
-the `windows` joined to it that said which they are, the latest last. A
+the `windows` joined to it that said which they are, the latest last.
+Beside these it says `viewers_say`: the names every terminal joined to
+it now said its viewer draws, in the order the one joined longest said
+them, and `[]` where one of them said none or none is joined. A holder
+that reads such names writes the key from its start, `[]` included, and
+one from before writes none, which is how one joining tells the two
+apart. A
 terminal is counted once it says its size, the first thing each one
-joining says, so what only asks whether the holder answers is never
+joining says but for what its viewer draws, so what only asks whether
+the holder answers is never
 counted as somebody there; it leaves the count, and its
 window the record, the moment its connection to the holder closes,
 which for a terminal whose way died unsaid is when its machine's end
@@ -1221,6 +1228,14 @@ rows then columns, two bytes each, sent on joining and on each change.
 Tag 2 is the window the terminal is, as JSON in a session's `window`
 shape, once on joining when it can say: `mycelium holds <id> attach` in a kitty
 window says its id and kitty's socket.
+Tag 3 is the names of what the terminal's viewer draws, a comma between
+as `MYCELIUM_VIEWER_FEATURES` has them, once on joining and before its
+size: the holder counts the terminal and keeps its names in one writing
+of its record, and passes over names said after the size. A list that
+breaks that variable's bounds is read as none said, and its terminal is
+served all the same. A holder from before stops reading a terminal that
+sends a tag it doesn't know, so the names go only to a holder whose
+record says `viewers_say`; no attach sends them yet.
 The holder sends back the program's output as it comes. Any number may
 join at once; the program takes the latest size it was told. One joining
 at the size the program already has makes it one column narrower first,
@@ -1803,12 +1818,13 @@ its node's account's alone, which the node judges anew at each ask.
 All three say that no call of mycelium's mends them and that a
 session that meets it tells its orchestrator, as a finding.
 A session on a worker machine reaches only its worker socket, which
-doesn't answer the ask, and is told so.
+doesn't answer the ask, and is told so and where they are read.
 It ends 0 with a line for each session told, and with none where
 nothing is kept or unkept; 69 where no node answers at the socket it
 looked for, which it names on stderr; 77, with nothing asked, where
 what answers there runs as an account that is neither the asker's
-own nor root's, or as none the system says; and 1 for a refusal of
+own nor root's, or as none the system says, or where a session has
+only a worker socket to ask; and 1 for a refusal of
 the node's. Root alone asks a node of another account, and only at
 a place it chose, a socket named with `--socket` or one in a runtime
 folder it was given, never one looked for in the temporary folder:

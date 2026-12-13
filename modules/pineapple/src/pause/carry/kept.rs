@@ -8,6 +8,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
+use super::super::reach::Reached;
 use super::CARRIED;
 use super::note::{self, Note};
 
@@ -34,7 +35,8 @@ pub(super) fn live(stops: &Path) -> Vec<(String, Value)> {
 
 /// Each machine noted under `state` as holding, or as one that may
 /// hold, a copy that stands of a stop whose record here is resumed,
-/// by name: the daemon gives each the resume, at a look where the
+/// with the realm it is noted in, in order of name and then of
+/// realm: the daemon gives each the resume, at a look where the
 /// machine doesn't wait to be tried again, and nothing else
 /// does, so a resume Joel types names them as still to be given it
 /// (src/pause/typed.rs). None noted as lacking the stop, and none of
@@ -55,7 +57,7 @@ pub(super) fn live(stops: &Path) -> Vec<(String, Value)> {
 /// beside a note of a machine holding it, which is given neither
 /// while the record reads so (src/placed.rs).
 #[must_use]
-pub fn resume_owed(state: &Path) -> (Vec<String>, Option<String>) {
+pub fn resume_owed(state: &Path) -> (Vec<Reached>, Option<String>) {
     let stops = state.join("stops");
     let folder = state.join(CARRIED);
     let Some(mut noted) = listed(&folder) else {
@@ -78,14 +80,14 @@ pub fn resume_owed(state: &Path) -> (Vec<String>, Option<String>) {
         };
         unread = unread.or(unsaid.map(|path| path.display().to_string()));
     }
-    machines.sort();
-    (machines, unread)
+    (in_order(machines), unread)
 }
 
 /// Each machine noted under `state` as holding, or as one that may
 /// hold, a copy that stands of a stop whose record is kept here no
-/// longer, by name, once for each such stop, since what says them
-/// names each once (src/pause/typed.rs): the daemon ends the stop there, at a look where
+/// longer, with the realm it is noted in, in order of name and then
+/// of realm, once for each such stop, since what says them names
+/// each once (src/pause/typed.rs): the daemon ends the stop there, at a look where
 /// the machine doesn't wait to be tried again, and until it has,
 /// agents there may stay stopped by a stop nothing here lists. None
 /// noted as lacking the stop, and none noted as holding its copy
@@ -97,24 +99,27 @@ pub fn resume_owed(state: &Path) -> (Vec<String>, Option<String>) {
 /// a machine lacks a stop, and a note that reads as none names no
 /// machine: that one is said there, by its path.
 #[must_use]
-pub fn end_owed(state: &Path) -> Vec<String> {
-    let mut owed: Vec<String> = gone(state)
-        .iter()
-        .flat_map(|name| holding(state, name))
-        .collect();
-    owed.sort();
-    owed
+pub fn end_owed(state: &Path) -> Vec<Reached> {
+    let gone = gone(state);
+    in_order(gone.iter().flat_map(|name| holding(state, name)).collect())
+}
+
+/// `machines` in order of name and then of realm, one in no realm
+/// first, so what names them says them the same way each time.
+fn in_order(mut machines: Vec<Reached>) -> Vec<Reached> {
+    machines.sort_by(|one, other| (&one.machine, &one.realm).cmp(&(&other.machine, &other.realm)));
+    machines
 }
 
 /// Each machine noted under `state` as holding, or as one that may
 /// hold, a copy that stands of the stop kept under `name`.
-fn holding(state: &Path, name: &str) -> Vec<String> {
+fn holding(state: &Path, name: &str) -> Vec<Reached> {
     let lacks = note::lacking();
     Note::read(state, name)
         .machines
         .into_iter()
         .filter(|(_, holds)| *holds != lacks && stands(holds))
-        .map(|(reached, _)| reached.machine)
+        .map(|(reached, _)| reached)
         .collect()
 }
 

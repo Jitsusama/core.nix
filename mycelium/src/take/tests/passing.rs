@@ -76,7 +76,7 @@ fn whom_unread(
 /// Why the mark beside the link in `links` holds a proved build to its
 /// room, if one stands there.
 fn alone(links: &Path) -> Option<String> {
-    passed::alone(links)
+    passed::alone(links, "tern")
 }
 
 /// The take `given`'s node was told its own health proved, if it was
@@ -363,7 +363,7 @@ async fn a_mark_beside_the_link_holds_a_proved_build_to_its_room() {
         said_of_passing(),
         [format!(
             "take passed on no further: mycelium at {}, which this node proved: {} stands, \
-             and holds the build to this machine",
+             and holds the build to tern",
             path.display(),
             mark.display()
         )]

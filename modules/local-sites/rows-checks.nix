@@ -1,6 +1,7 @@
 # The checks of what a switch does with the home's rows, which local-sites'
 # checks.nix gathers beside its own: what it refuses of the rows a machine
-# declares for its live sites, and that the home's own step never ends it.
+# declares for its live sites, and that the home's own step ends it only
+# for a fault of the machine's own, never for what sessions write.
 # The first is apart since it evaluates a machine of its own, one whose rows
 # are wrong, where the rest share the machines checks.nix evaluates.
 {
@@ -10,6 +11,7 @@
   # hands here: the rows core declares, which nothing here refuses.
   inRealm,
   lib,
+  onLinux,
   pkgs,
   self,
   workstation,
@@ -17,7 +19,7 @@
 }:
 {
   # What a switch refuses of a declared row before the home's builder would,
-  # as the machine switches (home.py's ours and unlisted): a row with no name
+  # as the machine switches (faults.py's ours and unlisted): a row with no name
   # and one whose path leads off the sites, each said with its rows, and
   # neither said of the rows core declares. One machine is evaluated for both.
   local-sites-refuses-a-row-the-home-would =
@@ -75,13 +77,19 @@
         && lib.hasInfix "lead off the sites: ../up;" astray
         && lib.all (said: said == "nothing") ofCore
       );
-
+}
+# The step below is a Linux machine's, naming that system's Python, so it
+# runs, and its check builds, only there.
+// onLinux {
   # The home's step at a switch, run as home-manager runs its steps, under
-  # `set -eu`, on a record that can't be opened: the builder says the last
-  # build stays, and the step after it still runs. The step is the one a
-  # machine in a realm switches by, its documents moved into the build's
-  # own folder, where a record can be planted
-  # (tests/home-lets-a-switch-go-on.sh).
+  # `set -eu`. On a record that can't be opened, which is what sessions
+  # write, the builder says whether the last build stays or a first home
+  # is built without the record, the step says the same in a line of its
+  # own with when the home builds again, and the step after it still runs.
+  # On a builder that ends 1, which is the machine's own fault, the switch
+  # ends there. The step is the one a machine in a realm switches by, its
+  # documents moved into the build's own folder, where a record can be
+  # planted (tests/home-lets-a-switch-go-on.sh).
   local-sites-home-lets-a-switch-go-on =
     pkgs.runCommandLocal "local-sites-home-lets-a-switch-go-on"
       {

@@ -146,6 +146,17 @@ to an area, each a module of `tests.rs` that shares its helpers:
   each presence says of itself. One busy by its flag is counted as
   any that lives is, and one parked is passed over wherever it is
   listed and whatever its flag says.
+- `sprouted_own.rs`: the lanes a cell sprouted, told to it through
+  the worker socket: each its node's book names its cell the
+  starter of and the hold it runs in the one sprouted from, here or
+  on a machine beside, with the address of the one session listed
+  in the lane's hold and none where two are; no lane of another
+  cell's or from another hold, none that ended, of two held by one
+  id the one begun last alone, nothing written, a read that names
+  anything refused, and none told on a connection that holds a
+  presence. It holds the helper that asks one connection several
+  asks in turn, each answer waited for ten minutes, past the five
+  a sprout's asker is kept.
 - `started_again.rs`: what a hosted session's sprout keeps of its
   asking where its node can't count every join of its conversation.
   A node that owes a join told the node before it counts a join

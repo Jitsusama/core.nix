@@ -86,8 +86,8 @@ it("lays no name's box over a hair already placed", () => {
 
 it("runs no hair through a name already placed", () => {
   // The only clear ground near is straight up; a name stands in the way, from well left of
-  // the mark to over its middle, so a hair must lean right to pass.
-  const placed = [standing("C", { x0: 600, y0: 440, x1: 700, y1: 459 })];
+  // the mark to a line's room short of 6 px past its middle, so a hair must lean right to pass.
+  const placed = [standing("C", { x0: 587, y0: 440, x1: 687, y1: 459 })];
   const named = place(needing, among({ lines: shelf }), placed);
   assert.ok(named?.lead, "it is said, on a hair");
   assert.ok(named.box.y1 < 400, "over the middle");

@@ -84,13 +84,13 @@ impl<S: Store> Shared<S> {
         } else {
             Admits::Asker(who.told.clone())
         };
-        let rooms = self.book.agent_machines();
+        let machines = self.book.agent_machines();
         let named = |need: &Need| matches!(need, Need::Machine(_));
         let named = asked.work.needs.iter().any(named);
         let mut why_not = None;
         for made in stopped {
             let machine = made.machine.clone();
-            if !admits.takes(made.asker.as_deref(), rooms.contains(&machine), named) {
+            if !admits.takes(made.asker.as_deref(), machines.contains(&machine), named) {
                 continue;
             }
             if !asked.may_cost && !made.costs.free() {

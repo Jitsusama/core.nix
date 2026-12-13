@@ -70,6 +70,11 @@ describe("the lanes a node says a session sprouted", () => {
 		expect(sproutedLanesIn(JSON.parse(sprouted([])))).toEqual([]);
 	});
 
+	it("are read whole, as many as a node's book of starts keeps", () => {
+		const lanes = Array.from({ length: 4096 }, () => NAMELESS);
+		expect(sproutedLanesIn(JSON.parse(sprouted(lanes)))?.length).toBe(4096);
+	});
+
 	it("take an address said as null for none kept", () => {
 		expect(
 			sproutedLanesIn(JSON.parse(sprouted([{ ...NAMELESS, address: null }]))),
@@ -88,7 +93,7 @@ describe("the lanes a node says a session sprouted", () => {
 			{
 				Ok: {
 					SproutedOwn: {
-						lanes: Array.from({ length: 257 }, () => NAMELESS),
+						lanes: Array.from({ length: 4097 }, () => NAMELESS),
 					},
 				},
 			},

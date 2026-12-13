@@ -34,7 +34,7 @@ shipped and tested.
   the node says, off a room nothing is asked, and
   `PI_QUEST_SHARE=off` asks nothing anywhere
   (`verbs/shared-where-made.ts`). A quest a sprout's start makes
-  is asked for the same way, once its marks and tie are written,
+  is asked for the same way, once its marks are written,
   and its first words say what came of it, naming what stands in
   marks a report. Its own quest replayed is asked for again, since
   the start that made it may have ended first; a live quest it

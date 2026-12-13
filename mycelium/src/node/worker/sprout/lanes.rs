@@ -1,0 +1,145 @@
+//! The lanes a cell sprouted, told to it.
+//!
+//! A cell that ends its work ends each lane it sprouted, as that
+//! lane's starter ([`super::ended`]), and what each sprout answered
+//! is gone once its session has started again, so nothing told it
+//! which lanes those were. The worker socket tells it from this
+//! node's book of starts: each hold whose newest line names the
+//! asking cell its starter and the hold that cell runs in the one it
+//! was sprouted from, here or on a machine beside, which are the
+//! lanes an end asked as their starter would take.
+//!
+//! A lane that ended is told no more, by what this node keeps of an
+//! end: one held here once nothing of it lies among the held
+//! sessions or how it ended is kept there, one beside while this node
+//! keeps that it relayed an end of it. A machine beside says nothing
+//! over a link of a lane that ended there with no end asked through
+//! this node, so such a lane is told until the book lets its line go,
+//! with no address once no session is listed in its hold; and so is
+//! one whose end this node relayed, once it keeps that no more.
+//!
+//! The read takes nothing and writes nothing, in the book or the log.
+
+use std::collections::BTreeMap;
+use std::fs;
+
+use serde::Serialize;
+use serde_json::Value;
+use tokio::net::unix::OwnedWriteHalf;
+
+use super::super::super::{Shared, write};
+use super::super::{Reply, Said, own};
+use crate::forage;
+use crate::record::{Session, State};
+use crate::store::Store;
+
+/// A lane its asker's cell sprouted: the machine it landed on and its
+/// hold there, as the book names them, and the address of the one
+/// session listed in that hold, left out where none or more than one
+/// is, since which is the lane's own can't be told then.
+#[derive(Debug, Serialize)]
+pub(in crate::node::worker) struct Sprouted {
+    machine: String,
+    held: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    address: Option<String>,
+}
+
+/// The one session of `sessions` listed in `hold` on `machine` by an
+/// address and not ended; or whether several are, where none or more
+/// than one is.
+pub(super) fn listed_on<'a>(
+    sessions: &'a [Session],
+    machine: &str,
+    hold: &str,
+) -> Result<&'a Session, bool> {
+    let mut listed = sessions.iter().filter(|one| {
+        one.machine == machine
+            && one.held.as_deref() == Some(hold)
+            && one.state != State::Ended
+            && forage::is_address(&one.address)
+    });
+    match (listed.next(), listed.next()) {
+        (Some(one), None) => Ok(one),
+        (None, _) => Err(false),
+        (Some(_), Some(_)) => Err(true),
+    }
+}
+
+/// Whether the lane held as `held` on `machine` ended, by what this
+/// node keeps of an end. Here, how it ended is kept among the held
+/// sessions, or neither its record nor its socket lies there; one
+/// that can't be looked for is taken to live, so its cell is told of
+/// it and an end asked of it says what stands. Beside, this node
+/// keeps that it relayed an end of it.
+fn ended<S: Store>(shared: &Shared<S>, machine: &str, held: &str) -> bool {
+    if machine != shared.machine {
+        return shared.lost.end_relayed(machine, held);
+    }
+    let how = crate::hold::outcome::path(&shared.held, held);
+    fs::symlink_metadata(how).is_ok() || matches!(crate::hold::lies(&shared.held, held), Ok(false))
+}
+
+/// Answers the read of the lanes a cell sprouted, asked by the
+/// process `client` naming what `named` holds, on `writing`
+/// ([`lanes_of`]).
+pub(in crate::node::worker) async fn tell_own<S: Store>(
+    shared: &Shared<S>,
+    client: (i32, Option<u64>),
+    named: &serde_json::Map<String, Value>,
+    mut writing: OwnedWriteHalf,
+) {
+    // A client that hung up already hears nothing either way.
+    let _ = write(&mut writing, &lanes_of(shared, client, named)).await;
+}
+
+/// Tells the cell of the hold the process `client` runs in, while
+/// it is still the one that connected ([`own::asker_hold`]), the
+/// lanes it sprouted: each hold this node's book names that cell the
+/// starter of, sprouted from that hold, on the machine the book's
+/// newest line for the hold says it landed on, as an end asked as its
+/// starter judges one ([`super::ended`]), and that hasn't ended
+/// ([`ended`]); in the order of their machines and then their holds.
+/// A lane more than one session claims is told with no address, and
+/// its end is the person's. A read that names anything, as `named`
+/// holds what it named, is refused whole, so a word a later build
+/// gives it is never read as none by this one.
+fn lanes_of<S: Store>(
+    shared: &Shared<S>,
+    client: (i32, Option<u64>),
+    named: &serde_json::Map<String, Value>,
+) -> Reply {
+    if !named.is_empty() {
+        return Err(format!(
+            "a read of the lanes a cell sprouted names nothing, and this one names \
+             something, so no lane is told: no call of mycelium's asks this read, so {}",
+            crate::acts::TELLS
+        ));
+    }
+    let below = own::asker_hold(&shared.held, client, &shared.processes)?;
+    let address = super::asking_in(shared, &below)?.address;
+    // Read once, as an end reads it: who started each hold, and then
+    // what each machine's holds were sprouted from, a machine at a
+    // time as its first lane is met.
+    let booked = shared.starts.starters();
+    let sessions = shared.lock().state.sessions();
+    let mut sprouted: BTreeMap<&str, BTreeMap<String, String>> = BTreeMap::new();
+    let mut lanes = Vec::new();
+    for (machine, held) in booked.started_by(&address) {
+        let from = sprouted
+            .entry(machine)
+            .or_insert_with(|| shared.starts.sprouted(machine));
+        let its = super::is_an_id(held)
+            && from.get(held) == Some(&below)
+            && shared.starts.landed_on(held).as_deref() == Some(machine);
+        if its && !ended(shared, machine, held) {
+            let listed = listed_on(&sessions, machine, held).ok();
+            lanes.push(Sprouted {
+                machine: machine.to_owned(),
+                held: held.to_owned(),
+                address: listed.map(|one| one.address.clone()),
+            });
+        }
+    }
+    Ok(Said::SproutedOwn { lanes })
+}

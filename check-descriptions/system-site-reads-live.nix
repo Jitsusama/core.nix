@@ -36,5 +36,12 @@
   asked for, the cursor's sprig coming in only where a key moved it, a long name inside its
   row, the web-design skill's page checks passing at both widths in both looks, a first visit
   within its budget of files, bytes and elements, both visits reaching only the sites' server
-  and the second answered unchanged, and nothing logged
+  and the second answered unchanged, and nothing logged; and its list of keys is the sheet the
+  kit draws for every redrawn page: the page's own ground under one hairline, over the page
+  dimmed by its ground's colour, each key and its meaning on one line in two columns at a desk
+  and a phone, on the page's own column at a phone's width and scrolling nowhere sideways, its
+  name small and soft and no heading touching another, its way out the Esc key in its top end
+  corner, a button named Close and a whole target that closes it at a press, its rows scrolling
+  inside it under its name and way out in a window too short while the page behind stays, and
+  a press outside the sheet closing it where one on it doesn't
 ''

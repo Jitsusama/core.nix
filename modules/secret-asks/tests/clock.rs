@@ -8,7 +8,10 @@
 //! becomes of one the journal didn't take (aside/mod.rs). How one of
 //! an ask's fields is written on such a line is held here too, by
 //! cases that use no engine and no clock (fields/mod.rs): the cases
-//! that read whole lines work what they expect from the same.
+//! that read whole lines work what they expect from the same. Long
+//! because the stand-in releaser, the engine stood on it and each
+//! helper the modules of cases share are here, beside the cases of
+//! the clock.
 
 mod aside;
 mod fields;
@@ -17,6 +20,7 @@ mod piped;
 mod swapped;
 mod unread;
 
+use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixDatagram;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -290,6 +294,39 @@ impl Stood {
         self.folder
             .join("asks")
             .join(format!("{}.ask.json", self.id))
+    }
+
+    /// Gives the ask's file `mode`.
+    fn takes_mode(&self, mode: u32) {
+        std::fs::set_permissions(self.file(), std::fs::Permissions::from_mode(mode))
+            .expect("the ask's file takes its mode");
+    }
+
+    /// Shuts the ask's file to every account a mode binds, and
+    /// answers the system's words for why it then can't be opened.
+    /// Whoever may read every file reads this one too, and a yes
+    /// would then run the ask under words about something else, so
+    /// the case fails here for such an account, and where the
+    /// folder's filesystem holds no modes: passed over, it proved
+    /// nothing of an engine the machine's own daemon is built from.
+    fn shut(&self) -> String {
+        self.takes_mode(0o000);
+        std::fs::File::open(self.file())
+            .expect_err(
+                "a file of mode 000 opens here, so this case proves nothing: run it as an \
+                 account that may not read every file, with its temporary folder on a \
+                 filesystem that holds modes",
+            )
+            .to_string()
+    }
+
+    /// Has `then` happen once, as the next yes has read its ask.
+    fn once_read(&self, then: impl FnOnce() + Send + 'static) {
+        *self
+            .once_read
+            .lock()
+            .expect("what happens once the ask is read is held by a thread that failed") =
+            Some(Box::new(then));
     }
 
     /// The ask's answer's file.
@@ -755,11 +792,7 @@ fn a_yes_naming_no_ask_held_has_nothing_read_or_asked_for_it() {
     // what follows any reading says whether one was made.
     let opened = Arc::new(AtomicBool::new(false));
     let had = Arc::clone(&opened);
-    *stood
-        .once_read
-        .lock()
-        .expect("what happens once the ask is read is held by a thread that failed") =
-        Some(Box::new(move || had.store(true, Ordering::SeqCst)));
+    stood.once_read(move || had.store(true, Ordering::SeqCst));
     let mut yes = stood.yes();
     yes["key"] = json!(format!("ask:{unheld}"));
     let answer = stood.engine.release(&yes);

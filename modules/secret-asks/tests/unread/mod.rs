@@ -11,7 +11,9 @@
 //! couldn't know, that he had said yes to the ask a line showed or
 //! that he saw nothing of it. A fault of the machine's that kept the
 //! file from opening ended the ask for good too (a council,
-//! 2026-12-13).
+//! 2026-12-13). The journal is told of such a file at the level of
+//! whose fault it is, and by how it stands with the asks held where
+//! a yes's two readings of it differ.
 
 use std::os::unix::fs::PermissionsExt;
 use std::sync::atomic::Ordering;
@@ -46,37 +48,29 @@ impl Stood {
         (said("state"), said("why"))
     }
 
-    /// Gives the ask's file `mode`.
-    pub(super) fn takes_mode(&self, mode: u32) {
-        std::fs::set_permissions(self.file(), std::fs::Permissions::from_mode(mode))
-            .expect("the ask's file takes its mode");
-    }
-
-    /// Shuts the ask's file to every account a mode binds, and
-    /// answers the system's words for why it then can't be opened.
-    /// Whoever may read every file reads this one too, and a yes
-    /// would then run the ask under words about something else, so
-    /// the case ends here for such an account.
-    pub(super) fn shut(&self) -> String {
-        self.takes_mode(0o000);
-        std::fs::File::open(self.file())
-            .expect_err(
-                "a file of mode 000 opens for whoever runs this case, which needs an account \
-                 that a file's mode binds",
-            )
-            .to_string()
+    /// Each line the journal was told that holds `words`.
+    fn told_holding(&self, words: &str) -> Vec<String> {
+        self.told
+            .lock()
+            .expect("the lines told are held by a thread that failed")
+            .iter()
+            .filter(|line| line.contains(words))
+            .cloned()
+            .collect()
     }
 
     /// Each line the journal was told of a file that couldn't be
     /// read at a yes.
     fn told_unread(&self) -> Vec<String> {
-        self.told
-            .lock()
-            .expect("the lines told are held by a thread that failed")
-            .iter()
-            .filter(|line| line.contains("can't be read at a yes"))
-            .cloned()
-            .collect()
+        self.told_holding("can't be read at a yes")
+    }
+
+    /// A moment past the ask's ten minutes, read from its file.
+    fn past_its_wait(&self) -> i64 {
+        let said: Value =
+            serde_json::from_str(&std::fs::read_to_string(self.file()).expect("the ask reads"))
+                .expect("the ask is JSON");
+        said["asked_ms"].as_i64().expect("the ask says when") + WAITS_MS + 1
     }
 }
 
@@ -115,13 +109,9 @@ fn a_yes_whose_ask_was_written_over_past_the_most_bytes_ends_it_refused() {
     // The reading made with the asks held is bounded as the first is.
     let stood = Stood::with_an_ask("sized-read");
     let (file, words) = (stood.file(), stood.said_under(&stood.id));
-    *stood
-        .once_read
-        .lock()
-        .expect("what happens once the ask is read is held by a thread that failed") =
-        Some(Box::new(move || {
-            std::fs::write(&file, padded(&words, MOST + 1)).expect("the ask is written over");
-        }));
+    stood.once_read(move || {
+        std::fs::write(&file, padded(&words, MOST + 1)).expect("the ask is written over");
+    });
     let answer = stood.engine.release(&stood.yes());
     assert_eq!(
         answer["error"]["code"], "changed",
@@ -166,19 +156,28 @@ fn a_yes_to_an_ask_whose_file_cant_be_opened_ends_nothing_and_a_later_yes_runs_i
         row["state"], "waiting",
         "an ask whose file couldn't be opened at a yes doesn't wait on: {row}"
     );
+    assert!(
+        !answer.to_string().contains(&why) && !row.to_string().contains(&why),
+        "the system's words for a file that couldn't be opened reached the yes's answer or \
+         his row: {answer} {row}"
+    );
     stood.read_nothing();
     assert_eq!(
         stood.answered(),
         "",
         "an answer was written for an ask whose file couldn't be opened at a yes"
     );
+    // A mode that shuts its file is its asker's to lay at each yes,
+    // so it is said at notice: at warning it counted against the
+    // machine's day as often as its asker chose (a council,
+    // 2026-12-13).
     assert_eq!(
         stood.told_unread(),
         [format!(
-            "<4>secret-asks: {}'s file can't be read at a yes: {why}",
+            "<5>secret-asks: {}'s file can't be read at a yes: {why}",
             stood.id
         )],
-        "what the journal is warned of an ask's file that couldn't be read at a yes"
+        "what the journal is told of an ask's file its asker shut, at a yes"
     );
     // The ask stood all the while, so a yes once its file opens
     // again is a yes to it.
@@ -196,28 +195,160 @@ fn a_yes_to_an_ask_whose_file_cant_be_opened_ends_nothing_and_a_later_yes_runs_i
 }
 
 #[test]
+fn a_yes_to_an_ask_whose_file_a_fault_of_the_machines_keeps_shut_warns_the_journal() {
+    // A fault no asker lays on its own file by a mode or a lease is
+    // the machine's, and the journal is warned of it. The asks'
+    // folder is made no folder here, which opening any file in it
+    // fails for in words of its own.
+    let stood = Stood::with_an_ask("unopened-fault");
+    let yes = stood.yes();
+    let (asks, away) = (stood.folder.join("asks"), stood.folder.join("asks.away"));
+    std::fs::rename(&asks, &away).expect("the asks' folder is moved away");
+    std::fs::write(&asks, "no folder").expect("a file stands where the folder did");
+    let answer = stood.engine.release(&yes);
+    std::fs::remove_file(&asks).expect("the file where the folder stood is taken away");
+    std::fs::rename(&away, &asks).expect("the asks' folder is put back");
+    assert_eq!(
+        answer["error"]["message"].as_str(),
+        Some(UNREADABLE),
+        "a yes to an ask whose folder is no folder: {answer}"
+    );
+    assert_eq!(
+        stood.told_unread(),
+        [format!(
+            "<4>secret-asks: {}'s file can't be read at a yes: {}",
+            stood.id,
+            std::io::Error::from_raw_os_error(libc::ENOTDIR)
+        )],
+        "what the journal is warned of an ask's file a fault of the machine's kept shut"
+    );
+    let answer = stood.engine.release(&stood.yes());
+    assert_eq!(
+        answer["releasing"], true,
+        "a yes to the ask once its folder stands again: {answer}"
+    );
+}
+
+#[test]
+fn a_yes_whose_asks_file_opens_once_it_was_read_is_told_it_changed_and_what_kept_it_shut() {
+    // A fault that clears between a yes's two readings leaves them
+    // unlike, and the yes is told the ask changed, which has him
+    // read it again: the next yes reads it whole. The journal was
+    // told the file had changed, though nobody wrote it, and what
+    // kept it shut was written nowhere (two councils, 2026-12-13).
+    let stood = Stood::with_an_ask("unopened-opens");
+    let yes = stood.yes();
+    let why = stood.shut();
+    let file = stood.file();
+    stood.once_read(move || {
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600))
+            .expect("the ask's file opens again");
+    });
+    let answer = stood.engine.release(&yes);
+    assert_eq!(
+        answer["error"]["code"], "changed",
+        "a yes whose ask's file opened once it was read: {answer}"
+    );
+    assert_eq!(
+        stood.answered(),
+        "",
+        "an answer was written for an ask whose file opened once a yes had read it"
+    );
+    stood.read_nothing();
+    assert_eq!(
+        (
+            stood.told_holding("as a yes"),
+            stood.told_unread(),
+            stood.told_holding("changed as a yes read it")
+        ),
+        (
+            vec![format!(
+                "<5>secret-asks: {}'s file couldn't be read as a yes began, and can now: {why}",
+                stood.id
+            )],
+            Vec::new(),
+            Vec::new()
+        ),
+        "what the journal is told of a file that opened between a yes's two readings"
+    );
+    let answer = stood.engine.release(&stood.yes());
+    assert_eq!(
+        answer["releasing"], true,
+        "the next yes to an ask whose file opened once a yes had read it: {answer}"
+    );
+}
+
+#[test]
+fn an_ask_whose_file_cant_be_opened_is_ended_at_its_ten_minutes_by_the_tidy() {
+    // Nobody presses yes: the daemon's own tidy ends the ask by what
+    // it holds, opening no file, and its answer's writing takes the
+    // shut file away. A tidy that came to read the file as a yes
+    // does, and passed over one it couldn't open, left such an ask
+    // waiting for ever (a council, 2026-12-13).
+    let stood = Stood::with_an_ask("unopened-tidied");
+    let past = stood.past_its_wait();
+    stood.shut();
+    stood.now.store(past, Ordering::SeqCst);
+    stood.engine.tidy();
+    stood.waits_no_more();
+    let told = stood.read_nothing();
+    assert!(
+        told.contains("ASK_OUTCOME=expired\n"),
+        "the journal isn't told an ask the tidy ended with its file shut ran out: {told}"
+    );
+    assert_eq!(
+        stood.told_asker(&stood.id),
+        (
+            Some("ended".to_owned()),
+            Some("ended unanswered".to_owned())
+        ),
+        "what the asker of an ask the tidy ended with its file shut is told"
+    );
+    assert!(
+        !stood.file().exists(),
+        "an ask the tidy ended with its file shut still stands in the folder"
+    );
+    assert_eq!(
+        stood.told_unread(),
+        Vec::<String>::new(),
+        "the journal is told of a file unread at a yes where the tidy ended its ask"
+    );
+}
+
+#[test]
 fn a_yes_past_its_ten_minutes_to_an_ask_whose_file_cant_be_opened_ends_it_unanswered() {
     // An ask nobody can read ends at its ten minutes, and at a yes
     // only the order release asks in holds that: the daemon's own
     // wait to tidy runs on a clock that stands still while the lid is
     // shut, so past it the yes is what ends a stale ask. No case held
-    // the order (a council, 2026-12-13).
+    // the order (a council, 2026-12-13). The ten minutes outrank the
+    // file: it is taken away with the answer, unread, whatever may
+    // have been written there since, as the tidy takes it.
     let stood = Stood::with_an_ask("unopened-late");
     let yes = stood.yes();
-    let said: Value =
-        serde_json::from_str(&std::fs::read_to_string(stood.file()).expect("the ask reads"))
-            .expect("the ask is JSON");
-    let asked = said["asked_ms"].as_i64().expect("the ask says when");
+    let past = stood.past_its_wait();
     stood.shut();
-    stood.now.store(asked + WAITS_MS + 1, Ordering::SeqCst);
+    stood.now.store(past, Ordering::SeqCst);
+    while stood.heard.try_recv().is_ok() {}
     let answer = stood.engine.release(&yes);
     assert_eq!(
         answer["error"]["said"].as_str(),
         Some(stood.words.fill("ended", &[]).as_str()),
         "a yes past its ten minutes to an ask whose file can't be opened: {answer}"
     );
+    // It ends by the door any ask past its wait ends by, which
+    // tells the watchers and the journal: not by words alike said
+    // from a branch of a shut file's own.
+    assert!(
+        stood.heard.try_recv().is_ok(),
+        "the watches weren't told an ask ended with its file shut"
+    );
     stood.waits_no_more();
-    stood.read_nothing();
+    let told = stood.read_nothing();
+    assert!(
+        told.contains("ASK_OUTCOME=expired\n"),
+        "the journal isn't told an ask a yes ended with its file shut ran out: {told}"
+    );
     assert_eq!(
         stood.told_asker(&stood.id).0.as_deref(),
         Some("ended"),
@@ -253,6 +384,11 @@ fn a_yes_at_a_locked_screen_to_an_ask_whose_file_cant_be_opened_is_told_it_is_lo
     assert_eq!(
         row["state"], "waiting",
         "an ask whose file is shut doesn't wait on past a yes at a locked screen: {row}"
+    );
+    let told = stood.read_nothing();
+    assert!(
+        told.contains("ASK_OUTCOME=locked\n"),
+        "the journal isn't told a yes to an ask whose file is shut met a locked screen: {told}"
     );
     assert_eq!(
         stood.answered(),

@@ -394,6 +394,48 @@ QtObject {
                 Waiting.ridesOut(lost({}), null, marked + 1000, null),
                 Waiting.ridesOut(lost({}), null, marked + 1000, [])],
             [0, 0, 0, 0]);
+        // A node that starts dates its mark from when the machine was last linked, up to a
+        // minute before, and says beside it when this run of it first saw the machine gone:
+        // the ride counts from that sight where the mark is under three minutes before it.
+        const seen = (ago, more) => lost({ presence: Object.assign(
+            { unreachableSince: marked - ago, unreachableSeen: marked }, more) });
+        expect("a mark dated before its node's sight of the machine gone rides from the sight",
+            [[55000, 1000], [55000, 59000], [55000, 60000], [179999, 59000], [1, 59999]]
+                .map(([ago, on]) => Waiting.ridesOut(seen(ago), null, marked + on, joined)),
+            [10, 60, 0, 60, 60]);
+        expect("one unlinked three minutes or more before the sight rides from its mark: nothing",
+            [[180000, 1000], [86400000, 1000]]
+                .map(([ago, on]) => Waiting.ridesOut(seen(ago), null, marked + on, joined)),
+            [0, 0]);
+        expect("a sight no later than the mark, or one that is no number, leaves the mark",
+            [[0, 59000], [-5000, 62000]]
+                .map(([ago, on]) => Waiting.ridesOut(seen(ago), null, marked + on, joined))
+                .concat([29000, 31000].map(on => Waiting.ridesOut(
+                    seen(30000, { unreachableSeen: "soon" }), null, marked + on, joined)),
+                [Waiting.ridesOut(lost({ presence: { unreachableSeen: marked } }), null,
+                    marked + 1000, joined)]),
+            [60, 60, 60, 0, 0]);
+        // A ride had under one run of the node isn't had again at the next: its link dropped
+        // 95 s before this run began, and earlier runs saw it gone for a minute or more.
+        expect("a ride spent under an earlier run of the node is not had again from a new sight",
+            [95000, 60000, 59999, -5, "long", 59999.5]
+                .map(spent => Waiting.ridesOut(seen(95000, { unreachableSeenFor: spent }), null,
+                    marked + 1000, joined)),
+            [0, 0, 10, 10, 10, 10]);
+        // The agents daemon takes only whole numbers for these (ride.rs): so does the list.
+        expect("a mark or a sight that is a fraction or a string of digits is none",
+            [{ unreachableSeen: marked + 0.5 }, { unreachableSeen: String(marked) }]
+                .map(more => [1000, 6000].map(on =>
+                    Waiting.ridesOut(seen(55000, more), null, marked + on, joined)))
+                .concat([[marked + 0.5, String(marked)].map(mark => Waiting.ridesOut(
+                    lost({ presence: { unreachableSince: mark } }), null, marked + 1000,
+                    joined))]),
+            [[60, 0], [60, 0], [0, 0]]);
+        expect("a sight ahead of the clock rides as a mark ahead does: under a minute ahead",
+            [30000, 59999, 60000, 90000].map(ahead => Waiting.ridesOut(lost({ presence: {
+                unreachableSince: marked - 10000, unreachableSeen: marked + ahead } }), null,
+                marked, joined)),
+            [10, 10, 0, 0]);
         expect("answers the daemon serves, or a window here, are a way in to one riding",
             [Waiting.ridesOut(lost({}), { offers: [{ label: "Yes" }] }, marked + 1000, null),
                 Waiting.ridesOut(lost({ window: { id: 4 } }), null, marked + 1000, null)],

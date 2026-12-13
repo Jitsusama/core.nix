@@ -48,14 +48,25 @@ longer reaches the home. A home rolled back
 to before `rows.json` leaves the last one in place, so remove it then, or
 its readers keep its rows. A row of `sites.json` the home can't read, one
 with no path, name or kind, of a kind it has no word for, with `pages`
-that are no object or a page that is one of the home's own files, is left
-out alone and named in its log with why, and every other row is built; the
-line the home says as it builds counts the rows left out. A record that
-isn't JSON, or holds no list of sites, keeps the last build. So does one
-that can't be opened, or with rows of which none can be read, and the
-build then fails, saying why in one line: the home's service fails with
-it, and a switch says it and goes on, so a record sessions write never
-keeps the steps after the home's from running. A generation older than
+that are neither an object nor null or a page that is one of the home's
+own files, is left out alone and named in its log with why, and every
+other row is built; the line the home says as it builds counts the rows
+left out. A record that isn't JSON, or holds no list of sites, keeps the
+last build, and the build passes. Three faults of what sessions write
+fail it instead, each said in one line, by a code the builder keeps for
+them, so the home's service fails: a record that can't be opened, which
+keeps the last build where a home was built before and, where none was,
+leaves the home built all the same, of the rows declared; a record with
+rows of which none can be read, which does the same; and a link in the
+documents that leads a declared row to one of the home's own files, which
+is named, the row listed with no strip written through it. A record that
+is no plain file, a pipe among them, is refused as one that can't be
+opened, before it is read. A switch goes on past that code alone, saying
+in a line of its own that the home wasn't built and the last one still
+serves, or that it was built past what the builder said, and that it
+builds again when `sites.json` next changes. Any other failure of the
+builder is the machine's own, and ends the switch at the home's step. A
+generation older than
 the sixth kind, the proposal, fails its activation while a proposal's row
 is recorded, since its builder has no word for the kind: roll forward to a
 generation that has one, or take the row out of `sites.json` before
@@ -135,7 +146,7 @@ builds, each document still loading a script file of its own.
 | [`src/`][src]                       | the server: config, door, files, gate, feeds, pages     |
 | [`tests/`][tests]                   | the server run beside a stand-in daemon, and scripts'   |
 | [`kit/`][kit]                       | what every live site shares: feeds, records, the switch |
-| [`home/`][home]                     | the home page's builder and its styles                  |
+| [`home/`][home]                     | the home's builder, its step at a switch and its styles |
 
 A live page's own test reads it in headless Chromium as Joel's browser
 would, through the real server beside a stand-in for its daemon. What

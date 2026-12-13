@@ -24,12 +24,12 @@ pub(super) enum Keeps {
     AsNoWorker,
 }
 
-/// Skiff as [`a_room_opening_nothing`] makes it, a room whose asker is
+/// Skiff as [`a_machine_opening_nothing`] makes it, a room whose asker is
 /// a link's end, keeping of its maker what `keeps` says, and a person
 /// working on it where `attended` does, with the start that room's
 /// tests relay.
 pub(super) fn a_machine(dir: &Path, keeps: Keeps, attended: bool) -> (Shared<Memory>, Start) {
-    let (mut link, fenced) = a_room_opening_nothing(dir);
+    let (mut link, fenced) = a_machine_opening_nothing(dir);
     if keeps != Keeps::AsNoWorker {
         let said = fs::read(&link.declared).expect("it declares");
         let mut said: Value = serde_json::from_slice(&said).expect("it is JSON");

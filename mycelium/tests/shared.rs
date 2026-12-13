@@ -20,7 +20,8 @@ use serde_json::Value;
 
 const QUEST: &str = "QEST-20261115-5XF89V";
 
-/// `mycelium share` on kestrel, with no node, its folders under `home`.
+/// `mycelium share` on kestrel, with no node and told no worker
+/// socket, its folders under `home`.
 fn share(home: &Path, args: &[&str]) -> (Output, Value) {
     on_kestrel(home, "share", args)
 }
@@ -35,15 +36,13 @@ fn on_kestrel(home: &Path, command: &str, args: &[&str]) -> (Output, Value) {
         .env("XDG_STATE_HOME", home.join("s"))
         .env("XDG_DATA_HOME", home.join("d"))
         .env("XDG_CACHE_HOME", home.join("k"))
+        .env_remove("MYCELIUM_WORKER_SOCKET")
         .stdin(Stdio::null())
         .output()
         .expect("mycelium runs");
-    let line: Value = serde_json::from_slice(&ran.stdout).unwrap_or_else(|error| {
-        panic!(
-            "no JSON line ({error}): {}",
-            String::from_utf8_lossy(&ran.stdout)
-        )
-    });
+    let [out, said] = [&ran.stdout, &ran.stderr].map(|bytes| String::from_utf8_lossy(bytes));
+    let line: Value = serde_json::from_slice(&ran.stdout)
+        .unwrap_or_else(|error| panic!("no JSON line ({error}) in {out:?}; it said: {said}"));
     (ran, line)
 }
 
@@ -449,6 +448,7 @@ fn a_share_seats_a_machine_and_says_the_gift_as_it_stands() {
             .args(other)
             .env("HOME", home)
             .env("XDG_STATE_HOME", home.join("s"))
+            .env_remove("MYCELIUM_WORKER_SOCKET")
             .stdin(Stdio::null())
             .output()
             .expect("mycelium runs");

@@ -563,7 +563,7 @@ impl<S: Store> Shared<S> {
         // whose session stands in a newer hold: what begins those
         // sessions again keeps its own word in them ([`Again`]).
         // One keeps lines at a time, this look or a judgement.
-        let _keeping = self.kept_seats.keeping();
+        let _keeping = self.kept_sessions.keeping();
         let Some((folder, boot, kept)) = self.lines_read() else {
             return;
         };
@@ -571,7 +571,7 @@ impl<S: Store> Shared<S> {
         self.before_swept(&folder, &kept);
         let mut kept: HashMap<String, Line> =
             (kept.into_iter().map(|line| (line.id.clone(), line))).collect();
-        let seated = self.seat_holds(&folder, &boot, sessions, &mut kept);
+        let seated = self.session_holds(&folder, &boot, sessions, &mut kept);
         let seats: HashMap<&str, &str> = (kept.values())
             .filter(|line| seated.contains(&line.id))
             .map(|line| (line.session.as_str(), line.id.as_str()))

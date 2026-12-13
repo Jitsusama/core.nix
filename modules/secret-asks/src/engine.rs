@@ -20,12 +20,11 @@
 //! ask changed; one that finds it the same takes what it read as how
 //! the ask stands now, and goes on only where that is the ask held
 //! and the line its digest is of (two councils, 2026-12-13). Where
-//! grants are made
-//! ([`Engine::with_grants`]), a yes also lets the same ask from any tree
-//! of its repository run for a week (grant.rs), each released at once,
-//! without a row. A yes taken leaves a mark
-//! beside the ask until it's answered, so an ask a restart cut off while
-//! it ran is ended rather than released twice.
+//! grants are made ([`Engine::with_grants`]), a yes also lets the same
+//! ask from any tree of its repository run for a week (grant.rs),
+//! each released at once, without a row. A yes taken leaves a mark
+//! beside the ask until it's answered, so an ask a restart cut off
+//! while it ran is ended rather than released twice.
 //!
 //! An answer says one of four states, which an asker reads by name:
 //! `ran`, with what came of the command; `failed`, after a yes and with
@@ -39,7 +38,14 @@
 //! Where its file was written over with what no line showed, it is
 //! answered `refused`, as a look answers such a file (three councils,
 //! 2026-12-13). A file that can't be read at a yes shows neither,
-//! so that yes answers nothing.
+//! so that yes answers nothing. That goes by how the file stands
+//! with the asks held: one that read before and can't be read then
+//! is a file that can't be read, and one that couldn't be read
+//! before and reads then has the yes told the ask changed, and the
+//! journal that it couldn't be read, not that it was written. The
+//! ask's ten minutes outrank all of it: a yes past them ends the ask
+//! held and takes its file away unread, as the tidy does, whatever
+//! was written there since (two councils, 2026-12-13).
 //!
 //! An asker writes the asks' folder, so each path the engine opens
 //! there may hold what its asker left: a pipe, a link, a folder, a
@@ -303,8 +309,38 @@ enum Seen {
     /// What stands there is no plain file: a pipe, a link, a folder
     /// or a socket, which its asker put there.
     Other,
-    /// A file that couldn't be read, in the system's words.
-    Unread(String),
+    /// A file that couldn't be read.
+    Unread(Shut),
+}
+
+/// Why a file couldn't be read.
+#[derive(Clone, PartialEq, Eq)]
+struct Shut {
+    /// In the system's words.
+    why: String,
+    /// Whether it is a fault its asker lays on its own file at no
+    /// cost: a mode that shuts it, or a lease taken on it.
+    askers: bool,
+}
+
+impl Shut {
+    /// Why opening or reading a file failed with `why`.
+    fn of(why: &std::io::Error) -> Shut {
+        Shut {
+            why: why.to_string(),
+            askers: matches!(why.raw_os_error(), Some(libc::EACCES | libc::EAGAIN)),
+        }
+    }
+
+    /// The level the journal is told of it at: a warning for a fault
+    /// of the machine's, as no descriptor left, and a notice for one
+    /// its asker chooses. A warning counts against the machine's
+    /// day, and said at one, each yes to a file its asker had shut
+    /// was a fault of the machine's, as many as its asker chose (a
+    /// council, 2026-12-13).
+    const fn level(&self) -> u8 {
+        if self.askers { 5 } else { 4 }
+    }
 }
 
 /// Why a yes finds its ask can't be released, read as it stands now.
@@ -315,9 +351,13 @@ enum Unserved {
     /// in the session's words; with the ask its file reads as, where
     /// it reads as one.
     Withheld(Option<Box<Ask>>, String),
-    /// Its file couldn't be read, and why, in the system's words.
-    Unread(String),
+    /// Its file couldn't be read, and why.
+    Unread(Shut),
 }
+
+/// How an ask stands at a yes: the ask its file reads as and its
+/// tree, or why it can't be released.
+type Stands = Result<(Ask, Tree), Unserved>;
 
 /// Who an ask is by, for what, to run what, and where, as a line to
 /// the journal says them. Each is its asker's to write and of any
@@ -496,13 +536,13 @@ impl Engine {
     /// its file held at that one reading, which alone says whether it
     /// was gone: asked of the folder again, a file written there since
     /// read as one that was there and no ask (a council, 2026-12-13).
-    fn stands(&self, id: &str) -> (Seen, Result<(Ask, Tree), Unserved>) {
+    fn stands(&self, id: &str) -> (Seen, Stands) {
         let seen = self.seen(id);
-        let stands = match Self::ask_of(id, &seen) {
-            Err(_) if matches!(seen, Seen::Gone(_)) => Err(Unserved::Gone),
-            Err(why) if matches!(seen, Seen::Unread(_)) => Err(Unserved::Unread(why)),
-            Err(why) => Err(Unserved::Withheld(None, format!("not an ask: {why}"))),
-            Ok(ask) => {
+        let stands = match (Self::ask_of(id, &seen), &seen) {
+            (Err(_), Seen::Gone(_)) => Err(Unserved::Gone),
+            (Err(_), Seen::Unread(shut)) => Err(Unserved::Unread(shut.clone())),
+            (Err(why), _) => Err(Unserved::Withheld(None, format!("not an ask: {why}"))),
+            (Ok(ask), _) => {
                 if let Some(why) = self.refused(&ask) {
                     Err(Unserved::Withheld(Some(Box::new(ask)), why))
                 } else {
@@ -697,14 +737,14 @@ impl Engine {
             Err(why) if matches!(why.raw_os_error(), Some(libc::ELOOP | libc::ENXIO)) => {
                 Seen::Other
             }
-            Err(why) => Seen::Unread(why.to_string()),
+            Err(why) => Seen::Unread(Shut::of(&why)),
         }
     }
 
     /// The ask what was `seen` of a file reads as, or why it's none.
     fn ask_of(id: &str, seen: &Seen) -> Result<Ask, String> {
         match seen {
-            Seen::Gone(why) | Seen::Unread(why) => Err(why.clone()),
+            Seen::Gone(why) | Seen::Unread(Shut { why, .. }) => Err(why.clone()),
             Seen::Other => Err("its file is no plain file".to_owned()),
             Seen::Bytes(bytes) if bytes.len() as u64 > MOST_ASK_BYTES => {
                 Err("its file is too big".to_owned())
@@ -893,8 +933,43 @@ impl Engine {
         refused
     }
 
+    /// How an ask stands by a second reading of its file, made with
+    /// the asks held, where `stands` is how it stood by the first,
+    /// `seen`: as it stood, where the two are alike; unread, where
+    /// it can't be read now, whatever it read as before; and none
+    /// where it reads otherwise, since nothing read is then of the
+    /// ask as it stands.
+    fn stands_held(&self, id: &str, seen: &Seen, stands: Stands) -> Option<Stands> {
+        match self.seen(id) {
+            again if again == *seen => Some(stands),
+            Seen::Unread(shut) => Some(Err(Unserved::Unread(shut))),
+            _ => None,
+        }
+    }
+
+    /// What the journal is told where a yes's two readings of its
+    /// ask's file differ and the second read it: that the file
+    /// changed, or, where the first, `seen`, couldn't read it, that
+    /// it couldn't be read then, at that fault's own level. Said as
+    /// a file changed, a fault of the machine's that cleared between
+    /// the two blamed its asker for a writing nobody made, and was
+    /// written nowhere (two councils, 2026-12-13).
+    fn tell_it_read_otherwise(&self, id: &str, seen: &Seen) {
+        match seen {
+            Seen::Unread(shut) => self.tell(
+                shut.level(),
+                &format!(
+                    "{id}'s file couldn't be read as a yes began, and can now: {}",
+                    shut.why
+                ),
+            ),
+            _ => self.tell(5, &format!("{id}'s file changed as a yes read it")),
+        }
+    }
+
     /// What a yes is told where its ask's file can't be read, for
-    /// `why` in the system's words, which the journal is warned of.
+    /// `shut`, whose words are the system's and which the journal is
+    /// told of at its own level.
     /// Such a file, shut for want of a right or a descriptor, shows
     /// neither the ask held nor another. Its asker chooses whether
     /// its file opens: answered as failed, it was told the yes was to
@@ -902,8 +977,11 @@ impl Engine {
     /// fault of the machine's ended the ask for good. So nothing is
     /// ended, and the ask waits on for a yes that can read it or for
     /// its ten minutes (a council, 2026-12-13).
-    fn unread(&self, id: &str, why: &str) -> Value {
-        self.tell(4, &format!("{id}'s file can't be read at a yes: {why}"));
+    fn unread(&self, id: &str, shut: &Shut) -> Value {
+        self.tell(
+            shut.level(),
+            &format!("{id}'s file can't be read at a yes: {}", shut.why),
+        );
         // His row and the yes's answer say fixed words: the system's
         // are the journal's alone.
         let said = "its file can't be read";
@@ -971,15 +1049,16 @@ impl Engine {
         // ask, one taken away had the yes told gone of a file that
         // stood, and an ask written over ran on a yes while its
         // answer took the newer's file away (two councils,
-        // 2026-12-13).
-        if self.seen(&id) != seen {
+        // 2026-12-13). Where it can't be read now, that is how it
+        // stands, whatever it read as before.
+        let Some(stands) = self.stands_held(&id, &seen, stands) else {
             let ask = one.ask.clone();
             drop(held);
             // The reading says only that the ask changed, as a yes
             // for a line drawn before its tree moved does.
-            self.tell(5, &format!("{id}'s file changed as a yes read it"));
+            self.tell_it_read_otherwise(&id, &seen);
             return self.moved(&ask, said);
-        }
+        };
         // An ask past its ten minutes is ended here, though tidy may not
         // have marked it yet: it runs when the daemon next wakes, on a
         // clock that stands still while the lid is shut.
@@ -1004,9 +1083,9 @@ impl Engine {
         let (now, tree) = match stands {
             Ok(read) => read,
             Err(Unserved::Gone) => return self.refusal("refused", "the ask is gone", "gone"),
-            Err(Unserved::Unread(why)) => {
+            Err(Unserved::Unread(shut)) => {
                 drop(held);
-                return self.unread(&id, &why);
+                return self.unread(&id, &shut);
             }
             // Left waiting, it was told gone or changed at each yes and
             // its asker nothing until its ten minutes ended: so too an

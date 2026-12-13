@@ -24,9 +24,11 @@
   as painted, the cursor's own last and in the
   tint, everything else receding once a cell is open; which names are said and where, each
   that needs him or is stuck and the eight busiest, a phone's three, and closer a share of
-  the marks in sight that grows with the view, one in four a step in and all from three times
-  in, none with a note; a long name cut at a word's end with three
-  full stops, and whole on the cell the keys are on; a quiet name said only where it lies on
+  the marks in sight that grows with the view, one in four two steps in and all only at the
+  closest, with each quiet name that came closer with him, none with a note; a long name cut
+  at a word's end with three full stops, one whose first word no cut holds cut inside it, and
+  whole on the cell the keys are on; a name a line's room from every other and its start by
+  no mark but its own; a quiet name said only where it lies on
   no line plain to see and over no mark, the same lines wherever the keys are, every one of
   them to twice in and fewer past it, fewer from the first for the cursor's own,
   one that needs him tried by its mark as each of its cuts before any stands

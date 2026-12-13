@@ -209,3 +209,12 @@ it("says the closest view in words, and says it otherwise at a repeat", () => {
   assert.equal(atClosest(atClosest(first)), first, "a third press says the first's");
   assert.equal(atClosest("No cell needs you now."), first);
 });
+
+// Plus with a cell open moved nothing, said nothing and took what the foot last said away.
+it("says why plus goes no closer with a cell open, and says it otherwise at a repeat", () => {
+  const first = atClosest("", true);
+  assert.equal(first, "The map goes no closer while a cell is open.");
+  assert.equal(atClosest(first, true), "Still no closer while a cell is open.");
+  assert.equal(atClosest(atClosest(first, true), true), first, "a third press says the first's");
+  assert.notEqual(first, atClosest(""), "which is not what the closest view says");
+});

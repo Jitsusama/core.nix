@@ -539,9 +539,9 @@ fn given<S: Store>(
 pub(in crate::node) fn seated_at_its_turn<S>(
     shared: &Shared<S>,
     holdings: &Holdings,
-    seat: (&str, &str),
+    session: (&str, &str),
 ) -> Result<Kind, String> {
-    seated(shared, holdings, seat)
+    seated(shared, holdings, session)
 }
 
 #[cfg(test)]

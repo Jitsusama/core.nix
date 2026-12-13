@@ -410,7 +410,7 @@ async fn the_machine_that_dials_in_is_said_no_machine_this_one_links() {
         .mark_admitted("wren", now() - 1_000)
         .expect("wren's link let in");
     skiff
-        .put_presence("wren01", "wren", &wrens_seat())
+        .put_presence("wren01", "wren", &wrens_session())
         .expect("wren's session kept");
     let (skiff_end, far_reading, mut far_writing) = skiff_dialled_by_tern(skiff, None, None);
     says(&mut far_writing, &[Frame::Hello(realm("tern").hello())]).await;

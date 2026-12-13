@@ -40,6 +40,7 @@
 //!   once it is gone as `<id>.ended`
 //! - [`named`]: the commands a held session may start again by
 //! - `passed`: the records a listing of what is held passes over
+//! - `said`: what a joined terminal says to its holder, and its frames
 //! - [`steering`]: the steers a parked program wakes for
 //! - [`stood`]: the mark that a hold's run began with no tree
 //! - [`turn`]: a resuming program's wait for its node to give it a turn
@@ -62,6 +63,7 @@ pub mod modes;
 pub mod named;
 pub mod outcome;
 mod passed;
+mod said;
 pub mod start;
 pub mod steering;
 pub mod stood;
@@ -72,6 +74,7 @@ mod went;
 
 pub use fence::{fenced_by, fenced_in, say_fenced};
 pub use named::{AGAIN_SAID, WAKE_SAID, again, name_next, name_own, name_resume, next, resume};
+pub use said::Said;
 
 use std::fs;
 use std::io;
@@ -80,7 +83,6 @@ use std::path::{Path, PathBuf};
 
 use notify::Watcher;
 use serde::{Deserialize, Serialize};
-use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::sync::mpsc;
 
 use crate::record::Window;
@@ -126,83 +128,6 @@ pub struct Size {
     pub rows: u16,
     /// Its columns.
     pub cols: u16,
-}
-
-/// What a joined terminal says to its holder.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Said {
-    /// Bytes typed, for the program.
-    Typed(Vec<u8>),
-    /// The terminal's size, first on joining and again on each change.
-    Size(Size),
-    /// The window the terminal is, once on joining, if it can say.
-    Window(Window),
-}
-
-const TYPED: u8 = 0;
-const SIZE: u8 = 1;
-const WINDOW: u8 = 2;
-
-impl Said {
-    /// The frame this is sent as: a tag, a length of two bytes, and what
-    /// it carries. Bytes typed past a frame's length go in several.
-    #[must_use]
-    pub fn encode(&self) -> Vec<u8> {
-        let mut frames = Vec::new();
-        match self {
-            Self::Typed(bytes) => {
-                for piece in bytes.chunks(usize::from(u16::MAX)) {
-                    frames.push(TYPED);
-                    frames.extend_from_slice(&length(piece).to_be_bytes());
-                    frames.extend_from_slice(piece);
-                }
-            }
-            Self::Size(size) => {
-                frames.push(SIZE);
-                frames.extend_from_slice(&4u16.to_be_bytes());
-                frames.extend_from_slice(&size.rows.to_be_bytes());
-                frames.extend_from_slice(&size.cols.to_be_bytes());
-            }
-            Self::Window(window) => {
-                // A window is a few short names, far under a frame's length.
-                let body = serde_json::to_vec(window).unwrap_or_default();
-                frames.push(WINDOW);
-                frames.extend_from_slice(&length(&body).to_be_bytes());
-                frames.extend_from_slice(&body);
-            }
-        }
-        frames
-    }
-
-    /// The next frame from `reading`, or nothing once it has closed.
-    pub async fn read(reading: &mut (impl AsyncRead + Unpin)) -> io::Result<Option<Self>> {
-        let mut head = [0u8; 3];
-        match reading.read_exact(&mut head).await {
-            Ok(_) => {}
-            Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => return Ok(None),
-            Err(error) => return Err(error),
-        }
-        let mut body = vec![0u8; usize::from(u16::from_be_bytes([head[1], head[2]]))];
-        reading.read_exact(&mut body).await?;
-        match (head[0], body.as_slice()) {
-            (TYPED, _) => Ok(Some(Self::Typed(body))),
-            (SIZE, [r0, r1, c0, c1]) => Ok(Some(Self::Size(Size {
-                rows: u16::from_be_bytes([*r0, *r1]),
-                cols: u16::from_be_bytes([*c0, *c1]),
-            }))),
-            (WINDOW, _) => serde_json::from_slice(&body)
-                .map(|window| Some(Self::Window(window)))
-                .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error)),
-            (tag, _) => Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!("a terminal sent a frame this holder doesn't know, tagged {tag}"),
-            )),
-        }
-    }
-}
-
-fn length(piece: &[u8]) -> u16 {
-    u16::try_from(piece.len()).unwrap_or(u16::MAX)
 }
 
 /// A new holder's id: short, and unlike any other held on this machine.
@@ -785,7 +710,7 @@ mod tests {
             .iter()
             .flat_map(|one| match one {
                 Said::Typed(bytes) => bytes.clone(),
-                Said::Size(_) | Said::Window(_) => Vec::new(),
+                Said::Size(_) | Said::Window(_) | Said::Viewers(_) => Vec::new(),
             })
             .collect();
         assert_eq!(
