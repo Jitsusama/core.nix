@@ -41,14 +41,16 @@
 //! with no such line, as a copy of the gate from before the rule was
 //! a file of its own leaves, is told as holding none.
 //!
-//! changed-checks leaves to this gate the checks that only build the
+//! changed-checks leaves to this gate the checks that build the
 //! crate again to run its tests (`left-to-the-gate.txt`, read at the
 //! head's merge base, as changed-checks reads it), so its pass at
 //! such a head says nothing of them. Where that base's list names a
-//! check, the gate's folder is held to having built the library: its
-//! `lib-build.out` holds the line cargo says as it compiles the
-//! crate. Main's copy of the gate is red without that line, so a
-//! pass by it has it; this holds a pass by a copy that wasn't.
+//! check, the pass is held to having built the library, by the
+//! head's own log: it says which copy of the gate ran, which is then
+//! main's, red where the build compiled nothing of the head's, and
+//! it holds the line the gate writes as that build ends well. The
+//! folder's `lib-build.out` is its last run's, whichever head's, as
+//! `rc.txt` is, and isn't read.
 //!
 //! Nothing signs the folder, as nothing signs nix-offload's record of
 //! what passed. It keeps a writer from forgetting the gate, not from
@@ -77,12 +79,12 @@ const RULE: &str = "mycelium/scripts/writers-gate-address.sh";
 /// them.
 const LEFT: &str = "tools/merge-net/left-to-the-gate.txt";
 
-/// The file of a gate's folder that keeps what building the library
-/// said.
-const LIBRARY: &str = "lib-build.out";
+/// What opens the line a gate's log names the copy that ran by.
+const RAN: &str = "program ";
 
-/// What cargo says as it compiles the crate.
-const COMPILED: &str = "Compiling mycelium v";
+/// What opens the line a gate writes into its log as the library's
+/// build ends well.
+const BUILT: &str = "lib-build-rc=0 ";
 
 /// Whether `files`, a head's change, moves what the writers' gate
 /// judges.
@@ -218,7 +220,7 @@ pub fn passed(commit: &str, left: &Left, copies: &[String]) -> Result<bool, Stri
              so it is that gate's run and not the writers'"
         ));
     }
-    named(log, "program ", copies).map_err(|program| {
+    named(log, RAN, copies).map_err(|program| {
         format!(
             "its log says the gate ran as {}, which is no copy of {PROGRAM} that main \
              has held from the head's merge base on",
@@ -369,25 +371,26 @@ fn leaves(repo: &Path, commit: &str, main: &str) -> bool {
         .is_ok_and(|list| names_one(&list))
 }
 
-/// What `folder`, a pass's, says of the library's build: what is told
-/// where it built the library, and what is wrong where nothing says
-/// it did.
-fn library(folder: &Path) -> Result<&'static str, String> {
-    let said = fs::read_to_string(folder.join(LIBRARY)).map_err(|why| {
-        format!(
-            "its {LIBRARY} can't be read ({why}), so nothing says that run built the \
-             library, and changed-checks leaves to it the checks {LEFT} names"
-        )
-    })?;
-    if said
-        .lines()
-        .any(|line| line.trim_start().starts_with(COMPILED))
-    {
+/// What `log`, a pass's own, says of the library's build: what is
+/// told where main's copy of the gate ran and built it, and what is
+/// wrong where nothing says so. A pass that names its copy names one
+/// of main's (`passed`).
+fn library(log: &str) -> Result<&'static str, String> {
+    let says = |opens: &str| log.lines().any(|line| line.starts_with(opens));
+    if !says(RAN) {
+        return Err(format!(
+            "its log doesn't say which copy of the gate ran, and only main's is red where \
+             the library's build compiled nothing of the head's, so nothing says that run \
+             built the library, and changed-checks leaves to it the checks {LEFT} names"
+        ));
+    }
+    if says(BUILT) {
         Ok("; that run built the library, which the checks changed-checks left to it stand on")
     } else {
         Err(format!(
-            "its {LIBRARY} holds no line «{COMPILED}», so that run built no library of \
-             this head's, and changed-checks leaves to it the checks {LEFT} names"
+            "its log holds no line opening «{}», so that run didn't build the library, \
+             and changed-checks leaves to it the checks {LEFT} names",
+            BUILT.trim_end()
         ))
     }
 }
@@ -403,7 +406,8 @@ fn built_whole(
     if !leaves {
         return Ok(Some(told));
     }
-    match library(folder) {
+    let left = left_in(folder, commit);
+    match library(left.log.as_deref().unwrap_or_default()) {
         Ok(built) => Ok(Some(format!("{told}{built}"))),
         Err(wrong) => Err(refusal(
             commit,

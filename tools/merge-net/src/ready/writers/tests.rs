@@ -545,12 +545,12 @@ fn the_address_rules_copies_are_mains_from_the_heads_merge_base_on() {
     );
 }
 
-/// What cargo leaves of a build that compiled the crate in `tree`.
-fn compiled(tree: &str) -> String {
-    format!(
-        "   Compiling libc v0.2.1\n   Compiling mycelium v0.1.0 ({tree})\n    Finished `test` \
-         profile\n"
-    )
+/// A pass at the head whose log holds `more` besides, kept in `folder`.
+fn pass_saying(folder: &Path, more: &str) {
+    keep(
+        folder,
+        &left("rc=0", &format!("{}{more}", line(HEAD, "none"))),
+    );
 }
 
 #[test]
@@ -563,37 +563,47 @@ fn a_pass_is_held_to_the_librarys_build_only_where_checks_are_left_to_it() {
         Ok(Some(told())),
         "a pass no check is left to was asked for the library's build"
     );
-    let unread = built_whole(HEAD, told(), &folder, true)
-        .expect_err("a folder with no lib-build.out read as having built the library");
-    assert!(
-        unread.contains(&format!(
-            "and the folder WRITERS_GATE_OUT names, {shown}, is a pass that says too \
-             little: its lib-build.out can't be read ("
-        )) && unread.contains(
-            "), so nothing says that run built the library, and changed-checks leaves to \
-             it the checks tools/merge-net/left-to-the-gate.txt names; run main's copy"
+    pass_saying(&folder, "lib-build-rc=0 seconds=430 ended 15:46:30\n");
+    let unnamed = built_whole(HEAD, told(), &folder, true)
+        .expect_err("a log that names no copy of the gate read as having built the library");
+    assert_eq!(
+        unnamed,
+        refused_as(
+            &shown,
+            "is a pass that says too little: its log doesn't say which copy of the gate \
+             ran, and only main's is red where the library's build compiled nothing of the \
+             head's, so nothing says that run built the library, and changed-checks leaves \
+             to it the checks tools/merge-net/left-to-the-gate.txt names"
         ),
-        "a pass with no lib-build.out wasn't refused by that name: {unread}"
+        "a pass by a copy unnamed wasn't refused in words that say so"
     );
+    pass_saying(
+        &folder,
+        "program 0f\nrest-build-rc=0 seconds=141 ended 15:41:41\n",
+    );
+    let unbuilt = built_whole(HEAD, told(), &folder, true)
+        .expect_err("a run that built no library read as having built it");
+    assert_eq!(
+        unbuilt,
+        refused_as(
+            &shown,
+            "is a pass that says too little: its log holds no line opening \
+             «lib-build-rc=0», so that run didn't build the library, and changed-checks \
+             leaves to it the checks tools/merge-net/left-to-the-gate.txt names"
+        ),
+        "a run that built no library wasn't refused in words that say so"
+    );
+    pass_saying(
+        &folder,
+        "program 0f\nlib-build-rc=0 seconds=430 ended 15:46:30\n",
+    );
+    // What a later run, of whichever head, left in the folder is none
+    // of this head's pass.
     fs::write(
         folder.join("lib-build.out"),
         "    Finished `test` profile\n",
     )
-    .expect("the build's words weren't written");
-    let stale = built_whole(HEAD, told(), &folder, true)
-        .expect_err("a build that compiled no crate read as having built the library");
-    assert_eq!(
-        stale,
-        refused_as(
-            &shown,
-            "is a pass that says too little: its lib-build.out holds no line «Compiling \
-             mycelium v», so that run built no library of this head's, and changed-checks \
-             leaves to it the checks tools/merge-net/left-to-the-gate.txt names"
-        ),
-        "a build that compiled no crate wasn't refused in words that say so"
-    );
-    fs::write(folder.join("lib-build.out"), compiled("/k/core/mycelium"))
-        .expect("the build's words weren't written");
+    .expect("a later run's words weren't written");
     assert_eq!(
         built_whole(HEAD, told(), &folder, true),
         Ok(Some(
