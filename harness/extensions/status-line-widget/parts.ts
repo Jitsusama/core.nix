@@ -204,12 +204,8 @@ export type Later = (afterMs: number, run: () => void) => () => void;
 
 /** What says a value as it changes, no oftener than it should. */
 export interface Paced<T> {
-	/**
-	 * The value as it stands now: said at once, later, or not at all
-	 * where it is what was last said. `atOnce` says one that differs
-	 * with no wait, and nothing that waited before it.
-	 */
-	offer(value: T, atOnce?: boolean): void;
+	/** The value as it stands now: said at once, later, or not at all where it is what was last said. */
+	offer(value: T): void;
 	/** Say nothing more, what waits and what is offered after included. */
 	stop(): void;
 }
@@ -236,19 +232,15 @@ export function paced<T>(
 		say(value);
 	};
 	return {
-		offer(value, atOnce = false) {
+		offer(value) {
 			if (stopped) return;
-			if (atOnce) {
-				waiting?.cancel();
-				waiting = undefined;
-			}
 			if (waiting !== undefined) {
 				waiting.value = value;
 				return;
 			}
 			if (JSON.stringify(value) === saidKey) return;
 			const since = now() - saidAt;
-			if (atOnce || since >= everyMs || since < 0) {
+			if (since >= everyMs || since < 0) {
 				sayNow(value);
 				return;
 			}

@@ -209,12 +209,25 @@ status any of which is painted the theme's `error` or `warning`
 says so on its part, as the meter and git's state do, so a window
 that draws the parts can colour a failed check as pi's line does.
 
-`drawn` says whether pi draws the line itself. Pi stands its line
-down, drawing no row, where every window on its conversation said
-`status` as it attached, which its host tells it (`viewersSay` in
-`lib/core/session/host.ts`); `drawn` is then false, and a window
-draws the parts. A window that said no such thing brings pi's line
-back in the frame its joining draws, and each turn of `drawn` is
-said at once, ahead of the pace the parts keep. `drawn` stays true
-for a plain pi, which has no host to ask, under a host from before
-the ask, and while a status that says the fence stands.
+`drawn` says whether pi draws the line itself. Pi asks to stand
+its line down where every window on its conversation said `status`
+as it attached, which its host tells it (`viewersSay` in
+`lib/core/session/host.ts`); `drawn` is then said false. It draws
+no row only once the mesh says the session's presence took that
+footer (`onFooterLaid`), since until then a window has nothing to
+draw the line from: with no mesh, before its peer is made, and for
+a session started again, pi keeps its line. A window that said no
+such thing brings pi's line back in the frame its joining draws.
+`drawn` stays true for a plain pi, which has no host to ask, under
+a host from before the ask, and while a status that says the fence
+stands.
+
+Known wrong. Each turn of `drawn` keeps the parts' pace, and a
+presence reaches a window at its node's pace: so at a stand-down
+pi's line and the window's are both drawn for some seconds, as
+they are at a join until the window reads `drawn` true. The
+presence keeps `drawn` false after the last window leaves, when
+no line is drawn to say otherwise. A plain pi under a node's hold
+has no host to ask and keeps its line under a window that draws
+one. `drawn` true under windows that all draw the line says a
+status that stays on pi's line stands, and nothing more of it.

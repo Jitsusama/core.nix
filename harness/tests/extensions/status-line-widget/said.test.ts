@@ -222,15 +222,17 @@ it("keeps its line until its own presence holds the footer that stands it down",
 
 	const untold = frame(at);
 	sayFooterLaid(at.session.events, "another-session", false);
-	sayFooterLaid(at.session.events, at.id, true);
 	const others = frame(at);
+	sayFooterLaid(at.session.events, at.id, true);
+	const own = frame(at);
 	const frames = at.asked.frames;
 	sayFooterLaid(at.session.events, at.id, false);
 	const told = frame(at);
 	await at.session.stop();
 
 	expect(untold?.join("\n"), "no presence took it").toContain("/work/a");
-	expect(others?.join("\n"), "none that stands it down").toContain("/work/a");
+	expect(others?.join("\n"), "another's is not its own").toContain("/work/a");
+	expect(own?.join("\n"), "its own says pi draws").toContain("/work/a");
 	expect(at.asked.frames, "a frame is asked for as it is laid").toBe(
 		frames + 1,
 	);
@@ -245,6 +247,7 @@ it("keeps its line for windows on another session, and under a host that can't s
 	const others = frame(at);
 	unhost?.();
 	unhost = installHost({} as unknown as Host);
+	vi.advanceTimersByTime(SAY_EVERY_MS);
 	const older = frame(at);
 	await at.session.stop();
 

@@ -10,7 +10,8 @@
  * field and the node to decide, and a footer passed on as written
  * would say it around them. So a status that says the fence is drawn
  * on pi's own line and never said beyond it, by its key
- * (lib/ui/footer-mark.ts, `staysOnOwnLine`).
+ * (lib/ui/footer-mark.ts, `staysOnOwnLine`). While one stands, pi
+ * keeps its line, since stood down it would be drawn nowhere.
  */
 
 import { staysOnOwnLine } from "../../lib/ui/footer-mark.ts";
@@ -30,4 +31,9 @@ export function statusesOf(
 				text.length > 0 && !(where === "said" && staysOnOwnLine(key)),
 		)
 		.map(([, text]) => text);
+}
+
+/** Whether a status of `set` that says something stays on pi's own line. */
+export function someStaysOnOwnLine(set: ReadonlyMap<string, string>): boolean {
+	return [...set].some(([key, text]) => text.length > 0 && staysOnOwnLine(key));
 }

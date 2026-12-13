@@ -4,7 +4,10 @@
  * why and what a try costs).
  */
 
-import type { SaidFooter } from "../../../lib/internal/session/footer.ts";
+import {
+	type SaidFooter,
+	sayFooterLaid,
+} from "../../../lib/internal/session/footer.ts";
 import { sessionAddress } from "../../../lib/mesh/address.ts";
 import {
 	cellFooterAt,
@@ -21,6 +24,8 @@ import type { MeshState } from "./mesh.ts";
  * try failed, or where no socket is there. One trier serves a peer,
  * so a session started next in this process, or the same one started
  * again, tries for itself and says through the peer that stands.
+ * Each footer the peer took is said on the bus in turn, which is the
+ * word the status line stands its own line down on.
  */
 export function offerFooter(
 	m: MeshState,
@@ -33,7 +38,9 @@ export function offerFooter(
 			peer,
 			trier: toneTrier({
 				say: (said) => {
-					if (m.peer === peer) peer.setFooter(said);
+					if (m.peer !== peer) return;
+					peer.setFooter(said);
+					sayFooterLaid(m.pi.events, peer.session, said.drawn);
 				},
 				// Its addresses are read at each ask: a quest loaded later adds one.
 				read: () =>

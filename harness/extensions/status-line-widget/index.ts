@@ -23,9 +23,10 @@ import type {
 	ThemeColor,
 } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth } from "@earendil-works/pi-tui";
-import { hosted } from "../../lib/core/session/host.ts";
+import { DRAWS_ITS_LINE, hosted } from "../../lib/core/session/host.ts";
 import { contextUsageOf } from "../../lib/internal/session/context-usage.ts";
 import {
+	onFooterLaid,
 	type SaidFooter,
 	sayFooter,
 } from "../../lib/internal/session/footer.ts";
@@ -45,7 +46,7 @@ import { Engine, type GitState } from "./git.ts";
 import { type Facts, layout, type Piece, type Role, width } from "./layout.ts";
 import { type Paced, paced, parts, remembering } from "./parts.ts";
 import { told } from "./place.ts";
-import { statusesOf } from "./statuses.ts";
+import { someStaysOnOwnLine, statusesOf } from "./statuses.ts";
 import { type UsageReader, usageReader } from "./usage.ts";
 import { engineNamed, readWhere } from "./where.ts";
 
@@ -85,12 +86,6 @@ function gaugePieces(gauge: ContextGauge): Piece[] {
 		{ role: "muted", text: ` ${gauge.text}` },
 	];
 }
-
-/**
- * What a window that draws the session's one line itself says as it
- * attaches. Where every window on the session says it, pi draws no row.
- */
-const DRAWS_ITS_LINE = "status";
 
 /** The latest figures spend-workflow published. */
 interface CostReading {
@@ -174,6 +169,17 @@ export default function statusLine(pi: ExtensionAPI) {
 	};
 	// The line's parts, said on the bus as they change (parts.ts).
 	let footer: Paced<SaidFooter> | null = null;
+	// The session this line is, and whether the footer its presence
+	// last took says pi draws the line: unknown until the mesh says it
+	// took one, and again for a session started anew, whose presence
+	// holds none yet.
+	let current: string | null = null;
+	let laid: boolean | null = null;
+	onFooterLaid(pi.events, (said) => {
+		if (said.session !== current || said.drawn === laid) return;
+		laid = said.drawn;
+		if (!shut) surface?.requestRender();
+	});
 	pi.on("session_shutdown", async () => {
 		shut = true;
 		surface = null;
@@ -190,6 +196,8 @@ export default function statusLine(pi: ExtensionAPI) {
 		usage = usageReader(() => contextUsageOf(ctx), Date.now, drawWhenDue);
 		const reader = usage;
 		const session = ctx.sessionManager.getSessionId();
+		current = session;
+		laid = null;
 		footer?.stop();
 		const scrub = remembering();
 		footer = paced(
@@ -276,22 +284,22 @@ export default function statusLine(pi: ExtensionAPI) {
 					// has none to ask, and draws. A status that says the fence
 					// is drawn here and not said (statuses.ts), so the line
 					// stays while one stands, or it would be drawn nowhere.
-					const drawn =
-						own.length > said.length ||
-						hosted()?.viewersSay?.(session, DRAWS_ITS_LINE) !== true;
-					// A turn of it is said at once: a window joining with no
-					// line of its own must not wait out the parts' pace.
-					footer?.offer(
-						{
-							drawn,
-							...parts({ ...facts, statuses: said }, scrub, (painted) =>
-								statusTone(painted, theme),
-							),
-						},
-						drawn !== drew,
-					);
-					drew = drawn;
-					if (!drawn) return [];
+					const standsDown =
+						!someStaysOnOwnLine(statuses) &&
+						hosted()?.viewersSay?.(session, DRAWS_ITS_LINE) === true;
+					footer?.offer({
+						drawn: !standsDown,
+						...parts({ ...facts, statuses: said }, scrub, (painted) =>
+							statusTone(painted, theme),
+						),
+					});
+					// Pi draws no row only once its presence holds the footer
+					// that says so, read after the offer, which the mesh may
+					// answer inside: until then a window has nothing to draw
+					// the line from, and with no mesh it never has. A window
+					// that draws none brings pi's line back in this frame.
+					drew = !(standsDown && laid === false);
+					if (!drew) return [];
 					const { left, right } = layout(facts, columns);
 					const leftText = paint(left, thinking);
 					if (right.length === 0) return fitToWidth(leftText, columns);
