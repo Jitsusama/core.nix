@@ -77,8 +77,8 @@ fn a_line_main_changed_beside_the_heads_own_leaves_the_list_its_id_and_the_head_
     // the head's line then hold main's.
     let lowered = main_laying(&cut, &[(LIST, &LINES.replace("src/i.rs 7", "src/i.rs 1"))]);
     let gone = main_laying(&cut, &[(LIST, &LINES.replace("src/i.rs 7\n", ""))]);
-    // The second line above the head's own, where a file read from
-    // its top would count the head's line another.
+    // The second line above the head's own, lowered where it stands:
+    // the three lines around the head's line hold main's from above.
     let above = main_laying(&cut, &[(LIST, &LINES.replace("src/a.rs 3", "src/a.rs 1"))]);
     // Past the three lines around the head's line: the first id holds.
     let far = main_laying(&cut, &[(LIST, &LINES.replace("src/q.rs 11", "src/q.rs 0"))]);
@@ -92,7 +92,7 @@ fn a_line_main_changed_beside_the_heads_own_leaves_the_list_its_id_and_the_head_
     );
     assert!(
         far.contains(&format!("({LIST} {around})"))
-            && far.contains(&format!("on a machine lent for builds: {ASKED}{ALONE}"))
+            && far.contains(&format!("on a machine lent for builds: {ASKED}{ONLY}"))
             && !far.contains("of its own lines alone")
             && !far.contains("library"),
         "a head whose list main lowered a line of far from its own, the first id holding, \
@@ -114,7 +114,7 @@ fn a_line_main_changed_beside_the_heads_own_leaves_the_list_its_id_and_the_head_
                      passed stand;"
                 ))
                 && told.ends_with(&format!(
-                    "still to run, on that tree, on a machine lent for builds: {ASKED}{ALONE}"
+                    "still to run, on that tree, on a machine lent for builds: {ASKED}{ONLY}"
                 ))
                 && !told.contains("unless it ran")
                 && !told.contains("library")
@@ -179,7 +179,7 @@ fn the_list_beside_code_main_moved_asks_the_sources_program_before_what_the_code
         told.contains("and with it 2 of the 2 files")
             && told.contains("so a gate and a second step that passed stand;")
             && told.contains(&format!(
-                "on a machine lent for builds: {ASKED}{SPARED}where the head touches the \
+                "on a machine lent for builds: {ASKED}{UNLESS}where the head touches the \
                  crate's code, the library's tests whole"
             ))
             && told.ends_with("the main it was made with and the counts, raw")
@@ -199,18 +199,18 @@ fn list_read(at_head: &str, merged: &str) -> Shared {
 }
 
 /// The list's program, as it is asked wherever main moved the list.
-const ASKED: &str = "`cargo test --test sources`, whatever ran on an earlier merge's tree, the \
-                     old-words list being among them, which that program holds to the files \
-                     it counts, the head's or not";
+const ASKED: &str = "`cargo test --test sources`, whatever ran on an earlier merge's tree, \
+                     main having moved the old-words list, which that program holds to the \
+                     files it counts, the head's or not";
 
 /// What follows [`ASKED`] where nothing else is.
-const ALONE: &str = ", and nothing more, main having moved of the head's files that a test \
-                     reads the old-words list alone; the landing line says that tree's \
-                     id, the main it was made with and the program's counts";
+const ONLY: &str = ", and nothing more, the list being the only file of the head's main \
+                    moved that a test reads; the landing line says that tree's id, the main \
+                    it was made with and the program's counts";
 
 /// What follows [`ASKED`] before the runs an earlier tree may spare.
-const SPARED: &str = "; and, unless it ran on a merge's tree made since main last moved one of \
-                      them, ";
+const UNLESS: &str = "; and, unless they ran on a merge's tree made since main last moved \
+                      one of the others, ";
 
 #[test]
 fn the_list_beside_a_note_or_pages_asks_its_program_with_theirs() {
@@ -224,7 +224,7 @@ fn the_list_beside_a_note_or_pages_asks_its_program_with_theirs() {
     let with_pages = said(3, &[note(), list(), page], Some(TREE));
     assert!(
         with_note.ends_with(&format!(
-            "on a machine lent for builds: {ASKED}{SPARED}rumdl and `nix/tree.sh`, a \
+            "on a machine lent for builds: {ASKED}{UNLESS}rumdl and `nix/tree.sh`, a \
              folder's note being among them, whose name no Rust under mycelium/ holds \
              beside an `include` macro, and nothing more; the landing line says that \
              tree's id, the main it was made with and the sources program's counts"
@@ -234,7 +234,7 @@ fn the_list_beside_a_note_or_pages_asks_its_program_with_theirs() {
     );
     assert!(
         with_pages.contains(&format!(
-            "on a machine lent for builds: {ASKED}{SPARED}rumdl and `nix/tree.sh`, a \
+            "on a machine lent for builds: {ASKED}{UNLESS}rumdl and `nix/tree.sh`, a \
              folder's note being among them, whose name no Rust under mycelium/ holds \
              beside an `include` macro; and, by the others, `cargo test --test written \
              --test mission_written`"
@@ -254,8 +254,24 @@ fn the_list_beside_code_left_to_its_owners_asks_its_program_before_the_librarys_
         }),
         ..shared(CODE, "eeeeeeeeeeee", "ffffffffffff")
     };
-    let list = list_read("cccccccccccc", "cccccccccccc");
-    let told = said(2, &[code, list], Some(TREE));
+    let list = || list_read("cccccccccccc", "cccccccccccc");
+    let note = Shared {
+        note: true,
+        ..shared("mycelium/src/README.md", "aaaaaaaaaaaa", "aaaaaaaaaaaa")
+    };
+    let with_note = said(3, &[code.clone(), note, list()], Some(TREE));
+    let told = said(2, &[code, list()], Some(TREE));
+    assert!(
+        with_note.contains(&format!(
+            "on a machine lent for builds: {ASKED}; and, by the others, rumdl and \
+             `nix/tree.sh`, a folder's note being among them, whose name no Rust under \
+             mycelium/ holds beside an `include` macro; and, by the others, the library's \
+             tests whole"
+        )),
+        "a head whose code is left to its owners' read, main having moved a note and the \
+         list too, wasn't asked the list's program, then the note's runs, then the \
+         library's tests: {with_note}"
+    );
     assert!(
         told.contains(&format!(
             "on a machine lent for builds: {ASKED}; and, by the others, the library's \

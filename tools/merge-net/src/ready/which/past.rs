@@ -20,7 +20,8 @@
 //! moved since the run, no line main changed lies ten lines or fewer
 //! from one the head changed, in the merged file: the old-words list
 //! aside, whose lines each stand alone and which the first term
-//! holds by its own lines (`list.rs`). (3) No name and no
+//! holds, by its own lines where its id moved (`list.rs`). (3) No
+//! name and no
 //! quoted string the head takes out is in a line main added since.
 //! (4) `cargo check --all-targets` ends 0 on the merge's tree: not
 //! run here yet, so the head is told the tree to run it on.
@@ -36,9 +37,11 @@
 //! named as a hundred others are fails the term where main lays a
 //! line with that word, and the run is made again as it was before.
 //!
-//! A head that moves the old-words list hears one thing more where
-//! a run stands: the list's program judges files the head may never
-//! move, so it is run on the merge with the main read all the same.
+//! Where main moved the old-words list under a head that moves it,
+//! the road asks the list's program on the merge with the main read,
+//! whatever ran before, since it judges files the head may never
+//! move. A run that stands past such a main is told with that run
+//! still to make, so the two lines of one ask agree.
 //!
 //! This judges nothing and reads no run: that the run named was
 //! green is its writer's to say.
@@ -65,11 +68,10 @@ const NEAR: usize = 10;
 const CHECK: &str = "(4) not run here: `cargo check --all-targets` in mycelium/ on that tree is \
      its writer's to run and to say with its end";
 
-/// What a head that moves the old-words list hears after a run that
-/// stands, where main moved past it.
-const LISTED: &str = "; `cargo test --test sources` is run on the tree of the merge with this \
-     main all the same, the head moving the old-words list, which that program holds to \
-     files the head may never move";
+/// Why the old-words list's program is still to run after a run
+/// that stands.
+const LISTED: &str = "main having moved the old-words list, which that program holds to files \
+     the head may never move";
 
 /// Where the terms are read from: the main a run was made with, or
 /// the head's base, and what the head is told of which.
@@ -342,6 +344,32 @@ fn unnamed(taken: &Taken, mains: &[lines::Change]) -> Result<String, Vec<String>
     }
 }
 
+/// How the line ends over the merge's `tree`: whether a run made
+/// before `stands` by the second and third terms, and whether the
+/// old-words list's program is `owed` on that tree all the same.
+fn ends(stands: bool, owed: bool, tree: &str) -> String {
+    let tree = short(tree);
+    if !stands {
+        return format!(
+            "so no run made before stands: what the road names is run again, on the tree {tree}"
+        );
+    }
+    let lands = if owed {
+        format!(
+            "once its writer has run `cargo test --test sources` on the tree {tree} of the \
+             merge with this main as well, {LISTED}"
+        )
+    } else {
+        "on it".to_owned()
+    };
+    format!(
+        "so a green run of the library whole made on that merge's tree stands where (4) ends \
+         0, and the head may land {lands}: the library's tests are laid whole on the landed \
+         merge at once, their counts said with the landing, and a red there is its writer's \
+         revert inside ten minutes"
+    )
+}
+
 /// What `commit`, which moves `moves` under the folder, is told of a
 /// run main has moved past, `named` being what [`RAN_WITH`] holds:
 /// nothing where none is named and main moved no file of the head's.
@@ -373,17 +401,20 @@ fn read(
         },
         files(moves.len())
     );
-    // The list's program reads files the head may never move, so a
-    // run that stands past a main that moved leaves it still to run.
-    let moves_list = moves.iter().any(|file| super::list::is(file));
-    let asked = if moves_list && since.at != met.main {
-        LISTED
-    } else {
-        ""
-    };
+    // Where the road asks the list's program whatever ran before, a
+    // run made with an earlier main leaves it still to run: the tree
+    // to run it on, where that is so.
+    let owed = met.shared.iter().any(|shared| shared.list) && since.at != met.main;
     if both.is_empty() {
+        let still = (met.tree.as_deref().filter(|_| owed)).map_or_else(String::new, |tree| {
+            format!(
+                "; `cargo test --test sources` is still its writer's to run, on the tree {} \
+                 of the merge with this main, {LISTED}",
+                short(tree)
+            )
+        });
         return Ok(
-            named.map(|_| format!("{opens}, so a run made on that merge's tree stands{asked}"))
+            named.map(|_| format!("{opens}, so a run made on that merge's tree stands{still}"))
         );
     }
     // The road asks git for the merge only where main moved a file of
@@ -417,7 +448,7 @@ fn read(
     let aside = if others.len() == both.len() {
         ""
     } else {
-        " the old-words list aside, which stands by its own lines,"
+        " the old-words list aside, which the first term holds,"
     };
     let second = near(&met, tree, &ran, &others)?;
     let third = unnamed(
@@ -438,19 +469,7 @@ fn read(
         Ok(passed) => format!("(3) passed: {passed}"),
         Err(failed) => format!("(3) FAILED: {}", listed(failed.into_iter())),
     };
-    let ends = if stands {
-        format!(
-            "so a green run of the library whole made on that merge's tree stands where (4) \
-             ends 0, and the head may land on it: the library's tests are laid whole on the \
-             landed merge at once, their counts said with the landing, and a red there is \
-             its writer's revert inside ten minutes{asked}"
-        )
-    } else {
-        format!(
-            "so no run made before stands: what the road names is run again, on the tree {}",
-            short(tree)
-        )
-    };
+    let ends = ends(stands, owed, tree);
     Ok(Some(format!(
         "{opens}: (1) passed: git merges the two with no conflict as the tree {} and each \
          file's change reads the same over it as at the head; {second}; {third}; {CHECK}; \

@@ -32,15 +32,20 @@ pub(super) const NAMED: &str = "the old-words list";
 
 /// The list's program, as it is asked wherever main moved the list:
 /// on the tree made with the main read, whatever an earlier one said.
-const ASKED: &str = "`cargo test --test sources`, whatever ran on an earlier merge's tree, the \
-     old-words list being among them, which that program holds to the files it counts, the \
-     head's or not";
+const ASKED: &str = "`cargo test --test sources`, whatever ran on an earlier merge's tree, \
+     main having moved the old-words list, which that program holds to the files it counts, \
+     the head's or not";
 
 /// What follows [`ASKED`] where the list is the only file of the
 /// head's main moved that a test reads.
-const ONLY: &str = ", and nothing more, main having moved of the head's files that a test \
-     reads the old-words list alone; the landing line says that tree's id, the main it was \
-     made with and the program's counts";
+const ONLY: &str = ", and nothing more, the list being the only file of the head's main \
+     moved that a test reads; the landing line says that tree's id, the main it was made \
+     with and the program's counts";
+
+/// What follows [`ASKED`] before the runs an earlier merge's tree
+/// may spare, which the list's own is none of.
+const UNLESS: &str = "; and, unless they ran on a merge's tree made since main last moved \
+     one of the others, ";
 
 /// What is said of the list read by its own lines alone.
 const ALONE: &str = ", the old-words list's id made with `--unified=0` besides, of its own \
@@ -69,14 +74,14 @@ pub(super) fn first(shared: &[Shared]) -> String {
 /// What is still to run where the list is among `shared`, after the
 /// machine it runs on is said: [`ASKED`] first and apart, since no
 /// earlier tree spares it, then `rest`, what the other files ask,
-/// which a tree as `unless` says does. Nothing where the list is
-/// not among them.
-pub(super) fn run(shared: &[Shared], unless: &str, rest: &str) -> Option<String> {
+/// which a tree made since main last moved them does. Nothing where
+/// the list is not among them.
+pub(super) fn run(shared: &[Shared], rest: &str) -> Option<String> {
     among(shared).then(|| {
         if rest.is_empty() {
             format!(": {ASKED}{ONLY}")
         } else {
-            format!(": {ASKED}; and, {unless}, {rest}")
+            format!(": {ASKED}{UNLESS}{rest}")
         }
     })
 }

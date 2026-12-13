@@ -219,9 +219,6 @@ const NOTE_LAST: &str = "rumdl and `nix/tree.sh`, a folder's note being among th
      landing line says that tree's id, the main it was made with and the sources \
      program's counts";
 
-/// The run that spares one still to make.
-const SPARED: &str = "unless it ran on a merge's tree made since main last moved one of them";
-
 /// What is said of a note read by its own lines alone.
 const ALONE: &str = ", a folder's note's id made with `--unified=0` besides, of its own lines \
      alone, where main laid lines beside them and took none out of it";
@@ -369,7 +366,9 @@ pub fn told(under: &Under) -> String {
     };
     // The list's program is said first and apart: no earlier tree
     // spares its run, as one spares the others'.
-    let run = list::run(shared, SPARED, &rest).unwrap_or_else(|| format!(", {SPARED}: {rest}"));
+    let run = list::run(shared, &rest).unwrap_or_else(|| {
+        format!(", unless it ran on a merge's tree made since main last moved one of them: {rest}")
+    });
     format!(
         "{moved}; git merges the two with no conflict as the tree {tree}, and each file's \
          change reads the same over that merge as at the head ({ids}){alone}{listed_alone}, \
