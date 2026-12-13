@@ -16,8 +16,16 @@
 # the merged tree's checkout, once it is installed (hgate-run.sh told
 # MERGED=1), by main's copy of this file, never the head's.
 #
-# Each is run by the package's own word for it, as the gate runs it
-# (lent-check-run.sh), and every one runs whatever another found, so
+# It installs first, as the gate's own run does (lent-check-run.sh),
+# quietly and then once more aloud where that failed: the kept run's
+# install before it runs no script of what it installs, so nothing
+# that builds as it installs is built yet, and every test that loads
+# an extension fails for want of sqlite3's binding. Where the install
+# fails twice no rule runs. The tools are the machine's own, as a
+# kept machine's gate takes them: node, pnpm and a C compiler.
+#
+# Each rule is run by the package's own word for it, as the gate runs
+# it, and every one runs whatever another found, so
 # one run says all that is wrong. The tests run with no count of
 # process files to run at once, as every gate run judged does. What
 # they run is the merged tree's own: its package.json, its configs,
@@ -49,6 +57,15 @@ listed() {
   local list
   printf -v list '%s, ' "$@"
   echo "${list%, }"
+}
+
+began=$SECONDS
+pnpm install --frozen-lockfile > /dev/null 2>&1 || pnpm install --frozen-lockfile
+rc=$?
+echo "merged-rules: the install rc=$rc in $((SECONDS - began)) s"
+[[ $rc == 0 ]] || {
+  echo "merged-rules: FAILED: the install, so no rule ran"
+  exit 1
 }
 
 rule lint pnpm lint
