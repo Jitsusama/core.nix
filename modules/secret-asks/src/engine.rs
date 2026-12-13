@@ -706,6 +706,9 @@ impl Engine {
         // are held, since its forge may be asked, and a slow one would
         // hold every other answer up.
         let stands = self.stands(&id);
+        // The clock is read before the asks are held too, so that
+        // nothing it does is done under the hold.
+        let now_ms = self.now();
         let mut held = self.held();
         let Some(one) = held.get_mut(&id) else {
             return self.refusal("refused", "no such ask", "gone");
@@ -716,7 +719,6 @@ impl Engine {
         // An ask past its ten minutes is ended here, though tidy may not
         // have marked it yet: it runs when the daemon next wakes, on a
         // clock that stands still while the lid is shut.
-        let now_ms = self.now();
         if !one.ask.waits_at(now_ms) {
             one.state = State::Ended;
             one.since_ms = now_ms;
