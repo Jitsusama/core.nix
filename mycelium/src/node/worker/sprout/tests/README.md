@@ -146,6 +146,14 @@ to an area, each a module of `tests.rs` that shares its helpers:
   hosted here is untold, in the file too, the log saying so once.
   A join refused an agent leaves its conversation counted, and one
   that names no one conversation besides is told it is an agent's.
+- `refused_early.rs`: what the node's log says of a sprout refused
+  before its asker's hold is read. Each of the six kinds, no words,
+  words too long, a cell that is none, a quest that is no id, more
+  taints than one may name and a taint too long, says one line: that
+  a sprout is refused at a worker socket and why, in the refusal's
+  own words where those hold only counts and the realm, and in a
+  clause in their place where they say a typed word back; no line
+  says a typed word or a key, and nothing is started.
 - `shown.rs`: which sessions such a lane shows as its own, by what
   each presence says of itself. One busy by its flag is counted as
   any that lives is, and one parked is passed over wherever it is
@@ -183,8 +191,9 @@ to an area, each a module of `tests.rs` that shares its helpers:
   taken or refused, and no word of that for one that said none. A
   sprout naming 33 taints, or one in 65 characters, is refused in
   words that end on the call, the count judged first, asking no
-  machine and saying no line; one naming 32, the first in 64
-  characters, is taken and its start tolerates each whole.
+  machine and said by no line as sprouting nothing; one naming 32,
+  the first in 64 characters, is taken and its start tolerates each
+  whole.
 - `typed.rs`: what a sprout's line keeps of its asking. How the
   asking hold stood, read from that hold's own record and kept only
   where it counts its terminals; what the asking session said the

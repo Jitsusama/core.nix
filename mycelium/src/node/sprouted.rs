@@ -32,12 +32,18 @@ impl<S: Store> Shared<S> {
         mut asked: Sprout,
         patience: Duration,
     ) -> Answer {
+        // One refused before who asks is read says its line here,
+        // since no line after says it: the quest's by a clause that
+        // says no letter of the word, the taints' whole.
+        let here = sprout::RefusedAt::Node;
         if let Some(refused) = sprout::quest_refused(&asked, &self.realm) {
+            self.logs(|log| here.tell(sprout::RefusedAt::NO_QUEST, log));
             return Answer::Refused(refused);
         }
         // Held to what a sprout may name before who asks is read, so
         // one that names too much costs no reading and logs no key.
         if let Some(why) = sprout::keys_refused(&asked.tolerates, &self.realm) {
+            self.logs(|log| here.tell(&why, log));
             return Answer::Err(why);
         }
         let by = match self.judged().await {
