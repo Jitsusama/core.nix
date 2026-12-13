@@ -113,3 +113,34 @@ async fn the_log_names_once_the_hold_a_marked_park_lost_its_holder_in() {
     stands_as(&shared, "0n4p");
     assert_eq!(read_as_ended(), 1, "a holder that died is said so, once");
 }
+
+// A marker may name a file no holder beside the node's own reads, as
+// a host's: whether anything wakes that park is not read here, so it
+// stands parked by its marker.
+#[tokio::test]
+async fn a_marked_park_no_hold_here_wakes_stands_parked() {
+    let (dir, shared) = machine();
+    parked_by(&shared, &dir.path().join("hosts").join("0n4p.wake"));
+    assert_eq!(
+        stands_as(&shared, "0n4p"),
+        json!("parked"),
+        "a park no hold beside the node's wakes is not said parked"
+    );
+}
+
+// A folder of holds that can't be listed says nothing of its
+// holders: read as none running, every park in it would be said
+// closed at one failed listing. Such a park stands as its marker
+// says.
+#[tokio::test]
+async fn a_marked_park_whose_holds_cant_be_listed_stands_parked() {
+    let (_dir, shared) = machine();
+    let unlisted = shared.held.with_file_name("gone.held");
+    parked_by(&shared, &crate::hold::wake(&unlisted, "0a11b22c"));
+    assert_eq!(
+        stands_as(&shared, "0n4p"),
+        json!("parked"),
+        "a park whose holds can't be listed is not said parked"
+    );
+    assert_eq!(read_as_ended(), 0, "and it is said to have lost its holder");
+}
