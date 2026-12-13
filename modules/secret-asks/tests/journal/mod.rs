@@ -155,15 +155,21 @@ fn a_line_holds_nothing_that_ends_it_early_or_turns_its_reading_round() {
     // journal: a carriage return, a control of the second set and the
     // line and paragraph separators do in a terminal or a reader, and
     // a mark of direction has what follows read as though it came
-    // first.
+    // first. Each such mark is laid, the ends of each run of them
+    // among them, so none is let through by a list a mark short.
+    let marks: Vec<char> = "\r\u{85}\u{7f}\u{61c}\u{200e}\u{200f}\u{2028}\u{2029}"
+        .chars()
+        .chain('\u{202a}'..='\u{202e}')
+        .chain('\u{2066}'..='\u{2069}')
+        .collect();
+    let session: String = marks.iter().flat_map(|mark| ['x', *mark]).collect();
     let stood = Stood::with_an_ask("forged-marks");
     let id = "c".repeat(32);
-    stood.put_saying(&id, |ask| {
-        ask["session"] = json!("a\rb\u{85}c\u{2028}d\u{2029}e\u{202e}f\u{2066}g\u{200f}h\u{7f}i");
-    });
+    stood.put_saying(&id, |ask| ask["session"] = json!(session.as_str()));
     let told = stood.told_of(&id);
+    let spaced = "x ".repeat(marks.len());
     assert!(
-        told.len() == 1 && told[0].contains(" asked by a b c d e f g h i for "),
+        told.len() == 1 && told[0].contains(&format!(" asked by {spaced} for ")),
         "the journal's line for an ask whose session holds marks that end or turn a line: {told:?}"
     );
 }
