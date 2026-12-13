@@ -274,28 +274,6 @@ fn ruled(left: &Left, copies: &[String]) -> Result<bool, String> {
     })
 }
 
-/// Whether the log of `left`, a pass, says its steps were watched by
-/// one of `copies`, main's of that part of the gate. Not, where it
-/// names none and main held none at the head's merge base, which
-/// `based` says; what is wrong where the one it names is none of
-/// them, or where it names none and main held one there.
-fn watched(left: &Left, copies: &[String], based: bool) -> Result<bool, String> {
-    // A pass has a log; no log names no part.
-    let log = left.log.as_deref().unwrap_or_default();
-    match named(log, "watched ", copies) {
-        Ok(false) if based => Err(format!(
-            "its log names no copy of {WATCHED}, which main holds at the head's merge \
-             base, so the gate that ran read none of main's"
-        )),
-        Ok(held) => Ok(held),
-        Err(part) => Err(format!(
-            "its log says its steps were watched by {}, which is no copy of {WATCHED} \
-             that main has held from the head's merge base on",
-            super::plainly(short(part))
-        )),
-    }
-}
-
 /// What a head with no pass is told: `why`, then how one is made and
 /// brought here.
 fn refusal(commit: &str, why: &str) -> String {
@@ -388,41 +366,61 @@ fn copies(repo: &Path, commit: &str, main: &str, file: &str) -> Vec<String> {
         .collect()
 }
 
-/// Whether main held `file` at `commit`'s merge base with `main`, in
-/// the repository at `repo`: at main as it is, where the two share
-/// no commit, as a pass is then held to main's copy alone.
-fn based(repo: &Path, commit: &str, main: &str, file: &str) -> bool {
+/// Why a pass of `commit` owes no line naming `file`, a part of the
+/// gate, in the repository at `repo`, and nothing where it owes one:
+/// main held none at the head's merge base with `main`, or holds none
+/// now, as a gate laid as main's copy of its day then names none. The
+/// base is main as it is where the two share no commit, as a pass is
+/// then held to main's copy alone.
+fn unowed(repo: &Path, commit: &str, main: &str, file: &str) -> Option<String> {
     let git = |arguments: &[&str]| crate::git_at(repo, arguments);
+    let holds = |at: &str| git(&["rev-parse", &format!("{at}:{file}")]).is_ok();
     let base = git(&["merge-base", main, commit]).unwrap_or_else(|_| main.to_owned());
-    git(&["rev-parse", &format!("{base}:{file}")]).is_ok()
+    if !holds(&base) {
+        return Some(format!("main held no {file} at the head's merge base"));
+    }
+    (!holds(main)).then(|| format!("main holds no {file} now"))
 }
 
 /// `told`, a pass that stands in `folder`, held to the part of the
 /// gate that watched its steps: one of `copies`, main's, and named
-/// wherever `based` says main held the part at the head's merge base.
+/// unless `unowed` says why its log owes no line of one.
 fn watched_whole(
     commit: &str,
     told: &str,
     folder: &Path,
     copies: &[String],
-    based: bool,
+    unowed: Option<&str>,
 ) -> Result<String, String> {
-    match watched(&left_in(folder, commit), copies, based) {
-        Ok(true) => Ok(format!(
-            "{told}; its steps watched by main's copy of that part"
-        )),
-        Ok(false) => Ok(format!(
-            "{told}; main held no part of the gate that watches its steps at the head's \
-             merge base, so none is held to its copies"
-        )),
-        Err(wrong) => Err(refusal(
-            commit,
-            &format!(
-                "the folder {FOLDER} names, {}, is no pass of it: {wrong}",
-                super::plainly(&folder.display().to_string())
-            ),
-        )),
-    }
+    let left = left_in(folder, commit);
+    // A pass has a log; no log names no part.
+    let log = left.log.as_deref().unwrap_or_default();
+    let wrong = match (named(log, "watched ", copies), unowed) {
+        (Ok(true), _) => {
+            return Ok(format!(
+                "{told}; its steps watched by main's copy of {WATCHED}"
+            ));
+        }
+        (Ok(false), Some(why)) => {
+            return Ok(format!("{told}; {why}, so its log owes no line of one"));
+        }
+        (Ok(false), None) => format!(
+            "its log names no copy of {WATCHED}, which main holds at the head's merge \
+             base, so the gate that ran read none of main's"
+        ),
+        (Err(part), _) => format!(
+            "its log says its steps were watched by {}, which is no copy of {WATCHED} \
+             that main has held from the head's merge base on",
+            super::plainly(short(part))
+        ),
+    };
+    Err(refusal(
+        commit,
+        &format!(
+            "the folder {FOLDER} names, {}, is no pass of it: {wrong}",
+            super::plainly(&folder.display().to_string())
+        ),
+    ))
 }
 
 /// Whether a list of `text` names a check left to this gate: a line
@@ -492,17 +490,27 @@ fn built_whole(
     }
 }
 
-/// [`judged`], of the folder `named` in this ask's environment and the
-/// copies git reads here, a pass held besides to main's copies of
-/// the part that watched its steps, and to having built the library
-/// where checks are left to it.
+/// [`at`], in the repository this ask stands in.
 pub fn here(
     commit: &str,
     main: &str,
     files: &[String],
     named: Option<&OsStr>,
 ) -> Result<Option<String>, String> {
-    let repo = Path::new(".");
+    at(Path::new("."), commit, main, files, named)
+}
+
+/// [`judged`], of the folder `named` in this ask's environment and the
+/// copies git reads in the repository at `repo`, a pass held besides
+/// to main's copies of the part that watched its steps, and to having
+/// built the library where checks are left to it.
+fn at(
+    repo: &Path,
+    commit: &str,
+    main: &str,
+    files: &[String],
+    named: Option<&OsStr>,
+) -> Result<Option<String>, String> {
     let named = named.filter(|folder| !folder.is_empty()).map(Path::new);
     let told = judged(commit, files, named, &|file| {
         copies(repo, commit, main, file)
@@ -510,8 +518,8 @@ pub fn here(
     match (told, named) {
         (Some(told), Some(folder)) => {
             let parts = copies(repo, commit, main, WATCHED);
-            let based = based(repo, commit, main, WATCHED);
-            let told = watched_whole(commit, &told, folder, &parts, based)?;
+            let unowed = unowed(repo, commit, main, WATCHED);
+            let told = watched_whole(commit, &told, folder, &parts, unowed.as_deref())?;
             built_whole(commit, told, folder, leaves(repo, commit, main))
         }
         (told, _) => Ok(told),

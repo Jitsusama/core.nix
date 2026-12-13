@@ -124,11 +124,12 @@ it reads from main, `mycelium/scripts/writers-gate-address.sh`; where the
 log says which copy of that rule it read, that is held to main's copies of
 the rule by the same term, and a log that names none is told as holding
 none. The part of the gate that runs a step of tests and catches a silent
-one, `mycelium/scripts/writers-gate-watched.sh`, is read from main the same
-way and named in the log's line `watched`, held to main's copies of the
-part by the same term. Where main holds the part at the head's merge base,
-a log with no such line is no pass; where that base is older than the part,
-it is told as holding none, so a run from before the part stands for a head
+one, `writers-gate-watched.sh` beside the gate's script, is read from main
+the same way and named in the log's line `watched`, held to main's copies
+of the part by the same term. Where main holds the part at the head's merge
+base and holds it still, a log with no such line is no pass; where that
+base is older than the part, or main has taken the part back, the log is
+told as owing no such line, so a run from before the part stands for a head
 cut before it, and no date ends that. Nothing signs the folder
 (`tools/merge-net/src/ready/writers.rs`).
 

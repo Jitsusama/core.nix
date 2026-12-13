@@ -676,8 +676,7 @@ fn checks_are_left_to_the_gate_only_where_the_heads_merge_base_lists_one() {
     );
 }
 
-/// The part of the gate that watches its steps, as the tree keeps it:
-/// typed here as well, so a slip in the program's word of it is met.
+/// The part of the gate that watches its steps, typed here as well.
 const WATCHED_PART: &str = "mycelium/scripts/writers-gate-watched.sh";
 
 #[test]
@@ -686,27 +685,31 @@ fn a_log_is_held_to_mains_copies_of_the_part_that_watched_its_steps() {
     let shown = folder.display().to_string();
     let told = || "the writers' gate passed".to_owned();
     let mains = ["0ld".to_owned(), "fed789".to_owned()];
-    let said =
-        |copies: &[String], based: bool| watched_whole(HEAD, &told(), &folder, copies, based);
+    let why = "main held no part at the head's merge base";
+    let said = |copies: &[String], owed: bool| {
+        watched_whole(HEAD, &told(), &folder, copies, (!owed).then_some(why))
+    };
     pass_saying(&folder, "program abc123\nrule def456\nwatched fed789\n");
     assert_eq!(
         [said(&mains, true), said(&mains, false)],
         [(); 2].map(|()| Ok(format!(
-            "{}; its steps watched by main's copy of that part",
+            "{}; its steps watched by main's copy of \
+             mycelium/scripts/writers-gate-watched.sh",
             told()
         ))),
         "a pass watched by one of main's copies of that part wasn't told so, whether or \
-         not main held the part at the head's merge base"
+         not its log owed the line"
     );
     assert_eq!(
-        said(&mains[..1], true),
-        Err(refused(
+        [said(&mains[..1], true), said(&mains[..1], false)],
+        [(); 2].map(|()| Err(refused(
             &shown,
             "its log says its steps were watched by fed789, which is no copy of \
              mycelium/scripts/writers-gate-watched.sh that main has held from the head's \
              merge base on"
-        )),
-        "a run watched by a part main never held read as a pass"
+        ))),
+        "a run watched by a part main never held read as a pass, whether or not its log \
+         owed the line"
     );
     pass_saying(&folder, "program abc123\nrule def456\n");
     assert_eq!(
@@ -720,13 +723,8 @@ fn a_log_is_held_to_mains_copies_of_the_part_that_watched_its_steps() {
     );
     assert_eq!(
         said(&mains, false),
-        Ok(format!(
-            "{}; main held no part of the gate that watches its steps at the head's merge \
-             base, so none is held to its copies",
-            told()
-        )),
-        "a log naming no part, of a head cut before main held one, wasn't told as \
-         holding none"
+        Ok(format!("{}; {why}, so its log owes no line of one", told())),
+        "a log naming no part, where none is owed, wasn't told as owing none with its why"
     );
     let _ = fs::remove_dir_all(&folder);
 }
@@ -734,7 +732,7 @@ fn a_log_is_held_to_mains_copies_of_the_part_that_watched_its_steps() {
 #[test]
 fn the_watched_part_is_owed_from_the_first_merge_base_that_holds_it() {
     use crate::tests::{commit, git_in};
-    let (repo, copy) = kept("writers-watched", WATCHED_PART);
+    let (repo, copy) = kept("writers-part", WATCHED_PART);
     fs::write(repo.join("w"), "").unwrap();
     git_in(&repo, &["add", "w"]);
     commit(&repo, "before the part");
@@ -750,14 +748,48 @@ fn the_watched_part_is_owed_from_the_first_merge_base_that_holds_it() {
     let last = copy("two");
     let unknown = "0000000000000000000000000000000000000000";
     let heads = [early.as_str(), late.as_str(), unknown];
-    let owed = heads.map(|head| based(&repo, head, "main", WATCHED_PART));
+    let mut owed = heads
+        .map(|head| unowed(&repo, head, "main", WATCHED_PART))
+        .to_vec();
     let held = [&early, &late].map(|head| copies(&repo, head, "main", WATCHED_PART));
+    // What `at` joins, for a head git knows no merge base of, whose
+    // base is main as it is: what is told, or the refusal.
+    let folder = folder("part-here");
+    let moved = change(&["mycelium/src/lib.rs"]);
+    let asked = || {
+        at(&repo, HEAD, "main", &moved, Some(folder.as_os_str()))
+            .map_or_else(|why| why, Option::unwrap_or_default)
+    };
+    pass_saying(&folder, &format!("watched {last}\n"));
+    let named = asked();
+    pass_saying(&folder, "");
+    let unnamed = asked();
+    git_in(&repo, &["rm", "-q", WATCHED_PART]);
+    commit(&repo, "the part is taken back");
+    owed.push(unowed(&repo, &late, "main", WATCHED_PART));
+    let dropped = asked();
     fs::remove_dir_all(&repo).unwrap();
+    let _ = fs::remove_dir_all(&folder);
+    let held_none = format!("main held no {WATCHED_PART} at the head's merge base");
+    let said = [named, unnamed, dropped];
+    let each = [
+        format!("; its steps watched by main's copy of {WATCHED_PART}"),
+        format!(" names no copy of {WATCHED_PART}, which main holds "),
+        format!("; {held_none}, so its log owes no line of one"),
+    ];
+    assert!(
+        said.iter()
+            .zip(&each)
+            .all(|(said, each)| said.contains(each.as_str())),
+        "a pass in the folder named wasn't held to main's copy of the part, one naming \
+         none wasn't refused, or one wasn't let be once main took the part back: {said:?}"
+    );
+    let holds_none = Some(format!("main holds no {WATCHED_PART} now"));
     assert_eq!(
         owed,
-        [false, true, true],
-        "a head cut before main held the part, one cut after, and one git finds no merge \
-         base for: the part is owed of the last two alone"
+        [Some(held_none), None, None, holds_none],
+        "a head cut before main held the part, one cut after, one git finds no merge base \
+         for, and the second once main took the part back: owed of the middle two alone"
     );
     assert!(
         held.iter()
