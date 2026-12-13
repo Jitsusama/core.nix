@@ -58,7 +58,6 @@ git checkout -q main
 # being `stepped`, which opens `pins first:` where that step ended
 # before every other, and asked red-first's word as `asked` says,
 # nothing where it says nothing. `log` is its log.
-log=
 gated() {
   local head=$1 meant=$2 stepped=$3 asked=$4 why=$5 code=0 steps first="" was=nothing
   rm -rf "${work}/run" "${work}/out"
@@ -77,15 +76,6 @@ gated() {
     ${was} != "${asked:-nothing}" ]]; then
     echo "FAIL ${why}: it ended ${code}, its steps ${steps}, red-first was asked ${was}," \
       "and its log: ${log}" >&2
-    failed=1
-  fi
-}
-# Whether the last run's log holds the line named, whole, or doesn't.
-logged() {
-  local holds=$1 line=$2 why=$3 has=lacks
-  [[ $'\n'"${log}"$'\n' != *$'\n'"${line}"$'\n'* ]] || has=holds
-  if [[ ${has} != "${holds}" ]]; then
-    echo "FAIL ${why}: the log ${has} «${line}»: ${log}" >&2
     failed=1
   fi
 }
