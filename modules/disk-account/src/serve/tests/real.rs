@@ -9,7 +9,7 @@
 //! which one read took together.
 
 use super::*;
-use disk_guard::accounting::{Account, Chunks, Pool};
+use disk_guard::accounting::{Account, Chunks, Class, Counted, Item, Pool};
 use std::io::Write as _;
 
 // The files the guards keep, as the guard's own suite lays them down:
@@ -36,6 +36,11 @@ const FOLLOWS_USE: [&str; 7] = [
 const HELD: &str = r#"{"version": 1, "scope": "system", "boot": "/boot", "budget": "1KiB",
     "bands": {"pressure": "100%", "target": "100%"},
     "sources": {"cores": {"kind": "coredumps", "path": "/var/lib/systemd/coredump"}}}"#;
+
+/// A folder's name in the count the case keeps. It holds no `/`, so
+/// no rule on places keeps it from a record: only the table does, by
+/// naming no field that says it.
+const FOLDER: &str = "BBBBBB";
 
 /// What the case writes to its disk before it reads again: more than
 /// the suite's other cases, a few pages each, drop between two reads,
@@ -191,9 +196,9 @@ fn what_a_record_tells_of_a_pool_holds_together_as_the_real_disks_is_held_to() {
     sizes_hold_together(&record);
 }
 
-/// Lays down six files the guards keep, so not every field the command
-/// is held to is empty, and a field that follows the disk's use is
-/// said deeper than the top.
+/// Lays down seven files the guards keep, so not every field the
+/// command is held to is empty, and a field that follows the disk's
+/// use is said deeper than the top.
 fn keeps(served: &Served) {
     let disk = served.root.path();
     let (machines, accounts) = (&served.env.system_state, &served.env.state);
@@ -220,6 +225,33 @@ fn keeps(served: &Served) {
     for (file, text) in kept {
         std::fs::write(&file, text).unwrap_or_else(|why| panic!("{}: {why}", file.display()));
     }
+    // A count of the disk, kept as the machine's guard keeps one: a
+    // class with one folder counted apart, each holding nothing, so
+    // the record's sizes hold together whatever the disk holds.
+    let class = Class {
+        name: "work trees".to_owned(),
+        roots: vec![PathBuf::from("/home/someone/trees")],
+        items: vec![Item {
+            name: FOLDER.to_owned(),
+            own: 0,
+            shared: 0,
+        }],
+        ..Class::default()
+    };
+    let counted = Counted {
+        disk: disk_guard::pool::pool(disk).expect("the case's folder is on a disk"),
+        at: account_kept::DECEMBER_9,
+        classes: vec![class],
+        between: 0,
+        runs: 1,
+        subvolumes: 1,
+        read: 1,
+        seconds: 1.0,
+        disk_read: None,
+        kept_bytes: 0,
+        notes: vec!["/home/someone/unread wasn't counted".to_owned()],
+    };
+    disk_guard::accounting::keep(machines, counted).expect("the case keeps a count");
 }
 
 /// Holds what the table allows each mark to what the guard's own code
@@ -234,17 +266,17 @@ fn tells_what_the_guard_says(answered: &Value, command: &Value) {
         "the table tells as nothing what the guard's own answer says there"
     );
     // The walk passes over what the answer says as nothing, so what
-    // each kept file gives it is held here, the budgets' three days
-    // among it: a file laid where nothing reads it fails.
-    let day = json!("0001-01-01");
+    // each kept file gives it is held here: a file laid where nothing
+    // reads it fails.
     for (pointer, said) in [
         ("/written/0/day", json!("2026-12-09")),
         ("/store/kinds/0/name", json!("generations")),
         ("/store/keeps_outputs", json!(true)),
         ("/holders_measured_at", json!(account_kept::DECEMBER_9)),
-        ("/budgets/0/past_each_day_since", day.clone()),
-        ("/budgets/0/oldest_day_kept", day.clone()),
-        ("/budgets/1/last_within", day.clone()),
+        ("/classes/0/name", json!("work trees")),
+        ("/classes/0/items/0/own_bytes", json!(0)),
+        ("/counted_at", json!(account_kept::DECEMBER_9)),
+        ("/count_notes", json!(1)),
     ] {
         assert_eq!(
             command.pointer(pointer),
@@ -253,29 +285,56 @@ fn tells_what_the_guard_says(answered: &Value, command: &Value) {
              {command}"
         );
     }
+    // The budgets' three days are of the least file. A budget says its
+    // days only while its disk is past its line, as the case's config
+    // has the disk be past both, so each is found by what it is held
+    // to: a budget missing is said as that, and not as its file's.
+    let day = json!("0001-01-01");
+    for (on, field) in [
+        ("healthy", "past_each_day_since"),
+        ("healthy", "oldest_day_kept"),
+        ("used", "last_within"),
+    ] {
+        let budget = each(command, "budgets")
+            .iter()
+            .find(|budget| budget["on"] == on)
+            .unwrap_or_else(|| panic!("the answer says no budget on {on}: {command}"));
+        assert_eq!(
+            budget[field], day,
+            "the budget on {on} doesn't say its {field} as the least file does: {command}"
+        );
+    }
 }
 
-/// Holds that `record`, its key apart, says no place and no owner's
-/// name that `answered`, the guard's own answer, says. The kept files
-/// put a root's path, the store's and a quest's id in that answer,
-/// and the record is held to it through the table itself, which would
-/// agree with itself were it to tell one.
+/// Holds that `record`, its key apart, says no place, no owner's
+/// name and no folder's that `answered`, the guard's own answer, says.
+/// The kept files put a root's path, the store's, a quest's id and a
+/// counted folder's name in that answer. The record is held to the
+/// answer and not to what the table tells of it: a table that told
+/// one of them would tell it there too, and the two would agree.
 fn tells_no_place_the_guard_says(answered: &Value, record: &Value) {
     let mut record = record.clone();
     record["key"] = Value::Null;
     let (answered, record) = (answered.to_string(), record.to_string());
-    for place in ["/home/someone/result", "AAAAAA", "/nix/store"] {
+    for place in [
+        "/home/someone/result",
+        "AAAAAA",
+        "/nix/store",
+        "/home/someone/trees",
+        "/home/someone/unread",
+        FOLDER,
+    ] {
         assert!(
             answered.contains(place),
             "the guard's answer no longer says {place}, so nothing shows a record leaves \
              it out: {answered}"
         );
     }
-    for place in ["/", "AAAAAA"] {
+    for place in ["/", "AAAAAA", FOLDER] {
         assert!(
             !record.contains(place),
-            "a record says {place:?} of the guard's answer, a place or an owner's name: \
-             {record}"
+            "a record says {place:?} of the guard's answer, a place, an owner's name or a \
+             folder's: {record}"
         );
     }
 }
@@ -377,8 +436,8 @@ fn a_record_is_what_the_command_answers_less_its_path_with_its_key_and_when_it_w
 /// case writes to the disk itself and reads the command again:
 /// whatever moved is named in the list, or fails here. It reaches
 /// what this case's account says as something: at the top, in its
-/// budgets, of a day of writing and of what keeps the store. A class
-/// it says none of.
+/// budgets, of a day of writing, of what keeps the store and of a
+/// class that holds nothing.
 fn follows_use_as_named(served: &Served, command: &Value, shows_a_write_at_once: bool) {
     let disk = served.root.path();
     // Synced, since a disk that puts off allocating says its use as it

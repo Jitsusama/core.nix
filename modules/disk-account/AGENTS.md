@@ -163,11 +163,20 @@ every disk each time. A look reads the one figure from it.
   the guard's lock moves a crate, move it here with
   `cargo update -p <crate>@<its version> --precise <the guard's>`: a
   plain update moves every crate to its newest. A check fails while
-  both locks fetch a crate at one major, or one minor under 1.0, and
-  not at the same version. It holds no features, which a lock doesn't
-  name: turn on none of `serde_json`'s here, nor in a crate only the
-  daemon links, or the guard's code would write a number another way
-  in the daemon alone.
+  a crate the guard's code links here isn't in the guard's lock at
+  the same version, by checksum, or needs a crate here that it
+  doesn't there ([`locks.nix`][locks], which the check holds to
+  small locks of its own first, since the tree's two agree). It
+  holds one way: what the guard's lock has more, for its scenarios,
+  parts nothing. A lock names no feature, so the check reads
+  manifests too, each crate of the tree found by `path` from this
+  one's. Turn on none of `serde_json`'s here, on a line or by a
+  feature of the crate's own, nor in a crate of this tree that the
+  daemon links and the guard's code doesn't, or the guard's code
+  would write a number another way in the daemon alone. A crate both
+  link may ask one on its line, which both then build, and may not
+  turn one on by a feature of its own. A feature a fetched crate
+  asks of it is held only where it brings a crate more.
 - What the account says belongs to the guard: change a field there, with
   the command's schema. A field added there is named in the guard's
   list of them and in `told.rs` too, told or left out, or it's in no
@@ -207,19 +216,21 @@ every disk each time. A look reads the one figure from it.
   at the account's top that follows the disk's use is named in that
   case's list, held to the command's by shape alone, and its sizes
   held to each other within the one record; any other field is held
-  to what the command answers. That answer is of six files the guards
-  keep, four as the guard's suite lays them down
+  to what the command answers. That answer is of seven files the
+  guards keep, four as the guard's suite lays them down
   (`modules/disk-guard/tests/guard/account_kept.rs`, which both suites
-  read), and the case fails where the table tells as nothing a field
-  the answer says: what each mark allows is held to the guard's own
-  answer, not to a copy of the rule. No class is counted there, so a
-  class's fields are held only by the account the cases write by hand.
+  read) and a count of one class that holds nothing, and the case
+  fails where the table tells as nothing a field the answer says:
+  what each mark allows is held to the guard's own answer, not to a
+  copy of the rule. The record is held to say no place, no owner's
+  name and no counted folder's name that the answer says. What a
+  class holds is held only by the account the cases write by hand.
   The case
   writes to its disk and reads
   again, and a field at the top that moved and isn't in the list
   fails. That reaches only what the case's account says as something,
-  which is its sizes, its lines, two budgets, a day of writing and
-  what keeps the store, and proves nothing on
+  which is its sizes, its lines, two budgets, a day of writing, a
+  class and what keeps the store, and proves nothing on
   Btrfs, where a write may show only once a transaction commits: add
   a field that follows the disk's use to the list by hand. One more
   ([`tests/starts.rs`][starts]) starts the program itself, since no
@@ -235,6 +246,7 @@ every disk each time. A look reads the one figure from it.
 [accounting]: ../disk-guard/src/cli/accounting.rs
 [daemons]: ../../docs/daemons.md
 [home]: home.nix
+[locks]: locks.nix
 [serve]: src/serve.rs
 [socket]: socket.nix
 [told]: src/serve/told.rs
