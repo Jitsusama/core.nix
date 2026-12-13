@@ -369,6 +369,9 @@ fn level(lengths: impl Iterator<Item = usize>, room: usize) -> usize {
         }
         left -= length;
     }
+    // Every word is whole, and any level says the same line: what
+    // the words leave of the room covers each one over it, which
+    // `shares` then says whole. So no case can hold this number.
     room
 }
 

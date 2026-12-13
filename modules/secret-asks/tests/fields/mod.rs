@@ -14,7 +14,9 @@
 //! the engine's words where it stood; and the line is tied to the
 //! whole command by the start of its hash (four councils,
 //! 2026-12-13). Enough short words still push a word off the line,
-//! and which is its asker's to place.
+//! and which is its asker's to place. Long because every case of a
+//! command writes out the whole line it expects, worked by hand
+//! from the share, so a fault in the working shows as a line.
 
 use secret_asks::told;
 use serde_json::json;
@@ -728,6 +730,52 @@ fn a_word_the_levels_remainder_covers_is_said_whole() {
         told::command(&argv, 1024),
         format!("[{padding}, {path:?}]{}", hash_of(&argv)),
         "a command of a word of 60 bytes in quotes and fifteen long ones"
+    );
+}
+
+#[test]
+fn a_long_word_said_between_two_words_gives_its_runs_count_back() {
+    // Sixteen long words with a short one between each two: the
+    // short ones are said first, which leaves sixteen runs of one
+    // long word, and a long word said between two of them takes
+    // its run's count away. Charged the count all the same, eleven
+    // were said where fifteen fit, and every case passed. Fifteen
+    // come to the share exactly by the engine's own working, which
+    // holds each count at fourteen bytes; the ninth is left out.
+    let mut argv = vec![two("p", "q", 1000)];
+    for _ in 0..15 {
+        argv.extend(["p".to_owned(), two("p", "q", 1000)]);
+    }
+    // Between the words said, 28 commas with their spaces and the
+    // two spaces about a count of 12; the short words take 45.
+    let long = cut_to("p", "q", 1000, (ROOM - 58 - 12 - 45) / 15);
+    assert_eq!(
+        told::command(&argv, 1024),
+        format!(
+            "[{} (cut 1 word) {}]{}",
+            vec![format!("{long}, \"p\""); 8].join(", "),
+            vec![format!("\"p\", {long}"); 7].join(", "),
+            hash_of(&argv)
+        ),
+        "a command of sixteen long words with a short one between each two"
+    );
+}
+
+#[test]
+fn a_word_of_a_cut_words_least_exactly_is_a_short_one() {
+    // In quotes it comes to 56 bytes, so it is said whole at its
+    // least and takes its place among the short words: 94 of them
+    // fit from each end, and it stands in the middle. Held as a
+    // long one it was said there, between two counts, and every
+    // case passed.
+    let mut argv = vec!["p".to_owned(); 200];
+    argv.push("k".repeat(54));
+    argv.extend(vec!["p".to_owned(); 200]);
+    let run = vec!["\"p\""; 94].join(", ");
+    assert_eq!(
+        told::command(&argv, 1024),
+        format!("[{run} (cut 213 words) {run}]{}", hash_of(&argv)),
+        "a command of a word of 56 bytes in quotes between four hundred short ones"
     );
 }
 
