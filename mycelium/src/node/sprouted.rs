@@ -7,10 +7,30 @@ use std::io;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::{SPROUT_PRESENT_WITHIN, Shared, asking_hold, cut, fenced_for_the_cloud, sprouted};
+use super::{SPROUT_PRESENT_WITHIN, Shared, asking_hold, cut, sprouted};
+use crate::placement::{DeclaredFence, FenceFrom, FenceKind, Need};
 use crate::sprout;
 use crate::store::Store;
-use crate::wire::{Answer, Response, Sprout};
+use crate::wire::{Answer, By, Response, Sprout, Start};
+
+/// `start`, sprouted by `by`, declaring the fence it runs in where it
+/// goes: a worker machine takes a start relayed to it as an agent's,
+/// strict where it declares none, and a strict session there can't
+/// work in a repository. A worker machine keeps the agent fence a
+/// start declares ([`super::asker::relayed_to_a_machine`]), so the
+/// person's sprout to the cloud declares it, and runs there as an
+/// agent's session here runs. An agent's sprout, one naming a fence
+/// and one staying here keep theirs.
+pub(super) fn fenced_for_the_cloud(by: By, mut start: Start) -> Start {
+    let cloud = start.work.needs.contains(&Need::Cloud);
+    if by == By::Person && cloud && start.work.fence.is_none() {
+        start.work.fence = Some(DeclaredFence {
+            kind: FenceKind::Fence,
+            from: FenceFrom::Spawn,
+        });
+    }
+    start
+}
 
 impl<S: Store> Shared<S> {
     /// Starts a session of new work held in no window, as `mycelium
