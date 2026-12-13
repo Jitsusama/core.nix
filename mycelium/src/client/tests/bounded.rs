@@ -22,10 +22,9 @@ const ENDS_WITHIN: Duration = Duration::from_secs(10);
 const MOST: u64 = 64;
 
 /// An asker of what listens at `socket`, its connect bounded with
-/// its ask by `within`: until the fix, the asker main has, whose
-/// connect nothing bounds, so each case builds on main's code.
+/// its ask by `within`.
 fn bounded(socket: &Path, within: Duration) -> io::Result<Client> {
-    Client::connect_whole_within(socket, within, MOST)
+    Client::connect_bounded(socket, within, MOST)
 }
 
 /// A socket under `dir` whose listener takes no connection and has

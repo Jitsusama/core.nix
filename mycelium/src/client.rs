@@ -8,6 +8,8 @@ use std::time::{Duration, Instant};
 
 use crate::wire::{Answer, Event, Reply, Request};
 
+mod connected;
+
 /// A connection to a node.
 pub struct Client {
     reading: BufReader<UnixStream>,
@@ -284,6 +286,24 @@ impl Client {
         let mut client = Self::connect(socket)?;
         client.bound = Some((within, most, Bounds::Whole));
         Ok(client)
+    }
+
+    /// As [`Self::connect_whole_within`], giving up on the connect
+    /// too once `within` has passed, where a node that stands and
+    /// takes no connection would hold it: what is left of `within`
+    /// once connected is what a request has to be written in, and
+    /// an answer to be read in, so the asker waits no longer than
+    /// twice `within` in all.
+    pub fn connect_bounded(socket: &Path, within: Duration, most: u64) -> io::Result<Self> {
+        let began = Instant::now();
+        let writing = connected::connected_within(socket, within)?;
+        let reading = BufReader::new(writing.try_clone()?);
+        let left = within.saturating_sub(began.elapsed());
+        Ok(Self {
+            reading,
+            writing,
+            bound: Some((left, most, Bounds::Whole)),
+        })
     }
 
     /// Connects to the node serving `socket`, giving up on any one read
