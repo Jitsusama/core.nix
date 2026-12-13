@@ -134,6 +134,69 @@ QtObject {
                 Stillness.slept(kept(still, { owed: true }), asleep, asleep + 500 * minute)],
             [quiet(kept(back)), quiet(kept(back)), quiet(kept(back)),
                 quiet(kept(still, { owed: true }))]);
+        // A clock set on leaves the same gap with him at his keys. Said still from the
+        // old clock's time alone, a step of an hour held the want bell at once, with him
+        // typing, until a key that followed a second's rest (a council, 2026-12-13).
+        const wake = asleep + 500 * minute;
+        const woken = { word: "here", since: wake, stillFrom: asleep };
+        const inUse = "; they are in use as it is found, so Joel is at the machine again";
+        Expect.same("keys in use as the gap is found say him here again from then, the "
+            + "stillness kept beside it, and under a lock they say nothing of him",
+            [Stillness.slept(kept(back), asleep, wake, true),
+                Stillness.slept(kept(back, { owed: true }), asleep, wake, true),
+                Stillness.slept(kept(back), asleep, wake, false),
+                Stillness.slept(kept(back), asleep, wake, "yes"),
+                Stillness.slept(kept(back, { asked: shut }), asleep, wake, true),
+                Stillness.slept(kept(back), asleep, asleep + minute, true)],
+            [{ all: kept(woken), said: `${unsaid} it was last said${inUse}` },
+                { all: kept(woken), said: `${unsaid} it was last said${inUse}` },
+                { all: kept({ word: "still", since: asleep, stillFrom: 0 }),
+                    said: `${unsaid} it was last said` },
+                { all: kept({ word: "still", since: asleep, stillFrom: 0 }),
+                    said: `${unsaid} it was last said` },
+                { all: kept({ word: "still", since: shut, stillFrom: 0 }, { asked: shut }),
+                    said: `${unsaid} the lock was asked for` },
+                quiet(kept(back))]);
+        // Each thing heard is weighed after the sleep, never before: his first key on
+        // waking, weighed first, found him here from before the lid closed and changed
+        // nothing, and ten still minutes weighed first began the stillness ten minutes
+        // before the waking. The order was held for the minute's saying and the lock
+        // alone, in the shell, where no case reached it (a council, 2026-12-13).
+        const slept = { all: kept({ word: "still", since: asleep, stillFrom: 0 }),
+            said: `${unsaid} it was last said` };
+        const heard = (all, used, what) => Stillness.heard(all,
+            { last: asleep, now: wake, inUse: used }, what);
+        Expect.same("a key, ten still minutes, a look and ten minutes under a lock heard "
+            + "after a sleep are each weighed over the stillness the sleep was",
+            [heard(kept(back), false, Stillness.keyed),
+                heard(kept(back), true, Stillness.keyed),
+                heard(kept(back), false, Stillness.stilledTen),
+                heard(kept(back, { asked: shut }), true, Stillness.keyed),
+                heard(kept(back, { asked: shut }), false, all => Stillness.lockedLong(all)),
+                heard(kept(back), false, (all, now) => Stillness.marked(all, true, now))],
+            [[slept, { all: kept(woken), said: `a key, ${again}` }],
+                [{ all: kept(woken), said: `${unsaid} it was last said${inUse}` },
+                    quiet(kept(woken))],
+                [slept, quiet(slept.all)],
+                [{ all: kept({ word: "still", since: shut, stillFrom: 0 }, { asked: shut }),
+                    said: `${unsaid} the lock was asked for` },
+                    { all: kept({ word: "still", since: shut, stillFrom: 0 },
+                        { asked: shut, pressed: true }),
+                        said: "a key at the locked screen, which ends no stillness" }],
+                [{ all: kept({ word: "still", since: shut, stillFrom: 0 }, { asked: shut }),
+                    said: `${unsaid} the lock was asked for` },
+                    quiet(kept({ word: "still", since: shut, stillFrom: 0 }, { asked: shut }))],
+                [slept, quiet(slept.all)]]);
+        Expect.same("with no ten minutes gone the thing heard is weighed over what is kept",
+            [Stillness.heard(kept(still), { last: asleep, now: asleep + minute, inUse: true },
+                Stillness.keyed),
+                Stillness.heard(kept(back), { last: 0, now: wake, inUse: false },
+                    Stillness.stilledTen)],
+            [[quiet(kept(still)),
+                { all: kept({ word: "here", since: asleep + minute, stillFrom: still.since }),
+                    said: `a key, ${again}` }],
+                [quiet(kept(back)),
+                    quiet(kept({ word: "still", since: wake - 10 * minute, stillFrom: 0 }))]]);
         // The first shell of a session found no line and said him here since no time at
         // all, which nothing that asks since when he's been back could read: a mark said
         // before the machine was shut down stood until his next ten still minutes.
