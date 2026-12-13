@@ -114,8 +114,8 @@ export function ownChecks(
 ): OwnCheck[] {
 	return held.flatMap((one): OwnCheck[] => {
 		if (one.owner?.session !== judge.session) return [];
-		const fenced = one.owner.sandbox === "strict";
-		if (fenced ? judge.sandbox !== "strict" : daemon) return [];
+		// The daemon judges all but a fenced owner's, which it refuses.
+		if (daemon && one.owner.sandbox !== "strict") return [];
 		// The words of another session, or of another fence, are not its own.
 		const { id, doneWhen, readyWhen, wrote } = one;
 		if (wrote?.session !== judge.session) return [];
