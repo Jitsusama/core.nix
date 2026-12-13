@@ -763,8 +763,11 @@ areas sharing one would hide one from a reader:
   by the sprout's id. Where its start went, then what its seed left
   out, then that a session of it is present, each line beginning
   with the first; a start refused, said as begun nowhere with the
-  refusal's words; and a sprout no session of which was present in
-  time, said with the words its asker was answered.
+  refusal's words; a sprout no session of which was present in
+  time, said with the words its asker was answered; and one that
+  says a taint it tolerates, said with each key, a line's end in one
+  escaped, before its start is asked, so the line stands where that
+  start is refused.
 - `business.rs`: what a node says it has on each machine it links
   itself. How many sessions it holds there, none whose end was heard;
   how many parked ones, said apart, so their room is none with

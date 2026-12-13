@@ -83,6 +83,21 @@ async fn a_sprout_beside_that_tolerates_its_machines_taint_is_asked_of_it_saying
         "tern is asked one start, whose work tolerates what its asker said"
     );
     assert!(!given.exists(), "and nothing was started on skiff");
+    let said = crate::lines::said_holding(" sprouted ");
+    let [plain, tolerating] = &said[..] else {
+        panic!("two lines, one a sprout: {said:?}");
+    };
+    assert!(
+        plain.ends_with(&format!(" sprouted nothing: {refused}")),
+        "the log says of a sprout that said no key what it said before, and no key: {plain}"
+    );
+    assert!(
+        tolerating.ends_with(&format!(
+            " sprouted {} on tern, tolerating stepping",
+            sprouted.held
+        )),
+        "the log says the key the sprout that was taken said: {tolerating}"
+    );
 }
 
 // One judge weighs what a sprout tolerates, and it lays the refusals
@@ -128,4 +143,15 @@ async fn a_key_no_toleration_lifts_lifts_nothing_said_from_a_workers_session() {
     let asked = tern.lock().expect("what tern was asked").len();
     assert_eq!(asked, 0, "tern is asked nothing for either sprout");
     assert!(!given.exists(), "and nothing was started on skiff");
+    let said = crate::lines::said_holding(" sprouted nothing");
+    let [_, refused] = &said[..] else {
+        panic!("two lines, one a sprout: {said:?}");
+    };
+    assert!(
+        refused.ends_with(&format!(
+            " sprouted nothing, tolerating {}: {tolerant}",
+            never.join(", ")
+        )),
+        "the log says each key a refused sprout said, before why it was refused: {refused}"
+    );
 }
