@@ -20,9 +20,13 @@
   said before anything of its file is, shut or written over; a look that can't list the
   asks' folder lets go of no ask held and takes none in, tells the journal once as that
   begins and once as it ends, and leaves each ask held to end at its wait; an answer the
-  folder doesn't take, an ask's that ran out or a no's, is written once it does, its ask
-  read as ended once and never taken in again, and while one is owed or the folder can't
-  be listed the daemon looks again soon whatever it holds; a yes while
+  folder doesn't take, an ask's that ran out or a no's, is written once it does, no sooner
+  than five seconds after the try that failed, its ask read as ended once and never taken
+  in again; what is owed ends, the ask's mark going with it, where the ask's file is gone
+  or a folder is put in the answer's way at either place, the journal told why; and while
+  one is owed, the folder listing or not, or the folder can't be listed, the daemon looks
+  again in a second or more and inside a minute whatever it holds; that a try failing
+  twice in a folder that lists waits the same five seconds is not laid; a yes while
   locked reads nothing; a yes past the
   ask's wait ends it as unanswered and tells its watchers; a no refuses; and each line it says to
   the journal reaches the journal's socket in fields of its own at its own level, waits on no
