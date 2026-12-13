@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A writer's own run of a head before it merges, on a room lent for
+# A writer's own run of a head before it merges, on a machine lent for
 # builds: the address its commits bear, red-first over what it adds
 # and cargo's tests, so a red among them is the writer's to find and
 # not main's.
@@ -55,7 +55,7 @@
 # WHAT IT CAN'T SEE. Nix runs the tests with git, openssh and
 # util-linux alone on its path, a home it can't write, no node's socket
 # and no network, where this run has the dev shell's programs and the
-# room's home; so a test leaning on either passes here and may fail
+# machine's home; so a test leaning on either passes here and may fail
 # in the flake's check. The tests run at the head, so they hold no
 # test main gained since it was cut. And the tests under tests/ run
 # while the library's test program still builds beside them, so a
@@ -76,8 +76,8 @@ set -uo pipefail
 # names are said by hand and go with them too, whatever git lists, and a
 # line of its list that is no name of git's ends the run: nothing is
 # unset on such a word. The settings file an account signs in by,
-# GIT_CONFIG_GLOBAL, is left: it is the account's own, and a room's
-# seats fetch by it.
+# GIT_CONFIG_GLOBAL, is left: it is the account's own, and a machine's
+# sessions fetch by it.
 git_named=
 git_own=$(git rev-parse --local-env-vars 2> /dev/null) || git_own=
 if [[ -z ${git_own} ]]; then
@@ -158,7 +158,7 @@ aged=
 # empty, which red-first reads as none: a head read against another
 # place's main, or tested by another program, shows nowhere else.
 # An address is said without whoever it names before its host, who
-# may be a key: a log is carried to other rooms. `apart` reads one
+# may be a key: a log is carried to other machines. `apart` reads one
 # by its shape, as git does, into `bare`, what is said of it, and
 # what is left out of every line: `key`, with its `@`; `plain`, the
 # same with its percent signs read as git reads them; `more` and
@@ -387,7 +387,7 @@ if [[ -n ${git_named} ]]; then
 fi
 # RED_FIRST_MAIN is the word of whoever runs red-first, and a gate's
 # run hands it none: red-first reads main as this run fetches it. A
-# shell that held one where this was asked, a room's or a writer's,
+# shell that held one where this was asked, a machine's or a writer's,
 # would have had the head read against a line of its own naming,
 # with nothing in the log to show it.
 if [[ -n ${RED_FIRST_MAIN+set} ]]; then
@@ -428,7 +428,7 @@ fi
 # is handed, held by a lock, so a run beside this one takes the next.
 K=${CARGO_TARGET_DIR:-${out}/target}/gate
 mkdir -p "${K}"
-# The dev shell's cargo is cargo itself here: the run is on a lent room.
+# The dev shell's cargo is cargo itself here: a lent machine runs this.
 export WORK_RUNS_ELSEWHERE=1
 # What git says of a fetch is sieved as above. A tidying that git
 # leaves running after one says what it says to a file that is gone
@@ -514,7 +514,7 @@ watch() {
   done
 }
 # One step of tests, watched, in a group of its own. A test asleep
-# for good says nothing and would hold the room until its log was
+# for good says nothing and would hold the machine until its log was
 # read, so a step whose words stop for the bound is ended with its
 # group and is red, its log naming each test cargo said ran long that
 # never ended. A process a test started in a group of its own stays.
