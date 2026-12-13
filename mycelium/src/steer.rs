@@ -12,6 +12,8 @@
 //! on its own machine: those lines are carried back, whole lines only, in
 //! their order, each end knowing how far it has by the file's length.
 
+mod answering;
+
 use std::fs::{self, OpenOptions};
 use std::io::{self, BufRead, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
@@ -30,7 +32,8 @@ use crate::record::{Session, State};
 /// `by` alone the program that wrote a steer from the machine
 /// ([`MACHINE`]), and `takes` what the machine an ordered carry goes to
 /// says the program laying its work down there takes, as the node that
-/// tells it read it.
+/// tells it read it. An answer's `raised` is written beside them
+/// ([`answering::keep_showing`]).
 const FIELDS: [&str; 14] = [
     "text", "act", "to", "at", "from", "id", "want", "look", "value", "other", "now", "by", "why",
     TAKES,
@@ -146,6 +149,7 @@ impl Steer {
             .iter()
             .filter_map(|field| Some(((*field).to_owned(), said.get(*field)?.clone())))
             .collect();
+        answering::keep_showing(said, &mut body);
         // The node lays it on an ordered carry over whatever its asker
         // said, so there a word of another shape is passed over, as one
         // of no field is, and refuses nothing.
@@ -187,7 +191,7 @@ impl Steer {
             return Err("only words are said now, as `\"now\": true`".to_owned());
         }
         if act == Some("answer") {
-            answers(&body)?;
+            answering::answers(&body)?;
         } else if ANSWERING.iter().any(|field| body.contains_key(*field)) {
             return Err("only an answer names an ask, a look or a choice".to_owned());
         }
@@ -314,25 +318,6 @@ pub fn unread(inboxes: &Path, address: &str) -> io::Result<usize> {
 pub fn claims_the_person(said: &Value) -> bool {
     let from = said.get("from").and_then(Value::as_str).unwrap_or("");
     from.is_empty() || from.eq_ignore_ascii_case("joel") || from.eq_ignore_ascii_case("person")
-}
-
-fn answers(body: &Map<String, Value>) -> Result<(), String> {
-    let named = |field: &str| {
-        body.get(field)
-            .and_then(Value::as_str)
-            .is_some_and(|it| !it.trim().is_empty())
-    };
-    match (named("want"), named("look")) {
-        (false, false) => return Err("an answer names the want or the look it answers".to_owned()),
-        (true, true) => return Err("an answer answers a want or a look, not both".to_owned()),
-        _ => {}
-    }
-    match (named("value"), named("other")) {
-        (false, false) => Err("an answer gives a choice's value or the person's words".to_owned()),
-        (true, true) => Err("an answer gives a choice or words, not both".to_owned()),
-        (false, true) if named("look") => Err("a look takes a choice, never words".to_owned()),
-        _ => Ok(()),
-    }
 }
 
 /// The file whose appearing wakes `session`, where it is parked this
