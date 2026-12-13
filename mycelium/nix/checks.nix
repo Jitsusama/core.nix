@@ -195,6 +195,13 @@ let
     assert staticTested.stdenv.hostPlatform.config == static.stdenv.hostPlatform.config;
     true;
 
+  # The package built from all its tests read, the tests, the pages
+  # and the folders' notes with the code, which the package a machine
+  # takes leaves out (nix/package.nix). Every check here that runs a
+  # test, lints one or type-checks one is made from this, so none
+  # passes by reading a source the tests aren't in.
+  whole = package.override { gateTests = true; };
+
   checks = {
     # The dev shell's cargo, built over a stand-in that says its words, sends
     # only an agent's through nix-offload (cargo-for-agents-test.sh says each
@@ -254,7 +261,7 @@ let
             exit 1
           fi
         '';
-        tested = (package.override { gateTests = true; }).overrideAttrs (
+        tested = whole.overrideAttrs (
           {
             cargoCheckType = "tested";
             postCheck = left;
@@ -311,7 +318,7 @@ let
     # tests in the debug folder and none in release.
     mycelium-tests-pass-in-dev =
       let
-        dev = (package.override { gateTests = true; }).overrideAttrs {
+        dev = whole.overrideAttrs {
           pname = "mycelium-tests-pass-in-dev";
           cargoBuildType = "debug";
           cargoCheckType = "debug";
@@ -407,7 +414,7 @@ let
     # Mac for it.
     mycelium-passes-clippy =
       let
-        judged = package.overrideAttrs (old: {
+        judged = whole.overrideAttrs (old: {
           pname = "mycelium-passes-clippy";
           nativeBuildInputs = old.nativeBuildInputs ++ old.nativeCheckInputs ++ [ pkgs.clippy ];
           buildPhase = ''
@@ -459,6 +466,8 @@ let
         });
         mac = pkgs.stdenv.hostPlatform.isDarwin;
       in
+      assert builtins.pathExists "${judged.src}/tests";
+      assert builtins.pathExists "${judged.src}/PROTOCOL.md";
       if mac then judged.overrideAttrs { __noChroot = true; } else judged;
 
     # Rust is laid out as rustfmt lays it out: the library and the
@@ -691,24 +700,27 @@ let
         noAr = pkgs.writeShellScript "no-ar-for-a-mac" ''
           [ $# -lt 2 ] || : > "$2"
         '';
+        forMac = whole.overrideAttrs {
+          pname = "mycelium-type-checks-for-a-mac";
+          buildPhase = ''
+            export RUSTFLAGS="''${RUSTFLAGS:-} --sysroot ${sysroot}"
+            export CC_aarch64_apple_darwin=${noCc} AR_aarch64_apple_darwin=${noAr}
+            mkdir "$TMPDIR/no-sdk"
+            export SDKROOT=$TMPDIR/no-sdk
+            if ! cargo check --offline --keep-going --target aarch64-apple-darwin --all-targets; then
+              echo "mycelium-type-checks-for-a-mac: the crate does not type-check for a Mac (aarch64-apple-darwin), as cargo's lines above say; a Linux build passes them by, so read each under a Mac's types"
+              exit 1
+            fi
+          '';
+          doCheck = false;
+          installPhase = ''
+            touch $out
+          '';
+        };
       in
-      package.overrideAttrs {
-        pname = "mycelium-type-checks-for-a-mac";
-        buildPhase = ''
-          export RUSTFLAGS="''${RUSTFLAGS:-} --sysroot ${sysroot}"
-          export CC_aarch64_apple_darwin=${noCc} AR_aarch64_apple_darwin=${noAr}
-          mkdir "$TMPDIR/no-sdk"
-          export SDKROOT=$TMPDIR/no-sdk
-          if ! cargo check --offline --keep-going --target aarch64-apple-darwin --all-targets; then
-            echo "mycelium-type-checks-for-a-mac: the crate does not type-check for a Mac (aarch64-apple-darwin), as cargo's lines above say; a Linux build passes them by, so read each under a Mac's types"
-            exit 1
-          fi
-        '';
-        doCheck = false;
-        installPhase = ''
-          touch $out
-        '';
-      };
+      # Every test is type-checked only where the tests are in its source.
+      assert builtins.pathExists "${forMac.src}/tests";
+      forMac;
   };
 in
 checks

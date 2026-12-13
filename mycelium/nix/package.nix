@@ -12,9 +12,11 @@
   git,
   openssh,
   util-linux,
-  # Whether the tests run as it builds, as the gate's `mycelium` check, the
-  # static build's tests and the dev shell ask, and a machine's package,
-  # static or not, never does.
+  # Whether it is built from all its tests read and runs them as it
+  # builds, as the gate's `mycelium` check, the static build's tests and
+  # the dev shell ask, and a machine's package, static or not, never
+  # does. The gate's checks that lint the tests or type-check them take
+  # the source so and run none as they build (nix/checks.nix).
   # Not `tests`, which callPackage would fill with nixpkgs' own.
   gateTests ? false,
 }:
