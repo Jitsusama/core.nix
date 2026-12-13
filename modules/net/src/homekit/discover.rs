@@ -198,7 +198,7 @@ mod tests {
         packet.extend(srv);
         packet.extend(pointer);
         packet.extend([0, 16, 0x80, 1, 0, 0, 0x11, 0x94]);
-        let txt: Vec<u8> = ["c#=5", "id=D9:18:30:DE:C6:AE", "md=ECB501", "sf=1"]
+        let txt: Vec<u8> = ["c#=5", "id=02:00:00:00:A0:01", "md=ECB501", "sf=1"]
             .iter()
             .flat_map(|pair| {
                 let mut out = vec![u8::try_from(pair.len()).expect("fits")];
@@ -232,7 +232,7 @@ mod tests {
             read(&ecobees()),
             Some(Advertised {
                 port: 37995,
-                id: Some("D9:18:30:DE:C6:AE".to_owned()),
+                id: Some("02:00:00:00:A0:01".to_owned()),
                 pairable: true,
                 model: Some("ECB501".to_owned()),
             }),

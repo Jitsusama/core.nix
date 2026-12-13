@@ -5,6 +5,17 @@
 
 use std::fmt::Write as _;
 use std::io;
+use std::time::{Duration, Instant};
+
+/// The most an answer may hold: an ecobee's whole accessory list is a few
+/// kilobytes, so anything near this is no accessory's answer, and is
+/// refused rather than held.
+const MOST: usize = 1 << 20;
+
+/// How long a whole answer may take, however its bytes trickle in: each
+/// read has its own deadline, and this bounds a peer that sends a byte
+/// just inside each.
+const WHOLE: Duration = Duration::from_secs(60);
 
 /// A request's bytes: `method` on `path`, with `body` of `kind` if any.
 pub fn request(method: &str, path: &str, kind: Option<&str>, body: &[u8]) -> Vec<u8> {
@@ -30,11 +41,29 @@ pub struct Response {
 
 /// The response the bytes `more` hands make up, asking for more until it
 /// is whole; an end of the bytes before then is an error.
-pub fn response(mut more: impl FnMut() -> io::Result<Vec<u8>>) -> io::Result<Response> {
+pub fn response(more: impl FnMut() -> io::Result<Vec<u8>>) -> io::Result<Response> {
+    response_within(more, WHOLE)
+}
+
+/// The response, as `response` reads it, refused once `whole` has passed.
+fn response_within(
+    mut more: impl FnMut() -> io::Result<Vec<u8>>,
+    whole: Duration,
+) -> io::Result<Response> {
+    let began = Instant::now();
     let mut held = Vec::new();
     loop {
         if let Some(whole) = parsed(&held)? {
             return Ok(whole);
+        }
+        if held.len() > MOST {
+            return Err(unlike("its answer runs past a megabyte"));
+        }
+        if began.elapsed() >= whole {
+            return Err(io::Error::new(
+                io::ErrorKind::TimedOut,
+                format!("its answer wasn't whole within {} seconds", whole.as_secs()),
+            ));
         }
         let next = more()?;
         if next.is_empty() {
@@ -85,13 +114,18 @@ fn parsed(held: &[u8]) -> io::Result<Option<Response>> {
         return Ok(chunks(rest)?.map(|body| Response { status, body }));
     }
     let length: usize = length.unwrap_or(0);
+    if length > MOST {
+        return Err(unlike("its answer says it runs past a megabyte"));
+    }
     Ok((rest.len() >= length).then(|| Response {
         status,
         body: rest[..length].to_vec(),
     }))
 }
 
-/// A chunked body's chunks joined, none until its last chunk is in.
+/// A chunked body's chunks joined, none until its last chunk and the
+/// line ending the body are in, so nothing of it is left to be read as
+/// the start of the next answer. HAP sends no trailers.
 fn chunks(mut rest: &[u8]) -> io::Result<Option<Vec<u8>>> {
     let mut body = Vec::new();
     loop {
@@ -104,13 +138,19 @@ fn chunks(mut rest: &[u8]) -> io::Result<Option<Vec<u8>>> {
             .ok_or_else(|| unlike("a chunk's size isn't hex"))?;
         let start = end + 2;
         if size == 0 {
-            return Ok(Some(body));
+            return Ok((rest.len() >= start + 2).then_some(body));
         }
-        if rest.len() < start + size + 2 {
+        if size > MOST {
+            return Err(unlike("a chunk says it runs past a megabyte"));
+        }
+        // Both sums are under a few megabytes, by the cap above and by
+        // what's held, so neither can wrap.
+        let stop = start + size;
+        if rest.len() < stop + 2 {
             return Ok(None);
         }
-        body.extend_from_slice(&rest[start..start + size]);
-        rest = &rest[start + size + 2..];
+        body.extend_from_slice(&rest[start..stop]);
+        rest = &rest[stop + 2..];
     }
 }
 
@@ -200,6 +240,60 @@ mod tests {
             io::ErrorKind::UnexpectedEof,
             "it ended early: {error}"
         );
+    }
+
+    #[test]
+    fn a_chunked_body_isnt_whole_before_its_last_line_ends() {
+        let mut pieces = [
+            b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1\r\na\r\n0\r\n".to_vec(),
+            b"\r\n".to_vec(),
+        ]
+        .into_iter();
+        let mut asked = 0;
+        let response = response(|| {
+            asked += 1;
+            Ok(pieces.next().unwrap_or_default())
+        });
+        assert_eq!(response.expect("whole").body, b"a");
+        assert!(asked == 2, "it was called whole before its closing line");
+    }
+
+    #[test]
+    fn a_chunk_too_big_to_be_an_answer_is_refused() {
+        let error = heard(&[
+            b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nffffffffffffffff\r\nab",
+        ])
+        .expect_err("too big");
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{error}");
+    }
+
+    #[test]
+    fn a_length_too_big_to_be_an_answer_is_refused() {
+        let error = heard(&[b"HTTP/1.1 200 OK\r\nContent-Length: 99999999999\r\n\r\nab"])
+            .expect_err("too big");
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{error}");
+    }
+
+    #[test]
+    fn an_answer_past_a_megabyte_is_refused() {
+        let mut first = true;
+        let error = response(|| {
+            let piece = if first {
+                b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\n".to_vec()
+            } else {
+                vec![b'x'; 64 * 1024]
+            };
+            first = false;
+            Ok(piece)
+        })
+        .expect_err("too much");
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{error}");
+    }
+
+    #[test]
+    fn an_answer_trickling_past_its_deadline_is_refused() {
+        let error = response_within(|| Ok(b"x".to_vec()), Duration::ZERO).expect_err("slow");
+        assert_eq!(error.kind(), io::ErrorKind::TimedOut, "{error}");
     }
 
     #[test]

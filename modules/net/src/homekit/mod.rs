@@ -108,13 +108,31 @@ fn advertised(device: &Device, address: IpAddr) -> Result<discover::Advertised, 
     })
 }
 
+/// Why an exchange failed, said for Joel: a read's deadline passing as
+/// the wait it was, rather than the system's "resource temporarily
+/// unavailable".
+fn because(error: &io::Error) -> String {
+    match error.kind() {
+        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut if error.get_ref().is_none() => {
+            format!("it didn't answer within {} seconds", ANSWERED.as_secs())
+        }
+        _ => error.to_string(),
+    }
+}
+
+/// The device as a try line names it: by its id, which `views::find`
+/// takes first, made a single word for the shell.
+fn word_for(device: &Device) -> String {
+    terminal_kit::failure::shell_word(&device.id).into_owned()
+}
+
 fn connected(device: &Device, address: IpAddr, port: u16) -> Result<TcpStream, Failure> {
     let unreached = |error: io::Error| {
         Failure::new(
             Exit::Unavailable,
             format!("{} can't be reached", device.name),
         )
-        .because(error.to_string())
+        .because(because(&error))
     };
     let stream =
         TcpStream::connect_timeout(&SocketAddr::new(address, port), ANSWERED).map_err(unreached)?;
@@ -130,7 +148,7 @@ fn missed(device: &Device, missed: Missed) -> Failure {
     let name = &device.name;
     match missed {
         Missed::Unreached(error) => {
-            Failure::new(Exit::TryAgain, format!("{name} broke off")).because(error.to_string())
+            Failure::new(Exit::TryAgain, format!("{name} broke off")).because(because(&error))
         }
         Missed::Said(Missed::AUTHENTICATION) => Failure::new(
             Exit::Refused,
@@ -221,6 +239,16 @@ pub fn pair(context: &Context, device: &Device, typed: &str) -> Result<(), Failu
             format!("{} is already paired with this machine", device.name),
         ));
     }
+    kept::can_keep(mac).map_err(|error| {
+        Failure::new(
+            Exit::Failed,
+            format!(
+                "net can't keep a pairing with {} here, so it didn't pair",
+                device.name
+            ),
+        )
+        .because(error.to_string())
+    })?;
     let address = address(device)?;
     let advertised = advertised(device, address)?;
     if !advertised.pairable {
@@ -275,7 +303,7 @@ fn session(device: &Device) -> Result<Session<TcpStream>, Failure> {
                 Exit::Usage,
                 format!("{} isn't paired with this machine", device.name),
             )
-            .try_this(format!("net devices {} pair <code>", device.name))
+            .try_this(format!("net devices {} pair <code>", word_for(device)))
         })?;
     let address = address(device)?;
     let advertised = advertised(device, address)?;
@@ -291,7 +319,7 @@ fn session(device: &Device) -> Result<Session<TcpStream>, Failure> {
 }
 
 fn broke(device: &Device, error: &io::Error) -> Failure {
-    Failure::new(Exit::TryAgain, format!("{} broke off", device.name)).because(error.to_string())
+    Failure::new(Exit::TryAgain, format!("{} broke off", device.name)).because(because(error))
 }
 
 /// The thermostat `device` says it is now, over `session`.
@@ -299,6 +327,15 @@ fn read(device: &Device, session: &mut Session<TcpStream>) -> Result<Thermostat,
     let response = session
         .ask("GET", "/accessories", None)
         .map_err(|error| broke(device, &error))?;
+    if response.status != 200 {
+        return Err(Failure::new(
+            Exit::Unavailable,
+            format!(
+                "{} answered its accessory list with HTTP {}",
+                device.name, response.status
+            ),
+        ));
+    }
     serde_json::from_slice(&response.body)
         .ok()
         .as_ref()
@@ -491,6 +528,38 @@ mod tests {
     }
 
     #[test]
+    fn a_read_that_ran_out_is_said_as_the_wait_it_was() {
+        assert_eq!(
+            because(&io::Error::from(io::ErrorKind::WouldBlock)),
+            "it didn't answer within 20 seconds"
+        );
+        assert_eq!(
+            because(&io::Error::new(
+                io::ErrorKind::TimedOut,
+                "its answer wasn't whole"
+            )),
+            "its answer wasn't whole",
+            "a timeout with its own words keeps them"
+        );
+    }
+
+    #[test]
+    fn a_try_line_names_the_device_as_one_shell_word() {
+        let device: Device = serde_json::from_value(json!({
+            "id": "mac:02:00:00:00:a0:00; rm -rf ~",
+            "name": "living room",
+            "roles": ["client"],
+            "source": "eero",
+            "macs": [],
+            "addresses": [],
+            "ports": [],
+            "radios": [],
+        }))
+        .expect("a device");
+        assert_eq!(word_for(&device), "'mac:02:00:00:00:a0:00; rm -rf ~'");
+    }
+
+    #[test]
     fn a_set_point_must_be_one_a_home_is_kept_at() {
         assert!(
             matches!(asked(&["heat", "21"]), Ok(Asked::Heat(21.0))),
@@ -566,11 +635,11 @@ mod tests {
     #[test]
     fn the_view_says_what_its_doing_and_set_to() {
         let device: Device = serde_json::from_value(json!({
-            "id": "mac:44:61:32:18:5b:f1",
+            "id": "mac:02:00:00:00:a0:00",
             "name": "living-room",
             "roles": ["client"],
             "source": "eero",
-            "macs": ["44:61:32:18:5b:f1"],
+            "macs": ["02:00:00:00:a0:00"],
             "addresses": ["10.0.0.30"],
             "ports": [],
             "radios": [],

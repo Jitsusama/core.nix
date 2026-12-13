@@ -27,8 +27,18 @@ struct Accessory {
     keys: Option<Keys>,
     /// A step to answer with an error in place of its answer.
     erring: Option<(u8, u8)>,
-    /// Sign as another accessory would, to stand in for an impostor.
-    forging: bool,
+    /// What it forges, to stand in for an impostor: one at a time, so
+    /// each check that catches one is proven on its own.
+    forging: Option<Forge>,
+}
+
+/// What an impostor gets wrong.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Forge {
+    /// Its pair-setup proof, M4's, as one not knowing the code would.
+    Proof,
+    /// Its signature, made with another accessory's key.
+    Signature,
 }
 
 impl Accessory {
@@ -37,7 +47,7 @@ impl Accessory {
         let pkcs8 = Ed25519KeyPair::generate_pkcs8(&random).expect("a key");
         Accessory {
             code: code.to_owned(),
-            id: "D9:18:30:DE:C6:AE".to_owned(),
+            id: "02:00:00:00:A0:01".to_owned(),
             pair: Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).expect("it opens"),
             salt: [0x5a; 16],
             secret: [0x6b; 32],
@@ -46,13 +56,13 @@ impl Accessory {
             verifying: None,
             keys: None,
             erring: None,
-            forging: false,
+            forging: None,
         }
     }
 
     /// `message` signed with its own key, or, forging, with a stranger's.
     fn sign(&self, message: &[u8]) -> Vec<u8> {
-        if self.forging {
+        if self.forging == Some(Forge::Signature) {
             let pkcs8 = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()).expect("a key");
             let stranger = Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).expect("it opens");
             stranger.sign(message).as_ref().to_vec()
@@ -89,7 +99,7 @@ impl Accessory {
                         .with(kind::ERROR, &[Missed::AUTHENTICATION]);
                 }
                 let mut answer = srp::hash(&[&a_bytes, &proof, &key]);
-                if self.forging {
+                if self.forging == Some(Forge::Proof) {
                     answer[0] ^= 1;
                 }
                 self.key = Some(key);
@@ -300,11 +310,26 @@ fn an_accessory_already_paired_says_so_at_the_first_step() {
 #[test]
 fn an_accessory_that_cant_prove_the_code_is_no_accessory_of_ours() {
     let mut accessory = Accessory::new(CODE);
-    accessory.forging = true;
+    accessory.forging = Some(Forge::Proof);
     let missed = setup(&mut accessory, CODE, &controller(), &SystemRandom::new());
     assert!(
         matches!(missed, Err(Missed::Forged)),
         "it's forged: {missed:?}"
+    );
+    assert!(
+        accessory.paired.is_none(),
+        "net went on past a proof it couldn't check"
+    );
+}
+
+#[test]
+fn an_accessory_signing_its_setup_with_another_key_is_refused() {
+    let mut accessory = Accessory::new(CODE);
+    accessory.forging = Some(Forge::Signature);
+    let missed = setup(&mut accessory, CODE, &controller(), &SystemRandom::new());
+    assert!(
+        matches!(missed, Err(Missed::Forged)),
+        "an impostor: {missed:?}"
     );
 }
 
@@ -332,7 +357,7 @@ fn verify_leaves_both_sides_with_the_same_keys() {
 fn an_accessory_signing_with_another_key_is_refused() {
     let controller = controller();
     let (mut accessory, kept) = paired(&controller);
-    accessory.forging = true;
+    accessory.forging = Some(Forge::Signature);
     let missed = verify(&mut accessory, &controller, &kept, &SystemRandom::new());
     assert!(
         matches!(missed, Err(Missed::Forged)),

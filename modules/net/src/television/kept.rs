@@ -193,6 +193,20 @@ pub fn keep_text(folder: &Path, stem: &str, name: &str, text: &str) -> io::Resul
     sealed
 }
 
+/// Whether `keep_text` could seal under `name` in `folder` now, found by
+/// sealing a probe where its fresh file would go and removing it. A
+/// pairing an accessory has taken is undone only on its own screen, so
+/// one that couldn't be kept is found before it's made. A probe a crash
+/// leaves is named as a half-made file, for the next keep to sweep.
+pub fn can_keep(folder: &Path, stem: &str, name: &str) -> io::Result<()> {
+    own_folder(folder)?;
+    let fresh = folder.join(format!("{stem}.cred.{}.new", std::process::id()));
+    let _ = fs::remove_file(&fresh);
+    let sealed = seal(name, "net can keep this", &fresh);
+    let _ = fs::remove_file(&fresh);
+    sealed
+}
+
 /// Seals `text` under `name` into `fresh`, whole on the disk when it
 /// answers.
 fn seal(name: &str, text: &str, fresh: &Path) -> io::Result<()> {

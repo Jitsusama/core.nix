@@ -93,28 +93,27 @@ pub struct Proven {
 /// setup code and the client's secret `a`; none where B is a multiple of
 /// N, which an honest accessory never sends and which would make the key
 /// knowable by anyone.
-#[expect(
-    clippy::many_single_char_names,
-    reason = "named as RFC 5054 names them"
-)]
 pub fn client(salt: &[u8], accessory: &[u8], code: &str, secret: &[u8]) -> Option<Proven> {
-    let n = n();
-    let g = g();
-    let b = BigUint::from_bytes_be(accessory);
-    if (&b % &n) == BigUint::default() {
+    let prime = n();
+    let generator = g();
+    // B, the accessory's public number.
+    let theirs = BigUint::from_bytes_be(accessory);
+    if (&theirs % &prime) == BigUint::default() {
         return None;
     }
-    let a_secret = BigUint::from_bytes_be(secret);
-    let a = g.modpow(&a_secret, &n);
-    let u = u(&a, &b);
-    let x = x(salt, code);
+    // a, and A = g^a.
+    let own_secret = BigUint::from_bytes_be(secret);
+    let ours = generator.modpow(&own_secret, &prime);
+    let scrambler = u(&ours, &theirs);
+    let password = x(salt, code);
     // S = (B - k * g^x) ^ (a + u * x) mod N, kept positive by adding a
     // multiple of N before taking away.
-    let kgx = (k() * g.modpow(&x, &n)) % &n;
-    let base = ((&b % &n) + &n - kgx) % &n;
-    let shared = base.modpow(&(a_secret + u * x), &n);
+    // k * v, the verifier v = g^x as B carries it.
+    let carried = (k() * generator.modpow(&password, &prime)) % &prime;
+    let base = ((&theirs % &prime) + &prime - carried) % &prime;
+    let shared = base.modpow(&(own_secret + scrambler * password), &prime);
     let key = hash(&[&padded(&shared)]);
-    let public = padded(&a);
+    let public = padded(&ours);
     let proof = proof(salt, &public, accessory, &key);
     let expected = hash(&[&public, &proof, &key]);
     Some(Proven {
@@ -140,19 +139,16 @@ mod tests {
 
     /// The accessory's side, as `HomeKit`'s accessories work it: its
     /// verifier v = g^x, B = k*v + g^b, and S = (A * v^u)^b.
-    #[expect(
-        clippy::many_single_char_names,
-        reason = "named as RFC 5054 names them"
-    )]
-    fn accessory(salt: &[u8], code: &str, secret: &[u8], a: &[u8]) -> (Vec<u8>, Vec<u8>) {
-        let (n, g) = (n(), g());
-        let v = g.modpow(&x(salt, code), &n);
-        let b_secret = BigUint::from_bytes_be(secret);
-        let b = (k() * &v + g.modpow(&b_secret, &n)) % &n;
-        let a = BigUint::from_bytes_be(a);
-        let scrambler = u(&a, &b);
-        let shared = (a * v.modpow(&scrambler, &n)).modpow(&b_secret, &n);
-        (padded(&b), hash(&[&padded(&shared)]))
+    fn accessory(salt: &[u8], code: &str, secret: &[u8], client: &[u8]) -> (Vec<u8>, Vec<u8>) {
+        let (prime, generator) = (n(), g());
+        // v, b, B, then A as the client sent it.
+        let verifier = generator.modpow(&x(salt, code), &prime);
+        let own_secret = BigUint::from_bytes_be(secret);
+        let ours = (k() * &verifier + generator.modpow(&own_secret, &prime)) % &prime;
+        let theirs = BigUint::from_bytes_be(client);
+        let scrambler = u(&theirs, &ours);
+        let shared = (theirs * verifier.modpow(&scrambler, &prime)).modpow(&own_secret, &prime);
+        (padded(&ours), hash(&[&padded(&shared)]))
     }
 
     #[test]

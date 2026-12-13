@@ -110,9 +110,10 @@ fn thermostat() -> Help {
         "thermostat",
         "what a paired thermostat reads and is set to, or set its mode or a set point",
     )
+    .argument("[change]", "mode, heat or cool; nothing reads it")
     .argument(
-        "[mode <off|heat|cool|auto> | heat <°C> | cool <°C>]",
-        "what to change; nothing reads it",
+        "[to]",
+        "off, heat, cool or auto for its mode, or °C for heat or cool",
     )
     .example(
         "net devices Hall thermostat",
@@ -244,4 +245,39 @@ fn daemon() -> Help {
     .example("net daemon", "what net.service runs")
     .exit(Exit::Failed, "the record can't be written")
     .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
+}
+
+#[cfg(test)]
+mod tests {
+    use terminal_kit::{Help, tree};
+
+    /// Every example a level of `help` prints, and each below it.
+    fn examples(help: &Help) -> Vec<String> {
+        let mut all: Vec<String> = help
+            .examples
+            .iter()
+            .map(|entry| entry.name.clone())
+            .collect();
+        for sub in &help.subs {
+            all.extend(examples(sub));
+        }
+        all
+    }
+
+    #[test]
+    fn every_example_the_help_prints_is_a_line_the_kit_takes() {
+        let help = super::help();
+        let lines = examples(&help);
+        assert!(
+            lines
+                .iter()
+                .any(|line| line.ends_with("thermostat heat 21")),
+            "the thermostat's examples weren't walked"
+        );
+        for line in lines {
+            let args: Vec<String> = line.split(' ').skip(1).map(str::to_owned).collect();
+            let walked = tree::walk(&help, &args);
+            assert!(walked.is_ok(), "{line} is refused: {:?}", walked.err());
+        }
+    }
 }

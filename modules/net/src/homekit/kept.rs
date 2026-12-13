@@ -93,6 +93,12 @@ pub fn open(mac: &str) -> Result<Option<Pairing>, Unopened> {
     }
 }
 
+/// Whether a pairing with the accessory with hardware address `mac` could
+/// be kept now, asked before pairing, since only its screen undoes one.
+pub fn can_keep(mac: &str) -> io::Result<()> {
+    kept::can_keep(&folder()?, &plain(mac), &sealed_as(mac))
+}
+
 /// Keeps `pairing` for the accessory with hardware address `mac`.
 pub fn keep(mac: &str, pairing: &Pairing) -> io::Result<()> {
     kept::keep_text(&folder()?, &plain(mac), &sealed_as(mac), &pairing.text())
@@ -109,7 +115,7 @@ mod tests {
                 key: vec![1, 2, 3, 250],
             },
             accessory: Accessory {
-                id: "D9:18:30:DE:C6:AE".to_owned(),
+                id: "02:00:00:00:A0:01".to_owned(),
                 key: vec![9; 32],
             },
         }
@@ -139,10 +145,10 @@ mod tests {
 
     #[test]
     fn each_accessory_is_sealed_under_its_own_name() {
-        assert_eq!(sealed_as("44:61:32:18:5B:F1"), "net-homekit-446132185bf1");
+        assert_eq!(sealed_as("02:00:00:00:A0:0F"), "net-homekit-02000000a00f");
         assert_ne!(
-            sealed_as("44:61:32:18:5b:f1"),
-            sealed_as("44:61:32:18:5b:f2")
+            sealed_as("02:00:00:00:a0:00"),
+            sealed_as("02:00:00:00:a0:02")
         );
     }
 }
