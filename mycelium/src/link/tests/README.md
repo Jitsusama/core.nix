@@ -121,6 +121,15 @@ and `../README.md` says which file is its module:
   start that says nothing, which a case writes over, in this file's
   tests and in those of the files beside `../mod.rs`, and the record
   that tern made the machine a case keeps.
+- `marks_ahead.rs`: a link let in while the millisecond past its
+  machine's last drop is less than a keep ahead of the clock, as a
+  clock set back leaves it. The link is let in at that millisecond,
+  so it stands while it does, and its own drop is marked no earlier,
+  so none stands once it has. A machine's first link is kept as
+  linked, and as owed lines, from the clock's time all the same, and
+  one let in on its word alone reads so still. The keep's edge is
+  held to the millisecond, for the letting in and for the drop: past
+  it neither mark moves.
 - `nobody_attends.rs`: a start that says nobody attends its session,
   asked over a link. It crosses, saying so, only to an end whose
   hello says its node keeps the word; the asker of any other is

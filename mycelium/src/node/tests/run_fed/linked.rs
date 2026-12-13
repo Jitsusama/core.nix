@@ -131,7 +131,10 @@ async fn a_link_that_drops_while_a_run_is_fed_stops_the_command_which_reads_no_e
         // The case stops skiff's node on this word, and what that
         // node says as it stops is none of this case's to read.
         let _ = reached.send(());
-        let _ = looking.recv_timeout(PATIENCE);
+        // Half the patience its wait holds it for: where the case
+        // never looks, the asker goes on and ends, so what the case
+        // says of why it never looked is what a failure reads.
+        let _ = looking.recv_timeout(PATIENCE / 2);
         // Skiff's node has stopped by now, so the far end of this
         // socket may have closed first: a Mac answers a shutdown
         // then as not connected, where Linux answers nothing. The

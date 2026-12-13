@@ -540,19 +540,22 @@ tests() {
   return "${code}"
 }
 # One half of the tests, built and then run. A build that ended well
-# and said no line of the crate compiled ran tests it never built.
+# and said no line of the crate compiled ran tests it never built. The
+# line is the crate's where it names this tree's folder, as cargo does
+# of what it compiles: a crate so named elsewhere is another tree's.
 half() {
   local name=$1 target=$2 code=0
   shift 2
   step "${name}-build" "${target}" "${dev[@]}" -c cargo test --locked --no-run "$@" || code=1
-  if ((!code)) && ! grep -q '^ *Compiling mycelium v' "${out}/${name}-build.out"; then
+  if ((!code)) && ! grep '^ *Compiling mycelium v[^ ]* (' "${out}/${name}-build.out" |
+    grep -F -- " (${crate_at})" > /dev/null; then
     echo "STALE IS RED: the step ${name}-build ended well and cargo said no line «Compiling" \
-      "mycelium v» in it, so this run built nothing of this tree: the test programs under" \
-      "${target} are from an earlier build, of this tree or of another, which cargo holds fresh" \
-      "while no file here is newer than they are, so what the tests of this half say may be" \
-      "another tree's, and the run is red. Lay the tree again in a fresh clone cut once the lock" \
-      "on that folder is held, or name by CARGO_TARGET_DIR a folder no other run builds in, and" \
-      "ask this run again." >> "${L}"
+      "mycelium v» that names this tree's folder, ${crate_at}, in it, so this run built" \
+      "nothing of this tree: the test programs under ${target} are from an earlier build, of" \
+      "this tree or of another, which cargo holds fresh while no file here is newer than they" \
+      "are, so what the tests of this half say may be another tree's, and the run is red. Lay" \
+      "the tree again in a fresh clone cut once the lock on that folder is held, or name by" \
+      "CARGO_TARGET_DIR a folder no other run builds in, and ask this run again." >> "${L}"
     code=1
   fi
   tests "${name}" "${target}" "${dev[@]}" -c cargo test --locked --no-fail-fast "$@" || code=1

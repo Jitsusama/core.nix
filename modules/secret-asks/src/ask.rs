@@ -134,9 +134,15 @@ impl Ask {
         let given = text_of("given")?;
         if !may_be_given(&given) {
             // The name is its asker's to write at any length and in
-            // any words, and the journal's line for a refusal says
-            // this: bare, it held the engine's own words for a
-            // release (a council, 2026-12-13).
+            // any words, and this is said back to it in its ask's
+            // answer, to the launcher at a yes, and on the journal's
+            // line for the refusal. In quotes, nothing of the
+            // asker's stands outside a pair on that line, so its
+            // words can't read there as the engine's own about
+            // another ask. A search of the journal for the words of
+            // a release still finds them inside the quotes: one
+            // that begins at an ask's id doesn't (two councils,
+            // 2026-12-13).
             return Err(format!(
                 "{} can't carry a value",
                 told::quoted(&given, told::MOST_NAME)

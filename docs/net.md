@@ -77,10 +77,17 @@ at each commit.
 Asked of a head origin's main already holds, it says so and
 ends 1, nothing being left to merge, before it asks whether it is main's own.
 
-A yes is said, printed and kept only where origin's main, read again, still
-stands where the head was weighed against it: where it moved, the head is
-weighed again at the main that is, three times at most, and then told to ask
-again (`tools/merge-net/src/ready/stands.rs`).
+A yes is said, printed and kept where origin's main, read again, still
+stands where the head was weighed against it, or moved and left the head
+alone: it moved nothing that reaches the head's change, as a kept weighing
+is asked, and git merges the two with no conflict. A head that moves a file
+under `mycelium/` or `harness/`, a main that moved merge-net's own files, and
+a main that doesn't come after the one weighed are never read so. Such a yes
+is said with both mains and kept as a line of `through.jsonl`, and what the
+two make together is the net's to judge after the merge
+(`tools/merge-net/src/ready/weighed/apart.rs`). Where main moved otherwise,
+the head is weighed again at the main that is, three times at most, and then
+told to ask again (`tools/merge-net/src/ready/stands.rs`).
 
 A yes is also written on the head at GitHub, as the commit status
 `merge-net/ready`, given twenty seconds, and the yes stands where that write
@@ -187,7 +194,17 @@ judges the list by files the head may never move, so its run stands
 only on a tree made with the main read, whatever ran on an earlier
 merge's tree; where it is asked alone, or beside a note alone, the
 landing line is asked for its counts
-(`tools/merge-net/src/ready/which/list.rs`). A file of Rust whose id
+(`tools/merge-net/src/ready/which/list.rs`). The same program is asked
+where the head and main moved a line of the list and the file it counts
+between them, one each, though git reads no file as both's: a head that
+lowers a file's line while main moves the file, or moves a file whose
+line main changed. It is said first there too, with the files named,
+and is spared by a run on a merge's tree made since main last moved the
+list or one of those files; a head none of whose files main moved is
+then told the merge's tree and that program alone, where it would be
+told nothing is run again, or that it is remade where git merges the two
+only with a conflict (`tools/merge-net/src/ready/which/counted.rs`). A file of Rust
+whose id
 moved is read with no lines around
 its change too, and both ids said both ways: the same then, only a line
 beside the change moved, and the head is told its gate stands only where
@@ -229,7 +246,10 @@ one that holds no letter is passed over. Where main moved the
 old-words list under a head that moves it, a run that stands past a
 main that moved since is told with `cargo test --test sources` still
 its writer's to run on the merge with this main, as the road beside it
-says. The line refuses nothing and
+says; so is a run made before main last moved the list or the file, of
+such a line and its file. Where git was asked for the merge and made it
+only with a conflict, the line says no run made before stands. The line
+refuses nothing and
 reads no run: that the run named was green is its writer's to say
 (`tools/merge-net/src/ready/which/past.rs`).
 

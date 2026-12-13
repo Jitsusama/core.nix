@@ -105,7 +105,7 @@ impl Looking {
             if self.told.tells(&one, at) {
                 let wait = self
                     .carrier
-                    .again_in(&one.machine, one.gift, &one.name)
+                    .again_in((&one.machine, one.realm.as_deref()), one.gift, &one.name)
                     .unwrap_or(0);
                 tell(carried_line(&one, wait));
             }

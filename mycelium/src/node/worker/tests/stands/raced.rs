@@ -360,12 +360,35 @@ async fn a_line_kept_as_a_node_starts_is_a_line_as_any_other_five_minutes_on() {
 // be listed says nothing of its holds, as it ends none.
 #[tokio::test]
 async fn a_look_that_cant_list_its_holds_forgets_no_session_being_started() {
+    assert_ne!(
+        woken_again_past(0o300).await,
+        Some(true),
+        "a session being started is woken again after a look that listed no holds"
+    );
+}
+
+// A folder of holds that lists and can't be searched opens no
+// record, so each hold read as parked no more there too, and the
+// session being started was forgotten the same way.
+#[tokio::test]
+async fn a_look_that_cant_search_its_holds_forgets_no_session_being_started() {
+    assert_ne!(
+        woken_again_past(0o400).await,
+        Some(true),
+        "a session being started is woken again after a look that opened no hold"
+    );
+}
+
+/// Whether a session woken once, its holder waiting its turn to
+/// start it, is woken again by the line after a look made while the
+/// folder of holds is of `mode`: none for an account that is refused
+/// nothing, which reads a folder of any mode.
+async fn woken_again_past(mode: u32) -> Option<bool> {
     if own_uid() == 0 {
-        // An account that is refused nothing lists any folder.
-        return;
+        return None;
     }
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = parked_room(room.path()).await;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _holdings) = parked_room(dir.path()).await;
     let (_, wake, _) = hold_of(&shared);
     let open = |mode| {
         fs::set_permissions(&shared.held, fs::Permissions::from_mode(mode))
@@ -375,14 +398,11 @@ async fn a_look_that_cant_list_its_holds_forgets_no_session_being_started() {
     assert_eq!(woken_for(&wake), Some(first));
     // Its holder takes the wake and waits its turn to start it.
     fs::remove_file(&wake).expect("the wake is taken");
-    open(0o300);
+    open(mode);
     lands(&shared, &line(2, "@3WRKR5", "question")).await;
     open(0o700);
     lands(&shared, &line(3, "@3WRKR5", "question")).await;
-    assert!(
-        !wake.exists(),
-        "a seat being started is woken again after a look that listed no holds"
-    );
+    Some(wake.exists())
 }
 
 // The lines a node's store held as it started were in its room

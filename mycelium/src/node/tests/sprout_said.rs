@@ -209,8 +209,8 @@ async fn a_key_that_holds_a_comma_a_colon_or_a_quote_is_said_as_one_key() {
     );
 }
 
-// Nothing else says how many keys a sprout names, so the line says
-// the first eight and counts the rest.
+// A sprout may name more keys than a line says, so the line says the
+// first eight and counts the rest.
 #[tokio::test]
 async fn a_sprout_that_names_more_than_eight_keys_has_the_rest_counted() {
     let eight = tolerating_said(&["a", "b", "c", "d", "e", "f", "g", "h"]).await;
@@ -225,19 +225,88 @@ async fn a_sprout_that_names_more_than_eight_keys_has_the_rest_counted() {
     );
 }
 
-// Nothing else says how long a key is, so the line says the first 64
-// characters of a longer one and how long it was: characters, so one
-// of more bytes than one is never cut within.
+/// What skiff's node answers a sprout that says it tolerates `keys`
+/// and is refused, the call its refusal ends on, and what its log
+/// says of it.
+async fn refused_naming(keys: &[String]) -> (String, String, String) {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = forking_skiff(dir.path(), &[], By::Person);
+    let logged = logged_by(&mut skiff);
+    let sprout = Sprout {
+        on: Some("tern".to_owned()),
+        tolerates: keys.to_vec(),
+        ..sprout_on_skiff(dir.path())
+    };
+    let Answer::Err(why) = skiff.sprout(sprout).await else {
+        panic!("no link reaches tern, so no sprout naming it starts");
+    };
+    let names = format!(
+        "`mycelium --realm {} sprout --tolerate KEY -- WORDS`",
+        skiff.realm
+    );
+    (why, names, logged())
+}
+
+// Nothing bounded how many taints a sprout named: each went whole to
+// the start it handed on. A sprout names 32 at most, so 32 are asked
+// and said as any are, the first eight and a count; 33 are refused in
+// words that end on the call, before a line says a key of them, and
+// where one of the 33 is too long as well the count alone is said.
 #[tokio::test]
-async fn a_key_past_64_characters_is_cut_and_said_with_how_long_it_was() {
-    let whole = "e".repeat(64);
-    let said = tolerating_said(&[&whole, &format!("{whole}f"), &"\u{e9}".repeat(70)]).await;
+async fn a_sprout_naming_32_taints_is_asked_and_one_naming_33_is_refused_and_says_no_key() {
+    let keys: Vec<String> = (0..33).map(|n| format!("key-{n}")).collect();
+    let most: Vec<&str> = keys[..32].iter().map(String::as_str).collect();
+    let said = tolerating_said(&most).await;
+    let eight: Vec<String> = most[..8].iter().map(|key| format!("{key:?}")).collect();
     assert_eq!(
         said,
+        format!("{} and 24 more", eight.join(", ")),
+        "32 keys are asked, the first eight said and the other 24 counted"
+    );
+    let mut long = keys.clone();
+    long[0] = "e".repeat(65);
+    for keys in [keys, long] {
+        let (why, names, logged) = refused_naming(&keys).await;
+        assert_eq!(
+            why,
+            format!(
+                "a sprout names at most 32 taints its work tolerates, and this one names 33: \
+                 name only those the machine it is meant for declares, as {names}"
+            ),
+            "33 keys are refused for their count, in words that end on the call"
+        );
+        assert!(
+            !logged.contains("tolerating"),
+            "the log says no key of a sprout refused so: {logged}"
+        );
+    }
+}
+
+// A sprout names a taint in 64 characters at most, so the line says
+// every key whole: one of 64 characters of two bytes each is said as
+// it was named, counted by characters and never bytes. One of 65 is
+// refused in words that end on the call, and no line says it.
+#[tokio::test]
+async fn a_key_of_64_characters_is_said_whole_and_one_of_65_is_refused_and_said_nowhere() {
+    let whole = "e".repeat(64);
+    let wide = "\u{e9}".repeat(64);
+    let said = tolerating_said(&[&whole, &wide]).await;
+    assert_eq!(
+        said,
+        format!("{whole:?}, {wide:?}"),
+        "a key of 64 characters is said whole, whatever bytes it takes"
+    );
+    let (why, names, logged) = refused_naming(&["stepping".to_owned(), format!("{wide}f")]).await;
+    assert_eq!(
+        why,
         format!(
-            "{whole:?}, {whole:?} cut from 65 characters, {:?} cut from 70 characters",
-            "\u{e9}".repeat(64)
+            "a taint a sprout tolerates is named in at most 64 characters, and one here takes \
+             65: name it as its machine declares it, as {names}"
         ),
-        "a key of 64 characters is said whole, and a longer one by its first 64"
+        "a key of 65 characters is refused, in words that end on the call"
+    );
+    assert!(
+        !logged.contains("tolerating"),
+        "the log says no key of a sprout refused so: {logged}"
     );
 }

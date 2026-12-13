@@ -30,7 +30,12 @@
 # to a file of the home's own, which is listed, named with the link and
 # given no strip, the build ending by that code. A record that holds no list
 # of sites, or nests past what Python parses, keeps the last build, says why
-# and ends 0. Every case runs, so one failure names each case that fails.
+# and ends 0. What stands in the way of a file of the home's own in the
+# sites' folder (a folder of its name, a link to a declared site's page) is
+# said in one line and passed over, the rest of the home written and the
+# build ending by that code; a file there that is no UTF-8 is written over,
+# and a copy another build is writing is no file of this one's. Every case
+# runs, so one failure names each case that fails.
 # usage: home-builds-past-a-bad-row.sh <python> <sources>
 set -euo pipefail
 
@@ -572,5 +577,85 @@ unread "a record that is a list" '[{"path": "gull/", "name": "Gull", "kind": "mo
 # Past what Python's parser walks, which no row can be judged before.
 deepest=$("$python" -c 'print("[" * 300000 + "]" * 300000)')
 unread "a record nested past what Python parses" "{\"sites\": $deepest}"
+
+# Builds the home in $work/$1, whose folder the case has laid, from a record
+# of Tern and Wren beside Wren's page, and holds that it ended by $2, said
+# $3 and no more on standard error, and listed both rows in each of the
+# lists named after, Wren's page taking its strip.
+in_folder() {
+  local ended=0 listing name=$1 by=$2 want=$3
+  shift 3
+  printf '<!doctype html>\n<body>\n<main></main>\n' > "$work/$name/wren/index.html"
+  printf '{"sites": [\n%s,\n%s\n]}\n' "$tern" "$wren" > "$work/$name/sites.json"
+  "$python" "$sources/home.py" "$sources" "$work/$name" "$theme" \
+    > "$work/$name.out" 2> "$work/$name.said" || ended=$?
+  told=$(< "$work/$name.said")
+  if [ "$ended" != "$by" ]; then
+    fail "$name: the build ended $ended, not $by: ${told##*$'\n'}"
+    return 0
+  fi
+  [ "$told" = "$want" ] || fail "$name: standard error said: $told"
+  for listing in "$@"; do
+    if [ ! -f "$work/$name/$listing" ]; then
+      fail "$name: no $listing was written"
+    elif ! grep -q 'Tern' "$work/$name/$listing" || ! grep -q 'Wren' "$work/$name/$listing"; then
+      fail "$name: $listing lacks a row"
+    fi
+  done
+  grep -q 'sites strip' "$work/$name/wren/index.html" || fail "$name: Wren's page got no strip"
+}
+
+# The sites' folder is the sessions' to write, so what stands there in the
+# way of a file of the home's own is no fault of the machine's: it is said,
+# naming the file, and passed over, every other file is written, and the
+# build ends by the record's code, which a switch goes on past.
+mkdir -p "$work/a list that is a folder/wren" "$work/a list that is a folder/llms.txt"
+in_folder "a list that is a folder" "$record" \
+  "home: llms.txt in the sites' folder can't be written (Is a directory): passed over" \
+  index.html index.md rows.json
+mkdir -p "$work/an old script that is a folder/wren" "$work/an old script that is a folder/home.js"
+in_folder "an old script that is a folder" "$record" \
+  "home: home.js in the sites' folder can't be taken away (Is a directory): passed over" \
+  index.html llms.txt index.md rows.json
+
+# A file of the home's own that is no UTF-8 is only what the home writes
+# over, never a text it must read first.
+mkdir -p "$work/a twin that is no UTF-8/wren"
+printf '\377\376' > "$work/a twin that is no UTF-8/index.md"
+in_folder "a twin that is no UTF-8" 0 "" index.html llms.txt index.md rows.json
+
+# The path unit can start a build beside a switch's, so each writes its copy
+# of a file under a name of its own, and what another left under the one
+# name every build once wrote under is nothing to this one.
+mkdir -p "$work/a copy another build left/wren" "$work/a copy another build left/.rows.json.new"
+in_folder "a copy another build left" 0 "" index.html llms.txt index.md rows.json
+
+# A file of the home's own that is a link to a declared site's page is the
+# folder's fault as a link at the site's path is: the row is listed, no strip
+# is written through the link, the link is named, the home's file is written
+# in the link's place, and the build ends by the record's code.
+own_link="a list linked to a declared site's page"
+mkdir -p "$work/$own_link/grove"
+printf '<!doctype html>\n<body>\n<main></main>\n' > "$work/$own_link/grove/index.html"
+ln -s grove/index.html "$work/$own_link/llms.txt"
+echo "{\"sites\": [$tern]}" > "$work/$own_link/sites.json"
+echo "{\"sites\": [$grove]}" > "$work/$own_link.json"
+ended=0
+"$python" "$sources/home.py" "$sources" "$work/$own_link" "$theme" "$work/$own_link.json" \
+  > "$work/$own_link.out" 2> "$work/$own_link.said" || ended=$?
+told=$(< "$work/$own_link.said")
+listed=$(grep -so '^- \[[^]]*\]' "$work/$own_link/llms.txt" | tr '\n' ' ') || true
+want="home: the row \"grove/\" has the home's own llms.txt for its page, by the link"
+want+=" \"llms.txt\" in the sites' folder: listed all the same, as Nix declares it, with no"
+want+=" strip written"
+if [ "$ended" != "$record" ]; then
+  fail "$own_link: the build ended $ended, not by the record's code, $record: ${told##*$'\n'}"
+elif [ "$told" != "$want" ]; then
+  fail "$own_link: standard error said: $told"
+elif [ -L "$work/$own_link/llms.txt" ] || [ "$listed" != "- [The grove] - [Tern] " ]; then
+  fail "$own_link: llms.txt is still the link, or lists: $listed"
+elif grep -q 'sites strip' "$work/$own_link/grove/index.html"; then
+  fail "$own_link: the site's page took a strip through the link"
+fi
 
 exit "$failed"

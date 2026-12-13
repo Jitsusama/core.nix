@@ -11,8 +11,8 @@ use serde_json::{Value, json};
 
 use super::super::super::{Holdings, Said};
 use super::super::leases::{gone, present_as};
-use super::super::{Client, alone_with, presence, reads, worker_within};
-use super::{connects, left, records, runs_below, says, stands};
+use super::super::{Client, alone_with, own_uid, presence, reads, worker_within};
+use super::{connects, left, moded, records, runs_below, says, stands};
 use crate::carry::through;
 use crate::node::Shared;
 use crate::node::tests::P4242;
@@ -755,4 +755,40 @@ async fn an_end_said_in_a_hold_named_a_start_of_another_session_is_written() {
         );
         assert_eq!(said_of("09h3", "").0, 0, "and the log says none held");
     }
+}
+
+// A folder of holds that lists and can't be searched opens no
+// record, so the hold of an end held read as gone, and the end was
+// written while that hold was still to start its session again. Such
+// a folder says nothing of its holds, as one that can't be listed.
+#[tokio::test(start_paused = true)]
+async fn an_end_held_stays_held_at_a_look_that_cant_search_its_holds() {
+    if own_uid() == 0 {
+        // An account that is refused nothing searches any folder.
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = machine(dir.path());
+    names(&shared.held.join("5e551011.json"), "09c6");
+    let holdings = Holdings::default();
+    let present = connects(&shared, &holdings, Some(500));
+    let said = present.be(presence("09c6", "3WRKR5"));
+    assert!(said.is_ok(), "it is present: {said:?}");
+    let said = present.be(ended("09c6", "3WRKR5"));
+    assert!(matches!(said, Ok(Said::Present)), "it is held: {said:?}");
+    present.leave();
+
+    moded(&shared.held, 0o400);
+    holdings.let_go_ended(&shared);
+    moded(&shared.held, 0o700);
+    let gone = "the hold it ran in has ended, parked or been asked to end";
+    assert_eq!(
+        said_of("09c6", gone).1,
+        0,
+        "an end held is written by holds that couldn't be searched"
+    );
+    assert!(
+        lives_to_a_link(&shared.store, "09c6"),
+        "it reads as living while its hold is to start it again"
+    );
 }

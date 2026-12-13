@@ -128,8 +128,8 @@ fn a_record_that_cant_be_read_once_a_machine_answers_is_told_once_and_as_no_fail
         let gives = look_through(&mut carrier, &named, &state, 1_000, &mut here);
         let told = carrier.take_aside();
         let waits = (
-            carrier.again_at("bare", Gift::Stop, ALL),
-            carrier.again_at("bare", Gift::Stop, "another"),
+            carrier.again_at(("bare", None), Gift::Stop, ALL),
+            carrier.again_at(("bare", None), Gift::Stop, "another"),
         );
         let on = 1_000 + 2 * AGAIN_MS;
         let again = look_through(&mut carrier, &named, &state, on, &mut here);
@@ -467,7 +467,7 @@ fn a_machine_that_failed_before_and_takes_a_stop_gone_unread_waits_for_that_stop
     };
     let named = naming(&["bare"]);
     look_through(&mut carrier, &named, &state, 1_000, &mut here);
-    let failed = carrier.again_at("bare", Gift::Stop, "another");
+    let failed = carrier.again_at(("bare", None), Gift::Stop, "another");
     here.machine.unreached = None;
     here.then = Some(Box::new(|| {
         fs::write(&record, "{").expect("the record torn");
@@ -479,8 +479,8 @@ fn a_machine_that_failed_before_and_takes_a_stop_gone_unread_waits_for_that_stop
     assert_eq!(
         (
             failed,
-            carrier.again_at("bare", Gift::Stop, ALL),
-            carrier.again_at("bare", Gift::Stop, "another")
+            carrier.again_at(("bare", None), Gift::Stop, ALL),
+            carrier.again_at(("bare", None), Gift::Stop, "another")
         ),
         (Some(on), Some(on + AGAIN_MS), None),
         "a machine whose run failed waits as a machine; once it takes the stop it \
@@ -501,7 +501,7 @@ fn a_look_that_finds_the_stops_record_unread_keeps_what_the_road_holds_of_its_ma
     look(&mut carrier, &named, &state, minute(0), &mut here);
     look(&mut carrier, &named, &state, minute(1), &mut here);
     let before = (
-        carrier.again_in("odd", Gift::Stop, ALL),
+        carrier.again_in(("odd", None), Gift::Stop, ALL),
         carrier.take_left_out().len(),
     );
     let whole = fs::read(&record).expect("the stop's record as pressed");
@@ -511,7 +511,7 @@ fn a_look_that_finds_the_stops_record_unread_keeps_what_the_road_holds_of_its_ma
     fs::write(&record, &whole).expect("the record whole again");
     look(&mut carrier, &named, &state, minute(2), &mut here);
     let within = (
-        carrier.again_in("odd", Gift::Stop, ALL),
+        carrier.again_in(("odd", None), Gift::Stop, ALL),
         runs_on(&here, "odd"),
     );
     look(&mut carrier, &named, &state, minute(3), &mut here);

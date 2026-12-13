@@ -454,8 +454,8 @@ pub fn seat_for_asked(
     to: &crate::facts::Machine,
     guarded: &Guarded,
 ) -> Result<bool, String> {
-    let a_room = to.held_for == crate::facts::HeldFor::Agents;
-    if !(ground::kept_as_lent(to, guarded) || a_room) {
+    let a_machine = to.held_for == crate::facts::HeldFor::Agents;
+    if !(ground::kept_as_lent(to, guarded) || a_machine) {
         return Ok(false);
     }
     let to = &to.name[..];
@@ -501,7 +501,7 @@ pub fn seat_for_asked(
         shares.give_a_seat(to, quest)
     } else {
         let makes = begun && !shares.began(to, quest);
-        seat_marked(shares, (quest, from), to, makes)
+        session_marked(shares, (quest, from), to, makes)
     };
     drop(held);
     seated.map_err(|error| {
@@ -547,7 +547,7 @@ pub fn seat_for_asked(
 /// be marked leaves neither: no seat stands for them to speak of.
 /// A node stopped between that mark and the seat leaves it, and no
 /// start takes it away.
-fn seat_marked(
+fn session_marked(
     shares: &Places,
     (quest, from): (&str, &str),
     to: &str,
@@ -4796,7 +4796,7 @@ mod tests {
     // a room a person took the quest back from gave it again with no
     // word that it had been taken back.
     #[test]
-    fn a_carry_to_a_room_its_quest_was_taken_back_from_says_so() {
+    fn a_carry_to_a_machine_its_quest_was_taken_back_from_says_so() {
         use super::{Hands, Places, Through};
         use crate::declared::Declared;
         use crate::facts;
@@ -5079,7 +5079,7 @@ mod tests {
     }
 
     #[test]
-    fn a_room_its_node_names_is_given_the_quest_its_carry_shares() {
+    fn a_machine_its_node_names_is_given_the_quest_its_carry_shares() {
         use super::{Hands, Places, Through};
         use crate::declared::Declared;
         use crate::facts;
@@ -5149,7 +5149,7 @@ mod tests {
     // as one of the person's own in the cloud and was given nothing,
     // and two workers' link says of a quest only what was given.
     #[test]
-    fn a_room_gives_the_room_beside_it_the_quest_its_carry_shares() {
+    fn a_machine_gives_the_machine_beside_it_the_quest_its_carry_shares() {
         use super::{Hands, Places, Through};
         use crate::declared::Declared;
         use crate::facts;
@@ -5644,7 +5644,7 @@ mod tests {
     // nowhere. The carry's seat is marked as its own, and is the
     // person's once they give the room the quest again by any word.
     #[test]
-    fn a_carry_asked_marks_the_seat_it_gives_as_its_own_until_a_person_gives_it() {
+    fn a_carry_asked_marks_the_session_it_gives_as_its_own_until_a_person_gives_it() {
         use super::{Places, seat_for_asked};
         use crate::facts;
         let dir = tempfile::tempdir().expect("places");
@@ -5871,7 +5871,7 @@ mod tests {
     // are written and taken under one lock now, which each of these
     // must have to go on.
     #[test]
-    fn a_carry_asked_takes_back_its_seat_only_holding_the_gifts_as_a_persons_word_does() {
+    fn a_carry_asked_takes_back_its_session_only_holding_the_gifts_as_a_persons_word_does() {
         use super::{Owed, seat_after, seat_for_asked};
         let dir = tempfile::tempdir().expect("places");
         let (places, room) = harbour_a_worker_began(dir.path());

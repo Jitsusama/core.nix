@@ -2921,7 +2921,7 @@ mod tests {
     // let a room's node ask it, and the half minute any other ask is
     // waited on would give up on every one.
     #[tokio::test(start_paused = true)]
-    async fn what_a_room_senses_is_waited_on_past_the_hour_its_home_may_hold_it_and_no_longer() {
+    async fn what_a_machine_senses_is_waited_on_past_the_hour_its_home_may_hold_it_and_no_longer() {
         let asks = Asks::default();
         let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
         let (mut asked, _reaching) = asks.reach("kestrel", there);
@@ -2983,7 +2983,7 @@ mod tests {
     // The same rulings: home's end chooses what it answers, and the
     // node's asker reads it as what its room senses.
     #[tokio::test]
-    async fn only_an_answer_of_what_a_room_senses_within_its_bounds_is_taken() {
+    async fn only_an_answer_of_what_a_machine_senses_within_its_bounds_is_taken() {
         let asks = Asks::default();
         let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
         let (mut asked, _reaching) = asks.reach("kestrel", there);

@@ -10,7 +10,9 @@
 # whole; and, as packing ends, what the chunks take less or more and
 # what the device under the mount was written as its steps ran, a
 # wait between them left out, each reading said for itself where the
-# other can't be had.
+# other can't be had. What isn't a room in no chunk to pack the fuller
+# chunks under is refused here as the pairs are; how a night judges
+# by one that is, chunks-given-back-room-check.sh holds.
 set -euo pipefail
 
 # The stand-ins, and what a case expects of a run after them, are
@@ -537,136 +539,23 @@ chmod 555 "$work/kept"
 give
 expect_unsaid "$of_step" "a step of packing's that never started says nothing of itself"
 
-# A unit may name the GiB in no chunk under which the fuller metadata
-# chunks are packed too, those past 40% full, whose packing writes
-# many times what it hands back: with that much or more in no chunk
-# as packing begins a night packs up to 40% full, says why it goes no
-# further and ends as a night at 70% does. With less it packs as far
-# as any, and a unit that names none packs so whatever is in no
-# chunk, saying nothing of it. The room is judged as each step up to
-# 40% full is about to start, so after any wait for someone, whose
-# writes may have taken it; once a fuller step has begun the night
-# packs on, and one that stops at 40% waits for nobody before it ends.
-disk 950 136 "m10 1"
+# A device that goes as a later step runs leaves that step's count
+# unread: the step says so with no figure, and never the figure of
+# the step before it, which was read and says whose writes it holds.
+disk 950 50 "m10 6" "m25 15"
 metadata 48 22
-CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
-expect "m10 m25 m40 " 0 "with the room its unit names in no chunk, packing stops at chunks 40% full"
-expect_said_once "136 GiB is in no chunk, not under the 100 below which" \
-  "packing that stops at chunks 40% full says the room that stops it"
-expect_said_once "metadata chunks over 40% full are packed too, so packing stops at those" \
-  "packing that stops at chunks 40% full says so as it begins"
-expect_said_once "25 GiB is empty in metadata chunks after chunks up to 40% full, which is as" \
-  "packing that stops at chunks 40% full says how far it went"
-expect_said_once "far as they're packed while 100 GiB or more is in no chunk" \
-  "packing that stops at chunks 40% full says why that is as far as it goes"
-expect_unsaid "70% full" "packing that stops at chunks 40% full says nothing of 70%"
-
-disk 950 100 "m10 1"
-metadata 48 22
-CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
-expect "m10 m25 m40 " 0 "with just the room its unit names in no chunk, packing stops at 40% too"
-
-disk 950 99 "m10 1"
-metadata 48 22
-CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
-expect "m10 m25 m40 m55 m70 " 0 \
-  "with under the room its unit names in no chunk, packing goes to 70%"
-expect_said_once "99 GiB is in no chunk, under the 100 below which metadata chunks over 40%" \
-  "packing that goes on to the fuller chunks says the room that has it do so"
-expect_said "which is as far as they're packed" \
-  "packing that goes on to the fuller chunks ends as one whose unit names no room"
-expect_unsaid "or more is in no chunk" "packing that went to 70% says no room kept it from more"
-
-disk 950 136 "m10 1"
-metadata 48 22
-someone 1
-echo $((60 * gib)) >"$work/takes"
-CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
-expect "m10 m25 m40 m55 m70 " 0 \
-  "a wait before the first step that leaves under the room named has packing go to 70%"
-expect_said_once "60 GiB is in no chunk, under the 100 below which" \
-  "the room is judged as it is read after a wait before the first step"
-expect_unsaid "136 GiB is in no chunk" "the room as the night began is judged by no step"
-
-disk 950 99 "m10 1"
-metadata 48 22
-someone 1
-echo $((120 * gib)) >"$work/takes"
-CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
-expect "m10 m25 m40 " 0 \
-  "a wait before the first step that leaves the room named has packing stop at 40%"
-expect_said_once "120 GiB is in no chunk, not under the 100 below which" \
-  "the room a wait left is the one that stops packing at 40%"
-
-disk 950 136 "m10 1"
-metadata 48 22
-hold 2
-echo $((60 * gib)) >"$work/takes"
-CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
-expect "m10 m10 m25 m40 m55 m70 " 0 \
-  "a wait between two steps that leaves under the room named has packing go on to 70%"
-expect_said_once "136 GiB is in no chunk, not under the 100 below which" \
-  "packing judged before a wait says what it found then"
-expect_said_once "60 GiB is in no chunk, under the 100 below which" \
-  "packing judged again after a wait says what differs"
-expect_unsaid "or more is in no chunk" \
-  "packing that went on to 70% after a wait says no room kept it from more"
-
-disk 950 99 "m10 1" "m55 comes+1"
-metadata 48 22
-echo $((120 * gib)) >"$work/takes"
-CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
-expect "m10 m25 m40 m55 m70 " 0 \
-  "a wait once a fuller step has begun leaves packing to go on to 70%"
-expect_unsaid "120 GiB is in no chunk" "the room isn't judged once a fuller step has begun"
-
-disk 950 136 "m10 1" "m40 comes+1"
-metadata 48 22
-CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
-expect "m10 m25 m40 " 0 "packing that stops at 40% as someone comes ends all the same"
-expect_unsaid "balancing waits for them to go" \
-  "packing that stops at 40% waits for nobody before it ends"
-
-disk 950 136 "m10 1"
-metadata 48 22
+echo m25 >"$work/goes-unread"
 give
-expect "m10 m25 m40 m55 m70 " 0 "a unit that names no room packs to 70% whatever is in no chunk"
-expect_unsaid "below which" "a unit that names no room says nothing of one"
+expect "m10 m25 " 0 "a night whose device goes as its second step runs packs the same"
+expect_said_once "under / was written 1124 MiB during it, by the step and by whatever else wrote" \
+  "a step run before the device went says what it was written, and by whom"
+expect_said_once "$of_step 25% full left them taking 15360 MiB less a copy, and what the device" \
+  "a step the device went under says its count couldn't be read"
+expect_unsaid "25% full left them taking 15360 MiB less a copy, and the device" \
+  "a step the device went under says no figure, the step before's least of all"
 
-disk 950 50 "m10 1"
-metadata 48 22
-CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=0 give
-expect "m10 m25 m40 " 0 "a unit that names no GiB at all never packs the fuller chunks"
-
-# A night that stops at 40% ends and fails by its last step as one at
-# 70% does by its own: the step at 40% says no next is tried, and one
-# that didn't finish, or none that did, fails the night.
-disk 950 136 "m10 1" "m25 1" "m40 fails"
-metadata 48 22
-CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
-expect "m10 m25 m40 " 1 "a night that stops at 40% whose last step fails fails"
-expect_said "balancing metadata chunks up to 40% full didn't finish" \
-  "a night that stops at 40% whose last step fails says which didn't finish"
-expect_said "balancing metadata chunks up to 25% full moved" \
-  "a night that stops at 40% says its earlier steps as any night does"
-expect_unsaid "up to 40% full failed, so the next step is tried" \
-  "a last step at 40% says no next step is tried"
-
-disk 950 136 "m10 fails" "m25 fails" "m40 fails"
-metadata 48 22
-CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
-expect "m10 m25 m40 " 1 "a night that stops at 40% whose every step fails fails"
-expect_said "no balance step finished, so metadata chunks still hold 26 GiB empty" \
-  "a night that stops at 40% whose every step fails says none finished"
-
-disk 950 136 "m10 1" "m40 0xmost"
-metadata 48 22
-CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 give
-expect "m10 m25 m40 " 0 "a last step at 40% that moved its most for nothing ends well"
-expect_said "25 GiB is empty in metadata chunks after a step of chunks up to 40% full that moved" \
-  "a last step at 40% that moved its most for nothing says chunks as full may be left"
-
-# The room named is GiB, one whole number: anything else is refused
+# The room in no chunk under which the fuller chunks are packed too
+# is named in GiB, one whole number: anything else is refused
 # before anything is read or balanced, by day as by night, with what
 # it was read as and a command to try that names one.
 for named in ten "100 4" 0100 -1 1.5 1000000 " " "" $'100\n'; do
@@ -685,8 +574,10 @@ expect_said "  CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER was 'ten', not GiB up to 99
   "fuller chunks packed under a word says what it was read as and what is taken"
 expect_said "  try  CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=100 chunks-given-back /" \
   "fuller chunks packed under a word says a command to try"
-# Digits of another alphabet are no number, in a locale that reads
-# them as letters of its own: 100 as Arabic writes it.
+# Digits of another alphabet are no number: 100 as Arabic writes it,
+# in a locale of wider letters. Bash was seen to match none of them
+# to a range or a class of digits in the locales a build has, so the
+# case shows the refusal, and not that each digit must be named.
 disk 950 136 "m10 1"
 metadata 48 22
 LC_ALL=$wide CHUNKS_GIVEN_BACK_PACKED_FULLER_UNDER=$'\331\241\331\240\331\240' give

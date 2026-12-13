@@ -21,6 +21,13 @@ import {
 } from "../words.ts";
 import { at, GIB, nameless, read, theDay, told } from "./day.ts";
 
+// What the skill's rest probe (modules/theme/web/skill/rest.js) counts as a word, a run of
+// letters and digits, so a contraction is two; what it takes for a figure; and how many
+// words with no figure among them make a line it names as one that explains.
+const A_WORD = /[\p{L}\p{N}%]+/gu;
+const A_FIGURE = /\p{Nd}/u;
+const EXPLAINS = 8;
+
 /** The afternoon of the day the account was read on, on this machine's clock. */
 const NOW = at("2026-12-10T14:05");
 
@@ -325,6 +332,17 @@ it("the foot of a daemon never heard says why, without the socket's path", () =>
     // watch said broken, which says no more than the line's opening, and of one refused.
     ["its daemon didn't answer", "Its daemon isn't answering."],
     ["the feed refused the watch", "Its daemon isn't answering: the feed refused the watch."],
+    // The server's reason for a daemon that holds the connection and says nothing says what
+    // the opening would, so it is said once and shorter. Only the server's words whole are
+    // said so: anything longer, which nothing sends, is said as any other reason is.
+    [
+      "the daemon took the connection and hasn't answered",
+      "Connected, and its daemon hasn't answered.",
+    ],
+    [
+      "the daemon took the connection and hasn't answered the disk at /",
+      "Its daemon isn't answering: the daemon took the connection and hasn't answered the disk at /.",
+    ],
   ];
   for (const [reason, said] of stands) {
     const line = unheardStands(reason);
@@ -332,6 +350,24 @@ it("the foot of a daemon never heard says why, without the socket's path", () =>
     assert.ok(
       !(line.includes("how it stood") || line.includes(".sock")),
       `"${line}" says the socket's path, or that something stood where nothing was drawn`,
+    );
+  }
+});
+
+it("the foot's own sentences for a daemon never heard stay short of a line that explains", () => {
+  const words = (line: string) => line.toLowerCase().match(A_WORD)?.length ?? 0;
+  const socket = "/run/user/1000/daemons/disk-account.sock doesn't answer";
+  for (const reason of [
+    undefined,
+    "its daemon didn't answer",
+    "the daemon took the connection and hasn't answered",
+    `${socket}: No such file or directory (os error 2)`,
+  ]) {
+    const line = unheardStands(reason);
+    assert.ok(!A_FIGURE.test(line), `"${line}" holds a figure, so the probe passes it by that`);
+    assert.ok(
+      words(line) < EXPLAINS,
+      `"${line}" is ${words(line)} words to the probe, a line that explains`,
     );
   }
 });

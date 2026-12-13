@@ -704,9 +704,11 @@ async fn a_runs_input_crosses_whole_to_the_end_of_a_link_its_machine_dialled() {
 // A node says a piece only against the link's word that it takes
 // one, so the link's process holds one at most. A piece said with
 // no word before it would be a second: the link lets its run go,
-// and the run's asker is told why, in words that say which end
-// spoke out of turn: the node that asked, and not the end that runs
-// the run, its link named by the machine it reaches.
+// and tells its node why for the run's asker, in words that say
+// which end spoke out of turn: the node that asked, and not the end
+// that runs the run, its link named by the machine it reaches. The
+// run's answer names wren here, which a link to tern never says, so
+// the words are held to name the link's machine and not the answer's.
 #[tokio::test]
 async fn a_link_said_a_piece_it_didnt_say_it_takes_lets_its_run_go_and_says_why() {
     let folder = tempfile::tempdir().expect("a folder");
@@ -720,7 +722,9 @@ async fn a_link_said_a_piece_it_didnt_say_it_takes_lets_its_run_go_and_says_why(
         (&mut writing, &mut node),
         &mut asked,
         (7, true),
-        Ok(on_tern()),
+        Ok(Response::Running {
+            machine: "wren".to_owned(),
+        }),
     )
     .await;
     let takes = from_link(&mut node).await;
@@ -749,7 +753,7 @@ async fn a_link_said_a_piece_it_didnt_say_it_takes_lets_its_run_go_and_says_why(
              input to its link to tern before that link's process said it takes one: {}",
             crate::acts::TELLS
         ),
-        "its asker reads why"
+        "the link tells its node why, naming the machine the link reaches"
     );
     tokio::time::timeout(PATIENCE, ran.closed())
         .await

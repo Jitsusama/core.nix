@@ -698,14 +698,18 @@ def test_a_links_ask_searches_nothing_of_agents_until_joel_steps_out(shell: Shel
     shell.close_launcher()
 
 
-def minus_out_of_a_links_ask(shell: Shell, link: list[str], offered: str, more: str) -> list[Json]:
-    """Ask as a link does, type `more` before what it offered, press -, and give each key since.
+def out_of_a_links_ask(
+    shell: Shell, link: list[str], words: tuple[str, str], leave: Callable[[], None]
+) -> list[Json]:
+    """Ask as a link does, type before what it offered, `leave`, and give each key since.
 
-    The field must hold what the link offered, since whether - changes its words decides which
-    of the launcher's two timings the step takes. Keys are counted from before the typing, and
-    waited on past the first, so one timed for a letter of the ask's, or the step timed twice,
-    is seen beside it.
+    `words` are what the link offered and what's typed before it. The field must hold what the
+    link offered, since whether the way out changes its words decides which of the launcher's
+    two timings it takes. Keys are counted from before the typing, and waited on past the
+    first, so one timed for a letter of the ask's, or the way out timed twice, is seen beside
+    it.
     """
+    offered, more = words
     asked = shell.ipc(link[0], *(shlex.quote(word) for word in link[1:]))
     did = cast("Json", json.loads(shell.as_account(asked)))
     assert did["done"], did
@@ -718,7 +722,7 @@ def minus_out_of_a_links_ask(shell: Shell, link: list[str], offered: str, more: 
         shell.send_chars(more)
         shell.launcher_until(lambda shown: shown["typed"] == more + offered)
     shell.normal()
-    shell.send_chars("-")
+    leave()
     shell.launcher_until(listed_afresh)
     presented = launcher_on_niri.keys_presented_settled(shell)[before:]
     shell.close_launcher()
@@ -734,13 +738,112 @@ def test_a_step_out_of_an_ask_is_timed_as_the_step_it_is(shell: Shell) -> None:
     change, nothing in the launcher timed it. Each is one key now, its arrow and the row left,
     in the frame that lists the place, and a letter typed for the ask is no key beside it.
     """
-    talk = minus_out_of_a_links_ask(shell, ["talkTo", "LISTEN"], "", "")
+
+    def minus() -> None:
+        shell.send_chars("-")
+
+    talk = out_of_a_links_ask(shell, ["talkTo", "LISTEN"], ("", ""), minus)
     steps = [(one.get("step"), (one.get("listed") or 0) > 0) for one in talk]
     assert steps == [("\u2190 Talk", True)], f"- out of a talk left empty: {talk}"
     link = ["newWork", "words:tidy the rows", "from:LISTEN"]
-    work = minus_out_of_a_links_ask(shell, link, "tidy the rows", "x")
+    work = out_of_a_links_ask(shell, link, ("tidy the rows", "x"), minus)
     steps = [(one.get("step"), (one.get("listed") or 0) > 0) for one in work]
     assert steps == [("\u2190 From a Link", True)], f"- out of new work's words: {work}"
+
+
+def jumped_back(shell: Shell) -> None:
+    """Press Ctrl+O, and wait for a key framed under its name as the keys' table writes it."""
+    with shell.told("key framed Ctrl+o"):
+        shell.send_key("ctrl-o")
+
+
+def test_a_jump_out_of_an_ask_is_timed_as_the_key_it_is(shell: Shell) -> None:
+    """Ctrl+O out of an ask is timed to its frame once, said by its own key and as no step.
+
+    A jump, the last place and a tag's way back each land in another place whole, and no line
+    timed one as itself: Ctrl+O out of a talk left empty, with no words for the field to
+    change, was timed by nothing, and out of new work's words it was said as a key of no
+    letters, the field's change (Launcher.qml's wayKey). Each is one key now, framed under its
+    key's name as the table writes it, in the frame that lists the place, and it is no step:
+    it left no row, so it bears no arrow. Ctrl+I back into the ask is timed by nothing, as
+    every key on an ask's line is, and a jump after an arrow says none of that arrow's move,
+    which the launcher keeps for the arrows' own lines.
+    """
+
+    def jump_back() -> None:
+        jumped_back(shell)
+
+    talk = out_of_a_links_ask(shell, ["talkTo", "LISTEN"], ("", ""), jump_back)
+    keys = [(one.get("step"), (one.get("listed") or 0) > 0) for one in talk]
+    assert keys == [("", True)], f"Ctrl+O out of a talk left empty: {talk}"
+    link = ["newWork", "words:tidy the rows", "from:LISTEN"]
+    work = out_of_a_links_ask(shell, link, ("tidy the rows", "x"), jump_back)
+    keys = [(one.get("step"), (one.get("listed") or 0) > 0) for one in work]
+    assert keys == [("", True)], f"Ctrl+O out of new work's words: {work}"
+    did = followed(shell, "talkTo", "LISTEN")
+    assert did["done"], did
+    shell.launcher_until(lambda shown: shown["keys"] and shown["asking"])
+    shell.normal()
+    jump_back()
+    shell.launcher_until(listed_afresh)
+    since = shell.mark()
+    shell.send_chars("j")
+    shell.reported("arrow moved ", bool, since)
+    before = len(launcher_on_niri.keys_presented_settled(shell))
+    shell.send_key("ctrl-i")
+    shell.launcher_until(lambda shown: shown["asking"])
+    into = launcher_on_niri.keys_presented_settled(shell)[before:]
+    assert into == [], f"Ctrl+I into an ask was timed: {into}"
+    shell.normal()
+    since = shell.mark()
+    jump_back()
+    launcher_on_niri.keys_presented_settled(shell)
+    moved = [said for said in shell.said_since(since)[0] if said.startswith("arrow ")]
+    assert not moved, f"a jump said an arrow's move: {moved}"
+    shell.close_launcher()
+
+
+def test_a_way_back_is_one_key_or_none(shell: Shell) -> None:
+    """A way back is one key whatever its words do as they're put back, and none where it stays.
+
+    Words put back that step in again, a word and a space, empty the field a second time, and
+    that change was a second key for the one press (a council, 2026-12-13): the press is one
+    key, said as the step its words took. Ctrl+T back from where Ctrl+] went is one key under
+    its own name. Pressed for the place he already stands in, its words as they are, as after
+    Ctrl+O came back first, it may draw nothing, so its frame would be whatever came next, and
+    nothing times it.
+    """
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_ready()
+    shell.send_chars("network ")
+    shell.launcher_until(lambda shown: shown["path"][-1:] == ["Network"])
+    before = len(launcher_on_niri.keys_presented_settled(shell))
+    shell.normal()
+    shell.send_key("ctrl-o")
+    shell.launcher_until(
+        lambda _: len(json.loads(shell.as_account(shell.ipc("keysPresented")))) > before
+    )
+    again = launcher_on_niri.keys_presented_settled(shell)[before:]
+    steps = [one.get("step") for one in again]
+    assert steps == ["\u2192 Network"], f"Ctrl+O back to words that step in again: {again}"
+    shell.close_launcher()
+    into_orchestration(shell)
+    before = len(launcher_on_niri.keys_presented_settled(shell))
+    shell.normal()
+    with shell.told("key framed Ctrl+t"):
+        shell.send_key("ctrl-t")
+    shell.launcher_until(lambda shown: shown["held"] == ["agents"])
+    tagged = launcher_on_niri.keys_presented_settled(shell)[before:]
+    keys = [(one.get("step"), (one.get("listed") or 0) > 0) for one in tagged]
+    assert keys == [("", True)], f"Ctrl+T back from the orchestration: {tagged}"
+    shell.step_in("ctrl-bracketright")
+    jumped_back(shell)
+    shell.launcher_until(lambda shown: shown["held"] == ["agents"])
+    before = len(launcher_on_niri.keys_presented_settled(shell))
+    shell.send_key("ctrl-t")
+    stood = launcher_on_niri.keys_presented_settled(shell)[before:]
+    assert stood == [], f"Ctrl+T to the place he stood in was timed: {stood}"
+    shell.close_launcher()
 
 
 def test_a_links_ask_is_never_kept_as_agents(shell: Shell) -> None:

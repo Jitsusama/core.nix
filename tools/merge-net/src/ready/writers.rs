@@ -312,9 +312,7 @@ pub fn judged(
 /// `main`'s own line, its first parents, held from the head's merge
 /// base with it on. A gate is laid as main's copy of its day, so a
 /// head gated before main moved the file and asked of after ran a
-/// copy that is neither end's; until 12 December 2026 only the two
-/// ends were taken, and such a pass was refused and its gate run
-/// again.
+/// copy that is neither end's, and its pass stands.
 fn copies(repo: &Path, commit: &str, main: &str, file: &str) -> Vec<String> {
     let git = |arguments: &[&str]| crate::git_at(repo, arguments);
     // No merge base, or a log git couldn't give, leaves main's own

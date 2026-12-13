@@ -390,6 +390,12 @@ const UNREACHED = " doesn't answer: ";
 const NO_SOCKET = "(os error 2)";
 /** The reason the kit gives a watch that broke with none said (modules/local-sites/kit/feed.ts). */
 const UNSAID = "its daemon didn't answer";
+/**
+ * The server's reason for a daemon that took the connection and gave no answer in the time
+ * its feed allows (modules/local-sites/src/upstream.rs, `UNANSWERED`). The live test reads
+ * the foot over the real server, so these words and the server's can't part unseen.
+ */
+const SILENT = "the daemon took the connection and hasn't answered";
 
 /**
  * Why the server couldn't reach the daemon, from its `reason` less the socket's path, or
@@ -468,9 +474,20 @@ const SERVER_AWAY = "Not reaching the sites' server. Trying again.";
  * socket's whole path, which takes lines a foot of one line keeps no room for. So the page
  * says why without the path, and where the socket isn't there only that no daemon is here
  * to reach, since the outline's place has said the rest. The kit's own reason for a watch that gave none says
- * nothing the line's opening hasn't, so nothing follows it.
+ * nothing the line's opening hasn't, so nothing follows it; and the server's for a daemon
+ * that took the connection and hasn't answered says of the daemon what the opening would,
+ * so the foot says it once, as a sentence of its own: that the connection was made and
+ * nothing came on it, in fewer words than the server's, since the skill's probe takes a line
+ * of eight words with no figure in it for one that explains
+ * (modules/theme/web/skill/rest.js). It counts runs of letters, so a contraction is two
+ * words and the sentence is seven. Only the page's own sentences are kept under that count:
+ * a reason of three words or more with no figure, said after "Its daemon isn't answering",
+ * is past it, and no case holds such a line to the probe.
  */
 function unheardStands(reason = UNSAID): string {
+  if (reason === SILENT) {
+    return "Connected, and its daemon hasn't answered.";
+  }
   const why = unreached(reason);
   if (why === undefined) {
     return reason === UNSAID

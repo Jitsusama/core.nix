@@ -2,8 +2,9 @@
 //! the machine its lane begins on, by its key. The machine that takes
 //! only work tolerating a key refuses the sprout that names it and
 //! says none, ending on the flag that says one, and takes the sprout
-//! that says it; and no key a session says lifts what no toleration
-//! lifts.
+//! that says it; no key a session says lifts what no toleration
+//! lifts; and a sprout that names more taints than one may, or a
+//! longer one, is refused before any machine is asked.
 
 use super::super::super::super::Shared;
 use super::beside::{skiff_beside_machines, sprouts};
@@ -154,4 +155,77 @@ async fn a_key_no_toleration_lifts_lifts_nothing_said_from_a_workers_session() {
         )),
         "the log says each key a refused sprout said, before why it was refused: {refused}"
     );
+}
+
+// The worker socket laid every key a session said on the start it
+// asked, however many and however long. A sprout names 32 taints at
+// most, each in 64 characters at most: one past either is refused in
+// words that end on the call, the count judged first, before any
+// machine is asked a start and with no line in the log; one at both
+// edges is taken, and tern is asked a start that tolerates each key
+// whole.
+#[tokio::test]
+async fn a_sprout_naming_more_taints_or_a_longer_one_than_it_may_is_refused_and_asks_no_machine() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, given, _book) = skiff_beside_machines(dir.path());
+    let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
+    let names = format!(
+        "`mycelium --realm {} sprout --tolerate KEY -- WORDS`",
+        skiff.realm
+    );
+    let too_many = format!(
+        "a sprout names at most 32 taints its work tolerates, and this one names 33: name \
+         only those the machine it is meant for declares, as {names}"
+    );
+    let too_long = format!(
+        "a taint a sprout tolerates is named in at most 64 characters, and one here takes 65: \
+         name it as its machine declares it, as {names}"
+    );
+    let widest = "\u{e9}".repeat(64);
+    let longer = format!("{widest}f");
+    let keys = |first: &str, count: usize| -> Vec<String> {
+        let rest = (1..count).map(|n| format!("key-{n}"));
+        std::iter::once(first.to_owned()).chain(rest).collect()
+    };
+    for (said, refusal) in [
+        (keys("stepping", 33), &too_many),
+        (keys(&longer, 1), &too_long),
+        (keys(&longer, 33), &too_many),
+    ] {
+        let said: Vec<&str> = said.iter().map(String::as_str).collect();
+        let refused = sprouts(&skiff, on_tern_tolerating(&said))
+            .await
+            .expect_err("a sprout naming more or longer than it may");
+        assert_eq!(
+            &refused,
+            refusal,
+            "{} keys, the first of {} characters, are refused in the words whole",
+            said.len(),
+            said[0].chars().count()
+        );
+    }
+    assert!(
+        tern.lock().expect("what tern was asked").is_empty(),
+        "tern is asked nothing for a sprout refused so"
+    );
+    assert!(
+        crate::lines::said_holding(" sprouted ").is_empty(),
+        "and the log says no line of one"
+    );
+
+    let most = keys(&widest, 32);
+    let said: Vec<&str> = most.iter().map(String::as_str).collect();
+    let sprouted = sprouts(&skiff, on_tern_tolerating(&said))
+        .await
+        .expect("a sprout naming 32 taints, one of 64 characters, is taken");
+
+    assert_eq!(sprouted.machine, "tern", "it began on the machine it named");
+    let asked = tern.lock().expect("what tern was asked").clone();
+    let tolerated: Vec<_> = asked.iter().map(|start| &start.work.tolerates).collect();
+    assert_eq!(
+        tolerated,
+        [&most],
+        "tern is asked one start, whose work tolerates each key whole"
+    );
+    assert!(!given.exists(), "and nothing was started on skiff");
 }

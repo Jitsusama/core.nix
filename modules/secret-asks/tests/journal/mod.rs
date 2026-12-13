@@ -159,6 +159,17 @@ fn a_file_that_is_no_ask_begins_no_journal_line_with_what_it_says() {
         "the journal's line for a file refused as no ask, whose why quotes a line break, a \
          mark and the engine's words for a release"
     );
+    // The asker reads the same words in its ask's answer.
+    let answer = stood.folder.join("asks").join(format!("{id}.answer.json"));
+    let answered: Value = serde_json::from_str(
+        &std::fs::read_to_string(answer).expect("the refused file is answered"),
+    )
+    .expect("an answer is JSON");
+    assert_eq!(
+        answered["why"],
+        json!(format!("not an ask: {given:?} can't carry a value")),
+        "the why of the answer to a file refused for the name it gives its value"
+    );
 }
 
 #[test]
@@ -189,18 +200,22 @@ fn a_line_holds_nothing_that_ends_it_early_or_turns_its_reading_round() {
     );
     // The same in the name an ask gives its value, which a refusal
     // says: no mark reaches the line, and none of its escapes is cut
-    // through.
+    // through. In quotes the name comes to 144 bytes, past its 128,
+    // so it is cut: of the 108 its mark leaves, each end has 54,
+    // and the next escape at either end is eight bytes where under
+    // eight are left.
     let stood = Stood::with_an_ask("forged-marks");
     let id = "c".repeat(32);
     stood.put_saying(&id, |ask| ask["given"] = json!(given.as_str()));
-    let told = stood.told_of(&id);
-    assert!(
-        told.len() == 1
-            && told[0].is_ascii()
-            && told[0].starts_with(&format!("<6>secret-asks: {id} refused: not an ask: \"x\\r"))
-            && told[0].ends_with("x\\u{2069}\" can't carry a value"),
-        "the journal's line for an ask whose value's name holds marks that end or turn a \
-         line: {told:?}"
+    assert_eq!(
+        stood.told_of(&id),
+        [format!(
+            "<6>secret-asks: {id} refused: not an ask: \
+             \"x\\rx\\u{{85}}x\\u{{7f}}x\\u{{61c}}x\\u{{200e}}x\\u{{200f}}x\\u{{2028}}x\" (cut 15 \
+             bytes) \"x\\u{{202d}}x\\u{{202e}}x\\u{{2066}}x\\u{{2067}}x\\u{{2068}}x\\u{{2069}}\" \
+             can't carry a value"
+        )],
+        "the journal's line for an ask whose value's name holds marks that end or turn a line"
     );
 }
 
@@ -332,13 +347,19 @@ fn a_field_past_the_most_a_line_says_is_cut_and_begins_no_line_of_its_own() {
     // line break in it (a council, 2026-12-13). Each field is now
     // held to a share before its line is, so the line's own cut is
     // laid at the door every line goes through, in letters of one
-    // byte and of two.
+    // byte and of two. The letters of two stand after one of one,
+    // so the cut falls inside a letter and is made at its start, a
+    // byte short of the most: made at its end, the line passed its
+    // most by one.
     let forged = HELD.trim_start();
-    for letter in ["S", "\u{e9}"] {
-        let line = told::line(6, &format!("{}{forged}", letter.repeat(49_200)));
+    for (words, length) in [
+        ("S".repeat(49_200), MOST_LINE),
+        (format!("x{}", "\u{e9}".repeat(49_200)), MOST_LINE - 1),
+    ] {
+        let line = told::line(6, &format!("{words}{forged}"));
         assert!(
-            line.len() <= MOST_LINE && !line.contains(forged),
-            "a line of words past a line's most is {} bytes, or holds their end",
+            line.len() == length && !line.contains(forged),
+            "a line of words past a line's most is {} bytes for {length}, or holds their end",
             line.len()
         );
         assert!(
@@ -456,9 +477,9 @@ fn an_item_a_command_and_a_tree_past_their_shares_are_each_cut_on_their_own() {
         .collect();
     let argv = format!("{words:?}");
     let padded = long();
-    // A command that is cut spends two bytes on its brackets and 49
+    // A command that is cut spends two bytes on its brackets and 65
     // on the start of its hash, and its one word has the rest.
-    let word = SHARES[2] - 2 - 49;
+    let word = SHARES[2] - 2 - 65;
     let hash = hash_of(std::slice::from_ref(&padded));
     for (id, field, said) in [
         (
@@ -541,7 +562,7 @@ fn all_four_past_their_shares_are_each_still_said_and_the_line_is_cut_nowhere_el
             "<6>secret-asks: {id} asked by {} for {} to run [{}]{} in {}",
             cut_to(&padded, SHARES[0]),
             cut_to(&padded, SHARES[1]),
-            cut_to(&padded, SHARES[2] - 2 - 49),
+            cut_to(&padded, SHARES[2] - 2 - 65),
             hash_of(std::slice::from_ref(&padded)),
             cut_to(&padded, SHARES[3])
         )],
@@ -554,10 +575,14 @@ fn all_four_past_their_shares_are_each_still_said_and_the_line_is_cut_nowhere_el
 fn all_four_at_their_shares_are_each_said_whole_and_the_line_is_cut_nowhere() {
     // A field past its share is said in a little less than it, so
     // the longest line the four make is of each exactly at its
-    // share, whole: the one line that shows the engine's own words
-    // outgrowing what the shares leave them, where the line's cut
-    // would fall inside the tree (a council, 2026-12-13). In quotes
-    // a field is two bytes more than its letters, and a command of
+    // share, whole. What this holds is that a field at its share is
+    // said whole through the engine, each share wired to its own
+    // field. It doesn't show the engine's own words outgrowing what
+    // the shares leave them: this line's are the shorter of the two
+    // shapes, and a line's most leaves them more than they are
+    // held to, so that is the compiler's to refuse, by the bound
+    // beside the words (two councils, 2026-12-13). In quotes a
+    // field is two bytes more than its letters, and a command of
     // one word four.
     let stood = Stood::with_an_ask("whole-four");
     let id = "a".repeat(32);

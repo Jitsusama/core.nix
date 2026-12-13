@@ -57,7 +57,9 @@
   # Packing begins over and stops at what its unit names, where it
   # names them, pairs that would pack for nothing refused; and a night
   # that ran a step of it says what the chunks take less and what the
-  # device under the mount was written as its steps ran.
+  # device under the mount was written as its steps ran. Where its
+  # unit names a room in no chunk to pack the fuller chunks under, it
+  # goes by that room as each reading leaves it.
   # The chunks a step moved are read from btrfs's own sentence,
   # which the stand-in only repeats: the btrfs a machine is given must
   # hold it still, where there is one.
@@ -65,7 +67,7 @@
     pkgs.runCommandLocal "chunks-are-given-back-only-while-short" { }
       ''
         for check in ${./chunks-given-back-check.sh} ${./chunks-given-back-floor-check.sh} \
-          ${./chunks-given-back-packing-check.sh}; do
+          ${./chunks-given-back-packing-check.sh} ${./chunks-given-back-room-check.sh}; do
           PATH=${pkgs.gawk}/bin:$PATH ${pkgs.bash}/bin/bash \
             "$check" ${./chunks-given-back.sh} ${./chunks-given-back-stand-ins.sh} \
             ${./chunks-given-back-expects.sh}

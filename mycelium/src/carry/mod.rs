@@ -2875,7 +2875,7 @@ const SEATS_WHY_MOST: usize = 1024;
 /// ([`crate::declared::escaped`]), since it is the asking room's word
 /// alone and goes to what runs. One rule, so the room a seat leaves
 /// can judge its reason by the same before the seat ends.
-pub(crate) fn seats_why_holds(why: &str) -> bool {
+pub(crate) fn sessions_why_holds(why: &str) -> bool {
     why.len() <= SEATS_WHY_MOST && !why.chars().any(crate::declared::escaped)
 }
 
@@ -2892,7 +2892,7 @@ pub(crate) fn seats_why_holds(why: &str) -> bool {
 /// name, being no address, was refused here. Nothing tells the two
 /// apart but the name, and nothing proves it: it is the asking
 /// room's word. Either comes with a reason that holds
-/// ([`seats_why_holds`]), since both are the asking room's words
+/// ([`sessions_why_holds`]), since both are the asking room's words
 /// alone and go to what runs; and it is not marked the person's
 /// carry, which only an arrival the maker told of may be, so it
 /// starts as an agent's and stands as a new cell. Or which of these
@@ -2920,7 +2920,7 @@ pub(crate) fn seats_own_arrival<'a>(
              at most and never the person, nor the node of the room that asks"
         ));
     }
-    if !seats_why_holds(why) {
+    if !sessions_why_holds(why) {
         return Err(format!(
             "its reason is more than {SEATS_WHY_MOST} bytes or holds a control or format \
              character"
@@ -4327,7 +4327,7 @@ mod tests {
     // from that room, and each near miss is refused naming what it
     // lacks.
     #[test]
-    fn a_sibling_rooms_arrival_is_a_carrys_word_for_word_from_the_room_that_asks() {
+    fn a_sibling_machines_arrival_is_a_carrys_word_for_word_from_the_machine_that_asks() {
         let ordered = Ordered {
             by: "WCJQSG".to_owned(),
             why: "it needs the lens".to_owned(),
@@ -4476,7 +4476,7 @@ mod tests {
     // cell and reasons of one-byte letters, so a cell named as the
     // person or a reason that turns a line's direction went untried.
     #[test]
-    fn a_seats_own_arrival_names_a_cells_address_and_a_reason_that_shows_whole() {
+    fn a_sessions_own_arrival_names_a_cells_address_and_a_reason_that_shows_whole() {
         let one = Done {
             session: "s1".to_owned(),
             started_before: None,
@@ -4551,7 +4551,7 @@ mod tests {
     // beside would start no arrival of it. The node's name comes
     // under the holds a cell's address does.
     #[test]
-    fn a_seats_own_arrival_may_name_the_node_of_the_room_it_left_and_no_other() {
+    fn a_sessions_own_arrival_may_name_the_node_of_the_machine_it_left_and_no_other() {
         let one = Done {
             session: "s1".to_owned(),
             started_before: None,

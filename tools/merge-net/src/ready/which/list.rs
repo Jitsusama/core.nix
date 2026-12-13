@@ -25,7 +25,7 @@
 use super::{Met, Shared, own_lines};
 
 /// The list, from the repository's root.
-const LIST: &str = "mycelium/tests/old-words.txt";
+pub(super) const LIST: &str = "mycelium/tests/old-words.txt";
 
 /// How the list is named to a head.
 pub(super) const NAMED: &str = "the old-words list";

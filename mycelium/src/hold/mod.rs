@@ -437,6 +437,16 @@ pub fn held(dir: &Path) -> Vec<Held> {
     all
 }
 
+/// Whether what is held in `dir` can be read: the folder lists, and
+/// what lies in it can be looked for. One that lists and can't be
+/// searched gives its names and none of its records, so [`held`]
+/// answers none for it as for a folder that holds none; whoever
+/// would end or let go anything by that answer asks this first.
+#[must_use]
+pub fn can_be_read(dir: &Path) -> bool {
+    fs::read_dir(dir).is_ok() && fs::symlink_metadata(dir.join(".")).is_ok()
+}
+
 /// Whether anything of a hold lies in `dir` as `id`, its record or
 /// its socket, whether or not a holder runs for it. It is asked by
 /// name and reads no record, so what [`held`] passes over to hold no

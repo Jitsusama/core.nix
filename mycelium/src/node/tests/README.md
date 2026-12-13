@@ -52,6 +52,9 @@ areas sharing one would hide one from a reader:
   machine dialled this node and its link here carries no input. A
   piece that waits at the node, no far end having said it takes
   one, is none of the count its record ends with.
+  `run_fed/waited.rs` holds the wait on a fed run's asker, for as
+  long as it comes further and no longer than a ceiling on the
+  whole, and the cases of that wait by itself.
 - `apart.rs`: a lend handed here while no link reaches the machine
   that handed it. It stands past when it would with a link, in the same
   day's count, said in the log once and not each lend. A link back
@@ -347,6 +350,11 @@ areas sharing one would hide one from a reader:
   short reading left out is not. Of 1,024 sessions at once: the
   log says once that it is full and again only after it had room
   and filled, and the 1,025th is told of once the first has left.
+- `jobs_told.rs`: where a node reads the notes the harness keeps
+  of the jobs each session has out. Told the folder its sessions'
+  harness keeps its state in, it reads those under it and none
+  beside its steer inboxes; told none, or a name that isn't whole
+  from the root, those beside them.
 - `told_shut.rs`: what a shut launcher's watch hears through a
   running node of a session whose presence moves. Nothing while it
   moves only what a harness says as the session works; one line,
@@ -598,7 +606,14 @@ areas sharing one would hide one from a reader:
   beside hands on, refused the scratch its launcher's account can't
   enter, is told what mends it and no folder to ask with. A refusal
   that holds a line break, a quote and a backslash is one line of
-  the node's log, its break escaped.
+  the node's log, its break escaped. An agent's run taken strictly
+  fenced that names no folder and is told no scratch is refused
+  before it runs, in words that name the call and that the log keeps,
+  whichever account its launcher runs it as; one of the realm's
+  agent, which a case declares the shell, begins in its launcher's
+  home all the same, one of `pi` named bare is judged for the home it
+  would begin in, one that only reads as that program is refused as
+  any other, and one that names its folder begins in it.
 - `nowhere.rs`: a line that reached nobody. Its sender is told a minute
   after the node kept it, and which it is; one that reached a session
   here or a far end, a group's and the node's own are never told; a
@@ -858,8 +873,10 @@ areas sharing one would hide one from a reader:
   end in one escaped, before its start is asked, so the line stands
   where that start is refused; a key that holds a comma, a colon or
   a quote said as one key; of more than eight keys the first eight
-  said and the rest counted; and a key past 64 characters cut there
-  and said with how long it was.
+  said and the rest counted; 32 keys asked and 33 refused for their
+  count, one of them too long or not, in words that end on the call;
+  and a key of 64 characters said whole, whatever bytes it takes, one
+  of 65 refused, and no line saying a key of a sprout refused so.
 - `business.rs`: what a node says it has on each machine it links
   itself. How many sessions it holds there, none whose end was heard;
   how many parked ones, said apart, so their room is none with

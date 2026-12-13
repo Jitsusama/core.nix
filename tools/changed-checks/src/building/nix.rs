@@ -30,6 +30,8 @@ use crate::evaluating::PURE;
 use crate::quarantine;
 use crate::runs::Run;
 
+mod rooted;
+
 /// How a build Nix was asked for ended.
 pub struct Ended {
     /// Whether every build of it passed.
@@ -114,7 +116,8 @@ fn ended(status: ExitStatus, checks: usize, waited: Duration) -> Result<bool, Un
 
 /// Have Nix build `words`, a check each, here, its log passed on, and,
 /// where `naming`, say which derivations it built (`--json`), which is
-/// kept and never passed on.
+/// kept and never passed on. The files among `words` are held against
+/// a collection until the build has ended (`rooted`).
 pub fn build(words: &[String], naming: bool) -> Result<Ended, Unbuilt> {
     let unrun = |error: io::Error| format!("running nix: {error}");
     let mut command = Command::new("nix");
@@ -129,6 +132,7 @@ pub fn build(words: &[String], naming: bool) -> Result<Ended, Unbuilt> {
     if naming {
         command.stdout(Stdio::piped());
     }
+    let held = rooted::Rooted::of(words);
     let began = Instant::now();
     let mut child = command.spawn().map_err(unrun)?;
     // Nix names what it built once every build has ended, its log
@@ -141,6 +145,7 @@ pub fn build(words: &[String], naming: bool) -> Result<Ended, Unbuilt> {
         errors.extend(line.starts_with("error:").then(|| line.to_owned()));
     });
     let status = child.wait().map_err(unrun)?;
+    drop(held);
     Ok(Ended {
         passed: ended(status, words.len(), began.elapsed())?,
         failed,

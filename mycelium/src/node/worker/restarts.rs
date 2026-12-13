@@ -60,7 +60,6 @@
 //! changes, which a holder's start of its program does, and each
 //! minute. No clock is added.
 
-use std::fs;
 use std::path::Path;
 
 use serde_json::Value;
@@ -151,7 +150,7 @@ impl Holdings {
             .filter(|(_, connection)| connection.ended.is_some())
             .map(|(id, connection)| (*id, connection.pid))
             .collect();
-        if held.is_empty() || fs::read_dir(&shared.held).is_err() {
+        if held.is_empty() || !crate::hold::can_be_read(&shared.held) {
             return;
         }
         for (id, pid) in held {

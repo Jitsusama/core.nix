@@ -73,12 +73,6 @@ fn whom_unread(
     passed::whom(take, &here, others, &reached).map_err(|unpassed| unpassed.why().to_owned())
 }
 
-/// Why the mark beside the link in `links` holds a proved build to its
-/// room, if one stands there.
-fn alone(links: &Path) -> Option<String> {
-    passed::alone(links, "tern")
-}
-
 /// The take `given`'s node was told its own health proved, if it was
 /// told one.
 async fn told(given: &Given) -> Option<Take> {
@@ -377,6 +371,7 @@ fn a_mark_that_cant_be_read_for_what_it_is_holds_too() {
     let links = dir.path().join("links");
     std::fs::create_dir(&links).expect("its links");
     let mark = links.join("mycelium.alone");
+    let alone = |links: &Path| passed::alone(links, "kite");
     assert_eq!(alone(&links), None, "no mark holds nothing");
 
     let unread = format!(
@@ -388,6 +383,10 @@ fn a_mark_that_cant_be_read_for_what_it_is_holds_too() {
     std::fs::remove_dir(&mark).expect("it is taken away");
     std::os::unix::fs::symlink("nowhere", &mark).expect("a link stands as the mark");
     assert_eq!(alone(&links), Some(unread), "a link, whatever it names");
+    std::fs::remove_file(&mark).expect("it is taken away");
+    std::fs::write(&mark, "").expect("a file stands as the mark");
+    let holds = format!("{} stands, and holds the build to kite", mark.display());
+    assert_eq!(alone(&links), Some(holds), "a file, by the name handed");
 
     // A folder of links that is no folder: the mark can't be looked at.
     let file = dir.path().join("file");

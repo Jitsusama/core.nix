@@ -158,21 +158,17 @@ impl LeftOut {
 /// a log says; the rest it says as a count.
 const KEYS_SAID_MOST: usize = 8;
 
-/// How many characters of one such key a line says; a longer key is
-/// cut there and said with how long it was.
-const KEY_SAID_MOST: usize = 64;
-
 /// The keys a sprout said its work tolerates, as one line of a log
 /// says them: each in quotes as a string is written, so one that
-/// holds a comma, a colon or a quote still reads as one key; the
-/// first [`KEYS_SAID_MOST`] and then how many more there were; and of
-/// a key past [`KEY_SAID_MOST`] characters its opening ones and how
-/// long it was. A key is its asker's own word and nothing else says
-/// how many a sprout names or how long one is, so the line does.
+/// holds a comma, a colon or a quote still reads as one key; and the
+/// first [`KEYS_SAID_MOST`] and then how many more there were, since
+/// a sprout may name more keys than one line says. Each is said
+/// whole: a sprout that names one in more characters than
+/// [`keys_refused`] lets is refused before a line says it.
 #[must_use]
 pub fn keys_said(keys: &[String]) -> String {
     let said: Vec<String> = (keys.iter().take(KEYS_SAID_MOST))
-        .map(|key| key_said(key))
+        .map(|key| format!("{key:?}"))
         .collect();
     let said = said.join(", ");
     match keys.len().saturating_sub(KEYS_SAID_MOST) {
@@ -181,14 +177,42 @@ pub fn keys_said(keys: &[String]) -> String {
     }
 }
 
-/// One key as [`keys_said`] says it.
-fn key_said(key: &str) -> String {
-    let long = key.chars().count();
-    if long <= KEY_SAID_MOST {
-        return format!("{key:?}");
+/// How many taints one sprout may name as tolerated
+/// ([`keys_refused`]).
+const KEYS_NAMED_MOST: usize = 32;
+
+/// How many characters a sprout may name one such taint in, so a
+/// line of a log says each key it is let name whole ([`keys_said`]).
+const KEY_NAMED_MOST: usize = 64;
+
+/// Why a sprout asked in `realm` that says its work tolerates `keys`
+/// is refused, and none where it isn't. It names more than
+/// [`KEYS_NAMED_MOST`]; or, naming no more, it names one in more than
+/// [`KEY_NAMED_MOST`] characters, the first such as they were said.
+/// The count is judged first, so one reason is said and never both,
+/// and each ends on the call that names a key in that realm, as a
+/// worker socket's other refusals of a sprout end. A key is its
+/// asker's own word and nothing else bounds how many a sprout names
+/// or how long one is. The command asks this before it asks a node,
+/// since a node from before the bound judges nothing, and a node asks
+/// it at either socket before any start is asked. A start another
+/// node hands on is never asked it: the sprout it came of was, where
+/// it was asked.
+#[must_use]
+pub fn keys_refused(keys: &[String], realm: &str) -> Option<String> {
+    let names = format!("`mycelium --realm {realm} sprout --tolerate KEY -- WORDS`");
+    if keys.len() > KEYS_NAMED_MOST {
+        return Some(format!(
+            "a sprout names at most {KEYS_NAMED_MOST} taints its work tolerates, and this one \
+             names {}: name only those the machine it is meant for declares, as {names}",
+            keys.len()
+        ));
     }
-    let cut: String = key.chars().take(KEY_SAID_MOST).collect();
-    format!("{cut:?} cut from {long} characters")
+    let long = (keys.iter().map(|key| key.chars().count())).find(|long| *long > KEY_NAMED_MOST)?;
+    Some(format!(
+        "a taint a sprout tolerates is named in at most {KEY_NAMED_MOST} characters, and one \
+         here takes {long}: name it as its machine declares it, as {names}"
+    ))
 }
 
 /// Writes `said` to `log` as one line, escaped first, since a far

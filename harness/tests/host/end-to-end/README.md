@@ -179,8 +179,9 @@ move was its own and that it runs the new version.
 reload-frees.test.ts reloads a hosted conversation onto new versions
 of such an install and reads the sealed host through its inspector:
 the heap after forced collections stays within a bound of the first
-reload, and one copy of mesh-workflow's teller and timer still runs, so
-each old runtime lets its copy of the harness go.
+reload, one copy of mesh-workflow's teller and timer still runs and no
+old copy's folder mirror keeps its clock, so each old runtime lets its
+copy of the harness go.
 
 screen-reload.test.ts reloads a hosted conversation through its host,
 as the follower does, on the screen host: its screen draws the new

@@ -538,7 +538,7 @@ async fn sessions_an_earlier_link_kept_of_the_machine_that_dials_in_are_let_go_a
 #[tokio::test]
 async fn a_room_says_it_sends_the_machine_that_dials_in_no_line_though_a_person_works_there() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = dir.path().join("room");
+    let machine = dir.path().join("room");
     let skiff = Memory::default();
     told_dials_in(&skiff, "tern");
     let keyed = membership::KeepsCopies(Proven {
@@ -547,8 +547,8 @@ async fn a_room_says_it_sends_the_machine_that_dials_in_no_line_though_a_person_
     });
     let before = crate::lines::said().len();
     let (near, pipe) = tokio::io::duplex(1 << 16);
-    let shares = (places_in(&room), |connection| connection);
-    let end = end_admitting((&skiff, keyed), near, (&room, true), shares);
+    let shares = (places_in(&machine), |connection| connection);
+    let end = end_admitting((&skiff, keyed), near, (&machine, true), shares);
     let (reading, mut writing) = tokio::io::split(pipe);
     let mut lines = BufReader::new(reading).lines();
     let Frame::Machine(mut attended) = machine_of("tern") else {

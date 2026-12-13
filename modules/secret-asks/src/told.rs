@@ -69,28 +69,41 @@ const CUT: &str = " (cut)";
 /// refusal says it: a name that may carry one is 64 bytes at most.
 pub const MOST_NAME: usize = 128;
 
-/// More than the bytes a cut field spends on what isn't its own
-/// words: two pairs of quotes, and between them the engine's count
-/// of the bytes left out, of the 64 KiB an ask's file may hold.
-const MOST_MARK: usize = 24;
+/// What opens the engine's count of what it left out.
+const LEFT_OUT: &str = " (cut ";
+
+/// The most bytes a cut field spends on what isn't its own words:
+/// two pairs of quotes, and between them the engine's count of the
+/// bytes left out, of the 64 KiB an ask's file may hold. Worked
+/// from the count's own words: a number set by hand beside them was
+/// held to nothing they came to (a council, 2026-12-13).
+const MOST_MARK: usize = 4 + LEFT_OUT.len() + "65536 bytes) ".len();
 
 /// The least bytes a word of a command is said in where it is cut:
-/// enough that its mark leaves some of each of its ends.
-const EDGE: usize = 64;
+/// enough that its mark leaves some of each of its ends, and little
+/// enough that sixteen words each cut to it stand in a command's
+/// share.
+const EDGE: usize = 56;
 
 /// What follows a command that was cut, before the start of the
 /// hash its reading says of it whole.
 const HASH_OF: &str = " (cut: its ASK_ARGV_HASH begins ";
 
-/// How many characters of that hash are said.
-const HASHED: usize = 16;
+/// How many characters of that hash are said: half of it. At a
+/// quarter, an asker who wrote two commands could find a pair cut
+/// to the same words whose lines read alike to the byte in the
+/// hours one machine takes; at half that is past any asker's reach
+/// (a council, 2026-12-13).
+const HASHED: usize = 32;
 
 // A cut word's least is more than its mark, and a command's share
-// holds its brackets, its hash, the count of the words left out and
-// the two words cut beside that count.
+// holds its brackets, its hash, a count of words left out, and
+// sixteen words each cut to the least with what stands between
+// them: a command of sixteen words is said in every one.
 const _: () = assert!(
-    EDGE > MOST_MARK && MOST_COMMAND > 2 + HASH_OF.len() + HASHED + 1 + MOST_MARK + 2 * EDGE,
-    "a command's share leaves a word cut at either end of what it drops no more than its mark"
+    EDGE > MOST_MARK
+        && MOST_COMMAND >= 2 + HASH_OF.len() + HASHED + 1 + MOST_MARK + 16 * (EDGE + 2),
+    "a command's share doesn't hold sixteen words each cut to a cut word's least"
 );
 
 /// `said` held to `most` bytes: what is past them is left out, at a
@@ -111,7 +124,7 @@ fn cut(mut said: String, most: usize) -> String {
 /// cut: how many of `what` it left out.
 fn left_out(count: usize, what: &str) -> String {
     let plural = if count == 1 { "" } else { "s" };
-    format!(" (cut {count} {what}{plural}) ")
+    format!("{LEFT_OUT}{count} {what}{plural}) ")
 }
 
 /// One character of an asker's as a line says it inside quotes:
@@ -123,22 +136,18 @@ fn left_out(count: usize, what: &str) -> String {
 /// 2026-12-13). A path in letters outside ASCII pays for that: it
 /// is said, and never shown. Both the count of a field's bytes and
 /// the writing of them go by this alone, so neither can pass the
-/// other.
-fn spelt(one: char) -> String {
-    if one == '\'' {
-        one.to_string()
-    } else {
-        one.escape_default().to_string()
-    }
+/// other. It is what the standard library escapes a character as,
+/// less the backslash it lays before an apostrophe, and knows its
+/// own length, so a field is counted without being written.
+fn spelt(one: char) -> std::iter::Skip<std::char::EscapeDefault> {
+    one.escape_default().skip(usize::from(one == '\''))
 }
 
 /// `said` in quotes, each of its characters spelt.
 fn in_quotes(said: &str) -> String {
     let mut whole = String::with_capacity(said.len() + 2);
     whole.push('"');
-    for one in said.chars() {
-        whole.push_str(&spelt(one));
-    }
+    whole.extend(said.chars().flat_map(spelt));
     whole.push('"');
     whole
 }
@@ -195,25 +204,26 @@ pub fn quoted(said: &str, most: usize) -> String {
     )
 }
 
-/// How many of `words` are said whole from the start, and from the
-/// end, in `room` bytes, and what they come to with what stands
-/// between words: one is taken from each end in turn while it fits,
-/// and an end whose next doesn't fit takes no more.
-fn whole_ends(words: &[String], room: usize) -> (usize, usize, usize) {
+/// How many words are said from the start of a command, and from
+/// its end, in `room` bytes, where `least` is the fewest each can
+/// be said in: one is taken from each end in turn while its least
+/// and what stands between two words fit, and an end whose next
+/// doesn't fit takes no more.
+fn ends(least: &[usize], room: usize) -> (usize, usize) {
     let (mut front, mut back, mut spent) = (0, 0, 0);
     loop {
         let before = front + back;
         for from_start in [true, false] {
-            if front + back == words.len() {
+            if front + back == least.len() {
                 break;
             }
             let next = if from_start {
                 front
             } else {
-                words.len() - 1 - back
+                least.len() - 1 - back
             };
-            if spent + words[next].len() + 2 <= room {
-                spent += words[next].len() + 2;
+            if spent + least[next] + 2 <= room {
+                spent += least[next] + 2;
                 if from_start {
                     front += 1;
                 } else {
@@ -222,44 +232,60 @@ fn whole_ends(words: &[String], room: usize) -> (usize, usize, usize) {
             }
         }
         if front + back == before {
-            return (front, back, spent);
+            return (front, back);
         }
     }
 }
 
-/// What each of two words cut side by side is held to, of `room`
-/// bytes between them, where they come to `first` and `last` in
-/// quotes: one that fits in half is said whole and the other given
-/// the rest, and neither fitting, each has half.
-const fn two_shares(first: usize, last: usize, room: usize) -> (usize, usize) {
-    let half = room / 2;
-    if first <= half {
-        (first, room - first)
-    } else if last <= half {
-        (room - last, last)
-    } else {
-        (room - half, half)
+/// The most bytes each of the words that come to `lengths` in
+/// quotes is said in, for all of them to come to `room` at most:
+/// one that comes to no more is said whole, and what the whole ones
+/// leave is shared alike by the rest.
+fn level(lengths: impl Iterator<Item = usize>, room: usize) -> usize {
+    let mut lengths: Vec<usize> = lengths.collect();
+    lengths.sort_unstable();
+    let mut left = room;
+    for (at, length) in lengths.iter().enumerate() {
+        let share = left / (lengths.len() - at);
+        if *length > share {
+            return share;
+        }
+        left -= length;
     }
+    room
 }
 
 /// A command as such a line says it: each of its words in quotes,
-/// in `most` bytes at most. Past that, words are said whole from
-/// its start and its end in turn for as long as they fit, with room
-/// kept for two cut ones. Of the words between, one alone is cut as
-/// a field is, to all that is left; of more, the first and the last
-/// are cut so, and the engine says between them how many it left
-/// out. So a word is left out only where the room is gone, and a
-/// short word is never cut to make room for a long one. Kept by
-/// count, eight from each end, a command of seventeen words lost
-/// its middle ones with most of its share unspent, the program and
-/// its script among them where its asker laid short words about
-/// them (a council, 2026-12-13).
+/// in `most` bytes at most. Past that, a word is taken from its
+/// start and from its end in turn, at the least it can be said in:
+/// whole where it is short, and a long one cut as a field is to a
+/// cut word's least. Words are taken so for as long as they fit,
+/// and the engine says in their place how many it left between.
+/// What the words taken leave of the share is then theirs: one
+/// that fits under the level they share alike is said whole, and
+/// each longer is cut to that level. So a word is left out only
+/// where under a cut word's least is left at its end, a short word
+/// is never cut, and no long word has more of the line than
+/// another. A command of sixteen words is said in every word,
+/// whatever their lengths.
+///
+/// Kept by count, eight from each end, a command of seventeen words
+/// lost its middle ones with most of its share unspent, the program
+/// and its script among them where its asker laid short words about
+/// them. And where a word was taken only whole, with room kept back
+/// for two cut ones, a long word stopped its end: one on each side
+/// of the program that runs had every word between them counted
+/// out, and what was kept back stood unspent where the two cut ones
+/// were short (two councils, 2026-12-13).
 ///
 /// A line that is bounded can't keep all of a command past it, and
 /// what is kept is still its asker's to place. So a command that is
 /// cut is followed by the start of the hash its reading says of it
-/// whole, which ties the line to that reading and tells it from any
-/// other command cut to the same words.
+/// whole, which tells it from any other command cut to the same
+/// words, whoever wrote the two. It ties the line to that reading
+/// once the ask is answered: an ask taken away unanswered has no
+/// reading, and its line then names a hash the journal holds
+/// nowhere else.
 #[must_use]
 pub fn command(argv: &[String], most: usize) -> String {
     let words: Vec<String> = argv.iter().map(|word| in_quotes(word)).collect();
@@ -269,35 +295,41 @@ pub fn command(argv: &[String], most: usize) -> String {
     }
     let hash = format!("{HASH_OF}{})", &reading::argv_hash(argv)[..HASHED]);
     let room = most.saturating_sub(2 + hash.len());
+    let least: Vec<usize> = words.iter().map(|word| word.len().min(EDGE)).collect();
     // No count of the words left out is longer than that of them all.
-    let kept_back = 2 * EDGE + left_out(argv.len(), "word").len();
-    let (front, back, spent) = whole_ends(&words, room.saturating_sub(kept_back));
-    let left = room - spent;
-    let mut said: Vec<&str> = words[..front].iter().map(String::as_str).collect();
-    let between = match &argv[front..argv.len() - back] {
-        [] => None,
-        [one] => Some(quoted(one, left)),
-        [first, rest @ .., last] => {
-            let gap = if rest.is_empty() {
-                ", ".to_owned()
-            } else {
-                left_out(rest.len(), "word")
-            };
-            let (head, tail) = two_shares(
-                words[front].len(),
-                words[argv.len() - 1 - back].len(),
-                left.saturating_sub(gap.len()),
-            );
-            Some(format!(
-                "{}{gap}{}",
-                quoted(first, head),
-                quoted(last, tail)
-            ))
-        }
+    let count = left_out(argv.len(), "word").len();
+    let (front, back) = ends(&least, room.saturating_sub(count));
+    let from = argv.len() - back;
+    let taken = || (0..front).chain(from..argv.len());
+    let gap = if front + back < argv.len() {
+        left_out(from - front, "word")
+    } else if back > 0 {
+        ", ".to_owned()
+    } else {
+        String::new()
     };
-    said.extend(between.as_deref());
-    said.extend(words[argv.len() - back..].iter().map(String::as_str));
-    format!("[{}]{hash}", said.join(", "))
+    // What stands between the words taken: the gap between the two
+    // runs, and a comma and a space between each two of a run.
+    let between = gap.len() + 2 * (front.saturating_sub(1) + back.saturating_sub(1));
+    let level = level(
+        taken().map(|at| words[at].len()),
+        room.saturating_sub(between),
+    );
+    let run = |ats: std::ops::Range<usize>| {
+        ats.map(|at| quoted(&argv[at], level))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let (start, end) = (run(0..front), run(from..argv.len()));
+    // A share too small for a word from each end has a run of none,
+    // and the gap then stands against a bracket with no space.
+    let gap = match (front, back) {
+        (0, 0) => gap.trim(),
+        (0, _) => gap.trim_start(),
+        (_, 0) => gap.trim_end(),
+        _ => &gap,
+    };
+    format!("[{start}{gap}{end}]{hash}")
 }
 
 /// What `said` is held to: one line, of `MOST` bytes at most. Each

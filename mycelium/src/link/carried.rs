@@ -2819,7 +2819,7 @@ mod tests {
     // to the link, as each ask it carries does, and the link says as
     // it connects that it carries one.
     #[tokio::test]
-    async fn a_dialled_link_asks_a_room_of_its_starts_as_its_node_hands_it() {
+    async fn a_dialled_link_asks_a_machine_of_its_starts_as_its_node_hands_it() {
         let folder = tempfile::tempdir().expect("a folder");
         let path = folder.path().join("node.sock");
         let listener = tokio::net::UnixListener::bind(&path).expect("the node binds");
@@ -2906,7 +2906,7 @@ mod tests {
     // could ask that machine only over a link the room dialled, and a
     // room dials none to it.
     #[tokio::test]
-    async fn what_a_rooms_node_asks_of_a_source_crosses_to_a_dialled_link_and_is_answered() {
+    async fn what_a_machines_node_asks_of_a_source_crosses_to_a_dialled_link_and_is_answered() {
         let asks = Asks::default();
         let mut link = Link::carried_by(&asks).await;
         let (handed, answer) = senses_handed();
@@ -2942,7 +2942,7 @@ mod tests {
     // says the fences beside the rest; one with none says none, as
     // the case above holds.
     #[tokio::test]
-    async fn the_fence_of_each_unit_a_rooms_node_asks_of_crosses_to_a_dialled_link() {
+    async fn the_fence_of_each_unit_a_machines_node_asks_of_crosses_to_a_dialled_link() {
         let asks = Asks::default();
         let mut link = Link::carried_by(&asks).await;
         let (mut handed, _) = senses_handed();
@@ -3042,7 +3042,7 @@ mod tests {
     // its connection on it, with every ask and lend it carries, so
     // its node hands one only to a link that says it carries them.
     #[tokio::test]
-    async fn a_link_that_doesnt_say_it_carries_what_a_room_senses_is_handed_none() {
+    async fn a_link_that_doesnt_say_it_carries_what_a_machine_senses_is_handed_none() {
         let said = serde_json::to_string(&Request::Carry {
             machine: "kestrel".to_owned(),
             reopens: true,
@@ -4799,7 +4799,7 @@ mod tests {
     // skips unread, so its asker would wait on nothing: it is put
     // only to an end whose hello says it hands one on.
     #[test]
-    fn a_rooms_starts_are_asked_only_of_an_end_that_says_it_hands_the_ask_on() {
+    fn a_machines_starts_are_asked_only_of_an_end_that_says_it_hands_the_ask_on() {
         use crate::link::membership::{Membership as _, Realm, VERSION};
         let newer = Realm {
             name: "work".to_owned(),

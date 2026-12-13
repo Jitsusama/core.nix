@@ -14,6 +14,8 @@
 //! - `aside`: standard error, for a line the journal didn't take, told
 //!   only what it takes at once, by a door of its own that waits on
 //!   nothing, with what went unsaid counted in the daemon's name.
+//! - `shut`: why an ask's file couldn't be read, and whose doing that
+//!   is taken as.
 //! - `grant`: a yes that lasts a week, for one item, one command and
 //!   one repository, held in the daemon alone.
 //! - `releaser`: what a daemon decides of its own, and the value it
@@ -32,6 +34,7 @@ pub mod mask;
 pub mod reading;
 pub mod releaser;
 pub mod row;
+pub mod shut;
 pub mod told;
 pub mod tree;
 pub mod words;
