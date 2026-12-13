@@ -223,12 +223,15 @@ Programs run beside the repository rather than built into the command:
   of its own and the same test without it; and a comment that
   documents, as `/** */` or a `///` after code, and the same with its
   words laid again. An attribute whose hash, bracket and first word
-  stand apart, a blank, a comment or a line's end between them, as
-  `# [ignore]`, is one to Rust and would be read as none here: a head
-  that holds one in a file it changes is not judged, the run ending 2
-  and naming the file, but for a file's first line that opens `#!`,
-  which is read through its comments. What a macro is told beyond a
-  value is not read:
+  stand apart, a blank of Rust's, a comment or a line's end between
+  them, as `# [ignore]` or `#[ ignore]`, wherever on a line it opens,
+  is one to Rust and would be read as none here; and a line that opens
+  with one of the five blanks outside ASCII that Rust reads as blanks
+  is read from its margin by no rule here. A head that holds either
+  outside the comments and strings of a file it changes is not judged,
+  the run ending 2 and naming the file, but for a file's first line
+  that opens `#!`, which is read through its comments. What a macro is
+  told beyond a value is not read:
   whether two other marks stood joined, and how a carried string was
   written, which `stringify!` keeps. A test whose words end inside a
   string or a `/* */` comment as read here, as one that a line read as
