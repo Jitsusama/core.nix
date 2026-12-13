@@ -1471,7 +1471,11 @@ areas sharing one would hide one from a reader:
   here ten minutes on is asked again where its presence was written
   before that begin and no hold here resumes it, is neither marked
   nor said where one was written since, and is said once, and not
-  asked, where no presence of it is here.
+  asked, where no presence of it is here. A start's answer says the
+  tree kept with its hold's lines and that a launcher began it,
+  where that launcher runs it as another account and not where its
+  sessions run as the node's own; and a sprout's answer says no tree
+  where its hold was marked as begun with none.
 - `begun_later.rs`: a return that can't be begun at a boot's first
   look. A machine marked to take no new seat begins it all the same;
   one whose room says a session would lack a thing begins none,
