@@ -9689,7 +9689,7 @@ mod tests {
     }
 
     #[test]
-    fn a_room_that_opens_nothing_takes_the_fence_a_relayed_start_declares() {
+    fn a_machine_that_opens_nothing_takes_the_fence_a_relayed_start_declares() {
         let declared = |kind| {
             Some(DeclaredFence {
                 kind,

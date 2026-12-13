@@ -551,7 +551,7 @@ mod tests {
     // A seat asking in a loop would have its node keep a line, write a
     // steer and hold a thread for each ask, and tell its cell of each.
     #[test]
-    fn a_holds_seat_is_carried_one_at_a_time_and_told_once_a_minute() {
+    fn a_holds_session_is_carried_one_at_a_time_and_told_once_a_minute() {
         let folder = Path::new("/skiff/paced/held");
         // The holds are one process's, every test's among them, and
         // a look lets go each whose carry ended and whose seat was

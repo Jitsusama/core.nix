@@ -397,7 +397,7 @@ mod tests {
     // connection, more than a shared hold shows (F3, F13 and F19):
     // two cells one program runs share a hold.
     #[test]
-    fn a_reader_on_a_room_is_told_where_its_node_says_its_hold() {
+    fn a_reader_on_a_machine_is_told_where_its_node_says_its_hold() {
         let said = of_itself("5e551011");
 
         for part in [
