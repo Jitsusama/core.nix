@@ -154,11 +154,7 @@ fn a_busy_builder_still_evaluates_the_eight_it_has_room_for() {
     assert_eq!(at_once(48, 40, 300 << 30, true), 8);
     assert_eq!(at_once(16, 16, 122 << 30, true), 4);
     assert_eq!(at_once(96, 200, 11 << 30, true), 2);
-}
-
-#[test]
-fn the_person_s_own_machine_evaluates_two_however_idle_it_is() {
-    assert_eq!(at_once(96, 0, 354 << 30, false), AT_ONCE);
+    assert_eq!(at_once(48, 200, 300 << 30, true), 8);
 }
 
 #[test]
@@ -166,6 +162,17 @@ fn the_cores_busy_are_the_whole_part_of_the_last_minute_s_load() {
     assert_eq!(busy("21.15 15.33 12.08 9/4125 3901442\n"), Some(21));
     assert_eq!(busy("0.98 1.20 1.31 1/812 77\n"), Some(0));
     assert_eq!(busy("132 15.33 12.08"), Some(132));
+}
+
+// A minute's load lags: a gate begun seconds after another read an idle
+// builder and took as many again. What runs at the read is counted too,
+// less the reader itself.
+#[test]
+fn what_runs_now_counts_as_busy_where_it_is_more_than_the_last_minute_s_load() {
+    assert_eq!(busy("0.98 1.20 1.31 41/812 77\n"), Some(40));
+    assert_eq!(busy("21.15 15.33 12.08 9/4125 3901442\n"), Some(21));
+    assert_eq!(busy("0.00 0.00 0.00 0/812 77\n"), Some(0));
+    assert_eq!(busy("3.40 1.20 1.31 many/812 77\n"), Some(3));
 }
 
 #[test]
@@ -188,9 +195,15 @@ fn a_run_given_its_cores_counts_none_of_them_busy_with_other_work() {
 }
 
 #[test]
-fn a_machine_that_says_no_load_is_taken_as_idle() {
-    assert_eq!(busy_beside(false, None), 0);
-    assert_eq!(busy_beside(false, Some("")), 0);
+fn a_builder_that_says_no_load_takes_the_eight_it_always_took() {
+    for said in [None, Some("")] {
+        let busy = busy_beside(false, said);
+        assert_eq!(
+            at_once(96, busy, 354 << 30, true),
+            8,
+            "a load of {said:?} counted {busy} cores busy"
+        );
+    }
 }
 
 #[test]

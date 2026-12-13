@@ -375,10 +375,10 @@ fn a_clean_tree_that_holds_its_bases_tree_has_its_base_first_and_evaluates_once(
 fn two_sides_evaluated_side_by_side_share_the_chunks_one_evaluation_takes() {
     for (cores, available, one_takes) in [(8, 64, 2), (32, 192, 8), (64, 384, 16)] {
         let stand_in = StandIn::new(&format!("base-shares-{cores}"));
-        // Four hundred checks are ten chunks a side, more than either
-        // side may have under way.
-        stand_in.checks("base", &many(400, ""));
-        stand_in.checks("working", &many(400, "-moved"));
+        // Eight hundred checks are twenty chunks a side, more than the
+        // two may have under way between them.
+        stand_in.checks("base", &many(800, ""));
+        stand_in.checks("working", &many(800, "-moved"));
         fs::write(stand_in.path("counted"), "").expect("written");
         let told = on_a_builder(&stand_in, cores, available);
 
@@ -400,13 +400,13 @@ fn two_sides_evaluated_side_by_side_share_the_chunks_one_evaluation_takes() {
             .lines()
             .map(|line| line.trim().parse().expect("a count"))
             .collect();
-        assert_eq!(counted.len(), 20, "ten chunks a side were evaluated");
+        assert_eq!(counted.len(), 40, "twenty chunks a side were evaluated");
         assert!(
             counted.iter().all(|at_once| *at_once <= one_takes),
             "on {cores} cores the two sides had more chunks under way than the \
              {one_takes} one evaluation takes there: {counted:?}"
         );
-        // Twenty chunks that each take a third of a second meet in more
+        // Forty chunks that each take a third of a second meet in more
         // than twos wherever there is room for more, on a host under any
         // load: a second chunk that began a third of a second late had
         // still met the third.
@@ -414,6 +414,32 @@ fn two_sides_evaluated_side_by_side_share_the_chunks_one_evaluation_takes() {
             one_takes == 2 || counted.iter().any(|at_once| *at_once > 2),
             "on {cores} cores the two sides shared only the two chunks a person's machine \
              takes: {counted:?}"
+        );
+    }
+}
+
+// Every other case here gives its cores with no load named, which counts
+// none busy, so a run reaches the load only through this one.
+#[test]
+fn a_run_told_its_load_takes_past_eight_only_for_its_idle_cores() {
+    for (load, takes) in [("0.4 1.1 1.3 1/812 7", 24), ("80.5 61.0 44.9 3/900 9", 8)] {
+        let stand_in = StandIn::new(&format!("base-load-{takes}"));
+        stand_in.checks("base", ONE_CHUNK[0]);
+        stand_in.checks("working", ONE_CHUNK[1]);
+        let loadavg = stand_in.path("loadavg");
+        fs::write(&loadavg, format!("{load}\n")).expect("written");
+        let loadavg = loadavg.to_str().expect("a path as text").to_owned();
+        let mut told = on_a_builder(&stand_in, 96, 384);
+        told.push(("CHANGED_CHECKS_LOADAVG", loadavg));
+
+        let asked = ["--system", "x86_64-linux", "--name-only"];
+        let ran = bounded(&stand_in, &asked, &as_told(&told));
+
+        let said = text(&ran.stderr);
+        assert!(ran.status.success(), "{said}");
+        assert!(
+            said.contains(&format!("the two sharing the {takes} chunks at once")),
+            "a builder of 96 cores whose load reads {load:?} didn't take {takes}: {said}"
         );
     }
 }
