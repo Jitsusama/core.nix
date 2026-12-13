@@ -1,15 +1,17 @@
 # core.nix knows nothing about what builds on it: no file names a machine, a
 # machine repository or an employer, so the repositories that use core name
-# it and never the other way round. Every file is read but this one, which
-# has to name the words, mycelium's nix/checks.nix, which names them for
-# its own crate's check, and the lock file at the tree's top, which only
-# names pins: a file of any of their names in another folder is read.
-# Until 13 December every checks.nix and every flake.lock was read past,
-# in any folder, 229 checks.nix files and the one lock; read, one more
-# of them says one word in a comment, modules/code-health/checks.nix,
-# which is read past by its path until its owner rewords the line. The
-# work's own projects, people and places are on the list too, so a study of a site Joel is proud of keeps to its design
-# lessons here and leaves its subject where it was built.
+# it and never the other way round. Every file's lines are read but
+# those of three, each by its whole path: this one, which has to name
+# the words, mycelium's nix/checks.nix, which names eight of them for
+# its own crate's check, and modules/code-health/checks.nix, where one
+# comment says one, until its owner rewords the line. A file of one of
+# their names in another folder is read. Until 13 December 2026 every
+# checks.nix and every flake.lock was read past, in any folder, 229
+# checks.nix files and the one lock, which names no word. What a file is
+# called and where a link points are not read. The work's own projects,
+# people and places are on the list too, so a study of a site Joel is
+# proud of keeps to its design lessons here and leaves its subject where
+# it was built.
 #
 # A file taken into core while it still names one of those words is on a
 # dated list, stands-alone-dated-waiting/, which stands-alone reads past:
@@ -151,7 +153,6 @@ let
         ${lib.escapeShellArgs (
           [
             "!/tests/repository/stands-alone.nix"
-            "!/flake.lock"
             "!/mycelium/nix/checks.nix"
             "!/modules/code-health/checks.nix"
           ]
@@ -224,6 +225,10 @@ let
     ".ignore" = [ "passed-by.txt" ];
     "passed-by.txt" = [ "a line of ${lib.head outside}'s" ];
   };
+  # A tree whose one file naming such a word is hidden, in a hidden folder.
+  hidden = treeOf "planted-hidden" {
+    ".kept/.named.txt" = [ "a line of ${lib.head outside}'s" ];
+  };
   # A tree whose one file names such a word on its third line, after a
   # NUL, where a search stops reading a file it takes for no text. The
   # word is one of letters alone, so the shell that writes it reads none
@@ -234,7 +239,7 @@ let
       > $out/after-a-nul.bin
   '';
   # A tree whose lock file and checks.nix, each in a folder, name such a
-  # word: only the lock at the tree's top is read past.
+  # word: neither is read past for its name.
   namedAlike = treeOf "planted-named-alike" {
     "deep/flake.lock" = [ "a line of ${lib.head outside}'s" ];
     "deep/checks.nix" = [ "a line of ${lib.head outside}'s" ];
@@ -277,6 +282,7 @@ let
   readPastIt = standsAlone "planted-file-is-read-past" patterns planted [ "deep/listed.txt" ];
   notItsNamesake = refused "planted-namesake-is-read" patterns planted [ "listed.txt" ];
   ignoredIsRead = refused "planted-ignored-file-is-read" patterns ignored [ ];
+  hiddenIsRead = refused "planted-hidden-file-is-read" patterns hidden [ ];
   binaryIsRead = refused "planted-binary-file-is-read" patterns binary [ ];
   namedAlikeIsRead = refused "planted-files-named-alike-are-read" patterns namedAlike [ ];
   besideItsSense = refused "planted-word-beside-its-other-sense-is-read" patterns beside [ ];
@@ -290,7 +296,7 @@ let
     datedOver "planted-senses-are-counted-as-none" planted "senses.txt" 1
   );
   # What the planted trees show: a listed file read past, its namesake
-  # refused, as are a file an ignore file names, one that names a word
+  # refused, as are a file an ignore file names, a hidden one, one that names a word
   # after a NUL, and a lock file and a checks.nix in a folder, each other
   # sense read past and each word refused beside it
   # and inside a name longer still, by both checks, and a search ripgrep
@@ -303,11 +309,14 @@ let
       pkgs.runCommandLocal
       "stands-alone-reads-past-and-refuses"
       { }
+      # Kept in Nix because each line but the last names a planted tree or
+      # what a build over one left, by store paths only Nix knows.
       ''
         test -e ${readPastIt} -a -e ${madeUpReadPast} -a -e ${datedCountsBeside}
         refuses() { ${lib.getExe pkgs.bash} ${./stands-alone-refuses.sh} "$@"; }
         refuses ${notItsNamesake} ${planted} deep/listed.txt 1
         refuses ${ignoredIsRead} ${ignored} passed-by.txt 1
+        refuses ${hiddenIsRead} ${hidden} .kept/.named.txt 1
         refuses ${namedAlikeIsRead} ${namedAlike} deep/flake.lock 1
         refuses ${namedAlikeIsRead} ${namedAlike} deep/checks.nix 1
         grep --quiet --fixed-strings "after-a-nul.bin:3:" ${binaryIsRead}/testBuildFailure.log
