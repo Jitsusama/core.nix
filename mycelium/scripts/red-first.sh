@@ -426,10 +426,6 @@ names_by() {
     if (lost || open_adds != "" || open_cuts != "") print file "\t!"
     lost = 0
   }
-  function spans(line,  opened) {
-    opened = gsub(/\[/, "", line)
-    return opened - gsub(/\]/, "", line)
-  }
   function quiet(line) {
     if (!plain) return line ~ /^.[[:space:]]*$/
     if (line ~ /^.[[:space:]]*(\/\/.*)?$/) return 1
@@ -762,10 +758,6 @@ stood_by() {
     sub(/^[[:space:]]*(pub[^ ]* )?(async )?fn /, "", line)
     sub(/[^A-Za-z0-9_].*$/, "", line)
     return line
-  }
-  function spans(line,  opened) {
-    opened = gsub(/\[/, "", line)
-    return opened - gsub(/\]/, "", line)
   }
   function ends(s) {
     held[s, named[s]] = held[s, named[s]] "\037" lead[s] text[s]
