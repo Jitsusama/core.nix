@@ -13,4 +13,6 @@ What `../declared.rs` keeps apart from itself for its length:
 - `standing.rs`: whether a machine is a worker by what it declares,
   as the two questions a judge that may hold no answer asks and the
   one a judge in a node's own process asks.
+- `trees.rs`: how a machine's starts cut trees of their own, the
+  programs it names for that, each read by itself beside the cut.
 - `tests/`: cases of its own, each in a file of its own.

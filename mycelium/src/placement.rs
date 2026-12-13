@@ -8837,10 +8837,9 @@ pub(crate) mod tests {
     fn an_offer_cutting_trees_is_made_only_at_no_greater_price() {
         let cutting = |shape: &str, hourly: &str| {
             let mut one = offer(shape, hourly, None, &["work"]);
-            one.facts.declared.as_mut().expect("declared").trees = Some(crate::declared::Trees {
-                cut: std::path::PathBuf::from("/nix/store/cut/bin/room-world-tree"),
-                own: None,
-            });
+            one.facts.declared.as_mut().expect("declared").trees = Some(
+                crate::declared::Trees::cut_by("/nix/store/cut/bin/room-world-tree"),
+            );
             one
         };
         let work = needing(vec![Need::Reach("work".to_owned())]);
