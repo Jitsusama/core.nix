@@ -666,11 +666,11 @@ async fn turns<A>(
     }
 }
 
-/// Why a build is passed no further once `room`'s trial of it failed,
-/// `ended` as that room said.
-fn trial_failed(room: &str, ended: &str) -> String {
-    let room = told::plain(room);
-    format!("{room}'s trial of it ended {ended}, so no room after {room} is asked")
+/// Why a build is passed no further once `machine`'s trial of it
+/// failed, `ended` as that machine said.
+fn trial_failed(machine: &str, ended: &str) -> String {
+    let machine = told::plain(machine);
+    format!("{machine}'s trial of it ended {ended}, so no room after {machine} is asked")
 }
 
 /// Why a build is passed no further once [`WITHIN`] of its proof is

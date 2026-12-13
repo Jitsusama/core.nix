@@ -39,8 +39,8 @@ pub(super) const NAMED: &str = "mycelium.onward-to";
 /// The sibling that file is written as before it is moved into place.
 pub(super) const NAMED_NEXT: &str = ".mycelium.onward-to.new";
 
-/// How many rooms a take may name.
-pub const ROOMS_MOST: usize = 64;
+/// How many machines a take may name.
+pub const MACHINES_MOST: usize = 64;
 
 /// How many bytes a room's name may be ([`names_a_machine`]).
 pub const NAME_MOST: usize = MOST_NAME_BYTES;
@@ -224,7 +224,7 @@ pub const UNNAMED: &str = "a take that goes onward names the rooms it may reach,
 /// it never crosses a link from this node; one a link carries is an
 /// older node's, which can say no other, and is taken to go nowhere
 /// ([`Onward::Bare`]). And rooms named past
-/// [`ROOMS_MOST`], or as no machine is named, are refused whoever
+/// [`MACHINES_MOST`], or as no machine is named, are refused whoever
 /// says them, in words that say how many are and none of them.
 #[must_use]
 pub fn refused(take: &Take, linked: bool) -> Option<String> {
@@ -241,18 +241,21 @@ pub fn refused(take: &Take, linked: bool) -> Option<String> {
             }
         )),
         Onward::Bare | Onward::All => None,
-        Onward::To(rooms) if rooms.len() > ROOMS_MOST => Some(format!(
-            "a take names at most {ROOMS_MOST} rooms to go onward to, and this names {}",
-            rooms.len()
+        Onward::To(machines) if machines.len() > MACHINES_MOST => Some(format!(
+            "a take names at most {MACHINES_MOST} rooms to go onward to, and this names {}",
+            machines.len()
         )),
-        Onward::To(rooms) => {
-            let others = rooms.iter().filter(|room| !names_a_machine(room)).count();
+        Onward::To(machines) => {
+            let others = machines
+                .iter()
+                .filter(|machine| !names_a_machine(machine))
+                .count();
             (others > 0).then(|| {
                 format!(
                     "a take names each room it goes onward to as a machine is named, in at \
                      most {NAME_MOST} bytes of letters, digits, dashes, dots and underscores; \
                      named otherwise: {others} of the {} this names",
-                    rooms.len()
+                    machines.len()
                 )
             })
         }
