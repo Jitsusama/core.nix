@@ -71,11 +71,15 @@ Singleton {
             }
             return;
         }
-        if (before) {
-            console.info("away: a key, so Joel is here again");
-        }
+        const held = before;
         owed = false;
         before = false;
+        // Said once the mark is written (onNowChanged), as settle's word
+        // is: said first, a reader of the journal found the mark still
+        // saying away (a council, 2026-12-12).
+        if (held) {
+            console.info("away: a key, so Joel is here again");
+        }
     }
 
     // Whether someone is marked at the machine, heard once that's asked. Asked only while a
