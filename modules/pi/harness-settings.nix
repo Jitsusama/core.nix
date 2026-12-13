@@ -49,9 +49,10 @@ in
       They hide a place from the harness's fenced commands and file tools
       alone. A command a secret ask releases reads the harness's published
       list and `jitsusama.passwords.alsoHidden`, so a place to be kept from
-      both is named in both; and the `pi-fence` program this module builds
-      is the harness at its own pinned revision, which reads these rows only
-      once that pin holds a harness that does.
+      both is named in both. The `pi-fence` program core builds is core's
+      own harness, so it reads these rows from the core that first holds
+      them; the harness a session's pi loads is installed apart, and reads
+      them once the one installed does.
     '';
   };
 

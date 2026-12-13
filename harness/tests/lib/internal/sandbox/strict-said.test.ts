@@ -62,6 +62,20 @@ describe("a strict session on a machine that grants more", () => {
 		);
 	});
 
+	// A prefix is a name ending in a slash, alone or before a star, and
+	// nothing else said has that shape: a path said here starts with its
+	// slash or goes on past it. By shape, so no one's name is spelt.
+	it("is told no branch prefix anywhere in what is said", () => {
+		const prefix = /(?<![\w/~.-])[a-z][a-z0-9-]*\/(?![\w.~-])/u;
+		for (const named of [
+			"Push only tern/ branches.",
+			"Push only branches under kestrel/*, signed.",
+		]) {
+			expect(named).toMatch(prefix);
+		}
+		expect(said).not.toMatch(prefix);
+	});
+
 	it("is not told where a granted credential lies", () => {
 		for (const path of [...NODE.read, ...NODE.write]) {
 			expect(said).not.toContain(path);
