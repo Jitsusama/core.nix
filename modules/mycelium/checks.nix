@@ -5345,7 +5345,7 @@ onLinux {
       (
         let
           opened = {
-            open = [ "threads/harbour/rooms" ];
+            open = [ "threads/harbour/channels" ];
             fenced = [ ];
             unfenced = [ ];
           };
@@ -5353,12 +5353,12 @@ onLinux {
             units = [
               [
                 [ "harbour" ]
-                [ "rooms" ]
+                [ "channels" ]
                 "id"
               ]
               [
                 [ "harbour" ]
-                [ "rooms" ]
+                [ "channels" ]
                 "id"
                 "stamp"
               ]

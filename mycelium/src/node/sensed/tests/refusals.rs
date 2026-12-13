@@ -244,10 +244,10 @@ async fn a_room_refused_at_the_rooms_bound_is_told_the_bound_and_no_count() {
 
 #[tokio::test]
 async fn one_room_asks_of_1024_units_over_all_its_sources_at_most() {
-    let room = "threads/harbour/rooms/C0123ABCD";
+    let channel = "threads/harbour/channels/C0123ABCD";
     let dir = tempfile::tempdir().expect("a folder");
     let table = json!({"open": ["threads/harbour", TERN], "sources": {"threads": {
-        "units": [[["harbour"], ["rooms"], "id"], [["harbour"], ["rooms"], "id", "stamp"]],
+        "units": [[["harbour"], ["channels"], "id"], [["harbour"], ["channels"], "id", "stamp"]],
         "fields": {"latest": "stamp", "replies": "count"},
     }}});
     let shared = asked_under(dir.path(), &table);
@@ -256,7 +256,7 @@ async fn one_room_asks_of_1024_units_over_all_its_sources_at_most() {
     told_to(&shared, "wren", &many, 0);
     let before = crate::lines::said().len();
 
-    let why = asks_as(&shared, "wren", "threads", &[room], 0).expect_err("one too many");
+    let why = asks_as(&shared, "wren", "threads", &[channel], 0).expect_err("one too many");
 
     assert_eq!(
         why, SHARE,
@@ -274,14 +274,14 @@ async fn one_room_asks_of_1024_units_over_all_its_sources_at_most() {
         "an ask refused takes no place of what the room asked of before, which stands \
          until it lapses"
     );
-    asks_as(&shared, "heron", "threads", &[room], 0).expect("another room may ask of it");
+    asks_as(&shared, "heron", "threads", &[channel], 0).expect("another room may ask of it");
     // Heron asks of 1,024 over two sources, and two more rooms of
     // 1,024 each: 4,096 between them.
     told_to(&shared, "heron", &many[..1023], 0);
     for other in ["dipper", "plover"] {
         told_to(&shared, other, &many, 0);
     }
-    let why = asks_as(&shared, "siskin", "threads", &[room], 0).expect_err("one too many");
+    let why = asks_as(&shared, "siskin", "threads", &[channel], 0).expect_err("one too many");
     assert!(
         why.contains("at most 4096 units between them"),
         "and the rooms' bound is over every source together, so a fifth room's one \
