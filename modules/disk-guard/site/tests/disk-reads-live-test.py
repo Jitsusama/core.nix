@@ -324,7 +324,7 @@ PRESSED_AT = """(nth) => {
 # is by, and the days of your line and of the budget said once where they read alike: that
 # left the visit 302 bytes under 472 KB, and a merge of main that touched no file of this
 # page's own moved it 34 bytes in a morning.
-# As measured on 13 December 2026: 32 files, 471.7 KB (483,026 bytes) and 245 elements.
+# As measured on 13 December 2026: 32 files, 471.7 KB (483,070 bytes) and 245 elements.
 BUDGET = Budget(files=32, kilobytes=473, elements=250)
 # The narrowest window held, narrower than any phone the suite names, where the title
 # takes a second line and never pushes the page wider than the window.
