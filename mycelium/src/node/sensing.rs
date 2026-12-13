@@ -1804,9 +1804,9 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         if self.fences.raise(&shown) {
             self.said.sessions_said();
         }
-        // A parked cell has no process to look at, so the fence it
-        // was seen in stands, after the raise, which it can't move.
-        shown.extend(parked);
+        // A parked or waking cell's last fence stands where no look tells
+        // it, after the raise, which it can't move: the look comes first.
+        shown = parked.into_iter().chain(shown).collect();
         // After the raise: a hold's word is no fence a session was
         // seen in, so it moves nothing a carry is held to. No hold
         // tells a session two presences name, as the look tells
