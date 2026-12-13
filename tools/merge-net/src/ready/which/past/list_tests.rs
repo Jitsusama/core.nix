@@ -25,12 +25,13 @@ const ASKED: &str = "; `cargo test --test sources` is run on the tree of the mer
 /// Forty lines of the list, a line a file, each of `lowered` saying
 /// none.
 fn list(lowered: &[usize]) -> String {
-    (1..=40)
+    let lines: Vec<String> = (1..=40)
         .map(|line| {
             let most = if lowered.contains(&line) { 0 } else { line };
             format!("src/f{line:02}.rs {most}\n")
         })
-        .collect()
+        .collect();
+    lines.concat()
 }
 
 #[test]

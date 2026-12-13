@@ -30,19 +30,17 @@ const LIST: &str = "mycelium/tests/old-words.txt";
 /// How the list is named to a head.
 pub(super) const NAMED: &str = "the old-words list";
 
-/// What is still to run where the list is the only file of the
-/// head's main moved that a test reads.
-pub(super) const RUN: &str = "`cargo test --test sources`, and nothing more, main having moved \
-     of the head's files that a test reads the old-words list alone, which that program \
-     holds to the files it counts, the head's or not, so its run stands only on a tree \
-     made with this main; the landing line says that tree's id and the main it was made \
-     with";
+/// The list's program, as it is asked wherever main moved the list:
+/// on the tree made with the main read, whatever an earlier one said.
+const ASKED: &str = "`cargo test --test sources`, whatever ran on an earlier merge's tree, the \
+     old-words list being among them, which that program holds to the files it counts, the \
+     head's or not";
 
-/// What is still to run first where main moved the list and another
-/// file a test reads.
-const FIRST: &str = "`cargo test --test sources`, the old-words list being among them, which \
-     that program holds to the files it counts, the head's or not, so its run stands only \
-     on a tree made with this main; and, by the others, ";
+/// What follows [`ASKED`] where the list is the only file of the
+/// head's main moved that a test reads.
+const ONLY: &str = ", and nothing more, main having moved of the head's files that a test \
+     reads the old-words list alone; the landing line says that tree's id, the main it was \
+     made with and the program's counts";
 
 /// What is said of the list read by its own lines alone.
 const ALONE: &str = ", the old-words list's id made with `--unified=0` besides, of its own \
@@ -53,13 +51,34 @@ pub(super) fn is(file: &str) -> bool {
     file == LIST
 }
 
-/// [`FIRST`], where the list is among `shared`.
-pub(super) fn first(shared: &[Shared]) -> &'static str {
-    if shared.iter().any(|shared| shared.list) {
-        FIRST
+/// Whether the list is among `shared`.
+fn among(shared: &[Shared]) -> bool {
+    shared.iter().any(|shared| shared.list)
+}
+
+/// [`ASKED`] before what the other files ask, where the list is
+/// among `shared`.
+pub(super) fn first(shared: &[Shared]) -> String {
+    if among(shared) {
+        format!("{ASKED}; and, by the others, ")
     } else {
-        ""
+        String::new()
     }
+}
+
+/// What is still to run where the list is among `shared`, after the
+/// machine it runs on is said: [`ASKED`] first and apart, since no
+/// earlier tree spares it, then `rest`, what the other files ask,
+/// which a tree as `unless` says does. Nothing where the list is
+/// not among them.
+pub(super) fn run(shared: &[Shared], unless: &str, rest: &str) -> Option<String> {
+    among(shared).then(|| {
+        if rest.is_empty() {
+            format!(": {ASKED}{ONLY}")
+        } else {
+            format!(": {ASKED}; and, {unless}, {rest}")
+        }
+    })
 }
 
 /// [`ALONE`], where the list among `shared` was read by its own

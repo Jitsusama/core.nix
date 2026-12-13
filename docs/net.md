@@ -175,11 +175,15 @@ moved is read with no lines around its change as well, wherever its own
 lines read the same, lines main took out among them: lowering a line
 takes it out and lays it again, and all a line holds of another is to
 stand after the one above it. The same both ways, the head keeps its
-road, and `cargo test --test sources`, which holds each line to its
-file and its place, is still to run on the merge's tree, before what
-the head's other files ask. That program judges the list by files the
-head may never move, so its run stands only on a tree made with the
-main read (`tools/merge-net/src/ready/which/list.rs`). A file of Rust whose id
+road. Wherever main moved the list, its id moved or not,
+`cargo test --test sources`, which holds each line to its file and its
+place, is still to run on the merge's tree: it is said before what the
+head's other files ask, and with nothing more where the list is the
+only file of the head's main moved that a test reads. That program
+judges the list by files the head may never move, so its run stands
+only on a tree made with the main read, whatever ran on an earlier
+merge's tree, and the landing line says its counts
+(`tools/merge-net/src/ready/which/list.rs`). A file of Rust whose id
 moved is read with no lines around
 its change too, and both ids said both ways: the same then, only a line
 beside the change moved, and the head is told its gate stands only where
@@ -207,7 +211,8 @@ the two with no conflict and each shared file's change reads the same
 over that merge as at the head, as the road reads it; (2) in each file
 both moved since, no line main changed lies ten lines or fewer from one
 the head changed, in the merged file, and where one does, the file and
-both lines; (3) no name a line the head takes out of a file of Rust
+both lines, the old-words list aside, which the first term holds by its
+own lines; (3) no name a line the head takes out of a file of Rust
 defines, and no quoted string a line it takes out holds, is in a line
 main added since, and where one is, the name or the string, the file it
 left and main's first line with it; (4) `cargo check --all-targets` on
@@ -216,7 +221,10 @@ Each is plain reading of one line: a name is what stands after `fn`,
 `struct`, `enum`, `trait`, `type`, `mod`, `union`, `const`, `static` or
 `macro_rules!` and the head defines nowhere again, counted as a whole
 word; a string is counted as it is written, its quote marks with it, and
-one that holds no letter is passed over. The line refuses nothing and
+one that holds no letter is passed over. A head that moves the
+old-words list is told, where a run stands past a main that moved, that
+`cargo test --test sources` is run on the merge with this main all the
+same. The line refuses nothing and
 reads no run: that the run named was green is its writer's to say
 (`tools/merge-net/src/ready/which/past.rs`).
 

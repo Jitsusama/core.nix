@@ -77,11 +77,14 @@ fn a_line_main_changed_beside_the_heads_own_leaves_the_list_its_id_and_the_head_
     // the head's line then hold main's.
     let lowered = main_laying(&cut, &[(LIST, &LINES.replace("src/i.rs 7", "src/i.rs 1"))]);
     let gone = main_laying(&cut, &[(LIST, &LINES.replace("src/i.rs 7\n", ""))]);
+    // The second line above the head's own, where a file read from
+    // its top would count the head's line another.
+    let above = main_laying(&cut, &[(LIST, &LINES.replace("src/a.rs 3", "src/a.rs 1"))]);
     // Past the three lines around the head's line: the first id holds.
     let far = main_laying(&cut, &[(LIST, &LINES.replace("src/q.rs 11", "src/q.rs 0"))]);
     let around = bound_id(&cut.repo, &cut.base, &cut.head, LIST);
     let own = id_by(&cut.repo, &["--unified=0"], &cut.base, &cut.head, LIST);
-    let [lowered, gone, far] = [lowered, gone, far].map(|main| road(&cut, &main));
+    let [lowered, gone, above, far] = [lowered, gone, above, far].map(|main| road(&cut, &main));
     fs::remove_dir_all(&cut.repo).unwrap();
     assert_ne!(
         around, own,
@@ -95,7 +98,12 @@ fn a_line_main_changed_beside_the_heads_own_leaves_the_list_its_id_and_the_head_
         "a head whose list main lowered a line of far from its own, the first id holding, \
          {around}, wasn't left the sources program alone: {far}"
     );
-    for (main, told) in [("lowered", &lowered), ("took out", &gone)] {
+    let beside = [
+        ("lowered", &lowered),
+        ("took out", &gone),
+        ("lowered, above it,", &above),
+    ];
+    for (main, told) in beside {
         assert!(
             told.contains("and with it 1 of the 2 files")
                 && told.contains("git merges the two with no conflict as the tree")
@@ -197,8 +205,8 @@ const ASKED: &str = "`cargo test --test sources`, whatever ran on an earlier mer
 
 /// What follows [`ASKED`] where nothing else is.
 const ALONE: &str = ", and nothing more, main having moved of the head's files that a test \
-                     reads the old-words list alone; the landing line says that tree's id \
-                     and the main it was made with";
+                     reads the old-words list alone; the landing line says that tree's \
+                     id, the main it was made with and the program's counts";
 
 /// What follows [`ASKED`] before the runs an earlier tree may spare.
 const SPARED: &str = "; and, unless it ran on a merge's tree made since main last moved one of \
@@ -219,7 +227,7 @@ fn the_list_beside_a_note_or_pages_asks_its_program_with_theirs() {
             "on a machine lent for builds: {ASKED}{SPARED}rumdl and `nix/tree.sh`, a \
              folder's note being among them, whose name no Rust under mycelium/ holds \
              beside an `include` macro, and nothing more; the landing line says that \
-             tree's id and the main it was made with"
+             tree's id, the main it was made with and the sources program's counts"
         )) && !with_note.contains("library"),
         "a head of which main moved a note and the list alone wasn't left the list's \
          program and then the note's two runs alone: {with_note}"

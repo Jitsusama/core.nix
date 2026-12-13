@@ -18,7 +18,9 @@
 //! each file both moved since their base reads the same over that
 //! merge as at the head, as the road reads it. (2) In each file both
 //! moved since the run, no line main changed lies ten lines or fewer
-//! from one the head changed, in the merged file. (3) No name and no
+//! from one the head changed, in the merged file: the old-words list
+//! aside, whose lines each stand alone and which the first term
+//! holds by its own lines (`list.rs`). (3) No name and no
 //! quoted string the head takes out is in a line main added since.
 //! (4) `cargo check --all-targets` ends 0 on the merge's tree: not
 //! run here yet, so the head is told the tree to run it on.
@@ -33,6 +35,10 @@
 //! and no line it lays does, counted as it is written. So a method
 //! named as a hundred others are fails the term where main lays a
 //! line with that word, and the run is made again as it was before.
+//!
+//! A head that moves the old-words list hears one thing more where
+//! a run stands: the list's program judges files the head may never
+//! move, so it is run on the merge with the main read all the same.
 //!
 //! This judges nothing and reads no run: that the run named was
 //! green is its writer's to say.
@@ -58,6 +64,12 @@ const NEAR: usize = 10;
 /// What a head hears of the fourth term, which nothing here runs.
 const CHECK: &str = "(4) not run here: `cargo check --all-targets` in mycelium/ on that tree is \
      its writer's to run and to say with its end";
+
+/// What a head that moves the old-words list hears after a run that
+/// stands, where main moved past it.
+const LISTED: &str = "; `cargo test --test sources` is run on the tree of the merge with this \
+     main all the same, the head moving the old-words list, which that program holds to \
+     files the head may never move";
 
 /// Where the terms are read from: the main a run was made with, or
 /// the head's base, and what the head is told of which.
@@ -108,8 +120,9 @@ fn since(met: &Meeting, commit: &str, named: Option<&str>) -> Result<Since, Stri
     };
     if !matches!(named.len(), 40 | 64) || !named.bytes().all(|letter| letter.is_ascii_hexdigit()) {
         return Err(format!(
-            "{RAN_WITH} names {named}, which isn't a commit's whole id: a name can move, so \
-             the main a tree was run with is named by its id"
+            "{RAN_WITH} names {named}, which isn't a commit's whole id: a name can move and \
+             a short id can come to mean another commit, so the main a tree was run with is \
+             named by its whole id"
         ));
     }
     let asked = format!("{named}^{{commit}}");
@@ -136,7 +149,8 @@ fn since(met: &Meeting, commit: &str, named: Option<&str>) -> Result<Since, Stri
     if !mains.lines().any(|main| main == ran) {
         return Err(format!(
             "{RAN_WITH} names {}, which main holds off its own line from {base} to {}: a \
-             pull's own commit is no main a tree was run with",
+             pull's own commit is no main a tree was run with, so name the merge on main's \
+             line that the tree was run with",
             short(&ran),
             short(&met.main)
         ));
@@ -359,8 +373,18 @@ fn read(
         },
         files(moves.len())
     );
+    // The list's program reads files the head may never move, so a
+    // run that stands past a main that moved leaves it still to run.
+    let moves_list = moves.iter().any(|file| super::list::is(file));
+    let asked = if moves_list && since.at != met.main {
+        LISTED
+    } else {
+        ""
+    };
     if both.is_empty() {
-        return Ok(named.map(|_| format!("{opens}, so a run made on that merge's tree stands")));
+        return Ok(
+            named.map(|_| format!("{opens}, so a run made on that merge's tree stands{asked}"))
+        );
     }
     // The road asks git for the merge only where main moved a file of
     // the head's since their base. One main moved before the run and
@@ -385,7 +409,17 @@ fn read(
             short(&since.at)
         )
     })?;
-    let second = near(&met, tree, &ran, &both)?;
+    // The list's lines each stand alone, and the first term held
+    // them by their own: no nearness in it fails a run.
+    let others: Vec<&str> = (both.iter().copied())
+        .filter(|file| !super::list::is(file))
+        .collect();
+    let aside = if others.len() == both.len() {
+        ""
+    } else {
+        " the old-words list aside, which stands by its own lines,"
+    };
+    let second = near(&met, tree, &ran, &others)?;
     let third = unnamed(
         &taken(&lines::between(&met.repo, &met.base, commit, None)?),
         &lines::between(&met.repo, &since.at, &met.main, None)?,
@@ -393,9 +427,9 @@ fn read(
     let stands = second.is_empty() && third.is_ok();
     let second = if second.is_empty() {
         format!(
-            "(2) passed: in the {} both moved since, no line main changed lies {NEAR} lines \
-             or fewer from one the head changed, in the merged file",
-            files(both.len())
+            "(2) passed: in the {} both moved since,{aside} no line main changed lies \
+             {NEAR} lines or fewer from one the head changed, in the merged file",
+            files(others.len())
         )
     } else {
         format!("(2) FAILED: {}", listed(second.into_iter()))
@@ -405,11 +439,12 @@ fn read(
         Err(failed) => format!("(3) FAILED: {}", listed(failed.into_iter())),
     };
     let ends = if stands {
-        "so a green run of the library whole made on that merge's tree stands where (4) ends \
-         0, and the head may land on it: the library's tests are laid whole on the landed \
-         merge at once, their counts said with the landing, and a red there is its writer's \
-         revert inside ten minutes"
-            .to_owned()
+        format!(
+            "so a green run of the library whole made on that merge's tree stands where (4) \
+             ends 0, and the head may land on it: the library's tests are laid whole on the \
+             landed merge at once, their counts said with the landing, and a red there is \
+             its writer's revert inside ten minutes{asked}"
+        )
     } else {
         format!(
             "so no run made before stands: what the road names is run again, on the tree {}",

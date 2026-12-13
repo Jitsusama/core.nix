@@ -212,6 +212,16 @@ const NOTES_RUN: &str = "rumdl and `nix/tree.sh`, and nothing more, main having 
 const NOTE_FIRST: &str = "rumdl and `nix/tree.sh`, a folder's note being among them, whose \
      name no Rust under mycelium/ holds beside an `include` macro; and, by the others, ";
 
+/// What is still to run last where main moved a folder's note and
+/// the old-words list alone.
+const NOTE_LAST: &str = "rumdl and `nix/tree.sh`, a folder's note being among them, whose \
+     name no Rust under mycelium/ holds beside an `include` macro, and nothing more; the \
+     landing line says that tree's id, the main it was made with and the sources \
+     program's counts";
+
+/// The run that spares one still to make.
+const SPARED: &str = "unless it ran on a merge's tree made since main last moved one of them";
+
 /// What is said of a note read by its own lines alone.
 const ALONE: &str = ", a folder's note's id made with `--unified=0` besides, of its own lines \
      alone, where main laid lines beside them and took none out of it";
@@ -342,25 +352,29 @@ pub fn told(under: &Under) -> String {
     // A note asks for no test and the list for one program: what the
     // head's other files main moved ask stands, and where there is
     // none, nothing but what reads a note or the list.
-    let noted = note_first(shared);
+    let noted = shared.iter().any(|shared| shared.note);
     let mut others = (shared.iter())
         .filter(|shared| !shared.note && !shared.list)
         .peekable();
-    let (noted, counted, run) = if others.peek().is_some() {
+    let rest = if others.peek().is_some() {
         let pages = others.all(|shared| page(&shared.file));
         let run = if pages { PAGES_RUN } else { CODE_RUN };
-        (noted, list::first(shared), run)
+        format!("{}{run}", note_first(shared))
+    } else if !noted {
+        String::new()
     } else if shared.iter().any(|shared| shared.list) {
-        (noted, "", list::RUN)
+        NOTE_LAST.to_owned()
     } else {
-        ("", "", NOTES_RUN)
+        NOTES_RUN.to_owned()
     };
+    // The list's program is said first and apart: no earlier tree
+    // spares its run, as one spares the others'.
+    let run = list::run(shared, SPARED, &rest).unwrap_or_else(|| format!(", {SPARED}: {rest}"));
     format!(
         "{moved}; git merges the two with no conflict as the tree {tree}, and each file's \
          change reads the same over that merge as at the head ({ids}){alone}{listed_alone}, \
          so a gate and a second step that passed stand; still to run, on that tree, on a \
-         machine lent for builds, unless it ran on a merge's tree made since main last \
-         moved one of them: {noted}{counted}{run}"
+         machine lent for builds{run}"
     )
 }
 
@@ -447,7 +461,7 @@ fn moved_id(moved: &str, tree: &str, shared: &[Shared]) -> Option<String> {
     }));
     // A note or the list among them asks its runs here as it does of
     // a head whose gate stands with no owner's read.
-    let noted = format!("{}{}", note_first(shared), list::first(shared));
+    let noted = format!("{}{}", list::first(shared), note_first(shared));
     Some(format!(
         "{moved}; git merges the two with no conflict as the tree {tree}, where a Rust \
          file's id moved and its id made with `--unified=0`, of its own lines alone, is the \
