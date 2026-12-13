@@ -30,6 +30,7 @@ use crate::holders::a_run;
 
 pub mod journal;
 mod shown;
+mod timed;
 
 use shown::{SHOW, failed_from};
 pub use shown::{leave_runs, still_down};
@@ -97,13 +98,15 @@ struct Exit {
     invocation: Option<String>,
 }
 
-/// A unit in the failed state, since when, when systemd says, and whether
-/// systemd-run started it, a run whose starter reads its end.
+/// A unit in the failed state, since when, when systemd says, whether
+/// systemd-run started it, a run whose starter reads its end, and the
+/// timer that starts it, when one does.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Failed {
     pub unit: String,
     pub since: Option<i64>,
     pub run: bool,
+    pub timer: Option<String>,
 }
 
 /// One of a daemon's sources, as its socket's health says it.
@@ -704,16 +707,7 @@ fn broken(read: &Read, told: &Told, now: i64, clock: &impl Fn(i64) -> String) ->
             reason: None,
         });
     }
-    for f in read.failed.iter().filter(|f| !a_run(&f.unit)) {
-        broken.push(Broken {
-            key: format!("failed:{}", f.unit),
-            unit: f.unit.clone(),
-            since: f.since.unwrap_or(now),
-            hold: 0,
-            what: format!("{} has failed and stays down", f.unit),
-            reason: None,
-        });
-    }
+    broken.extend(timed::broken(&read.failed, &told.spells, now, clock));
     for d in &read.daemons {
         let unit = format!("{}.service", d.name);
         let (what, hold, reason) = match &d.answer {
@@ -890,6 +884,7 @@ mod tests {
                 unit: "notices.service".into(),
                 since: Some(50),
                 run: false,
+                timer: None,
             }],
             ..Read::default()
         };
@@ -914,6 +909,7 @@ mod tests {
             unit: unit.into(),
             since: Some(50),
             run: false,
+            timer: None,
         };
         // Two kinds of unit failed on 17 November that no one held, each
         // a run its starter already reads the end of, beside a service.
