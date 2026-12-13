@@ -134,3 +134,39 @@ async fn a_sprout_never_present_says_so_under_its_id() {
         "its proof's line is its start's line, then what its asker was answered"
     );
 }
+
+// A sprout that says a taint it tolerates says so in the log by its
+// id, before its start is asked, so the line stands where the start
+// is then refused: here no link reaches the machine it names. A key
+// is its asker's own word, so a line's end in one is escaped.
+#[tokio::test]
+async fn a_sprout_that_says_a_taint_it_tolerates_says_so_before_its_start_is_asked() {
+    const TOLERATING: &str = " is asked as work tolerating stepping, on\\nbattery";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = forking_skiff(dir.path(), &[], By::Person);
+    let logged = logged_by(&mut skiff);
+    let sprout = Sprout {
+        on: Some("tern".to_owned()),
+        tolerates: vec!["stepping".to_owned(), "on\nbattery".to_owned()],
+        ..sprout_on_skiff(dir.path())
+    };
+    let refused = skiff.sprout(sprout).await;
+    let Answer::Err(why) = refused else {
+        panic!("no link reaches tern: {refused:?}");
+    };
+    let said = logged();
+    let lines: Vec<&str> = said.lines().collect();
+    let [tolerating, began] = lines[..] else {
+        panic!("two lines, what it tolerates and where its start went: {said}");
+    };
+    assert!(
+        tolerating.starts_with("sprout sprout-") && tolerating.ends_with(TOLERATING),
+        "the first line names the sprout and each key it said, a line's end escaped: {tolerating}"
+    );
+    let id = tolerating.trim_end_matches(TOLERATING);
+    assert_eq!(
+        began,
+        format!("{id} began nowhere: {why}"),
+        "its start's line follows, under the same id"
+    );
+}
