@@ -1,6 +1,39 @@
-//! The guard a sprout's command stands behind.
+//! The guard a sprout's command stands behind, and each guard one is
+//! known behind.
 
 use super::IN_HOME;
+
+/// What a guard says once every node that judges a start knows a
+/// command behind these words: that the session would begin in home,
+/// and both of what that comes of. A guard is told no folder, so it
+/// can't tell a folder that isn't there from a launcher that began the
+/// session in home whatever folder was asked, and [`IN_HOME`] says the
+/// first alone. They hold nothing a shell's double quotes would read.
+const IN_HOME_BY_EITHER_CAUSE: &str = "mycelium sprout: this session would begin in that \
+     machine's home, where no sprout may begin, so nothing was started. Either the folder asked \
+     for isn't on that machine, or what starts sessions there began this one in home and not in \
+     that folder. Ask again naming a folder that machine has; where it has this one, no ask \
+     mends it: that is for whoever keeps that machine, so tell them.";
+
+/// Whether `asked` is `command`, a sprout's as this build makes it,
+/// behind either guard a sprout's command is known behind: the one
+/// this build makes, which says [`IN_HOME`], or the one that says
+/// [`IN_HOME_BY_EITHER_CAUSE`], which no build makes yet. A node knows
+/// both before any makes the second, or a sprout asked of a node of
+/// another build would be no sprout to it. Each word for word, and no
+/// shape matched: a session that could write a command a node took
+/// for a sprout's would open a new pi in a fence it chose.
+pub(super) fn known(asked: &[String], command: &[String], linger: u32) -> bool {
+    let ([sh, flag, _, rest @ ..], [asked_sh, asked_flag, asked_guard, asked_rest @ ..]) =
+        (command, asked)
+    else {
+        return false;
+    };
+    (asked_sh, asked_flag, asked_rest) == (sh, flag, rest)
+        && [IN_HOME, IN_HOME_BY_EITHER_CAUSE]
+            .iter()
+            .any(|says| *asked_guard == saying(says, linger))
+}
 
 /// The shell words that end a session before it starts where it would
 /// begin in home, however home is spelled there, keeping it up `linger`
