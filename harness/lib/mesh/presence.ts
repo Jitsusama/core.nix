@@ -29,7 +29,6 @@ import { hosted } from "../core/session/host.ts";
 import {
 	type Feed,
 	type FeedEvents,
-	type FolderMirror,
 	folderMirrors,
 	folderRead,
 	type Mirrored,
@@ -851,18 +850,20 @@ export function createPresences(
 	options: Pick<WholeWritesOptions, "failed" | "write"> = {},
 ): Presences {
 	const file = (session: string) => join(dir, presenceFileName(session));
-	// Each file's parse, kept while the file is the one it was read from:
-	// a publish renames a new file in, so its inode says a change, and
-	// mtime and size say one written in place. Every pi lists every
-	// presence at least once a minute (the minute's look, which the peer
-	// refresh, the live count and the steer wakes share), and a hundred
-	// parses each time were most of what an idle pi allocated. A host
-	// holds every conversation on one thread, so there they all read the
-	// folder's one mirror instead, refreshed off the thread.
+	// Each file's parse, kept while the file is the one it was read from: a
+	// publish renames a new file in, so its inode says a change, and mtime and
+	// size say one written in place. Every pi lists every presence at least once
+	// a minute (the minute's look, which the peer refresh, the live count and the
+	// steer wakes share), and a hundred parses each time were most of what an
+	// idle pi allocated. A host holds every conversation on one thread, so there
+	// they all read the folder's one mirror instead, refreshed off the thread,
+	// told a write again as it lands: a listing read while it waited lost it.
 	const direct = folderRead(dir, PRESENCE_FILES);
-	const folder = (): FolderMirror<Presence> =>
-		hosted() === undefined ? direct : mirrored(dir);
-	const writes = wholeWrites({ ...options, offThread: () => !!hosted() });
+	const offThread = (): boolean => !!hosted();
+	const folder = () => (offThread() ? mirrored(dir) : direct);
+	const onDisk = (path: string, text: string | null): void =>
+		text === null ? folder().drop(path) : folder().put(path, parsed(text));
+	const writes = wholeWrites({ ...options, offThread, onDisk });
 	// A parked peer's refused wake, by the file it is kept in, read the
 	// same way, so a listing costs a stat for each parked peer.
 	const refusals = new Map<string, Stamped<RefusedWake>>();
@@ -909,12 +910,10 @@ export function createPresences(
 			} catch {
 				// Left for the next sweep, as removeQuietly leaves it.
 			}
-			folder().drop(path);
 		},
-		// A presence is current while its peer is, so only what a publish
-		// staged and never renamed is old here, and a file no reader can
-		// read, which the census never lists and so never forgets; ended
-		// peers are forgotten.
+		// A presence is current while its peer is, so only what a publish staged
+		// and never renamed is old here, and a file no reader can read, which the
+		// census never lists and so never forgets; ended peers are forgotten.
 		expire(before) {
 			removeStaged(dir, before);
 			for (const { path, stamp } of unreadable(dir, before)) {

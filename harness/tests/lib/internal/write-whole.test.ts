@@ -438,7 +438,7 @@ describe("a peer's whole writes", () => {
 		expect(readFileSync(file, "utf8")).toBe("ended");
 	});
 
-	it("tell its writer each write as it lands, on the thread and off it", async () => {
+	it("tell its writer a file once its latest lands, on the thread and off it", async () => {
 		const file = join(dir, "a.json");
 		const held = heldWrites();
 		const onDisk = vi.fn();
@@ -449,7 +449,7 @@ describe("a peer's whole writes", () => {
 		expect(onDisk, "nothing told while one is out").not.toHaveBeenCalled();
 		writes.settle();
 		writes.now(file, null);
-		expect(onDisk.mock.calls, "each landing on the thread").toEqual([
+		expect(onDisk.mock.calls, "each latest on the thread").toEqual([
 			[file, "two"],
 			[file, null],
 		]);
@@ -461,8 +461,7 @@ describe("a peer's whole writes", () => {
 		});
 		held.calls[1]?.go();
 		await vi.waitFor(() => {
-			expect(onDisk.mock.calls.slice(2), "each landing off it").toEqual([
-				[file, "one"],
+			expect(onDisk.mock.calls.slice(2), "the latest, landed off it").toEqual([
 				[file, null],
 			]);
 		});
