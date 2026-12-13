@@ -6,6 +6,7 @@
 
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
+use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -35,13 +36,22 @@ pub struct Feed {
     pub socket: PathBuf,
     /// The kinds a page may read, each with what of it may be shown.
     pub kinds: BTreeMap<String, Kind>,
-    /// How long its daemon may hold a watch's connection unanswered before
-    /// its pages are told so, said in milliseconds as `silent`; the
-    /// server's own time where none is named (upstream.rs). The module
-    /// names none: it is for a daemon known to answer slowly, and for a
-    /// test, which can't wait the server's time out.
+    /// How long its daemon may keep a watch's try waiting, to connect and
+    /// then again for its first answer, before its pages are told so, said
+    /// in milliseconds as `silent` within [`SILENT_WITHIN`]; the server's own
+    /// time where none is named (upstream.rs). The module names none: it
+    /// is for a daemon known to answer slowly, and for a test, which
+    /// can't wait the server's time out.
     pub silent: Option<Duration>,
 }
+
+/// The least and the most a feed may name as its `silent`, in
+/// milliseconds. Under half a second a daemon starting on a busy machine
+/// is said silent before it could answer, and its pages' line would move
+/// at every try; past two minutes a person at the page has long stopped
+/// waiting to be told, and a time that long is likelier a count in
+/// another unit than one meant.
+pub const SILENT_WITHIN: RangeInclusive<u64> = 500..=120_000;
 
 /// What of a kind a page may read.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -164,9 +174,16 @@ fn feed_of(name: &str, said: &Value, runtime: Option<&Path>) -> Result<Feed, Str
         .get("silent")
         .filter(|silent| !silent.is_null())
         .map(|silent| {
-            let milliseconds = silent.as_u64().filter(|count| *count > 0);
-            milliseconds
-                .ok_or_else(|| format!("feed {name}'s silent isn't a count of milliseconds"))
+            let milliseconds = silent
+                .as_u64()
+                .filter(|count| SILENT_WITHIN.contains(count));
+            milliseconds.ok_or_else(|| {
+                format!(
+                    "feed {name}'s silent is {silent}, not a count of milliseconds from {} to {}",
+                    SILENT_WITHIN.start(),
+                    SILENT_WITHIN.end()
+                )
+            })
         })
         .transpose()?
         .map(Duration::from_millis);
