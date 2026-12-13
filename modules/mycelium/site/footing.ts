@@ -17,20 +17,6 @@ function troubleAddress(key: string): string {
 }
 
 /**
- * The words of one in trouble: its name, with its colon, set apart from
- * why where they open with it, so the sheet can cut a name too long for a
- * phone's line at its end, with an ellipsis, and still say why. The space
- * between the two is drawn by the sheet, so a cut name keeps it, and is
- * written here too, for whoever reads or copies the words.
- */
-function troubled(words: string, name: string | undefined): string {
-  const who = `${name}: `;
-  return name === undefined || !words.startsWith(who)
-    ? escaped(words)
-    : `<span class="who">${escaped(who.trimEnd())}</span> <span>${escaped(words.slice(who.length))}</span>`;
-}
-
-/**
  * The foot's parts as markup, a dot before each but the first (rows.ts's
  * part), which a narrow window cuts at the end of its third line; `wide`
  * is on a part a phone leaves out.
@@ -48,9 +34,9 @@ function markup(foot: Foot): string {
   if (foot.read !== "") {
     parts.push(part(escaped(foot.read), true, " wide"));
   }
-  for (const { key, words, name } of troubleWords(foot.troubles)) {
-    const said = troubled(words, name);
-    parts.push(part(`<a class="trouble" href="${escaped(troubleAddress(key))}">${said}</a>`, true));
+  for (const { key, words, each } of troubleWords(foot.troubles)) {
+    const leads = `href="${escaped(troubleAddress(key))}" title="${escaped(each)}"`;
+    parts.push(part(`<a class="trouble tending" ${leads}>${escaped(words)}</a>`, true));
   }
   if (foot.unbalanced) {
     parts.push(part('<a class="trouble" href="#balance">unbalanced</a>', true));
@@ -64,8 +50,11 @@ function markup(foot: Foot): string {
 /**
  * Writes `foot` into `line`, the page's status, through the kit's `tell`,
  * which writes only when the words differ: what it compares is the line's
- * words as one sentence, and what it writes is their markup. The tab's
- * title says how many need him, so a tab out of sight still does.
+ * words as one sentence, and what it writes is their markup. What wants
+ * tending may change while its count, and so the words, stand: then only
+ * where the count leads and what resting on it says are written, so a
+ * screen reader is told nothing twice. The tab's title says how many need
+ * him, so a tab out of sight still does.
  */
 function writeFoot(line: HTMLElement, foot: Foot): void {
   const shown: Shown = {
@@ -79,6 +68,12 @@ function writeFoot(line: HTMLElement, foot: Foot): void {
     dataset: line.dataset,
   };
   tell(shown, footWords(foot), foot.state);
+  const [tending] = troubleWords(foot.troubles);
+  const link = line.querySelector(".tending");
+  if (tending !== undefined && link !== null) {
+    link.setAttribute("href", troubleAddress(tending.key));
+    link.setAttribute("title", tending.each);
+  }
   const needs = `${NUMBER.format(foot.needs)} ${foot.needs === 1 ? "needs" : "need"} you`;
   document.title = foot.needs > 0 ? `Your Mycelium: ${needs}` : "Your Mycelium, Now";
 }

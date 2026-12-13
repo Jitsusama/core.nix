@@ -175,6 +175,8 @@ function openCell(id: string | null): void {
     cursor = id;
     put = true;
   }
+  // What the foot last said was of the view before: it goes with the reason for it.
+  say("");
   if (open === id) {
     return;
   }
@@ -255,13 +257,11 @@ function walk(key: string): void {
 
 /** Opens the cell the cursor is on, or shuts it when it is the one open. */
 function press(): void {
-  note = "";
   openCell(cursor === open ? null : cursor);
 }
 
 /** Steps back out of the cell that is open. */
 function stepOut(): void {
-  note = "";
   openCell(null);
 }
 
@@ -292,7 +292,6 @@ function whole(): void {
 
 /** Opens the next cell that needs him after the one open, round and round. */
 function nextNeeding(): void {
-  note = "";
   if (outlined()) {
     outlining.nextNeeding();
     return;
@@ -422,7 +421,6 @@ listen({
 
 map.addEventListener("click", (event) => {
   const id = markAt(event.target);
-  note = "";
   // A press on a mark goes in to it, or back out of the one open; one on open ground lets go.
   openCell(id === undefined || id === open ? null : id);
   map.focus({ preventScroll: true });

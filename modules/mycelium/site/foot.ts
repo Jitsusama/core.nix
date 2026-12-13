@@ -2,9 +2,10 @@
 // many cells there are and how many pairs talk, how many need him, and when
 // it was read; reaching, until the node has said who talks with whom, or
 // that it never will, where the node is too old to; and, only while it is
-// so, a machine or a builder in trouble, in the words that say why, or how
-// many once more than two are, and that the realm is out of balance. Machines and builders are
-// not drawn on the map, so this line is where their trouble shows. Decided
+// so, how many machines or builders want tending, and that the realm is out
+// of balance. Machines and builders are not drawn on the map, so this line
+// is where their trouble shows: as a count in the line's own quiet words,
+// which leads to the first of their rows, where each says why. Decided
 // from the reading alone, apart from the drawing, so each can be tried alone.
 
 import type { Standing } from "../../local-sites/kit/feed.ts";
@@ -90,28 +91,32 @@ function troublesOf(now: Now): Trouble[] {
   return [...machines, ...builders];
 }
 
-/** How many in trouble the foot names, each with why; more than that it counts. */
-const NAMED = 2;
-
-/** What the foot says of one in trouble, or of several: its row's key, and the words. */
+/** What the foot says of those in trouble: the row it leads to, the words, and each by name. */
 interface TroubleSaid {
   readonly key: string;
   readonly words: string;
-  /** The name its words open with, which a line too short for them cuts before why. */
-  readonly name?: string;
+  /** Each in trouble by name with why, which resting on the words says. */
+  readonly each: string;
 }
 
 /**
- * What the foot says of `troubles`, each with the row it leads to: every
- * one by name with why, or, once there are more than it names, how many in
- * one phrase that leads to the first, so the foot stays one line whatever
- * the day.
+ * What the foot says of `troubles`, with the row it leads to: how many
+ * want tending, in one phrase that leads to the first, so the foot stays
+ * one quiet line whatever the day, no longer for one than a short
+ * machine's name and why were. A name of 37 characters and why, in the
+ * ink of trouble, was most of the foot and the loudest words on the page;
+ * the row it leads to says both.
  */
 function troubleWords(troubles: readonly Trouble[]): readonly TroubleSaid[] {
   const [first] = troubles;
-  return first === undefined || troubles.length <= NAMED
-    ? troubles.map(({ key, name, why }) => ({ key, words: `${name}: ${why}`, name }))
-    : [{ key: first.key, words: `${NUMBER.format(troubles.length)} want tending` }];
+  if (first === undefined) {
+    return [];
+  }
+  const many = troubles.length;
+  const words = `${NUMBER.format(many)} ${many === 1 ? "wants" : "want"} tending`;
+  return [
+    { key: first.key, words, each: troubles.map((one) => `${one.name}: ${one.why}`).join("; ") },
+  ];
 }
 
 /** Whose node the page reads: the machine's, by name once the page is told it. */
