@@ -427,7 +427,7 @@ describe("the places a machine hides of its own", () => {
 			);
 		});
 
-		// A dotfiles link, or a home reached past one: the same file under
+		// A link someone laid, or a home reached past one: the same file under
 		// another spelling isn't a second config, and a refusal there would
 		// send its reader to take the machine's real rows out.
 		it("take a config home that leads to the home's own as the one file", () => {
