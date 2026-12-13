@@ -51,7 +51,8 @@ echo '{} {}' > "$file"
 if "$program" "$file"; then
   fail "a file holding two objects was taken"
 fi
-[ "$(cat "$file")" = '{} {}' ] || fail "a file holding two objects was changed: $(cat "$file")"
+pair=$(< "$file")
+[ "$pair" = '{} {}' ] || fail "a file holding two objects was changed: $pair"
 
 rm "$file"
 "$program" "$file"
