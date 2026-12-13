@@ -911,15 +911,15 @@ export function makeFoldersFirst(
  * or nothing when the session runs commands as they are. A command it
  * refuses leaves a line in the system's log first (`fence-log.ts`),
  * naming the session but never the command. `hidden` reads what the
- * machine hides of its own, from its config unless a test hands its
- * own: a fence or a strict sandbox whose machine's rows can't be read
- * runs nothing, and says which file and how.
+ * machine hides of its own, from `home`'s own config unless a test
+ * hands its own: a fence or a strict sandbox whose machine's rows
+ * can't be read runs nothing, and says which file and how.
  */
 export function wrapFor(
 	sandbox: Sandbox,
 	place: { cwd: string; env: NodeJS.ProcessEnv },
 	home: string,
-	hidden: () => MachineHidden = machineHidden,
+	hidden: () => MachineHidden = () => machineHidden(home),
 ): ((command: string) => string) | undefined {
 	const refused = (reason: string) =>
 		`${recordedInShell(

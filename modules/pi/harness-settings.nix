@@ -11,6 +11,9 @@
 let
   inherit (config.jitsusama.pi.harness) settings;
   hidden = import ./harness-hidden.nix { inherit lib; };
+  # Whether this machine declares a place it hides of its own.
+  namesHidden = (settings.sections.workplace.hidden or [ ]) != [ ];
+  ownConfigHome = "${config.home.homeDirectory}/.config";
 in
 {
   options.jitsusama.pi.harness.settings = lib.mkOption {
@@ -30,7 +33,17 @@ in
       `sections.workplace.hidden`, the places this machine hides from fenced
       commands of its own, fails the build where it isn't in the shape the
       harness reads, since the harness runs nothing fenced on a machine
-      whose rows it can't read.
+      whose rows it can't read. The harness reads them from
+      `~/.config/pi/agentic-harness.pi/config.json` alone, the one file its
+      fence keeps from every command, so the build fails too where they are
+      declared and `xdg.configHome` is anywhere else.
+
+      They hide a place from the harness's fenced commands and file tools
+      alone. A command a secret ask releases reads the harness's published
+      list and `jitsusama.passwords.alsoHidden`, so a place to be kept from
+      both is named in both; and the `pi-fence` program this module builds
+      is the harness at its own pinned revision, which reads these rows only
+      once that pin holds a harness that does.
     '';
   };
 
@@ -39,8 +52,12 @@ in
     # (harness-hidden.nix), so rows out of shape stop here, at the build.
     assertions = [
       {
-        assertion = hidden.shaped (settings.sections.workplace or null);
-        message = "jitsusama.pi.harness.settings.sections.workplace isn't in the shape the harness reads its hidden places from, where hidden, spelt so, is ${hidden.rule}. The harness would run nothing fenced on this machine.";
+        assertion = hidden.shaped settings;
+        message = "jitsusama.pi.harness.settings isn't in the shape the harness reads its hidden places from: sections.workplace, spelt so and in sections, where hidden, spelt so, is ${hidden.rule}. The harness would run nothing fenced on this machine.";
+      }
+      {
+        assertion = !namesHidden || config.xdg.configHome == ownConfigHome;
+        message = "jitsusama.pi.harness.settings names places for this machine to hide, which the harness reads from ${ownConfigHome}/pi/agentic-harness.pi/config.json alone, and xdg.configHome is ${config.xdg.configHome}, where these settings are written. Nothing would read them, so nothing would be hidden.";
       }
     ];
 

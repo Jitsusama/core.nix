@@ -23,7 +23,11 @@ import { runtimeCompileFolders } from "../fence/compile-cache-place.ts";
 import { lenderFolders } from "../fence/fence-builders.ts";
 import { DISK } from "../fence/fence-disk.ts";
 import { DOCKER_CONFIG } from "../fence/fence-docker.ts";
-import { hiddenHome } from "../fence/fence-hidden.ts";
+import {
+	hiddenHome,
+	type MachineHidden,
+	machineHidden,
+} from "../fence/fence-hidden.ts";
 import {
 	fenceFolders,
 	keptHomeAbove,
@@ -112,7 +116,7 @@ export function closedPaths(
 	mac: boolean,
 	hidden: boolean,
 	elsewhere: boolean,
-	hides: readonly string[] = hiddenHome(),
+	hides: readonly string[] = hiddenHome(machineHidden(home)),
 ): string[] {
 	const closedFrom = (from: string) => [
 		...hides.map((entry) =>
@@ -296,9 +300,40 @@ function closedHere(
  * checkout holding its git folder, is still read, so a session started
  * there keeps its repository's files and AGENTS.md.
  */
-export function strictReadsNothingIn(cwd: string, home: string): boolean {
-	if (unfencedFolder(cwd, home) === undefined) return false;
-	return within(home, cwd) || hiddenFolder(cwd, home) !== undefined;
+export function strictReadsNothingIn(
+	cwd: string,
+	home: string,
+	place: FolderPlace = {},
+): boolean {
+	if (unfencedFolder(cwd, home, undefined, place) === undefined) return false;
+	return (
+		within(home, cwd) || hiddenFolder(cwd, home, undefined, place) !== undefined
+	);
+}
+
+/**
+ * The folder a strict pi asked to start in `cwd` starts in instead, or
+ * nothing where it stays: `workspace`'s, where strict would read
+ * nothing in `cwd` and would read there. Both folders are judged by
+ * the one reading of the machine's rows handed here. Where the rows
+ * couldn't be read it stays: the session's own sandbox then refuses
+ * every command and file tool in the reader's words, and no folder
+ * chosen here would change that.
+ */
+export function strictStartsIn(
+	cwd: string,
+	home: string,
+	machine: MachineHidden,
+	workspace: () => string | undefined,
+): string | undefined {
+	if ("refused" in machine) return undefined;
+	const place = { hides: hiddenHome(machine) };
+	if (!strictReadsNothingIn(cwd, home, place)) return undefined;
+	const folder = workspace();
+	return folder !== undefined &&
+		unfencedFolder(folder, home, undefined, place) === undefined
+		? folder
+		: undefined;
 }
 
 /**

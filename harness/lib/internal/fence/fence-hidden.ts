@@ -64,13 +64,36 @@
  * the folder from the home folder whatever `XDG_STATE_HOME` says,
  * writes every byte inside it, with no staging beside it, and never
  * removes or renames the folder itself, since a folder made again
- * while a command runs is read in it. A config that tried to name
+ * while a command runs is read in it. Nor does a row hold against a
+ * command that renames a folder above its place, where that folder is
+ * one a command may write: the place is hidden by its name, so the
+ * next command reads it under the new one. A row within an entry the
+ * fence keeps read-only (`READ_ONLY` in `fence-home.ts`) has no such
+ * folder above it; the package's own rows under `~/.local/state` and
+ * `~/.local/share` rest on the same. A config that tried to name
  * rows and can't be read hides nothing it can be trusted for, so
  * nothing fenced runs until it is mended (`machineHidden`): a refusal
  * is loud and bounded, where a hide that lapsed would say nothing.
- * The file tools' refusal and the commands' rest on the config's
- * being out of a fenced command's reach, which the fence keeps as far
- * as `fence-config-home.ts` says.
+ * That costs what it says: a slip anywhere in that file, in any
+ * extension's section, stops every fenced command and file tool on
+ * the machine until a session outside the fence mends it.
+ *
+ * The rows are read from the home folder's own config alone,
+ * `~/.config/pi/agentic-harness.pi/config.json`, as the repository
+ * homes are (`fence-repository-homes.ts`): the fence keeps that file
+ * read-only to every command on both systems, where a config home
+ * named by `XDG_CONFIG_HOME` is kept only as far as
+ * `fence-config-home.ts` says, and a pi started with another would
+ * otherwise read a file that isn't there and hide the package's list
+ * alone, saying nothing. Rows named in such a config home are read by
+ * nothing, so a pi started with one that names some refuses, as it
+ * does for a section written beside `sections`. A row is laid by its
+ * form, a folder's by its closing stroke, so one naming a folder as a
+ * file, or a file as a folder, would hide nothing and no probe would
+ * say so: it refuses too, judged against the disk at each reading.
+ * What that costs: a fenced command that makes the other kind at the
+ * path of a row whose place isn't there yet stops fenced work until
+ * it is taken away outside the fence.
  * A history kept under another name
  * (a moved `HISTFILE`, `ZDOTDIR`, other consoles) is not hidden.
  * On both systems a history file missing as the command starts is not
@@ -87,11 +110,14 @@
  * names hosts and keys is kept: public keys, settings and known hosts.
  */
 
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import {
 	type ConfigLoadResult,
 	loadPackageConfigSync,
 } from "../config/loader.ts";
+import { packageConfigPath } from "../paths.ts";
 import {
 	type HiddenPlace,
 	settledHidden,
@@ -163,27 +189,141 @@ export type MachineHidden =
 	| { readonly places: readonly HiddenPlace[]; readonly from: string }
 	| { readonly refused: string };
 
-/** What reads a machine's config at once, unless `loadPackageConfigSync`. */
-export type ConfigReader = () => ConfigLoadResult;
+/** What reads the config at `path` at once, unless `loadPackageConfigSync`. */
+export type ConfigReader = (path: string) => ConfigLoadResult;
+
+/** What `path` leads to on the disk, or nothing where that can't be told. */
+export type KindReader = (path: string) => "file" | "folder" | undefined;
+
+/** What a reading of a machine's hidden places is told beside its home. */
+export interface MachineAsk {
+	/** What reads a config, unless the process's own reader. */
+	readonly load?: ConfigReader;
+	/** What tells a row's place on the disk, unless the disk itself. */
+	readonly kind?: KindReader;
+	/** The settings a config home is named in, unless the process's. */
+	readonly env?: NodeJS.ProcessEnv;
+}
+
+/** What `path` leads to, through its links. */
+function kindOnDisk(path: string): "file" | "folder" | undefined {
+	try {
+		const found = statSync(path);
+		if (found.isDirectory()) return "folder";
+		return found.isFile() ? "file" : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/** What ends every refusal: who mends it, and who it doesn't stop. */
+const MENDED_OUTSIDE =
+	"No fenced session can mend that file: a session outside the fence does. Sessions outside the fence run as they did.";
+
+/** What a refusal says the reading comes to. */
+const NOTHING_RUNS =
+	"so what this machine hides of its own can't be told and nothing fenced runs";
 
 /**
- * The places this machine hides of its own, as its config says now. A
- * config that names none, or isn't there, hides none. One that tried to
- * and can't be read refuses every fenced run, in fixed words: which
- * file, which way it failed, and who mends it, since no fenced session
- * can. Nothing of the file's own text is in them.
+ * How a config that didn't load failed, as a clause: which step, and
+ * the system's own code where opening it failed. Nothing of the file's
+ * text, which the loader's own words may quote.
+ */
+function howFailed(loaded: ConfigLoadResult): string {
+	if (loaded.ok) return "";
+	switch (loaded.how) {
+		case "read":
+			return loaded.code !== undefined && /^E[A-Z0-9]+$/u.test(loaded.code)
+				? `: it couldn't be opened (${loaded.code})`
+				: ": it couldn't be opened";
+		case "parse":
+			return ": it isn't JSON";
+		case "envelope":
+			return ": its root, its version or its sections isn't in the shape read";
+		case undefined:
+			return "";
+	}
+}
+
+/**
+ * The config a pi started with another config home would read, where
+ * its settings name one that isn't the home folder's own.
+ */
+function otherConfig(home: string, env: NodeJS.ProcessEnv): string | undefined {
+	const named = packageConfigPath(env, home);
+	return named === packageConfigPath({}, home) ? undefined : named;
+}
+
+/**
+ * The first of `places` whose closing stroke and the disk part: a
+ * folder named as a file, or a file named as a folder. The fence lays
+ * a hide by the row's form, so such a row would hide nothing and no
+ * probe would say so.
+ */
+function partedFromDisk(
+	places: readonly HiddenPlace[],
+	home: string,
+	kind: KindReader,
+): { readonly row: number; readonly found: "file" | "folder" } | undefined {
+	for (const [at, place] of places.entries()) {
+		const folder = place.home.endsWith("/");
+		const found = kind(
+			join(home, folder ? place.home.slice(0, -1) : place.home),
+		);
+		if (found !== undefined && (found === "folder") !== folder) {
+			return { row: at + 1, found };
+		}
+	}
+	return undefined;
+}
+
+/**
+ * The places the machine whose home folder is `home` hides of its own,
+ * as the home's own config says now. A config that names none, or isn't
+ * there, hides none. Every fenced run is refused, in fixed words naming
+ * the file, the way it failed and who mends it, since no fenced session
+ * can, where: the config tried to name rows and can't be read; a row's
+ * closing stroke and what is on the disk part, since the fence would
+ * hide nothing there; or the config home this pi was started with
+ * names rows too, where nothing reads them. Nothing of a file's own
+ * text is in the words: a row is said by its number.
  */
 export function machineHidden(
-	load: ConfigReader = loadPackageConfigSync,
+	home: string = homedir(),
+	ask: MachineAsk = {},
 ): MachineHidden {
-	const loaded = load();
+	const load = ask.load ?? loadPackageConfigSync;
+	const loaded = load(packageConfigPath({}, home));
 	const settled = settledHidden(loaded);
-	if (settled.unread === undefined) {
-		return { places: settled.places, from: loaded.path };
+	if (settled.unread !== undefined) {
+		return {
+			refused: `${whyUnhidden(settled.unread)}${howFailed(loaded)} (${loaded.path}), ${NOTHING_RUNS}. ${MENDED_OUTSIDE}`,
+		};
 	}
-	return {
-		refused: `${whyUnhidden(settled.unread)} (${loaded.path}), so what this machine hides of its own can't be told and nothing fenced runs. No fenced session can mend that file: a session outside the fence does, or the machine's config laid again. Sessions outside the fence run as they did.`,
-	};
+	const elsewhere = otherConfig(home, ask.env ?? process.env);
+	if (elsewhere !== undefined) {
+		const other = settledHidden(load(elsewhere));
+		const names =
+			other.unread === undefined
+				? other.places.length > 0
+				: other.unread !== "config";
+		if (names) {
+			return {
+				refused: `the config home this pi was started with names places for this machine to hide (${elsewhere}), where nothing reads them: they are read from the home folder's own config alone (${loaded.path}), which the fence keeps from every command, ${NOTHING_RUNS}. ${MENDED_OUTSIDE}`,
+			};
+		}
+	}
+	const parted = partedFromDisk(settled.places, home, ask.kind ?? kindOnDisk);
+	if (parted !== undefined) {
+		const slip =
+			parted.found === "folder"
+				? 'names a folder without its closing "/"'
+				: 'names a file with a closing "/"';
+		return {
+			refused: `row ${parted.row} of the places this machine hides of its own ${slip} (${loaded.path}), so the fence would hide nothing there and nothing fenced runs. ${MENDED_OUTSIDE}`,
+		};
+	}
+	return { places: settled.places, from: loaded.path };
 }
 
 /** A config whose hidden places couldn't be read, where no refusal could be handed back. */
@@ -196,11 +336,10 @@ export class HiddenUnread extends Error {
  * the machine's own that the file doesn't name already. It throws where
  * the machine's couldn't be read, so no caller lays a fence, or judges
  * a read, by the file's alone; whoever can refuse in words asks
- * `machineHidden` first and hands what it got.
+ * `machineHidden` first and hands what it got. The reading is always
+ * handed, never made here, so each caller says whose home it read.
  */
-export function hiddenHome(
-	machine: MachineHidden = machineHidden(),
-): readonly string[] {
+export function hiddenHome(machine: MachineHidden): readonly string[] {
 	if ("refused" in machine) throw new HiddenUnread(machine.refused);
 	const own = machine.places
 		.map((place) => place.home)

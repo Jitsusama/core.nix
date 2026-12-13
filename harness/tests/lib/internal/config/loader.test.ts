@@ -1,3 +1,4 @@
+import { writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -114,5 +115,28 @@ describe("loadPackageConfig", () => {
 		expect(result).toMatchObject({ ok: false, path: dir });
 		if (result.ok) throw new Error("expected failure");
 		expect(result.error).toMatch(/could not read/i);
+	});
+
+	// What refuses to run on a config it can't read says how it failed,
+	// so whoever mends it knows whether to open, to rewrite or to
+	// reshape the file.
+	it.each([
+		["malformed JSON", "{ not json", "parse"],
+		["a root that is no object", "[1]", "envelope"],
+		["a version that is text", JSON.stringify({ version: "1" }), "envelope"],
+		["sections that are no object", '{"sections":7}', "envelope"],
+	] as const)("says how it failed on %s", (_what, text, how) => {
+		const path = join(dir, "config.json");
+		writeFileSync(path, text);
+
+		expect(loadPackageConfigSync(path)).toMatchObject({ ok: false, how });
+	});
+
+	it("says a file it can't open failed at the read, with the system's code", () => {
+		expect(loadPackageConfigSync(dir)).toMatchObject({
+			ok: false,
+			how: "read",
+			code: "EISDIR",
+		});
 	});
 });

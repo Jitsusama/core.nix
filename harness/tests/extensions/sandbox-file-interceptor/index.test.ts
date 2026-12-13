@@ -312,6 +312,20 @@ describe("a session's read of a place its machine hides of its own", () => {
 		);
 	});
 
+	it("refuses a search of a folder that holds nothing hidden but the machine's own row", () => {
+		kept(".local/state/tideline");
+		const asked = { pattern: "x", path: "~/.local/state" };
+
+		expect(
+			refusedThere("grep", asked),
+			"the row's folder is what the walk would reach",
+		).toContain(`holds ${join(home, ".local/state/tideline")}`);
+		expect(
+			refusal("grep", asked, { PI_SANDBOX: "fence" }),
+			"a machine naming no such row searches there",
+		).toBeUndefined();
+	});
+
 	it("reads the machine's rows once a tool call, however much the call walks, and never without a sandbox", () => {
 		kept(".local/state/tideline");
 		const walked = refusedThere("grep", { pattern: "x", path: "~" });

@@ -44,7 +44,19 @@ export type ConfigLoadResult =
 			strays?: readonly string[];
 			strayValues?: Readonly<Record<string, unknown>>;
 	  }
-	| { ok: false; path: string; error: string };
+	| {
+			ok: false;
+			path: string;
+			error: string;
+			/**
+			 * Which step failed: opening the file, reading it as JSON, or
+			 * its root's shape. For a reader that says how in words of its
+			 * own, since `error` may quote the file.
+			 */
+			how?: "read" | "parse" | "envelope";
+			/** The system's code where opening failed, such as `EACCES`. */
+			code?: string;
+	  };
 
 /** Load and validate the package configuration file. */
 export async function loadPackageConfig(
@@ -85,6 +97,10 @@ function unopened(path: string, error: unknown): ConfigLoadResult {
 		ok: false,
 		path,
 		error: `Could not read package config at ${path}: ${errorMessage(error)}`,
+		how: "read",
+		...(isNodeError(error) && typeof error.code === "string"
+			? { code: error.code }
+			: {}),
 	};
 }
 
@@ -98,6 +114,7 @@ function configIn(text: string, path: string): ConfigLoadResult {
 			ok: false,
 			path,
 			error: `Could not parse package config at ${path}: ${errorMessage(error)}`,
+			how: "parse",
 		};
 	}
 	const envelope = validateEnvelope(parsed);
@@ -106,6 +123,7 @@ function configIn(text: string, path: string): ConfigLoadResult {
 			ok: false,
 			path,
 			error: `Invalid package config at ${path}: ${envelope.error}`,
+			how: "envelope",
 		};
 	}
 	const root = isRecord(parsed) ? parsed : {};

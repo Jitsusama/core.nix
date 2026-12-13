@@ -99,7 +99,7 @@ import {
 } from "./fence-gcloud-ssh.ts";
 import { githubDoorArgs } from "./fence-github.ts";
 import { renderNodeArgs } from "./fence-gpu.ts";
-import { FENCE_HIDDEN, hiddenHome } from "./fence-hidden.ts";
+import { FENCE_HIDDEN, hiddenHome, machineHidden } from "./fence-hidden.ts";
 import {
 	cachesWithin,
 	READ_ONLY,
@@ -644,7 +644,7 @@ export function fenceArgs(place: FencePlace, disk: Disk = DISK): string[] {
 			place.home,
 			disk,
 			[...beforeHidden, ...afterHidden, ...(place.laidAfter ?? [])],
-			place.hidden ?? hiddenHome(),
+			place.hidden ?? hiddenHome(machineHidden(place.home)),
 			place.alsoHidden,
 		),
 		...afterHidden,
@@ -750,7 +750,7 @@ function refusedIn(
 ): { path: string; folder: boolean }[] {
 	const { home } = place;
 	const kept = [
-		...hiddenIn(home, place.hidden ?? hiddenHome()),
+		...hiddenIn(home, place.hidden ?? hiddenHome(machineHidden(home))),
 		{ path: join(home, NPMRC), folder: false },
 		{ path: join(home, DOCKER_CONFIG), folder: false },
 	];

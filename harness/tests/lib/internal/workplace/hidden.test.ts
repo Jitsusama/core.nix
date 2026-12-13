@@ -7,9 +7,14 @@
  * refuses to on that.
  */
 
-import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
-import type { ConfigLoadResult } from "../../../../lib/internal/config/loader.ts";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
+import {
+	type ConfigLoadResult,
+	loadPackageConfigSync,
+} from "../../../../lib/internal/config/loader.ts";
 import {
 	type SettledHidden,
 	settledHidden,
@@ -31,17 +36,30 @@ const settledBy = (section: unknown): SettledHidden =>
 const settledRows = (hidden: unknown): SettledHidden => settledBy({ hidden });
 
 /**
- * One section and whether its hidden places are read. Core's Nix shape
- * is held to the same cases where a machine's config is built
- * (core's `modules/pi/harness-hidden.nix`), so the two can't part
- * unseen; `built` says what Nix makes of a case it can't judge as this
- * reader does.
+ * One section, or one whole config where what the case shows lies
+ * outside a section, and whether its hidden places are read. Core's
+ * Nix shape is held to the same cases where a machine's config is
+ * built (core's `modules/pi/harness-hidden.nix`), so the two can't
+ * part unseen; `built` says what Nix makes of a case it can't judge
+ * as this reader does.
  */
 interface SharedCase {
 	readonly what: string;
-	readonly workplace: unknown;
+	readonly workplace?: unknown;
+	readonly config?: unknown;
 	readonly read: boolean;
 	readonly built?: boolean;
+}
+
+const written = mkdtempSync(join(tmpdir(), "hidden-cases-"));
+afterAll(() => rmSync(written, { recursive: true, force: true }));
+
+/** What a case settles: its whole config as the loader reads it from a file, or its section. */
+function settledCase(shared: SharedCase, at: number): SettledHidden {
+	if (shared.config === undefined) return settledBy(shared.workplace);
+	const path = join(written, `${at}.json`);
+	writeFileSync(path, JSON.stringify(shared.config));
+	return settledHidden(loadPackageConfigSync(path));
 }
 
 const SHARED: readonly SharedCase[] = JSON.parse(
@@ -55,16 +73,20 @@ const SAVED = {
 };
 
 describe("the places a machine's config hides of its own", () => {
-	it.each(SHARED.map((shared) => [shared.what, shared] as const))(
+	it.each(SHARED.map((shared, at) => [shared.what, shared, at] as const))(
 		"are read or refused as the build that lays the config judges %s",
-		(_what, { workplace, read }) => {
-			expect(settledBy(workplace).unread === undefined).toBe(read);
+		(_what, shared, at) => {
+			expect(settledCase(shared, at).unread === undefined).toBe(shared.read);
 		},
 	);
 
-	it("are held to cases of both kinds", () => {
-		expect(SHARED.filter(({ read }) => read).length).toBeGreaterThan(3);
-		expect(SHARED.filter(({ read }) => !read).length).toBeGreaterThan(20);
+	it("are held to cases of both kinds, of a section and of a whole config", () => {
+		const whole = SHARED.filter(({ config }) => config !== undefined);
+
+		expect(SHARED.filter(({ read }) => read).length).toBeGreaterThan(6);
+		expect(SHARED.filter(({ read }) => !read).length).toBeGreaterThan(28);
+		expect(whole.filter(({ read }) => read).length).toBeGreaterThan(3);
+		expect(whole.filter(({ read }) => !read).length).toBeGreaterThan(7);
 	});
 
 	it("are the rows it names, a folder by its closing stroke, each with its route", () => {
@@ -196,6 +218,37 @@ describe("the places a machine's config hides of its own", () => {
 	it("go unread where the section isn't an object to hold them", () => {
 		expect(settledBy([TOOL])).toEqual({ unread: "section" });
 	});
+
+	// An unknown section is passed over, so a list under the section's
+	// name spelt another way would hide nothing and say nothing.
+	it.each(["Workplace", "WORKPLACE", "work-place", "work_place"])(
+		"go unread where a section is named %s, though one is in place beside it",
+		(name) => {
+			const besideSections = {
+				...loaded({}),
+				strays: [name],
+				strayValues: { [name]: {} },
+			};
+
+			expect({
+				alone: settledHidden(loaded({ [name]: { hidden: [TOOL] } })),
+				withOne: settledHidden(
+					loaded({ workplace: { hidden: [TOOL] }, [name]: {} }),
+				),
+				beside: settledHidden(besideSections),
+			}).toEqual({
+				alone: { unread: "spelling" },
+				withOne: { unread: "spelling" },
+				beside: { unread: "spelling" },
+			});
+		},
+	);
+
+	it("pass over a section whose name only holds this one's", () => {
+		expect(
+			settledHidden(loaded({ workplaces: {}, "my-workplace": {} })),
+		).toEqual({ places: [] });
+	});
 });
 
 describe("a section written beside the sections", () => {
@@ -250,6 +303,10 @@ describe("why a config's hidden places went unread", () => {
 		[
 			"second",
 			'a second workplace is written beside "sections" in this machine\'s package config, where nothing reads it',
+		],
+		[
+			"spelling",
+			"a section of this machine's package config is named workplace in another case or with its letters parted, where nothing reads it",
 		],
 	] as const)("is said in fixed words for %s", (how, words) => {
 		expect(whyUnhidden(how)).toBe(words);

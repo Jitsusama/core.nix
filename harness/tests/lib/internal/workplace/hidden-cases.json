@@ -430,5 +430,154 @@
 			}
 		],
 		"read": false
+	},
+	{
+		"what": "a section that is nothing",
+		"workplace": null,
+		"read": false
+	},
+	{
+		"what": "a home with a no-break space at its end",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/tideline/\u00a0"
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "a way back led by a wide space",
+		"workplace": {
+			"hidden": [
+				{
+					"home": ".local/state/shoal/aside/",
+					"route": "\u3000It is work set aside."
+				}
+			]
+		},
+		"read": false
+	},
+	{
+		"what": "no settings at all",
+		"config": {},
+		"read": true
+	},
+	{
+		"what": "settings for another section alone",
+		"config": {
+			"version": 1,
+			"sections": {
+				"quest-workflow": {
+					"budgetWhenCapped": "a-budget"
+				}
+			}
+		},
+		"read": true
+	},
+	{
+		"what": "the section beside the sections, naming places",
+		"config": {
+			"workplace": {
+				"hidden": [
+					{
+						"home": ".local/state/tideline/"
+					}
+				]
+			}
+		},
+		"read": false
+	},
+	{
+		"what": "a second section beside the sections, naming places the one in place doesn't",
+		"config": {
+			"sections": {
+				"workplace": {
+					"ownMachine": "tern"
+				}
+			},
+			"workplace": {
+				"hidden": [
+					{
+						"home": ".local/state/tideline/"
+					}
+				]
+			}
+		},
+		"read": false
+	},
+	{
+		"what": "a section beside the sections that is no object",
+		"config": {
+			"workplace": "tern"
+		},
+		"read": false
+	},
+	{
+		"what": "a section beside the sections that names no places",
+		"config": {
+			"workplace": {
+				"ownMachine": "tern"
+			}
+		},
+		"read": true
+	},
+	{
+		"what": "a copy beside the sections, passed over for the places the section in place names",
+		"config": {
+			"sections": {
+				"workplace": {
+					"hidden": [
+						{
+							"home": ".local/state/tideline/"
+						}
+					]
+				}
+			},
+			"workplace": {
+				"hidden": "shoal"
+			}
+		},
+		"read": true
+	},
+	{
+		"what": "the section's name in another case",
+		"config": {
+			"sections": {
+				"Workplace": {
+					"hidden": []
+				}
+			}
+		},
+		"read": false
+	},
+	{
+		"what": "the section's name with its letters parted, beside the sections",
+		"config": {
+			"work-place": {}
+		},
+		"read": false
+	},
+	{
+		"what": "a version that is text",
+		"config": {
+			"version": "1"
+		},
+		"read": false
+	},
+	{
+		"what": "sections that are a list",
+		"config": {
+			"sections": []
+		},
+		"read": false
+	},
+	{
+		"what": "sections that are nothing",
+		"config": {
+			"sections": null
+		},
+		"read": false
 	}
 ]

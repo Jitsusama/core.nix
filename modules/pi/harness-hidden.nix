@@ -1,13 +1,18 @@
-# Whether a machine's `workplace` section, as it declares it for the
-# harness, names the places it hides of its own in the shape the harness
-# reads (harness/lib/internal/workplace/hidden.ts). The fence runs nothing
-# on a machine whose rows it can't read, so a row out of shape is refused
-# here, at the build, before it reaches one.
+# Whether the settings a machine declares for the harness name the places
+# it hides of its own in the shape the harness reads
+# (harness/lib/internal/workplace/hidden.ts). The fence runs nothing on a
+# machine whose rows it can't read, so what it would refuse is refused
+# here, at the build, before it reaches one: a row out of shape, a key or
+# the section's own name spelt another way, the section written beside
+# `sections`, and a root the harness's loader won't take.
 #
 # Nix judges what it can: a length is counted in bytes, so a row near its
 # limit in other than ASCII is refused sooner here, and a character nobody
-# sees that is no control character passes here and is refused there. The
-# cases both are held to are the harness's own
+# sees that is no control character passes here and is refused there. It
+# judges what is declared, and the file on a machine holds more: what a
+# person or the harness wrote there is kept at a switch, so a file broken
+# by hand is still refused on the machine alone. The cases both are held
+# to are the harness's own
 # (harness/tests/lib/internal/workplace/hidden-cases.json).
 { lib }:
 let
@@ -19,13 +24,38 @@ let
   folded = key: lib.toLower (builtins.replaceStrings [ "-" "_" " " ] [ "" "" "" ] key);
   meant = known: key: key != known && folded key == lib.toLower known;
 
+  # The spaces the harness trims that Nix's own class doesn't know, each
+  # as its bytes, written by their numbers so none sits unseen here.
+  edgeSpaces = map (code: builtins.fromJSON ''"\u${code}"'') [
+    "00a0"
+    "1680"
+    "2000"
+    "2001"
+    "2002"
+    "2003"
+    "2004"
+    "2005"
+    "2006"
+    "2007"
+    "2008"
+    "2009"
+    "200a"
+    "2028"
+    "2029"
+    "202f"
+    "205f"
+    "3000"
+    "feff"
+  ];
+
   # One line with no space at either end, at most `most` long.
   isLine =
     most: value:
     builtins.isString value
     && builtins.stringLength value <= most
     && builtins.match "[^[:cntrl:]]+" value != null
-    && builtins.match "[[:space:]].*|.*[[:space:]]" value == null;
+    && builtins.match "[[:space:]].*|.*[[:space:]]" value == null
+    && !(lib.any (space: lib.hasPrefix space value || lib.hasSuffix space value) edgeSpaces);
 
   unstroked = lib.removeSuffix "/";
 
@@ -55,20 +85,52 @@ let
     && builtins.length hidden <= mostRows
     && lib.all isRow hidden
     && builtins.length (lib.unique (map (row: unstroked row.home) hidden)) == builtins.length hidden;
+
+  # What a section says of `hidden`: told in shape, untold, or unread.
+  keyIn =
+    section:
+    if
+      lib.any (key: meant "hidden" key || key == "alsoHidden" || meant "alsoHidden" key) (
+        lib.attrNames section
+      )
+    then
+      "unread"
+    else if !(section ? hidden) then
+      "untold"
+    else if isHidden section.hidden then
+      "told"
+    else
+      "unread";
 in
 {
-  # Whether `section`, a machine's `workplace` or null where it declares
-  # none, is one the harness reads its hidden places from.
+  # Whether `settings`, all a machine declares for the harness, are ones
+  # the harness reads its hidden places from, as its loader and its
+  # reader settle them: the section in `sections` first, and one written
+  # beside `sections` refused where it names the key or can't be seen
+  # not to.
   shaped =
-    section:
-    section == null
-    || (
-      builtins.isAttrs section
-      && !(lib.any (key: meant "hidden" key || key == "alsoHidden" || meant "alsoHidden" key) (
-        lib.attrNames section
-      ))
-      && (!(section ? hidden) || isHidden section.hidden)
-    );
+    settings:
+    let
+      sections = settings.sections or { };
+      beside = removeAttrs settings [
+        "version"
+        "sections"
+      ];
+      inPlace =
+        if !(sections ? workplace) then
+          "untold"
+        else if !builtins.isAttrs sections.workplace then
+          "unread"
+        else
+          keyIn sections.workplace;
+      strayUntold =
+        !(beside ? workplace) || (builtins.isAttrs beside.workplace && keyIn beside.workplace == "untold");
+    in
+    builtins.isAttrs settings
+    && (!(settings ? version) || builtins.isInt settings.version || builtins.isFloat settings.version)
+    && builtins.isAttrs sections
+    && !(lib.any (meant "workplace") (lib.attrNames sections ++ lib.attrNames beside))
+    && (inPlace == "told" || (inPlace == "untold" && strayUntold));
 
   # The shape in words, for whoever a build refuses.
   rule = "a list of at most ${toString mostRows} rows, no two naming one place, each holding home, a path from the home folder with no part empty, \".\" or \"..\", not opening with \"/\", \"~\" or \"$\", a folder's ending in \"/\", and, where it has one, route, one line of at most ${toString mostRoute} characters";

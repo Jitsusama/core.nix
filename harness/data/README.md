@@ -9,7 +9,9 @@ outside it to read from the install, so the two can't drift.
   released command. It names only what every machine may hold: a
   place one machine hides of its own is named in that machine's config
   (`lib/internal/workplace/hidden.ts`), which the fence reads after
-  this list each time it is laid and core's secret asks never see.
+  this list each time it is laid and core's secret asks never see:
+  a place to keep from a released command too is named to them as
+  well, by their own option, and nothing holds the two together.
   `version` changes only when a field changes meaning:
   - `home`: paths from the home folder emptied inside, a trailing `/`
     for a folder emptied whole;

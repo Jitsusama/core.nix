@@ -21,6 +21,7 @@ import {
 	type FenceDeclaration,
 	isDeclaredFence,
 } from "../../../lib/internal/fence/fence-declaration.ts";
+import { machineHidden } from "../../../lib/internal/fence/fence-hidden.ts";
 import { declaredSandbox } from "../../../lib/internal/fence/fence-lifted.ts";
 import { STAGE_VARIABLE } from "../../../lib/internal/fence/fence-stage.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
@@ -48,10 +49,7 @@ import {
 	spawnedWords,
 } from "../../../lib/internal/quest/sessions/first-words.ts";
 import { deriveLiveness } from "../../../lib/internal/quest/sessions/session-liveness.ts";
-import {
-	strictReadsNothingIn,
-	unfencedFolder,
-} from "../../../lib/internal/sandbox/unfenced-folder.ts";
+import { strictStartsIn } from "../../../lib/internal/sandbox/unfenced-folder.ts";
 import { hostHold } from "../../../lib/internal/session/host-holds.ts";
 import { uuidv7 } from "../../../lib/internal/session/uuidv7.ts";
 import { settledWorkplace } from "../../../lib/internal/workplace/workplace.ts";
@@ -623,17 +621,22 @@ async function spawnNaming(
 	// folder lying in or holding what the fence hides, so a strict pi here
 	// whose folder nobody named opens in its quest's workspace instead of
 	// one where it could do nothing. A checkout strict only won't run in is
-	// kept, since there it still reads the code and its AGENTS.md.
+	// kept, since there it still reads the code and its AGENTS.md. The
+	// machine's own hidden places are read once for both folders; where
+	// they can't be read the folder stays, and the session's own sandbox
+	// refuses in the reader's words.
 	const home = homedir();
 	const strictFolder =
-		sandbox === "strict" &&
-		!given &&
-		landsHere &&
-		runsPi(params.command) &&
-		strictReadsNothingIn(cwd, home)
-			? strictFolderOf(defaultWorkspaceRoot(), questIdForSpawn, !params.dryRun)
+		sandbox === "strict" && !given && landsHere && runsPi(params.command)
+			? strictStartsIn(cwd, home, machineHidden(home), () =>
+					strictFolderOf(
+						defaultWorkspaceRoot(),
+						questIdForSpawn,
+						!params.dryRun,
+					),
+				)
 			: undefined;
-	if (strictFolder && unfencedFolder(strictFolder, home) === undefined) {
+	if (strictFolder) {
 		chosenBy = `${describeCwdSource("strict")}, not ${cwd}, where strict reads nothing`;
 		cwd = strictFolder;
 		cwdSource = "strict";

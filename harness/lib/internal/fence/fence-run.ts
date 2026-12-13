@@ -385,8 +385,7 @@ export function fenceRunText(
 	const treesRoot = spelling(place.treesRoot ?? cutTreeDir());
 	// Read once for this run and handed to all that lays it. A machine
 	// whose rows can't be read runs nothing fenced, of either kind.
-	const reader = place.hidden ?? machineHidden;
-	const machine = reader();
+	const machine = place.hidden?.() ?? machineHidden(home);
 	if ("refused" in machine) return machine;
 	const hides = hiddenHome(machine);
 	// The fence lays the temporary folder's code caches as its own, and a

@@ -17,7 +17,10 @@
  *
  * It is settled as the section's other keys are (`workplace.ts`): on
  * its own, a key spelt another way refused rather than passed over, and
- * a section written beside `sections` told apart from none. It differs
+ * a section written beside `sections` told apart from none. The
+ * section's own name spelt another way is refused as well, here
+ * alone: an unknown section is passed over, so a list under
+ * `Workplace` would hide nothing and say nothing. It differs
  * in what an unread key costs. A machine name that can't be read leaves
  * a sentence without a name; a hide that can't be read would leave a
  * fence hiding less than its machine asked, with nothing to show for
@@ -26,8 +29,10 @@
  *
  * The shape is refused where a machine's config is built by Nix too
  * (core's `modules/pi/harness-settings.nix`), as far as Nix can judge
- * it, so a row out of shape fails that build and reaches no machine by
- * it. A config laid any other way is judged here first.
+ * it and over the whole of what the machine declares, so a row out of
+ * shape, a name spelt another way or a section beside `sections`
+ * fails that build and reaches no machine by it. A config laid any
+ * other way, or changed by hand since, is judged here first.
  */
 
 import type { ConfigLoadResult } from "../config/loader.ts";
@@ -133,16 +138,32 @@ function hiddenIn(
 }
 
 /**
+ * How a config's hidden places went unread: as any of the section's
+ * keys does, or because a section's own name is this one's spelt
+ * another way, in `sections` or beside it. An unknown section is
+ * passed over, so a list under `Workplace` would otherwise hide
+ * nothing and say nothing, as one under `Hidden` would.
+ */
+export type HiddenUnread = KeyUnread | "spelling";
+
+/**
  * The places a config settles: those it names, none where it names
  * none, or how the key went unread where it tried to name some.
  */
 export type SettledHidden =
 	| { readonly places: readonly HiddenPlace[]; readonly unread?: undefined }
-	| { readonly unread: KeyUnread };
+	| { readonly unread: HiddenUnread };
 
 /** The places `loaded` settles, as the section's other keys are settled. */
 export function settledHidden(loaded: ConfigLoadResult): SettledHidden {
 	if (!loaded.ok) return { unread: "config" };
+	const named = [
+		...Object.keys(loaded.config.sections),
+		...(loaded.strays ?? []),
+	];
+	if (named.some((name) => meant(WORKPLACE_SECTION, name))) {
+		return { unread: "spelling" };
+	}
 	const key = settledKey(placesOf(loaded), hiddenIn);
 	return key.unread === undefined
 		? { places: key.value ?? [] }
@@ -154,7 +175,10 @@ export function settledHidden(loaded: ConfigLoadResult): SettledHidden {
  * may read: what failed and what would mend it, with nothing of the
  * config's own text.
  */
-export function whyUnhidden(how: KeyUnread): string {
+export function whyUnhidden(how: HiddenUnread): string {
+	if (how === "spelling") {
+		return `a section of this machine's package config is named ${WORKPLACE_SECTION} in another case or with its letters parted, where nothing reads it`;
+	}
 	return how === "shape"
 		? `the ${WORKPLACE_SECTION} section of this machine's package config isn't in the shape read, where hidden, spelt so, is ${HIDDEN_RULE}`
 		: whyUnread(how, []);

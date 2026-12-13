@@ -67,15 +67,23 @@ would miss what another binds over it.
 - **`fence-hidden.ts`**: what the fence keeps from every command,
   read from `data/fence-hidden.json`, which core's secret asks read
   too, and after it the places this machine hides of its own
-  (`machineHidden`), read from its config each time a fence is laid
-  or a file tool's call is judged. A config that tried to name such
-  places and can't be read runs nothing fenced: a command's wrap,
-  `pi-fence`'s run, a file tool's call and the census each refuse in
-  the reader's words, naming the file, how it failed and that only a
-  session outside the fence or a new lay of the config mends it.
-  Sessions with no sandbox run as they did. The preflight's check of
-  the hidden files says how many of the machine's rows it read and
-  from which file.
+  (`machineHidden`), read each time a fence is laid or a file tool's
+  call is judged, from the home folder's own config alone
+  (`~/.config/pi/agentic-harness.pi/config.json`), the one file the
+  fence keeps from every command, whatever config home pi was
+  started with. Nothing fenced runs where that config tried to name
+  such places and can't be read, where a row names a folder as a
+  file or a file as a folder, which would hide nothing, or where the
+  config home pi was started with names rows nothing reads: a
+  command's wrap, `pi-fence`'s run, a file tool's call and the
+  census each refuse in the reader's words, naming the file, how it
+  failed and that a session outside the fence mends it. A slip
+  anywhere in that file, in any section, so stops every fenced
+  command on the machine until it is mended. Sessions with no
+  sandbox run as they did, and a copy pi's own process makes for
+  one is judged by the package's list alone meanwhile, since it is
+  who mends the file. The preflight's check of the hidden files says
+  how many of the machine's rows it read and from which file.
 - **`grantArgs` in `fence.ts`**: what the machine grants the strict
   profile (`../sandbox/machine-grants.ts`), bound into the strict
   fence's root after its own `/dev` and emptied runtime folder, which

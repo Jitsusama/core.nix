@@ -9,7 +9,7 @@
  */
 
 import { isAbsolute, join, relative, sep } from "node:path";
-import { hiddenHome } from "./fence-hidden.ts";
+import { hiddenHome, machineHidden } from "./fence-hidden.ts";
 import {
 	NAMED_HOME_DEPTH,
 	namedRepositoryHomes,
@@ -298,7 +298,7 @@ function hiddenWithin(hidden: readonly string[]): string[] {
  */
 export function foldersMadeFirst(
 	home: string,
-	hidden: readonly string[] = hiddenHome(),
+	hidden: readonly string[] = hiddenHome(machineHidden(home)),
 ): string[] {
 	return [
 		...READ_ONLY.filter((path) => path.includes("/")),

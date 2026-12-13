@@ -8,7 +8,6 @@
 import { homedir, tmpdir } from "node:os";
 import { describe, expect, it } from "vitest";
 import { secretStore } from "../../lib/core/internal/keyring/secrets.ts";
-import { machineHidden } from "../../lib/internal/fence/fence-hidden.ts";
 import {
 	cacheDir,
 	dataDir,
@@ -90,23 +89,6 @@ describe("the test suite's XDG sandbox", () => {
 		// read times by the machine's clock, as its cases are written. The
 		// unit project's config plants it before the setup runs.
 		expect(process.env.PI_PERSON_ZONE).toBeUndefined();
-	});
-
-	it("reads no place the machine hides of its own", () => {
-		// The fence reads the places a machine hides of its own from its
-		// package config each time it is laid. A suite reading the
-		// developer's would lay other fences on a machine that names rows
-		// than on one that names none, and fail only there. The unit
-		// project's config plants a config home before the setup runs, so
-		// this fails on any runner whose setup stops pointing it away.
-		const read = machineHidden();
-		const from = "from" in read ? read.from : "";
-
-		expect(read, "no row is read").toEqual({ places: [], from });
-		expect(
-			from.startsWith(tmpdir()),
-			`${from} lies under the temporary directory, ${tmpdir()}`,
-		).toBe(true);
 	});
 
 	it("keeps credentials out of the developer's keyring", () => {

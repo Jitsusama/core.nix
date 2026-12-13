@@ -996,7 +996,13 @@ takes nothing; where both are written, the line says a second
 The section's `hidden` names the places the machine hides from fenced
 commands of its own (`lib/internal/workplace/hidden.ts`), which the
 fence reads, not a spawn: unlike the keys above, one that can't be
-read runs nothing fenced on that machine (`lib/internal/fence`).
+read runs nothing fenced on that machine (`lib/internal/fence`), and
+neither does a section named `workplace` in another case or with its
+letters parted. The fence reads them from the home folder's own
+config alone, whatever config home pi was started with. A strict pi
+started where its folder lies in or holds such a place opens in its
+quest's workspace, as for any place the fence hides; where the rows
+can't be read its folder stays, and its own sandbox says why.
 
 ### A Room's Sessions Lie Beside the README
 

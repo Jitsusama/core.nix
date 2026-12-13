@@ -210,7 +210,7 @@ export function fileToolRefusal(
 	// Rows that can't be read refuse the call, as they refuse a command:
 	// a read judged by the package's list alone could open what the
 	// machine hides.
-	const machine = (place.hidden ?? machineHidden)();
+	const machine = place.hidden?.() ?? machineHidden(place.home);
 	if ("refused" in machine) {
 		return `${SANDBOX_VARIABLE}=${asked} didn't let ${call.toolName} run: ${machine.refused}`;
 	}

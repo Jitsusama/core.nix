@@ -142,28 +142,11 @@ async function lockAcrossCommands(context: PreflightContext): Promise<Verdict> {
  */
 export async function hiddenUnread(
 	context: PreflightContext,
-	machine: MachineHidden = machineHidden(),
+	machine: MachineHidden = machineHidden(homedir()),
 ): Promise<Verdict> {
 	if ("refused" in machine) return failed(machine.refused);
-	const hidden = hiddenHome(machine);
 	const home = homedir();
-	const sshKeys = existsSync(join(home, ".ssh"))
-		? readdirSync(join(home, ".ssh"))
-				.filter((name) => name.startsWith("id_") && !name.endsWith(".pub"))
-				.map((name) => join(home, ".ssh", name))
-		: [];
-	const paths = [
-		...hidden
-			.filter((path) => !path.endsWith("/"))
-			.map((path) => join(home, path)),
-		...sshKeys,
-		join(home, ".local/share/keyrings/login.keyring"),
-		...lenderFolders(DISK).map((folder) => join(folder, "cloud-token")),
-	].filter((path) => existsSync(path));
-	const folders = hidden
-		.filter((path) => path.endsWith("/"))
-		.map((path) => join(home, path))
-		.filter(holdsSomething);
+	const { paths, folders } = hiddenToProbe(machine, home);
 	const probes: Probed[] = [];
 	for (const path of [...paths, ...folders]) {
 		const ran = await fenced(
@@ -202,6 +185,36 @@ export async function hiddenUnread(
 type Probed = { readonly read?: string; readonly unprobed?: string };
 
 /** Whether the folder at `path` holds anything, read outside the fence. */
+/**
+ * What check (13) probes under `home`: each file hidden there that
+ * exists, the package's and the machine's own rows alike, and each
+ * folder hidden there that holds something.
+ */
+export function hiddenToProbe(
+	machine: Extract<MachineHidden, { places: unknown }>,
+	home: string,
+): { readonly paths: string[]; readonly folders: string[] } {
+	const hidden = hiddenHome(machine);
+	const sshKeys = existsSync(join(home, ".ssh"))
+		? readdirSync(join(home, ".ssh"))
+				.filter((name) => name.startsWith("id_") && !name.endsWith(".pub"))
+				.map((name) => join(home, ".ssh", name))
+		: [];
+	const paths = [
+		...hidden
+			.filter((path) => !path.endsWith("/"))
+			.map((path) => join(home, path)),
+		...sshKeys,
+		join(home, ".local/share/keyrings/login.keyring"),
+		...lenderFolders(DISK).map((folder) => join(folder, "cloud-token")),
+	].filter((path) => existsSync(path));
+	const folders = hidden
+		.filter((path) => path.endsWith("/"))
+		.map((path) => join(home, path))
+		.filter(holdsSomething);
+	return { paths, folders };
+}
+
 function holdsSomething(path: string): boolean {
 	try {
 		return readdirSync(path).length > 0;

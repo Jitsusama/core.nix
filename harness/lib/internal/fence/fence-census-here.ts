@@ -100,12 +100,14 @@ export interface CensusAsk {
  * otherwise, write what it says, and answer the status pi-fence exits
  * with: 0 when there is at least one session and each was seen fenced,
  * 1 otherwise. Asked of the stage, only the sessions it takes count.
- * What the machine hides of its own is read once, by `hidden`.
+ * What the machine hides of its own is read once, by `hidden`, and
+ * the census is taken by `take`.
  */
 export function censusHere(
 	{ proc, stage }: CensusAsk,
 	write: (text: string) => void,
-	hidden: () => MachineHidden = machineHidden,
+	hidden: () => MachineHidden = () => machineHidden(homedir()),
+	take: typeof fenceCensus = fenceCensus,
 ): number {
 	// No session can be shown fenced by a list that can't be told: a
 	// command seeing what the machine hides would count as proven.
@@ -114,7 +116,7 @@ export function censusHere(
 		write(`No census: ${machine.refused}\n`);
 		return UNFENCED;
 	}
-	const whole = fenceCensus({
+	const whole = take({
 		proc,
 		presences: everyRealmsDir("state", "mesh-workflow").flatMap((mesh) =>
 			createPresences(join(mesh, "presence")).all(),
