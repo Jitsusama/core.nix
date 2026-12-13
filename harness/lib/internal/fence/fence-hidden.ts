@@ -271,7 +271,7 @@ const LINK_OR_PLACE =
 const SETTINGS = ".config";
 
 /** What mends a link the rows can't be trusted through. */
-const PLAIN_OR_GONE = `Make the config a plain file in plain folders under the home folder's own ${SETTINGS}, reading it first since a command may have written it, or take the config away from where the link leads.`;
+const PLAIN_OR_GONE = `Make the config a plain file in plain folders under the home folder's own ${SETTINGS}, reading it first since a command may have written it, or take the config away from where the link leads, and the link with it where a switch writes this machine's settings, since it may write the config there again.`;
 
 /** What a refusal says the reading comes to. */
 const NOTHING_RUNS =

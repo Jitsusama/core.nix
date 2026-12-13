@@ -90,7 +90,7 @@ describe("the places a machine hides of its own", () => {
 	const LINK_UNTOLD = `${NOTHING_RUNS} Take the link away, or lay a plain file or folder in its place. ${outside("link")}`;
 
 	/** The close of a refusal for a link the rows can't be trusted through. */
-	const STRAYED_UNTOLD = `${NOTHING_RUNS} Make the config a plain file in plain folders under the home folder's own .config, reading it first since a command may have written it, or take the config away from where the link leads. ${outside("link")}`;
+	const STRAYED_UNTOLD = `${NOTHING_RUNS} Make the config a plain file in plain folders under the home folder's own .config, reading it first since a command may have written it, or take the config away from where the link leads, and the link with it where a switch writes this machine's settings, since it may write the config there again. ${outside("link")}`;
 
 	/** What a link out of the settings does, as its refusal says it. */
 	const LEADS_OUT =

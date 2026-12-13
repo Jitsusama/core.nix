@@ -12,7 +12,8 @@ pi-settings  put the settings declared for pi in pi's file
   Keeps every key pi wrote and gives the declared ones
   their values. A setting declared last time and not now
   goes, unless pi's file holds another value for it. A
-  file that isn't JSON is left for a person to look at.
+  file that isn't JSON is left for a person to look at;
+  one of blanks alone is written as an empty one is.
   Every switch runs it.
 
 EXAMPLES
@@ -44,6 +45,10 @@ mkdir -p "$(dirname "$file")"
 current='{}'
 if [ -s "$file" ]; then
   current=$(cat "$file")
+  # A file of blanks alone holds nothing, as one of no bytes does: jq
+  # reads none from it and says so of nothing, so it would be left as
+  # it is, unsaid.
+  [[ $current =~ [^[:space:]] ]] || current='{}'
 fi
 before='{}'
 if [ "$forgets" = yes ] && [ -s "$ledger" ] &&
