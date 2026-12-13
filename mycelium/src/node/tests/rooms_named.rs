@@ -376,11 +376,9 @@ fn an_answer_saying_its_rooms_too_few_by_a_word_of_tomorrow_is_read_whole() {
     ] {
         let answer = json!({"Starts": {"stopped": true, "newest": [], "rooms_short": word}});
         let read: Response = serde_json::from_value(answer.clone()).expect("it is read whole");
-        assert_eq!(
-            serde_json::to_value(&read).expect("it is said again"),
-            answer,
-            "the word is said as it was given"
-        );
+        let mut said = serde_json::to_value(&read).expect("it is said again");
+        stop_names::said_twice(&mut said);
+        assert_eq!(said, answer, "the word is said as it was given");
     }
 }
 

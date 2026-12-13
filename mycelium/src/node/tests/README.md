@@ -302,6 +302,14 @@ areas sharing one would hide one from a reader:
   log says so once. One made again under the name, and one a link
   reaches still, stay named; where the book can't be read a room
   owed a resume stays named, and the log says nothing of the book.
+- `stop_names.rs`: the two names that answer says its machines
+  under, and why they may be too few: `machines` and
+  `machines_short`, and beside them the pair every build from 10
+  December 2026 said alone. A node says the same under both, and
+  neither where there is nothing to say; a reader takes an answer
+  that holds the earlier alone, the later alone or both, where the
+  later is the one read. Its `said_twice` holds each whole answer
+  the cases above read to say both alike.
 - `said_held.rs`: what a session says of the hold it is in, which
   proves nothing of it. One that only says it is joined in a hold
   is not the session a lost lane is told by, though a hold only
