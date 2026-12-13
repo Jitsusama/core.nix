@@ -12,7 +12,7 @@ import { sandboxFor } from "../../../lib/internal/sandbox/sandbox.ts";
 import { NOTED } from "../delivery.ts";
 import { settledText } from "../wait.ts";
 import type { MeshState } from "./mesh.ts";
-import { type RunsCheck, sessionCheck } from "./own-checks.ts";
+import { type RunsCheck, rememberedGuard, sessionCheck } from "./own-checks.ts";
 
 /** What the clocks over this peer's waits read and set. */
 export type WaitsOn = Pick<
@@ -88,12 +88,14 @@ export function createWaits(m: WaitsOn) {
 		drawn ??= sandboxFor();
 		return drawn;
 	};
-	/** A check nothing else judges, run as this session's own command. */
+	// The ssh guard its commands run under, each read after the last.
+	const guard = rememberedGuard();
+	/** A check nothing else judges, run where this session's commands run. */
 	const runs: RunsCheck = (check) => {
 		const { cwd, sessionManager } = m.ctx ?? {};
 		if (!cwd || !sessionManager) return Promise.resolve(false);
 		const session = sessionKeyOf({ sessionManager });
-		return sessionCheck({ session, cwd }, fence)(check);
+		return sessionCheck({ session, cwd }, fence, { guard })(check);
 	};
 	/**
 	 * Judge its own checks as it starts and as a run of it ends

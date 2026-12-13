@@ -27,7 +27,12 @@ after 90 seconds, and runs none for an owner whose `sandbox` is
 check itself, and every check of its own where no daemon keeps the
 folder below: as one of its own commands, in its own fence, as it
 starts, as each run ends, and between those on its settle clock,
-after a minute and doubling to ten while the check fails. A
+after a minute and doubling to ten while the check fails. A check
+written inside a fence is run only by a session fenced itself, and
+sees what its fence shows and no more, so one that waits for a
+thing to go away can pass at once; taken up by a session that is
+not fenced, it waits until it is said again or the person says it
+is done. No hook a command of the agent's meets reads a check. A
 sign-in signal is refused until something writes
 `~/.local/state/mission/signins/<service>`. The desktop's daemon
 writes what it found in `~/.local/state/mission/verdicts.json`,

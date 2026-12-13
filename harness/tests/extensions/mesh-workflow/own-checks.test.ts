@@ -17,9 +17,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	judgingOwn,
 	ownChecks,
+	rememberedGuard,
 	sessionCheck,
 } from "../../../extensions/mesh-workflow/peer/own-checks.ts";
 import type { Waiting } from "../../../extensions/mesh-workflow/wait.ts";
+import {
+	SSH_GUARD_MACHINES,
+	SSH_GUARD_OFF,
+	type SshGuard,
+} from "../../../lib/internal/shell/ssh-guard.ts";
 import {
 	addWaiting,
 	type Knowing,
@@ -41,6 +47,7 @@ beforeEach(() => {
 	folder = join(root, "waiting");
 });
 afterEach(() => {
+	vi.unstubAllEnvs();
 	rmSync(root, { recursive: true, force: true });
 });
 
@@ -91,7 +98,7 @@ describe("the checks a session judges itself", () => {
 	];
 
 	it("are its own items' checks where no daemon judges: done, and ready for one not yet ready", () => {
-		expect(ownChecks(held, OWNER.session, false)).toEqual([
+		expect(ownChecks(held, OWNER, false)).toEqual([
 			{ id: "signed-in", state: "done", check: "test -e signed" },
 			{ id: "plugged", state: "done", check: "test -e done" },
 			{ id: "plugged", state: "ready", check: "test -e plugged" },
@@ -99,16 +106,22 @@ describe("the checks a session judges itself", () => {
 	});
 
 	it("are only a fenced session's where a daemon judges, which refuses those", () => {
-		expect(ownChecks(held, OWNER.session, true), "the daemon's").toEqual([]);
+		expect(ownChecks(held, OWNER, true), "the daemon's").toEqual([]);
 		const fenced = held.map((one) =>
 			one.owner?.session === OWNER.session
 				? { ...one, owner: { ...OWNER, sandbox: "strict" as const } }
 				: one,
 		);
 		expect(
-			ownChecks(fenced, OWNER.session, true).map((one) => one.id),
+			ownChecks(fenced, { ...OWNER, sandbox: "strict" }, true).map(
+				(one) => one.id,
+			),
 			"its own, fenced",
 		).toEqual(["signed-in", "plugged", "plugged"]);
+		expect(
+			[true, false].flatMap((daemon) => ownChecks(fenced, OWNER, daemon)),
+			"none to a judge that is not fenced, a daemon there or not",
+		).toEqual([]);
 	});
 });
 
@@ -308,10 +321,11 @@ describe("a look that judges a session's own checks", () => {
 
 describe("a check run as a command of its session's", () => {
 	const place = () => ({ session: "this-session", cwd: root });
+	const unguarded = { guard: async () => SSH_GUARD_OFF };
 
 	it("passes only where the command succeeds, in the session's folder, and is stopped at its clock", async () => {
 		writeFileSync(join(root, "here"), "");
-		const runs = sessionCheck(place(), () => ({ kind: "none" }), 300);
+		const runs = sessionCheck(place(), () => ({ kind: "none" }), unguarded);
 		expect(
 			[
 				await runs("test -e here"),
@@ -320,16 +334,27 @@ describe("a check run as a command of its session's", () => {
 			],
 			"by its exit",
 		).toEqual([true, false, false]);
+		const brief = sessionCheck(place(), () => ({ kind: "none" }), {
+			...unguarded,
+			clockMs: 300,
+		});
 		const began = Date.now();
-		expect(await runs("sleep 30; true"), "stopped at its clock").toBe(false);
+		expect(await brief("sleep 30; true"), "stopped at its clock").toBe(false);
 		expect(Date.now() - began, "and not waited out").toBeLessThan(10_000);
 	});
 
 	it("runs it as the session's own commands run: asking nothing on a screen, and inside the fence it draws", async () => {
 		const asksNothing =
 			'test "$GIT_EDITOR" = true && test "$GIT_TERMINAL_PROMPT" = 0 && test "$PI_SESSION_ID" = this-session';
+		// Unset here, so only what the check is handed can say them.
+		vi.stubEnv("GIT_EDITOR", "");
+		vi.stubEnv("GIT_TERMINAL_PROMPT", "");
 		expect(
-			await sessionCheck(place(), () => ({ kind: "none" }))(asksNothing),
+			await sessionCheck(
+				place(),
+				() => ({ kind: "none" }),
+				unguarded,
+			)(asksNothing),
 			"its environment asks nothing",
 		).toBe(true);
 
@@ -338,11 +363,16 @@ describe("a check run as a command of its session's", () => {
 			const reaches = 'test "$OWN_CHECK_PROBE" = 1';
 			expect(
 				[
-					await sessionCheck(place(), () => ({ kind: "none" }))(reaches),
-					await sessionCheck(place(), () => ({
-						kind: "none",
-						asked: "strict",
-					}))(reaches),
+					await sessionCheck(
+						place(),
+						() => ({ kind: "none" }),
+						unguarded,
+					)(reaches),
+					await sessionCheck(
+						place(),
+						() => ({ kind: "none", asked: "strict" }),
+						unguarded,
+					)(reaches),
 				],
 				"a strict session's check is held back from its environment",
 			).toEqual([true, false]);
@@ -352,12 +382,47 @@ describe("a check run as a command of its session's", () => {
 	});
 
 	it("runs nothing where the session's fence can't be laid", async () => {
-		const runs = sessionCheck(place(), () => ({
-			kind: "refused",
-			reason: "no fence on this machine",
-		}));
+		const runs = sessionCheck(
+			place(),
+			() => ({ kind: "refused", reason: "no fence on this machine" }),
+			unguarded,
+		);
 		expect(await runs(`touch ${join(root, "ran")}`), "not passed").toBe(false);
 		expect(existsSync(join(root, "ran")), "nor run").toBe(false);
+	});
+
+	it("runs under the ssh guard it is handed, and not at all where that can't be read", async () => {
+		const refusing = { refuse: true, machines: ["kestrel"] };
+		const named = `test "$${SSH_GUARD_MACHINES}" = kestrel`;
+		expect(
+			[
+				await sessionCheck(place(), () => ({ kind: "none" }), {
+					guard: async () => refusing,
+				})(named),
+				await sessionCheck(place(), () => ({ kind: "none" }), unguarded)(named),
+			],
+			"the machines it refuses reach the check",
+		).toEqual([true, false]);
+
+		const unread = sessionCheck(place(), () => ({ kind: "none" }), {
+			guard: () => Promise.reject(new Error("a config that can't be read")),
+		});
+		expect(await unread(`touch ${join(root, "ran")}`), "not passed").toBe(
+			false,
+		);
+		expect(existsSync(join(root, "ran")), "nor run").toBe(false);
+	});
+
+	it("reads each guard after the one before, as its commands' guard is read", async () => {
+		const read = { refuse: true, machines: ["kestrel"] };
+		const before: (SshGuard | undefined)[] = [];
+		const guard = rememberedGuard(async (last) => {
+			before.push(last);
+			return read;
+		});
+		await guard();
+		await guard();
+		expect(before, "the second is handed the first").toEqual([undefined, read]);
 	});
 });
 
@@ -369,13 +434,14 @@ describe("a session with something waiting on its person", () => {
 		};
 		const { tools, fire, reload } = await startSession(noNode());
 		const mark = join(fixture.root, "he-did-it");
+		const ran = join(fixture.root, "its-check-ran");
 		const kept = await tools.get("mesh_wait")?.execute("call-w", {
 			id: "signed-in",
 			title: "Sign in to the registry",
 			why: "Only the person has the account",
 			minutes: 2,
 			steps: ["Open the page", "Sign in"],
-			doneWhen: { check: `test -e ${mark}` },
+			doneWhen: { check: `touch ${ran}; test -e ${mark}` },
 		});
 		expect(kept?.content[0]?.text, "kept").toContain("signed-in");
 		const waits = () =>
@@ -384,8 +450,10 @@ describe("a session with something waiting on its person", () => {
 			);
 
 		await fire("agent_end");
-		// Past the check's own run: one not done leaves its item waiting.
-		await new Promise((done) => setTimeout(done, 300));
+		await vi.waitFor(
+			() => expect(existsSync(ran), "its check ran").toBe(true),
+			{ timeout: 10_000 },
+		);
 		expect(waits(), "not done yet").toEqual(["signed-in"]);
 
 		writeFileSync(mark, "");
@@ -406,7 +474,7 @@ describe("a session with something waiting on its person", () => {
 		await vi.waitFor(() => expect(waits(), "done at a start").toEqual([]), {
 			timeout: 5000,
 		});
-	});
+	}, 15_000);
 
 	it("judges it on its clock too, with no run of it, and is told what settled", async () => {
 		fixture.paths = {
