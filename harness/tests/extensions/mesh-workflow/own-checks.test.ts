@@ -4,14 +4,7 @@
  * its item settled or made ready in the quest's own file.
  */
 
-import {
-	existsSync,
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -42,13 +35,13 @@ const OWNER = { session: "this-session", address: "OSPREY" };
 let root: string;
 let folder: string;
 
+// The fixture's own folder, made fresh and taken away for each test.
 beforeEach(() => {
-	root = mkdtempSync(join(tmpdir(), "own-check-"));
+	root = fixture.root;
 	folder = join(root, "waiting");
 });
 afterEach(() => {
 	vi.unstubAllEnvs();
-	rmSync(root, { recursive: true, force: true });
 });
 
 /** A runner whose first run waits to be passed; each later one answers `then`. */
