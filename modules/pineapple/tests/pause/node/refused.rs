@@ -206,6 +206,9 @@ fn a_resume_refused_in_a_realm_is_journalled_with_that_realm_at_its_head_and_in_
     fs::write(&note, older.to_string()).expect("the note with no stamp");
     keep(&state, NAME, &resumed(&record));
     let (mut looking, _) = Looking::kept(&state, 0);
+    // What the stop's give asked is forgotten, so the asks read
+    // below are the resume's alone.
+    here.asked.clear();
 
     let lines = journalled(&mut looking, &named, &state, 5_000, &mut here);
 
@@ -222,16 +225,15 @@ fn a_resume_refused_in_a_realm_is_journalled_with_that_realm_at_its_head_and_in_
          to type, the same realm in both, which is the one that lists it and \
          not the first the plan joins: {lines:#?}"
     );
-    let acts = ["personal", "work"].map(|realm| {
-        let act = format!("mycelium stops keep --realm {realm} -- room ");
-        asked_with(&here, &act).is_empty()
-    });
-    assert_eq!(
-        acts,
-        [false, true],
-        "and that realm is the one the room's node was asked in, so the line \
-         names where the refusal came from: {:?}",
-        here.asked
+    let acts: Vec<String> = asked_with(&here, "mycelium stops keep ")
+        .into_iter()
+        .filter(|act| act.contains(" room "))
+        .collect();
+    let of_resume = "mycelium stops keep --realm personal -- room ";
+    assert!(
+        acts.len() == 1 && acts[0].starts_with(of_resume) && acts[0].contains("\"resumed\""),
+        "and that realm is the one the room's node was asked the resume in, and \
+         no other or none, so the line names where the refusal came from: {acts:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }

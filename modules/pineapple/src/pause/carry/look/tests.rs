@@ -577,16 +577,28 @@ fn a_machine_of_no_name_is_said_as_one_that_failed_and_never_as_a_give_unnoted()
          failed, and is said as one in words: not as a give that took and couldn't \
          be noted, nor as nothing between two blanks"
     );
-    for name in ["\u{200b}", " ", "   ", "\u{ad}", "\u{200b} \u{200b}"] {
-        let undrawn = Carried {
+    let undrawn = [
+        "\u{200b}",
+        " ",
+        "   ",
+        "\u{ad}",
+        "\u{200b} \u{200b}",
+        "\u{34f}",
+        "\u{a0}",
+    ];
+    for name in undrawn {
+        let unseen = Carried {
             machine: name.to_owned(),
             ..nameless.clone()
         };
         assert_eq!(
-            carried_line(&undrawn, AGAIN_MS),
-            format!("<4>couldn't give {who} {tail}"),
-            "a name of blanks, or of what is never drawn, is no name either, as \
-             the list of machines a resume owes says it: {name:?}"
+            (
+                carried_line(&unseen, AGAIN_MS),
+                crate::pause::words::machine(name)
+            ),
+            (format!("<4>couldn't give {who} {tail}"), who.to_owned()),
+            "a name of blanks, or of what is never drawn, is no name either, and \
+             the list of machines a resume owes says it in the same words: {name:?}"
         );
     }
     let took = Carried {
@@ -642,5 +654,9 @@ fn a_give_unnoted_is_rationed_apart_from_a_machine_of_no_name() {
     assert!(
         !told.tells(&unnoted, 7),
         "and a give that machine takes starts the note's failure no hour afresh"
+    );
+    assert!(
+        told.tells(&nameless(Some("down 4")), 8),
+        "though it starts the machine's own, whose line held back is told now"
     );
 }

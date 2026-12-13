@@ -318,7 +318,10 @@ impl Told {
 /// (`left.rs`), so no name reads as words of the line's own ahead of
 /// them. A machine of whose name nothing is drawn, as `machine` in
 /// `words.rs` tells one, is said as one of no name where the line
-/// names no words to type, and not as nothing or as blanks; and
+/// names no words to type, and not as nothing or as blanks. A
+/// name with something drawn is said there as [`one_line`] keeps
+/// it, which cuts before blanks are closed, so one past what a
+/// line keeps may be said as the blanks about its cut. And
 /// only what `unnoted` in `note.rs` made is said as the note's own
 /// failure, whatever a machine is called and wherever it was asked.
 /// That line opens `gave` whether or not a give of that look took:
