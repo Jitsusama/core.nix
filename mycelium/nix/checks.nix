@@ -231,12 +231,12 @@ let
     # (`mycelium-tests-pass-in-dev` below names them and the bars it
     # does hold).
     # They are built in Cargo.toml's `tested` profile, release in sixteen
-    # codegen units with no link-time optimisation: in release itself
-    # the lib's tests are one unit, which one rustc took 21 minutes to
-    # build on 5 December 2026, and in `tested` the whole of it took
-    # under four. The profile is held to exactly that as this is
-    # evaluated, so one loosened, as by debug assertions, which would
-    # turn the bars off, or folded back into one unit, builds nothing.
+    # codegen units with no link-time optimisation: release's own,
+    # measured in one unit, had one rustc build the lib's tests for 21
+    # minutes, and in `tested` the whole of it takes under four. The
+    # profile is held to exactly that as this is evaluated, so one
+    # loosened, as by debug assertions, which would turn the bars
+    # off, or folded back into one unit, builds nothing.
     # On Linux it builds no command to ship, which `mycelium-as-shipped`
     # does as release, only what the tests ask for, under a name of its
     # own, and fails unless cargo left its tests in the tested folder
@@ -272,7 +272,7 @@ let
             postCheck = left + ''
               for built in target/*/release/deps/mycelium-*; do
                 if [ -e "$built" ]; then
-                  echo "the tests were built for release, in one unit, which takes 21 minutes"
+                  echo "the tests were built for release, not in the tested profile"
                   exit 1
                 fi
               done
