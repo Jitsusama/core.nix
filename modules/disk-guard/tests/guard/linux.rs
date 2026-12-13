@@ -1,6 +1,7 @@
 use disk_guard::band::BtrfsSpace;
 use disk_guard::linux::{
-    Commits, boot, btrfs_allocation, commits, committed, patiently, power, pressure, space, tick,
+    Commits, boot, btrfs_allocation, commits, committed, mount_reached, patiently, power, pressure,
+    space, tick,
 };
 use disk_guard::moments::{Power, Stall};
 use std::cell::Cell;
@@ -122,6 +123,38 @@ fn space_reads_the_filesystem_a_path_is_on() {
     } else if !btrfs {
         assert_eq!(space.btrfs, None);
     }
+}
+
+// A path is held to the mount a line of the kernel's list names by the
+// number both say: a folder of a mount reaches that mount, by a link
+// too, and a path that isn't there reaches none.
+#[test]
+fn a_path_reaches_the_mount_the_kernels_list_numbers() {
+    let made = tempfile::tempdir().unwrap();
+    let (folder, link) = (made.path().join("folder"), made.path().join("link"));
+    fs::create_dir(&folder).unwrap();
+    std::os::unix::fs::symlink(&folder, &link).unwrap();
+    let mount = mount_reached(made.path()).unwrap();
+    assert_eq!(
+        (mount_reached(&folder).ok(), mount_reached(&link).ok()),
+        (Some(mount), Some(mount)),
+        "a folder of a mount, and a link to it, reach another mount than it"
+    );
+    // A sandbox with no `/proc` lists nothing to hold the number to.
+    if let Ok(list) = fs::read_to_string("/proc/self/mountinfo") {
+        let numbers = |line: &str| line.split(' ').next().and_then(|first| first.parse().ok());
+        let listed: Vec<u64> = list.lines().filter_map(numbers).collect();
+        assert!(
+            listed.contains(&mount),
+            "the mount a path reaches, {mount}, is no line of the kernel's list: {listed:?}"
+        );
+    }
+    let absent = mount_reached(&made.path().join("absent")).unwrap_err();
+    assert_eq!(
+        absent.kind(),
+        std::io::ErrorKind::NotFound,
+        "a path that isn't there: {absent}"
+    );
 }
 
 #[test]

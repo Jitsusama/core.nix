@@ -60,6 +60,26 @@ pub fn space(path: &Path) -> io::Result<Space> {
     })
 }
 
+/// The kernel's number of the mount `path` reaches, links followed, as
+/// the first field of that mount's line in its list of them: for
+/// whoever holds a path to the mount a line names, since the path of a
+/// mount hidden under another, or of one that went, reaches a folder
+/// of another disk.
+///
+/// # Errors
+///
+/// When the path isn't there, or the kernel doesn't say which mount a
+/// path is on.
+pub fn mount_reached(path: &Path) -> io::Result<u64> {
+    use rustix::fs::{AtFlags, StatxFlags};
+    let wanted = StatxFlags::MNT_ID;
+    let found = rustix::fs::statx(rustix::fs::CWD, path, AtFlags::empty(), wanted)?;
+    if found.stx_mask & wanted.bits() == 0 {
+        return Err(io::ErrorKind::Unsupported.into());
+    }
+    Ok(found.stx_mnt_id)
+}
+
 /// `BTRFS_IOC_START_SYNC`, `_IOR(0x94, 24, __u64)`: starts committing the
 /// running transaction and says which one it is.
 const BTRFS_IOC_START_SYNC: libc::c_ulong = 0x8008_9418;
