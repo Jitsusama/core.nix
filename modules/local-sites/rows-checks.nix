@@ -11,6 +11,7 @@
   # hands here: the rows core declares, which nothing here refuses.
   inRealm,
   lib,
+  onLinux,
   pkgs,
   self,
   workstation,
@@ -76,7 +77,10 @@
         && lib.hasInfix "lead off the sites: ../up;" astray
         && lib.all (said: said == "nothing") ofCore
       );
-
+}
+# The step below is a Linux machine's, naming that system's Python, so it
+# runs, and its check builds, only there.
+// onLinux {
   # The home's step at a switch, run as home-manager runs its steps, under
   # `set -eu`. On a record that can't be opened, which is what sessions
   # write, the builder says whether the last build stays or a first home
