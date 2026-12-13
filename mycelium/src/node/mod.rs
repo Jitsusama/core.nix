@@ -6072,8 +6072,7 @@ const TOLD_STOPPED_EACH: usize = 16;
 /// failure's line keeps no judgement of who asked it, as one kept
 /// before 9 December 2026 ([`Shared::stopped_here`]). What it
 /// gives: no session starts again as an asker nobody judged.
-const ASKER_UNKEPT: &str = "this machine's node was stopped before it brought it back, and \
-                            who asked its carry, as whom it would start again, was judged as \
+const ASKER_UNKEPT: &str = "who asked its carry, as whom it would start again, was judged as \
                             that ran and isn't kept";
 
 /// Why it brings back none where the failure's line keeps something
@@ -6082,8 +6081,7 @@ const ASKER_UNKEPT: &str = "this machine's node was stopped before it brought it
 /// nothing, since of this one "isn't kept" would be untrue (a
 /// keeper's row of 9 December 2026). What it gives: whoever is told
 /// knows the record itself is what to look at.
-const ASKER_UNREAD: &str = "this machine's node was stopped before it brought it back, and \
-                            what its record keeps of who asked its carry doesn't read as this \
+const ASKER_UNREAD: &str = "what its record keeps of who asked its carry doesn't read as this \
                             node writes it";
 
 /// Why it brings back none whose kept asker would start looser than
@@ -6092,8 +6090,7 @@ const ASKER_UNREAD: &str = "this machine's node was stopped before it brought it
 /// ([`record_own`]). What it gives: a line another account wrote
 /// there starts no session as the person, as an agent in no fence,
 /// or in a looser fence than its asker ran in.
-const RECORD_OPEN: &str = "this machine's node was stopped before it brought it back, and its \
-                           record of carries, which keeps who asked this one, is one another \
+const RECORD_OPEN: &str = "its record of carries, which keeps who asked this one, is one another \
                            account could write, so it isn't believed for a start looser than \
                            the strict fence";
 
