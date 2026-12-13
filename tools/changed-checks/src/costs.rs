@@ -65,8 +65,9 @@ use crate::checks;
 const OWN: u64 = 7_000;
 
 /// The parts an evaluation's known cost is cut into at least, so that
-/// no one chunk holds much more than a place's fair share of it: four
-/// for each of the eight places a builder evaluates at once.
+/// no one chunk holds much more than a place's fair share of it: more
+/// parts than the twenty-four places the widest builder evaluates at
+/// once, and four for each of the eight a builder of 32 cores does.
 const PARTS: u64 = 32;
 
 /// The least cost a chunk is cut down to, in milliseconds. Below this

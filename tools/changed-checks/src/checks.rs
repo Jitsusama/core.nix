@@ -32,13 +32,24 @@ const VM_TEST: usize = 4;
 /// further one begins only while memory isn't stalling (see pressure.rs).
 pub const AT_ONCE: usize = 2;
 
+/// The most chunks one evaluation takes at once on a builder whatever
+/// else runs there, where its cores and memory have room for them. The
+/// lent builder, with 32 cores and 125 GB nearly all free, evaluated two
+/// at a time for a median of 8 minutes a side on 5 November, four fifths
+/// of a whole run, while its build took under 2; core's 21 chunks a side
+/// go in three turns of eight.
+const AT_ONCE_BESIDE_ANY: usize = 8;
+
 /// The most chunks one evaluation takes at once on any machine; a keep's
-/// two halves side by side take this each. The lent builder, with
-/// 32 cores and 125 GB nearly all free, evaluated two at a time for a
-/// median of 8 minutes a side on 5 November, four fifths of a whole run,
-/// while its build took under 2; core's 21 chunks a side go in three turns
-/// of eight.
-const AT_ONCE_MOST: usize = 8;
+/// two halves side by side take up to this each. Past
+/// `AT_ONCE_BESIDE_ANY` a builder takes them only for cores nothing else
+/// keeps busy. Each evaluation keeps about one core busy, so the time
+/// falls with the places until the evaluations slow each other: on 13
+/// December a builder of 96 cores with 354 GiB free evaluated one tree's
+/// 1565 checks, 65 chunks, in 412.6 s at eight at once and in 206.9 s at
+/// twenty-four, the chunks taking 3114 s between them at eight and 3738 s
+/// at twenty-four. Past twenty-four nothing is measured.
+const AT_ONCE_MOST: usize = 24;
 
 /// The cores one evaluation is given room for. Each keeps about one busy,
 /// and the rest are left to the builds beside it.
@@ -48,54 +59,101 @@ const CORES_EACH: usize = 4;
 /// tests, peaked at 5.6 GiB.
 const MEMORY_EACH: u64 = 6 << 30;
 
-/// How many chunks to evaluate at once on a machine with these cores and
-/// this much memory available. On a builder made for the run, as many as
-/// both have room for, between `AT_ONCE` and `AT_ONCE_MOST`: the lent
-/// builder takes eight. On the person's own machine, `AT_ONCE` however much
-/// is free, since its cores are shared with everything else there: on
-/// 7 November a run given room for four on a 16-core machine with 35 GB
-/// free had three evaluating as its CPU pressure reached 40%, nearly all of
-/// it theirs.
-pub fn at_once(cores: usize, available: u64, builder: bool) -> usize {
+/// How many chunks to evaluate at once on a machine with these cores,
+/// `busy` of them kept busy by other work, and this much memory
+/// available. On a builder made for the run, as many as both have room
+/// for, between `AT_ONCE` and `AT_ONCE_MOST`: an idle one of 32 cores
+/// takes eight, one of 96 twenty-four. On the person's own machine,
+/// `AT_ONCE` however much is free, since its cores are shared with
+/// everything else there: on 7 November a run given room for four on a
+/// 16-core machine with 35 GB free had three evaluating as its CPU
+/// pressure reached 40%, nearly all of it theirs.
+///
+/// A builder is shared by the gates of every session on it, so the
+/// places past `AT_ONCE_BESIDE_ANY` are counted from the cores left
+/// idle: four gates on a builder of 96 cores would else take 96
+/// evaluations between them and as many times `MEMORY_EACH`. A busy
+/// builder still takes `AT_ONCE_BESIDE_ANY`, where its cores and memory
+/// have room for them: fewer would only lengthen a gate the work beside
+/// it already slows. What is busy is a minute's mean, so gates begun
+/// within one minute each count the cores the others are about to take.
+pub fn at_once(cores: usize, busy: usize, available: u64, builder: bool) -> usize {
     if !builder {
         return AT_ONCE;
     }
     let by_memory = usize::try_from(available / MEMORY_EACH).unwrap_or(usize::MAX);
-    (cores / CORES_EACH)
-        .min(by_memory)
-        .clamp(AT_ONCE, AT_ONCE_MOST)
+    let beside_any = (cores / CORES_EACH).min(AT_ONCE_BESIDE_ANY);
+    let by_idle = (cores.saturating_sub(busy) / CORES_EACH).min(AT_ONCE_MOST);
+    beside_any.max(by_idle).min(by_memory).max(AT_ONCE)
 }
 
 /// How many chunks this machine evaluates at once, by `at_once`, from its
-/// cores and the memory `/proc/meminfo` says is available, as a builder
-/// made for the run when `builder` says so. A machine that says neither gets
-/// `AT_ONCE`.
+/// cores, those of them `/proc/loadavg` says were busy over the last
+/// minute and the memory `/proc/meminfo` says is available, as a builder
+/// made for the run when `builder` says so. A machine that says none of
+/// them gets `AT_ONCE`.
 pub fn at_once_here(builder: bool) -> usize {
     let (cores, available) = room_here();
-    at_once(cores, available, builder)
+    at_once(cores, busy_here(), available, builder)
 }
 
 /// How many chunks each of two evaluations side by side on a builder made
-/// for the run takes at once: as many as half its cores and half its
-/// memory available have room for, so together they hold no more than the
-/// builder has room for. The lent builder, with 64 cores and 406 GB free
-/// beside the day's gates on 12 November, takes eight each.
+/// for the run takes at once: as many as half its cores, half of those
+/// busy and half its memory available have room for, so together they
+/// hold no more than the builder has room for. The lent builder, with 64
+/// cores and 406 GB free beside the day's gates on 12 November, takes
+/// eight each.
 pub fn at_once_each_of_two_here() -> usize {
     let (cores, available) = room_here();
-    at_once(cores / 2, available / 2, true)
+    at_once(cores / 2, busy_here() / 2, available / 2, true)
 }
 
 /// What names the file read in `/proc/meminfo`'s place.
 const MEMINFO: &str = "CHANGED_CHECKS_MEMINFO";
 
-/// What gives the cores counted in this machine's place.
+/// What names the file read in `/proc/loadavg`'s place.
+const LOADAVG: &str = "CHANGED_CHECKS_LOADAVG";
+
+/// How many of this machine's cores were busy over the last minute, by
+/// `/proc/loadavg`, or none where it says nothing: a machine that can't
+/// say is taken as idle, as one with no such file is no builder shared
+/// by many. `CHANGED_CHECKS_LOADAVG` names the file read in its place.
+pub fn busy_here() -> usize {
+    let loadavg = std::env::var_os(LOADAVG).map_or_else(|| "/proc/loadavg".into(), PathBuf::from);
+    let given = std::env::var_os(CORES).is_some();
+    busy_beside(given, fs::read_to_string(loadavg).ok().as_deref())
+}
+
+/// How many cores other work keeps busy beside a run, by `loadavg`, the
+/// text of `/proc/loadavg` where it was read. None beside a run `given`
+/// its cores by `CHANGED_CHECKS_CORES`: a door that places runs on a
+/// machine gives each its share, so what the others keep busy is theirs
+/// and no part of it.
+fn busy_beside(given: bool, loadavg: Option<&str>) -> usize {
+    if given {
+        return 0;
+    }
+    loadavg.and_then(busy).unwrap_or(0)
+}
+
+/// The cores `/proc/loadavg`'s text says were busy over the last minute:
+/// the whole part of its first figure, or none where it opens with no
+/// figure.
+fn busy(loadavg: &str) -> Option<usize> {
+    let whole = loadavg.split(['.', ' ', '\n']).next()?;
+    whole.parse().ok()
+}
+
+/// What gives the cores counted in this machine's place: those a run was
+/// given of a machine it shares.
 const CORES: &str = "CHANGED_CHECKS_CORES";
 
 /// This machine's cores, and the bytes of memory `/proc/meminfo` says are
 /// available, or none. `CHANGED_CHECKS_MEMINFO` names the file read in its
 /// place and `CHANGED_CHECKS_CORES` gives the cores counted in the
-/// machine's, so a test of what a machine has room for stands apart from
-/// the machine it runs on.
+/// machine's, so a run placed on a share of a machine takes that share's
+/// room, and a test of what a machine has room for stands apart from the
+/// machine it runs on.
 pub fn room_here() -> (usize, u64) {
     let cores = std::env::var(CORES)
         .ok()
