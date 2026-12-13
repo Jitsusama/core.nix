@@ -215,8 +215,8 @@ export function councilPrompt(input: PromptInput): string {
 		anchorGuidance(input.diff),
 		intentSection(input.intent),
 		guidanceSection(input.guidance),
-		changeSection(input.proposal),
 		sizeSection(input.diff),
+		changeSection(input.proposal),
 		diffSection(input.diff, input.unsent),
 		ANSWER_AS_CONTRACTED,
 	]
@@ -298,8 +298,8 @@ export function judgePrompt(input: JudgePromptInput): string {
 		anchorGuidance(input.diff),
 		intentSection(input.intent),
 		guidanceSection(input.guidance),
-		changeSection(input.proposal),
 		sizeSection(input.diff),
+		changeSection(input.proposal),
 		"## What the reviewers said",
 		input.findings.trim() === ""
 			? "(nothing was raised, so there is nothing to consolidate)"
@@ -451,7 +451,10 @@ function intentSection(intent: string | undefined): string {
  * How big the change is by what its lines are, and what a finding's
  * cure is weighed against: a round that knows a change is 85 lines of
  * program can say when a cure would outgrow it, and one never told
- * asked for a new test each time (13 December 2026).
+ * asked for a new test each time (13 December 2026). It stands above
+ * the author's words, which a reviewer takes no order from. A stack's
+ * round and a critic's are not told: the first reads several changes
+ * and the second proposes no cure.
  */
 function sizeSection(diff: DiffModel): string {
 	return [

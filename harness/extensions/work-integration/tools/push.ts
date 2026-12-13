@@ -54,30 +54,32 @@ async function read(
 }
 
 /**
- * What the commits since `before` add by what their lines are, as the
+ * What the commits `branch` holds past `before`, the tip this tree
+ * kept for it where the push went, add by what their lines are, as the
  * line a push says it in: the branch's own commits alone, so a merge
- * of its trunk brings none of the trunk's lines. Nothing where the
- * remote held no tip before, or git can't say.
+ * of its trunk brings none of the trunk's lines. Nothing where no tip
+ * was kept before; that it went unread where git can't say, since a
+ * size left out reads as one too small to say.
  */
 async function pushSaid(
 	exec: Exec,
 	path: string,
 	before: string | undefined,
+	branch: string,
 ): Promise<string | undefined> {
-	if (before === undefined || before === "") return undefined;
+	if (before === undefined) return undefined;
 	const patches = await read(exec, path, [
 		"log",
 		"--first-parent",
 		"--no-merges",
 		"--no-color",
 		"--no-ext-diff",
+		"--no-textconv",
 		"--format=",
 		"-p",
-		`${before}..HEAD`,
+		`${before}..refs/heads/${branch}`,
 	]);
-	return patches === undefined
-		? undefined
-		: `   this push: ${sizeSaid(sizeOf(parseUnifiedDiff(patches)))}`;
+	return `   this push: ${patches === undefined ? "size not read: git couldn't list its commits" : sizeSaid(sizeOf(parseUnifiedDiff(patches)))}`;
 }
 
 /** Push a tree's branch, replacing what the remote has when asked. */
@@ -132,10 +134,16 @@ export async function publish(
 		}),
 		...(fenced ? { unrunnable: FENCED_NO_CHECK } : {}),
 	});
-	// Where a plain push of this branch goes, as the remote last had it.
-	const before = (
-		await read(exec, found.path, ["rev-parse", "--verify", "-q", "@{push}"])
-	)?.trim();
+	// The tip this tree keeps for the branch on each remote, read before
+	// the push moves the one it goes to, which only its outcome names.
+	const kept =
+		head.branch === undefined
+			? undefined
+			: await read(exec, found.path, [
+					"for-each-ref",
+					"--format=%(refname) %(objectname)",
+					`refs/remotes/*/${head.branch}`,
+				]);
 	const outcome = await publisher.push(
 		found.path,
 		replace ? { replace: true } : undefined,
@@ -171,7 +179,19 @@ export async function publish(
 		where: repositoryKey(found.path) ?? "",
 		title: outcome.branch,
 	});
-	const added = await pushSaid(exec, found.path, before);
+	// A push that replaced what was there added nothing to it.
+	const tip = `refs/remotes/${outcome.remote}/${outcome.branch} `;
+	const added = outcome.replaced
+		? undefined
+		: await pushSaid(
+				exec,
+				found.path,
+				kept
+					?.split("\n")
+					.find((line) => line.startsWith(tip))
+					?.slice(tip.length),
+				outcome.branch,
+			);
 	const notes = [
 		outcome.tracked ? "tracking it from now on" : undefined,
 		outcome.untracked !== undefined
@@ -196,8 +216,7 @@ export async function publish(
 					]
 				: []),
 			...cautions.map((caution) => `   ${GLYPH.dirty} ${caution}`),
-			// A push that replaced what was there added nothing to it.
-			...(outcome.replaced ? [] : [added].filter((line) => line !== undefined)),
+			...(added === undefined ? [] : [added]),
 		].join("\n"),
 		{
 			ok: true,

@@ -103,7 +103,9 @@ export async function sizeLine(
 		const diff = await read();
 		return `size: ${sizeSaid(sizeOf(typeof diff === "string" ? parseUnifiedDiff(diff) : diff))}`;
 	} catch (error) {
-		return `size not read: ${error instanceof Error ? error.message : String(error)}`;
+		const why = error instanceof Error ? error.message : String(error);
+		// Its first line: the rest is a remedy for one who asked for the diff.
+		return `size not read: ${why.split("\n")[0]}`;
 	}
 }
 

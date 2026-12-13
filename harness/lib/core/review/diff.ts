@@ -335,7 +335,8 @@ export function parseUnifiedDiff(text: string): DiffModel {
  *
  * Known wrong: a kind is read from a file's path and a comment from
  * how its line opens, so a block comment's middle lines that open
- * with no star count as program, and a data file counts as program.
+ * with no star count as program, as do a data file, a comment in a
+ * language that opens one otherwise, and a path git wrote in quotes.
  */
 export interface Size {
 	/** Added lines of program: any file that is no test or document. */
@@ -357,8 +358,9 @@ export interface Size {
 /** A document, by its name's end. */
 const DOCUMENT = /\.(md|mdx|txt|rst|adoc)$/i;
 
-/** A test, by a folder it lies in or by how its name ends. */
-const TEST = /(^|\/)(tests?|__tests__|specs?)\/|[._-](test|spec)\.[^/.]+$/i;
+/** A test, by a folder it lies in or by how its name opens or ends. */
+const TEST =
+	/(^|\/)(tests?|__tests__|spec)\/|(\.(test|spec)|_test|_spec)\.[^/.]+$|(^|\/)test_[^/]+\.py$/i;
 
 /** A file whose comments open with a hash, by its name. */
 const HASHED =
@@ -379,7 +381,8 @@ export function sizeOf(diff: DiffModel): Size {
 	const paths = new Set<string>();
 	const zones = new Set<string>();
 	for (const file of diff.files) {
-		const path = filePath(file);
+		// Git writes a tab after a name that holds a space.
+		const path = filePath(file).replace(/\t$/, "");
 		paths.add(path);
 		zones.add(zoneOf(path));
 		const kind = DOCUMENT.test(path)
@@ -389,10 +392,10 @@ export function sizeOf(diff: DiffModel): Size {
 				: "program";
 		const comment = HASHED.test(path) ? HASH_COMMENT : SLASH_COMMENT;
 		for (const line of file.hunks.flatMap((hunk) => hunk.lines)) {
-			if (line.kind === "removed") tally.removed += 1;
 			const text = line.text.trim();
-			if (line.kind !== "added" || text === "") continue;
-			if (kind !== "documents" && comment.test(text)) tally.comments += 1;
+			if (line.kind === "context" || text === "") continue;
+			if (line.kind === "removed") tally.removed += 1;
+			else if (kind !== "documents" && comment.test(text)) tally.comments += 1;
 			else tally[kind] += 1;
 		}
 	}
@@ -407,6 +410,7 @@ function zoneOf(path: string): string {
 
 /** `size` in one line, with how its other lines stand to its program. */
 export function sizeSaid(size: Size): string {
+	if (size.files === 0) return "no file changed";
 	const rest = size.tests + size.comments + size.documents;
 	const named = size.zones.slice(0, MOST_ZONES).join(", ");
 	const more = size.zones.length - MOST_ZONES;
