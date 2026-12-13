@@ -417,14 +417,10 @@ impl<S: Store> Shared<S> {
     /// machine starts sessions with, judged on the way as `pi`.
     pub(in crate::node) fn as_declared(&self, command: &[String]) -> Vec<String> {
         let own = (self.brings_back.as_deref()).is_some_and(|back| back.command == command);
-        let agent = (own && command.first().is_some_and(|program| program == "pi"))
-            .then(|| crate::declared::kept(&self.declared))
-            .flatten()
-            .and_then(|declared| declared.agents.get(&self.realm).cloned());
-        match (agent, command) {
-            (Some(agent), [_, rest @ ..]) => {
-                std::iter::once(agent).chain(rest.iter().cloned()).collect()
-            }
+        match command {
+            [program, rest @ ..] if own && program == "pi" => std::iter::once(self.agent())
+                .chain(rest.iter().cloned())
+                .collect(),
             _ => command.to_vec(),
         }
     }

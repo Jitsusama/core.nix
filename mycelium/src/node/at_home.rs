@@ -12,7 +12,7 @@
 use std::path::Path;
 
 use super::{Shared, refused};
-use crate::declared::Kind;
+use crate::declared::{Declared, Kind};
 use crate::store::Store;
 use crate::wire::{By, Run};
 
@@ -33,13 +33,20 @@ pub(super) fn the_agents<'a>(words: &'a [String], agent: &str) -> Option<&'a [St
     (program == agent || program == "pi").then_some(arguments)
 }
 
+/// The program the agent of `realm` is by `declared`, what was last
+/// read of this machine's record: the one it declares for the realm,
+/// and `pi` where it declares none or nothing of it was read.
+pub(super) fn agent_by(declared: Option<&Declared>, realm: &str) -> String {
+    declared
+        .and_then(|declared| declared.agents.get(realm).cloned())
+        .unwrap_or_else(|| "pi".to_owned())
+}
+
 impl<S: Store> Shared<S> {
-    /// The program the realm's agent is: the one this machine's record
-    /// declares for the realm, and `pi` where it declares none.
+    /// The program the realm's agent is by this machine's record as it
+    /// reads now ([`agent_by`]).
     pub(super) fn agent(&self) -> String {
-        crate::declared::kept(&self.declared)
-            .and_then(|declared| declared.agents.get(&self.realm).cloned())
-            .unwrap_or_else(|| "pi".to_owned())
+        agent_by(crate::declared::kept(&self.declared).as_ref(), &self.realm)
     }
 
     /// The folder `asked`, a run `by` asks here that is told the
