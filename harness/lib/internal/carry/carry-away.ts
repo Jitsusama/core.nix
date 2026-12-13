@@ -722,12 +722,17 @@ async function carryTreeAway(
 	if (on.kind === "unread") {
 		return no(`git couldn't read its branch: ${on.why}`);
 	}
-	// A key written with nothing after it names no origin either, and a
-	// done file naming a tree with none is taken by no machine at all.
 	const origin = await ask("config", "--get", "remote.origin.url");
-	if (origin === undefined || origin === "") {
+	if (origin === undefined) {
 		return no(
 			"It has no origin, so the other machine has nowhere to clone it from.",
+		);
+	}
+	// A key written with nothing after it answers well and says nothing,
+	// and a done file naming a tree with no origin is taken by no machine.
+	if (origin === "") {
+		return no(
+			"Its origin is written with no address, so the other machine has nowhere to clone it from.",
 		);
 	}
 	// Before anything is written, so a refused tree leaves nothing behind.
