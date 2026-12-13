@@ -537,6 +537,34 @@ Programs run beside the repository rather than built into the command:
   held from the head's merge base on; a log that names no rule still
   passes there, told as holding none.
 
+  A SECOND PART, of which no line is cut yet. The gate is 800 lines,
+  the most `nix/counts.sh` lets a script grow to, so no head adds a
+  line to it. Ahead of the first head that needs one, how a step of
+  tests is run and a silent one caught (`threads`, `watch` and
+  `tests`) moves to a file of its own, `writers-gate-watched.sh`:
+  functions alone, which read the gate's `out`, `quiet`, `L` and
+  `here` and set nothing. The gate reads it as it reads the rule,
+  and by one reader for both: listed once under origin's main, read
+  by the id listed, held whole as bash reads it and by its last
+  line, then run within the gate. The word a part's last line calls
+  is that part's own, so neither file is read whole as the other.
+  The log names it where it names the rule, before any step runs,
+  as `watched` and the id, so no line a test says opens so ahead of
+  it. A main that holds none, one where no plain file stands in its
+  place, or one whose copy isn't whole runs nothing, and the run
+  ends in a line that opens `WATCHED IS RED` and names whoever
+  keeps main's merge rules. `merge-net ready` holds the `watched`
+  line to the copies of that file main has held from the head's
+  merge base on: where main at that base holds the file, a log with
+  no such line is no pass; where the base is older than the file,
+  it is told and holds nothing, so a run from before the file
+  stands for a head cut before it, and no date ends that. The
+  order: merge-net's hold lands first, in a head of its own, and
+  holds nothing until main has the file; then the head that moves
+  the three, the reader of parts red first and the address suite's
+  cases of the rule's three failures asked of both parts; then the
+  head that needed the line.
+
   WHAT IT LEAVES. The lints, clippy, the type-check for a Mac and every
   build in nix's sandbox are checks of the flake at the checkout's top.
   Whatever builds that flake's checks for a head builds them, and
