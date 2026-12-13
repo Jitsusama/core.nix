@@ -25,6 +25,7 @@ import {
 	WAITING_ENTRY,
 } from "../../../extensions/reload-workflow/follow.ts";
 import {
+	AT_ITS_WINDOW_MS,
 	followLaid,
 	stopFollowingLaid,
 } from "../../../extensions/reload-workflow/room.ts";
@@ -43,7 +44,11 @@ import {
 	letMoveGo,
 } from "../../../lib/internal/session/move-waiting.ts";
 import {
+	isParking,
+	isParkUndone,
 	isRestartAsk,
+	PARK_UNDONE,
+	PARKING,
 	RESTART_ASK,
 	type RestartAsk,
 } from "../../../lib/internal/session/park.ts";
@@ -218,6 +223,8 @@ function seat({
 		prompting: false,
 		pending: false,
 		typed: "",
+		// When its person was last at its window, where they have been.
+		presentAt: undefined as number | undefined,
 		stale: false,
 		// Whether pi's quit holds; where it doesn't, the seat stays up.
 		quitHolds: true,
@@ -237,6 +244,8 @@ function seat({
 	const restarts: RestartAsk[] = [];
 	// Each ask as the bus carried it, which whoever heard it reads later.
 	const said: RestartAsk[] = [];
+	// What it said on the bus of parking, and of taking that back.
+	const parks: ("parking" | "undone")[] = [];
 	const quits: number[] = [];
 	// What the seat told its own session, in the order told.
 	const told: string[] = [];
@@ -249,6 +258,12 @@ function seat({
 		if (!isRestartAsk(data)) return;
 		restarts.push({ ...data });
 		said.push(data);
+	});
+	events.on(PARKING, (data) => {
+		if (isParking(data) && data.session === SESSION) parks.push("parking");
+	});
+	events.on(PARK_UNDONE, (data) => {
+		if (isParkUndone(data) && data.session === SESSION) parks.push("undone");
 	});
 	const pi = {
 		events,
@@ -340,6 +355,7 @@ function seat({
 			},
 			underWay: () => state.underWay,
 			prompting: () => state.prompting,
+			presentAt: () => state.presentAt,
 			tell: (text) => {
 				told.push(text);
 			},
@@ -362,6 +378,7 @@ function seat({
 		steps,
 		restarts,
 		said,
+		parks,
 		quits,
 		told,
 		events,
@@ -445,6 +462,10 @@ describe("a room's seat whose node has laid another harness", () => {
 		expect(room.restarts).toEqual([
 			{ session: SESSION, sessionFile: room.log, restarting: true },
 		]);
+		expect(
+			room.parks,
+			"and that it parks, so the seconds it is away read as no end",
+		).toEqual(["parking"]);
 	});
 
 	it("asks once, however many looks pass before it has gone", async () => {
@@ -1228,6 +1249,15 @@ const HOLDS: [string, (room: Room) => () => void][] = [
 		},
 	],
 	[
+		"its person was at its window in the last ten minutes",
+		(room) => {
+			room.state.presentAt = Date.now();
+			return () => {
+				room.state.presentAt = Date.now() - AT_ITS_WINDOW_MS;
+			};
+		},
+	],
+	[
 		"a background job is out",
 		(room) => {
 			const host: JobHost = { start: () => ({}) as never, pending: () => 1 };
@@ -1483,6 +1513,7 @@ describe("a room's seat choosing its moment", () => {
 			"name",
 			"take back",
 		]);
+		expect(room.parks, "and the park it said").toEqual(["parking", "undone"]);
 
 		room.state.quitHolds = true;
 		room.clock.at = 1_000 + MINUTE;

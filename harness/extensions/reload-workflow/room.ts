@@ -128,6 +128,14 @@ const LOOK_EVERY_MS = 30_000;
  */
 const BEGINS_KEPT_MS = 5 * 60_000;
 
+/**
+ * How long after its person was last at its window a seat keeps the
+ * code it runs: a start made again blanks the window they are at, and
+ * ends what shows it to them (Joel, 13 December 2026, of a session
+ * that went as he typed in it).
+ */
+export const AT_ITS_WINDOW_MS = 10 * 60_000;
+
 /** Who asks pi to quit as the seat starts again. */
 const QUIT_BY = "reload-workflow, starting again on the harness its node laid";
 
@@ -208,6 +216,12 @@ export interface RoomOptions {
 	readonly underWay?: () => boolean;
 	/** Whether a prompt is open for the person. */
 	readonly prompting?: () => boolean;
+	/**
+	 * When its person was last at this pi's window, in epoch
+	 * milliseconds: a key, a click or focus arriving. Nothing where
+	 * they have not been since this runtime began.
+	 */
+	readonly presentAt?: () => number | undefined;
 	/**
 	 * Say something to the session itself, which reads it with its next
 	 * turn and is started no turn by it; `details` go with it into the
