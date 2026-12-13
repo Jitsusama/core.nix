@@ -214,16 +214,20 @@ How this repository keeps Joel's repository standard:
   `mycelium-needs-no-libraries`), which build the crate again to run
   the tests the writers' gate ran, where the head is its commit and
   moves paths under this folder alone, none of them a `Cargo.toml`,
-  a `Cargo.lock`, a `build.rs`, a toolchain file, a file of `nix/`
-  or one under a `.cargo` folder, and adds or removes no line of the
-  crate's Rust that holds `cfg(`, `cfg!(` or `cfg_attr(`, a line
-  that is `#[cfg(test)]` alone aside. It says which it left in a
-  line opening `changed-checks: left to the writers' gate:`, and
-  where it builds them all the same it says why. A head whose merge
-  base holds no such list, as one cut before the list was main, has
-  them built. One thing no gate builds and a head so left could
-  break: the command linked statically, which
-  `mycelium-needs-no-libraries` reads as asking for no library. The
+  a `Cargo.lock`, a `build.rs`, a toolchain file, a Nix file, a file
+  of `nix/` or one under a `.cargo` folder, and adds or removes no
+  line of the crate's Rust that holds `cfg(`, `cfg!(` or
+  `cfg_attr(`, a line that is `#[cfg(test)]` alone aside. Only a run
+  of Intel Linux's checks, which the writers' gate builds for,
+  leaves them. It says which it left in a line opening
+  `changed-checks: left to the writers' gate:`, and where it builds
+  them all the same it says why. A head whose merge base holds no
+  such list, as one cut before the list was main, has them built.
+  Three things no gate builds and a head so left could break: what
+  only an optimised build shows, a line that only a static build
+  compiles under a `cfg` the head doesn't move, and the command
+  linked statically, which `mycelium-needs-no-libraries` reads as
+  asking for no library. The
   three are built with the fourth left for main, by the set laid at
   main's tip once the head is in it, which may cover more than one
   pull. The set's log names a check and its failed tests and never
