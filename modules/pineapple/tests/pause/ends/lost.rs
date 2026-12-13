@@ -199,24 +199,37 @@ fn a_pause_a_look_couldnt_keep_afresh_has_no_end_said_by_a_look_that_cant_read_i
         kept.len() == 3 && kept[0].starts_with(AFRESH) && kept[2] == KEPT,
         "and the look that can keep it says that failing over: {kept:#?}"
     );
-    swap(true);
-    let once = look(6, &mut here);
-    assert!(
-        once.len() == 1 && once[0].starts_with(UNREAD) && once[0].contains(SOME_KEPT),
-        "a stop whose pause is kept has its record unread after told once, as any \
-         stop's with something kept is: {once:#?}"
-    );
-    swap(false);
-    resumed(&state, 7);
-    let undone = look(7, &mut here);
-    fs::remove_file(&record).expect("the record resumed is taken away");
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_stop_minded_with_nothing_kept_whose_record_is_taken_away_has_each_end_said() {
+    let (state, mut here) = lost("lost-taken-away");
+    let mut tending = Tending::default();
+    let mut look = |at: u64, here: &mut Machine| minded(&mut tending, &state, at, here);
+    let way = state.join("paused/stop-all-1.new");
+    fs::create_dir_all(&way).expect("a folder in the record's way");
+    let unkept = look(2, &mut here);
+    let record = state.join("stops/stop-all-1.json");
+    fs::remove_file(&record).expect("the record taken away");
     fs::create_dir(&record).expect("a folder in its place");
-    let after = look(8, &mut here);
-    assert_eq!(
-        (undone.len(), after),
-        (2, Vec::new()),
-        "nor is it minded once it is resumed and what it paused undone: its record \
-         unread after that holds nothing here, and nothing is told of it: {undone:#?}"
+    let unread = look(3, &mut here);
+    // The way out its line names for a record that will never read.
+    fs::remove_dir(&record).expect("and the folder taken away");
+    here.asked.clear();
+    let gone = look(4, &mut here);
+    assert!(
+        unkept.len() == 1
+            && unread.len() == 1
+            && unread[0].ends_with(NONE_KEPT)
+            && gone == [KEPT, READ]
+            && here.asked.is_empty()
+            && !state.join(PAUSED).exists(),
+        "a stop told unread with nothing kept, whose record a hand then takes \
+         away, stands no longer: the look that finds it gone says each end, of \
+         what couldn't be kept and of the record unread, keeps nothing and asks \
+         nothing of the machine: {unkept:#?} {unread:#?} {gone:#?} {:?}",
+        here.asked
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -500,6 +513,9 @@ fn what_couldnt_be_kept_afresh_has_no_end_said_while_a_stop_told_unread_is_unrea
     let handed = look(4, &mut here);
     fs::remove_file(state.join(PAUSED)).expect("what it paused is taken away again");
     let taken = look(5, &mut here);
+    // An hour past its first telling, so the same words are told.
+    let hour = 3_600_000;
+    let later = look(hour + 5, &mut here);
     assert!(
         unkept.len() == 1
             && unread.len() == 1
@@ -507,21 +523,29 @@ fn what_couldnt_be_kept_afresh_has_no_end_said_while_a_stop_told_unread_is_unrea
             && handed.len() == 1
             && handed[0].starts_with(UNREAD)
             && handed[0].contains(SOME_KEPT)
-            && taken.is_empty(),
+            && taken.is_empty()
+            && later == unread,
         "a stop told unread with nothing kept is told as any stop's once a look \
          reads something kept for it; with that taken away the stop is unread still \
          and may stand with nothing kept, so the look after says no end of what \
-         couldn't be kept, nor of the record: {unkept:#?} {unread:#?} {handed:#?} \
-         {taken:#?}"
+         couldn't be kept, nor of the record, and the stop is minded still: an \
+         hour on it is told again with nothing kept, in the words told before: \
+         {unkept:#?} {unread:#?} {handed:#?} {taken:#?} {later:#?}"
     );
     drop(swapped);
-    let read = look(6, &mut here);
+    let read = look(hour + 6, &mut here);
     fs::remove_dir(&way).expect("the record's way is cleared");
-    let kept = look(7, &mut here);
+    let kept = look(hour + 7, &mut here);
     assert!(
-        read == [READ] && kept.len() == 3 && kept[0].starts_with(AFRESH) && kept[2] == KEPT,
-        "the look that reads the stop says so and finds nothing kept still, and the \
-         one that can keep it says that failing over: {read:#?} {kept:#?}"
+        read.len() == 2
+            && read[0] == READ
+            && read[1].starts_with(UNKEPT)
+            && kept.len() == 3
+            && kept[0].starts_with(AFRESH)
+            && kept[2] == KEPT,
+        "the look that reads the stop says so and finds nothing kept still, which \
+         it tells again, its hour past, and the one that can keep it says that \
+         failing over: {read:#?} {kept:#?}"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -550,7 +574,7 @@ fn a_stop_unread_beside_a_pause_unread_is_told_the_pause_may_be_its_own() {
 }
 
 #[test]
-fn a_stop_held_through_another_file_that_gives_its_id_is_minded_as_unkept_no_longer() {
+fn a_stop_held_through_another_file_is_told_of_no_longer_and_its_end_waits_for_that_file() {
     let (state, mut here) = lost("lost-copied");
     let mut tending = Tending::default();
     let mut look = |at: u64, here: &mut Machine| minded(&mut tending, &state, at, here);

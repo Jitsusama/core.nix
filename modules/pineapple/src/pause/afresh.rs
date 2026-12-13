@@ -153,9 +153,10 @@ impl Unkept {
     /// with nothing kept, as where another file's record gives the
     /// same id. Told or not, such a stop is minded while its record
     /// is unread, and the answer is whether any is: the look didn't
-    /// see whether each stands with nothing kept still, so it says no
-    /// end of what couldn't be kept, or of a record told unread,
-    /// which wait on that record as every other thing told does. One
+    /// read that record, whatever it read of the stop through
+    /// another, so it says no end of what couldn't be kept, or of a
+    /// record told unread, which wait on that record, named by a
+    /// line at this look or not, as every other thing told does. One
     /// whose record the look read, standing or resumed, or found gone
     /// is minded no longer. Each of `left`, those this look left
     /// with nothing kept, is minded from now, a look that tried none
@@ -278,9 +279,14 @@ mod tests {
     }
 
     /// What [`kept`] leaves a look of the stops `records` on the
-    /// machine `here` beside the pauses `files`: what it tends, and those
-    /// kept after by id, which the look holds by.
-    fn looked(name: &str, records: &[Value], files: &[(&str, Value)]) -> (Tended, Vec<String>) {
+    /// machine `here` beside the pauses `files`: what it tends, those
+    /// kept after by id, which the look holds by, and each stop it
+    /// answers as left with nothing kept, by id.
+    fn looked(
+        name: &str,
+        records: &[Value],
+        files: &[(&str, Value)],
+    ) -> (Tended, Vec<String>, Vec<String>) {
         let state = state(name, files);
         let stops: Vec<Standing> = records
             .iter()
@@ -292,13 +298,14 @@ mod tests {
             .collect();
         let (mut paused, unpaused) = pauses_read(&state);
         let mut tended = Tended::default();
-        let _ = kept(
+        let left = kept(
             &state,
             "here",
             &stops,
             (&mut paused, &unpaused),
             &mut tended,
         );
+        let left = left.into_iter().map(|one| one.id).collect();
         let (read, _) = pauses_read(&state);
         assert_eq!(
             read, paused,
@@ -306,7 +313,7 @@ mod tests {
         );
         let _ = fs::remove_dir_all(&state);
         let ids = |one: &(PathBuf, Value)| one.1["id"].as_str().expect("its id").to_owned();
-        (tended, read.iter().map(ids).collect())
+        (tended, read.iter().map(ids).collect(), left)
     }
 
     #[test]
@@ -329,16 +336,18 @@ mod tests {
             copied,
             heard,
         ];
-        let (tended, read) = looked("which", &stops, &[]);
+        let (tended, read, left) = looked("which", &stops, &[]);
+        let both = vec!["stop-all-1".to_owned(), "stop-all-3".to_owned()];
         assert_eq!(
-            (tended.afresh.len(), tended.unheld.len(), read),
-            (2, 0, vec!["stop-all-1".to_owned(), "stop-all-3".to_owned()]),
+            (tended.afresh.len(), tended.unheld.len(), read, left),
+            (2, 0, both, Vec::new()),
             "each stop on everything said on this machine is kept afresh, and none \
              said on another, none that isn't Joel's own or doesn't say whose it is, \
-             none carried here and no heard stop: {tended:?}"
+             none carried here and no heard stop; none is left with nothing kept: \
+             {tended:?}"
         );
         let long = "a".repeat(5000);
-        let (tended, read) = looked("long", &[here(&long)], &[]);
+        let (tended, read, _) = looked("long", &[here(&long)], &[]);
         let told = tended
             .unheld
             .first()
@@ -352,23 +361,22 @@ mod tests {
         let undone = json!({"id": "stop-all-1", "undone": 9});
         let elsewhere = json!({"id": "stop-all-3", "undone": null});
         let pauses = [("stop-all-1.json", undone), ("other.json", elsewhere)];
-        let (tended, read) = looked("kept", &stops, &pauses);
+        let (tended, read, left) = looked("kept", &stops, &pauses);
+        let said_here = vec!["stop-all-3".to_owned(), "stop-all-1".to_owned()];
         assert_eq!(
-            (tended, read),
-            (
-                Tended::default(),
-                vec!["stop-all-3".to_owned(), "stop-all-1".to_owned()]
-            ),
+            (tended, read, left),
+            (Tended::default(), said_here.clone(), Vec::new()),
             "a stop whose pause is kept, undone or not and under whatever name, has \
-             none kept afresh"
+             none kept afresh, and isn't left with nothing kept"
         );
         let unread = [("torn.json", json!("no record"))];
-        let (tended, read) = looked("unread", &stops, &unread);
+        let (tended, read, left) = looked("unread", &stops, &unread);
         assert_eq!(
-            (tended, read),
-            (Tended::default(), Vec::new()),
+            (tended, read, left),
+            (Tended::default(), Vec::new(), said_here),
             "and none is kept afresh beside a record there that gave none, which \
-             may be the stop's"
+             may be the stop's: each said here is answered as left with nothing \
+             kept, untried, and no stop said elsewhere, carried or heard is"
         );
     }
 
@@ -415,11 +423,16 @@ mod tests {
         let other = json!({"id": "stop-all-9", "undone": null});
         let taken = [("stop-all-1.json", other)];
         let stops = [record("stop-all-1", "here", 7)];
-        let (tended, read) = looked("taken", &stops, &taken);
+        let (tended, read, left) = looked("taken", &stops, &taken);
         assert_eq!(
-            (tended.afresh.len(), read),
-            (0, vec!["stop-all-9".to_owned()]),
-            "another stop's record kept in its place is left as it is"
+            (tended.afresh.len(), read, left),
+            (
+                0,
+                vec!["stop-all-9".to_owned()],
+                vec!["stop-all-1".to_owned()]
+            ),
+            "another stop's record kept in its place is left as it is, and the stop \
+             is answered as left with nothing kept"
         );
         let whys: Vec<&str> = tended.unheld.iter().map(|one| one.why.as_str()).collect();
         assert!(
@@ -488,6 +501,76 @@ mod tests {
             ),
             (1, 0, 1, 0),
             "and the look after, which can write it, keeps it and leaves none unkept"
+        );
+        let _ = fs::remove_dir_all(&state);
+    }
+
+    #[test]
+    fn a_stop_is_minded_with_nothing_kept_for_as_long_as_its_file_is_unread() {
+        let state = state("minded", &[]);
+        let stops = state.join("stops");
+        fs::create_dir_all(stops.join("stop-all-1.json")).expect("a folder in a record's place");
+        let (_, unread) = crate::resume::read(&stops);
+        fs::write(state.join("listless"), "").expect("a file in a folder's place");
+        let (_, unlisted) = crate::resume::read(&state.join("listless"));
+        let (_, gone) = crate::resume::read(&state.join(PAUSED));
+        let one = |stem: &str| Left {
+            id: "stop-all-1".to_owned(),
+            stem: stem.to_owned(),
+        };
+        let whole = Unpaused::default();
+        let mut minded = Unkept::default();
+        // What a look tells of the stop, and whether any minded is
+        // unread still, where it left `left` with nothing kept and
+        // told `held[0]` unread as any stop's, or held by `held[1]`.
+        let mut look = |left: Vec<Left>, unread: &Unread, held: [&[&str]; 2]| {
+            let ids = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect();
+            let mut tended = Tended {
+                unread: ids(held[0]),
+                stood: ids(held[1]),
+                ..Tended::default()
+            };
+            let still = minded.mind(left, unread, &whole, &mut tended);
+            (tended.unheld.len(), still)
+        };
+        let none: [&[&str]; 2] = [&[], &[]];
+        let said = [
+            look(vec![one("stop-all-1")], &unread, none),
+            look(Vec::new(), &unread, none),
+            look(Vec::new(), &unread, [&["stop-all-1"], &[]]),
+            look(Vec::new(), &unread, none),
+            look(Vec::new(), &unread, [&[], &["stop-all-1"]]),
+            look(vec![one("copy")], &unread, none),
+            look(Vec::new(), &unread, none),
+            look(Vec::new(), &gone, none),
+            look(Vec::new(), &unread, none),
+            look(vec![one("stop-all-1")], &gone, none),
+            look(Vec::new(), &unlisted, none),
+            look(Vec::new(), &gone, none),
+        ];
+        assert_eq!(
+            said,
+            [
+                (0, false),
+                (1, true),
+                (0, true),
+                (1, true),
+                (0, true),
+                (0, true),
+                (1, true),
+                (0, false),
+                (0, false),
+                (0, false),
+                (1, true),
+                (0, false),
+            ],
+            "a stop left with nothing kept is minded from that look; while its file \
+             is unread each look after answers that one is, and tells of it but \
+             where the look told it unread as any stop's, held by it, or left it \
+             unkept through another file, after any of which it is told again; a \
+             look that reads its file's place, a record or none, minds it no \
+             longer, so one unread after says nothing; and one minded whose folder \
+             won't list is told and minded as one whose record won't read"
         );
         let _ = fs::remove_dir_all(&state);
     }

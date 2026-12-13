@@ -223,9 +223,9 @@ impl Tending {
     /// only didn't come to it, its pause unread in turn or taken
     /// away; the second at the first look that lists the pauses whole
     /// and reads each, whatever of the stops went unread; the third
-    /// at the first look that tells neither of those, leaves no
-    /// record told unread still unread and fails to keep none
-    /// afresh; and the
+    /// at the first look that tells neither of those, leaves unread
+    /// no record told so or minded with nothing kept, named by a
+    /// line at that look or not, and fails to keep none afresh; and the
     /// lines of the last hour of each still count after;
     /// while one of them stands, another
     /// said or resumed beside it changes nothing of what was told, so
