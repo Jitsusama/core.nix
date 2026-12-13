@@ -13,7 +13,8 @@
 //! the node's own socket.
 
 use super::hosted::{
-    asks_as_its_hosts, asks_join, asks_to_join, hosted_here, once_its_join_left, stand_in_place,
+    HOST, asked, asks_as_its_hosts, asks_join, asks_to_join, hosted_here, once_its_join_left,
+    stand_in_place, window,
 };
 use super::started_again::{keeping, kept_before, kept_now, said_typed, this_boot};
 use super::typed::{asks_as, kept_of, sprout_here};
@@ -214,6 +215,76 @@ async fn a_refused_join_named_in_more_bytes_than_a_node_keeps_leaves_every_conve
         crate::lines::said_holding("can't keep which"),
         [kept_no_longer(513, 1)],
         "the log says once that it keeps which no longer, and until when"
+    );
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+// A harness's own tool that asks a join is refused as an agent's,
+// and an agent's view is nobody's: it leaves its conversation
+// counted as it was. A node that kept every refusal would let any
+// agent here stop a hosted session's node saying nobody views it.
+#[tokio::test]
+async fn a_join_refused_an_agent_leaves_its_conversation_counted() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let (stop, node) = keeping(dir.path(), &socket, &store, None).await;
+    hosted_here(dir.path(), &socket, &store).await;
+    let (line, _) = once_its_join_left(dir.path(), &socket, &said_typed()).await;
+    assert_eq!(line["asked"]["joined"], 0, "counted as any: {line}");
+
+    asks_as_its_hosts(dir.path());
+    let (_, answer) = asks_join(&socket, "skiff", "c-01h1").await;
+
+    assert_eq!(answer, an_agents(), "an agent's join is refused in words");
+    let line = kept_of(
+        &socket,
+        sprout_here(dir.path(), "harbour#900", &said_typed()),
+    )
+    .await;
+    assert_eq!(
+        line["asked"]["joined"], 0,
+        "and its conversation is counted still: {line}"
+    );
+    assert_eq!(
+        kept_now(&socket)["untold"],
+        json!([]),
+        "and the file keeps nothing of it"
+    );
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+/// What a join is answered that the host's own tool asks.
+fn an_agents() -> String {
+    let refused = format!(
+        "this asks from pi's process {HOST}, an agent's, so it can't say which window a join \
+         is in: only the person's own login does"
+    );
+    json!({"Err": refused}).to_string()
+}
+
+// Who asks is judged before a join's words are. An agent's join
+// whose words name no one conversation is told it is an agent's,
+// the one refusal that ends it: told what its words lack first, it
+// would mend them and be refused again.
+#[tokio::test]
+async fn an_agents_join_that_names_no_one_conversation_is_told_it_is_an_agents() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let (stop, node) = keeping(dir.path(), &socket, &store, None).await;
+    hosted_here(dir.path(), &socket, &store).await;
+
+    asks_as_its_hosts(dir.path());
+    let nameless = json!({"Joined": {"on": "skiff", "window": window()}});
+    let (_, answer) = asked(&socket, &nameless).await;
+
+    assert_eq!(
+        answer,
+        an_agents(),
+        "who asks is answered before what the words lack"
     );
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");

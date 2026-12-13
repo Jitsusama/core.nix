@@ -13,7 +13,7 @@ use super::typed::{DROPPED, asks_as, at_its_own_socket, kept_of, sprout_here};
 use super::*;
 
 /// The pi host's process, which runs in no hold here.
-const HOST: i32 = crate::stand_in::pid(7171);
+pub(super) const HOST: i32 = crate::stand_in::pid(7171);
 
 /// What the node's log says of a sprout that said what was typed,
 /// asked by a process the node can place in no one hold.

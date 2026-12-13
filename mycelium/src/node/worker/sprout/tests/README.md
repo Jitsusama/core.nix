@@ -132,6 +132,8 @@ to an area, each a module of `tests.rs` that shares its helpers:
   refused before any host said it is kept until one has. Past 256
   kept so, or named in more than 512 bytes, every conversation
   hosted here is untold, in the file too, the log saying so once.
+  A join refused an agent leaves its conversation counted, and one
+  that names no one conversation besides is told it is an agent's.
 - `shown.rs`: which sessions such a lane shows as its own, by what
   each presence says of itself. One busy by its flag is counted as
   any that lives is, and one parked is passed over wherever it is
