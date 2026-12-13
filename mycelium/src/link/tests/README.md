@@ -221,6 +221,10 @@ module:
   before it, on a link whose own reach is further back, and that
   the link forgets an id it noted once that id is so old, on a link
   that has stood an hour of the runtime's clock.
+- `parks_ended.rs`: a park of this machine's own that names no wake,
+  told ended once the hold it parked in has ended and it has written
+  nothing since, its last word saying no park; and a park written
+  after its hold ended, or one naming a wake, left standing.
 - `person_ends.rs`: the person's end of a hold held here, asked over
   a link its key proved. Asked under a name that is a path it ends
   nothing and takes away nothing beside the held sessions. Asked of

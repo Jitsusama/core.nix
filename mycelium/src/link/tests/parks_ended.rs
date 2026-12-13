@@ -169,3 +169,33 @@ async fn a_park_naming_no_wake_is_told_ended_once_its_hold_has_ended() {
         "and its last word says no park, so tern judges its lane as one that ended"
     );
 }
+
+/// Whether tern, told again once lane-1's hold has ended, hears that
+/// lane-1 ended.
+async fn ended_once_its_hold_has(mut told: Told) -> bool {
+    hold_ended(&told.held, 5 * MINUTE);
+    ends(&told_again(&told.skiff, &mut told.lines).await, "lane-1")
+}
+
+// A session that wrote after its hold ended was started again, by a
+// hold or by hand, so its park is its own and no end of that hold's
+// says it is over.
+#[tokio::test]
+async fn a_park_written_after_its_hold_ended_stands() {
+    let told = told_parked(MINUTE, false).await;
+    assert!(
+        !ended_once_its_hold_has(told).await,
+        "a park written after its hold ended stands on tern"
+    );
+}
+
+// A park that names a wake is started again by whatever writes that
+// file, so the end of the hold it parked in leaves it standing.
+#[tokio::test]
+async fn a_park_naming_a_wake_stands_once_its_hold_has_ended() {
+    let told = told_parked(10 * MINUTE, true).await;
+    assert!(
+        !ended_once_its_hold_has(told).await,
+        "a park naming a wake stands on tern"
+    );
+}
