@@ -56,26 +56,32 @@ pub(super) fn declared<'de, D: Deserializer<'de>>(said: D) -> Result<Option<NonZ
 }
 
 /// What a row's `apart_s` holds where that is no whole number of
-/// seconds from one to the most 32 bits hold, in at most
-/// [`HELD_MOST`] letters, for the line the node's log keeps of a row
-/// left unread for it: whoever declared it reads the cause on that
-/// machine, not only an act that is missing. None where the row
+/// seconds from one to the most 32 bits hold, cut ([`cut`]), for the
+/// line the node's log keeps of a row left unread for it and for
+/// what its asker is told: whoever declared it reads the cause on
+/// that machine, not only an act that is missing. None where the row
 /// leaves the key out or holds such a number.
 pub(super) fn unread(row: &serde_json::Value) -> Option<String> {
     let held = row.get("apart_s")?;
     if NonZeroU32::deserialize(held).is_ok() {
         return None;
     }
-    let said = held.to_string();
-    Some(if said.chars().count() > HELD_MOST {
+    Some(cut(held.to_string()))
+}
+
+/// `said`, what a row held where it isn't read for that, in at most
+/// [`HELD_MOST`] letters, three dots after them where it held more:
+/// no row fills a line of the log or a refusal.
+pub(super) fn cut(said: String) -> String {
+    if said.chars().count() > HELD_MOST {
         let opening: String = said.chars().take(HELD_MOST).collect();
         format!("{opening}...")
     } else {
         said
-    })
+    }
 }
 
-/// The most letters said of what an `apart_s` in no shape held.
+/// The most letters said of what a row held that left it unread.
 const HELD_MOST: usize = 64;
 
 /// The first whole second of the clock not before `at`.

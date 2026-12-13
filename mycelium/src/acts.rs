@@ -25,9 +25,16 @@
 //! Nothing is queued and nothing is asked again, here or anywhere.
 //! Where its machine declares how far apart an act's runs are held
 //! (`apart_s`), the next of its name waits that long past the last's
-//! end as well, as `acts/apart.rs` counts it.
+//! end as well, as `acts/apart.rs` counts it. A row whose seconds are
+//! in no shape, or that holds a key no row does, is no act, and why
+//! is said to the node's log and to its asker, as `acts/unread.rs`
+//! reads it.
 
 mod apart;
+#[cfg(test)]
+mod left_out;
+mod refused;
+mod unread;
 
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
@@ -36,11 +43,10 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use serde::Deserialize;
 
+use refused::{undeclared, untaken};
+
 /// The most letters an act's name holds.
 pub const NAME_MOST: usize = 64;
-
-/// The most names a refusal says of the acts a machine declares.
-const SAID_MOST: usize = 16;
 
 /// What a refusal no ask mends ends with. What is wrong there is the
 /// machine's configuration or its node's age, which is no asker's to
@@ -92,8 +98,10 @@ pub fn asker_said(said: &str) -> bool {
     !said.is_empty() && said.len() <= NAME_MOST && said.bytes().all(letter)
 }
 
-/// An act as a machine declares it.
+/// An act as a machine declares it: a row of these keys and no other,
+/// since a key read past may be one of them misspelt.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Act {
     /// The words it runs, the first a program by its whole path.
     pub runs: Vec<String>,
@@ -107,14 +115,6 @@ pub struct Act {
     pub apart_s: Option<NonZeroU32>,
 }
 
-/// The one key of a machine's declaration this reads, beside all a
-/// [`crate::declared::Declared`] holds, which it leaves unread.
-#[derive(Deserialize)]
-struct Said {
-    #[serde(default)]
-    acts: BTreeMap<String, serde_json::Value>,
-}
-
 /// The acts the configuration at `file` declares, by name: its `acts`,
 /// each `{"runs": [words], "does": "a line", "apart_s": seconds}`, the
 /// last two left out where it names none. They are taken only
@@ -122,12 +122,14 @@ struct Said {
 /// launcher is ([`crate::declared::launcher`]), and no program they
 /// name is looked at. A row whose name is
 /// none ([`named`]), that isn't in this shape, as one whose `apart_s`
-/// is no whole number above none, or that runs no words is
+/// is no whole number above none or that holds any other key, or
+/// that runs no words is
 /// left out, never the others; a file that says no `acts`, or isn't
-/// JSON, declares none. A row left out for its `apart_s` is said on
-/// the node's log with what the key held, at each read, so whoever
-/// declared it reads the cause on that machine and not only an act
-/// that is missing. A pipe in the file's place is never waited on.
+/// JSON, declares none. A row left out for its `apart_s` or for a
+/// key no row holds is said on the node's log with what it held,
+/// once for what it holds and not at each read, so whoever declared
+/// it reads the cause on that machine and not only an act that is
+/// missing. A pipe in the file's place is never waited on.
 ///
 /// # Errors
 ///
@@ -135,24 +137,7 @@ struct Said {
 /// no answer yet, saying why and no more: what refuses an act for it
 /// names the machine whose it is to mend, as its asker knows ([`asked`]).
 pub fn declared(file: &Path, declarers: &[u32]) -> Result<BTreeMap<String, Act>, String> {
-    let text = crate::declared::text_sealed(file, declarers)?;
-    let said =
-        serde_json::from_slice::<Said>(&text).map_or_else(|_| BTreeMap::new(), |said| said.acts);
-    Ok(said
-        .into_iter()
-        .filter(|(name, _)| named(name))
-        .filter_map(|(name, row)| {
-            if let Some(held) = apart::unread(&row) {
-                said!(
-                    "the act {name} isn't read, so it's left out: its `apart_s` holds {held}, \
-                     and the seconds its runs are held apart are a whole number from 1 to \
-                     4294967295, or the key is left out"
-                );
-            }
-            Some((name, serde_json::from_value::<Act>(row).ok()?))
-        })
-        .filter(|(_, act)| !act.runs.is_empty())
-        .collect())
+    unread::rows(file, declarers).map(|rows| rows.acts)
 }
 
 /// The act `name` as the configuration at `file` declares it for
@@ -163,7 +148,9 @@ pub fn declared(file: &Path, declarers: &[u32]) -> Result<BTreeMap<String, Act>,
 /// # Errors
 ///
 /// When the name is none an act goes by, the file isn't sealed, it
-/// declares no act of that name, saying those it does, or the act's
+/// declares no act of that name, saying those it does, it declares
+/// one in a row the node leaves out for a cause it says, saying that
+/// cause, or the act's
 /// first word is no whole path, which would be found by where the
 /// node happens to stand. Each that no ask mends says what would,
 /// that it is for whoever keeps `machine` to bring about, never "this
@@ -173,9 +160,11 @@ pub fn asked(file: &Path, name: &str, declarers: &[u32], machine: &str) -> Resul
     if !named(name) {
         return Err(UNNAMED.to_owned());
     }
-    let all = declared(file, declarers).map_err(|why| untaken(file, &why, machine))?;
-    let Some(act) = all.get(name) else {
-        return Err(undeclared(machine, name, &all));
+    let rows = unread::rows(file, declarers).map_err(|why| untaken(file, &why, machine))?;
+    let Some(act) = rows.acts.get(name) else {
+        return Err(rows
+            .refuses(machine, name)
+            .unwrap_or_else(|| undeclared(machine, name, &rows.acts)));
     };
     let program = act.runs.first().map_or("", String::as_str);
     if !Path::new(program).is_absolute() {
@@ -187,53 +176,6 @@ pub fn asked(file: &Path, name: &str, declarers: &[u32], machine: &str) -> Resul
         ));
     }
     Ok(act.clone())
-}
-
-/// What refuses an act on `machine` whose declaration at `file` isn't
-/// taken, for `why`: what would mend it, whose that is and who is told
-/// ([`TELLS`]). A file that has given the node no answer yet is mended by
-/// its disk answering, and any other by the configuration that lays it.
-fn untaken(file: &Path, why: &str, machine: &str) -> String {
-    let mends = if why == crate::declared::UNANSWERED {
-        format!(
-            "the disk that file lies on answering {machine}'s node, which has read nothing \
-             of it since it started"
-        )
-    } else {
-        format!("{machine}'s configuration, which lays that file")
-    };
-    format!(
-        "what {} declares can't name an act: {why}. What mends it is {mends}, and that is \
-         for whoever keeps {machine} to bring about. No ask runs an act there until then: \
-         {TELLS}",
-        file.display()
-    )
-}
-
-/// What refuses the act `name` on `machine`, which declares `all` and
-/// none of that name: the names it does declare, the first
-/// [`SAID_MOST`] as they sort, then the ask that works for one of
-/// them, its name left for the asker to choose, so no session runs an
-/// act nobody chose; where it declares none no ask works, so it says
-/// what would mend that, whose it is and who is told ([`TELLS`]).
-fn undeclared(machine: &str, name: &str, all: &BTreeMap<String, Act>) -> String {
-    if all.is_empty() {
-        return format!(
-            "{machine} declares no acts, so none named {name}. What mends it is \
-             {machine}'s configuration declaring one, which is for whoever keeps \
-             {machine} to bring about. No ask runs an act there until then: {TELLS}"
-        );
-    }
-    let names: Vec<&str> = all.keys().take(SAID_MOST).map(String::as_str).collect();
-    let more = match all.len() - names.len() {
-        0 => String::new(),
-        more => format!(", and {more} more"),
-    };
-    format!(
-        "{machine} declares no act named {name}; it declares: {}{more}; ask one of those \
-         by its name, as `mycelium act NAME --on MACHINE`",
-        names.join(", ")
-    )
 }
 
 /// The acts running on this machine now, each by its name with who
@@ -340,13 +282,13 @@ mod tests {
 
     /// The accounts a test's declaration is sealed by: root, the account a
     /// build's sandbox shows root as, and the test's own, which wrote it.
-    fn declarers() -> Vec<u32> {
+    pub(super) fn declarers() -> Vec<u32> {
         vec![0, 65534, rustix::process::getuid().as_raw()]
     }
 
     /// A machine's declaration in `folder` whose `acts` are `acts`,
     /// beside what a declaration says of its machine already.
-    fn declaring(folder: &Path, acts: &serde_json::Value) -> PathBuf {
+    pub(super) fn declaring(folder: &Path, acts: &serde_json::Value) -> PathBuf {
         let file = folder.join("declared.json");
         let said = json!({
             "reach": [], "outlives": [], "costs_money": false, "taints": [],
@@ -367,6 +309,10 @@ mod tests {
         asked(file, name, declarers, machine).map(|act| act.runs)
     }
 
+    // An act that is only missing says nothing of why, and whoever
+    // declared it reads the node's log on its machine, not this source:
+    // so the line names the row and what its key held, cut so that no
+    // row fills the log.
     #[test]
     fn a_row_left_out_for_its_seconds_apart_is_said_on_the_log_with_what_it_held() {
         let folder = tempfile::tempdir().expect("a temporary folder");
@@ -393,11 +339,11 @@ mod tests {
             crate::lines::said()[before..],
             [
                 format!(
-                    "the act mend-clock isn't read, so it's left out: its `apart_s` holds \
+                    "the act mend-clock isn't read, so it's left out: its \"apart_s\" holds \
                      \"{opening}..., and the seconds its runs are held apart are a whole \
                      number from 1 to 4294967295, or the key is left out"
                 ),
-                "the act wake-watcher isn't read, so it's left out: its `apart_s` holds 0, \
+                "the act wake-watcher isn't read, so it's left out: its \"apart_s\" holds 0, \
                  and the seconds its runs are held apart are a whole number from 1 to \
                  4294967295, or the key is left out"
                     .to_owned(),
@@ -407,6 +353,9 @@ mod tests {
         );
     }
 
+    // The seconds are the row's to name, and both ends of what a row
+    // may name are read. A row that names none is held apart by
+    // nothing, as every act from before the key is.
     #[test]
     fn an_act_says_how_far_apart_its_runs_are_held_only_where_its_row_names_seconds() {
         let folder = tempfile::tempdir().expect("a temporary folder");
@@ -744,6 +693,10 @@ mod tests {
         );
     }
 
+    // The seconds are read at each ask and the end of every run is
+    // kept whatever it was asked with, so an act that ran before its
+    // machine named any is held from that run once it names them. An
+    // ask refused holds nothing: it is neither queued nor running.
     #[test]
     fn an_act_held_apart_waits_past_its_last_end_and_one_naming_no_seconds_never_does() {
         let going = Arc::new(Going::default());
