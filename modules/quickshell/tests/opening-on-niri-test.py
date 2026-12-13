@@ -189,8 +189,8 @@ COLLECTED_AFTER = timedelta(seconds=1)
 LAID_AHEAD = "laid ahead "
 
 # How many searches a chord into a plain place runs with home kept and nothing typed: its fill
-# opens the place whole, which searches it once (Launcher.qml's intoWhole), and what its sources
-# say after is shown again in place (reshow), which the launcher doesn't count as a search.
+# opens the place, and the slice after its frame searches it once (Launcher.qml's fillFound), and
+# what its sources say after is shown again in place (reshow), which the launcher doesn't count.
 PLACE_SEARCHES = 1
 
 # How long after his first chord into a restart Joel, seeing nothing open, presses it again.
@@ -2102,17 +2102,50 @@ def test_a_place_its_chord_opened_is_drawn_as_it_stood(shell: Shell) -> None:
     )
     assert opening["shown"]["keys"] == left["keys"], f"kept, the rows moved: {left} to {opening}"
     assert opening["rows"] == 0, f"the kept opening made rows before its frame: {opening}"
-    # A place's fill joins inside `open`, as its steps into the place read what's joined; only
-    # home's is put off to a slice of its own.
-    assert cast("int", opening.get("fillJoined", 0)) >= 1, (
-        f"the place's fill didn't join: {opening}"
-    )
+    # A plain place's fill joins and searches in a slice of its own after its frame, as home's
+    # does: inside `open` they ran 4 to 10 ms of the one turn the fill is, a turn that held
+    # Joel's thread 13 to 27 ms in 14 openings past 30 ms in one evening (2026-12-11).
+    assert opening.get("fillJoined") == 0, f"the place's fill joined inside `open`: {opening}"
+    assert opening.get("filledFoundBy") == "slice", f"no slice searched the place: {opening}"
+    filled = cast("Json", opening["filled"])
+    assert filled["keys"] == left["keys"], f"searched again, the place's rows moved: {opening}"
     # The fill sets the steps its chord drew once. The opening emptied them and the place set
     # them again, so every binding that reads them ran out to home and back: 8 ms of the longest
     # stall in 38 of Joel's 61 openings into a kept place (2026-12-03 to 04).
     stepped = opening.get("fillStepped")
     assert stepped == 1, f"the kept place's fill set its steps {stepped} times: {opening}"
     assert shell.showing()["path"] == there, "filled in, it left the place its chord opened"
+
+
+def test_a_place_searched_after_its_frame_is_kept_as_it_was_searched(shell: Shell) -> None:
+    """A place's chord draws it as the slice after its last fill's frame searched it.
+
+    The fill keeps the place as its chord drew it, before the slice searches it, so kept only
+    then, a copy made while it was shut would be drawn by no later chord's first frame.
+    """
+    copied = "a copy made while it was shut"
+    with contextlib.ExitStack() as after:
+        after.callback(forget_the_copies)
+        shell.as_account(shell.ipc("collection", "clipboard"))
+        shell.launcher_ready()
+        shell.close_launcher()
+        shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
+        # wl-copy stays behind to serve the copy, so it's given nothing to hold open.
+        with shell.told(f"heard copy {copied}"):
+            shell.as_account(f"printf %s {shlex.quote(copied)} | wl-copy > /dev/null 2>&1")
+        shell.as_account(shell.ipc("collection", "clipboard"))
+        shell.launcher_ready()
+        drawn_until(shell, lambda texts: copied in texts, "drew the copy made while it was shut")
+        left = settled(shell)
+        shell.close_launcher()
+        shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
+        timed = latest(openings(shell))
+        shell.as_account(shell.ipc("collection", "clipboard"))
+        opening = filled_after(shell, timed)
+        shell.close_launcher()
+    assert opening["shown"]["keys"] == left["keys"], (
+        f"its chord drew the place as kept before its last search: {left} to {opening}"
+    )
 
 
 def test_an_ask_to_open_with_is_drawn_from_what_was_kept_asking_its_own(shell: Shell) -> None:
