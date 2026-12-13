@@ -96,6 +96,12 @@ impl Stood {
             !rows.iter().any(|row| row["thing"] == format!("ask:{id}")),
             "an ask {laid} was drawn: {rows:?}"
         );
+        self.told_no_file(id, laid);
+    }
+
+    /// Says the asker of the ask `id`, `laid` so, is told it was
+    /// refused for a file that is no plain file.
+    fn told_no_file(&self, id: &str, laid: &str) {
         let answer = self.folder.join("asks").join(format!("{id}.answer.json"));
         let answered = std::fs::read_to_string(answer).unwrap_or_default();
         let written: Value = serde_json::from_str(&answered).unwrap_or_default();
@@ -178,5 +184,5 @@ fn a_yes_whose_ask_became_a_pipe_as_it_read_holds_nothing_up() {
         "the next yes to an ask whose path holds a pipe: {answer}"
     );
     stood.waits_no_more();
-    stood.refused_no_file(&stood.id, "that became a pipe once drawn");
+    stood.told_no_file(&stood.id, "that became a pipe once drawn");
 }
