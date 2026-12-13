@@ -50,7 +50,7 @@ async fn a_machine_marked_to_stay_takes_no_build_passed_to_it() {
     assert_eq!(
         said,
         Err(format!(
-            "{} is passed on and not taken: {} stands, and keeps this machine on the build it \
+            "{} is passed on and not taken: {} stands, and keeps tern on the build it \
              runs until its maker or its own socket asks one of it",
             path.display(),
             mark.display()
@@ -162,7 +162,7 @@ async fn a_machine_marked_to_stay_takes_no_harness_passed_to_it() {
     assert_eq!(
         said,
         Err(format!(
-            "{} is passed on and not taken: {} stands, and keeps this machine on the build it \
+            "{} is passed on and not taken: {} stands, and keeps tern on the build it \
              runs until its maker or its own socket asks one of it",
             take.path.display(),
             mark.display()
@@ -178,18 +178,22 @@ fn a_stay_that_cant_be_read_for_what_it_is_holds_too() {
     let links = dir.path().join("links");
     std::fs::create_dir(&links).expect("its links");
     let mark = links.join("mycelium.stays");
-    assert_eq!(passed::stays(&links), None, "no mark holds nothing");
+    assert_eq!(passed::stays(&links, "tern"), None, "no mark holds nothing");
 
     let unread = format!(
         "{} stands, as no file: a hold that can't be read for what it is holds",
         mark.display()
     );
     std::fs::create_dir(&mark).expect("a folder stands as the mark");
-    assert_eq!(passed::stays(&links), Some(unread.clone()), "a folder");
+    assert_eq!(
+        passed::stays(&links, "tern"),
+        Some(unread.clone()),
+        "a folder"
+    );
     std::fs::remove_dir(&mark).expect("it is taken away");
     std::os::unix::fs::symlink("nowhere", &mark).expect("a link stands as the mark");
     assert_eq!(
-        passed::stays(&links),
+        passed::stays(&links, "tern"),
         Some(unread),
         "a link, whatever it names"
     );
@@ -197,7 +201,7 @@ fn a_stay_that_cant_be_read_for_what_it_is_holds_too() {
     // A folder of links that is no folder: the mark can't be looked at.
     let file = dir.path().join("file");
     std::fs::write(&file, "").expect("a file");
-    let held = passed::stays(&file).expect("what can't be looked at holds");
+    let held = passed::stays(&file, "tern").expect("what can't be looked at holds");
     let opens = format!(
         "{} can't be looked at, and a hold that can't be read holds: ",
         file.join("mycelium.stays").display()
@@ -287,7 +291,7 @@ async fn a_mark_laid_while_a_passed_build_is_fetched_holds_it_too() {
         assert_eq!(
             ends(&held, taking).await,
             Err(format!(
-                "{} is passed on and not taken: {} stands, and keeps this machine on the build \
+                "{} is passed on and not taken: {} stands, and keeps tern on the build \
                  it runs until its maker or its own socket asks one of it; nothing held the build before it \
                  was fetched",
                 path.display(),
@@ -416,7 +420,7 @@ async fn a_mark_laid_while_nix_holds_a_machines_first_passed_build_leaves_none_h
     assert_eq!(
         ends(&held, taking).await,
         Err(format!(
-            "{} is passed on and not taken: {} stands, and keeps this machine on the build it \
+            "{} is passed on and not taken: {} stands, and keeps tern on the build it \
              runs until its maker or its own socket asks one of it; nothing held the build before nix was \
              asked to keep it",
             path.display(),
@@ -455,7 +459,7 @@ async fn a_mark_laid_after_its_last_read_is_said_as_the_room_restarts() {
     assert_eq!(said["ended"], "restarting");
     assert_eq!(tern.restarts.load(Ordering::SeqCst), 1);
     let line = format!(
-        "mycelium: took {}, and restarts on it, though {} stands, and keeps this machine on the \
+        "mycelium: took {}, and restarts on it, though {} stands, and keeps tern on the \
          build it runs until its maker or its own socket asks one of it; the read before the link was pointed \
          found none, so that holds the next build passed on and not this one",
         path.display(),
@@ -496,7 +500,7 @@ fn a_late_mark_is_said_as_the_room_restarts_whatever_it_stands_as() {
     let mark = links.join("mycelium.stays");
     std::fs::create_dir(&mark).expect("a folder stands as the mark");
     assert_eq!(
-        told::restarts(&take, passed::stays(&links)),
+        told::restarts(&take, passed::stays(&links, "tern")),
         format!(
             "mycelium: took {}, and restarts on it, though {} stands, as no file: a hold that \
              can't be read for what it is holds{tail}",
@@ -509,7 +513,7 @@ fn a_late_mark_is_said_as_the_room_restarts_whatever_it_stands_as() {
     // A folder of links that is no folder: the mark can't be looked at.
     let file = dir.path().join("file");
     std::fs::write(&file, "").expect("a file");
-    let line = told::restarts(&take, passed::stays(&file));
+    let line = told::restarts(&take, passed::stays(&file, "tern"));
     let opens = format!(
         "mycelium: took {}, and restarts on it, though {} can't be looked at, and a hold that \
          can't be read holds: ",
@@ -547,7 +551,7 @@ async fn a_machine_marked_to_stay_took_the_build_it_runs_already() {
     assert_eq!(
         said,
         Err(format!(
-            "{} is passed on and not taken: {} stands, and keeps this machine on the build it \
+            "{} is passed on and not taken: {} stands, and keeps tern on the build it \
              runs until its maker or its own socket asks one of it",
             path.display(),
             mark.display()

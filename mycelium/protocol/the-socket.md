@@ -8621,8 +8621,8 @@ restarts is one its asker named.
 What comes in
 is held by a mark of its own: while `links/mycelium.stays` stands beside
 a node's link, the room takes no build a room beside it passes on. It is
-refused, `PATH is passed on and not taken: MARK stands, and keeps this
-machine on the build it runs until its maker or its own socket asks one of
+refused, `PATH is passed on and not taken: MARK stands, and keeps
+MACHINE on the build it runs until its maker or its own socket asks one of
 it`, which the
 room that passed it reads as any refusal before a trial and so asks the
 next room, and which this room's log says as that take's end. The mark
@@ -8642,7 +8642,7 @@ held for the build, and says only that the read before held nothing,
 which is so of a mark that can't be looked at as of one laid. A mark
 laid after the last read holds the next take and not this one, and the
 node's log says so as it restarts: `mycelium: took PATH, and restarts on
-it, though MARK stands, and keeps this machine on the build it runs until
+it, though MARK stands, and keeps MACHINE on the build it runs until
 its maker or its own socket asks one of it; the read before the link was
 pointed found none, so
 that holds the next build passed on and not this one`. A mark that is no
