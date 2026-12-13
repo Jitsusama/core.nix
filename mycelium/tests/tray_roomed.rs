@@ -610,7 +610,7 @@ fn a_lane_refused_ends_77_and_a_node_that_says_no_senses_there_ends_69() {
     let (code, why) = ended(older("Sensed"));
     assert_eq!(code, Some(69), "{why}");
     assert!(
-        why.contains("restart it on this build") && why.contains("unknown variant `Sensed`"),
+        why.contains("a session starts no node") && why.contains("unknown variant `Sensed`"),
         "{why}"
     );
 }

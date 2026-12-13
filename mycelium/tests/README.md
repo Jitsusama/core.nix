@@ -313,7 +313,7 @@ reader.
   node socket, as on a room, of the worker socket its node named to
   it, saying only what that node answered and making no store of its
   own; never asked of that socket for another realm than the one it
-  was told; and saying to restart a node from before it answered
+  was told; and saying who to tell of a node from before it answered
 - `roomed_networks.rs`: `mycelium networks` asked by a session with
   no node socket, as on a room, read through the worker socket its
   node named to it as its cells are: the realm's where its hold may
@@ -337,6 +337,15 @@ reader.
   socket its node named to it, each as a node's own socket is asked
   it; and a hold refused them told why in its node's words, a list
   refused at its hello among them
+- `from_before.rs`: each command that asks a worker socket run where
+  that socket's node was started before the ask, a worker machine's
+  process with no node's socket in its reach: what a cell senses, a
+  read of the realm, a run, a session's carry of itself and a read of
+  its quests each failing, told whole who to tell of that node, since
+  a session starts none, and then the node's own reason, and what a
+  receptor's reader asks there left out; and the cells of its own machine
+  drawn where the node is from before it read the realm, the line
+  that says whose they are saying who to tell and no reason
 - `ties.rs`: the node's tie records made for a hundred, a thousand and
   ten thousand cells, five power-law ties a cell, within 30 MB, the
   memory a cell growing within a ceiling of three times from a
