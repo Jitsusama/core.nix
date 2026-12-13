@@ -463,7 +463,8 @@ holds each file taken in while it still names such a word to a row of
 its lines and the day they are gone by. The last is
 `disk-account-resolves-the-guards-crates-as-the-guard-does`, which reads
 two locks and the manifests between them and builds no package: a
-change to the guard's manifest and one to a line of the daemon's can
+change that takes a crate out of the guard's manifest and one that
+turns on a feature of `serde_json` in that crate's own manifest can
 fail it together. They are built on the asking
 machine, in seconds
 where its store holds code-health as the tree builds it and in minutes

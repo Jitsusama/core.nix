@@ -13,14 +13,15 @@
 # ended by constants that must agree with the locked mycelium's, and a
 # lock's move and a constant's touch no file of each other's; where they
 # part, a stop on everything is read on a machine as given where it
-# wasn't, so its check is here before any merge showed it. The disk
-# daemon's lock is held to what the guard's code links by a check that
-# reads two locks and the manifests between them: a change that takes a
-# crate out of the guard's manifest and one that asks a feature on that
-# crate's line each pass alone and fail together, so it is here at its
-# owner's ask of 13 December. Other checks
+# wasn't, so its check is here before any merge showed it. Other checks
 # hold the tree's text to the locked mycelium's the same way and aren't
-# here: each waits for its owner's ask.
+# here: each waits for its owner's ask. The disk daemon's lock is held
+# to what the guard's code links by a check that reads two locks and
+# the manifests between them, and lets no crate the daemon links and
+# the guard's code doesn't turn on a feature of serde_json. A change
+# that takes a crate out of the guard's manifest and one that turns
+# such a feature on in that crate's own manifest each pass alone and
+# fail together, so it is here at its owner's ask of 13 December.
 #
 # A line is a check's name. Only checks that read the tree's text, or
 # no more of the flake than its checks' names, as
