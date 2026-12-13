@@ -41,4 +41,38 @@ onLinux {
         ]}
       touch $out
     '';
+
+  # A repository whose remote matches a glob emailByRemote names commits
+  # under that glob's email, and every other under the identity's, as git
+  # itself reads the declared settings. tests/email-follows-the-remote.sh
+  # runs git over them.
+  email-follows-the-remote =
+    let
+      identity = "work@example.com";
+      remote = "own@example.org";
+      home = account (bareNixos [
+        self.nixosModules.workstation
+        {
+          home-manager.users.someone.jitsusama = {
+            identity.email = identity;
+            git.emailByRemote = {
+              "https://github.com/someone/**" = remote;
+              "git@github.com:someone/**" = remote;
+            };
+          };
+        }
+      ]);
+    in
+    pkgs.runCommandLocal "email-follows-the-remote" { nativeBuildInputs = [ pkgs.git ]; } ''
+      ${lib.getExe pkgs.bash} ${./tests/email-follows-the-remote.sh} \
+        ${home.home-files} ${
+          lib.escapeShellArgs [
+            identity
+            remote
+            "https://github.com/someone/repository.git"
+            "git@github.com:someone/repository.git"
+          ]
+        }
+      touch $out
+    '';
 }
