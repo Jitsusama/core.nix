@@ -509,6 +509,33 @@ async fn reads_that_stand_cost_no_follow_its_turn() {
 }
 
 #[tokio::test]
+async fn a_follow_its_node_cut_gives_its_turn_to_the_next() {
+    // Proves a follow's turn is free again as its node ends it,
+    // with no word from its asker: a follow over a link is cut by
+    // its node and asked again for as long as its page stays open,
+    // so one more than the follows' count, cut one after another,
+    // are each put to the node. An end's count of follows is its
+    // node's count of those made over links, which is read here.
+    let cut = json!({"Cut": {"why": "followed for 300 s: ask again"}});
+    let says = vec![ENTERING.to_owned(), cut.to_string()];
+    let mut skiff = skiff_reading(Carrier::Maker, says, false).await;
+    let many = crate::node::entries_bounds::FOLLOWS_AFAR_AT_ONCE + 1;
+    for ask in (1..).take(many) {
+        skiff.asked_to_follow(ask).await;
+        assert_eq!(
+            skiff.entered().await,
+            (ask, cut.clone()),
+            "what skiff's end says of follow {ask}, the others before it cut"
+        );
+    }
+    assert_eq!(
+        skiff.node_asked_next(many).await,
+        (many, 0),
+        "how many follows and how many reads its node was put"
+    );
+}
+
+#[tokio::test]
 async fn a_follow_ends_at_its_node_as_its_link_ends() {
     // Proves a follow that stands holds its reader no longer than
     // its link does: as the other end goes, this end hangs up on
