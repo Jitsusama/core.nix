@@ -60,10 +60,9 @@ mod tests {
     const SAFE: u64 = 9_007_199_254_740_991;
 
     // The person's lists answer a look by the showing of it they were
-    // told, as `raised`, and from 11 to 13 December 2026 the node wrote
-    // the answer without it: 31 such answers at one machine were
-    // refused by their sessions as naming no showing, and each look
-    // stayed on the person's list until its session took it back.
+    // told, as `raised`. An answer written without it is refused by
+    // its session as naming no showing, and its look stays on the
+    // person's list until its session takes it back.
     #[test]
     fn an_answer_keeps_the_showing_it_names_where_that_is_a_count_from_one() {
         let seen = json!({"act": "answer", "look": "look-1", "value": "seen"});
