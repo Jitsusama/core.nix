@@ -56,7 +56,10 @@ pragma Singleton
 // through the next day's keys, which take it off only once he's been
 // back since after it. The line is said each minute, so each thing
 // heard is first weighed against when it was last said (`heard`): ten
-// minutes or more are a stillness from then.
+// minutes or more are a stillness from then, and keys in use as that
+// is found, at no lock, say him here again at once, as the key that
+// woke the machine does and as hands that never left under a clock set
+// on do.
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -138,13 +141,14 @@ Singleton {
     // Everything heard comes through here, so that none is weighed
     // before a sleep is: `what` answers what the thing heard gives, from
     // what is kept and the time, once a line that went unsaid ten minutes
-    // or more has been taken as the stillness it was (Stillness.js's
-    // slept). Weighed after, his first key on waking found him here from
-    // before the lid closed and changed nothing.
+    // or more has been taken as the stillness it was. The order is
+    // Stillness.js's (`heard`), which its cases hold; each of its steps
+    // is taken here as it comes.
     function heard(what: var): void {
-        const now = Date.now();
-        take(Stillness.slept(all, said, now));
-        take(what(all, now));
+        const gap = { last: said, now: Date.now(), inUse: inUse };
+        for (const step of Stillness.heard(all, gap, what)) {
+            take(step);
+        }
     }
 
     // A second with no key, or a key after one. The first second without
