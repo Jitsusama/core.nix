@@ -28,8 +28,12 @@ each a module of it:
   start of the session's hold as one nobody attends, and says
   nothing where somebody attends it.
   One whose process a look could never be told of is carried all
-  the same, its proof failed: its line keeps no word and no
-  starter, and the log says once why.
+  the same, its proof failed: its line keeps no starter, the log
+  saying once why, and keeps the word by the hold its presence
+  names: where nobody attends that hold, not where somebody does,
+  and not where it says a host holds it and so names none.
+  A carry the node makes itself, of a session whose pi runs below
+  another's, keeps the word by the hold its presence names too.
   That look reads no fence, so one whose environment is never told
   leaves by what its process proves.
   A session whose pi runs below another session's, in that one's
