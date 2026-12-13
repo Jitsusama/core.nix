@@ -7,6 +7,9 @@
 //! that word. So a run the link's end refused had none of its input
 //! leave its node, and one piece at most waits in the link's
 //! process, ahead of the other machine's word that it takes one.
+//! The node holds both itself, whatever its link says: a word said
+//! before the link answered its run, or twice with no piece
+//! between, is paid no piece more.
 
 use std::collections::HashMap;
 
@@ -34,11 +37,13 @@ impl Fed {
     }
 
     /// The link said it takes one more piece of the input of the run
-    /// handed it as `ask`. One said twice with no piece between lets
-    /// one piece go, and one for a run that ended or was let go lets
-    /// none.
-    pub(super) fn takes(&self, ask: u64) {
-        if let Some(turn) = self.0.get(&ask) {
+    /// handed it as `ask`. One said of a run still among `unanswered`,
+    /// which the link's end may yet refuse, lets none go. One said
+    /// twice with no piece between lets one piece go, and one for a
+    /// run that ended or was let go lets none.
+    pub(super) fn takes<T>(&self, ask: u64, unanswered: &HashMap<u64, T>) {
+        let answered = !unanswered.contains_key(&ask);
+        if let Some(turn) = self.0.get(&ask).filter(|_| answered) {
             let _ = turn.try_send(());
         }
     }

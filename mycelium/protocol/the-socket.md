@@ -488,9 +488,13 @@ other machine's word that it takes one; where that machine's node
 refuses the run, that piece reached the link's process and none
 crossed the link. A `feed` written with no `fed` before it has the
 link let the run go, its asker told that a piece came out of turn,
-and one for a run that ended or was let go is dropped. No clock
+and one for a run that ended or was let go is dropped. A `fed`
+written of a run the link hasn't answered is paid no piece, and one
+written twice with no piece between is paid one. No clock
 bounds the wait for a `fed`: the run's end, its asker's hang-up or
-the connection's ends it. A node from before the word hands a link
+the connection's ends it, and the node then lets go where the input
+came, whether or not its asker says a piece more. A node from before
+the word hands a link
 no fed run, so no link writes it a `fed`. A link says
 `takes` as it connects too, since one older can't read a `Take`,
 and to one that doesn't the node answers a take itself as

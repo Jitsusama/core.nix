@@ -919,7 +919,7 @@ impl Handing<'_> {
                     self.said_why = Some(why);
                 }
             },
-            Ok(FromLink::Fed { fed }) => self.fed.takes(fed),
+            Ok(FromLink::Fed { fed }) => self.fed.takes(fed, &self.unanswered),
             Err(_) => {}
         }
         Ok(())
