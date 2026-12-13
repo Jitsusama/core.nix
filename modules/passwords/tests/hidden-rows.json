@@ -34,7 +34,9 @@
     "~",
     "~/a",
     "$HOME/a",
-    "/.cache/tool"
+    "/.cache/tool",
+    ".cache/./token",
+    ".npm/_cacache//token"
   ],
   "cached": [
     ".cache/tool/token",
