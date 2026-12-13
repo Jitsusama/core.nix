@@ -7,7 +7,7 @@
 //! session's. What it once said of an end it never says otherwise.
 
 use super::every_end::{began, ends, looks};
-use super::every_end_known::{laid, minted, room, said_in, seen};
+use super::every_end_known::{laid, minted, said_in, seen, worker_machine};
 use super::told_lost::{ended_here, started};
 use super::*;
 
@@ -198,7 +198,7 @@ async fn on_a_machine_an_end_says_how_its_sessions_hold_ended_and_no_other() {
     let store = Memory::default();
     let held = dir.path().join("held");
     let mut let_go = LetGo::default();
-    let skiff = room(dir.path(), &store);
+    let skiff = worker_machine(dir.path(), &store);
     let said = (session.as_str(), &json!({}));
     said_in((&store, &held), ("5e5f0051", &["pi"]), said, &mut let_go);
     looks(&skiff);
