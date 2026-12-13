@@ -6,8 +6,10 @@
   # of a kept main's derivations that another builds on, each once, and
   # ends 0 with one line whatever the push or the store does
   # (share-built-test.sh, over stand-ins for nix-store, nix and the push).
+  # util-linux gives it flock, which a machine's own path holds.
   share-built-hands-on-what-this-store-built =
-    pkgs.runCommandLocal "share-built-hands-on-what-this-store-built" { }
+    pkgs.runCommandLocal "share-built-hands-on-what-this-store-built"
+      { nativeBuildInputs = [ pkgs.util-linux ]; }
       ''
         ${lib.getExe pkgs.bash} ${./share-built-test.sh} ${./share-built.sh}
         touch $out

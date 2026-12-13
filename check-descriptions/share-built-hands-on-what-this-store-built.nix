@@ -1,6 +1,7 @@
 ''
-  share-built hands its push command the one output a stand-in store built itself that another
-  derivation builds on, once and not twice, leaves out what was fetched and what nothing builds
-  on, builds first for a keeper what the store lacks, and ends 0 with one line where the push
-  fails or runs past its bound, no record is kept or the store can't be asked
+  share-built hands its push command, once and not twice, the outputs a stand-in store built itself
+  of what another of a main's checks builds on, a derivation between them included, leaves out
+  what was fetched and what nothing builds on, passes over a part its push fails and hands it on at
+  the next run, builds first for a keeper what the store lacks, and ends 0 with one line where the
+  push runs past its bound, a build fails, no record is kept or the store can't be asked
 ''
