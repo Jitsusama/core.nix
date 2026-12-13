@@ -269,10 +269,27 @@ onLinux {
         env.DISK_KINDS = kinds;
       };
       kinds = builtins.toJSON inRealm.jitsusama.local-sites.feeds.disk.kinds;
+      # The unit an account's systemd holds the daemon's socket by, as the
+      # daemon's module declares it: the one listening where this account's
+      # feed asks, which is a path under the runtime folder, systemd's %t.
+      # The page names it where the socket isn't there, so the test is
+      # handed the module's name for it and never a copy of the page's words.
+      asked = "%t/${inRealm.jitsusama.local-sites.feeds.disk.socket}";
+      # A unit may listen at one place or at a list of them.
+      listens = unit: lib.elem asked (lib.toList (unit.Socket.ListenStream or [ ]));
+      holders = lib.attrNames (lib.filterAttrs (_: listens) inRealm.systemd.user.sockets);
+      found = if holders == [ ] then "none does" else "these do: ${toString holders}";
+      socketUnit =
+        assert lib.assertMsg (lib.length holders == 1) (
+          "the disk's feed asks at ${asked}, where one socket unit of an account should "
+          + "listen, and ${found}"
+        );
+        "${lib.head holders}.socket";
     in
     readsLive "disk-site-reads-live" {
       DISK_SITE = "${page}";
       DISK_KINDS = kinds;
+      DISK_SOCKET_UNIT = socketUnit;
       DISK_HELD_BACK = builtins.toJSON (import ./disk-fields.nix).heldBack;
     } "${../disk-guard/site/tests}/disk-reads-live-test.py";
   # Code, built on the theme's own web kit as a machine builds it, read in

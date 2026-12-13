@@ -126,9 +126,13 @@ NO_SOCKET = (
     "Not hearing the disk's account. Its daemon's socket isn't there, "
     "so there is no account to draw."
 )
+# The unit it names is the one the daemon's module has systemd hold the socket by, which the
+# build hands in (DISK_SOCKET_UNIT) from that module, so a unit renamed there fails the
+# cases that read these words, and no other.
 NONE_HERE = (
     "A machine without the daemon shows none. "
-    "Where it is installed, the unit to look at is your account's disk-account.socket."
+    "Where it is installed, the unit to look at is {unit}, "
+    "in the account that serves these pages."
 )
 # What its second line says as it opens, of a daemon that will tell an account.
 ONE_WILL = (
@@ -312,7 +316,7 @@ PRESSED_AT = """(nth) => {
 # class's folders past the thirty drawn, a drive's first day, and a daemon whose only
 # record went unread. One more is since when the disk has been past the guard's budget,
 # said where the budget is.
-# As measured on 13 December 2026: 32 files, 471.1 KB (482,440 bytes) and 245 elements.
+# As measured on 13 December 2026: 32 files, 471.7 KB (483,026 bytes) and 245 elements.
 BUDGET = Budget(files=32, kilobytes=472, elements=250)
 # The narrowest window held, narrower than any phone the suite names, where the title
 # takes a second line and never pushes the page wider than the window.
@@ -594,7 +598,7 @@ STATES: dict[str, tuple[list[str], str, list[str]]] = {
     "the drive opened": (
         [DRIVE],
         DRIVE,
-        ["Written a day", "1 to 10 Dec", "Rated life used", "11 in 100", "Swapped out"],
+        ["Written a day", "1 to 10 Dec UTC", "Rated life used", "11 in 100", "Swapped out"],
     ),
 }
 # A crate's name as the hull shows it: one the face as drawn would cut is in the hull and
@@ -1769,7 +1773,7 @@ def none_here(page: Page, stands: str) -> None:
     expect(page.locator("#asof"), "the foot said more or other").to_have_text(stands)
     expect(
         page.locator("#waiting"), "the page didn't say what a socket that isn't there may mean"
-    ).to_have_text(NONE_HERE)
+    ).to_have_text(NONE_HERE.format(unit=os.environ["DISK_SOCKET_UNIT"]))
 
 
 @pytest.mark.parametrize("size", SIZES)

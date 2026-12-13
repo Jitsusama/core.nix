@@ -8,6 +8,15 @@ import { at, theDay } from "./day.ts";
 /** The afternoon of the day the account was read on, on this machine's clock. */
 const NOW = at("2026-12-10T14:05");
 
+/**
+ * A day named with no clock: «10 Dec» with no UTC after it, as a day the guard kept has,
+ * and no time by this machine's clock, as a moment has, its year first where it says one.
+ * The first day of a span is said by the clock its last names, «28 Nov to 3 Dec UTC», and
+ * by none where the span's last names none.
+ */
+const BARE_DAY =
+  /\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b(?! UTC| to \d{1,2} [A-Z][a-z]{2} UTC|(?: \d{4})?, \d\d:\d\d)/u;
+
 /** A size in MiB, for an amount too small for the page's tenths of a GiB to say. */
 const MIB = 2 ** 20;
 
@@ -59,4 +68,4 @@ function words(markup: string): string {
 }
 
 export type { Written };
-export { MIB, NOW, row, withDrive, words, written };
+export { BARE_DAY, MIB, NOW, row, withDrive, words, written };
