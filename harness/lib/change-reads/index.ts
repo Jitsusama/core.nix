@@ -5,7 +5,7 @@
  * change asks for, which every host's forms share.
  */
 
-export { readsChangeState } from "./asked.ts";
+export { ENDS_A_WORD, readsChangeState } from "./asked.ts";
 export {
 	CHANGE_READS_READY,
 	CHANGE_READS_REGISTER_HOST,

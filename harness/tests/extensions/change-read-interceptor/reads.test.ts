@@ -30,6 +30,15 @@ describe("GitHub's change reads", () => {
 			// `checks` reads the checks whatever else it is asked.
 			"gh pr checks 7 -R tideline/skiff.web --web",
 			"cd ~/skiff && gh pr checks 7 -R tideline/skiff.web 2>&1 | tail -5",
+			// Inside a substitution, where a bracket or a backtick ends it.
+			"x=$(gh pr view 7 -R tideline/skiff.web)",
+			"x=$(gh pr view 7 -R tideline/skiff.web --json state)",
+			"echo `gh pr checks 7 --repo tideline/skiff.web`",
+			"x=$(gh pr checks https://github.com/tideline/skiff.web/pull/7)",
+			"gh pr view 7 -R tideline/skiff.web>out",
+			// An address may go on past the number, as gh reads it.
+			"gh pr checks https://github.com/tideline/skiff.web/pull/7/files",
+			"gh pr view 7 -R tideline/skiff.web --repo tideline/skiff.web",
 		]) {
 			expect(bash(command), command).toEqual([SKIFF]);
 		}
@@ -45,6 +54,10 @@ describe("GitHub's change reads", () => {
 			"gh pr view 7 -R tideline/skiff.web --json title,body",
 			"gh pr view 7 -R tideline/skiff.web --json=reviews -q .reviews",
 			"gh pr view https://github.com/tideline/skiff.web/pull/7 --comments",
+			// Asked inside a substitution, hard against what ends it.
+			"x=$(gh pr view 7 -R tideline/skiff.web --json title)",
+			"x=$(gh pr view 7 -R tideline/skiff.web --comments)",
+			"echo `gh pr view 7 -R tideline/skiff.web --web`",
 		]) {
 			expect(bash(command), command).toEqual([]);
 		}
@@ -94,6 +107,15 @@ describe("GitHub's change reads", () => {
 			// xargs fills the number in.
 			"cat prs | xargs -I{} gh pr view {} -R tideline/skiff.web",
 			"gh pr view $PR -R tideline/skiff.web",
+			// Digits the shell joins to more are no number: a branch, a
+			// variable's value, a brace's choices.
+			"gh pr view 7-mend-the-tide -R tideline/skiff.web",
+			"gh pr checks 7$N -R tideline/skiff.web",
+			"gh pr view 7{1,2} -R tideline/skiff.web",
+			"gh pr checks https://github.com/tideline/skiff.web/pull/7$N",
+			// gh takes the last repository named: two that differ name none.
+			"gh pr view 7 -R tideline/skiff.web -R tideline/tern",
+			"gh pr view 7 -R tideline/tern --repo tideline/skiff.web",
 			// Words in a string are no command.
 			'echo "gh pr view 7 -R tideline/skiff.web"',
 			"git commit -m 'gh pr checks 7 -R tideline/skiff.web'",

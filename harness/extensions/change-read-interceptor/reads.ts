@@ -17,12 +17,14 @@
  * A read is named as the node's receptors name its change:
  * `changes/github.com/OWNER/NAME/N`. One whose change can't be told
  * from its words, a number filled in by xargs or a repository taken
- * from the folder, is passed over rather than guessed at.
+ * from the folder, is passed over rather than guessed at, and so are
+ * digits the shell joins to more, as a branch's `12-mend`.
  */
 
 import {
 	type ChangeRead,
 	type ChangeReadHost,
+	ENDS_A_WORD,
 	readsChangeState,
 } from "../../lib/change-reads/index.ts";
 import { stripHeredocBodies, stripShellData } from "../../lib/shell/index.ts";
@@ -48,18 +50,34 @@ function github(owner: string, name: string, number: string): ChangeRead {
 
 /** `gh pr view N` or `checks N`, and the rest of its command. */
 const GH_READ = new RegExp(
-	String.raw`\bgh\s+pr\s+(view|checks)\s+(\d+)\b(${REST})`,
+	String.raw`\bgh\s+pr\s+(view|checks)\s+(\d+)${ENDS_A_WORD}(${REST})`,
 	"g",
 );
 
-/** The repository a `gh` command names, where it names one. */
+/** Each repository a `gh` command names. */
 const GH_REPO = new RegExp(
-	String.raw`(?:-R|--repo)[=\s]\s*(${PART})/(${PART})(?=\s|$)`,
+	String.raw`(?:-R|--repo)[=\s]\s*(${PART})/(${PART})${ENDS_A_WORD}`,
+	"g",
 );
+
+/**
+ * The repository the `rest` of a `gh` command names: none where it
+ * names two that differ, since gh takes the last and this won't guess.
+ */
+function repositoryIn(rest: string): [owner: string, name: string] | undefined {
+	const named = [...rest.matchAll(GH_REPO)].map(
+		([, owner = "", name = ""]) => [owner, name] as [string, string],
+	);
+	const [first] = named;
+	if (first === undefined) return undefined;
+	return named.every(([owner, name]) => owner === first[0] && name === first[1])
+		? first
+		: undefined;
+}
 
 /** `gh pr view` or `checks` of a pull request by its address. */
 const GH_ADDRESS = new RegExp(
-	String.raw`\bgh\s+pr\s+(view|checks)\s+https://github\.com/(${PART})/(${PART})/pull/(\d+)\b(${REST})`,
+	String.raw`\bgh\s+pr\s+(view|checks)\s+https://github\.com/(${PART})/(${PART})/pull/(\d+)(?:(?=[/?#])|${ENDS_A_WORD})(${REST})`,
 	"g",
 );
 
@@ -69,7 +87,7 @@ function inBash(command: string): ChangeRead[] {
 	const reads: ChangeRead[] = [];
 	for (const [, verb = "", number = "", rest = ""] of text.matchAll(GH_READ)) {
 		if (!readsChangeState(verb, rest)) continue;
-		const [, owner, name] = GH_REPO.exec(rest) ?? [];
+		const [owner, name] = repositoryIn(rest) ?? [];
 		if (owner !== undefined && name !== undefined) {
 			reads.push(github(owner, name, number));
 		}

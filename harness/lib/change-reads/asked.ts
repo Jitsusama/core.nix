@@ -9,11 +9,24 @@
  * is a session reading something else.
  */
 
+/**
+ * What ends a word of a command, as a pattern's lookahead: a blank,
+ * the command's end, a redirect, or the bracket or backtick closing
+ * a substitution. A number or a flag is whole only before one, so
+ * digits the shell joins to more, as a branch's `12-mend`, are no
+ * number.
+ */
+export const ENDS_A_WORD = String.raw`(?=[\s;&|)<>\`]|$)`;
+
 /** A `view` asked for a change's comments, or to open it in a browser. */
-const VIEWS_ELSE = /(?:^|\s)(?:--comments|-c|--web|-w)(?=\s|$)/;
+const VIEWS_ELSE = new RegExp(
+	String.raw`(?:^|\s)(?:--comments|-c|--web|-w)${ENDS_A_WORD}`,
+);
 
 /** The fields a `view` is asked for as JSON, where it names them bare. */
-const JSON_FIELDS = /(?:^|\s)--json(?:[=\s]\s*([A-Za-z][A-Za-z,]*))?(?=\s|$)/;
+const JSON_FIELDS = new RegExp(
+	String.raw`(?:^|\s)--json(?:[=\s]\s*([A-Za-z][A-Za-z,]*))?${ENDS_A_WORD}`,
+);
 
 /** The JSON fields of a change that say what a watch tells. */
 const STATE_FIELDS: ReadonlySet<string> = new Set([

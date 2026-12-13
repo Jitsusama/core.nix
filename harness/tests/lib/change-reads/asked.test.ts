@@ -36,6 +36,11 @@ describe("whether a command asks for what a watch tells", () => {
 			" 12 --json title",
 			" 12 --json=title,body",
 			" 12 --json state --web",
+			// Hard against what closes a substitution, or a redirect.
+			" 12 --json title)",
+			" 12 --comments)",
+			" 12 --web`",
+			" 12 --json title>out",
 		]) {
 			expect(readsChangeState("view", rest), rest).toBe(false);
 		}
