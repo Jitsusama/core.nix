@@ -88,7 +88,7 @@ impl Reached {
 /// two count each merge to the harness's folder once between them
 /// whatever either could read.
 pub fn gather_both(folder: &Path, runtime: &Path, now: i64) -> (Sources, Sources) {
-    let (mut core, harness) = std::thread::scope(|s| {
+    let (core, harness) = std::thread::scope(|s| {
         let core = s.spawn(|| gather(folder, runtime, now));
         let harness = mirror::gather_harness(now);
         let core = core
@@ -96,6 +96,12 @@ pub fn gather_both(folder: &Path, runtime: &Path, now: i64) -> (Sources, Sources
             .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
         (core, harness)
     });
+    told(core, harness)
+}
+
+/// Core's sources, told which of its merges his install alone brings by
+/// what the harness's side read, beside the harness's own.
+fn told(mut core: Sources, harness: Sources) -> (Sources, Sources) {
     core.beside = mirror::by_install_alone(&harness);
     (core, harness)
 }

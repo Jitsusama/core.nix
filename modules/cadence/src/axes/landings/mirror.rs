@@ -103,9 +103,10 @@ pub fn harness_of_core(folder: &Path, now: i64) -> String {
 /// Core's merges that reach him by his install alone, as the harness's
 /// side, `harness`, read them: those on its main that moved the
 /// harness's folder and nothing beside it, merged at or after his
-/// install's first move in the days read, once his install is a commit
-/// of that main. Each is one the harness's side counts, or will at his
-/// install's next move ([`super::reached`]), and core's side is told of
+/// install's first move in the days read, once a move of it names a
+/// commit of that main. Each is one the harness's side counts, or will at
+/// his install's next move to that main ([`super::reached`]), and core's
+/// side is told of
 /// them from that one reading, with none of its own: read apart, a
 /// mirror or a journal that one side alone couldn't read counted such a
 /// merge on both sides, or on neither. So where the harness's side read
@@ -115,9 +116,12 @@ pub fn harness_of_core(folder: &Path, now: i64) -> String {
 /// Until his install is core's none has reached him that way, and none
 /// may for as long as the first version from core fails to build, so
 /// each stays core's; the mirror's main says nothing of it, turning to
-/// core's at a fetch, before the install moves. His install is the
-/// commit his newest move names, which pi-packages names by a merge that
-/// moved the folder, so it is on that main where it is core's. Nor is
+/// core's at a fetch, before the install moves. A move names the commit
+/// his install moved to, which pi-packages names by a merge that moved
+/// the folder, so it is on that main where it is core's. One move to
+/// that main is enough, as each is what the harness's side counts by:
+/// his install leaving that main afterwards takes back nothing that
+/// side counted, so none of it may turn back into core's. Nor is
 /// one merged before the first move, which the harness's side counts
 /// nothing before: that move is often the turn itself, the old
 /// repository taking no more merges, and each merge to the folder before
@@ -125,11 +129,7 @@ pub fn harness_of_core(folder: &Path, now: i64) -> String {
 /// fetched yet is core's until it has, and of the old repository's main
 /// the commits named are none of core's.
 pub(super) fn by_install_alone(harness: &Sources) -> BTreeSet<String> {
-    let moves = harness.looks.iter();
-    let (Some(first), Some(newest)) = (
-        moves.clone().map(|look| look.at).min(),
-        moves.max_by_key(|look| look.at),
-    ) else {
+    let Some(first) = harness.looks.iter().map(|look| look.at).min() else {
         return BTreeSet::new();
     };
     let merges: Vec<(&str, i64)> = harness
@@ -141,8 +141,10 @@ pub(super) fn by_install_alone(harness: &Sources) -> BTreeSet<String> {
         })
         .collect();
     // A move names its commit short, as `reached` finds it.
-    let installed = newest.core.as_str();
-    if installed.len() < 7 || !merges.iter().any(|(sha, _)| sha.starts_with(installed)) {
+    let cores = |look: &Look| {
+        look.core.len() >= 7 && merges.iter().any(|(sha, _)| sha.starts_with(&look.core))
+    };
+    if !harness.looks.iter().any(cores) {
         return BTreeSet::new();
     }
     merges
@@ -571,6 +573,7 @@ pub(crate) mod tests {
         // #3 the rest. The harness's side reads the folder's three.
         let folder = "c4c4c4c4 250 #4\nc2c2c2c2 200 #2\nc1c1c1c1 100 #1\n";
         let main = format!("c3c3c3c3 300 #3\n{folder}c0c0c0c0 50 the first\n");
+        let merges = ["c1c1c1c1", "c2c2c2c2", "c4c4c4c4", "c3c3c3c3"];
         let look = |at: i64, core: &str| Look {
             at,
             core: core.to_owned(),
@@ -583,8 +586,9 @@ pub(crate) mod tests {
                 .sum::<usize>()
         };
         // An update built the first commit, and then core's newest, and
-        // his install moved as `moves` says, each to the commit named.
-        let counted = |moves: &[(i64, &str)]| {
+        // his install moved as `moves` says, each to the commit named:
+        // which side counts `merge`, each left that one alone to count.
+        let by = |moves: &[(i64, &str)], merge: &str| {
             let harnesss = Sources {
                 main: folder.to_owned(),
                 beside: BTreeSet::from(["c4c4c4c4".to_owned()]),
@@ -593,34 +597,86 @@ pub(crate) mod tests {
             };
             let cores = Sources {
                 main: main.clone(),
-                beside: by_install_alone(&harnesss),
                 looks: vec![look(60, "c0c0c0c0"), look(400, "c3c3c3c3")],
                 ..Sources::default()
             };
-            (kept(&cores), kept(&harnesss))
+            let (mut cores, mut harnesss) = super::super::told(cores, harnesss);
+            let others = merges.iter().filter(|other| **other != merge);
+            let others = others.map(|other| (*other).to_owned());
+            cores.beside.extend(others.clone());
+            harnesss.beside.extend(others);
+            match (kept(&cores), kept(&harnesss)) {
+                (1, 0) => "an update",
+                (0, 1) => "his install",
+                (0, 0) => "neither yet",
+                _ => "both",
+            }
         };
-        let old = "01d01d01";
+        let (update, install, old) = ("an update", "his install", "01d01d01");
+        let after = [install, install, update, update];
         for (moves, counts, first) in [
             (
                 &[(150, "c1c1c1c1"), (260, "c4c4c4c4")][..],
-                (3, 1),
+                [update, install, update, update],
                 "between the two",
             ),
-            (&[(70, old), (260, "c4c4c4c4")][..], (2, 2), "before both"),
-            (&[(500, "c4c4c4c4")][..], (4, 0), "after every merge"),
+            (&[(70, old), (260, "c4c4c4c4")][..], after, "before both"),
+            (
+                &[(100, "c1c1c1c1"), (260, "c4c4c4c4")][..],
+                after,
+                "as the first merged",
+            ),
+            (&[(500, "c4c4c4c4")][..], [update; 4], "after every merge"),
             (
                 &[(70, old)][..],
-                (4, 0),
+                [update; 4],
                 "to the old repository's commit alone",
             ),
-            (&[][..], (4, 0), "at no time the journal tells of"),
+            (
+                &[(70, "c4c4")][..],
+                [update; 4],
+                "to a name too short to be a commit's",
+            ),
+            (&[][..], [update; 4], "at no time the journal tells of"),
+            // What his install's move to core's main counted stays the
+            // harness's side's, though a later move left that main, and
+            // #2 waits on the next move back to it.
+            (
+                &[(70, old), (150, "c1c1c1c1"), (260, "0ff0ff0f")][..],
+                [install, "neither yet", update, update],
+                "before both, and last to a commit off core's main",
+            ),
         ] {
             assert_eq!(
-                counted(moves),
+                merges.map(|merge| by(moves, merge)),
                 counts,
-                "his install first moved {first}, and one of the four merges counted on both \
-                 sides, or on neither"
+                "his install first moved {first}, and of #1, #2, #4 and #3 one counted on \
+                 both sides, on neither, or on the wrong one"
             );
+        }
+    }
+
+    #[test]
+    fn the_installs_link_names_its_commit_whenever_it_was_built() {
+        let root = tempfile::tempdir().expect("a scratch folder");
+        let mirror = root.path().join("mirror.git");
+        let current = root.path().join("current");
+        let commit = "0123456789abcdef0123456789abcdef01234567";
+        for (version, what) in [
+            (commit.to_owned(), "a version named by its commit"),
+            (
+                format!("{commit}+1000000600"),
+                "a version built again, named by its commit and when",
+            ),
+        ] {
+            std::os::unix::fs::symlink(format!("versions/{version}"), &current)
+                .expect("the install's link");
+            assert_eq!(
+                installed_from(&mirror).as_deref(),
+                Some(commit),
+                "the link to {what} didn't name his install's commit"
+            );
+            std::fs::remove_file(&current).expect("the link taken down");
         }
     }
 
