@@ -27,8 +27,8 @@ const OWN = {
     told: "said back, waiting for this machine's node to say so",
     refused: "still on: the press didn't take it off",
     outside: "the launcher says you're back only at your own Return on Say You're Back \u00b7 "
-        + "no call from outside does: a session takes the mark off when you tell it you're "
-        + "back"
+        + "nothing asked from outside does: a session takes the mark off when you tell it "
+        + "you're back"
 };
 
 // What a press became, by what the door exited with (the harness's
