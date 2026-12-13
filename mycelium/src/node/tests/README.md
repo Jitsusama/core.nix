@@ -301,10 +301,12 @@ areas sharing one would hide one from a reader:
   claim is ended for no starter from here, as one held here is,
   since the book can't say which of them its starter started: the
   cell it names is refused in words that say so, a cell it doesn't
-  name hears no more than of any other's start, and nothing is
-  asked of the machine that holds it. The log says who asked and
-  which sessions claim it, since only the person ends it then, and
-  it ends for its starter again once one session claims it.
+  name hears no more than of any other's start, in words that say
+  when its starter ends it and are the same of a hold one session
+  claims, and nothing is asked of the machine that holds it. The
+  log says who asked and which sessions claim it, since only the
+  person ends it then, and it ends for its starter again once one
+  session claims it.
 - `moved_alone.rs`: a judgement of the sessions makes again and
   compares only those that moved. Each thing that shapes a session
   makes it again where it moves alone: its presence's body, whether

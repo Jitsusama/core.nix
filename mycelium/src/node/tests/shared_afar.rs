@@ -18,6 +18,13 @@ const SHARED: &str = "7e7e7e7e is held on tern, and more than one session there 
                       this node's book can't say which of them ASKER1 started: only the person \
                       ends it from here";
 
+/// What OTHER1, whom the book names of nothing, is refused of
+/// [`HELD`], whoever claims it.
+const NOT_ITS: &str = "7e7e7e7e is held on tern, and OTHER1 didn't start it through this node, \
+                       whose book names who did, nor is its end proved where both run: only the \
+                       person ends it from here, or its starter where no other session there \
+                       claims it";
+
 /// What a hold one session claims is answered, sent to tern, which no
 /// link reaches in these tests.
 const SENT: &str = "7e7e7e7e wasn't asked to end on tern: no link reaches tern now";
@@ -196,12 +203,7 @@ async fn a_shared_hold_elsewhere_is_said_so_to_no_cell_but_its_starter() {
     let before = crate::lines::said().len();
     assert_eq!(
         ends_it(&skiff.socket, P7002).await,
-        Err(
-            "7e7e7e7e is held on tern, and OTHER1 didn't start it through this node, whose \
-             book names who did, nor is its end proved where both run: only the person or \
-             its starter ends it from here"
-                .to_owned()
-        ),
+        Err(NOT_ITS.to_owned()),
         "a cell the book doesn't name hears nothing of who claims it"
     );
     let since = crate::lines::said().split_off(before);
@@ -214,6 +216,24 @@ async fn a_shared_hold_elsewhere_is_said_so_to_no_cell_but_its_starter() {
     assert!(
         !since.iter().any(|line| line.contains("asking tern to end")),
         "and nothing is asked of tern: {since:?}"
+    );
+    skiff.stops().await;
+}
+
+// VTE40Q's note of 13 December 2026: those words sent such a cell to
+// the hold's starter, who is refused too while more than one session
+// claims it. They say when its starter ends it, and say it of every
+// hold the book names another's alike: of one a single session claims
+// they are letter for letter what they are of a shared one, so a cell
+// that isn't its starter can't tell the two apart.
+#[tokio::test]
+async fn a_cell_the_book_doesnt_name_hears_the_same_of_a_hold_one_session_claims() {
+    let skiff = Skiff::stood();
+    skiff.claimed_by("s-lane", "LANE01").await;
+    assert_eq!(
+        ends_it(&skiff.socket, P7002).await,
+        Err(NOT_ITS.to_owned()),
+        "a hold one session claims is refused in the words a shared one is"
     );
     skiff.stops().await;
 }
