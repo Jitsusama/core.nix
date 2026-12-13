@@ -250,9 +250,8 @@ if [[ ${said_last} != *"never_named"* ]]; then
 fi
 # A gate that is killed ends as whatever killed it left it, which is no
 # answer of its own, and leaves no scratch folder. The stand-in git
-# kills the gate that runs it, where the gate lists a tree. It says
-# what stopped it, where until the change after 7 December 2026 it
-# said it had ended 0.
+# kills the gate that runs it, where the gate lists a tree. It says what
+# stopped it, and never that it ended 0.
 code=0
 said=$(TMPDIR="${work}/scratch" PATH="${work}/failing-git:${PATH}" \
   bash -c 'GIT_KILLS=$$ exec bash "$@"' killed "${gate}" --lists "${remade}" 2>&1) || code=$?
@@ -314,11 +313,10 @@ tree=$(GIT_INDEX_FILE="${work}/long-index" git write-tree)
 unwritable=$(git commit-tree "${tree}" -p "${remade}" -m "a name too long to write")
 ends 1 "git can't write ${unwritable:0:12}'s tree out" \
   "a head whose tree can't be written out is refused by the gate itself" --lists "${unwritable}"
-# That is the head's only where main's own tree writes out beside it:
-# a git that can write neither, on a full disk or a scratch folder
-# gone, says nothing of the head. Until the change after 7 December
-# 2026 the gate refused the head there, which the train reads as one
-# no asking again would change.
+# That is the head's only where main's own tree writes out beside it: a
+# git that can write neither, on a full disk or a scratch folder gone,
+# says nothing of the head. Were the gate to refuse the head there,
+# whoever asked would read a no that no asking again would change.
 for stage in read-tree checkout-index; do
   PATH="${work}/failing-git:${PATH}" GIT_FAILS_AT=${stage} GIT_ENDS=1 \
     ends 4 "nor main's own" \
