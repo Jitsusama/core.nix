@@ -8,14 +8,16 @@
 use std::fs::{self, File};
 use std::path::PathBuf;
 
-use pineapple::pause::Plan;
 use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, PassedOver};
+use pineapple::pause::{self, Plan};
+use serde_json::json;
 
-use super::super::{FORKS, Machine, asked_with, machine, scratch};
+use super::super::carry::gave_in;
+use super::super::{FORKS, Machine, asked_with, json, machine, scratch};
 use super::every::ALL;
 use super::later::pressed_alone;
 use super::meanwhile::lock_of;
-use super::pressing::WhenAsked;
+use super::pressing::{ONLY_HERE, WhenAsked};
 use super::{look, naming, runs_on};
 
 /// The words a look asks its listing of the machines by.
@@ -185,4 +187,50 @@ fn a_stop_told_of_as_left_alone_is_told_no_second_time_after_a_look_that_asks_no
         );
         alone.done();
     }
+}
+
+#[test]
+fn a_resume_each_machine_holds_in_its_realm_is_left_alone_untold_under_a_held_lock() {
+    let state = scratch("node-counted-held-in-realm");
+    let mut here = machine();
+    here.says.insert("sessions", vec![ONLY_HERE.to_owned()]);
+    pause::stop(&naming(&[]), &state, ALL, "here", 1, &mut here).expect("stops");
+    let mut carrier = Carrier::default();
+    let named = Plan {
+        realms: vec!["work".to_owned()],
+        ..naming(&["room"])
+    };
+    let mut given = look(&mut carrier, &named, &state, 1_000, &mut here);
+    let said = state.join(format!("stops/{ALL}.json"));
+    let mut ended = json(&said);
+    ended["resumed"] = json!({"at": 1_500, "by": "joel"});
+    fs::write(&said, ended.to_string()).expect("the stop kept as resumed");
+    given.extend(look(&mut carrier, &named, &state, 2_000, &mut here));
+    let lock = lock_of(&state);
+    lock.lock().expect("held as by a holder that hangs");
+
+    let minute = 3_000 + AGAIN_MS;
+    let told: Vec<Vec<PassedOver>> = [3_000, 33_000, minute]
+        .iter()
+        .map(|at| {
+            look(&mut carrier, &named, &state, *at, &mut here);
+            carrier.take_passed_over()
+        })
+        .collect();
+
+    assert_eq!(
+        (given, told),
+        (
+            vec![
+                gave_in(ALL, "room", "work", Gift::Stop),
+                gave_in(ALL, "room", "work", Gift::Resume)
+            ],
+            vec![vec![], vec![], vec![]]
+        ),
+        "a machine noted as holding the stop's resume in the realm it is \
+         listed in is owed nothing, so three looks on end under a held lock, \
+         a minute through, leave the stop alone and tell of none"
+    );
+    drop(lock);
+    let _ = fs::remove_dir_all(&state);
 }

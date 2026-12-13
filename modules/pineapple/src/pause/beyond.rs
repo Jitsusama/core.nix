@@ -27,8 +27,11 @@ use super::{Plan, Took, file_of};
 /// a machine says less, only that its resume is owed: it is true before
 /// the machine is asked, and after an ask that failed where it may
 /// have landed. A machine is named here without its realm, as the
-/// carrier reads it: a machine keeps one stops folder however many
-/// realms it joins, so one that holds the stop holds it in each.
+/// carrier reads it: a name the press holds in any realm is the
+/// press's to ask in each, and its road asks it in every realm it is
+/// listed in where its own entry doesn't say it holds the stop
+/// ([`HOLDS`]), so the name in another realm, the same machine or
+/// another, is asked by one road and never by none.
 pub(super) const HELD: &str = "held";
 
 /// Where a machine's own entry in a stop's record says whether it

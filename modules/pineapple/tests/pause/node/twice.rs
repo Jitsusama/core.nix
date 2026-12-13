@@ -1,0 +1,251 @@
+//! A name two realms list: one machine with a node in each or two
+//! machines, and nothing here tells which. So a stop, its resume and
+//! its end are each asked of the name in each realm, and what it
+//! holds is noted realm by realm: a give that failed in one is tried
+//! again there alone, what it lacks for certain in one says nothing
+//! of its other, and Joel's row reads the note for the realm it
+//! names.
+
+use std::fs;
+use std::path::Path;
+
+use pineapple::pause;
+use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, unreached};
+use serde_json::{Value, json};
+
+use super::super::carry::{gave_in, heard, keep};
+use super::super::{json as read, machine, scratch};
+use super::all::UNSTARTED;
+use super::each_realm::{in_two_realms, runs_in};
+use super::every::ALL;
+use super::later::pressed_alone;
+use super::{NAME, look};
+
+/// What mycelium says of an act no link carried to the builder's node.
+const NO_LINK: &str = "mycelium: unreached: no link reaches builder now (exit status: 69)";
+
+/// What the note under `state` of the stop says the builder holds in
+/// `realm`; none where it doesn't name it there.
+fn noted_in(state: &Path, realm: &str) -> Option<Value> {
+    let note = read(&state.join(format!("carried/{NAME}.json")));
+    let machines = note["machines"].as_array()?;
+    let there = |one: &&Value| one["machine"] == "builder" && one["realm"] == realm;
+    Some(machines.iter().find(there)?["holds"].clone())
+}
+
+/// Those of `gives` that went to the builder, which the plan names,
+/// so it is asked in the first realm, and which runs a session of
+/// its own in the other.
+fn to_builder(gives: Vec<Carried>) -> Vec<Carried> {
+    let builder = |one: &Carried| one.machine == "builder";
+    gives.into_iter().filter(builder).collect()
+}
+
+#[test]
+fn a_name_two_realms_list_is_given_a_stop_in_each_and_again_only_where_it_failed() {
+    let state = scratch("node-twice");
+    keep(&state, NAME, &heard("slack:C1:1.000000"));
+    let named = in_two_realms();
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    here.refusing = Some("run --realm personal --need machine=builder");
+
+    let first = to_builder(look(&mut carrier, &named, &state, 0, &mut here));
+    here.refusing = None;
+    let lacking = unreached(&state, NAME);
+    let early = to_builder(look(&mut carrier, &named, &state, 5_000, &mut here));
+    let again = to_builder(look(&mut carrier, &named, &state, AGAIN_MS, &mut here));
+    let after = to_builder(look(&mut carrier, &named, &state, 2 * AGAIN_MS, &mut here));
+
+    assert!(
+        first.len() == 2
+            && first[0] == gave_in(NAME, "builder", "work", Gift::Stop)
+            && first[1].realm.as_deref() == Some("personal")
+            && first[1].failed.is_some()
+            && lacking == ["builder"],
+        "the name is asked in each realm that lists it, and Joel's row names it \
+         while it lacks the stop in one: {first:#?} {lacking:?}"
+    );
+    assert_eq!(
+        (early, again, after),
+        (
+            Vec::new(),
+            vec![gave_in(NAME, "builder", "personal", Gift::Stop)],
+            Vec::new()
+        ),
+        "what it holds is noted realm by realm: the realm that took the stop is \
+         asked no more, and the one that failed is given it again once its \
+         minute is out, though the name holds the stop in the other"
+    );
+    assert_eq!(
+        (
+            runs_in(&here, "work"),
+            runs_in(&here, "personal"),
+            unreached(&state, NAME)
+        ),
+        (1, 2, Vec::<String>::new()),
+        "each realm was asked as often as its own gives, and the row names the \
+         machine no longer"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_name_two_realms_list_is_asked_a_stops_resume_and_its_end_in_each() {
+    let state = scratch("node-twice-ends");
+    let record = heard("slack:C1:1.000000");
+    keep(&state, NAME, &record);
+    let named = in_two_realms();
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    look(&mut carrier, &named, &state, 0, &mut here);
+    let mut lifted = record.clone();
+    lifted["resumed"] = json!({"at": 7, "by": "joel"});
+    keep(&state, NAME, &lifted);
+
+    let resumes = to_builder(look(&mut carrier, &named, &state, 5_000, &mut here));
+    fs::remove_file(state.join(format!("stops/{NAME}.json"))).expect("kept here no longer");
+    let ends = to_builder(look(&mut carrier, &named, &state, 10_000, &mut here));
+
+    let each = |gift: Gift| {
+        vec![
+            gave_in(NAME, "builder", "work", gift),
+            gave_in(NAME, "builder", "personal", gift),
+        ]
+    };
+    assert_eq!(
+        (resumes, ends),
+        (each(Gift::Resume), each(Gift::Removal)),
+        "the stop's resume, and then its end, goes to the name in each realm \
+         noted as holding it"
+    );
+    assert_eq!(
+        (
+            runs_in(&here, "work"),
+            runs_in(&here, "personal"),
+            state.join(format!("carried/{NAME}.json")).exists()
+        ),
+        (3, 3, false),
+        "each realm was asked the stop, its resume and its end, and what each \
+         held is forgotten once both took the end"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_name_lacking_a_stop_in_one_realm_is_still_owed_its_resume_where_a_copy_was_put() {
+    let state = scratch("node-twice-lacking");
+    let named = in_two_realms();
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    // The daemon's first look reads which stops are kept, so it sees
+    // the stop heard after it begin.
+    look(&mut carrier, &named, &state, 0, &mut here);
+    let record = heard("slack:C1:1.000000");
+    keep(&state, NAME, &record);
+    here.refusing = Some("stops keep --realm work -- builder ");
+    here.refusal = Some(NO_LINK);
+    look(&mut carrier, &named, &state, 0, &mut here);
+    let lacks = noted_in(&state, "work");
+    // The stop comes to reach more, and the copy for the realm that
+    // took the first can't start here, which leaves nothing there.
+    let mut wider = record.clone();
+    wider["reaches"] = json!(["pr:owner/name#12", "pr:owner/name#13"]);
+    keep(&state, NAME, &wider);
+    here.refusing = Some("run --realm personal --need machine=builder");
+    here.refusal = Some(UNSTARTED);
+    look(&mut carrier, &named, &state, AGAIN_MS, &mut here);
+    let held = noted_in(&state, "personal");
+    (here.refusing, here.refusal) = (None, None);
+    let mut lifted = wider.clone();
+    lifted["resumed"] = json!({"at": 7, "by": "joel"});
+    keep(&state, NAME, &lifted);
+
+    let resumes = to_builder(look(&mut carrier, &named, &state, 2 * AGAIN_MS, &mut here));
+
+    assert_eq!(
+        (lacks, held),
+        (Some(json!("lacking")), Some(json!({}))),
+        "the name lacks the stop for certain in the realm no link carried it in, \
+         and that says nothing of its other realm: a later copy that fails \
+         there, leaving nothing, leaves the copy it took before"
+    );
+    assert_eq!(
+        resumes,
+        vec![
+            gave_in(NAME, "builder", "work", Gift::Resume),
+            gave_in(NAME, "builder", "personal", Gift::Resume),
+        ],
+        "so the realm that holds a copy is asked the resume, and not let go \
+         unasked as one nothing was ever put to"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_name_left_out_of_a_stop_on_everything_in_one_realm_stays_noted_in_its_other() {
+    let state = scratch("node-twice-left-out");
+    // Pressed on another machine, so no press's road here asks it.
+    keep(&state, ALL, &pause::record(ALL, "mac", 1));
+    let mut here = machine();
+    here.refusing = Some("stops keep --realm work -- builder ");
+    here.refusal = Some(NO_LINK);
+    let mut carrier = Carrier::default();
+
+    let gives = to_builder(look(
+        &mut carrier,
+        &in_two_realms(),
+        &state,
+        1_000,
+        &mut here,
+    ));
+
+    let left = carrier.take_left_out().into_iter();
+    let left: Vec<Option<String>> = left
+        .filter(|one| one.machine == "builder")
+        .map(|one| one.realm)
+        .collect();
+    assert!(
+        gives.len() == 1
+            && gives[0].realm.as_deref() == Some("work")
+            && gives[0].failed.is_some()
+            && left == [Some("personal".to_owned())]
+            && unreached(&state, ALL) == ["builder"],
+        "the name's node says the act isn't for it in one realm, and it is left \
+         out there alone: the give that failed in its other realm stays noted, \
+         and Joel's row names the machine: {gives:#?} {left:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn the_row_of_a_stop_on_everything_reads_the_note_for_the_realm_the_press_names() {
+    let state = scratch("node-twice-row");
+    let (mut here, mut carrier) = pressed_alone(&state, 1);
+    here.refusing = Some("run --realm personal --need machine=builder");
+    look(&mut carrier, &in_two_realms(), &state, 1_000, &mut here);
+    let pressed = unreached(&state, ALL);
+    fs::create_dir_all(state.join("carried")).expect("a folder for the note");
+    let noted = |realm: &str, holds: Value| {
+        let builder = json!({"machine": "builder", "realm": realm, "asked": false});
+        let mut note = json!({"machines": [builder], "sent": 5});
+        note["machines"][0]["holds"] = holds;
+        fs::write(state.join(format!("carried/{ALL}.json")), note.to_string())
+            .expect("a note of the stop");
+        unreached(&state, ALL)
+    };
+
+    let elsewhere = noted("work", json!({"id": ALL}));
+    let there = noted("personal", Value::Null);
+
+    let lacks = vec!["builder (in personal)".to_owned()];
+    assert_eq!(
+        (pressed, elsewhere, there),
+        (lacks.clone(), lacks, vec!["builder".to_owned()]),
+        "the press says the machine lacks the stop in one realm, and the row \
+         says so while the carrier's note names the machine in its other realm \
+         alone; once the note names it in that realm, the note's word of it is \
+         the row's"
+    );
+    let _ = fs::remove_dir_all(&state);
+}

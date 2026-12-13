@@ -199,11 +199,11 @@ fn tried(name: &str, one: &Reached, failed: Option<String>) -> Carried {
 }
 
 /// Each machine the press of the stop on everything kept under `name`
-/// names as not holding it in a realm it was asked in, which the
-/// carrier's own note under `state` says nothing of: one the press's
-/// road is still to stop, or one the press didn't reach that is
-/// listed no longer. One that holds the stop in another realm is
-/// said with the realm it lacks it in (`later.rs`).
+/// names as not holding it in a realm it was asked in, of which the
+/// carrier's own note under `state` says nothing in that realm: one
+/// the press's road is still to stop, or one the press didn't reach
+/// that is listed no longer. One that holds the stop in another
+/// realm is said with the realm it lacks it in (`later.rs`).
 pub(super) fn lacking(state: &Path, name: &str) -> Vec<String> {
     let Some(pressed) = pressed(state, name) else {
         return Vec::new();
@@ -211,7 +211,7 @@ pub(super) fn lacking(state: &Path, name: &str) -> Vec<String> {
     let note = Note::read(state, name);
     let lacking = later::lacking(&pressed).into_iter();
     lacking
-        .filter(|(machine, _)| note.holds(machine).is_none())
+        .filter(|(one, _)| note.holds(one.place()).is_none())
         .map(|(_, told)| told)
         .collect()
 }
@@ -376,7 +376,7 @@ impl Carrier {
         machines
             .iter()
             .filter(|one| {
-                let key = (one.machine.clone(), name.to_owned());
+                let key = (keyed(one.place()), name.to_owned());
                 let the_roads = road && runs(&one.machine);
                 !(pressed.contains(&one.machine) || self.unasked.contains_key(&key) || the_roads)
             })
@@ -553,7 +553,7 @@ impl Carrier {
         };
         let held = held_in(&pressed);
         let owed = |one: &&Reached| {
-            let key = (one.machine.clone(), name.to_owned());
+            let key = (keyed(one.place()), name.to_owned());
             let its = held.contains(&one.machine)
                 || self.unasked.contains_key(&key)
                 || self.takers.iter().any(|(_, known)| *known == one.machine);
@@ -665,9 +665,9 @@ impl Carrier {
         (name, gift): (&str, Gift),
         said: Option<String>,
     ) {
-        let held = note.holds(&target.machine).is_some_and(Value::is_object);
+        let held = note.holds(target.place()).is_some_and(Value::is_object);
         note.machines
-            .retain(|(reached, _)| reached.machine != target.machine);
+            .retain(|(reached, _)| reached.place() != target.place());
         let road = gift == Gift::Stop && both::standing(here.state, name).is_some();
         self.leave_out(here.at, target, (name, gift), said, (held, road));
     }
@@ -690,7 +690,7 @@ impl Carrier {
         said: Option<String>,
         (held, road): (bool, bool),
     ) {
-        let asked = (target.machine.clone(), name.to_owned());
+        let asked = (keyed(target.place()), name.to_owned());
         self.unasked.insert(asked, at);
         self.again.remove(&keyed(target.place()));
         self.left_out.push(LeftOut {
