@@ -3,7 +3,9 @@
 The tests of `../came_back_paced.rs` kept apart from it, each a
 module of it: four hold the count on the roads past a session's
 own carry, twelve hold when a return is noted and when its note is
-taken back, and one holds the order the count keeps them in.
+taken back, and two ask the count by itself: the order it keeps
+them in, and what it keeps as a note is taken back and of a carry
+dated ahead of the clock.
 
 - `ahead.rs`: a return is noted ahead of the word its node leaves.
   Once a failure is kept, what the node does of it (`back_failed`)
@@ -49,6 +51,24 @@ taken back, and one holds the order the count keeps them in.
   wait for it ends. Its word is left all the same, and the note
   laid for it stays, so the return that word allows is counted. No
   case has it end after and its holder run it.
+- `counted.rs`: what the count keeps of one session's carries,
+  asked of it by itself, with no node. A note never laid, wherever
+  its time falls among those that were, or of another session, is
+  taken back from nothing; one that is not the last is taken back
+  alone, a carry noted after telling which went; the one begun
+  first of four kept is taken back as any other; of two notes of
+  one time, one goes; two taken back with none noted between leave
+  one fewer counted than stood, the count keeping one time more
+  than it counts and no more; and a fifth begun before the four
+  kept is itself the one let go, so a second taken back after
+  leaves two. A carry
+  dated ahead of the clock is counted with two begun within the
+  hour, one begun outside it and noted after putting it behind
+  nothing; it is counted until an hour past its date and no
+  longer; three begun after it, each more than an hour ahead, put
+  it behind the count, and one dated ten weeks ahead is counted as
+  they are; and a fourth begun after it lets it go,
+  where it stays as two of those are taken back.
 - `looked.rs`: the look a command asks before it tells any session,
   asked the count of every session an ordered carry would bring. An
   agent's look of three, two at their count, is refused in an
@@ -90,7 +110,8 @@ taken back, and one holds the order the count keeps them in.
   seen where its carry went, and its handover is closed to writes,
   so the word still stands: the note stays and the carry is
   counted. Run as root, which writes whatever a folder's mode
-  says, the case returns at once and holds nothing.
+  says, the case returns at once and holds nothing, and says so
+  where its output is shown, as a run with `--nocapture` shows it.
 - `told.rs`: the look a command says `told`, as it says the one
   it asks again of sessions it already told. Said `told`, a look of
   three with one at its count is answered word for word as with
