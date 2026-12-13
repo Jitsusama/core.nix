@@ -13,6 +13,8 @@
 //! - `told`: the engine's own lines for the journal, each with its level.
 //! - `aside`: standard error, for a line the journal didn't take, told
 //!   only what it takes at once.
+//! - `shut`: why an ask's file couldn't be read, and whose doing that
+//!   is taken as.
 //! - `grant`: a yes that lasts a week, for one item, one command and
 //!   one repository, held in the daemon alone.
 //! - `releaser`: what a daemon decides of its own, and the value it
