@@ -232,8 +232,8 @@ describe("bundling a tree that views no remote, told its machine's store", () =>
 
 	// A tree with no origin names no address, its key unset or written
 	// empty, which is not the address of a remote the store names with
-	// none. A carry refuses such a tree before it is bundled, so this
-	// holds the bundling for whatever else asks it.
+	// none. A carry refuses such a tree before it is bundled, so no
+	// carry reaches this: it holds what the bundling answers, asked.
 	it.each([
 		["unset", ["--unset", "remote.origin.url"], 1],
 		["written empty", ["remote.origin.url", ""], 0],
